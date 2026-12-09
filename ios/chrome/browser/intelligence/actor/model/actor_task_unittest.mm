@@ -25,6 +25,7 @@
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/core/safety_list_manager.h"
 #import "components/actor/core/task_source_info.h"
+#import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
 #import "components/origin_gating/core/origin_gating_configuration.h"
 #import "components/origin_gating/core/origin_gating_registration.h"
@@ -4465,6 +4466,114 @@ TEST_F(ActorTaskTest,
   ASSERT_NE(nullptr, task_result.observation);
   EXPECT_EQ(fake_web_state->GetUniqueIdentifier(),
             task_result.observation->tab_id);
+}
+
+// Tests that `ActorTask::Stop()` clears cached `AnnotatedPageContent` on all
+// live controlled tabs without affecting uncontrolled tabs.
+TEST_F(ActorTaskTest, StopClearsObservedPageContentOnControlledWebStates) {
+  web::FakeWebState first_web_state;
+  web::FakeWebState second_web_state;
+  web::FakeWebState uncontrolled_web_state;
+  ActorTabHelper::CreateForWebState(&first_web_state);
+  ActorTabHelper::CreateForWebState(&second_web_state);
+  ActorTabHelper::CreateForWebState(&uncontrolled_web_state);
+
+  ActorTabHelper* first_helper = ActorTabHelper::FromWebState(&first_web_state);
+  ActorTabHelper* second_helper =
+      ActorTabHelper::FromWebState(&second_web_state);
+  ActorTabHelper* uncontrolled_helper =
+      ActorTabHelper::FromWebState(&uncontrolled_web_state);
+  first_helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-1", optimization_guide::proto::
+                   ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  second_helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-2", optimization_guide::proto::
+                   ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  uncontrolled_helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-uncontrolled", optimization_guide::proto::
+                              ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+
+  task_->AddControlledWebState(&first_web_state);
+  task_->AddControlledWebState(&second_web_state);
+  ASSERT_NE(nullptr, first_helper->GetLastObservedPageContent());
+  ASSERT_NE(nullptr, second_helper->GetLastObservedPageContent());
+
+  task_->Stop(ActorTaskStoppedReason::kTaskComplete);
+
+  EXPECT_EQ(nullptr, first_helper->GetLastObservedPageContent());
+  EXPECT_EQ(nullptr, second_helper->GetLastObservedPageContent());
+  ASSERT_NE(nullptr, uncontrolled_helper->GetLastObservedPageContent());
+  EXPECT_EQ("doc-uncontrolled",
+            uncontrolled_helper->GetLastObservedPageContent()
+                ->main_frame_data()
+                .document_identifier()
+                .serialized_token());
+}
+
+// Tests that destroying an `ActorTask` without calling `Stop()` (such as during
+// `ActorService::Shutdown()`) clears cached `AnnotatedPageContent` on all
+// controlled tabs.
+TEST_F(ActorTaskTest,
+       DestructionClearsObservedPageContentOnControlledWebStates) {
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+  tab_helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-1", optimization_guide::proto::
+                   ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+
+  task_->AddControlledWebState(&web_state);
+  ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
+
+  task_.reset();
+
+  EXPECT_EQ(nullptr, tab_helper->GetLastObservedPageContent());
+}
+
+// Tests that `ActorTask::Pause()` clears cached `AnnotatedPageContent` on all
+// controlled tabs so pre-pause snapshots are not retained while the user
+// interacts with the page.
+TEST_F(ActorTaskTest, PauseClearsObservedPageContentOnControlledWebStates) {
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+  tab_helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-1", optimization_guide::proto::
+                   ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+
+  task_->AddControlledWebState(&web_state);
+  ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
+
+  task_->Pause();
+
+  EXPECT_EQ(nullptr, tab_helper->GetLastObservedPageContent());
+}
+
+// Tests that stopping a `kTtc` task clears cached `AnnotatedPageContent` even
+// though `ActorTabHelper` keeps `ActorControlState::kInactive` for `kTtc`.
+TEST_F(ActorTaskTest, StopClearsObservedPageContentForTtcTask) {
+  ActorTask ttc_task(
+      ActorTaskId(2), "TTC Task",
+      TaskSourceInfo(TaskSourceInfo::Client::kTtc, /*id=*/std::nullopt),
+      /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
+      profile_context_resolver_.get(),
+      BrowserListFactory::GetForProfile(profile_.get()),
+      policy_checker_.GetWeakPtr(), base::DoNothing());
+
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+  ttc_task.AddControlledWebState(&web_state);
+  ASSERT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
+
+  tab_helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-ttc", optimization_guide::proto::
+                     ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
+
+  ttc_task.Stop(ActorTaskStoppedReason::kTaskComplete);
+
+  EXPECT_EQ(nullptr, tab_helper->GetLastObservedPageContent());
 }
 
 }  // namespace actor

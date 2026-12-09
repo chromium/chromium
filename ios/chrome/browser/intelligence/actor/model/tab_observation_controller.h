@@ -111,10 +111,21 @@ class TabObservationController {
   void DeliverObservation(SingleObservationCallback callback,
                           std::unique_ptr<TabObservationResponse> response);
 
-  // Ends the batch journal span and delivers collected observations.
+  // Caches the observed page content and delivers a single-tab `ObserveTab()`
+  // result.
+  void OnSingleObservationComplete(
+      SingleObservationCallback callback,
+      std::unique_ptr<TabObservationResponse> response);
+
+  // Ends the batch journal span, caches observed page content for each tab, and
+  // delivers collected observations.
   void OnBatchObservationComplete(
       BatchObservationCallback callback,
       std::vector<std::unique_ptr<TabObservationResponse>> responses);
+
+  // Caches actionable `AnnotatedPageContent` from `response` on the matching
+  // live `WebState`'s `ActorTabHelper`, if still available.
+  void CacheObservedPageContent(const TabObservationResponse& response);
 
   // Identifier of the owning actor task.
   const ActorTaskId task_id_;
@@ -134,6 +145,11 @@ class TabObservationController {
 
   // In-progress observations and their per-tab journal spans.
   std::map<web::WebStateID, PendingObservation> pending_observations_;
+
+  // Weak pointers to observed `WebState`s, retained until delivery so
+  // actionable `AnnotatedPageContent` is cached on `ActorTabHelper` only when
+  // the observation is actually delivered to the caller.
+  std::map<web::WebStateID, base::WeakPtr<web::WebState>> observed_web_states_;
 
   SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<TabObservationController> weak_ptr_factory_{this};

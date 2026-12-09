@@ -266,6 +266,10 @@ class ActorTask : public web::WebStateObserver,
   // `control_state`.
   void SetControlStateOnWebStates(ActorControlState control_state);
 
+  // Clears cached `AnnotatedPageContent` observations on all live controlled
+  // `WebState`s.
+  void ClearObservedPageContentOnWebStates();
+
   // Sets the task state and logs the transition. Must not be called once the
   // task is completed.
   void SetState(ActorTaskState new_state);

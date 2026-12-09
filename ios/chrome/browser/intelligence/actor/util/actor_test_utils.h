@@ -18,6 +18,7 @@
 #import "base/scoped_observation.h"
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
+#import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
@@ -150,6 +151,12 @@ std::unique_ptr<ActorToolRequest> MakeFailingActorToolRequest();
 
 // Creates an Action proto that will fail execution.
 optimization_guide::proto::Action MakeFailingActorAction();
+
+// Builds an `AnnotatedPageContent` proto with `mode` and main-frame document
+// identifier `token`.
+optimization_guide::proto::AnnotatedPageContent BuildAnnotatedPageContent(
+    std::string_view token,
+    optimization_guide::proto::AnnotatedPageContentMode mode);
 
 // Returns an extractable WebState of `browser_state` whose PageContext
 // extraction never completes, so that it only ends when the extraction times

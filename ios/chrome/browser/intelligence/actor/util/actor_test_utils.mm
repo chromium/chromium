@@ -170,6 +170,17 @@ optimization_guide::proto::Action MakeFailingActorAction() {
   return action;
 }
 
+optimization_guide::proto::AnnotatedPageContent BuildAnnotatedPageContent(
+    std::string_view token,
+    optimization_guide::proto::AnnotatedPageContentMode mode) {
+  optimization_guide::proto::AnnotatedPageContent content;
+  content.set_mode(mode);
+  content.mutable_main_frame_data()
+      ->mutable_document_identifier()
+      ->set_serialized_token(std::string(token));
+  return content;
+}
+
 std::unique_ptr<web::FakeWebState> CreateWebStateWithHangingExtraction(
     web::BrowserState* browser_state) {
   // URL of a page that a PageContext extraction accepts.

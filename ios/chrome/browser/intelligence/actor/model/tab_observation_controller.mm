@@ -21,6 +21,7 @@
 #import "components/actor/core/journal_details_builder.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/default_page_context_wrapper_factory.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper.h"
@@ -70,7 +71,11 @@ std::unique_ptr<TabObservationController> TabObservationController::ObserveTab(
   CHECK(callback);
   auto controller = base::WrapUnique(new TabObservationController(
       task_id, journal, page_context_wrapper_factory));
-  controller->StartTabObservation(web_state, std::move(callback));
+  controller->StartTabObservation(
+      web_state,
+      base::BindOnce(&TabObservationController::OnSingleObservationComplete,
+                     controller->weak_ptr_factory_.GetWeakPtr(),
+                     std::move(callback)));
   return controller;
 }
 
@@ -132,6 +137,9 @@ void TabObservationController::StartTabObservation(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
   const GURL last_committed_url = web_state->GetLastCommittedURL();
+  auto [web_state_it, web_state_inserted] =
+      observed_web_states_.try_emplace(web_state_id, web_state->GetWeakPtr());
+  CHECK(web_state_inserted);
   std::unique_ptr<AggregatedJournal::PendingAsyncEntry> journal_entry =
       journal_->CreatePendingAsyncEntry(
           last_committed_url, task_id_, MakeBrowserTrackUUID(task_id_),
@@ -236,6 +244,17 @@ void TabObservationController::DeliverObservation(
   std::move(callback).Run(std::move(response));
 }
 
+void TabObservationController::OnSingleObservationComplete(
+    SingleObservationCallback callback,
+    std::unique_ptr<TabObservationResponse> response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (response) {
+    CacheObservedPageContent(*response);
+  }
+  // Last statement: the callback may destroy this controller.
+  std::move(callback).Run(std::move(response));
+}
+
 void TabObservationController::OnBatchObservationComplete(
     BatchObservationCallback callback,
     std::vector<std::unique_ptr<TabObservationResponse>> responses) {
@@ -244,8 +263,38 @@ void TabObservationController::OnBatchObservationComplete(
   // End the slice before replying so it only covers the observation.
   batch_observation_entry_->EndEntry(/*details=*/{});
   batch_observation_entry_.reset();
+  for (const std::unique_ptr<TabObservationResponse>& response : responses) {
+    if (response) {
+      CacheObservedPageContent(*response);
+    }
+  }
   // Last statement: the callback may destroy this controller.
   std::move(callback).Run(std::move(responses));
+}
+
+void TabObservationController::CacheObservedPageContent(
+    const TabObservationResponse& response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!response.page_context_response.has_value()) {
+    return;
+  }
+  const optimization_guide::proto::PageContext* page_context =
+      response.page_context_response.value().get();
+  if (!page_context || !page_context->has_annotated_page_content()) {
+    return;
+  }
+  auto it = observed_web_states_.find(response.tab_id);
+  if (it == observed_web_states_.end()) {
+    return;
+  }
+  base::WeakPtr<web::WebState> web_state = it->second;
+  if (!web_state || web_state->IsBeingDestroyed()) {
+    return;
+  }
+  if (ActorTabHelper* tab_helper =
+          ActorTabHelper::FromWebState(web_state.get())) {
+    tab_helper->DidObserveContent(page_context->annotated_page_content());
+  }
 }
 
 }  // namespace actor

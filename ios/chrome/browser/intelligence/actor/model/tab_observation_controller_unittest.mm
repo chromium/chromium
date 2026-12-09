@@ -5,7 +5,9 @@
 #import "ios/chrome/browser/intelligence/actor/model/tab_observation_controller.h"
 
 #import <cstdint>
+#import <map>
 #import <memory>
+#import <optional>
 #import <string>
 #import <string_view>
 #import <utility>
@@ -19,11 +21,13 @@
 #import "components/actor/core/journal_details_builder.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/fake_page_context_wrapper.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/fake_page_context_wrapper_factory.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_config.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -75,6 +79,44 @@ CollectObservationJournalEvents(const RecordingJournalObserver& observer) {
   }
   return events;
 }
+
+// Builds a `PageContext` containing an `AnnotatedPageContent` with the given
+// document `token` and extraction `mode`.
+std::unique_ptr<optimization_guide::proto::PageContext> BuildPageContext(
+    std::string_view token,
+    optimization_guide::proto::AnnotatedPageContentMode mode) {
+  auto page_context =
+      std::make_unique<optimization_guide::proto::PageContext>();
+  *page_context->mutable_annotated_page_content() =
+      BuildAnnotatedPageContent(token, mode);
+  return page_context;
+}
+
+// Factory recording each created `FakePageContextWrapper` by `WebStateID` so
+// multi-tab `ObserveTabs()` tests can complete tabs independently.
+class MultiTabFakePageContextWrapperFactory final
+    : public PageContextWrapperFactory {
+ public:
+  FakePageContextWrapper* wrapper_for(web::WebState* web_state) {
+    auto it = wrappers_.find(web_state->GetUniqueIdentifier());
+    return it == wrappers_.end() ? nil : it->second;
+  }
+
+  // PageContextWrapperFactory:
+  PageContextWrapper* Create(web::WebState* web_state,
+                             PageContextWrapperConfig config,
+                             CompletionCallback completion) final {
+    FakePageContextWrapper* wrapper =
+        [[FakePageContextWrapper alloc] initWithWebState:web_state
+                                                  config:std::move(config)
+                                      completionCallback:std::move(completion)];
+    wrappers_[web_state->GetUniqueIdentifier()] = wrapper;
+    return wrapper;
+  }
+
+ private:
+  std::map<web::WebStateID, FakePageContextWrapper*> wrappers_;
+};
 
 class TabObservationControllerTest : public PlatformTest {
  public:
@@ -458,6 +500,298 @@ TEST_F(TabObservationControllerTest, CallbackMayDestroyController) {
   }
 
   EXPECT_TRUE(IsStrictlyNestedPerTrack(journal_observer.entries()));
+}
+
+// Tests that `ObserveTab()` caches actionable `AnnotatedPageContent` on
+// `ActorTabHelper` and replaces it with newer actionable observations.
+TEST_F(TabObservationControllerTest,
+       ObserveTabCachesAndReplacesActionableContent) {
+  FakePageContextWrapperFactory fake_factory;
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+  ASSERT_NE(nullptr, tab_helper);
+  ASSERT_EQ(nullptr, tab_helper->GetLastObservedPageContent());
+
+  base::test::TestFuture<std::unique_ptr<TabObservationResponse>> first_future;
+  std::unique_ptr<TabObservationController> first_controller =
+      TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                           first_future.GetCallback(),
+                                           &fake_factory);
+  ASSERT_NE(nil, fake_factory.last_wrapper());
+  [fake_factory.last_wrapper()
+      completeWithPageContext:
+          BuildPageContext(
+              "doc-1", optimization_guide::proto::
+                           ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+  ASSERT_NE(nullptr, first_future.Get());
+  ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
+  EXPECT_EQ("doc-1", tab_helper->GetLastObservedPageContent()
+                         ->main_frame_data()
+                         .document_identifier()
+                         .serialized_token());
+
+  base::test::TestFuture<std::unique_ptr<TabObservationResponse>> second_future;
+  std::unique_ptr<TabObservationController> second_controller =
+      TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                           second_future.GetCallback(),
+                                           &fake_factory);
+  ASSERT_NE(nil, fake_factory.last_wrapper());
+  [fake_factory.last_wrapper()
+      completeWithPageContext:
+          BuildPageContext(
+              "doc-2", optimization_guide::proto::
+                           ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+  ASSERT_NE(nullptr, second_future.Get());
+  ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
+  EXPECT_EQ("doc-2", tab_helper->GetLastObservedPageContent()
+                         ->main_frame_data()
+                         .document_identifier()
+                         .serialized_token());
+}
+
+// Tests that `ObserveTab()` preserves the cached actionable
+// `AnnotatedPageContent` when extraction fails, omits page content, or returns
+// a non-actionable snapshot.
+TEST_F(TabObservationControllerTest,
+       ObserveTabPreservesCachedContentOnNonActionableOrFailure) {
+  FakePageContextWrapperFactory fake_factory;
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+  ASSERT_NE(nullptr, tab_helper);
+
+  {
+    base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                             future.GetCallback(),
+                                             &fake_factory);
+    [fake_factory.last_wrapper()
+        completeWithPageContext:
+            BuildPageContext(
+                "doc-1", optimization_guide::proto::
+                             ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+    ASSERT_NE(nullptr, future.Get());
+  }
+  ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
+
+  {
+    base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                             future.GetCallback(),
+                                             &fake_factory);
+    [fake_factory.last_wrapper()
+        completeWithError:PageContextWrapperError::kGenericError];
+    ASSERT_NE(nullptr, future.Get());
+  }
+
+  {
+    base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                             future.GetCallback(),
+                                             &fake_factory);
+    [fake_factory.last_wrapper() completeWithEmptyPageContext];
+    ASSERT_NE(nullptr, future.Get());
+  }
+
+  {
+    base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                             future.GetCallback(),
+                                             &fake_factory);
+    [fake_factory.last_wrapper()
+        completeWithPageContext:BuildPageContext(
+                                    "doc-default",
+                                    optimization_guide::proto::
+                                        ANNOTATED_PAGE_CONTENT_MODE_DEFAULT)];
+    ASSERT_NE(nullptr, future.Get());
+  }
+
+  ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
+  EXPECT_EQ("doc-1", tab_helper->GetLastObservedPageContent()
+                         ->main_frame_data()
+                         .document_identifier()
+                         .serialized_token());
+}
+
+// Tests that `ObserveTab()` safely handles a `WebState` destroyed during
+// extraction and a `WebState` without an `ActorTabHelper`.
+TEST_F(TabObservationControllerTest,
+       ObserveTabHandlesDestroyedOrHelperlessWebState) {
+  FakePageContextWrapperFactory fake_factory;
+
+  {
+    std::optional<web::FakeWebState> destroyed_web_state(std::in_place);
+    ActorTabHelper::CreateForWebState(&*destroyed_web_state);
+    base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTab(
+            kTaskId, &journal_, &*destroyed_web_state, future.GetCallback(),
+            &fake_factory);
+    FakePageContextWrapper* wrapper = fake_factory.last_wrapper();
+    ASSERT_NE(nil, wrapper);
+    destroyed_web_state.reset();
+    [wrapper
+        completeWithPageContext:
+            BuildPageContext(
+                "doc-3", optimization_guide::proto::
+                             ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+    const std::unique_ptr<TabObservationResponse>& response = future.Get();
+    ASSERT_NE(nullptr, response);
+    EXPECT_TRUE(response->page_context_response.has_value());
+  }
+
+  {
+    web::FakeWebState web_state_without_helper;
+    base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTab(
+            kTaskId, &journal_, &web_state_without_helper, future.GetCallback(),
+            &fake_factory);
+    ASSERT_NE(nil, fake_factory.last_wrapper());
+    [fake_factory.last_wrapper()
+        completeWithPageContext:
+            BuildPageContext(
+                "doc-4", optimization_guide::proto::
+                             ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+    const std::unique_ptr<TabObservationResponse>& response = future.Get();
+    ASSERT_NE(nullptr, response);
+    EXPECT_TRUE(response->page_context_response.has_value());
+  }
+}
+
+// Tests that `ObserveTabs()` caches actionable `AnnotatedPageContent` on every
+// observed tab only when the full batch is delivered.
+TEST_F(TabObservationControllerTest,
+       ObserveTabsCachesActionableContentForAllTabsOnDelivery) {
+  MultiTabFakePageContextWrapperFactory fake_factory;
+  web::FakeWebState first_web_state;
+  web::FakeWebState second_web_state;
+  ActorTabHelper::CreateForWebState(&first_web_state);
+  ActorTabHelper::CreateForWebState(&second_web_state);
+  ActorTabHelper* first_helper = ActorTabHelper::FromWebState(&first_web_state);
+  ActorTabHelper* second_helper =
+      ActorTabHelper::FromWebState(&second_web_state);
+  ASSERT_NE(nullptr, first_helper);
+  ASSERT_NE(nullptr, second_helper);
+
+  base::test::TestFuture<std::vector<std::unique_ptr<TabObservationResponse>>>
+      future;
+  std::unique_ptr<TabObservationController> controller =
+      TabObservationController::ObserveTabs(
+          kTaskId, &journal_, {&first_web_state, &second_web_state},
+          mojom::ActionResultCode::kOk, future.GetCallback(), &fake_factory);
+
+  FakePageContextWrapper* first_wrapper =
+      fake_factory.wrapper_for(&first_web_state);
+  FakePageContextWrapper* second_wrapper =
+      fake_factory.wrapper_for(&second_web_state);
+  ASSERT_NE(nil, first_wrapper);
+  ASSERT_NE(nil, second_wrapper);
+
+  // Completing only the first tab must not populate its cache while the batch
+  // is still waiting on the second tab.
+  [first_wrapper
+      completeWithPageContext:
+          BuildPageContext(
+              "doc-1", optimization_guide::proto::
+                           ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+  FlushCurrentSequence();
+  ASSERT_FALSE(future.IsReady());
+  EXPECT_EQ(nullptr, first_helper->GetLastObservedPageContent());
+  EXPECT_EQ(nullptr, second_helper->GetLastObservedPageContent());
+
+  [second_wrapper
+      completeWithPageContext:
+          BuildPageContext(
+              "doc-2", optimization_guide::proto::
+                           ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+  ASSERT_EQ(2u, future.Get().size());
+  ASSERT_NE(nullptr, first_helper->GetLastObservedPageContent());
+  EXPECT_EQ("doc-1", first_helper->GetLastObservedPageContent()
+                         ->main_frame_data()
+                         .document_identifier()
+                         .serialized_token());
+  ASSERT_NE(nullptr, second_helper->GetLastObservedPageContent());
+  EXPECT_EQ("doc-2", second_helper->GetLastObservedPageContent()
+                         ->main_frame_data()
+                         .document_identifier()
+                         .serialized_token());
+}
+
+// Tests that destroying the controller before an `ObserveTab()` or
+// `ObserveTabs()` observation is delivered does not write to `ActorTabHelper`.
+TEST_F(TabObservationControllerTest,
+       DestructionBeforeDeliveryDoesNotCacheObservedContent) {
+  {
+    FakePageContextWrapperFactory fake_factory;
+    web::FakeWebState web_state;
+    ActorTabHelper::CreateForWebState(&web_state);
+    ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+    ASSERT_NE(nullptr, tab_helper);
+
+    base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                             future.GetCallback(),
+                                             &fake_factory);
+    ASSERT_NE(nil, fake_factory.last_wrapper());
+    [fake_factory.last_wrapper()
+        completeWithPageContext:
+            BuildPageContext(
+                "doc-dropped-single",
+                optimization_guide::proto::
+                    ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+    // Destroy before the posted delivery task runs.
+    controller.reset();
+    FlushCurrentSequence();
+
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(nullptr, tab_helper->GetLastObservedPageContent());
+  }
+
+  {
+    MultiTabFakePageContextWrapperFactory fake_factory;
+    web::FakeWebState first_web_state;
+    web::FakeWebState second_web_state;
+    ActorTabHelper::CreateForWebState(&first_web_state);
+    ActorTabHelper::CreateForWebState(&second_web_state);
+    ActorTabHelper* first_helper =
+        ActorTabHelper::FromWebState(&first_web_state);
+    ActorTabHelper* second_helper =
+        ActorTabHelper::FromWebState(&second_web_state);
+    ASSERT_NE(nullptr, first_helper);
+    ASSERT_NE(nullptr, second_helper);
+
+    base::test::TestFuture<std::vector<std::unique_ptr<TabObservationResponse>>>
+        future;
+    std::unique_ptr<TabObservationController> controller =
+        TabObservationController::ObserveTabs(
+            kTaskId, &journal_, {&first_web_state, &second_web_state},
+            mojom::ActionResultCode::kOk, future.GetCallback(), &fake_factory);
+    FakePageContextWrapper* first_wrapper =
+        fake_factory.wrapper_for(&first_web_state);
+    ASSERT_NE(nil, first_wrapper);
+
+    [first_wrapper
+        completeWithPageContext:
+            BuildPageContext(
+                "doc-dropped-batch",
+                optimization_guide::proto::
+                    ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS)];
+    FlushCurrentSequence();
+    // Destroy mid-batch while the second tab is still pending.
+    controller.reset();
+    FlushCurrentSequence();
+
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(nullptr, first_helper->GetLastObservedPageContent());
+    EXPECT_EQ(nullptr, second_helper->GetLastObservedPageContent());
+  }
 }
 
 }  // namespace

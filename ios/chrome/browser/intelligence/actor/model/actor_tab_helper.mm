@@ -15,6 +15,7 @@
 #import "base/task/sequenced_task_runner.h"
 #import "base/types/optional_ref.h"
 #import "components/actor/core/task_source_info.h"
+#import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -137,6 +138,27 @@ actor::ActorControlState ActorTabHelper::GetControlState() const {
   return control_state_;
 }
 
+void ActorTabHelper::DidObserveContent(
+    const optimization_guide::proto::AnnotatedPageContent& content) {
+  if (!web_state_ || content.mode() !=
+                         optimization_guide::proto::
+                             ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS) {
+    return;
+  }
+  last_observed_page_content_ =
+      std::make_unique<optimization_guide::proto::AnnotatedPageContent>(
+          content);
+}
+
+const optimization_guide::proto::AnnotatedPageContent*
+ActorTabHelper::GetLastObservedPageContent() const {
+  return last_observed_page_content_.get();
+}
+
+void ActorTabHelper::ClearLastObservedPageContent() {
+  last_observed_page_content_.reset();
+}
+
 bool ActorTabHelper::MaybeHandleNewTabRequest(const GURL& url) {
   // `web_state_` is cleared in `WebStateDestroyed()` before user-data teardown.
   if (!web_state_ ||
@@ -192,6 +214,7 @@ void ActorTabHelper::WebStateDestroyed(web::WebState* web_state) {
       web_state_ && ActorDisablesInputDuringActuation()) {
     web_state_->GetWebViewProxy().shouldSuppressInputViews = NO;
   }
+  last_observed_page_content_.reset();
   web_state_observation_.Reset();
   web_state_ = nullptr;
 }

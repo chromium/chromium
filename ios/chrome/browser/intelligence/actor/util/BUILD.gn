@@ -26,6 +26,7 @@ source_set("test_support") {
     "//base",
     "//components/actor/core:journal",
     "//components/actor/public/mojom:mojo_bindings",
+    "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/origin_gating/core",
     "//ios/chrome/browser/intelligence/actor/tools/model:actor_tool_interface",
     "//ios/web/public",
@@ -34,7 +35,6 @@ source_set("test_support") {
     "//url",
   ]
   deps = [
-    "//components/optimization_guide/proto:optimization_guide_proto",
     "//ios/chrome/browser/intelligence/proto_wrappers:page_context_extractor_feature",
     "//ios/web/public/navigation",
     "//ios/web/public/test:util",

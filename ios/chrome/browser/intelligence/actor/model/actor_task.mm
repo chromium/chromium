@@ -200,6 +200,7 @@ ActorTask::~ActorTask() {
   // navigation.
   waiting_on_user_.reset();
   active_operation_.reset();
+  ClearObservedPageContentOnWebStates();
   SetControlStateOnWebStates(ActorControlState::kInactive);
 
   // Stops the heartbeat and fails any live background task.
@@ -341,6 +342,7 @@ void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   task_lifetime_weak_ptr_factory_.InvalidateWeakPtrs();
   // Replied first so that any reply is posted before the state transition.
   AbortOperationWork();
+  ClearObservedPageContentOnWebStates();
   if (std::unique_ptr<ActorTaskOperation> operation =
           std::move(active_operation_)) {
     operation->ReplyTaskWentAway(task_id_, *journal_);
@@ -367,6 +369,7 @@ void ActorTask::Pause() {
   }
   owes_pause_notice_ = true;
   AbortOperationWork();
+  ClearObservedPageContentOnWebStates();
   SetState(ActorTaskState::kPausedByUser);
 }
 
@@ -763,6 +766,19 @@ void ActorTask::SetControlStateOnWebStates(ActorControlState control_state) {
       continue;
     }
     tab_helper->SetControlState(control_state, source_info_);
+  }
+}
+
+void ActorTask::ClearObservedPageContentOnWebStates() {
+  for (const base::WeakPtr<web::WebState>& web_state_weak :
+       controlled_web_states_) {
+    web::WebState* web_state = web_state_weak.get();
+    if (!web_state) {
+      continue;
+    }
+    if (ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state)) {
+      tab_helper->ClearLastObservedPageContent();
+    }
   }
 }
 

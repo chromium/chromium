@@ -17,6 +17,7 @@
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
@@ -759,6 +760,97 @@ TEST_F(ActorTabHelperTest, IsActorControlledAndObserveControlStateHelpers) {
   tab_helper_->SetControlState(ActorControlState::kInactive);
   EXPECT_FALSE(ActorTabHelper::IsActorControlled(web_state_.get()));
   EXPECT_EQ(3, callback_count);
+}
+
+// Tests that `DidObserveContent` caches actionable `AnnotatedPageContent`
+// snapshots and replaces older snapshots with newer actionable ones.
+TEST_F(ActorTabHelperTest, DidObserveContentCachesAndReplacesActionable) {
+  using optimization_guide::proto::
+      ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS;
+
+  EXPECT_EQ(tab_helper_->GetLastObservedPageContent(), nullptr);
+
+  tab_helper_->DidObserveContent(actor::BuildAnnotatedPageContent(
+      "doc-1", ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  const optimization_guide::proto::AnnotatedPageContent* cached =
+      tab_helper_->GetLastObservedPageContent();
+  ASSERT_NE(cached, nullptr);
+  EXPECT_EQ(cached->mode(), ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS);
+  EXPECT_EQ(cached->main_frame_data().document_identifier().serialized_token(),
+            "doc-1");
+
+  tab_helper_->DidObserveContent(actor::BuildAnnotatedPageContent(
+      "doc-2", ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  cached = tab_helper_->GetLastObservedPageContent();
+  ASSERT_NE(cached, nullptr);
+  EXPECT_EQ(cached->main_frame_data().document_identifier().serialized_token(),
+            "doc-2");
+}
+
+// Tests that `DidObserveContent` ignores non-actionable `AnnotatedPageContent`
+// snapshots both when the cache is empty and when an actionable snapshot is
+// already cached.
+TEST_F(ActorTabHelperTest, DidObserveContentIgnoresNonActionable) {
+  using optimization_guide::proto::
+      ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS;
+  using optimization_guide::proto::ANNOTATED_PAGE_CONTENT_MODE_DEFAULT;
+
+  tab_helper_->DidObserveContent(actor::BuildAnnotatedPageContent(
+      "doc-default-initial", ANNOTATED_PAGE_CONTENT_MODE_DEFAULT));
+  EXPECT_EQ(tab_helper_->GetLastObservedPageContent(), nullptr);
+
+  tab_helper_->DidObserveContent(actor::BuildAnnotatedPageContent(
+      "doc-1", ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  tab_helper_->DidObserveContent(actor::BuildAnnotatedPageContent(
+      "doc-default-later", ANNOTATED_PAGE_CONTENT_MODE_DEFAULT));
+
+  const optimization_guide::proto::AnnotatedPageContent* cached =
+      tab_helper_->GetLastObservedPageContent();
+  ASSERT_NE(cached, nullptr);
+  EXPECT_EQ(cached->main_frame_data().document_identifier().serialized_token(),
+            "doc-1");
+}
+
+// Tests that `ClearLastObservedPageContent` clears the cached observation while
+// allowing subsequent actionable observations to be cached again.
+TEST_F(ActorTabHelperTest, ClearLastObservedPageContentClearsCache) {
+  using optimization_guide::proto::
+      ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS;
+
+  tab_helper_->DidObserveContent(actor::BuildAnnotatedPageContent(
+      "doc-1", ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  ASSERT_NE(tab_helper_->GetLastObservedPageContent(), nullptr);
+
+  tab_helper_->ClearLastObservedPageContent();
+  EXPECT_EQ(tab_helper_->GetLastObservedPageContent(), nullptr);
+
+  tab_helper_->DidObserveContent(actor::BuildAnnotatedPageContent(
+      "doc-2", ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  const optimization_guide::proto::AnnotatedPageContent* cached =
+      tab_helper_->GetLastObservedPageContent();
+  ASSERT_NE(cached, nullptr);
+  EXPECT_EQ(cached->main_frame_data().document_identifier().serialized_token(),
+            "doc-2");
+}
+
+// Tests that `WebStateDestroyed` clears the cached observation and causes later
+// `DidObserveContent` updates to be ignored.
+TEST_F(ActorTabHelperTest,
+       WebStateDestroyedClearsObservedContentAndIgnoresUpdates) {
+  using optimization_guide::proto::
+      ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS;
+
+  const optimization_guide::proto::AnnotatedPageContent content =
+      actor::BuildAnnotatedPageContent(
+          "doc-1", ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS);
+  tab_helper_->DidObserveContent(content);
+  ASSERT_NE(tab_helper_->GetLastObservedPageContent(), nullptr);
+
+  tab_helper_->WebStateDestroyed(web_state_.get());
+  EXPECT_EQ(tab_helper_->GetLastObservedPageContent(), nullptr);
+
+  tab_helper_->DidObserveContent(content);
+  EXPECT_EQ(tab_helper_->GetLastObservedPageContent(), nullptr);
 }
 
 }  // namespace

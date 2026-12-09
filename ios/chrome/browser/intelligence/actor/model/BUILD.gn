@@ -96,6 +96,7 @@ source_set("tab_helper") {
   ]
   deps = [
     "//base",
+    "//components/optimization_guide/proto:optimization_guide_proto",
     "//ios/chrome/browser/intelligence/features",
     "//ios/web/public",
     "//ui/base",
