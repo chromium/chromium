@@ -2173,6 +2173,40 @@ class IpcTrackingFakeLocalFrame : public content::FakeLocalFrame {
   bool advance_focus_called_ = false;
 };
 
+// Counts navigate/pageswap events sent to a frame's current document.
+class NavigationEventTrackingFakeLocalFrame : public content::FakeLocalFrame {
+ public:
+  explicit NavigationEventTrackingFakeLocalFrame(TestRenderFrameHost* rfh) {
+    rfh->ResetLocalFrame();
+    Init(rfh->GetRemoteAssociatedInterfaces());
+  }
+
+  int navigate_event_count() const { return navigate_event_count_; }
+  int page_swap_count() const { return page_swap_count_; }
+  int page_swap_with_params_count() const {
+    return page_swap_with_params_count_;
+  }
+
+  // FakeLocalFrame:
+  void DispatchNavigateEventForCrossDocumentTraversal(
+      const GURL&,
+      const std::string& page_state,
+      bool is_browser_initiated) override {
+    navigate_event_count_++;
+  }
+  void DispatchPageSwap(blink::mojom::PageSwapEventParamsPtr params) override {
+    page_swap_count_++;
+    if (params) {
+      page_swap_with_params_count_++;
+    }
+  }
+
+ private:
+  int navigate_event_count_ = 0;
+  int page_swap_count_ = 0;
+  int page_swap_with_params_count_ = 0;
+};
+
 // Helper to track whether IPCs like TakeFocus() were called on
 // WebContentsDelegate.
 class CallTrackingWebContentsDelegate : public WebContentsDelegate {
@@ -2274,6 +2308,63 @@ class RenderFrameHostManagerTestWithSiteIsolation
     IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
   }
 };
+
+// https://crbug.com/586227994: after a crash, the frame is swapped early to an
+// uncommitted RFH of another site while the replicated origin is still the
+// crashed document's. Navigate/pageswap data must not be sent to it.
+TEST_P(RenderFrameHostManagerTestWithSiteIsolation,
+       NoCrossSiteNavigationDataSentToEarlySwappedCrashedFrame) {
+  // TODO(crbug.com/592434803): Remove this test once
+  // ShouldSkipEarlyCommitPendingForCrashedFrame ships and the crashed-frame
+  // early swap is gone.
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    GTEST_SKIP();
+  }
+  const GURL kVictimUrl1("https://victim.test/1");
+  const GURL kVictimUrl2("https://victim.test/2");
+  const GURL kAttackerUrl("https://attacker.test/");
+  contents()->GetController().GetBackForwardCache().DisableForTesting(
+      BackForwardCache::TEST_REQUIRES_NO_CACHING);
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(), kVictimUrl1);
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(), kVictimUrl2);
+  TestRenderFrameHost* victim_rfh = contents()->GetPrimaryMainFrame();
+  const url::Origin victim_origin = url::Origin::Create(kVictimUrl1);
+  ASSERT_EQ(victim_origin, victim_rfh->GetLastCommittedOrigin());
+
+  // `victim_rfh` is deleted when it is replaced below.
+  MockRenderProcessHost* victim_process = victim_rfh->GetProcess();
+  victim_process->SimulateCrash();
+
+  // The crashed frame is swapped early to an uncommitted attacker RFH.
+  auto attacker_navigation =
+      NavigationSimulator::CreateBrowserInitiated(kAttackerUrl, contents());
+  attacker_navigation->Start();
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  TestRenderFrameHost* early_swapped_rfh =
+      static_cast<TestRenderFrameHost*>(root->current_frame_host());
+  ASSERT_NE(victim_process, early_swapped_rfh->GetProcess());
+  ASSERT_TRUE(early_swapped_rfh->IsRenderFrameLive());
+  ASSERT_FALSE(early_swapped_rfh->has_committed_any_navigation());
+  ASSERT_EQ(victim_origin, root->current_origin());
+
+  NavigationEventTrackingFakeLocalFrame fake_local_frame(early_swapped_rfh);
+
+  // Going back to the victim entry must not send its URL/PageState to the
+  // attacker via the navigate event (on start) or pageswap (on commit).
+  auto back_navigation = NavigationSimulator::CreateHistoryNavigation(
+      -1, contents(), /*is_renderer_initiated=*/false);
+  back_navigation->Start();
+  early_swapped_rfh->FlushLocalFrameMessages();
+  EXPECT_EQ(0, fake_local_frame.navigate_event_count());
+  ASSERT_EQ(early_swapped_rfh, root->current_frame_host());
+
+  back_navigation->ReadyToCommit();
+  early_swapped_rfh->FlushLocalFrameMessages();
+  // pageswap is still dispatched, just without params.
+  EXPECT_EQ(1, fake_local_frame.page_swap_count());
+  EXPECT_EQ(0, fake_local_frame.page_swap_with_params_count());
+}
 
 // Test that a pending RenderFrameHost in a non-root frame tree node is properly
 // deleted when the node is detached. Motivated by http://crbug.com/441357 and

@@ -12950,12 +12950,17 @@ void NavigationRequest::MaybeDispatchNavigateEventForCrossDocumentTraversal() {
           : url::Origin::Resolve(
                 common_params_->url,
                 common_params_->initiator_origin.value_or(url::Origin()));
-  if (!frame_tree_node_->current_origin().IsSameOriginWith(
+  // Compare against the origin of the document that will receive the event,
+  // rather than `FrameTreeNode::current_origin()`. The two can differ when the
+  // current RenderFrameHost has not committed a document yet, e.g. after an
+  // early RenderFrameHost swap for a crashed frame, where the replicated origin
+  // still refers to the document in the crashed process.
+  RenderFrameHostImpl* current_rfh = frame_tree_node_->current_frame_host();
+  if (!current_rfh->GetLastCommittedOrigin().IsSameOriginWith(
           destination_origin)) {
     return;
   }
-  frame_tree_node_->current_frame_host()
-      ->GetAssociatedLocalFrame()
+  current_rfh->GetAssociatedLocalFrame()
       ->DispatchNavigateEventForCrossDocumentTraversal(
           common_params_->url, commit_params_->page_state,
           commit_params_->is_browser_initiated);
@@ -13624,12 +13629,15 @@ blink::mojom::PageSwapEventParamsPtr NavigationRequest::WillDispatchPageSwap() {
 
   // The `pageswap` event is fired on the old Document to provide information
   // about the new Document. The information shared must be restricted to
-  // same-origin Documents.
+  // same-origin Documents. Use the origin of the document that will receive
+  // the event (see the comment in
+  // `MaybeDispatchNavigateEventForCrossDocumentTraversal()`).
   const bool is_same_origin =
-      frame_tree_node_->current_origin().IsSameOriginWith(
-          is_running_potential_prerender_activation_checks_
-              ? GetTentativeOriginAtRequestTime()
-              : *GetOriginToCommit());
+      frame_tree_node_->current_frame_host()
+          ->GetLastCommittedOrigin()
+          .IsSameOriginWith(is_running_potential_prerender_activation_checks_
+                                ? GetTentativeOriginAtRequestTime()
+                                : *GetOriginToCommit());
   if (!is_same_origin) {
     return nullptr;
   }
