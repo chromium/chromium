@@ -144,7 +144,8 @@ class OmniboxLatencyTrackerFullWebUITest
     BrowserWindowCreateParams params(browser()->GetProfile(),
                                      /*from_user_gesture=*/true);
     params.initial_show_state = initial_show_state;
-    BrowserWindowInterface* window = CreateBrowserWindow(std::move(params));
+    BrowserWindowInterface* window =
+        CreateBrowserWindowForTesting(std::move(params));
     if (!window) {
       return nullptr;
     }
