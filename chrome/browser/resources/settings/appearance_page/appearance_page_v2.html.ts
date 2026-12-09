@@ -80,47 +80,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
     </div>
     <div class="hr"
         ?hidden="${!this.showHr_(
-            this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
-    </div>
-    <settings-toggle-button elide-label
-        ?hidden="${!this.pageVisibility_.homeButton}"
-        pref-key="browser.show_home_button" label="$i18n{showHomeButton}"
-        sub-label="${this.getShowHomeSubLabel_()}">
-    </settings-toggle-button>
-    ${this.showHomeButtonPref_?.value ? html`
-      <div id="home-button-options" class="list-frame"
-          ?hidden="${!this.pageVisibility_.homeButton}">
-        <settings-radio-group pref-key="homepage_is_newtabpage">
-          <controlled-radio-button class="list-item" name="true"
-              pref-key="homepage_is_newtabpage" label="$i18n{homePageNtp}"
-              no-extension-indicator>
-          </controlled-radio-button>
-          <controlled-radio-button id="custom-input" class="list-item"
-              name="false" pref-key="homepage_is_newtabpage"
-              no-extension-indicator>
-            <!-- TODO(dbeam): this can show double indicators when both
-                 homepage and whether to use the NTP as the homepage are
-                 managed. -->
-            <home-url-input id="customHomePage"
-                .canTab="${!this.homepageIsNewTabPagePref_?.value}">
-            </home-url-input>
-          </controlled-radio-button>
-          ${this.homepagePref_?.extensionId ? html`
-            <extension-controlled-indicator
-                extension-id="${this.homepagePref_.extensionId}"
-                ?extension-can-be-disabled="${
-                    !!this.homepagePref_?.extensionCanBeDisabled}"
-                extension-name="${this.homepagePref_.controlledByName}"
-                @disable-extension-click="${this.onDisableExtensionClick_}">
-            </extension-controlled-indicator>
-          ` : ''}
-        </settings-radio-group>
-      </div>
-    ` : ''}
-    <div class="hr"
-        ?hidden="${!this.showHr_(
-            this.pageVisibility_.homeButton,
-            this.pageVisibility_.bookmarksBar)}">
+            this.pageVisibility_.setTheme, this.pageVisibility_.bookmarksBar)}">
     </div>
     ${!this.ntpSimplificationBookmarksBarEnabled_ ? html`
       <settings-toggle-button id="showBookmarksBar"
@@ -264,35 +224,6 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
         </settings-dropdown-menu>
       </div>
     </div>
-    ${!this.showHoverCardImagesOption_ ? html`
-      <div class="hr" ?hidden="${!this.pageVisibility_.hoverCard}"></div>
-      <settings-toggle-button id="hoverCardMemoryUsageToggle"
-          ?hidden="${!this.pageVisibility_.hoverCard}"
-          pref-key="browser.hovercard.memory_usage_enabled"
-          label="$i18n{showHoverCardMemoryUsageStandalone}">
-      </settings-toggle-button>
-    ` : ''}
-    ${this.showHoverCardImagesOption_ ? html`
-      <div class="cr-row" ?hidden="${!this.pageVisibility_.hoverCard}">
-        $i18n{hoverCardTitle}
-      </div>
-      <div class="list-frame indented-toggles">
-        <settings-toggle-button id="hoverCardImagesToggle"
-            ?hidden="${!this.pageVisibility_.hoverCard}"
-            @settings-boolean-control-change="${
-                this.onHoverCardImagesSettingsBooleanControlChange_}"
-            pref-key="browser.hovercard.image_previews_enabled"
-            label="$i18n{showHoverCardImages}">
-        </settings-toggle-button>
-        <settings-toggle-button id="hoverCardMemoryUsageToggle" class="hr"
-            ?hidden="${!this.pageVisibility_.hoverCard}"
-            @settings-boolean-control-change="${
-                this.onHoverCardMemoryUsageSettingsBooleanControlChange_}"
-            pref-key="browser.hovercard.memory_usage_enabled"
-            label="$i18n{showHoverCardMemoryUsage}">
-        </settings-toggle-button>
-      </div>
-    ` : ''}
 
 <if expr="is_linux">
     <div class="hr" ?hidden="${!this.pageVisibility_.bookmarksBar}"></div>
@@ -301,33 +232,6 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
         label="$i18n{showWindowDecorations}" inverted>
     </settings-toggle-button>
 </if>
-    <div class="cr-row">
-      <div class="flex cr-padded-text" aria-hidden="true">
-        $i18n{fontSize}
-      </div>
-      <settings-dropdown-menu id="defaultFontSize" label="$i18n{fontSize}"
-          pref-key="webkit.webprefs.default_font_size"
-          .menuOptions="${this.fontSizeOptions_}">
-      </settings-dropdown-menu>
-    </div>
-    <cr-link-row class="hr" id="customize-fonts-subpage-trigger"
-        label="$i18n{customizeFonts}" @click="${this.onCustomizeFontsClick_}"
-        role-description="$i18n{subpageArrowRoleDescription}">
-    </cr-link-row>
-    <div class="cr-row" ?hidden="${!this.pageVisibility_.pageZoom}">
-      <div id="pageZoom" class="flex cr-padded-text" aria-hidden="true">
-        $i18n{pageZoom}
-      </div>
-      <select id="zoomLevel" class="md-select" aria-labelledby="pageZoom"
-          @change="${this.onZoomLevelChange_}">
-        ${this.pageZoomLevels_.map(item => html`
-          <option value="${item}"
-              ?selected="${this.zoomValuesEqual_(item, this.defaultZoom_)}">
-            ${this.formatZoom_(item)}%
-          </option>
-        `)}
-      </select>
-    </div>
 <if expr="is_macosx">
     <settings-toggle-button class="hr" pref-key="webkit.webprefs.tabs_to_links"
         label="$i18n{tabsToLinks}">

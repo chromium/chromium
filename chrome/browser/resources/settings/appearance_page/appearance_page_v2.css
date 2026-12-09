@@ -11,17 +11,8 @@
  * #include=cr-shared-style-lit settings-shared-lit md-select-lit
  * #css_wrapper_metadata_end */
 
-/* Lines up with cr-input. */
-#custom-input {
-  /* (cr-input line-height + cr-input top/bottom padding) / 2 -
-     cr-radio disc-wrapper height / 2 */
-  --cr-radio-button-disc-margin-block-start: calc(
-      (1.54em + 12px) / 2 - 8px);
-  align-items: start;
-}
-
 /* The theme mixes a link and a cr-button divided by a separator with
- * grit expressions and dom-if templates. That leads to a tricky thing
+ * grit expressions and conditional templates. That leads to a tricky thing
  * to style correctly, these are a workaround. */
 #themeRow cr-button,
 #toolbarRow cr-button {
@@ -29,7 +20,7 @@
 }
 
 #themeRow .separator,
-#toolbarRow .separator  {
+#toolbarRow .separator {
   margin-inline-start: 0;
 }
 

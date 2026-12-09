@@ -104,17 +104,25 @@ suite('AppearancePageIndexSettingsRefresh2026', function() {
   });
 
   test('Search', async function() {
-    // Text inside the fonts subpage yields no matches since #fonts is not
-    // rendered under Appearance when SettingsRefresh2026 is enabled.
-    let result = await index.searchContents('Minimum font size');
-    assertFalse(result.canceled);
-    assertEquals(0, result.matchCount);
-    assertFalse(result.wasClearSearch);
-    assertTrue(
-        !!index.$.viewManager.querySelector('#parent[hidden-by-search]'));
+    // Text inside the fonts subpage and removed controls yields no matches
+    // under Appearance when SettingsRefresh2026 is enabled.
+    for (const query
+             of ['Minimum font size',
+                 'Customize fonts',
+                 'Font size',
+                 'Page zoom',
+                 'hover preview card',
+                 'Show home button',
+    ]) {
+      const result = await index.searchContents(query);
+      assertFalse(result.canceled);
+      assertEquals(0, result.matchCount);
+      assertFalse(result.wasClearSearch);
+      assertTrue(
+          !!index.$.viewManager.querySelector('#parent[hidden-by-search]'));
+    }
 
-    // Only the parent view matches 'Customize fonts' (1 match instead of 2).
-    result = await index.searchContents('Customize fonts');
+    const result = await index.searchContents('Customize your toolbar');
     assertFalse(result.canceled);
     assertEquals(1, result.matchCount);
     assertFalse(result.wasClearSearch);
