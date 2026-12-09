@@ -46,7 +46,7 @@ NotificationTelemetryServiceFactory::BuildServiceInstanceForBrowserContext(
 // Exclude Android arm32 devices for performance and memory reasons.
 // The ClientIncidentReport proto used to send these reports increases the
 // Android binary size by more than the arm32 threshold.
-#if !BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_ANDROID) && defined(ARCH_CPU_ARM64))
+#if !(BUILDFLAG(IS_ANDROID) && defined(ARCH_CPU_ARMEL))
   if (!g_browser_process || !g_browser_process->safe_browsing_service()) {
     return nullptr;
   }
@@ -74,8 +74,7 @@ NotificationTelemetryServiceFactory::BuildServiceInstanceForBrowserContext(
             : nullptr);
 #else
   return nullptr;
-#endif  // !(!BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_ANDROID) &&
-        // defined(ARCH_CPU_ARM64)))
+#endif  // !(BUILDFLAG(IS_ANDROID) && defined(ARCH_CPU_ARMEL))
 }
 
 // Create a telemetry service instance at profile creation so that
