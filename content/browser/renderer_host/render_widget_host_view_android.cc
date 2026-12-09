@@ -26,6 +26,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notimplemented.h"
 #include "base/rand_util.h"
@@ -3993,9 +3994,11 @@ void RenderWidgetHostViewAndroid::SetWebContentsAccessibility(
   UpdateRootScrollOffsetUpdateFrequency();
 }
 
-void RenderWidgetHostViewAndroid::SetNeedsBeginFrameForFlingProgress() {
-  if (sync_compositor_)
-    sync_compositor_->RequestOneBeginFrame();
+void RenderWidgetHostViewAndroid::SetNeedsBeginFrameForFlingProgress(
+    base::WeakPtr<RenderWidgetHostImpl> fling_host) {
+  if (sync_compositor_) {
+    sync_compositor_->RequestBeginFrameForFlingProgress(std::move(fling_host));
+  }
 }
 
 const cc::slim::SurfaceLayer* RenderWidgetHostViewAndroid::GetSurfaceLayer()

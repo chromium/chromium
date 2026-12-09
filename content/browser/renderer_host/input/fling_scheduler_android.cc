@@ -38,9 +38,12 @@ void FlingSchedulerAndroid::ScheduleFlingProgress(
   // to BeginFrames coming from the host.
   if (!window->GetCompositor()) {
     auto* view = host_->GetView();
-    if (view && !view->IsRenderWidgetHostViewChildFrame()) {
+    if (view && view->IsRenderWidgetHostViewChildFrame()) {
+      view = view->GetRootView();
+    }
+    if (view) {
       static_cast<RenderWidgetHostViewAndroid*>(view)
-          ->SetNeedsBeginFrameForFlingProgress();
+          ->SetNeedsBeginFrameForFlingProgress(host_->GetWeakPtr());
     }
     return;
   }

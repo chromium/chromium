@@ -9,10 +9,12 @@
 #include <stdint.h>
 
 #include <memory>
+#include <vector>
 
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
 #include "components/viz/common/quads/compositor_frame.h"
@@ -38,6 +40,7 @@ class HostFrameSinkManager;
 namespace content {
 
 class RenderProcessHost;
+class RenderWidgetHostImpl;
 class RenderWidgetHostViewAndroid;
 class SynchronousCompositorClient;
 class SynchronousCompositorSyncCallBridge;
@@ -103,6 +106,13 @@ class CONTENT_EXPORT SynchronousCompositorHost
 
   void RequestOneBeginFrame();
 
+  // Requests a BeginFrame to progress a touch fling for `fling_host`. When
+  // `fling_host` is null or the root host, falls back to
+  // RequestOneBeginFrame(); otherwise queues the child OOPIF host to be ticked
+  // on the next BeginFrame without sending a BeginFrame to the root renderer.
+  void RequestBeginFrameForFlingProgress(
+      base::WeakPtr<RenderWidgetHostImpl> fling_host);
+
   void AddBeginFrameCompletionCallback(base::OnceClosure callback);
 
   const viz::FrameSinkId& GetFrameSinkId() const { return frame_sink_id_; }
@@ -124,7 +134,8 @@ class CONTENT_EXPORT SynchronousCompositorHost
  private:
   enum BeginFrameRequestType {
     BEGIN_FRAME = 1 << 0,
-    PERSISTENT_BEGIN_FRAME = 1 << 1
+    PERSISTENT_BEGIN_FRAME = 1 << 1,
+    CHILD_FLING_BEGIN_FRAME = 1 << 2
   };
 
   class ScopedSendZeroMemory;
@@ -220,6 +231,9 @@ class CONTENT_EXPORT SynchronousCompositorHost
 
   uint32_t num_invalidates_since_last_draw_ = 0u;
   uint32_t num_begin_frames_to_skip_ = 0u;
+
+  // Child OOPIF hosts that have requested a BeginFrame for fling progress.
+  std::vector<base::WeakPtr<RenderWidgetHostImpl>> child_fling_hosts_;
 
   // The begin frame source being observed.  Null if none.
   raw_ptr<viz::BeginFrameSource> begin_frame_source_ = nullptr;
