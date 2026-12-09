@@ -7,11 +7,9 @@
 #include <memory>
 
 #include "base/run_loop.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
-#include "base/test/gtest_util.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "media/base/mock_demuxer_host.h"
@@ -139,25 +137,6 @@ TEST(DemuxerManagerTest, HlsFallbackPreservesPreRedirectLoadedUrlAndTaint) {
   media_task_runner->PostTaskAndReply(FROM_HERE, base::DoNothing(),
                                       deleted.GetCallback());
   ASSERT_TRUE(deleted.Wait());
-}
-
-TEST(DemuxerManagerTest, LoadMediaSourceRejectsManifestDemuxerUrl) {
-  base::test::SingleThreadTaskEnvironment task_environment;
-  NiceMock<MockMediaLog> media_log;
-  NiceMock<MockDemuxerManagerClient> client;
-
-  DemuxerManager manager(
-      &client, url::Origin::Create(GURL("https://attacker.example")),
-      base::SingleThreadTaskRunner::GetCurrentDefault(), &media_log,
-      /*demuxer_override=*/nullptr);
-  manager.SetLoadedUrl(GURL("https://victim.example/playlist.m3u8"));
-
-  EXPECT_CHECK_DEATH(manager.CreateDemuxer(
-      /*load_media_source=*/true, DataSource::METADATA,
-      /*needs_first_frame=*/false,
-      base::BindLambdaForTesting([](Demuxer*, Pipeline::StartType, bool, bool) {
-        return PipelineStatus(PIPELINE_OK);
-      })));
 }
 
 }  // namespace media

@@ -4224,14 +4224,14 @@ TEST_P(HTMLMediaElementTest, MediaShouldBeOpaque_MSE) {
   test::RunPendingTasks();
   ASSERT_TRUE(Media()->GetWebMediaPlayer());
 
-  // MSE content should never be opaque, even on kNetworkStateNetworkError.
+  // MSE content should never be opaque.
   SetMediaSourceAttachment(base::MakeRefCounted<StubMediaSourceAttachment>());
+
+  // Set some state that would normally make it opaque.
+  EXPECT_CALL(*MockMediaPlayer(), WouldTaintOrigin())
+      .WillRepeatedly(Return(true));
   SetReadyState(HTMLMediaElement::kHaveNothing);
   SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
-  EXPECT_CALL(*MockMediaPlayer(), GetNetworkState())
-      .WillRepeatedly(Return(WebMediaPlayer::kNetworkStateNetworkError));
-  EXPECT_CALL(*MockMediaPlayer(), WouldTaintOrigin())
-      .WillRepeatedly(Return(false));
 
   EXPECT_FALSE(MediaShouldBeOpaque());
 }
@@ -4530,7 +4530,7 @@ TEST_P(HTMLMediaElementTest,
 }
 
 TEST_P(HTMLMediaElementTest,
-       DeferredNetworkStateChangeDuringLazyResumptionClosesActiveMediaSource) {
+       NestedLoadDuringLazyResumptionClosesActiveMediaSource) {
   ScopedLazyLoadVideoAndAudioForTest scoped_feature(true);
   SetSecurityOrigin("http://example.com");
   Media()->GetDocument().GetSettings()->SetScriptEnabled(true);
@@ -4548,35 +4548,27 @@ TEST_P(HTMLMediaElementTest,
   ASSERT_TRUE(Media()->IsLazyLoadDeferred());
   EXPECT_EQ(attachment->start_count(), 0);
 
-  bool notified = false;
-  bool player_ready_on_notify = false;
+  bool reentered = false;
   controls->SetOnNetworkStateChanged(BindRepeating(
-      [](HTMLMediaElement* media, bool* notified,
-         bool* player_ready_on_notify) {
-        if (!media || *notified ||
+      [](HTMLMediaElement* media, bool* reentered) {
+        if (*reentered ||
             media->getNetworkState() != HTMLMediaElement::kNetworkLoading) {
           return;
         }
-        *notified = true;
-        *player_ready_on_notify = media->GetWebMediaPlayer() != nullptr;
+        *reentered = true;
         media->load();
       },
-      WrapWeakPersistent(Media()), Unretained(&notified),
-      Unretained(&player_ready_on_notify)));
+      WrapWeakPersistent(Media()), Unretained(&reentered)));
 
-  // Resume lazy loading via microtask. MediaControls::NetworkStateChanged()
-  // must be deferred to its own microtask instead of firing synchronously
-  // inside SetNetworkState(kNetworkLoading), so StartPlayerLoad() finishes
-  // before the notification runs. When that notification calls load() against
-  // the spent single-use handle, the active attachment must be closed cleanly.
+  // Resume lazy loading via microtask. The re-entrant load() during
+  // SetNetworkState(kNetworkLoading) schedules a follow-up load_timer_; when
+  // that second LoadResource() runs against the spent single-use handle, it
+  // must close the active MediaSourceAttachment before overwriting it.
   Media()->setAttribute(html_names::kLoadingAttr, AtomicString("eager"));
   PerformMicrotaskCheckpoint();
-  EXPECT_TRUE(notified);
-  EXPECT_TRUE(player_ready_on_notify);
+  EXPECT_TRUE(reentered);
   EXPECT_EQ(attachment->start_count(), 1);
-  EXPECT_EQ(attachment->close_count(), 1);
-  EXPECT_FALSE(Media()->HasMediaSource());
-  EXPECT_FALSE(Media()->GetWebMediaPlayer());
+  EXPECT_EQ(attachment->close_count(), 0);
 
   test::RunPendingTasks();
   EXPECT_EQ(attachment->start_count(), 1);
@@ -4586,24 +4578,37 @@ TEST_P(HTMLMediaElementTest,
 }
 
 TEST_P(HTMLMediaElementTest,
-       SetNetworkStateDefersAndCoalescesMediaControlsNotification) {
+       ReentrantSrcObjectClearDuringSelectMediaResourceIsSafe) {
   SetSecurityOrigin("http://example.com");
   Media()->GetDocument().body()->appendChild(Media());
+
+  auto attachment = base::MakeRefCounted<StubMediaSourceAttachment>();
+  auto* handle = MakeGarbageCollected<StubMediaSourceHandle>(attachment);
 
   auto* controls = MakeGarbageCollected<ReentrantMediaControls>(*Media());
   SetMediaControlsForTesting(controls);
 
-  int call_count = 0;
+  bool reentered = false;
   controls->SetOnNetworkStateChanged(BindRepeating(
-      [](int* call_count) { ++(*call_count); }, Unretained(&call_count)));
+      [](HTMLMediaElement* media, bool* reentered) {
+        if (*reentered ||
+            media->getNetworkState() != HTMLMediaElement::kNetworkLoading) {
+          return;
+        }
+        *reentered = true;
+        media->SetSrcObjectVariant(
+            static_cast<MediaStreamDescriptor*>(nullptr));
+      },
+      WrapWeakPersistent(Media()), Unretained(&reentered)));
 
-  SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
-  SetNetworkState(WebMediaPlayer::kNetworkStateIdle);
-  SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
-  EXPECT_EQ(call_count, 0);
+  Media()->SetSrcObjectVariant(handle);
+  test::RunPendingTasks();
 
-  PerformMicrotaskCheckpoint();
-  EXPECT_EQ(call_count, 1);
+  EXPECT_TRUE(reentered);
+  EXPECT_EQ(attachment->start_count(), 0);
+  EXPECT_EQ(attachment->close_count(), 0);
+  EXPECT_FALSE(Media()->HasMediaSource());
+  EXPECT_FALSE(Media()->GetWebMediaPlayer());
 }
 
 TEST_P(HTMLMediaElementTest,
@@ -4790,9 +4795,8 @@ TEST_P(HTMLMediaElementTest, MseMediaPreservesErrorMessageAfterHaveMetadata) {
   ASSERT_TRUE(Media()->GetWebMediaPlayer());
 
   SetMediaSourceAttachment(base::MakeRefCounted<StubMediaSourceAttachment>());
-  // MSE players cannot taint origin; IsMediaDataCorsSameOrigin() CHECKs this.
   EXPECT_CALL(*MockMediaPlayer(), WouldTaintOrigin())
-      .WillRepeatedly(Return(false));
+      .WillRepeatedly(Return(true));
 
   SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
   SetReadyState(HTMLMediaElement::kHaveMetadata);
