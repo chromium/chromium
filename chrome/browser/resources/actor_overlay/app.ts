@@ -236,6 +236,12 @@ export class ActorOverlayAppElement extends CrLitElement {
     this.style.setProperty(
         '--actor-magic-cursor-filter',
         `drop-shadow(0px 3px 5px ${skColorToRgba(theme.magicCursorColor)})`);
+    this.style.setProperty(
+        '--actor-chip-background-color',
+        skColorToRgba(theme.chipBackgroundColor));
+    this.style.setProperty(
+        '--actor-chip-foreground-color',
+        skColorToRgba(theme.chipForegroundColor));
   }
 
   private cancelMoveAnimation_() {

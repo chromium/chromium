@@ -55,6 +55,8 @@
   E_CPONLY(kColorActorUiScrimMiddle) \
   E_CPONLY(kColorActorUiScrimEnd) \
   E_CPONLY(kColorActorUiMagicCursor) \
+  E_CPONLY(kColorActorUiChipBackground) \
+  E_CPONLY(kColorActorUiChipForeground) \
   /* Content settings activity indicators popup dialog colors */ \
   E_CPONLY(kColorActivityIndicatorForeground) \
   E_CPONLY(kColorActivityIndicatorSubtitleForeground) \

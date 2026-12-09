@@ -6877,6 +6877,9 @@ def CheckNoDeprecatedCss(input_api, output_api):
                 r'^chrome/browser/resources/settings/settings_page/'
                 r'related_settings_button\.css$'
             ),
+            # Actor overlay chips clamp text to 2 lines with an ellipsis,
+            # which requires -webkit-line-clamp with display: -webkit-box.
+            r'^chrome/browser/resources/actor_overlay/app\.css$',
         )
     )
     file_filter = lambda f: input_api.FilterSourceFile(  # noqa: E731

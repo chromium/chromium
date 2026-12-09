@@ -410,6 +410,8 @@ void ApplyMaterialChromeColorOverrides(ui::ColorMixer& mixer,
   mixer[kColorActorUiScrimMiddle] = {ui::kColorSysActorUiGradientMiddle};
   mixer[kColorActorUiScrimEnd] = {ui::kColorSysActorUiGradientEnd};
   mixer[kColorActorUiMagicCursor] = {ui::kColorSysActorUiBorder};
+  mixer[kColorActorUiChipBackground] = {ui::kColorSysPrimary};
+  mixer[kColorActorUiChipForeground] = {ui::kColorSysOnPrimary};
   mixer[kColorAppMenuHighlightDefault] = {ui::kColorSysTonalContainer};
   mixer[kColorAppMenuHighlightSeverityLow] = {kColorAppMenuHighlightDefault};
   mixer[kColorAppMenuHighlightSeverityMedium] = {kColorAppMenuHighlightDefault};

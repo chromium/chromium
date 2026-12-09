@@ -36,6 +36,10 @@ struct Theme {
   array<skia.mojom.SkColor, 3> scrim_colors;
   // Color of the magic cursor glow.
   skia.mojom.SkColor magic_cursor_color;
+  // Background color of the cursor chip and the docked chip.
+  skia.mojom.SkColor chip_background_color;
+  // Foreground (text) color of the cursor chip and the docked chip.
+  skia.mojom.SkColor chip_foreground_color;
 };
 
 // Browser -> Renderer

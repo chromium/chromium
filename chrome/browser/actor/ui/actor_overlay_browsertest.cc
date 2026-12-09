@@ -771,7 +771,7 @@ IN_PROC_BROWSER_TEST_F(ActorOverlayMagicCursorTest,
 // Reads the cursor chip text from the overlay page.
 constexpr char kGetCursorChipTextScript[] = R"(
   document.querySelector('actor-overlay-app')
-      .shadowRoot.querySelector('#cursorChip').textContent
+      .shadowRoot.querySelector('#cursorChip').textContent.trim()
 )";
 
 // Returns whether the overlay page renders the cursor chip.
@@ -788,7 +788,7 @@ std::string WaitForCursorChipTextScript(const std::string& text) {
           const chip = document.querySelector('actor-overlay-app')
                            ?.shadowRoot
                            ?.querySelector('#cursorChip');
-          if (chip?.textContent === $1) {
+          if (chip?.textContent.trim() === $1) {
              resolve(true);
           } else {
              requestAnimationFrame(check);

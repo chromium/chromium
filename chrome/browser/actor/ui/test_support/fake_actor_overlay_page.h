@@ -49,6 +49,7 @@ class FakeActorOverlayPage : public mojom::ActorOverlayPage {
   bool is_border_glow_visible() const { return is_border_glow_visible_; }
   int border_glow_call_count() const { return set_border_glow_call_count_; }
   int theme_call_count() const { return theme_call_count_; }
+  const mojom::Theme* last_theme() const { return last_theme_.get(); }
   gfx::Point last_cursor_point() const { return last_cursor_point_; }
   int move_cursor_call_count() const { return move_cursor_call_count_; }
   int trigger_click_animation_call_count() {
@@ -64,6 +65,7 @@ class FakeActorOverlayPage : public mojom::ActorOverlayPage {
   bool is_border_glow_visible_ = false;
   int set_border_glow_call_count_ = 0;
   int theme_call_count_ = 0;
+  mojom::ThemePtr last_theme_;
   gfx::Point last_cursor_point_;
   int move_cursor_call_count_ = 0;
   int trigger_click_animation_call_count_ = 0;

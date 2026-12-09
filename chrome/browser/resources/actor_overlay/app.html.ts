@@ -15,11 +15,15 @@ export function getHtml(this: ActorOverlayAppElement) {
 <div id="magicCursor">
   <div id="cursorImage"></div>
   ${this.cursorChipText_ ? html`
-    <div id="cursorChip">${this.cursorChipText_}</div>
+    <div id="cursorChip">
+      <span class="chip-text">${this.cursorChipText_}</span>
+    </div>
   ` : ''}
 </div>
 ${this.shouldShowDockedChip_() ? html`
-  <div id="dockedChip">${this.cursorChipText_}</div>
+  <div id="dockedChip">
+    <span class="chip-text">${this.cursorChipText_}</span>
+  </div>
 ` : ''}
 <!--_html_template_end_-->`;
 }

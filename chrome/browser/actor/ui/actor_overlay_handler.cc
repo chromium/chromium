@@ -105,6 +105,10 @@ void ActorOverlayHandler::UpdateActorTheme() {
         kColorActorUiOverlayBorderGlow);
     theme->magic_cursor_color =
         web_contents_->GetColorProvider().GetColor(kColorActorUiMagicCursor);
+    theme->chip_background_color =
+        color_provider.GetColor(kColorActorUiChipBackground);
+    theme->chip_foreground_color =
+        color_provider.GetColor(kColorActorUiChipForeground);
 
     page_->SetTheme(std::move(theme));
   }

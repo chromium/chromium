@@ -38,6 +38,7 @@ void FakeActorOverlayPage::MoveCursorTo(const gfx::Point& point,
 }
 
 void FakeActorOverlayPage::SetTheme(mojom::ThemePtr theme) {
+  last_theme_ = std::move(theme);
   theme_call_count_++;
 }
 

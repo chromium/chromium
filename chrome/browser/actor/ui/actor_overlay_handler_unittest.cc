@@ -33,6 +33,7 @@
 #include "ui/color/color_recipe.h"
 #include "ui/color/ref_color_mixer.h"
 #include "ui/color/sys_color_mixer.h"
+#include "ui/gfx/color_utils.h"
 
 namespace actor::ui {
 namespace {
@@ -163,6 +164,14 @@ TEST_F(ActorOverlayHandlerTest, OnThemeChanged) {
     fake_page_.FlushForTesting();
 
     EXPECT_EQ(fake_page_.theme_call_count(), 1);
+    const mojom::Theme* theme = fake_page_.last_theme();
+    ASSERT_TRUE(theme);
+    const ::ui::ColorProvider& color_provider =
+        web_contents_->GetColorProvider();
+    EXPECT_EQ(theme->chip_background_color,
+              color_provider.GetColor(kColorActorUiChipBackground));
+    EXPECT_EQ(theme->chip_foreground_color,
+              color_provider.GetColor(kColorActorUiChipForeground));
   }
 }
 
@@ -236,6 +245,9 @@ TEST(ActorUiThemeColorTest, ActorUiColorsFallBackForNearBlackCustomTheme) {
   EXPECT_EQ(provider.GetColor(kColorActorUiMagicCursor), expected_border_color);
   EXPECT_EQ(provider.GetColor(kColorActorUiOverlayBorderGlow),
             expected_glow_color);
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipBackground),
+            provider.GetColor(::ui::kColorSysPrimary));
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipForeground), SK_ColorWHITE);
 }
 
 TEST(ActorUiThemeColorTest, ActorUiColorsFallBackForNearWhiteCustomTheme) {
@@ -254,6 +266,9 @@ TEST(ActorUiThemeColorTest, ActorUiColorsFallBackForNearWhiteCustomTheme) {
   EXPECT_EQ(provider.GetColor(kColorActorUiMagicCursor), expected_border_color);
   EXPECT_EQ(provider.GetColor(kColorActorUiOverlayBorderGlow),
             expected_glow_color);
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipBackground),
+            provider.GetColor(::ui::kColorSysPrimary));
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipForeground), SK_ColorWHITE);
 }
 
 TEST(ActorUiThemeColorTest, ActorUiColorsUseFrameColorForMidToneCustomTheme) {
@@ -267,6 +282,55 @@ TEST(ActorUiThemeColorTest, ActorUiColorsUseFrameColorForMidToneCustomTheme) {
   EXPECT_EQ(provider.GetColor(kColorActorUiMagicCursor), kCustomFrameColor);
   EXPECT_EQ(provider.GetColor(kColorActorUiOverlayBorderGlow),
             kCustomFrameColor);
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipBackground), kCustomFrameColor);
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipForeground), SK_ColorWHITE);
+}
+
+TEST(ActorUiThemeColorTest,
+     ActorUiChipForegroundUsesDarkTextForLightCustomTheme) {
+  constexpr SkColor kLightFrameColor = SkColorSetRGB(0x90, 0xEE, 0x90);
+  ::ui::ColorProvider provider;
+  InitCustomThemeColorProvider(provider, kLightFrameColor);
+
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipBackground), kLightFrameColor);
+  EXPECT_EQ(provider.GetColor(kColorActorUiChipForeground), SK_ColorBLACK);
+}
+
+// #7E7E7E is just darker than the color_utils::IsDark() luminance midpoint,
+// where white text gives only about 4.1:1. The chip text must still reach
+// color_utils::kMinimumReadableContrastRatio.
+TEST(ActorUiThemeColorTest,
+     ActorUiChipForegroundMeetsMinimumContrastForGrayFrame) {
+  constexpr SkColor kGrayFrameColor = SkColorSetRGB(0x7E, 0x7E, 0x7E);
+  ::ui::ColorProvider provider;
+  InitCustomThemeColorProvider(provider, kGrayFrameColor);
+
+  const SkColor background = provider.GetColor(kColorActorUiChipBackground);
+  EXPECT_EQ(background, kGrayFrameColor);
+  EXPECT_GE(color_utils::GetContrastRatio(
+                provider.GetColor(kColorActorUiChipForeground), background),
+            color_utils::kMinimumReadableContrastRatio);
+}
+
+TEST(ActorUiThemeColorTest, ActorUiChipUsesMaterialPrimaryColors) {
+  for (const auto color_mode : {::ui::ColorProviderKey::ColorMode::kLight,
+                                ::ui::ColorProviderKey::ColorMode::kDark}) {
+    SCOPED_TRACE(color_mode == ::ui::ColorProviderKey::ColorMode::kDark
+                     ? "dark"
+                     : "light");
+    ::ui::ColorProvider provider;
+    ::ui::ColorProviderKey key;
+    key.color_mode = color_mode;
+    ::ui::AddRefColorMixer(&provider, key);
+    ::ui::AddSysColorMixer(&provider, key);
+    AddChromeColorMixer(&provider, key);
+    AddMaterialChromeColorMixer(&provider, key);
+
+    EXPECT_EQ(provider.GetColor(kColorActorUiChipBackground),
+              provider.GetColor(::ui::kColorSysPrimary));
+    EXPECT_EQ(provider.GetColor(kColorActorUiChipForeground),
+              provider.GetColor(::ui::kColorSysOnPrimary));
+  }
 }
 
 }  // namespace

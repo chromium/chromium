@@ -71,6 +71,8 @@ suite('Scrim', function() {
         {value: 0xFF00FFFF},
       ],
       magicCursorColor: {value: 0xFFFF00FF},
+      chipBackgroundColor: {value: 0xFF0B57D0},
+      chipForegroundColor: {value: 0xFFFFFFFF},
     };
     testRemote.setTheme(mockTheme);
     await microtasksFinished();
@@ -93,6 +95,12 @@ suite('Scrim', function() {
     assertEquals(
         'drop-shadow(0px 3px 5px rgba(255, 0, 255, 1.00))',
         page.style.getPropertyValue('--actor-magic-cursor-filter'));
+    assertEquals(
+        'rgba(11, 87, 208, 1.00)',
+        page.style.getPropertyValue('--actor-chip-background-color'));
+    assertEquals(
+        'rgba(255, 255, 255, 1.00)',
+        page.style.getPropertyValue('--actor-chip-foreground-color'));
   });
 
   test('MagicCursorDisabled', async function() {
@@ -204,6 +212,12 @@ function flushTasks(): Promise<void> {
 const LONG_CHIP_TEXT =
     'Scrolling down to view more product details on the page';
 
+// Long enough to wrap to more than 2 lines at the 200px max width.
+const OVER_TWO_LINES_CHIP_TEXT =
+    'Checking every seller for the best price on wireless noise cancelling ' +
+    'headphones, then adding the cheapest one with free two day shipping to ' +
+    'the cart';
+
 suite('MagicCursor', function() {
   let page: ActorOverlayAppElement;
   let testRemote: ActorOverlayPageRemote;
@@ -285,23 +299,26 @@ suite('MagicCursor', function() {
         {writable: true, configurable: true, value: height});
   }
 
-  // #cursorChip and #cursorImage are both children of #magicCursor, so a
-  // running cursor glide moves them together and keeps their relative position.
+  // #cursorChip is a child of #magicCursor, so a running cursor glide moves
+  // them together and keeps their relative position. The 24px #magicCursor box
+  // is used because the click animation scales #cursorImage. The chip keeps an
+  // 8px gap from the cursor on either side.
   function assertCursorChipSide(side: 'left'|'right') {
     const cursorChip =
         page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!cursorChip);
     const chipRect = cursorChip.getBoundingClientRect();
-    const imageRect = page.$.cursorImage.getBoundingClientRect();
+    const cursorRect = page.$.magicCursor.getBoundingClientRect();
     if (side === 'left') {
-      assertTrue(chipRect.right <= imageRect.left);
+      assertEquals(8, Math.round(cursorRect.left - chipRect.right));
     } else {
-      assertTrue(chipRect.left >= imageRect.right);
+      assertEquals(8, Math.round(chipRect.left - cursorRect.right));
     }
   }
 
   // Uses the #magicCursor box because the loading animation moves
-  // #cursorImage up and down.
+  // #cursorImage up and down. Without the above-cursor class, the chip top sits
+  // 4px above the cursor top.
   function assertCursorChipVerticalSide(side: 'above'|'below') {
     const cursorChip =
         page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
@@ -311,7 +328,7 @@ suite('MagicCursor', function() {
     if (side === 'above') {
       assertTrue(Math.round(chipRect.bottom) <= Math.round(cursorRect.top));
     } else {
-      assertTrue(Math.round(chipRect.top) >= Math.round(cursorRect.top));
+      assertEquals(4, Math.round(cursorRect.top - chipRect.top));
     }
   }
 
@@ -665,7 +682,7 @@ suite('MagicCursor', function() {
     const cursorChip =
         page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!cursorChip);
-    assertEquals('<b>Searching</b>', cursorChip.textContent);
+    assertEquals('<b>Searching</b>', cursorChip.textContent.trim());
   });
 
   test('SetCursorChipWithEmptyTextHidesChip', async function() {
@@ -712,7 +729,7 @@ suite('MagicCursor', function() {
 
   test('LongCursorChipUrlWrapsAtMaxWidth', async function() {
     // The part of the URL after '?' has no line break point and is wider than
-    // the 200px chip, so the URL fits only if overflow-wrap on #cursorChip
+    // the 200px chip, so the URL fits only if overflow-wrap on .chip-text
     // breaks it inside a word.
     testRemote.setCursorChip(
         'amazon.com/s?k=mens+waterproof+hiking+shoes&crid=2M3XYZABCDEF');
@@ -720,7 +737,32 @@ suite('MagicCursor', function() {
     const chip = page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!chip);
     assertEquals(200, chip.getBoundingClientRect().width);
-    assertTrue(chip.scrollWidth <= chip.clientWidth);
+    const chipText = chip.querySelector<HTMLElement>('.chip-text');
+    assertTrue(!!chipText);
+    assertTrue(chipText.scrollWidth <= chipText.clientWidth);
+  });
+
+  test('LongChipTextStopsAtTwoLines', async function() {
+    // Before the first move, both #cursorChip and #dockedChip render the text.
+    testRemote.setCursorChip(OVER_TWO_LINES_CHIP_TEXT);
+    await microtasksFinished();
+
+    for (const selector of ['#cursorChip', '#dockedChip']) {
+      const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
+      assertTrue(!!chip, selector);
+      // 4px top padding, 2 lines of 18px, and 4px bottom padding.
+      assertEquals(44, chip.getBoundingClientRect().height, selector);
+      const chipText = chip.querySelector<HTMLElement>('.chip-text');
+      assertTrue(!!chipText, selector);
+      // Unpadded span clips at 2 lines (36px), keeping line 3 out of padding.
+      assertEquals(36, chipText.getBoundingClientRect().height, selector);
+      assertEquals(
+          'hidden',
+          (chipText.computedStyleMap().get('overflow-y') as CSSKeywordValue)
+              .value,
+          selector);
+      assertTrue(chipText.scrollHeight > chipText.clientHeight, selector);
+    }
   });
 
   test('CursorChipMovesLeftOfCursorNearRightEdge', async function() {
@@ -728,7 +770,7 @@ suite('MagicCursor', function() {
     testRemote.setCursorChip(LONG_CHIP_TEXT);
     await microtasksFinished();
 
-    // 900px + 28px offset + 200px chip passes the 1000px right edge. Check the
+    // 900px + 32px offset + 200px chip passes the 1000px right edge. Check the
     // side before transitionend fires, because the chip moves left when the
     // glide starts.
     const movePromise = testRemote.moveCursorTo({x: 900, y: 100});
@@ -755,7 +797,7 @@ suite('MagicCursor', function() {
 
   test('CursorChipStaysRightOfCursorWhenLeftHasLessRoom', async function() {
     // The chip overflows the 300px overlay on both sides, and the right side of
-    // the cursor has more room: 172px versus 96px on the left.
+    // the cursor has more room: 168px versus 92px on the left.
     setInnerWidth(300);
     testRemote.setCursorChip(LONG_CHIP_TEXT);
     await microtasksFinished();
@@ -765,8 +807,8 @@ suite('MagicCursor', function() {
 
   test('CursorChipMovesLeftOfCursorWhenLeftHasMoreRoom', async function() {
     // The cursor at 210px is left of the middle of the 430px overlay. The chip
-    // right of the cursor would span 238-438px and pass the right edge, but
-    // the chip left of the cursor spans 6-206px and fits.
+    // right of the cursor would span 242-442px and pass the right edge, but
+    // the chip left of the cursor spans 2-202px and fits.
     setInnerWidth(430);
     testRemote.setCursorChip(LONG_CHIP_TEXT);
     await microtasksFinished();
@@ -812,9 +854,9 @@ suite('MagicCursor', function() {
     await microtasksFinished();
     const chip = page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!chip);
-    // The one-line chip ends at the 600px bottom edge and still fits below the
-    // cursor tip.
-    await moveCursorAndWait(100, 600 - chip.offsetHeight);
+    // The one-line chip starts 4px above the cursor top, so it ends at the
+    // 600px bottom edge and still fits without the above-cursor flip.
+    await moveCursorAndWait(100, 600 - chip.offsetHeight + 4);
     assertCursorChipVerticalSide('below');
 
     testRemote.setCursorChip(LONG_CHIP_TEXT);
@@ -902,7 +944,7 @@ suite('MagicCursor', function() {
     const dockedChip =
         page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
     assertTrue(!!dockedChip);
-    assertEquals('Navigating', dockedChip.textContent);
+    assertEquals('Navigating', dockedChip.textContent.trim());
     // Finish the fade-in, which starts #dockedChip at opacity 0.
     dockedChip.getAnimations().forEach(animation => animation.finish());
     // opacityProperty makes checkVisibility() return false if an ancestor has
@@ -984,7 +1026,9 @@ suite('MagicCursor', function() {
         page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
     assertTrue(!!dockedChip);
     assertEquals(200, dockedChip.getBoundingClientRect().width);
-    assertTrue(dockedChip.scrollWidth <= dockedChip.clientWidth);
+    const chipText = dockedChip.querySelector<HTMLElement>('.chip-text');
+    assertTrue(!!chipText);
+    assertTrue(chipText.scrollWidth <= chipText.clientWidth);
   });
 
   test('LongDockedChipFitsNarrowOverlay', async function() {
@@ -1001,7 +1045,9 @@ suite('MagicCursor', function() {
     const chipRect = dockedChip.getBoundingClientRect();
     assertEquals(Math.round(hostRect.left) + 16, Math.round(chipRect.left));
     assertEquals(Math.round(hostRect.right) - 16, Math.round(chipRect.right));
-    assertTrue(dockedChip.scrollWidth <= dockedChip.clientWidth);
+    const chipText = dockedChip.querySelector<HTMLElement>('.chip-text');
+    assertTrue(!!chipText);
+    assertTrue(chipText.scrollWidth <= chipText.clientWidth);
   });
 
   test('DockedChipHidesWhenTextClears', async function() {
@@ -1056,7 +1102,7 @@ suite('MagicCursor', function() {
     const cursorChip =
         page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!cursorChip);
-    assertEquals('Navigating', cursorChip.textContent);
+    assertEquals('Navigating', cursorChip.textContent.trim());
     assertFalse(cursorChip.checkVisibility({visibilityProperty: true}));
 
     page.$.magicCursor.dispatchEvent(new Event('transitionend'));
@@ -1298,6 +1344,39 @@ suite('MagicCursor', function() {
     assertFalse(!!getFadeIn(cursorChip));
   });
 
+  test('CursorChipAndDockedChipUseThemedStyle', async function() {
+    testRemote.setTheme({
+      borderColor: {value: 0xFFFF0000},
+      borderGlowColor: {value: 0xFF0000FF},
+      scrimColors: [
+        {value: 0xFF00FF00},
+        {value: 0xFFFFFF00},
+        {value: 0xFF00FFFF},
+      ],
+      magicCursorColor: {value: 0xFFFF00FF},
+      chipBackgroundColor: {value: 0xFF0F5223},
+      // Differs from the #fff CSS fallback, so the color checks below fail if
+      // --actor-chip-foreground-color is not set.
+      chipForegroundColor: {value: 0xFF1F1F1F},
+    });
+    // Before the first move, both #cursorChip and #dockedChip render the text.
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+
+    for (const selector of ['#cursorChip', '#dockedChip']) {
+      const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
+      assertTrue(!!chip, selector);
+      const styleMap = chip.computedStyleMap();
+      assertEquals(
+          'rgb(15, 82, 35)',
+          (styleMap.get('background-color') as CSSStyleValue).toString(),
+          selector);
+      assertEquals(
+          'rgb(31, 31, 31)',
+          (styleMap.get('color') as CSSStyleValue).toString(), selector);
+    }
+  });
+
   test('LoadingState_TriggersAfterMoveAndDelay', async function() {
     const mockTimer = new MockTimer();
     mockTimer.install();
@@ -1408,7 +1487,7 @@ suite('MagicCursor', function() {
     const cursorChip =
         page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!cursorChip);
-    assertEquals('Navigating', cursorChip.textContent);
+    assertEquals('Navigating', cursorChip.textContent.trim());
     assertFadesIn(cursorChip, 200);
     finishFadeIns();
     assertTrue(cursorChip.checkVisibility(
