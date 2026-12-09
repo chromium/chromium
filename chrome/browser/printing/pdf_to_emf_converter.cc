@@ -16,10 +16,12 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/queue.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/strings/string_util.h"
@@ -43,6 +45,8 @@ using content::BrowserThread;
 namespace printing {
 
 namespace {
+
+bool g_simulate_failure_getting_page_for_testing = false;
 
 // Class for converting PDF to another format for printing (Emf, Postscript).
 // Class lives on the UI thread.
@@ -120,6 +124,7 @@ class PdfConverterImpl : public PdfConverter {
   void OnPageDone(base::ReadOnlySharedMemoryRegion emf_region,
                   float scale_factor);
 
+  void PostOnFailed(std::string_view error_message);
   void OnFailed(std::string_view error_message);
 
   const PdfRenderSettings settings_;
@@ -195,14 +200,14 @@ PdfConverterImpl::~PdfConverterImpl() {
 
 void PdfConverterImpl::Initialize(scoped_refptr<base::RefCountedMemory> data) {
   if (simulate_failure_initializing_conversion_) {
-    OnFailed("Failed to create PDF data mapping.");
+    PostOnFailed("Failed to create PDF data mapping.");
     return;
   }
 
   base::MappedReadOnlyRegion memory =
       base::ReadOnlySharedMemoryRegion::Create(data->size());
   if (!memory.IsValid()) {
-    OnFailed("Failed to create PDF data mapping.");
+    PostOnFailed("Failed to create PDF data mapping.");
     return;
   }
 
@@ -241,13 +246,18 @@ void PdfConverterImpl::GetPage(
     uint32_t page_index,
     PdfConverter::GetPageCallback get_page_callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
-  CHECK(pdf_to_emf_converter_.is_bound(), base::NotFatalUntil::M162);
+  if (g_simulate_failure_getting_page_for_testing) {
+    CHECK_IS_TEST();
+    pdf_to_emf_converter_.reset();
+  }
 
-  // Store callback before any OnFailed() call to make it called on failure.
+  // Store callback before any PostOnFailed() call to make it called on failure.
   get_page_callbacks_.push(GetPageCallbackData(page_index, get_page_callback));
 
-  if (!pdf_to_emf_converter_)
-    return OnFailed("No PdfToEmfConverter.");
+  if (!pdf_to_emf_converter_) {
+    PostOnFailed("No PdfToEmfConverter.");
+    return;
+  }
 
   pdf_to_emf_converter_->ConvertPage(
       page_index, base::BindOnce(&PdfConverterImpl::OnPageDone,
@@ -283,6 +293,13 @@ void PdfConverterImpl::Stop() {
   // Disconnect interface ptrs so that the printing service process stop.
   pdf_to_emf_converter_factory_.reset();
   pdf_to_emf_converter_.reset();
+}
+
+void PdfConverterImpl::PostOnFailed(std::string_view error_message) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&PdfConverterImpl::OnFailed,
+                                weak_ptr_factory_.GetWeakPtr(),
+                                std::string(error_message)));
 }
 
 void PdfConverterImpl::OnFailed(std::string_view error_message) {
@@ -330,6 +347,16 @@ ScopedSimulateFailureCreatingTempFileForTests::
 ScopedSimulateFailureCreatingTempFileForTests::
     ~ScopedSimulateFailureCreatingTempFileForTests() {
   PdfConverterImpl::set_fail_when_initializing_conversion_for_tests(false);
+}
+
+ScopedSimulateFailureGettingPageForTests::
+    ScopedSimulateFailureGettingPageForTests() {
+  g_simulate_failure_getting_page_for_testing = true;
+}
+
+ScopedSimulateFailureGettingPageForTests::
+    ~ScopedSimulateFailureGettingPageForTests() {
+  g_simulate_failure_getting_page_for_testing = false;
 }
 
 }  // namespace printing

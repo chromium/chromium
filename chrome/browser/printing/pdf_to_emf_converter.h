@@ -27,8 +27,9 @@ class PdfConverter {
                                    std::unique_ptr<MetafilePlayer> file)>;
   virtual ~PdfConverter();
 
-  // Starts conversion of PDF provided as `data`. Calls `start_callback`
-  // with positive `page_count`. `page_count` is 0 if initialization failed.
+  // Starts conversion of PDF provided as `data`. Asynchronously calls
+  // `start_callback` with positive `page_count`. `page_count` is 0 if
+  // initialization failed.
   static std::unique_ptr<PdfConverter> StartPdfConverter(
       scoped_refptr<base::RefCountedMemory> data,
       const PdfRenderSettings& conversion_settings,
@@ -38,19 +39,31 @@ class PdfConverter {
 
   // Requests conversion of the page. `page_index` is 0-base page index for the
   // PDF provided in Start() call.
-  // Calls `get_page_callback` after conversion. The `file` parameter in the
-  // callback is non-null if the conversion succeeded.
+  // Asynchronously calls `get_page_callback` after conversion. The `file`
+  // parameter in the callback is non-null if the conversion succeeded.
   virtual void GetPage(uint32_t page_index,
                        GetPageCallback get_page_callback) = 0;
 };
 
-// Object used by tests to exercise the temporary file creation failure code
-// path. As long as this object is alive, the PdfConverter will fail when
-// creating temporary files.
+// Used by tests to exercise the temporary file creation failure code path. As
+// long as this object is alive, the PdfConverter will fail when creating
+// temporary files.
 class ScopedSimulateFailureCreatingTempFileForTests {
  public:
   ScopedSimulateFailureCreatingTempFileForTests();
   ~ScopedSimulateFailureCreatingTempFileForTests();
+};
+
+// Used by tests to exercise the GetPage() failure code path. While this object
+// is alive, PdfConverter::GetPage() disconnects its remote and fails.
+class ScopedSimulateFailureGettingPageForTests {
+ public:
+  ScopedSimulateFailureGettingPageForTests();
+  ScopedSimulateFailureGettingPageForTests(
+      const ScopedSimulateFailureGettingPageForTests&) = delete;
+  ScopedSimulateFailureGettingPageForTests& operator=(
+      const ScopedSimulateFailureGettingPageForTests&) = delete;
+  ~ScopedSimulateFailureGettingPageForTests();
 };
 
 }  // namespace printing
