@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
 #include "third_party/blink/renderer/core/layout/inline/physical_line_box_fragment.h"
 #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -501,14 +502,22 @@ PositionWithAffinity InlineCaretPosition::ToPositionInDOMTreeWithAffinity()
   switch (position_type) {
     case InlineCaretPositionType::kBeforeBox:
       if (const Node* node = cursor.Current().GetNode()) {
-        return PositionWithAffinity(Position::BeforeNode(*node),
-                                    TextAffinity::kDownstream);
+        if (!RuntimeEnabledFeatures::
+                PositionForPointSkipPseudoElementEnabled() ||
+            !node->IsPseudoElement()) {
+          return PositionWithAffinity(Position::BeforeNode(*node),
+                                      TextAffinity::kDownstream);
+        }
       }
       return PositionWithAffinity();
     case InlineCaretPositionType::kAfterBox:
       if (const Node* node = cursor.Current().GetNode()) {
-        return PositionWithAffinity(Position::AfterNode(*node),
-                                    TextAffinity::kUpstreamIfPossible);
+        if (!RuntimeEnabledFeatures::
+                PositionForPointSkipPseudoElementEnabled() ||
+            !node->IsPseudoElement()) {
+          return PositionWithAffinity(Position::AfterNode(*node),
+                                      TextAffinity::kUpstreamIfPossible);
+        }
       }
       return PositionWithAffinity();
     case InlineCaretPositionType::kAtTextOffset:

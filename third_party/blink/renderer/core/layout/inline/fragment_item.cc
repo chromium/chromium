@@ -1341,8 +1341,14 @@ PositionWithAffinity FragmentItem::PositionForPointInText(
     return unadjusted_position.ToPositionInDOMTreeWithAffinity();
   if (text_offset > StartOffset() && text_offset < EndOffset())
     return unadjusted_position.ToPositionInDOMTreeWithAffinity();
-  return BidiAdjustment::AdjustForHitTest(unadjusted_position)
-      .ToPositionInDOMTreeWithAffinity();
+  const PositionWithAffinity adjusted =
+      BidiAdjustment::AdjustForHitTest(unadjusted_position)
+          .ToPositionInDOMTreeWithAffinity();
+  if (adjusted.IsNotNull() ||
+      !RuntimeEnabledFeatures::PositionForPointSkipPseudoElementEnabled()) {
+    return adjusted;
+  }
+  return unadjusted_position.ToPositionInDOMTreeWithAffinity();
 }
 
 wtf_size_t FragmentItem::TextOffsetForPoint(const PhysicalOffset& point,

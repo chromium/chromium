@@ -6,6 +6,7 @@
 
 #include "build/build_config.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
 #include "third_party/blink/renderer/core/editing/text_affinity.h"
@@ -1522,6 +1523,20 @@ bool IsNextToNestedEditableAtomicInline(const Position& position) {
   return false;
 }
 
+PositionWithAffinity PositionForDisplayLockedBox(
+    const LayoutObject& layout_object) {
+  const Node* node = layout_object.GetNode();
+  if (RuntimeEnabledFeatures::PositionForPointSkipPseudoElementEnabled()) {
+    if (const auto* pseudo = DynamicTo<PseudoElement>(node)) {
+      node = &pseudo->UltimateOriginatingElement();
+    }
+    if (!node) {
+      return layout_object.FirstPositionInOrBeforeThis();
+    }
+  }
+  return AdjustForEditingBoundary(FirstPositionInOrBeforeNode(*node));
+}
+
 }  // namespace
 
 PositionWithAffinity PhysicalBoxFragment::PositionForPoint(
@@ -1573,8 +1588,7 @@ PositionWithAffinity PhysicalBoxFragment::PositionForPointByClosestChild(
   if (layout_object_->ChildPaintBlockedByDisplayLock()) {
     // If this node is DisplayLocked, then Children() will have invalid layout
     // information.
-    return AdjustForEditingBoundary(
-        FirstPositionInOrBeforeNode(*layout_object_->GetNode()));
+    return PositionForDisplayLockedBox(*layout_object_);
   }
 
   PhysicalFragmentLink closest_child = {nullptr};
@@ -1656,8 +1670,7 @@ PositionWithAffinity PhysicalBoxFragment::PositionForPointInBlockFlowDirection(
   if (layout_object_->ChildPaintBlockedByDisplayLock()) {
     // If this node is DisplayLocked, then Children() will have invalid layout
     // information.
-    return AdjustForEditingBoundary(
-        FirstPositionInOrBeforeNode(*layout_object_->GetNode()));
+    return PositionForDisplayLockedBox(*layout_object_);
   }
 
   const bool blocks_are_flipped = Style().IsFlippedBlocksWritingMode();

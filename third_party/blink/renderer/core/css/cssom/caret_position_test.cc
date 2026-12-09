@@ -212,4 +212,90 @@ TEST_F(CaretPositionTest,
   EXPECT_EQ(0u, pos->offset());
   EXPECT_EQ(nullptr, pos->getClientRect());
 }
+
+TEST_F(CaretPositionTest, DisplayLockedPseudoElementWithPointerEventsNone) {
+  SetBodyContent(R"HTML(
+    <style>
+      body { margin: 0; }
+      #block-host, #grid-host { width: 100px; height: 60px; }
+      #grid-host { display: grid; }
+      #block-host::before, #grid-host::before {
+        content: "x";
+        display: block;
+        width: 100px;
+        height: 60px;
+        pointer-events: none;
+        content-visibility: hidden;
+      }
+      #grid-host::before { display: grid; }
+    </style>
+    <div id="block-host"></div>
+    <div id="grid-host"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  for (const char* id : {"block-host", "grid-host"}) {
+    Element* host = GetElementById(id);
+    ASSERT_TRUE(host);
+    DOMRect* rect = host->GetBoundingClientRect();
+    const float x = rect->left() + 10.0f;
+    const float y = rect->top() + 10.0f;
+
+    CaretPosition* pos = GetDocument().caretPositionFromPoint(
+        x, y, CaretPositionFromPointOptions::Create());
+    ASSERT_NE(nullptr, pos);
+    ASSERT_NE(nullptr, pos->offsetNode());
+    EXPECT_FALSE(pos->offsetNode()->IsPseudoElement());
+    EXPECT_EQ(host, pos->offsetNode());
+
+    Range* range = GetDocument().caretRangeFromPoint(static_cast<int>(x),
+                                                     static_cast<int>(y));
+    ASSERT_NE(nullptr, range);
+    ASSERT_NE(nullptr, range->startContainer());
+    EXPECT_FALSE(range->startContainer()->IsPseudoElement());
+    EXPECT_EQ(host, range->startContainer());
+  }
+}
+
+TEST_F(CaretPositionTest, BidiAdjustmentNextToInlineBlockPseudoElement) {
+  SetBodyContent(R"HTML(
+    <style>
+      body { margin: 0; }
+      #ltr {
+        width: 400px;
+        font: 20px/30px monospace;
+      }
+      #rtl-embed {
+        direction: rtl;
+        unicode-bidi: embed;
+      }
+      #rtl-embed::after {
+        content: "c";
+        display: inline-block;
+        width: 200px;
+        height: 20px;
+      }
+    </style>
+    <div id="ltr"><span>&#x5d0;&#x5d1;&#x5d2;</span><span id="rtl-embed"></span></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* ltr = GetElementById("ltr");
+  ASSERT_TRUE(ltr);
+  DOMRect* rect = ltr->GetBoundingClientRect();
+  for (float x : {rect->left() + 5.0f, rect->right() - 10.0f}) {
+    const float y = rect->top() + 15.0f;
+    CaretPosition* pos = GetDocument().caretPositionFromPoint(
+        x, y, CaretPositionFromPointOptions::Create());
+    ASSERT_NE(nullptr, pos);
+    ASSERT_NE(nullptr, pos->offsetNode());
+    EXPECT_FALSE(pos->offsetNode()->IsPseudoElement());
+
+    Range* range = GetDocument().caretRangeFromPoint(static_cast<int>(x),
+                                                     static_cast<int>(y));
+    ASSERT_NE(nullptr, range);
+    ASSERT_NE(nullptr, range->startContainer());
+    EXPECT_FALSE(range->startContainer()->IsPseudoElement());
+  }
+}
 }  // namespace blink
