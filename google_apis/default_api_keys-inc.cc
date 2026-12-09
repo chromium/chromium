@@ -79,13 +79,6 @@
   google_apis::DefaultApiKeys::kUnsetApiToken
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
-// API key for the HaTS API.
-#if !defined(GOOGLE_API_KEY_HATS)
-#define GOOGLE_API_KEY_HATS google_apis::DefaultApiKeys::kUnsetApiToken
-#endif
-#endif
-
 #if BUILDFLAG(IS_CHROMEOS)
 // API key for the Nearby Sharing Service.
 #if !defined(GOOGLE_API_KEY_SHARING)
@@ -151,8 +144,6 @@ constexpr ::google_apis::DefaultApiKeys GetDefaultApiKeysFromDefinedValues() {
 #endif
 #if BUILDFLAG(IS_ANDROID)
       .google_api_key_android_non_stable = GOOGLE_API_KEY_ANDROID_NON_STABLE,
-#else
-      .google_api_key_hats = GOOGLE_API_KEY_HATS,
 #endif  // BUILDFLAG(IS_ANDROID)
       .google_api_key_remoting = GOOGLE_API_KEY_REMOTING,
       .google_api_key_soda = GOOGLE_API_KEY_SODA,

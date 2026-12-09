@@ -36,9 +36,6 @@ class COMPONENT_EXPORT(GOOGLE_APIS) ApiKeyCache {
   const std::string& api_key_partial_translate() const {
     return api_key_partial_translate_;
   }
-#if !BUILDFLAG(IS_ANDROID)
-  const std::string& api_key_hats() const { return api_key_hats_; }
-#endif
 #if BUILDFLAG(IS_CHROMEOS)
   const std::string& api_key_sharing() const { return api_key_sharing_; }
   const std::string& api_key_read_aloud() const { return api_key_read_aloud_; }
@@ -79,9 +76,6 @@ class COMPONENT_EXPORT(GOOGLE_APIS) ApiKeyCache {
   std::string api_key_remoting_;
   std::string api_key_soda_;
   std::string api_key_partial_translate_;
-#if !BUILDFLAG(IS_ANDROID)
-  std::string api_key_hats_;
-#endif
 #if BUILDFLAG(IS_CHROMEOS)
   std::string api_key_sharing_;
   std::string api_key_read_aloud_;

@@ -96,12 +96,6 @@ const std::string& GetPartialTranslateAPIKey() {
   return GetApiKeyCacheInstance().api_key_partial_translate();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-const std::string& GetHatsAPIKey() {
-  return GetApiKeyCacheInstance().api_key_hats();
-}
-#endif
-
 #if BUILDFLAG(IS_CHROMEOS)
 const std::string& GetSharingAPIKey() {
   return GetApiKeyCacheInstance().api_key_sharing();

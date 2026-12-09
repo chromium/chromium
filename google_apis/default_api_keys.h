@@ -29,8 +29,6 @@ struct DefaultApiKeys {
 #endif
 #if BUILDFLAG(IS_ANDROID)
   const char* google_api_key_android_non_stable;
-#else
-  const char* google_api_key_hats;
 #endif  // BUILDFLAG(IS_ANDROID)
   const char* google_api_key_remoting;
   const char* google_api_key_soda;
