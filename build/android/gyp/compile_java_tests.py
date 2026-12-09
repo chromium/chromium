@@ -11,6 +11,7 @@ import tempfile
 import types
 import unittest
 from unittest import mock
+import zipfile
 
 import compile_java
 import turbine
@@ -254,7 +255,7 @@ class ShardingTests(unittest.TestCase):
         self, sizes, chromium_code=True, warnings_as_errors=False
     ):
         files = self._CreateFiles(sizes)
-        rsp_path = os.path.join(self._temp_dir.name, 'files.txt')
+        temp_prefix = os.path.join(self._temp_dir.name, 'javac')
         # Prints the files it is given, and fails if F02.java is one of them.
         script = (
             'import sys; '
@@ -271,15 +272,18 @@ class ShardingTests(unittest.TestCase):
         callback = mock.Mock()
         output_filter = mock.Mock(side_effect=lambda x: x)
         try:
-            usage_paths = compile_java._RunShardedJavac(
-                [sys.executable, '-c', script, '@' + rsp_path],
+            usage_paths, class_output_jars = compile_java._RunShardedJavac(
+                [sys.executable, '-c', script],
                 files,
                 len(sizes),
-                rsp_path,
+                temp_prefix,
                 options,
                 output_filter,
                 callback,
+                False,
+                [],
             )
+            self.assertEqual([], class_output_jars)
             self.assertEqual(
                 files,
                 compile_java._ExtractUsedClasspathJarsFromUsageFiles(
@@ -323,6 +327,288 @@ class ShardingTests(unittest.TestCase):
             with mock.patch('sys.stderr.write'):
                 self._RunShardedJavac([10, 10], chromium_code=False)
         stdout.assert_not_called()
+
+    def testRunShardedJavac_OutputJars(self):
+        files = self._CreateFiles([100, 10])
+        temp_prefix = os.path.join(self._temp_dir.name, 'out.jar')
+        script = 'import sys; print("|".join(sys.argv[1:]))'
+        options = types.SimpleNamespace(
+            chromium_code=True, warnings_as_errors=False
+        )
+        temp_files = []
+        with (
+            mock.patch('sys.stdout.write') as stdout,
+            mock.patch('sys.stderr.write'),
+        ):
+            usage_paths, class_output_jars = compile_java._RunShardedJavac(
+                [sys.executable, '-c', script],
+                files,
+                2,
+                temp_prefix,
+                options,
+                lambda x: x,
+                None,
+                True,
+                temp_files,
+            )
+        self.assertEqual(2, len(usage_paths))
+        self.assertEqual(
+            [f'{temp_prefix}.shard0.jar', f'{temp_prefix}.shard1.jar'],
+            class_output_jars,
+        )
+        # Each shard tracks rsp, usage, and output jar.
+        self.assertEqual(6, len(temp_files))
+        lines = stdout.call_args_list[0].args[0].splitlines()
+        self.assertEqual(2, len(lines))
+        self.assertIn(f'-XDcrClassOutputJar={temp_prefix}.shard0.jar', lines[0])
+        self.assertIn(f'-XDcrClassOutputJar={temp_prefix}.shard1.jar', lines[1])
+
+
+class JarIoTests(unittest.TestCase):
+    def setUp(self):
+        self._temp_dir = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self._temp_dir.cleanup()
+
+    def _WriteZip(self, name, entries):
+        path = os.path.join(self._temp_dir.name, name)
+        with zipfile.ZipFile(path, 'w') as z:
+            for entry_name, content in entries.items():
+                info = zipfile.ZipInfo(
+                    entry_name, date_time=(2001, 1, 1, 0, 0, 0)
+                )
+                z.writestr(info, content)
+        return path
+
+    def _MakeOptions(self, jar_path, **overrides):
+        defaults = dict(
+            target_name='//test:java',
+            java_srcjars=[],
+            generated_dir=None,
+            classpath=[],
+            processorpath=[],
+            additional_jar_files=[],
+            jar_exclude_globs=[],
+            jar_include_globs=[],
+            filtered_jar=None,
+            chromium_code=True,
+            warnings_as_errors=False,
+            jar_path=jar_path,
+            print_javac_command_line=False,
+            enable_kythe_annotations=False,
+            header_jar=None,
+            kotlin_jar_path=None,
+        )
+        defaults.update(overrides)
+        return types.SimpleNamespace(**defaults)
+
+    def testParseAndWriteInfoFile_UnextractedSrcJars(self):
+        src1 = self._WriteZip(
+            'first.srcjar',
+            {
+                'pkg/Alpha.java': (
+                    'package pkg;\n'
+                    '@ServiceImpl(Svc.class)\n'
+                    'public class Alpha {}\n'
+                ),
+                'pkg/ignored.txt': 'not java',
+            },
+        )
+        src2 = self._WriteZip(
+            'second.srcjar',
+            {
+                'pkg/Beta.java': 'package pkg;\npublic class Beta {}\n',
+            },
+        )
+        info_path = os.path.join(self._temp_dir.name, 'out.jar.info')
+        parser = compile_java._MetadataParser(
+            chromium_code=True, filter_func=None
+        )
+        parser.ParseAndWriteInfoFile(info_path, [src1, src2])
+        with open(info_path, encoding='utf-8') as f:
+            lines = f.read().splitlines()
+        self.assertEqual(
+            [
+                f'pkg.Alpha,{src1}/pkg/Alpha.java',
+                f'pkg.Beta,{src2}/pkg/Beta.java',
+            ],
+            lines,
+        )
+        self.assertEqual({'pkg.Svc': ['pkg.Alpha']}, dict(parser.services_map))
+
+        # Duplicate .java entry across srcjars raises (matching no_clobber).
+        dup = self._WriteZip(
+            'dup.srcjar',
+            {'pkg/Alpha.java': 'package pkg;\npublic class Alpha {}\n'},
+        )
+        with self.assertRaisesRegex(Exception, 'Path already exists from zip'):
+            parser.ParseAndWriteInfoFile(info_path, [src1, dup])
+
+    def testCreateJarFile_InputJarsFastPathAndMerge(self):
+        in1 = self._WriteZip('shard0.jar', {'a/Foo.class': b'foo'})
+        out = os.path.join(self._temp_dir.name, 'out.jar')
+        compile_java.CreateJarFile(out, input_jars=[in1])
+        self.assertFalse(os.path.exists(in1))
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(['a/Foo.class'], z.namelist())
+            self.assertEqual(b'foo', z.read('a/Foo.class'))
+
+        # Identical second write preserves mtime.
+        os.utime(out, (1000, 1000))
+        in1_again = self._WriteZip('shard0_again.jar', {'a/Foo.class': b'foo'})
+        compile_java.CreateJarFile(out, input_jars=[in1_again])
+        self.assertEqual(1000, int(os.path.getmtime(out)))
+
+        # Multi-jar merge with filter.
+        in2 = self._WriteZip(
+            'shard1.jar',
+            {'a/Bar.class': b'bar', 'a/Skip.class': b'skip'},
+        )
+        merged = os.path.join(self._temp_dir.name, 'merged.jar')
+        compile_java.CreateJarFile(
+            merged,
+            input_jars=[out, in2],
+            filter_func=compile_java._CreateGlobFilter(['*/Skip.class'], []),
+        )
+        with zipfile.ZipFile(merged) as z:
+            self.assertEqual(['a/Foo.class', 'a/Bar.class'], z.namelist())
+
+    def testRunCompiler_CrLauncherNoTempDirAndNoGeneratedDirWithoutKythe(self):
+        srcjar = self._WriteZip(
+            'gen.srcjar',
+            {'pkg/Gen.java': 'package pkg;\npublic class Gen {}\n'},
+        )
+        jar_path = os.path.join(self._temp_dir.name, 'out.javac.jar')
+        gen_dir = os.path.join(self._temp_dir.name, 'generated')
+        # Fake launcher that asserts srcjar in @files_list.txt / no -d, and
+        # writes the output jar and usage file.
+        script = (
+            'import sys, zipfile; '
+            'args = sys.argv[1:]; '
+            'assert "-d" not in args, args; '
+            'rsp = [a[1:] for a in args if a.startswith("@")][0]; '
+            f'assert {srcjar!r} in open(rsp).read().split(), rsp; '
+            'out = [a.split("=", 1)[1] for a in args '
+            'if a.startswith("-XDcrClassOutputJar=")][0]; '
+            'usage = [a.split("=", 1)[1] for a in args '
+            'if a.startswith("-XDcrClassPathUsageOut=")][0]; '
+            'open(usage, "w").write(""); '
+            'z = zipfile.ZipFile(out, "w"); '
+            'z.writestr("pkg/Gen.class", b"bytecode"); '
+            'z.close()'
+        )
+        options = self._MakeOptions(
+            jar_path, java_srcjars=[srcjar], generated_dir=gen_dir
+        )
+        compile_java._Compile(
+            options,
+            [sys.executable, '-c', script],
+            [],
+            [],
+            [],
+        )
+        self.assertTrue(os.path.exists(jar_path))
+        self.assertFalse(os.path.exists(jar_path + '.staging'))
+        self.assertFalse(os.path.exists(gen_dir))
+        self.assertFalse(os.path.exists(jar_path + '.classes.jar'))
+        self.assertFalse(os.path.exists(jar_path + '.usage.txt'))
+        with zipfile.ZipFile(jar_path) as z:
+            self.assertEqual(['pkg/Gen.class'], z.namelist())
+        with open(jar_path + '.info', encoding='utf-8') as f:
+            self.assertEqual(f'pkg.Gen,{srcjar}/pkg/Gen.java\n', f.read())
+
+    def testRunCompiler_EmptySrcJarSkipsJavac(self):
+        srcjar = self._WriteZip('empty.srcjar', {'README.txt': 'no java'})
+        jar_path = os.path.join(self._temp_dir.name, 'empty.javac.jar')
+        options = self._MakeOptions(
+            jar_path, target_name='//test:empty', java_srcjars=[srcjar]
+        )
+        # Launcher would exit 1 if invoked.
+        compile_java._Compile(
+            options,
+            [sys.executable, '-c', 'import sys; sys.exit(1)'],
+            [],
+            [],
+            [],
+        )
+        self.assertTrue(os.path.exists(jar_path))
+        with zipfile.ZipFile(jar_path) as z:
+            self.assertEqual([], z.namelist())
+
+    def testRunCompiler_ErrorProneOutputJarOnlyWithoutFlowStop(self):
+        srcjar = self._WriteZip(
+            'ep.srcjar',
+            {'pkg/Ep.java': 'package pkg;\npublic class Ep {}\n'},
+        )
+        for flow_stop in (True, False):
+            stamp = os.path.join(self._temp_dir.name, f'ep_{flow_stop}.stamp')
+            expect_out = not flow_stop
+            script = (
+                'import sys; args = sys.argv[1:]; '
+                'has_out = any('
+                'a.startswith("-XDcrClassOutputJar=") for a in args); '
+                f'assert has_out == {expect_out!r}, args'
+            )
+            options = self._MakeOptions(
+                stamp, target_name='//test:ep', java_srcjars=[srcjar]
+            )
+            extra = ['-XDshould-stop.ifNoError=FLOW'] if flow_stop else []
+            compile_java._Compile(
+                options,
+                [sys.executable, '-c', script],
+                extra,
+                [],
+                [],
+                use_errorprone=True,
+            )
+            self.assertTrue(os.path.exists(stamp))
+
+    def testRunCompiler_CrLauncherGlobFilterSkipsMergeZips(self):
+        srcjar = self._WriteZip(
+            'gen.srcjar',
+            {'pkg/Gen.java': 'package pkg;\npublic class Gen {}\n'},
+        )
+        jar_path = os.path.join(self._temp_dir.name, 'out.javac.jar')
+        filtered_path = os.path.join(self._temp_dir.name, 'out.compliment.jar')
+        script = (
+            'import sys, zipfile; '
+            'args = sys.argv[1:]; '
+            'assert "-XDcrClassOutputExcludeGlobs=*/*GEN_JNI.class" in args; '
+            'assert "-XDcrClassOutputFilteredExcludeGlobs='
+            '*/R.class:*/R$*.class" in args; '
+            'out = [a.split("=", 1)[1] for a in args '
+            'if a.startswith("-XDcrClassOutputJar=")][0]; '
+            'filt = [a.split("=", 1)[1] for a in args '
+            'if a.startswith("-XDcrClassOutputFilteredJar=")][0]; '
+            'z = zipfile.ZipFile(out, "w"); '
+            'z.writestr("pkg/Gen.class", b"gen"); z.close(); '
+            'z = zipfile.ZipFile(filt, "w"); '
+            'z.writestr("pkg/GEN_JNI.class", b"jni"); z.close()'
+        )
+        options = self._MakeOptions(
+            jar_path,
+            target_name='//test:filtered',
+            java_srcjars=[srcjar],
+            jar_exclude_globs=['*/*GEN_JNI.class'],
+            filtered_jar=filtered_path,
+        )
+        with mock.patch.object(
+            compile_java.zip_helpers, 'merge_zips'
+        ) as merge_mock:
+            compile_java._Compile(
+                options,
+                [sys.executable, '-c', script],
+                [],
+                [],
+                [],
+            )
+        merge_mock.assert_not_called()
+        with zipfile.ZipFile(jar_path) as z:
+            self.assertEqual(['pkg/Gen.class'], z.namelist())
+        with zipfile.ZipFile(filtered_path) as z:
+            self.assertEqual(['pkg/GEN_JNI.class'], z.namelist())
+        self.assertFalse(os.path.exists(jar_path + '.filtered.jar'))
 
 
 def _BuildJdepsProto(entries, rule_label='//chrome/android:java', success=True):

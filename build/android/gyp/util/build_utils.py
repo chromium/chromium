@@ -47,6 +47,7 @@ JAVA_PATH = os.path.join(JAVA_HOME, 'bin', 'java')
 JAVA_PATH_FOR_INPUTS = f'{JAVA_PATH}.chromium'
 JAVAC_PATH = os.path.join(JAVA_HOME, 'bin', 'javac')
 JDK_TOOLS_GRAALVM_PATH = os.path.join(JAVA_HOME, 'bin', 'jdk-tools-graalvm')
+JAVAC_LAUNCHER_JAR_PATH = os.path.join(JAVA_HOME, 'lib', 'javac_launcher.jar')
 IS_LINUX_X64 = java_home.IS_LINUX_X64
 KOTLIN_HOME = os.path.join(DIR_SOURCE_ROOT, 'third_party', 'kotlinc', 'current')
 KOTLINC_PATH = os.path.join(KOTLIN_HOME, 'bin', 'kotlinc')

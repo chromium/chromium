@@ -536,29 +536,29 @@ def main():
             # find the JDK's modules (for --release).
             f'-Djava.home={build_utils.JAVA_HOME}',
         ]
-        # The --add-exports / --add-opens flags are compiled in.
-        javac_args = []
     else:
-        javac_cmd = None
-        # These are required to use JDK 16, and are taken directly from
-        # https://errorprone.info/docs/installation
-        javac_args = [
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED',
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED',
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED',
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.model='
-            'ALL-UNNAMED',
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.parser='
-            'ALL-UNNAMED',
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.processing='
-            'ALL-UNNAMED',
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED',
-            '-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED',
-            '-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED',
-            '-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED',
-        ]
+        # Run JavacLauncher on the JVM for consistency with native-image runs.
+        # Exports/opens required by Error Prone
+        # (https://errorprone.info/docs/installation); file/main/util exports
+        # are added by JavacLauncherJvmCmd().
+        javac_cmd = compile_java.JavacLauncherJvmCmd(
+            (
+                '--add-exports=jdk.compiler/com.sun.tools.javac.api='
+                'ALL-UNNAMED',
+                '--add-exports=jdk.compiler/com.sun.tools.javac.model='
+                'ALL-UNNAMED',
+                '--add-exports=jdk.compiler/com.sun.tools.javac.parser='
+                'ALL-UNNAMED',
+                '--add-exports=jdk.compiler/com.sun.tools.javac.processing='
+                'ALL-UNNAMED',
+                '--add-exports=jdk.compiler/com.sun.tools.javac.tree='
+                'ALL-UNNAMED',
+                '--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED',
+                '--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED',
+            )
+        )
 
-    javac_args += ['-XDcompilePolicy=simple', ' '.join(errorprone_flags)]
+    javac_args = ['-XDcompilePolicy=simple', ' '.join(errorprone_flags)]
 
     javac_args += ['-XDshould-stop.ifError=FLOW']
     # This flag quits errorprone after checks and before code generation, since

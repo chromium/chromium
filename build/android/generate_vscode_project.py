@@ -114,7 +114,7 @@ def _IsUsefulSrcJar(srcjar_path, canonical_compile_resources):
     """Drop bundled srcjars that would surface duplicate types in JDT.
 
     The wrapper-srcjar filters (BuildConfig/NativeLibraries) hide per-apk
-    variants whose classes are already fed via input_srcjars. Resource srcjars
+    variants that would cause duplicate definitions. Resource srcjars
     are pinned to the root target's own to avoid R conflicts across libs.
     Mirrors build/android/chromiumide_api.py:_is_useful_source_jar.
     """
@@ -177,7 +177,6 @@ def _ExtractBundledSrcJar(output_dir, srcjar_path, source_dirs):
 
 def _AddTargetOutput(
     output_dir,
-    params_json,
     build_config,
     has_sources_file,
     canonical_compile_resources,
@@ -186,35 +185,24 @@ def _AddTargetOutput(
 ):
     """Resolve a target's generated/compiled output into source roots and libs.
 
-    Source priority (first match wins; alternatives would dup-type in JDT):
-    input_srcjars/ → bundled_srcjars (extracted). The compiled jar is added as
+    Extracts bundled_srcjars into source_dirs. The compiled jar is added as
     a classpath lib only for aggregating roots (apk/bundle/robolectric — they
     carry final R/GEN_JNI/BuildConfig classes per
     build/android/docs/java_toolchain.md) or true prebuilts.
     """
-    input_srcjars = os.path.join(
-        output_dir,
-        _WithoutSuffix(params_json, '.params.json'),
-        'generated_java',
-        'input_srcjars',
-    )
     has_source_repr = False
-    if os.path.exists(input_srcjars):
-        source_dirs.add(input_srcjars)
-        has_source_repr = True
-    else:
-        # Require srcjars to exist on disk so a stale/partial build doesn't
-        # suppress the prebuilt fallback below.
-        useful_bundled_srcjars = [
-            s
-            for s in build_config.get('bundled_srcjars', [])
-            if s.startswith('gen/')
-            and _IsUsefulSrcJar(s, canonical_compile_resources)
-            and os.path.exists(os.path.join(output_dir, s))
-        ]
-        for srcjar in useful_bundled_srcjars:
-            if _ExtractBundledSrcJar(output_dir, srcjar, source_dirs):
-                has_source_repr = True
+    # Require srcjars to exist on disk so a stale/partial build doesn't
+    # suppress the prebuilt fallback below.
+    useful_bundled_srcjars = [
+        s
+        for s in build_config.get('bundled_srcjars', [])
+        if s.startswith('gen/')
+        and _IsUsefulSrcJar(s, canonical_compile_resources)
+        and os.path.exists(os.path.join(output_dir, s))
+    ]
+    for srcjar in useful_bundled_srcjars:
+        if _ExtractBundledSrcJar(output_dir, srcjar, source_dirs):
+            has_source_repr = True
 
     unprocessed_jar_path = build_config.get('unprocessed_jar_path')
     if unprocessed_jar_path is None:
@@ -272,7 +260,6 @@ def _ProcessBuildConfigFile(
 
     _AddTargetOutput(
         output_dir,
-        params_json,
         build_config,
         target_sources_file is not None,
         canonical_compile_resources,

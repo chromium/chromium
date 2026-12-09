@@ -18,6 +18,7 @@ _jdk_files = [
   "conf/logging.properties",
   "conf/security/java.security",
   "lib/ct.sym",
+  "lib/javac_launcher.jar",
   "lib/jrt-fs.jar",
   "lib/jvm.cfg",
   "lib/modules",

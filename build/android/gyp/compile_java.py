@@ -4,14 +4,16 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import argparse
 import collections
 import concurrent.futures
+import filecmp
 import functools
 import itertools
 import logging
-import argparse
 import os
 import pathlib
+import posixpath
 import re
 import shlex
 import shutil
@@ -35,6 +37,12 @@ _JAVAC_EXTRACTOR = os.path.join(
     'common',
     'framework',
     'javac_extractor.jar',
+)
+
+_JAVAC_LAUNCHER_EXPORTS = (
+    '--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED',
+    '--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED',
+    '--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED',
 )
 
 # Large compiles are split across multiple javac processes. Each process has
@@ -71,6 +79,20 @@ _OUTPUT_FILTER_RE = re.compile(
     r'^Note: Recompile with -Xlint:.* for details.*\n',
     re.MULTILINE,
 )
+
+
+def JavacLauncherJvmCmd(extra_jvm_args=()):
+    """Returns a JVM command that runs JavacLauncher via javac_launcher.jar."""
+    return [
+        build_utils.JAVA_PATH,
+        # https://crbug.com/1441023
+        '-XX:+PerfDisableSharedMem',
+        *_JAVAC_LAUNCHER_EXPORTS,
+        *extra_jvm_args,
+        '-cp',
+        build_utils.JAVAC_LAUNCHER_JAR_PATH,
+        'JavacLauncher',
+    ]
 
 
 def ProcessJavacOutput(output, target_name):
@@ -158,39 +180,67 @@ def _ExtractUsedClasspathJarsFromUsageFiles(usage_paths, classpath):
     return [jar for jar in classpath if os.path.normpath(jar) in used_jars]
 
 
+def _HasJavaFiles(srcjar):
+    with zipfile.ZipFile(srcjar) as z:
+        return any(name.endswith('.java') for name in z.namelist())
+
+
+def _ShouldExtractSrcJarsForSharding(srcjars, use_errorprone):
+    min_size = (
+        _ERRORPRONE_MIN_SHARD_SIZE * 2
+        if use_errorprone
+        else _JAVAC_SHARD_TARGET_SIZE * 3 // 2
+    )
+    total_files = 0
+    total_size = 0
+    for srcjar in srcjars:
+        with zipfile.ZipFile(srcjar) as z:
+            for info in z.infolist():
+                if info.filename.endswith('.java'):
+                    total_files += 1
+                    total_size += info.file_size
+    return total_files >= _MIN_FILES_TO_SHARD and total_size >= min_size
+
+
 def _RunShardedJavac(
     cmd,
     java_files,
     num_shards,
-    java_files_rsp_path,
+    temp_prefix,
     options,
     output_filter,
     before_join_callback,
+    write_output_jars,
+    temp_files,
 ):
     """Runs |cmd| as multiple concurrent javac processes.
 
-    Each process compiles a subset of |java_files|, and finds classes from the
-    other subsets via the target's header jar (which is on the classpath). All
-    processes write to the same output directory.
+    Each process compiles a subset of |java_files| (which may include .srcjar
+    paths when using Chromium's launcher), and finds classes from the other
+    subsets via the target's header jar (which is on the classpath).
 
-    Returns the list of per-shard classpath usage file paths passed via
-    -XDcrClassPathUsageOut.
+    Returns (usage_paths, class_output_jars).
     """
-    assert cmd[-1] == '@' + java_files_rsp_path
     shard_cmds = []
     usage_paths = []
+    class_output_jars = []
     for i, shard in enumerate(
         build_utils.ShardFilesBySize(java_files, num_shards)
     ):
-        shard_rsp_path = f'{java_files_rsp_path}.shard{i}'
+        shard_rsp_path = f'{temp_prefix}.shard{i}.files_list.txt'
         with open(shard_rsp_path, 'w', encoding='utf-8') as f:
             f.write(' '.join(shard))
-        usage_path = f'{shard_rsp_path}.usage.txt'
+        usage_path = f'{temp_prefix}.shard{i}.usage.txt'
         usage_paths.append(usage_path)
-        shard_cmds.append(
-            cmd[:-1]
-            + [f'-XDcrClassPathUsageOut={usage_path}', '@' + shard_rsp_path]
-        )
+        temp_files.extend([shard_rsp_path, usage_path])
+        shard_cmd = list(cmd) + [f'-XDcrClassPathUsageOut={usage_path}']
+        if write_output_jars:
+            shard_jar_path = f'{temp_prefix}.shard{i}.jar'
+            class_output_jars.append(shard_jar_path)
+            temp_files.append(shard_jar_path)
+            shard_cmd.append(f'-XDcrClassOutputJar={shard_jar_path}')
+        shard_cmd.append('@' + shard_rsp_path)
+        shard_cmds.append(shard_cmd)
 
     # Concurrency does not affect the output, so can depend on the machine.
     max_workers = min(len(shard_cmds), os.cpu_count() or 1)
@@ -232,27 +282,59 @@ def _RunShardedJavac(
         print_stdout=options.chromium_code,
         fail_on_output=options.warnings_as_errors,
     )
-    return usage_paths
+    return usage_paths, class_output_jars
 
 
 def CreateJarFile(
     jar_path,
-    classes_dir,
+    classes_dir=None,
     services_map=None,
     additional_jar_files=None,
     extra_classes_jar=None,
     filter_func=None,
+    input_jars=None,
 ):
-    """Zips files from compilation into a single jar."""
+    """Zips files from compilation into a single jar.
+
+    When |input_jars| has a single jar and no post-processing is needed, moves
+    |input_jars[0]| directly into |jar_path| via os.replace().
+    """
+    assert not (input_jars and classes_dir)
     logging.info('Start creating jar file: %s', jar_path)
+    # Fast-path: hit on single-shard compiles using Chromium's JavacLauncher
+    # when no post-processing remains (glob filtering and --filtered-jar are
+    # handled by JavacLauncher itself when --kotlin-jar-path is unset).
+    # Slow path: multi-shard compiles, targets with --kotlin-jar-path,
+    # --additional-jar-file, @ServiceImpl annotations, or stock JVM javac.
+    if (
+        input_jars
+        and len(input_jars) == 1
+        and not services_map
+        and not additional_jar_files
+        and not extra_classes_jar
+        and not filter_func
+    ):
+        if not (
+            os.path.exists(jar_path)
+            and filecmp.cmp(input_jars[0], jar_path, shallow=False)
+        ):
+            os.replace(input_jars[0], jar_path)
+        logging.info('Completed jar file (fast-path): %s', jar_path)
+        return
+
     with action_helpers.atomic_output(jar_path) as f:
         with zipfile.ZipFile(f.name, 'w') as z:
             path_transform = None
             if filter_func:
                 path_transform = lambda p: p if filter_func(p) else None  # noqa: E731
-            zip_helpers.zip_directory(
-                z, classes_dir, path_transform=path_transform
-            )
+            if input_jars:
+                zip_helpers.merge_zips(
+                    z, input_jars, path_transform=path_transform
+                )
+            elif classes_dir:
+                zip_helpers.zip_directory(
+                    z, classes_dir, path_transform=path_transform
+                )
             if services_map:
                 for service_class, impl_classes in sorted(services_map.items()):
                     zip_path = 'META-INF/services/' + service_class
@@ -360,6 +442,8 @@ def ParseJavaSource(data, services_map, path=None):
 
 
 def _CreateGlobFilter(exclude_globs, include_globs):
+    if not exclude_globs and not include_globs:
+        return None
 
     def func(zip_path):
         if include_globs and not build_utils.MatchesGlob(
@@ -379,6 +463,8 @@ _R_CLASS_GLOBS = ('*/R.class', '*/R$*.class')
 
 
 def _CreateFilteredJarFilter(filter_func):
+    if not filter_func:
+        return lambda p: False
     return lambda p: (
         not filter_func(p) and not build_utils.MatchesGlob(p, _R_CLASS_GLOBS)
     )
@@ -434,6 +520,8 @@ class _MetadataParser:
                 )
 
     def _ShouldIncludeInJarInfo(self, fully_qualified_name):
+        if not self._filter_func:
+            return True
         name_as_class_glob = fully_qualified_name.replace('.', '/') + '.class'
         return self._filter_func(name_as_class_glob)
 
@@ -445,17 +533,38 @@ class _MetadataParser:
         """
         logging.info('Collecting info file entries')
         entries = {}
-        for path in itertools.chain(java_files, kt_files or []):
-            data = pathlib.Path(path).read_text(encoding='utf-8')
+
+        def parse_source(data, path):
+            source = self._srcjar_files.get(path, path)
             package_name, class_names = ParseJavaSource(
                 data, self.services_map, path=path
             )
-            source = self._srcjar_files.get(path, path)
             for fully_qualified_name in self._ProcessInfo(
                 path, package_name, class_names, source
             ):
                 if self._ShouldIncludeInJarInfo(fully_qualified_name):
                     entries[fully_qualified_name] = path
+
+        seen_srcjar_entries = set()
+        for path in itertools.chain(java_files, kt_files or []):
+            if path.endswith('.srcjar'):
+                with zipfile.ZipFile(path) as z:
+                    for name in z.namelist():
+                        if not name.endswith('.java'):
+                            continue
+                        norm_name = posixpath.normpath(name)
+                        if norm_name in seen_srcjar_entries:
+                            raise Exception(
+                                f'Path already exists from zip: {path} '
+                                f'{norm_name}'
+                            )
+                        seen_srcjar_entries.add(norm_name)
+                        source = f'{path}/{norm_name}'
+                        data = z.read(name).decode('utf-8')
+                        parse_source(data, source)
+            else:
+                data = pathlib.Path(path).read_text(encoding='utf-8')
+                parse_source(data, path)
 
         logging.info('Writing info file: %s', output_path)
         with action_helpers.atomic_output(output_path, encoding='utf-8') as f:
@@ -510,16 +619,21 @@ def _Compile(
     intermediates_out_dir = None
     jar_info_path = None
     if not use_errorprone:
-        # Delete any stale files in the generated directory. The purpose of
-        # options.generated_dir is for codesearch and Android Studio.
-        shutil.rmtree(options.generated_dir, True)
-        intermediates_out_dir = options.generated_dir
+        if options.enable_kythe_annotations and options.generated_dir:
+            # Delete any stale files in the generated directory. Extracted
+            # srcjars are placed here for Kythe codesearch indexing.
+            shutil.rmtree(options.generated_dir, True)
+            intermediates_out_dir = options.generated_dir
 
         # Write .info file only for the main javac invocation (no need to do it
         # when running Error Prone.
         jar_info_path = options.jar_path + '.info'
 
     allow_sharding = _AllowSharding(options, javac_cmd, use_errorprone)
+    use_cr_launcher = (
+        javac_cmd[0] != build_utils.JAVAC_PATH
+        and not options.print_javac_command_line
+    )
 
     # Compiles with Error Prone take twice as long to run as pure javac. Thus GN
     # rules run both in parallel, with Error Prone only used for checks.
@@ -534,6 +648,7 @@ def _Compile(
             jar_info_path=jar_info_path,
             intermediates_out_dir=intermediates_out_dir,
             allow_sharding=allow_sharding,
+            use_cr_launcher=use_cr_launcher,
         )
     except build_utils.CalledProcessError as e:
         # Do not output stacktrace as it takes up space on gerrit UI, forcing
@@ -556,6 +671,7 @@ def _RunCompiler(
     jar_info_path=None,
     intermediates_out_dir=None,
     allow_sharding=False,
+    use_cr_launcher=False,
 ):
     """Runs java compiler.
 
@@ -567,37 +683,64 @@ def _RunCompiler(
       kt_files: List of Kotlin files passed from command line if any.
       jar_info_path: Path of the .info file to generate.
           If None, .info file will not be generated.
-      intermediates_out_dir: Directory for saving intermediate outputs.
-          If None a temporary directory is used.
+      intermediates_out_dir: Directory for saving intermediate outputs (e.g.
+          extracted srcjars for codesearch). If None, srcjars are read directly
+          when |use_cr_launcher| is True or extracted to a temp dir otherwise.
       allow_sharding: Allows splitting large compiles across multiple javac
           processes. Requires the target's header jar to be on the classpath.
+      use_cr_launcher: Whether |javac_cmd| runs Chromium's JavacLauncher
+          (native-image or JVM) supporting positional .srcjar inputs,
+          -XDcrClassOutputJar, and glob/filtered-jar flags.
     """
     logging.info('Starting _RunCompiler')
 
     java_files = java_files.copy()
     parse_java_files = jar_info_path is not None
 
-    # Use jar_path's directory to ensure paths are relative (needed for rbe).
-    temp_dir = jar_path + '.staging'
-    build_utils.DeleteDirectory(temp_dir)
-    os.makedirs(temp_dir)
+    temp_dir = None
+    classes_dir = None
+    temp_files = []
+    # Large pure-srcjar targets that allow sharding (e.g. proto_java_library)
+    # extract srcjars so _ComputeNumShards can shard their .java files.
+    extract_srcjars = bool(options.java_srcjars) and (
+        bool(intermediates_out_dir)
+        or not use_cr_launcher
+        or (
+            allow_sharding
+            and not java_files
+            and _ShouldExtractSrcJarsForSharding(
+                options.java_srcjars, use_errorprone
+            )
+        )
+    )
+    need_temp_dir = not use_cr_launcher or (
+        extract_srcjars and not intermediates_out_dir
+    )
+    if need_temp_dir:
+        # Use jar_path's directory so paths stay relative (needed for rbe).
+        temp_dir = jar_path + '.staging'
+        build_utils.DeleteDirectory(temp_dir)
+        os.makedirs(temp_dir)
+        if not use_cr_launcher:
+            classes_dir = os.path.join(temp_dir, 'classes')
+        temp_prefix = os.path.join(temp_dir, 'javac')
+    else:
+        temp_prefix = jar_path
+
     filter_func = _CreateGlobFilter(
         options.jar_exclude_globs, options.jar_include_globs
     )
     metadata_parser = _MetadataParser(options.chromium_code, filter_func)
     used_classpath_jars = None
+    class_output_jars = []
+    filtered_output_jars = None
+    jar_filter_func = filter_func
+    filtered_jar_filter_func = _CreateFilteredJarFilter(filter_func)
     try:
-        classes_dir = os.path.join(temp_dir, 'classes')
-
-        if java_files:
-            os.makedirs(classes_dir)
-
-        if intermediates_out_dir is None:
-            intermediates_out_dir = temp_dir
-
-        input_srcjars_dir = os.path.join(intermediates_out_dir, 'input_srcjars')
-
-        if options.java_srcjars:
+        if extract_srcjars:
+            input_srcjars_dir = os.path.join(
+                intermediates_out_dir or temp_dir, 'input_srcjars'
+            )
             logging.info('Extracting srcjars to %s', input_srcjars_dir)
             build_utils.MakeDirectory(input_srcjars_dir)
             for srcjar in options.java_srcjars:
@@ -613,27 +756,24 @@ def _RunCompiler(
                         srcjar, extracted_files, input_srcjars_dir
                     )
             logging.info('Done extracting srcjars')
+        elif options.java_srcjars:
+            java_files.extend(
+                s for s in options.java_srcjars if _HasJavaFiles(s)
+            )
 
         if java_files:
             cmd = list(javac_cmd)
-            cmd += ['-d', classes_dir]
+            if not use_cr_launcher:
+                os.makedirs(classes_dir)
+                cmd += ['-d', classes_dir]
 
             if options.classpath:
                 cmd += ['-classpath', ':'.join(options.classpath)]
-
-            # Pass source paths as response files to avoid extremely long command
-            # lines that are tedius to debug.
-            java_files_rsp_path = os.path.join(temp_dir, 'files_list.txt')
-            with open(java_files_rsp_path, 'w', encoding='utf-8') as f:
-                f.write(' '.join(java_files))
-            cmd += ['@' + java_files_rsp_path]
 
             process_javac_output_partial = functools.partial(
                 ProcessJavacOutput, target_name=options.target_name
             )
 
-            logging.debug('Build command %s', cmd)
-            start = time.time()
             before_join_callback = None
             if parse_java_files:
                 before_join_callback = lambda: (  # noqa: E731
@@ -643,29 +783,77 @@ def _RunCompiler(
                 )
 
             if options.print_javac_command_line:
-                print(shlex.join(cmd))
+                java_files_rsp_path = os.path.join(temp_dir, 'files_list.txt')
+                with open(java_files_rsp_path, 'w', encoding='utf-8') as f:
+                    f.write(' '.join(java_files))
+                print(shlex.join(cmd + ['@' + java_files_rsp_path]))
                 return None
 
+            # Error Prone stops before codegen when -XDshould-stop.ifNoError
+            # is FLOW; otherwise pass -XDcrClassOutputJar so javac does not emit
+            # .class files next to source files when -d is omitted.
+            need_class_output_jar = use_cr_launcher and (
+                not use_errorprone
+                or '-XDshould-stop.ifNoError=FLOW' not in javac_cmd
+            )
+
+            start = time.time()
             num_shards = 1
             if allow_sharding:
                 num_shards = _ComputeNumShards(java_files, use_errorprone)
             if num_shards > 1:
-                usage_paths = _RunShardedJavac(
+                usage_paths, class_output_jars = _RunShardedJavac(
                     cmd,
                     java_files,
                     num_shards,
-                    java_files_rsp_path,
+                    temp_prefix,
                     options,
                     process_javac_output_partial,
                     before_join_callback,
+                    need_class_output_jar,
+                    temp_files,
                 )
             else:
-                usage_path = os.path.join(temp_dir, 'usage.txt')
+                usage_path = f'{temp_prefix}.usage.txt'
                 usage_paths = [usage_path]
-                cmd = cmd[:-1] + [
-                    f'-XDcrClassPathUsageOut={usage_path}',
-                    cmd[-1],
-                ]
+                temp_files.append(usage_path)
+                cmd.append(f'-XDcrClassPathUsageOut={usage_path}')
+                if need_class_output_jar:
+                    output_jar = f'{temp_prefix}.classes.jar'
+                    class_output_jars = [output_jar]
+                    temp_files.append(output_jar)
+                    cmd.append(f'-XDcrClassOutputJar={output_jar}')
+                    if not use_errorprone and not options.kotlin_jar_path:
+                        if options.jar_include_globs:
+                            include_arg = ':'.join(options.jar_include_globs)
+                            cmd.append(
+                                f'-XDcrClassOutputIncludeGlobs={include_arg}'
+                            )
+                        if options.jar_exclude_globs:
+                            exclude_arg = ':'.join(options.jar_exclude_globs)
+                            cmd.append(
+                                f'-XDcrClassOutputExcludeGlobs={exclude_arg}'
+                            )
+                        if options.filtered_jar:
+                            filtered_jar = f'{temp_prefix}.filtered.jar'
+                            filtered_output_jars = [filtered_jar]
+                            temp_files.append(filtered_jar)
+                            cmd.append(
+                                f'-XDcrClassOutputFilteredJar={filtered_jar}'
+                            )
+                            r_globs = ':'.join(_R_CLASS_GLOBS)
+                            cmd.append(
+                                '-XDcrClassOutputFilteredExcludeGlobs='
+                                f'{r_globs}'
+                            )
+                            filtered_jar_filter_func = None
+                        jar_filter_func = None
+                java_files_rsp_path = f'{temp_prefix}.files_list.txt'
+                temp_files.append(java_files_rsp_path)
+                with open(java_files_rsp_path, 'w', encoding='utf-8') as f:
+                    f.write(' '.join(java_files))
+                cmd.append('@' + java_files_rsp_path)
+                logging.debug('Build command %s', cmd)
                 build_utils.CheckOutput(
                     cmd,
                     print_stdout=options.chromium_code,
@@ -694,39 +882,59 @@ def _RunCompiler(
             # just the stamp file for that target.
             server_utils.MaybeTouch(jar_path)
         else:
-            CreateJarFile(
-                jar_path,
-                classes_dir,
-                metadata_parser.services_map,
-                options.additional_jar_files,
-                options.kotlin_jar_path,
-                filter_func=filter_func,
-            )
+            # Always call CreateJarFile() even when JavacLauncher wrote the
+            # output jar(s) directly: on the fast-path it does the
+            # unchanged-mtime check and atomic os.replace() (for Ninja restat),
+            # and otherwise merges/filters (sharding, @ServiceImpl, kotlin, or
+            # additional files).
             if options.filtered_jar:
                 CreateJarFile(
                     options.filtered_jar,
-                    classes_dir,
+                    classes_dir=classes_dir,
                     extra_classes_jar=options.kotlin_jar_path,
-                    filter_func=_CreateFilteredJarFilter(filter_func),
+                    filter_func=filtered_jar_filter_func,
+                    input_jars=(
+                        filtered_output_jars
+                        if filtered_output_jars is not None
+                        else class_output_jars
+                    ),
                 )
+            CreateJarFile(
+                jar_path,
+                classes_dir=classes_dir,
+                services_map=metadata_parser.services_map,
+                additional_jar_files=options.additional_jar_files,
+                extra_classes_jar=options.kotlin_jar_path,
+                filter_func=jar_filter_func,
+                input_jars=class_output_jars,
+            )
 
-        # Remove input srcjars that confuse Android Studio:
-        # https://crbug.com/353326240
-        for root, _, files in os.walk(intermediates_out_dir):
-            for subpath in files:
-                p = os.path.join(root, subpath)
-                # JNI Zero placeholders
-                if '_jni_java/' in p and not p.endswith('Jni.java'):
-                    os.unlink(p)
+        if intermediates_out_dir:
+            # Remove input srcjars that confuse Android Studio:
+            # https://crbug.com/353326240
+            for root, _, files in os.walk(intermediates_out_dir):
+                for subpath in files:
+                    p = os.path.join(root, subpath)
+                    # JNI Zero placeholders
+                    if '_jni_java/' in p and not p.endswith('Jni.java'):
+                        os.unlink(p)
 
         logging.info('Completed all steps in _RunCompiler')
         return used_classpath_jars
     finally:
-        # preserve temp_dir for rsp fie when --print-javac-command-line
-        if not options.print_javac_command_line:
-            # Use ignore_errors=True so that any missing file during cleanup
-            # does not raise FileNotFoundError and mask the real javac failure.
-            shutil.rmtree(temp_dir, ignore_errors=True)
+        if temp_dir:
+            # preserve temp_dir for rsp file when --print-javac-command-line
+            if not options.print_javac_command_line:
+                # Use ignore_errors=True so that any missing file during cleanup
+                # does not raise FileNotFoundError and mask the real javac
+                # failure.
+                shutil.rmtree(temp_dir, ignore_errors=True)
+        else:
+            for path in temp_files:
+                try:
+                    os.unlink(path)
+                except FileNotFoundError:
+                    pass
 
 
 def _ParseOptions(argv):
@@ -870,20 +1078,21 @@ def main(
 
     # errorprone.py may provide javac_cmd.
     if not javac_cmd:
-        # The native-image javac does not support plugins (Error Prone), and
-        # --print-javac-command-line is used by tools that expect a JVM javac.
-        if (
-            build_utils.IS_LINUX_X64
-            and not use_errorprone
-            and not options.print_javac_command_line
-        ):
-            javac_cmd = build_utils.JdkToolCmd('javac')
-        else:
+        if options.print_javac_command_line:
+            # --print-javac-command-line is for tools that expect stock javac.
             javac_cmd = [
                 build_utils.JAVAC_PATH,
                 # https://crbug.com/1441023
                 '-J-XX:+PerfDisableSharedMem',
             ]
+        elif (
+            build_utils.IS_LINUX_X64
+            and not use_errorprone
+            and not os.environ.get('DISABLE_NATIVE_IMAGE')
+        ):
+            javac_cmd = build_utils.JdkToolCmd('javac')
+        else:
+            javac_cmd = JavacLauncherJvmCmd()
 
     javac_args = [
         '-g',
@@ -918,8 +1127,8 @@ def main(
         '-proc:none',
         # Enable Chromium's fast classpath handling (skip manifest Class-Path
         # expansion, cache directory canonicalization, and lazily index JARs
-        # from raw ZIP central directories). Honored by Chromium's native-image
-        # javac/error_prone launchers and ignored by standard javac.
+        # from raw ZIP central directories). Honored by Chromium's
+        # JavacLauncher (native-image or JVM) and ignored by standard javac.
         '-XDcrFastClassPath',
     ]
 
