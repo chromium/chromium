@@ -59,6 +59,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
@@ -121,7 +122,7 @@ void PermissionContextBase::RequestPermission(
     BrowserPermissionCallback callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
-  content::RenderFrameHost* const rfh = content::RenderFrameHost::FromID(
+  content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(
       request_data->id.global_render_frame_host_id());
 
   if (!rfh) {
@@ -158,7 +159,17 @@ void PermissionContextBase::RequestPermission(
   // Check the content setting to see if the user has already made a decision,
   // or if the origin is under embargo. If so, respect that decision.
   DCHECK(rfh);
+  content::WeakDocumentPtr weak_document = rfh->GetWeakDocumentPtr();
   content::PermissionResult result = GetPermissionStatus(*request_data, rfh);
+
+  // A status getter can run work that destroys `rfh`. Do not reuse the old
+  // pointer.
+  rfh = weak_document.AsRenderFrameHostIfValid();
+  if (!rfh) {
+    std::move(callback).Run(content::PermissionResult(
+        PermissionStatus::ASK, content::PermissionStatusSource::UNSPECIFIED));
+    return;
+  }
 
   bool status_ignorable = PermissionUtil::CanPermissionRequestIgnoreStatus(
       request_data, result.source, result.status,
@@ -816,15 +827,17 @@ void PermissionContextBase::NotifyPermissionSet(
   if (decision.is_final) {
     UpdateTabContext(request_data, new_permission_result.status ==
                                        blink::mojom::PermissionStatus::GRANTED);
-    // Fetch `rfh` after `UpdateSetting()` and `UpdateTabContext()` because UI
-    // updates can synchronously destroy or swap the requesting RenderFrameHost.
-    // Note that `rfh` may also be null initially; see crbug.com/426909787.
-    auto* rfh = content::RenderFrameHost::FromID(
-        request_data.id.global_render_frame_host_id());
-    if (rfh && decision.overall_decision == PermissionDecision::kAllow) {
-      PermissionUmaUtil::RecordPermissionsUsageSourceAndPolicyConfiguration(
-          content_settings_type_, rfh);
-    }
+  }
+
+  // `UpdateTabContext()` can run UI work that destroys the frame, so look up
+  // `rfh` after it. Note that rfh may be null, see crbug.com/426909787.
+  auto* rfh = content::RenderFrameHost::FromID(
+      request_data.id.global_render_frame_host_id());
+
+  if (decision.is_final && rfh &&
+      decision.overall_decision == PermissionDecision::kAllow) {
+    PermissionUmaUtil::RecordPermissionsUsageSourceAndPolicyConfiguration(
+        content_settings_type_, rfh);
   }
 
   auto request = pending_requests_.find(request_data.id.ToString());
