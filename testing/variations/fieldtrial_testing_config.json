@@ -18626,6 +18626,21 @@
             ]
         }
     ],
+    "SecretPortalKeyProviderUseForEncryption": [
+        {
+            "platforms": [
+                "linux"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SecretPortalKeyProviderUseForEncryption"
+                    ]
+                }
+            ]
+        }
+    ],
     "SecurePaymentConfirmationCredentialDiscoveryMode": [
         {
             "platforms": [

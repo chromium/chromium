@@ -36,6 +36,11 @@ bool IsExtendedStable(base::Environment& env) {
   return env.GetVar(kChromeVersionExtra) == "extended";
 }
 
+// The returned app ID is registered with xdg-desktop-portal (via both
+// org.freedesktop.host.portal.Registry and the transient systemd scope unit),
+// and org.freedesktop.portal.Secret keys Chrome's OSCrypt v12 secret by this
+// app ID. Do not change these values without a migration plan, or existing v12
+// encrypted data will become undecryptable.
 std::string GetAppName(base::Environment& env) {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   static constexpr std::string_view kAppName = "com.google.Chrome";
