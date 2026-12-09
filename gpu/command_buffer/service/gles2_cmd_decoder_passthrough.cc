@@ -60,14 +60,15 @@
 #include "gpu/command_buffer/service/shared_image/d3d_image_backing_factory.h"
 #endif  // BUILDFLAG(IS_WIN)
 
-namespace gpu {
-namespace gles2 {
+namespace gpu::gles2 {
 
 BASE_FEATURE(kEnforceSharedImageAccessForGLReads,
              base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kRestrictSharedImageAttachmentsToColorAttachments,
              base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kRejectUnclearedSharedImageOnClearFailure,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kRejectZeroPassthroughServiceIds,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
@@ -884,6 +885,11 @@ void PassthroughResources::SharedImageData::EnsureClear(
     }
 
     auto texture = representation_->GetTexturePassthrough();
+    if ((!texture || texture->service_id() == 0) &&
+        base::FeatureList::IsEnabled(kRejectZeroPassthroughServiceIds)) {
+      impl->FlushErrors();
+      return;
+    }
     const bool use_oes_draw_buffers_indexed =
         impl->features().oes_draw_buffers_indexed;
     bool has_rasterizer_discard =
@@ -907,51 +913,56 @@ void PassthroughResources::SharedImageData::EnsureClear(
     // texture to it.
     GLuint fbo = 0;
     api->glGenFramebuffersEXTFn(1, &fbo);
-    api->glBindFramebufferEXTFn(GL_FRAMEBUFFER, fbo);
-    api->glBindTextureFn(texture->target(), texture->service_id());
-
-    // Clear the bound framebuffer.
-    api->glClearColorFn(0, 0, 0, 0);
-    if (use_oes_draw_buffers_indexed) {
-      api->glColorMaskiOESFn(0, true, true, true, true);
+    if (fbo == 0 &&
+        base::FeatureList::IsEnabled(kRejectZeroPassthroughServiceIds)) {
+      all_layers_cleared = false;
     } else {
-      api->glColorMaskFn(true, true, true, true);
-    }
-    api->glDisableFn(GL_SCISSOR_TEST);
-    if (has_rasterizer_discard) {
-      api->glDisableFn(GL_RASTERIZER_DISCARD);
-    }
+      api->glBindFramebufferEXTFn(GL_FRAMEBUFFER, fbo);
+      api->glBindTextureFn(texture->target(), texture->service_id());
 
-    if (texture->target() == GL_TEXTURE_2D_ARRAY) {
-      const uint32_t layers = representation_->array_layers();
-      for (uint32_t layer = 0; layer < layers; ++layer) {
+      // Clear the bound framebuffer.
+      api->glClearColorFn(0, 0, 0, 0);
+      if (use_oes_draw_buffers_indexed) {
+        api->glColorMaskiOESFn(0, true, true, true, true);
+      } else {
+        api->glColorMaskFn(true, true, true, true);
+      }
+      api->glDisableFn(GL_SCISSOR_TEST);
+      if (has_rasterizer_discard) {
+        api->glDisableFn(GL_RASTERIZER_DISCARD);
+      }
+
+      if (texture->target() == GL_TEXTURE_2D_ARRAY) {
+        const uint32_t layers = representation_->array_layers();
+        for (uint32_t layer = 0; layer < layers; ++layer) {
+          api->glFramebufferTextureLayerFn(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                           texture->service_id(), 0, layer);
+          if (api->glCheckFramebufferStatusEXTFn(GL_FRAMEBUFFER) !=
+              GL_FRAMEBUFFER_COMPLETE) {
+            all_layers_cleared = false;
+            break;
+          }
+          api->glClearFn(GL_COLOR_BUFFER_BIT);
+        }
         api->glFramebufferTextureLayerFn(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                         texture->service_id(), 0, layer);
+                                         0, 0, 0);
+      } else {
+        api->glFramebufferTexture2DEXTFn(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                         texture->target(),
+                                         texture->service_id(), 0);
         if (api->glCheckFramebufferStatusEXTFn(GL_FRAMEBUFFER) !=
             GL_FRAMEBUFFER_COMPLETE) {
           all_layers_cleared = false;
-          break;
+        } else {
+          api->glClearFn(GL_COLOR_BUFFER_BIT);
         }
-        api->glClearFn(GL_COLOR_BUFFER_BIT);
+        api->glFramebufferTexture2DEXTFn(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                         texture->target(), 0, 0);
       }
-      api->glFramebufferTextureLayerFn(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                       0, 0, 0);
-    } else {
-      api->glFramebufferTexture2DEXTFn(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                       texture->target(),
-                                       texture->service_id(), 0);
-      if (api->glCheckFramebufferStatusEXTFn(GL_FRAMEBUFFER) !=
-          GL_FRAMEBUFFER_COMPLETE) {
-        all_layers_cleared = false;
-      } else {
-        api->glClearFn(GL_COLOR_BUFFER_BIT);
-      }
-      api->glFramebufferTexture2DEXTFn(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                       texture->target(), 0, 0);
-    }
 
-    // Delete the generated framebuffer before restoring bindings.
-    api->glDeleteFramebuffersEXTFn(1, &fbo);
+      // Delete the generated framebuffer before restoring bindings.
+      api->glDeleteFramebuffersEXTFn(1, &fbo);
+    }
   }
 
   // Don't mark the image cleared if the driver reported an error. Errors
@@ -1072,12 +1083,22 @@ bool GLES2DecoderPassthroughImpl::EmulatedDefaultFramebuffer::Initialize(
   ScopedTextureBindingReset scoped_texture_reset(api(), GL_TEXTURE_2D);
 
   api()->glGenFramebuffersEXTFn(1, &framebuffer_service_id);
+  if (framebuffer_service_id == 0 &&
+      base::FeatureList::IsEnabled(kRejectZeroPassthroughServiceIds)) {
+    return false;
+  }
   api()->glBindFramebufferEXTFn(GL_FRAMEBUFFER, framebuffer_service_id);
 
   const auto format = impl_->emulated_default_framebuffer_format_;
 
   GLuint color_buffer_texture = 0;
   api()->glGenTexturesFn(1, &color_buffer_texture);
+  if (color_buffer_texture == 0 &&
+      base::FeatureList::IsEnabled(kRejectZeroPassthroughServiceIds)) {
+    api()->glDeleteFramebuffersEXTFn(1, &framebuffer_service_id);
+    framebuffer_service_id = 0;
+    return false;
+  }
   api()->glBindTextureFn(GL_TEXTURE_2D, color_buffer_texture);
   api()->glTexParameteriFn(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   api()->glTexParameteriFn(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -1109,7 +1130,7 @@ void GLES2DecoderPassthroughImpl::EmulatedDefaultFramebuffer::Destroy(
   if (have_context) {
     api()->glDeleteFramebuffersEXTFn(1, &framebuffer_service_id);
     framebuffer_service_id = 0;
-  } else {
+  } else if (texture) {
     texture->MarkContextLost();
   }
   texture = nullptr;
@@ -2487,20 +2508,27 @@ bool GLES2DecoderPassthroughImpl::FlushErrors() {
     // Check for context loss on out-of-memory errors
     if (error == GL_OUT_OF_MEMORY && !WasContextLost() &&
         lose_context_when_out_of_memory_) {
-      error::ContextLostReason other = error::kOutOfMemory;
-      if (CheckResetStatus()) {
-        other = error::kUnknown;
-      } else {
-        // Need to lose current context before broadcasting!
-        MarkContextLost(error::kOutOfMemory);
-      }
-      group_->LoseContexts(other);
+      LoseContextOnOutOfMemory();
       break;
     }
 
     error = glGetError();
   }
   return had_error;
+}
+
+void GLES2DecoderPassthroughImpl::LoseContextOnOutOfMemory() {
+  if (WasContextLost() || !lose_context_when_out_of_memory_) {
+    return;
+  }
+  error::ContextLostReason other = error::kOutOfMemory;
+  if (CheckResetStatus()) {
+    other = error::kUnknown;
+  } else {
+    // Need to lose current context before broadcasting!
+    MarkContextLost(error::kOutOfMemory);
+  }
+  group_->LoseContexts(other);
 }
 
 bool GLES2DecoderPassthroughImpl::IsIgnoredCap(GLenum cap) const {
@@ -3416,5 +3444,4 @@ constexpr std::array<GLES2DecoderPassthroughImpl::CommandInfo,
 
 #undef GLES2_CMD_OP
 
-}  // namespace gles2
-}  // namespace gpu
+}  // namespace gpu::gles2

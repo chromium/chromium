@@ -4,16 +4,33 @@
 
 #include <stdint.h>
 
+#include <algorithm>
 #include <limits>
 #include <string>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
+#include "base/numerics/safe_conversions.h"
 #include "gpu/command_buffer/service/gles2_cmd_decoder.h"
 #include "gpu/command_buffer/service/gles2_cmd_decoder_unittest.h"
+#include "ui/gl/gl_bindings.h"
 
-namespace gpu {
-namespace gles2 {
+namespace gpu::gles2 {
+namespace {
+
+void GL_BINDING_CALL FailGenBuffersForAsyncReadPixels(GLsizei n,
+                                                      GLuint* buffers) {
+  if (n <= 0) {
+    return;
+  }
+  // SAFETY: GL caller guarantees `buffers` points to `n` elements.
+  std::ranges::fill(
+      UNSAFE_BUFFERS(base::span(buffers, base::checked_cast<size_t>(n))), 0u);
+}
+
+}  // namespace
 
 TEST_F(GLES3DecoderPassthroughTest, ReadPixelsBufferBound) {
   const GLsizei kWidth = 5;
@@ -1007,5 +1024,61 @@ TEST_F(GLES2WebGLDecoderPassthroughSubimageTest,
   EXPECT_EQ(kUnpackSkipRows, unpack_skip_rows_);
 }
 
-}  // namespace gles2
-}  // namespace gpu
+TEST_F(GLES3DecoderPassthroughTest, ReadPixelsAsyncGenBuffersFailure) {
+  auto* result = GetSharedMemoryAs<cmds::ReadPixels::Result*>();
+  const GLsizei kWidth = 4;
+  const GLsizei kHeight = 4;
+  uint32_t result_shm_id = shared_memory_id_;
+  uint32_t result_shm_offset = kSharedMemoryOffset;
+  uint32_t pixels_shm_id = shared_memory_id_;
+  uint32_t pixels_shm_offset = kSharedMemoryOffset + sizeof(*result);
+  constexpr uint8_t kSentinel = 0xEE;
+  // SAFETY: `kSharedMemoryOffset + sizeof(*result) + kWidth * kHeight * 4`
+  // (128 + 16 + 64 = 208 bytes) fits well within `kSharedBufferSize` (2048).
+  auto pixels_span =
+      UNSAFE_BUFFERS(base::span(reinterpret_cast<uint8_t*>(result + 1),
+                                static_cast<size_t>(kWidth * kHeight * 4)));
+  std::ranges::fill(pixels_span, kSentinel);
+
+  gl::glGenBuffersARBProc prev_gen_buffers_fn =
+      gl::g_current_gl_driver->fn.glGenBuffersARBFn;
+  gl::g_current_gl_driver->fn.glGenBuffersARBFn =
+      &FailGenBuffersForAsyncReadPixels;
+  base::ScopedClosureRunner restore_gen_buffers(base::BindOnce(
+      [](gl::glGenBuffersARBProc prev) {
+        gl::g_current_gl_driver->fn.glGenBuffersARBFn = prev;
+      },
+      prev_gen_buffers_fn));
+
+  cmds::ReadPixels read_pixels_cmd;
+  read_pixels_cmd.Init(0, 0, kWidth, kHeight, GL_RGBA, GL_UNSIGNED_BYTE,
+                       pixels_shm_id, pixels_shm_offset, result_shm_id,
+                       result_shm_offset, true);
+  result->success = 0;
+
+  EXPECT_EQ(error::kNoError, ExecuteCmd(read_pixels_cmd));
+  // Read shared memory results before GetGLError(), which reuses shared memory.
+  EXPECT_EQ(0u, result->success);
+  EXPECT_TRUE(std::ranges::all_of(
+      pixels_span, [](uint8_t value) { return value == kSentinel; }));
+  EXPECT_EQ(GL_OUT_OF_MEMORY, GetGLError());
+  EXPECT_FALSE(GetDecoder()->HasMoreIdleWork());
+  EXPECT_TRUE(GetPendingReadPixels().empty());
+
+  // Verify subsequent async ReadPixels succeeds once buffer generation works.
+  restore_gen_buffers.RunAndReset();
+  result->success = 0;
+  EXPECT_EQ(error::kNoError, ExecuteCmd(read_pixels_cmd));
+  EXPECT_EQ(GL_NO_ERROR, GetGLError());
+  EXPECT_TRUE(GetDecoder()->HasMoreIdleWork());
+  EXPECT_EQ(1u, GetPendingReadPixels().size());
+
+  result->success = 0;
+  cmds::Finish finish_cmd;
+  finish_cmd.Init();
+  EXPECT_EQ(error::kNoError, ExecuteCmd(finish_cmd));
+  EXPECT_EQ(1u, result->success);
+  EXPECT_TRUE(GetPendingReadPixels().empty());
+}
+
+}  // namespace gpu::gles2

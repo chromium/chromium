@@ -19,6 +19,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
+#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
@@ -68,6 +69,11 @@ GPU_GLES2_EXPORT BASE_DECLARE_FEATURE(
 // TODO(crbug.com/577339422): Remove after a safe rollout.
 GPU_GLES2_EXPORT BASE_DECLARE_FEATURE(
     kRejectUnclearedSharedImageOnClearFailure);
+
+// Kill switch for rejecting zero service IDs when generating or creating GL
+// objects in the passthrough command decoder.
+// TODO(crbug.com/589433706): Remove after a safe rollout.
+GPU_GLES2_EXPORT BASE_DECLARE_FEATURE(kRejectZeroPassthroughServiceIds);
 
 class ContextGroup;
 class GPUTracer;
@@ -416,7 +422,8 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
 
   class ScopedPixelLocalStorageInterrupt {
    public:
-    ScopedPixelLocalStorageInterrupt(const GLES2DecoderPassthroughImpl*);
+    explicit ScopedPixelLocalStorageInterrupt(
+        const GLES2DecoderPassthroughImpl*);
     ~ScopedPixelLocalStorageInterrupt();
 
    private:
@@ -426,6 +433,9 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
  private:
   // Allow unittests to inspect internal state tracking
   friend class GLES2DecoderPassthroughTestBase;
+  FRIEND_TEST_ALL_PREFIXES(
+      GLES3DecoderPassthroughTest,
+      EmulatedDefaultFramebufferZeroFboFailsInitializeCleanly);
   // Uses FlushErrors() to detect failures when clearing shared images.
   friend class PassthroughResources::SharedImageData;
 
@@ -471,9 +481,33 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
       GLsizei length,
       GLuint* params);
 
+  template <typename ClientType,
+            typename ServiceType,
+            typename GenFunction,
+            typename DeleteFunction>
+  error::Error GenHelper(GLsizei n,
+                         const volatile ClientType* client_ids,
+                         ClientServiceMap<ClientType, ServiceType>* id_map,
+                         GenFunction gen_function,
+                         DeleteFunction delete_function);
+
+  template <typename ClientType,
+            typename ServiceType,
+            typename CreateFunction,
+            typename DeleteFunction>
+  error::Error CreateHelper(ClientType client_id,
+                            ClientServiceMap<ClientType, ServiceType>* id_map,
+                            CreateFunction create_function,
+                            DeleteFunction delete_function);
+
+  template <typename CleanupFunction>
+  error::Error HandleObjectAllocationFailure(const char* error_message,
+                                             CleanupFunction cleanup_function);
+
   void InsertError(GLenum error, const std::string& message);
   GLenum PopError();
   bool FlushErrors();
+  void LoseContextOnOutOfMemory();
 
   bool IsIgnoredCap(GLenum cap) const;
 
@@ -780,8 +814,8 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
   bool CheckErrorCallbackState();
   bool had_error_callback_ = false;
 
-  struct EmulatedDefaultFramebuffer {
-    EmulatedDefaultFramebuffer(const GLES2DecoderPassthroughImpl*);
+  struct GPU_GLES2_EXPORT EmulatedDefaultFramebuffer {
+    explicit EmulatedDefaultFramebuffer(const GLES2DecoderPassthroughImpl*);
 
     EmulatedDefaultFramebuffer(const EmulatedDefaultFramebuffer&) = delete;
     EmulatedDefaultFramebuffer& operator=(const EmulatedDefaultFramebuffer&) =
