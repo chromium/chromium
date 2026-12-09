@@ -11,7 +11,6 @@
 #include "third_party/blink/public/common/buildflags.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/cpu_performance.mojom-blink.h"
-#include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
@@ -19,7 +18,6 @@
 #include "third_party/blink/renderer/core/inspector/protocol/protocol.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
-#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_cpu_throttler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -27,7 +25,6 @@
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/inspector_protocol/crdtp/span.h"
-#include "v8/include/v8.h"
 
 namespace blink {
 
@@ -104,7 +101,7 @@ TEST_F(InspectorEmulationAgentTest,
   auto* agent = MakeGarbageCollected<InspectorEmulationAgent>(
       web_frame, *virtual_time_controller);
   agent->Init(frame->GetProbeSink(), &dispatcher, &session_state,
-              V8SessionHolder(), ClientIsTrusted(true));
+              V8SessionHolder());
 
   auto protocol_rect = protocol::DOM::Rect::create()
                            .setX(10)
@@ -141,7 +138,7 @@ TEST_F(InspectorEmulationAgentTest,
   auto* agent = MakeGarbageCollected<InspectorEmulationAgent>(
       web_frame, *virtual_time_controller);
   agent->Init(frame->GetProbeSink(), &dispatcher, &session_state,
-              V8SessionHolder(), ClientIsTrusted(true));
+              V8SessionHolder());
 
   const gfx::Rect expected_rect(10, 500, 380, 250);
   auto protocol_rect = protocol::DOM::Rect::create()
@@ -207,7 +204,7 @@ TEST_F(InspectorEmulationAgentTest, MultiSessionCPUThrottlingRestoreTest) {
   auto* agent_a = MakeGarbageCollected<InspectorEmulationAgent>(
       web_frame, *virtual_time_controller);
   agent_a->Init(frame->GetProbeSink(), &dispatcher_a, &session_state_a,
-                V8SessionHolder(), ClientIsTrusted(true));
+                V8SessionHolder());
 
   DummyFrontendChannel channel_b;
   protocol::UberDispatcher dispatcher_b(&channel_b);
@@ -217,7 +214,7 @@ TEST_F(InspectorEmulationAgentTest, MultiSessionCPUThrottlingRestoreTest) {
   auto* agent_b = MakeGarbageCollected<InspectorEmulationAgent>(
       web_frame, *virtual_time_controller);
   agent_b->Init(frame->GetProbeSink(), &dispatcher_b, &session_state_b,
-                V8SessionHolder(), ClientIsTrusted(true));
+                V8SessionHolder());
 
   // Initially, throttling thread should not exist (no throttling active).
   EXPECT_DOUBLE_EQ(blink::scheduler::ThreadCPUThrottler::GetInstance()
@@ -279,7 +276,7 @@ TEST_F(InspectorEmulationAgentTest, CPUPerformanceOverrideRestoreAndDisable) {
   auto* agent = MakeGarbageCollected<InspectorEmulationAgent>(
       web_frame, *virtual_time_controller);
   agent->Init(frame->GetProbeSink(), &dispatcher, &session_state,
-              V8SessionHolder(), ClientIsTrusted(true));
+              V8SessionHolder());
 
   // Without an override.
   mojom::blink::PerformanceTier tier = mojom::blink::PerformanceTier::kUltra;
@@ -366,7 +363,7 @@ TEST_F(InspectorEmulationAgentTest, VirtualTimePolicyIteratorInvalidation) {
   auto* agent = MakeGarbageCollected<InspectorEmulationAgent>(
       web_frame, *virtual_time_controller);
   agent->Init(frame->GetProbeSink(), &dispatcher, &session_state,
-              V8SessionHolder(), ClientIsTrusted(true));
+              V8SessionHolder());
 
   double base_ms = 0;
   agent->setVirtualTimePolicy(protocol::Emulation::VirtualTimePolicyEnum::Pause,

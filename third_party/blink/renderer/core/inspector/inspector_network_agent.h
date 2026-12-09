@@ -100,8 +100,7 @@ class CORE_EXPORT InspectorNetworkAgent final
   void Init(CoreProbeSink*,
             protocol::UberDispatcher*,
             InspectorSessionState*,
-            V8SessionHolder,
-            ClientIsTrusted) override;
+            V8SessionHolder) override;
 
   void Restore() override;
 
