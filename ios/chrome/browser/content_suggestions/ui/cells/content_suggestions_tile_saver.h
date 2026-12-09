@@ -19,7 +19,8 @@ class ChromeAccountManagerService;
 namespace content_suggestions_tile_saver {
 
 // Saves the most visited sites to disk with icons in `favicons_directory`,
-// using `favicon_fetcher` to get the favicons.
+// using `favicon_provider` to get the favicons. No-op if `favicons_directory`
+// is nil or `account_manager_service` is null.
 void SaveMostVisitedToDisk(
     const ntp_tiles::NTPTilesVector& most_visited_data,
     __strong FaviconAttributesProvider* favicon_provider,
@@ -31,7 +32,8 @@ NSDictionary* ReadSavedMostVisited(
     ChromeAccountManagerService* account_manager_service);
 
 // Fetches the updated favicon for a single site and saves it in
-// `favicons_directory`.
+// `favicons_directory`. No-op if `account_manager_service` is null or
+// destroyed before the fetch completes.
 void UpdateSingleFavicon(const GURL& site_url,
                          FaviconAttributesProvider* favicon_provider,
                          NSURL* favicons_directory,

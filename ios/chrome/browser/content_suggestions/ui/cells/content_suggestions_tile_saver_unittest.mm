@@ -4,9 +4,14 @@
 
 #import "ios/chrome/browser/content_suggestions/ui/cells/content_suggestions_tile_saver.h"
 
+#import <memory>
+
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
+#import "base/task/thread_pool/thread_pool_instance.h"
+#import "base/test/run_until.h"
 #import "base/test/task_environment.h"
 #import "components/ntp_tiles/ntp_tile.h"
 #import "components/prefs/pref_service.h"
@@ -189,6 +194,15 @@ class ContentSuggestionsTileSaverControllerTest : public BlockCleanupTest {
                 URLByAppendingPathComponent:tile.faviconFileName] path]];
     EXPECT_NSEQ(UIImagePNGRepresentation(stored_image),
                 UIImagePNGRepresentation(mock_image_));
+  }
+
+  // Flushes ThreadPool tasks and drains any resulting main-thread replies.
+  void FlushAsyncTasks() {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
   }
 
  protected:
@@ -458,6 +472,122 @@ TEST_F(ContentSuggestionsTileSaverControllerTest, UpdateEntry) {
                            URLByAppendingPathComponent:saved_tile
                                                            .faviconFileName]
                            path]]);
+}
+
+// Tests that `SaveMostVisitedToDisk` does not strongly retain
+// `favicon_provider` across its background task and handles deallocation of
+// the provider before the reply runs.
+TEST_F(ContentSuggestionsTileSaverControllerTest,
+       SaveMostVisitedToDiskDoesNotRetainFaviconProvider) {
+  ntp_tiles::NTPTile image_tile;
+  image_tile.title = u"Title";
+  image_tile.url = GURL("http://image.com");
+  ntp_tiles::NTPTilesVector tiles = {image_tile};
+
+  __weak FaviconAttributesProvider* weak_favicon_fetcher = nil;
+  @autoreleasepool {
+    id mock_favicon_fetcher = OCMClassMock([FaviconAttributesProvider class]);
+    weak_favicon_fetcher = mock_favicon_fetcher;
+    ASSERT_TRUE(weak_favicon_fetcher);
+
+    content_suggestions_tile_saver::SaveMostVisitedToDisk(
+        tiles, mock_favicon_fetcher, TestFaviconDirectory(),
+        account_manager_service_);
+  }
+
+  EXPECT_FALSE(weak_favicon_fetcher);
+
+  // Drain `ClearOutdatedIcons` and its `GetFaviconsAndSave` reply to confirm
+  // the reply completes safely after the provider is deallocated.
+  FlushAsyncTasks();
+}
+
+// Tests that `UpdateSingleFavicon` ignores an async favicon callback if
+// `account_manager_service` is destroyed before the callback runs.
+TEST_F(ContentSuggestionsTileSaverControllerTest,
+       UpdateSingleFaviconIgnoresCallbackAfterAccountManagerServiceDestroyed) {
+  auto temp_account_manager_service =
+      std::make_unique<ChromeAccountManagerService>(
+          GetApplicationContext()->GetLocalState(), profile_->GetProfileName());
+
+  ntp_tiles::NTPTile image_tile;
+  image_tile.title = u"Title";
+  image_tile.url = GURL("http://image.com");
+  ntp_tiles::NTPTilesVector tiles = {image_tile};
+
+  id mock_initial_fetcher = OCMClassMock([FaviconAttributesProvider class]);
+  SetupMockCallback(mock_initial_fetcher, {image_tile.url}, {});
+  content_suggestions_tile_saver::SaveMostVisitedToDisk(
+      tiles, mock_initial_fetcher, TestFaviconDirectory(),
+      temp_account_manager_service.get());
+
+  NSURL* image_url = net::NSURLWithGURL(image_tile.url);
+  NTPTile* initial_tile = [content_suggestions_tile_saver::ReadSavedMostVisited(
+      account_manager_service_) objectForKey:image_url];
+  ASSERT_NSNE(initial_tile, nil);
+  NSString* favicon_path = [[TestFaviconDirectory()
+      URLByAppendingPathComponent:initial_tile.faviconFileName] path];
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return [[NSFileManager defaultManager] fileExistsAtPath:favicon_path];
+  }));
+
+  __block void (^captured_callback)(FaviconAttributes*) = nil;
+  id mock_async_fetcher = OCMClassMock([FaviconAttributesProvider class]);
+  id capture_callback =
+      [OCMArg checkWithBlock:^BOOL(void (^callback)(FaviconAttributes*)) {
+        captured_callback = callback;
+        return callback != nil;
+      }];
+  OCMStub([[mock_async_fetcher ignoringNonObjectArgs]
+      fetchFaviconAttributesForURL:GURL()
+                        completion:capture_callback]);
+
+  content_suggestions_tile_saver::UpdateSingleFavicon(
+      image_tile.url, mock_async_fetcher, TestFaviconDirectory(),
+      temp_account_manager_service.get());
+  ASSERT_TRUE(captured_callback);
+
+  temp_account_manager_service->Shutdown();
+  temp_account_manager_service.reset();
+
+  captured_callback([FaviconAttributes attributesWithMonogram:@"C"
+                                                    textColor:UIColor.whiteColor
+                                              backgroundColor:UIColor.blackColor
+                                       defaultBackgroundColor:NO]);
+  UIImage* replacement_image =
+      ui::test::uiimage_utils::UIImageWithSizeAndSolidColor(CGSizeMake(10, 10),
+                                                            UIColor.whiteColor);
+  captured_callback([FaviconAttributes attributesWithImage:replacement_image]);
+  FlushAsyncTasks();
+
+  NSDictionary<NSURL*, NTPTile*>* saved_tiles =
+      content_suggestions_tile_saver::ReadSavedMostVisited(
+          account_manager_service_);
+  NSString* image_title = base::SysUTF16ToNSString(image_tile.title);
+  VerifyWithImage([saved_tiles objectForKey:image_url], image_title, image_url);
+}
+
+// Tests that `SaveMostVisitedToDisk` and `UpdateSingleFavicon` safely no-op
+// when `account_manager_service` is null.
+TEST_F(ContentSuggestionsTileSaverControllerTest,
+       SaveAndUpdateNoOpWithNullAccountManagerService) {
+  ntp_tiles::NTPTile tile;
+  tile.title = u"Title";
+  tile.url = GURL("http://image.com");
+  ntp_tiles::NTPTilesVector tiles = {tile};
+
+  id strict_mock_fetcher =
+      OCMStrictClassMock([FaviconAttributesProvider class]);
+  content_suggestions_tile_saver::SaveMostVisitedToDisk(
+      tiles, strict_mock_fetcher, TestFaviconDirectory(), nullptr);
+  content_suggestions_tile_saver::UpdateSingleFavicon(
+      tile.url, strict_mock_fetcher, TestFaviconDirectory(), nullptr);
+  FlushAsyncTasks();
+
+  EXPECT_EQ(content_suggestions_tile_saver::ReadSavedMostVisited(
+                account_manager_service_)
+                .count,
+            0U);
 }
 
 }  // anonymous namespace

@@ -6,6 +6,7 @@
 
 #import "base/functional/bind.h"
 #import "base/logging.h"
+#import "base/memory/weak_ptr.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
@@ -139,7 +140,7 @@ void GetFaviconsAndSave(
     base::WeakPtr<ChromeAccountManagerService> weak_account_manager_service) {
   ChromeAccountManagerService* account_manager_service =
       weak_account_manager_service.get();
-  if (!account_manager_service) {
+  if (!favicon_provider || !account_manager_service) {
     return;
   }
 
@@ -188,17 +189,18 @@ void SaveMostVisitedToDisk(
     __strong FaviconAttributesProvider* favicon_provider,
     __strong NSURL* favicons_directory,
     ChromeAccountManagerService* account_manager_service) {
-  if (favicons_directory == nil) {
+  if (favicons_directory == nil || !account_manager_service) {
     return;
   }
   UpdateTileList(most_visited_data, account_manager_service);
 
+  __weak FaviconAttributesProvider* weak_favicon_provider = favicon_provider;
   base::ThreadPool::PostTaskAndReply(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
       base::BindOnce(&ClearOutdatedIcons, most_visited_data,
                      favicons_directory),
-      base::BindOnce(&GetFaviconsAndSave, most_visited_data, favicon_provider,
-                     favicons_directory,
+      base::BindOnce(&GetFaviconsAndSave, most_visited_data,
+                     weak_favicon_provider, favicons_directory,
                      account_manager_service->GetWeakPtr()));
 }
 
@@ -334,10 +336,20 @@ void UpdateSingleFavicon(const GURL& site_url,
                          FaviconAttributesProvider* favicon_provider,
                          NSURL* favicons_directory,
                          ChromeAccountManagerService* account_manager_service) {
+  if (!account_manager_service) {
+    return;
+  }
   NSURL* siteNSURL = net::NSURLWithGURL(site_url);
+  base::WeakPtr<ChromeAccountManagerService> weak_account_manager_service =
+      account_manager_service->GetWeakPtr();
 
   void (^faviconAttributesBlock)(FaviconAttributes*) =
       ^(FaviconAttributes* attributes) {
+        ChromeAccountManagerService* service =
+            weak_account_manager_service.get();
+        if (!service) {
+          return;
+        }
         if (attributes.faviconImage) {
           // Update the available icon.
           // If we have a fallback icon, do not remove it. The favicon will have
@@ -359,7 +371,7 @@ void UpdateSingleFavicon(const GURL& site_url,
               FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
               std::move(writeImage), base::BindOnce(&UpdateShortcutsWidget));
         } else {
-          NSDictionary* tiles = ReadSavedMostVisited(account_manager_service);
+          NSDictionary* tiles = ReadSavedMostVisited(service);
           NTPTile* tile = [tiles objectForKey:siteNSURL];
           if (!tile) {
             return;
@@ -368,7 +380,7 @@ void UpdateSingleFavicon(const GURL& site_url,
           tile.fallbackBackgroundColor = attributes.backgroundColor;
           tile.fallbackIsDefaultColor = attributes.defaultBackgroundColor;
           tile.fallbackMonogram = attributes.monogramString;
-          WriteSingleUpdatedTileToDisk(tile, account_manager_service);
+          WriteSingleUpdatedTileToDisk(tile, service);
           // Favicon is outdated. Delete it.
           NSString* faviconFileName =
               GetFaviconFileName(net::GURLWithNSURL(siteNSURL));
