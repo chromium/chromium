@@ -36,7 +36,8 @@ class PLATFORM_EXPORT BoxReflection {
   BoxReflection(ReflectionDirection direction,
                 float offset,
                 PaintRecord mask,
-                const gfx::RectF& mask_bounds);
+                const gfx::RectF& mask_bounds,
+                bool origin_tainted);
   BoxReflection(const BoxReflection& reflection);
   ~BoxReflection();
 
@@ -44,6 +45,7 @@ class PLATFORM_EXPORT BoxReflection {
   float Offset() const { return offset_; }
   const PaintRecord& Mask() const { return mask_; }
   const gfx::RectF& MaskBounds() const { return mask_bounds_; }
+  bool OriginTainted() const { return origin_tainted_; }
 
   // Returns a matrix which maps points between the original content and its
   // reflection. Reflections are self-inverse, so this matrix can be used to
@@ -61,13 +63,15 @@ class PLATFORM_EXPORT BoxReflection {
   float offset_;
   PaintRecord mask_;
   gfx::RectF mask_bounds_;
+  bool origin_tainted_ = false;
 };
 
 inline bool operator==(const BoxReflection& a, const BoxReflection& b) {
   return a.Direction() == b.Direction() && a.Offset() == b.Offset() &&
          // False negatives are allowed, but not false positives.
          a.Mask().empty() && b.Mask().empty() &&
-         a.MaskBounds() == b.MaskBounds();
+         a.MaskBounds() == b.MaskBounds() &&
+         a.OriginTainted() == b.OriginTainted();
 }
 
 }  // namespace blink
