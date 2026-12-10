@@ -5974,11 +5974,6 @@
     "expiry_milestone": 180
   },
   {
-    "name": "glic-show-not-tell-tutorials",
-    "owners": [ "andreaxg@google.com", "//chrome/browser/glic/OWNERS" ],
-    "expiry_milestone": 170
-  },
-  {
     "name": "glic-ssr",
     "owners": [
       "bryantchandler@chromium.org",
