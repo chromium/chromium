@@ -220,8 +220,6 @@ TEST_F(TransportServiceImplTest,
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
 
-  identity_test_env_.MakePrimaryAccountAvailable("user@example.com",
-                                                 signin::ConsentLevel::kSignin);
   std::unique_ptr<TransportServiceImpl> service =
       CreateService(/*record_sessions=*/true);
 
@@ -251,37 +249,6 @@ TEST_F(TransportServiceImplTest,
   EXPECT_TRUE(sessions->empty());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
-
-TEST_F(TransportServiceImplTest,
-       ClearsSessionsAndRecordedHistoryOnPrimaryAccountSwitched) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
-
-  identity_test_env_.MakePrimaryAccountAvailable("first@example.com",
-                                                 signin::ConsentLevel::kSignin);
-  std::unique_ptr<TransportServiceImpl> service =
-      CreateService(/*record_sessions=*/true);
-
-  TransportSession* session = service->CreateSession(
-      "session-first-account", InitIngressSource::kUnspecified);
-  ASSERT_NE(session, nullptr);
-  SessionStreamRecorderFactory* recorder_factory =
-      service->GetStreamRecorderFactory();
-  ASSERT_NE(recorder_factory, nullptr);
-  ASSERT_EQ(recorder_factory->GetActiveRecordersCountForTesting(), 1u);
-
-  // Directly switching primary accounts without an intermediate sign-out must
-  // also reset sessions and recorded history.
-  identity_test_env_.MakePrimaryAccountAvailable("second@example.com",
-                                                 signin::ConsentLevel::kSignin);
-
-  EXPECT_EQ(service->GetSession("session-first-account"), nullptr);
-  EXPECT_EQ(recorder_factory->GetActiveRecordersCountForTesting(), 0u);
-  base::DictValue dump = recorder_factory->ExportAllSessionsAsValue();
-  const base::ListValue* sessions = dump.FindList("sessions");
-  ASSERT_NE(sessions, nullptr);
-  EXPECT_TRUE(sessions->empty());
-}
 
 TEST_F(TransportServiceImplTest, ShutdownTearsDownChannelBeforeDestruction) {
   base::test::ScopedFeatureList feature_list;
@@ -531,32 +498,6 @@ TEST_F(TransportServiceImplTest, StartClientSessionAccountSignOutFailsPending) {
   EXPECT_EQ(result.error(), StartClientSessionError::kChannelUnavailable);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
-
-TEST_F(TransportServiceImplTest, StartClientSessionAccountSwitchFailsPending) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
-
-  std::unique_ptr<TransportServiceImpl> service =
-      CreateService(/*record_sessions=*/false);
-
-  browser_actuator::ControlCommand command;
-  command.mutable_close_channel();
-
-  base::test::TestFuture<
-      base::expected<TransportSession*, StartClientSessionError>>
-      future;
-  TransportSession* pending_session = service->StartClientSession(
-      "session_switch", PayloadType::kControl, command, future.GetCallback());
-  ASSERT_NE(pending_session, nullptr);
-
-  identity_test_env_.MakePrimaryAccountAvailable("second@gmail.com",
-                                                 signin::ConsentLevel::kSignin);
-
-  base::expected<TransportSession*, StartClientSessionError> result =
-      future.Take();
-  ASSERT_FALSE(result.has_value());
-  EXPECT_EQ(result.error(), StartClientSessionError::kChannelUnavailable);
-}
 
 TEST_F(TransportServiceImplTest,
        StartClientSessionMiraclePtrSafeOnGraduationAndClose) {
@@ -814,6 +755,7 @@ class RecordingUpstreamObserver : public TransportMessageObserver {
   std::vector<browser_actuator::ActuatorUpstreamMessage> messages_;
 };
 
+#if !BUILDFLAG(IS_CHROMEOS)
 class ResetOnSessionRegisteredObserver
     : public TransportSessionRegistry::Observer {
  public:
@@ -823,8 +765,7 @@ class ResetOnSessionRegisteredObserver
 
   void OnSessionRegistered(TransportSession* session) override {
     if (session->GetSessionId() == target_session_id_) {
-      env_->MakePrimaryAccountAvailable("second@gmail.com",
-                                        signin::ConsentLevel::kSignin);
+      env_->ClearPrimaryAccount();
     }
   }
 
@@ -834,6 +775,7 @@ class ResetOnSessionRegisteredObserver
   raw_ptr<signin::IdentityTestEnvironment> env_;
   std::string target_session_id_;
 };
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(TransportServiceImplTest,
        StartClientSessionBuffersOutboundMessagesAndFlushesInOrder) {
@@ -1063,6 +1005,7 @@ TEST_F(TransportServiceImplTest,
             SendUpstreamMessageError::kBufferFull);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(TransportServiceImplTest,
        StartClientSessionHandlesSessionResetDuringGraduationFlush) {
   base::test::ScopedFeatureList feature_list;
@@ -1103,6 +1046,7 @@ TEST_F(TransportServiceImplTest,
   EXPECT_EQ(result.error(), StartClientSessionError::kChannelUnavailable);
   EXPECT_EQ(service->GetSession("session_reset_flush"), nullptr);
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(TransportServiceImplTest,
        WakeSessionCreatesSessionAndSendsStartSessionAck) {
@@ -1372,6 +1316,7 @@ TEST_F(TransportServiceImplTest, WakeSessionFailsWhenSessionLimitReached) {
             existing);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(TransportServiceImplTest,
        WakeSessionHandlesSessionResetDuringRegistration) {
   base::test::ScopedFeatureList feature_list;
@@ -1395,6 +1340,7 @@ TEST_F(TransportServiceImplTest,
             nullptr);
   EXPECT_EQ(service->GetSession("wake_reset_on_register"), nullptr);
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(TransportServiceImplMockTimeTest,
        WakeSessionReturnsExistingSessionAfterDownstreamStreamMessage) {

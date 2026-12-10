@@ -618,6 +618,7 @@ TEST_F(DeviceAuthorizationServiceImplTest,
     return test_url_loader_factory_.pending_requests()->size() == 1;
   }));
 
+  identity_test_env_.ClearPrimaryAccount();
   const GaiaId other_gaia_id = SignInPrimaryAccount(kOtherEmail);
 
   ASSERT_TRUE(future.IsReady());
@@ -638,6 +639,7 @@ TEST_F(DeviceAuthorizationServiceImplTest,
     return test_url_loader_factory_.pending_requests()->size() == 1;
   }));
 
+  identity_test_env_.ClearPrimaryAccount();
   const GaiaId other_gaia_id = SignInPrimaryAccount(kOtherEmail);
   ASSERT_TRUE(future.IsReady());
   EXPECT_EQ(future.Get().status(), DeviceAuthFetchResult::Status::kError);
@@ -682,6 +684,7 @@ TEST_F(DeviceAuthorizationServiceImplTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return identity_test_env_.IsAccessTokenRequestPending(); }));
 
+  identity_test_env_.ClearPrimaryAccount();
   const GaiaId other_gaia_id = SignInPrimaryAccount(kOtherEmail);
 
   ASSERT_TRUE(future.IsReady());

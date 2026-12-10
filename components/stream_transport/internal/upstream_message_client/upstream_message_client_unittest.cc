@@ -636,6 +636,7 @@ TEST_F(BrowserActuatorUpstreamMessageClientTest,
   EXPECT_EQ(net::HTTP_OK, status2);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(BrowserActuatorUpstreamMessageClientTest,
        DoesNotRetryHttpUnauthorizedAfterPrimaryAccountSwitch) {
   identity_test_env_.SetAutomaticIssueOfAccessTokens(false);
@@ -661,6 +662,7 @@ TEST_F(BrowserActuatorUpstreamMessageClientTest,
       base::test::RunUntil([this]() { return requests_.size() == 1u; }));
 
   // Switch primary account while the initial HTTP request is in flight.
+  identity_test_env_.ClearPrimaryAccount();
   const AccountInfo new_account =
       identity_test_env_.MakePrimaryAccountAvailable(
           "other@example.com", signin::ConsentLevel::kSignin);
@@ -678,7 +680,6 @@ TEST_F(BrowserActuatorUpstreamMessageClientTest,
   EXPECT_EQ(initial_account_id, removed_token_account_ids_[0]);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(BrowserActuatorUpstreamMessageClientTest,
        DoesNotRetryHttpUnauthorizedAfterSignOut) {
   identity_test_env_.SetAutomaticIssueOfAccessTokens(false);

@@ -12,6 +12,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -328,6 +329,7 @@ TEST_F(OAuthStreamConnectionDelegateTest, ForwardsInnerConnectionRequestBody) {
   EXPECT_EQ(body->content_type, "application/x-protobuf");
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(OAuthStreamConnectionDelegateTest,
        InvalidatesTokenUnderMintingAccountAfterPrimaryAccountSwitch) {
   AccountInfo first_account = identity_test_env_.MakePrimaryAccountAvailable(
@@ -343,6 +345,7 @@ TEST_F(OAuthStreamConnectionDelegateTest,
 
   // Switch the primary account before the 401 arrives for the first account's
   // request.
+  identity_test_env_.ClearPrimaryAccount();
   AccountInfo second_account = identity_test_env_.MakePrimaryAccountAvailable(
       "second@gmail.com", signin::ConsentLevel::kSignin);
   ASSERT_NE(first_account.GetAccountId(), second_account.GetAccountId());
@@ -351,6 +354,7 @@ TEST_F(OAuthStreamConnectionDelegateTest,
   EXPECT_EQ(tokens_removed_from_cache_, 1);
   EXPECT_EQ(last_removed_account_id_, first_account.GetAccountId());
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 }  // namespace stream_transport

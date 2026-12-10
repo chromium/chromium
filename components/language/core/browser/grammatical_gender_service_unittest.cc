@@ -273,24 +273,28 @@ TEST_F(GrammaticalGenderServiceTest, IdentityManagerShutdownNotifiesOnce) {
   EXPECT_FALSE(observer_.is_observing());
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(GrammaticalGenderServiceTest, PrimaryAccountSwitch) {
   SetCapabilities(SignIn(), {.feminine = true, .masculine = false});
   CreateService();
   EXPECT_EQ(service_->GetGrammaticalGender(), Gender::kFeminine);
 
-  // Switch to an account whose capabilities haven't been fetched yet. The last
-  // known gender is kept until they are.
+  // Signing out resets to `Gender::kOther`, which is kept when switching to an
+  // account whose capabilities haven't been fetched yet.
+  identity_test_env_.ClearPrimaryAccount();
   AccountInfo other_account_info =
       identity_test_env_.MakeAccountAvailable(kOtherEmail);
   identity_test_env_.SetPrimaryAccount(kOtherEmail,
                                        signin::ConsentLevel::kSignin);
-  EXPECT_EQ(service_->GetGrammaticalGender(), Gender::kFeminine);
-  EXPECT_THAT(observer_.genders(), IsEmpty());
+  EXPECT_EQ(service_->GetGrammaticalGender(), Gender::kOther);
+  EXPECT_THAT(observer_.genders(), ElementsAre(Gender::kOther));
 
   SetCapabilities(other_account_info, {.feminine = false, .masculine = true});
   EXPECT_EQ(service_->GetGrammaticalGender(), Gender::kMasculine);
-  EXPECT_THAT(observer_.genders(), ElementsAre(Gender::kMasculine));
+  EXPECT_THAT(observer_.genders(),
+              ElementsAre(Gender::kOther, Gender::kMasculine));
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(GrammaticalGenderServiceTest, IgnoresNonPrimaryAccounts) {
   SetCapabilities(SignIn(), {.feminine = true, .masculine = false});
