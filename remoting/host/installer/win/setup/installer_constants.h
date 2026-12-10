@@ -25,7 +25,7 @@ inline constexpr wchar_t kOmahaAppId[] =
 inline constexpr wchar_t kLegacyMsiUpgradeCode[] =
     L"{2B21F767-E157-4FA6-963C-55834C1433A6}";
 
-// Branding-dependent product strings and registry paths.
+// Branding-dependent product strings.
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 inline constexpr wchar_t kServiceDisplayName[] =
     L"Chrome Remote Desktop Service";
@@ -33,8 +33,6 @@ inline constexpr wchar_t kServiceDescription[] =
     L"This service enables incoming Chrome Remote Desktop connections.";
 inline constexpr wchar_t kProductName[] = L"Chrome Remote Desktop Host";
 inline constexpr wchar_t kManufacturer[] = L"Google LLC";
-inline constexpr wchar_t kChromotingKeyPath[] =
-    L"Google\\Chrome Remote Desktop";
 inline constexpr wchar_t kUrlForwarderName[] =
     L"Chrome Remote Desktop URL Forwarder";
 inline constexpr wchar_t kUrlForwarderProgId[] =
@@ -45,9 +43,19 @@ inline constexpr wchar_t kServiceDescription[] =
     L"This service enables incoming Chromoting connections.";
 inline constexpr wchar_t kProductName[] = L"Chromoting Host";
 inline constexpr wchar_t kManufacturer[] = L"The Chromium Authors";
-inline constexpr wchar_t kChromotingKeyPath[] = L"Chromoting";
 inline constexpr wchar_t kUrlForwarderName[] = L"Chromoting URL Forwarder";
 inline constexpr wchar_t kUrlForwarderProgId[] = L"ChromotingUrlForwarder";
+#endif
+
+// Registry key path under `HKLM\SOFTWARE\`, switching on `OFFICIAL_BUILD` to
+// match the host runtime readers (`DaemonProcessWin`,
+// `PairingRegistryDelegateWin`, `HostSettingsWin`, `CrashpadWin`) and
+// `chromoting.wxs`.
+#if defined(OFFICIAL_BUILD)
+inline constexpr wchar_t kChromotingKeyPath[] =
+    L"Google\\Chrome Remote Desktop";
+#else
+inline constexpr wchar_t kChromotingKeyPath[] = L"Chromoting";
 #endif
 
 // Executable, library, and configuration file names.
