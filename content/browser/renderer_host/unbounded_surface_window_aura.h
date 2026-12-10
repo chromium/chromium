@@ -60,6 +60,7 @@ class UnboundedSurfaceWindowAura : public UnboundedSurfaceWindow,
       override;
 
   gfx::Rect GetBounds() const override;
+  bool HasActiveTouch() const override;
   void CopyFromSurface(
       const gfx::Rect& src_subrect,
       const gfx::Size& dst_size,

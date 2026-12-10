@@ -541,20 +541,16 @@ void UnboundedSurfaceWindowAura::OnScrollEvent(ui::ScrollEvent* event) {
   }
 }
 
+bool UnboundedSurfaceWindowAura::HasActiveTouch() const {
+  return pointer_state_.GetPointerCount() > 0;
+}
+
 void UnboundedSurfaceWindowAura::OnTouchEvent(ui::TouchEvent* event) {
   if (event->type() == ui::EventType::kTouchPressed) {
     auto* target = static_cast<aura::Window*>(event->target());
     if (!IsInOwnerView(target)) {
       Dismiss();
       return;
-    }
-    aura::Window* parent_native_view =
-        parent_view_ ? parent_view_->GetNativeView() : nullptr;
-    if (window_ && target == parent_native_view) {
-      if (!window_->GetBoundsInRootWindow().Contains(event->root_location())) {
-        Dismiss();
-        return;
-      }
     }
   }
 

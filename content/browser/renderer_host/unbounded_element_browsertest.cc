@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdlib>
+
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
@@ -78,9 +80,24 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
+#include "gpu/config/gpu_finch_features.h"
 #endif
 
 namespace content {
+
+namespace {
+
+// Returns true if each component of `a` and `b` differs by at most `tolerance`
+// DIPs, accommodating 1-DIP enclosing-rect rounding on fractional-DSF displays
+// (e.g. 2.625x on Android devices).
+bool RectsNear(const gfx::Rect& a, const gfx::Rect& b, int tolerance) {
+  return std::abs(a.x() - b.x()) <= tolerance &&
+         std::abs(a.y() - b.y()) <= tolerance &&
+         std::abs(a.width() - b.width()) <= tolerance &&
+         std::abs(a.height() - b.height()) <= tolerance;
+}
+
+}  // namespace
 
 class UnboundedElementBrowserTestBase : public ContentBrowserTest {
  public:
@@ -102,14 +119,18 @@ class UnboundedElementBrowserTestBase : public ContentBrowserTest {
     // TODO(crbug.com/508672616): Not yet implemented on iOS.
     GTEST_SKIP();
 #elif BUILDFLAG(IS_ANDROID)
-    // if (base::android::android_info::sdk_int() <
-    //     base::android::android_info::SDK_VERSION_U) {
-    //   GTEST_SKIP()
-    //       << "Unbounded elements require Android U (API 34+ / Android 14+).";
-    // }
-
-    // TODO(crbug.com/544212552): Flaky/failing on Android.
-    GTEST_SKIP();
+    if (base::android::android_info::sdk_int() <
+        base::android::android_info::SDK_VERSION_U) {
+      GTEST_SKIP()
+          << "Unbounded elements require Android U (API 34+ / Android 14+).";
+    }
+    // Even on Android U+, SurfaceControl is disabled on emulators
+    // (SwiftShader/emulation EGL) and blocklisted or flag-disabled configs.
+    if (!features::IsAndroidSurfaceControlEnabled()) {
+      GTEST_SKIP()
+          << "Unbounded elements on Android require AndroidSurfaceControl.";
+    }
+    ContentBrowserTest::SetUp();
 #else
 #if BUILDFLAG(IS_OZONE)
     if (ui::OzonePlatform::RunningOnWaylandForTest()) {
@@ -199,9 +220,13 @@ class UnboundedElementBrowserTestBase : public ContentBrowserTest {
         base::test::RunUntil([&]() { return tracker->windows().empty(); }));
   }
 #else
-  // Stub implementations for non-Aura.
-  int CreateDestructionTracker(UnboundedSurfaceWindow& window) { return 0; }
-  void WaitForDestruction(int tracker) { return; }
+  base::WeakPtr<UnboundedSurfaceWindow> CreateDestructionTracker(
+      UnboundedSurfaceWindow& window) {
+    return window.GetWeakPtr();
+  }
+  void WaitForDestruction(base::WeakPtr<UnboundedSurfaceWindow> tracker) {
+    EXPECT_TRUE(base::test::RunUntil([&]() { return !tracker; }));
+  }
 #endif  // defined(USE_AURA)
 
   WebContentsImpl* web_contents() const {
@@ -420,7 +445,6 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, InputEventRoutingTouch) {
   EXPECT_EQ(50, EvalJs(primary_main_frame_host(), "window.__touch_y"));
 }
 
-#if defined(USE_AURA)
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                        TouchOutsideDismissesSurface) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
@@ -428,6 +452,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 
   std::string script = R"(
     document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <div id="target" style="width:50px; height:50px;" unbounded></div>
     `;
     document.getElementById('target').showUnboundedElement();
@@ -471,15 +496,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
     return EvalJs(primary_main_frame_host(), get_style) == "hidden";
   }));
 }
-#endif  // defined(USE_AURA)
 
-// TODO(crbug.com/534380085): Flaky/failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_LightDismissEscKey DISABLED_LightDismissEscKey
-#else
-#define MAYBE_LightDismissEscKey LightDismissEscKey
-#endif
-IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, MAYBE_LightDismissEscKey) {
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, LightDismissEscKey) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
@@ -505,9 +523,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, MAYBE_LightDismissEscKey) {
                    ui::VKEY_ESCAPE, false, false, false, false);
   RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
 
-  EXPECT_EQ("hidden", EvalJs(primary_main_frame_host(), get_style));
-
   WaitForDestruction(std::move(tracker));
+  EXPECT_EQ("hidden", EvalJs(primary_main_frame_host(), get_style));
 }
 
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, LightDismissClickOutside) {
@@ -535,9 +552,9 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, LightDismissClickOutside) {
   SimulateMouseClickAt(web_contents(), 0, blink::WebMouseEvent::Button::kLeft,
                        gfx::Point(300, 300));
   RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
-  EXPECT_EQ("hidden", EvalJs(primary_main_frame_host(), get_style));
 
   WaitForDestruction(std::move(tracker));
+  EXPECT_EQ("hidden", EvalJs(primary_main_frame_host(), get_style));
 }
 
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
@@ -815,12 +832,9 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_GE(popup_bounds.height(), 90);
 }
 
-// Mouse events are not routed through UnboundedSurfaceWindow on Android, as
-// native touch/pointer events are handled by the regular Android View
-// hierarchy.
 // TODO(crbug.com/508672616): Not yet working on ChromeOS due to Aura/Ash
 // popup container positioning and coordinate conversion issues.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_PopupInputEventRouting DISABLED_PopupInputEventRouting
 #else
 #define MAYBE_PopupInputEventRouting PopupInputEventRouting
@@ -870,12 +884,9 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
             EvalJs(primary_main_frame_host(), "window.__mouse_y"));
 }
 
-// Mouse events are not routed through UnboundedSurfaceWindow on Android, as
-// native touch/pointer events are handled by the regular Android View
-// hierarchy.
 // TODO(crbug.com/508672616): Not yet working on ChromeOS due to Aura/Ash
 // popup container positioning and coordinate conversion issues.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_PopupOutsideViewportInputEventRouting \
   DISABLED_PopupOutsideViewportInputEventRouting
 #else
@@ -936,7 +947,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
             EvalJs(primary_main_frame_host(), "window.__mouse_y"));
 }
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_PopupOutsideViewportMouseWheelEventRouting \
   DISABLED_PopupOutsideViewportMouseWheelEventRouting
 #else
@@ -1002,7 +1013,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
             0.0);
 }
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_ScrollerOutsideViewportMouseWheelScroll \
   DISABLED_ScrollerOutsideViewportMouseWheelScroll
 #else
@@ -1111,6 +1122,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   // Place an unbounded menu with two items outside the window:
   // btn1 at y: 700..750 and btn2 at y: 800..850.
   std::string script = R"(
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
     document.body.style.margin = '0';
     document.body.innerHTML = `
       <style>
@@ -1191,12 +1206,9 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                    "backgroundColor"));
 }
 
-// Mouse events are not routed through UnboundedSurfaceWindow on Android, as
-// native touch/pointer events are handled by the regular Android View
-// hierarchy.
 // TODO(crbug.com/508672616): Not yet working on ChromeOS due to Aura/Ash
 // popup container positioning and coordinate conversion issues.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_IframeClickEventRouting DISABLED_IframeClickEventRouting
 #else
 #define MAYBE_IframeClickEventRouting IframeClickEventRouting
@@ -1207,10 +1219,15 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
   // Position and style the iframe.
-  std::string setup_script =
-      "document.getElementById('test_iframe').style.cssText = "
-      "'width:100px; height:100px; border:none; margin:0; position:absolute; "
-      "top:50px; left:50px;';";
+  std::string setup_script = R"(
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
+    document.getElementById('test_iframe').style.cssText =
+        'width:100px; height:100px; border:none; margin:0; ' +
+        'position:absolute; top:50px; left:50px;';
+  )";
   EXPECT_TRUE(ExecJs(primary_main_frame_host(), setup_script));
 
   RenderFrameHost* iframe = ChildFrameAt(primary_main_frame_host(), 0);
@@ -1251,10 +1268,15 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, IframeInputEventRouting) {
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
   // Position and style the iframe.
-  std::string setup_script =
-      "document.getElementById('test_iframe').style.cssText = "
-      "'width:100px; height:100px; border:none; margin:0; position:absolute; "
-      "top:50px; left:50px;';";
+  std::string setup_script = R"(
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
+    document.getElementById('test_iframe').style.cssText =
+        'width:100px; height:100px; border:none; margin:0; ' +
+        'position:absolute; top:50px; left:50px;';
+  )";
   EXPECT_TRUE(ExecJs(primary_main_frame_host(), setup_script));
 
   RenderFrameHost* iframe = ChildFrameAt(primary_main_frame_host(), 0);
@@ -1291,15 +1313,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, IframeInputEventRouting) {
   EXPECT_EQ(130, EvalJs(iframe, "window.__mouse_y"));
 }
 
-// Disabled on Android because multi-window input event routing is not
-// supported.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SubframeInputEventRouting DISABLED_SubframeInputEventRouting
-#else
-#define MAYBE_SubframeInputEventRouting SubframeInputEventRouting
-#endif
-IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
-                       MAYBE_SubframeInputEventRouting) {
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, SubframeInputEventRouting) {
   GURL url(embedded_test_server()->GetURL("a.com", "/unbounded_subframe.html"));
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
@@ -1408,7 +1422,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
       primary_main_frame_host()->GetRenderWidgetHost()->GetView());
   const gfx::Vector2d root_offset =
       root_view->GetViewBounds().OffsetFromOrigin();
-  EXPECT_EQ(gfx::Rect(170, 170, 50, 50) + root_offset, window->GetBounds());
+  const gfx::Rect initial_expected = gfx::Rect(170, 170, 50, 50) + root_offset;
+  EXPECT_TRUE(RectsNear(initial_expected, window->GetBounds(), 1))
+      << "Expected " << initial_expected.ToString() << ", got "
+      << window->GetBounds().ToString();
   const viz::LocalSurfaceId initial_surface_id = window->GetLocalSurfaceId();
 
   EXPECT_TRUE(ExecJs(primary_main_frame_host(), R"(
@@ -1419,7 +1436,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 
   const gfx::Rect expected_bounds = gfx::Rect(270, 220, 50, 50) + root_offset;
   EXPECT_TRUE(base::test::RunUntil([&]() {
-    return window->GetBounds() == expected_bounds;
+    return RectsNear(expected_bounds, window->GetBounds(), 1);
   })) << "Expected "
       << expected_bounds.ToString() << ", got "
       << window->GetBounds().ToString();
@@ -1448,7 +1465,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
       primary_main_frame_host()->GetRenderWidgetHost()->GetView());
   const gfx::Vector2d root_offset =
       root_view->GetViewBounds().OffsetFromOrigin();
-  EXPECT_EQ(gfx::Rect(170, 170, 50, 50) + root_offset, window->GetBounds());
+  const gfx::Rect initial_expected = gfx::Rect(170, 170, 50, 50) + root_offset;
+  EXPECT_TRUE(RectsNear(initial_expected, window->GetBounds(), 1))
+      << "Expected " << initial_expected.ToString() << ", got "
+      << window->GetBounds().ToString();
   const viz::LocalSurfaceId initial_surface_id = window->GetLocalSurfaceId();
 
   HostZoomMap::SetZoomLevel(web_contents(), blink::ZoomFactorToZoomLevel(1.5));
@@ -1457,7 +1477,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   // it, and the element is 75x75.
   const gfx::Rect expected_bounds = gfx::Rect(255, 255, 75, 75) + root_offset;
   EXPECT_TRUE(base::test::RunUntil([&]() {
-    return window->GetBounds() == expected_bounds;
+    return RectsNear(expected_bounds, window->GetBounds(), 1);
   })) << "Expected "
       << expected_bounds.ToString() << ", got "
       << window->GetBounds().ToString();
@@ -1469,15 +1489,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 // 100x100 viewport), hit tests with `HitTestRequest::kIgnoreClipping` (such as
 // mouse moves during active mouse capture) still use `InfiniteIntRect()` and
 // reach the unbounded element.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SubframeInputEventRoutingIgnoreClipping \
-  DISABLED_SubframeInputEventRoutingIgnoreClipping
-#else
-#define MAYBE_SubframeInputEventRoutingIgnoreClipping \
-  SubframeInputEventRoutingIgnoreClipping
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
-                       MAYBE_SubframeInputEventRoutingIgnoreClipping) {
+                       SubframeInputEventRoutingIgnoreClipping) {
   GURL url(embedded_test_server()->GetURL(
       "a.com", GetParam() ? "/unbounded_subframe.html"
                           : "/unbounded_subframe.html?same_origin"));
@@ -1549,10 +1562,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   window->RouteMouseEvent(drag_event);
   RunUntilInputProcessed(iframe->GetRenderWidgetHost());
 
-  EXPECT_EQ(btn_center_x + 5,
-            EvalJs(iframe, "window.__mouse_x").ExtractDouble());
-  EXPECT_EQ(btn_center_y + 5,
-            EvalJs(iframe, "window.__mouse_y").ExtractDouble());
+  EXPECT_NEAR(btn_center_x + 5,
+              EvalJs(iframe, "window.__mouse_x").ExtractDouble(), 1.0);
+  EXPECT_NEAR(btn_center_y + 5,
+              EvalJs(iframe, "window.__mouse_y").ExtractDouble(), 1.0);
 
   blink::WebMouseEvent up_event = blink::SyntheticWebMouseEventBuilder::Build(
       blink::WebInputEvent::Type::kMouseUp, screen_point.x() + 5,
@@ -1566,15 +1579,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_TRUE(EvalJs(iframe, "window.__clicked").ExtractBool());
 }
 
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SubframeScrollableUnboundedElement \
-  DISABLED_SubframeScrollableUnboundedElement
-#else
-#define MAYBE_SubframeScrollableUnboundedElement \
-  SubframeScrollableUnboundedElement
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
-                       MAYBE_SubframeScrollableUnboundedElement) {
+                       SubframeScrollableUnboundedElement) {
   if (!GetParam()) {
     // Same-origin subframes share the root view and compositor. Scrolling over
     // parent-level occluders is a compositor scroll hit-testing limitation
@@ -1701,6 +1707,97 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_window; }));
 }
 
+// Verifies that touch and synthesized tap gestures on a cross-site iframe's
+// unbounded element outside the iframe's bounds route to the iframe, and that
+// touching outside the unbounded surface dismisses it.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       SubframeTouchAndTapOutsideIframe) {
+  GURL url(embedded_test_server()->GetURL("a.com", "/unbounded_subframe.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  RenderFrameHost* iframe = ChildFrameAt(primary_main_frame_host(), 0);
+  ASSERT_TRUE(iframe);
+  EXPECT_TRUE(WaitForLoadStop(web_contents()));
+  WaitForHitTestData(iframe);
+
+  ASSERT_TRUE(iframe->IsCrossProcessSubframe());
+  EXPECT_TRUE(ExecJs(iframe, R"(
+    window.__touched = false;
+    document.getElementById('flyout_btn').addEventListener('touchstart', () => {
+      window.__touched = true;
+    });
+    window.openUnbounded();
+  )"));
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  base::WeakPtr<UnboundedSurfaceWindow> weak_window = window->GetWeakPtr();
+  MainThreadFrameObserver(iframe->GetRenderWidgetHost()).Wait();
+
+  RenderWidgetHostImpl* root_host =
+      primary_main_frame_host()->GetRenderWidgetHost();
+  RenderWidgetHostViewBase* root_view = root_host->GetView()->GetRootView();
+  if (!root_view) {
+    root_view = root_host->GetView();
+  }
+  ASSERT_TRUE(root_view);
+  std::unique_ptr<SyntheticGestureTarget> synthetic_gesture_target =
+      root_view->CreateSyntheticGestureTarget();
+  std::unique_ptr<SyntheticPointerDriver> pointer_driver =
+      SyntheticPointerDriver::Create(
+          content::mojom::GestureSourceType::kTouchInput,
+          /*from_devtools_debugger=*/false);
+
+  // Tap at root (195, 195), inside the unbounded element but outside the
+  // iframe's (50, 50)-(150, 150) bounds.
+  pointer_driver->Press(195, 195, 0,
+                        SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
+                                base::TimeTicks::Now());
+  pointer_driver->Release(0, SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
+                                base::TimeTicks::Now());
+  RunUntilInputProcessed(iframe->GetRenderWidgetHost());
+
+  EXPECT_TRUE(EvalJs(iframe, "window.__touched").ExtractBool());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return EvalJs(iframe, "window.__clicked").ExtractBool(); }));
+  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(weak_window);
+
+  // A secondary finger landing outside while finger 0 is active inside must not
+  // dismiss the surface mid-sequence.
+  pointer_driver->Press(195, 195, 0,
+                        SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
+                                base::TimeTicks::Now());
+  pointer_driver->Press(10, 10, 1, SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
+                                base::TimeTicks::Now());
+  RunUntilInputProcessed(root_host);
+  RunUntilInputProcessed(iframe->GetRenderWidgetHost());
+  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(weak_window);
+
+  pointer_driver->Cancel(1, SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->Cancel(0, SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
+                                base::TimeTicks::Now());
+  RunUntilInputProcessed(root_host);
+  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(weak_window);
+
+  // Tap outside the unbounded surface to dismiss it.
+  pointer_driver->Press(10, 10, 0, SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
+                                base::TimeTicks::Now());
+  pointer_driver->Release(0, SyntheticPointerActionParams::Button::LEFT);
+  pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
+                                base::TimeTicks::Now());
+  RunUntilInputProcessed(root_host);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_window; }));
+}
+
 // Verifies that mouse wheel events dispatched through
 // RenderWidgetHostInputEventRouter over a cross-site iframe's unbounded element
 // outside the iframe's bounds scroll the iframe's scroller.
@@ -1751,6 +1848,67 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
     return EvalJs(iframe, "document.getElementById('scroller').scrollTop")
                .ExtractDouble() > 0.0;
   }));
+}
+
+// Verifies that light-dismiss hit-testing compares against root-view-relative
+// coordinates rather than raw screen coordinates, so platforms where
+// `PositionInScreen()` includes window/top-controls offsets not reflected in
+// `GetViewBounds()` (such as Android/Clank) do not spuriously dismiss on clicks
+// inside the unbounded surface.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       MouseDownWithOffsetPositionInScreenDoesNotDismiss) {
+  GURL url(embedded_test_server()->GetURL("/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  std::string script = R"(
+    document.body.style.margin = '0';
+    document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <div id="target" style="width:50px; height:50px;" unbounded></div>
+    `;
+    const target = document.getElementById('target');
+    target.addEventListener('mousedown', () => { window.__mousedown = true; });
+    target.showUnboundedElement();
+  )";
+  ASSERT_TRUE(ExecJs(primary_main_frame_host(), script));
+  WaitForFrameReady();
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  base::WeakPtr<UnboundedSurfaceWindow> weak_window = window->GetWeakPtr();
+
+  auto* root_view = static_cast<RenderWidgetHostViewBase*>(
+      primary_main_frame_host()->GetRenderWidgetHost()->GetView());
+  blink::WebMouseEvent inside_event(blink::WebInputEvent::Type::kMouseDown,
+                                    blink::WebInputEvent::kLeftButtonDown,
+                                    base::TimeTicks::Now());
+  inside_event.button = blink::WebMouseEvent::Button::kLeft;
+  inside_event.click_count = 1;
+  inside_event.SetPositionInWidget(25, 25);
+  // Simulate Android's raw screen coordinates shifted by caption bar + top
+  // controls height (e.g. 50px + 193px = 243px).
+  inside_event.SetPositionInScreen(25, 25 + 243);
+  web_contents()->GetInputEventRouter()->RouteMouseEvent(
+      root_view, &inside_event, ui::LatencyInfo());
+  RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
+
+  EXPECT_TRUE(
+      EvalJs(primary_main_frame_host(), "window.__mousedown").ExtractBool());
+  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(weak_window);
+
+  // Clicking outside the unbounded element still dismisses even with offset
+  // PositionInScreen().
+  blink::WebMouseEvent outside_event(blink::WebInputEvent::Type::kMouseDown,
+                                     blink::WebInputEvent::kLeftButtonDown,
+                                     base::TimeTicks::Now());
+  outside_event.button = blink::WebMouseEvent::Button::kLeft;
+  outside_event.click_count = 1;
+  outside_event.SetPositionInWidget(200, 200);
+  outside_event.SetPositionInScreen(200, 200 + 243);
+  web_contents()->GetInputEventRouter()->RouteMouseEvent(
+      root_view, &outside_event, ui::LatencyInfo());
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_window; }));
 }
 
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, DynamicBoundsSync) {
@@ -1810,6 +1968,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, NestedOutOfFlowBoundsSync) {
 
   std::string script = R"(
     document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <div id="parent" unbounded
            style="width:100px; height:100px; position:relative;">
         <div id="child" style="width:100px; height:100px; position:absolute;
@@ -1909,16 +2068,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, NestedOutOfFlowBoundsSync) {
   }
 }
 
-// TODO(crbug.com/534380085): Flaky/failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_NestedChildBoundsExpansionTriggersRedraw \
-  DISABLED_NestedChildBoundsExpansionTriggersRedraw
-#else
-#define MAYBE_NestedChildBoundsExpansionTriggersRedraw \
-  NestedChildBoundsExpansionTriggersRedraw
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
-                       MAYBE_NestedChildBoundsExpansionTriggersRedraw) {
+                       NestedChildBoundsExpansionTriggersRedraw) {
 #if BUILDFLAG(IS_OZONE)
   if (ui::OzonePlatform::RunningOnWaylandForTest()) {
     // TODO(crbug.com/523970924): Flaky/failing on
@@ -1932,6 +2083,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 
   std::string script = R"(
     document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <div id="parent" style="display:flex; width:100px; height:100px;"
            unbounded>
         <div style="width:100px; height:100px; flex-shrink:0;"></div>
@@ -1969,21 +2121,14 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_EQ(200, window->GetBounds().width());
 }
 
-// TODO(crbug.com/534380085): Flaky/failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AnimatedChildWithBoxShadowSubmitsFrame \
-  DISABLED_AnimatedChildWithBoxShadowSubmitsFrame
-#else
-#define MAYBE_AnimatedChildWithBoxShadowSubmitsFrame \
-  AnimatedChildWithBoxShadowSubmitsFrame
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
-                       MAYBE_AnimatedChildWithBoxShadowSubmitsFrame) {
+                       AnimatedChildWithBoxShadowSubmitsFrame) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
   std::string script = R"(
     document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <style>
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         .submenu {
@@ -2901,6 +3046,7 @@ IN_PROC_BROWSER_TEST_P(
 
   std::string script = R"(
     document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <style>
         body { margin: 0; padding: 0; }
         #spacer { height: 3000px; }
@@ -2960,6 +3106,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
   std::string script = R"(
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
     document.body.innerHTML = `
       <style>
         body { margin: 0; padding: 0; }
@@ -3052,6 +3202,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 
   std::string script = R"(
     document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <style>
         body { margin: 0; padding: 0; }
         #target {
@@ -3093,6 +3244,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, MoveWithoutResize) {
 
   std::string script = R"(
     document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <style>
         body { margin: 0; padding: 0; }
         #target {
@@ -3379,6 +3531,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 
   GURL iframe_url(embedded_test_server()->GetURL("b.com", "/title1.html"));
   std::string setup_script = base::StringPrintf(R"(
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
     const iframe = document.createElement('iframe');
     iframe.id = 'subframe';
     iframe.src = '%s';
@@ -3424,12 +3580,15 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 
   gfx::Rect expected_bounds(50, 50, 200, 200);
   expected_bounds.Offset(view->GetViewBounds().OffsetFromOrigin());
-  EXPECT_EQ(expected_bounds, window->GetBounds());
+  const gfx::Rect initial_bounds = window->GetBounds();
+  EXPECT_TRUE(RectsNear(expected_bounds, initial_bounds, 1))
+      << "Expected " << expected_bounds.ToString() << ", got "
+      << initial_bounds.ToString();
 
   // Bypass the renderer entirely.
   ASSERT_TRUE(GetActiveHost());
   GetActiveHost()->UpdateBounds(gfx::Rect(-1000, -1000, 10000, 10000));
-  EXPECT_EQ(expected_bounds, window->GetBounds());
+  EXPECT_EQ(initial_bounds, window->GetBounds());
 }
 
 // The surface must not outlive the document that requested it: removing the
@@ -4521,6 +4680,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementEscapingOpenWebBrowserTest,
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
   std::string script = R"(
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
     document.body.style.margin = '0';
     document.body.style.padding = '0';
     const target = document.createElement('div');
@@ -4720,6 +4883,10 @@ IN_PROC_BROWSER_TEST_F(UnboundedElementWebUITest,
   EXPECT_TRUE(NavigateToURL(shell(), webui_url));
 
   std::string script = R"(
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
     document.body.style.margin = '0';
     document.body.style.padding = '0';
     const target = document.createElement('div');

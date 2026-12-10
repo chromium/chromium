@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/i18n/rtl.h"
@@ -471,6 +472,14 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   // Dismisses any active unbounded surface associated with this view or its
   // root view.
   void DismissUnboundedSurface();
+  // Dismisses any active unbounded surface on the root view if none of
+  // `points_in_view` (in this view's DIP coordinates) fall inside the surface's
+  // bounds. When `is_touch` is true, also skips dismissal if the surface window
+  // already has an active touch point (e.g. a secondary finger landing on the
+  // parent view while finger 0 is active on the surface window).
+  void MaybeDismissUnboundedSurfaceForPoints(
+      base::span<const gfx::PointF> points_in_view,
+      bool is_touch);
   bool TakeDismissUnboundedSurfaceCalledForTesting();
   // Destroys the active unbounded surface if `this` is either the root view
   // hosting it or the subframe view (`GetTargetView()`) that owns it.
@@ -814,6 +823,10 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   // Helper function to return whether the current background color is fully
   // opaque.
   bool IsBackgroundColorOpaque();
+
+  // Returns true if the root view hosts an active unbounded surface containing
+  // `point_in_view` (in this view's DIP coordinates).
+  bool IsPointInUnboundedSurface(const gfx::PointF& point_in_view);
 
   // This is only ever assigned in the constructor and cleared in
   // `DestroyOrDefer()`. RenderWidgetHostImpl::Destroy() always routes through

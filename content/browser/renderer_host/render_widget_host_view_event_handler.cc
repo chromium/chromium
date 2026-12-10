@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
@@ -583,8 +584,14 @@ void RenderWidgetHostViewEventHandler::OnTouchEvent(ui::TouchEvent* event) {
   }
   pointer_state_.CleanupRemovedTouchPoints(*event);
 
-  if (handled)
+  if (had_no_pointer && (handled || !ShouldRouteEvents())) {
+    const gfx::PointF point = event->location_f();
+    host_view_->MaybeDismissUnboundedSurfaceForPoints(
+        base::span_from_ref(point), /*is_touch=*/true);
+  }
+  if (handled) {
     return;
+  }
 
   // Each call below can close the touch selection quick menu, which can
   // synchronously tear down the view. The caller keeps the view in memory for

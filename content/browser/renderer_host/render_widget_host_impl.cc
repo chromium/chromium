@@ -18,6 +18,7 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/debug/alias.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
@@ -1897,18 +1898,9 @@ void RenderWidgetHostImpl::ForwardMouseEventWithLatencyInfo(
   // Dismiss any active unbounded surface if a mouse click occurs outside of
   // its window bounds.
   if (mouse_event.GetType() == WebInputEvent::Type::kMouseDown && GetView()) {
-    if (auto* root_view = GetView()->GetRootView()) {
-      if (root_view->HasActiveUnboundedSurface()) {
-        if (UnboundedSurfaceWindow* unbounded_window =
-                root_view->GetUnboundedSurfaceWindow()) {
-          gfx::PointF screen_point = mouse_event.PositionInScreen();
-          if (!unbounded_window->GetBounds().Contains(
-                  gfx::ToFlooredPoint(screen_point))) {
-            root_view->DismissUnboundedSurface();
-          }
-        }
-      }
-    }
+    const gfx::PointF point = mouse_event.PositionInWidget();
+    GetView()->MaybeDismissUnboundedSurfaceForPoints(base::span_from_ref(point),
+                                                     /*is_touch=*/false);
   }
 
   // Protect against delegate handling possibly destroying `this`.

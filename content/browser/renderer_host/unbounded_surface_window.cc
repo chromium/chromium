@@ -153,12 +153,19 @@ RenderWidgetHostViewBase* UnboundedSurfaceWindow::GetTargetView() const {
   return subframe_view_ ? subframe_view_.get() : parent_view_.get();
 }
 
-bool UnboundedSurfaceWindow::ContainsRootPoint(
-    const gfx::PointF& root_point) const {
+bool UnboundedSurfaceWindow::HasActiveTouch() const {
+  return false;
+}
+
+bool UnboundedSurfaceWindow::ContainsRootPoint(const gfx::PointF& root_point,
+                                               float tolerance) const {
   if (!IsValid() || !parent_view_) {
     return false;
   }
   gfx::RectF bounds(GetBounds());
+  if (tolerance > 0.0f) {
+    bounds.Outset(tolerance);
+  }
   gfx::PointF bounds_point =
       root_point +
       gfx::Vector2dF(parent_view_->GetViewBounds().OffsetFromOrigin());

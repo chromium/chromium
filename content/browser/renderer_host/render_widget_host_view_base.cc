@@ -4,6 +4,8 @@
 
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 
+#include <algorithm>
+#include <array>
 #include <optional>
 
 #include "base/auto_reset.h"
@@ -46,6 +48,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/page_visibility_state.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/input/web_touch_event.h"
 #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom.h"
 #include "third_party/blink/public/mojom/unbounded_element/unbounded_element.mojom.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -59,6 +62,7 @@
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/size_f.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -885,6 +889,19 @@ void RenderWidgetHostViewBase::ProcessTouchEvent(
     NOTREACHED();
   }
 
+  // Dismiss any active unbounded surface if a new touch sequence begins
+  // completely outside its bounds (ignoring secondary fingers landing
+  // mid-sequence).
+  if (event.IsTouchSequenceStart()) {
+    std::array<gfx::PointF, blink::WebTouchEvent::kTouchesLengthCap> points;
+    const size_t count = std::min<size_t>(event.touches_length, points.size());
+    for (size_t i = 0; i < count; ++i) {
+      points[i] = event.touches[i].PositionInWidget();
+    }
+    MaybeDismissUnboundedSurfaceForPoints(base::span(points).first(count),
+                                          /*is_touch=*/true);
+  }
+
   PreProcessTouchEvent(event);
   host()->GetRenderInputRouter()->ForwardTouchEventWithLatencyInfo(event,
                                                                    latency);
@@ -1113,6 +1130,59 @@ void RenderWidgetHostViewBase::DismissUnboundedSurface() {
              root_view && root_view != this) {
     root_view->DismissUnboundedSurface();
   }
+}
+
+bool RenderWidgetHostViewBase::IsPointInUnboundedSurface(
+    const gfx::PointF& point_in_view) {
+  RenderWidgetHostViewBase* root_view = GetRootView();
+  if (!root_view || !root_view->HasActiveUnboundedSurface()) {
+    return false;
+  }
+  UnboundedSurfaceWindow* unbounded_window =
+      root_view->GetUnboundedSurfaceWindow();
+  if (!unbounded_window || !unbounded_window->IsValid()) {
+    return false;
+  }
+  gfx::PointF point_in_root = point_in_view;
+  float tolerance = 0.0f;
+  if (this != root_view) {
+    // Allow a small float tolerance to absorb precision loss from
+    // round-tripping coordinates root -> child -> root under non-unit DSF or
+    // CSS transforms.
+    constexpr float kRoundTripTolerance = 1e-2f;
+    tolerance = kRoundTripTolerance;
+    if (!TransformPointToCoordSpaceForView(point_in_view, root_view,
+                                           &point_in_root)) {
+      point_in_root =
+          point_in_view +
+          gfx::Vector2dF(GetViewBounds().OffsetFromOrigin() -
+                         root_view->GetViewBounds().OffsetFromOrigin());
+    }
+  }
+  return unbounded_window->ContainsRootPoint(point_in_root, tolerance);
+}
+
+void RenderWidgetHostViewBase::MaybeDismissUnboundedSurfaceForPoints(
+    base::span<const gfx::PointF> points_in_view,
+    bool is_touch) {
+  if (points_in_view.empty()) {
+    return;
+  }
+  RenderWidgetHostViewBase* root_view = GetRootView();
+  UnboundedSurfaceWindow* unbounded_window =
+      root_view ? root_view->GetUnboundedSurfaceWindow() : nullptr;
+  if (!unbounded_window || !unbounded_window->IsValid()) {
+    return;
+  }
+  if (is_touch && unbounded_window->HasActiveTouch()) {
+    return;
+  }
+  for (const gfx::PointF& point : points_in_view) {
+    if (IsPointInUnboundedSurface(point)) {
+      return;
+    }
+  }
+  root_view->DismissUnboundedSurface();
 }
 
 input::RenderWidgetHostViewInput*
