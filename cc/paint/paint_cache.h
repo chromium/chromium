@@ -6,13 +6,13 @@
 #define CC_PAINT_PAINT_CACHE_H_
 
 #include <array>
-#include <map>
 #include <set>
 #include <utility>
 #include <vector>
 
 #include "base/containers/lru_cache.h"
 #include "cc/paint/paint_export.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkTextBlob.h"
@@ -129,9 +129,9 @@ class CC_PAINT_EXPORT ServicePaintCache {
   bool IsEmpty() const;
 
  private:
-  using PathMap = std::map<PaintCacheId, SkPath>;
+  using PathMap = absl::flat_hash_map<PaintCacheId, SkPath>;
   PathMap cached_paths_;
-  using EffectMap = std::map<PaintCacheId, sk_sp<SkRuntimeEffect>>;
+  using EffectMap = absl::flat_hash_map<PaintCacheId, sk_sp<SkRuntimeEffect>>;
   EffectMap cached_effects_;
 };
 
