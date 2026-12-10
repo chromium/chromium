@@ -614,9 +614,6 @@ std::vector<std::string> WebRequestEventRouter::GetEventNames() {
 // Represents a single unique listener to an event, along with whatever filter
 // parameters and extra_info_spec were specified at the time the listener was
 // added.
-// NOTE(benjhayden) New APIs should not use this sub_event_name trick! It does
-// not play well with event pages. See downloads.onDeterminingFilename and
-// ExtensionDownloadsEventRouter for an alternative approach.
 WebRequestEventRouter::EventListener::EventListener(ID id)
     : id(std::move(id)) {}
 WebRequestEventRouter::EventListener::~EventListener() = default;
@@ -912,14 +909,14 @@ WebRequestEventRouter::BrowserContextData::~BrowserContextData() = default;
 WebRequestEventRouter::EventListener::ID::ID(
     content::BrowserContext* browser_context,
     const ExtensionId& extension_id,
-    const std::string& sub_event_name,
+    const std::string& event_name,
     content::ChildProcessId render_process_id,
     int web_view_instance_id,
     int worker_thread_id,
     int64_t service_worker_version_id)
     : browser_context(browser_context),
       extension_id(extension_id),
-      sub_event_name(sub_event_name),
+      event_name(event_name),
       render_process_id(render_process_id),
       web_view_instance_id(web_view_instance_id),
       worker_thread_id(worker_thread_id),
@@ -932,8 +929,7 @@ bool WebRequestEventRouter::EventListener::ID::operator==(
     const ID& that) const {
   // Since EventListeners are segmented by browser_context, check that
   // last, as it is exceedingly unlikely to be different.
-  return extension_id == that.extension_id &&
-         sub_event_name == that.sub_event_name &&
+  return extension_id == that.extension_id && event_name == that.event_name &&
          web_view_instance_id == that.web_view_instance_id &&
          render_process_id == that.render_process_id &&
          worker_thread_id == that.worker_thread_id &&
@@ -1675,7 +1671,7 @@ int WebRequestEventRouter::DispatchEventToTargets(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   DCHECK(!listeners.empty());
 
-  const std::string event_name = listeners[0]->id.sub_event_name;
+  const std::string event_name = listeners[0]->id.event_name;
   DCHECK(IsWebRequestEvent(event_name));
 
   // Group the matched listeners by their dispatch target. Each target
@@ -2105,7 +2101,6 @@ bool WebRequestEventRouter::AddEventListener(
     const ExtensionId& extension_id,
     const std::string& extension_name,
     const std::string& event_name,
-    const std::string& sub_event_name,
     RequestFilter filter,
     int extra_info_spec,
     int render_process_id,
@@ -2113,13 +2108,9 @@ bool WebRequestEventRouter::AddEventListener(
     int worker_thread_id,
     int64_t service_worker_version_id,
     bool is_lazy) {
+  // NOTE: This also rejects sub-event names (e.g.
+  // "webRequest.onBeforeRequest/1").
   if (!IsWebRequestEvent(event_name)) {
-    return false;
-  }
-
-  // Listeners are registered under their event name. Per-listener sub-event
-  // names (e.g. "webRequest.onBeforeRequest/s1") are no longer supported.
-  if (sub_event_name != event_name) {
     return false;
   }
 
@@ -2127,22 +2118,21 @@ bool WebRequestEventRouter::AddEventListener(
 
   // TODO(crbug.com/379869738): Remove FromUnsafeValue.
   EventListener::ID id(
-      browser_context, extension_id, sub_event_name,
+      browser_context, extension_id, event_name,
       content::ChildProcessId::FromUnsafeValue(render_process_id),
       web_view_instance_id, worker_thread_id, service_worker_version_id);
 
-  // The sub-event name equals the event name, so it does not distinguish
-  // between an extension's listeners; their identity additionally includes the
-  // (filter, extra_info_spec) pair, which narrows the lookups below.
+  // The event name does not distinguish between an extension's listeners for
+  // the event; their identity additionally includes the (filter,
+  // extra_info_spec) pair, which narrows the lookups below.
   if (is_lazy) {
-    if (FindEventListenerBySubEventName(browser_context_id, extension_id,
-                                        event_name, sub_event_name, &filter,
-                                        extra_info_spec)) {
+    if (FindEventListenerByRegistration(browser_context_id, extension_id,
+                                        event_name, filter, extra_info_spec)) {
       // If listener is already active, we shouldn't add it to the inactive
       // list. NOTE: we return true since this was a no-op and not a failure.
       return true;
     }
-  } else if (FindEventListener(id, &filter, extra_info_spec)) {
+  } else if (FindEventListener(id, filter, extra_info_spec)) {
     // This is likely an abuse of the API by a malicious extension.
     return false;
   }
@@ -2158,7 +2148,7 @@ bool WebRequestEventRouter::AddEventListener(
     // registration, rather than keeping a duplicate.
     auto& inactive = data_[browser_context_id].inactive_listeners[event_name];
     bool has_exact_registration_match =
-        ReplaceInactiveListeners(inactive, extension_id, sub_event_name,
+        ReplaceInactiveListeners(inactive, extension_id, event_name,
                                  browser_context_id, *listener) > 0u;
     ListenerCountUpdate count_update =
         has_exact_registration_match ? ListenerCountUpdate::kAlreadyCounted
@@ -2184,7 +2174,7 @@ bool WebRequestEventRouter::AddEventListener(
     auto& listeners = data_[browser_context_id].inactive_listeners[event_name];
     // Replace the inactive listener for the same registration, if any.
     is_reactivated =
-        ReplaceInactiveListeners(listeners, extension_id, sub_event_name,
+        ReplaceInactiveListeners(listeners, extension_id, event_name,
                                  browser_context_id, *listener) > 0u;
   }
 
@@ -2216,45 +2206,39 @@ void WebRequestEventRouter::AddListenerToList(
 
 WebRequestEventRouter::EventListener* WebRequestEventRouter::FindEventListener(
     const EventListener::ID& id,
-    const RequestFilter* filter,
-    std::optional<int> extra_info_spec) {
+    const RequestFilter& filter,
+    int extra_info_spec) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  std::string event_name = EventRouter::GetBaseEventName(id.sub_event_name);
   Listeners& listeners = data_[GetBrowserContextID(id.browser_context.get())]
-                             .active_listeners[event_name];
+                             .active_listeners[id.event_name];
   return FindEventListenerInContainer(id, listeners, filter, extra_info_spec);
 }
 
 WebRequestEventRouter::EventListener*
-WebRequestEventRouter::FindEventListenerBySubEventName(
+WebRequestEventRouter::FindEventListenerByRegistration(
     BrowserContextID browser_context_id,
     const ExtensionId& extension_id,
     const std::string& event_name,
-    const std::string& sub_event_name,
-    const RequestFilter* filter,
-    std::optional<int> extra_info_spec) {
+    const RequestFilter& filter,
+    int extra_info_spec) {
   const Listeners& listeners =
       data_[browser_context_id].active_listeners[event_name];
   auto it = std::ranges::find_if(listeners, [&](const auto& listener) {
     return listener->id.extension_id == extension_id &&
-           listener->id.sub_event_name == sub_event_name &&
-           (!extra_info_spec ||
-            listener->extra_info_spec == *extra_info_spec) &&
-           (!filter || listener->filter == *filter);
+           listener->extra_info_spec == extra_info_spec &&
+           listener->filter == filter;
   });
   return it != listeners.end() ? it->get() : nullptr;
 }
 
 WebRequestEventRouter::EventListener*
-WebRequestEventRouter::FindEventListenerInContainer(
-    const EventListener::ID& id,
-    const Listeners& listeners,
-    const RequestFilter* filter,
-    std::optional<int> extra_info_spec) {
+WebRequestEventRouter::FindEventListenerInContainer(const EventListener::ID& id,
+                                                    const Listeners& listeners,
+                                                    const RequestFilter& filter,
+                                                    int extra_info_spec) {
   auto it = std::ranges::find_if(listeners, [&](const auto& entry) {
-    return entry->id == id &&
-           (!extra_info_spec || entry->extra_info_spec == *extra_info_spec) &&
-           (!filter || entry->filter == *filter);
+    return entry->id == id && entry->extra_info_spec == extra_info_spec &&
+           entry->filter == filter;
   });
   return it != listeners.end() ? it->get() : nullptr;
 }
@@ -2264,13 +2248,13 @@ std::vector<std::unique_ptr<WebRequestEventRouter::EventListener>>
 WebRequestEventRouter::RemoveMatchingListeners(
     Listeners& listeners,
     const ExtensionId& extension_id,
-    const std::string& sub_event_name,
+    const std::string& event_name,
     std::optional<content::ChildProcessId> render_process_id,
     std::optional<int> worker_thread_id,
     std::optional<int64_t> service_worker_version_id,
     BrowserContextID browser_context_id,
-    const RequestFilter* filter,
-    std::optional<int> extra_info_spec,
+    const RequestFilter& filter,
+    int extra_info_spec,
     std::optional<int> web_view_instance_id) {
   Listeners removed_listeners;
   for (auto iter = listeners.begin(); iter != listeners.end();) {
@@ -2282,16 +2266,15 @@ WebRequestEventRouter::RemoveMatchingListeners(
     // remove another renderer's matching listener. Lazy cleanup passes
     // std::nullopt because lazy registrations have no active process.
     bool listener_matches =
-        extension_id == id.extension_id &&
-        sub_event_name == id.sub_event_name &&
+        extension_id == id.extension_id && event_name == id.event_name &&
         (!render_process_id || render_process_id == id.render_process_id) &&
         (!web_view_instance_id ||
          web_view_instance_id == id.web_view_instance_id) &&
         (!worker_thread_id || worker_thread_id == id.worker_thread_id) &&
         (!service_worker_version_id ||
          service_worker_version_id == id.service_worker_version_id) &&
-        (!extra_info_spec || listener->extra_info_spec == *extra_info_spec) &&
-        (!filter || listener->filter == *filter);
+        listener->extra_info_spec == extra_info_spec &&
+        listener->filter == filter;
     if (!listener_matches) {
       ++iter;
       continue;
@@ -2307,13 +2290,13 @@ WebRequestEventRouter::RemoveMatchingListeners(
 size_t WebRequestEventRouter::ReplaceInactiveListeners(
     Listeners& inactive_listeners,
     const ExtensionId& extension_id,
-    const std::string& sub_event_name,
+    const std::string& event_name,
     BrowserContextID browser_context_id,
     const EventListener& replacement_listener) {
   Listeners matching_listeners = RemoveMatchingListeners(
-      inactive_listeners, extension_id, sub_event_name, std::nullopt,
-      std::nullopt, std::nullopt, browser_context_id,
-      &replacement_listener.filter, replacement_listener.extra_info_spec);
+      inactive_listeners, extension_id, event_name, std::nullopt, std::nullopt,
+      std::nullopt, browser_context_id, replacement_listener.filter,
+      replacement_listener.extra_info_spec);
   // Only a single exact registration should ever match. It's possible no
   // listener will match if this is a new listener in a worker context.
   DCHECK_LE(matching_listeners.size(), 1u);
@@ -2323,14 +2306,12 @@ size_t WebRequestEventRouter::ReplaceInactiveListeners(
 void WebRequestEventRouter::RemoveLazyListener(
     content::BrowserContext* original_context,
     const ExtensionId& extension_id,
-    const std::string& sub_event_name,
-    const RequestFilter* filter,
-    std::optional<int> extra_info_spec) {
-  std::string event_name = EventRouter::GetBaseEventName(sub_event_name);
-
+    const std::string& event_name,
+    const RequestFilter& filter,
+    int extra_info_spec) {
   BrowserContextID original_context_id = GetBrowserContextID(original_context);
 
-  // Remove any active or inactive listeners that match the sub-event name.
+  // Remove any active or inactive listeners that match the registration.
   // Due to https://crbug.com/1347597, we only have a single lazy listener
   // registration shared for both the on- and off-the-record contexts, so we
   // need to remove it from both. This means there may be a listener in any
@@ -2338,11 +2319,11 @@ void WebRequestEventRouter::RemoveLazyListener(
   // off-the-record contexts).
   BrowserContextData& data = data_[original_context_id];
   Listeners removed_listeners;
-  auto check_list = [&removed_listeners, &extension_id, &sub_event_name, filter,
+  auto check_list = [&removed_listeners, &extension_id, &event_name, &filter,
                      extra_info_spec](Listeners& listeners,
                                       BrowserContextID browser_context_id) {
     auto newly_removed = RemoveMatchingListeners(
-        listeners, extension_id, sub_event_name, std::nullopt, std::nullopt,
+        listeners, extension_id, event_name, std::nullopt, std::nullopt,
         std::nullopt, browser_context_id, filter, extra_info_spec);
     removed_listeners.insert(removed_listeners.end(),
                              std::make_move_iterator(newly_removed.begin()),
@@ -2374,20 +2355,18 @@ void WebRequestEventRouter::UpdateActiveListener(
     content::BrowserContext* browser_context,
     ListenerUpdateType update_type,
     const ExtensionId& extension_id,
-    const std::string& sub_event_name,
-    std::optional<content::ChildProcessId> render_process_id,
+    const std::string& event_name,
+    content::ChildProcessId render_process_id,
     int worker_thread_id,
     int64_t service_worker_version_id,
-    const RequestFilter* filter,
-    std::optional<int> extra_info_spec,
-    std::optional<int> web_view_instance_id) {
-  std::string event_name = EventRouter::GetBaseEventName(sub_event_name);
-
+    const RequestFilter& filter,
+    int extra_info_spec,
+    int web_view_instance_id) {
   const BrowserContextID browser_context_id =
       GetBrowserContextID(browser_context);
   BrowserContextData& data = data_[browser_context_id];
   auto matching_listeners = RemoveMatchingListeners(
-      data.active_listeners[event_name], extension_id, sub_event_name,
+      data.active_listeners[event_name], extension_id, event_name,
       render_process_id, worker_thread_id, service_worker_version_id,
       browser_context_id, filter, extra_info_spec, web_view_instance_id);
   if (matching_listeners.empty()) {

@@ -596,8 +596,7 @@ void WebRequestAPI::OnListenerAdded(const EventListenerInfo& details) {
     CHECK(extension);
   }
   std::string extension_name = extension ? extension->name() : std::string();
-  std::string event_name = EventRouter::GetBaseEventName(details.event_name);
-  std::string sub_event_name = details.event_name;
+  const std::string& event_name = details.event_name;
   auto* process = content::RenderProcessHost::FromID(details.render_process_id);
 
   // Active webRequest listeners owned by an extension must only be registered
@@ -703,7 +702,7 @@ void WebRequestAPI::OnListenerAdded(const EventListenerInfo& details) {
   if (!WebRequestEventRouter::Get(details.browser_context)
            ->AddEventListener(
                details.browser_context, details.extension_id, extension_name,
-               event_name, sub_event_name, std::move(filter), extra_info_spec,
+               event_name, std::move(filter), extra_info_spec,
                details.render_process_id.GetUnsafeValue(), web_view_instance_id,
                details.worker_thread_id, details.service_worker_version_id,
                details.is_lazy)) {
@@ -1231,7 +1230,7 @@ void WebRequestAPI::UpdateActiveListener(
     content::BrowserContext* browser_context,
     WebRequestEventRouter::ListenerUpdateType update_type,
     const ExtensionId& extension_id,
-    const std::string& sub_event_name,
+    const std::string& event_name,
     content::ChildProcessId render_process_id,
     int worker_thread_id,
     int64_t service_worker_version_id,
@@ -1243,23 +1242,23 @@ void WebRequestAPI::UpdateActiveListener(
   }
   WebRequestEventRouter::Get(browser_context)
       ->UpdateActiveListener(browser_context, update_type, extension_id,
-                             sub_event_name, render_process_id,
-                             worker_thread_id, service_worker_version_id,
-                             &filter, extra_info_spec, web_view_instance_id);
+                             event_name, render_process_id, worker_thread_id,
+                             service_worker_version_id, filter, extra_info_spec,
+                             web_view_instance_id);
 }
 
 void WebRequestAPI::RemoveLazyListener(
     content::BrowserContext* browser_context,
     const ExtensionId& extension_id,
-    const std::string& sub_event_name,
+    const std::string& event_name,
     const WebRequestEventRouter::RequestFilter& filter,
     int extra_info_spec) {
   if (!ExtensionsBrowserClient::Get()->IsValidContext(browser_context)) {
     return;
   }
   WebRequestEventRouter::Get(browser_context)
-      ->RemoveLazyListener(browser_context, extension_id, sub_event_name,
-                           &filter, extra_info_spec);
+      ->RemoveLazyListener(browser_context, extension_id, event_name, filter,
+                           extra_info_spec);
 }
 
 // Special QuotaLimitHeuristic for WebRequestHandlerBehaviorChangedFunction.

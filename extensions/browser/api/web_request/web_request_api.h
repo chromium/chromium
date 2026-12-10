@@ -415,7 +415,7 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
       content::BrowserContext* browser_context,
       WebRequestEventRouter::ListenerUpdateType update_type,
       const ExtensionId& extension_id,
-      const std::string& sub_event_name,
+      const std::string& event_name,
       content::ChildProcessId render_process_id,
       int worker_thread_id,
       int64_t service_worker_version_id,
@@ -428,7 +428,7 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
   // `extra_info_spec` narrow the removal to a single registration.
   void RemoveLazyListener(content::BrowserContext* browser_context,
                           const ExtensionId& extension_id,
-                          const std::string& sub_event_name,
+                          const std::string& event_name,
                           const WebRequestEventRouter::RequestFilter& filter,
                           int extra_info_spec);
 

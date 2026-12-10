@@ -287,9 +287,10 @@ TEST_F(WebRequestEventRouterTest, RequestFilter_DeserializeMissingUrls) {
 
 namespace {
 
-// Captures the events that per-context dispatch sends through the
-// extension-scoped EventRouter, instead of delivering them to a renderer.
-// Tests inspect the captured events and run their completion callbacks.
+// Captures the events that `WebRequestEventRouter` dispatches to its targets
+// through the extension-scoped EventRouter, instead of delivering them to a
+// renderer. Tests inspect the captured events and run their completion
+// callbacks.
 class CapturingEventRouter : public TestEventRouter {
  public:
   explicit CapturingEventRouter(content::BrowserContext* context)
@@ -389,15 +390,14 @@ class WebRequestEventRouterContextDispatchTest : public ExtensionsTest {
                 : kServiceWorkerVersionId;
     return router()->AddEventListener(
         browser_context(), extension_id(), kExtensionName, event_name,
-        /*sub_event_name=*/event_name, MakeFilter(url_pattern), extra_info_spec,
-        render_process_id, /*web_view_instance_id=*/0, worker_thread_id,
-        service_worker_version_id, is_lazy);
+        MakeFilter(url_pattern), extra_info_spec, render_process_id,
+        /*web_view_instance_id=*/0, worker_thread_id, service_worker_version_id,
+        is_lazy);
   }
 
   void RemoveListener(const std::string& url_pattern, int extra_info_spec = 0) {
-    RequestFilter filter = MakeFilter(url_pattern);
     router()->RemoveLazyListenerForTesting(browser_context(), extension_id(),
-                                           kEventName, &filter,
+                                           kEventName, MakeFilter(url_pattern),
                                            extra_info_spec);
   }
 
@@ -406,20 +406,19 @@ class WebRequestEventRouterContextDispatchTest : public ExtensionsTest {
                           int extra_info_spec = 0) {
     return router()->AddEventListener(
         browser_context(), extension_id(), kExtensionName, kEventName,
-        /*sub_event_name=*/kEventName, MakeFilter(url_pattern), extra_info_spec,
-        process_id(), web_view_instance_id, kMainThreadId,
+        MakeFilter(url_pattern), extra_info_spec, process_id(),
+        web_view_instance_id, kMainThreadId,
         blink::mojom::kInvalidServiceWorkerVersionId, /*is_lazy=*/false);
   }
 
   void RemoveWebViewListener(const std::string& url_pattern,
                              int web_view_instance_id,
                              int extra_info_spec = 0) {
-    RequestFilter filter = MakeFilter(url_pattern);
     router()->UpdateActiveListenerForTesting(
         browser_context(), WebRequestEventRouter::ListenerUpdateType::kRemove,
         extension_id(), kEventName, render_process_host_->GetID(),
-        kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId, &filter,
-        extra_info_spec, web_view_instance_id);
+        kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
+        MakeFilter(url_pattern), extra_info_spec, web_view_instance_id);
   }
 
   std::vector<std::unique_ptr<Event>>& dispatched_events() {
@@ -606,8 +605,9 @@ std::optional<uint64_t> FindDispatchedEventRequestId(
 
 }  // namespace
 
-// Multiple parent named listeners from the same context are distinguished by
-// their (filter, extra_info_spec) pair; an exact duplicate is rejected.
+// Multiple listeners for the same event from the same context are
+// distinguished by their (filter, extra_info_spec) pair; an exact duplicate is
+// rejected.
 TEST_F(WebRequestEventRouterContextDispatchTest, RegistrationIdentity) {
   EXPECT_TRUE(AddListener("http://example.com/*"));
   EXPECT_EQ(1u, GetListenerCount());
@@ -625,9 +625,23 @@ TEST_F(WebRequestEventRouterContextDispatchTest, RegistrationIdentity) {
   EXPECT_EQ(3u, GetListenerCount());
 }
 
-// Removing a listener and re-adding an identical one. Parent named removals
-// are processed synchronously (see `WebRequestAPI::OnListenerRemoved()`), so
-// the re-add is processed after the removal and registers fresh.
+// Listeners registered under a sub-event name (e.g.
+// "webRequest.onBeforeSendHeaders/1") are rejected.
+TEST_F(WebRequestEventRouterContextDispatchTest,
+       RegistrationRejectsSubEventName) {
+  const std::string sub_event_name = std::string(kEventName) + "/1";
+  EXPECT_FALSE(AddListener("http://example.com/*", /*extra_info_spec=*/0,
+                           /*is_lazy=*/false, sub_event_name));
+  EXPECT_FALSE(AddListener("http://example.com/*", /*extra_info_spec=*/0,
+                           /*is_lazy=*/true, sub_event_name));
+  EXPECT_EQ(0u, GetListenerCount());
+  EXPECT_EQ(0u, router()->GetInactiveListenerCountForTesting(browser_context(),
+                                                             kEventName));
+}
+
+// Removing a listener and re-adding an identical one. Removals are processed
+// synchronously (see `WebRequestAPI::OnListenerRemoved()`), so the re-add is
+// processed after the removal and registers fresh.
 TEST_F(WebRequestEventRouterContextDispatchTest, RemoveThenReAddListener) {
   ASSERT_TRUE(AddListener("http://example.com/*"));
   ASSERT_EQ(1u, GetListenerCount());
@@ -641,8 +655,8 @@ TEST_F(WebRequestEventRouterContextDispatchTest, RemoveThenReAddListener) {
   EXPECT_EQ(1u, GetListenerCount());
 }
 
-// Removing a parent-named listener only removes the registration matching the
-// provided (filter, extra_info_spec) pair.
+// Removing a listener only removes the registration matching the provided
+// (filter, extra_info_spec) pair.
 TEST_F(WebRequestEventRouterContextDispatchTest, RemovalNarrowedByFilter) {
   ASSERT_TRUE(AddListener("http://example.com/*"));
   ASSERT_TRUE(AddListener("http://other.example/*", ExtraInfoSpec::BLOCKING));
@@ -660,9 +674,8 @@ TEST_F(WebRequestEventRouterContextDispatchTest, RemovalNarrowedByFilter) {
   EXPECT_EQ(0u, GetListenerCount());
 }
 
-// Under the same parent event name, two webviews of one embedder process
-// can hold identical registrations, distinguished only by their
-// `web_view_instance_id`.
+// Under the same event name, two webviews of one embedder process can hold
+// identical registrations, distinguished only by their `web_view_instance_id`.
 TEST_F(WebRequestEventRouterContextDispatchTest,
        WebViewRemovalNarrowedByInstanceId) {
   ASSERT_TRUE(
@@ -689,10 +702,9 @@ TEST_F(WebRequestEventRouterContextDispatchTest,
 }
 
 // Verifies that when a service worker wakes up and activates one of its lazy
-// listeners, sibling lazy registrations for the same parent event
-// ("onBeforeSendHeaders") are preserved. In legacy sub-event naming, leftover
-// inactive records under the same name were purged as stale; under parent
-// naming, those records represent distinct, valid sibling listeners.
+// listeners, sibling lazy registrations for the same event
+// ("onBeforeSendHeaders") are preserved, since they represent distinct, valid
+// listeners.
 TEST_F(WebRequestEventRouterContextDispatchTest,
        LazyActivationKeepsSiblingRegistrations) {
   // Simulate an extension with two distinct lazy registrations.
@@ -1216,8 +1228,7 @@ class WebRequestEventRouterContextDispatchSplitIncognitoTest
         URLPattern(kWebRequestFilterValidSchemes, url_pattern));
     return router()->AddEventListener(
         incognito_context(), extension_id(), kExtensionName, kEventName,
-        /*sub_event_name=*/kEventName, std::move(filter),
-        ExtraInfoSpec::BLOCKING, /*render_process_id=*/-1,
+        std::move(filter), ExtraInfoSpec::BLOCKING, /*render_process_id=*/-1,
         /*web_view_instance_id=*/0, kMainThreadId,
         blink::mojom::kInvalidServiceWorkerVersionId, /*is_lazy=*/true);
   }

@@ -305,14 +305,13 @@ class WebRequestEventRouter : public KeyedService,
                            int64_t service_worker_version_id);
 
   // Adds a listener to the given event. `event_name` specifies the event being
-  // listened to. `sub_event_name` must equal `event_name`; per-listener
-  // sub-event names are no longer supported. It returns true on success, false
-  // on failure.
+  // listened to; an extension's listeners for the same event are told apart by
+  // their `filter` and `extra_info_spec`. It returns true on success, false on
+  // failure.
   bool AddEventListener(content::BrowserContext* browser_context,
                         const ExtensionId& extension_id,
                         const std::string& extension_name,
                         const std::string& event_name,
-                        const std::string& sub_event_name,
                         RequestFilter filter,
                         int extra_info_spec,
                         int render_process_id,
@@ -395,49 +394,33 @@ class WebRequestEventRouter : public KeyedService,
     return HasAnySecurityInfoListenerImpl(browser_context);
   }
 
-  // Updates active listeners in tests that do not need process-specific
-  // matching.
+  // Updates the active listener in tests matching the given criteria. `filter`,
+  // `extra_info_spec`, and `web_view_instance_id` narrow the update to a single
+  // registration.
   void UpdateActiveListenerForTesting(content::BrowserContext* browser_context,
                                       ListenerUpdateType update_type,
                                       const ExtensionId& extension_id,
-                                      const std::string& sub_event_name,
+                                      const std::string& event_name,
+                                      content::ChildProcessId render_process_id,
                                       int worker_thread_id,
-                                      int64_t service_worker_version_id) {
-    UpdateActiveListener(browser_context, update_type, extension_id,
-                         sub_event_name, std::nullopt, worker_thread_id,
-                         service_worker_version_id);
-  }
-
-  // Updates only the active listener in tests whose render process matches
-  // `render_process_id`. `filter`, `extra_info_spec`, and
-  // `web_view_instance_id` narrow the update for per-context (parent event
-  // named) registrations.
-  void UpdateActiveListenerForTesting(
-      content::BrowserContext* browser_context,
-      ListenerUpdateType update_type,
-      const ExtensionId& extension_id,
-      const std::string& sub_event_name,
-      content::ChildProcessId render_process_id,
-      int worker_thread_id,
-      int64_t service_worker_version_id,
-      const RequestFilter* filter = nullptr,
-      std::optional<int> extra_info_spec = std::nullopt,
-      std::optional<int> web_view_instance_id = std::nullopt) {
-    UpdateActiveListener(browser_context, update_type, extension_id,
-                         sub_event_name, render_process_id, worker_thread_id,
+                                      int64_t service_worker_version_id,
+                                      const RequestFilter& filter,
+                                      int extra_info_spec,
+                                      int web_view_instance_id) {
+    UpdateActiveListener(browser_context, update_type, extension_id, event_name,
+                         render_process_id, worker_thread_id,
                          service_worker_version_id, filter, extra_info_spec,
                          web_view_instance_id);
   }
 
   // Removes a lazy or worker listener in tests. `filter` and
-  // `extra_info_spec` narrow the removal for per-context registrations.
-  void RemoveLazyListenerForTesting(
-      content::BrowserContext* original_context,
-      const ExtensionId& extension_id,
-      const std::string& sub_event_name,
-      const RequestFilter* filter = nullptr,
-      std::optional<int> extra_info_spec = std::nullopt) {
-    RemoveLazyListener(original_context, extension_id, sub_event_name, filter,
+  // `extra_info_spec` narrow the removal to a single registration.
+  void RemoveLazyListenerForTesting(content::BrowserContext* original_context,
+                                    const ExtensionId& extension_id,
+                                    const std::string& event_name,
+                                    const RequestFilter& filter,
+                                    int extra_info_spec) {
+    RemoveLazyListener(original_context, extension_id, event_name, filter,
                        extra_info_spec);
   }
 
@@ -464,7 +447,7 @@ class WebRequestEventRouter : public KeyedService,
     struct ID {
       ID(content::BrowserContext* browser_context,
          const ExtensionId& extension_id,
-         const std::string& sub_event_name,
+         const std::string& event_name,
          content::ChildProcessId render_process_id,
          int web_view_instance_id,
          int worker_thread_id,
@@ -477,7 +460,7 @@ class WebRequestEventRouter : public KeyedService,
 
       raw_ptr<content::BrowserContext> browser_context;
       ExtensionId extension_id;
-      std::string sub_event_name;
+      std::string event_name;
       // In the case of a webview, this is the process ID of the embedder.
       content::ChildProcessId render_process_id;
       int web_view_instance_id;
@@ -651,56 +634,50 @@ class WebRequestEventRouter : public KeyedService,
 
   using DataMap = std::map<BrowserContextID, BrowserContextData>;
 
-  // Returns the active EventListener with the given `id`, or nullptr. See
-  // `FindEventListenerInContainer()` for the role of `filter` and
-  // `extra_info_spec`.
-  EventListener* FindEventListener(
-      const EventListener::ID& id,
-      const RequestFilter* filter = nullptr,
-      std::optional<int> extra_info_spec = std::nullopt);
+  // Returns the active EventListener with the given `id`, `filter`, and
+  // `extra_info_spec`, or nullptr. See `FindEventListenerInContainer()`.
+  EventListener* FindEventListener(const EventListener::ID& id,
+                                   const RequestFilter& filter,
+                                   int extra_info_spec);
 
-  // Returns the active EventListener corresponding to the provided
-  // `browser_context_id`, `extension_id`, `event_name`, and `sub_event_name`,
-  // or nullptr if not found. See `FindEventListenerInContainer()` for the role
-  // of `filter` and `extra_info_spec`.
-  EventListener* FindEventListenerBySubEventName(
+  // Returns the active EventListener for the registration identified by
+  // `browser_context_id`, `extension_id`, `event_name`, `filter`, and
+  // `extra_info_spec`, regardless of the context that registered it, or
+  // nullptr if not found.
+  EventListener* FindEventListenerByRegistration(
       BrowserContextID browser_context_id,
       const ExtensionId& extension_id,
       const std::string& event_name,
-      const std::string& sub_event_name,
-      const RequestFilter* filter = nullptr,
-      std::optional<int> extra_info_spec = std::nullopt);
+      const RequestFilter& filter,
+      int extra_info_spec);
 
-  // Returns the EventListener with the given `id` from `listeners`. For
-  // per-context registrations (whose sub-event name equals the event name and
-  // is shared by all of an extension's listeners), `filter` and
-  // `extra_info_spec` narrow the lookup to a single registration.
+  // Returns the EventListener with the given `id` from `listeners`. Since all
+  // of an extension's listeners for an event share the event name, `filter`
+  // and `extra_info_spec` narrow the lookup to a single registration.
   // TODO(crbug.com/494684626): Consider folding the registration identity
   // (filter, extra_info_spec) into `EventListener::ID` so that an ID alone
   // uniquely identifies a listener again.
-  EventListener* FindEventListenerInContainer(
-      const EventListener::ID& id,
-      const Listeners& listeners,
-      const RequestFilter* filter = nullptr,
-      std::optional<int> extra_info_spec = std::nullopt);
+  EventListener* FindEventListenerInContainer(const EventListener::ID& id,
+                                              const Listeners& listeners,
+                                              const RequestFilter& filter,
+                                              int extra_info_spec);
 
   // Updates the active listener registration indicated by the given criteria.
   // `update_type` indicates whether the listener is fully removed or if it's
-  // a lazy listener that had its context shut down. For per-context
-  // registrations (whose sub-event name equals the event name and is shared
-  // by all of an extension's listeners), `filter`, `extra_info_spec`, and
-  // `web_view_instance_id` narrow the update to a single registration.
-  void UpdateActiveListener(
-      content::BrowserContext* browser_context,
-      ListenerUpdateType update_type,
-      const ExtensionId& extension_id,
-      const std::string& sub_event_name,
-      std::optional<content::ChildProcessId> render_process_id,
-      int worker_thread_id,
-      int64_t service_worker_version_id,
-      const RequestFilter* filter = nullptr,
-      std::optional<int> extra_info_spec = std::nullopt,
-      std::optional<int> web_view_instance_id = std::nullopt);
+  // a lazy listener that had its context shut down. Since all of an
+  // extension's listeners for an event share the event name, `filter`,
+  // `extra_info_spec`, and `web_view_instance_id` narrow the update to a
+  // single registration.
+  void UpdateActiveListener(content::BrowserContext* browser_context,
+                            ListenerUpdateType update_type,
+                            const ExtensionId& extension_id,
+                            const std::string& event_name,
+                            content::ChildProcessId render_process_id,
+                            int worker_thread_id,
+                            int64_t service_worker_version_id,
+                            const RequestFilter& filter,
+                            int extra_info_spec,
+                            int web_view_instance_id);
 
   // Adds `listener` to `listeners` and updates listener counts if needed.
   void AddListenerToList(content::BrowserContext* browser_context,
@@ -713,9 +690,9 @@ class WebRequestEventRouter : public KeyedService,
   // `UpdateActiveListener()` for the role of `filter` and `extra_info_spec`.
   void RemoveLazyListener(content::BrowserContext* original_context,
                           const ExtensionId& extension_id,
-                          const std::string& sub_event_name,
-                          const RequestFilter* filter = nullptr,
-                          std::optional<int> extra_info_spec = std::nullopt);
+                          const std::string& event_name,
+                          const RequestFilter& filter,
+                          int extra_info_spec);
 
   // Removes all listeners from `listeners` that matches the given criteria.
   // Optional criteria are ignored if not provided. Removes the matching
@@ -723,13 +700,13 @@ class WebRequestEventRouter : public KeyedService,
   static std::vector<std::unique_ptr<EventListener>> RemoveMatchingListeners(
       Listeners& listeners,
       const ExtensionId& extension_id,
-      const std::string& sub_event_name,
+      const std::string& event_name,
       std::optional<content::ChildProcessId> render_process_id,
       std::optional<int> worker_thread_id,
       std::optional<int64_t> service_worker_version_id,
       BrowserContextID browser_context_id,
-      const RequestFilter* filter = nullptr,
-      std::optional<int> extra_info_spec = std::nullopt,
+      const RequestFilter& filter,
+      int extra_info_spec,
       std::optional<int> web_view_instance_id = std::nullopt);
 
   // Removes the inactive listener with the same registration as
@@ -737,7 +714,7 @@ class WebRequestEventRouter : public KeyedService,
   // place. Returns the number of listeners removed.
   size_t ReplaceInactiveListeners(Listeners& inactive_listeners,
                                   const ExtensionId& extension_id,
-                                  const std::string& sub_event_name,
+                                  const std::string& event_name,
                                   BrowserContextID browser_context_id,
                                   const EventListener& replacement_listener);
 

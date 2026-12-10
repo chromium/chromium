@@ -8086,8 +8086,7 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
   ASSERT_TRUE(stale_filter.InitFromValue(stale_filter_value, &error)) << error;
   ASSERT_TRUE(web_request_router()->AddEventListener(
       profile(), extension->id(), extension->name(),
-      "webRequest.onBeforeRequest", "webRequest.onBeforeRequest",
-      std::move(stale_filter),
+      "webRequest.onBeforeRequest", std::move(stale_filter),
       extension_web_request_api_helpers::ExtraInfoSpec::BLOCKING,
       -1 /* render_process_id */, 0 /* web_view_instance_id */,
       -1 /* worker_thread_id */, blink::mojom::kInvalidServiceWorkerVersionId,
