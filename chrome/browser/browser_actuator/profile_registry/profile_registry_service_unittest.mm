@@ -31,6 +31,7 @@
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -38,12 +39,14 @@
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/common/chrome_paths_internal.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/browser_actuator/public/profile_registry/profile_registry_entry_serializer.h"
 #include "components/browser_actuator/public/profile_registry/proto/chrome_profile_registry_entry.pb.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -232,6 +235,21 @@ class ProfileRegistryServiceTest : public testing::Test {
       client_ids.push_back(entry ? entry->client_id() : std::string());
     }
     return client_ids;
+  }
+
+  // Adds a storage entry for `profile_` in the state the profile picker
+  // creates profiles in: ephemeral and omitted.
+  ProfileAttributesEntry* AddHiddenStorageEntry(
+      TestingProfileManager& profile_manager) {
+    ProfileAttributesInitParams init_params;
+    init_params.profile_path = profile_->GetPath();
+    init_params.profile_name = u"New";
+    init_params.is_ephemeral = true;
+    init_params.is_omitted = true;
+    profile_manager.profile_attributes_storage()->AddProfile(
+        std::move(init_params));
+    return profile_manager.profile_attributes_storage()
+        ->GetProfileAttributesWithPath(profile_->GetPath());
   }
 
   CoreAccountInfo SignIn(std::string_view email = kTestEmail) {
@@ -467,6 +485,134 @@ TEST_F(ProfileRegistryServiceTest, DeletesEntryOfProfileLoadedForDeletion) {
                                        /*notify_initialized=*/false);
 
   CreateService(profile_manager.profile_manager());
+  FlushService();
+
+  EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+}
+
+TEST_F(ProfileRegistryServiceTest, OmittedProfileIsPublishedOnceShown) {
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp(user_data_dir_.GetPath()));
+  ProfileAttributesEntry* entry = AddHiddenStorageEntry(profile_manager);
+  ASSERT_NE(entry, nullptr);
+  SignIn();
+  local_provider()->SetLocalDeviceGuid(kClientId1,
+                                       /*notify_initialized=*/false);
+
+  CreateService(profile_manager.profile_manager());
+  device_info_sync_service()->NotifyDeviceInfoChanged();
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+
+  // `FinalizeNewProfileSetup()` clears the omitted bit before the ephemeral
+  // bit.
+  entry->SetIsOmitted(false);
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
+}
+
+TEST_F(ProfileRegistryServiceTest, IgnoresOtherProfilesLeavingOmittedState) {
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp(user_data_dir_.GetPath()));
+  ProfileAttributesEntry* entry = AddHiddenStorageEntry(profile_manager);
+  ASSERT_NE(entry, nullptr);
+  SignIn();
+  local_provider()->SetLocalDeviceGuid(kClientId1,
+                                       /*notify_initialized=*/false);
+  CreateService(profile_manager.profile_manager());
+
+  // Fail the write that showing the profile triggers, so that any later
+  // update would write again.
+  fake_keychain_->keychain()->set_item_add_result(errSecInteractionNotAllowed);
+  entry->SetIsOmitted(false);
+  FlushService();
+  ASSERT_THAT(StoredClientIds(), testing::IsEmpty());
+  fake_keychain_->keychain()->set_item_add_result(errSecSuccess);
+
+  profile_manager.profile_attributes_storage()->NotifyProfileIsOmittedChanged(
+      user_data_dir_.GetPath().AppendASCII("Profile 2"));
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+
+  profile_manager.profile_attributes_storage()->NotifyProfileIsOmittedChanged(
+      profile_->GetPath());
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
+}
+
+TEST_F(ProfileRegistryServiceTest,
+       ProfileForcedEphemeralDuringSetupIsNotPublished) {
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp(user_data_dir_.GetPath()));
+  ProfileAttributesEntry* entry = AddHiddenStorageEntry(profile_manager);
+  ASSERT_NE(entry, nullptr);
+  SignIn();
+  local_provider()->SetLocalDeviceGuid(kClientId1,
+                                       /*notify_initialized=*/false);
+  CreateService(profile_manager.profile_manager());
+
+  // Cloud policy arrives with the account, after the profile was created.
+  // `FinalizeNewProfileSetup()` then shows the profile but leaves it
+  // ephemeral.
+  profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, true);
+  entry->SetIsOmitted(false);
+  FlushService();
+
+  EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+}
+
+TEST_F(ProfileRegistryServiceTest,
+       ForcingProfileEphemeralDeletesEntryUntilPolicyIsLifted) {
+  SignIn();
+  local_provider()->SetLocalDeviceGuid(kClientId1,
+                                       /*notify_initialized=*/false);
+  CreateService();
+  FlushService();
+  ASSERT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
+
+  profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, true);
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+
+  profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, false);
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
+}
+
+TEST_F(ProfileRegistryServiceTest,
+       ProfileLoadedForcedEphemeralDeletesLeftoverEntryUntilPolicyIsLifted) {
+  // Policy turned on while Chrome was closed: an earlier session's item is
+  // still there when the profile loads.
+  SeedEntry(kClientId2, kProfileDirName, MachServiceName());
+  profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, true);
+  SignIn();
+  local_provider()->SetLocalDeviceGuid(kClientId1,
+                                       /*notify_initialized=*/false);
+
+  CreateService();
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+
+  profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, false);
+  FlushService();
+  EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
+}
+
+TEST_F(ProfileRegistryServiceTest,
+       OmittedProfileIsNotPublishedAfterProfileManagerDestruction) {
+  SignIn();
+  {
+    TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+    ASSERT_TRUE(profile_manager.SetUp(user_data_dir_.GetPath()));
+    ASSERT_NE(AddHiddenStorageEntry(profile_manager), nullptr);
+    CreateService(profile_manager.profile_manager());
+    FlushService();
+  }
+
+  // `~ProfileManager()` notifies `OnProfileManagerDestroying()` before
+  // destroying owned profiles.
+  local_provider()->SetLocalDeviceGuid(kClientId1, /*notify_initialized=*/true);
+  device_info_sync_service()->NotifyDeviceInfoChanged();
   FlushService();
 
   EXPECT_THAT(StoredClientIds(), testing::IsEmpty());

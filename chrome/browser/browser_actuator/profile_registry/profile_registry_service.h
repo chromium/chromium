@@ -16,13 +16,20 @@
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/profiles/profile_attributes_storage_observer.h"
 #include "chrome/browser/profiles/profile_manager_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync_device_info/device_info_tracker.h"
 
 class Profile;
+class ProfileAttributesStorage;
 class ProfileManager;
+
+namespace base {
+class FilePath;
+}  // namespace base
 
 namespace signin {
 class PrimaryAccountChangeEvent;
@@ -38,10 +45,16 @@ namespace browser_actuator {
 // while the profile has a primary account and local sync `DeviceInfo`. Deletes
 // the entry when either goes away or the profile is deleted. The entry stays
 // in place across browser shutdown.
+//
+// Publishes nothing while the profile is omitted from the profile list, as a
+// profile is while the user is still creating it in the profile picker. While
+// policy forces the profile to be ephemeral, publishes nothing and deletes
+// any existing item.
 class ProfileRegistryService : public KeyedService,
                                public signin::IdentityManager::Observer,
                                public syncer::DeviceInfoTracker::Observer,
-                               public ProfileManagerObserver {
+                               public ProfileManagerObserver,
+                               public ProfileAttributesStorageObserver {
  public:
   // `profile`, `identity_manager`, and `device_info_sync_service` must be
   // non-null and outlive `Shutdown()`. `profile_manager` may be null in
@@ -71,6 +84,9 @@ class ProfileRegistryService : public KeyedService,
   void OnProfileMarkedForPermanentDeletion(Profile* profile) override;
   void OnProfileManagerDestroying() override;
 
+  // ProfileAttributesStorageObserver:
+  void OnProfileIsOmittedChanged(const base::FilePath& profile_path) override;
+
   // Runs `done` after all queued Keychain tasks finish.
   void FlushForTesting(base::OnceClosure done);
 
@@ -81,6 +97,10 @@ class ProfileRegistryService : public KeyedService,
   // `OnDeviceInfoChange()`, where missing local `DeviceInfo` means cleared
   // rather than still loading.
   void MaybeUpdateEntry(bool from_device_info_change);
+  // Whether the profile is omitted from the profile list.
+  bool IsProfileOmitted();
+  // Whether policy forces the profile to be ephemeral.
+  bool IsProfileForcedEphemeral() const;
   void OnLocalDeviceInfoInitialized();
   // Clears the write cache if the latest queued write (`generation`) failed.
   void OnEntryWritten(uint64_t generation, bool succeeded);
@@ -127,6 +147,11 @@ class ProfileRegistryService : public KeyedService,
       device_info_tracker_observation_{this};
   base::ScopedObservation<ProfileManager, ProfileManagerObserver>
       profile_manager_observation_{this};
+  base::ScopedObservation<ProfileAttributesStorage,
+                          ProfileAttributesStorageObserver>
+      profile_attributes_storage_observation_{this};
+  // Watches `prefs::kForceEphemeralProfiles`.
+  PrefChangeRegistrar pref_change_registrar_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

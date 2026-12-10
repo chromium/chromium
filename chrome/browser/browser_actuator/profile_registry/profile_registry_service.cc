@@ -24,9 +24,13 @@
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/common/pref_names.h"
 #include "components/browser_actuator/public/profile_registry/profile_registry_entry_serializer.h"
 #include "components/browser_actuator/public/profile_registry/proto/chrome_profile_registry_entry.pb.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
@@ -82,8 +86,19 @@ ProfileRegistryService::ProfileRegistryService(
   }
   if (profile_manager) {
     profile_manager_observation_.Observe(profile_manager);
+    profile_attributes_storage_observation_.Observe(
+        &profile_manager->GetProfileAttributesStorage());
   } else {
     CHECK_IS_TEST();
+  }
+  if (PrefService* prefs = profile_->GetPrefs()) {
+    pref_change_registrar_.Init(prefs);
+    // Cloud policy can set this pref after sign-in, once user policies load.
+    pref_change_registrar_.Add(
+        prefs::kForceEphemeralProfiles,
+        base::BindRepeating(&ProfileRegistryService::MaybeUpdateEntry,
+                            base::Unretained(this),
+                            /*from_device_info_change=*/false));
   }
   MaybeUpdateEntry(/*from_device_info_change=*/false);
 }
@@ -106,6 +121,8 @@ void ProfileRegistryService::StopObserving() {
   identity_manager_observation_.Reset();
   device_info_tracker_observation_.Reset();
   profile_manager_observation_.Reset();
+  profile_attributes_storage_observation_.Reset();
+  pref_change_registrar_.Reset();
   profile_ = nullptr;
   identity_manager_ = nullptr;
   device_info_sync_service_ = nullptr;
@@ -159,7 +176,18 @@ void ProfileRegistryService::OnProfileMarkedForPermanentDeletion(
 
 void ProfileRegistryService::OnProfileManagerDestroying() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  profile_manager_observation_.Reset();
+  // The browser is shutting down. The `ProfileManager` owns the
+  // `ProfileAttributesStorage`, and without it a later event could publish a
+  // profile that is still omitted.
+  StopObserving();
+}
+
+void ProfileRegistryService::OnProfileIsOmittedChanged(
+    const base::FilePath& profile_path) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (profile_ && profile_path == profile_->GetPath()) {
+    MaybeUpdateEntry(/*from_device_info_change=*/false);
+  }
 }
 
 void ProfileRegistryService::FlushForTesting(base::OnceClosure done) {
@@ -171,6 +199,21 @@ void ProfileRegistryService::FlushForTesting(base::OnceClosure done) {
 void ProfileRegistryService::MaybeUpdateEntry(bool from_device_info_change) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!identity_manager_ || !device_info_sync_service_) {
+    return;
+  }
+  // Check `IsOmitted()` and `kForceEphemeralProfiles` rather than
+  // `IsEphemeral()`, which has no observer and is cleared after `IsOmitted()`
+  // in `FinalizeNewProfileSetup()`. A profile is only omitted during creation
+  // or deletion (handled above), so no item exists to delete here.
+  if (IsProfileOmitted()) {
+    // `OnProfileIsOmittedChanged()` runs this again once the profile is shown.
+    return;
+  }
+  if (IsProfileForcedEphemeral()) {
+    // Chrome deletes this profile at the next startup without loading it.
+    if (may_have_keychain_entry_) {
+      DeleteEntry();
+    }
     return;
   }
 
@@ -236,6 +279,24 @@ void ProfileRegistryService::MaybeUpdateEntry(bool from_device_info_change) {
                      std::move(serialized_entry)),
       base::BindOnce(&ProfileRegistryService::OnEntryWritten,
                      weak_ptr_factory_.GetWeakPtr(), ++keychain_generation_));
+}
+
+bool ProfileRegistryService::IsProfileOmitted() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ProfileAttributesStorage* storage =
+      profile_attributes_storage_observation_.GetSource();
+  if (!storage || !profile_) {
+    return false;
+  }
+  const ProfileAttributesEntry* entry =
+      storage->GetProfileAttributesWithPath(profile_->GetPath());
+  return entry && entry->IsOmitted();
+}
+
+bool ProfileRegistryService::IsProfileForcedEphemeral() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
+  return prefs && prefs->GetBoolean(prefs::kForceEphemeralProfiles);
 }
 
 void ProfileRegistryService::OnLocalDeviceInfoInitialized() {
