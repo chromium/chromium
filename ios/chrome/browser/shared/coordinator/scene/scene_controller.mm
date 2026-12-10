@@ -313,6 +313,7 @@ enum class ExternalTabSheet {
   kNone,
   kIncognitoInterstitial,
   kYoutubeIncognito,
+  kYoutubeIncognitoDisabled,
 };
 
 // Resolved concrete tab mode and optional sheet for an external tab request.
@@ -334,6 +335,13 @@ ResolvedTabOpeningMode ResolveTabOpeningMode(
     return {ApplicationModeForTabOpening::INCOGNITO, ExternalTabSheet::kNone};
   }
   if (incognito_disabled) {
+    // Show the disabled-Incognito enterprise warning sheet only for explicit
+    // App Switcher incognito requests, never for fetch errors or timeouts.
+    if (requested_mode ==
+        ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO) {
+      return {ApplicationModeForTabOpening::NORMAL,
+              ExternalTabSheet::kYoutubeIncognitoDisabled};
+    }
     return {ApplicationModeForTabOpening::NORMAL, ExternalTabSheet::kNone};
   }
   switch (requested_mode) {
@@ -2109,6 +2117,15 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
 
   ResolvedTabOpeningMode resolved = [self resolveTabOpeningMode:requestedMode];
   switch (resolved.sheet) {
+    case ExternalTabSheet::kYoutubeIncognitoDisabled: {
+      UrlLoadParams params = UrlLoadParams::InNewTab(GURL(kChromeUINewTabURL));
+      [self openSelectedTabInMode:resolved.tab_mode
+                withUrlLoadParams:params
+                       completion:completion];
+      [self.mainCoordinator
+          showYoutubeIncognitoWithUrlLoadParams:urlLoadParams];
+      break;
+    }
     case ExternalTabSheet::kIncognitoInterstitial:
       [self.mainCoordinator
           showIncognitoInterstitialWithUrlLoadParams:urlLoadParams];

@@ -558,6 +558,7 @@ void DisplaySafariDataImportAfterClosingViews(
 
 - (void)showYoutubeIncognitoWithUrlLoadParams:
     (const UrlLoadParams&)URLLoadParams {
+  [self stopYoutubeIncognitoCoordinator];
   _youtubeIncognitoCoordinator = [[YoutubeIncognitoCoordinator alloc]
       initWithBaseViewController:self.activeViewController
                          browser:self.currentBrowser];
