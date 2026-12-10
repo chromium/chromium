@@ -40,6 +40,10 @@ BASE_DECLARE_FEATURE(kEnableSupervisedUserVersionSignOutDialog);
 // Hides local web approvals on iOS surfaces where no `ParentAccessCommands`
 // handler is attached.
 BASE_DECLARE_FEATURE(kHideLocalWebApprovalWithoutHandler);
+
+// Delivers the remote approval request status only to the interstitial frame
+// that created the request, without registering a user interaction.
+BASE_DECLARE_FEATURE(kSupervisedUserInterstitialFrameBoundStatusUpdate);
 #endif
 
 // Blocks downloads when any URL in the redirect chain is blocked by the

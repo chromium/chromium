@@ -10,6 +10,8 @@
 #import "base/functional/callback_helpers.h"
 #import "base/memory/ptr_util.h"
 #import "base/notreached.h"
+#import "base/strings/strcat.h"
+#import "base/strings/utf_string_conversions.h"
 #import "components/supervised_user/core/browser/family_link_settings_service.h"
 #import "components/supervised_user/core/browser/supervised_user_service.h"
 #import "components/supervised_user/core/common/features.h"
@@ -20,6 +22,8 @@
 #import "ios/chrome/browser/supervised_user/model/supervised_user_service_factory.h"
 #import "ios/chrome/browser/supervised_user/model/supervised_user_url_filtering_service_factory.h"
 #import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
+#import "ios/web/public/js_messaging/web_frame.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
 
@@ -33,6 +37,8 @@ const char* BoolToString(bool value) {
 // a permission request.
 // The method is invoked as a callback, so it is recommended to
 // bind a weak pointer to the webstate, in case it has been invalidated.
+// TODO(crbug.com/523246602): Remove once
+// `kSupervisedUserInterstitialFrameBoundStatusUpdate` is fully launched.
 void OnRequestUrlAccess(base::WeakPtr<web::WebState> weak_web_state,
                         bool is_main_frame,
                         bool is_request_successful) {
@@ -46,6 +52,22 @@ void OnRequestUrlAccess(base::WeakPtr<web::WebState> weak_web_state,
                                  BoolToString(is_main_frame)];
   // Trigger Intersitial JS method.
   web_state->ExecuteUserJavaScript(js_to_execute);
+}
+
+// Updates the request status on the interstitial frame which created the
+// permission request. The update is dropped if that frame no longer exists,
+// e.g. because the tab navigated away while the request was pending. The
+// script is executed without registering a user interaction.
+void OnRequestUrlAccessForFrame(base::WeakPtr<web::WebFrame> weak_web_frame,
+                                bool is_main_frame,
+                                bool is_request_successful) {
+  web::WebFrame* web_frame = weak_web_frame.get();
+  if (!web_frame) {
+    return;
+  }
+  web_frame->ExecuteJavaScript(base::ASCIIToUTF16(
+      base::StrCat({"setRequestStatus(", BoolToString(is_request_successful),
+                    ", ", BoolToString(is_main_frame), ")"})));
 }
 
 }  // namespace
@@ -102,9 +124,25 @@ void SupervisedUserErrorContainer::HandleCommand(
     security_interstitials::SecurityInterstitialCommand command) {
   if (command == security_interstitials::SecurityInterstitialCommand::
                      CMD_REQUEST_SITE_ACCESS_PERMISSION) {
-    RequestUrlAccessRemoteCallback callback =
-        base::BindOnce(&OnRequestUrlAccess, web_state_->GetWeakPtr(),
-                       interstitial.web_content_handler()->IsMainFrame());
+    const bool is_main_frame =
+        interstitial.web_content_handler()->IsMainFrame();
+    RequestUrlAccessRemoteCallback callback;
+    if (base::FeatureList::IsEnabled(
+            supervised_user::
+                kSupervisedUserInterstitialFrameBoundStatusUpdate)) {
+      // Bind the status update to the frame displaying the interstitial, so
+      // that it is not delivered to another document if the tab navigates
+      // while the request is pending.
+      web::WebFrame* main_frame =
+          web_state_->GetPageWorldWebFramesManager()->GetMainWebFrame();
+      callback = base::BindOnce(
+          &OnRequestUrlAccessForFrame,
+          main_frame ? main_frame->AsWeakPtr() : base::WeakPtr<web::WebFrame>(),
+          is_main_frame);
+    } else {
+      callback = base::BindOnce(&OnRequestUrlAccess, web_state_->GetWeakPtr(),
+                                is_main_frame);
+    }
     interstitial.RequestUrlAccessRemote(
         base::BindOnce(&SupervisedUserErrorContainer::OnRequestCreated,
                        weak_ptr_factory_.GetWeakPtr(), std::move(callback),

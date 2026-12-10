@@ -79,5 +79,8 @@ BASE_FEATURE(kEnableSupervisedUserVersionSignOutDialog,
 #if BUILDFLAG(IS_IOS)
 BASE_FEATURE(kHideLocalWebApprovalWithoutHandler,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kSupervisedUserInterstitialFrameBoundStatusUpdate,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 }  // namespace supervised_user
