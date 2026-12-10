@@ -7,11 +7,11 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "ash/public/cpp/ash_public_export.h"
-#include "ash/public/cpp/session/session_types.h"
 #include "base/functional/callback_forward.h"
 #include "base/time/time.h"
 
@@ -19,9 +19,11 @@ class AccountId;
 
 namespace ash {
 
-class SessionObserver;
-class SessionControllerClient;
 class SessionActivationObserver;
+class SessionControllerClient;
+class SessionObserver;
+struct SessionInfo;
+struct UserSession;
 
 // Interface to manage user sessions in ash.
 class ASH_PUBLIC_EXPORT SessionController {

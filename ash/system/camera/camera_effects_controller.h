@@ -20,6 +20,7 @@
 #include "base/scoped_observation.h"
 #include "media/capture/video/chromeos/camera_hal_dispatcher_impl.h"
 #include "media/capture/video/chromeos/mojom/effects_pipeline.mojom.h"
+#include "ui/gfx/image/image_skia.h"
 
 class PrefRegistrySimple;
 class PrefService;

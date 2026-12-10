@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "ash/public/cpp/ash_public_export.h"
-#include "base/token.h"
 #include "components/account_id/account_id.h"
 #include "components/user_manager/user_type.h"
 #include "ui/gfx/image/image_skia.h"

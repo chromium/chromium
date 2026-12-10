@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "ash/public/cpp/session/session_controller.h"
+#include "ash/public/cpp/session/session_types.h"
 #include "base/observer_list.h"
 #include "base/time/time.h"
 
