@@ -206,6 +206,10 @@
     "META": {"sizes": {"includes": [10],}},
     "includes": [2750],
   },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/actor_internals/tasks_viewer/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [2751],
+  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/actor_overlay/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [2755],

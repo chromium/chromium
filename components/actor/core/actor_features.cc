@@ -320,4 +320,6 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    &kActorThrottleOffscreenFrameRate,
                    base::Milliseconds(60));
 
+BASE_FEATURE(kActorTaskViewerDebugUI, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace actor

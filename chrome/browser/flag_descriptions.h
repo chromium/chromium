@@ -44,6 +44,12 @@ inline constexpr char kAccelerated2dCanvasDescription[] =
     "Enables the use of the GPU to perform 2d canvas rendering instead of "
     "using software rendering.";
 
+inline constexpr char kActorTaskViewerDebugName[] =
+    "Actor Task Viewer debug page";
+inline constexpr char kActorTaskViewerDebugDescription[] =
+    "Enables the chrome://actor-internals/tasks-viewer debug page for "
+    "inspecting actor tasks. For developers only.";
+
 inline constexpr char kAgentsName[] = "Agents";
 inline constexpr char kAgentsDescription[] = "Enables agents in Chrome.";
 

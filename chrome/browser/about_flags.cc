@@ -13826,6 +13826,11 @@ const FeatureEntry kFeatureEntries[] = {
                                     "MobileContextualSuggestions")},
 #endif  // BUILDFLAG(IS_ANDROID)
 
+    {"actor-task-viewer-debug", flag_descriptions::kActorTaskViewerDebugName,
+     flag_descriptions::kActorTaskViewerDebugDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(actor::kActorTaskViewerDebugUI)},
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

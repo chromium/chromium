@@ -6,11 +6,15 @@
 
 #include <memory>
 
+#include "base/feature_list.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/actor_internals/actor_internals_ui_handler.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
+#include "chrome/grit/actor_internals_tasks_viewer_resources.h"
+#include "chrome/grit/actor_internals_tasks_viewer_resources_map.h"
+#include "components/actor/core/actor_features.h"
 #include "components/grit/actor_internals_resources.h"
 #include "components/grit/actor_internals_resources_map.h"
 #include "content/public/browser/web_contents.h"
@@ -32,6 +36,16 @@ ActorInternalsUI::ActorInternalsUI(content::WebUI* web_ui)
       chrome::kChromeUIActorInternalsHost);
   webui::SetupWebUIDataSource(source, kActorInternalsResources,
                               IDR_ACTOR_INTERNALS_ACTOR_INTERNALS_HTML);
+
+  if (base::FeatureList::IsEnabled(actor::kActorTaskViewerDebugUI)) {
+    source->AddResourcePaths(kActorInternalsTasksViewerResources);
+    source->AddResourcePath(
+        "tasks-viewer",
+        IDR_ACTOR_INTERNALS_TASKS_VIEWER_ACTOR_TASK_VIEWER_HTML);
+    source->AddResourcePath(
+        "tasks-viewer/",
+        IDR_ACTOR_INTERNALS_TASKS_VIEWER_ACTOR_TASK_VIEWER_HTML);
+  }
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(ActorInternalsUI)

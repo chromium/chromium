@@ -137,6 +137,11 @@
     "expiry_milestone": 175
   },
   {
+    "name": "actor-task-viewer-debug",
+    "owners": [ "rosiey@google.com", "//chrome/browser/actor/OWNERS" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "actor-throttle-offscreen-frame-rate",
     "owners": [
       "ritikagup@google.com",

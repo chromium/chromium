@@ -273,6 +273,10 @@ extern const base::FeatureParam<base::TimeDelta> kActorTypeToolEnterDelayParam;
 BASE_DECLARE_FEATURE(kActorThrottleOffscreenFrameRate);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kActorOffscreenFrameInterval);
 
+// Enables the chrome://actor-internals/tasks-viewer debug page for inspecting
+// actor tasks. For developers only.
+BASE_DECLARE_FEATURE(kActorTaskViewerDebugUI);
+
 }  // namespace actor
 
 #endif  // COMPONENTS_ACTOR_CORE_ACTOR_FEATURES_H_
