@@ -1,1 +1,1 @@
-chromeos-chrome-amd64-161.0.8202.0_pre1763036_rc-r1-merged.afdo.bz2
+chromeos-chrome-amd64-161.0.8210.0_pre1766068_rc-r1-merged.afdo.bz2
