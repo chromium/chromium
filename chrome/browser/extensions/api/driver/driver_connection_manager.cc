@@ -8,19 +8,31 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/unguessable_token.h"
+#include "chrome/browser/agents/agent_permissions_manager.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/policy/developer_tools_policy_handler.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/pwc/pwc_component_policy.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "components/bidi_mapper/host/bidi_mapper_host.h"
 #include "components/policy/core/browser/developer_tools_availability.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_factory.h"
 #include "extensions/browser/extensions_browser_client.h"
@@ -85,6 +97,63 @@ std::string GetUnsupportedProfileError(Profile* profile) {
   return kUnsupportedProfileError;
 }
 
+agents::AgentPermissionsManager* GetAgentPermissionsManager(
+    Profile* profile,
+    const ExtensionId& extension_id) {
+  agents::AgentService* agent_service =
+      agents::AgentServiceFactory::GetForProfile(profile);
+  return agent_service ? agent_service->GetPermissionsManager(extension_id)
+                       : nullptr;
+}
+
+// Resolves `navigable_id` to a tab handle only if it matches the primary main
+// frame of a tab in `profile` itself. Rejects subframes, privileged
+// `WebContents`, DevTools windows, and tabs in any other profile (including
+// `profile`'s incognito profile), and returns `std::nullopt` once `profile` is
+// gone.
+std::optional<agents::NavigableInfo> ResolveTopLevelNavigable(
+    base::WeakPtr<Profile> profile,
+    std::string_view navigable_id) {
+  if (!profile) {
+    return std::nullopt;
+  }
+  std::optional<base::UnguessableToken> token =
+      DriverConnectionManager::ParseNavigableId(navigable_id);
+  if (!token) {
+    return std::nullopt;
+  }
+  std::optional<agents::NavigableInfo> result;
+  GlobalBrowserCollection::GetInstance()->ForEach(
+      [&](BrowserWindowInterface* browser) {
+        if (browser->IsDeleteScheduled() ||
+            browser->GetProfile() != profile.get() ||
+            browser->GetType() == BrowserWindowInterface::TYPE_DEVTOOLS) {
+          return true;
+        }
+        TabListInterface* tab_list = TabListInterface::From(browser);
+        if (!tab_list) {
+          return true;
+        }
+        for (int i = 0; i < tab_list->GetTabCount(); ++i) {
+          tabs::TabInterface* tab = tab_list->GetTab(i);
+          if (!tab) {
+            continue;
+          }
+          content::WebContents* contents = tab->GetContents();
+          if (!contents || contents->IsPrivileged()) {
+            continue;
+          }
+          if (contents->GetPrimaryMainFrame()->GetDevToolsFrameToken() ==
+              *token) {
+            result = agents::NavigableInfo{.tab = tab->GetHandle()};
+            return false;
+          }
+        }
+        return true;
+      });
+  return result;
+}
+
 }  // namespace
 
 // A connection: the client of the `BidiMapperHost` that runs its remote end.
@@ -104,13 +173,36 @@ class DriverConnectionManager::Connection
 
   Connection(const Connection&) = delete;
   Connection& operator=(const Connection&) = delete;
-  ~Connection() override = default;
+  ~Connection() override {
+    if (session_registered_) {
+      // Look up the manager again rather than caching it: `AgentService` may
+      // have already destroyed it if its `OnExtensionUnloaded()` ran first.
+      if (agents::AgentPermissionsManager* permissions_manager =
+              GetAgentPermissionsManager(
+                  Profile::FromBrowserContext(manager_->browser_context_),
+                  extension_id_)) {
+        permissions_manager->UnregisterSession(host_->GetSessionId());
+      }
+    }
+  }
 
   void Start(content::BrowserContext* browser_context) {
     host_ = bidi_mapper::BidiMapperHost::Create(
         browser_context,
         static_cast<int32_t>(pwc::PrivilegedComponent::kBidiMapper), this);
     CHECK(host_);
+    // Register before any client message is forwarded, so the session is
+    // registered before the client can receive the `session.new` response and
+    // attach the session to a conversation.
+    Profile* profile = Profile::FromBrowserContext(browser_context);
+    if (agents::AgentPermissionsManager* permissions_manager =
+            GetAgentPermissionsManager(profile, extension_id_)) {
+      session_registered_ = permissions_manager->RegisterSession(
+          host_->GetSessionId(), base::BindRepeating(&ResolveTopLevelNavigable,
+                                                     profile->GetWeakPtr()));
+      // The host mints a unique session ID for each connection.
+      CHECK(session_registered_);
+    }
   }
 
   bool SendBidiMessage(std::string message, std::string* error_out) {
@@ -186,6 +278,11 @@ class DriverConnectionManager::Connection
   const PortId receiver_port_id_;
 
   bool is_started_ = false;
+  // True only for the connections of agents, whose sessions are registered with
+  // the agent's `AgentPermissionsManager`. Also keeps other connections from
+  // calling `AgentServiceFactory::GetForProfile()` (which creates the service
+  // on demand) during shutdown.
+  bool session_registered_ = false;
 
   // Messages posted on the port while the remote end is still starting.
   std::vector<std::string> pending_messages_;
@@ -287,6 +384,17 @@ std::optional<std::string> DriverConnectionManager::CheckAccess(
     return kNotAllowedError;
   }
   return std::nullopt;
+}
+
+// static
+std::optional<base::UnguessableToken> DriverConnectionManager::ParseNavigableId(
+    std::string_view navigable_id) {
+  std::optional<base::UnguessableToken> token =
+      base::UnguessableToken::DeserializeFromString(navigable_id);
+  if (!token || token->ToString() != navigable_id) {
+    return std::nullopt;
+  }
+  return token;
 }
 
 // static
@@ -454,6 +562,9 @@ void DriverConnectionManager::DeleteConnection(uint64_t connection_id) {
 void BrowserContextFactoryDependencies<DriverConnectionManager>::
     DeclareFactoryDependencies(
         BrowserContextKeyedAPIFactory<DriverConnectionManager>* factory) {
+  // Connections unregister from `AgentService` when `Shutdown()` destroys them,
+  // so `AgentService` must shut down after `DriverConnectionManager`.
+  factory->DependsOn(agents::AgentServiceFactory::GetInstance());
   factory->DependsOn(
       ExtensionsBrowserClient::Get()->GetExtensionSystemFactory());
   factory->DependsOn(ExtensionRegistryFactory::GetInstance());

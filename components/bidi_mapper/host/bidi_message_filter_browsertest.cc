@@ -12,7 +12,6 @@
 #include "base/strings/strcat.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/values_test_util.h"
-#include "base/uuid.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/grit/components_resources.h"
@@ -44,8 +43,12 @@ using testing::SizeIs;
 // messages that the filter sends to the host.
 constexpr char kSessionEnded[] = "session ended";
 
-// Stands in for the host: defines the bindings that the filter takes, and
-// records what the filter does. $1 is `kSessionEnded`.
+// The session ID that the fake host provides to the filter.
+constexpr char kSessionId[] = "00000000-0000-4000-8000-000000000001";
+
+// Stands in for the host: defines the bindings and session ID that the filter
+// takes, and records what the filter does. $1 is `kSessionEnded`, $2 is
+// `kSessionId`.
 constexpr char kFakeHostScript[] = R"(
     window.fake = {
       // What the filter sent to the host and to the mapper, in order.
@@ -72,6 +75,7 @@ constexpr char kFakeHostScript[] = R"(
     window.bidiHostEndSession = makeBinding(() => {
       fake.forHost.push($1);
     });
+    window.bidiHostSessionId = $2;
 )";
 
 // Stands in for the mapper, which takes commands through this function.
@@ -196,8 +200,9 @@ class BidiMessageFilterBrowserTest : public content::ContentBrowserTest {
   }
 
   testing::AssertionResult LoadFakeHost() {
-    return content::ExecJs(shell(),
-                           content::JsReplace(kFakeHostScript, kSessionEnded));
+    return content::ExecJs(
+        shell(),
+        content::JsReplace(kFakeHostScript, kSessionEnded, kSessionId));
   }
 
   // Evaluates the filter in the current document, the way the host does in
@@ -331,7 +336,8 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, SessionNew) {
   // Events that the mapper sends in the meantime are not affected.
   ExpectUnchanged(R"({"type":"event","method":"log.entryAdded","params":{}})");
 
-  // The mapper does not know the id of the session.
+  // The mapper does not know the id of the session; the filter substitutes
+  // the one supplied by the host.
   Outcome outcome = SendFromMapper(
       R"({"type":"success","id":1,
           "result":{"sessionId":"unknown","capabilities":{"a":1}}})");
@@ -339,7 +345,7 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, SessionNew) {
   base::DictValue response = ParseJsonDict(outcome.for_host[0]);
   ASSERT_OK_AND_ASSIGN(std::string_view session_id,
                        response.FindStrByDottedPath("result.sessionId"));
-  EXPECT_TRUE(base::Uuid::ParseLowercase(session_id).is_valid()) << session_id;
+  EXPECT_EQ(session_id, kSessionId);
   response.FindDict("result")->Remove("sessionId");
   EXPECT_THAT(
       response,
@@ -561,12 +567,13 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest,
 }
 
 // The host does not check that it added each of its bindings. It relies on
-// the filter, which does not load without them.
+// the filter, which does not load without them or a non-empty session ID.
 IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, RequiresBindings) {
   // A new document has neither the bindings nor the filter.
   ASSERT_TRUE(content::NavigateToURL(
       shell(), embedded_test_server()->GetURL("/title2.html")));
-  for (const char* binding : {"bidiHostSendMessage", "bidiHostEndSession"}) {
+  for (const char* binding :
+       {"bidiHostSendMessage", "bidiHostEndSession", "bidiHostSessionId"}) {
     ASSERT_TRUE(LoadFakeHost());
     ASSERT_TRUE(content::ExecJs(
         shell(), content::JsReplace("delete window[$1]", binding)));
@@ -577,17 +584,37 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, RequiresBindings) {
     EXPECT_EQ("undefined",
               content::EvalJs(shell(), "typeof window.sendBidiResponse"))
         << binding;
+    EXPECT_EQ("undefined",
+              content::EvalJs(shell(), "typeof window.bidiHostSessionId"))
+        << binding;
+  }
+
+  for (const char* invalid_session_id : {"''", "42", "null"}) {
+    ASSERT_TRUE(LoadFakeHost());
+    ASSERT_TRUE(content::ExecJs(
+        shell(),
+        base::StrCat({"window.bidiHostSessionId = ", invalid_session_id})));
+    EXPECT_FALSE(LoadFilter()) << invalid_session_id;
+    EXPECT_EQ("undefined",
+              content::EvalJs(shell(), "typeof window.bidiHostSessionId"))
+        << invalid_session_id;
   }
 }
 
 // Every message passes through the filter. The scripts that run in the
 // document after it, the mapper among them, have no way around it.
 IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, CannotBeBypassed) {
-  // The bindings of the host are gone.
+  // The bindings and session ID of the host are gone.
   EXPECT_EQ("undefined",
             content::EvalJs(shell(), "typeof window.bidiHostSendMessage"));
   EXPECT_EQ("undefined",
             content::EvalJs(shell(), "typeof window.bidiHostEndSession"));
+  EXPECT_EQ("undefined",
+            content::EvalJs(shell(), "typeof window.bidiHostSessionId"));
+
+  // Re-setting the session ID on `window` does not change the reported ID.
+  ASSERT_TRUE(
+      content::ExecJs(shell(), "window.bidiHostSessionId = 'replaced'"));
 
   // The functions of the filter cannot be replaced.
   constexpr char kReplaceScript[] = R"(
@@ -610,8 +637,13 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, CannotBeBypassed) {
         << name;
   }
 
-  // The filter works as before.
-  CreateSession();
+  // The filter works as before and still reports the host's session ID.
+  PassOn(kSessionNew);
+  Outcome created = SendFromMapper(kSessionCreated);
+  ASSERT_THAT(created.for_host, SizeIs(1));
+  EXPECT_EQ(ParseJsonDict(created.for_host[0])
+                .FindStrByDottedPath("result.sessionId"),
+            kSessionId);
   EXPECT_THAT(ParseJsonDict(Respond(Command("goog:cdp.sendCommand"))),
               DictionaryHasValue("error", base::Value("unknown command")));
   ExpectDropped(R"({"type":"event","method":"goog:cdp.Page.frameNavigated",

@@ -30,7 +30,8 @@ namespace bidi_mapper {
 //
 // The host plays the role of the remote end toward the mapper:
 //  - `session.status`, `session.new` and `session.end` follow the lifetime of
-//    the host. `session.end` closes the host.
+//    the host. The host assigns the session ID returned by `session.new`, and
+//    `session.end` closes the host.
 //  - Commands other than `session.status` and `session.new` are refused until
 //    a session is created.
 //  - The `goog:cdp` module, which gives raw access to the DevTools protocol,
@@ -94,6 +95,11 @@ class BidiMapperHost {
       Client* client);
 
   virtual ~BidiMapperHost() = default;
+
+  // Returns the session ID (a lowercase random UUID) that the host assigns to
+  // its session in the `session.new` response. Available synchronously upon
+  // creation and unchanged for the lifetime of the host.
+  virtual const std::string& GetSessionId() const = 0;
 
   // Sends a BiDi message, as JSON text, to the remote end. Must only be called
   // after OnStarted(). A host closes before OnClosed() tells its client, so the

@@ -12,12 +12,14 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/unguessable_token.h"
 #include "extensions/browser/api/messaging/message_port.h"
 #include "extensions/browser/browser_context_keyed_api_factory.h"
 #include "extensions/browser/extension_registry_observer.h"
@@ -77,6 +79,12 @@ class DriverConnectionManager : public BrowserContextKeyedAPI,
   // developer tools are disallowed by policy.
   static std::optional<std::string> CheckAccess(
       content::BrowserContext* browser_context);
+
+  // Parses a canonical WebDriver BiDi navigable ID (a DevTools frame token
+  // string). Returns `std::nullopt` if `navigable_id` is malformed or does not
+  // match the canonical uppercase hex form.
+  static std::optional<base::UnguessableToken> ParseNavigableId(
+      std::string_view navigable_id);
 
   // Creates the receiver `MessagePort` for a new `chrome.driver.connect()`
   // channel opened from `source_context`. Returns nullptr and populates

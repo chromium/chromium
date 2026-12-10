@@ -21,6 +21,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/uuid.h"
 #include "components/bidi_mapper/features.h"
 #include "components/bidi_mapper/host/bidi_mapper_host.h"
 #include "components/bidi_mapper/host/bidi_mapper_ui.h"
@@ -60,9 +61,11 @@ constexpr char kInitCdpScript[] = R"(
 
 // What the host and the message filter in the mapper document use to talk to
 // each other, see bidi_message_filter.js: the bindings that the filter calls,
-// and the function of the filter that takes the messages of the client.
+// the session ID that the filter reports for `session.new`, and the function
+// of the filter that takes the messages of the client.
 constexpr char kSendMessageBindingName[] = "bidiHostSendMessage";
 constexpr char kEndSessionBindingName[] = "bidiHostEndSession";
+constexpr char kSessionIdPropertyName[] = "bidiHostSessionId";
 constexpr char kOnMessageFunctionName[] = "bidiHostOnMessage";
 
 // Returns true if `result` is the result of a Runtime.evaluate command that
@@ -145,6 +148,7 @@ BidiMapperHostImpl::BidiMapperHostImpl(content::BrowserContext* browser_context,
                                        Client* client)
     : browser_context_(browser_context),
       client_(client),
+      session_id_(base::Uuid::GenerateRandomV4().AsLowercaseString()),
       browser_client_(std::make_unique<BrowserClient>(this)) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   CHECK(browser_context_);
@@ -189,6 +193,10 @@ void BidiMapperHostImpl::Start(int32_t privileged_feature_id) {
 
   web_contents_->GetController().LoadURLWithParams(
       content::NavigationController::LoadURLParams(GURL(kBidiMapperUIURL)));
+}
+
+const std::string& BidiMapperHostImpl::GetSessionId() const {
+  return session_id_;
 }
 
 void BidiMapperHostImpl::SendBidiMessage(std::string_view message) {
@@ -372,16 +380,19 @@ void BidiMapperHostImpl::StartMapper(const base::DictValue* result) {
     return;
   }
   // The message filter has to be in place before the mapper, which it stands
-  // in front of. The mapper needs the id of its own target to tell it apart
-  // from the targets that it automates.
-  Evaluate(base::StrCat(
-               {"(async () => {", kInitCdpScript, "await import('./",
-                kBidiMessageFilterScriptPath, "'); await import('./",
-                kBidiMapperScriptPath, "'); await window.runMapperInstance(",
-                base::GetQuotedJSONString(page_host_->GetId()), ");})()"}),
-           /*await_promise=*/true,
-           base::BindOnce(&BidiMapperHostImpl::OnMapperRunning,
-                          base::Unretained(this)));
+  // in front of. Set the session ID before importing the filter so it captures
+  // and deletes it before the mapper runs. The mapper needs the id of its own
+  // target to tell it apart from the targets that it automates.
+  Evaluate(
+      base::StrCat(
+          {"(async () => {", kInitCdpScript, "window.", kSessionIdPropertyName,
+           " = ", base::GetQuotedJSONString(session_id_), "; await import('./",
+           kBidiMessageFilterScriptPath, "'); await import('./",
+           kBidiMapperScriptPath, "'); await window.runMapperInstance(",
+           base::GetQuotedJSONString(page_host_->GetId()), ");})()"}),
+      /*await_promise=*/true,
+      base::BindOnce(&BidiMapperHostImpl::OnMapperRunning,
+                     base::Unretained(this)));
 }
 
 void BidiMapperHostImpl::OnMapperRunning(const base::DictValue* result) {

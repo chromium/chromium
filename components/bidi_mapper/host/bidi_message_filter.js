@@ -23,15 +23,21 @@
 (function() {
 'use strict';
 
-// The bindings that the host added for this script, see BidiMapperHostImpl.
-// They are taken away from the document, so that every message for the
-// client passes through this script.
+// The bindings and session ID that the host added for this script, see
+// BidiMapperHostImpl. They are taken away from the document, so that every
+// message for the client passes through this script and the mapper cannot
+// change the session ID.
 const sendToHost = window.bidiHostSendMessage;
 const endSession = window.bidiHostEndSession;
+const sessionId = window.bidiHostSessionId;
 delete window.bidiHostSendMessage;
 delete window.bidiHostEndSession;
+delete window.bidiHostSessionId;
 if (typeof sendToHost !== 'function' || typeof endSession !== 'function') {
   throw new Error('The bindings of the BiDi mapper host are missing');
+}
+if (typeof sessionId !== 'string' || sessionId.length === 0) {
+  throw new Error('The session ID of the BiDi mapper host is missing');
 }
 
 // The module of the mapper that exposes the DevTools protocol. The names of
@@ -328,8 +334,8 @@ function onMessageFromMapper(text) {
     return;
   }
   sessionState = SessionState.ACTIVE;
-  // The mapper does not know the id of the session: its embedder owns it.
-  message.result.sessionId = crypto.randomUUID();
+  // The mapper does not know the id of the session: the host owns it.
+  message.result.sessionId = sessionId;
   sendToHost(JSON.stringify(message));
 }
 

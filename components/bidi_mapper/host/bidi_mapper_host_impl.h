@@ -71,6 +71,7 @@ class BidiMapperHostImpl : public BidiMapperHost,
   void Start(int32_t privileged_feature_id);
 
   // BidiMapperHost:
+  const std::string& GetSessionId() const override;
   void SendBidiMessage(std::string_view message) override;
 
  private:
@@ -153,6 +154,7 @@ class BidiMapperHostImpl : public BidiMapperHost,
 
   const raw_ptr<content::BrowserContext> browser_context_;
   const raw_ptr<Client> client_;
+  const std::string session_id_;
 
   State state_ = State::kNotStarted;
 

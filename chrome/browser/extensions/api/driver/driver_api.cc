@@ -98,8 +98,8 @@ ExtensionFunction::ResponseAction DriverGetTabIdFunction::Run() {
   }
 
   std::optional<base::UnguessableToken> token =
-      base::UnguessableToken::DeserializeFromString(params->navigable_id);
-  if (!token || token->ToString() != params->navigable_id) {
+      DriverConnectionManager::ParseNavigableId(params->navigable_id);
+  if (!token) {
     return RespondNow(Error(kInvalidNavigableIdError));
   }
 

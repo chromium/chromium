@@ -386,6 +386,9 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Session) {
   ASSERT_TRUE(content::NavigateToURL(shell(), url));
 
   TestClient client(browser_context());
+  const std::string host_session_id = client.host()->GetSessionId();
+  EXPECT_TRUE(base::Uuid::ParseLowercase(host_session_id).is_valid())
+      << host_session_id;
   ASSERT_TRUE(client.WaitUntilStarted());
 
   base::DictValue status = client.SendCommand("session.status");
@@ -400,8 +403,8 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Session) {
   std::optional<std::string_view> session_id =
       session.FindStrByDottedPath("result.sessionId");
   ASSERT_TRUE(session_id) << session;
-  EXPECT_TRUE(base::Uuid::ParseLowercase(*session_id).is_valid())
-      << *session_id;
+  EXPECT_EQ(*session_id, host_session_id);
+  EXPECT_EQ(client.host()->GetSessionId(), host_session_id);
 
   status = client.SendCommand("session.status");
   EXPECT_EQ(status.FindBoolByDottedPath("result.ready"), false);
@@ -520,6 +523,7 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, TwoHosts) {
   // The first session attaches to every new page and pauses it. The mapper of
   // another host has to start regardless.
   TestClient second(browser_context());
+  EXPECT_NE(first.host()->GetSessionId(), second.host()->GetSessionId());
   ASSERT_TRUE(second.WaitUntilStarted());
   ASSERT_TRUE(second.CreateSession());
   EXPECT_THAT(GetMapperWebContents(), SizeIs(2));

@@ -9,19 +9,32 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_permissions_manager.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/extensions/api/driver/driver_api_test_base.h"
+#include "chrome/common/chrome_features.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
+#include "extensions/common/extension_id.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -620,6 +633,216 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, UnhandledPromptBehavior) {
   ASSERT_EQ(TakeNext(*extension, 1), "disconnected");
   EXPECT_TRUE(WaitForConnectionCount(0));
   EXPECT_EQ(CountReceived(*extension, 1), "0");
+}
+
+class DriverApiAgentTest : public DriverApiTest {
+ public:
+  DriverApiAgentTest() {
+    feature_list_.InitWithFeatures(
+        {features::kAgents, extensions_features::kApiAgent}, {});
+  }
+
+ protected:
+  static constexpr char kAgentDriverManifest[] =
+      R"({
+           "name": "chrome.driver agent test",
+           "version": "0.1",
+           "manifest_version": 3,
+           "background": {"service_worker": "script.js"},
+           "permissions": ["driver"],
+           "agent": {}
+         })";
+
+  // Opens a connection and creates a session on it. `index` is the index of the
+  // port of the new connection. Returns the session ID from the `session.new`
+  // response, or `std::nullopt` on failure.
+  std::optional<std::string> StartSession(const Extension& extension,
+                                          int index) {
+    const std::string connected = Evaluate(extension, "openAndListen()");
+    if (connected != "connected") {
+      ADD_FAILURE() << connected;
+      return std::nullopt;
+    }
+    base::DictValue session =
+        SendCommand(extension, index, "session.new", kNoCapabilities);
+    const std::optional<std::string_view> session_id =
+        session.FindStrByDottedPath("result.sessionId");
+    if (!Succeeded(session) || !session_id) {
+      ADD_FAILURE() << session;
+      return std::nullopt;
+    }
+    return std::string(*session_id);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// An agent extension's `chrome.driver` session is registered with its
+// `AgentPermissionsManager` under the session ID returned by `session.new`,
+// resolves only top-level navigables of non-privileged, non-DevTools tabs in
+// the regular profile, and is unregistered when the port disconnects.
+IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
+                       RegistersSessionAndResolvesTopLevelNavigables) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  // Allow incognito to verify the resolver still rejects incognito tabs.
+  const Extension* extension =
+      LoadTestExtension(kAgentDriverManifest, {.allow_in_incognito = true});
+  ASSERT_TRUE(extension);
+
+  content::WebContents* tab = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(
+      tab, embedded_test_server()->GetURL("a.com", "/title1.html")));
+  content::RenderFrameHost* subframe =
+      AddFrame(tab, embedded_test_server()->GetURL("b.com", "/title2.html"));
+  ASSERT_TRUE(subframe);
+  content::WebContents* otr_tab = PlatformOpenURLOffTheRecord(
+      profile(), embedded_test_server()->GetURL("a.com", "/title3.html"));
+  ASSERT_TRUE(otr_tab);
+  // An undocked DevTools window has a tab of its own in the regular profile.
+  DevToolsWindow* devtools_window =
+      DevToolsWindowTesting::OpenDevToolsWindowSync(tab, /*is_docked=*/false);
+  content::WebContents* devtools =
+      DevToolsWindowTesting::Get(devtools_window)->main_web_contents();
+  tabs::TabInterface* devtools_tab =
+      tabs::TabInterface::MaybeGetFromContents(devtools);
+  ASSERT_TRUE(devtools_tab);
+
+  const std::optional<std::string> session_id = StartSession(*extension, 0);
+  ASSERT_TRUE(session_id);
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  agents::AgentPermissionsManager* permissions =
+      service->GetPermissionsManager(extension->id());
+  ASSERT_TRUE(permissions);
+
+  agents::Agent::Conversation conversation;
+  conversation.id = "conv-1";
+  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
+  ASSERT_TRUE(permissions->AttachSession(*session_id, "conv-1"));
+
+  // Include the incognito and DevTools tab handles in the task so a denial for
+  // their navigables proves the resolver rejected them.
+  agents::Agent::Conversation::Task task;
+  task.permissions.allowed_read_tabs = {
+      tabs::TabInterface::GetFromContents(tab)->GetHandle(),
+      tabs::TabInterface::GetFromContents(otr_tab)->GetHandle(),
+      devtools_tab->GetHandle(),
+  };
+  ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", task));
+
+  const std::string top_id =
+      tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+  const std::string subframe_id = subframe->GetDevToolsFrameToken().ToString();
+  const std::string otr_id =
+      otr_tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+  const std::string devtools_id =
+      devtools->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+  const std::string unknown_id = base::UnguessableToken::Create().ToString();
+  const std::vector<content::WebContents*> mappers = GetPages(GURL(kMapperUrl));
+  ASSERT_EQ(mappers.size(), 1u);
+  const std::string mapper_id =
+      mappers[0]->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+
+  const agents::AclEntry read_entry{
+      .commands = {"browsingContext.captureScreenshot"}};
+  agents::Acl requested;
+  requested.per_navigable[top_id] = read_entry;
+  requested.per_navigable[subframe_id] = read_entry;
+  requested.per_navigable[otr_id] = read_entry;
+  requested.per_navigable[devtools_id] = read_entry;
+  requested.per_navigable[unknown_id] = read_entry;
+  requested.per_navigable[mapper_id] = read_entry;
+  requested.per_navigable["not-a-navigable"] = read_entry;
+  const std::string lower_top_id = base::ToLowerASCII(top_id);
+  if (lower_top_id != top_id) {
+    requested.per_navigable[lower_top_id] = read_entry;
+  }
+
+  base::test::TestFuture<agents::Acl> future;
+  permissions->RequestAcl(*session_id, std::move(requested), std::nullopt,
+                          future.GetCallback());
+  const agents::Acl granted = future.Take();
+  EXPECT_TRUE(granted.default_entry.IsEmpty());
+  ASSERT_EQ(granted.per_navigable.size(), 1u);
+  ASSERT_TRUE(granted.per_navigable.contains(top_id));
+  EXPECT_EQ(granted.per_navigable.at(top_id), read_entry);
+
+  ASSERT_EQ(Evaluate(*extension, "closeConnection(0)"), "closed");
+  ASSERT_TRUE(WaitForConnectionCount(0));
+  EXPECT_FALSE(permissions->GetGrantedAclForTesting(*session_id).has_value());
+
+  DevToolsWindowTesting::CloseDevToolsWindowSync(devtools_window);
+}
+
+// Sessions are unregistered on `session.end` and cleaned up safely when the
+// agent extension is unloaded while a connection is open.
+IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
+                       UnregistersOnSessionEndAndExtensionUnload) {
+  const Extension* extension = LoadTestExtension(kAgentDriverManifest);
+  ASSERT_TRUE(extension);
+  const ExtensionId extension_id = extension->id();
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  agents::AgentPermissionsManager* permissions =
+      service->GetPermissionsManager(extension_id);
+  ASSERT_TRUE(permissions);
+
+  const std::optional<std::string> first_id = StartSession(*extension, 0);
+  ASSERT_TRUE(first_id);
+  EXPECT_TRUE(permissions->GetGrantedAclForTesting(*first_id).has_value());
+
+  ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "session.end")));
+  EXPECT_EQ(TakeNext(*extension, 0), "disconnected");
+  ASSERT_TRUE(WaitForConnectionCount(0));
+  EXPECT_FALSE(permissions->GetGrantedAclForTesting(*first_id).has_value());
+
+  const std::optional<std::string> second_id = StartSession(*extension, 1);
+  ASSERT_TRUE(second_id);
+  EXPECT_TRUE(permissions->GetGrantedAclForTesting(*second_id).has_value());
+
+  UnloadExtension(extension_id);
+  ASSERT_TRUE(WaitForConnectionCount(0));
+  EXPECT_EQ(service->GetPermissionsManager(extension_id), nullptr);
+}
+
+// A non-agent extension using `chrome.driver` still works and does not register
+// anything with `AgentService`.
+IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, NonAgentExtensionIsNotRegistered) {
+  const Extension* extension = LoadTestExtension(kDriverManifest);
+  ASSERT_TRUE(extension);
+
+  ASSERT_TRUE(StartSession(*extension, 0));
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  EXPECT_EQ(service->GetPermissionsManager(extension->id()), nullptr);
+  EXPECT_TRUE(service->agents().empty());
+
+  ASSERT_EQ(Evaluate(*extension, "closeConnection(0)"), "closed");
+  ASSERT_TRUE(WaitForConnectionCount(0));
+}
+
+// An open registered agent session is cleaned up cleanly on profile shutdown.
+IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, OpenAtShutdown) {
+  const Extension* extension = LoadTestExtension(kAgentDriverManifest);
+  ASSERT_TRUE(extension);
+
+  const std::optional<std::string> session_id = StartSession(*extension, 0);
+  ASSERT_TRUE(session_id);
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  agents::AgentPermissionsManager* permissions =
+      service->GetPermissionsManager(extension->id());
+  ASSERT_TRUE(permissions);
+  EXPECT_TRUE(permissions->GetGrantedAclForTesting(*session_id).has_value());
 }
 
 }  // namespace

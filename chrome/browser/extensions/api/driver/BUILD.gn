@@ -24,11 +24,15 @@ source_set("connection_manager") {
   ]
 
   deps = [
+    "//chrome/browser/agents",
     "//chrome/browser/policy",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/pwc",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
     "//components/bidi_mapper/host",
     "//components/policy/core/browser",
+    "//components/tabs:public",
     "//content/public/browser",
   ]
 }

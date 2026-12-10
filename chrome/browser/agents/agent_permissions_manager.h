@@ -56,9 +56,6 @@ struct NavigableInfo {
 // Tracks the WebDriver BiDi sessions of a single agent and evaluates their ACL
 // requests against the active task's permissions in each session's attached
 // conversation. Owned by `AgentService`, which creates one per agent.
-//
-// TODO(b/592594343): Nothing registers sessions in production yet; each
-// `chrome.driver` connection should register its session.
 class AgentPermissionsManager {
  public:
   // Returns the conversation with the given ID of the agent this manager
