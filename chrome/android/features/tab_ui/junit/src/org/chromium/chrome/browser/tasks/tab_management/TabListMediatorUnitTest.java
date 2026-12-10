@@ -112,8 +112,8 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -455,8 +455,8 @@ public class TabListMediatorUnitTest {
     @Captor ArgumentCaptor<TabListDataObserver> mTabListDataObserverCaptor;
     @Captor ArgumentCaptor<MultiThumbnailMetadata> mMultiThumbnailMetadataCaptor;
 
-    private final SettableMonotonicObservableSupplier<TabModel> mCurrentTabModelSupplier =
-            ObservableSuppliers.createMonotonic();
+    private final SettableNullableObservableSupplier<TabModel> mCurrentTabModelSupplier =
+            ObservableSuppliers.createNullable();
 
     private TabListDataObserver mDataObserver;
     private Tab mTab1;
@@ -8199,6 +8199,51 @@ public class TabListMediatorUnitTest {
         verify(mTabListDataProvider).requestDataReset();
         verify(mTabModel, never()).addObserver(any());
         verify(mTabModel, never()).addTabGroupObserver(any());
+    }
+
+    @Test
+    public void testDataProvider_NullCurrentTabModel_ResetAndCallbacksWork() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        mCurrentTabModelSupplier.set(null);
+
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        assertTrue(mMediator.isTrackingTabs());
+        verify(mTabListDataProvider).requestDataReset();
+
+        mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
+        assertTabIds(TAB1_ID);
+
+        mDataObserver.onItemsInserted(List.of(createTabItem(TAB2_ID)), createTabItem(TAB1_ID));
+        assertTabIds(TAB1_ID, TAB2_ID);
+
+        mDataObserver.onItemsMoved(List.of(createTabItem(TAB2_ID)), /* after= */ null);
+        assertTabIds(TAB2_ID, TAB1_ID);
+
+        TabItem selectedTab2 =
+                new TabItem(
+                        TAB2_ID,
+                        /* isSelected= */ true,
+                        /* isPinned= */ false,
+                        /* isMultiSelected= */ false);
+        mDataObserver.onItemUpdated(selectedTab2, PayloadType.SELECTION);
+        assertTrue(mModelList.get(0).model.get(TabProperties.IS_SELECTED));
+
+        mDataObserver.onItemsRemoved(List.of(createTabItem(TAB2_ID)));
+        assertTabIds(TAB1_ID);
+    }
+
+    @Test
+    public void testDataProvider_OnItemsInserted_CurrentModelNotInitialized_StillInserts() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        when(mTabModel.isTabStateInitialized()).thenReturn(false);
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
+
+        mDataObserver.onItemsInserted(List.of(createTabItem(TAB2_ID)), createTabItem(TAB1_ID));
+
+        assertTabIds(TAB1_ID, TAB2_ID);
     }
 
     @Test

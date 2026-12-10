@@ -257,6 +257,23 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
     }
 
     @Test
+    public void testAddTab_GroupedMode_FromRestoreWhileRestoring_Ignored() {
+        when(mTabModel.isTabStateInitialized()).thenReturn(false);
+        setUpProviderWithTabs(/* supportsGroupExpansion= */ false);
+
+        // Ignored while the TabModel is still restoring.
+        groupTabs(TAB_GROUP_ID, mTab2);
+        addTabWithLaunchType(mTab2, /* modelIndex= */ 0, TabLaunchType.FROM_RESTORE);
+        verifyNoInteractions(mObserver);
+        assertItems();
+
+        // The restore reset brings in the group card.
+        when(mTabModel.isTabStateInitialized()).thenReturn(true);
+        mTabModelObserver.restoreCompleted();
+        assertResetWithItems(group(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true));
+    }
+
+    @Test
     public void testAddTab_GroupedMode_FromReparenting_PreGroupedTabUpdatesGroup() {
         groupTabs(TAB_GROUP_ID, mTab1);
         setUpProviderWithTabs(/* supportsGroupExpansion= */ false, mTab1);

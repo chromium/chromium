@@ -1343,7 +1343,6 @@ public class TabListMediator implements TabListNotificationHandler {
                 clearProviderTabCards();
                 return;
             }
-            assert mCurrentTabModelSupplier.get() != null;
             recordPriceAnnotationsEnabledMetrics();
             mPendingQuickMode = quickMode;
             dataProvider.requestDataReset();
@@ -2851,8 +2850,6 @@ public class TabListMediator implements TabListNotificationHandler {
 
     // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private void addObservers(TabModel tabModel, List<Tab> tabs) {
-        if (mTabListConfig.dataProvider != null) return;
-
         boolean supportsTabGroups = mTabListConfig.supportsTabGroups;
         for (Tab tab : tabs) {
             TabGroupId tabGroupId = tab.getTabGroupId();
@@ -2885,7 +2882,7 @@ public class TabListMediator implements TabListNotificationHandler {
     /** Removes the {@code tabModel} observers that {@link #addObservers} added. */
     // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private void removeTabModelObservers(@Nullable TabModel tabModel) {
-        if (tabModel == null || mTabListConfig.dataProvider != null) return;
+        if (tabModel == null) return;
         tabModel.removeObserver(mTabModelObserver);
         mObserverManager.removeTabGroupObserver(tabModel);
     }
@@ -2911,8 +2908,7 @@ public class TabListMediator implements TabListNotificationHandler {
     private void onProviderDataReset(List<? extends TabListItem> items) {
         boolean quickMode = mPendingQuickMode;
         mPendingQuickMode = false;
-        TabModel tabModel = mCurrentTabModelSupplier.get();
-        if (!mTrackingTabs || tabModel == null) return;
+        if (!mTrackingTabs) return;
         removeTabObservers();
 
         boolean itemsUnchanged = mModelList.matchesItems(items);
@@ -2960,8 +2956,7 @@ public class TabListMediator implements TabListNotificationHandler {
      */
     private void onProviderItemsInserted(
             List<? extends TabListItem> items, @Nullable TabListItem after) {
-        TabModel tabModel = mCurrentTabModelSupplier.get();
-        if (!mTrackingTabs || tabModel == null || !tabModel.isTabStateInitialized()) return;
+        if (!mTrackingTabs) return;
 
         int insertionIndex = mModelList.resolveInsertionIndex(after);
         if (insertionIndex == TabModel.INVALID_TAB_INDEX) return;
@@ -2981,7 +2976,7 @@ public class TabListMediator implements TabListNotificationHandler {
      */
     private void onProviderItemsMoved(
             List<? extends TabListItem> items, @Nullable TabListItem after) {
-        if (!mTrackingTabs || mCurrentTabModelSupplier.get() == null) return;
+        if (!mTrackingTabs) return;
 
         beginProviderUpdate();
         // An expanded group arrives as one move: its header followed by its child tabs (see
@@ -3008,7 +3003,7 @@ public class TabListMediator implements TabListNotificationHandler {
      * @param items The items that were removed.
      */
     private void onProviderItemsRemoved(List<? extends TabListItem> items) {
-        if (!mTrackingTabs || mCurrentTabModelSupplier.get() == null) return;
+        if (!mTrackingTabs) return;
 
         beginProviderUpdate();
         for (TabListItem item : items) {
@@ -3048,7 +3043,7 @@ public class TabListMediator implements TabListNotificationHandler {
      * @param payload The {@link PayloadType} describing which aspect of the item changed.
      */
     private void onProviderItemUpdated(TabListItem item, @PayloadType int payload) {
-        if (!mTrackingTabs || mCurrentTabModelSupplier.get() == null) return;
+        if (!mTrackingTabs) return;
 
         if (item instanceof TabGroupItem groupItem) {
             Token tabGroupId = groupItem.getTabGroupId();
