@@ -19,11 +19,7 @@ source_set("actor_surface") {
     ":features",
     "//base",
   ]
-
-  # The tab APIs are compiled out on iOS, which doesn't use TabInterface.
-  if (!is_ios) {
-    public_deps = [ "//components/tabs:public" ]
-  }
+  public_deps = [ "//components/tabs:public" ]
 }
 
 source_set("logging") {

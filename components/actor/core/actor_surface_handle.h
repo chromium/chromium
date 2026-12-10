@@ -10,10 +10,9 @@
 #include <utility>
 
 #include "build/build_config.h"
+#include "components/tabs/public/tab_interface.h"
 
 #if !BUILDFLAG(IS_IOS)
-#include "components/tabs/public/tab_interface.h"  // nogncheck
-
 namespace content {
 class WebContents;
 }  // namespace content
@@ -66,7 +65,6 @@ class ActorSurfaceHandle {
   // Returns the surface, or null if it no longer exists (or never did).
   ActorSurface* Get() const;
 
-#if !BUILDFLAG(IS_IOS)
   // Returns the tab currently backing this surface, or TabHandle::Null() if
   // there is none. This is the inverse of From(); callers must not assume the
   // two share a raw value.
@@ -85,6 +83,7 @@ class ActorSurfaceHandle {
   // lookup still exists), so that cleanups can still happen.
   static ActorSurfaceHandle From(tabs::TabHandle tab);
 
+#if !BUILDFLAG(IS_IOS)
   // Returns the handle of the surface currently backed by `web_contents`,
   // whether it is a tab's or a headless page's, or Null() if there is none.
   // For a tab's WebContents this is From(tab), so it also returns the handle

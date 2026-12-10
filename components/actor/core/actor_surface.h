@@ -9,10 +9,9 @@
 
 #include "build/build_config.h"
 #include "components/actor/core/actor_surface_handle.h"
+#include "components/tabs/public/tab_interface.h"
 
 #if !BUILDFLAG(IS_IOS)
-#include "components/tabs/public/tab_interface.h"  // nogncheck
-
 namespace content {
 class WebContents;
 }  // namespace content
@@ -51,13 +50,13 @@ class ActorSurface {
   // True if this surface is currently backed by a visible browser tab.
   virtual bool IsTab() const = 0;
 
+  // Nullopt when headless.
+  virtual std::optional<tabs::TabHandle> GetTabHandle() const = 0;
+
 #if !BUILDFLAG(IS_IOS)
   // Never null. For tabs this is resolved dynamically, since the tab's
   // WebContents can be swapped (e.g. on discard).
   virtual content::WebContents* GetWebContents() const = 0;
-
-  // Nullopt when headless.
-  virtual std::optional<tabs::TabHandle> GetTabHandle() const = 0;
 
   // Per-surface actor data, e.g. the last observed page content used for
   // TOCTOU validation. Never null. Owned by the surface, so it is kept across
