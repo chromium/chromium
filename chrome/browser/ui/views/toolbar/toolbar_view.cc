@@ -1257,6 +1257,12 @@ bool ToolbarView::CanPlayGlicWayfindingCue() const {
   return glic_button_view_ != nullptr;
 }
 
+void ToolbarView::SetHoldingGlicWayfindingOpenLook(bool hold) {
+  if (glic_button_view_) {
+    glic_button_view_->SetHoldingWayfindingOpenLook(hold);
+  }
+}
+
 void ToolbarView::PlayGlicWayfindingCue() {
   if (CanPlayGlicWayfindingCue()) {
     glic_button_view_->PlayWayfindingCue();

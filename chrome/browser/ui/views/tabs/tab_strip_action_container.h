@@ -80,6 +80,7 @@ class TabStripActionContainer : public views::View,
   void UpdateGlicSplitButtonUi(
       const glic::GlicSplitButtonUiState& state) override;
   bool CanPlayGlicWayfindingCue() const override;
+  void SetHoldingGlicWayfindingOpenLook(bool hold) override;
   void PlayGlicWayfindingCue() override;
   void ShowActivityListBubble() override;
   void UpdateActivityListBubble() override;

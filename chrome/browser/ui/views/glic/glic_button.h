@@ -347,6 +347,9 @@ class GlicButton : public GlicBaseShim<T>,
     // A newer change replaces any close still waiting to be applied.
     pending_panel_closed_ = false;
     pending_panel_closed_weak_ptr_factory_.InvalidateWeakPtrs();
+    if (open) {
+      hold_open_look_for_wayfinding_ = false;
+    }
     if (glic_panel_is_open_ == open) {
       return;
     }
@@ -366,8 +369,27 @@ class GlicButton : public GlicBaseShim<T>,
     ApplyGlicPanelIsOpen(open);
   }
 
-  void ApplyPendingPanelClosed() {
+  // Keeps the Gemini-open look past the initial posted task while Wayfinding
+  // waits for its tip to decide.
+  void SetHoldingWayfindingOpenLook(bool hold) {
+    if (hold) {
+      hold_open_look_for_wayfinding_ = pending_panel_closed_;
+      return;
+    }
+    if (!hold_open_look_for_wayfinding_) {
+      return;
+    }
+    hold_open_look_for_wayfinding_ = false;
     if (pending_panel_closed_) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&GlicButton<T>::ApplyPendingPanelClosed,
+                         pending_panel_closed_weak_ptr_factory_.GetWeakPtr()));
+    }
+  }
+
+  void ApplyPendingPanelClosed() {
+    if (pending_panel_closed_ && !hold_open_look_for_wayfinding_) {
       pending_panel_closed_ = false;
       ApplyGlicPanelIsOpen(false);
     }
@@ -413,6 +435,7 @@ class GlicButton : public GlicBaseShim<T>,
             : GetIconForHighlight(icon_size_);
     const gfx::Size open_icon_size = image_view->GetImageBounds().size();
     keep_open_highlight_ = true;
+    hold_open_look_for_wayfinding_ = false;
     if (pending_panel_closed_) {
       ApplyPendingPanelClosed();
     } else {
@@ -538,6 +561,7 @@ class GlicButton : public GlicBaseShim<T>,
   }
 
   void RemovedFromWidget() override {
+    SetHoldingWayfindingOpenLook(false);
     StopWayfindingCue();
     window_did_become_active_subscription_ = {};
     window_did_become_inactive_subscription_ = {};
@@ -815,6 +839,9 @@ class GlicButton : public GlicBaseShim<T>,
   // Whether the panel closed but the button still shows it open, see
   // `SetGlicPanelIsOpen()`.
   bool pending_panel_closed_ = false;
+  // Keeps `pending_panel_closed_` from applying while Wayfinding waits for its
+  // tip to decide.
+  bool hold_open_look_for_wayfinding_ = false;
   // Whether the Gemini-open highlight stays on while the cue fades it out.
   bool keep_open_highlight_ = false;
 

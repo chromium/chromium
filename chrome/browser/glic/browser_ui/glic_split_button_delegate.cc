@@ -44,6 +44,7 @@ void GlicSplitButtonDelegate::UpdateGlicSplitButtonUi(
 bool GlicSplitButtonDelegate::CanPlayGlicWayfindingCue() const {
   return false;
 }
+void GlicSplitButtonDelegate::SetHoldingGlicWayfindingOpenLook(bool hold) {}
 void GlicSplitButtonDelegate::PlayGlicWayfindingCue() {}
 void GlicSplitButtonDelegate::ShowActivityListBubble() {}
 void GlicSplitButtonDelegate::UpdateActivityListBubble() {

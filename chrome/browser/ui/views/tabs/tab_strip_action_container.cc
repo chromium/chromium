@@ -203,6 +203,12 @@ bool TabStripActionContainer::CanPlayGlicWayfindingCue() const {
   return glic_button_ != nullptr;
 }
 
+void TabStripActionContainer::SetHoldingGlicWayfindingOpenLook(bool hold) {
+  if (glic_button_) {
+    glic_button_->SetHoldingWayfindingOpenLook(hold);
+  }
+}
+
 void TabStripActionContainer::PlayGlicWayfindingCue() {
   if (glic_button_) {
     glic_button_->PlayWayfindingCue();

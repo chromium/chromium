@@ -287,6 +287,7 @@ class ToolbarView : public views::AccessiblePaneView,
   void UpdateGlicSplitButtonUi(
       const glic::GlicSplitButtonUiState& state) override;
   bool CanPlayGlicWayfindingCue() const override;
+  void SetHoldingGlicWayfindingOpenLook(bool hold) override;
   void PlayGlicWayfindingCue() override;
   void ShowActivityListBubble() override;
   // Updates the currently showing activity list bubble in place, or closes it

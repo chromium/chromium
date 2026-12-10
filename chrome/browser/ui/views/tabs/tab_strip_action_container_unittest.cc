@@ -1823,6 +1823,102 @@ TEST_F(TabStripActionContainerWayfindingTest,
   EXPECT_EQ(pixels.inside + pixels.outside, 0);
 }
 
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(HoldingOpenLookKeepsHighlightUntilCuePlays)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  ASSERT_TRUE(IsHighlighted(button));
+
+  container_->SetGlicPanelIsOpen(false);
+  container_->SetHoldingGlicWayfindingOpenLook(true);
+  task_environment()->RunUntilIdle();
+  EXPECT_TRUE(IsHighlighted(button));
+
+  container_->PlayGlicWayfindingCue();
+  gfx::AnimationTestApi(&GetCueAnimation(button)).SetStartTime(cue_start_);
+  EXPECT_TRUE(IsHighlighted(button));
+
+  StepCueTo(button, base::Seconds(1));
+  EXPECT_FALSE(GetCueAnimation(button).is_animating());
+  EXPECT_FALSE(IsHighlighted(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(ReleasingHeldOpenLookClearsHighlight)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  ASSERT_TRUE(IsHighlighted(button));
+
+  container_->SetGlicPanelIsOpen(false);
+  container_->SetHoldingGlicWayfindingOpenLook(true);
+  task_environment()->RunUntilIdle();
+  EXPECT_TRUE(IsHighlighted(button));
+
+  container_->SetHoldingGlicWayfindingOpenLook(false);
+  task_environment()->RunUntilIdle();
+  EXPECT_FALSE(IsHighlighted(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(ReopeningCancelsReleasedHold)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  container_->SetGlicPanelIsOpen(false);
+  container_->SetHoldingGlicWayfindingOpenLook(true);
+  task_environment()->RunUntilIdle();
+
+  container_->SetHoldingGlicWayfindingOpenLook(false);
+  // Runs after the release's task and before the second close's.
+  bool highlighted_before_second_close_applies = false;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&] {
+        highlighted_before_second_close_applies = IsHighlighted(button);
+      }));
+  container_->SetGlicPanelIsOpen(true);
+  container_->SetGlicPanelIsOpen(false);
+
+  task_environment()->RunUntilIdle();
+  EXPECT_TRUE(highlighted_before_second_close_applies);
+  EXPECT_FALSE(IsHighlighted(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(ReparentingWhileHeldAppliesPendingClose)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  const std::u16string closed_tooltip = button->GetTooltipText();
+  ASSERT_TRUE(button->GetImageModel(views::Button::STATE_NORMAL)->IsImage());
+
+  container_->SetGlicPanelIsOpen(true);
+  ASSERT_TRUE(IsHighlighted(button));
+  ASSERT_EQ(button->GetTooltipText(),
+            l10n_util::GetStringUTF16(IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP_CLOSE));
+  ASSERT_TRUE(
+      button->GetImageModel(views::Button::STATE_NORMAL)->IsVectorIcon());
+
+  container_->SetGlicPanelIsOpen(false);
+  container_->SetHoldingGlicWayfindingOpenLook(true);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(IsHighlighted(button));
+
+  // Reparent the container into a new widget (as macOS immersive fullscreen
+  // does), triggering RemovedFromWidget() followed by AddedToWidget().
+  std::unique_ptr<views::Widget> old_widget = std::move(widget_);
+  std::unique_ptr<views::View> detached_container =
+      container_->parent()->RemoveChildViewT(container_.get());
+  old_widget.reset();
+  widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget_->SetContentsView(std::move(detached_container));
+  widget_->Show();
+
+  // Releasing the hold applies the pending close so the button returns to its
+  // closed highlight, tooltip, and normal icon.
+  container_->SetHoldingGlicWayfindingOpenLook(false);
+  task_environment()->RunUntilIdle();
+  EXPECT_FALSE(IsHighlighted(button));
+  EXPECT_EQ(button->GetTooltipText(), closed_tooltip);
+  EXPECT_TRUE(button->GetImageModel(views::Button::STATE_NORMAL)->IsImage());
+}
+
 #if !BUILDFLAG(IS_MAC)
 class TabStripActionContainerWithToolbarButtonTest
     : public TabStripActionContainerTest {
