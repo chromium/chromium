@@ -46,22 +46,22 @@ chromium-metrics-reviews@google.com.
   <int value="16" label="SaveWithAnnotation (deprecated)"/>
   <int value="17" label="PrintFirst"/>
   <int value="18" label="Print"/>
-  <int value="19" label="EnterAnnotationModeFirst"/>
-  <int value="20" label="EnterAnnotationMode"/>
-  <int value="21" label="ExitAnnotationModeFirst"/>
-  <int value="22" label="ExitAnnotationMode"/>
-  <int value="23" label="AnnotateStrokeToolPenFirst"/>
-  <int value="24" label="AnnotateStrokeToolPen"/>
-  <int value="25" label="AnnotateStrokeToolEraserFirst"/>
-  <int value="26" label="AnnotateStrokeToolEraser"/>
-  <int value="27" label="AnnotateStrokeToolHighlighterFirst"/>
-  <int value="28" label="AnnotateStrokeToolHighlighter"/>
-  <int value="29" label="AnnotateStrokeDeviceTouchFirst"/>
-  <int value="30" label="AnnotateStrokeDeviceTouch"/>
-  <int value="31" label="AnnotateStrokeDeviceMouseFirst"/>
-  <int value="32" label="AnnotateStrokeDeviceMouse"/>
-  <int value="33" label="AnnotateStrokeDevicePenFirst"/>
-  <int value="34" label="AnnotateStrokeDevicePen"/>
+  <int value="19" label="EnterAnnotationModeFirst (deprecated)"/>
+  <int value="20" label="EnterAnnotationMode (deprecated)"/>
+  <int value="21" label="ExitAnnotationModeFirst (deprecated)"/>
+  <int value="22" label="ExitAnnotationMode (deprecated)"/>
+  <int value="23" label="AnnotateStrokeToolPenFirst (deprecated)"/>
+  <int value="24" label="AnnotateStrokeToolPen (deprecated)"/>
+  <int value="25" label="AnnotateStrokeToolEraserFirst (deprecated)"/>
+  <int value="26" label="AnnotateStrokeToolEraser (deprecated)"/>
+  <int value="27" label="AnnotateStrokeToolHighlighterFirst (deprecated)"/>
+  <int value="28" label="AnnotateStrokeToolHighlighter (deprecated)"/>
+  <int value="29" label="AnnotateStrokeDeviceTouchFirst (deprecated)"/>
+  <int value="30" label="AnnotateStrokeDeviceTouch (deprecated)"/>
+  <int value="31" label="AnnotateStrokeDeviceMouseFirst (deprecated)"/>
+  <int value="32" label="AnnotateStrokeDeviceMouse (deprecated)"/>
+  <int value="33" label="AnnotateStrokeDevicePenFirst (deprecated)"/>
+  <int value="34" label="AnnotateStrokeDevicePen (deprecated)"/>
   <int value="35" label="TwoUpViewEnableFirst"/>
   <int value="36" label="TwoUpViewEnable"/>
   <int value="37" label="TwoUpViewDisableFirst"/>

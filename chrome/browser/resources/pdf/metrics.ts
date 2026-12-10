@@ -7,8 +7,8 @@ import {FittingType} from './constants.js';
 // Handles events specific to the PDF viewer and logs the corresponding metrics.
 
 /**
- * These values are persisted to logs. Entries should not be renumbered, removed
- * or reused.
+ * These values are persisted to logs. Entries should not be renumbered and
+ * numeric values should never be reused.
  */
 export enum PostMessageDataType {
   // LINT.IfChange(PostMessageDataType)
@@ -79,8 +79,8 @@ const firstActionRecorded: Set<UserAction> = new Set();
 /**
  * Keep in sync with the values for enum ChromePDFViewerActions in
  * tools/metrics/histograms/metadata/pdf/enums.xml.
- * These values are persisted to logs. Entries should not be renumbered, removed
- * or reused.
+ * These values are persisted to logs. Entries should not be renumbered and
+ * numeric values should never be reused.
  *
  * User Actions that can be recorded by calling record.
  * The *_FIRST values are recorded automaticlly,
@@ -103,6 +103,8 @@ export enum UserAction {
   FIT_TO_PAGE_FIRST = 5,
   FIT_TO_PAGE = 6,
 
+  // Values 7-8 were used for OpenBookmarksPanel metrics and are deprecated.
+
   // Recorded when a bookmark is followed.
   FOLLOW_BOOKMARK_FIRST = 9,
   FOLLOW_BOOKMARK = 10,
@@ -115,38 +117,12 @@ export enum UserAction {
   SAVE_FIRST = 13,
   SAVE = 14,
 
+  // Values 15-16 were used for SaveWithAnnotation metrics and are deprecated.
+
   PRINT_FIRST = 17,
   PRINT = 18,
 
-  ENTER_ANNOTATION_MODE_FIRST = 19,
-  ENTER_ANNOTATION_MODE = 20,
-
-  EXIT_ANNOTATION_MODE_FIRST = 21,
-  EXIT_ANNOTATION_MODE = 22,
-
-  // Recorded when a pen stroke is made.
-  ANNOTATE_STROKE_TOOL_PEN_FIRST = 23,
-  ANNOTATE_STROKE_TOOL_PEN = 24,
-
-  // Recorded when an eraser stroke is made.
-  ANNOTATE_STROKE_TOOL_ERASER_FIRST = 25,
-  ANNOTATE_STROKE_TOOL_ERASER = 26,
-
-  // Recorded when a highlighter stroke is made.
-  ANNOTATE_STROKE_TOOL_HIGHLIGHTER_FIRST = 27,
-  ANNOTATE_STROKE_TOOL_HIGHLIGHTER = 28,
-
-  // Recorded when a stroke is made using touch.
-  ANNOTATE_STROKE_DEVICE_TOUCH_FIRST = 29,
-  ANNOTATE_STROKE_DEVICE_TOUCH = 30,
-
-  // Recorded when a stroke is made using mouse.
-  ANNOTATE_STROKE_DEVICE_MOUSE_FIRST = 31,
-  ANNOTATE_STROKE_DEVICE_MOUSE = 32,
-
-  // Recorded when a stroke is made using pen.
-  ANNOTATE_STROKE_DEVICE_PEN_FIRST = 33,
-  ANNOTATE_STROKE_DEVICE_PEN = 34,
+  // Values 19-34 were used for Ink1 annotation metrics and are deprecated.
 
   // Recorded when two-up view mode is enabled.
   TWO_UP_VIEW_ENABLE_FIRST = 35,
