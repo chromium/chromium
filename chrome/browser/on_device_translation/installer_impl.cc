@@ -696,10 +696,17 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished(
     LanguagePackKey language_pack,
     update_client::Error error) {
   language_pack_updates_in_progress_.erase(language_pack);
+  const bool is_installed = InstalledLanguagePacks().contains(language_pack);
   std::optional<InstallError> install_error = GetOnDemandUpdateError(
       GetComponentUpdater(), GetLanguagePackComponentId(language_pack), error,
-      InstalledLanguagePacks().contains(language_pack));
+      is_installed);
   if (install_error) {
+    // `GetOnDemandUpdateError()` always returns `std::nullopt` when
+    // `is_installed` is true. Unregister the never-installed pack after a
+    // terminal install error so it neither keeps a language pack slot nor
+    // retries silently in the background without running pre-download checks.
+    CHECK(!is_installed);
+    UnInstallLanguagePack(language_pack);
     notifier_->NotifyLanguagePackInstallFailed(language_pack, *install_error);
   }
 }

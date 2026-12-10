@@ -16,6 +16,7 @@
 namespace on_device_translation {
 
 FakeOnDeviceTranslationInstaller::~FakeOnDeviceTranslationInstaller() = default;
+
 FakeOnDeviceTranslationInstaller::FakeOnDeviceTranslationInstaller(
     base::FilePath fake_install_dir)
     : fake_install_dir_(fake_install_dir) {}
@@ -23,17 +24,21 @@ FakeOnDeviceTranslationInstaller::FakeOnDeviceTranslationInstaller(
 bool FakeOnDeviceTranslationInstaller::IsSupported() const {
   return supported_;
 }
+
 bool FakeOnDeviceTranslationInstaller::IsInit() const {
   return is_init_;
 }
+
 std::set<LanguagePackKey>
 FakeOnDeviceTranslationInstaller::RegisteredLanguagePacks() const {
   return registered_lang_packs_;
 }
+
 std::set<LanguagePackKey>
 FakeOnDeviceTranslationInstaller::InstalledLanguagePacks() const {
   return installed_lang_packs_;
 }
+
 base::FilePath FakeOnDeviceTranslationInstaller::GetLibraryPath() const {
   return fake_install_dir_.AppendASCII("fake_installation.so");
 }
@@ -82,6 +87,7 @@ void FakeOnDeviceTranslationInstaller::Init(
                                 weak_ptr_factory_.GetWeakPtr(),
                                 std::move(on_ready_callback)));
 }
+
 void FakeOnDeviceTranslationInstaller::InitNow(
     base::RepeatingClosure on_ready_callback) {
   is_init_ = true;
@@ -92,6 +98,7 @@ void FakeOnDeviceTranslationInstaller::InitNow(
     on_ready_callback.Run();
   }
 }
+
 void FakeOnDeviceTranslationInstaller::InstallLanguagePack(
     LanguagePackKey language_pack) {
   registered_lang_packs_.insert(language_pack);
@@ -103,6 +110,7 @@ void FakeOnDeviceTranslationInstaller::InstallLanguagePack(
       base::BindOnce(&FakeOnDeviceTranslationInstaller::InstallLanguagePackNow,
                      weak_ptr_factory_.GetWeakPtr(), language_pack));
 }
+
 void FakeOnDeviceTranslationInstaller::InstallLanguagePackNow(
     LanguagePackKey language_pack) {
   registered_lang_packs_.insert(language_pack);
@@ -112,6 +120,12 @@ void FakeOnDeviceTranslationInstaller::InstallLanguagePackNow(
     observer.OnLanguagePackInstalled(language_pack);
   }
 }
+
+void FakeOnDeviceTranslationInstaller::RegisterLanguagePack(
+    LanguagePackKey language_pack) {
+  registered_lang_packs_.insert(language_pack);
+}
+
 void FakeOnDeviceTranslationInstaller::FailLibraryInstallNow(
     InstallError error) {
   // Cancel the `InitNow()` task that `Init()` posted, because the install
@@ -121,15 +135,20 @@ void FakeOnDeviceTranslationInstaller::FailLibraryInstallNow(
     observer.OnLibraryInstallFailed(error);
   }
 }
+
 void FakeOnDeviceTranslationInstaller::FailLanguagePackInstallNow(
     LanguagePackKey language_pack,
     InstallError error) {
   // Cancel the `InstallLanguagePackNow()` tasks that are pending.
   weak_ptr_factory_.InvalidateWeakPtrs();
+  if (!installed_lang_packs_.contains(language_pack)) {
+    registered_lang_packs_.erase(language_pack);
+  }
   for (Observer& observer : observers_) {
     observer.OnLanguagePackInstallFailed(language_pack, error);
   }
 }
+
 void FakeOnDeviceTranslationInstaller::UnInstallLanguagePack(
     LanguagePackKey language_pack) {
   registered_lang_packs_.erase(language_pack);

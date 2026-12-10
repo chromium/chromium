@@ -400,11 +400,10 @@ TEST_F(OnDeviceTranslationServiceControllerTest,
   ASSERT_TRUE(failed_future.IsReady());
   EXPECT_EQ(failed_future.Get().error(),
             CreateTranslatorError::kNotEnoughDiskSpace);
-  // The language pack stays registered.
-  EXPECT_THAT(fake_installer_->RegisteredLanguagePacks(),
-              UnorderedElementsAre(LanguagePackKey::kEn_Es));
+  // The failed never-installed language pack is unregistered.
+  EXPECT_TRUE(fake_installer_->RegisteredLanguagePacks().empty());
 
-  // The next request asks for the registered language pack again.
+  // The next request registers and downloads the language pack again.
   EXPECT_CALL(*mock_launcher_, Launch)
       .WillOnce(testing::Return(
           testing::ByMove(fake_service.BindNewPipeAndPassRemote())));
@@ -504,13 +503,69 @@ TEST_F(OnDeviceTranslationServiceControllerTest,
   EXPECT_EQ(fourth_pack_future.Get().error(),
             CreateTranslatorError::kExceedsLanguagePackCountLimitation);
 
-  // Retrying the already-registered 3rd pack (en-es) stays at 3 and is allowed.
-  fake_installer_->FailLanguagePackInstallNow(LanguagePackKey::kEn_Es);
+  // Requesting the already-registered 3rd pack (en-es) stays at 3 and is
+  // allowed.
   base::test::TestFuture<base::expected<
       mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
       retry_future;
   service_controller_->CreateTranslator("en", "es", retry_future.GetCallback());
   EXPECT_FALSE(retry_future.IsReady());
+}
+
+TEST_F(OnDeviceTranslationServiceControllerTest,
+       FailedLanguagePackDownloadFreesCapSlotForAnotherPack) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      blink::features::kTranslationAPI,
+      {{"TranslationAPIMaxInstalledLanguagePacks", "3"}});
+
+  fake_installer_->InitNow(base::DoNothing());
+  fake_installer_->InstallLanguagePackNow(LanguagePackKey::kDe_En);
+  fake_installer_->InstallLanguagePackNow(LanguagePackKey::kEn_Fr);
+
+  // Start downloading a 3rd pack (en-es), filling the cap so a 4th pack
+  // (en-ja) is rejected while en-es is registered.
+  base::test::TestFuture<base::expected<
+      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+      en_es_future;
+  service_controller_->CreateTranslator("en", "es", en_es_future.GetCallback());
+  ASSERT_THAT(
+      fake_installer_->RegisteredLanguagePacks(),
+      UnorderedElementsAre(LanguagePackKey::kDe_En, LanguagePackKey::kEn_Fr,
+                           LanguagePackKey::kEn_Es));
+
+  base::test::TestFuture<base::expected<
+      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+      rejected_future;
+  service_controller_->CreateTranslator("en", "ja",
+                                        rejected_future.GetCallback());
+  ASSERT_TRUE(rejected_future.IsReady());
+  EXPECT_EQ(rejected_future.Get().error(),
+            CreateTranslatorError::kExceedsLanguagePackCountLimitation);
+
+  // Failing the never-installed en-es download unregisters it and frees the
+  // cap slot so en-ja can now be installed.
+  fake_installer_->FailLanguagePackInstallNow(LanguagePackKey::kEn_Es);
+  ASSERT_TRUE(en_es_future.IsReady());
+  EXPECT_EQ(en_es_future.Get().error(),
+            CreateTranslatorError::kLanguagePackDownloadFailed);
+  EXPECT_THAT(
+      fake_installer_->RegisteredLanguagePacks(),
+      UnorderedElementsAre(LanguagePackKey::kDe_En, LanguagePackKey::kEn_Fr));
+
+  FakeOnDeviceTranslationService fake_service;
+  EXPECT_CALL(*mock_launcher_, Launch)
+      .WillOnce(testing::Return(
+          testing::ByMove(fake_service.BindNewPipeAndPassRemote())));
+  base::test::TestFuture<base::expected<
+      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+      en_ja_future;
+  service_controller_->CreateTranslator("en", "ja", en_ja_future.GetCallback());
+  EXPECT_TRUE(en_ja_future.Get().has_value());
+  EXPECT_THAT(
+      fake_installer_->InstalledLanguagePacks(),
+      UnorderedElementsAre(LanguagePackKey::kDe_En, LanguagePackKey::kEn_Fr,
+                           LanguagePackKey::kEn_Ja));
 }
 
 TEST_F(OnDeviceTranslationServiceControllerTest,
@@ -545,11 +600,13 @@ TEST_F(OnDeviceTranslationServiceControllerTest,
   fake_installer_->InstallLanguagePackNow(LanguagePackKey::kDe_En);
   fake_installer_->InstallLanguagePackNow(LanguagePackKey::kEn_Es);
 
-  // Register `en-ja` before the cap is lowered, then fail its download so it
-  // stays registered without being installed.
-  service_controller_->CreateTranslator("en", "ja", base::DoNothing());
-  fake_installer_->FailLanguagePackInstallNow(LanguagePackKey::kEn_Ja);
+  // Leave `en-ja` registered without being installed (for example, resumed
+  // from desktop startup or waiting on `UPDATE_IN_PROGRESS`) before the cap is
+  // lowered.
+  fake_installer_->RegisterLanguagePack(LanguagePackKey::kEn_Ja);
   ASSERT_EQ(fake_installer_->RegisteredLanguagePacks().size(), 3u);
+  ASSERT_FALSE(fake_installer_->InstalledLanguagePacks().contains(
+      LanguagePackKey::kEn_Ja));
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(

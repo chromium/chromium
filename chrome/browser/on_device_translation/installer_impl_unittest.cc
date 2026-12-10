@@ -460,21 +460,125 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePackFailsWhenDiskFull) {
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(pack_id, _, _))
       .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
 
+  EXPECT_CALL(*mock_cus_, UnregisterComponent(pack_id)).WillOnce(Return(true));
+
   testing::NiceMock<MockObserver> observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
   base::RunLoop run_loop;
   EXPECT_CALL(observer,
               OnLanguagePackInstallFailed(LanguagePackKey::kEn_Ja,
                                           InstallError::kNotEnoughDiskSpace))
-      .WillOnce([&run_loop]() { run_loop.Quit(); });
+      .WillOnce([&run_loop]() {
+        // The failed never-installed pack is already unregistered when
+        // observers are notified.
+        EXPECT_THAT(OnDeviceTranslationInstaller::GetInstance()
+                        ->RegisteredLanguagePacks(),
+                    testing::IsEmpty());
+        run_loop.Quit();
+      });
   OnDeviceTranslationInstaller::GetInstance()->InstallLanguagePack(
       LanguagePackKey::kEn_Ja);
   run_loop.Run();
-  // The language pack stays registered, so that a later request retries it.
   EXPECT_THAT(
       OnDeviceTranslationInstaller::GetInstance()->RegisteredLanguagePacks(),
-      testing::ElementsAre(LanguagePackKey::kEn_Ja));
+      testing::IsEmpty());
   OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
+}
+
+// Tests that a never-installed language pack stays registered on
+// UPDATE_IN_PROGRESS and is unregistered on a terminal update error.
+TEST_F(OnDeviceTranslationInstallerTest,
+       InstallLanguagePackUnregistersOnTerminalErrorOnly) {
+  InitLibrary();
+  auto* installer = OnDeviceTranslationInstaller::GetInstance();
+  const std::string pack_id = crx_file::id_util::GenerateIdFromHash(
+      GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja).public_key_sha);
+
+  int unregister_count = 0;
+  EXPECT_CALL(*mock_cus_, UnregisterComponent(pack_id))
+      .WillRepeatedly([&unregister_count](const std::string&) {
+        ++unregister_count;
+        return true;
+      });
+
+  testing::NiceMock<MockObserver> observer;
+  installer->AddObserver(&observer);
+
+  // UPDATE_IN_PROGRESS is non-terminal: keep the pack registered.
+  base::RunLoop in_progress_loop;
+  EXPECT_CALL(observer, OnLanguagePackInstallFailed).Times(0);
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(pack_id, _, _))
+      .WillOnce([&](const std::string&,
+                    component_updater::OnDemandUpdater::Priority,
+                    component_updater::Callback callback) {
+        std::move(callback).Run(update_client::Error::UPDATE_IN_PROGRESS);
+        in_progress_loop.Quit();
+      });
+  installer->InstallLanguagePack(LanguagePackKey::kEn_Ja);
+  in_progress_loop.Run();
+  EXPECT_EQ(unregister_count, 0);
+  EXPECT_THAT(installer->RegisteredLanguagePacks(),
+              testing::ElementsAre(LanguagePackKey::kEn_Ja));
+
+  // A terminal update error unregisters the never-installed pack before
+  // notifying observers.
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_CALL(*mock_cus_, GetComponentIDs())
+      .WillRepeatedly(Return(std::vector<std::string>{pack_id}));
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(pack_id, _, _))
+      .WillOnce(base::test::RunOnceCallback<2>(
+          update_client::Error::UPDATE_DISABLED));
+
+  base::RunLoop failed_loop;
+  EXPECT_CALL(observer, OnLanguagePackInstallFailed(LanguagePackKey::kEn_Ja,
+                                                    InstallError::kFailed))
+      .WillOnce([&]() {
+        EXPECT_EQ(unregister_count, 1);
+        EXPECT_THAT(installer->RegisteredLanguagePacks(), testing::IsEmpty());
+        failed_loop.Quit();
+      });
+  installer->InstallLanguagePack(LanguagePackKey::kEn_Ja);
+  failed_loop.Run();
+  EXPECT_EQ(unregister_count, 1);
+  EXPECT_THAT(installer->RegisteredLanguagePacks(), testing::IsEmpty());
+  installer->RemoveObserver(&observer);
+}
+
+// Tests that an already-installed language pack stays registered and installed
+// when a subsequent update fails.
+TEST_F(OnDeviceTranslationInstallerTest,
+       FailedUpdateKeepsAlreadyInstalledLanguagePack) {
+  InitLibrary();
+  auto* installer = OnDeviceTranslationInstaller::GetInstance();
+  CreateFakeLanguagePackInstallation(install_dir_.GetPath(),
+                                     {LanguagePackKey::kEn_Ja});
+  const std::string pack_id = crx_file::id_util::GenerateIdFromHash(
+      GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja).public_key_sha);
+
+  EXPECT_CALL(*mock_cus_, UnregisterComponent).Times(0);
+  testing::NiceMock<MockObserver> observer;
+  installer->AddObserver(&observer);
+  EXPECT_CALL(observer, OnLanguagePackInstallFailed).Times(0);
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(pack_id, _, _))
+      .WillOnce([&](const std::string&,
+                    component_updater::OnDemandUpdater::Priority,
+                    component_updater::Callback callback) {
+        ASSERT_TRUE(installer->InstalledLanguagePacks().contains(
+            LanguagePackKey::kEn_Ja));
+        std::move(callback).Run(update_client::Error::UPDATE_DISABLED);
+        run_loop.Quit();
+      });
+
+  installer->InstallLanguagePack(LanguagePackKey::kEn_Ja);
+  run_loop.Run();
+
+  EXPECT_THAT(installer->RegisteredLanguagePacks(),
+              testing::ElementsAre(LanguagePackKey::kEn_Ja));
+  EXPECT_THAT(installer->InstalledLanguagePacks(),
+              testing::ElementsAre(LanguagePackKey::kEn_Ja));
+  installer->RemoveObserver(&observer);
 }
 
 // Tests that a language pack that is registered but not installed is updated

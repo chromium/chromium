@@ -52,6 +52,9 @@ class FakeOnDeviceTranslationInstaller : public OnDeviceTranslationInstaller {
   void InitNow(base::RepeatingClosure on_ready_callback);
   // Forces installation to happen right away.
   void InstallLanguagePackNow(LanguagePackKey language_pack);
+  // Registers `language_pack` without installing it, modeling a pack left
+  // registered at desktop startup or waiting on `UPDATE_IN_PROGRESS`.
+  void RegisterLanguagePack(LanguagePackKey language_pack);
 
   // When false, `InstallLanguagePack()` only registers the language pack, and
   // the download waits until `InstallLanguagePackNow()` or
@@ -61,7 +64,8 @@ class FakeOnDeviceTranslationInstaller : public OnDeviceTranslationInstaller {
   }
   // Makes the pending library install fail with `error`.
   void FailLibraryInstallNow(InstallError error = InstallError::kFailed);
-  // Makes the pending download of `language_pack` fail with `error`.
+  // Makes the pending download of `language_pack` fail with `error`,
+  // unregistering it if it is not already installed.
   void FailLanguagePackInstallNow(LanguagePackKey language_pack,
                                   InstallError error = InstallError::kFailed);
   // Makes `GetLanguagePackPath()` return `path` for `language_pack`, for

@@ -65,10 +65,10 @@ class OnDeviceTranslationInstaller {
     // started failed. A later `Init()` call retries the install.
     virtual void OnLibraryInstallFailed(InstallError error) {}
     // Called when a download of a language pack that `InstallLanguagePack()`
-    // started failed. If the pack was already registered it stays registered,
-    // while pre-download rejections (such as `kOffline`) leave an unregistered
-    // pack unregistered. A later `InstallLanguagePack()` call retries the
-    // download.
+    // started failed. A never-installed pack whose download fails is
+    // unregistered, and pre-download rejections (such as `kOffline`) leave an
+    // unregistered pack unregistered. A later `InstallLanguagePack()` call
+    // retries the download.
     virtual void OnLanguagePackInstallFailed(LanguagePackKey language_pack,
                                              InstallError error) {}
   };
