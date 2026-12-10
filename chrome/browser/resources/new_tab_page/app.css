@@ -51,6 +51,7 @@
  * page so they are not tabbable.
  */
 :host([page-content-hidden_]) cr-most-visited,
+:host([page-content-hidden_]) ntp-onboarding-banner,
 :host([page-content-hidden_]) ntp-modules,
 :host([page-content-hidden_]) #backgroundImageAttribution,
 :host([page-content-hidden_]) ntp-customize-buttons,
@@ -244,6 +245,16 @@ ntp-action-chips,
 :host([focus-mode-enabled_]) ntp-action-chips,
 :host([focus-mode-enabled_]) #mostVisited {
   translate: 0 -12px;
+}
+
+/* Cap at 916px with 24px inline gutters; width: 100% plus margin-inline
+ * would exceed 100% and overflow #rhsContent. */
+#onboardingBanner {
+  width: min(916px, calc(100% - 48px));
+}
+
+#onboardingBanner[shown] {
+  margin-block: 28px 12px;
 }
 
 #modules:not([hidden]) {

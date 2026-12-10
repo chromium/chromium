@@ -337,6 +337,8 @@ export class AppElement extends AppElementBase {
         type: Number,
         reflect: true,
       },
+      onboardingLoaded_: {type: Boolean},
+      onboardingShown_: {type: Boolean},
 
       energyEffectEnabled_: {type: Boolean, reflect: true},
       energyEffectAnimationEnabled_: {type: Boolean, reflect: true},
@@ -440,6 +442,8 @@ export class AppElement extends AppElementBase {
       loadTimeData.getBoolean('ntpNextFeaturesEnabled');
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
+  protected readonly onboardingBannerEnabled_: boolean =
+      this.widgetPlatformEnabled_ && this.modulesEnabled_;
   protected accessor maxTilesInCollapsedState_: number =
       loadTimeData.getInteger('maxTilesInCollapsedState');
   protected accessor maxShortcutsInExpandedState_: number =
@@ -483,6 +487,8 @@ export class AppElement extends AppElementBase {
   private accessor selectedCustomizeDialogPage_: string|null = null;
   private accessor modulesLoadedStatus_: ModuleLoadStatus =
       ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS;
+  private accessor onboardingLoaded_: boolean = !this.onboardingBannerEnabled_;
+  private accessor onboardingShown_: boolean = false;
   private callbackRouter_: PageCallbackRouter;
   private pageHandler_: PageHandlerInterface;
   private customizeButtonsCallbackRouter_:
@@ -764,13 +770,15 @@ export class AppElement extends AppElementBase {
     // showWallpaperSearchButton_, showBackgroundImage_
     this.showCustomizeChromeText_ = this.computeShowCustomizeChromeText_();
 
-    // focusModeEnabled_, modulesEnabled_, modulesShownToUser,
-    // modulesLoadedStatus_
+    // focusModeEnabled_, onboardingLoaded_, onboardingShown_,
+    // modulesEnabled_, modulesShownToUser, modulesLoadedStatus_
     this.showBrowserPromo_ = this.computeShowBrowserPromo_();
 
-    if ((changedPrivateProperties.has('modulesLoadedStatus_') &&
-         this.modulesLoadedStatus_ !==
-             ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS)) {
+    if ((changedPrivateProperties.has('modulesLoadedStatus_') ||
+         changedPrivateProperties.has('onboardingLoaded_')) &&
+        this.modulesLoadedStatus_ !==
+            ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS &&
+        this.onboardingLoaded_) {
       this.recordBrowserPromoMetrics_();
     }
 
@@ -1654,8 +1662,14 @@ export class AppElement extends AppElementBase {
         ModuleLoadStatus.MODULE_LOAD_NOT_ATTEMPTED;
   }
 
+  protected onOnboardingStateChanged_(e: CustomEvent<{shown: boolean}>) {
+    this.onboardingLoaded_ = true;
+    this.onboardingShown_ = e.detail.shown;
+  }
+
   private computeShowBrowserPromo_(): boolean {
-    if (this.focusModeEnabled_) {
+    if (this.focusModeEnabled_ || !this.onboardingLoaded_ ||
+        this.onboardingShown_) {
       return false;
     }
     return !this.modulesEnabled_ ||
@@ -2028,9 +2042,8 @@ export class AppElement extends AppElementBase {
   }
 
   protected showBrowseWidgetsHeading_(): boolean {
-    // TODO(b/590111805): Also gate on <ntp-onboarding-banner> once it is wired
-    // into app.html, as it displays the same heading string.
-    return !this.modulesShownToUser && !this.showIndividualPromos_();
+    return !this.modulesShownToUser && !this.showIndividualPromos_() &&
+        this.onboardingLoaded_ && !this.onboardingShown_;
   }
 
   protected onBrowseWidgetsClick_() {

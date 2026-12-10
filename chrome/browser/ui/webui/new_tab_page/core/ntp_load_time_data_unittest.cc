@@ -235,6 +235,7 @@ TEST_F(NtpLoadTimeDataTest, WidgetPlatformEnabledWhenFeatureEnabled) {
   base::DictValue dict =
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
   EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), true);
+  EXPECT_EQ(dict.FindStr("widgetPlatformDefaultPresetId"), "classic");
   EXPECT_NE(dict.FindString("presetMenuManageAction"), nullptr);
 }
 

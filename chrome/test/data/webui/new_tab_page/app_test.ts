@@ -3,12 +3,12 @@
 // found in the LICENSE file.
 
 import {VoiceSearchAction} from 'chrome://new-tab-page/lazy_load.js';
-import type {ActionChipClickDetail, BrowseWidgetsElement, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, FocusModeToggleElement, Module} from 'chrome://new-tab-page/lazy_load.js';
+import type {ActionChipClickDetail, BrowseWidgetsElement, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, FocusModeToggleElement, Module, OnboardingBannerElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpComposeboxElement, WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
 import {$$, BackgroundManager, browserCommandProxyFactory, CONTEXTUAL_ENTRYPOINT_ELEMENT_ID, CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID, CustomizeButtonsHandlerRemote, customizeButtonsProxyFactory, CustomizeChromeSection, CustomizeDialogPage, GlifAnimationState, newTabPageProxyFactory, NtpCustomizeChromeEntryPoint, NtpElement, SearchboxBrowserProxy, SidePanelOpenTrigger, VoiceAction, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
-import type {AppElement, Doodle, NtpSearchboxElement, PageRemote, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import type {AppElement, Doodle, NtpSearchboxElement, PageRemote, PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -38,6 +38,7 @@ import {TestNtpPromoHandler} from './ntp_promo/ntp_promo_test_common.js';
 import {assertCenterAligned, assertEffectiveBorderRadiiCloseTo, assertNotStyle, assertStyle, createBackgroundImage, createFuseboxAction, createTheme, getCenter, getEffectiveBorderRadii, getTextCenter, installMock, LAYOUT_TOLERANCE_PX, queryShadowPath} from './test_support.js';
 
 const VOICE_ACTIONS_METRIC = 'NewTabPage.VoiceActions';
+const SHOW_RESULT_METRIC = 'UserEducation.NtpPromos.ShowResult';
 
 suite('NewTabPageAppTest', () => {
   class MockSpeechRecognition {
@@ -197,8 +198,6 @@ suite('NewTabPageAppTest', () => {
   }
 
   suite('BrowserPromos', () => {
-    const SHOW_RESULT_METRIC = 'UserEducation.NtpPromos.ShowResult';
-
     let browserPromoTypeResolver: PromiseResolver<{type: BrowserPromoType}>;
 
     async function createAppWithPromos(
@@ -6857,6 +6856,62 @@ suite('NewTabPageAppTest', () => {
           loadTimeData.getBoolean('searchboxShowComposebox');
     });
 
+    function createPresetDetails(id: string, label: string): PresetDetails {
+      return {
+        id,
+        label,
+        description: `${label} description`,
+        onboardingThumbnailUrl: `chrome://new-tab-page/${id}.png`,
+      };
+    }
+
+    function createDefaultPresetDetails(): PresetDetails[] {
+      return [
+        createPresetDetails('classic', 'Classic preset'),
+        createPresetDetails('productivity', 'Productivity preset'),
+      ];
+    }
+
+    async function createOnboardingApp(
+        overrides: Record<string, boolean> = {},
+        presetDetails: PresetDetails[]|null = createDefaultPresetDetails()) {
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+        modulesEnabled: true,
+        ...overrides,
+      });
+      await recreateApp();
+      if (presetDetails !== null) {
+        widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
+            presetDetails);
+        await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+        await microtasksFinished();
+      }
+    }
+
+    async function pushWidgetPlatformState(
+        activePresetId: string|null, previewing: boolean) {
+      widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+        activePresetId,
+        layout: [],
+        previewing,
+        browseWidgetsDismissed: false,
+      });
+      await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+      await microtasksFinished();
+    }
+
+    function getOnboardingBanner(): OnboardingBannerElement|null {
+      return app.shadowRoot.querySelector<OnboardingBannerElement>(
+          'ntp-onboarding-banner');
+    }
+
+    function isOnboardingBannerShown(): boolean {
+      const banner = getOnboardingBanner();
+      return !!banner && banner.hasAttribute('shown') &&
+          !!banner.shadowRoot.querySelector('#container');
+    }
+
     setup(() => {
       widgetPlatformHandler =
           installMock(WidgetPlatformPageHandlerRemote, mock => {
@@ -6866,8 +6921,11 @@ suite('NewTabPageAppTest', () => {
             widgetPlatformCallbackRouterRemote = remote;
           });
       WidgetPlatformProxy.resetInstanceForTesting();
+      moduleRegistry.setResultFor(
+          'initializeWidgetPlatformModules', moduleResolver.promise);
     });
     teardown(() => {
+      WidgetPlatformProxy.resetInstanceForTesting();
       loadTimeData.overrideValues({
         widgetPlatformEnabled: false,
         focusModeEnabled: origFocusModeEnabled,
@@ -7046,6 +7104,7 @@ suite('NewTabPageAppTest', () => {
       ntpPromoHandler.browserPromoTypeResponse =
           Promise.resolve({type: BrowserPromoType.kSimple});
       await recreateApp();
+      await pushWidgetPlatformState('classic', /*previewing=*/ false);
 
       const modules = app.shadowRoot.querySelector('#modules');
       assertTrue(!!modules);
@@ -7689,6 +7748,7 @@ suite('NewTabPageAppTest', () => {
             browserPromosEnabled: false,
           });
           await recreateApp();
+          await pushWidgetPlatformState('classic', /*previewing=*/ false);
 
           const modules = app.shadowRoot.querySelector('#modules');
           assertTrue(!!modules);
@@ -7722,6 +7782,7 @@ suite('NewTabPageAppTest', () => {
             browserPromosEnabled: false,
           });
           await recreateApp();
+          await pushWidgetPlatformState('classic', /*previewing=*/ false);
 
           const modules = app.shadowRoot.querySelector('#modules');
           assertTrue(!!modules);
@@ -7746,6 +7807,7 @@ suite('NewTabPageAppTest', () => {
           ntpPromoHandler.browserPromoTypeResponse =
               Promise.resolve({type: BrowserPromoType.kSimple});
           await recreateApp();
+          await pushWidgetPlatformState('classic', /*previewing=*/ false);
 
           const modules = app.shadowRoot.querySelector('#modules');
           assertTrue(!!modules);
@@ -7758,6 +7820,139 @@ suite('NewTabPageAppTest', () => {
                   'ntp-browse-widgets');
           assertTrue(!!browseWidgets);
           assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
+        });
+
+    test(
+        'browse widgets heading is hidden while onboarding banner is shown',
+        async () => {
+          await createOnboardingApp(
+              {browserPromosEnabled: false}, /*presetDetails=*/ null);
+          await dispatchModulesLoaded(0);
+
+          const browseWidgets =
+              app.shadowRoot.querySelector<BrowseWidgetsElement>(
+                  'ntp-browse-widgets');
+          assertTrue(!!browseWidgets);
+          assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
+
+          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
+              createDefaultPresetDetails());
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await pushWidgetPlatformState('classic', /*previewing=*/ true);
+          assertTrue(isOnboardingBannerShown());
+          assertFalse(!!browseWidgets.shadowRoot.querySelector('#heading'));
+
+          await pushWidgetPlatformState('classic', /*previewing=*/ false);
+          assertFalse(isOnboardingBannerShown());
+          assertTrue(!!browseWidgets.shadowRoot.querySelector('#heading'));
+        });
+
+    test(
+        'onboarding banner waits for lazy render before mounting', async () => {
+          const lazyRenderResolver = new PromiseResolver<void>();
+          windowProxy.setResultFor(
+              'waitForLazyRender', lazyRenderResolver.promise);
+          await createOnboardingApp({}, /*presetDetails=*/ null);
+
+          assertFalse(!!getOnboardingBanner());
+
+          lazyRenderResolver.resolve();
+          await microtasksFinished();
+          assertTrue(!!getOnboardingBanner());
+
+          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
+              createDefaultPresetDetails());
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await pushWidgetPlatformState('classic', /*previewing=*/ true);
+
+          assertTrue(isOnboardingBannerShown());
+        });
+
+    test(
+        'onboarding banner is not mounted when modules are unavailable',
+        async () => {
+          await createOnboardingApp({modulesEnabled: false});
+          await pushWidgetPlatformState('classic', /*previewing=*/ true);
+          assertFalse(!!getOnboardingBanner());
+        });
+
+    test(
+        'onboarding banner hides in focus mode and returns on exit',
+        async () => {
+          await createOnboardingApp();
+          await pushWidgetPlatformState('classic', /*previewing=*/ true);
+          const banner = getOnboardingBanner();
+          assertTrue(isOnboardingBannerShown());
+
+          const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+              'ntp-focus-mode-toggle');
+          assertTrue(!!toggle);
+          toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                               '#focusButton')!.click();
+          await microtasksFinished();
+          assertFalse(isOnboardingBannerShown());
+          assertEquals(banner, getOnboardingBanner());
+
+          toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                               '#startButton')!.click();
+          await microtasksFinished();
+          assertTrue(isOnboardingBannerShown());
+          assertEquals(banner, getOnboardingBanner());
+        });
+
+    test(
+        'onboarding banner suppresses individual promos without flashing',
+        async () => {
+          ntpPromoHandler.browserPromoTypeResponse =
+              Promise.resolve({type: BrowserPromoType.kSimple});
+          metrics = fakeMetricsPrivate();
+          await createOnboardingApp(
+              {browserPromosEnabled: true}, /*presetDetails=*/ null);
+
+          const modules = app.shadowRoot.querySelector('#modules')!;
+          modules.dispatchEvent(new CustomEvent('modules-loaded', {detail: 0}));
+          await microtasksFinished();
+          assertFalse(!!app.shadowRoot.querySelector('individual-promos'));
+          assertEquals(0, metrics.count(SHOW_RESULT_METRIC));
+
+          await pushWidgetPlatformState('classic', /*previewing=*/ true);
+          assertFalse(!!app.shadowRoot.querySelector('individual-promos'));
+          assertEquals(0, metrics.count(SHOW_RESULT_METRIC));
+
+          widgetPlatformCallbackRouterRemote.setWidgetPresetDetails(
+              createDefaultPresetDetails());
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertTrue(isOnboardingBannerShown());
+          assertFalse(!!app.shadowRoot.querySelector('individual-promos'));
+          assertEquals(1, metrics.count(SHOW_RESULT_METRIC));
+          assertEquals(
+              1,
+              metrics.count(
+                  SHOW_RESULT_METRIC,
+                  ShowNtpPromosResult.kNotShownDueToPolicy));
+        });
+
+    test(
+        'unavailable modules do not delay or double-record promo metrics',
+        async () => {
+          ntpPromoHandler.browserPromoTypeResponse =
+              Promise.resolve({type: BrowserPromoType.kSimple});
+          metrics = fakeMetricsPrivate();
+          await createOnboardingApp({
+            modulesEnabled: false,
+            browserPromosEnabled: true,
+          });
+
+          assertTrue(!!app.shadowRoot.querySelector('individual-promos'));
+          assertEquals(
+              1, metrics.count(SHOW_RESULT_METRIC, ShowNtpPromosResult.kShown));
+
+          await pushWidgetPlatformState('classic', /*previewing=*/ true);
+          assertEquals(
+              1, metrics.count(SHOW_RESULT_METRIC, ShowNtpPromosResult.kShown));
+          assertEquals(1, metrics.count(SHOW_RESULT_METRIC));
         });
   });
 });

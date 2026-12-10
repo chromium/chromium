@@ -4,68 +4,79 @@
 
 import 'chrome://new-tab-page/lazy_load.js';
 
-import type {OnboardingBannerElement, OnboardingPreset, OnboardingPresetClickDetail} from 'chrome://new-tab-page/lazy_load.js';
+import type {OnboardingBannerElement} from 'chrome://new-tab-page/lazy_load.js';
+import {WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
+import type {PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import {WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-const PRODUCTIVITY: OnboardingPreset = {
+import {installMock} from '../../test_support.js';
+
+const PRODUCTIVITY: PresetDetails = {
   id: 'productivity',
   label: 'Productivity',
   description: 'Your day in cards',
-  thumbnailUrl: 'icons/link.svg',
+  onboardingThumbnailUrl: 'icons/link.svg',
 };
 
-const ZEN: OnboardingPreset = {
+const ZEN: PresetDetails = {
   id: 'zen',
   label: 'Zen',
   description: 'Just a quote',
-  thumbnailUrl: 'icons/info.svg',
+  onboardingThumbnailUrl: 'icons/info.svg',
 };
 
-const CLASSIC: OnboardingPreset = {
+const CLASSIC: PresetDetails = {
   id: 'classic',
   label: 'Classic',
   description: 'Search and shortcuts',
-  thumbnailUrl: 'icons/chevron.svg',
+  onboardingThumbnailUrl: 'icons/chevron.svg',
 };
 
 // The default preset is deliberately not the first one.
-const TEST_PRESETS: OnboardingPreset[] = [PRODUCTIVITY, ZEN, CLASSIC];
+const TEST_PRESETS: PresetDetails[] = [PRODUCTIVITY, ZEN, CLASSIC];
 
 suite('NewTabPageModulesOnboardingBannerTest', () => {
   let banner: OnboardingBannerElement;
-  let events: string[];
+  let handler: TestMock<WidgetPlatformPageHandlerRemote>;
+  let callbackRouterRemote: WidgetPlatformPageRemote;
+  let origDefaultPresetId: string;
+
+  suiteSetup(() => {
+    origDefaultPresetId =
+        loadTimeData.getString('widgetPlatformDefaultPresetId');
+  });
+
+  async function pushState(
+      activePresetId: string|null, previewing: boolean = true): Promise<void> {
+    callbackRouterRemote.setWidgetPlatformState({
+      activePresetId,
+      layout: [],
+      previewing,
+      browseWidgetsDismissed: false,
+    });
+    await callbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+  }
+
+  async function pushPresetDetails(presets: PresetDetails[]): Promise<void> {
+    callbackRouterRemote.setWidgetPresetDetails(presets);
+    await callbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+  }
 
   async function createBanner(
-      presets: OnboardingPreset[],
-      activePresetId: string|null = null): Promise<void> {
+      presets: PresetDetails[], activePresetId: string|null = null,
+      previewing: boolean = true): Promise<void> {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    WidgetPlatformProxy.resetInstanceForTesting();
     banner = document.createElement('ntp-onboarding-banner');
-    banner.presets = presets;
-    banner.activePresetId = activePresetId;
-    banner.defaultPresetId = CLASSIC.id;
-
-    events = [];
-    banner.addEventListener('preset-click', e => {
-      const detail = (e as CustomEvent<OnboardingPresetClickDetail>).detail;
-      events.push(`preset-click:${detail.presetId}`);
-    });
-    for (const name of ['keep-click', 'switch-back-click', 'disable-click']) {
-      banner.addEventListener(name, () => events.push(name));
-    }
-
     document.body.appendChild(banner);
-    await microtasksFinished();
-  }
-
-  async function setActivePreset(activePresetId: string|null): Promise<void> {
-    banner.activePresetId = activePresetId;
-    await microtasksFinished();
-  }
-
-  async function setDefaultPreset(defaultPresetId: string|null): Promise<void> {
-    banner.defaultPresetId = defaultPresetId;
-    await microtasksFinished();
+    await pushPresetDetails(presets);
+    await pushState(activePresetId, previewing);
   }
 
   function getText(parent: ParentNode, selector: string): string {
@@ -81,15 +92,34 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     return button;
   }
 
+  function getSecondaryButton(): HTMLElement {
+    const button =
+        banner.shadowRoot.querySelector<HTMLElement>('#secondaryButton');
+    assertTrue(!!button);
+    return button;
+  }
+
   function getCloseButton(): HTMLElement {
     const button = banner.shadowRoot.querySelector<HTMLElement>('#closeButton');
     assertTrue(!!button);
     return button;
   }
 
+  function getUndoToastMessage(): string {
+    return getText(banner.shadowRoot, '#undoToastMessage');
+  }
+
+  async function clickUndoButton(): Promise<void> {
+    const button = banner.shadowRoot.querySelector<HTMLElement>('#undoButton');
+    assertTrue(!!button);
+    button.click();
+    await microtasksFinished();
+  }
+
   function getCards(): HTMLElement[] {
-    return Array.from(
-        banner.$.presets.querySelectorAll<HTMLElement>('.preset'));
+    const presets = banner.shadowRoot.querySelector<HTMLElement>('#presets');
+    assertTrue(!!presets);
+    return Array.from(presets.querySelectorAll<HTMLElement>('.preset'));
   }
 
   function getCard(presetId: string): HTMLElement {
@@ -113,11 +143,10 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
   function assertButtonTexts(
       primaryButtonText: string, secondaryButtonText: string) {
     assertEquals(primaryButtonText, getPrimaryButton().textContent.trim());
-    assertEquals(
-        secondaryButtonText, banner.$.secondaryButton.textContent.trim());
+    assertEquals(secondaryButtonText, getSecondaryButton().textContent.trim());
   }
 
-  function assertInitialButtons(suggestedPreset: OnboardingPreset) {
+  function assertInitialButtons(suggestedPreset: PresetDetails) {
     assertButtonTexts(
         loadTimeData.getStringF(
             'widgetPlatformOnboardingTryPresetButton', suggestedPreset.label),
@@ -125,7 +154,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
   }
 
   function assertTrialButtons(
-      trialPreset: OnboardingPreset, defaultPreset: OnboardingPreset) {
+      trialPreset: PresetDetails, defaultPreset: PresetDetails) {
     assertButtonTexts(
         loadTimeData.getStringF(
             'widgetPlatformOnboardingKeepPresetButton', trialPreset.label),
@@ -135,7 +164,71 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    handler = installMock(WidgetPlatformPageHandlerRemote, mock => {
+      const {instance, remote} = widgetPlatformProxyFactory.createForTest(mock);
+      widgetPlatformProxyFactory.setInstance(instance);
+      callbackRouterRemote = remote;
+    });
+    WidgetPlatformProxy.resetInstanceForTesting();
   });
+
+  teardown(() => {
+    WidgetPlatformProxy.resetInstanceForTesting();
+    loadTimeData.overrideValues(
+        {widgetPlatformDefaultPresetId: origDefaultPresetId});
+  });
+
+  test(
+      'renders content, notifies state, and records one impression only ' +
+          'while shown',
+      async () => {
+        const stateEvents: Array<{shown: boolean}> = [];
+        banner = document.createElement('ntp-onboarding-banner');
+        banner.addEventListener('onboarding-state-changed', (e: Event) => {
+          stateEvents.push((e as CustomEvent<{shown: boolean}>).detail);
+        });
+        document.body.appendChild(banner);
+        await microtasksFinished();
+
+        assertFalse(banner.hasAttribute('shown'));
+        assertFalse(!!banner.shadowRoot.querySelector('#container'));
+        assertEquals(0, banner.offsetHeight);
+        assertEquals(0, handler.getCallCount('recordOnboardingImpression'));
+        assertDeepEquals([], stateEvents);
+
+        await pushState(CLASSIC.id, /*previewing=*/ false);
+        assertFalse(banner.hasAttribute('shown'));
+        assertDeepEquals([{shown: false}], stateEvents);
+        assertEquals(0, handler.getCallCount('recordOnboardingImpression'));
+
+        await pushPresetDetails(TEST_PRESETS);
+        assertFalse(banner.hasAttribute('shown'));
+        assertDeepEquals([{shown: false}], stateEvents);
+
+        await pushState(CLASSIC.id, /*previewing=*/ true);
+        assertTrue(banner.hasAttribute('shown'));
+        assertTrue(!!banner.shadowRoot.querySelector('#container'));
+        assertEquals(1, handler.getCallCount('recordOnboardingImpression'));
+        assertDeepEquals([{shown: false}, {shown: true}], stateEvents);
+
+        banner.focusMode = true;
+        await microtasksFinished();
+        assertFalse(banner.hasAttribute('shown'));
+        assertFalse(!!banner.shadowRoot.querySelector('#container'));
+        assertEquals(0, banner.offsetHeight);
+        assertEquals(1, handler.getCallCount('recordOnboardingImpression'));
+        assertDeepEquals(
+            [{shown: false}, {shown: true}, {shown: false}], stateEvents);
+
+        banner.focusMode = false;
+        await microtasksFinished();
+        assertTrue(banner.hasAttribute('shown'));
+        assertTrue(!!banner.shadowRoot.querySelector('#container'));
+        assertEquals(1, handler.getCallCount('recordOnboardingImpression'));
+        assertDeepEquals(
+            [{shown: false}, {shown: true}, {shown: false}, {shown: true}],
+            stateEvents);
+      });
 
   test('shows the initial state', async () => {
     await createBanner(TEST_PRESETS);
@@ -152,7 +245,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
 
     assertInitialButtons(PRODUCTIVITY);
     assertTrue(getPrimaryButton().classList.contains('action-button'));
-    assertFalse(banner.$.secondaryButton.classList.contains('action-button'));
+    assertFalse(getSecondaryButton().classList.contains('action-button'));
     const closeLabel = loadTimeData.getString('close');
     const closeButton = getCloseButton();
     assertTrue(isVisible(closeButton));
@@ -181,24 +274,26 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertEquals('true', classic.ariaDisabled);
   });
 
-  test('follows the order of the given presets', async () => {
+  test('places the default preset last', async () => {
     await createBanner([CLASSIC, ZEN, PRODUCTIVITY]);
 
-    assertDeepEquals(['classic', 'zen', 'productivity'], getCardIds());
+    assertDeepEquals(['zen', 'productivity', 'classic'], getCardIds());
     // The primary button offers the first preset that is not the default one.
     assertInitialButtons(ZEN);
     getPrimaryButton().click();
-    assertDeepEquals(['preset-click:zen'], events);
+    await microtasksFinished();
+    assertDeepEquals([['zen', true]], handler.getArgs('setActiveWidgetPreset'));
   });
 
   test('defaults to the first preset', async () => {
+    loadTimeData.overrideValues({widgetPlatformDefaultPresetId: ''});
     await createBanner(TEST_PRESETS);
-    await setDefaultPreset(null);
 
+    assertDeepEquals(['zen', 'classic', 'productivity'], getCardIds());
     assertDeepEquals(['productivity'], getCurrentCardIds());
     assertInitialButtons(ZEN);
 
-    await setActivePreset('classic');
+    await pushState('classic');
     assertTrialButtons(CLASSIC, PRODUCTIVITY);
     assertDeepEquals(['classic'], getCurrentCardIds());
   });
@@ -209,19 +304,27 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertDeepEquals(['classic'], getCurrentCardIds());
     assertInitialButtons(PRODUCTIVITY);
 
-    await setDefaultPreset('unknown');
+    loadTimeData.overrideValues({widgetPlatformDefaultPresetId: 'unknown'});
+    await createBanner(TEST_PRESETS);
+    assertDeepEquals(['zen', 'classic', 'productivity'], getCardIds());
     assertDeepEquals(['productivity'], getCurrentCardIds());
     assertInitialButtons(ZEN);
   });
 
-  test('has no primary button with only the default preset', async () => {
-    await createBanner([CLASSIC]);
+  test('hides when only one preset exists', async () => {
+    const stateEvents: Array<{shown: boolean}> = [];
+    banner = document.createElement('ntp-onboarding-banner');
+    banner.addEventListener('onboarding-state-changed', (e: Event) => {
+      stateEvents.push((e as CustomEvent<{shown: boolean}>).detail);
+    });
+    document.body.appendChild(banner);
+    await pushPresetDetails([CLASSIC]);
+    await pushState(CLASSIC.id, /*previewing=*/ true);
 
-    assertDeepEquals(['classic'], getCardIds());
-    assertFalse(!!banner.shadowRoot.querySelector('#primaryButton'));
-    assertEquals(
-        loadTimeData.getString('widgetPlatformOnboardingDisableButton'),
-        banner.$.secondaryButton.textContent.trim());
+    assertFalse(banner.hasAttribute('shown'));
+    assertFalse(!!banner.shadowRoot.querySelector('#container'));
+    assertDeepEquals([{shown: false}], stateEvents);
+    assertEquals(0, handler.getCallCount('recordOnboardingImpression'));
   });
 
   test('shows the trial state', async () => {
@@ -229,7 +332,7 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertDeepEquals(['classic'], getCurrentCardIds());
     const primaryButton = getPrimaryButton();
 
-    await setActivePreset('productivity');
+    await pushState('productivity');
     assertTrialButtons(PRODUCTIVITY, CLASSIC);
     // The buttons are updated in place, so that they keep the keyboard focus.
     assertEquals(primaryButton, getPrimaryButton());
@@ -240,56 +343,191 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     assertEquals(
         CLASSIC.description, getText(getCard('classic'), '.description'));
 
-    await setActivePreset('zen');
+    await pushState('zen');
     assertTrialButtons(ZEN, CLASSIC);
     assertDeepEquals(['zen'], getCurrentCardIds());
 
-    await setActivePreset('classic');
+    await pushState('classic');
     assertInitialButtons(PRODUCTIVITY);
     assertDeepEquals(['classic'], getCurrentCardIds());
   });
 
-  test('fires events in the initial state', async () => {
-    await createBanner(TEST_PRESETS);
+  test(
+      'switches preset on card or primary button click with undo', async () => {
+        await createBanner(TEST_PRESETS, CLASSIC.id);
 
-    getCard('zen').click();
-    // The card of the active preset is disabled.
-    getCard('classic').click();
-    getPrimaryButton().click();
-    banner.$.secondaryButton.click();
-    getCloseButton().click();
+        // The card of the active preset is disabled.
+        getCard('classic').click();
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('setActiveWidgetPreset'));
+        assertFalse(banner.$.undoToast.open);
 
+        getPrimaryButton().click();
+        await microtasksFinished();
+        assertDeepEquals(
+            [['productivity', true]], handler.getArgs('setActiveWidgetPreset'));
+        assertTrue(banner.$.undoToast.open);
+        assertEquals(
+            loadTimeData.getStringF(
+                'widgetPlatformOnboardingSwitchedToast', PRODUCTIVITY.label),
+            getUndoToastMessage());
+
+        await pushState('productivity');
+        assertTrue(banner.$.undoToast.open);
+
+        await clickUndoButton();
+        assertDeepEquals(
+            [['productivity', true], ['classic', true]],
+            handler.getArgs('setActiveWidgetPreset'));
+        assertFalse(banner.$.undoToast.open);
+
+        getCard('zen').click();
+        await microtasksFinished();
+        assertDeepEquals(
+            ['zen', true], handler.getArgs('setActiveWidgetPreset').at(-1));
+        assertTrue(banner.$.undoToast.open);
+        assertEquals(
+            loadTimeData.getStringF(
+                'widgetPlatformOnboardingSwitchedToast', ZEN.label),
+            getUndoToastMessage());
+      });
+
+  test('switches back to default preset with undo', async () => {
+    await createBanner(TEST_PRESETS, PRODUCTIVITY.id);
+
+    getSecondaryButton().click();
+    await microtasksFinished();
     assertDeepEquals(
-        [
-          'preset-click:zen',
-          'preset-click:productivity',
-          'disable-click',
-          'disable-click',
-        ],
-        events);
+        [['classic', true]], handler.getArgs('setActiveWidgetPreset'));
+    assertTrue(banner.$.undoToast.open);
+    assertEquals(
+        loadTimeData.getStringF(
+            'widgetPlatformOnboardingSwitchedToast', CLASSIC.label),
+        getUndoToastMessage());
+
+    await pushState('classic');
+    assertTrue(banner.$.undoToast.open);
+
+    await clickUndoButton();
+    assertDeepEquals(
+        [['classic', true], ['productivity', true]],
+        handler.getArgs('setActiveWidgetPreset'));
+    assertFalse(banner.$.undoToast.open);
   });
 
-  test('fires events in the trial state', async () => {
-    await createBanner(TEST_PRESETS, 'productivity');
+  test('keeps trial preset with undo after banner hides', async () => {
+    await createBanner(TEST_PRESETS, PRODUCTIVITY.id);
 
-    // The card of the active preset is disabled.
-    getCard('productivity').click();
-    getCard('zen').click();
-    getCard('classic').click();
     getPrimaryButton().click();
-    banner.$.secondaryButton.click();
-    getCloseButton().click();
-
+    await microtasksFinished();
     assertDeepEquals(
-        [
-          'preset-click:zen',
-          'preset-click:classic',
-          'keep-click',
-          'switch-back-click',
-          'disable-click',
-        ],
-        events);
+        [['productivity', false]], handler.getArgs('setActiveWidgetPreset'));
+    assertTrue(banner.$.undoToast.open);
+    assertEquals(
+        loadTimeData.getStringF(
+            'widgetPlatformOnboardingKeptToast', PRODUCTIVITY.label),
+        getUndoToastMessage());
+
+    await pushState(PRODUCTIVITY.id, /*previewing=*/ false);
+    assertFalse(banner.hasAttribute('shown'));
+    assertFalse(!!banner.shadowRoot.querySelector('#container'));
+    assertTrue(banner.$.undoToast.open);
+
+    await clickUndoButton();
+    assertDeepEquals(
+        [['productivity', false], ['productivity', true]],
+        handler.getArgs('setActiveWidgetPreset'));
+    assertFalse(banner.$.undoToast.open);
   });
+
+  test(
+      'disables preview from secondary and close buttons with undo',
+      async () => {
+        await createBanner(TEST_PRESETS, CLASSIC.id);
+
+        getSecondaryButton().click();
+        await microtasksFinished();
+        assertDeepEquals(
+            [['classic', false]], handler.getArgs('setActiveWidgetPreset'));
+        assertTrue(banner.$.undoToast.open);
+        assertEquals(
+            loadTimeData.getString('widgetPlatformOnboardingDismissedToast'),
+            getUndoToastMessage());
+
+        await pushState(CLASSIC.id, /*previewing=*/ false);
+        assertFalse(banner.hasAttribute('shown'));
+        assertFalse(!!banner.shadowRoot.querySelector('#container'));
+        assertTrue(banner.$.undoToast.open);
+
+        await clickUndoButton();
+        assertDeepEquals(
+            [['classic', false], ['classic', true]],
+            handler.getArgs('setActiveWidgetPreset'));
+
+        await pushState(PRODUCTIVITY.id, /*previewing=*/ true);
+        assertTrue(banner.hasAttribute('shown'));
+
+        getCloseButton().click();
+        await microtasksFinished();
+        assertDeepEquals(
+            ['productivity', false],
+            handler.getArgs('setActiveWidgetPreset').at(-1));
+        assertTrue(banner.$.undoToast.open);
+        assertEquals(
+            loadTimeData.getString('widgetPlatformOnboardingDismissedToast'),
+            getUndoToastMessage());
+
+        await pushState(PRODUCTIVITY.id, /*previewing=*/ false);
+        assertFalse(banner.hasAttribute('shown'));
+        assertTrue(banner.$.undoToast.open);
+
+        await clickUndoButton();
+        assertDeepEquals(
+            ['productivity', true],
+            handler.getArgs('setActiveWidgetPreset').at(-1));
+      });
+
+  test('replaces active undo toast in place', async () => {
+    await createBanner(TEST_PRESETS, CLASSIC.id);
+
+    getPrimaryButton().click();
+    await microtasksFinished();
+    assertEquals(
+        loadTimeData.getStringF(
+            'widgetPlatformOnboardingSwitchedToast', PRODUCTIVITY.label),
+        getUndoToastMessage());
+
+    await pushState('productivity');
+    getSecondaryButton().click();
+    await microtasksFinished();
+    assertTrue(banner.$.undoToast.open);
+    assertEquals(
+        loadTimeData.getStringF(
+            'widgetPlatformOnboardingSwitchedToast', CLASSIC.label),
+        getUndoToastMessage());
+  });
+
+  test(
+      'dismisses stale undo toast based on previewing and preset', async () => {
+        await createBanner(TEST_PRESETS, CLASSIC.id);
+
+        getPrimaryButton().click();
+        await microtasksFinished();
+        await pushState('productivity');
+        assertTrue(banner.$.undoToast.open);
+
+        // Hiding the banner (e.g. entering Focus mode) while previewing stays
+        // true does not dismiss the toast.
+        banner.focusMode = true;
+        await microtasksFinished();
+        assertFalse(banner.hasAttribute('shown'));
+        assertTrue(banner.$.undoToast.open);
+
+        // An external state change that diverges from the expected state
+        // dismisses the toast.
+        await pushState('productivity', /*previewing=*/ false);
+        assertFalse(banner.$.undoToast.open);
+      });
 
   test('shows the given thumbnails', async () => {
     await createBanner(TEST_PRESETS);
@@ -297,7 +535,8 @@ suite('NewTabPageModulesOnboardingBannerTest', () => {
     for (const preset of TEST_PRESETS) {
       const thumbnail = getCard(preset.id).querySelector('img');
       assertTrue(!!thumbnail);
-      assertEquals(preset.thumbnailUrl, thumbnail.getAttribute('src'));
+      assertEquals(
+          preset.onboardingThumbnailUrl, thumbnail.getAttribute('src'));
     }
   });
 

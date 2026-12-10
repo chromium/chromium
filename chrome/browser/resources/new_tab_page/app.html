@@ -141,6 +141,12 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
               @most-visited-auto-removed="${this.onMostVisitedAutoRemoved_}">
           </cr-most-visited>
         ` : ''}
+        ${this.onboardingBannerEnabled_ ? html`
+          <ntp-onboarding-banner id="onboardingBanner"
+              ?focus-mode="${this.focusModeEnabled_}"
+              @onboarding-state-changed="${this.onOnboardingStateChanged_}">
+          </ntp-onboarding-banner>
+        ` : ''}
         ${this.modulesEnabled_ ? html`
           <ntp-modules id="modules"
               ?modules-shown-to-user="${this.modulesShownToUser}"

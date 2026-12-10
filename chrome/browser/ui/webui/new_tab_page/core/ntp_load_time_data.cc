@@ -24,6 +24,7 @@
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
@@ -271,6 +272,7 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   dict.Set("modulesMaxColumnCount", ntp_features::GetModulesMaxColumnCount());
   dict.Set("widgetPlatformEnabled",
            base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform));
+  dict.Set("widgetPlatformDefaultPresetId", ntp::kClassicWidgetPresetId);
   dict.Set("multipleLoadedModulesMaxModuleInstanceCount",
            ntp_features::GetMultipleLoadedModulesMaxModuleInstanceCount());
   dict.Set("mostRelevantTabResumptionAllowFaviconServerFallback",
@@ -571,12 +573,18 @@ base::DictValue BuildLoadTimeData(Profile* profile,
        IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DESCRIPTION},
       {"widgetPlatformOnboardingDisableButton",
        IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DISABLE_BUTTON},
+      {"widgetPlatformOnboardingDismissedToast",
+       IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DISMISSED_TOAST},
       {"widgetPlatformOnboardingEyebrow",
        IDS_NTP_WIDGET_PLATFORM_ONBOARDING_EYEBROW},
       {"widgetPlatformOnboardingKeepPresetButton",
        IDS_NTP_WIDGET_PLATFORM_ONBOARDING_KEEP_PRESET_BUTTON},
+      {"widgetPlatformOnboardingKeptToast",
+       IDS_NTP_WIDGET_PLATFORM_ONBOARDING_KEPT_TOAST},
       {"widgetPlatformOnboardingSwitchBackButton",
        IDS_NTP_WIDGET_PLATFORM_ONBOARDING_SWITCH_BACK_BUTTON},
+      {"widgetPlatformOnboardingSwitchedToast",
+       IDS_NTP_WIDGET_PLATFORM_ONBOARDING_SWITCHED_TOAST},
       {"widgetPlatformOnboardingTitle",
        IDS_NTP_WIDGET_PLATFORM_ONBOARDING_TITLE},
       {"widgetPlatformOnboardingTryPresetButton",

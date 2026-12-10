@@ -8659,6 +8659,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_CURRENT_PRESET" translateable="false" desc="Text shown on a preset card in the New Tab Page onboarding banner to indicate that the page currently uses that preset.">
         Current page
       </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_SWITCHED_TOAST" desc="Toast message shown on the New Tab Page after switching to a preset from the onboarding banner.">
+        Switched to <ph name="PRESET_NAME">$1<ex>Productivity</ex></ph>
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_KEPT_TOAST" desc="Toast message shown on the New Tab Page after keeping the preset the user was trying from the onboarding banner.">
+        Kept <ph name="PRESET_NAME">$1<ex>Productivity</ex></ph>
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DISMISSED_TOAST" desc="Toast message shown on the New Tab Page after dismissing the onboarding banner.">
+        Promo dismissed
+      </message>
 
       <message name="IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_TITLE" desc="Title shown on the empty-state Browse Widgets card on the New Tab Page when no widgets are enabled.">
         Make this page yours
