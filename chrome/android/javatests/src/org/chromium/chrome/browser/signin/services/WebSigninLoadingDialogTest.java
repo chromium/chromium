@@ -52,6 +52,8 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.browser.WebSigninTrackerResult;
+import org.chromium.components.signin.metrics.WebSigninLoadingDialogStatus;
+import org.chromium.components.signin.metrics.WebSigninWaitOutcome;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.util.RunnableTimer;
@@ -156,14 +158,13 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.SHOWN)
+                                WebSigninLoadingDialogStatus.SHOWN)
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.DISMISSED)
+                                WebSigninLoadingDialogStatus.DISMISSED_BY_USER)
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome
-                                        .ABORTED_WITH_DIALOG_CANCEL_BUTTON)
+                                WebSigninWaitOutcome.ABORTED_WITH_DIALOG_CANCEL_BUTTON)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.Aborted")
                         .build();
 
@@ -200,13 +201,13 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.SHOWN)
+                                WebSigninLoadingDialogStatus.SHOWN)
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.DISMISSED)
+                                WebSigninLoadingDialogStatus.DISMISSED_BY_USER)
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome.ABORTED_WITH_DIALOG_OTHER)
+                                WebSigninWaitOutcome.ABORTED_WITH_DIALOG_OTHER)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.Aborted")
                         .build();
 
@@ -244,11 +245,11 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.NOT_SHOWN)
+                                WebSigninLoadingDialogStatus.NOT_SHOWN)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.Success")
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome.COMPLETED_WITHOUT_DIALOG)
+                                WebSigninWaitOutcome.COMPLETED_WITHOUT_DIALOG)
                         .build();
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -279,7 +280,7 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome.ABORTED_WITHOUT_DIALOG)
+                                WebSigninWaitOutcome.ABORTED_WITHOUT_DIALOG)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.Aborted")
                         .build();
 
@@ -310,11 +311,11 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.SHOWN)
+                                WebSigninLoadingDialogStatus.SHOWN)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.Success")
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome.COMPLETED_WITH_DIALOG)
+                                WebSigninWaitOutcome.COMPLETED_WITH_DIALOG)
                         .build();
         // Use a 0ms delay to show the dialog immediately by running the runnable passed to
         // startTimer.
@@ -428,11 +429,11 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.NOT_SHOWN)
+                                WebSigninLoadingDialogStatus.NOT_SHOWN)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.Success")
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome.COMPLETED_WITHOUT_DIALOG)
+                                WebSigninWaitOutcome.COMPLETED_WITHOUT_DIALOG)
                         .build();
 
         mCoordinator = new WebSigninRedirectCoordinator();
@@ -570,11 +571,11 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.SHOWN)
+                                WebSigninLoadingDialogStatus.SHOWN)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.Success")
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome.ABORTED_WITH_DIALOG_OTHER)
+                                WebSigninWaitOutcome.ABORTED_WITH_DIALOG_OTHER)
                         .build();
 
         // Use a 0ms delay to show the dialog immediately by running the runnable passed to
@@ -629,11 +630,11 @@ public class WebSigninLoadingDialogTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                                WebSigninRedirectCoordinator.DialogState.NOT_SHOWN)
+                                WebSigninLoadingDialogStatus.NOT_SHOWN)
                         .expectAnyRecord("Signin.ProcessMirrorHeaders.LoadingDuration.AuthError")
                         .expectIntRecord(
                                 "Signin.ProcessMirrorHeaders.WaitOutcome",
-                                WebSigninRedirectCoordinator.WaitOutcome.AUTH_ERROR_WITHOUT_DIALOG)
+                                WebSigninWaitOutcome.AUTH_ERROR_WITHOUT_DIALOG)
                         .build();
 
         ThreadUtils.runOnUiThreadBlocking(

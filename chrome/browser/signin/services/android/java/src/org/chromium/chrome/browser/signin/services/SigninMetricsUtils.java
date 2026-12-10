@@ -18,6 +18,9 @@ import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninFunnelEvent;
 import org.chromium.components.signin.metrics.SigninPromoAction;
 import org.chromium.components.signin.metrics.SyncButtonsType;
+import org.chromium.components.signin.metrics.WebSigninLoadingDialogStatus;
+import org.chromium.components.signin.metrics.WebSigninLoadingDurationResult;
+import org.chromium.components.signin.metrics.WebSigninWaitOutcome;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -126,6 +129,39 @@ public class SigninMetricsUtils {
         SigninMetricsUtilsJni.get().logSigninFunnelEvent(accessPoint, event);
     }
 
+    /**
+     * Records whether the web sign-in loading dialog was shown or dismissed in {@code
+     * Signin.ProcessMirrorHeaders.LoadingDialog.Status}.
+     *
+     * @param status {@link WebSigninLoadingDialogStatus} to record.
+     */
+    public static void recordWebSigninLoadingDialogStatus(
+            @WebSigninLoadingDialogStatus int status) {
+        SigninMetricsUtilsJni.get().recordWebSigninLoadingDialogStatus(status);
+    }
+
+    /**
+     * Records the outcome of waiting for Gaia cookies after web sign-in in {@code
+     * Signin.ProcessMirrorHeaders.WaitOutcome}.
+     *
+     * @param outcome {@link WebSigninWaitOutcome} to record.
+     */
+    public static void recordWebSigninWaitOutcome(@WebSigninWaitOutcome int outcome) {
+        SigninMetricsUtilsJni.get().recordWebSigninWaitOutcome(outcome);
+    }
+
+    /**
+     * Records the duration of waiting for Gaia cookies after web sign-in in {@code
+     * Signin.ProcessMirrorHeaders.LoadingDuration.*}.
+     *
+     * @param result {@link WebSigninLoadingDurationResult} selecting the histogram suffix.
+     * @param durationMs Elapsed duration in milliseconds.
+     */
+    public static void recordWebSigninLoadingDuration(
+            @WebSigninLoadingDurationResult int result, long durationMs) {
+        SigninMetricsUtilsJni.get().recordWebSigninLoadingDuration(result, durationMs);
+    }
+
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     @NativeMethods
     public interface Natives {
@@ -139,6 +175,13 @@ public class SigninMetricsUtils {
                 @ExternalEntryPoint int entryPoint, @CrossDeviceInitialState int state);
 
         void logSigninFunnelEvent(@SigninAccessPoint int accessPoint, @SigninFunnelEvent int event);
+
+        void recordWebSigninLoadingDialogStatus(@WebSigninLoadingDialogStatus int status);
+
+        void recordWebSigninWaitOutcome(@WebSigninWaitOutcome int outcome);
+
+        void recordWebSigninLoadingDuration(
+                @WebSigninLoadingDurationResult int result, long durationMs);
     }
 
     private SigninMetricsUtils() {}

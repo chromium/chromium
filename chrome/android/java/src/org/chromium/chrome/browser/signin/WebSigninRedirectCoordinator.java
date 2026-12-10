@@ -8,18 +8,20 @@ import android.os.SystemClock;
 import android.view.LayoutInflater;
 import android.view.View;
 
-import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.WebSigninTrackerBridge;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.signin.R;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.browser.WebSigninTrackerResult;
+import org.chromium.components.signin.metrics.WebSigninLoadingDialogStatus;
+import org.chromium.components.signin.metrics.WebSigninLoadingDurationResult;
+import org.chromium.components.signin.metrics.WebSigninWaitOutcome;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.base.WindowAndroid;
@@ -32,59 +34,12 @@ import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.util.RunnableTimer;
 import org.chromium.url.GURL;
 
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-
 /**
  * Coordinator that waits for cookies to be built and displays a dialog if it takes more than {@link
  * SHOW_WEB_SIGNIN_LOADING_DIALOG_DELAY_MS}.
  */
 @NullMarked
 public class WebSigninRedirectCoordinator {
-    // LINT.IfChange(DialogState)
-    @IntDef({DialogState.NOT_SHOWN, DialogState.SHOWN, DialogState.DISMISSED})
-    @Retention(RetentionPolicy.SOURCE)
-    @VisibleForTesting
-    public @interface DialogState {
-        int NOT_SHOWN = 0;
-        int SHOWN = 1;
-        int DISMISSED = 2;
-        int NUM_ENTRIES = 3;
-    }
-
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:WebSigninLoadingDialogStatus)
-
-    // LINT.IfChange(WaitOutcome)
-    @IntDef({
-        WaitOutcome.COMPLETED_WITHOUT_DIALOG,
-        WaitOutcome.COMPLETED_WITH_DIALOG,
-        WaitOutcome.ABORTED_WITHOUT_DIALOG,
-        WaitOutcome.ABORTED_WITH_DIALOG_CANCEL_BUTTON,
-        WaitOutcome.ABORTED_WITH_DIALOG_TOUCH_OUTSIDE,
-        WaitOutcome.ABORTED_WITH_DIALOG_OTHER,
-        WaitOutcome.AUTH_ERROR_WITHOUT_DIALOG,
-        WaitOutcome.AUTH_ERROR_WITH_DIALOG,
-        WaitOutcome.OTHER_ERROR_WITHOUT_DIALOG,
-        WaitOutcome.OTHER_ERROR_WITH_DIALOG
-    })
-    @Retention(RetentionPolicy.SOURCE)
-    @VisibleForTesting
-    public @interface WaitOutcome {
-        int COMPLETED_WITHOUT_DIALOG = 0;
-        int COMPLETED_WITH_DIALOG = 1;
-        int ABORTED_WITHOUT_DIALOG = 2;
-        int ABORTED_WITH_DIALOG_CANCEL_BUTTON = 3;
-        int ABORTED_WITH_DIALOG_TOUCH_OUTSIDE = 4;
-        int ABORTED_WITH_DIALOG_OTHER = 5;
-        int AUTH_ERROR_WITHOUT_DIALOG = 6;
-        int AUTH_ERROR_WITH_DIALOG = 7;
-        int OTHER_ERROR_WITHOUT_DIALOG = 8;
-        int OTHER_ERROR_WITH_DIALOG = 9;
-        int NUM_ENTRIES = 10;
-    }
-
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:WebSigninWaitOutcome)
-
     private static final int SHOW_WEB_SIGNIN_LOADING_DIALOG_DELAY_MS = 1000;
     private static final int MIN_DIALOG_VISIBLE_DURATION_MS = 500;
     private RunnableTimer mShowDialogTimer = new RunnableTimer();
@@ -92,7 +47,7 @@ public class WebSigninRedirectCoordinator {
     private @Nullable Tab mTab;
     private @Nullable GURL mContinueUrl;
     private @Nullable GURL mInitialTabURL;
-    private @DialogState int mDialogState = DialogState.NOT_SHOWN;
+    private @WebSigninLoadingDialogStatus int mDialogState = WebSigninLoadingDialogStatus.NOT_SHOWN;
     private @Nullable WebSigninTrackerBridge mWebSigninTrackerBridge;
     private @Nullable PropertyModel mModel;
     private @Nullable ModalDialogManager mDialogManager;
@@ -101,7 +56,8 @@ public class WebSigninRedirectCoordinator {
     private @Nullable Integer mDeferredSigninResult;
     private long mInitializeStartTime;
     private boolean mIsWaitOutcomeRecorded;
-    private @WaitOutcome int mWaitOutcomeReason = WaitOutcome.ABORTED_WITHOUT_DIALOG;
+    private @WebSigninWaitOutcome int mWaitOutcomeReason =
+            WebSigninWaitOutcome.ABORTED_WITHOUT_DIALOG;
 
     /**
      * If refresh tokens and cookies are successfully minted for the account associated with the
@@ -111,7 +67,7 @@ public class WebSigninRedirectCoordinator {
     public void initializeWebSigninAndRedirect(
             Tab tab, String email, GURL continueUrl, GURL initialTabURL) {
         // If the dialog is already shown, don't destroy it if initialize is called again.
-        if (mDialogState == DialogState.SHOWN) {
+        if (mDialogState == WebSigninLoadingDialogStatus.SHOWN) {
             return;
         }
 
@@ -120,7 +76,7 @@ public class WebSigninRedirectCoordinator {
         destroy();
 
         mIsWaitOutcomeRecorded = false;
-        mWaitOutcomeReason = WaitOutcome.ABORTED_WITHOUT_DIALOG;
+        mWaitOutcomeReason = WebSigninWaitOutcome.ABORTED_WITHOUT_DIALOG;
         mInitializeStartTime = SystemClock.elapsedRealtime();
         mTab = tab;
         mContinueUrl = continueUrl;
@@ -139,7 +95,7 @@ public class WebSigninRedirectCoordinator {
     public void initializeWebSigninAndRedirect(
             Tab tab, CoreAccountId accountId, GURL continueUrl, GURL initialTabURL) {
         // If the dialog is already shown, don't destroy it if initialize is called again.
-        if (mDialogState == DialogState.SHOWN) {
+        if (mDialogState == WebSigninLoadingDialogStatus.SHOWN) {
             return;
         }
 
@@ -148,7 +104,7 @@ public class WebSigninRedirectCoordinator {
         destroy();
 
         mIsWaitOutcomeRecorded = false;
-        mWaitOutcomeReason = WaitOutcome.ABORTED_WITHOUT_DIALOG;
+        mWaitOutcomeReason = WebSigninWaitOutcome.ABORTED_WITHOUT_DIALOG;
         mInitializeStartTime = SystemClock.elapsedRealtime();
         mTab = tab;
         mContinueUrl = continueUrl;
@@ -174,15 +130,13 @@ public class WebSigninRedirectCoordinator {
             mWebSigninTrackerBridge = null;
         }
 
-        if (mDialogState == DialogState.SHOWN) {
+        if (mDialogState == WebSigninLoadingDialogStatus.SHOWN) {
             if (!mIsSigninResultReceived) {
-                RecordHistogram.recordEnumeratedHistogram(
-                        "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                        DialogState.DISMISSED,
-                        DialogState.NUM_ENTRIES);
+                SigninMetricsUtils.recordWebSigninLoadingDialogStatus(
+                        WebSigninLoadingDialogStatus.DISMISSED_BY_USER);
             }
             // Reset dialog state to NOT_SHOWN in case the same coordinator is reused.
-            mDialogState = DialogState.NOT_SHOWN;
+            mDialogState = WebSigninLoadingDialogStatus.NOT_SHOWN;
             if (mModel != null && mDialogManager != null) {
                 mDialogManager.dismissDialog(mModel, DialogDismissalCause.ACTION_ON_CONTENT);
                 mModel = null;
@@ -217,7 +171,7 @@ public class WebSigninRedirectCoordinator {
             return;
         }
 
-        if (mDialogState != DialogState.NOT_SHOWN || mTab.isDestroyed()) {
+        if (mDialogState != WebSigninLoadingDialogStatus.NOT_SHOWN || mTab.isDestroyed()) {
             destroy();
             return;
         }
@@ -233,12 +187,9 @@ public class WebSigninRedirectCoordinator {
             return;
         }
 
-        mDialogState = DialogState.SHOWN;
-        mWaitOutcomeReason = WaitOutcome.ABORTED_WITH_DIALOG_OTHER;
-        RecordHistogram.recordEnumeratedHistogram(
-                "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                DialogState.SHOWN,
-                DialogState.NUM_ENTRIES);
+        mDialogState = WebSigninLoadingDialogStatus.SHOWN;
+        mWaitOutcomeReason = WebSigninWaitOutcome.ABORTED_WITH_DIALOG_OTHER;
+        SigninMetricsUtils.recordWebSigninLoadingDialogStatus(WebSigninLoadingDialogStatus.SHOWN);
         mMinShowTimePassed = false;
         mMinDialogVisibleTimer.startTimer(
                 MIN_DIALOG_VISIBLE_DURATION_MS, this::onMinShowTimePassed);
@@ -250,7 +201,8 @@ public class WebSigninRedirectCoordinator {
                 .findViewById(R.id.cancel_button)
                 .setOnClickListener(
                         v -> {
-                            mWaitOutcomeReason = WaitOutcome.ABORTED_WITH_DIALOG_CANCEL_BUTTON;
+                            mWaitOutcomeReason =
+                                    WebSigninWaitOutcome.ABORTED_WITH_DIALOG_CANCEL_BUTTON;
                             destroy();
                         });
 
@@ -276,9 +228,9 @@ public class WebSigninRedirectCoordinator {
             @Override
             public void onDismiss(PropertyModel model, int dismissalCause) {
                 if (dismissalCause == DialogDismissalCause.TOUCH_OUTSIDE) {
-                    mWaitOutcomeReason = WaitOutcome.ABORTED_WITH_DIALOG_TOUCH_OUTSIDE;
+                    mWaitOutcomeReason = WebSigninWaitOutcome.ABORTED_WITH_DIALOG_TOUCH_OUTSIDE;
                 } else {
-                    mWaitOutcomeReason = WaitOutcome.ABORTED_WITH_DIALOG_OTHER;
+                    mWaitOutcomeReason = WebSigninWaitOutcome.ABORTED_WITH_DIALOG_OTHER;
                 }
 
                 destroy();
@@ -304,20 +256,17 @@ public class WebSigninRedirectCoordinator {
 
         if (!mIsSigninResultReceived) {
             mIsSigninResultReceived = true;
-            if (mDialogState == DialogState.NOT_SHOWN) {
-                RecordHistogram.recordEnumeratedHistogram(
-                        "Signin.ProcessMirrorHeaders.LoadingDialog.Status",
-                        DialogState.NOT_SHOWN,
-                        DialogState.NUM_ENTRIES);
+            if (mDialogState == WebSigninLoadingDialogStatus.NOT_SHOWN) {
+                SigninMetricsUtils.recordWebSigninLoadingDialogStatus(
+                        WebSigninLoadingDialogStatus.NOT_SHOWN);
             }
 
-            RecordHistogram.recordTimesHistogram(
-                    "Signin.ProcessMirrorHeaders.LoadingDuration"
-                            + getWebSigninTrackerResultString(result),
+            SigninMetricsUtils.recordWebSigninLoadingDuration(
+                    getWebSigninLoadingDurationResult(result),
                     SystemClock.elapsedRealtime() - mInitializeStartTime);
         }
 
-        if (mDialogState == DialogState.SHOWN && !mMinShowTimePassed) {
+        if (mDialogState == WebSigninLoadingDialogStatus.SHOWN && !mMinShowTimePassed) {
             // The dialog has to be displayed for at least {@link MINIMUM_SHOW_TIME_MS}.
             mDeferredSigninResult = result;
             return;
@@ -338,15 +287,15 @@ public class WebSigninRedirectCoordinator {
                 break;
             case WebSigninTrackerResult.AUTH_ERROR:
                 mWaitOutcomeReason =
-                        mDialogState == DialogState.NOT_SHOWN
-                                ? WaitOutcome.AUTH_ERROR_WITHOUT_DIALOG
-                                : WaitOutcome.AUTH_ERROR_WITH_DIALOG;
+                        mDialogState == WebSigninLoadingDialogStatus.NOT_SHOWN
+                                ? WebSigninWaitOutcome.AUTH_ERROR_WITHOUT_DIALOG
+                                : WebSigninWaitOutcome.AUTH_ERROR_WITH_DIALOG;
                 break;
             case WebSigninTrackerResult.OTHER_ERROR:
                 mWaitOutcomeReason =
-                        mDialogState == DialogState.NOT_SHOWN
-                                ? WaitOutcome.OTHER_ERROR_WITHOUT_DIALOG
-                                : WaitOutcome.OTHER_ERROR_WITH_DIALOG;
+                        mDialogState == WebSigninLoadingDialogStatus.NOT_SHOWN
+                                ? WebSigninWaitOutcome.OTHER_ERROR_WITHOUT_DIALOG
+                                : WebSigninWaitOutcome.OTHER_ERROR_WITH_DIALOG;
                 break;
         }
 
@@ -385,47 +334,44 @@ public class WebSigninRedirectCoordinator {
         }
     }
 
-    private static String getWebSigninTrackerResultString(int result) {
-        String resultSuffix = "";
+    private static @WebSigninLoadingDurationResult int getWebSigninLoadingDurationResult(
+            @WebSigninTrackerResult int result) {
         switch (result) {
             case WebSigninTrackerResult.SUCCESS:
-                resultSuffix = ".Success";
-                break;
+                return WebSigninLoadingDurationResult.SUCCESS;
             case WebSigninTrackerResult.AUTH_ERROR:
-                resultSuffix = ".AuthError";
-                break;
+                return WebSigninLoadingDurationResult.AUTH_ERROR;
             case WebSigninTrackerResult.OTHER_ERROR:
-                resultSuffix = ".OtherError";
-                break;
+                return WebSigninLoadingDurationResult.OTHER_ERROR;
+            default:
+                throw new IllegalStateException("Unexpected result: " + result);
         }
-        return resultSuffix;
     }
 
     private void recordWaitOutcomeCompleted() {
         if (mIsWaitOutcomeRecorded) return;
         mIsWaitOutcomeRecorded = true;
+        @WebSigninWaitOutcome
         int outcome =
-                (mDialogState == DialogState.NOT_SHOWN)
-                        ? WaitOutcome.COMPLETED_WITHOUT_DIALOG
-                        : WaitOutcome.COMPLETED_WITH_DIALOG;
-        RecordHistogram.recordEnumeratedHistogram(
-                "Signin.ProcessMirrorHeaders.WaitOutcome", outcome, WaitOutcome.NUM_ENTRIES);
+                (mDialogState == WebSigninLoadingDialogStatus.NOT_SHOWN)
+                        ? WebSigninWaitOutcome.COMPLETED_WITHOUT_DIALOG
+                        : WebSigninWaitOutcome.COMPLETED_WITH_DIALOG;
+        SigninMetricsUtils.recordWebSigninWaitOutcome(outcome);
     }
 
     private void recordWaitOutcomeAborted() {
         if (mIsWaitOutcomeRecorded) return;
         mIsWaitOutcomeRecorded = true;
-        int outcome = mWaitOutcomeReason;
-        RecordHistogram.recordEnumeratedHistogram(
-                "Signin.ProcessMirrorHeaders.WaitOutcome", outcome, WaitOutcome.NUM_ENTRIES);
+        @WebSigninWaitOutcome int outcome = mWaitOutcomeReason;
+        SigninMetricsUtils.recordWebSigninWaitOutcome(outcome);
         boolean isErrorOutcome =
-                outcome == WaitOutcome.AUTH_ERROR_WITH_DIALOG
-                        || outcome == WaitOutcome.AUTH_ERROR_WITHOUT_DIALOG
-                        || outcome == WaitOutcome.OTHER_ERROR_WITH_DIALOG
-                        || outcome == WaitOutcome.OTHER_ERROR_WITHOUT_DIALOG;
+                outcome == WebSigninWaitOutcome.AUTH_ERROR_WITH_DIALOG
+                        || outcome == WebSigninWaitOutcome.AUTH_ERROR_WITHOUT_DIALOG
+                        || outcome == WebSigninWaitOutcome.OTHER_ERROR_WITH_DIALOG
+                        || outcome == WebSigninWaitOutcome.OTHER_ERROR_WITHOUT_DIALOG;
         if (mInitializeStartTime != 0 && !mIsSigninResultReceived && !isErrorOutcome) {
-            RecordHistogram.recordTimesHistogram(
-                    "Signin.ProcessMirrorHeaders.LoadingDuration.Aborted",
+            SigninMetricsUtils.recordWebSigninLoadingDuration(
+                    WebSigninLoadingDurationResult.ABORTED,
                     SystemClock.elapsedRealtime() - mInitializeStartTime);
         }
     }

@@ -547,6 +547,55 @@ enum class AccountReconcilorState {
   kMaxValue = kInactive,
 };
 
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+// Enum values used for `Signin.ProcessMirrorHeaders.LoadingDialog.Status`.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.signin.metrics
+// LINT.IfChange(WebSigninLoadingDialogStatus)
+enum class WebSigninLoadingDialogStatus {
+  kNotShown = 0,
+  kShown = 1,
+  kDismissedByUser = 2,
+  kMaxValue = kDismissedByUser,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:WebSigninLoadingDialogStatus)
+
+// Enum values used for `Signin.ProcessMirrorHeaders.WaitOutcome`.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.signin.metrics
+// LINT.IfChange(WebSigninWaitOutcome)
+enum class WebSigninWaitOutcome {
+  kCompletedWithoutDialog = 0,
+  kCompletedWithDialog = 1,
+  kAbortedWithoutDialog = 2,
+  kAbortedWithDialogCancelButton = 3,
+  kAbortedWithDialogTouchOutside = 4,
+  kAbortedWithDialogOther = 5,
+  kAuthErrorWithoutDialog = 6,
+  kAuthErrorWithDialog = 7,
+  kOtherErrorWithoutDialog = 8,
+  kOtherErrorWithDialog = 9,
+  kMaxValue = kOtherErrorWithDialog,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:WebSigninWaitOutcome)
+
+// Outcome categories used as histogram suffixes for
+// `Signin.ProcessMirrorHeaders.LoadingDuration.*`. Not persisted directly as an
+// enum histogram.
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.signin.metrics
+enum class WebSigninLoadingDurationResult {
+  kSuccess = 0,
+  kAuthError = 1,
+  kOtherError = 2,
+  kAborted = 3,
+  kMaxValue = kAborted,
+};
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+
 // This is the relationship between the account used to sign into chrome, and
 // the account(s) used to sign into the content area/cookie jar. This enum
 // gets messy because we're trying to capture quite a few things, if there was
@@ -918,6 +967,19 @@ void RecordSigninImpressionUserActionForAccessPoint(AccessPoint access_point);
 // Records |Signin.AccountConsistencyPromoAction.{PromoEvent}| histogram.
 void RecordConsistencyPromoUserAction(AccountConsistencyPromoAction action,
                                       AccessPoint access_point);
+
+// Records whether the web sign-in loading dialog was shown or dismissed in
+// `Signin.ProcessMirrorHeaders.LoadingDialog.Status`.
+void RecordWebSigninLoadingDialogStatus(WebSigninLoadingDialogStatus status);
+
+// Records the outcome of waiting for Gaia cookies after web sign-in in
+// `Signin.ProcessMirrorHeaders.WaitOutcome`.
+void RecordWebSigninWaitOutcome(WebSigninWaitOutcome outcome);
+
+// Records the duration of waiting for Gaia cookies after web sign-in in
+// `Signin.ProcessMirrorHeaders.LoadingDuration.*`.
+void RecordWebSigninLoadingDuration(WebSigninLoadingDurationResult result,
+                                    base::TimeDelta duration);
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
 }  // namespace signin_metrics

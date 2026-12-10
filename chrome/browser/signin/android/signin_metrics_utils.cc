@@ -2,7 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
+
 #include "base/android/jni_android.h"
+#include "base/check_op.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "components/signin/public/base/signin_deep_link_metrics.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -75,6 +79,39 @@ static void JNI_SigninMetricsUtils_LogSigninFunnelEvent(JNIEnv* env,
   signin_metrics::LogSigninFunnelEvent(
       static_cast<signin_metrics::AccessPoint>(access_point),
       static_cast<signin_metrics::SigninFunnelEvent>(event));
+}
+
+static void JNI_SigninMetricsUtils_RecordWebSigninLoadingDialogStatus(
+    JNIEnv* env,
+    int32_t status) {
+  CHECK_GE(status, 0);
+  CHECK_LE(status,
+           static_cast<int>(
+               signin_metrics::WebSigninLoadingDialogStatus::kMaxValue));
+  signin_metrics::RecordWebSigninLoadingDialogStatus(
+      static_cast<signin_metrics::WebSigninLoadingDialogStatus>(status));
+}
+
+static void JNI_SigninMetricsUtils_RecordWebSigninWaitOutcome(JNIEnv* env,
+                                                              int32_t outcome) {
+  CHECK_GE(outcome, 0);
+  CHECK_LE(outcome,
+           static_cast<int>(signin_metrics::WebSigninWaitOutcome::kMaxValue));
+  signin_metrics::RecordWebSigninWaitOutcome(
+      static_cast<signin_metrics::WebSigninWaitOutcome>(outcome));
+}
+
+static void JNI_SigninMetricsUtils_RecordWebSigninLoadingDuration(
+    JNIEnv* env,
+    int32_t result,
+    int64_t duration_ms) {
+  CHECK_GE(result, 0);
+  CHECK_LE(result,
+           static_cast<int>(
+               signin_metrics::WebSigninLoadingDurationResult::kMaxValue));
+  signin_metrics::RecordWebSigninLoadingDuration(
+      static_cast<signin_metrics::WebSigninLoadingDurationResult>(result),
+      base::Milliseconds(duration_ms));
 }
 
 DEFINE_JNI(SigninMetricsUtils)
