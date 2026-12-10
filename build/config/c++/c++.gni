@@ -152,7 +152,14 @@ assert(!(is_ios && libcxx_is_shared),
 
 if (libcxx_is_shared) {
   libcxx_target_type = "shared_library"
-} else if (is_win) {
+} else if (is_win || is_hwasan) {
+  # Under HWASan, Clang's driver passes Chromium's
+  # libclang_rt.hwasan-aarch64-android.so before user inputs, and it exports
+  # weak operator new/delete symbols. If libc++ is a static_library, lld skips
+  # new.o and leaves dynamic references that fail at runtime against the
+  # device's system libclang_rt.hwasan-aarch64-android.so (which does not
+  # export all C++17 aligned overloads). Passing libc++ as a source_set ensures
+  # new.o is resolved internally.
   libcxx_target_type = "source_set"
 } else {
   # Build as a static_library instead of a source_set when possible. Static
