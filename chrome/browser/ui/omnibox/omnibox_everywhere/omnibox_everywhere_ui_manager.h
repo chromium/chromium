@@ -329,6 +329,10 @@ class OmniboxEverywhereUIManager
   }
   bool is_dragging_for_testing() const { return is_dragging_; }
   bool is_demoted() const { return is_demoted_; }
+  void set_contents_wrapper_factory_for_testing(
+      ContentsWrapperFactory factory) {
+    contents_wrapper_factory_ = std::move(factory);
+  }
 
  private:
   using ModalSet = base::EnumSet<Modal, Modal::kMinValue, Modal::kMaxValue>;

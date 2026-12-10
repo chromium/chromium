@@ -488,10 +488,35 @@ void OmniboxEverywhereHandler::OnEscapePressed() {
   }
 }
 
+void OmniboxEverywhereHandler::PushOtherEligibleProfilesForSwitch() {
+  if (auto* omnibox_everywhere_ui =
+          OmniboxContextMenuController::GetOmniboxEverywhereUI(web_contents_)) {
+    omnibox_everywhere_ui->PushOtherEligibleProfilesForSwitch();
+  }
+}
+
+void OmniboxEverywhereHandler::OnProfileAdded(
+    const base::FilePath& profile_path) {
+  PushOtherEligibleProfilesForSwitch();
+}
+
+void OmniboxEverywhereHandler::OnProfileWasRemoved(
+    const base::FilePath& profile_path,
+    const std::u16string& profile_name) {
+  PushOtherEligibleProfilesForSwitch();
+}
+
+void OmniboxEverywhereHandler::OnProfileIsOmittedChanged(
+    const base::FilePath& profile_path) {
+  PushOtherEligibleProfilesForSwitch();
+}
+
 void OmniboxEverywhereHandler::OnProfileAvatarChanged(
     const base::FilePath& profile_path) {
   if (profile_ && profile_->GetPath() == profile_path) {
     PushProfileInfo();
+  } else {
+    PushOtherEligibleProfilesForSwitch();
   }
 }
 
@@ -499,6 +524,8 @@ void OmniboxEverywhereHandler::OnProfileHighResAvatarLoaded(
     const base::FilePath& profile_path) {
   if (profile_ && profile_->GetPath() == profile_path) {
     PushProfileInfo();
+  } else {
+    PushOtherEligibleProfilesForSwitch();
   }
 }
 
@@ -507,7 +534,13 @@ void OmniboxEverywhereHandler::OnProfileNameChanged(
     const std::u16string& old_profile_name) {
   if (profile_ && profile_->GetPath() == profile_path) {
     PushProfileInfo();
+  } else {
+    PushOtherEligibleProfilesForSwitch();
   }
+}
+
+void OmniboxEverywhereHandler::OnProfilesOrderChanged() {
+  PushOtherEligibleProfilesForSwitch();
 }
 
 void OmniboxEverywhereHandler::PushProfileInfo() {
@@ -530,15 +563,8 @@ void OmniboxEverywhereHandler::PushProfileInfo() {
       OmniboxEverywhereUI::kProfileAvatarSizePx);
   std::string profile_avatar_url = webui::GetBitmapDataUrl(icon.AsBitmap());
 
-  std::u16string gaia_name = entry->GetGAIAName();
-  std::u16string profile_name = entry->GetName();
-  std::u16string display_name = profile_name;
-  if (!gaia_name.empty() && gaia_name != profile_name) {
-    display_name = gaia_name + u" • " + profile_name;
-  }
-
   page()->UpdateProfileInfo(GURL(profile_avatar_url),
-                            base::UTF16ToUTF8(display_name),
+                            base::UTF16ToUTF8(entry->GetName()),
                             base::UTF16ToUTF8(entry->GetUserName()));
 }
 

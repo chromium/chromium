@@ -205,9 +205,28 @@ bool OmniboxEverywhereController::IsProfileEligible(Profile* profile) const {
          OmniboxEverywhereServiceFactory::GetForProfile(profile);
 }
 
+namespace {
+
+void RunOnLoadedIfEligible(
+    base::WeakPtr<OmniboxEverywhereController> controller,
+    Profile* profile,
+    base::OnceCallback<void(Profile*)> on_loaded,
+    base::OnceClosure on_ineligible) {
+  if (controller && profile && controller->IsProfileEligible(profile)) {
+    if (on_loaded) {
+      std::move(on_loaded).Run(profile);
+    }
+  } else if (on_ineligible) {
+    std::move(on_ineligible).Run();
+  }
+}
+
+}  // namespace
+
 bool OmniboxEverywhereController::LoadProfileAsync(
     const base::FilePath& profile_path,
-    base::OnceCallback<void(Profile*)> on_loaded) {
+    base::OnceCallback<void(Profile*)> on_loaded,
+    base::OnceClosure on_ineligible) {
   if (!g_browser_process || !g_browser_process->profile_manager()) {
     return false;
   }
@@ -218,8 +237,26 @@ bool OmniboxEverywhereController::LoadProfileAsync(
       return false;
     }
     if (on_loaded) {
+      // Re-look up `profile_path` when the task runs instead of binding a raw
+      // `Profile*` across `PostTask`, in case the profile is unloaded first.
       base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, base::BindOnce(std::move(on_loaded), profile));
+          FROM_HERE,
+          base::BindOnce(
+              [](base::WeakPtr<OmniboxEverywhereController> controller,
+                 const base::FilePath& profile_path,
+                 base::OnceCallback<void(Profile*)> on_loaded,
+                 base::OnceClosure on_ineligible) {
+                ProfileManager* pm = g_browser_process
+                                         ? g_browser_process->profile_manager()
+                                         : nullptr;
+                Profile* loaded_profile =
+                    pm ? pm->GetProfileByPath(profile_path) : nullptr;
+                RunOnLoadedIfEligible(std::move(controller), loaded_profile,
+                                      std::move(on_loaded),
+                                      std::move(on_ineligible));
+              },
+              weak_factory_.GetWeakPtr(), profile_path, std::move(on_loaded),
+              std::move(on_ineligible)));
     }
     return true;
   }
@@ -242,21 +279,22 @@ bool OmniboxEverywhereController::LoadProfileAsync(
       base::BindOnce(
           [](base::WeakPtr<OmniboxEverywhereController> controller,
              std::unique_ptr<ScopedKeepAlive> /*keep_alive*/,
-             base::OnceCallback<void(Profile*)> on_loaded, Profile* profile) {
-            if (controller && profile &&
-                controller->IsProfileEligible(profile) && on_loaded) {
-              std::move(on_loaded).Run(profile);
-            }
+             base::OnceCallback<void(Profile*)> on_loaded,
+             base::OnceClosure on_ineligible, Profile* profile) {
+            RunOnLoadedIfEligible(std::move(controller), profile,
+                                  std::move(on_loaded),
+                                  std::move(on_ineligible));
           },
           weak_factory_.GetWeakPtr(), std::move(keep_alive),
-          std::move(on_loaded)));
+          std::move(on_loaded), std::move(on_ineligible)));
   return true;
 }
 
 bool OmniboxEverywhereController::InvokeForProfilePath(
     const base::FilePath& profile_path,
     InvocationSource source,
-    gfx::NativeWindow context) {
+    gfx::NativeWindow context,
+    base::OnceClosure on_ineligible) {
   views::Widget* widget =
       context ? views::Widget::GetWidgetForNativeWindow(context) : nullptr;
   base::WeakPtr<views::Widget> context_widget =
@@ -275,7 +313,8 @@ bool OmniboxEverywhereController::InvokeForProfilePath(
               controller->OnInvoke(source, profile, safe_context);
             }
           },
-          weak_factory_.GetWeakPtr(), context_widget, source));
+          weak_factory_.GetWeakPtr(), context_widget, source),
+      std::move(on_ineligible));
 }
 
 bool OmniboxEverywhereController::InvokeForStartup(InvocationSource source,

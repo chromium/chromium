@@ -106,11 +106,16 @@ class OmniboxEverywhereHandler : public ContextualSearchboxHandler,
   void CleanupDrivePicker() override;
 
   // ProfileAttributesStorage::Observer:
+  void OnProfileAdded(const base::FilePath& profile_path) override;
+  void OnProfileWasRemoved(const base::FilePath& profile_path,
+                           const std::u16string& profile_name) override;
+  void OnProfileIsOmittedChanged(const base::FilePath& profile_path) override;
   void OnProfileAvatarChanged(const base::FilePath& profile_path) override;
   void OnProfileHighResAvatarLoaded(
       const base::FilePath& profile_path) override;
   void OnProfileNameChanged(const base::FilePath& profile_path,
                             const std::u16string& old_profile_name) override;
+  void OnProfilesOrderChanged() override;
 
   // Overridden to route file attachments and status changes to
   // OmniboxEverywhereUI so they can be dispatched or buffered for
@@ -130,6 +135,7 @@ class OmniboxEverywhereHandler : public ContextualSearchboxHandler,
   void OnHotkeyDropdownClosed(ShowHotkeyDropdownCallback callback);
   void PushFreState();
   void PushProfileInfo();
+  void PushOtherEligibleProfilesForSwitch();
   void PushSearchEngineInfo();
 
   raw_ptr<OmniboxEverywhereService> service_;

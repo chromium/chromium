@@ -23,7 +23,12 @@
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_init_params.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/search_engines/template_url_service_test_util.h"
+#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_fre_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
@@ -38,6 +43,9 @@
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "chrome/browser/ui/webui/searchbox/contextual_searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
+#include "chrome/common/webui_url_constants.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile_manager.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/contextual_search/contextual_search_service.h"
@@ -157,6 +165,10 @@ class MockOmniboxEverywhereService : public OmniboxEverywhereService {
                    navigation_handle_callback),
               (override));
   MOCK_METHOD(void, ShowProfilePicker, (), (override));
+  MOCK_METHOD(void,
+              SwitchToProfile,
+              (const base::FilePath& profile_path, gfx::NativeWindow context),
+              (override));
   MOCK_METHOD(void, HidePopup, (), (override));
   MOCK_METHOD(bool, IsPopupVisibleForProfile, (), (const, override));
   MOCK_METHOD(void, OnLensSearchClicked, (), (override));
@@ -186,6 +198,11 @@ class MockOmniboxEverywherePage : public omnibox_everywhere::mojom::Page {
   MOCK_METHOD(void, OnContextUploadCancelled, (), (override));
   MOCK_METHOD(void, FocusInput, (), (override));
   MOCK_METHOD(void, OnDemoted, (), (override));
+  MOCK_METHOD(
+      void,
+      UpdateOtherEligibleProfilesForSwitch,
+      (std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>),
+      (override));
 
   mojo::PendingRemote<omnibox_everywhere::mojom::Page> BindAndGetRemote() {
     receiver_.reset();
@@ -211,6 +228,18 @@ class OmniboxEverywhereHandlerTest
     feature_list_.InitAndEnableFeature(omnibox::kOmniboxEverywhere);
   }
   ~OmniboxEverywhereHandlerTest() override = default;
+
+  testing::NiceMock<MockOmniboxEverywhereService>* SetUpMockService() {
+    return static_cast<testing::NiceMock<MockOmniboxEverywhereService>*>(
+        OmniboxEverywhereServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+            profile(),
+            base::BindRepeating([](content::BrowserContext* context)
+                                    -> std::unique_ptr<KeyedService> {
+              return std::make_unique<
+                  testing::NiceMock<MockOmniboxEverywhereService>>(
+                  Profile::FromBrowserContext(context));
+            })));
+  }
 
   TestingAimEligibilityService* SetUpAimEligibilityService(
       bool is_fusebox_eligible) {
@@ -476,6 +505,203 @@ TEST_F(OmniboxEverywhereHandlerTest, OpenProfilePickerCallsService) {
   EXPECT_CALL(*mock_service_, ShowProfilePicker()).Times(1);
 
   handler_->OpenProfilePicker();
+}
+
+TEST_F(OmniboxEverywhereHandlerTest,
+       BuildOtherEligibleProfilesForSwitchAndSwitchToProfileWithOpaqueToken) {
+  TestingProfileManager testing_profile_manager(
+      TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(testing_profile_manager.SetUp());
+  ProfileAttributesStorage* storage =
+      testing_profile_manager.profile_attributes_storage();
+  ASSERT_TRUE(storage);
+
+  const base::FilePath other_path =
+      testing_profile_manager.profile_manager()->user_data_dir().AppendASCII(
+          "OtherProfile");
+  ProfileAttributesInitParams params;
+  params.profile_path = other_path;
+  params.profile_name = u"Work";
+  storage->AddProfile(std::move(params));
+  ProfileAttributesEntry* other_entry =
+      storage->GetProfileAttributesWithPath(other_path);
+  ASSERT_TRUE(other_entry);
+  other_entry->SetGAIAName(u"Elisa Beckett");
+
+  const base::FilePath omitted_path =
+      testing_profile_manager.profile_manager()->user_data_dir().AppendASCII(
+          "OmittedProfile");
+  ProfileAttributesInitParams omitted_params;
+  omitted_params.profile_path = omitted_path;
+  omitted_params.profile_name = u"Omitted";
+  omitted_params.is_ephemeral = true;
+  omitted_params.is_omitted = true;
+  storage->AddProfile(std::move(omitted_params));
+
+  ProfileAttributesInitParams guest_params;
+  guest_params.profile_path = ProfileManager::GetGuestProfilePath();
+  guest_params.profile_name = u"Guest";
+  storage->AddProfile(std::move(guest_params));
+
+  auto* factory_service = SetUpMockService();
+
+  OmniboxEverywhereUI ui(&web_ui_);
+  auto profiles = ui.BuildOtherEligibleProfilesForSwitch();
+  ASSERT_EQ(profiles.size(), 1u);
+  EXPECT_EQ(profiles[0]->name, "Elisa Beckett (Work)");
+  EXPECT_FALSE(profiles[0]->id.is_empty());
+
+  // Rebuilding preserves the opaque token for unchanged profiles.
+  auto rebuilt_profiles = ui.BuildOtherEligibleProfilesForSwitch();
+  ASSERT_EQ(rebuilt_profiles.size(), 1u);
+  EXPECT_EQ(rebuilt_profiles[0]->id, profiles[0]->id);
+
+  ASSERT_TRUE(factory_service);
+  EXPECT_CALL(*factory_service, SwitchToProfile(other_path, testing::_))
+      .Times(1);
+  ui.SwitchToProfile(profiles[0]->id);
+
+  // Unknown tokens are safely ignored.
+  EXPECT_CALL(*factory_service, SwitchToProfile(testing::_, testing::_))
+      .Times(0);
+  ui.SwitchToProfile(base::UnguessableToken::Create());
+}
+
+TEST_F(OmniboxEverywhereHandlerTest, SwitchToLockedProfileOpensProfilePicker) {
+  TestingProfileManager testing_profile_manager(
+      TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(testing_profile_manager.SetUp());
+  ProfileAttributesStorage* storage =
+      testing_profile_manager.profile_attributes_storage();
+  ASSERT_TRUE(storage);
+
+  const base::FilePath locked_path =
+      testing_profile_manager.profile_manager()->user_data_dir().AppendASCII(
+          "LockedProfile");
+  ProfileAttributesInitParams params;
+  params.profile_path = locked_path;
+  params.profile_name = u"Locked";
+  storage->AddProfile(std::move(params));
+  ProfileAttributesEntry* entry =
+      storage->GetProfileAttributesWithPath(locked_path);
+  ASSERT_TRUE(entry);
+  signin_util::ScopedForceSigninSetterForTesting force_signin_setter(true);
+  entry->LockForceSigninProfile(true);
+
+  auto* factory_service = SetUpMockService();
+
+  OmniboxEverywhereUI ui(&web_ui_);
+  auto profiles = ui.BuildOtherEligibleProfilesForSwitch();
+  ASSERT_EQ(profiles.size(), 1u);
+
+  ASSERT_TRUE(factory_service);
+  EXPECT_CALL(*factory_service, ShowProfilePicker()).Times(1);
+  EXPECT_CALL(*factory_service, SwitchToProfile(testing::_, testing::_))
+      .Times(0);
+  ui.SwitchToProfile(profiles[0]->id);
+}
+
+TEST_F(OmniboxEverywhereHandlerTest,
+       PageHandlerGetAndSwitchOtherProfilesAndNullControllerGuards) {
+  mojo::Remote<omnibox_everywhere::mojom::PageHandler> page_handler_remote;
+  testing::NiceMock<MockOmniboxEverywherePage> mock_page;
+
+  // Null `web_ui_controller_` safely returns empty list and no-ops switch.
+  OmniboxEverywherePageHandler null_controller_handler(
+      page_handler_remote.BindNewPipeAndPassReceiver(),
+      mock_page.BindAndGetRemote(), /*web_ui_controller=*/nullptr);
+  base::test::TestFuture<
+      std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>>
+      empty_future;
+  null_controller_handler.GetOtherEligibleProfilesForSwitch(
+      empty_future.GetCallback());
+  EXPECT_TRUE(empty_future.Get().empty());
+  null_controller_handler.SwitchToProfile(base::UnguessableToken::Create());
+
+  // With an attached `OmniboxEverywhereUI`,
+  // `PageHandler::GetOtherEligibleProfilesForSwitch`, `SwitchToProfile`, and
+  // `UpdateOtherEligibleProfilesForSwitch` forward to the controller/page.
+  TestingProfileManager testing_profile_manager(
+      TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(testing_profile_manager.SetUp());
+  const base::FilePath other_path =
+      testing_profile_manager.profile_manager()->user_data_dir().AppendASCII(
+          "PageHandlerOther");
+  ProfileAttributesInitParams other_params;
+  other_params.profile_path = other_path;
+  other_params.profile_name = u"Personal";
+  testing_profile_manager.profile_attributes_storage()->AddProfile(
+      std::move(other_params));
+
+  auto* factory_service = SetUpMockService();
+
+  mojo::Remote<omnibox_everywhere::mojom::PageHandler> bound_remote;
+  testing::NiceMock<MockOmniboxEverywherePage> bound_page;
+  OmniboxEverywhereUI ui(&web_ui_);
+  OmniboxEverywherePageHandler bound_handler(
+      bound_remote.BindNewPipeAndPassReceiver(), bound_page.BindAndGetRemote(),
+      &ui);
+
+  base::test::TestFuture<
+      std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>>
+      profiles_future;
+  bound_handler.GetOtherEligibleProfilesForSwitch(
+      profiles_future.GetCallback());
+  const auto& got_profiles = profiles_future.Get();
+  ASSERT_EQ(got_profiles.size(), 1u);
+  EXPECT_EQ(got_profiles[0]->name, "Personal");
+
+  ASSERT_TRUE(factory_service);
+  EXPECT_CALL(*factory_service, SwitchToProfile(other_path, testing::_))
+      .Times(1);
+  bound_handler.SwitchToProfile(got_profiles[0]->id);
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(bound_page, UpdateOtherEligibleProfilesForSwitch(testing::_))
+      .WillOnce([&](std::vector<
+                    omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>) {
+        run_loop.Quit();
+      });
+  bound_handler.UpdateOtherEligibleProfilesForSwitch(
+      ui.BuildOtherEligibleProfilesForSwitch());
+  run_loop.Run();
+}
+
+TEST_F(OmniboxEverywhereHandlerTest,
+       ObserverProfileListChangesPushOtherEligibleProfilesForSwitch) {
+  TestingProfileManager testing_profile_manager(
+      TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(testing_profile_manager.SetUp());
+
+  NavigateAndCommit(GURL(chrome::kChromeUIOmniboxEverywhereURL));
+  auto* ui =
+      web_contents()->GetWebUI()->GetController()->GetAs<OmniboxEverywhereUI>();
+  ASSERT_TRUE(ui);
+  mojo::Remote<omnibox_everywhere::mojom::PageHandler> page_handler_remote;
+  testing::NiceMock<MockOmniboxEverywherePage> mock_page;
+  ui->CreatePageHandler(mock_page.BindAndGetRemote(),
+                        page_handler_remote.BindNewPipeAndPassReceiver());
+
+  int push_count = 0;
+  base::RunLoop run_loop;
+  EXPECT_CALL(mock_page, UpdateOtherEligibleProfilesForSwitch(testing::_))
+      .Times(6)
+      .WillRepeatedly(
+          [&](std::vector<
+              omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>) {
+            if (++push_count == 6) {
+              run_loop.Quit();
+            }
+          });
+
+  const base::FilePath other_path(FILE_PATH_LITERAL("Other1"));
+  handler_->OnProfileAdded(other_path);
+  handler_->OnProfileWasRemoved(other_path, u"Other1");
+  handler_->OnProfileIsOmittedChanged(other_path);
+  handler_->OnProfileNameChanged(other_path, u"OldName");
+  handler_->OnProfileAvatarChanged(other_path);
+  handler_->OnProfileHighResAvatarLoaded(other_path);
+  run_loop.Run();
 }
 
 TEST_F(OmniboxEverywhereHandlerTest, CleanupDrivePickerNotifiesService) {

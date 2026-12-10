@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
@@ -13,7 +14,9 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
@@ -49,6 +52,7 @@
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/composebox_everywhere_handler.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/debug/omnibox_everywhere_debug_page_handler.h"
+#include "chrome/browser/ui/webui/omnibox_everywhere/mojom/omnibox_everywhere.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_file_selector.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_handler.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_hotkey_bubble_view.h"
@@ -88,6 +92,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/display/screen.h"
+#include "ui/gfx/image/image.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_model_adapter.h"
@@ -98,6 +103,7 @@
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #include "ui/webui/webui_util.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -209,16 +215,7 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
           kProfileAvatarSizePx);
       profile_avatar_url = webui::GetBitmapDataUrl(icon.AsBitmap());
 
-      std::u16string gaia_name = entry->GetGAIANameToDisplay();
-      std::u16string local_name = entry->GetLocalProfileName();
-      std::u16string display_name;
-      if (!gaia_name.empty() && !local_name.empty() &&
-          gaia_name != local_name) {
-        display_name = gaia_name + u" (" + local_name + u")";
-      } else {
-        display_name = entry->GetName();
-      }
-      source->AddString("profileName", base::UTF16ToUTF8(display_name));
+      source->AddString("profileName", base::UTF16ToUTF8(entry->GetName()));
       source->AddString("profileEmail",
                         base::UTF16ToUTF8(entry->GetUserName()));
     } else {
@@ -414,9 +411,9 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
           base::FeatureList::IsEnabled(omnibox::kContextManagementInOmnibox) &&
           base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins));
-  source->AddBoolean(
-      "composeboxSkillsEnabled",
-      base::FeatureList::IsEnabled(omnibox::kComposeboxSkillsOmniboxEverywhere));
+  source->AddBoolean("composeboxSkillsEnabled",
+                     base::FeatureList::IsEnabled(
+                         omnibox::kComposeboxSkillsOmniboxEverywhere));
   source->AddBoolean("composeboxContextMenuTooltipsEnabled",
                      omnibox::IsContextMenuTooltipsInComposeboxEnabled());
 
@@ -1216,6 +1213,112 @@ void OmniboxEverywhereUI::OnDemoted() {
   if (page_handler_) {
     page_handler_->OnDemoted();
   }
+}
+
+std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>
+OmniboxEverywhereUI::BuildOtherEligibleProfilesForSwitch() {
+  if (!omnibox::kOmniboxEverywhereProfilePickerParam.Get()) {
+    other_profile_paths_.clear();
+    return {};
+  }
+
+  base::flat_map<base::FilePath, base::UnguessableToken> existing_tokens;
+  for (const auto& [token, path] : other_profile_paths_) {
+    existing_tokens.emplace(path, token);
+  }
+  other_profile_paths_.clear();
+
+  std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr> profiles;
+  if (!g_browser_process || !g_browser_process->profile_manager() ||
+      !profile_) {
+    return profiles;
+  }
+
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  auto* service = OmniboxEverywhereServiceFactory::GetForProfile(profile_);
+  const base::FilePath guest_path = ProfileManager::GetGuestProfilePath();
+#if !BUILDFLAG(IS_CHROMEOS)
+  const base::FilePath system_path = ProfileManager::GetSystemProfilePath();
+#endif
+  for (ProfileAttributesEntry* entry :
+       profile_manager->GetProfileAttributesStorage()
+           .GetAllProfilesAttributesSortedByNameWithCheck()) {
+    if (!entry || entry->IsOmitted()) {
+      continue;
+    }
+    const base::FilePath& path = entry->GetPath();
+    if (path == profile_->GetPath() || path == guest_path
+#if !BUILDFLAG(IS_CHROMEOS)
+        || path == system_path
+#endif
+    ) {
+      continue;
+    }
+    if (Profile* loaded_profile = profile_manager->GetProfileByPath(path);
+        loaded_profile && service &&
+        !service->IsProfileEligible(loaded_profile)) {
+      continue;
+    }
+
+    auto token_it = existing_tokens.find(path);
+    const base::UnguessableToken id = token_it != existing_tokens.end()
+                                          ? token_it->second
+                                          : base::UnguessableToken::Create();
+    other_profile_paths_[id] = path;
+
+    gfx::Image icon = profiles::GetSizedAvatarIcon(
+        entry->GetAvatarIcon(kProfileAvatarSizePx), kProfileAvatarSizePx,
+        kProfileAvatarSizePx);
+    std::string avatar_url = webui::GetBitmapDataUrl(icon.AsBitmap());
+
+    auto info = omnibox_everywhere::mojom::OtherEligibleProfileInfo::New();
+    info->id = id;
+    info->name = base::UTF16ToUTF8(entry->GetName());
+    info->avatar_url = GURL(avatar_url);
+    profiles.push_back(std::move(info));
+  }
+  return profiles;
+}
+
+void OmniboxEverywhereUI::PushOtherEligibleProfilesForSwitch() {
+  if (!omnibox::kOmniboxEverywhereProfilePickerParam.Get()) {
+    return;
+  }
+  if (page_handler_) {
+    page_handler_->UpdateOtherEligibleProfilesForSwitch(
+        BuildOtherEligibleProfilesForSwitch());
+  }
+}
+
+void OmniboxEverywhereUI::SwitchToProfile(
+    const base::UnguessableToken& profile_id) {
+  if (!omnibox::kOmniboxEverywhereProfilePickerParam.Get()) {
+    return;
+  }
+  auto it = other_profile_paths_.find(profile_id);
+  if (it == other_profile_paths_.end() || !g_browser_process ||
+      !g_browser_process->profile_manager()) {
+    return;
+  }
+
+  const base::FilePath target_path = it->second;
+  ProfileAttributesEntry* entry =
+      g_browser_process->profile_manager()
+          ->GetProfileAttributesStorage()
+          .GetProfileAttributesWithPath(target_path);
+  if (!entry || entry->IsOmitted()) {
+    return;
+  }
+
+  auto* service = OmniboxEverywhereServiceFactory::GetForProfile(profile_);
+  if (!service) {
+    return;
+  }
+  if (entry->IsSigninRequired()) {
+    service->ShowProfilePicker();
+    return;
+  }
+  service->SwitchToProfile(target_path, gfx::NativeWindow());
 }
 
 void OmniboxEverywhereUI::OnFileChooserOpened() {

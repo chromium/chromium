@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_page_handler.h"
 
+#include <utility>
+
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "ui/gfx/geometry/rect.h"
 
@@ -56,6 +58,23 @@ void OmniboxEverywherePageHandler::OnLensSearchClicked() {
   }
 }
 
+void OmniboxEverywherePageHandler::GetOtherEligibleProfilesForSwitch(
+    GetOtherEligibleProfilesForSwitchCallback callback) {
+  if (web_ui_controller_) {
+    std::move(callback).Run(
+        web_ui_controller_->BuildOtherEligibleProfilesForSwitch());
+    return;
+  }
+  std::move(callback).Run({});
+}
+
+void OmniboxEverywherePageHandler::SwitchToProfile(
+    const base::UnguessableToken& profile_id) {
+  if (web_ui_controller_) {
+    web_ui_controller_->SwitchToProfile(profile_id);
+  }
+}
+
 void OmniboxEverywherePageHandler::OnContextMenuClosed() {
   if (page_) {
     page_->OnContextMenuClosed();
@@ -90,5 +109,13 @@ void OmniboxEverywherePageHandler::FocusInput() {
 void OmniboxEverywherePageHandler::OnDemoted() {
   if (page_) {
     page_->OnDemoted();
+  }
+}
+
+void OmniboxEverywherePageHandler::UpdateOtherEligibleProfilesForSwitch(
+    std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>
+        profiles) {
+  if (page_) {
+    page_->UpdateOtherEligibleProfilesForSwitch(std::move(profiles));
   }
 }

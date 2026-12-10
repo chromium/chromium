@@ -119,6 +119,18 @@ class OmniboxEverywhereController
   // Everywhere.
   void ShowProfilePicker();
 
+  // Invokes UI for the provided profile path.
+  // Returns true if launch was initiated/handled, false if the path didn't
+  // resolve into a valid profile. If asynchronous loading completes with an
+  // ineligible profile, `on_ineligible` is invoked if provided.
+  bool InvokeForProfilePath(const base::FilePath& profile_path,
+                            InvocationSource source,
+                            gfx::NativeWindow context = gfx::NativeWindow(),
+                            base::OnceClosure on_ineligible = {});
+
+  // Returns true if `profile` is eligible to be set as the target profile.
+  bool IsProfileEligible(Profile* profile) const;
+
   // Called during profile teardown to synchronously close the widget.
   void ShutdownForProfile(Profile* profile);
 
@@ -163,18 +175,8 @@ class OmniboxEverywhereController
   // Closes and hides the Omnibox Everywhere widget synchronously.
   void Close();
 
-  // Invokes UI for the provided profile path.
-  // Returns true if launch was initiated/handled, false if the path didn't
-  // resolve into a valid profile.
-  bool InvokeForProfilePath(const base::FilePath& profile_path,
-                            InvocationSource source,
-                            gfx::NativeWindow context = gfx::NativeWindow());
-
   // Returns the current target profile for Omnibox Everywhere.
   Profile* GetTargetProfile() const;
-
-  // Returns true if `profile` is eligible to be set as the target profile.
-  bool IsProfileEligible(Profile* profile) const;
 
   // Reads the persisted profile path from Local State preferences.
   base::FilePath GetPersistedTargetProfilePath() const;
@@ -202,10 +204,12 @@ class OmniboxEverywhereController
 
   // Asynchronously loads the profile at `profile_path` and runs `on_loaded` on
   // success while holding a startup ScopedKeepAlive. `on_loaded` is always
-  // invoked asynchronously.
+  // invoked asynchronously. If `CreateProfileAsync` finishes with a null or
+  // ineligible profile, `on_ineligible` is invoked if provided.
   // Returns true if profile exists and loading/invocation was initiated.
   bool LoadProfileAsync(const base::FilePath& profile_path,
-                        base::OnceCallback<void(Profile*)> on_loaded);
+                        base::OnceCallback<void(Profile*)> on_loaded,
+                        base::OnceClosure on_ineligible = {});
 
   // Asynchronously loads the persisted target profile when in background mode
   // and no target profile is currently loaded.

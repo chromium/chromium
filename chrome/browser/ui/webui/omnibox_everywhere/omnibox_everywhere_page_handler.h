@@ -5,7 +5,10 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_OMNIBOX_EVERYWHERE_OMNIBOX_EVERYWHERE_PAGE_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_OMNIBOX_EVERYWHERE_OMNIBOX_EVERYWHERE_PAGE_HANDLER_H_
 
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
+#include "base/unguessable_token.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/mojom/omnibox_everywhere.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -40,6 +43,9 @@ class OmniboxEverywherePageHandler
   void SetIsComposebox(bool is_composebox) override;
   void OnDismissMostVisited() override;
   void OnLensSearchClicked() override;
+  void GetOtherEligibleProfilesForSwitch(
+      GetOtherEligibleProfilesForSwitchCallback callback) override;
+  void SwitchToProfile(const base::UnguessableToken& profile_id) override;
 
   // Forwards context menu / composebox events to the WebUI page.
   void OnContextMenuClosed();
@@ -49,6 +55,9 @@ class OmniboxEverywherePageHandler
   void OnContextUploadCancelled();
   void FocusInput();
   void OnDemoted();
+  void UpdateOtherEligibleProfilesForSwitch(
+      std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>
+          profiles);
 
  private:
   mojo::Receiver<omnibox_everywhere::mojom::PageHandler> receiver_;

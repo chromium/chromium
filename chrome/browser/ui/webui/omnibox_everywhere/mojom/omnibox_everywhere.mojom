@@ -9,6 +9,17 @@ import "components/omnibox/composebox/composebox_query.mojom";
 import "mojo/public/mojom/base/unguessable_token.mojom";
 import "ui/base/mojom/menu_source_type.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
+import "url/mojom/url.mojom";
+
+// Summary of another non-omitted Chrome profile shown in the inline switcher.
+struct OtherEligibleProfileInfo {
+  // Opaque per-session token mapped to the target profile path server-side.
+  mojo_base.mojom.UnguessableToken id;
+  // Display name of the profile shown in the profile switcher menu.
+  string name;
+  // Data URL of the profile's avatar bitmap.
+  url.mojom.Url avatar_url;
+};
 
 // Initial state when transitioning into composebox mode (e.g. from context
 // menu actions).
@@ -72,6 +83,14 @@ interface PageHandler {
   // Notifies the browser that the user clicked the Lens button to open the
   // unbounded WebUI screenshot menu so the Lens IPH records engagement.
   OnLensSearchClicked();
+
+  // Returns the list of other non-omitted profiles available for inline
+  // switching.
+  GetOtherEligibleProfilesForSwitch() => (array<OtherEligibleProfileInfo> profiles);
+
+  // Switches Omnibox Everywhere to the profile identified by `profile_id`
+  // (or opens the profile picker if reauth is required).
+  SwitchToProfile(mojo_base.mojom.UnguessableToken profile_id);
 };
 
 // The WebUI page for Omnibox Everywhere lifecycle events.
@@ -98,4 +117,7 @@ interface Page {
   // Notifies the WebUI that the widget was demoted (sent to the background in
   // persistent mode) or minimized.
   OnDemoted();
+
+  // Pushes an updated list of other non-omitted profiles to the WebUI.
+  UpdateOtherEligibleProfilesForSwitch(array<OtherEligibleProfileInfo> profiles);
 };

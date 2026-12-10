@@ -6,8 +6,12 @@
 #define CHROME_BROWSER_UI_WEBUI_OMNIBOX_EVERYWHERE_OMNIBOX_EVERYWHERE_UI_H_
 
 #include <memory>
+#include <vector>
 
+#include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
+#include "base/unguessable_token.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_screenshare_controller.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/debug/omnibox_everywhere_debug.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/mojom/omnibox_everywhere.mojom.h"
@@ -266,6 +270,13 @@ class OmniboxEverywhereUI
   void ClearContextualSessionHandle();
   void FocusInput();
   void OnDemoted();
+  std::vector<omnibox_everywhere::mojom::OtherEligibleProfileInfoPtr>
+  BuildOtherEligibleProfilesForSwitch();
+  void PushOtherEligibleProfilesForSwitch();
+  // Switches to the profile identified by the opaque `profile_id` token from
+  // `other_profile_paths_`, or opens the profile picker if sign-in is
+  // required.
+  void SwitchToProfile(const base::UnguessableToken& profile_id);
 
   OmniboxEverywhereFileSelector* file_selector_for_testing() const {
     return file_selector_.get();
@@ -310,6 +321,9 @@ class OmniboxEverywhereUI
 
   std::vector<PendingUploadStatus> pending_upload_statuses_;
   std::vector<base::UnguessableToken> pending_screenshot_tokens_;
+  // Maps opaque per-session profile tokens sent to WebUI back to profile paths
+  // so WebUI never passes raw filesystem paths over Mojo.
+  base::flat_map<base::UnguessableToken, base::FilePath> other_profile_paths_;
 
   std::unique_ptr<ComposeboxEverywhereHandler> composebox_handler_;
   std::unique_ptr<OmniboxEverywhereHandler> omnibox_handler_;

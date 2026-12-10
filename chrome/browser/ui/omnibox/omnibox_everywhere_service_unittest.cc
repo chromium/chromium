@@ -172,6 +172,14 @@ TEST_F(OmniboxEverywhereServiceTest, EndLensPromoDoesNotCrash) {
   service->MaybeShowLensPromo();
   service->EndLensPromo();
 }
+
+TEST_F(OmniboxEverywhereServiceTest, SwitchToProfileWithoutControllerNoOps) {
+  TestingProfile profile;
+  OmniboxEverywhereService* service =
+      OmniboxEverywhereServiceFactory::GetForProfile(&profile);
+  ASSERT_TRUE(service);
+  service->SwitchToProfile(profile.GetPath(), gfx::NativeWindow());
+}
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 TEST_F(OmniboxEverywhereServiceTest, CalculateInPlaceWindowBounds) {

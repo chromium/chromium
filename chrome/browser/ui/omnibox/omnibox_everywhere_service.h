@@ -19,11 +19,16 @@
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
 
 class BrowserWindowInterface;
 class Profile;
 class ScopedProfileKeepAlive;
+
+namespace base {
+class FilePath;
+}
 
 namespace user_education {
 class FeaturePromoController;
@@ -95,6 +100,9 @@ class OmniboxEverywhereService : public KeyedService {
   virtual void EndLensPromo();
   virtual void OnLensSearchClicked();
   virtual void ShowProfilePicker();
+  virtual bool IsProfileEligible(Profile* profile) const;
+  virtual void SwitchToProfile(const base::FilePath& profile_path,
+                               gfx::NativeWindow context);
   virtual void OnDrivePickerOpened();
   virtual void OnDrivePickerClosed();
   virtual void OnScreensharePickerOpened();
