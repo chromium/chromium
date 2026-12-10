@@ -49,7 +49,27 @@
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
 #elif BUILDFLAG(IS_MAC)
+#include <CoreFoundation/CoreFoundation.h>
+#include <errno.h>
+#include <signal.h>
+#include <stdint.h>
+#include <unistd.h>
+
+#include <string_view>
+
+#include "base/apple/scoped_cftyperef.h"
+#include "base/command_line.h"
+#include "base/files/scoped_temp_file.h"
+#include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
+#include "base/test/multiprocess_test.h"
+#include "base/threading/platform_thread.h"
 #include "chrome/updater/util/mac_util.h"
+#include "testing/multiprocess_func_list.h"
 #endif
 
 namespace updater {
@@ -60,6 +80,64 @@ namespace {
 constexpr char kGlobalPolicyKey[] = "";
 #else
 constexpr char kGlobalPolicyKey[] = "global";
+#endif
+
+#if BUILDFLAG(IS_MAC)
+constexpr char kPolicyFilePathSwitch[] = "policy-file-path";
+constexpr char kPolicySourcesOutputSwitch[] = "policy-sources-output";
+constexpr char kWithDmPolicySwitch[] = "with-dm-policy";
+
+// Exit codes returned by `PolicyManagersCheckManagedPreferences`.
+enum class ManagedPreferencesCheckResult : int {
+  kMatched = 0,
+  kFatalError = 1,
+  kSynchronizeFailed = 2,
+  kAppSynchronizeFailed = 3,
+  kValueNull = 4,
+  kValueNotDictionary = 5,
+  kValueNotForced = 6,
+  kValueStale = 7,
+};
+
+std::string DescribeManagedPreferencesCheckResult(int exit_code) {
+  switch (exit_code) {
+    case std::to_underlying(ManagedPreferencesCheckResult::kMatched):
+      return "matched";
+    case std::to_underlying(ManagedPreferencesCheckResult::kFatalError):
+      return "fatal error in child process";
+    case std::to_underlying(ManagedPreferencesCheckResult::kSynchronizeFailed):
+      return "CFPreferencesSynchronize failed";
+    case std::to_underlying(
+        ManagedPreferencesCheckResult::kAppSynchronizeFailed):
+      return "CFPreferencesAppSynchronize failed";
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueNull):
+      return "CFPreferencesCopyAppValue returned null";
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueNotDictionary):
+      return "CFPreferencesCopyAppValue did not return dictionary";
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueNotForced):
+      return "CFPreferencesAppValueIsForced returned false";
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueStale):
+      return "CFPreferencesCopyAppValue returned stale policies";
+    default:
+      return base::StrCat(
+          {"unexpected child exit code ", base::NumberToString(exit_code)});
+  }
+}
+
+bool IsRetryableManagedPreferencesCheckResult(int exit_code) {
+  switch (exit_code) {
+    case std::to_underlying(ManagedPreferencesCheckResult::kSynchronizeFailed):
+    case std::to_underlying(
+        ManagedPreferencesCheckResult::kAppSynchronizeFailed):
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueNull):
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueNotDictionary):
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueNotForced):
+    case std::to_underlying(ManagedPreferencesCheckResult::kValueStale):
+      return true;
+    default:
+      return false;
+  }
+}
 #endif
 
 using ::testing::ElementsAre;
@@ -83,6 +161,20 @@ MATCHER_P2(PolicyEntry,
     return false;
   }
   return true;
+}
+
+std::vector<std::string> ReadPolicyManagerSources(bool with_dm_policy) {
+  PolicyService::PolicyManagers managers(CreateExternalConstants());
+  if (with_dm_policy) {
+    auto omaha_settings =
+        std::make_unique<::wireless_android_enterprise_devicemanagement::
+                             OmahaSettingsClientProto>();
+    managers.ResetDeviceManagementManager(
+        base::MakeRefCounted<DMPolicyManager>(*omaha_settings, true));
+  } else {
+    managers.ResetDeviceManagementManager({});
+  }
+  return base::ToVector(managers.managers(), &PolicyManagerInterface::source);
 }
 
 }  // namespace
@@ -1011,7 +1103,10 @@ class PolicyManagersTest : public ::testing::Test {
 #endif
   }
 
-  void TearDown() override { ASSERT_NO_FATAL_FAILURE(DeleteOverridesFile()); }
+  void TearDown() override {
+    DeleteOverridesFile();
+    DeletePlatformPolicies();
+  }
 
   void DeleteOverridesFile() {
 #if BUILDFLAG(IS_MAC)
@@ -1020,8 +1115,9 @@ class PolicyManagersTest : public ::testing::Test {
     }
 
     if (base::PathExists(*overrides_file_path_)) {
-      RunCommand(std::vector<std::string>(
-          {"/usr/bin/sudo", "/bin/rm", overrides_file_path_->value()}));
+      ASSERT_NO_FATAL_FAILURE(RunCommand(
+          {"/usr/bin/sudo", "/bin/rm", overrides_file_path_->value()},
+          /*check_result=*/true));
     }
 #else
     ASSERT_TRUE(base::DeleteFile(*overrides_file_path_))
@@ -1030,51 +1126,222 @@ class PolicyManagersTest : public ::testing::Test {
   }
 
 #if BUILDFLAG(IS_MAC)
-  void RunCommand(const std::vector<std::string> argv,
+  void RunCommand(const std::vector<std::string>& argv,
                   bool check_result = false) const {
     base::Process process = base::LaunchProcess(argv, {});
-    if (!process.IsValid()) {
-      VLOG(2) << "Failed to launch command.";
-      return;
-    }
+    ASSERT_TRUE(process.IsValid())
+        << "Failed to launch command: " << base::JoinString(argv, " ");
     int exit_code = -1;
-    EXPECT_TRUE(process.WaitForExitWithTimeout(TestTimeouts::action_timeout(),
-                                               &exit_code));
-    if (check_result) {
-      EXPECT_EQ(exit_code, 0);
+    const bool exited = process.WaitForExitWithTimeout(
+        TestTimeouts::action_timeout(), &exit_code);
+    if (!exited) {
+      process.Terminate(/*exit_code=*/1, /*wait=*/true);
     }
+    ASSERT_TRUE(exited) << "Timed out waiting for command: "
+                        << base::JoinString(argv, " ");
+    if (check_result) {
+      ASSERT_EQ(exit_code, 0)
+          << "Command failed: " << base::JoinString(argv, " ");
+    }
+  }
+
+  std::optional<base::FilePath> GetManagedPreferencesPath() const {
+    const std::optional<base::FilePath> library_path =
+        GetLibraryFolderPath(UpdaterScope::kSystem);
+    if (!library_path) {
+      return std::nullopt;
+    }
+    return library_path->AppendUTF8("Managed Preferences")
+        .AppendUTF8(LEGACY_GOOGLE_UPDATE_APPID ".plist");
+  }
+
+  void FlushPreferencesCache() const {
+    // Record existing root and user cfprefsd PIDs before killing cfprefsd so we
+    // don't accidentally read cached preferences from a dying instance.
+    std::vector<pid_t> old_cfprefsd_pids;
+    std::string pgrep_output;
+    if (base::GetAppOutput(
+            {"/usr/bin/pgrep", "-u",
+             base::StrCat({"0,", base::NumberToString(geteuid())}), "-x",
+             "cfprefsd"},
+            &pgrep_output)) {
+      for (std::string_view line :
+           base::SplitStringPiece(pgrep_output, "\n", base::TRIM_WHITESPACE,
+                                  base::SPLIT_WANT_NONEMPTY)) {
+        int pid = 0;
+        if (base::StringToInt(line, &pid) && pid > 0) {
+          old_cfprefsd_pids.push_back(static_cast<pid_t>(pid));
+        }
+      }
+    }
+
+    // Flush the preferences cache and wait for old cfprefsd instances to exit.
+    ASSERT_NO_FATAL_FAILURE(
+        RunCommand({"/usr/bin/sudo", "/usr/bin/killall", "cfprefsd"},
+                   /*check_result=*/false));
+    ASSERT_TRUE(test::WaitFor(
+        [&] {
+          return std::ranges::none_of(old_cfprefsd_pids, [](pid_t pid) {
+            return kill(pid, 0) == 0 || errno != ESRCH;
+          });
+        },
+        [] {
+          VLOG(0) << "Still waiting for old cfprefsd processes to exit...";
+        }))
+        << "Timed out waiting for old cfprefsd processes to exit.";
   }
 #endif
 
-  void SetPlatformPolicies(const base::DictValue& policies) const {
+  void DeletePlatformPolicies() {
 #if BUILDFLAG(IS_MAC)
-    const base::FilePath policy_file_path =
-        GetLibraryFolderPath(UpdaterScope::kSystem)
-            ->AppendUTF8("Managed Preferences")
-            .AppendUTF8(LEGACY_GOOGLE_UPDATE_APPID ".plist");
+    if (!has_platform_policies_) {
+      return;
+    }
+    has_platform_policies_ = false;
+    const std::optional<base::FilePath> policy_file_path =
+        GetManagedPreferencesPath();
+    ASSERT_TRUE(policy_file_path.has_value());
+    if (base::PathExists(*policy_file_path)) {
+      ASSERT_NO_FATAL_FAILURE(
+          RunCommand({"/usr/bin/sudo", "/bin/rm", policy_file_path->value()},
+                     /*check_result=*/true));
+    }
+    ASSERT_NO_FATAL_FAILURE(FlushPreferencesCache());
+#endif
+  }
 
-    if (!base::PathExists(policy_file_path)) {
-      RunCommand(std::vector<std::string>({"/usr/bin/sudo", "/usr/bin/plutil",
-                                           "-create", "binary1",
-                                           policy_file_path.value()}));
+  void SetPlatformPolicies(const base::DictValue& policies) {
+#if BUILDFLAG(IS_MAC)
+    const std::optional<base::FilePath> policy_file_path =
+        GetManagedPreferencesPath();
+    ASSERT_TRUE(policy_file_path.has_value());
+
+    has_platform_policies_ = true;
+    if (!base::PathExists(*policy_file_path)) {
+      ASSERT_NO_FATAL_FAILURE(
+          RunCommand({"/usr/bin/sudo", "/usr/bin/plutil", "-create", "binary1",
+                      policy_file_path->value()},
+                     /*check_result=*/true));
     }
 
     std::string policy_json_string;
     JSONStringValueSerializer serializer(&policy_json_string);
-    serializer.Serialize(policies);
-    RunCommand(std::vector<std::string>(
+    ASSERT_TRUE(serializer.Serialize(policies));
+    ASSERT_NO_FATAL_FAILURE(RunCommand(
         {"/usr/bin/sudo", "/usr/bin/plutil", "-replace", "updatePolicies",
-         "-json", policy_json_string, policy_file_path.value()}));
+         "-json", policy_json_string, policy_file_path->value()},
+        /*check_result=*/true));
 
-    // Refresh policies and force flushing preferences cache.
-    const CFStringRef domain = CFSTR(LEGACY_GOOGLE_UPDATE_APPID);
-    ASSERT_TRUE(CFPreferencesSynchronize(domain, kCFPreferencesAnyUser,
-                                         kCFPreferencesCurrentHost));
-    RunCommand(std::vector<std::string>(
-                   {"/usr/bin/sudo", "/usr/bin/killall", "cfprefsd"}),
-               /*check_result=*/false);
+    ASSERT_NO_FATAL_FAILURE(FlushPreferencesCache());
+
+    // Wait by probing in fresh child processes for the restarted cfprefsd to
+    // serve the updated forced managed preferences. Each attempt runs in a
+    // fresh process because CoreFoundation caches an absent Managed
+    // Preferences source per-process once `CFPreferencesCopyAppValue()`
+    // observes it missing, so retrying in the same process cannot recover from
+    // a transient null read. Use `action_max_timeout()` so there is headroom
+    // beyond launchd's default 10-second `ThrottleInterval`.
+    static constexpr base::TimeDelta kOutputInterval = base::Seconds(10);
+    const base::TimeTicks deadline =
+        base::TimeTicks::Now() + TestTimeouts::action_max_timeout();
+    base::TimeTicks notify_next = base::TimeTicks::Now() + kOutputInterval;
+    std::string wait_status = "starting";
+    bool matched = false;
+    while (base::TimeTicks::Now() < deadline) {
+      base::CommandLine command_line =
+          base::GetMultiProcessTestChildBaseCommandLine();
+      command_line.AppendSwitchPath(kPolicyFilePathSwitch, *policy_file_path);
+      base::Process child = base::SpawnMultiProcessTestChild(
+          "PolicyManagersCheckManagedPreferences", command_line, {});
+      ASSERT_TRUE(child.IsValid());
+
+      const base::TimeDelta remaining =
+          std::max(deadline - base::TimeTicks::Now(), base::TimeDelta());
+      int exit_code = -1;
+      const bool exited =
+          base::WaitForMultiprocessTestChildExit(child, remaining, &exit_code);
+      if (!exited) {
+        base::TerminateMultiProcessTestChild(child, /*exit_code=*/1,
+                                             /*wait=*/true);
+        wait_status = "child probe timed out";
+        break;
+      }
+
+      if (exit_code ==
+          std::to_underlying(ManagedPreferencesCheckResult::kMatched)) {
+        matched = true;
+        break;
+      }
+
+      wait_status = DescribeManagedPreferencesCheckResult(exit_code);
+      ASSERT_TRUE(IsRetryableManagedPreferencesCheckResult(exit_code))
+          << "PolicyManagersCheckManagedPreferences failed: " << wait_status;
+
+      if (notify_next < base::TimeTicks::Now()) {
+        VLOG(0) << "Still waiting for cfprefsd (" << wait_status << ")...";
+        notify_next += kOutputInterval;
+      }
+      const base::TimeDelta sleep_time = std::min(
+          TestTimeouts::tiny_timeout(), deadline - base::TimeTicks::Now());
+      if (sleep_time > base::TimeDelta()) {
+        base::PlatformThread::Sleep(sleep_time);
+      }
+    }
+    ASSERT_TRUE(matched) << "Timed out waiting for cfprefsd: " << wait_status;
 #else
     test::SetPlatformPolicies(policies);
+#endif
+  }
+
+  // Returns the ordered `source()` names of `PolicyService::PolicyManagers`
+  // constructed from `CreateExternalConstants()` (with an active
+  // `DMPolicyManager` when `with_dm_policy` is true). On macOS, runs in a fresh
+  // child process so CoreFoundation's per-process `CFPrefsSearchListSource`
+  // cache cannot carry over a stale "no Managed Preferences" state from earlier
+  // tests in the same test-launcher batch.
+  std::vector<std::string> GetPolicyManagerSources(bool with_dm_policy) const {
+#if BUILDFLAG(IS_MAC)
+    base::ScopedTempFile output_file;
+    if (!output_file.Create()) {
+      ADD_FAILURE() << "Failed to create temp file for policy sources.";
+      return {};
+    }
+    base::CommandLine command_line =
+        base::GetMultiProcessTestChildBaseCommandLine();
+    command_line.AppendSwitchPath(kPolicySourcesOutputSwitch,
+                                  output_file.path());
+    if (with_dm_policy) {
+      command_line.AppendSwitch(kWithDmPolicySwitch);
+    }
+    base::Process child = base::SpawnMultiProcessTestChild(
+        "PolicyManagersReadSources", command_line, {});
+    if (!child.IsValid()) {
+      ADD_FAILURE() << "Failed to spawn PolicyManagersReadSources child.";
+      return {};
+    }
+    int exit_code = -1;
+    if (!base::WaitForMultiprocessTestChildExit(
+            child, TestTimeouts::action_timeout(), &exit_code)) {
+      base::TerminateMultiProcessTestChild(child, /*exit_code=*/1,
+                                           /*wait=*/true);
+      ADD_FAILURE() << "Timed out waiting for PolicyManagersReadSources child.";
+      return {};
+    }
+    if (exit_code != 0) {
+      ADD_FAILURE() << "PolicyManagersReadSources child exited with "
+                    << exit_code;
+      return {};
+    }
+    std::string output;
+    if (!base::ReadFileToString(output_file.path(), &output)) {
+      ADD_FAILURE() << "Failed to read policy sources from "
+                    << output_file.path();
+      return {};
+    }
+    return base::SplitString(output, "\n", base::TRIM_WHITESPACE,
+                             base::SPLIT_WANT_NONEMPTY);
+#else
+    return ReadPolicyManagerSources(with_dm_policy);
 #endif
   }
 
@@ -1082,7 +1349,9 @@ class PolicyManagersTest : public ::testing::Test {
   const std::optional<base::FilePath> overrides_file_path_ =
       GetOverrideFilePath(GetUpdaterScopeForTesting());
 
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
+  bool has_platform_policies_ = false;
+#elif BUILDFLAG(IS_WIN)
   registry_util::RegistryOverrideManager registry_overrides_;
   base::test::TaskEnvironment environment_;
 #endif
@@ -1148,18 +1417,15 @@ TEST_F(PolicyManagersTest, ValidDictPlatformPolicies) {
                                      kPolicyEnabled));
   ASSERT_NO_FATAL_FAILURE(SetPlatformPolicies(policies));
 
-  PolicyService::PolicyManagers managers(CreateExternalConstants());
-  managers.ResetDeviceManagementManager({});
-
-  ASSERT_EQ(managers.managers().size(),
-            size_t{2 + kPlatformPolicyManagerDefined});
-  EXPECT_EQ(managers.managers()[0]->source(), "DictValuePolicy");
+  const std::vector<std::string> sources =
+      GetPolicyManagerSources(/*with_dm_policy=*/false);
+  ASSERT_EQ(sources.size(), size_t{2 + kPlatformPolicyManagerDefined});
+  EXPECT_EQ(sources[0], "DictValuePolicy");
   if (kPlatformPolicyManagerDefined) {
-    EXPECT_EQ(managers.managers()[0 + kPlatformPolicyManagerDefined]->source(),
+    EXPECT_EQ(sources[0 + kPlatformPolicyManagerDefined],
               kSourcePlatformPolicyManager);
   }
-  EXPECT_EQ(managers.managers()[1 + kPlatformPolicyManagerDefined]->source(),
-            "Default");
+  EXPECT_EQ(sources[1 + kPlatformPolicyManagerDefined], "Default");
 }
 
 TEST_F(PolicyManagersTest, ValidDeviceManagementPlatformPolicyNoCloudOverride) {
@@ -1177,29 +1443,21 @@ TEST_F(PolicyManagersTest, ValidDeviceManagementPlatformPolicyNoCloudOverride) {
                                      kPolicyDisabled));
   ASSERT_NO_FATAL_FAILURE(SetPlatformPolicies(policies));
 
-  auto omaha_settings =
-      std::make_unique<::wireless_android_enterprise_devicemanagement::
-                           OmahaSettingsClientProto>();
-  auto dm_policy = base::MakeRefCounted<DMPolicyManager>(*omaha_settings, true);
-  PolicyService::PolicyManagers managers(CreateExternalConstants());
-  managers.ResetDeviceManagementManager(dm_policy);
-  ASSERT_EQ(managers.managers().size(),
-            size_t{2 + kPlatformPolicyManagerDefined});
+  const std::vector<std::string> sources =
+      GetPolicyManagerSources(/*with_dm_policy=*/true);
+  ASSERT_EQ(sources.size(), size_t{2 + kPlatformPolicyManagerDefined});
   if (kPlatformPolicyManagerDefined) {
-    EXPECT_EQ(managers.managers()[0]->source(),
-              kCloudPolicyOverridesPlatformPolicyDefaultValue
-                  ? "Device Management"
-                  : kSourcePlatformPolicyManager);
-    EXPECT_EQ(managers.managers()[1]->source(),
-              kCloudPolicyOverridesPlatformPolicyDefaultValue
-                  ? kSourcePlatformPolicyManager
-                  : "Device Management");
+    EXPECT_EQ(sources[0], kCloudPolicyOverridesPlatformPolicyDefaultValue
+                              ? "Device Management"
+                              : kSourcePlatformPolicyManager);
+    EXPECT_EQ(sources[1], kCloudPolicyOverridesPlatformPolicyDefaultValue
+                              ? kSourcePlatformPolicyManager
+                              : "Device Management");
   } else {
-    EXPECT_EQ(managers.managers()[0]->source(), "Device Management");
+    EXPECT_EQ(sources[0], "Device Management");
   }
 
-  EXPECT_EQ(managers.managers()[1 + kPlatformPolicyManagerDefined]->source(),
-            "Default");
+  EXPECT_EQ(sources[1 + kPlatformPolicyManagerDefined], "Default");
 }
 
 TEST_F(PolicyManagersTest, ValidDeviceManagementPlatformPolicyCloudOverride) {
@@ -1217,22 +1475,15 @@ TEST_F(PolicyManagersTest, ValidDeviceManagementPlatformPolicyCloudOverride) {
                                      kPolicyEnabled));
   ASSERT_NO_FATAL_FAILURE(SetPlatformPolicies(policies));
 
-  auto omaha_settings =
-      std::make_unique<::wireless_android_enterprise_devicemanagement::
-                           OmahaSettingsClientProto>();
-  auto dm_policy = base::MakeRefCounted<DMPolicyManager>(*omaha_settings, true);
-  PolicyService::PolicyManagers managers(CreateExternalConstants());
-  managers.ResetDeviceManagementManager(dm_policy);
-
-  ASSERT_EQ(managers.managers().size(),
-            size_t{2 + kPlatformPolicyManagerDefined});
-  EXPECT_EQ(managers.managers()[0]->source(), "Device Management");
+  const std::vector<std::string> sources =
+      GetPolicyManagerSources(/*with_dm_policy=*/true);
+  ASSERT_EQ(sources.size(), size_t{2 + kPlatformPolicyManagerDefined});
+  EXPECT_EQ(sources[0], "Device Management");
   if (kPlatformPolicyManagerDefined) {
-    EXPECT_EQ(managers.managers()[0 + kPlatformPolicyManagerDefined]->source(),
+    EXPECT_EQ(sources[0 + kPlatformPolicyManagerDefined],
               kSourcePlatformPolicyManager);
   }
-  EXPECT_EQ(managers.managers()[1 + kPlatformPolicyManagerDefined]->source(),
-            "Default");
+  EXPECT_EQ(sources[1 + kPlatformPolicyManagerDefined], "Default");
 }
 
 TEST_F(PolicyManagersTest,
@@ -1257,23 +1508,104 @@ TEST_F(PolicyManagersTest,
                                      kPolicyEnabled));
   ASSERT_NO_FATAL_FAILURE(SetPlatformPolicies(policies));
 
-  auto omaha_settings =
-      std::make_unique<::wireless_android_enterprise_devicemanagement::
-                           OmahaSettingsClientProto>();
-  auto dm_policy = base::MakeRefCounted<DMPolicyManager>(*omaha_settings, true);
-  PolicyService::PolicyManagers managers(CreateExternalConstants());
-  managers.ResetDeviceManagementManager(dm_policy);
-  ASSERT_EQ(managers.managers().size(),
-            size_t{3 + kPlatformPolicyManagerDefined});
-  EXPECT_EQ(managers.managers()[0]->source(), "DictValuePolicy");
-  EXPECT_EQ(managers.managers()[1]->source(), "Device Management");
+  const std::vector<std::string> sources =
+      GetPolicyManagerSources(/*with_dm_policy=*/true);
+  ASSERT_EQ(sources.size(), size_t{3 + kPlatformPolicyManagerDefined});
+  EXPECT_EQ(sources[0], "DictValuePolicy");
+  EXPECT_EQ(sources[1], "Device Management");
   if (kPlatformPolicyManagerDefined) {
-    EXPECT_EQ(managers.managers()[1 + kPlatformPolicyManagerDefined]->source(),
+    EXPECT_EQ(sources[1 + kPlatformPolicyManagerDefined],
               kSourcePlatformPolicyManager);
   }
 
-  EXPECT_EQ(managers.managers()[2 + kPlatformPolicyManagerDefined]->source(),
-            "Default");
+  EXPECT_EQ(sources[2 + kPlatformPolicyManagerDefined], "Default");
 }
+
+#if BUILDFLAG(IS_MAC)
+MULTIPROCESS_TEST_MAIN(PolicyManagersCheckManagedPreferences) {
+  const base::FilePath policy_file_path =
+      base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(
+          kPolicyFilePathSwitch);
+  if (policy_file_path.empty()) {
+    LOG(ERROR) << "Missing --" << kPolicyFilePathSwitch;
+    return std::to_underlying(ManagedPreferencesCheckResult::kFatalError);
+  }
+
+  std::optional<std::vector<uint8_t>> plist_bytes =
+      base::ReadFileToBytes(policy_file_path);
+  if (!plist_bytes.has_value()) {
+    LOG(ERROR) << "Failed to read " << policy_file_path;
+    return std::to_underlying(ManagedPreferencesCheckResult::kFatalError);
+  }
+  base::apple::ScopedCFTypeRef<CFDataRef> plist_data(
+      CFDataCreate(kCFAllocatorDefault, plist_bytes->data(),
+                   base::checked_cast<CFIndex>(plist_bytes->size())));
+  if (!plist_data) {
+    LOG(ERROR) << "CFDataCreate failed";
+    return std::to_underlying(ManagedPreferencesCheckResult::kFatalError);
+  }
+  base::apple::ScopedCFTypeRef<CFPropertyListRef> plist(
+      CFPropertyListCreateWithData(kCFAllocatorDefault, plist_data.get(),
+                                   kCFPropertyListImmutable, nullptr, nullptr));
+  if (!plist || CFGetTypeID(plist.get()) != CFDictionaryGetTypeID()) {
+    LOG(ERROR) << "Failed to parse plist dictionary from " << policy_file_path;
+    return std::to_underlying(ManagedPreferencesCheckResult::kFatalError);
+  }
+  const CFStringRef key = CFSTR("updatePolicies");
+  CFPropertyListRef expected_policies =
+      CFDictionaryGetValue(static_cast<CFDictionaryRef>(plist.get()), key);
+  if (!expected_policies ||
+      CFGetTypeID(expected_policies) != CFDictionaryGetTypeID()) {
+    LOG(ERROR) << "Missing updatePolicies dictionary in " << policy_file_path;
+    return std::to_underlying(ManagedPreferencesCheckResult::kFatalError);
+  }
+
+  const CFStringRef domain = CFSTR(LEGACY_GOOGLE_UPDATE_APPID);
+  if (!CFPreferencesSynchronize(domain, kCFPreferencesAnyUser,
+                                kCFPreferencesCurrentHost)) {
+    return std::to_underlying(
+        ManagedPreferencesCheckResult::kSynchronizeFailed);
+  }
+  if (!CFPreferencesAppSynchronize(domain)) {
+    return std::to_underlying(
+        ManagedPreferencesCheckResult::kAppSynchronizeFailed);
+  }
+  base::apple::ScopedCFTypeRef<CFPropertyListRef> actual_policies(
+      CFPreferencesCopyAppValue(key, domain));
+  if (!actual_policies) {
+    return std::to_underlying(ManagedPreferencesCheckResult::kValueNull);
+  }
+  if (CFGetTypeID(actual_policies.get()) != CFDictionaryGetTypeID()) {
+    return std::to_underlying(
+        ManagedPreferencesCheckResult::kValueNotDictionary);
+  }
+  if (!CFPreferencesAppValueIsForced(key, domain)) {
+    return std::to_underlying(ManagedPreferencesCheckResult::kValueNotForced);
+  }
+  if (!CFEqual(actual_policies.get(), expected_policies)) {
+    return std::to_underlying(ManagedPreferencesCheckResult::kValueStale);
+  }
+  return std::to_underlying(ManagedPreferencesCheckResult::kMatched);
+}
+
+MULTIPROCESS_TEST_MAIN(PolicyManagersReadSources) {
+  const base::CommandLine* command_line =
+      base::CommandLine::ForCurrentProcess();
+  const base::FilePath output_path =
+      command_line->GetSwitchValuePath(kPolicySourcesOutputSwitch);
+  if (output_path.empty()) {
+    LOG(ERROR) << "Missing --" << kPolicySourcesOutputSwitch;
+    return 1;
+  }
+
+  std::vector<std::string> sources =
+      ReadPolicyManagerSources(command_line->HasSwitch(kWithDmPolicySwitch));
+  if (!base::WriteFile(output_path, base::JoinString(sources, "\n"))) {
+    LOG(ERROR) << "Failed to write policy manager sources to " << output_path;
+    return 1;
+  }
+  return 0;
+}
+#endif
 
 }  // namespace updater
