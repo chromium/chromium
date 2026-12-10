@@ -114,7 +114,9 @@ void OmniboxEverywhereContextMenuController::HandleContextMenu(
 void OmniboxEverywhereContextMenuController::Cancel() {
   if (is_open_ && context_menu_runner_) {
     context_menu_runner_->Cancel();
-    is_open_ = false;
+    if (is_open_) {
+      OnMenuClosed();
+    }
   }
   weak_factory_.InvalidateWeakPtrs();
 }
@@ -170,8 +172,8 @@ void OmniboxEverywhereContextMenuController::ShowOverflowMenu(
 
   overflow_menu_closed_callback_ = std::move(on_closed);
   // Leave out CONTEXT_MENU so macOS shows a Views menu, like the Lens menu. A
-  // native menu would open at the click location and block tasks, so the popup
-  // couldn't resize to hide the most visited tiles.
+  // native menu would open at the click location and block Blink from
+  // repainting to hide the most visited tiles.
   RunMenu(host_widget, anchor_screen_rect, views::MenuAnchorPosition::kTopLeft,
           source_type, views::MenuRunner::HAS_MNEMONICS);
 }

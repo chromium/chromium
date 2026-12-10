@@ -887,6 +887,7 @@ void OmniboxEverywhereUIManager::Close() {
     // pending drag hold would never arrive.
     window_drag_controller_.Reset();
     widget_->Hide();
+    ApplyPendingAutoResize();
   }
   EndFreSession();
   ReleaseKeepAlives();
@@ -1108,6 +1109,9 @@ void OmniboxEverywhereUIManager::OnWidgetShowStateChanged(
 }
 
 void OmniboxEverywhereUIManager::OnContextMenuClosed() {
+  if (!is_closing_) {
+    ApplyPendingAutoResize();
+  }
   if (widget_ && !widget_->IsActive() && !HasOpenModalDialog()) {
     HandleWidgetDeactivated();
   }
@@ -1244,11 +1248,15 @@ void OmniboxEverywhereUIManager::ResizeDueToAutoResize(
   if (!widget_) {
     return;
   }
+  // Defer widget resizes while a Views menu is open: MenuController cancels
+  // the menu on owner widget bounds changes (e.g. hiding MVT tiles when the
+  // overflow menu opens).
   if (is_dragging_ || open_modals_.Has(Modal::kScreensharePicker) ||
-      widget_->IsMinimized()) {
+      context_menu_controller_->IsOpen() || widget_->IsMinimized()) {
     pending_auto_resize_size_ = new_size;
     return;
   }
+  pending_auto_resize_size_.reset();
   constexpr int kAutoResizeMinHeight = 56;
   const int target_width =
       (omnibox::kOmniboxEverywhereDynamicSizingParam.Get() &&
