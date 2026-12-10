@@ -7,7 +7,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/ui/views/accessibility/non_accessible_image_view.h"
+#include "chrome/browser/ui/views/accessibility/theme_tracking_non_accessible_image_view.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
@@ -21,9 +21,11 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/color/color_id.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/border.h"
+#include "ui/views/controls/image_view.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/fill_layout.h"
@@ -31,29 +33,6 @@
 using views::BoxLayout;
 
 namespace {
-
-class SafeBrowsingImageView : public NonAccessibleImageView {
-  METADATA_HEADER(SafeBrowsingImageView, NonAccessibleImageView)
-
- public:
-  SafeBrowsingImageView() {
-    SetVerticalAlignment(views::ImageView::Alignment::kLeading);
-  }
-  ~SafeBrowsingImageView() override = default;
-
-  // NonAccessibleImageView:
-  void OnThemeChanged() override {
-    NonAccessibleImageView::OnThemeChanged();
-    SetImage(ui::ImageModel::FromResourceId(
-        (GetNativeTheme()->preferred_color_scheme() ==
-         ui::NativeTheme::PreferredColorScheme::kDark)
-            ? IDR_PASSWORD_CHECK_DARK
-            : IDR_PASSWORD_CHECK));
-  }
-};
-
-BEGIN_METADATA(SafeBrowsingImageView)
-END_METADATA
 
 // Sets up the content containing the title and description for the dialog
 // rendered below the illustration.
@@ -206,7 +185,12 @@ void PasswordReuseModalWarningDialog::
       content->AddChildView(std::make_unique<views::StyledLabel>());
   styled_message_body_label->SetText(message_body);
   styled_message_body_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-  AddChildView(std::make_unique<SafeBrowsingImageView>());
+  auto image_view = std::make_unique<ThemeTrackingNonAccessibleImageView>(
+      ui::ImageModel::FromResourceId(IDR_PASSWORD_CHECK),
+      ui::ImageModel::FromResourceId(IDR_PASSWORD_CHECK_DARK),
+      ui::kColorDialogBackground);
+  image_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
+  AddChildView(std::move(image_view));
   AddChildView(std::move(content));
 }
 
