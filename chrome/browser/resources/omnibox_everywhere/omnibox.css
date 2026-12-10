@@ -173,7 +173,7 @@
   }
 
   :host(:not([dropdown-is-visible]):not([has-user-input])) #profileIcon {
-    --enterprise-profile-background: var(--color-sys-surface-container-highest);
+    --profile-container-background: var(--color-sys-surface-container-highest);
   }
 }
 

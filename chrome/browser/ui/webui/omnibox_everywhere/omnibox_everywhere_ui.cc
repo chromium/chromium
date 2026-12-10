@@ -260,8 +260,11 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
       {"managedByYourOrganization", IDS_MANAGED},
       // Reuses the standard "More options" accessible label for the overflow
       // (three-dot) button.
+      {"otherChromeProfilesLabel",
+       IDS_OMNIBOX_EVERYWHERE_OTHER_CHROME_PROFILES},
       {"overflowMenuButtonLabel", IDS_FUSEBOX_MORE_OPTIONS},
       {"profileButtonLabel", IDS_OVERFLOW_MENU_ITEM_TEXT_PROFILE},
+      {"profileManagedLabel", IDS_OMNIBOX_EVERYWHERE_PROFILE_MANAGED},
       {"profileTooltipHeader", IDS_OMNIBOX_EVERYWHERE_PROFILE_TOOLTIP},
       {"screenshotEntireScreenLabel", IDS_OMNIBOX_EVERYWHERE_ENTIRE_SCREEN},
       {"screenshotRegionLabel", IDS_OMNIBOX_EVERYWHERE_REGION},
@@ -273,7 +276,6 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
        IDS_OMNIBOX_EVERYWHERE_PLACEHOLDER_FILE_OR_IMAGE},
       {"searchBoxHintLens", IDS_OMNIBOX_EVERYWHERE_PLACEHOLDER_LENS},
       {"shareScreenshotLabel", IDS_OMNIBOX_EVERYWHERE_SHARE_SCREENSHOT},
-      {"switchProfileLabel", IDS_OMNIBOX_EVERYWHERE_SWITCH_PROFILE},
   };
   source->AddLocalizedStrings(kStrings);
 

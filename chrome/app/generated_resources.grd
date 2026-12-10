@@ -7052,8 +7052,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_OMNIBOX_EVERYWHERE_CONTEXT_MENU_SHOW_LENS_AND_AI_MODE" desc="In Title Case: Label for the toggle option in the Loomnibox (Omnibox Everywhere) 3-dot settings menu to show Google Lens and AI Mode.">
         Show Google Lens and AI Mode
       </message>
-      <message name="IDS_OMNIBOX_EVERYWHERE_SWITCH_PROFILE" desc="Label for the button in the Omnibox Everywhere profile menu that opens the Chrome profile switcher.">
-        Switch Profile
+      <message name="IDS_OMNIBOX_EVERYWHERE_PROFILE_MANAGED" desc="Banner text at the top of the Omnibox Everywhere profile menu when the active profile is managed by an organization.">
+        This profile is managed
       </message>
       <message name="IDS_OMNIBOX_EVERYWHERE_PLACEHOLDER_LENS" desc="Placeholder text shown in the Omnibox Everywhere searchbox prompting the user to ask about their screen with Google Lens. LENS_ICON is an inline camera icon rendered immediately before 'Google Lens' and omitted in plain-text screen-reader output; keep a space before LENS_ICON and no space between LENS_ICON and Google Lens.">
         Ask about your screen with <ph name="LENS_ICON">$1<ex>[Google Lens icon]</ex></ph>Google Lens

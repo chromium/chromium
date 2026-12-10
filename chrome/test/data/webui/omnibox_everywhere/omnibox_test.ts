@@ -7,7 +7,7 @@ import 'chrome://omnibox-everywhere.top-chrome/omnibox_everywhere.js';
 import {FreChinMode} from 'chrome://omnibox-everywhere.top-chrome/fre_chin.js';
 import type {FreChinElement} from 'chrome://omnibox-everywhere.top-chrome/fre_chin.js';
 import {browserProxyFactory as omniboxEverywhereProxyFactory, ComposeboxProxyImpl, OmniboxEverywherePageHandlerRemote, SearchboxBrowserProxy} from 'chrome://omnibox-everywhere.top-chrome/omnibox_everywhere.js';
-import type {OmniboxEverywhereAppElement, OmniboxEverywhereComposeboxElement, OmniboxEverywhereOmniboxElement, OmniboxEverywherePageRemote, OmniboxEverywhereProfileIconElement} from 'chrome://omnibox-everywhere.top-chrome/omnibox_everywhere.js';
+import type {OmniboxEverywhereAppElement, OmniboxEverywhereComposeboxElement, OmniboxEverywhereOmniboxElement, OmniboxEverywherePageRemote, OmniboxEverywhereProfileIconElement, OtherEligibleProfileInfo} from 'chrome://omnibox-everywhere.top-chrome/omnibox_everywhere.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import type {ComposeboxState} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -112,6 +112,8 @@ suite('OmniboxEverywhereOmniboxTest', () => {
     SearchboxBrowserProxy.setInstance(testProxy);
     testEverywhereHandler =
         TestMock.fromClass(OmniboxEverywherePageHandlerRemote);
+    testEverywhereHandler.setResultFor(
+        'getOtherEligibleProfilesForSwitch', Promise.resolve({profiles: []}));
     omniboxEverywhereProxyFactory.setInstance(
         omniboxEverywhereProxyFactory.createForTest(testEverywhereHandler)
             .instance);
@@ -989,8 +991,7 @@ suite('OmniboxEverywhereOmniboxTest', () => {
     // Verify #screenshotMenu resolves dark-mode-compatible color tokens.
     omnibox.style.setProperty(
         '--color-new-tab-page-background', 'rgb(60, 60, 60)');
-    omnibox.style.setProperty(
-        '--color-sys-on-surface', 'rgb(227, 227, 227)');
+    omnibox.style.setProperty('--color-sys-on-surface', 'rgb(227, 227, 227)');
     const menuStyle = getComputedStyle(menu);
     assertEquals(
         'rgb(60, 60, 60)',
@@ -1030,9 +1031,8 @@ suite('OmniboxEverywhereOmniboxTest', () => {
     // Reopen and verify Entire Screen, Window, and Region capture actions.
     lensButton.click();
     await microtasksFinished();
-    const fullscreenBtn =
-        omnibox.shadowRoot.querySelector<HTMLButtonElement>(
-            '#screenshotFullscreen')!;
+    const fullscreenBtn = omnibox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotFullscreen')!;
     assertTrue(!!fullscreenBtn);
     assertFalse(fullscreenBtn.disabled);
     fullscreenBtn.click();
@@ -1056,8 +1056,7 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         '#screenshotRegion')!;
     regionBtn.click();
     await microtasksFinished();
-    assertEquals(
-        1, testProxy.handler.getCallCount('captureRegionScreenshot'));
+    assertEquals(1, testProxy.handler.getCallCount('captureRegionScreenshot'));
 
     // Verify items become disabled when InputType.kLensImage is disabled.
     testProxy.page.onInputStateChanged({
@@ -2298,6 +2297,8 @@ suite('OmniboxEverywhereComposeboxTest', () => {
     SearchboxBrowserProxy.setInstance(testProxy);
     testEverywhereHandler =
         TestMock.fromClass(OmniboxEverywherePageHandlerRemote);
+    testEverywhereHandler.setResultFor(
+        'getOtherEligibleProfilesForSwitch', Promise.resolve({profiles: []}));
     omniboxEverywhereProxyFactory.setInstance(
         omniboxEverywhereProxyFactory.createForTest(testEverywhereHandler)
             .instance);
@@ -2713,8 +2714,8 @@ suite('OmniboxEverywhereComposeboxTest', () => {
     composebox.omniboxEverywhereUnboundedEnabled = true;
     await microtasksFinished();
 
-    const lensButton = composebox.shadowRoot.querySelector<HTMLElement>(
-        '#lensSearchButton')!;
+    const lensButton =
+        composebox.shadowRoot.querySelector<HTMLElement>('#lensSearchButton')!;
     assertTrue(!!lensButton);
     assertFalse(composebox.isScreenshotMenuOpen);
 
@@ -2773,9 +2774,8 @@ suite('OmniboxEverywhereComposeboxTest', () => {
 
     lensButton.click();
     await microtasksFinished();
-    const windowBtn =
-        composebox.shadowRoot.querySelector<HTMLButtonElement>(
-            '#screenshotWindow')!;
+    const windowBtn = composebox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotWindow')!;
     windowBtn.click();
     await microtasksFinished();
     assertEquals(2, testProxy.handler.getCallCount('startScreenshare'));
@@ -2783,13 +2783,11 @@ suite('OmniboxEverywhereComposeboxTest', () => {
 
     lensButton.click();
     await microtasksFinished();
-    const regionBtn =
-        composebox.shadowRoot.querySelector<HTMLButtonElement>(
-            '#screenshotRegion')!;
+    const regionBtn = composebox.shadowRoot.querySelector<HTMLButtonElement>(
+        '#screenshotRegion')!;
     regionBtn.click();
     await microtasksFinished();
-    assertEquals(
-        1, testProxy.handler.getCallCount('captureRegionScreenshot'));
+    assertEquals(1, testProxy.handler.getCallCount('captureRegionScreenshot'));
   }
 
   // <if expr="is_macosx or is_win">
@@ -3134,6 +3132,8 @@ suite('OmniboxEverywhereAppTest', () => {
     SearchboxBrowserProxy.setInstance(testProxy);
     testEverywhereHandler =
         TestMock.fromClass(OmniboxEverywherePageHandlerRemote);
+    testEverywhereHandler.setResultFor(
+        'getOtherEligibleProfilesForSwitch', Promise.resolve({profiles: []}));
     const {instance, remote} =
         omniboxEverywhereProxyFactory.createForTest(testEverywhereHandler);
     omniboxEverywhereProxyFactory.setInstance(instance);
@@ -6009,6 +6009,9 @@ suite('OmniboxEverywhereAppTest', () => {
 suite('OmniboxEverywhereProfileIconTest', () => {
   let profileIcon: OmniboxEverywhereProfileIconElement;
   let testProxy: TestSearchboxBrowserProxy;
+  let testEverywhereHandler: TestMock<OmniboxEverywherePageHandlerRemote>&
+      OmniboxEverywherePageHandlerRemote;
+  let testEverywherePage: OmniboxEverywherePageRemote;
   let addedUnboundedStubs = false;
 
   setup(() => {
@@ -6029,19 +6032,32 @@ suite('OmniboxEverywhereProfileIconTest', () => {
     }
   });
 
-  async function createProfileIcon(profilePickerEnabled: boolean) {
+  async function createProfileIcon(profilePickerEnabled: boolean, options: {
+    isEnterpriseProfile?: boolean,
+    otherProfiles?: OtherEligibleProfileInfo[],
+  } = {}) {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       profileAvatarUrl: 'chrome://theme/IDR_PROFILE_AVATAR_26',
       profileName: 'Test Profile',
       profileEmail: 'test@example.com',
       profileTooltipHeader: 'Chrome profile',
-      switchProfileLabel: 'Switch Profile',
+      profileManagedLabel: 'This profile is managed',
+      otherChromeProfilesLabel: 'Other Chrome profiles',
       omniboxEverywhereProfilePickerEnabled: profilePickerEnabled,
-      isEnterpriseProfile: false,
+      isEnterpriseProfile: options.isEnterpriseProfile ?? false,
     });
     testProxy = new TestSearchboxBrowserProxy();
     SearchboxBrowserProxy.setInstance(testProxy);
+    testEverywhereHandler =
+        TestMock.fromClass(OmniboxEverywherePageHandlerRemote);
+    testEverywhereHandler.setResultFor(
+        'getOtherEligibleProfilesForSwitch',
+        Promise.resolve({profiles: options.otherProfiles ?? []}));
+    const {instance, remote} =
+        omniboxEverywhereProxyFactory.createForTest(testEverywhereHandler);
+    omniboxEverywhereProxyFactory.setInstance(instance);
+    testEverywherePage = remote;
     profileIcon = document.createElement('omnibox-everywhere-profile-icon');
     document.body.appendChild(profileIcon);
     await microtasksFinished();
@@ -6065,6 +6081,10 @@ suite('OmniboxEverywhereProfileIconTest', () => {
         container.click();
         await microtasksFinished();
         assertFalse(profileIcon.$.profileMenu.open);
+        assertEquals(
+            0,
+            testEverywhereHandler.getCallCount(
+                'getOtherEligibleProfilesForSwitch'));
       });
 
   test('profile icon is clickable when profile picker is enabled', async () => {
@@ -6108,7 +6128,8 @@ suite('OmniboxEverywhereProfileIconTest', () => {
   });
 
   test(
-      'opens profile menu in unbounded mode and switches profile', async () => {
+      'opens profile menu in unbounded mode with only current profile card when no other profiles exist',
+      async () => {
         await createProfileIcon(true);
         const container = profileIcon.$.profileContainer;
 
@@ -6118,17 +6139,129 @@ suite('OmniboxEverywhereProfileIconTest', () => {
         assertTrue(profileIcon.$.profileMenu.open);
         assertTrue(
             profileIcon.$.profileMenu.getDialog().hasAttribute('unbounded'));
+        assertTrue(
+            !!profileIcon.shadowRoot.querySelector('.profile-card-header'));
+        assertFalse(
+            !!profileIcon.shadowRoot.querySelector('.other-profiles-list'));
+        assertFalse(!!profileIcon.shadowRoot.querySelector(
+            '.profile-card-switch-button'));
+      });
 
-        const switchButton =
-            profileIcon.shadowRoot.querySelector<HTMLButtonElement>(
-                '.profile-card-switch-button');
-        assertTrue(!!switchButton);
+  test(
+      'renders managed banner, flush anchor, and switches to other profile',
+      async () => {
+        const otherId = '00000000000000000000000000000001';
+        await createProfileIcon(true, {
+          isEnterpriseProfile: true,
+          otherProfiles: [{
+            id: otherId,
+            name: 'Charlie',
+            avatarUrl: 'chrome://theme/IDR_PROFILE_AVATAR_27',
+          }],
+        });
 
-        switchButton.click();
+        let showAtNoOffset = false;
+        const origShowAt =
+            profileIcon.$.profileMenu.showAt.bind(profileIcon.$.profileMenu);
+        profileIcon.$.profileMenu.showAt = (target, config) => {
+          showAtNoOffset = !!config?.noOffset;
+          origShowAt(target, config);
+        };
+
+        profileIcon.$.profileContainer.click();
+        await microtasksFinished();
+
+        assertTrue(showAtNoOffset);
+        assertEquals(
+            '0px',
+            window.getComputedStyle(profileIcon.$.profileMenu.getDialog())
+                .marginTop);
+
+        const banner = profileIcon.shadowRoot.querySelector<HTMLElement>(
+            '.profile-managed-banner');
+        assertTrue(!!banner);
+        assertTrue(banner.textContent.includes('This profile is managed'));
+        const header = profileIcon.shadowRoot.querySelector<HTMLElement>(
+            '.profile-card-header')!;
+        const bannerStyle = window.getComputedStyle(banner);
+        const headerStyle = window.getComputedStyle(header);
+        assertEquals(headerStyle.backgroundColor, bannerStyle.backgroundColor);
+        assertEquals('12px', bannerStyle.borderTopLeftRadius);
+        assertEquals('0px', bannerStyle.borderBottomLeftRadius);
+        assertEquals('0px', headerStyle.borderTopLeftRadius);
+        assertEquals('12px', headerStyle.borderBottomLeftRadius);
+
+        const otherHeader = profileIcon.shadowRoot.querySelector<HTMLElement>(
+            '.other-profiles-header');
+        assertTrue(!!otherHeader);
+        assertTrue(otherHeader.textContent.includes('Other Chrome profiles'));
+
+        const items =
+            profileIcon.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                '.other-profile-item');
+        assertEquals(1, items.length);
+        assertEquals('menuitem', items[0]!.getAttribute('role'));
+        assertEquals('Charlie', items[0]!.getAttribute('title'));
+        assertTrue(items[0]!.textContent.includes('Charlie'));
+
+        items[0]!.click();
         await microtasksFinished();
 
         assertFalse(profileIcon.$.profileMenu.open);
-        assertEquals(1, testProxy.handler.getCallCount('openProfilePicker'));
+        assertDeepEquals(
+            [otherId], testEverywhereHandler.getArgs('switchToProfile'));
+      });
+
+  test(
+      'updateOtherEligibleProfilesForSwitch updates profile list live',
+      async () => {
+        await createProfileIcon(true);
+        assertEquals(
+            0,
+            profileIcon.shadowRoot.querySelectorAll('.other-profile-item')
+                .length);
+
+        testEverywherePage.updateOtherEligibleProfilesForSwitch([{
+          id: '00000000000000000000000000000002',
+          name: 'Personal',
+          avatarUrl: 'chrome://theme/IDR_PROFILE_AVATAR_28',
+        }]);
+        await microtasksFinished();
+
+        const items =
+            profileIcon.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                '.other-profile-item');
+        assertEquals(1, items.length);
+        assertTrue(items[0]!.textContent.includes('Personal'));
+      });
+
+  test(
+      'focusing overflowing profile items scrolls list into view', async () => {
+        await createProfileIcon(true);
+        testEverywherePage.updateOtherEligibleProfilesForSwitch(Array.from(
+            {length: 10}, (_, i) => ({
+                            id: `0000000000000000000000000000000${i}`,
+                            name: `Profile ${i + 1}`,
+                            avatarUrl: 'chrome://theme/IDR_PROFILE_AVATAR_28',
+                          })));
+        await microtasksFinished();
+
+        profileIcon.$.profileContainer.click();
+        await microtasksFinished();
+
+        const list = profileIcon.shadowRoot.querySelector<HTMLElement>(
+            '.other-profiles-list')!;
+        const items =
+            profileIcon.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                '.other-profile-item');
+        assertTrue(list.scrollHeight > list.clientHeight);
+        assertEquals(0, list.scrollTop);
+
+        items[9]!.focus({preventScroll: true});
+        assertTrue(list.scrollTop > 0);
+
+        items[0]!.focus({preventScroll: true});
+        assertEquals(0, list.scrollTop);
       });
 
   test('clicking profile icon again closes open profile menu', async () => {
@@ -6143,6 +6276,18 @@ suite('OmniboxEverywhereProfileIconTest', () => {
     await microtasksFinished();
     assertFalse(profileIcon.$.profileMenu.open);
   });
+
+  test(
+      'falls back to profile picker when setUnbounded returns false',
+      async () => {
+        await createProfileIcon(true);
+        profileIcon.$.profileMenu.setUnbounded = () => Promise.resolve(false);
+
+        profileIcon.$.profileContainer.click();
+        await testProxy.handler.whenCalled('openProfilePicker');
+        assertEquals(1, testProxy.handler.getCallCount('openProfilePicker'));
+        assertFalse(profileIcon.$.profileMenu.open);
+      });
 
   test('closes profile menu when document becomes hidden', async () => {
     await createProfileIcon(true);
@@ -6175,6 +6320,29 @@ suite('OmniboxEverywhereProfileIconTest', () => {
         await microtasksFinished();
 
         assertFalse(profileIcon.$.profileMenu.open);
+      });
+
+  test(
+      'closes open profile menu on disconnect without hideUnbounded',
+      async () => {
+        await createProfileIcon(true);
+        const menu = profileIcon.$.profileMenu;
+        let closeArg: boolean|undefined;
+        const origClose = menu.close.bind(menu);
+        menu.close = (unboundedAlreadyDismissed?: boolean) => {
+          closeArg = unboundedAlreadyDismissed;
+          origClose(unboundedAlreadyDismissed);
+        };
+
+        profileIcon.$.profileContainer.click();
+        await microtasksFinished();
+        assertTrue(menu.open);
+        assertTrue(profileIcon.isMenuOpen);
+
+        profileIcon.remove();
+        assertEquals(true, closeArg);
+        assertFalse(menu.open);
+        assertFalse(profileIcon.isMenuOpen);
       });
 
   test(
@@ -6275,6 +6443,8 @@ suite('OmniboxEverywhereContextMenuTest', () => {
     SearchboxBrowserProxy.setInstance(testProxy);
     testEverywhereHandler =
         TestMock.fromClass(OmniboxEverywherePageHandlerRemote);
+    testEverywhereHandler.setResultFor(
+        'getOtherEligibleProfilesForSwitch', Promise.resolve({profiles: []}));
     const {instance, remote} =
         omniboxEverywhereProxyFactory.createForTest(testEverywhereHandler);
     omniboxEverywhereProxyFactory.setInstance(instance);
@@ -7803,9 +7973,8 @@ suite('OmniboxEverywhereContextMenuTest', () => {
               '#context')!;
       assertTrue(!!entrypointMenu);
       await entrypointMenu.updateComplete;
-      const entrypointButtonHost =
-          entrypointMenu.shadowRoot.querySelector(
-              'cr-composebox-contextual-entrypoint-button')!;
+      const entrypointButtonHost = entrypointMenu.shadowRoot.querySelector(
+          'cr-composebox-contextual-entrypoint-button')!;
       assertTrue(!!entrypointButtonHost);
       await entrypointButtonHost.updateComplete;
       const entrypointButton =

@@ -10,5 +10,5 @@ export {OmniboxEverywhereAppElement} from './app.js';
 export {OmniboxEverywhereComposeboxElement} from './composebox.js';
 export {OmniboxEverywhereOmniboxElement} from './omnibox.js';
 export {browserProxyFactory, PageHandlerRemote as OmniboxEverywherePageHandlerRemote} from './omnibox_everywhere.mojom-webui.js';
-export type {PageRemote as OmniboxEverywherePageRemote} from './omnibox_everywhere.mojom-webui.js';
+export type {OtherEligibleProfileInfo, PageRemote as OmniboxEverywherePageRemote} from './omnibox_everywhere.mojom-webui.js';
 export {OmniboxEverywhereProfileIconElement} from './profile_icon.js';
