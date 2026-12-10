@@ -72,6 +72,27 @@ struct URLResponseHeadDevToolsInfo {
   bool emitted_extra_info;
 };
 
+// Connection and security data of one response. Only the network service
+// makes it.
+struct DevToolsResponseRecord {
+  // The TLS data of the connection of the response. Null when the response
+  // has no certificate, for example when the connection did not use TLS (an
+  // http: URL). The value does not depend on
+  // kURLLoadOptionSendSSLInfoWithResponse.
+  SSLInfo? ssl_info;
+  IPEndPoint remote_endpoint;
+  string alpn_negotiated_protocol;
+  bool was_fetched_via_spdy;
+  // The HTTP version of the response headers. It is 0.0 when the response has
+  // no headers.
+  HttpVersion http_version;
+  AlternateProtocolUsage alternate_protocol_usage;
+  // Mirrors net::LoadTimingInfo::socket_reused.
+  bool connection_reused;
+  // Mirrors net::LoadTimingInfo::socket_log_id.
+  uint32 connection_id;
+};
+
 // This is sent with OnRawRequest to indicate if the site has any partitioned
 // cookies in a partition different than the current one. The event populates
 // this on a best-effort basis, and sometimes will be null to indicate the

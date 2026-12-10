@@ -487,6 +487,16 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kMolePresentationCooldownWindow);
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
 BASE_DECLARE_FEATURE_PARAM(int, kMoleMaxPresentationsPerSiteWindow);
 
+// When enabled, the browser process builds the DevTools Network lifecycle
+// events (requestWillBeSent, responseReceived, dataReceived, loadingFinished,
+// loadingFailed, and others) from typed reports that the renderer sends. The
+// reports have no connection or security data. The network service sends that
+// data for each response to the browser process as a DevToolsResponseRecord on
+// the DevToolsResponseRecordSink pipe, and the browser process adds it to the
+// events. See content/browser/devtools/protocol/network_events_in_browser.md.
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE(kDevToolsNetworkEventsInBrowser);
+
 }  // namespace network::features
 
 #endif  // SERVICES_NETWORK_PUBLIC_CPP_FEATURES_H_

@@ -15,6 +15,7 @@ import "mojo/public/mojom/base/values.mojom";
 import "sandbox/policy/mojom/context.mojom";
 import "sandbox/policy/mojom/sandbox.mojom";
 import "services/network/public/mojom/client_security_state.mojom";
+import "services/network/public/mojom/devtools_observer.mojom";
 import "services/network/public/mojom/host_resolver.mojom";
 import "services/network/public/mojom/http_raw_headers.mojom";
 import "services/network/public/mojom/http_response_headers.mojom";
@@ -190,6 +191,20 @@ interface GssapiLibraryLoadObserver {
   OnBeforeGssapiLibraryLoad();
 };
 
+// Receives DevTools response records from the network service over a single
+// pipe into the browser process. `devtools_request_id` is chosen by the
+// renderer and must not be treated as proof of ownership; `process_id`, `url`,
+// and `record` come from the network service.
+interface DevToolsResponseRecordSink {
+  // Called for each redirect response and for the final response (including
+  // ORB-blocked empty responses), before the response goes to the client, when
+  // the browser enabled records for `process_id`.
+  OnResponseRecord(network.mojom.RendererProcessId process_id,
+                   string devtools_request_id,
+                   url.mojom.Url url,
+                   DevToolsResponseRecord record);
+};
+
 // Implemented by the network service. The browser process sends messages to
 // the network service over this interface.
 //
@@ -312,6 +327,23 @@ interface NetworkService {
   // (e.g. DevTools attached).
   SetRawHeadersAccess(network.mojom.RendererProcessId process_id,
                       array<url.mojom.Origin> origins);
+
+  // Specifies whether the URLLoaders of the URLLoaderFactories associated with
+  // the specified process send DevToolsResponseRecordSink.OnResponseRecord for
+  // their responses. The records are off by default. This setting is an
+  // idempotent boolean per process rather than a refcount: the browser already
+  // counts active observers to manage its per-process response store, avoids
+  // extra IPCs per observer, and can replay one `true` per active process
+  // after a network service restart. The browser must send `false` when the
+  // last observer stops or when `process_id` exits. This has no effect on the
+  // network request itself.
+  SetDevToolsResponseRecordsEnabled(network.mojom.RendererProcessId process_id,
+                                    bool enabled);
+
+  // Sets the browser-side sink that receives trusted DevTools response records
+  // from this network service.
+  SetDevToolsResponseRecordSink(
+      pending_remote<DevToolsResponseRecordSink> sink);
 
   // `max_connections_normal` and `max_connections_websocket`:
   // Sets the maximum number of connections for a proxy chain.

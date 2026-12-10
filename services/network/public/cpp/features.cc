@@ -571,4 +571,7 @@ BASE_FEATURE_PARAM(int,
                    /*name=*/"max_presentations_per_site_window",
                    /*default_value=*/2);
 
+BASE_FEATURE(kDevToolsNetworkEventsInBrowser,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace network::features

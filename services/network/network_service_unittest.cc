@@ -8,8 +8,10 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/command_line.h"
@@ -24,6 +26,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -73,6 +76,7 @@
 #include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/mojom/cookie_encryption_provider.mojom.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "services/network/public/mojom/devtools_observer.mojom.h"
 #include "services/network/public/mojom/host_resolver.mojom.h"
 #include "services/network/public/mojom/net_log.mojom.h"
 #include "services/network/public/mojom/network_annotation_monitor.mojom.h"
@@ -1320,6 +1324,123 @@ static size_t GetGlobalMaxConnectionsPerProxyChainForWebSocket() {
 
 static bool GetGlobalAllowSizeRandomizationForProxy() {
   return net::ClientSocketPoolManager::allow_size_randomization_for_proxy();
+}
+
+class TestDevToolsResponseRecordSink
+    : public mojom::DevToolsResponseRecordSink {
+ public:
+  struct ReceivedRecord {
+    RendererProcessId process_id;
+    std::string devtools_request_id;
+    GURL url;
+    mojom::DevToolsResponseRecordPtr record;
+  };
+
+  mojo::PendingRemote<mojom::DevToolsResponseRecordSink> Bind() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void Reset() { receiver_.reset(); }
+
+  void OnResponseRecord(RendererProcessId process_id,
+                        const std::string& devtools_request_id,
+                        const GURL& url,
+                        mojom::DevToolsResponseRecordPtr record) override {
+    received_records_.push_back(
+        {process_id, devtools_request_id, url, std::move(record)});
+  }
+
+  void Flush() { receiver_.FlushForTesting(); }
+
+  const std::vector<ReceivedRecord>& received_records() const {
+    return received_records_;
+  }
+
+ private:
+  mojo::Receiver<mojom::DevToolsResponseRecordSink> receiver_{this};
+  std::vector<ReceivedRecord> received_records_;
+};
+
+TEST_F(NetworkServiceTest, SetDevToolsResponseRecordsEnabled) {
+  const RendererProcessId kRendererId(7);
+  const OriginatingProcessId kRenderer =
+      OriginatingProcessId::renderer(RendererProcessId(7));
+  const OriginatingProcessId kOtherRenderer =
+      OriginatingProcessId::renderer(RendererProcessId(8));
+
+  EXPECT_FALSE(service()->DevToolsResponseRecordsEnabled(kRenderer));
+  EXPECT_FALSE(service()->DevToolsResponseRecordsEnabled(
+      OriginatingProcessId::browser()));
+
+  // Without a sink, records stay disabled even if the process id is enabled.
+  service()->SetDevToolsResponseRecordsEnabled(kRendererId, true);
+  EXPECT_FALSE(service()->DevToolsResponseRecordsEnabled(kRenderer));
+
+  TestDevToolsResponseRecordSink sink;
+  service()->SetDevToolsResponseRecordSink(sink.Bind());
+  EXPECT_TRUE(service()->DevToolsResponseRecordsEnabled(kRenderer));
+  EXPECT_FALSE(service()->DevToolsResponseRecordsEnabled(kOtherRenderer));
+  EXPECT_FALSE(service()->DevToolsResponseRecordsEnabled(
+      OriginatingProcessId::browser()));
+
+  const GURL kUrl("https://example.test/resource");
+  auto record = mojom::DevToolsResponseRecord::New();
+  record->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 8443);
+  record->alpn_negotiated_protocol = "h2";
+  record->was_fetched_via_spdy = true;
+  record->http_version = net::HttpVersion(2, 0);
+  record->alternate_protocol_usage =
+      net::AlternateProtocolUsage::ALTERNATE_PROTOCOL_USAGE_MAIN_JOB_WON_RACE;
+  record->connection_reused = true;
+  record->connection_id = 99;
+
+  EXPECT_TRUE(service()->SendDevToolsResponseRecord(kRenderer, "req-1", kUrl,
+                                                    std::move(record)));
+  EXPECT_FALSE(service()->SendDevToolsResponseRecord(
+      kOtherRenderer, "req-2", kUrl, mojom::DevToolsResponseRecord::New()));
+  sink.Flush();
+
+  ASSERT_EQ(1u, sink.received_records().size());
+  const auto& received = sink.received_records()[0];
+  EXPECT_EQ(kRendererId, received.process_id);
+  EXPECT_EQ("req-1", received.devtools_request_id);
+  EXPECT_EQ(kUrl, received.url);
+  ASSERT_TRUE(received.record);
+  EXPECT_EQ(net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 8443),
+            received.record->remote_endpoint);
+  EXPECT_EQ("h2", received.record->alpn_negotiated_protocol);
+  EXPECT_TRUE(received.record->was_fetched_via_spdy);
+  EXPECT_EQ(net::HttpVersion(2, 0), received.record->http_version);
+  EXPECT_EQ(
+      net::AlternateProtocolUsage::ALTERNATE_PROTOCOL_USAGE_MAIN_JOB_WON_RACE,
+      received.record->alternate_protocol_usage);
+  EXPECT_TRUE(received.record->connection_reused);
+  EXPECT_EQ(99u, received.record->connection_id);
+
+  // Replacing a bound sink sends subsequent records only to the new sink.
+  TestDevToolsResponseRecordSink replacement_sink;
+  service()->SetDevToolsResponseRecordSink(replacement_sink.Bind());
+  EXPECT_TRUE(service()->DevToolsResponseRecordsEnabled(kRenderer));
+  EXPECT_TRUE(service()->SendDevToolsResponseRecord(
+      kRenderer, "req-3", kUrl, mojom::DevToolsResponseRecord::New()));
+  replacement_sink.Flush();
+  EXPECT_EQ(1u, sink.received_records().size());
+  ASSERT_EQ(1u, replacement_sink.received_records().size());
+  EXPECT_EQ("req-3",
+            replacement_sink.received_records()[0].devtools_request_id);
+
+  // Disconnecting the sink resets the remote and disables records.
+  replacement_sink.Reset();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return !service()->DevToolsResponseRecordsEnabled(kRenderer); }));
+
+  // Re-binding a sink re-enables records while the process ID is enabled.
+  TestDevToolsResponseRecordSink rebound_sink;
+  service()->SetDevToolsResponseRecordSink(rebound_sink.Bind());
+  EXPECT_TRUE(service()->DevToolsResponseRecordsEnabled(kRenderer));
+
+  service()->SetDevToolsResponseRecordsEnabled(kRendererId, false);
+  EXPECT_FALSE(service()->DevToolsResponseRecordsEnabled(kRenderer));
 }
 
 // Tests that NetworkService::SetMaxConnectionsPerProxyChain() (1) modifies

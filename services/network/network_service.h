@@ -194,6 +194,10 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
       mojom::HttpAuthDynamicParamsPtr http_auth_dynamic_params) override;
   void SetRawHeadersAccess(network::RendererProcessId process_id,
                            const std::vector<url::Origin>& origins) override;
+  void SetDevToolsResponseRecordsEnabled(network::RendererProcessId process_id,
+                                         bool enabled) override;
+  void SetDevToolsResponseRecordSink(
+      mojo::PendingRemote<mojom::DevToolsResponseRecordSink> sink) override;
   void SetMaxConnectionsPerProxyChain(
       std::optional<uint32_t> max_connection_normal,
       std::optional<uint32_t> max_connection_websocket,
@@ -326,6 +330,20 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   bool quic_disabled() const { return quic_disabled_; }
   bool HasRawHeadersAccess(const network::OriginatingProcessId& process_id,
                            const GURL& resource_url) const;
+
+  // Returns true when the browser process enabled DevTools response records
+  // for `process_id` and bound a record sink. Returns false for the browser
+  // process.
+  bool DevToolsResponseRecordsEnabled(
+      const network::OriginatingProcessId& process_id) const;
+
+  // Sends `record` to the browser-side record sink if records are enabled for
+  // `process_id`. Returns true if the record was sent.
+  bool SendDevToolsResponseRecord(
+      const network::OriginatingProcessId& process_id,
+      const std::string& devtools_request_id,
+      const GURL& url,
+      mojom::DevToolsResponseRecordPtr record);
 
   net::NetworkQualityEstimator* network_quality_estimator() {
     return network_quality_estimator_manager_->GetNetworkQualityEstimator();
@@ -566,6 +584,14 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   // them to request raw headers for resources they request.
   std::map<network::RendererProcessId, base::flat_set<url::Origin>>
       raw_headers_access_origins_by_pid_;
+
+  // The renderer processes for which DevTools response records are enabled.
+  base::flat_set<network::RendererProcessId>
+      devtools_response_records_enabled_pids_;
+  // The browser-side sink that receives the trusted DevTools response records
+  // over a single pipe.
+  mojo::Remote<mojom::DevToolsResponseRecordSink>
+      devtools_response_record_sink_;
 
   bool quic_disabled_ = false;
 
