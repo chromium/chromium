@@ -31,6 +31,7 @@
 
 #include <wtsapi32.h>
 
+#include "base/process/process.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/win/access_token.h"
 #include "base/win/scoped_handle.h"
@@ -151,17 +152,21 @@ bool IsTrustedMojoEndpoint(
   }
   caller_process_image_path =
       base::GetProcessExecutablePath(caller.process.Handle());
+  if (caller_process_image_path.empty()) {
+    PLOG(ERROR) << "Cannot resolve process image path for caller with PID "
+                << caller.pid;
+    return false;
+  }
 #else
   // TODO: yuweih - see if it's possible to move away from PID-based security
   // checks for Linux, which might be susceptible to PID reuse attacks.
   caller_process_image_path = GetProcessImagePath(caller.pid);
-#endif
-
   if (caller_process_image_path.empty()) {
     LOG(ERROR) << "Cannot resolve process image path for caller with PID "
                << caller.pid;
     return false;
   }
+#endif
   if (caller_process_image_path == *current_process_image_path) {
     // IPCs initiated from the same binary should be allowed.
     return true;

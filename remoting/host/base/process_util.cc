@@ -8,6 +8,7 @@
 
 #include <string>
 
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/notimplemented.h"
@@ -19,7 +20,7 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
-#include "base/win/scoped_handle.h"
+#include "base/process/process.h"
 #endif
 
 namespace remoting {
@@ -61,7 +62,7 @@ base::FilePath GetProcessImagePath(base::ProcessId pid) {
     PLOG(ERROR) << "OpenProcess failed";
     return base::FilePath();
   }
-  auto path = base::GetProcessExecutablePath(process.Handle());
+  base::FilePath path = base::GetProcessExecutablePath(process.Handle());
   if (path.empty()) {
     PLOG(ERROR) << "GetProcessExecutablePath failed";
   }

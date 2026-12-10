@@ -6,7 +6,6 @@
 #define REMOTING_HOST_BASE_PROCESS_UTIL_H_
 
 #include "base/files/file_path.h"
-#include "base/process/process.h"
 #include "base/process/process_handle.h"
 #include "build/build_config.h"
 

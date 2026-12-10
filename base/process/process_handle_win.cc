@@ -63,7 +63,7 @@ ProcessId GetParentProcessId(ProcessHandle process) {
 }
 
 FilePath GetProcessExecutablePath(ProcessHandle process) {
-  // On failure, restore the query error after the path buffer is destroyed.
+  // On failure, restore the last error after destroying `path`.
   std::optional<ScopedClearLastError> preserve_error;
   DWORD path_length = MAX_PATH;
   auto path = HeapArray<wchar_t>::Uninit(path_length);
@@ -82,7 +82,13 @@ FilePath GetProcessExecutablePath(ProcessHandle process) {
       return FilePath();
     }
   }
-  return FilePath(as_string_view(path.first(path_length)));
+  FilePath result(as_string_view(path.first(path_length)));
+  // Avoid leaving a stale last error if the query succeeded with an empty path.
+  if (result.empty()) {
+    ::SetLastError(ERROR_FILE_NOT_FOUND);
+    preserve_error.emplace();
+  }
+  return result;
 }
 
 }  // namespace base

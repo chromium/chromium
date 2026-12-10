@@ -102,11 +102,12 @@ base::FilePath MaybeTrimProcessPath(const base::FilePath& full_path) {
 
 base::expected<base::FilePath, DWORD> GetProcessExecutablePath(
     const base::Process& process) {
-  auto path = base::GetProcessExecutablePath(process.Handle());
+  base::FilePath path = base::GetProcessExecutablePath(process.Handle());
   if (path.empty()) {
-    PLOG_IF(ERROR, ::GetLastError() != ERROR_GEN_FAILURE)
+    const DWORD last_error = ::GetLastError();
+    PLOG_IF(ERROR, last_error != ERROR_GEN_FAILURE)
         << "Failed to get process image path";
-    return base::unexpected(::GetLastError());
+    return base::unexpected(last_error);
   }
   return path;
 }

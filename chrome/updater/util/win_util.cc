@@ -1041,7 +1041,8 @@ void StopProcessesUnderPath(const base::FilePath& path,
         return false;
       }
 
-      const auto path = base::GetProcessExecutablePath(process.Handle());
+      const base::FilePath path =
+          base::GetProcessExecutablePath(process.Handle());
       return !path.empty() && path_prefix_.IsParent(path);
     }
 

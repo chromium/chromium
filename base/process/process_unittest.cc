@@ -12,6 +12,7 @@
 #include "base/at_exit.h"
 #include "base/debug/invalid_access_win.h"
 #include "base/process/kill.h"
+#include "base/process/process_handle.h"
 #include "base/test/multiprocess_test.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/platform_thread.h"
@@ -337,7 +338,7 @@ TEST_F(ProcessTest, GetProcessExecutablePathPreservesQueryError) {
   const FilePath path = GetProcessExecutablePath(process.Handle());
   const DWORD error = ::GetLastError();
   EXPECT_TRUE(path.empty());
-  EXPECT_EQ(static_cast<DWORD>(ERROR_ACCESS_DENIED), error);
+  EXPECT_EQ(DWORD{ERROR_ACCESS_DENIED}, error);
 }
 #endif  // BUILDFLAG(IS_WIN)
 

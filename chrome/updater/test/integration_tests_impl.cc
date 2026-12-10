@@ -38,7 +38,6 @@
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
-#include "base/process/process_handle.h"
 #include "base/process/process_iterator.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -94,6 +93,7 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "base/file_version_info_win.h"
+#include "base/process/process_handle.h"
 #include "base/win/elevation_util.h"
 #include "base/win/registry.h"
 #include "chrome/updater/util/win_util.h"
@@ -1906,7 +1906,7 @@ bool VersionProcessFilter::Includes(const base::ProcessEntry& entry) const {
     return false;
   }
 
-  const auto path = base::GetProcessExecutablePath(process.Handle());
+  const base::FilePath path = base::GetProcessExecutablePath(process.Handle());
   if (path.empty()) {
     return false;
   }

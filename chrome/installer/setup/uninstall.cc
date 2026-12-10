@@ -22,12 +22,14 @@
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/files/file_enumerator.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/path_service.h"
 #include "base/process/kill.h"
 #include "base/process/launch.h"
+#include "base/process/process.h"
 #include "base/process/process_handle.h"
 #include "base/process/process_iterator.h"
 #include "base/strings/strcat.h"
@@ -159,7 +161,8 @@ class ProcessPathPrefixFilter : public base::ProcessFilter {
       return false;
     }
 
-    const auto file_path = base::GetProcessExecutablePath(process.Handle());
+    const base::FilePath file_path =
+        base::GetProcessExecutablePath(process.Handle());
     if (!file_path.empty()) {
       return base::StartsWith(file_path.value(), process_path_prefix_,
                               base::CompareCase::INSENSITIVE_ASCII);
