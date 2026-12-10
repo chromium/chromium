@@ -4,14 +4,22 @@
 
 #include "chrome/browser/ui/webui/settings/search/site_settings_section.h"
 
+#include <string_view>
+
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "build/build_config.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/strings/grit/components_strings.h"
 #include "third_party/blink/public/public_buildflags.h"
 
@@ -24,6 +32,12 @@ using mojom::SettingId;
 constexpr int kPrivacyBreadcrumbs[] = {IDS_SETTINGS_PRIVACY};
 constexpr int kSiteSettingsBreadcrumbs[] = {IDS_SETTINGS_PRIVACY,
                                             IDS_SETTINGS_SITE_SETTINGS};
+constexpr int kLocationBreadcrumbs[] = {IDS_SETTINGS_PRIVACY,
+                                        IDS_SETTINGS_SITE_SETTINGS,
+                                        IDS_SITE_SETTINGS_TYPE_LOCATION};
+constexpr int kNotificationsBreadcrumbs[] = {
+    IDS_SETTINGS_PRIVACY, IDS_SETTINGS_SITE_SETTINGS,
+    IDS_SITE_SETTINGS_TYPE_NOTIFICATIONS};
 constexpr int kSoundBreadcrumbs[] = {IDS_SETTINGS_PRIVACY,
                                      IDS_SETTINGS_SITE_SETTINGS,
                                      IDS_SITE_SETTINGS_TYPE_SOUND};
@@ -38,6 +52,18 @@ SiteSettingsSection::SiteSettingsSection(SettingsSearchRegistry* registry,
 }
 
 SiteSettingsSection::~SiteSettingsSection() = default;
+
+void SiteSettingsSection::OnContentSettingChanged(
+    const ContentSettingsPattern& primary_pattern,
+    const ContentSettingsPattern& secondary_pattern,
+    ContentSettingsTypeSet content_type_set) {
+  // Also runs for per-site exceptions; only a changed default changes the
+  // items. Policy and extension changes notify for all types.
+  if (content_type_set.Contains(ContentSettingsType::GEOLOCATION) ||
+      content_type_set.Contains(ContentSettingsType::NOTIFICATIONS)) {
+    UpdatePermissionRequestsItems();
+  }
+}
 
 void SiteSettingsSection::RegisterSearchItems(Profile* profile) {
   // Mirrors page_visibility.ts: guests don't get the Privacy and security
@@ -268,6 +294,46 @@ void SiteSettingsSection::RegisterSearchItems(Profile* profile) {
   site_settings.AddLink(SettingId::kSiteSettingsAutomaticFullscreen,
                         chrome::kSiteSettingsAutomaticFullscreenSubPage,
                         IDS_SITE_SETTINGS_TYPE_AUTOMATIC_FULLSCREEN);
+
+  content_settings_observation_.Observe(
+      HostContentSettingsMapFactory::GetForProfile(profile));
+  UpdatePermissionRequestsItems();
+}
+
+void SiteSettingsSection::UpdatePermissionRequestsItems() {
+  location_requests_shown_ = UpdatePermissionRequestsItem(
+      ContentSettingsType::GEOLOCATION,
+      SettingId::kSiteSettingsLocationRequests,
+      chrome::kSiteSettingsLocationSubPage, kLocationBreadcrumbs,
+      location_requests_shown_);
+  notifications_requests_shown_ = UpdatePermissionRequestsItem(
+      ContentSettingsType::NOTIFICATIONS,
+      SettingId::kSiteSettingsNotificationsRequests,
+      chrome::kSiteSettingsNotificationsSubPage, kNotificationsBreadcrumbs,
+      notifications_requests_shown_);
+}
+
+bool SiteSettingsSection::UpdatePermissionRequestsItem(
+    ContentSettingsType type,
+    SettingId id,
+    std::string_view sub_page,
+    base::span<const int> breadcrumb_ids,
+    bool shown) {
+  // The same default the subpage reads to decide whether to show the radio
+  // group, wherever it comes from (the user, policy or an extension).
+  const bool should_show =
+      content_settings_observation_.GetSource()->GetDefaultContentSetting(
+          type) == CONTENT_SETTING_ASK;
+  if (should_show == shown) {
+    return shown;
+  }
+  if (should_show) {
+    Page(registry(), sub_page, breadcrumb_ids)
+        .Add(id, IDS_SETTINGS_SITE_SETTINGS_PERMISSION_TITLE);
+  } else {
+    registry()->RemoveItem(id);
+  }
+  return should_show;
 }
 
 }  // namespace settings_search

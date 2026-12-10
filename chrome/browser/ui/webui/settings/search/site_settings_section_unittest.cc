@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/settings/search/site_settings_section.h"
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -16,16 +17,24 @@
 #include "base/notreached.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/permissions/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
@@ -38,6 +47,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
@@ -83,18 +93,20 @@ std::vector<base::test::FeatureRef> GatingFeatures() {
 
 // The route of every item the section registers when all of
 // `GatingFeatures()` are enabled and the experimental web platform features
-// switch is set. Each route must match the path of the item's route in
-// chrome/browser/resources/settings/route.ts. Keep in sync with
-// `SiteSettingsSection::RegisterSearchItems()`.
+// switch is set, with the default content settings. Each route must match the
+// path of the item's route in chrome/browser/resources/settings/route.ts. Keep
+// in sync with `SiteSettingsSection::RegisterSearchItems()`.
 std::map<SettingId, std::string> AllRoutes() {
   return {
       {SettingId::kSiteSettings, "/content"},
       {SettingId::kSiteSettingsAllSites, "/content/all"},
       {SettingId::kSiteSettingsRemoveUnusedPermissions, "/content"},
       {SettingId::kSiteSettingsLocation, "/content/location"},
+      {SettingId::kSiteSettingsLocationRequests, "/content/location"},
       {SettingId::kSiteSettingsCamera, "/content/camera"},
       {SettingId::kSiteSettingsMicrophone, "/content/microphone"},
       {SettingId::kSiteSettingsNotifications, "/content/notifications"},
+      {SettingId::kSiteSettingsNotificationsRequests, "/content/notifications"},
       {SettingId::kSiteSettingsStorageAccess, "/content/storageAccess"},
       {SettingId::kSiteSettingsBackgroundSync, "/content/backgroundSync"},
       {SettingId::kSiteSettingsSensors, "/content/sensors"},
@@ -369,6 +381,171 @@ TEST_F(SiteSettingsSectionTest, SoundBlockAutoplayItemMetadata) {
       ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_PRIVACY),
                   l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS),
                   l10n_util::GetStringUTF16(IDS_SITE_SETTINGS_TYPE_SOUND)));
+}
+
+// The Location subpage shows "How to show requests" while sites can ask for
+// location, and hides it once the default changes.
+TEST_F(SiteSettingsSectionTest, LocationRequestsFollowsDefaultSetting) {
+  RegisterItems();
+  HostContentSettingsMap* map =
+      HostContentSettingsMapFactory::GetForProfile(&profile());
+  ASSERT_EQ(CONTENT_SETTING_ASK,
+            map->GetDefaultContentSetting(ContentSettingsType::GEOLOCATION));
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsLocationRequests)));
+
+  map->SetDefaultContentSetting(ContentSettingsType::GEOLOCATION,
+                                CONTENT_SETTING_BLOCK);
+  EXPECT_THAT(GetRoutes(),
+              Not(Contains(Key(SettingId::kSiteSettingsLocationRequests))));
+  // The Notifications item is independent.
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsNotificationsRequests)));
+
+  map->SetDefaultContentSetting(ContentSettingsType::GEOLOCATION,
+                                CONTENT_SETTING_ASK);
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsLocationRequests)));
+}
+
+TEST_F(SiteSettingsSectionTest, NotificationsRequestsFollowsDefaultSetting) {
+  RegisterItems();
+  HostContentSettingsMap* map =
+      HostContentSettingsMapFactory::GetForProfile(&profile());
+  ASSERT_EQ(CONTENT_SETTING_ASK,
+            map->GetDefaultContentSetting(ContentSettingsType::NOTIFICATIONS));
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsNotificationsRequests)));
+
+  map->SetDefaultContentSetting(ContentSettingsType::NOTIFICATIONS,
+                                CONTENT_SETTING_BLOCK);
+  EXPECT_THAT(
+      GetRoutes(),
+      Not(Contains(Key(SettingId::kSiteSettingsNotificationsRequests))));
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsLocationRequests)));
+
+  map->SetDefaultContentSetting(ContentSettingsType::NOTIFICATIONS,
+                                CONTENT_SETTING_ASK);
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsNotificationsRequests)));
+}
+
+// A default that is already not "ask" when the page opens hides the item.
+TEST_F(SiteSettingsSectionTest, LocationRequestsHiddenWhenDefaultIsBlock) {
+  HostContentSettingsMapFactory::GetForProfile(&profile())
+      ->SetDefaultContentSetting(ContentSettingsType::GEOLOCATION,
+                                 CONTENT_SETTING_BLOCK);
+  RegisterItems();
+
+  EXPECT_THAT(GetRoutes(),
+              Not(Contains(Key(SettingId::kSiteSettingsLocationRequests))));
+}
+
+// A default set by policy is announced for all content types at once.
+TEST_F(SiteSettingsSectionTest, LocationRequestsFollowsManagedDefault) {
+  RegisterItems();
+  ASSERT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsLocationRequests)));
+
+  profile().GetTestingPrefService()->SetManagedPref(
+      prefs::kManagedDefaultGeolocationSetting,
+      base::Value(CONTENT_SETTING_BLOCK));
+  EXPECT_THAT(GetRoutes(),
+              Not(Contains(Key(SettingId::kSiteSettingsLocationRequests))));
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsNotificationsRequests)));
+}
+
+TEST_F(SiteSettingsSectionTest, NotificationsRequestsHiddenWhenDefaultIsBlock) {
+  HostContentSettingsMapFactory::GetForProfile(&profile())
+      ->SetDefaultContentSetting(ContentSettingsType::NOTIFICATIONS,
+                                 CONTENT_SETTING_BLOCK);
+  RegisterItems();
+
+  EXPECT_THAT(
+      GetRoutes(),
+      Not(Contains(Key(SettingId::kSiteSettingsNotificationsRequests))));
+}
+
+TEST_F(SiteSettingsSectionTest, NotificationsRequestsFollowsManagedDefault) {
+  RegisterItems();
+  ASSERT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsNotificationsRequests)));
+
+  profile().GetTestingPrefService()->SetManagedPref(
+      prefs::kManagedDefaultNotificationsSetting,
+      base::Value(CONTENT_SETTING_BLOCK));
+  EXPECT_THAT(
+      GetRoutes(),
+      Not(Contains(Key(SettingId::kSiteSettingsNotificationsRequests))));
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsLocationRequests)));
+}
+
+// Blocking one site leaves the default at "ask", so the subpage still shows
+// the radio group.
+TEST_F(SiteSettingsSectionTest, LocationRequestsIgnoresSiteExceptions) {
+  RegisterItems();
+
+  HostContentSettingsMapFactory::GetForProfile(&profile())
+      ->SetContentSettingDefaultScope(
+          GURL("https://example.com"), GURL("https://example.com"),
+          ContentSettingsType::GEOLOCATION, CONTENT_SETTING_BLOCK);
+  EXPECT_THAT(GetRoutes(),
+              Contains(Key(SettingId::kSiteSettingsLocationRequests)));
+}
+
+// Settings in an off-the-record profile, such as a ChromeOS guest's, changes
+// the default of the original profile.
+TEST_F(SiteSettingsSectionTest, LocationRequestsFollowsOriginalProfileDefault) {
+  Profile* otr_profile =
+      profile().GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  SettingsSearchRegistry registry;
+  SiteSettingsSection section(&registry, otr_profile);
+  const auto has_location_requests_item = [&registry] {
+    return std::ranges::any_of(
+        registry.GetItems(), [](const SettingsSearchItem* item) {
+          return item->id() == SettingId::kSiteSettingsLocationRequests;
+        });
+  };
+  ASSERT_TRUE(has_location_requests_item());
+
+  HostContentSettingsMapFactory::GetForProfile(&profile())
+      ->SetDefaultContentSetting(ContentSettingsType::GEOLOCATION,
+                                 CONTENT_SETTING_BLOCK);
+  EXPECT_FALSE(has_location_requests_item());
+}
+
+// Each item has its category in its breadcrumbs, which tells the two apart.
+TEST_F(SiteSettingsSectionTest, NotificationsRequestsItemMetadata) {
+  RegisterItems();
+
+  const SettingsSearchItem& item =
+      GetItem(SettingId::kSiteSettingsNotificationsRequests);
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS_PERMISSION_TITLE),
+      item.GetTitle());
+  EXPECT_THAT(item.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_PRIVACY),
+                          l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS),
+                          l10n_util::GetStringUTF16(
+                              IDS_SITE_SETTINGS_TYPE_NOTIFICATIONS)));
+}
+
+TEST_F(SiteSettingsSectionTest, LocationRequestsItemMetadata) {
+  RegisterItems();
+
+  const SettingsSearchItem& item =
+      GetItem(SettingId::kSiteSettingsLocationRequests);
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS_PERMISSION_TITLE),
+      item.GetTitle());
+  EXPECT_THAT(
+      item.breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_PRIVACY),
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_SITE_SETTINGS),
+                  l10n_util::GetStringUTF16(IDS_SITE_SETTINGS_TYPE_LOCATION)));
 }
 
 // Categories without a tag string have no synonyms.
