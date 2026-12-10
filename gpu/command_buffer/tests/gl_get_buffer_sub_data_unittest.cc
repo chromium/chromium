@@ -349,7 +349,16 @@ TEST_F(GetBufferSubDataTest, ShadowCopyAfterMapBufferSubData) {
 }
 
 // GPU writes via CopyBufferSubData into the destination invalidate its shadow.
-TEST_F(GetBufferSubDataTest, ShadowCopyAfterCopyBufferSubData) {
+#if BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/571218893): glCopyBufferSubData's result is not visible to
+// the following readback on Android emulators (observed on android-x64-rel and
+// the 12L automotive emulator).
+#define MAYBE_ShadowCopyAfterCopyBufferSubData \
+  DISABLED_ShadowCopyAfterCopyBufferSubData
+#else
+#define MAYBE_ShadowCopyAfterCopyBufferSubData ShadowCopyAfterCopyBufferSubData
+#endif
+TEST_F(GetBufferSubDataTest, MAYBE_ShadowCopyAfterCopyBufferSubData) {
   if (ShouldSkipTest()) {
     return;
   }
