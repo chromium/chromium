@@ -160,17 +160,19 @@ export class SettingsLiveCaptionElement extends SettingsLiveCaptionElementBase {
     // <if expr="not is_chromeos">
     this.addWebUiListener(
         'soda-download-progress-changed',
-        (sodaDownloadProgress: string, languageCode: string) =>
-            this.onSodaDownloadProgressChangedForLanguage_(
-                sodaDownloadProgress, languageCode));
+        (sodaDownloadProgress: string, languageCode: string) => {
+          this.onSodaDownloadProgressChangedForLanguage_(
+              sodaDownloadProgress, languageCode);
+        });
     // </if>
 
     this.addWebUiListener(
         'speech-recognition-small-expert-model-state-changed',
         (state: string, progress: number, speed?: string, eta?: string,
-         size?: string) =>
-            this.onSpeechRecognitionSmallExpertModelStateChanged_(
-                state, progress, speed, eta, size));
+         size?: string) => {
+          this.onSpeechRecognitionSmallExpertModelStateChanged_(
+              state, progress, speed, eta, size);
+        });
 
     this.browserProxy_.liveCaptionSectionReady();
   }
@@ -372,14 +374,15 @@ export class SettingsLiveCaptionElement extends SettingsLiveCaptionElementBase {
                   installedLanguagePack.code === availableLanguagePack.code);
         });
 
-    return filteredLanguagePacks.map(
-        languagePack => ({
-          code: languagePack.code,
-          displayName: languagePack.displayName,
+    return filteredLanguagePacks.map(languagePack => {
+      return {
+        code: languagePack.code,
+        displayName: languagePack.displayName,
 
-          // The native display name for language packs is not shown.
-          nativeDisplayName: languagePack.nativeDisplayName,
-        }));
+        // The native display name for language packs is not shown.
+        nativeDisplayName: languagePack.nativeDisplayName,
+      };
+    });
   }
   // </if>
 

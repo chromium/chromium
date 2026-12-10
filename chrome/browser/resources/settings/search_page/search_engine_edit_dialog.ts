@@ -222,9 +222,10 @@ export class SettingsSearchEngineEditDialogElement extends
     if (this.model) {
       const engineWasRemoved =
           (['defaults', 'actives', 'others', 'extensions'] as const)
-              .every(
-                  engineType => searchEnginesInfo[engineType].every(
-                      e => e.id !== this.model!.id));
+              .every(engineType => {
+                return searchEnginesInfo[engineType].every(
+                    e => e.id !== this.model!.id);
+              });
       if (engineWasRemoved) {
         this.cancel_();
         return;

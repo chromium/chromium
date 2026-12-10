@@ -680,9 +680,10 @@ export class SiteListElement extends SiteListElementBase {
     const propNames: SearchableProperty[] =
         ['displayName', 'origin', 'embeddingOrigin'];
     const searchFilter = this.searchFilter.toLowerCase();
-    return this.sites.filter(
-        site => propNames.some(
-            propName => site[propName].toLowerCase().includes(searchFilter)));
+    return this.sites.filter(site => {
+      return propNames.some(
+          propName => site[propName].toLowerCase().includes(searchFilter));
+    });
   }
 
   protected hasOneFilteredSite_(): boolean {

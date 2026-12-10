@@ -111,10 +111,10 @@ export class SettingsPasskeysPageElement extends
    * Used to filter the displayed passkeys when search text is entered.
    */
   protected getFilteredPasskeys_(): Passkey[] {
-    return this.passkeys_.filter(
-        passkey => [passkey.relyingPartyId, passkey.userName].some(
-            str =>
-                str.toLowerCase().includes(this.filter_.trim().toLowerCase())));
+    return this.passkeys_.filter(passkey => {
+      return [passkey.relyingPartyId, passkey.userName].some(
+          str => str.toLowerCase().includes(this.filter_.trim().toLowerCase()));
+    });
   }
 
   /**

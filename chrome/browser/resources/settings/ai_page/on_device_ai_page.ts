@@ -200,17 +200,19 @@ export class SettingsOnDeviceAiPageElement extends
   }
 
   private updateCapabilities_(capabilities: OnDeviceAiCapability[]) {
-    this.capabilities_ = capabilities.filter(
-        item => item.status === OnDeviceModelStatus.READY ||
-            item.status === OnDeviceModelStatus.DOWNLOADING ||
-            item.status === OnDeviceModelStatus.UPDATING);
+    this.capabilities_ = capabilities.filter(item => {
+      return item.status === OnDeviceModelStatus.READY ||
+          item.status === OnDeviceModelStatus.DOWNLOADING ||
+          item.status === OnDeviceModelStatus.UPDATING;
+    });
   }
 
   private computeMatchingCapabilities_(): OnDeviceAiCapability[] {
     const searchTerm = this.searchTerm_.trim().toLowerCase();
-    return this.capabilities_.filter(
-        item => [item.categoryTitle, item.description, item.modelName].some(
-            text => text.toLowerCase().includes(searchTerm)));
+    return this.capabilities_.filter(item => {
+      return [item.categoryTitle, item.description, item.modelName].some(
+          text => text.toLowerCase().includes(searchTerm));
+    });
   }
 
   private setOnDeviceAiPref_(onDeviceAiEnabled: OnDeviceAiEnabled) {

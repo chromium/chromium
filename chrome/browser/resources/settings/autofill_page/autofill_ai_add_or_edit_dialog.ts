@@ -298,9 +298,10 @@ export class SettingsAutofillAiAddOrEditDialogElement extends
       assert(this.entityInstance);
       const existingAttributeInstance =
           this.entityInstance.attributeInstances.find(
-              existingAttributeInstance =>
-                  existingAttributeInstance.type.typeName ===
-                  attributeType.typeName);
+              existingAttributeInstance => {
+                return existingAttributeInstance.type.typeName ===
+                    attributeType.typeName;
+              });
       this.convertCountryAttributeInstance_(existingAttributeInstance);
 
       return {
@@ -338,10 +339,11 @@ export class SettingsAutofillAiAddOrEditDialogElement extends
       // the <hr> TODO below is solved.
       // The find operation will always find a match. Currently, the only entry
       // that doesn't have a name or a country code is the separator.
-      attributeInstance.value = this.countryList_
-                                    .find(
-                                        country => attributeInstance.value ===
-                                            country.name)!.countryCode!;
+      attributeInstance.value =
+          this.countryList_
+              .find(country => {
+                return attributeInstance.value === country.name;
+              })!.countryCode!;
     }
   }
 

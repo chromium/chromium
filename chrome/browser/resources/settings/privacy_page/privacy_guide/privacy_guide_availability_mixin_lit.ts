@@ -41,10 +41,10 @@ export const PrivacyGuideAvailabilityMixinLit = dedupingMixin(
               (isManaged: boolean) =>
                   this.onPrivacyGuideAvailabilityChanged_(!isManaged));
           this.addWebUiListener(
-              'sync-status-changed',
-              (syncStatus: SyncStatus) =>
-                  this.onPrivacyGuideAvailabilityChanged_(
-                      !syncStatus.supervisedUser));
+              'sync-status-changed', (syncStatus: SyncStatus) => {
+                this.onPrivacyGuideAvailabilityChanged_(
+                    !syncStatus.supervisedUser);
+              });
         }
 
         private onPrivacyGuideAvailabilityChanged_(isAvailable: boolean) {

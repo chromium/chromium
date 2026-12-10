@@ -20,9 +20,10 @@ export const InkTextObserverMixin = <T extends Constructor<CrLitElement>>(
     override connectedCallback() {
       super.connectedCallback();
       this.tracker_.add(
-          Ink2Manager.getInstance(), 'attributes-changed',
-          (e: Event) => this.onTextAttributesChanged(
-              (e as CustomEvent<TextAttributes>).detail));
+          Ink2Manager.getInstance(), 'attributes-changed', (e: Event) => {
+            this.onTextAttributesChanged(
+                (e as CustomEvent<TextAttributes>).detail);
+          });
     }
 
     override disconnectedCallback() {

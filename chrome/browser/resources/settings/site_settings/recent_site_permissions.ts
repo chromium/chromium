@@ -175,10 +175,10 @@ export class SettingsRecentSitePermissionsElement extends
           recentPermissions.filter(
               exception => exception.source === SiteSettingSource.EMBARGO)),
       this.getPermissionGroupText_(
-          'Blocked',
-          recentPermissions.filter(
-              exception => exception.setting === ContentSetting.BLOCK &&
-                  exception.source !== SiteSettingSource.EMBARGO)),
+          'Blocked', recentPermissions.filter(exception => {
+            return exception.setting === ContentSetting.BLOCK &&
+                exception.source !== SiteSettingSource.EMBARGO;
+          })),
     ].filter(string => string.length > 0);
 
     let finalText = '';

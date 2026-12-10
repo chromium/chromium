@@ -38,11 +38,12 @@ export function isTypeGloballyBlocked(
       !Array.isArray(typesBlockedPref.value)) {
     return false;
   }
-  return typesBlockedPref.value.some(
-      (entry: TypesBlockedEntry) => entry && entry.url_pattern === '*' &&
-          entry.blocked_types && Array.isArray(entry.blocked_types) &&
-          (entry.blocked_types.includes(category) ||
-           entry.blocked_types.includes('all')));
+  return typesBlockedPref.value.some((entry: TypesBlockedEntry) => {
+    return entry && entry.url_pattern === '*' && entry.blocked_types &&
+        Array.isArray(entry.blocked_types) &&
+        (entry.blocked_types.includes(category) ||
+         entry.blocked_types.includes('all'));
+  });
 }
 
 /**

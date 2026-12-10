@@ -336,11 +336,13 @@ export class SettingsSafetyHubUnusedSitePermissionsModuleElement extends
   /* Repopulate the list when unused site permission list is updated. */
   private onUnusedSitePermissionListChanged_(sites: UnusedSitePermissions[]) {
     this.sites_ = sites.map(
-        (site: UnusedSitePermissions): UnusedSitePermissionsDisplay => ({
-          ...site,
-          detail: this.getPermissionsText_(
-              site.revocationType, site.permissions.map(p => p.type)),
-        }));
+        (site: UnusedSitePermissions): UnusedSitePermissionsDisplay => {
+          return {
+            ...site,
+            detail: this.getPermissionsText_(
+                site.revocationType, site.permissions.map(p => p.type)),
+          };
+        });
   }
 
   private setHeaderToCompletionState_() {
@@ -475,13 +477,14 @@ export class SettingsSafetyHubUnusedSitePermissionsModuleElement extends
       sites: UnusedSitePermissions[]) {
     // Return true if any of the permission includes abusive type.
     return sites.map(site => site.revocationType)
-               .filter(
-                   type => type ===
-                           PermissionsRevocationType
-                               .ABUSIVE_NOTIFICATION_PERMISSIONS ||
-                       type ===
-                           PermissionsRevocationType
-                               .UNUSED_PERMISSIONS_AND_ABUSIVE_NOTIFICATIONS)
+               .filter(type => {
+                 return type ===
+                     PermissionsRevocationType
+                         .ABUSIVE_NOTIFICATION_PERMISSIONS ||
+                     type ===
+                     PermissionsRevocationType
+                         .UNUSED_PERMISSIONS_AND_ABUSIVE_NOTIFICATIONS;
+               })
                .length > 0;
   }
 }

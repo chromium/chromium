@@ -171,11 +171,13 @@ export class ExceptionListElement extends
     const newSites: ExceptionEntry[] = [];
 
     const siteToExceptionEntry =
-        (site: string, prefObject: chrome.settingsPrivate.PrefObject) => ({
-          site,
-          managed: prefObject.enforcement ===
-              chrome.settingsPrivate.Enforcement.ENFORCED,
-        });
+        (site: string, prefObject: chrome.settingsPrivate.PrefObject) => {
+          return {
+            site,
+            managed: prefObject.enforcement ===
+                chrome.settingsPrivate.Enforcement.ENFORCED,
+          };
+        };
 
     {
       const prefObject = PrefService.getInstance().getPref<string[]>(

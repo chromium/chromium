@@ -29,10 +29,10 @@ function getFilteredEmbeddingExceptions(
   const propNamesEmbedding: SearchablePropertyEmbedding[] =
       ['embeddingDisplayName', 'embeddingOrigin'];
 
-  return exceptions.filter(
-      embedding => propNamesEmbedding.some(
-          propName =>
-              embedding[propName].toLowerCase().includes(searchFilter)));
+  return exceptions.filter(embedding => {
+    return propNamesEmbedding.some(
+        propName => embedding[propName].toLowerCase().includes(searchFilter));
+  });
 }
 
 export interface StorageAccessSiteListElement {
@@ -160,12 +160,13 @@ export class StorageAccessSiteListElement extends
     type SearchableProperty = 'displayName'|'origin';
     const propNames: SearchableProperty[] = ['displayName', 'origin'];
 
-    return this.storageAccessExceptions_.filter(
-        site => propNames.some(propName => {
-          return site[propName].toLowerCase().includes(searchFilter) ||
-              getFilteredEmbeddingExceptions(site.exceptions, searchFilter)
-                  .length;
-        }));
+    return this.storageAccessExceptions_.filter(site => {
+      return propNames.some(propName => {
+        return site[propName].toLowerCase().includes(searchFilter) ||
+            getFilteredEmbeddingExceptions(site.exceptions, searchFilter)
+                .length;
+      });
+    });
   }
 }
 

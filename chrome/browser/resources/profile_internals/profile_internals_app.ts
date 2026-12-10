@@ -59,12 +59,13 @@ export class ProfileInternalsAppElement extends ProfileInternalsAppElementBase {
   private handleProfilesListChanged_(profilesList: ProfileState[]) {
     const profilesExpanded = new Map(this.profilesList_.map(
         item => [item.profileState.profilePath, item.expanded]));
-    this.profilesList_ = profilesList.map(
-        profile => ({
-          profileState: profile,
-          className: profile.isLoaded ? 'loaded' : 'unloaded',
-          expanded: profilesExpanded.get(profile.profilePath) ?? false,
-        }));
+    this.profilesList_ = profilesList.map(profile => {
+      return {
+        profileState: profile,
+        className: profile.isLoaded ? 'loaded' : 'unloaded',
+        expanded: profilesExpanded.get(profile.profilePath) ?? false,
+      };
+    });
   }
 
   protected onExpandedChanged_(event: CustomEvent<{value: boolean}>) {

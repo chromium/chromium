@@ -228,17 +228,19 @@ export class SettingsAutofillPageElement extends
             id: YourSavedInfoDataChip.DRIVERS_LICENSES,
             label: this.i18n('yourSavedInfoDriverLicenseChip'),
             icon: 'settings20:id-card',
-            isVisibleWhenNoEntitiesOfTypeExists: () =>
-                this.availableAutofillAiTypes_.has(
-                    EntityTypeName.kDriversLicense),
+            isVisibleWhenNoEntitiesOfTypeExists: () => {
+              return this.availableAutofillAiTypes_.has(
+                  EntityTypeName.kDriversLicense);
+            },
           },
           {
             id: YourSavedInfoDataChip.NATIONAL_ID_CARDS,
             label: this.i18n('yourSavedInfoNationalIdsChip'),
             icon: 'settings20:id-card',
-            isVisibleWhenNoEntitiesOfTypeExists: () =>
-                this.availableAutofillAiTypes_.has(
-                    EntityTypeName.kNationalIdCard),
+            isVisibleWhenNoEntitiesOfTypeExists: () => {
+              return this.availableAutofillAiTypes_.has(
+                  EntityTypeName.kNationalIdCard);
+            },
           },
           {
             id: YourSavedInfoDataChip.PASSPORTS,
@@ -262,11 +264,12 @@ export class SettingsAutofillPageElement extends
             id: YourSavedInfoDataChip.TRAVEL_INFO,
             label: this.i18n('yourSavedInfoTravelInfoChip'),
             icon: 'privacy20:person-check',
-            isVisibleWhenNoEntitiesOfTypeExists: () =>
-                this.availableAutofillAiTypes_.has(
-                    EntityTypeName.kKnownTravelerNumber) ||
-                this.availableAutofillAiTypes_.has(
-                    EntityTypeName.kRedressNumber),
+            isVisibleWhenNoEntitiesOfTypeExists: () => {
+              return this.availableAutofillAiTypes_.has(
+                         EntityTypeName.kKnownTravelerNumber) ||
+                  this.availableAutofillAiTypes_.has(
+                      EntityTypeName.kRedressNumber);
+            },
           },
           {
             id: YourSavedInfoDataChip.VEHICLES,

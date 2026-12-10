@@ -96,9 +96,10 @@ export class SettingsGlicWebActuationSectionElement extends
         });
     this.addWebUiListener(
         'glic-web-actuation-disabled-for-enterprise-changed',
-        (disabledForEnterprise: boolean) =>
-            this.onWebActuationDisabledForEnterpriseChanged_(
-                disabledForEnterprise));
+        (disabledForEnterprise: boolean) => {
+          this.onWebActuationDisabledForEnterpriseChanged_(
+              disabledForEnterprise);
+        });
     this.addWebUiListener(
         'glic-web-actuation-toggle-visibility-changed',
         (visible: boolean) =>

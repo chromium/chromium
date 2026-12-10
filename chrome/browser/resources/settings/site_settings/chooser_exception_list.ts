@@ -178,10 +178,11 @@ export class ChooserExceptionListElement extends
    *     enforced by policy and can be reset by the user.
    */
   protected hasResettableExceptions_(): boolean {
-    return this.chooserExceptions.some(
-        exception => exception.sites.some(
-            site => site.enforcement !==
-                chrome.settingsPrivate.Enforcement.ENFORCED));
+    return this.chooserExceptions.some(exception => {
+      return exception.sites.some(site => {
+        return site.enforcement !== chrome.settingsPrivate.Enforcement.ENFORCED;
+      });
+    });
   }
 
   protected async onShowTooltip_(

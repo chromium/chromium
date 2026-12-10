@@ -563,9 +563,10 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
 
   private submitExistingPassphrase_() {
     this.syncBrowserProxy_.setDecryptionPassphrase(this.existingPassphrase_)
-        .then(
-            sucessfullySet => this.handlePageStatusChanged_(
-                this.computePageStatusAfterPassphraseChange_(sucessfullySet)));
+        .then(sucessfullySet => {
+          this.handlePageStatusChanged_(
+              this.computePageStatusAfterPassphraseChange_(sucessfullySet));
+        });
 
     this.existingPassphrase_ = '';
   }

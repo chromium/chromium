@@ -459,9 +459,9 @@ export class AllSitesElement extends AllSitesElementBase {
           updatedSiteGroup.origins.some(o => o.isInstalled);
       updatedSiteGroup.numCookies -=
           siteGroupToUpdate.origins
-              .find(
-                  o => o.isPartitioned === isPartitioned &&
-                      o.origin === origin)!.numCookies;
+              .find(o => {
+                return o.isPartitioned === isPartitioned && o.origin === origin;
+              })!.numCookies;
       if (updatedSiteGroup.origins.length === 0 &&
           updatedSiteGroup.numCookies > 0) {
         const originPlaceHolder = this.generatePlaceholderOrigin_(
@@ -619,9 +619,10 @@ export class AllSitesElement extends AllSitesElementBase {
     // If the selected item if a site group, search all child origins for
     // permissions. If it is not, only look at the relevant origin.
     return this.actionMenuModel_.item.origins
-        .filter(
-            o => this.actionMenuModel_!.actionScope !== 'origin' ||
-                this.actionMenuModel_!.origin === o.origin)
+        .filter(o => {
+          return this.actionMenuModel_!.actionScope !== 'origin' ||
+              this.actionMenuModel_!.origin === o.origin;
+        })
         .some(o => o.hasPermissionSettings);
   }
 

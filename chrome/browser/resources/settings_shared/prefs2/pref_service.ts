@@ -56,12 +56,13 @@ const CATEGORY_DEFAULT_SYNTHETIC_PREFS: string[] = [
 
 function getSyntheticPrefs(): chrome.settingsPrivate.PrefObject[] {
   return [
-    ...CATEGORY_DEFAULT_SYNTHETIC_PREFS.map(
-        category => ({
-          key: `synthetic.settings.category_default.${category}`,
-          type: chrome.settingsPrivate.PrefType.STRING,
-          value: 'default',
-        })),
+    ...CATEGORY_DEFAULT_SYNTHETIC_PREFS.map(category => {
+      return {
+        key: `synthetic.settings.category_default.${category}`,
+        type: chrome.settingsPrivate.PrefType.STRING,
+        value: 'default',
+      };
+    }),
     {
       key: 'synthetic.settings.autofill.credit_card_enabled',
       type: chrome.settingsPrivate.PrefType.BOOLEAN,
