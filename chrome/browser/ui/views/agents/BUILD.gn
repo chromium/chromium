@@ -10,6 +10,8 @@ source_set("agents") {
     "agent_flyout_bubble_controller.h",
     "agent_install_dialog.cc",
     "agent_install_dialog.h",
+    "agent_task_permission_dialog.cc",
+    "agent_task_permission_dialog.h",
     "agent_toolbar_button.cc",
     "agent_toolbar_button.h",
     "agent_toolbar_buttons_container.cc",
@@ -35,12 +37,14 @@ source_set("agents") {
     "//chrome/browser/agents",
     "//chrome/browser/agents:window_controller",
     "//chrome/browser/ui:layout_constants",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/webui/agents_flyout",
     "//chrome/common",
     "//chrome/common:chrome_features",
     "//chrome/common/extensions",
     "//components/constrained_window",
+    "//components/url_formatter",
     "//content/public/common",
     "//net",
     "//skia",
@@ -53,6 +57,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "agent_install_dialog_unittest.cc",
+    "agent_task_permission_dialog_unittest.cc",
     "agent_toolbar_buttons_container_unittest.cc",
   ]
   deps = [

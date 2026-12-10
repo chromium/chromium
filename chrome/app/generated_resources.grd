@@ -8908,6 +8908,33 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_INSTALL_DIALOG_CANCEL" desc="Placeholder label of the button that cancels installing the agent extension." translateable="false">
           Cancel
         </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_TITLE" desc="Placeholder title of the dialog that asks the user whether an agent may start a task with access to some tabs and sites." translateable="false">
+          Allow <ph name="AGENT_NAME">$1<ex>Example Agent</ex></ph> to start this task?
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_TASK_HEADER" desc="Placeholder header above the agent-provided task title in the agent task permission dialog." translateable="false">
+          Task
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_WRITE_TABS_HEADER" desc="Placeholder header above the list of tabs the agent asks to read and control in the agent task permission dialog." translateable="false">
+          Tabs to read and control
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_READ_TABS_HEADER" desc="Placeholder header above the list of tabs the agent asks to read but not control in the agent task permission dialog." translateable="false">
+          Tabs to read only
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_ORIGINS_HEADER" desc="Placeholder header above the list of sites the agent asks to navigate to in the agent task permission dialog." translateable="false">
+          Sites the agent can open
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_TAB_ENTRY" desc="Placeholder entry for one tab in the agent task permission dialog: the tab's title followed by its site." translateable="false">
+          <ph name="TAB_TITLE">$1<ex>Flight search</ex></ph> (<ph name="ORIGIN">$2<ex>https://airline.example</ex></ph>)
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_FOOTNOTE" desc="Placeholder note at the bottom of the agent task permission dialog explaining the scope of the access." translateable="false">
+          New tabs that the agent opens are also allowed. Access ends when the task stops.
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_ALLOW" desc="Placeholder label of the button that lets the agent start the task in the agent task permission dialog." translateable="false">
+          Allow
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_DENY" desc="Placeholder label of the button that stops the agent from starting the task in the agent task permission dialog." translateable="false">
+          Don't allow
+        </message>
       </if>
 
       <!-- Bookmarks strings -->

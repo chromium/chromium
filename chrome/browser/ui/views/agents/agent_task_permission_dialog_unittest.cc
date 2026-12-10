@@ -1,0 +1,233 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
+
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/agents/agent_task_permission_request.h"
+#include "chrome/test/views/chrome_views_test_base.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/models/dialog_model.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
+#include "ui/base/mojom/ui_base_types.mojom-shared.h"
+#include "ui/views/bubble/bubble_dialog_model_host.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/test/widget_test.h"
+#include "ui/views/view.h"
+#include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/window/dialog_delegate.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+
+namespace agents {
+namespace {
+
+using ::testing::ElementsAre;
+using ::testing::HasSubstr;
+using ::testing::IsEmpty;
+using ::testing::Not;
+
+AgentTaskPermissionRequest CreateRequest() {
+  AgentTaskPermissionRequest request;
+  request.agent_title = u"Test Agent";
+  request.task_title = u"Book a flight";
+  request.task_description = u"Find a Friday morning flight to Munich.";
+  request.write_tabs.push_back(
+      {.title = u"Flight search",
+       .origin = url::Origin::Create(GURL("https://airline.example/search"))});
+  request.read_tabs.push_back(
+      {.title = u"Calendar",
+       .origin = url::Origin::Create(GURL("https://calendar.example/"))});
+  request.allowed_origins.push_back(
+      url::Origin::Create(GURL("https://hotel.example/")));
+  return request;
+}
+
+// Appends the text of every label under `view` to `texts`.
+void CollectLabelTexts(const views::View* view,
+                       std::vector<std::u16string>& texts) {
+  if (const auto* label = views::AsViewClass<views::Label>(view)) {
+    texts.emplace_back(label->GetText());
+  }
+  for (const views::View* child : view->children()) {
+    CollectLabelTexts(child, texts);
+  }
+}
+
+class AgentTaskPermissionDialogTest : public ChromeViewsTestBase {
+ protected:
+  void SetUp() override {
+    ChromeViewsTestBase::SetUp();
+    parent_widget_ =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                         views::Widget::InitParams::TYPE_WINDOW);
+    parent_widget_->Show();
+  }
+
+  void TearDown() override {
+    parent_widget_.reset();
+    ChromeViewsTestBase::TearDown();
+  }
+
+  // Shows the dialog for `request` as a window-modal child of
+  // `parent_widget_`. Decisions are appended to `decisions_`.
+  void ShowDialog(AgentTaskPermissionRequest request) {
+    auto host = views::BubbleDialogModelHost::CreateModal(
+        CreateAgentTaskPermissionDialogModel(
+            std::move(request),
+            base::BindOnce(&AgentTaskPermissionDialogTest::OnDecision,
+                           base::Unretained(this))),
+        ui::mojom::ModalType::kWindow);
+    dialog_delegate_ = host.get();
+    dialog_widget_ = views::DialogDelegate::CreateDialogWidget(
+        std::move(host), GetContext(), parent_widget_->GetNativeView());
+    dialog_widget_->Show();
+  }
+
+  void AcceptDialogAndWait() {
+    views::test::WidgetDestroyedWaiter waiter(dialog_widget_);
+    views::DialogDelegate* delegate = std::exchange(dialog_delegate_, nullptr);
+    dialog_widget_ = nullptr;
+    delegate->AcceptDialog();
+    waiter.Wait();
+  }
+
+  void CancelDialogAndWait() {
+    views::test::WidgetDestroyedWaiter waiter(dialog_widget_);
+    views::DialogDelegate* delegate = std::exchange(dialog_delegate_, nullptr);
+    dialog_widget_ = nullptr;
+    delegate->CancelDialog();
+    waiter.Wait();
+  }
+
+  void CloseWithReasonAndWait(views::Widget::ClosedReason reason) {
+    views::test::WidgetDestroyedWaiter waiter(dialog_widget_);
+    views::Widget* widget = std::exchange(dialog_widget_, nullptr);
+    dialog_delegate_ = nullptr;
+    widget->CloseWithReason(reason);
+    waiter.Wait();
+  }
+
+  void CloseDialogNow() {
+    views::Widget* widget = std::exchange(dialog_widget_, nullptr);
+    dialog_delegate_ = nullptr;
+    if (widget) {
+      widget->CloseNow();
+    }
+  }
+
+  std::vector<std::u16string> GetDialogLabelTexts() const {
+    std::vector<std::u16string> texts;
+    CollectLabelTexts(dialog_widget_->GetRootView(), texts);
+    return texts;
+  }
+
+  void OnDecision(AgentTaskPermissionDecision decision) {
+    decisions_.push_back(decision);
+  }
+
+  std::unique_ptr<views::Widget> parent_widget_;
+  raw_ptr<views::Widget> dialog_widget_ = nullptr;
+  raw_ptr<views::BubbleDialogModelHost> dialog_delegate_ = nullptr;
+  std::vector<AgentTaskPermissionDecision> decisions_;
+};
+
+TEST_F(AgentTaskPermissionDialogTest, AllowButtonAllowsExactlyOnce) {
+  ShowDialog(CreateRequest());
+
+  AcceptDialogAndWait();
+
+  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kAllowed));
+}
+
+TEST_F(AgentTaskPermissionDialogTest, DenyButtonDeniesExactlyOnce) {
+  ShowDialog(CreateRequest());
+
+  CancelDialogAndWait();
+
+  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kDenied));
+}
+
+TEST_F(AgentTaskPermissionDialogTest, CloseButtonDismisses) {
+  ShowDialog(CreateRequest());
+
+  CloseWithReasonAndWait(views::Widget::ClosedReason::kCloseButtonClicked);
+
+  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kDismissed));
+}
+
+// The dialog must fail closed when its browser window goes away while the
+// prompt is still showing.
+TEST_F(AgentTaskPermissionDialogTest, ClosingParentWindowDismisses) {
+  ShowDialog(CreateRequest());
+  views::test::WidgetDestroyedWaiter waiter(dialog_widget_);
+  dialog_widget_ = nullptr;
+  dialog_delegate_ = nullptr;
+  EXPECT_THAT(decisions_, IsEmpty());
+
+  parent_widget_.reset();
+  waiter.Wait();
+
+  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kDismissed));
+}
+
+TEST_F(AgentTaskPermissionDialogTest, DefaultButtonIsDeny) {
+  ShowDialog(CreateRequest());
+
+  EXPECT_EQ(dialog_delegate_->GetDefaultDialogButton(),
+            static_cast<int>(ui::mojom::DialogButton::kCancel));
+  EXPECT_FALSE(dialog_delegate_->ShouldAllowKeyEventsDuringInputProtection());
+
+  CloseDialogNow();
+}
+
+TEST_F(AgentTaskPermissionDialogTest, ShowsTabsAndSitesWithTheirOrigins) {
+  ShowDialog(CreateRequest());
+
+  const std::string all_text =
+      base::UTF16ToUTF8(base::JoinString(GetDialogLabelTexts(), u"\n"));
+  EXPECT_THAT(all_text, HasSubstr("Book a flight"));
+  EXPECT_THAT(all_text, HasSubstr("Flight search (https://airline.example)"));
+  EXPECT_THAT(all_text, HasSubstr("Calendar (https://calendar.example)"));
+  EXPECT_THAT(all_text, HasSubstr("https://hotel.example"));
+
+  CloseDialogNow();
+}
+
+// Agent-supplied text is untrusted, so it is truncated to keep the rest of the
+// prompt visible.
+TEST_F(AgentTaskPermissionDialogTest, TruncatesLongAgentText) {
+  AgentTaskPermissionRequest request = CreateRequest();
+  const std::u16string long_title(kMaxTaskTitleLength * 10, u'a');
+  const std::u16string long_description(kMaxTaskDescriptionLength * 10, u'b');
+  request.task_title = long_title;
+  request.task_description = long_description;
+  request.write_tabs[0].title = u"Line 1\n\nLine 2";
+  ShowDialog(std::move(request));
+
+  const std::vector<std::u16string> texts = GetDialogLabelTexts();
+  const std::string all_text =
+      base::UTF16ToUTF8(base::JoinString(texts, u"\n"));
+  EXPECT_THAT(all_text, Not(HasSubstr(base::UTF16ToUTF8(long_title))));
+  EXPECT_THAT(all_text, Not(HasSubstr(base::UTF16ToUTF8(long_description))));
+  EXPECT_THAT(all_text, HasSubstr("Line 1 Line 2 (https://airline.example)"));
+  for (const std::u16string& text : texts) {
+    EXPECT_LE(text.size(), kMaxTaskDescriptionLength + 1) << text;
+  }
+
+  CloseDialogNow();
+}
+
+}  // namespace
+}  // namespace agents
