@@ -1,4 +1,5 @@
 include_rules = [
+  # keep-sorted start
   "+base",
   "+components/base32",
   "+components/keyed_service/core",
@@ -18,6 +19,7 @@ include_rules = [
   "+services/network/public/mojom",
   "+third_party/boringssl",
   "+third_party/oak/chromium/proto",
+  # keep-sorted end
 ]
 
 specific_include_rules = {
