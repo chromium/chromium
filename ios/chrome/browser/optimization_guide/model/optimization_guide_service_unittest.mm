@@ -92,7 +92,10 @@ class OptimizationGuideServiceTest : public PlatformTest {
         ->ResetStateForTesting();
   }
 
-  ~OptimizationGuideServiceTest() override = default;
+  ~OptimizationGuideServiceTest() override {
+    optimization_guide::OptimizationHintsComponentUpdateListener::GetInstance()
+        ->ResetStateForTesting();
+  }
 
   void SetUp() override {
     PlatformTest::SetUp();
