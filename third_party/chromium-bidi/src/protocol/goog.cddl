@@ -160,27 +160,47 @@ goog_cdp.EventParameters = {
 
 ; `goog:session` module: restricted sessions with an access control list (ACL).
 
-; Unique identifier for a revocable access grant within a restricted session.
+; Unique identifier for an access grant within a restricted session.
 goog_session.GrantId = text
 
-; An active access grant in a restricted session.
-; * `grant` is a unique grant ID for revocable grants, or `null` for
-;   unrevocable user-agent-default grants.
-; * `contexts: null` scopes the grant to commands and events that do not target
-;   a navigable; a non-empty `contexts` list scopes it to those top-level
-;   navigables.
+; Party that added an access grant.
+goog_session.GrantSource = "agent" / "user" / "userAgent"
+
+; An access grant in a restricted session.
+; * `grant` is a session-unique grant ID.
+; * `source` identifies who added the grant; clients can only revoke `"agent"`
+;   grants.
+; * `reason` is the `reason` text of the `goog:session.requestAccess` call that
+;   requested the grant, or `null`.
+; * `context: null` scopes the grant to commands and events that do not target
+;   a navigable; a navigable ID scopes it to that top-level navigable.
+; * `active` is `true` while the grant gives access, or `false` if suspended.
 goog_session.AccessGrant = {
-  grant: goog_session.GrantId / null,
+  grant: goog_session.GrantId,
+  source: goog_session.GrantSource,
+  reason: text / null,
   commands: [* text],
   events: [* text],
-  contexts: [+ browsingContext.BrowsingContext] / null,
+  context: browsingContext.BrowsingContext / null,
+  active: bool,
 }
 
-; Requests a new independent access grant for a restricted session.
+; Single access grant entry requested by `goog:session.requestAccess`.
 ; * At least one of `commands` or `events` must be non-empty.
-; * When `contexts` is absent or `null`, only non-navigable commands and events
-;   are valid; when `contexts` is a non-empty list, only navigable commands and
-;   events and known top-level navigables are valid.
+; * When `context` is absent or `null`, only non-navigable commands and events
+;   are valid; when `context` is a navigable ID, only navigable commands and
+;   events and a known top-level navigable are valid.
+; * `browsingContext.getTree` is valid in both: without `context` for the tab
+;   overview, or with `context` for `root` in that navigable.
+goog_session.AccessGrantRequest = {
+  commands: [* text],
+  events: [* text],
+  ? context: browsingContext.BrowsingContext / null,
+}
+
+; Requests one or more independent access grants for a restricted session.
+; * `grants` must be non-empty and is approved or rejected all-or-nothing.
+; * The result has one new grant ID per item in `grants`, in the same order.
 ; * `reason` tells the user why the access is needed; it is untrusted client
 ;   text.
 ; * Always allowed in restricted sessions without an ACL grant.
@@ -190,18 +210,16 @@ goog_session.RequestAccess = (
 )
 
 goog_session.RequestAccessParameters = {
-  ? commands: [* text],
-  ? events: [* text],
-  ? contexts: [+ browsingContext.BrowsingContext] / null,
+  grants: [+ goog_session.AccessGrantRequest],
   ? reason: text,
 }
 
 goog_session.RequestAccessResult = {
-  grant: goog_session.GrantId,
+  grants: [+ goog_session.GrantId],
 }
 
-; Retracts active revocable grants by ID. Unknown or already-revoked IDs are
-; ignored. Returns `EmptyResult`.
+; Retracts `"agent"` grants by ID. Unknown, already-revoked, and non-`"agent"`
+; grant IDs are ignored. Returns `EmptyResult`.
 ; * Always allowed in restricted sessions without an ACL grant.
 goog_session.RevokeAccess = (
   method: "goog:session.revokeAccess",

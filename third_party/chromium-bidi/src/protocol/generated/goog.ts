@@ -140,13 +140,29 @@ export namespace GoogSession {
   export type GrantId = string;
 }
 export namespace GoogSession {
+  export const GrantSource = {
+    Agent: 'agent',
+    User: 'user',
+    UserAgent: 'userAgent',
+  } as const;
+  export type GrantSource = (typeof GrantSource)[keyof typeof GrantSource];
+}
+export namespace GoogSession {
   export type AccessGrant = {
-    grant: GoogSession.GrantId | null;
+    grant: GoogSession.GrantId;
+    source: GoogSession.GrantSource;
+    reason: string | null;
     commands: [...string[]];
     events: [...string[]];
-    contexts:
-      | [BrowsingContext.BrowsingContext, ...BrowsingContext.BrowsingContext[]]
-      | null;
+    context: BrowsingContext.BrowsingContext | null;
+    active: boolean;
+  };
+}
+export namespace GoogSession {
+  export type AccessGrantRequest = {
+    commands: [...string[]];
+    events: [...string[]];
+    context?: BrowsingContext.BrowsingContext | null;
   };
 }
 export namespace GoogSession {
@@ -157,17 +173,16 @@ export namespace GoogSession {
 }
 export namespace GoogSession {
   export type RequestAccessParameters = {
-    commands?: [...string[]];
-    events?: [...string[]];
-    contexts?:
-      | [BrowsingContext.BrowsingContext, ...BrowsingContext.BrowsingContext[]]
-      | null;
+    grants: [
+      GoogSession.AccessGrantRequest,
+      ...GoogSession.AccessGrantRequest[],
+    ];
     reason?: string;
   };
 }
 export namespace GoogSession {
   export type RequestAccessResult = {
-    grant: GoogSession.GrantId;
+    grants: [GoogSession.GrantId, ...GoogSession.GrantId[]];
   };
 }
 export namespace GoogSession {

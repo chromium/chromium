@@ -17,6 +17,7 @@
 
 import {
   ChromiumBidi,
+  InvalidArgumentException,
   UnsupportedOperationException,
   type BrowsingContext,
   type GoogSession,
@@ -83,6 +84,11 @@ const DEFAULT_ACL_HANDLER: AclHandler = {
 
 /** ACL rules for a command's unvalidated `params`. */
 interface AclCommandRule {
+  /**
+   * Which access grants can hold the command: grants for a navigable,
+   * `context: null` grants, or both.
+   */
+  readonly grantScope: 'navigable' | 'nonNavigable' | 'both';
   /** Target browsing context ID, or `undefined` when only `default` applies. */
   getTargetContext(params: object): BrowsingContext.BrowsingContext | undefined;
   /**
@@ -94,6 +100,8 @@ interface AclCommandRule {
 
 /** For commands with `params.context`. */
 const CONTEXT_TARGET_RULE: AclCommandRule = {
+  // `params.context` names the navigable that the command acts in.
+  grantScope: 'navigable',
   getTargetContext(params) {
     if ('context' in params && typeof params.context === 'string') {
       return params.context;
@@ -104,13 +112,30 @@ const CONTEXT_TARGET_RULE: AclCommandRule = {
 
 /** For commands without a target browsing context. */
 const NO_TARGET_RULE: AclCommandRule = {
+  // These commands act outside any navigable.
+  grantScope: 'nonNavigable',
   getTargetContext() {
+    return undefined;
+  },
+};
+
+/**
+ * For `browsingContext.getTree`. Access grants allow it in both scopes:
+ * without `root` in a `context: null` grant (the tab overview), and with `root`
+ * in a grant for the navigable of `root`.
+ */
+const GET_TREE_RULE: AclCommandRule = {
+  grantScope: 'both',
+  getTargetContext() {
+    // `goog:session.setAcl` ignores `root`, so only `default` grants it.
     return undefined;
   },
 };
 
 /** For `script` commands, with `params.target` and a required `sandbox`. */
 const SANDBOXED_SCRIPT_TARGET_RULE: AclCommandRule = {
+  // Scripts run in the navigable of `target.context`.
+  grantScope: 'navigable',
   getTargetContext(params) {
     const context = (params as {target?: {context?: unknown}}).target?.context;
     if (typeof context === 'string') {
@@ -149,8 +174,8 @@ const SUPPORTED_ACL_COMMAND_RULES: ReadonlyMap<
   ['browsingContext.close', CONTEXT_TARGET_RULE],
   // Creates a new tab; `referenceContext` only positions it.
   ['browsingContext.create', NO_TARGET_RULE],
-  // Lists all tabs; `root` only filters the result.
-  ['browsingContext.getTree', NO_TARGET_RULE],
+  // Lists all tabs; under `goog:session.setAcl`, `root` only filters them.
+  ['browsingContext.getTree', GET_TREE_RULE],
   ['browsingContext.handleUserPrompt', CONTEXT_TARGET_RULE],
   // `{type: 'context'}` locators require `locator.value.context` to be a direct
   // child of `params.context`, so they stay in the same top-level navigable.
@@ -191,7 +216,7 @@ export const ACL_EXEMPT_COMMANDS: ReadonlySet<string> = new Set([
 /**
  * Events that can appear in an ACL. Each event has to be reviewed for data
  * leaks (e.g. URLs of other tabs, download file names, dialog text) before it's
- * added.
+ * added. Access grant checks assume that each event comes from a navigable.
  */
 export const SUPPORTED_ACL_EVENTS: ReadonlySet<string> = new Set<string>([
   // keep-sorted start
@@ -522,5 +547,131 @@ export class AclManager {
       }
     }
     rule.assertParamsAllowed?.(params);
+  }
+
+  /**
+   * Validates `request`, one item of `goog:session.requestAccess`, and returns
+   * it with duplicate commands and events removed and `context` set. Throws if
+   * the item is empty, has unsupported or out-of-scope commands or events, or
+   * targets an unknown or non-top-level navigable.
+   */
+  static normalizeAccessGrantRequest(
+    request: GoogSession.AccessGrantRequest,
+    browsingContextStorage: BrowsingContextStorage,
+  ): Required<GoogSession.AccessGrantRequest> {
+    // An item without commands and events would grant nothing.
+    if (request.commands.length === 0 && request.events.length === 0) {
+      throw new InvalidArgumentException(
+        "At least one of 'commands' or 'events' must be non-empty.",
+      );
+    }
+    // An absent `context` scopes the item like `null`.
+    const context = request.context ?? null;
+
+    for (const command of request.commands) {
+      const rule = SUPPORTED_ACL_COMMAND_RULES.get(
+        command as ChromiumBidi.Command['method'],
+      );
+      // Only reviewed commands can be granted.
+      if (rule === undefined) {
+        throw new UnsupportedOperationException(
+          `Command '${command}' is not supported in restricted sessions.`,
+        );
+      }
+      // Navigable commands act in one navigable, so they need its ID.
+      if (rule.grantScope === 'navigable' && context === null) {
+        throw new InvalidArgumentException(
+          `Command '${command}' targets a navigable and requires 'context'.`,
+        );
+      }
+      // Non-navigable commands act outside navigables, so they take no ID.
+      if (rule.grantScope === 'nonNavigable' && context !== null) {
+        throw new InvalidArgumentException(
+          `Command '${command}' does not target a navigable and requires 'context' to be omitted or null.`,
+        );
+      }
+    }
+
+    for (const event of request.events) {
+      // Only events reviewed for data leaks can be granted.
+      if (!SUPPORTED_ACL_EVENTS.has(event)) {
+        throw new UnsupportedOperationException(
+          `Event '${event}' is not supported in restricted sessions.`,
+        );
+      }
+      // All supported events come from a navigable.
+      if (context === null) {
+        throw new InvalidArgumentException(
+          `Event '${event}' targets a navigable and requires 'context'.`,
+        );
+      }
+    }
+
+    if (context !== null) {
+      // Fails with `no such frame` if unknown, `invalid argument` if a child.
+      browsingContextStorage.verifyTopLevelContextsList([context]);
+    }
+    // Sets drop duplicates and keep the request order.
+    return {
+      commands: Array.from(new Set(request.commands)),
+      events: Array.from(new Set(request.events)),
+      context,
+    };
+  }
+
+  /**
+   * Returns whether an active grant in `grants` allows `command`. A command
+   * without a navigable target needs a `context: null` grant, and other
+   * commands a grant for `topLevelContextId`, the top-level navigable of the
+   * target. `browsingContext.getTree` targets the navigable of `root`, if any.
+   */
+  static isCommandAllowedByGrants(
+    grants: readonly GoogSession.AccessGrant[],
+    command: string,
+    topLevelContextId: BrowsingContext.BrowsingContext | null,
+  ): boolean {
+    const rule = SUPPORTED_ACL_COMMAND_RULES.get(
+      command as ChromiumBidi.Command['method'],
+    );
+    // Grants never allow unsupported commands, even if the embedder lists them.
+    if (rule === undefined) {
+      return false;
+    }
+    // A navigable command without a known target matches no grant.
+    if (rule.grantScope === 'navigable' && topLevelContextId === null) {
+      return false;
+    }
+    // Non-navigable commands ignore the target; only `context: null` matches.
+    const context =
+      rule.grantScope === 'nonNavigable' ? null : topLevelContextId;
+    return grants.some(
+      (grant) =>
+        // Suspended grants give no access.
+        grant.active &&
+        grant.context === context &&
+        grant.commands.includes(command),
+    );
+  }
+
+  /**
+   * Returns whether an active grant in `grants` allows `eventName` from
+   * `topLevelContextId`, the top-level navigable of the event.
+   */
+  static isEventAllowedByGrants(
+    grants: readonly GoogSession.AccessGrant[],
+    eventName: string,
+    topLevelContextId: BrowsingContext.BrowsingContext | null,
+  ): boolean {
+    // Unsupported events never pass, and supported ones all need a navigable.
+    if (!SUPPORTED_ACL_EVENTS.has(eventName) || topLevelContextId === null) {
+      return false;
+    }
+    return grants.some(
+      (grant) =>
+        // Suspended grants give no access.
+        grant.active &&
+        grant.context === topLevelContextId &&
+        grant.events.includes(eventName),
+    );
   }
 }

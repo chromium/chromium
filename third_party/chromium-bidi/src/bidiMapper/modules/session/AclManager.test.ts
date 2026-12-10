@@ -23,6 +23,8 @@ import sinon from 'sinon';
 import {
   ChromiumBidi,
   type GoogSession,
+  InvalidArgumentException,
+  NoSuchFrameException,
   UnsupportedOperationException,
 } from '../../../protocol/protocol.js';
 import {Deferred} from '../../../utils/Deferred.js';
@@ -1572,6 +1574,418 @@ describe('AclManager', () => {
 
       pending.resolve({acl: {}});
       await updatePromise;
+    });
+  });
+
+  describe('normalizeAccessGrantRequest', () => {
+    it('drops duplicates and sets an absent context to null', () => {
+      // A non-navigable item without `context` gets `context: null`.
+      assert.deepEqual(
+        AclManager.normalizeAccessGrantRequest(
+          {
+            commands: ['browsingContext.create', 'browsingContext.create'],
+            events: [],
+          },
+          browsingContextStorage,
+        ),
+        {commands: ['browsingContext.create'], events: [], context: null},
+      );
+      // A navigable item keeps its context and the first-seen order.
+      assert.deepEqual(
+        AclManager.normalizeAccessGrantRequest(
+          {
+            commands: ['script.evaluate', 'browsingContext.navigate'],
+            events: [
+              ChromiumBidi.Log.EventNames.LogEntryAdded,
+              ChromiumBidi.Log.EventNames.LogEntryAdded,
+            ],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          browsingContextStorage,
+        ),
+        {
+          commands: ['script.evaluate', 'browsingContext.navigate'],
+          events: [ChromiumBidi.Log.EventNames.LogEntryAdded],
+          context: TOP_LEVEL_CONTEXT_1,
+        },
+      );
+    });
+
+    it('accepts `browsingContext.getTree` in both scopes', () => {
+      // Without `context`, the item asks for the tab overview.
+      assert.deepEqual(
+        AclManager.normalizeAccessGrantRequest(
+          {commands: ['browsingContext.getTree'], events: []},
+          browsingContextStorage,
+        ),
+        {commands: ['browsingContext.getTree'], events: [], context: null},
+      );
+      // With `context`, the item asks for `root` in that navigable.
+      assert.deepEqual(
+        AclManager.normalizeAccessGrantRequest(
+          {
+            commands: ['browsingContext.getTree'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          browsingContextStorage,
+        ),
+        {
+          commands: ['browsingContext.getTree'],
+          events: [],
+          context: TOP_LEVEL_CONTEXT_1,
+        },
+      );
+    });
+
+    it('rejects items without commands and events', () => {
+      // Empty items grant nothing, with or without a context.
+      for (const context of [null, TOP_LEVEL_CONTEXT_1]) {
+        assert.throws(
+          () =>
+            AclManager.normalizeAccessGrantRequest(
+              {commands: [], events: [], context},
+              browsingContextStorage,
+            ),
+          InvalidArgumentException,
+        );
+      }
+    });
+
+    it('rejects unsupported commands and events', () => {
+      // Only reviewed commands can be granted.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {commands: ['network.addIntercept'], events: []},
+            browsingContextStorage,
+          ),
+        UnsupportedOperationException,
+      );
+      // Only reviewed events can be granted.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {
+              commands: [],
+              events: ['goog:session.changed'],
+              context: TOP_LEVEL_CONTEXT_1,
+            },
+            browsingContextStorage,
+          ),
+        UnsupportedOperationException,
+      );
+    });
+
+    it('rejects commands and events outside the scope of the item', () => {
+      // Navigable commands need a context.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {commands: ['browsingContext.navigate'], events: [], context: null},
+            browsingContextStorage,
+          ),
+        InvalidArgumentException,
+      );
+      // Script commands act in `target.context`, so they need one too.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {commands: ['script.evaluate'], events: [], context: null},
+            browsingContextStorage,
+          ),
+        InvalidArgumentException,
+      );
+      // Commands without a navigable target need `context: null`.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {
+              commands: ['browsingContext.create'],
+              events: [],
+              context: TOP_LEVEL_CONTEXT_1,
+            },
+            browsingContextStorage,
+          ),
+        InvalidArgumentException,
+      );
+      // Events come from a navigable, so they need a context too.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {commands: [], events: [ChromiumBidi.Log.EventNames.LogEntryAdded]},
+            browsingContextStorage,
+          ),
+        InvalidArgumentException,
+      );
+    });
+
+    it('rejects unknown and non-top-level contexts', () => {
+      // Unknown navigables fail like any unknown `context`.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {
+              commands: ['browsingContext.navigate'],
+              events: [],
+              context: UNKNOWN_CONTEXT,
+            },
+            browsingContextStorage,
+          ),
+        NoSuchFrameException,
+      );
+      // Grants scope whole tabs, so child navigables are invalid.
+      assert.throws(
+        () =>
+          AclManager.normalizeAccessGrantRequest(
+            {
+              commands: ['browsingContext.navigate'],
+              events: [],
+              context: CHILD_CONTEXT,
+            },
+            browsingContextStorage,
+          ),
+        InvalidArgumentException,
+      );
+    });
+  });
+
+  // Active grants of both scopes; tests spread them to build variants.
+  const NON_NAVIGABLE_GRANT: GoogSession.AccessGrant = {
+    grant: 'non-navigable-grant',
+    source: 'agent',
+    reason: null,
+    commands: ['browsingContext.create', 'browsingContext.getTree'],
+    events: [],
+    context: null,
+    active: true,
+  };
+  const NAVIGABLE_GRANT: GoogSession.AccessGrant = {
+    grant: 'navigable-grant',
+    source: 'agent',
+    reason: null,
+    commands: ['browsingContext.getTree', 'browsingContext.navigate'],
+    events: [ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted],
+    context: TOP_LEVEL_CONTEXT_1,
+    active: true,
+  };
+
+  describe('isCommandAllowedByGrants', () => {
+    it('allows non-navigable commands only with a `context: null` grant', () => {
+      // Commands without a navigable target ignore the target.
+      assert.isTrue(
+        AclManager.isCommandAllowedByGrants(
+          [NON_NAVIGABLE_GRANT],
+          'browsingContext.create',
+          null,
+        ),
+      );
+      assert.isTrue(
+        AclManager.isCommandAllowedByGrants(
+          [NON_NAVIGABLE_GRANT],
+          'browsingContext.create',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // A grant for a navigable never allows them.
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [{...NAVIGABLE_GRANT, commands: ['browsingContext.create']}],
+          'browsingContext.create',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+    });
+
+    it('allows navigable commands only with a grant for the target', () => {
+      // A grant for the target's navigable allows them.
+      assert.isTrue(
+        AclManager.isCommandAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // Grants allow only the commands they list.
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          'browsingContext.reload',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // Other navigables and unknown targets match no grant.
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_2,
+        ),
+      );
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          'browsingContext.navigate',
+          null,
+        ),
+      );
+      // A `context: null` grant never allows them, with or without a target.
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [{...NON_NAVIGABLE_GRANT, commands: ['browsingContext.navigate']}],
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [{...NON_NAVIGABLE_GRANT, commands: ['browsingContext.navigate']}],
+          'browsingContext.navigate',
+          null,
+        ),
+      );
+    });
+
+    it('scopes `browsingContext.getTree` by `root`', () => {
+      // Without `root`, only a `context: null` grant allows the tab overview.
+      assert.isTrue(
+        AclManager.isCommandAllowedByGrants(
+          [NON_NAVIGABLE_GRANT],
+          'browsingContext.getTree',
+          null,
+        ),
+      );
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          'browsingContext.getTree',
+          null,
+        ),
+      );
+      // With `root`, only a grant for its navigable allows it.
+      assert.isTrue(
+        AclManager.isCommandAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          'browsingContext.getTree',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [NON_NAVIGABLE_GRANT],
+          'browsingContext.getTree',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+    });
+
+    it('ignores suspended grants and unsupported commands', () => {
+      // Suspended grants give no access.
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [{...NAVIGABLE_GRANT, active: false}],
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // A suspension affects only its grant; other active grants still apply.
+      assert.isTrue(
+        AclManager.isCommandAllowedByGrants(
+          [{...NAVIGABLE_GRANT, active: false}, NAVIGABLE_GRANT],
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // Unsupported commands never pass, even if a grant lists them.
+      assert.isFalse(
+        AclManager.isCommandAllowedByGrants(
+          [{...NON_NAVIGABLE_GRANT, commands: ['network.addIntercept']}],
+          'network.addIntercept',
+          null,
+        ),
+      );
+    });
+  });
+
+  describe('isEventAllowedByGrants', () => {
+    // The supported event that `NAVIGABLE_GRANT` lists.
+    const NAVIGATION_COMMITTED =
+      ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted;
+
+    it('allows events only with a grant for the navigable', () => {
+      // A grant for the event's navigable allows it.
+      assert.isTrue(
+        AclManager.isEventAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          NAVIGATION_COMMITTED,
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // Grants allow only the events they list.
+      assert.isFalse(
+        AclManager.isEventAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          ChromiumBidi.Log.EventNames.LogEntryAdded,
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // Other navigables and events without a navigable match no grant.
+      assert.isFalse(
+        AclManager.isEventAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          NAVIGATION_COMMITTED,
+          TOP_LEVEL_CONTEXT_2,
+        ),
+      );
+      assert.isFalse(
+        AclManager.isEventAllowedByGrants(
+          [NAVIGABLE_GRANT],
+          NAVIGATION_COMMITTED,
+          null,
+        ),
+      );
+      // A `context: null` grant never allows events, with or without a target.
+      assert.isFalse(
+        AclManager.isEventAllowedByGrants(
+          [{...NON_NAVIGABLE_GRANT, events: [NAVIGATION_COMMITTED]}],
+          NAVIGATION_COMMITTED,
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      assert.isFalse(
+        AclManager.isEventAllowedByGrants(
+          [{...NON_NAVIGABLE_GRANT, events: [NAVIGATION_COMMITTED]}],
+          NAVIGATION_COMMITTED,
+          null,
+        ),
+      );
+    });
+
+    it('ignores suspended grants and unsupported events', () => {
+      // Suspended grants give no access.
+      assert.isFalse(
+        AclManager.isEventAllowedByGrants(
+          [{...NAVIGABLE_GRANT, active: false}],
+          NAVIGATION_COMMITTED,
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // A suspension affects only its grant; other active grants still apply.
+      assert.isTrue(
+        AclManager.isEventAllowedByGrants(
+          [{...NAVIGABLE_GRANT, active: false}, NAVIGABLE_GRANT],
+          NAVIGATION_COMMITTED,
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // Unsupported events never pass, even if a grant lists them.
+      assert.isFalse(
+        AclManager.isEventAllowedByGrants(
+          [{...NAVIGABLE_GRANT, events: ['goog:session.changed']}],
+          'goog:session.changed',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
     });
   });
 });
