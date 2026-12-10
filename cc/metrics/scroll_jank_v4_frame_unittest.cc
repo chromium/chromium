@@ -65,16 +65,27 @@ TEST(ScrollJankV4FrameTest,
 }
 
 TEST(ScrollJankV4FrameTest, RealHasInertialInput) {
-  EXPECT_FALSE(
-      ScrollJankV4Frame::Stage::ScrollUpdates::Real{}.has_inertial_input());
-  EXPECT_FALSE(ScrollJankV4Frame::Stage::ScrollUpdates::Real{
-      .max_abs_inertial_raw_delta_pixels = std::nullopt}
+  EXPECT_FALSE(ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+                   /*first_input_generation_ts=*/base::TimeTicks(),
+                   /*last_input_generation_ts=*/base::TimeTicks())
                    .has_inertial_input());
-  EXPECT_TRUE(ScrollJankV4Frame::Stage::ScrollUpdates::Real{
-      .max_abs_inertial_raw_delta_pixels = 0.0f}
+  EXPECT_FALSE(ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+                   /*first_input_generation_ts=*/base::TimeTicks(),
+                   /*last_input_generation_ts=*/base::TimeTicks(),
+                   /*total_raw_delta_pixels=*/0.0f,
+                   /*max_abs_inertial_raw_delta_pixels=*/std::nullopt)
+                   .has_inertial_input());
+  EXPECT_TRUE(ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+                  /*first_input_generation_ts=*/base::TimeTicks(),
+                  /*last_input_generation_ts=*/base::TimeTicks(),
+                  /*total_raw_delta_pixels=*/0.0f,
+                  /*max_abs_inertial_raw_delta_pixels=*/0.0f)
                   .has_inertial_input());
-  EXPECT_TRUE(ScrollJankV4Frame::Stage::ScrollUpdates::Real{
-      .max_abs_inertial_raw_delta_pixels = 4.0f}
+  EXPECT_TRUE(ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+                  /*first_input_generation_ts=*/base::TimeTicks(),
+                  /*last_input_generation_ts=*/base::TimeTicks(),
+                  /*total_raw_delta_pixels=*/0.0f,
+                  /*max_abs_inertial_raw_delta_pixels=*/4.0f)
                   .has_inertial_input());
 }
 
@@ -90,10 +101,10 @@ TEST(ScrollJankV4FrameTest, EmptyRealScrollUpdatesToOstream) {
 
 TEST(ScrollJankV4FrameTest, NonEmptyRealScrollUpdatesToOstream) {
   std::optional<ScrollJankV4Frame::Stage::ScrollUpdates::Real> updates =
-      ScrollJankV4Frame::Stage::ScrollUpdates::Real{
-          .last_input_generation_ts = MillisecondsTicks(3),
-          .total_raw_delta_pixels = 10,
-      };
+      ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+          /*first_input_generation_ts=*/base::TimeTicks(),
+          /*last_input_generation_ts=*/MillisecondsTicks(3),
+          /*total_raw_delta_pixels=*/10);
 
   std::ostringstream out;
   auto& result = out << updates;
@@ -103,11 +114,11 @@ TEST(ScrollJankV4FrameTest, NonEmptyRealScrollUpdatesToOstream) {
 
 TEST(ScrollJankV4FrameTest, NonEmptyRealInertialScrollUpdatesToOstream) {
   std::optional<ScrollJankV4Frame::Stage::ScrollUpdates::Real> updates =
-      ScrollJankV4Frame::Stage::ScrollUpdates::Real{
-          .last_input_generation_ts = MillisecondsTicks(3),
-          .total_raw_delta_pixels = 10,
-          .max_abs_inertial_raw_delta_pixels = 4.5f,
-      };
+      ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+          /*first_input_generation_ts=*/base::TimeTicks(),
+          /*last_input_generation_ts=*/MillisecondsTicks(3),
+          /*total_raw_delta_pixels=*/10,
+          /*max_abs_inertial_raw_delta_pixels=*/4.5f);
 
   std::ostringstream out;
   auto& result = out << updates;
@@ -140,11 +151,10 @@ TEST(ScrollJankV4FrameTest, NonEmptySyntheticScrollUpdatesToOstream) {
 
 TEST(ScrollJankV4FrameTest, ScrollUpdatesToOstream) {
   auto stage = ScrollJankV4Frame::Stage{ScrollJankV4Frame::Stage::ScrollUpdates(
-      ScrollJankV4Frame::Stage::ScrollUpdates::Real{
-          .first_input_generation_ts = MillisecondsTicks(1),
-          .last_input_generation_ts = MillisecondsTicks(3),
-          .total_raw_delta_pixels = -10,
-      },
+      ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+          /*first_input_generation_ts=*/MillisecondsTicks(1),
+          /*last_input_generation_ts=*/MillisecondsTicks(3),
+          /*total_raw_delta_pixels=*/-10),
       /* synthetic= */ std::nullopt,
       /* scroll_begin_arrival_timestamp= */ MillisecondsTicks(5))};
 

@@ -207,7 +207,7 @@ ScrollJankV4Result ScrollJankV4Decider::DecideJankForFrameWithScrollUpdates(
           }(),
       .last_input_generation_ts = [&]() -> std::optional<base::TimeTicks> {
         if (updates.real().has_value()) {
-          return updates.real()->last_input_generation_ts;
+          return updates.real()->last_input_generation_ts();
         }
         if (!prev_frame_data_.has_value() ||
             !prev_frame_data_->last_input_generation_ts.has_value() ||
@@ -264,7 +264,7 @@ bool ScrollJankV4Decider::IsValidFrame(
     }
 
     if (updates.real().has_value() &&
-        updates.real()->last_input_generation_ts >= presentation_ts) {
+        updates.real()->last_input_generation_ts() >= presentation_ts) {
       // TODO(crbug.com/40913586): Investigate when these edge cases can be
       // triggered in field and web tests. We have already seen this triggered
       // in field, and some web tests where an event with null(0) timestamp gets
@@ -279,8 +279,8 @@ bool ScrollJankV4Decider::IsValidFrame(
   }
 
   if (updates.real().has_value() &&
-      updates.real()->first_input_generation_ts >
-          updates.real()->last_input_generation_ts) {
+      updates.real()->first_input_generation_ts() >
+          updates.real()->last_input_generation_ts()) {
     return false;
   }
 
@@ -308,10 +308,11 @@ ScrollJankV4Decider::GetScrollVelocity(
     const ScrollUpdates::Real& real_updates) {
   static const double kFastScrollContinuityThreshold =
       features::kScrollJankV4MetricFastScrollContinuityThreshold.Get();
-  if (real_updates.total_raw_delta_pixels >= kFastScrollContinuityThreshold) {
+  if (real_updates.total_raw_delta_pixels() >= kFastScrollContinuityThreshold) {
     return RealScrollVelocityType::kFastPositive;
   }
-  if (real_updates.total_raw_delta_pixels <= -kFastScrollContinuityThreshold) {
+  if (real_updates.total_raw_delta_pixels() <=
+      -kFastScrollContinuityThreshold) {
     return RealScrollVelocityType::kFastNegative;
   }
   return RealScrollVelocityType::kSlow;
@@ -322,8 +323,8 @@ bool ScrollJankV4Decider::IsSufficientlyFastFling(
     const ScrollUpdates::Real& real_updates) {
   static const double kFlingContinuityThreshold =
       features::kScrollJankV4MetricFlingContinuityThreshold.Get();
-  return real_updates.max_abs_inertial_raw_delta_pixels.has_value() &&
-         *real_updates.max_abs_inertial_raw_delta_pixels >=
+  return real_updates.max_abs_inertial_raw_delta_pixels().has_value() &&
+         *real_updates.max_abs_inertial_raw_delta_pixels() >=
              kFlingContinuityThreshold;
 }
 
@@ -485,7 +486,7 @@ ScrollJankV4Decider::CalculateRunningDeliveryCutoff(
   if (damaging_frame && updates.real().has_value()) {
     base::TimeDelta cur_delivery_cutoff =
         damaging_frame->presentation_ts -
-        updates.real()->last_input_generation_ts;
+        updates.real()->last_input_generation_ts();
     result.current_delivery_cutoff = cur_delivery_cutoff;
     return discounted_prev_delivery_cutoff.has_value()
                ? std::min(*discounted_prev_delivery_cutoff, cur_delivery_cutoff)
@@ -516,11 +517,11 @@ ScrollJankV4Result::FirstScrollUpdate ScrollJankV4Decider::GetFirstScrollUpdate(
   }();
   if (updates.real().has_value() &&
       (!extrapolated_first_synthetic_input_generation_ts.has_value() ||
-       updates.real()->first_input_generation_ts <=
+       updates.real()->first_input_generation_ts() <=
            *extrapolated_first_synthetic_input_generation_ts)) {
     return ScrollJankV4Result::RealFirstScrollUpdate{
         .actual_input_generation_ts =
-            updates.real()->first_input_generation_ts};
+            updates.real()->first_input_generation_ts()};
   }
   return ScrollJankV4Result::SyntheticFirstScrollUpdate{
       .extrapolated_input_generation_ts =

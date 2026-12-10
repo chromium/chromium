@@ -62,8 +62,10 @@ constexpr base::TimeTicks kScrollId = MillisecondsTicks(15);
 class ScrollTimingEmitterTest : public testing::Test {
  protected:
   static ScrollUpdates CreateUpdatesStage(base::TimeTicks scroll_id) {
-    return ScrollUpdates(ScrollUpdates::Real{}, /*synthetic=*/std::nullopt,
-                         scroll_id);
+    return ScrollUpdates(
+        ScrollUpdates::Real(/*first_input_generation_ts=*/base::TimeTicks(),
+                            /*last_input_generation_ts=*/base::TimeTicks()),
+        /*synthetic=*/std::nullopt, scroll_id);
   }
 
   // Creates the timeline of a single frame identified by `result_id`. Timelines

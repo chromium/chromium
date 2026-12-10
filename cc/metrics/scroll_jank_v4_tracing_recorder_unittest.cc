@@ -170,11 +170,11 @@ TEST_F(ScrollJankV4RecorderTest, IrrelevantTracingCategory) {
   trace_processor_.StartTrace("elephant");
 
   ScrollJankV4TracingRecorder::RecordTraceEvents(
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
-                         .last_input_generation_ts = MillisSinceEpoch(30),
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 4.0f,
-                         .first_input_trace_id = TraceId(99)},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(20),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(30),
+                         /*total_raw_delta_pixels=*/5.0f,
+                         /*max_abs_inertial_raw_delta_pixels=*/4.0f,
+                         /*first_input_trace_id=*/TraceId(99)),
                     /* synthetic= */ std::nullopt,
                     /* scroll_begin_arrival_timestamp= */ MillisSinceEpoch(10)),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(60)},
@@ -242,11 +242,11 @@ TEST_F(ScrollJankV4RecorderTest, RealDamagingFrame) {
   trace_processor_.StartTrace("input");
 
   ScrollJankV4TracingRecorder::RecordTraceEvents(
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
-                         .last_input_generation_ts = MillisSinceEpoch(30),
-                         .total_raw_delta_pixels = 5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 4.0f,
-                         .first_input_trace_id = TraceId(99)},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(20),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(30),
+                         /*total_raw_delta_pixels=*/5.0f,
+                         /*max_abs_inertial_raw_delta_pixels=*/4.0f,
+                         /*first_input_trace_id=*/TraceId(99)),
                     /* synthetic= */ std::nullopt,
                     /* scroll_begin_arrival_timestamp= */ MillisSinceEpoch(10)),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(60)},
@@ -384,11 +384,11 @@ TEST_F(ScrollJankV4RecorderTest,
   trace_processor_.StartTrace("input");
 
   ScrollJankV4TracingRecorder::RecordTraceEvents(
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
-                         .last_input_generation_ts = MillisSinceEpoch(30),
-                         .total_raw_delta_pixels = -5.0f,
-                         .max_abs_inertial_raw_delta_pixels = 4.0f,
-                         .first_input_trace_id = TraceId(99)},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(20),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(30),
+                         /*total_raw_delta_pixels=*/-5.0f,
+                         /*max_abs_inertial_raw_delta_pixels=*/4.0f,
+                         /*first_input_trace_id=*/TraceId(99)),
                     /* synthetic= */ std::nullopt,
                     /* scroll_begin_arrival_timestamp= */ MillisSinceEpoch(10)),
       NonDamagingFrame{},
@@ -788,10 +788,11 @@ TEST_F(ScrollJankV4RecorderTest, RealNonDamagingFrameWithInputAfterBeginFrame) {
   // the edge case where the input generation (55 ms) happens AFTER the begin
   // frame (50 ms).
   ScrollJankV4TracingRecorder::RecordTraceEvents(
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(55),
-                         .last_input_generation_ts = MillisSinceEpoch(60),
-                         .total_raw_delta_pixels = -5.0f,
-                         .first_input_trace_id = TraceId(99)},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(55),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(60),
+                         /*total_raw_delta_pixels=*/-5.0f,
+                         /*max_abs_inertial_raw_delta_pixels=*/std::nullopt,
+                         /*first_input_trace_id=*/TraceId(99)),
                     /* synthetic= */ std::nullopt,
                     /* scroll_begin_arrival_timestamp= */ MillisSinceEpoch(10)),
       NonDamagingFrame{},
@@ -829,10 +830,11 @@ TEST_F(ScrollJankV4RecorderTest, DeadlineDerivedInterval) {
   trace_processor_.StartTrace("input");
 
   ScrollJankV4TracingRecorder::RecordTraceEvents(
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(20),
-                         .last_input_generation_ts = MillisSinceEpoch(30),
-                         .total_raw_delta_pixels = 5.0f,
-                         .first_input_trace_id = TraceId(99)},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(20),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(30),
+                         /*total_raw_delta_pixels=*/5.0f,
+                         /*max_abs_inertial_raw_delta_pixels=*/std::nullopt,
+                         /*first_input_trace_id=*/TraceId(99)),
                     /* synthetic= */ std::nullopt,
                     /* scroll_begin_arrival_timestamp= */ MillisSinceEpoch(10)),
       DamagingFrame{.presentation_ts = MillisSinceEpoch(60)},

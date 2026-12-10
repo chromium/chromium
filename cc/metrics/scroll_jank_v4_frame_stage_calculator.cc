@@ -334,14 +334,13 @@ ScrollJankV4FrameStageCalculator::CreateScrollUpdatesStageForScrollId(
   CHECK(had_real_input || had_synthetic_input);
   std::optional<ScrollJankV4Frame::Stage::ScrollUpdates::Real> real_updates =
       had_real_input
-          ? std::make_optional(ScrollJankV4Frame::Stage::ScrollUpdates::Real{
-                .first_input_generation_ts = first_real_input_generation_ts,
-                .last_input_generation_ts = last_real_input_generation_ts,
-                .total_raw_delta_pixels = total_real_raw_delta_pixels,
-                .max_abs_inertial_raw_delta_pixels =
-                    max_abs_real_inertial_raw_delta_pixels,
-                .first_input_trace_id = first_real_input_trace_id,
-            })
+          ? std::make_optional(ScrollJankV4Frame::Stage::ScrollUpdates::Real(
+                /*first_input_generation_ts=*/first_real_input_generation_ts,
+                /*last_input_generation_ts=*/last_real_input_generation_ts,
+                /*total_raw_delta_pixels=*/total_real_raw_delta_pixels,
+                /*max_abs_inertial_raw_delta_pixels=*/
+                max_abs_real_inertial_raw_delta_pixels,
+                /*first_input_trace_id=*/first_real_input_trace_id))
           : std::nullopt;
   std::optional<ScrollJankV4Frame::Stage::ScrollUpdates::Synthetic>
       synthetic_updates =

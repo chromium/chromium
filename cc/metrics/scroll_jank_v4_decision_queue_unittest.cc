@@ -124,9 +124,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, ImmediatelyReportsResultsForRealFrames) {
 
   // F1: Real frame.
   ScrollUpdates updates1 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
-                         .last_input_generation_ts = MillisSinceEpoch(111),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(103),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(111),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage1 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(132)};
@@ -143,9 +143,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, ImmediatelyReportsResultsForRealFrames) {
 
   // F2: Real frame with no missed VSyncs.
   ScrollUpdates updates2 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(119),
-                         .last_input_generation_ts = MillisSinceEpoch(127),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(119),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(127),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage2 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(148)};
@@ -162,9 +162,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, ImmediatelyReportsResultsForRealFrames) {
 
   // F3: Real frame with 1 VSync missed due to fast scroll continuity rule.
   ScrollUpdates updates3 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(151),
-                         .last_input_generation_ts = MillisSinceEpoch(159),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(151),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(159),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage3 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(180)};
@@ -218,9 +218,9 @@ TEST_F(ScrollJankV4DecisionQueueTest,
 
   // F2: Real frame with no missed VSyncs.
   ScrollUpdates updates2 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(135),
-                         .last_input_generation_ts = MillisSinceEpoch(143),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(135),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(143),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage2 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)};
@@ -280,10 +280,10 @@ TEST_F(ScrollJankV4DecisionQueueTest,
 
   // F5: Real frame with 2 VSyncs missed due to the fling continuity rule.
   ScrollUpdates updates5 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(236),
-                         .last_input_generation_ts = MillisSinceEpoch(236),
-                         .total_raw_delta_pixels = 1.0f,
-                         .max_abs_inertial_raw_delta_pixels = 1.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(236),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(236),
+                         /*total_raw_delta_pixels=*/1.0f,
+                         /*max_abs_inertial_raw_delta_pixels=*/1.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage5 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(260)};
@@ -327,9 +327,9 @@ TEST_F(ScrollJankV4DecisionQueueTest,
 
   // F1: Real frame.
   ScrollUpdates updates1 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(135),
-                         .last_input_generation_ts = MillisSinceEpoch(143),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(135),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(143),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage1 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)};
@@ -386,9 +386,9 @@ TEST_F(ScrollJankV4DecisionQueueTest,
 
   // F1: Real frame.
   ScrollUpdates updates1 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(135),
-                         .last_input_generation_ts = MillisSinceEpoch(143),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(135),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(143),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage1 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)};
@@ -445,9 +445,9 @@ TEST_F(ScrollJankV4DecisionQueueTest,
 
   // F1: Real frame.
   ScrollUpdates updates1 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(135),
-                         .last_input_generation_ts = MillisSinceEpoch(143),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(135),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(143),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage1 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)};
@@ -501,9 +501,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, HandlesInvalidFramesGracefully) {
 
   // F1: Valid real frame.
   ScrollUpdates updates1 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(103),
-                         .last_input_generation_ts = MillisSinceEpoch(111),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(103),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(111),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage1 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(148)};
@@ -521,9 +521,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, HandlesInvalidFramesGracefully) {
   // F2: Invalid real frame (because last_input_generation_ts is after
   // presentation_ts).
   ScrollUpdates updates2 = ScrollUpdates(
-      Real{.first_input_generation_ts = MillisSinceEpoch(119),
-           .last_input_generation_ts = MillisSinceEpoch(165) /* wrong */,
-           .total_raw_delta_pixels = 5.0f},
+      Real(/*first_input_generation_ts=*/MillisSinceEpoch(119),
+           /*last_input_generation_ts=*/MillisSinceEpoch(165) /* wrong */,
+           /*total_raw_delta_pixels=*/5.0f),
       /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage2 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)};
@@ -540,9 +540,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, HandlesInvalidFramesGracefully) {
   // F3: Invalid real frame (because its args.frame_time is before F1's, i.e.
   // it's not chronologically ordered).
   ScrollUpdates updates3 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(119),
-                         .last_input_generation_ts = MillisSinceEpoch(127),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(119),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(127),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage3 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)};
@@ -559,9 +559,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, HandlesInvalidFramesGracefully) {
   // F4: Invalid real frame (because its presentation_ts is before F1's, i.e.
   // it's not chronologically ordered).
   ScrollUpdates updates4 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(119),
-                         .last_input_generation_ts = MillisSinceEpoch(127),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(119),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(127),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage4 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(147) /* wrong */};
@@ -577,9 +577,9 @@ TEST_F(ScrollJankV4DecisionQueueTest, HandlesInvalidFramesGracefully) {
 
   // F5: Valid real frame.
   ScrollUpdates updates5 =
-      ScrollUpdates(Real{.first_input_generation_ts = MillisSinceEpoch(119),
-                         .last_input_generation_ts = MillisSinceEpoch(127),
-                         .total_raw_delta_pixels = 5.0f},
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(119),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(127),
+                         /*total_raw_delta_pixels=*/5.0f),
                     /* synthetic= */ std::nullopt, kScrollId);
   ScrollDamage damage5 =
       DamagingFrame{.presentation_ts = MillisSinceEpoch(164)};

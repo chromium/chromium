@@ -47,6 +47,22 @@ ScrollJankV4Frame::ScrollJankV4Frame(const ScrollJankV4Frame& frame) = default;
 
 ScrollJankV4Frame::~ScrollJankV4Frame() = default;
 
+ScrollJankV4Frame::Stage::ScrollUpdates::Real::Real(
+    base::TimeTicks first_input_generation_ts,
+    base::TimeTicks last_input_generation_ts,
+    float total_raw_delta_pixels,
+    std::optional<float> max_abs_inertial_raw_delta_pixels,
+    std::optional<EventMetrics::TraceId> first_input_trace_id)
+    : first_input_generation_ts_(first_input_generation_ts),
+      last_input_generation_ts_(last_input_generation_ts),
+      total_raw_delta_pixels_(total_raw_delta_pixels),
+      max_abs_inertial_raw_delta_pixels_(max_abs_inertial_raw_delta_pixels),
+      first_input_trace_id_(first_input_trace_id) {
+  if (max_abs_inertial_raw_delta_pixels_.has_value()) {
+    CHECK_GE(*max_abs_inertial_raw_delta_pixels_, 0.0f);
+  }
+}
+
 ScrollJankV4Frame::Stage::ScrollUpdates::ScrollUpdates(
     std::optional<Real> real,
     std::optional<Synthetic> synthetic,
@@ -55,10 +71,6 @@ ScrollJankV4Frame::Stage::ScrollUpdates::ScrollUpdates(
       synthetic_(std::move(synthetic)),
       scroll_begin_arrival_timestamp_(scroll_begin_arrival_timestamp) {
   CHECK(real_.has_value() || synthetic_.has_value());
-  if (real_.has_value() &&
-      real_->max_abs_inertial_raw_delta_pixels.has_value()) {
-    CHECK_GE(*real_->max_abs_inertial_raw_delta_pixels, 0.0f);
-  }
 }
 
 ScrollJankV4Frame::Stage::Stage(

@@ -180,12 +180,10 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, OneNonDamagingFrame) {
           NonDamagingFrame{},
           {ScrollJankV4Frame::Stage{ScrollStart{}},
            ScrollJankV4Frame::Stage{ScrollUpdates(
-               Real{
-                   .first_input_generation_ts = MillisecondsTicks(10),
-                   .last_input_generation_ts = MillisecondsTicks(13),
-                   .total_raw_delta_pixels = 10.0f,
-                   .max_abs_inertial_raw_delta_pixels = 4.0f,
-               },
+               Real(/*first_input_generation_ts=*/MillisecondsTicks(10),
+                    /*last_input_generation_ts=*/MillisecondsTicks(13),
+                    /*total_raw_delta_pixels=*/10.0f,
+                    /*max_abs_inertial_raw_delta_pixels=*/4.0f),
                /* synthetic= */ std::nullopt,
                /* scroll_begin_arrival_timestamp= */
                MillisecondsTicks(5))}})));
@@ -280,11 +278,9 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, MultipleNonDamagingFrames) {
               NonDamagingFrame{},
               {ScrollJankV4Frame::Stage{ScrollStart{}},
                ScrollJankV4Frame::Stage{ScrollUpdates(
-                   Real{
-                       .first_input_generation_ts = MillisecondsTicks(10),
-                       .last_input_generation_ts = MillisecondsTicks(11),
-                       .total_raw_delta_pixels = 3.0f,
-                   },
+                   Real(/*first_input_generation_ts=*/MillisecondsTicks(10),
+                        /*last_input_generation_ts=*/MillisecondsTicks(11),
+                        /*total_raw_delta_pixels=*/3.0f),
                    /* synthetic= */ std::nullopt,
                    /* scroll_begin_arrival_timestamp= */
                    MillisecondsTicks(5))}}),
@@ -294,11 +290,9 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, MultipleNonDamagingFrames) {
                                           .result_id = result_ids[1]},
               NonDamagingFrame{},
               {ScrollJankV4Frame::Stage{ScrollUpdates(
-                  Real{
-                      .first_input_generation_ts = MillisecondsTicks(12),
-                      .last_input_generation_ts = MillisecondsTicks(13),
-                      .total_raw_delta_pixels = 30.0f,
-                  },
+                  Real(/*first_input_generation_ts=*/MillisecondsTicks(12),
+                       /*last_input_generation_ts=*/MillisecondsTicks(13),
+                       /*total_raw_delta_pixels=*/30.0f),
                   /* synthetic= */ std::nullopt,
                   /* scroll_begin_arrival_timestamp= */
                   MillisecondsTicks(5))}}),
@@ -308,12 +302,10 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, MultipleNonDamagingFrames) {
                                           .result_id = result_ids[2]},
               NonDamagingFrame{},
               {ScrollJankV4Frame::Stage{ScrollUpdates(
-                  Real{
-                      .first_input_generation_ts = MillisecondsTicks(14),
-                      .last_input_generation_ts = MillisecondsTicks(15),
-                      .total_raw_delta_pixels = 300.0f,
-                      .max_abs_inertial_raw_delta_pixels = 200.0f,
-                  },
+                  Real(/*first_input_generation_ts=*/MillisecondsTicks(14),
+                       /*last_input_generation_ts=*/MillisecondsTicks(15),
+                       /*total_raw_delta_pixels=*/300.0f,
+                       /*max_abs_inertial_raw_delta_pixels=*/200.0f),
                   /* synthetic= */ std::nullopt,
                   /* scroll_begin_arrival_timestamp= */
                   MillisecondsTicks(5))}})));
@@ -419,12 +411,10 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest, OneDamagingFrame) {
           DamagingFrame{.presentation_ts = MillisecondsTicks(777)},
           {ScrollJankV4Frame::Stage{ScrollStart{}},
            ScrollJankV4Frame::Stage{ScrollUpdates(
-               Real{
-                   .first_input_generation_ts = MillisecondsTicks(10),
-                   .last_input_generation_ts = MillisecondsTicks(15),
-                   .total_raw_delta_pixels = 333.0f,
-                   .max_abs_inertial_raw_delta_pixels = 200.0f,
-               },
+               Real(/*first_input_generation_ts=*/MillisecondsTicks(10),
+                    /*last_input_generation_ts=*/MillisecondsTicks(15),
+                    /*total_raw_delta_pixels=*/333.0f,
+                    /*max_abs_inertial_raw_delta_pixels=*/200.0f),
                /* synthetic= */ std::nullopt,
                /* scroll_begin_arrival_timestamp= */
                MillisecondsTicks(5))}})));
@@ -570,11 +560,9 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest,
               NonDamagingFrame{},
               {ScrollJankV4Frame::Stage{ScrollStart{}},
                ScrollJankV4Frame::Stage{ScrollUpdates(
-                   Real{
-                       .first_input_generation_ts = MillisecondsTicks(11),
-                       .last_input_generation_ts = MillisecondsTicks(12),
-                       .total_raw_delta_pixels = 3.0f,
-                   },
+                   Real(/*first_input_generation_ts=*/MillisecondsTicks(11),
+                        /*last_input_generation_ts=*/MillisecondsTicks(12),
+                        /*total_raw_delta_pixels=*/3.0f),
                    /* synthetic= */ std::nullopt,
                    /* scroll_begin_arrival_timestamp= */
                    MillisecondsTicks(5))}}),
@@ -591,12 +579,10 @@ TEST_F(ScrollJankV4FrameTimelineCalculatorTest,
               DamagingFrame{.presentation_ts = MillisecondsTicks(777)},
               {ScrollJankV4Frame::Stage{ScrollStart{}},
                ScrollJankV4Frame::Stage{ScrollUpdates(
-                   Real{
-                       .first_input_generation_ts = MillisecondsTicks(14),
-                       .last_input_generation_ts = MillisecondsTicks(19),
-                       .total_raw_delta_pixels = 3330.0f,
-                       .max_abs_inertial_raw_delta_pixels = 2000.0f,
-                   },
+                   Real(/*first_input_generation_ts=*/MillisecondsTicks(14),
+                        /*last_input_generation_ts=*/MillisecondsTicks(19),
+                        /*total_raw_delta_pixels=*/3330.0f,
+                        /*max_abs_inertial_raw_delta_pixels=*/2000.0f),
                    /* synthetic= */ std::nullopt,
                    /* scroll_begin_arrival_timestamp= */
                    MillisecondsTicks(20))}})));
