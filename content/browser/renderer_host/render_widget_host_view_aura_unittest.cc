@@ -85,6 +85,7 @@
 #include "content/test/mock_widget.h"
 #include "content/test/mock_widget_input_handler.h"
 #include "content/test/recording_cursor_client.h"
+#include "content/test/stub_render_widget_host_owner_delegate.h"
 #include "content/test/test_overscroll_delegate.h"
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
@@ -11277,6 +11278,84 @@ TEST_F(RenderWidgetHostViewAuraTest, InvalidateClientSurvivesCloseMenuDestroy) {
 
   EXPECT_EQ(1, menu_runner.close_count());
   EXPECT_TRUE(observer.destroyed());
+}
+
+// Verifies that if host()->GotFocus() re-entrantly destroys the view during
+// OnWindowFocused(), the gained-focus branch returns without touching `this`.
+TEST_F(RenderWidgetHostViewAuraTest, DestroyDuringGotFocusOnWindowFocused) {
+  InitViewForFrame(nullptr);
+  ParentHostView(view_, parent_view_);
+
+  class DestroyingOwnerDelegate : public StubRenderWidgetHostOwnerDelegate {
+   public:
+    explicit DestroyingOwnerDelegate(base::OnceClosure on_got_focus)
+        : on_got_focus_(std::move(on_got_focus)) {}
+    void RenderWidgetGotFocus() override {
+      if (on_got_focus_) {
+        std::move(on_got_focus_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_got_focus_;
+  };
+
+  bool destroyed = false;
+  FakeRenderWidgetHostViewAura* raw_view = view_.get();
+  base::WeakPtr<RenderWidgetHostViewBase> weak_view = raw_view->GetWeakPtr();
+  base::WeakPtr<RenderWidgetHostImpl> weak_host = widget_host_->GetWeakPtr();
+  DestroyingOwnerDelegate owner_delegate(base::BindLambdaForTesting([&]() {
+    render_widget_host_delegate()->set_widget_host(nullptr);
+    widget_host_->set_owner_delegate(nullptr);
+    view_ = nullptr;
+    widget_host_.ExtractAsDangling()->ShutdownAndDestroyWidget(true);
+    destroyed = true;
+  }));
+  widget_host_->set_owner_delegate(&owner_delegate);
+
+  raw_view->OnWindowFocused(raw_view->GetNativeView(), nullptr);
+  EXPECT_TRUE(destroyed);
+  EXPECT_FALSE(weak_host);
+  EXPECT_FALSE(weak_view);
+}
+
+// Verifies that if host()->LostFocus() re-entrantly destroys the view during
+// OnWindowFocused(), the lost-focus branch returns without touching `this`.
+TEST_F(RenderWidgetHostViewAuraTest, DestroyDuringLostFocusOnWindowFocused) {
+  InitViewForFrame(nullptr);
+  ParentHostView(view_, parent_view_);
+
+  class DestroyingOwnerDelegate : public StubRenderWidgetHostOwnerDelegate {
+   public:
+    explicit DestroyingOwnerDelegate(base::OnceClosure on_lost_focus)
+        : on_lost_focus_(std::move(on_lost_focus)) {}
+    void RenderWidgetLostFocus() override {
+      if (on_lost_focus_) {
+        std::move(on_lost_focus_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_lost_focus_;
+  };
+
+  bool destroyed = false;
+  FakeRenderWidgetHostViewAura* raw_view = view_.get();
+  base::WeakPtr<RenderWidgetHostViewBase> weak_view = raw_view->GetWeakPtr();
+  base::WeakPtr<RenderWidgetHostImpl> weak_host = widget_host_->GetWeakPtr();
+  DestroyingOwnerDelegate owner_delegate(base::BindLambdaForTesting([&]() {
+    render_widget_host_delegate()->set_widget_host(nullptr);
+    widget_host_->set_owner_delegate(nullptr);
+    view_ = nullptr;
+    widget_host_.ExtractAsDangling()->ShutdownAndDestroyWidget(true);
+    destroyed = true;
+  }));
+  widget_host_->set_owner_delegate(&owner_delegate);
+
+  raw_view->OnWindowFocused(nullptr, raw_view->GetNativeView());
+  EXPECT_TRUE(destroyed);
+  EXPECT_FALSE(weak_host);
+  EXPECT_FALSE(weak_view);
 }
 
 }  // namespace content

@@ -3257,6 +3257,12 @@ void RenderWidgetHostViewAura::OnSystemCursorSizeChanged(
 
 void RenderWidgetHostViewAura::OnWindowFocused(aura::Window* gained_focus,
                                                aura::Window* lost_focus) {
+  if (destroy_pending()) {
+    return;
+  }
+
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+
   if (window_ == gained_focus) {
     // We need to honor input bypass if the associated tab does not want input.
     // This gives the current focused window a chance to be the text input
@@ -3266,14 +3272,19 @@ void RenderWidgetHostViewAura::OnWindowFocused(aura::Window* gained_focus,
     }
 
     host()->GotFocus();
+    if (!weak_this) {
+      return;
+    }
     UpdateActiveState(true);
+    if (!weak_this) {
+      return;
+    }
 
     ui::InputMethod* input_method = GetInputMethod();
     if (input_method) {
       // Ask the system-wide IME to send all TextInputClient messages to |this|
       // object.
       last_text_input_type_ = GetTextInputType();
-      auto weak_this = weak_ptr_factory_.GetWeakPtr();
       input_method->SetFocusedTextInputClient(this);
       if (!weak_this) {
         return;
@@ -3282,8 +3293,12 @@ void RenderWidgetHostViewAura::OnWindowFocused(aura::Window* gained_focus,
 
     ui::BrowserAccessibilityManager* manager =
         host()->GetRootBrowserAccessibilityManager();
-    if (manager)
+    if (manager) {
       manager->OnWindowFocused();
+      if (!weak_this) {
+        return;
+      }
+    }
 
 #if BUILDFLAG(IS_WIN)
     // When keyboard layout is updated while a window from a different thread
@@ -3299,7 +3314,9 @@ void RenderWidgetHostViewAura::OnWindowFocused(aura::Window* gained_focus,
   }
 
   UpdateActiveState(false);
-  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  if (!weak_this) {
+    return;
+  }
   host()->LostFocus();
   if (!weak_this) {
     return;
@@ -3315,14 +3332,25 @@ void RenderWidgetHostViewAura::OnWindowFocused(aura::Window* gained_focus,
   // that has just become focused? So far it doesn't appear to be a problem,
   // but we should keep an eye on it.
   selection_controller_->HideAndDisallowShowingAutomatically();
+  if (!weak_this) {
+    return;
+  }
 
-  if (overscroll_controller_)
+  if (overscroll_controller_) {
     overscroll_controller_->Cancel();
+    if (!weak_this) {
+      return;
+    }
+  }
 
   ui::BrowserAccessibilityManager* manager =
       host()->GetRootBrowserAccessibilityManager();
-  if (manager)
+  if (manager) {
     manager->OnWindowBlurred();
+    if (!weak_this) {
+      return;
+    }
+  }
 
   // Close the child popup window if we lose focus (e.g. due to a JS alert or
   // system modal dialog). This is particularly important if
