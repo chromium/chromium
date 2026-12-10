@@ -18,6 +18,7 @@
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -48,6 +49,7 @@
 #include "chrome/common/read_anything/read_anything.mojom.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
@@ -80,6 +82,7 @@
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "base/test/metrics/histogram_tester.h"
@@ -87,6 +90,21 @@
 #include "chrome/browser/ash/policy/dlp/dlp_rules_manager.h"
 #include "chrome/browser/ash/policy/dlp/test/dlp_content_manager_test_helper.h"
 #include "components/enterprise/data_controls/core/browser/dlp_histogram_helper.h"
+#endif
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && !BUILDFLAG(IS_CHROMEOS)
+#include "base/files/file_path.h"
+#include "base/strings/stringprintf.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate_base.h"
+#include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
+#include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"
+#include "chrome/browser/policy/dm_token_utils.h"
+#include "components/enterprise/common/proto/connectors.pb.h"
+#include "components/policy/core/common/cloud/dm_token.h"
+#include "url/gurl.h"
 #endif
 
 namespace {
@@ -175,7 +193,7 @@ std::vector<std::string> GetPdfLinesContaining(
   return GetLinesContaining(pdf_root, text);
 }
 
-// Used by IrmClosedDuringHiddenPendingPrintCancelsPrint below.
+// Used by tests that click Print in Print Preview or watch print jobs.
 #if !BUILDFLAG(IS_CHROMEOS)
 // Selectors for ClickPrintPreviewButton().
 constexpr char kPrintButton[] = ".action-button";
@@ -253,6 +271,55 @@ class JobWatcher : public printing::PrintJob::Observer {
   base::OnceClosure quit_;
 };
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && !BUILDFLAG(IS_CHROMEOS)
+// Observes the content analysis dialog to record when it is shown and whether
+// its widget is visible, and when it is destroyed.
+class ScanDialogObserver : public enterprise_connectors::
+                               ContentAnalysisDialogController::TestObserver {
+ public:
+  ScanDialogObserver() {
+    enterprise_connectors::ContentAnalysisDialogController::
+        SetShowDialogDelayForTesting(base::TimeDelta());
+    enterprise_connectors::ContentAnalysisDialogController::
+        SetObserverForTesting(this);
+  }
+  ScanDialogObserver(const ScanDialogObserver&) = delete;
+  ScanDialogObserver& operator=(const ScanDialogObserver&) = delete;
+  ~ScanDialogObserver() override {
+    enterprise_connectors::ContentAnalysisDialogController::
+        SetObserverForTesting(nullptr);
+  }
+
+  void ViewsFirstShown(
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog,
+      base::TimeTicks timestamp) override {
+    shown_ = true;
+    // Desktop builds always create the Views implementation.
+    views::Widget* widget =
+        static_cast<enterprise_connectors::ContentAnalysisDialogDelegate*>(
+            dialog)
+            ->GetWidget();
+    widget_visible_ = widget && widget->IsVisible();
+  }
+
+  void DestructorCalled(
+      enterprise_connectors::ContentAnalysisDialogDelegateBase* dialog)
+      override {
+    destroyed_ = true;
+  }
+
+  bool shown() const { return shown_; }
+  bool widget_visible() const { return widget_visible_; }
+  bool destroyed() const { return destroyed_; }
+
+ private:
+  bool shown_ = false;
+  bool widget_visible_ = false;
+  bool destroyed_ = false;
+};
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) &&
+        // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 
@@ -818,6 +885,90 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
       true, 1);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && !BUILDFLAG(IS_CHROMEOS)
+// Tests that a print content analysis policy for the article's URL applies to
+// a print from IRM, whose own URL the policy does not list, and that the scan
+// dialog is visible while IRM covers the tab. Not on ChromeOS, where Print
+// Preview has no default printer to print to (see above).
+IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
+                       EnterprisePolicyBlocksIrmPrintFromPreview) {
+  NavigateToArticle();
+  const GURL article_url = embedded_test_server()->GetURL(kArticlePath);
+  content::WebContents* tab_contents = GetActiveTab()->GetContents();
+
+  static constexpr char kDmToken[] = "fake-dm-token";
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken(kDmToken));
+  enterprise_connectors::test::SetAnalysisConnector(
+      browser()->GetProfile()->GetPrefs(),
+      enterprise_connectors::AnalysisConnector::PRINT,
+      base::StringPrintf(R"({"service_provider": "google",
+                             "enable": [{"url_list": ["%s"], "tags": ["dlp"]}],
+                             "block_until_verdict": 1})",
+                         article_url.spec().c_str()));
+  content::WebContents* scanned_contents = nullptr;
+  enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
+      base::BindLambdaForTesting(
+          [&scanned_contents](
+              content::WebContents* web_contents,
+              enterprise_connectors::ContentAnalysisDelegate::Data data,
+              enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
+                  callback,
+              enterprise_connectors::DeepScanAccessPoint access_point) {
+            scanned_contents = web_contents;
+            using enterprise_connectors::test::FakeContentAnalysisDelegate;
+            return FakeContentAnalysisDelegate::Create(
+                base::DoNothing(),
+                base::BindRepeating(
+                    [](const std::string&, const base::FilePath&) {
+                      return FakeContentAnalysisDelegate::DlpResponse(
+                          enterprise_connectors::ContentAnalysisResponse::
+                              Result::SUCCESS,
+                          "block_rule",
+                          enterprise_connectors::TriggeredRule::BLOCK);
+                    }),
+                kDmToken, web_contents, std::move(data), std::move(callback),
+                access_point);
+          }));
+  base::ScopedClosureRunner reset_factory(base::BindOnce(
+      &enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting));
+
+  ScanDialogObserver dialog_observer;
+
+  content::WebContents* irm_contents = OpenIRM();
+  ASSERT_TRUE(irm_contents);
+  WaitForDistillation(irm_contents);
+
+  JobWatcher job_watcher;
+  UseTestPrintViewManager(irm_contents, job_watcher.GetCallback());
+
+  printing::TestPrintPreviewObserver observer(/*wait_for_loaded=*/true);
+  chrome::ExecuteCommand(browser(), IDC_PRINT);
+  content::WebContents* preview_dialog =
+      observer.WaitUntilPreviewIsReadyAndReturnPreviewDialog();
+  ASSERT_TRUE(preview_dialog);
+  ASSERT_EQ(irm_contents,
+            printing::PrintPreviewDialogController::GetInstance()->GetInitiator(
+                preview_dialog));
+  content::WebContentsDestroyedWatcher preview_watcher(preview_dialog);
+
+  ASSERT_EQ("clicked", ClickPrintPreviewButton(preview_dialog, kPrintButton));
+  ASSERT_TRUE(base::test::RunUntil([&] { return dialog_observer.shown(); }));
+
+  EXPECT_EQ(tab_contents, scanned_contents);
+  EXPECT_TRUE(dialog_observer.widget_visible());
+
+  // `TestObserver` causes `ContentAnalysisDialogController` to close failure
+  // dialogs on update.
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return dialog_observer.destroyed(); }));
+  preview_watcher.Wait();
+  job_watcher.WaitForCreatedJobsDestroyed();
+
+  EXPECT_EQ(0, job_watcher.created_count());
+}
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) &&
+        // !BUILDFLAG(IS_CHROMEOS)
 
 // On Mac, Cmd+P goes through the main menu, not the browser's shortcuts.
 #if !BUILDFLAG(IS_MAC)

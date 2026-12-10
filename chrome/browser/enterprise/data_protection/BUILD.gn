@@ -62,7 +62,13 @@ source_set("unit_tests") {
   if (enable_extensions && enterprise_local_content_analysis &&
       enable_print_preview) {
     sources += [ "print_utils_unittest.cc" ]
-    deps += [ "//chrome/browser/printing:test_support" ]
+    deps += [
+      "//chrome/browser/printing",
+      "//chrome/browser/printing:test_support",
+      "//components/tabs:public",
+      "//components/tabs:test_support",
+      "//testing/gmock",
+    ]
   }
 
   if (enterprise_cloud_content_analysis || is_android) {

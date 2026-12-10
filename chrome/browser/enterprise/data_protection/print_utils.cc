@@ -12,6 +12,7 @@
 #include "base/feature_list.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
+#include "chrome/browser/printing/print_attribution.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/device_event_log/device_event_log.h"
 #include "components/enterprise/buildflags/buildflags.h"
@@ -59,6 +60,9 @@ bool ShouldScan(PrintScanningContext context) {
 // Simply calling WebContents::GetOutermostWebContents() does not work here:
 // WebUI browser UI such as Webium can host a tab, and its chrome:// URL is
 // exempt from analysis.
+// If that WebContents is attributed to a tab (see
+// `printing::SetPrintAttributionTab()`), returns the tab's WebContents instead,
+// or null if the tab is gone.
 content::WebContents* GetWebContentsForPolicy(
     content::WebContents* web_contents) {
   while (content::WebContents* outer = web_contents->GetOuterWebContents()) {
@@ -68,7 +72,7 @@ content::WebContents* GetWebContentsForPolicy(
     }
     web_contents = outer;
   }
-  return web_contents;
+  return printing::GetPrintAttributionContents(*web_contents);
 }
 
 }  // namespace
@@ -87,15 +91,7 @@ void PrintIfAllowedByPolicy(scoped_refptr<base::RefCountedMemory> print_data,
     return;
   }
 
-  // This needs to be done to avoid having an embedded page compare against
-  // policies and report its URL. This is especially important when Chrome's PDF
-  // reader is used, as a cryptic extension URL will be sent for
-  // scanning/reporting in that case.
-  // TODO(b/289243948): Add browser test coverage for web contents received and
-  // passed to the delegate.
-  content::WebContents* web_contents = GetWebContentsForPolicy(initiator);
-
-  auto scanning_data = GetPrintAnalysisData(web_contents, context);
+  auto scanning_data = GetPrintAnalysisData(initiator, context);
 
   if (!scanning_data) {
     std::move(on_verdict).Run(/*allowed=*/true);
@@ -115,7 +111,7 @@ void PrintIfAllowedByPolicy(scoped_refptr<base::RefCountedMemory> print_data,
     std::move(hide_preview).Run();
   }
 
-  PrintIfAllowedByPolicy(print_data, web_contents, std::move(*scanning_data),
+  PrintIfAllowedByPolicy(print_data, initiator, std::move(*scanning_data),
                          std::move(on_verdict));
 }
 
@@ -124,6 +120,18 @@ void PrintIfAllowedByPolicy(
     content::WebContents* initiator,
     enterprise_connectors::ContentAnalysisDelegate::Data scanning_data,
     base::OnceCallback<void(bool)> on_verdict) {
+  // This needs to be done to avoid having an embedded page compare against
+  // policies and report its URL. This is especially important when Chrome's PDF
+  // reader is used, as a cryptic extension URL will be sent for
+  // scanning/reporting in that case.
+  // TODO(b/289243948): Add browser test coverage for web contents received and
+  // passed to the delegate.
+  content::WebContents* web_contents = GetWebContentsForPolicy(initiator);
+  if (!web_contents) {
+    std::move(on_verdict).Run(/*allowed=*/false);
+    return;
+  }
+
   // The preview document bytes are copied so that the content analysis code
   // can arbitrarily use them without having to handle ownership issues with
   // other printing code.
@@ -146,14 +154,6 @@ void PrintIfAllowedByPolicy(
       },
       std::move(on_verdict));
 
-  // This needs to be done to avoid having an embedded page compare against
-  // policies and report its URL. This is especially important when Chrome's PDF
-  // reader is used, as a cryptic extension URL will be sent for
-  // scanning/reporting in that case.
-  // TODO(b/289243948): Add browser test coverage for web contents received and
-  // passed to the delegate.
-  content::WebContents* web_contents = GetWebContentsForPolicy(initiator);
-
   enterprise_connectors::ContentAnalysisDelegate::CreateForWebContents(
       web_contents, std::move(scanning_data), std::move(on_scan_result),
       enterprise_connectors::DeepScanAccessPoint::PRINT);
@@ -164,10 +164,15 @@ GetPrintAnalysisData(content::WebContents* web_contents,
                      PrintScanningContext context) {
   enterprise_connectors::ContentAnalysisDelegate::Data scanning_data;
 
+  content::WebContents* policy_contents = GetWebContentsForPolicy(web_contents);
+  if (!policy_contents) {
+    // The attributed tab is gone, so the print gets rejected.
+    return scanning_data;
+  }
+
   bool enabled = enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
       Profile::FromBrowserContext(web_contents->GetBrowserContext()),
-      GetUrlFromRenderFrameHost(
-          GetWebContentsForPolicy(web_contents)->GetPrimaryMainFrame()),
+      GetUrlFromRenderFrameHost(policy_contents->GetPrimaryMainFrame()),
       &scanning_data, enterprise_connectors::AnalysisConnector::PRINT);
 
   if (enabled && ShouldScan(context)) {

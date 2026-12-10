@@ -6,6 +6,7 @@ assert(is_win || is_mac || is_linux || is_chromeos)
 
 import("//build/config/compiler/compiler.gni")
 import("//chrome/common/features.gni")
+import("//components/enterprise/buildflags/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//pdf/features.gni")
 import("//printing/buildflags/buildflags.gni")
@@ -228,6 +229,7 @@ source_set("browser_tests") {
       "//chrome/browser/printing",
       "//chrome/browser/printing:test_support",
       "//chrome/browser/ui/webui/print_preview",
+      "//components/enterprise/buildflags",
       "//components/url_formatter",
       "//components/web_modal",
       "//printing",
@@ -235,6 +237,9 @@ source_set("browser_tests") {
       "//testing/gmock",
       "//ui/views:test_support",
     ]
+    if (enterprise_cloud_content_analysis) {
+      deps += [ "//chrome/browser/enterprise/connectors/test:test_support" ]
+    }
     if (is_chromeos) {
       deps += [
         "//chrome/browser/ash/policy/dlp",

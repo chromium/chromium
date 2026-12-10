@@ -80,8 +80,10 @@ enum class PrintScanningContext {
 // (e.g. `printer_name` or `scanning_data`) to content scans and `hides_preview`
 // for the local ones. On receiving the verdict after the scan these functions
 // calls `on_verdict` with true or false. In the non enterprise case where no
-// scan is required, these functions directly calls `on_verdict` with true.
-// These functions can return asynchronously.
+// scan is required, these functions directly calls `on_verdict` with true. If
+// `initiator` is attributed to a tab (see
+// `printing::SetPrintAttributionTab()`), the print is checked and scanned as a
+// print of that tab. These functions can return asynchronously.
 void PrintIfAllowedByPolicy(scoped_refptr<base::RefCountedMemory> print_data,
                             content::WebContents* initiator,
                             std::string printer_name,

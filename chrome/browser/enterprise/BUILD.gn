@@ -372,7 +372,7 @@ source_set("enterprise") {
         [ "//chrome/browser/enterprise/connectors/analysis:sdk_manager" ]
   }
 
-  if (enterprise_content_analysis) {
+  if (enterprise_content_analysis && enable_printing) {
     public += [ "data_protection/print_utils.h" ]
   }
 
@@ -878,7 +878,10 @@ source_set("impl") {
   }
 
   if (enterprise_content_analysis) {
-    sources += [ "data_protection/print_utils.cc" ]
+    if (enable_printing) {
+      sources += [ "data_protection/print_utils.cc" ]
+      deps += [ "//chrome/browser/printing" ]
+    }
     if (!is_android) {
       deps += [
         "//chrome/browser/ui/toasts",
