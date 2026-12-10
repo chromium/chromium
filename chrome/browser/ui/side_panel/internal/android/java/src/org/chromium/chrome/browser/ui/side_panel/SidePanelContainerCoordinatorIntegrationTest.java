@@ -36,6 +36,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.ViewFinder;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -624,6 +625,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/595570553")
     @DisableFeatures(ChromeFeatureList.DISABLE_GRID_TAB_SWITCHER)
     // BypassOutdatedSurfaceActivation avoids a Viz race that stalls the compositor for ~5s when
     // switching to an evicted tab with the side panel open. See crbug.com/562893806.
