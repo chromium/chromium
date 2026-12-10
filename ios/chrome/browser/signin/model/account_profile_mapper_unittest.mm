@@ -21,6 +21,7 @@
 #import "base/test/test_future.h"
 #import "base/time/time.h"
 #import "base/uuid.h"
+#import "base/values.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/test/fake_change_profile_commands.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -361,6 +362,21 @@ class AccountProfileMapperTest : public PlatformTest {
                 base::SysNSStringToUTF8(primary_identity.userEmail));
           }
         }));
+  }
+
+  // Recreates `account_profile_mapper_` (simulating browser startup) and
+  // verifies `Signin.IOSAbandonedProfilesCount` records `expected_count`.
+  void RecreateMapperAndExpectAbandonedCount(
+      int expected_count,
+      const base::Location& location = FROM_HERE) {
+    SCOPED_TRACE(location.ToString());
+    account_profile_mapper_.reset();
+    base::HistogramTester histogram_tester;
+    account_profile_mapper_ = std::make_unique<AccountProfileMapper>(
+        system_identity_manager_, profile_manager_.get(),
+        GetApplicationContext()->GetLocalState());
+    histogram_tester.ExpectUniqueSample("Signin.IOSAbandonedProfilesCount",
+                                        expected_count, 1);
   }
 
  protected:
@@ -1847,6 +1863,30 @@ TEST_F(AccountProfileMapperTest, ShadowedManagedProfileRetainsIdentities) {
               GetIdentitiesForProfile(kPersonalProfileName));
 }
 
+// Tests that `Signin.IOSAbandonedProfilesCount` records the count of entries in
+// `prefs::kAbandonedProfiles` at startup even when
+// `kCleanupCorruptedAccountProfileMappings` is disabled.
+TEST_F(AccountProfileMapperTest,
+       AbandonedProfilesCountHistogramWhenCleanupDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(
+      kCleanupCorruptedAccountProfileMappings);
+
+  RecreateMapperAndExpectAbandonedCount(0);
+
+  account_profile_mapper_.reset();
+  system_identity_manager_->AddIdentity(google_identity);
+  ProfileAttributesIOS abandoned_attr =
+      ProfileAttributesIOS::CreateNew(kDefaultProfile);
+  abandoned_attr.SetAttachedGaiaIds({google_identity.gaiaId});
+  GetApplicationContext()->GetLocalState()->SetDict(
+      prefs::kAbandonedProfiles,
+      base::DictValue().Set(kDefaultProfile,
+                            std::move(abandoned_attr).GetStorage()));
+
+  RecreateMapperAndExpectAbandonedCount(1);
+}
+
 class AccountProfileMapperCleanupTest : public AccountProfileMapperTest {
  protected:
   static constexpr char kStartupStateHistogram[] =
@@ -2319,6 +2359,50 @@ TEST_F(AccountProfileMapperCleanupTest, UnexpectedBuckets) {
   EXPECT_TRUE(profile_manager_->HasProfileWithName(kManagedProfile3));
   EXPECT_TRUE(profile_manager_->HasProfileWithName(kManagedProfile4));
   EXPECT_TRUE(profile_manager_->HasProfileWithName(kManagedProfile5));
+}
+
+// Tests that `Signin.IOSAbandonedProfilesCount` records the number of entries
+// in `prefs::kAbandonedProfiles` at startup after cleanup and removal purges.
+TEST_F(AccountProfileMapperCleanupTest, AbandonedProfilesCountHistogram) {
+  constexpr char kManagedProfile2[] = "22222222-2222-2222-2222-222222222222";
+  constexpr char kManagedProfile3[] = "33333333-3333-3333-3333-333333333333";
+
+  // No abandoned profiles initially.
+  RecreateMapperAndExpectAbandonedCount(0);
+
+  // Cohort A3 cleanup archives `kDefaultProfile` and records 1 on the same
+  // startup.
+  account_profile_mapper_.reset();
+  system_identity_manager_->AddIdentity(google_identity);
+  ConfigureProfile(kManagedProfileBeforeDefault, {google_identity.gaiaId},
+                   /*initialized=*/true, kNewerActiveTime);
+  ConfigureProfile(kDefaultProfile, {google_identity.gaiaId},
+                   /*initialized=*/true, kOlderActiveTime);
+  RecreateMapperAndExpectAbandonedCount(1);
+
+  // Subsequent startup continues to record 1 while the abandoned profile
+  // remains on disk.
+  RecreateMapperAndExpectAbandonedCount(1);
+
+  // Archiving a second Cohort A3 profile (for a second managed account) records
+  // 2.
+  account_profile_mapper_.reset();
+  system_identity_manager_->AddIdentity(chromium_identity);
+  ConfigureProfile(kManagedProfile2, {chromium_identity.gaiaId},
+                   /*initialized=*/true, kNewerActiveTime);
+  ConfigureProfile(kManagedProfile3, {chromium_identity.gaiaId},
+                   /*initialized=*/true, kOlderActiveTime);
+  RecreateMapperAndExpectAbandonedCount(2);
+
+  // Removing each managed account while Chrome is not running purges its
+  // abandoned profile at startup, decrementing the recorded count to 1 then 0.
+  account_profile_mapper_.reset();
+  ForgetIdentitySync(google_identity);
+  RecreateMapperAndExpectAbandonedCount(1);
+
+  account_profile_mapper_.reset();
+  ForgetIdentitySync(chromium_identity);
+  RecreateMapperAndExpectAbandonedCount(0);
 }
 
 }  // namespace

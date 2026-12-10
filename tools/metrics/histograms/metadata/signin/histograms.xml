@@ -3267,6 +3267,22 @@ prefs when the profile is loaded.  -->
   </summary>
 </histogram>
 
+<histogram name="Signin.IOSAbandonedProfilesCount" units="profiles"
+    expires_after="2027-10-27">
+  <owner>jlebel@chromium.org</owner>
+  <owner>treib@chromium.org</owner>
+  <owner>chrome-signin-mobile-team@google.com</owner>
+  <summary>
+    Records the number of archived abandoned profiles stored in
+    prefs::kAbandonedProfiles (duplicate initialized managed profiles kept on
+    disk after corrupted-mapping cleanup, crbug.com/577577657). Recorded once at
+    browser startup, after cleaning up corrupted or duplicate profile mappings
+    and purging abandoned profiles for removed accounts. Used to track how many
+    installs still hold abandoned profiles on disk pending crbug.com/581920319.
+    iOS only.
+  </summary>
+</histogram>
+
 <histogram name="Signin.IOSAccountMenu.Opened" enum="IOSAccountMenuAccessPoint"
     expires_after="2027-06-19">
   <owner>jlebel@chromium.org</owner>

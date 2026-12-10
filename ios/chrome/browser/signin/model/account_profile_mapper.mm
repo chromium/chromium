@@ -24,6 +24,7 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/scoped_observation.h"
 #import "base/stl_util.h"
 #import "components/policy/core/common/management/platform_management_service.h"
@@ -599,6 +600,14 @@ AccountProfileMapper::Assigner::Assigner(
   MaybeCleanUpCorruptedProfileMappings();
   // Ensure the mapping is populated and up-to-date.
   UpdateIdentityProfileMappings();
+  if (local_pref_service_) {
+    constexpr int kAbandonedProfilesCountExclusiveMax = 10;
+    base::UmaHistogramExactLinear(
+        "Signin.IOSAbandonedProfilesCount",
+        base::saturated_cast<int>(
+            local_pref_service_->GetDict(prefs::kAbandonedProfiles).size()),
+        kAbandonedProfilesCountExclusiveMax);
+  }
 
   if (storage) {
     storage->AddObserver(this);
