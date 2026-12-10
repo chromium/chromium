@@ -1325,7 +1325,7 @@ deps = {
       'packages': [
           {
               'package': 'chromium/android_webview/tools/cts_archive',
-              'version': 'oW6-jyOPGwPJeLlaldYwrxZoYqzXpjO1OZUdyF3Qq7sC',
+              'version': 'khUWcsrVsyx_JBwD11LksKGd48OuadqqUSxcsC7UiWkC',
           },
       ],
       # TODO: crbug.com/487671154 - add back non_git_source condtion once we can

@@ -2221,7 +2221,7 @@ targets.mixin(
             targets.cipd_package(
                 package = "chromium/android_webview/tools/cts_archive",
                 location = "android_webview/tools/cts_archive/cipd",
-                revision = "oW6-jyOPGwPJeLlaldYwrxZoYqzXpjO1OZUdyF3Qq7sC",
+                revision = "khUWcsrVsyx_JBwD11LksKGd48OuadqqUSxcsC7UiWkC",
             ),
         ],
     ),

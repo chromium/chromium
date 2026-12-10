@@ -1040,5 +1040,175 @@
         ]
       }
     ]
+  },
+  "C": {
+    "git": {
+      "tag_prefix": "android-cts-17.0"
+    },
+    "arch": {
+      "arm64": {
+        "filename": "arm64/C/android-cts-arm64-17_r3.zip",
+        "_origin": "https://dl.google.com/dl/android/cts/android-cts-17_r3-linux_x86-arm.zip",
+        "unzip_dir": "arm64/C/17_r3/"
+      },
+      "x86": {
+        "filename": "x86/C/android-cts-x86-17_r3.zip",
+        "_origin": "https://dl.google.com/dl/android/cts/android-cts-17_r3-linux_x86-x86.zip",
+        "unzip_dir": "x86/C/17_r3/"
+      }
+    },
+    "test_runs": [
+      {
+        "apk": "android-cts/testcases/CtsWebkitTestCases.apk",
+        "excludes": [
+          {
+            "match": "android.webkit.cts.PacProcessorTest#testSetNetwork",
+            "arch": "arm64",
+            "_bug_id": "crbug.com/352385377"
+          },
+          {
+            "match": "android.webkit.cts.WebViewTest#testPageScroll",
+            "_bug_id": "crbug.com/1482550"
+          },
+          {
+            "match": "android.webkit.cts.WebViewTest#testSetNetworkAvailable",
+            "arch": "arm64",
+            "_bug_id": "crbug.com/352385377"
+          },
+          {
+            "match": "android.webkit.cts.WebViewClientTest#testOnSafeBrowsingMalwareCode",
+            "_bug_id": "crbug.com/1245351"
+          },
+          {
+            "match": "android.webkit.cts.WebViewClientTest#testOnSafeBrowsingPhishingCode",
+            "_bug_id": "crbug.com/1245351"
+          },
+          {
+            "match": "android.webkit.cts.WebViewClientTest#testOnSafeBrowsingUnwantedSoftwareCode",
+            "_bug_id": "crbug.com/1245351"
+          },
+          {
+            "match": "android.webkit.cts.WebViewClientTest#testOnSafeBrowsingBillingCode",
+            "_bug_id": "crbug.com/1245351"
+          },
+          {
+            "match": "android.webkit.cts.WebViewClientTest#testOnSafeBrowsingHitBackToSafety",
+            "_bug_id": "crbug.com/1245351"
+          },
+          {
+            "match": "android.webkit.cts.WebViewClientTest#testShouldOverrideUrlLoading",
+            "_bug_id": "crbug.com/536681083"
+          },
+          {
+            "match": "android.webkit.cts.WebViewClientTest#testOnFormResubmission",
+            "_bug_id": "crbug.com/577192953"
+          },
+          {
+            "match": "android.webkit.cts.WebViewSslTest#testClearSslPreferences",
+            "_bug_id": "crbug.com/577196913"
+          },
+          {
+            "match": "android.webkit.cts.WebViewRenderProcessClientTest#testWebViewRenderProcessClientWithExecutor",
+            "_bug_id": "crbug.com/465427114"
+          }
+        ]
+      },
+      {
+        "apk": "android-cts/testcases/CtsWebViewStartupApp.apk",
+        "excludes": [
+          {
+            "match": "com.android.cts.webkit.WebViewDeviceSideStartupTest#testCookieManagerBlockingUiThread",
+            "_bug_id": "crbug.com/1326440"
+          },
+          {
+            "match": "com.android.cts.webkit.WebViewDeviceSideURLUtilTest#guessFileName_legacyBehavior",
+            "_bug_id": "crbug.com/424854537"
+          },
+          {
+            "match": "com.android.cts.webkit.WebViewDeviceSideURLUtilTest#guessFileName_usesRfc6266",
+            "_bug_id": "crbug.com/424854537"
+          }
+        ]
+      },
+      {
+        "apk": "android-cts/testcases/CtsAutoFillServiceTestCases.apk",
+        "additional_apks": [
+          {
+            "apk": "android-cts/testcases/CtsMockInputMethod.apk",
+            "forced_queryable": true
+          }
+        ],
+        "includes": [
+          {
+            "match": "android.autofillservice.cts.dropdown.WebViewActivityTest#*"
+          },
+          {
+            "match": "android.autofillservice.cts.servicebehavior.WebViewMultiScreenLoginActivityTest#*"
+          },
+          {
+            "match": "android.autofillservice.cts.inline.InlineAugmentedWebViewActivityTest#*"
+          },
+          {
+            "match": "android.autofillservice.cts.inline.InlineWebViewActivityTest#*"
+          }
+        ],
+        "excludes": [
+          {
+            "match": "android.autofillservice.cts.dropdown.WebViewActivityTest#testAutofillAndSave",
+            "_bug_id": "crbug.com/1369088"
+          },
+          {
+            "match": "android.autofillservice.cts.dropdown.WebViewActivityTest#testAutofillAndSave_withExternalViews_loadWebViewFirst",
+            "_bug_id": "crbug.com/1369088"
+          },
+          {
+            "match": "android.autofillservice.cts.dropdown.WebViewActivityTest#testSaveOnly",
+            "_bug_id": "crbug.com/1369088"
+          },
+          {
+            "match": "android.autofillservice.cts.servicebehavior.WebViewMultiScreenLoginActivityTest#testSave_bothFieldsAtOnce",
+            "_bug_id": "crbug.com/1369088"
+          },
+          {
+            "match": "android.autofillservice.cts.servicebehavior.WebViewMultiScreenLoginActivityTest#testSave_eachFieldSeparately",
+            "_bug_id": "crbug.com/1369088"
+          },
+          {
+            "match": "android.autofillservice.cts.inline.InlineAugmentedWebViewActivityTest#*",
+            "_bug_id": "crbug.com/550556857"
+          },
+          {
+            "match": "android.autofillservice.cts.dropdown.WebViewActivityTest#testAutofillOneDataset",
+            "_bug_id": "crbug.com/577195950"
+          },
+          {
+            "match": "android.autofillservice.cts.inline.InlineWebViewActivityTest#testAutofillAndSave",
+            "_bug_id": "crbug.com/577194251"
+          }
+        ],
+        "setup_commands": [
+          "cmd autofill set bind-instant-service-allowed true"
+        ],
+        "teardown_commands": [
+          "cmd autofill set bind-instant-service-allowed false"
+        ]
+      },
+      {
+        "apk": "android-cts/testcases/CtsWidgetTestCases.apk",
+        "includes": [
+          {
+            "match": "android.widget.cts.RemoteViewsActivityTest#testWebView*"
+          }
+        ]
+      },
+      {
+        "apk": "android-cts/testcases/CtsTextTestCases.apk",
+        "includes": [
+          {
+            "match": "android.text.cts.EmojiTest#testEmojiGlyphWebView"
+          }
+        ]
+      }
+    ]
   }
 }

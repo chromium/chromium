@@ -109,5 +109,42 @@
         ]
       }
     ]
+  },
+  "C": {
+    "git": {
+      "tag_prefix": "android-cts-17.0"
+    },
+    "arch": {
+      "arm64": {
+        "filename": "arm64/C/android-cts-arm64-17_r3.zip",
+        "_origin": "https://dl.google.com/dl/android/cts/android-cts-17_r3-linux_x86-arm.zip",
+        "unzip_dir": "arm64/C/17_r3/"
+      },
+      "x86": {
+        "filename": "x86/C/android-cts-x86-17_r3.zip",
+        "_origin": "https://dl.google.com/dl/android/cts/android-cts-17_r3-linux_x86-x86.zip",
+        "unzip_dir": "x86/C/17_r3/"
+      }
+    },
+    "test_runs": [
+      {
+        "apk": "android-cts/testcases/CtsHostsideWebViewTests.apk",
+        "is_hostside": true,
+        "excludes": [
+          {
+            "match": "com.android.cts.webkit.WebViewHostSideMultipleProfileTest#testManagedProfile",
+            "_bug_id": "crbug.com/326395159"
+          },
+          {
+            "match": "com.android.cts.webkit.WebViewHostSideMultipleProfileTest#testSecondProfile",
+            "_bug_id": "crbug.com/326395159"
+          },
+          {
+            "match": "com.android.cts.webkit.WebViewHostSideStartupTest#testCookieManager",
+            "_bug_id": "crbug.com/449701151"
+          }
+        ]
+      }
+    ]
   }
 }
