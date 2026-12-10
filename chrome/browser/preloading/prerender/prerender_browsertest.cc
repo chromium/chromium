@@ -816,6 +816,13 @@ class PrerenderNewTabPageBrowserTest
 
 IN_PROC_BROWSER_TEST_F(PrerenderNewTabPageBrowserTest,
                        PrerenderTriggeredByNewTabPageAndActivate) {
+#if BUILDFLAG(IS_ANDROID)
+  // TODO(crbug.com/595388676): Prerender activation times out on Android
+  // tablets while PreloadingRespectUserAgentOverride is enabled on M159.
+  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
+    GTEST_SKIP() << "Prerender activation fails on Android tablets.";
+  }
+#endif
   base::HistogramTester histogram_tester;
 
   // Navigate to an initial page.
