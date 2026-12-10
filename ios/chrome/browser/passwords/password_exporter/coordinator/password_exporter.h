@@ -79,18 +79,19 @@ enum class ExportState {
 /**
  * Class handling all the operations necessary to export passwords.
  * In order to pass the exported data to the user-selected app, it stores
- * a temporary file in tmp/passwords/<UUID>/, in the sandbox.
+ * a temporary file in `tmp/passwords/<UUID>/`, in the sandbox, using
+ * `NSDataWritingFileProtectionComplete`.
  *
- * The temporary file is removed from:
- * - the UIActivityViewController's `completionWithItemsHandler` when the
- *   selected app/extension signals completion
+ * The temporary file's unique directory is removed:
+ * - when the export is cancelled, fails to write, or `PasswordExporter` or its
+ *   delegate is released before the activity view is presented
+ * - when the `UIActivityViewController`'s `completionWithItemsHandler` runs or
+ *   is released without being invoked
  * - at browser startup
  * - whenever a password is deleted from local storage.
  *
- * The last two deletion points remove the entire passwords/ directory.
- * They are needed for cases in which the user-selected app/extension doesn't
- * signal completion upon finishing to process the file, causing the file to
- * persist longer than needed.
+ * The last two deletion points remove the entire `passwords/` directory as a
+ * fallback in case the process terminates before per-export cleanup runs.
  */
 @interface PasswordExporter : NSObject
 

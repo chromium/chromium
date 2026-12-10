@@ -4,13 +4,20 @@
 
 #import "ios/chrome/browser/passwords/password_exporter/coordinator/password_exporter.h"
 
+#import <utility>
+
 #import "base/check.h"
+#import "base/check_op.h"
 #import "base/files/file_path.h"
 #import "base/functional/bind.h"
+#import "base/functional/callback.h"
+#import "base/functional/callback_helpers.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/task_traits.h"
 #import "base/task/thread_pool.h"
+#import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/threading/scoped_blocking_call.h"
 #import "components/device_reauth/device_reauth_metrics_util.h"
 #import "components/password_manager/core/browser/export/password_csv_writer.h"
@@ -32,6 +39,28 @@ enum class ReauthenticationStatus {
   SUCCESSFUL,
   FAILED,
 };
+
+// Synchronously deletes `unique_directory_url` on a blocking thread pool task.
+void DeleteTemporaryDirectorySync(NSURL* unique_directory_url) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::WILL_BLOCK);
+  [[NSFileManager defaultManager] removeItemAtURL:unique_directory_url
+                                            error:nil];
+}
+
+// Posts a background task to delete `unique_directory_url`, which holds the
+// temporary exported passwords CSV file. Independent of `PasswordExporter`
+// lifetime so cleanup still runs after cancellation or deallocation.
+void DeleteTemporaryDirectory(NSURL* unique_directory_url) {
+  if (!unique_directory_url || !base::ThreadPoolInstance::Get()) {
+    return;
+  }
+  base::ThreadPool::PostTask(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+       base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+      base::BindOnce(&DeleteTemporaryDirectorySync, unique_directory_url));
+}
 
 }  // namespace
 
@@ -70,19 +99,20 @@ enum class ReauthenticationStatus {
         FROM_HERE, base::BlockingType::WILL_BLOCK);
     if (![fileManager createDirectoryAtURL:directoryURL
                withIntermediateDirectories:YES
-                                attributes:nil
+                                attributes:@{
+                                  NSFileProtectionKey : NSFileProtectionComplete
+                                }
                                      error:nil]) {
       return WriteToURLStatus::UNKNOWN_ERROR;
     }
 
     BOOL success = [data
         writeToURL:fileURL
-           options:
-               (NSDataWritingAtomic |
-                NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication)
+           options:(NSDataWritingAtomic | NSDataWritingFileProtectionComplete)
              error:&error];
 
     if (!success) {
+      [fileManager removeItemAtURL:directoryURL error:nil];
       if (error.code == NSFileWriteOutOfSpaceError) {
         return WriteToURLStatus::OUT_OF_DISK_SPACE_ERROR;
       } else {
@@ -287,21 +317,31 @@ enum class ReauthenticationStatus {
       [uniqueDirectoryURL URLByAppendingPathComponent:_tempPasswordsFileName
                                           isDirectory:NO];
 
+  // Ensure `uniqueDirectoryURL` is deleted if `onFileWritten` is dropped or
+  // completes without handing off ownership to
+  // `-showActivityView:cleanupCallback:`.
+  __block base::ScopedClosureRunner cleanupRunner(
+      base::BindOnce(&DeleteTemporaryDirectory, uniqueDirectoryURL));
+
   __weak PasswordExporter* weakSelf = self;
   void (^onFileWritten)(WriteToURLStatus) = ^(WriteToURLStatus status) {
     PasswordExporter* strongSelf = weakSelf;
     if (!strongSelf) {
+      cleanupRunner.RunAndReset();
       return;
     }
     if (strongSelf.exportState == ExportState::CANCELLING) {
+      cleanupRunner.RunAndReset();
       [strongSelf resetExportState];
       return;
     }
     switch (status) {
       case WriteToURLStatus::SUCCESS:
-        [strongSelf showActivityView:passwordsTempFileURL];
+        [strongSelf showActivityView:passwordsTempFileURL
+                     cleanupCallback:cleanupRunner.Release()];
         break;
       case WriteToURLStatus::OUT_OF_DISK_SPACE_ERROR:
+        cleanupRunner.RunAndReset();
         [strongSelf
             showExportErrorAlertWithLocalizedReason:
                 l10n_util::GetNSString(
@@ -309,6 +349,7 @@ enum class ReauthenticationStatus {
         [strongSelf resetExportState];
         break;
       case WriteToURLStatus::UNKNOWN_ERROR:
+        cleanupRunner.RunAndReset();
         [strongSelf
             showExportErrorAlertWithLocalizedReason:
                 l10n_util::GetNSString(
@@ -331,33 +372,27 @@ enum class ReauthenticationStatus {
                          handler:onFileWritten];
 }
 
-- (void)deleteTemporaryFile:(NSURL*)passwordsTempFileURL {
-  NSURL* uniqueDirectoryURL =
-      [passwordsTempFileURL URLByDeletingLastPathComponent];
-  base::ThreadPool::PostTask(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-      base::BindOnce(^{
-        NSFileManager* fileManager = [NSFileManager defaultManager];
-        base::ScopedBlockingCall scoped_blocking_call(
-            FROM_HERE, base::BlockingType::WILL_BLOCK);
-        [fileManager removeItemAtURL:uniqueDirectoryURL error:nil];
-      }));
-}
-
-- (void)showActivityView:(NSURL*)passwordsTempFileURL {
-  if (self.exportState == ExportState::CANCELLING) {
-    [self deleteTemporaryFile:passwordsTempFileURL];
+- (void)showActivityView:(NSURL*)passwordsTempFileURL
+         cleanupCallback:(base::OnceClosure)cleanupCallback {
+  CHECK_NE(self.exportState, ExportState::CANCELLING);
+  __block base::ScopedClosureRunner cleanupRunner(std::move(cleanupCallback));
+  id<PasswordExporterDelegate> delegate = _weakDelegate;
+  if (!delegate) {
+    cleanupRunner.RunAndReset();
     [self resetExportState];
     return;
   }
   __weak PasswordExporter* weakSelf = self;
-  [_weakDelegate
+  // `cleanupRunner` removes the temporary directory when the completion handler
+  // runs (even if `weakSelf` is `nil`) or if the handler is released without
+  // being invoked.
+  [delegate
       showActivityViewWithActivityItems:@[ passwordsTempFileURL ]
                       completionHandler:^(
                           NSString* activityType, BOOL completed,
                           NSArray* returnedItems, NSError* activityError) {
+                        cleanupRunner.RunAndReset();
                         [weakSelf resetExportState];
-                        [weakSelf deleteTemporaryFile:passwordsTempFileURL];
                       }];
 }
 
