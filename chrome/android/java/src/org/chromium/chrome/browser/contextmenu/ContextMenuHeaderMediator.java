@@ -20,6 +20,7 @@ import android.view.View;
 import androidx.annotation.ColorInt;
 
 import org.chromium.base.ApiCompatibilityUtils;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -143,6 +144,7 @@ class ContextMenuHeaderMediator implements View.OnClickListener {
 
         // 2. Handle the "expand" action. This is the simple case.
         if (!isCurrentlyExpanded) {
+            RecordUserAction.record("ContextMenu.HeaderExpanded");
             mModel.set(ContextMenuHeaderProperties.PAGE_TITLE_MAX_LINES, Integer.MAX_VALUE);
             mModel.set(ContextMenuHeaderProperties.ALT_TEXT_MAX_LINES, Integer.MAX_VALUE);
             mModel.set(ContextMenuHeaderProperties.URL_MAX_LINES, Integer.MAX_VALUE);
@@ -157,6 +159,7 @@ class ContextMenuHeaderMediator implements View.OnClickListener {
         }
 
         // 3. Handle the "collapse" action. This logic distributes a total of 2 or 3 lines.
+        RecordUserAction.record("ContextMenu.HeaderCollapsed");
         mModel.set(ContextMenuHeaderProperties.IS_EXPANDED, false);
 
         // Case A: No secondary/tertiary URLs. Distribute 2 lines between page title, alt text, and

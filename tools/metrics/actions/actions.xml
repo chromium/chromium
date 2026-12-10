@@ -10108,6 +10108,26 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="ContextMenu.HeaderCollapsed">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>twellington@chromium.org</owner>
+  <owner>clank-app-team@google.com</owner>
+  <description>
+    Recorded when the user clicks the Android context menu header to collapse
+    the header text lines.
+  </description>
+</action>
+
+<action name="ContextMenu.HeaderExpanded">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>twellington@chromium.org</owner>
+  <owner>clank-app-team@google.com</owner>
+  <description>
+    Recorded when the user clicks the Android context menu header to expand the
+    header text lines.
+  </description>
+</action>
+
 <action
     name="ContextualSearch.AiModeButtonClick.{ContextualSearchAiModeButtonSurface}">
   <owner>niharm@google.com</owner>

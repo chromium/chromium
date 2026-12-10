@@ -1560,6 +1560,7 @@ chromium-metrics-reviews@google.com.
   <int value="60" label="Ask Gemini (Image)"/>
   <int value="61" label="Ask Google about this page"/>
   <int value="62" label="Ask Google about this image"/>
+  <int value="63" label="Search tab with Google Lens"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java:ContextMenuUma.Action) -->

@@ -283,6 +283,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             Action.ASK_GEMINI_IMAGE,
             Action.ASK_GOOGLE_ABOUT_PAGE,
             Action.ASK_GOOGLE_ABOUT_IMAGE,
+            Action.SEARCH_TAB_WITH_GOOGLE_LENS,
         })
         @Retention(RetentionPolicy.SOURCE)
         public @interface Action {
@@ -349,7 +350,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             int ASK_GEMINI_IMAGE = 60;
             int ASK_GOOGLE_ABOUT_PAGE = 61;
             int ASK_GOOGLE_ABOUT_IMAGE = 62;
-            int NUM_ENTRIES = 63;
+            int SEARCH_TAB_WITH_GOOGLE_LENS = 63;
+            int NUM_ENTRIES = 64;
         }
 
         // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:ContextMenuOptionAndroid)
@@ -1311,8 +1313,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             recordContextMenuSelection(ContextMenuUma.Action.PRINT_PAGE);
             mItemDelegate.startPrint();
         } else if (itemId == R.id.contextmenu_search_tab_with_google_lens) {
-            // TODO(b/510385469): Add a new Action enum for Lens Overlay.
-            recordContextMenuSelection(ContextMenuUma.Action.SEARCH_WITH_GOOGLE_LENS);
+            recordContextMenuSelection(ContextMenuUma.Action.SEARCH_TAB_WITH_GOOGLE_LENS);
             Tab tab = getTab();
             if (tab != null) {
                 LensOverlayCoordinator.getOrCreateForTab(tab)

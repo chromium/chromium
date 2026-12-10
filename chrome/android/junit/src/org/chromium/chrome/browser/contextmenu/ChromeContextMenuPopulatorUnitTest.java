@@ -36,6 +36,7 @@ import org.chromium.blink_public.common.ContextMenuDataMediaFlags;
 import org.chromium.blink_public.common.ContextMenuDataMediaType;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator.ContextMenuMode;
+import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator.ContextMenuUma;
 import org.chromium.chrome.browser.download.DownloadUtils;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -408,5 +409,21 @@ public class ChromeContextMenuPopulatorUnitTest {
         assertTrue(createPopulator(ContextMenuMode.NORMAL, params).shouldShowAskGeminiForImage());
         assertHiddenOutsideNormalMode(
                 params, ChromeContextMenuPopulator::shouldShowAskGeminiForImage);
+    }
+
+    @Test
+    public void testSearchTabWithGoogleLens_recordsSearchTabWithGoogleLensUma() {
+        when(mItemDelegate.getTab()).thenReturn(null);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        ChromeContextMenuPopulator populator =
+                createPopulator(createPageParams(JUnitTestGURLs.EXAMPLE_URL));
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "ContextMenu.SelectedOptionAndroid.Page",
+                        ContextMenuUma.Action.SEARCH_TAB_WITH_GOOGLE_LENS);
+
+        assertTrue(populator.onItemSelected(R.id.contextmenu_search_tab_with_google_lens));
+
+        watcher.assertExpected();
     }
 }

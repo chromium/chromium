@@ -121,8 +121,9 @@ public class ContextMenuMediator {
 
         // Add callbacks to all other first-level items.
         for (ListItem item : mModelList) {
-            if (item.type == ListItemType.MENU_ITEM
-                    || item.type == ContextMenuItemType.CONTEXT_MENU_ITEM_WITH_ICON_BUTTON) {
+            if ((item.type == ListItemType.MENU_ITEM
+                            || item.type == ContextMenuItemType.CONTEXT_MENU_ITEM_WITH_ICON_BUTTON)
+                    && !hierarchicalMenuController.hasClickListener(item)) {
                 // Note: this does NOT handle items inside submenus.
                 item.model.set(
                         CLICK_LISTENER,

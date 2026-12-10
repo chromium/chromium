@@ -377,6 +377,31 @@ public class ContextMenuMediatorTest {
         verify(mItemClickListener, times(2)).onClick(mListView);
     }
 
+    @Test
+    public void getItemList_topLevelWithModelClickCallback_preservesClickListenerAndDismisses() {
+        ListItem topLevelItemWithClickListener =
+                new ListItem(
+                        MENU_ITEM,
+                        new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                                .with(ENABLED, true)
+                                .with(TITLE, "Extension item")
+                                .with(CLICK_LISTENER, mItemClickListener)
+                                .build());
+        ModelList inputModelList = new ModelList();
+        inputModelList.add(topLevelItemWithClickListener);
+        inputModelList.add(mListItemWithoutModelClickCallback);
+        getItemList(List.of(inputModelList), /* hasHeader= */ false);
+
+        activateClickListener(topLevelItemWithClickListener);
+        verify(mItemClickListener, times(1)).onClick(mListView);
+        verify(mDismissDialog, times(1)).run();
+        verify(mClickCallback, never()).onResult(any());
+
+        activateClickListener(mListItemWithoutModelClickCallback);
+        verify(mClickCallback, times(1)).onResult(TEST_MENU_ITEM_ID);
+        verify(mDismissDialog, times(2)).run();
+    }
+
     private ModelList getItemList(List<ModelList> items, boolean hasHeader) {
         return mMediator.updateAndGetModelList(
                 items, hasHeader, /* hierarchicalMenuController= */ mHierarchicalMenuController);

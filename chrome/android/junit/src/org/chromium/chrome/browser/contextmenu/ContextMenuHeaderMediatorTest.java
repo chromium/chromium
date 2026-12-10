@@ -30,6 +30,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.blink_public.common.ContextMenuDataMediaFlags;
 import org.chromium.blink_public.common.ContextMenuDataMediaType;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -640,6 +641,33 @@ public class ContextMenuHeaderMediatorTest {
                 "Page title max lines should be collapsed to 1.",
                 1,
                 model.get(ContextMenuHeaderProperties.PAGE_TITLE_MAX_LINES));
+    }
+
+    @Test
+    public void testOnClick_RecordsExpandAndCollapseUserActions() {
+        PropertyModel model =
+                new PropertyModel.Builder(ContextMenuHeaderProperties.ALL_KEYS)
+                        .with(ContextMenuHeaderProperties.PAGE_TITLE, "Some Page Title")
+                        .with(ContextMenuHeaderProperties.URL, JUnitTestGURLs.URL_1.getSpec())
+                        .with(ListMenuItemProperties.TITLE, "Some Title")
+                        .with(ContextMenuHeaderProperties.PAGE_TITLE_MAX_LINES, 1)
+                        .with(ContextMenuHeaderProperties.URL_MAX_LINES, 1)
+                        .with(ContextMenuHeaderProperties.ALT_TEXT_MAX_LINES, 1)
+                        .build();
+        final ContextMenuHeaderMediator mediator = createMediatorWithDefaultParams(model);
+
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            mediator.onClick(null);
+            Assert.assertEquals(1, userActionTester.getActionCount("ContextMenu.HeaderExpanded"));
+            Assert.assertEquals(0, userActionTester.getActionCount("ContextMenu.HeaderCollapsed"));
+
+            mediator.onClick(null);
+            Assert.assertEquals(1, userActionTester.getActionCount("ContextMenu.HeaderExpanded"));
+            Assert.assertEquals(1, userActionTester.getActionCount("ContextMenu.HeaderCollapsed"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     private ContextMenuHeaderMediator createMediatorWithDefaultParams(PropertyModel model) {
