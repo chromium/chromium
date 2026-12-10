@@ -99,7 +99,7 @@ class EmailVerifier : public base::SupportsUserData::Data {
                       OnEmailVerifiedCallback callback) = 0;
 
   // Returns the EmailVerifier associated with the given RenderFrameHost, or
-  // creates one if none exists yet.
+  // creates one if none exists yet. Returns nullptr in Off-The-Record contexts.
   // The RenderFrameHost must outlive it.
   CONTENT_EXPORT static EmailVerifier* GetOrCreateForFrame(
       content::RenderFrameHost* render_frame_host);

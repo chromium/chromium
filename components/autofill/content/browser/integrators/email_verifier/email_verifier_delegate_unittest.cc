@@ -2747,4 +2747,24 @@ TEST_F(EmailVerifierDelegateTest,
       "Success: the email verification token was sent to the renderer.");
 }
 
+// Verifies that email verification is a silent no-op in Off-The-Record mode
+// for both form fills and single-field fills.
+TEST_F(EmailVerifierDelegateTest, DoesNotTriggerInOffTheRecordMode) {
+  base::HistogramTester histogram_tester;
+  client().set_is_off_the_record(true);
+  FormStructure* form = SetUpValidForm();
+
+  EXPECT_CALL(driver(), GetNonceForEmailVerification).Times(0);
+  EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
+  EXPECT_CALL(client(), ShowEmailVerificationPopup).Times(0);
+
+  TriggerDefaultFormFill(*form);
+  delegate().OnFillOrPreviewField(
+      manager(), form->global_id(), form->field(0)->global_id(),
+      mojom::ActionPersistence::kFill, u"johndoe@hades.com", EMAIL_ADDRESS);
+
+  histogram_tester.ExpectTotalCount("Blink.Evp.Autofill.FlowResult", 0);
+  ExpectNoFlowResultLogged();
+}
+
 }  // namespace autofill

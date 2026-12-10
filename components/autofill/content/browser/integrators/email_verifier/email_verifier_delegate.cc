@@ -761,6 +761,11 @@ void EmailVerifierDelegate::QueryNonce(AutofillManager& manager,
     return;
   }
 
+  // Email Verification Protocol is disabled in Off-The-Record mode.
+  if (client_->IsOffTheRecord()) {
+    return;
+  }
+
   manager.driver().GetNonceForEmailVerification(
       email_field.global_id(),
       base::BindOnce(&EmailVerifierDelegate::OnNonceReceived,

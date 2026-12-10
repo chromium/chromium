@@ -19,6 +19,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webid/delegation/email_verification_request.h"
 #include "content/public/browser/webid/email_verifier.h"
+#include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -632,6 +633,20 @@ TEST_F(EmailVerifierImplTest, ForwardsDnsResolvedCallback) {
 
   verifier.CheckIfVerifiable(kEmail, base::NullCallback(), base::DoNothing());
   EXPECT_TRUE(checked_null_cb);
+}
+
+class EmailVerifierImplOffTheRecordTest : public EmailVerifierImplTest {
+ protected:
+  std::unique_ptr<BrowserContext> CreateBrowserContext() override {
+    auto context = std::make_unique<TestBrowserContext>();
+    context->set_is_off_the_record(true);
+    return context;
+  }
+};
+
+TEST_F(EmailVerifierImplOffTheRecordTest,
+       GetOrCreateForFrameReturnsNullptrInOffTheRecord) {
+  EXPECT_EQ(EmailVerifier::GetOrCreateForFrame(main_rfh()), nullptr);
 }
 
 }  // namespace content::webid

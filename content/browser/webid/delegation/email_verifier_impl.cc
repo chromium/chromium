@@ -16,6 +16,7 @@
 #include "base/time/time.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webid/delegation/email_verification_request.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
 
 namespace content::webid {
@@ -106,6 +107,10 @@ void EmailVerifierImpl::OnCheckIfVerifiableComplete(
 // static
 EmailVerifier* EmailVerifier::GetOrCreateForFrame(
     RenderFrameHost* render_frame_host) {
+  // Email Verification Protocol is disabled in Off-The-Record contexts.
+  if (render_frame_host->GetBrowserContext()->IsOffTheRecord()) {
+    return nullptr;
+  }
   auto* rfh = static_cast<RenderFrameHostImpl*>(render_frame_host);
   if (!rfh->GetUserData(kEmailVerifierKey)) {
     rfh->SetUserData(kEmailVerifierKey,
