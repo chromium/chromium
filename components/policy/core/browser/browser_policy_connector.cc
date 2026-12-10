@@ -123,6 +123,10 @@ void BrowserPolicyConnector::Shutdown() {
   BrowserPolicyConnectorBase::Shutdown();
   device_management_service_.reset();
   policy_statistics_collector_.reset();
+  // Drop `g_device_management_service_for_testing` so tests executed with
+  // `--single-process-tests` cannot retain a dangling pointer. It is owned by
+  // the test.
+  g_device_management_service_for_testing = nullptr;
 }
 
 void BrowserPolicyConnector::ScheduleServiceInitialization(
@@ -191,14 +195,18 @@ std::string BrowserPolicyConnector::GetUrlOverride(
   return std::string(default_value);
 }
 
-DeviceManagementService*
-BrowserPolicyConnector::GetTestDeviceManagementService() {
-  return g_device_management_service_for_testing;
+DeviceManagementService* BrowserPolicyConnector::device_management_service() {
+  if (g_device_management_service_for_testing) {
+    CHECK_IS_TEST();
+    return g_device_management_service_for_testing;
+  }
+  return device_management_service_.get();
 }
 
 // static
 void BrowserPolicyConnector::SetDeviceManagementServiceForTesting(
     DeviceManagementService* device_management_service) {
+  CHECK_IS_TEST();
   g_device_management_service_for_testing = device_management_service;
 }
 

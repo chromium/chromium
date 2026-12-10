@@ -19,6 +19,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/hash/hash.h"
 #include "base/i18n/case_conversion.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
@@ -27,8 +28,8 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/signin/profile_management_disclaimer_service.h"
@@ -74,6 +75,7 @@
 #include "components/policy/core/browser/cloud/user_cloud_management_status_fetcher.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
 #include "components/policy/core/browser/signin/user_cloud_signin_restriction_policy_fetcher.h"
+#include "components/policy/core/common/cloud/device_management_service.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_namespace.h"
@@ -804,15 +806,17 @@ void DiceWebSigninInterceptor::MaybeInterceptWebSignin(
   }
 
   // Start a timeout for the async operations we're kicking off.
-  state_->interception_info_available_timeout_.Reset(
+  static constexpr base::TimeDelta kAccountInfoWaitTimeout = base::Seconds(5);
+  // `base::Unretained(this)` is safe here because the timer is owned by
+  // `state_` (which is owned by `this`), so pending callbacks are cancelled on
+  // destruction.
+  state_->interception_info_available_timeout_.Start(
+      FROM_HERE, kAccountInfoWaitTimeout,
       base::BindOnce(&DiceWebSigninInterceptor::OnInterceptionInfoFetchTimeout,
                      base::Unretained(this)));
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, state_->interception_info_available_timeout_.callback(),
-      base::Seconds(5));
 
   // Process the interception (maybe kicking off async fetches).
-  ProcessInterceptionOrWait(account_info, /*timed_out=*/false);
+  ProcessInterceptionOrWait(account_info);
 }
 
 void DiceWebSigninInterceptor::CreateBrowserAfterSigninInterception(
@@ -1231,9 +1235,13 @@ void DiceWebSigninInterceptor::EnsureObservingExtendedAccountInfo() {
 }
 
 void DiceWebSigninInterceptor::ProcessInterceptionOrWait(
-    const AccountInfo& info,
-    bool timed_out) {
+    const AccountInfo& info) {
   CHECK_EQ(info.GetAccountId(), state_->account_id_, base::NotFatalUntil::M165);
+
+  if (!state_->web_contents_) {
+    AbortInterception(SigninInterceptionHeuristicOutcome::kAbortTabClosed);
+    return;
+  }
 
   if (!IsRequiredExtendedAccountInfoAvailable(info)) {
     // We can't process the interception with the information currently
@@ -1241,7 +1249,7 @@ void DiceWebSigninInterceptor::ProcessInterceptionOrWait(
     //
     // If this is a timeout we abort the interception, otherwise we wait for
     // the remaining information to be fetched asynchronously.
-    if (timed_out) {
+    if (!state_->interception_info_available_timeout_.IsRunning()) {
       AbortInterception(
           SigninInterceptionHeuristicOutcome::kAbortAccountInfoTimeout);
       return;
@@ -1250,20 +1258,40 @@ void DiceWebSigninInterceptor::ProcessInterceptionOrWait(
     return;
   }
 
-  if (timed_out) {
+  // Extended Account Info (Capabilities).
+  const bool have_all_extended_account_info =
+      IsFullExtendedAccountInfoAvailable(info);
+  const bool dm_server_enabled =
+      policy::features::IsMigrateSecureConnectApiToDmServerEnabled();
+
+  if (dm_server_enabled) {
+    if (have_all_extended_account_info) {
+      // Stop the 5s capability wait timer once full capabilities arrive so any
+      // DM Server fetch relies on `UserCloudManagementStatusFetcher`'s own
+      // timeout budget.
+      state_->interception_info_available_timeout_.Stop();
+    }
+    // Once the capability wait has finished (either full capabilities arrived
+    // or the 5s timer expired), skip the DM Server fetch if the account is not
+    // confirmed to be subject to enterprise features (`kFalse`, or `kUnknown`
+    // after timeout).
+    if (!state_->interception_info_available_timeout_.IsRunning() &&
+        info.GetAccountCapabilities().is_subject_to_enterprise_features() !=
+            signin::Tribool::kTrue) {
+      OnInterceptionReadyToBeProcessed(info);
+      return;
+    }
+  } else if (!state_->interception_info_available_timeout_.IsRunning()) {
     // We've timed out waiting for some optional information - process the
     // interception with what we have.
     OnInterceptionReadyToBeProcessed(info);
     return;
   }
 
-  // Extended Account Info (Capabilities).
-  const bool have_all_extended_account_info =
-      IsFullExtendedAccountInfoAvailable(info);
-
   // Enterprise Policy & Status.
   // `account_level_signin_restriction_fetch_completed_` is also set when the
-  // interception info fetch times out, after which nothing more is awaited.
+  // interception info fetch times out on the legacy SecureConnect path, after
+  // which nothing more is awaited.
   const bool can_wait_for_async_info =
       !state_->account_level_signin_restriction_fetch_completed_;
   const bool has_test_policy_override =
@@ -1278,9 +1306,10 @@ void DiceWebSigninInterceptor::ProcessInterceptionOrWait(
           state_->intercepted_account_profile_separation_policies_,
           has_test_policy_override, can_wait_for_async_info);
 
-  if (have_all_extended_account_info && enterprise_separation.has_value()) {
-    account_info_update_observation_.Reset();
-    state_->interception_info_available_timeout_.Cancel();
+  const bool capabilities_ready =
+      have_all_extended_account_info ||
+      !state_->interception_info_available_timeout_.IsRunning();
+  if (capabilities_ready && enterprise_separation.has_value()) {
     OnInterceptionReadyToBeProcessed(info);
     return;
   }
@@ -1291,10 +1320,11 @@ void DiceWebSigninInterceptor::ProcessInterceptionOrWait(
   EnsureObservingExtendedAccountInfo();
 
   if (!enterprise_separation.has_value()) {
-    // With `kMigrateSecureConnectApiToDmServer`, only fetch the management
-    // status once the account is known to be subject to enterprise features.
+    // With `kMigrateSecureConnectApiToDmServer`, start the DM Server fetch as
+    // soon as `is_subject_to_enterprise_features` is `kTrue`, without waiting
+    // for `is_subject_to_parental_controls`.
     const bool should_fetch =
-        !policy::features::IsMigrateSecureConnectApiToDmServerEnabled() ||
+        !dm_server_enabled ||
         info.GetAccountCapabilities().is_subject_to_enterprise_features() ==
             signin::Tribool::kTrue;
     if (should_fetch) {
@@ -1312,6 +1342,11 @@ void DiceWebSigninInterceptor::OnInterceptionReadyToBeProcessed(
   CHECK_EQ(info.GetAccountId(), state_->account_id_, base::NotFatalUntil::M162);
   CHECK(IsRequiredExtendedAccountInfoAvailable(info),
         base::NotFatalUntil::M162);
+
+  account_info_update_observation_.Reset();
+  state_->interception_info_available_timeout_.Stop();
+  state_->account_level_signin_restriction_policy_fetcher_.reset();
+  state_->account_level_management_status_fetcher_.reset();
 
   if (!state_->web_contents_) {
     AbortInterception(SigninInterceptionHeuristicOutcome::kAbortTabClosed);
@@ -1613,7 +1648,7 @@ void DiceWebSigninInterceptor::OnExtendedAccountInfoUpdated(
       info.GetAccountId() != state_->account_id_) {
     return;
   }
-  ProcessInterceptionOrWait(info, false);
+  ProcessInterceptionOrWait(info);
 }
 
 void DiceWebSigninInterceptor::OnExtendedAccountInfoRemoved(
@@ -1631,13 +1666,16 @@ void DiceWebSigninInterceptor::OnRefreshTokenRemovedForAccount(
 }
 
 void DiceWebSigninInterceptor::OnInterceptionInfoFetchTimeout() {
-  state_->account_level_signin_restriction_fetch_completed_ = true;
-  state_->account_level_signin_restriction_policy_fetcher_.reset();
-  state_->account_level_management_status_fetcher_.reset();
-  account_info_update_observation_.Reset();
-  if (!state_->intercepted_account_profile_separation_policies_.has_value()) {
-    state_->intercepted_account_profile_separation_policies_ =
-        policy::ProfileSeparationPolicies();
+  state_->interception_info_available_timeout_.Stop();
+
+  if (!policy::features::IsMigrateSecureConnectApiToDmServerEnabled()) {
+    state_->account_level_signin_restriction_fetch_completed_ = true;
+    state_->account_level_signin_restriction_policy_fetcher_.reset();
+    account_info_update_observation_.Reset();
+    if (!state_->intercepted_account_profile_separation_policies_.has_value()) {
+      state_->intercepted_account_profile_separation_policies_ =
+          policy::ProfileSeparationPolicies();
+    }
   }
 
   AccountInfo account_info =
@@ -1647,7 +1685,7 @@ void DiceWebSigninInterceptor::OnInterceptionInfoFetchTimeout() {
     AbortInterception(SigninInterceptionHeuristicOutcome::kAbortSignedOut);
     return;
   }
-  ProcessInterceptionOrWait(account_info, /*timed_out=*/true);
+  ProcessInterceptionOrWait(account_info);
 }
 
 void DiceWebSigninInterceptor::OnProfileCreationChoice(
@@ -2115,20 +2153,22 @@ void DiceWebSigninInterceptor::FetchAccountLevelSigninRestrictionWithDmServer(
                             std::move(profile_separation_policies));
     return;
   }
-  if (!g_browser_process->system_network_context_manager() ||
-      !g_browser_process->browser_policy_connector() ||
-      !g_browser_process->browser_policy_connector()
-           ->device_management_service()) {
+  policy::DeviceManagementService* device_management_service =
+      g_browser_process->browser_policy_connector()
+          ? g_browser_process->browser_policy_connector()
+                ->device_management_service()
+          : nullptr;
+  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
+      g_browser_process->shared_url_loader_factory();
+  if (!url_loader_factory || !device_management_service) {
     std::move(callback).Run(std::nullopt, policy::ProfileSeparationPolicies());
     return;
   }
+
   state_->account_level_management_status_fetcher_ =
       std::make_unique<policy::UserCloudManagementStatusFetcher>(
           policy::UserCloudManagementStatusFetcher::Caller::kSigninInterceptor,
-          g_browser_process->browser_policy_connector()
-              ->device_management_service(),
-          g_browser_process->system_network_context_manager()
-              ->GetSharedURLLoaderFactory(),
+          device_management_service, std::move(url_loader_factory),
           /*should_fetch_policies=*/true);
   state_->account_level_management_status_fetcher_->Start(
       identity_manager_, account_info.GetAccountId(), std::move(callback));
@@ -2158,7 +2198,7 @@ void DiceWebSigninInterceptor::
     return;
   }
 
-  CHECK(!state_->interception_info_available_timeout_.IsCancelled(),
+  CHECK(state_->interception_info_available_timeout_.IsRunning(),
         base::NotFatalUntil::M162);
 
   if (!g_browser_process->system_network_context_manager()) {
@@ -2210,6 +2250,7 @@ void DiceWebSigninInterceptor::
     return;
   }
   if (state_->was_interception_ui_displayed_ ||
+      state_->account_preview_fetch_started_ ||
       state_->dice_signed_in_profile_creator_) {
     return;
   }
@@ -2225,7 +2266,7 @@ void DiceWebSigninInterceptor::
   state_->intercepted_account_management_status_ = management_status;
   state_->intercepted_account_profile_separation_policies_ =
       std::move(profile_separation_policies);
-  ProcessInterceptionOrWait(account_info, /*timed_out=*/false);
+  ProcessInterceptionOrWait(account_info);
 }
 
 void DiceWebSigninInterceptor::RecordSigninInterceptionHeuristicOutcome(

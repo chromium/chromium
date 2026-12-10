@@ -40,6 +40,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/account_id/account_id.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/cloud/cloud_policy_store.h"
 #include "components/policy/core/common/cloud/mock_cloud_external_data_manager.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_store.h"
@@ -171,6 +172,7 @@ class UserPolicyOidcSigninServiceTestBase
     oidc_signin_service_ = nullptr;
     mock_profile_cloud_policy_store_ = nullptr;
     mock_user_cloud_policy_store_ = nullptr;
+    BrowserPolicyConnector::SetDeviceManagementServiceForTesting(nullptr);
     InProcessBrowserTest::TearDownOnMainThread();
   }
 

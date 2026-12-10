@@ -9,8 +9,11 @@
 #include <tuple>
 #include <utility>
 
+#include "base/check_deref.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -47,10 +50,14 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/metrics/profile_metrics_service.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/browser/cloud/user_cloud_management_status_fetcher.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
+#include "components/policy/core/common/cloud/device_management_service.h"
+#include "components/policy/core/common/cloud/mock_device_management_service.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#include "components/policy/proto/device_management_backend.pb.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
@@ -69,7 +76,9 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "net/base/net_errors.h"
 #include "net/base/network_change_notifier.h"
+#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_network_connection_tracker.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -262,6 +271,9 @@ class DiceWebSigninInterceptorTest : public testing::Test {
 
   signin::IdentityTestEnvironment* identity_test_env() {
     return identity_test_env_profile_adaptor_->identity_test_env();
+  }
+  network::TestURLLoaderFactory& test_url_loader_factory() {
+    return test_url_loader_factory_;
   }
 
   Profile* CreateTestingProfile(const std::string& name) {
@@ -4112,31 +4124,103 @@ class DiceWebSigninInterceptorDmServerTest
   // Empty hosted domain, stored as `kNoHostedDomainFound` (unmanaged).
   static constexpr char kNoHostedDomain[] = "";
 
-  // Makes a valid account available. `is_subject_to_enterprise_features` is
-  // left unknown if `std::nullopt`.
-  AccountInfo MakeAccount(const std::string& email,
-                          const std::string& hosted_domain,
-                          std::optional<bool> is_subject_to_enterprise_features,
-                          bool is_primary = false) {
+  // Enables live `UserCloudManagementStatusFetcher` execution against a
+  // `FakeDeviceManagementService` and resets test overrides on scope exit.
+  class ScopedLiveDmServerFetcher {
+   public:
+    // `interceptor` must be non-null and outlive this scope.
+    ScopedLiveDmServerFetcher(
+        DiceWebSigninInterceptor* interceptor,
+        network::TestURLLoaderFactory& test_url_loader_factory,
+        content::BrowserTaskEnvironment& task_environment)
+        : interceptor_(CHECK_DEREF(interceptor)),
+          fake_dm_service_(&job_creation_handler_) {
+      fake_dm_service_.ScheduleInitialization(0);
+      task_environment.FastForwardBy(base::TimeDelta());
+      policy::BrowserPolicyConnector::SetDeviceManagementServiceForTesting(
+          &fake_dm_service_);
+      TestingBrowserProcess::GetGlobal()->SetSharedURLLoaderFactory(
+          test_url_loader_factory.GetSafeWeakWrapper());
+    }
+
+    ScopedLiveDmServerFetcher(const ScopedLiveDmServerFetcher&) = delete;
+    ScopedLiveDmServerFetcher& operator=(const ScopedLiveDmServerFetcher&) =
+        delete;
+
+    ~ScopedLiveDmServerFetcher() {
+      // Cancel any in-flight `UserCloudManagementStatusFetcher` before tearing
+      // down `fake_dm_service_` (for example, on an early `ASSERT_*` failure).
+      interceptor_->Shutdown();
+      policy::BrowserPolicyConnector::SetDeviceManagementServiceForTesting(
+          nullptr);
+      TestingBrowserProcess::GetGlobal()->SetSharedURLLoaderFactory(nullptr);
+    }
+
+    policy::MockJobCreationHandler& job_creation_handler() {
+      return job_creation_handler_;
+    }
+
+    policy::FakeDeviceManagementService& fake_dm_service() {
+      return fake_dm_service_;
+    }
+
+   private:
+    const raw_ref<DiceWebSigninInterceptor> interceptor_;
+    testing::StrictMock<policy::MockJobCreationHandler> job_creation_handler_;
+    policy::FakeDeviceManagementService fake_dm_service_;
+  };
+
+  static enterprise_management::DeviceManagementResponse MakeDmStatusResponse(
+      bool is_account_managed,
+      bool is_chrome_profile_management_enabled) {
+    enterprise_management::DeviceManagementResponse response;
+    auto* status_response =
+        response.mutable_user_management_status_and_policies_response();
+    status_response->set_is_account_managed(is_account_managed);
+    status_response->set_is_chrome_profile_management_enabled(
+        is_chrome_profile_management_enabled);
+    return response;
+  }
+
+  // Makes a valid account available. `is_subject_to_enterprise_features` and
+  // `is_subject_to_parental_controls` are left unknown if `std::nullopt`.
+  AccountInfo MakeAccount(
+      const std::string& email,
+      const std::string& hosted_domain,
+      std::optional<bool> is_subject_to_enterprise_features,
+      bool is_primary = false,
+      std::optional<bool> is_subject_to_parental_controls = false) {
     AccountInfo account_info =
         is_primary ? identity_test_env()->MakePrimaryAccountAvailable(
                          email, signin::ConsentLevel::kSignin)
                    : identity_test_env()->MakeAccountAvailable(email);
     MakeValidAccountInfoWithoutCapabilities(&account_info, hosted_domain);
-    SetEnterpriseCapability(account_info, is_subject_to_enterprise_features);
+    SetAccountCapabilities(account_info, is_subject_to_enterprise_features,
+                           is_subject_to_parental_controls);
     return account_info;
   }
 
-  void SetEnterpriseCapability(
+  void SetAccountCapabilities(
       AccountInfo& account_info,
-      std::optional<bool> is_subject_to_enterprise_features) {
+      std::optional<bool> is_subject_to_enterprise_features,
+      std::optional<bool> is_subject_to_parental_controls = false) {
     AccountCapabilitiesTestMutator mutator(&account_info);
-    mutator.set_is_subject_to_parental_controls(false);
+    if (is_subject_to_parental_controls.has_value()) {
+      mutator.set_is_subject_to_parental_controls(
+          *is_subject_to_parental_controls);
+    }
     if (is_subject_to_enterprise_features.has_value()) {
       mutator.set_is_subject_to_enterprise_features(
           *is_subject_to_enterprise_features);
     }
     identity_test_env()->UpdateAccountInfoForAccount(account_info);
+  }
+
+  void SetEnterpriseCapability(
+      AccountInfo& account_info,
+      std::optional<bool> is_subject_to_enterprise_features) {
+    SetAccountCapabilities(account_info, is_subject_to_enterprise_features,
+                           /*is_subject_to_parental_controls=*/false);
   }
 
   // The primary account has a different given name than the accounts created
@@ -4453,6 +4537,288 @@ TEST_F(DiceWebSigninInterceptorDmServerTest,
   EXPECT_TRUE(interceptor()->is_interception_in_progress());
   histogram_tester_.ExpectTotalCount(
       "Signin.Intercept.EnterprisePolicyDecisionSource", 0);
+}
+
+// Verifies that when `is_subject_to_enterprise_features` arrives at 4s, the DM
+// Server fetch starts only after capabilities are complete and keeps its full
+// 10s fetcher timeout even after the initial 5s interception mark passes.
+TEST_F(DiceWebSigninInterceptorDmServerTest,
+       LateCapabilityAndSlowDmServer_CompletesBeforeFetcherTimeout) {
+  ScopedLiveDmServerFetcher dm_server_scope(
+      interceptor(), test_url_loader_factory(), *task_environment());
+  identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+
+  MakeUnmanagedPrimaryAccount();
+  SetLocalStrictProfileSeparation();
+  AccountInfo account_info =
+      MakeAccount("alice@example.com", kNoHostedDomain,
+                  /*is_subject_to_enterprise_features=*/std::nullopt);
+
+  MaybeIntercept(account_info.GetAccountId());
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // Advance 4s while waiting for `is_subject_to_enterprise_features`;
+  // `StrictMock` ensures no DM Server request is started while capabilities are
+  // incomplete.
+  task_environment()->FastForwardBy(base::Seconds(4));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+
+  policy::DeviceManagementService::JobForTesting captured_job;
+  EXPECT_CALL(dm_server_scope.job_creation_handler(), OnJobCreation(testing::_))
+      .WillOnce(testing::SaveArg<0>(&captured_job));
+  SetEnterpriseCapability(account_info,
+                          /*is_subject_to_enterprise_features=*/true);
+  // Pump the posted automatic OAuth token issuance task without advancing time.
+  task_environment()->FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(captured_job.IsActive());
+
+  // Advance another 4s (8s total > 5s initial wait): the DM Server fetcher must
+  // still be active after the capability wait timer was stopped.
+  task_environment()->FastForwardBy(base::Seconds(4));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(captured_job.IsActive());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  ExpectInterceptionBubble(
+      WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced);
+  dm_server_scope.fake_dm_service().SendJobResponseNow(
+      &captured_job, net::OK, policy::DeviceManagementService::kSuccess,
+      MakeDmStatusResponse(/*is_account_managed=*/true,
+                           /*is_chrome_profile_management_enabled=*/true));
+
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.UserCloudManagementStatusFetcher.SigninInterceptor.Result",
+      policy::UserCloudManagementStatusFetchResult::kSuccess, 1);
+  ExpectDecisionSource(
+      SigninInterceptEnterprisePolicyDecisionSource::kDmServerStatus);
+}
+
+// Verifies that when the DM Server request never responds,
+// `UserCloudManagementStatusFetcher::OnTimeout()` fires at
+// `kMigrateSecureConnectApiToDmServerFetchTimeout`, records `kTimeout`, and
+// interception fails open.
+TEST_F(DiceWebSigninInterceptorDmServerTest,
+       SlowDmServerTimeout_RecordsFetcherTimeoutAndFailsOpen) {
+  ScopedLiveDmServerFetcher dm_server_scope(
+      interceptor(), test_url_loader_factory(), *task_environment());
+  identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+
+  MakeUnmanagedPrimaryAccount();
+  SetLocalStrictProfileSeparation();
+  AccountInfo account_info =
+      MakeAccount("alice@example.com", "example.com",
+                  /*is_subject_to_enterprise_features=*/true);
+
+  policy::DeviceManagementService::JobForTesting captured_job;
+  EXPECT_CALL(dm_server_scope.job_creation_handler(), OnJobCreation(testing::_))
+      .WillOnce(testing::SaveArg<0>(&captured_job));
+  MaybeIntercept(account_info.GetAccountId());
+  task_environment()->FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(captured_job.IsActive());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // Just before the 10s fetcher timeout, the fetch is still active.
+  const base::TimeDelta fetch_timeout =
+      policy::features::kMigrateSecureConnectApiToDmServerFetchTimeout.Get();
+  task_environment()->FastForwardBy(fetch_timeout - base::Milliseconds(1));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(captured_job.IsActive());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // At `fetch_timeout`, the fetcher's own timeout fires, recording `kTimeout`
+  // and failing open.
+  ExpectInterceptionBubble(
+      WebSigninInterceptor::SigninInterceptionType::kMultiUser);
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+
+  EXPECT_FALSE(captured_job.IsActive());
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.UserCloudManagementStatusFetcher.SigninInterceptor.Result",
+      policy::UserCloudManagementStatusFetchResult::kTimeout, 1);
+  ExpectDecisionSource(SigninInterceptEnterprisePolicyDecisionSource::
+                           kFailOpenNoManagementStatus);
+}
+
+// Verifies that when `is_subject_to_enterprise_features` is `kTrue` while
+// `is_subject_to_parental_controls` never arrives, DM Server starts immediately
+// (without waiting 5s), is not cancelled when the 5s capability wait times out,
+// and proceeds once DM Server responds.
+TEST_F(DiceWebSigninInterceptorDmServerTest,
+       ParentalControlsUnknown_StartsDmServerImmediatelyAndSurvivesTimeout) {
+  ScopedLiveDmServerFetcher dm_server_scope(
+      interceptor(), test_url_loader_factory(), *task_environment());
+  identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+
+  MakeUnmanagedPrimaryAccount();
+  SetLocalStrictProfileSeparation();
+  AccountInfo account_info =
+      MakeAccount("alice@example.com", kNoHostedDomain,
+                  /*is_subject_to_enterprise_features=*/true,
+                  /*is_primary=*/false,
+                  /*is_subject_to_parental_controls=*/std::nullopt);
+
+  policy::DeviceManagementService::JobForTesting captured_job;
+  EXPECT_CALL(dm_server_scope.job_creation_handler(), OnJobCreation(testing::_))
+      .WillOnce(testing::SaveArg<0>(&captured_job));
+  MaybeIntercept(account_info.GetAccountId());
+  task_environment()->FastForwardBy(base::TimeDelta());
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  ASSERT_TRUE(captured_job.IsActive());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // The 5s capability wait timer expires without cancelling the in-flight DM
+  // Server fetch or starting a second one.
+  task_environment()->FastForwardBy(base::Seconds(5));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(captured_job.IsActive());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // Completing DM Server after the 5s capability timeout proceeds immediately.
+  ExpectInterceptionBubble(
+      WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced);
+  dm_server_scope.fake_dm_service().SendJobResponseNow(
+      &captured_job, net::OK, policy::DeviceManagementService::kSuccess,
+      MakeDmStatusResponse(/*is_account_managed=*/true,
+                           /*is_chrome_profile_management_enabled=*/true));
+  ExpectDecisionSource(
+      SigninInterceptEnterprisePolicyDecisionSource::kDmServerStatus);
+}
+
+// Verifies that when DM Server finishes while `is_subject_to_parental_controls`
+// is still unknown, interception still waits for parental controls and proceeds
+// as soon as it arrives.
+TEST_F(DiceWebSigninInterceptorDmServerTest,
+       ParentalControlsUnknown_DmServerFinishesBeforeParentalControlsArrives) {
+  ScopedLiveDmServerFetcher dm_server_scope(
+      interceptor(), test_url_loader_factory(), *task_environment());
+  identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+
+  MakeUnmanagedPrimaryAccount();
+  SetLocalStrictProfileSeparation();
+  AccountInfo account_info =
+      MakeAccount("alice@example.com", kNoHostedDomain,
+                  /*is_subject_to_enterprise_features=*/true,
+                  /*is_primary=*/false,
+                  /*is_subject_to_parental_controls=*/std::nullopt);
+
+  policy::DeviceManagementService::JobForTesting captured_job;
+  EXPECT_CALL(dm_server_scope.job_creation_handler(), OnJobCreation(testing::_))
+      .WillOnce(testing::SaveArg<0>(&captured_job));
+  MaybeIntercept(account_info.GetAccountId());
+  task_environment()->FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(captured_job.IsActive());
+
+  // DM Server finishes at 1s, but interception waits for parental controls.
+  task_environment()->FastForwardBy(base::Seconds(1));
+  dm_server_scope.fake_dm_service().SendJobResponseNow(
+      &captured_job, net::OK, policy::DeviceManagementService::kSuccess,
+      MakeDmStatusResponse(/*is_account_managed=*/true,
+                           /*is_chrome_profile_management_enabled=*/true));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // Parental controls arrives before the 5s timeout, triggering the bubble with
+  // the already-fetched DM Server status.
+  task_environment()->FastForwardBy(base::Seconds(2));
+  ExpectInterceptionBubble(
+      WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced);
+  SetAccountCapabilities(account_info,
+                         /*is_subject_to_enterprise_features=*/true,
+                         /*is_subject_to_parental_controls=*/false);
+  ExpectDecisionSource(
+      SigninInterceptEnterprisePolicyDecisionSource::kDmServerStatus);
+}
+
+// Verifies that when DM Server finishes while `is_subject_to_parental_controls`
+// never arrives, the 5s capability wait timeout proceeds using the preserved DM
+// Server status.
+TEST_F(DiceWebSigninInterceptorDmServerTest,
+       ParentalControlsUnknown_DmServerFinishesThenCapabilityTimeoutFires) {
+  ScopedLiveDmServerFetcher dm_server_scope(
+      interceptor(), test_url_loader_factory(), *task_environment());
+  identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+
+  MakeUnmanagedPrimaryAccount();
+  SetLocalStrictProfileSeparation();
+  AccountInfo account_info =
+      MakeAccount("alice@example.com", kNoHostedDomain,
+                  /*is_subject_to_enterprise_features=*/true,
+                  /*is_primary=*/false,
+                  /*is_subject_to_parental_controls=*/std::nullopt);
+
+  policy::DeviceManagementService::JobForTesting captured_job;
+  EXPECT_CALL(dm_server_scope.job_creation_handler(), OnJobCreation(testing::_))
+      .WillOnce(testing::SaveArg<0>(&captured_job));
+  MaybeIntercept(account_info.GetAccountId());
+  task_environment()->FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(captured_job.IsActive());
+
+  task_environment()->FastForwardBy(base::Seconds(1));
+  dm_server_scope.fake_dm_service().SendJobResponseNow(
+      &captured_job, net::OK, policy::DeviceManagementService::kSuccess,
+      MakeDmStatusResponse(/*is_account_managed=*/true,
+                           /*is_chrome_profile_management_enabled=*/true));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // At 5s total, the capability wait timer expires and proceeds with the cached
+  // DM Server status.
+  ExpectInterceptionBubble(
+      WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced);
+  task_environment()->FastForwardBy(base::Seconds(4));
+  ExpectDecisionSource(
+      SigninInterceptEnterprisePolicyDecisionSource::kDmServerStatus);
+}
+
+// Verifies that when `is_subject_to_parental_controls` arrives while the DM
+// Server fetch is already in flight, the 5s capability wait timer is stopped
+// without cancelling or duplicating the DM Server fetch.
+TEST_F(DiceWebSigninInterceptorDmServerTest,
+       ParentalControlsArrivesWhileDmServerPending_StopsTimerOnly) {
+  ScopedLiveDmServerFetcher dm_server_scope(
+      interceptor(), test_url_loader_factory(), *task_environment());
+  identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+
+  MakeUnmanagedPrimaryAccount();
+  SetLocalStrictProfileSeparation();
+  AccountInfo account_info =
+      MakeAccount("alice@example.com", kNoHostedDomain,
+                  /*is_subject_to_enterprise_features=*/true,
+                  /*is_primary=*/false,
+                  /*is_subject_to_parental_controls=*/std::nullopt);
+
+  policy::DeviceManagementService::JobForTesting captured_job;
+  EXPECT_CALL(dm_server_scope.job_creation_handler(), OnJobCreation(testing::_))
+      .WillOnce(testing::SaveArg<0>(&captured_job));
+  MaybeIntercept(account_info.GetAccountId());
+  task_environment()->FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(captured_job.IsActive());
+
+  // Parental controls arrives at 2s; `StrictMock` verifies no second DM Server
+  // job is started.
+  task_environment()->FastForwardBy(base::Seconds(2));
+  SetAccountCapabilities(account_info,
+                         /*is_subject_to_enterprise_features=*/true,
+                         /*is_subject_to_parental_controls=*/false);
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(captured_job.IsActive());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  // Advancing past the 5s capability mark (6s total) leaves DM Server active.
+  task_environment()->FastForwardBy(base::Seconds(4));
+  EXPECT_TRUE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(captured_job.IsActive());
+  testing::Mock::VerifyAndClearExpectations(mock_delegate());
+
+  ExpectInterceptionBubble(
+      WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced);
+  dm_server_scope.fake_dm_service().SendJobResponseNow(
+      &captured_job, net::OK, policy::DeviceManagementService::kSuccess,
+      MakeDmStatusResponse(/*is_account_managed=*/true,
+                           /*is_chrome_profile_management_enabled=*/true));
+  ExpectDecisionSource(
+      SigninInterceptEnterprisePolicyDecisionSource::kDmServerStatus);
 }
 
 // Parameterized by whether `kMigrateSecureConnectApiToDmServer` is enabled.

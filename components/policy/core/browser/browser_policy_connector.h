@@ -55,11 +55,7 @@ class POLICY_EXPORT BrowserPolicyConnector : public BrowserPolicyConnectorBase {
   // services are already constructed.
   void ScheduleServiceInitialization(int64_t delay_milliseconds);
 
-  DeviceManagementService* device_management_service() {
-    return device_management_service_.get();
-  }
-
-  DeviceManagementService* GetTestDeviceManagementService();
+  DeviceManagementService* device_management_service();
 
   // Allows setting a mock DeviceManagementService for tests. Does not take
   // ownership, and should be reset to nullptr at the end of the test.

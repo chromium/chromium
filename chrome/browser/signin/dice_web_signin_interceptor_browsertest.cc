@@ -4,6 +4,8 @@
 
 #include "chrome/browser/signin/dice_web_signin_interceptor.h"
 
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +22,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "chrome/browser/browser_process.h"
@@ -75,7 +78,12 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/cloud/device_management_service.h"
+#include "components/policy/core/common/cloud/mock_device_management_service.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_pref_names.h"
+#include "components/policy/proto/device_management_backend.pb.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
@@ -114,6 +122,7 @@
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -3892,38 +3901,26 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
 // Regression test for b/504183747
 // =============================================================================
 //
-// This test verifies that any ongoing policy fetch is cancelled when the
-// interception info fetch timeout fires, preventing use-after-free issues from
-// late policy responses arriving during profile creation.
+// Verifies that late policy responses cannot leave or re-register the
+// `IdentityManager` observer during profile creation (which would cause a
+// use-after-free when `MoveAccount()` triggers account removal notifications):
+// - A managed account is web-signed-in with `is_subject_to_parental_controls`
+//   still `kUnknown`, starting the policy fetcher and observing
+//   `IdentityManager`.
+// - The 5s capability-wait timeout fires (`OnInterceptionInfoFetchTimeout()`):
+//   - Legacy SecureConnect: cancels the pending policy fetcher, stops
+//     observing `IdentityManager`, and shows the bubble immediately.
+//   - DM Server (`kMigrateSecureConnectApiToDmServer`): keeps waiting for the
+//     in-flight DM Server fetch; once DM Server responds,
+//     `OnInterceptionReadyToBeProcessed()` clears the fetcher, stops
+//     observing `IdentityManager`, and shows the bubble.
+// - The user clicks Accept. `OnProfileCreationChoice()` passes
+//   `CHECK(!IsObserving())` and `DiceSignedInProfileCreator` completes
+//   asynchronous profile creation without a use-after-free.
 //
-// Scenario (mirrors production):
-//  1) A managed account is web-signed-in. ProcessInterceptionOrWait() is called
-//     with an AccountInfo whose `is_subject_to_parental_controls` capability is
-//     still kUnknown (capabilities fetch hasn't completed). This starts the
-//     UserCloudSigninRestrictionPolicyFetcher with that stale AccountInfo
-//     bound by value into the completion callback, and starts observing the
-//     IdentityManager.
-//  2) The 5s interception-info timeout fires.
-//     OnInterceptionInfoFetchTimeout() explicitly cancels any pending policy
-//     fetch, completely eliminating the possibility of a late response.
-//  3) The user clicks Accept. OnProfileCreationChoice() is invoked and starts
-//     the DiceSignedInProfileCreator, which kicks off async profile creation.
-//
-// Before the fix:
-//     The IdentityManager observation was reset, but the pending policy fetcher
-//     was left active.
-//     If the user clicked Accept and profile creation began, a late policy
-//     response could arrive, re-register the IdentityManager observer, and
-//     cause a use-after-free when MoveAccount() later triggered account removal
-//     notifications.
-//
-// After the fix:
-//     The fetcher is explicitly cancelled on timeout, preventing any late
-//     policy response from re-registering the observer.
-//
-// In this browser test, we use IdentityTestEnvironment for accounts and call
+// In this browser test, we use `IdentityTestEnvironment` for accounts and call
 // the private timer callback directly (via friend access) to simulate the
-// timeout.
+// 5s timeout.
 
 namespace {
 
@@ -3939,6 +3936,7 @@ class CapturingInterceptorDelegate : public DiceWebSigninInterceptorDelegate {
       base::OnceCallback<void(SigninInterceptionResult)> callback) override {
     callback_ = std::move(callback);
     bubble_shown_ = true;
+    interception_type_ = bubble_parameters.interception_type;
     return std::make_unique<FakeBubbleHandle>();
   }
 
@@ -3951,6 +3949,10 @@ class CapturingInterceptorDelegate : public DiceWebSigninInterceptorDelegate {
                        const SigninUIError& error) override {}
 
   bool bubble_shown() const { return bubble_shown_; }
+  std::optional<WebSigninInterceptor::SigninInterceptionType>
+  interception_type() const {
+    return interception_type_;
+  }
   base::OnceCallback<void(SigninInterceptionResult)> TakeCallback() {
     return std::move(callback_);
   }
@@ -3961,6 +3963,8 @@ class CapturingInterceptorDelegate : public DiceWebSigninInterceptorDelegate {
 
  private:
   bool bubble_shown_ = false;
+  std::optional<WebSigninInterceptor::SigninInterceptionType>
+      interception_type_;
   base::OnceCallback<void(SigninInterceptionResult)> callback_;
   base::WeakPtrFactory<CapturingInterceptorDelegate> weak_factory_{this};
 };
@@ -3968,10 +3972,13 @@ class CapturingInterceptorDelegate : public DiceWebSigninInterceptorDelegate {
 }  // namespace
 
 class DiceWebSigninInterceptorLatePolicyCallbackUAFTest
-    : public SigninBrowserTestBase {
+    : public base::test::WithFeatureOverride,
+      public SigninBrowserTestBase {
  public:
   DiceWebSigninInterceptorLatePolicyCallbackUAFTest()
-      : SigninBrowserTestBase(/*use_main_profile=*/true) {}
+      : base::test::WithFeatureOverride(
+            policy::features::kMigrateSecureConnectApiToDmServer),
+        SigninBrowserTestBase(/*use_main_profile=*/true) {}
 
   content::WebContents* AddTab(const GURL& url) {
     ui_test_utils::NavigateToURLWithDisposition(
@@ -3982,8 +3989,15 @@ class DiceWebSigninInterceptorLatePolicyCallbackUAFTest
 
   CapturingInterceptorDelegate* delegate() { return delegate_.get(); }
 
-  // Directly invoke the private 5s-timeout handler (this is exactly what the
-  // PostDelayedTask at dice_web_signin_interceptor.cc:627 would call).
+  policy::MockJobCreationHandler& job_creation_handler() {
+    return job_creation_handler_;
+  }
+
+  policy::FakeDeviceManagementService* fake_dm_service() {
+    return fake_dm_service_.get();
+  }
+
+  // Directly invoke the private 5s-timeout handler.
   void FireInfoFetchTimeout(DiceWebSigninInterceptor* interceptor) {
     interceptor->OnInterceptionInfoFetchTimeout();
   }
@@ -4008,6 +4022,20 @@ class DiceWebSigninInterceptorLatePolicyCallbackUAFTest
   void SetUpOnMainThread() override {
     SigninBrowserTestBase::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
+    if (IsParamFeatureEnabled()) {
+      fake_dm_service_ = std::make_unique<policy::FakeDeviceManagementService>(
+          &job_creation_handler_);
+      policy::BrowserPolicyConnector::SetDeviceManagementServiceForTesting(
+          fake_dm_service_.get());
+    }
+  }
+
+  void TearDownOnMainThread() override {
+    if (IsParamFeatureEnabled()) {
+      policy::BrowserPolicyConnector::SetDeviceManagementServiceForTesting(
+          nullptr);
+    }
+    SigninBrowserTestBase::TearDownOnMainThread();
   }
 
  private:
@@ -4036,9 +4064,11 @@ class DiceWebSigninInterceptorLatePolicyCallbackUAFTest
   metrics::ProfileMetricsService profile_metrics_service_{
       metrics::ProfileMetricsContext(1)};
   web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
+  testing::StrictMock<policy::MockJobCreationHandler> job_creation_handler_;
+  std::unique_ptr<policy::FakeDeviceManagementService> fake_dm_service_;
 };
 
-IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
+IN_PROC_BROWSER_TEST_P(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
                        UseAfterFreeOnLatePolicyResponse) {
   // (1) Source profile already has a primary account (so the bubble type is
   //     SigninInterceptionType::kEnterprise -> OnProfileCreationChoice).
@@ -4074,8 +4104,9 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
   DiceWebSigninInterceptor* interceptor =
       DiceWebSigninInterceptorFactory::GetForProfile(GetProfile());
   // Do NOT pre-set profile-separation policies for testing: we want the real
-  // UserCloudSigninRestrictionPolicyFetcher to be created so its callback (with
-  // the stale AccountInfo bound by value) is left pending.
+  // policy fetcher (`UserCloudSigninRestrictionPolicyFetcher` or
+  // `UserCloudManagementStatusFetcher`) to be created so its callback is left
+  // pending.
   interceptor->SetInterceptedAccountProfileSeparationPoliciesForTesting(
       std::nullopt);
 
@@ -4090,16 +4121,52 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
   interceptor->OnDiceSigninSessionComplete(account_info.GetAccountId(), {});
 
   // The fetcher was created (its access-token request is pending in the test
-  // IdentityManager and is never answered, simulating a slow/stalled policy
-  // endpoint), and the IdentityManager is being observed.
+  // IdentityManager, simulating a slow/stalled policy endpoint), and the
+  // IdentityManager is being observed.
   ASSERT_TRUE(HasPendingFetcher(interceptor));
   ASSERT_TRUE(IsObservingIdentityManager(interceptor));
   ASSERT_FALSE(delegate()->bubble_shown());
 
-  // (2) The 5s timeout fires. account_info_update_observation_ is reset and the
-  //     pending policy fetcher is cancelled. The bubble is shown.
+  // (2) The 5s capability-wait timeout fires.
   FireInfoFetchTimeout(interceptor);
+  if (IsParamFeatureEnabled()) {
+    // With `kMigrateSecureConnectApiToDmServer`, the 5s capability wait
+    // timeout does not cancel an in-flight DM Server fetch or show the bubble
+    // yet; interception keeps waiting and observing `IdentityManager` until
+    // the DM Server fetch completes or hits its own timeout.
+    ASSERT_FALSE(delegate()->bubble_shown());
+    ASSERT_TRUE(HasPendingFetcher(interceptor));
+    ASSERT_TRUE(IsObservingIdentityManager(interceptor));
+
+    // Complete the late DM Server fetch after the 5s timeout.
+    // `OnInterceptionReadyToBeProcessed()` must clear the fetcher and stop
+    // observing `IdentityManager` even though
+    // `is_subject_to_parental_controls` is still `kUnknown`.
+    base::test::TestFuture<policy::DeviceManagementService::JobForTesting>
+        job_future;
+    EXPECT_CALL(job_creation_handler(), OnJobCreation)
+        .WillOnce(
+            [&job_future](
+                const policy::DeviceManagementService::JobForTesting& job) {
+              job_future.SetValue(job);
+            });
+    identity_test_env()
+        ->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+            account_info.GetAccountId(), "access_token", base::Time::Max());
+    policy::DeviceManagementService::JobForTesting captured_job =
+        job_future.Take();
+    ASSERT_TRUE(captured_job.IsActive());
+
+    enterprise_management::DeviceManagementResponse dm_response;
+    auto* status_response =
+        dm_response.mutable_user_management_status_and_policies_response();
+    status_response->set_is_account_managed(true);
+    status_response->set_is_chrome_profile_management_enabled(true);
+    fake_dm_service()->SendJobOKNow(&captured_job, dm_response);
+  }
   ASSERT_TRUE(delegate()->bubble_shown());
+  EXPECT_EQ(delegate()->interception_type(),
+            WebSigninInterceptor::SigninInterceptionType::kEnterprise);
   ASSERT_FALSE(HasPendingFetcher(interceptor));
   ASSERT_FALSE(IsObservingIdentityManager(interceptor));
 
@@ -4122,7 +4189,7 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
 // observe `IdentityManager` while waiting asynchronously for the enterprise
 // policy fetch so that signing out cancels the interception and timeout rather
 // than crashing in `OnInterceptionInfoFetchTimeout()`.
-IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
+IN_PROC_BROWSER_TEST_P(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
                        SignOutWhileWaitingForEnterprisePolicyFetch) {
   base::HistogramTester histogram_tester;
   identity_test_env()->MakePrimaryAccountAvailable(
@@ -4178,3 +4245,6 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,
       "Signin.Intercept.HeuristicOutcome",
       SigninInterceptionHeuristicOutcome::kAbortSignedOut, 1);
 }
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
+    DiceWebSigninInterceptorLatePolicyCallbackUAFTest);

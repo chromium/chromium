@@ -12,10 +12,12 @@
 #include "base/test/task_environment.h"
 #include "components/policy/buildflags/buildflags.h"
 #include "components/policy/core/browser/configuration_policy_handler_list.h"
+#include "components/policy/core/common/cloud/mock_device_management_service.h"
 #include "components/policy/core/common/policy_switches.h"
 #include "components/policy/core/common/schema.h"
 #include "google_apis/gcm/engine/gservices_switches.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace policy {
@@ -49,6 +51,26 @@ TEST(BrowserPolicyConnectorTest, DefaultUrls) {
             "https://m.google.com/devicemanagement/data/api");
   EXPECT_EQ(connector.GetRealtimeReportingUrl(),
             "https://chromereporting-pa.googleapis.com/v1/events");
+}
+
+TEST(BrowserPolicyConnectorTest, DeviceManagementServiceForTestingOverride) {
+  base::test::TaskEnvironment task_environment;
+  TestBrowserPolicyConnector connector;
+  EXPECT_EQ(connector.device_management_service(), nullptr);
+
+  testing::StrictMock<MockJobCreationHandler> job_creation_handler;
+  FakeDeviceManagementService fake_dm_service(&job_creation_handler);
+  BrowserPolicyConnector::SetDeviceManagementServiceForTesting(
+      &fake_dm_service);
+  EXPECT_EQ(connector.device_management_service(), &fake_dm_service);
+
+  BrowserPolicyConnector::SetDeviceManagementServiceForTesting(nullptr);
+  EXPECT_EQ(connector.device_management_service(), nullptr);
+
+  BrowserPolicyConnector::SetDeviceManagementServiceForTesting(
+      &fake_dm_service);
+  connector.Shutdown();
+  EXPECT_EQ(connector.device_management_service(), nullptr);
 }
 
 #if BUILDFLAG(ALLOW_FAKE_DMSERVER)

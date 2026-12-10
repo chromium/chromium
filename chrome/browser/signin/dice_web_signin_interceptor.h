@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "base/cancelable_callback.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -328,7 +327,7 @@ class DiceWebSigninInterceptor : public KeyedService,
 
   // Can be called at any time, and will either process the interception or
   // register the required observers and wait for async operations to complete.
-  void ProcessInterceptionOrWait(const AccountInfo& info, bool timed_out);
+  void ProcessInterceptionOrWait(const AccountInfo& info);
 
   void OnInterceptionReadyToBeProcessed(const AccountInfo& info);
 
@@ -420,8 +419,12 @@ class DiceWebSigninInterceptor : public KeyedService,
 
   // Fetches the user management status and the cloud user level value of the
   // profile separation policies for `account_info` and runs `callback` with the
-  // result. The fetch is attempted at most once per interception. This is a
-  // network call that has a 5 seconds timeout.
+  // result. The fetch is attempted at most once per interception. When
+  // `kMigrateSecureConnectApiToDmServer` is enabled, this starts as soon as
+  // `is_subject_to_enterprise_features` is `kTrue` (without waiting for
+  // `is_subject_to_parental_controls`) and relies on
+  // `UserCloudManagementStatusFetcher`'s own timeout; otherwise it shares the
+  // 5s interception info timeout.
   void EnsureAccountLevelSigninRestrictionFetchInProgress(
       const AccountInfo& account_info,
       base::OnceCallback<void(std::optional<policy::UserManagementStatus>,
@@ -488,9 +491,11 @@ class DiceWebSigninInterceptor : public KeyedService,
         interception_type_;
     std::optional<signin_metrics::AccessPoint> access_point_;
 
-    // Timeout for waiting for full information to be available (see
-    // `ProcessInterceptionOrWait()`).
-    base::CancelableOnceCallback<void()> interception_info_available_timeout_;
+    // Timeout for waiting for extended account info and capabilities (see
+    // `ProcessInterceptionOrWait()`). Stopped once full capabilities arrive (on
+    // the DM Server path) or when the timeout fires; `!IsRunning()` indicates
+    // that the capability wait has finished.
+    base::OneShotTimer interception_info_available_timeout_;
 
     std::unique_ptr<DiceSignedInProfileCreator> dice_signed_in_profile_creator_;
     // Used to retain the interception UI bubble until profile creation
@@ -520,8 +525,8 @@ class DiceWebSigninInterceptor : public KeyedService,
     // Whether the account level fetch was started for this interception.
     bool account_level_signin_restriction_fetch_attempted_ = false;
     // Whether the account level fetch completed (successfully or not), or the
-    // interception info fetch timed out. Once true, no more asynchronous
-    // information is awaited.
+    // interception info fetch timed out on the legacy SecureConnect path. Once
+    // true, no more asynchronous information is awaited.
     bool account_level_signin_restriction_fetch_completed_ = false;
 
     base::ScopedClosureRunner disable_management_disclaimer_until_reset_;
