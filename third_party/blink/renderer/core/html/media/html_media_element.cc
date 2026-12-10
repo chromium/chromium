@@ -4248,6 +4248,15 @@ void HTMLMediaElement::TimeChanged() {
       //  abort these steps.
       Seek(EarliestPossiblePosition());
     } else {
+      // The current playback position has changed to the end of the media
+      // resource, so run the "time marches on" steps. Otherwise cues ending at
+      // the end are never deactivated, as the cue event timer is cancelled
+      // below when playback is paused. This is done before queueing the
+      // timeupdate, pause and ended events so the cue events come first.
+      if (!IsShowPosterFlagSet()) {
+        GetCueTimeline().InvokeTimeMarchesOn();
+      }
+
       // Queue a task to fire a simple event named timeupdate at the media
       // element.
       ScheduleTimeupdateEvent(false);
