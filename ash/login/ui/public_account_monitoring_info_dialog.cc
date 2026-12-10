@@ -109,6 +109,13 @@ PublicAccountMonitoringInfoDialog::PublicAccountMonitoringInfoDialog(
   add_bulleted_label(l10n_util::GetStringUTF16(
       IDS_ASH_LOGIN_PUBLIC_ACCOUNT_MONITORING_INFO_ITEM_4));
 
+  std::unique_ptr<views::Label> title_label =
+      views::BubbleFrameView::CreateDefaultTitleLabel(l10n_util::GetStringUTF16(
+          IDS_ASH_LOGIN_PUBLIC_ACCOUNT_MONITORING_INFO));
+  title_label->SetFontList(title_label->font_list().Derive(
+      1, gfx::Font::NORMAL, gfx::Font::Weight::BOLD));
+  SetTitleView(std::move(title_label));
+
   // Widget will take the owership of this view.
   views::DialogDelegate::CreateDialogWidget(
       this, nullptr, controller->GetWidget()->GetNativeView());
@@ -128,17 +135,6 @@ void PublicAccountMonitoringInfoDialog::Show() {
   if (GetWidget()) {
     GetWidget()->Show();
   }
-}
-
-void PublicAccountMonitoringInfoDialog::AddedToWidget() {
-  std::unique_ptr<views::Label> title_label =
-      views::BubbleFrameView::CreateDefaultTitleLabel(l10n_util::GetStringUTF16(
-          IDS_ASH_LOGIN_PUBLIC_ACCOUNT_MONITORING_INFO));
-  title_label->SetFontList(title_label->font_list().Derive(
-      1, gfx::Font::NORMAL, gfx::Font::Weight::BOLD));
-  auto* frame_view = static_cast<views::BubbleFrameView*>(
-      GetWidget()->non_client_view()->frame_view());
-  frame_view->SetTitleView(std::move(title_label));
 }
 
 gfx::Size PublicAccountMonitoringInfoDialog::CalculatePreferredSize(

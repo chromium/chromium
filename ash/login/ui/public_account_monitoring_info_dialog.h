@@ -32,9 +32,6 @@ class ASH_EXPORT PublicAccountMonitoringInfoDialog
   bool IsVisible();
   void Show();
 
-  // views::DialogDelegate:
-  void AddedToWidget() override;
-
   // views::View:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
