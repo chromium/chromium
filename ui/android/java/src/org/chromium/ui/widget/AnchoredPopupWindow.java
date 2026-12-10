@@ -4,6 +4,8 @@
 
 package org.chromium.ui.widget;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Point;
@@ -160,8 +162,8 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
     private final RectProvider mViewportRectProvider;
     private final SpecCalculator mSpecCalculator;
 
-    /** The actual {@link PopupWindow}. Internalized to prevent API leakage. */
-    private final ChromePopupWindow mPopupWindow;
+    /** The actual popup window host. Internalized to prevent API leakage. */
+    private final PopupWindowHost mPopupWindow;
 
     /** Provides the {@link Rect} to anchor the popup to in screen space. */
     private final RectProvider mRectProvider;
@@ -1186,7 +1188,8 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
             // mDismissOnTouchInteraction is true.
             boolean touchInterceptedByChild =
                     !touchInterceptedByClient
-                            && mPopupWindow.getContentView().dispatchTouchEvent(event);
+                            && assumeNonNull(mPopupWindow.getContentView())
+                                    .dispatchTouchEvent(event);
             if (!touchInterceptedByChild) {
                 mBeingDismissedByTouch = true;
                 mDismissedByInsideTouch = event.getAction() != MotionEvent.ACTION_OUTSIDE;
@@ -1216,7 +1219,7 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
         // See https://crbug.com/1212602 for details.
         if (!mRootView.isAttachedToWindow()) return;
 
-        mPopupWindow.getBackground().getPadding(mCachedPaddingRect);
+        assumeNonNull(mPopupWindow.getBackground()).getPadding(mCachedPaddingRect);
         int paddingX = mCachedPaddingRect.left + mCachedPaddingRect.right;
         int paddingY = mCachedPaddingRect.top + mCachedPaddingRect.bottom;
 

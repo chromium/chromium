@@ -30,7 +30,7 @@ import java.util.List;
  * browser keyboard shortcuts to the host {@link Activity}.
  */
 @NullMarked
-public class ChromePopupWindow extends PopupWindow {
+public class ChromePopupWindow extends PopupWindow implements PopupWindowHost {
     private static final List<WeakReference<ChromePopupWindow>> sShowingPopups = new ArrayList<>();
     // TODO(crbug.com/542609750): Unify sShowingPopupsForTesting with sShowingPopups once
     // ANDROID_UNIFIED_KEYBOARD_SHORTCUTS launches and the flag is cleaned up.
@@ -51,6 +51,7 @@ public class ChromePopupWindow extends PopupWindow {
      * Sets whether this popup window is allowed to overlap the caption bar/window decorations in
      * desktop mode.
      */
+    @Override
     public void setAllowOverlapCaptionBar(boolean allow) {
         mAllowOverlapCaptionBar = allow;
     }

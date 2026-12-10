@@ -591,6 +591,7 @@ android_library("ui_no_recycler_view_java") {
     "java/src/org/chromium/ui/widget/OptimizedFrameLayout.java",
     "java/src/org/chromium/ui/widget/OutlineOverlayHelper.java",
     "java/src/org/chromium/ui/widget/PopupSpecCalculator.java",
+    "java/src/org/chromium/ui/widget/PopupWindowHost.java",
     "java/src/org/chromium/ui/widget/RectProvider.java",
     "java/src/org/chromium/ui/widget/RippleBackgroundHelper.java",
     "java/src/org/chromium/ui/widget/SpanBackgroundHelper.java",
