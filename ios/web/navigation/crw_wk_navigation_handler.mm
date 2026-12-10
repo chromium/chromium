@@ -2108,40 +2108,6 @@ NSError* SanitizeNavigationError(
                             completionHandler));
 }
 
-// Returns whether the failed load of `item` should be retried by resolving the
-// file's security scoped bookmark. This recovers files from other apps, which
-// can't be read anymore when restored after a relaunch.
-- (BOOL)shouldRetryFileLoadWithBookmarkForError:(NSError*)error
-                              navigationContext:
-                                  (web::NavigationContextImpl*)navigationContext
-                                           item:(web::NavigationItemImpl*)item {
-  // Only file URLs with a stored bookmark can be recovered.
-  if (!navigationContext->GetUrl().SchemeIsFile() ||
-      !item->GetSecurityScopedFileResource()) {
-    return NO;
-  }
-  if (!base::FeatureList::IsEnabled(
-          web::features::kRestoreExternalFileFromBookmark)) {
-    return [error.domain isEqualToString:NSPOSIXErrorDomain];
-  }
-  // Missing read access is reported as a WebKit error whose underlying error
-  // is a POSIX error.
-  if (![base::ios::GetFinalUnderlyingErrorFromError(error).domain
-          isEqualToString:NSPOSIXErrorDomain]) {
-    return NO;
-  }
-  // Only retry the load of a session restoration.
-  if (!self.navigationManagerImpl->IsRestoreSessionInProgress()) {
-    return NO;
-  }
-  // The retry is a new navigation, which would drop the forward history, so
-  // only retry the last item. The retry's pending item isn't in the history,
-  // so a failed retry isn't retried again.
-  const int itemIndex = self.navigationManagerImpl->GetIndexOfItem(item);
-  return itemIndex >= 0 &&
-         itemIndex == self.navigationManagerImpl->GetItemCount() - 1;
-}
-
 // Called when a load ends in an error.
 - (void)handleLoadError:(NSError*)error
           forNavigation:(WKNavigation*)navigation
@@ -2269,9 +2235,9 @@ NSError* SanitizeNavigationError(
   // This error occurs following a file path lookup when restoring navigation
   // to a private file path. Restore the file if it has been previously stored
   // as a bookmark.
-  if ([self shouldRetryFileLoadWithBookmarkForError:error
-                                  navigationContext:navigationContext
-                                               item:item]) {
+  if ([error.domain isEqualToString:NSPOSIXErrorDomain] &&
+      navigationContext->GetUrl().SchemeIsFile() &&
+      item->GetSecurityScopedFileResource()) {
     BOOL bookmarkDataIsStale = false;
     GURL bookmarkURL = net::GURLWithNSURL([NSURL
         URLByResolvingBookmarkData:item->GetSecurityScopedFileResource()
@@ -2281,13 +2247,7 @@ NSError* SanitizeNavigationError(
                              error:nil]);
     if (bookmarkURL.is_valid() && !bookmarkDataIsStale) {
       web::NavigationManager::WebLoadParams params(bookmarkURL);
-      params.transition_type =
-          base::FeatureList::IsEnabled(
-              web::features::kRestoreExternalFileFromBookmark)
-              ? ui::PageTransitionFromInt(
-                    navigationContext->GetPageTransition() &
-                    ~ui::PAGE_TRANSITION_FORWARD_BACK)
-              : navigationContext->GetPageTransition();
+      params.transition_type = navigationContext->GetPageTransition();
       params.virtual_url = item->GetVirtualURL();
       params.is_renderer_initiated = navigationContext->IsRendererInitiated();
       self.webStateImpl->GetNavigationManager()->LoadURLWithParams(params);

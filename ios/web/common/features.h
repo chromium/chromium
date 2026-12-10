@@ -179,11 +179,6 @@ BASE_DECLARE_FEATURE(kOptimizeWKBackForwardListAccess);
 // next run loop iteration.
 BASE_DECLARE_FEATURE(kDeferSSLStatusUpdateOnSecurityFeaturesChange);
 
-// Enables retrying failed external file restorations using their
-// security-scoped bookmark.
-// TODO(crbug.com/594614073): Remove this flag once confirmed safe.
-BASE_DECLARE_FEATURE(kRestoreExternalFileFromBookmark);
-
 }  // namespace web::features
 
 #endif  // IOS_WEB_COMMON_FEATURES_H_

@@ -148,7 +148,4 @@ BASE_FEATURE(kOptimizeWKBackForwardListAccess,
 BASE_FEATURE(kDeferSSLStatusUpdateOnSecurityFeaturesChange,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kRestoreExternalFileFromBookmark,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 }  // namespace web::features
