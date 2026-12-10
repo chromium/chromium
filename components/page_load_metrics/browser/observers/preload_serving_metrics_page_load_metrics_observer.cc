@@ -163,6 +163,14 @@ bool IsEventInForeground(
                                 event_time, delegate);
 }
 
+base::span<const std::string_view> GetNavigationDestinationSuffixes(
+    bool is_url_srp) {
+  static constexpr std::string_view kAllOnly[] = {"All"};
+  static constexpr std::string_view kAllAndSrp[] = {"All", "SRP"};
+  return is_url_srp ? base::span<const std::string_view>(kAllAndSrp)
+                    : base::span<const std::string_view>(kAllOnly);
+}
+
 // Records `<metric_name>.*` histograms across `{filtering,
 // navigation_initiator, destination, used_instant_load}` combinations.
 //
@@ -183,17 +191,12 @@ void RecordPaintTimingWithVariants(
 
   const std::array<std::string_view, 2> navigation_initiators = {
       "All", navigation_initiator_string};
-  static constexpr std::string_view kAllOnly[] = {"All"};
-  static constexpr std::string_view kAllAndSrp[] = {"All", "SRP"};
-  const base::span<const std::string_view> srp_alls =
-      is_url_srp ? base::span<const std::string_view>(kAllAndSrp)
-                 : base::span<const std::string_view>(kAllOnly);
   const base::span<const std::string_view> used_instant_loads =
       GetUsedInstantLoadStrings(used_instant_load, is_served_by_disk_cache);
 
   for (const auto filtering : filterings) {
     for (const auto navigation_initiator : navigation_initiators) {
-      for (const auto srp_all : srp_alls) {
+      for (const auto srp_all : GetNavigationDestinationSuffixes(is_url_srp)) {
         for (const auto instant_load : used_instant_loads) {
           PAGE_LOAD_HISTOGRAM(
               base::StrCat({metric_name, ".", filtering, navigation_initiator,
@@ -219,17 +222,12 @@ void RecordPreloadServingMetricsByNavigationInitiator(
 
   const std::array<std::string_view, 2> navigation_initiators = {
       "All", navigation_initiator_string};
-  static constexpr std::string_view kToAllOnly[] = {"ToAll"};
-  static constexpr std::string_view kToAllAndToSrp[] = {"ToAll", "ToSRP"};
-  const base::span<const std::string_view> destinations =
-      is_url_srp ? base::span<const std::string_view>(kToAllAndToSrp)
-                 : base::span<const std::string_view>(kToAllOnly);
 
   for (const auto navigation_initiator : navigation_initiators) {
-    for (const auto destination : destinations) {
+    for (const auto srp_all : GetNavigationDestinationSuffixes(is_url_srp)) {
       base::UmaHistogramEnumeration(
           base::StrCat({"PreloadServingMetrics.UsedInstantLoad.InitiatedBy",
-                        navigation_initiator, ".", destination}),
+                        navigation_initiator, ".To", srp_all}),
           used_instant_load_uma);
     }
   }
