@@ -790,6 +790,7 @@ DesignerExample::DesignerExample() = default;
 
 DesignerExample::~DesignerExample() {
   if (tracker_.view()) {
+    inspector_->SetObserver(nullptr);
     inspector_->ClearModel();
   }
 }
