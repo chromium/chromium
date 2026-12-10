@@ -11,10 +11,11 @@ import android.view.View;
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.download.interstitial.NewDownloadTab;
-import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
@@ -36,6 +37,7 @@ public class DuplicateDownloadDialog {
      *
      * @param context Context for showing the dialog.
      * @param modalDialogManager Manager for managing the modal dialog.
+     * @param windowAndroid Window showing the dialog, if available.
      * @param filePath Path of the download file.
      * @param pageUrl URL of the page, empty for file downloads.
      * @param totalBytes Total bytes of the file.
@@ -48,6 +50,7 @@ public class DuplicateDownloadDialog {
     public void show(
             Context context,
             ModalDialogManager modalDialogManager,
+            @Nullable WindowAndroid windowAndroid,
             String filePath,
             String pageUrl,
             long totalBytes,
@@ -71,7 +74,7 @@ public class DuplicateDownloadDialog {
                                 ModalDialogManager.DialogName.DUPLICATE_DOWNLOAD_DIALOG)
                         .with(
                                 ModalDialogProperties.CONTROLLER,
-                                getController(context, modalDialogManager, callback))
+                                getController(windowAndroid, modalDialogManager, callback))
                         .with(
                                 ModalDialogProperties.TITLE,
                                 resources,
@@ -93,7 +96,9 @@ public class DuplicateDownloadDialog {
     }
 
     private ModalDialogProperties.Controller getController(
-            Context context, ModalDialogManager modalDialogManager, Callback<Boolean> callback) {
+            @Nullable WindowAndroid windowAndroid,
+            ModalDialogManager modalDialogManager,
+            Callback<Boolean> callback) {
         return new ModalDialogProperties.Controller() {
             @Override
             public void onClick(PropertyModel model, int buttonType) {
@@ -117,8 +122,8 @@ public class DuplicateDownloadDialog {
                         && dismissalCause != DialogDismissalCause.NEGATIVE_BUTTON_CLICKED) {
                     callback.onResult(false);
                 }
-                if (context instanceof AsyncInitializationActivity asyncActivity) {
-                    NewDownloadTab.closeExistingNewDownloadTab(asyncActivity.getWindowAndroid());
+                if (windowAndroid != null) {
+                    NewDownloadTab.closeExistingNewDownloadTab(windowAndroid);
                 }
             }
         };

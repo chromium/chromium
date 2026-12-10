@@ -146,6 +146,7 @@ public class DownloadDialogIncognitoTest {
                             .show(
                                     context,
                                     mModalDialogManager,
+                                    /* windowAndroid= */ null,
                                     DOWNLOAD_PATH,
                                     PAGE_URL,
                                     TOTAL_BYTES,

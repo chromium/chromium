@@ -75,6 +75,7 @@ public class DuplicateDownloadDialogBridge {
                 .show(
                         activity,
                         modalDialogManagerHolder.getModalDialogManager(),
+                        windowAndroid,
                         filePath,
                         pageUrl,
                         totalBytes,
