@@ -52,6 +52,14 @@
   height: var(--cr-chip-height, 28px);
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .md-select {
+  border-color: var(--color-chip-border,
+      var(--cr-fallback-color-tonal-outline));
+  outline-offset: 2px;
+}
+</if>
+
 .md-select:has(option:not(:first-child):checked) {
   background-color: var(--color-chip-background-selected,
       var(--cr-fallback-color-tonal-container));
