@@ -8,16 +8,22 @@
 
 namespace base {
 
+// Because iOS-not-tvOS uses the pimpl pattern to hold Objective-C members, on
+// that platform, the ctor/dtor must live in a .mm file.
+#if !(BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
+
 PowerMonitorDeviceSource::PowerMonitorDeviceSource() {
-#if (BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_IOS_TVOS)) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   PlatformInit();
 #endif
 }
 
 PowerMonitorDeviceSource::~PowerMonitorDeviceSource() {
-#if (BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_IOS_TVOS)) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   PlatformDestroy();
 #endif
 }
+
+#endif  // !(BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
 
 }  // namespace base

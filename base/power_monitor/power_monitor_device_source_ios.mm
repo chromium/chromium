@@ -6,7 +6,22 @@
 
 #import <UIKit/UIKit.h>
 
+#include <memory>
+
 namespace base {
+
+struct PowerMonitorDeviceSource::ObjCStorage {
+  NSMutableArray<id>* notification_observers = [NSMutableArray array];
+};
+
+PowerMonitorDeviceSource::PowerMonitorDeviceSource()
+    : objc_storage_(std::make_unique<ObjCStorage>()) {
+  PlatformInit();
+}
+
+PowerMonitorDeviceSource::~PowerMonitorDeviceSource() {
+  PlatformDestroy();
+}
 
 PowerStateObserver::BatteryPowerStatus
 PowerMonitorDeviceSource::GetBatteryPowerStatus() const {
@@ -26,7 +41,7 @@ PowerMonitorDeviceSource::GetBatteryPowerStatus() const {
 }
 
 void PowerMonitorDeviceSource::PlatformInit() {
-  NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+  NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
   id foreground =
       [nc addObserverForName:UIApplicationWillEnterForegroundNotification
                       object:nil
@@ -41,17 +56,16 @@ void PowerMonitorDeviceSource::PlatformInit() {
                   usingBlock:^(NSNotification* notification) {
                     ProcessPowerEvent(SUSPEND_EVENT);
                   }];
-  notification_observers_.push_back(foreground);
-  notification_observers_.push_back(background);
+  [objc_storage_->notification_observers addObject:foreground];
+  [objc_storage_->notification_observers addObject:background];
 }
 
 void PowerMonitorDeviceSource::PlatformDestroy() {
-  NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
-  for (std::vector<id>::iterator it = notification_observers_.begin();
-       it != notification_observers_.end(); ++it) {
-    [nc removeObserver:*it];
+  NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
+  for (id observer in objc_storage_->notification_observers) {
+    [nc removeObserver:observer];
   }
-  notification_observers_.clear();
+  [objc_storage_->notification_observers removeAllObjects];
 }
 
 }  // namespace base

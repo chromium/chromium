@@ -6,7 +6,6 @@
 #define BASE_POWER_MONITOR_POWER_MONITOR_DEVICE_SOURCE_H_
 
 #include <memory>
-#include <vector>
 
 #include "base/base_export.h"
 #include "base/power_monitor/power_monitor_source.h"
@@ -29,10 +28,6 @@
 #include "base/power_monitor/iopm_power_source_sampling_event_source.h"
 #include "base/power_monitor/thermal_state_observer_mac.h"
 #endif  // BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_IOS)
-#include <objc/runtime.h>
-#endif  // BUILDFLAG(IS_IOS)
 
 namespace base {
 
@@ -60,7 +55,7 @@ class BASE_EXPORT PowerMonitorDeviceSource : public PowerMonitorSource {
       PowerThermalObserver::DeviceThermalState state);
 
   // These two methods is used for handling thermal state update requests, such
-  // as asking for initial state when starting lisitening to thermal change.
+  // as asking for initial state when starting listening to thermal change.
   PowerThermalObserver::DeviceThermalState GetCurrentThermalState()
       const override;
   void SetCurrentThermalState(
@@ -96,7 +91,7 @@ class BASE_EXPORT PowerMonitorDeviceSource : public PowerMonitorSource {
 #if (BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_IOS_TVOS)) || BUILDFLAG(IS_WIN)
   void PlatformInit();
   void PlatformDestroy();
-#endif  // BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN)
+#endif  // (BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_IOS_TVOS)) || BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_MAC)
   // Callback from IORegisterForSystemPower(). |refcon| is the |this| pointer.
@@ -154,9 +149,9 @@ class BASE_EXPORT PowerMonitorDeviceSource : public PowerMonitorSource {
       PowerStateObserver::BatteryPowerStatus::kUnknown;
 #endif
 
-#if BUILDFLAG(IS_IOS)
-  // Holds pointers to system event notification observers.
-  std::vector<id> notification_observers_;
+#if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
+  struct ObjCStorage;
+  std::unique_ptr<ObjCStorage> objc_storage_;
 #endif
 
 #if BUILDFLAG(IS_WIN)
