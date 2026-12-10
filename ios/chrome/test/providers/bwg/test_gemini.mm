@@ -114,6 +114,7 @@ static std::optional<bool>
     g_last_show_page_loading_snackbar_on_opening_invocation;
 static bool g_show_account_snackbar_called = false;
 static UIView* g_mock_live_voice_captions_view = nil;
+static void (^g_stop_gemini_response_callback)(NSString* conversation_id) = nil;
 
 void ResetGemini() {
   g_last_startup_configuration = nil;
@@ -139,6 +140,18 @@ void ResetGemini() {
   g_last_start_gemini_overlay_configuration = nil;
   g_last_floaty_view_controller_configuration = nil;
   g_navigation_confirmation_callback = nil;
+  g_stop_gemini_response_callback = nil;
+}
+
+void SetStopGeminiResponseCallback(
+    void (^callback)(NSString* conversation_id)) {
+  g_stop_gemini_response_callback = [callback copy];
+}
+
+void StopGeminiResponse(NSString* conversation_id) {
+  if (g_stop_gemini_response_callback) {
+    g_stop_gemini_response_callback(conversation_id);
+  }
 }
 
 void UpdatePageAttachmentState(

@@ -34,6 +34,8 @@ void ConfirmNavigationToOrigin(
 
 void ResetGemini() {}
 
+void StopGeminiResponse(NSString* conversation_id) {}
+
 void UpdatePageAttachmentState(
     GeminiPageContextAttachmentState gemini_attachment_state) {}
 

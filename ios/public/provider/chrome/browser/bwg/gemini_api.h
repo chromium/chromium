@@ -241,6 +241,10 @@ void ConfirmNavigationToOrigin(AuthenticationService* auth_service,
 // Resets the Gemini instance by clearing its state.
 void ResetGemini();
 
+// Stops any active Gemini response for `conversation_id`, or unconditionally
+// when `conversation_id` is nil or empty.
+void StopGeminiResponse(NSString* conversation_id);
+
 // Updates the page attachment state of the floaty if it's invoked.
 void UpdatePageAttachmentState(
     GeminiPageContextAttachmentState gemini_attachment_state);
