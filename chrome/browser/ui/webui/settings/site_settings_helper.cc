@@ -15,7 +15,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/json/values_util.h"
 #include "base/logging.h"
@@ -40,6 +39,7 @@
 #include "chrome/browser/subresource_filter/subresource_filter_profile_context_factory.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/url_identity.h"
+#include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/browser/usb/usb_chooser_context.h"
 #include "chrome/browser/usb/usb_chooser_context_factory.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
@@ -74,9 +74,7 @@
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_result.h"
 #include "content/public/common/content_features.h"
-#include "content/public/common/content_switches.h"
 #include "content/public/common/url_utils.h"
-#include "device/vr/buildflags/buildflags.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/constants.h"
 #include "services/network/public/cpp/features.h"
@@ -92,9 +90,6 @@
 #include "chrome/browser/smart_card/smart_card_permission_context_factory.h"
 #endif  // BUILDFLAG(ENABLE_SMART_CARD)
 
-#if BUILDFLAG(ENABLE_VR)
-#include "device/vr/public/cpp/features.h"
-#endif
 
 namespace site_settings {
 
@@ -629,26 +624,23 @@ std::vector<ContentSettingsType> GetVisiblePermissionCategories(
   if (!initialized) {
     // The permission categories in this block are only shown when running with
     // certain flags/switches.
-    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-            ::switches::kEnableExperimentalWebPlatformFeatures)) {
+    if (settings_utils::AreExperimentalWebPlatformFeaturesEnabled()) {
       base_types->push_back(ContentSettingsType::BLUETOOTH_SCANNING);
     }
 
-    if (base::FeatureList::IsEnabled(::features::kServiceWorkerPaymentApps)) {
+    if (settings_utils::IsPaymentHandlerContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::PAYMENT_HANDLER);
     }
 
-    if (base::FeatureList::IsEnabled(features::kFedCm)) {
+    if (settings_utils::IsFederatedIdentityApiContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::FEDERATED_IDENTITY_API);
     }
 
-    if (base::FeatureList::IsEnabled(
-            features::kWebBluetoothNewPermissionsBackend)) {
+    if (settings_utils::IsBluetoothDevicesContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::BLUETOOTH_GUARD);
     }
 
-    if (base::FeatureList::IsEnabled(
-            subresource_filter::kSafeBrowsingSubresourceFilter)) {
+    if (settings_utils::IsAdsContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::ADS);
     }
 
@@ -656,23 +648,19 @@ std::vector<ContentSettingsType> GetVisiblePermissionCategories(
       base_types->push_back(ContentSettingsType::SPEAKER_SELECTION);
     }
 
-    if (base::FeatureList::IsEnabled(
-            blink::features::kCapturedSurfaceControl)) {
+    if (settings_utils::IsCapturedSurfaceControlContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::CAPTURED_SURFACE_CONTROL);
     }
 
-    if (base::FeatureList::IsEnabled(
-            permissions::features::kKeyboardLockPrompt)) {
+    if (settings_utils::IsKeyboardLockContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::KEYBOARD_LOCK);
     }
 
-#if BUILDFLAG(ENABLE_VR)
-    if (device::features::IsHandTrackingEnabled()) {
+    if (settings_utils::IsHandTrackingContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::HAND_TRACKING);
     }
-#endif
 
-    if (base::FeatureList::IsEnabled(blink::features::kWebAppInstallation)) {
+    if (settings_utils::IsWebAppInstallationContentSettingEnabled()) {
       base_types->push_back(ContentSettingsType::WEB_APP_INSTALLATION);
     }
 
