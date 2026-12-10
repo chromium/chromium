@@ -20,11 +20,6 @@ message UMAMetrics {
     repeated double display_draw_to_swap = 1 [(unit) = "ms_smallerIsBetter"];
   }
 
-  message CompositorLatency {
-    repeated double total_latency = 1 [(unit) = "ms_smallerIsBetter"];
-    repeated int64 type = 2 [(unit) = "count_smallerIsBetter"];
-  }
-
   message EventJank {
     repeated double predictor_janky_frame_percentage2 = 1
         [(unit) = "n%_smallerIsBetter"];
@@ -56,10 +51,8 @@ message UMAMetrics {
         [(unit) = "n%_smallerIsBetter"];
     repeated double delayed_frames_percentage_per_scroll = 2
         [(unit) = "n%_smallerIsBetter"];
-    repeated double missed_vsyncs_percentage_fixed_window = 3
-        [(unit) = "n%_smallerIsBetter"];
-    repeated double missed_vsyncs_percentage_per_scroll = 4
-        [(unit) = "n%_smallerIsBetter"];
+    // Deprecated missed_vsyncs_percentage_{fixed_window,per_scroll}.
+    reserved 3, 4;
     repeated int64 missed_vsyncs_sum_fixed_window = 5
         [(unit) = "count_smallerIsBetter"];
     repeated int64 missed_vsyncs_sum_per_scroll = 6
@@ -228,7 +221,7 @@ message UMAMetrics {
 
   optional Browser browser = 1;
   optional Compositing compositing = 2;
-  optional CompositorLatency compositor_latency = 3;
+  reserved 3;  // Deprecated CompositorLatency compositor_latency.
   optional EventJank event_jank = 4;
   optional EventLatency event_latency = 5;
   optional EventScrollJank event_scroll_jank = 6;

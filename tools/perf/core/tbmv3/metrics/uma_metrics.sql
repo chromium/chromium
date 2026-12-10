@@ -28,18 +28,6 @@ SELECT UMAMetrics(
       WHERE histogram_name = 'Compositing.Display.DrawToSwapUs'
     )
   ),
-  'compositor_latency', UMAMetrics_CompositorLatency(
-    'total_latency', (
-      SELECT RepeatedField(sample / 1000.0)
-      FROM histogram_samples
-      WHERE histogram_name = 'CompositorLatency.TotalLatency'
-    ),
-    'type', (
-      SELECT RepeatedField(sample)
-      FROM histogram_samples
-      WHERE histogram_name = 'CompositorLatency.Type'
-    )
-  ),
   'event_jank', UMAMetrics_EventJank(
     'predictor_janky_frame_percentage2', (
       SELECT RepeatedField(sample / 100.0)
@@ -77,16 +65,6 @@ SELECT UMAMetrics(
       SELECT RepeatedField(sample / 100.0)
       FROM histogram_samples
       WHERE histogram_name = 'Event.ScrollJank.DelayedFramesPercentage.PerScroll'
-    ),
-    'missed_vsyncs_percentage_fixed_window', (
-      SELECT RepeatedField(sample / 100.0)
-      FROM histogram_samples
-      WHERE histogram_name = 'Event.ScrollJank.MissedVsyncsPercentage.FixedWindow'
-    ),
-    'missed_vsyncs_percentage_per_scroll', (
-      SELECT RepeatedField(sample / 100.0)
-      FROM histogram_samples
-      WHERE histogram_name = 'Event.ScrollJank.MissedVsyncsPercentage.PerScroll'
     ),
     'missed_vsyncs_sum_fixed_window', (
       SELECT RepeatedField(sample)

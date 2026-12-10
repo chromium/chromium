@@ -15,33 +15,17 @@ from telemetry.web_perf import timeline_based_measurement
 
 RENDERING_BENCHMARK_UMA = [
   'Compositing.Display.DrawToSwapUs',
-  'CompositorLatency.TotalLatency',
   'EventLatency.FirstGestureScrollUpdate.TotalLatency2',
-  'EventLatency.GestureScrollUpdate.Touchscreen.TotalLatency',
   'EventLatency.GestureScrollUpdate.TotalLatency2',
-  'Graphics.Smoothness.Checkerboarding4.AllAnimations',
-  'Graphics.Smoothness.Checkerboarding4.AllInteractions',
   'Graphics.Smoothness.Checkerboarding4.AllSequences',
-  'Graphics.Smoothness.CheckerboardingNeedRaster4.AllSequences',
-  'Graphics.Smoothness.CheckerboardingNeedRecord4.AllSequences',
-  'Graphics.Smoothness.Jank3.AllAnimations',
-  'Graphics.Smoothness.Jank3.AllInteractions',
   'Graphics.Smoothness.Jank3.AllSequences',
-  'Graphics.Smoothness.PercentDroppedFrames3.AllAnimations',
-  'Graphics.Smoothness.PercentDroppedFrames3.AllInteractions',
-  'Graphics.Smoothness.PercentDroppedFrames3.AllSequences',
   'Graphics.Smoothness.PercentDroppedFrames4.AllAnimations',
   'Graphics.Smoothness.PercentDroppedFrames4.AllInteractions',
   'Graphics.Smoothness.PercentDroppedFrames4.AllSequences',
   'Memory.GPU.PeakMemoryUsage2.Scroll',
   'Memory.GPU.PeakMemoryUsage2.PageLoad',
-  'Event.Jank.PredictorJankyFramePercentage2',
   'Event.ScrollJank.DelayedFramesPercentage.FixedWindow',
   'Event.ScrollJank.DelayedFramesPercentage.PerScroll',
-  'Event.ScrollJank.MissedVsyncsSum.FixedWindow',
-  'Event.ScrollJank.MissedVsyncsSum.PerScroll',
-  'Event.ScrollJank.MissedVsyncsPercentage.FixedWindow',
-  'Event.ScrollJank.MissedVsyncsPercentage.PerScroll',
 ]
 
 
