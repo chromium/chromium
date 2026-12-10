@@ -28,6 +28,12 @@
   await dp.Page.onceLoadEventFired();
   errorForLog = new Error()
 
+  // LayerTreeHostImpl:snapshot is only emitted when a frame is drawn. Web
+  // tests composite synchronously and only draw on demand, so the load event
+  // does not guarantee a draw. Taking a screenshot forces the page to draw.
+  await dp.Page.captureScreenshot();
+  errorForLog = new Error()
+
   await tracingHelper.stopTracing(
       /disabled-by-default-(devtools\.timeline\.)?(cc\.debug|layers|picture)/);
 
