@@ -46,11 +46,6 @@ const base::FeatureParam<std::string> kGlicTabSharingUploadScottyUrlParam(
     /*name=*/"upload_scotty_url",
     /*default_value=*/"https://push.clients6.google.com/upload/");
 
-const base::FeatureParam<std::string> kGlicTabSharingUploadOAuth2ScopeParam(
-    &kApiGlicPrivateTabSharing,
-    /*name=*/"upload_oauth2_scope",
-    /*default_value=*/"https://www.googleapis.com/auth/gemini");
-
 BASE_FEATURE(kApiEnterpriseReportingPrivateOnDataMaskingRulesTriggered,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

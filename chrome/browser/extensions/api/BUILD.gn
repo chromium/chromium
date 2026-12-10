@@ -173,6 +173,7 @@ function_registration("api_registration") {
     "experimental_ai_data/experimental_ai_data_api.h",
     "extension_action/extension_action_api.h",
     "glic_private/glic_private_api.h",
+    "glic_private/glic_private_tab_sharing_api.h",
     "module/module.h",
     "tabs/tabs_api.h",
     "tabs/windows_api.h",

@@ -451,6 +451,7 @@
     "extension_types": ["extension"],
     "channel": "stable",
     "location": "component",
+    "component_extensions_auto_granted": false,
     "platforms": ["chromeos", "desktop_android", "linux", "mac", "win"],
     "allowlist": [
       "56D158B3E10A304CB840CD4C28C7AF74A4B11433"  // Glic Component Extension
@@ -461,6 +462,7 @@
     "channel": "stable",
     "extension_types": ["extension"],
     "location": "component",
+    "component_extensions_auto_granted": false,
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"],
     "allowlist": [

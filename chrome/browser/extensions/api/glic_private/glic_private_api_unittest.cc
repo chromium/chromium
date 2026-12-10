@@ -7,20 +7,50 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/values_test_util.h"
 #include "base/values.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 #include "chrome/browser/extensions/extension_api_unittest.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "chrome/browser/signin/chrome_signin_client_test_util.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/common/chrome_switches.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/browser/extension_function.h"
+#include "extensions/browser/extension_function_dispatcher.h"
 #include "extensions/common/extension_features.h"
+#include "extensions/common/mojom/extra_response_data.mojom.h"
+#include "extensions/common/mojom/response_wrapper.mojom.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "url/gurl.h"
 
 namespace extensions {
 namespace {
@@ -50,6 +80,7 @@ class GlicPrivateApiGeminiEnterpriseTest : public ExtensionApiUnittest {
       glic::GlicProvider::kGeminiEnterprise};
   base::test::ScopedFeatureList feature_list_{
       {extensions_features::kApiGlicPrivate,
+       extensions_features::kApiGlicPrivateTabSharing,
        extensions_features::kApiGlicAccessFromGoogleWebpage,
        extensions_features::kApiGlicAccessFromPromotionPage,
        extensions_features::kApiGlicAccessFromWebContinuity}};
@@ -95,8 +126,236 @@ TEST_F(GlicPrivateApiGeminiEnterpriseTest,
                            document_id.c_str(), source));
     ASSERT_TRUE(state);
     EXPECT_EQ(state->FindBool("invocationSourceEnabled"), false);
+    EXPECT_EQ(state->FindBool("tabSharingAllowed"), false);
   }
 }
 
+TEST_F(GlicPrivateApiGeminiEnterpriseTest,
+       SwitchConversationRejectedWithAccessFromPageDisabled) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+  const std::string document_id =
+      NavigateAndGetDocumentId(GURL("https://gemini.google.com/app"));
+  EXPECT_EQ(RunFunctionAndReturnError(
+                base::MakeRefCounted<GlicPrivateSwitchConversationFunction>(),
+                base::StringPrintf(R"(["%s"])", document_id.c_str())),
+            "local-glic-access-from-page-disabled");
+}
+
+TEST(GlicPrivateContextUploadUrlTest, ValidAndInvalidUploadUrls) {
+  EXPECT_TRUE(IsValidContextUploadUrlForTesting(
+      GURL("https://geminiweb-pa.googleapis.com/v1/process")));
+  EXPECT_TRUE(IsValidContextUploadUrlForTesting(
+      GURL("https://push.clients6.google.com/upload/")));
+  EXPECT_TRUE(IsValidContextUploadUrlForTesting(
+      GURL("https://autopush-geminiweb-pa-googleapis.sandbox.google.com/p")));
+
+  // Reject disallowed hosts, subdomains of allowlisted hosts, non-HTTPS
+  // schemes, userinfo, and invalid URLs.
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(GURL()));
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(
+      GURL("https://evil.example.com/upload")));
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(
+      GURL("https://sub.push.clients6.google.com/upload/")));
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(
+      GURL("https://geminiweb-pa.googleapis.com.evil.com/upload")));
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(
+      GURL("http://geminiweb-pa.googleapis.com/v1/process")));
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(
+      GURL("http://push.clients6.google.com/upload/")));
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(
+      GURL("https://user@geminiweb-pa.googleapis.com/v1/process")));
+  EXPECT_FALSE(IsValidContextUploadUrlForTesting(
+      GURL("https://user:pass@push.clients6.google.com/upload/")));
+}
+
+class GlicPrivateGetContextUploadConfigUnitTest : public ExtensionApiUnittest {
+ protected:
+  GlicPrivateGetContextUploadConfigUnitTest() {
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
+                [](network::TestURLLoaderFactory* factory,
+                   content::BrowserContext* context) {
+                  ChromeSigninClientFactory::GetInstance()->SetTestingFactory(
+                      context,
+                      base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                                          factory));
+                },
+                base::Unretained(&test_url_loader_factory_)));
+  }
+
+  void TearDown() override {
+    web_contents_.reset();
+    ExtensionApiUnittest::TearDown();
+  }
+
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  base::CallbackListSubscription create_services_subscription_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  base::test::ScopedFeatureList feature_list_{
+      {extensions_features::kApiGlicPrivate,
+       extensions_features::kApiGlicPrivateTabSharing,
+       extensions_features::kApiGlicAccessFromGoogleWebpage}};
+};
+
+// Verifies that shutting down `IdentityManager` while an access token request
+// is in flight holds a self-reference across `access_token_fetcher_.reset()`
+// and responds cleanly without a use-after-free or `did_respond()` DCHECK.
+TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
+       IdentityManagerShutdownWithInFlightTokenRequest) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      ::switches::kGlicAutomation);
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+
+  {
+    IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile());
+    identity_adaptor.identity_test_env()->SetTestURLLoaderFactory(
+        &test_url_loader_factory_);
+    identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+        "test@example.com", signin::ConsentLevel::kSignin);
+    identity_adaptor.identity_test_env()->SetCookieAccounts(
+        {{.email = "test@example.com",
+          .gaia_id = signin::GetTestGaiaIdForEmail("test@example.com")}});
+  }
+
+  web_contents_ = content::WebContentsTester::CreateTestWebContents(
+      profile(), /*instance=*/nullptr);
+  tabs::MockTabInterface mock_tab;
+  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents_.get(),
+                                                       &mock_tab);
+  content::WebContentsTester::For(web_contents_.get())
+      ->NavigateAndCommit(GURL("https://gemini.google.com/app"));
+  const std::string document_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                      web_contents_->GetPrimaryMainFrame())
+                                      .ToString();
+
+  auto dispatcher = std::make_unique<ExtensionFunctionDispatcher>(profile());
+  std::optional<ExtensionFunction::ResponseType> response_type;
+  std::string response_error;
+  signin::IdentityManager::Observer* observer = nullptr;
+  {
+    auto function =
+        base::MakeRefCounted<GlicPrivateGetContextUploadConfigFunction>();
+    observer = function.get();
+    function->set_extension(extension());
+    function->set_has_callback(true);
+    function->SetDispatcher(dispatcher->AsWeakPtr());
+    function->SetArgs(base::test::ParseJsonList(
+        base::StringPrintf(R"(["%s"])", document_id.c_str())));
+    function->set_response_callback(base::BindLambdaForTesting(
+        [&](ExtensionFunction::ResponseType type,
+            mojom::ResponseWrapperPtr /*response_wrapper*/,
+            const std::string& error, mojom::ExtraResponseDataPtr /*extra*/) {
+          response_type = type;
+          response_error = error;
+        }));
+    function->RunWithValidation().Execute();
+    ASSERT_FALSE(function->did_respond());
+    // Dropping `function` leaves `access_token_fetcher_`'s callback as the
+    // sole remaining strong reference to the `ExtensionFunction`.
+  }
+
+  ASSERT_FALSE(profile()->ShutdownStarted());
+  // Deliver `OnIdentityManagerShutdown` while `access_token_fetcher_` holds
+  // the sole strong reference to the function and
+  // `profile()->ShutdownStarted()` is still false.
+  observer->OnIdentityManagerShutdown(
+      IdentityManagerFactory::GetForProfile(profile()));
+
+  ASSERT_TRUE(response_type.has_value());
+  EXPECT_EQ(*response_type, ExtensionFunction::ResponseType::kFailed);
+  EXPECT_EQ(response_error, "http-error");
+}
+
 }  // namespace
+
+class GlicPrivateTabSharingEventRouterTest : public ExtensionApiUnittest {};
+
+TEST_F(GlicPrivateTabSharingEventRouterTest,
+       FaviconSubscriberSkipsInitialEmptyAndSendsClear) {
+  auto router = std::make_unique<GlicPrivateTabSharingEventRouter>(profile());
+  struct ReceivedUpdate {
+    std::string document_id;
+    tabs::TabHandle tab_handle;
+    bool is_empty = false;
+  };
+  std::vector<ReceivedUpdate> updates;
+  router->on_favicon_updated_for_testing_ = base::BindLambdaForTesting(
+      [&](const std::string& doc_id, tabs::TabHandle tab_handle,
+          const SkBitmap& bitmap) {
+        updates.push_back(
+            {doc_id, tab_handle, bitmap.empty() || bitmap.drawsNothing()});
+      });
+
+  const tabs::TabHandle kTabHandle(42);
+  mojo::Remote<glic::mojom::TabFaviconHandler> remote;
+  router->AddFaviconSubscriberForTesting("doc_1", kTabHandle,
+                                         remote.BindNewPipeAndPassReceiver());
+
+  // 1. Initial empty favicon is suppressed.
+  remote->OnTabFaviconChanged(SkBitmap());
+  remote.FlushForTesting();
+  EXPECT_TRUE(updates.empty());
+
+  // 2. Subsequent non-empty favicon is forwarded.
+  SkBitmap non_empty;
+  non_empty.allocN32Pixels(1, 1);
+  non_empty.eraseColor(SK_ColorRED);
+  remote->OnTabFaviconChanged(non_empty);
+  remote.FlushForTesting();
+  ASSERT_EQ(updates.size(), 1u);
+  EXPECT_EQ(updates[0].document_id, "doc_1");
+  EXPECT_EQ(updates[0].tab_handle, kTabHandle);
+  EXPECT_FALSE(updates[0].is_empty);
+
+  // 3. Subsequent empty favicon (later clear) IS forwarded.
+  remote->OnTabFaviconChanged(SkBitmap());
+  remote.FlushForTesting();
+  ASSERT_EQ(updates.size(), 2u);
+  EXPECT_EQ(updates[1].document_id, "doc_1");
+  EXPECT_EQ(updates[1].tab_handle, kTabHandle);
+  EXPECT_TRUE(updates[1].is_empty);
+}
+
+TEST_F(GlicPrivateTabSharingEventRouterTest,
+       FaviconSubscriberDisconnectRemovesEntry) {
+  auto router = std::make_unique<GlicPrivateTabSharingEventRouter>(profile());
+  const tabs::TabHandle kTabHandle(77);
+  mojo::Remote<glic::mojom::TabFaviconHandler> remote;
+  router->AddFaviconSubscriberForTesting("doc_disconnect", kTabHandle,
+                                         remote.BindNewPipeAndPassReceiver());
+  ASSERT_TRUE(router->sessions_["doc_disconnect"]->favicon_subscribers.contains(
+      kTabHandle));
+
+  remote.reset();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return router->sessions_.contains("doc_disconnect") &&
+           router->sessions_["doc_disconnect"]->favicon_subscribers.empty();
+  }));
+}
+
+TEST_F(GlicPrivateTabSharingEventRouterTest,
+       FaviconSubscriberEvictionDuringCallbackIsSafe) {
+  auto router = std::make_unique<GlicPrivateTabSharingEventRouter>(profile());
+  const tabs::TabHandle kTabHandle(88);
+  mojo::Remote<glic::mojom::TabFaviconHandler> remote;
+
+  // Insert an `ObservedSession` with a null `session` WeakPtr so
+  // `ValidateOrEvictObservedSession()` erases the session (destroying
+  // `PinnedTabFaviconSubscriber`) synchronously during `OnTabFaviconChanged`.
+  router->AddFaviconSubscriberForTesting("doc_evict", kTabHandle,
+                                         remote.BindNewPipeAndPassReceiver());
+
+  SkBitmap non_empty;
+  non_empty.allocN32Pixels(1, 1);
+  non_empty.eraseColor(SK_ColorBLUE);
+  remote->OnTabFaviconChanged(non_empty);
+  remote.FlushForTesting();
+
+  EXPECT_FALSE(router->sessions_.contains("doc_evict"));
+}
+
 }  // namespace extensions

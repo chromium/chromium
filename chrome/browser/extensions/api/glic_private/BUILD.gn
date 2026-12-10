@@ -12,15 +12,34 @@ source_set("glic_private") {
   sources = [
     "glic_private_api.cc",
     "glic_private_api.h",
+    "glic_private_function_base.h",
+    "glic_private_tab_sharing_api.cc",
+    "glic_private_tab_sharing_api.h",
+    "glic_private_tab_sharing_event_router.cc",
+    "glic_private_tab_sharing_event_router.h",
+    "glic_private_util.cc",
+    "glic_private_util.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//chrome/browser/glic",
+    "//chrome/common/extensions/api",
+    "//components/signin/public/identity_manager",
+    "//components/tabs:public",
+    "//extensions/browser",
+    "//google_apis",
+    "//mojo/public/cpp/bindings",
+    "//url",
   ]
 
   deps = [
-    "//base",
     "//chrome/browser:browser_process",
     "//chrome/browser/contextual_tasks",
     "//chrome/browser/extensions",
-    "//chrome/browser/glic",
     "//chrome/browser/glic/actor",
+    "//chrome/browser/glic/browser_ui:modal",
+    "//chrome/browser/glic/browser_ui/tab_picker_modal",
     "//chrome/browser/metrics",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
@@ -28,18 +47,25 @@ source_set("glic_private") {
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/navigator",
     "//chrome/browser/ui/webui:webui_util",
-    "//chrome/common/extensions/api",
     "//components/contextual_tasks/public",
     "//components/endpoint_fetcher",
+    "//components/favicon/content",
     "//components/google/core/common",
+    "//components/optimization_guide/core",
+    "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/prefs",
-    "//components/signin/public/identity_manager",
-    "//components/tabs:public",
+    "//components/signin/public/base",
     "//components/variations",
     "//content/public/browser",
-    "//extensions/browser",
     "//extensions/common",
+    "//mojo/public/cpp/base:protobuf_support",
+    "//skia",
     "//ui/base",
-    "//url",
+    "//ui/gfx",
+    "//ui/gfx/codec",
   ]
+
+  if (is_android) {
+    deps += [ "//chrome/browser/android:tabs_public" ]
+  }
 }

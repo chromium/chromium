@@ -71,21 +71,21 @@ BASE_DECLARE_FEATURE(kApiContextualTasksPrivateAba);
 BASE_DECLARE_FEATURE(kApiGlicPrivate);
 
 // Controls the availability of conversation management and tab sharing in the
-// glicPrivate API (`glicPrivate.tabSharing`).
+// `glicPrivate` API.
+// TODO(b/584328556): Complete Extensions API review and Security/Privacy
+// sign-off before launching, enabling by default, or running any non-trivial
+// Finch experiment (such as on the Stable channel).
 BASE_DECLARE_FEATURE(kApiGlicPrivateTabSharing);
 
-// Feature parameters configuring the tab-sharing upload endpoints and OAuth2
-// scope for `kApiGlicPrivateTabSharing`. Consumers must validate any overridden
-// URLs (HTTPS and Google domain) before attaching an OAuth2 token.
+// Feature parameters configuring the tab-sharing upload endpoints for
+// `kApiGlicPrivateTabSharing`. Consumers must validate any overridden URLs
+// (HTTPS and Google domain) before attaching an OAuth2 token.
 //
 // ProcessFile gRPC endpoint URL for uploading tab context metadata.
 extern const base::FeatureParam<std::string> kGlicTabSharingUploadGrpcUrlParam;
 // Scotty blob upload endpoint URL for uploading page context payloads.
 extern const base::FeatureParam<std::string>
     kGlicTabSharingUploadScottyUrlParam;
-// OAuth2 scope requested when authenticating tab-sharing uploads.
-extern const base::FeatureParam<std::string>
-    kGlicTabSharingUploadOAuth2ScopeParam;
 
 // Controls the availability of the
 // `enterprise.reportingPrivate.onDataMaskingRulesTriggered` API.

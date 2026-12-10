@@ -728,6 +728,7 @@ bool IsFrameAllowedGlicApi(content::RenderFrameHost& frame_host) {
                                 frame_host.GetBrowserContext());
 }
 
+// LINT.IfChange(GeminiWebOrigins)
 bool IsGeminiOrigin(const url::Origin& origin) {
   static const base::NoDestructor<std::array<url::Origin, 5>> kGeminiOrigins({
       url::Origin::Create(GURL("https://gemini.google.com")),
@@ -740,6 +741,7 @@ bool IsGeminiOrigin(const url::Origin& origin) {
     return origin.IsSameOriginWith(gemini);
   });
 }
+// LINT.ThenChange(//chrome/browser/resources/glic/extension/gemini_origins.ts:GeminiWebOrigins)
 
 void BindGlicWebClientHandler(
     content::RenderFrameHost* rfh,

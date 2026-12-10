@@ -3,14 +3,30 @@
   "version": "1.2",
   "manifest_version": 3,
   "description": "Enables seamless transitions to gemini.google.com",
+  "incognito": "not_allowed",
   "key": "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDZI0bgiASzP89xOCIcg2Ej0S4/2Xoi8htu1qh4M1o4V0Q8GiqJ2nU2xJ9dJYxpMQff9OtNJ3giNman1xodSImQEWtm+YVUWJKu8V5ZyGWRJTtyo0tQiyNOx/kf3/f43CtsAKtsbFqJy9i9ux7JmF+KoORP1fjBJs0zpOGXWHbqIQIDAQAB",
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
+  // LINT.IfChange(GlicContextUploadHosts)
+  "host_permissions": [
+    "https://geminiweb-pa.googleapis.com/*",
+    "https://preprod-geminiweb-pa.sandbox.googleapis.com/*",
+    "https://autopush-geminiweb-pa-googleapis.sandbox.google.com/*",
+    "https://staging-geminiweb-pa-googleapis.sandbox.google.com/*",
+    "https://preprod-geminiweb-pa-googleapis.sandbox.google.com/*",
+    "https://geminiweb-pa.clients6.google.com/*",
+    "https://preprod-geminiweb-pa.clients6.google.com/*",
+    "https://push.clients6.google.com/*",
+    "https://contribution-qw.usercontent.google.com/*",
+    "https://contribution-rt.usercontent.google.com/*"
+  ],
+  // LINT.ThenChange(//chrome/browser/extensions/api/glic_private/glic_private_api.cc:GlicContextUploadHosts)
   "permissions": [
     "glicPrivate",
-    "glicPrivate.invoke"
+    "glicPrivate.invoke",
+    "storage"
   ],
   "externally_connectable": {
     "matches": [

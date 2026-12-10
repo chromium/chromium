@@ -609,6 +609,8 @@ enum HistogramValue {
   ENTERPRISE_WEBRTC_ON_SNAPSHOT_TRUNCATED = 584,
   AUTOFILL_PRIVATE_ON_LOYALTY_CARDS_CHANGED = 585,
   AGENT_ON_FLYOUT_ACTION = 586,
+  GLIC_PRIVATE_ON_PINNED_TABS_CHANGED = 587,
+  GLIC_PRIVATE_ON_TAB_FAVICON_CHANGED = 588,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

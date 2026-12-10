@@ -3,18 +3,15 @@
 // found in the LICENSE file.
 
 /**
- * @fileoverview Definitions for chrome.glicPrivate API
- * Generated from: chrome/common/extensions/api/glic_private.webidl
- * run `tools/json_schema_compiler/compiler.py
- * chrome/common/extensions/api/glic_private.webidl -g ts_definitions` to
- * regenerate.
+ * @fileoverview Ambient TypeScript definitions for the chrome.glicPrivate API.
  */
 
-
-
 declare namespace chrome {
-  export namespace glicPrivate {
+  export namespace runtime {
+    export const onConnectExternal: PortEvent;
+  }
 
+  export namespace glicPrivate {
     export enum ProfileReadyState {
       ERROR = 'error',
       SIGN_IN_REQUIRED = 'sign-in-required',
@@ -34,6 +31,7 @@ declare namespace chrome {
       actuationAllowed: boolean;
       userEnableActuationOnWeb: boolean;
       invocationSourceEnabled: boolean;
+      tabSharingAllowed: boolean;
     }
 
     export enum InvocationSource {
@@ -57,6 +55,24 @@ declare namespace chrome {
       targetUrl?: string;
     }
 
+    export interface SwitchConversationInfo {
+      conversationId?: string;
+      conversationTitle?: string;
+      turnId?: string;
+    }
+
+    export interface RegisterConversationInfo {
+      conversationId: string;
+      conversationTitle?: string;
+      turnId?: string;
+    }
+
+    export interface ContextUploadConfig {
+      uploadGrpcUrl: string;
+      uploadScottyUrl: string;
+      authToken: string;
+    }
+
     export enum ErrorCode {
       LOCAL_INVALID_INVOCATION_SOURCE = 'local-invalid-invocation-source',
       LOCAL_MISSING_PROMPT_ID = 'local-missing-prompt-id',
@@ -78,6 +94,8 @@ declare namespace chrome {
           'local-glic-access-from-page-disabled',
       LOCAL_MISSING_USER_GESTURE = 'local-missing-user-gesture',
       LOCAL_INVALID_TARGET_URL = 'local-invalid-target-url',
+      TAB_NOT_PINNED = 'tab-not-pinned',
+      TAB_NOT_ELIGIBLE = 'tab-not-eligible',
     }
 
     export function getState(documentId: string, params?: GetStateParams):
@@ -92,5 +110,74 @@ declare namespace chrome {
 
     export function activateTabWithConversation(conversationId: string):
         Promise<void>;
+
+    export function switchConversation(
+        documentId: string, info?: SwitchConversationInfo): Promise<void>;
+
+    export function registerConversation(
+        documentId: string, info: RegisterConversationInfo): Promise<void>;
+
+    export function getModelQualityClientId(documentId: string):
+        Promise<string>;
+
+    export function getContextUploadConfig(
+        documentId: string,
+        invalidatedToken?: string): Promise<ContextUploadConfig>;
+
+    export type UnpinTrigger =
+        'web-client-unknown'|'candidates-toggle'|'chip'|'actuation';
+
+    export interface TabData {
+      tabId: string;
+      title?: string;
+    }
+
+    export interface UnpinTabsOptions {
+      unpinTrigger?: UnpinTrigger;
+    }
+
+    export interface TabContextOptions {
+      annotatedPageContent?: boolean;
+      maxMetaTags?: number;
+    }
+
+    export interface AnnotatedPageData {
+      annotatedPageContent?: ArrayBuffer;
+    }
+
+    export interface TabContextResult {
+      tabData: TabData;
+      annotatedPageData?: AnnotatedPageData;
+    }
+
+    export interface TabSharingEvent<T> {
+      addListener(callback: T): void;
+      removeListener(callback: T): void;
+      hasListener(callback: T): boolean;
+    }
+
+    export function openPinnedTabPicker(documentId: string): Promise<void>;
+
+    export function getPinnedTabs(documentId: string): Promise<TabData[]>;
+
+    export function getTabFaviconById(documentId: string, tabId: string):
+        Promise<ArrayBuffer|null|undefined>;
+
+    export function unpinTabs(
+        documentId: string, tabIds: string[],
+        options?: UnpinTabsOptions): Promise<boolean>;
+
+    export function unpinAllTabs(
+        documentId: string, options?: UnpinTabsOptions): Promise<void>;
+
+    export function getContextFromTab(
+        documentId: string, tabId: string,
+        options?: TabContextOptions): Promise<TabContextResult>;
+
+    export const onPinnedTabsChanged:
+        TabSharingEvent<(documentId: string, tabs: TabData[]) => void>;
+
+    export const onTabFaviconChanged: TabSharingEvent<
+        (documentId: string, tabId: string, favicon?: ArrayBuffer) => void>;
   }
 }

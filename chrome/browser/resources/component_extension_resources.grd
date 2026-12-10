@@ -24,6 +24,8 @@
 
       <include name="IDR_GLIC_EXTENSION_MANIFEST" file="glic/extension/manifest.json" resource_path="glic_extension/manifest.json" type="BINDATA" />
       <include name="IDR_GLIC_EXTENSION_BACKGROUND_JS" file="${root_gen_dir}/chrome/browser/resources/glic/extension/tsc/background.js" use_base_dir="false" resource_path="glic_extension/background.js" type="BINDATA" />
+      <include name="IDR_GLIC_EXTENSION_GEMINI_ORIGINS_JS" file="${root_gen_dir}/chrome/browser/resources/glic/extension/tsc/gemini_origins.js" use_base_dir="false" resource_path="glic_extension/gemini_origins.js" type="BINDATA" />
+      <include name="IDR_GLIC_EXTENSION_CONTEXT_UPLOADER_JS" file="${root_gen_dir}/chrome/browser/resources/glic/extension/tsc/glic_context_uploader.js" use_base_dir="false" resource_path="glic_extension/glic_context_uploader.js" type="BINDATA" />
 
       <!-- Hangout Services extension, included in Google Chrome builds only. -->
       <if expr="_google_chrome or enable_hangout_services_extension">

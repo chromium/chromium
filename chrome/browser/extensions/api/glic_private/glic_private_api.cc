@@ -22,6 +22,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
 #include "chrome/browser/extensions/glic_util.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -33,6 +34,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
+#include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -47,7 +49,10 @@
 #include "components/contextual_tasks/public/account_utils.h"
 #include "components/endpoint_fetcher/endpoint_fetcher.h"
 #include "components/google/core/common/google_util.h"
+#include "components/optimization_guide/core/model_quality/model_quality_util.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/oauth_consumer_id.h"
+#include "components/signin/public/identity_manager/access_token_fetcher.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/variations/synthetic_trials.h"
@@ -193,6 +198,10 @@ GlicPrivateApiStatusCodeHistogramValue ConvertStatusCodeToHistogramValue(
       return GlicPrivateApiStatusCodeHistogramValue::kLocalMissingUserGesture;
     case extensions::api::glic_private::ErrorCode::kLocalInvalidTargetUrl:
       return GlicPrivateApiStatusCodeHistogramValue::kLocalInvalidTargetUrl;
+    // Tab-sharing error codes are not emitted by `glicPrivate.invoke`.
+    case extensions::api::glic_private::ErrorCode::kTabNotPinned:
+    case extensions::api::glic_private::ErrorCode::kTabNotEligible:
+      NOTREACHED();
   }
 }
 
@@ -241,10 +250,20 @@ api::glic_private::ProfileState CreateProfileState(
   state.user_enable_actuation_on_web =
       glic_service && glic_service->enabling().GetUserEnabledActuationOnWeb();
 
+  state.tab_sharing_allowed = false;
+
   if (!glic::GetGlicProviderSpec(profile).SupportsFeature(
           glic::GlicFeature::kGooglePageInvocation)) {
     return state;
   }
+
+  // TODO(b/594410449): Gate `tab_sharing_allowed` on tab-sharing-specific
+  // consent once the consent showing and acceptance flow is defined.
+  state.tab_sharing_allowed =
+      base::FeatureList::IsEnabled(
+          extensions_features::kApiGlicPrivateTabSharing) &&
+      enablement.IsEnabledAndConsented() &&
+      state.ready_state == api::glic_private::ProfileReadyState::kReady;
 
   switch (invocation_source) {
     case api::glic_private::InvocationSource::kUniversalCart:
@@ -402,9 +421,13 @@ content::RenderFrameHost* GetRfhForDocumentId(
 std::optional<extensions::api::glic_private::ErrorCode> ValidateRenderFrameHost(
     Profile* profile,
     content::RenderFrameHost* rfh) {
+  if (!profile || profile->IsOffTheRecord() || profile->ShutdownStarted()) {
+    return api::glic_private::ErrorCode::kLocalGlicNotEnabled;
+  }
   // Reject documents outside the primary page, e.g. in prerendered,
-  // back/forward cached or fenced frame pages.
-  if (!rfh || !rfh->GetMainFrame()->IsInPrimaryMainFrame()) {
+  // back/forward cached or fenced frame pages, or belonging to another profile.
+  if (!rfh || !rfh->GetMainFrame()->IsInPrimaryMainFrame() ||
+      Profile::FromBrowserContext(rfh->GetBrowserContext()) != profile) {
     return api::glic_private::ErrorCode::kLocalInvalidDocumentId;
   }
   // Subframes (e.g. Universal Cart embedded in gemini.google.com) are only
@@ -458,6 +481,27 @@ ValidateWebContinuityCaller(Profile* profile, content::RenderFrameHost* rfh) {
   return std::nullopt;
 }
 
+bool IsValidContextUploadUrl(const GURL& url) {
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) ||
+      url.has_username() || url.has_password()) {
+    return false;
+  }
+  // LINT.IfChange(GlicContextUploadHosts)
+  static constexpr std::array<std::string_view, 10> kAllowedUploadHosts = {
+      "geminiweb-pa.googleapis.com",
+      "preprod-geminiweb-pa.sandbox.googleapis.com",
+      "autopush-geminiweb-pa-googleapis.sandbox.google.com",
+      "staging-geminiweb-pa-googleapis.sandbox.google.com",
+      "preprod-geminiweb-pa-googleapis.sandbox.google.com",
+      "geminiweb-pa.clients6.google.com",
+      "preprod-geminiweb-pa.clients6.google.com",
+      "push.clients6.google.com",
+      "contribution-qw.usercontent.google.com",
+      "contribution-rt.usercontent.google.com",
+  };
+  // LINT.ThenChange(//chrome/browser/resources/glic/extension/manifest.json:GlicContextUploadHosts)
+  return std::ranges::contains(kAllowedUploadHosts, url.host());
+}
 }  // namespace
 
 GlicPrivateFunction::GlicPrivateFunction() = default;
@@ -962,6 +1006,263 @@ GlicPrivateActivateTabWithConversationFunction::Run() {
     case glic::GlicInstanceCoordinator::ActivateTabResult::kLockedFullscreen:
       return RespondNow(Error(kLockedFullscreen));
   }
+}
+
+GlicPrivateTabSharingFeatureFunction::GlicPrivateTabSharingFeatureFunction() =
+    default;
+GlicPrivateTabSharingFeatureFunction::~GlicPrivateTabSharingFeatureFunction() =
+    default;
+
+bool GlicPrivateTabSharingFeatureFunction::PreRunValidation(
+    std::string* error) {
+  if (!GlicPrivateFunction::PreRunValidation(error)) {
+    return false;
+  }
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kApiGlicPrivateTabSharing)) {
+    *error = "glicPrivate tab sharing is not enabled.";
+    return false;
+  }
+  return true;
+}
+
+GlicPrivateSwitchConversationFunction::GlicPrivateSwitchConversationFunction() =
+    default;
+GlicPrivateSwitchConversationFunction::
+    ~GlicPrivateSwitchConversationFunction() = default;
+
+ExtensionFunction::ResponseAction GlicPrivateSwitchConversationFunction::Run() {
+  std::optional<api::glic_private::SwitchConversation::Params> params =
+      api::glic_private::SwitchConversation::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  std::optional<std::string> conversation_id;
+  std::optional<std::string> conversation_title;
+  std::optional<std::string> turn_id;
+  if (params->info) {
+    conversation_id = std::move(params->info->conversation_id);
+    conversation_title = std::move(params->info->conversation_title);
+    turn_id = std::move(params->info->turn_id);
+  }
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto validated_rfh =
+      ValidateGeminiWebRenderFrameHost(profile, params->document_id);
+  if (!validated_rfh.has_value()) {
+    return RespondNow(Error(validated_rfh.error()));
+  }
+
+  const glic::GlicWebDocumentSession* existing_session =
+      glic::GlicWebDocumentSession::GetForCurrentDocument(*validated_rfh);
+  const bool was_attached = existing_session && existing_session->IsAttached();
+
+  auto session = EnsureValidatedGeminiWebSession(profile, params->document_id,
+                                                 conversation_id);
+  if (!session.has_value()) {
+    return RespondNow(Error(session.error()));
+  }
+
+  if (!was_attached &&
+      (!conversation_id.has_value() || conversation_id->empty()) &&
+      !conversation_title.has_value() && !turn_id.has_value() &&
+      !(*session)->conversation_id().has_value()) {
+    return RespondNow(NoArguments());
+  }
+
+  if (!(*session)->SwitchConversation(std::move(conversation_id),
+                                      std::move(conversation_title),
+                                      std::move(turn_id))) {
+    return RespondNow(Error("Failed to switch conversation."));
+  }
+
+  return RespondNow(NoArguments());
+}
+
+GlicPrivateRegisterConversationFunction::
+    GlicPrivateRegisterConversationFunction() = default;
+GlicPrivateRegisterConversationFunction::
+    ~GlicPrivateRegisterConversationFunction() = default;
+
+ExtensionFunction::ResponseAction
+GlicPrivateRegisterConversationFunction::Run() {
+  std::optional<api::glic_private::RegisterConversation::Params> params =
+      api::glic_private::RegisterConversation::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  if (params->info.conversation_id.empty()) {
+    return RespondNow(Error("conversationId must be non-empty."));
+  }
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto session = EnsureValidatedGeminiWebSession(profile, params->document_id);
+  if (!session.has_value()) {
+    return RespondNow(Error(session.error()));
+  }
+
+  if (!(*session)->RegisterConversation(
+          std::move(params->info.conversation_id),
+          std::move(params->info.conversation_title),
+          std::move(params->info.turn_id))) {
+    return RespondNow(Error("Failed to register conversation."));
+  }
+
+  return RespondNow(NoArguments());
+}
+
+GlicPrivateGetModelQualityClientIdFunction::
+    GlicPrivateGetModelQualityClientIdFunction() = default;
+GlicPrivateGetModelQualityClientIdFunction::
+    ~GlicPrivateGetModelQualityClientIdFunction() = default;
+
+ExtensionFunction::ResponseAction
+GlicPrivateGetModelQualityClientIdFunction::Run() {
+  std::optional<api::glic_private::GetModelQualityClientId::Params> params =
+      api::glic_private::GetModelQualityClientId::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto validated_rfh =
+      ValidateGeminiWebRenderFrameHost(profile, params->document_id);
+  if (!validated_rfh.has_value()) {
+    return RespondNow(Error(validated_rfh.error()));
+  }
+
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
+  std::string client_id =
+      optimization_guide::GetOrCreateGlicModelQualityClientId(local_state);
+  return RespondNow(ArgumentList(
+      api::glic_private::GetModelQualityClientId::Results::Create(client_id)));
+}
+
+GlicPrivateGetContextUploadConfigFunction::
+    GlicPrivateGetContextUploadConfigFunction() = default;
+GlicPrivateGetContextUploadConfigFunction::
+    ~GlicPrivateGetContextUploadConfigFunction() = default;
+
+ExtensionFunction::ResponseAction
+GlicPrivateGetContextUploadConfigFunction::Run() {
+  std::optional<api::glic_private::GetContextUploadConfig::Params> params =
+      api::glic_private::GetContextUploadConfig::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto validated_rfh =
+      ValidateGeminiWebRenderFrameHost(profile, params->document_id);
+  if (!validated_rfh.has_value()) {
+    return RespondNow(Error(validated_rfh.error()));
+  }
+
+  std::string upload_grpc_url =
+      extensions_features::kGlicTabSharingUploadGrpcUrlParam.Get();
+  std::string upload_scotty_url =
+      extensions_features::kGlicTabSharingUploadScottyUrlParam.Get();
+  if (!IsValidContextUploadUrl(GURL(upload_grpc_url)) ||
+      !IsValidContextUploadUrl(GURL(upload_scotty_url))) {
+    return RespondNow(Error("http-error"));
+  }
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager ||
+      !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+    return RespondNow(Error("local-account-mismatch"));
+  }
+
+  CoreAccountInfo primary_account =
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  if (primary_account.IsEmpty()) {
+    return RespondNow(Error("local-account-mismatch"));
+  }
+
+  if (params->invalidated_token && !params->invalidated_token->empty()) {
+    identity_manager->RemoveAccessTokenFromCache(
+        primary_account.account_id,
+        signin::OAuthConsumerId::kGlicWebContextUpload,
+        *params->invalidated_token);
+  }
+
+  identity_manager_observation_.Observe(identity_manager);
+  access_token_fetcher_ = identity_manager->CreateAccessTokenFetcherForAccount(
+      primary_account.account_id,
+      signin::OAuthConsumerId::kGlicWebContextUpload,
+      base::BindOnce(
+          &GlicPrivateGetContextUploadConfigFunction::OnAccessTokenFetched,
+          this, params->document_id, primary_account.account_id,
+          std::move(upload_grpc_url), std::move(upload_scotty_url)),
+      signin::AccessTokenFetcher::Mode::kImmediate);
+
+  return RespondLater();
+}
+
+void GlicPrivateGetContextUploadConfigFunction::OnBrowserContextShutdown() {
+  // Hold a self-reference because resetting `access_token_fetcher_` destroys
+  // its callback, which may own the last reference to `this`.
+  scoped_refptr<ExtensionFunction> keep_alive(this);
+  identity_manager_observation_.Reset();
+  access_token_fetcher_.reset();
+}
+
+void GlicPrivateGetContextUploadConfigFunction::OnIdentityManagerShutdown(
+    signin::IdentityManager* /*identity_manager*/) {
+  // Hold a self-reference because resetting `access_token_fetcher_` destroys
+  // its callback, which may own the last reference to `this` before
+  // `did_respond()` / `Respond()` runs.
+  scoped_refptr<ExtensionFunction> keep_alive(this);
+  identity_manager_observation_.Reset();
+  access_token_fetcher_.reset();
+  if (!did_respond() && browser_context() &&
+      !browser_context()->ShutdownStarted()) {
+    Respond(Error("http-error"));
+  }
+}
+
+void GlicPrivateGetContextUploadConfigFunction::OnAccessTokenFetched(
+    std::string document_id,
+    CoreAccountId account_id,
+    std::string upload_grpc_url,
+    std::string upload_scotty_url,
+    GoogleServiceAuthError error,
+    signin::AccessTokenInfo token_info) {
+  scoped_refptr<ExtensionFunction> keep_alive(this);
+  identity_manager_observation_.Reset();
+  access_token_fetcher_.reset();
+
+  if (!browser_context() || browser_context()->ShutdownStarted()) {
+    return;
+  }
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto validated_rfh = ValidateGeminiWebRenderFrameHost(profile, document_id);
+  if (!validated_rfh.has_value()) {
+    Respond(Error(validated_rfh.error()));
+    return;
+  }
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager || identity_manager->GetPrimaryAccountId(
+                               signin::ConsentLevel::kSignin) != account_id) {
+    Respond(Error("local-account-mismatch"));
+    return;
+  }
+
+  if (error.state() != GoogleServiceAuthError::NONE ||
+      token_info.token.empty()) {
+    Respond(Error("http-error"));
+    return;
+  }
+
+  api::glic_private::ContextUploadConfig config;
+  config.upload_grpc_url = std::move(upload_grpc_url);
+  config.upload_scotty_url = std::move(upload_scotty_url);
+  config.auth_token = std::move(token_info.token);
+  Respond(ArgumentList(
+      api::glic_private::GetContextUploadConfig::Results::Create(config)));
+}
+
+bool IsValidContextUploadUrlForTesting(const GURL& url) {
+  return IsValidContextUploadUrl(url);
 }
 
 }  // namespace extensions

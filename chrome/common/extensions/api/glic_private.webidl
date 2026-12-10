@@ -34,6 +34,7 @@ dictionary ProfileState {
   required boolean actuationAllowed;
   required boolean userEnableActuationOnWeb;
   required boolean invocationSourceEnabled;
+  required boolean tabSharingAllowed;
 };
 
 enum InvocationSource {
@@ -77,6 +78,134 @@ dictionary InvokeDetails {
   DOMString targetUrl;
 };
 
+// Target conversation metadata passed to `switchConversation` when binding a
+// Gemini Web document to an existing conversation. Omit `conversationId` to
+// switch to a fresh zero-state conversation.
+dictionary SwitchConversationInfo {
+  // Server conversation ID to switch to, or omitted for a new conversation.
+  DOMString conversationId;
+  // Optional display title for the conversation.
+  DOMString conversationTitle;
+  // Optional turn ID within the conversation.
+  DOMString turnId;
+};
+
+// Newly minted server conversation metadata registered on the bound Gemini Web
+// document's Glic instance via `registerConversation`.
+dictionary RegisterConversationInfo {
+  // Newly minted server conversation ID to associate with the instance.
+  required DOMString conversationId;
+  // Optional display title for the conversation.
+  DOMString conversationTitle;
+  // Optional turn ID within the conversation.
+  DOMString turnId;
+};
+
+// Endpoint URLs and OAuth2 bearer token returned by `getContextUploadConfig`
+// for uploading encrypted browser context from the extension service worker.
+dictionary ContextUploadConfig {
+  // ProcessFile gRPC-Web endpoint URL for uploading tab context metadata.
+  required DOMString uploadGrpcUrl;
+  // Scotty blob upload endpoint URL for uploading page context payloads.
+  required DOMString uploadScottyUrl;
+  // Short-lived OAuth2 access token for authenticating context uploads.
+  required DOMString authToken;
+};
+
+// Trigger source recorded in metrics when unpinning shared tabs.
+enum UnpinTrigger {
+  // Default fallback when the caller does not specify a trigger.
+  "web-client-unknown",
+  // User toggled a tab off from a pin-candidates list or picker.
+  "candidates-toggle",
+  // User dismissed a shared-tab chip in Gemini Web.
+  "chip",
+  // Unpinned automatically as part of an actuation flow.
+  "actuation"
+};
+
+// Display metadata for a pinned tab shared with a Gemini Web document. URLs
+// are intentionally omitted so the extension only surfaces the tab title and
+// opaque handle.
+dictionary TabData {
+  // Opaque decimal string representation of the browser `tabs::TabHandle`
+  // identifying the tab within this session.
+  required DOMString tabId;
+  // Current tab title, omitted when unavailable or empty.
+  DOMString title;
+};
+
+// Optional parameters for unpinning shared tabs.
+dictionary UnpinTabsOptions {
+  // Trigger source for metrics attribution. Defaults to "web-client-unknown".
+  UnpinTrigger unpinTrigger;
+};
+
+// Options controlling which page context artifacts are extracted for a pinned
+// tab.
+dictionary TabContextOptions {
+  // Whether to extract serialized `AnnotatedPageContent` protobuf bytes.
+  // Defaults to true.
+  boolean annotatedPageContent;
+  // Maximum number of HTML `<meta>` tags to capture (clamped to >= 0).
+  // Defaults to 0.
+  long maxMetaTags;
+};
+
+// Extracted annotated page content payload for a pinned tab.
+dictionary AnnotatedPageData {
+  // Serialized `optimization_guide::proto::AnnotatedPageContent` protobuf
+  // bytes, omitted if extraction produced no content.
+  ArrayBuffer annotatedPageContent;
+};
+
+// Result returned by `getContextFromTab`.
+dictionary TabContextResult {
+  // Current display metadata for the extracted tab.
+  required TabData tabData;
+  // Extracted annotated page data when requested and available.
+  AnnotatedPageData annotatedPageData;
+};
+
+// Listener invoked when the set of pinned tabs or any pinned tab's title
+// changes for a validated Gemini Web document.
+// |documentId|: `ExtensionApiFrameIdMap::DocumentId` string of the bound
+// Gemini Web primary main frame.
+// |tabs|: Full current list of pinned tabs for the document's session.
+callback OnPinnedTabsChangedListener =
+    undefined (DOMString documentId, sequence<TabData> tabs);
+
+// Event fired when pinned tabs or their metadata change for a bound Gemini Web
+// document.
+interface OnPinnedTabsChangedEvent : ExtensionEvent {
+  static undefined addListener(OnPinnedTabsChangedListener listener);
+  static undefined removeListener(OnPinnedTabsChangedListener listener);
+  static boolean hasListener(OnPinnedTabsChangedListener listener);
+};
+
+// Listener invoked when a pinned tab's favicon updates for a validated Gemini
+// Web document.
+// |documentId|: `ExtensionApiFrameIdMap::DocumentId` string of the bound
+// Gemini Web primary main frame.
+// |tabId|: Opaque decimal `tabs::TabHandle` string of the pinned tab.
+// |favicon|: PNG-encoded favicon bytes, or omitted when unavailable or
+// cleared.
+callback OnTabFaviconChangedListener = undefined (
+    DOMString documentId,
+    DOMString tabId,
+    optional ArrayBuffer favicon);
+
+// Event fired when a pinned tab's favicon changes for a bound Gemini Web
+// document.
+interface OnTabFaviconChangedEvent : ExtensionEvent {
+  static undefined addListener(OnTabFaviconChangedListener listener);
+  static undefined removeListener(OnTabFaviconChangedListener listener);
+  static boolean hasListener(OnTabFaviconChangedListener listener);
+};
+
+// Programmatic error codes returned in rejection messages by `glicPrivate`
+// methods so callers can branch or log telemetry reliably. Unexpected internal
+// failures may still reject with free-form diagnostic strings.
 enum ErrorCode {
   "local-invalid-invocation-source",
   "local-missing-prompt-id",
@@ -95,7 +224,9 @@ enum ErrorCode {
   "local-tab-not-in-window",
   "local-glic-access-from-page-disabled",
   "local-missing-user-gesture",
-  "local-invalid-target-url"
+  "local-invalid-target-url",
+  "tab-not-pinned",
+  "tab-not-eligible"
 };
 
 // Private API for Gemini (Glic) synchronization.
@@ -129,6 +260,98 @@ interface GlicPrivate {
   // successful.
   static Promise<undefined> activateTabWithConversation(
       DOMString conversationId);
+
+  // Switches the bound Gemini Web document to an existing conversation or a
+  // fresh zero-state conversation when |info.conversationId| is omitted.
+  // |Returns|: Promise that resolves when the switch completes.
+  static Promise<undefined> switchConversation(
+      DOMString documentId,
+      optional SwitchConversationInfo info);
+
+  // Registers a newly minted server conversation ID on the bound Gemini Web
+  // document's instance.
+  // |Returns|: Promise that resolves when registration completes.
+  static Promise<undefined> registerConversation(
+      DOMString documentId,
+      RegisterConversationInfo info);
+
+  // Retrieves the Model Quality Logging Service (MQLS) client ID for Glic.
+  // |Returns|: Promise that resolves to the MQLS client ID.
+  // |PromiseValue|: clientId
+  static Promise<DOMString> getModelQualityClientId(DOMString documentId);
+
+  // Retrieves endpoint URLs and an OAuth2 token for uploading encrypted
+  // browser context from the extension service worker. If |invalidatedToken| is
+  // provided, that exact stale token is evicted from the cache before fetching.
+  // |Returns|: Promise that resolves to the upload configuration.
+  // |PromiseValue|: config
+  static Promise<ContextUploadConfig> getContextUploadConfig(
+      DOMString documentId,
+      optional DOMString invalidatedToken);
+
+  // --- Tab sharing and context extraction ---
+  // The methods and events below are gated behind `ApiGlicPrivateTabSharing`
+  // and require a validated Gemini Web primary main-frame `documentId`
+  // (`ExtensionApiFrameIdMap::DocumentId` string) belonging to the calling
+  // non-OTR profile with Glic enabled, consented, and matched to the primary
+  // signed-in account.
+
+  // Opens the browser-native pinned-tab picker modal anchored to the active
+  // Gemini Web tab identified by `documentId`, or activates the existing modal
+  // if one is already open. Requires transient user activation on the document
+  // and an active, visible host tab.
+  // |Returns|: Promise that resolves once the picker modal is shown or
+  // activated.
+  static Promise<undefined> openPinnedTabPicker(DOMString documentId);
+
+  // Retrieves the tabs currently pinned to `documentId`'s session, or an empty
+  // list if the document has not yet attached to a session.
+  // |Returns|: Promise that resolves to the current pinned tabs.
+  // |PromiseValue|: tabs: Current pinned tabs for the document's session.
+  static Promise<sequence<TabData>> getPinnedTabs(DOMString documentId);
+
+  // Retrieves PNG-encoded favicon bytes for `tabId` if it is currently pinned
+  // to `documentId`'s session. Rejects with "tab-not-pinned" when `tabId` is
+  // not pinned to the session.
+  // |Returns|: Promise that resolves to PNG bytes, or null if the tab has no
+  // favicon.
+  // |PromiseValue|: favicon: PNG-encoded favicon bytes, or null.
+  static Promise<ArrayBuffer?> getTabFaviconById(DOMString documentId,
+                                                 DOMString tabId);
+
+  // Unpins each valid `tabId` in `tabIds` from `documentId`'s session. Valid
+  // entries in the batch are unpinned even when other entries are invalid or
+  // not pinned.
+  // |Returns|: Promise that resolves to whether every entry was unpinned.
+  // |PromiseValue|: unpinnedAll: True if every requested tab ID was valid and
+  // unpinned, false if any entry was invalid or not pinned.
+  static Promise<boolean> unpinTabs(DOMString documentId,
+                                    sequence<DOMString> tabIds,
+                                    optional UnpinTabsOptions options);
+
+  // Unpins all tabs currently pinned to `documentId`'s session.
+  // |Returns|: Promise that resolves once all pinned tabs are unpinned.
+  static Promise<undefined> unpinAllTabs(DOMString documentId,
+                                         optional UnpinTabsOptions options);
+
+  // Extracts page context (such as serialized `AnnotatedPageContent`) from
+  // `tabId`, which must remain pinned to `documentId`'s attached session and
+  // eligible for sharing across the asynchronous extraction. Rejects with
+  // "tab-not-pinned", "tab-not-eligible", or "local-no-active-tab" if the tab
+  // or session state changes before extraction completes.
+  // |Returns|: Promise that resolves to the extracted tab context.
+  // |PromiseValue|: result: Extracted tab metadata and page content.
+  static Promise<TabContextResult> getContextFromTab(
+      DOMString documentId,
+      DOMString tabId,
+      optional TabContextOptions options);
+
+  // Fired when the pinned tabs or their titles change for a bound Gemini Web
+  // document.
+  static attribute OnPinnedTabsChangedEvent onPinnedTabsChanged;
+
+  // Fired when a pinned tab's favicon updates for a bound Gemini Web document.
+  static attribute OnTabFaviconChangedEvent onTabFaviconChanged;
 };
 
 partial interface Browser {

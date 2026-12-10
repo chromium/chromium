@@ -286,6 +286,8 @@ if (enable_extensions_core) {
       "reading_mode_gdocs_helper/content.js",
       "reading_mode_gdocs_helper/gdocs_script.js",
       "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/background.js",
+      "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/gemini_origins.js",
+      "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/glic_context_uploader.js",
     ]
 
     if (is_chrome_branded || enable_hangout_services_extension) {

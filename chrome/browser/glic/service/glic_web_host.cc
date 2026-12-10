@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
 #include "chrome/browser/glic/common/future_browser_features.h"
+#include "chrome/browser/glic/host/context/glic_tab_favicon_observer.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_instance.h"
@@ -617,12 +618,18 @@ GlicWebDocumentSession::~GlicWebDocumentSession() {
   ClearActiveModal();
   web_host_bfcache_evicted_subscription_ = {};
   web_host_reactivated_subscription_ = {};
+  const bool was_attached = IsAttached();
   if (web_host_) {
     web_host_->Detach();
   }
   ReleaseCachedBlankInstance();
   web_host_instance_subscription_ = {};
   web_host_.reset();
+  if (!was_attached) {
+    // Notify observers when a previously detached session (e.g., evicted from
+    // BFCache) is destroyed so registries keyed by document_id drop it.
+    instance_changed_callbacks_.Notify(/*is_attached=*/false);
+  }
 }
 
 // static
@@ -704,6 +711,67 @@ std::vector<tabs::TabHandle> GlicWebDocumentSession::GetInstanceWebTabHandles()
       web_host_ ? web_host_->instance_delegate() : nullptr;
   return delegate ? delegate->GetWebTabHandles()
                   : std::vector<tabs::TabHandle>();
+}
+
+base::CallbackListSubscription
+GlicWebDocumentSession::AddPinnedTabsChangedCallback(
+    GlicSharingManagerInternal::PinnedTabsChangedCallback callback) {
+  GlicWebHost::InstanceDelegate* delegate =
+      web_host_ ? web_host_->instance_delegate() : nullptr;
+  if (!delegate) {
+    return {};
+  }
+  return delegate->GetSharingManagerInternal().AddPinnedTabsChangedCallback(
+      std::move(callback));
+}
+
+base::CallbackListSubscription
+GlicWebDocumentSession::AddPinnedTabDataChangedCallback(
+    GlicSharingManagerInternal::PinnedTabDataChangedCallback callback) {
+  GlicWebHost::InstanceDelegate* delegate =
+      web_host_ ? web_host_->instance_delegate() : nullptr;
+  if (!delegate) {
+    return {};
+  }
+  return delegate->GetSharingManagerInternal().AddPinnedTabDataChangedCallback(
+      std::move(callback));
+}
+
+void GlicWebDocumentSession::SubscribeToTabFavicon(
+    tabs::TabHandle tab_handle,
+    mojo::PendingRemote<mojom::TabFaviconHandler> remote) {
+  if (!IsAttached()) {
+    return;
+  }
+  Profile* profile =
+      Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
+  if (auto* service = GlicKeyedServiceFactory::GetGlicKeyedService(profile)) {
+    service->tab_favicon_observer().SubscribeToTabFavicon(
+        tab_handle.raw_value(), std::move(remote));
+  }
+}
+
+void GlicWebDocumentSession::UnpinAllTabs(GlicUnpinTrigger trigger) {
+  GlicWebHost::InstanceDelegate* delegate =
+      web_host_ ? web_host_->instance_delegate() : nullptr;
+  if (delegate) {
+    delegate->GetSharingManagerInternal().UnpinAllTabs(trigger);
+  }
+}
+
+void GlicWebDocumentSession::GetContextFromTab(
+    tabs::TabHandle tab_handle,
+    const mojom::TabContextOptions& options,
+    base::OnceCallback<void(GlicGetContextResult)> callback) {
+  GlicWebHost::InstanceDelegate* delegate =
+      web_host_ ? web_host_->instance_delegate() : nullptr;
+  if (!delegate) {
+    std::move(callback).Run(base::unexpected(GlicGetContextError{
+        GlicGetContextFromTabError::kTabNotFound, "not attached"}));
+    return;
+  }
+  delegate->GetSharingManagerInternal().GetContextFromTab(tab_handle, options,
+                                                          std::move(callback));
 }
 
 bool GlicWebDocumentSession::PrepareForConversationChange() {
