@@ -21,6 +21,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/safety_checks.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -447,6 +448,11 @@ void WindowServerEventPumpThread::PumpWindowServerEvents() {
     TRACE_EVENT0("gpu",
                  "Start WindowServerEventPumpThread::PumpWindowServerEvents()");
   }
+
+  // TODO(crbug.com/587962535): Optimize and remove the exclusion by (1)
+  // splitting the function into multiple repeating tasks, or (2) calling the
+  // MiracleObject API to trigger a purge manually.
+  base::ScopedSafetyChecksExclusion excluded;
 
   CGSConnectionID connection_id = CGSMainConnectionID();
   // We haven't seen this happen in practice, but WebKit's implementation
