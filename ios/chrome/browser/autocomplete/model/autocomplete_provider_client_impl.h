@@ -113,6 +113,7 @@ class AutocompleteProviderClientImpl : public AutocompleteProviderClient {
       const std::u16string& term) override;
   void PrefetchImage(const GURL& url) override;
   const TabMatcher& GetTabMatcher() const override;
+  bool IsIncognitoModeAvailable() const override;
   bool in_background_state() const override;
   void set_in_background_state(bool in_background_state) override;
 

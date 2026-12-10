@@ -4,11 +4,14 @@
 
 #import "base/ios/ios_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "components/policy/policy_constants.h"
 #import "ios/chrome/browser/device_reauth/test/reauthentication_app_interface.h"
 #import "ios/chrome/browser/history/ui_bundled/history_ui_constants.h"
 #import "ios/chrome/browser/omnibox/eg_tests/omnibox_app_interface.h"
 #import "ios/chrome/browser/omnibox/eg_tests/omnibox_matchers.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_popup_accessibility_identifier_constants.h"
+#import "ios/chrome/browser/policy/model/policy_earl_grey_utils.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/confirmation_alert/constants.h"
@@ -69,6 +72,7 @@ NSString* const kDinoSearchString = @"dino game";
 }
 
 - (void)tearDownHelper {
+  policy_test_utils::ClearPolicies();
   [OmniboxAppInterface tearDownFakeSuggestionsService];
   [super tearDownHelper];
 }
@@ -118,6 +122,31 @@ NSString* const kDinoSearchString = @"dino game";
   // New tab incognito page should be displayed.
   [ChromeEarlGrey
       waitForUIElementToAppearWithMatcher:chrome_test_util::NTPIncognitoView()];
+
+  [ChromeEarlGrey closeCurrentTab];
+}
+
+// Tests that the open incognito pedal is not shown when incognito mode is
+// disabled by enterprise policy.
+- (void)testOpenNewIncognitoTabPedalDisabledByPolicy {
+  policy_test_utils::SetPolicy(static_cast<int>(IncognitoModePrefs::kDisabled),
+                               policy::key::kIncognitoModeAvailability);
+
+  // Focus omnibox from Web.
+  [ChromeEarlGrey loadURL:GURL("about:blank")];
+  [ChromeEarlGreyUI focusOmniboxAndReplaceText:@"pedalincognitotab"];
+
+  // Matcher for the incognito pedal and search suggestions.
+  id<GREYMatcher> incognitoPedal = OmniboxPedalSuggestionMatcherWithSubtitleID(
+      IDS_IOS_OMNIBOX_PEDAL_SUBTITLE_LAUNCH_INCOGNITO);
+  id<GREYMatcher> incognitoSearch =
+      chrome_test_util::OmniboxPopupRowVisibleWithString(@"incognito");
+
+  // Search suggestions should be visible, but the incognito pedal should not
+  // appear.
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:incognitoSearch];
+  [[EarlGrey selectElementWithMatcher:incognitoPedal]
+      assertWithMatcher:grey_nil()];
 
   [ChromeEarlGrey closeCurrentTab];
 }

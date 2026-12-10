@@ -8,8 +8,12 @@
 #import <string_view>
 
 #import "base/strings/utf_string_conversions.h"
+#import "base/values.h"
 #import "components/history/core/common/pref_names.h"
+#import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/pref_service.h"
+#import "components/sync_preferences/testing_pref_service_syncable.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -52,6 +56,22 @@ TEST_F(AutocompleteProviderClientImplTest, AllowDeletingBrowserHistory) {
 
   profile_->GetPrefs()->SetBoolean(prefs::kAllowDeletingBrowserHistory, false);
   EXPECT_FALSE(client_->AllowDeletingBrowserHistory());
+}
+
+// Tests that `IsIncognitoModeAvailable()` returns false when Incognito mode is
+// disabled by enterprise policy.
+TEST_F(AutocompleteProviderClientImplTest, IsIncognitoModeAvailable) {
+  EXPECT_TRUE(client_->IsIncognitoModeAvailable());
+
+  profile_->GetTestingPrefService()->SetManagedPref(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      base::Value(static_cast<int>(IncognitoModePrefs::kDisabled)));
+  EXPECT_FALSE(client_->IsIncognitoModeAvailable());
+
+  profile_->GetTestingPrefService()->SetManagedPref(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      base::Value(static_cast<int>(IncognitoModePrefs::kEnabled)));
+  EXPECT_TRUE(client_->IsIncognitoModeAvailable());
 }
 
 }  // namespace

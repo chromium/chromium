@@ -39,6 +39,7 @@
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/history/model/top_sites_factory.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -322,6 +323,10 @@ void AutocompleteProviderClientImpl::PrefetchImage(const GURL& url) {}
 
 const TabMatcher& AutocompleteProviderClientImpl::GetTabMatcher() const {
   return tab_matcher_;
+}
+
+bool AutocompleteProviderClientImpl::IsIncognitoModeAvailable() const {
+  return !IsIncognitoModeDisabled(profile_->GetPrefs());
 }
 
 bool AutocompleteProviderClientImpl::in_background_state() const {
