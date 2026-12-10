@@ -17,6 +17,7 @@
 #include "chrome/browser/context_hub/test/test_image_caption_model_broker.h"
 #include "components/image_fetcher/core/mock_image_fetcher.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/on_device_model/public/cpp/features.h"
@@ -37,6 +38,12 @@ constexpr char kTestImageUrl[] = "https://example.com/photo.png";
 
 class ImageCaptionJobTest : public testing::Test {
  protected:
+  void SetUp() override {
+    if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
+  }
+
   static MemoryBankEntry MakeImageEntry(
       const GURL& image_url = GURL(kTestImageUrl)) {
     return MemoryBankEntry(MemoryBankType::kImage, GURL("https://example.com"),

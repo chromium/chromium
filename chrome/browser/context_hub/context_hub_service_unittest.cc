@@ -61,6 +61,7 @@
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_execution/test/mock_remote_model_executor.h"
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/core/optimization_guide_proto_util.h"
 #include "components/optimization_guide/proto/features/context_hub.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
@@ -2554,6 +2555,9 @@ TEST_F(ContextHubServiceEmbeddingsTest,
 
 TEST_F(ContextHubServiceEmbeddingsTest,
        SaveImage_WithOnDeviceCaption_StoresCombinedPassageEmbedding) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   CreateDatabaseServiceWithCaptionModel(
       "  A steaming bowl of tonkotsu ramen with sliced pork and green "
       "onions.\n");
@@ -2581,6 +2585,9 @@ TEST_F(ContextHubServiceEmbeddingsTest,
 TEST_F(
     ContextHubServiceEmbeddingsTest,
     SaveImage_EmptyMetadataWithOnDeviceCaption_StoresCaptionPassageEmbedding) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   CreateDatabaseServiceWithCaptionModel(
       "Whiteboard diagram showing service architecture.");
 
@@ -2632,6 +2639,9 @@ TEST_F(ContextHubServiceEmbeddingsTest,
 TEST_F(
     ContextHubServiceEmbeddingsTest,
     SaveImage_ModelBecomesPendingAssetsDuringFetch_FallsBackWithoutBlockingQueue) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   TestImageCaptionModelBroker& model_broker =
       CreateDatabaseServiceWithCaptionModel("Visual caption");
 
@@ -2670,6 +2680,9 @@ TEST_F(
 
 TEST_F(ContextHubServiceEmbeddingsTest,
        UpdateImageAnnotations_DuringImageCaptionJob_DropsStaleCaptionResult) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   CreateDatabaseServiceWithCaptionModel("Visual caption");
 
   testing::NiceMock<MockServiceObserver> observer;
@@ -2714,6 +2727,9 @@ TEST_F(ContextHubServiceEmbeddingsTest,
 
 TEST_F(ContextHubServiceEmbeddingsTest,
        DeleteEntries_DropsInFlightImageCaptionJob) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   CreateDatabaseServiceWithCaptionModel("Visual caption");
 
   const GURL first_image_url("https://example.com/first.png");
