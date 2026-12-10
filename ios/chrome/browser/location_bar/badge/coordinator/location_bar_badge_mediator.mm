@@ -59,6 +59,19 @@ namespace {
 constexpr base::TimeDelta kStartExpandTransitionTime = base::Seconds(2);
 // Time to start the collapse transition in seconds.
 constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
+
+// Sets the suppression flag for the contextual panel entrypoint on `web_state`
+// if it is non-null and not being destroyed.
+void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
+  if (!web_state || web_state->IsBeingDestroyed()) {
+    return;
+  }
+  GeminiTabHelper* tab_helper = GeminiTabHelper::FromWebState(web_state);
+  if (tab_helper) {
+    tab_helper->SetPreventContextualPanelEntryPoint(prevent);
+  }
+}
+
 }  // anonymous namespace
 
 @interface LocationBarBadgeMediator () <ContextualPanelTabHelperObserving,
@@ -153,6 +166,10 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
 }
 
 - (void)disconnect {
+  // Dismiss active Feature Engagement Tracker state and clear contextual panel
+  // suppression on the active tab before clearing `_webStateList` and
+  // `_tracker`.
+  [self cleanUpGeminiCue];
   if (_activeWebState) {
     _activeWebState->RemoveObserver(_webStateObserver.get());
     _activeWebState = nullptr;
@@ -170,9 +187,6 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   _promoStartTimer = nullptr;
   _promoEndTimer = nullptr;
   _currentBadgeConfig = nil;
-  // Dismiss any active Feature Engagement Tracker promo before clearing
-  // `_tracker`.
-  [self ensureFETFeatureIsDismissed];
   _tracker = nullptr;
   _prefService = nullptr;
   _geminiService = nullptr;
@@ -200,6 +214,10 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   }
 
   [self resetTimersAndUIStateAnimated:NO];
+  // Dismiss Feature Engagement Tracker state and clear outgoing contextual
+  // panel suppression on the old tab before `updateActiveWebState:` checks
+  // `_isFETPromoShowing`.
+  [self cleanUpGeminiCueForWebState:status.old_active_web_state];
 
   // Return early if no new webstates are active.
   if (!status.new_active_web_state) {
@@ -231,8 +249,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
     _promoStartTimer = nullptr;
     _promoEndTimer = nullptr;
     [self hideCurrentBadge];
-    [self ensureFETFeatureIsDismissed];
-    [self preventContextualPanelEntryPoint:NO];
+    [self cleanUpGeminiCue];
   }
 }
 
@@ -244,6 +261,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   }
   _activeWebState = nullptr;
   [self resetTimersAndUIStateAnimated:NO];
+  [self ensureFETFeatureIsDismissed];
   [self hideCurrentBadge];
 }
 
@@ -309,8 +327,8 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   RecordLocationBarBadgeUpdate(config.badgeType);
   // If another badge update is sent while an initial badge is still displayed,
   // ignore the update.
-  if (![self shouldShowBadge:config.badgeType] ||
-      [self.consumer isBadgeVisible]) {
+  if ([self.consumer isBadgeVisible] ||
+      ![self shouldShowBadge:config.badgeType]) {
     // TODO(crbug.com/574559217): Store badge updates in consumer instead of
     // ignoring the update.
     return;
@@ -350,6 +368,9 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   if (_currentBadgeConfig && _currentBadgeConfig.badgeType == type) {
     [self resetTimersAndUIStateAnimated:YES];
     [self hideCurrentBadge];
+    if (type == LocationBarBadgeType::kGeminiContextualCueChip) {
+      [self cleanUpGeminiCue];
+    }
   }
 }
 
@@ -371,6 +392,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   switch (badgeConfig.badgeType) {
     case LocationBarBadgeType::kGeminiContextualCueChip: {
       if (![self activeWebState]) {
+        [self ensureFETFeatureIsDismissed];
         [self hideCurrentBadge];
         return;
       }
@@ -381,6 +403,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
           initWithEntryPoint:gemini::EntryPoint::ContextualCueChip];
       state.prepopulatedPrompt = prompt;
       state.shouldAutoSubmit = NO;
+      [self cleanUpGeminiCue];
       [self.delegate locationBarBadgeMediator:self
           startGeminiEntryFlowWithStartupState:state];
       if (tabHelper) {
@@ -421,8 +444,7 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
         // bar hides it), which is not an explicit dismissal by the user.
         tabHelper->RecordCueTimedOut();
       }
-      [self ensureFETFeatureIsDismissed];
-      [self preventContextualPanelEntryPoint:NO];
+      [self cleanUpGeminiCue];
       break;
     }
     default:
@@ -488,16 +510,23 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
   [self.consumer hideBadge];
 }
 
-// Sets the suppression flag for the contextual panel entrypoint.
+// Dismisses any active Feature Engagement Tracker promo and clears contextual
+// panel suppression on `webState`.
+- (void)cleanUpGeminiCueForWebState:(web::WebState*)webState {
+  [self ensureFETFeatureIsDismissed];
+  PreventContextualPanelEntryPoint(webState, /*prevent=*/false);
+}
+
+// Dismisses any active Feature Engagement Tracker promo and clears contextual
+// panel suppression on the active `WebState`.
+- (void)cleanUpGeminiCue {
+  [self cleanUpGeminiCueForWebState:[self activeWebState]];
+}
+
+// Sets the suppression flag for the contextual panel entrypoint on the
+// active `WebState`.
 - (void)preventContextualPanelEntryPoint:(BOOL)prevent {
-  web::WebState* activeWebState = [self activeWebState];
-  if (!activeWebState) {
-    return;
-  }
-  GeminiTabHelper* tabHelper = GeminiTabHelper::FromWebState(activeWebState);
-  if (tabHelper) {
-    tabHelper->SetPreventContextualPanelEntryPoint(prevent);
-  }
+  PreventContextualPanelEntryPoint([self activeWebState], prevent);
 }
 
 // Dismisses the Feature Engagement Tracker feature. Safe to call

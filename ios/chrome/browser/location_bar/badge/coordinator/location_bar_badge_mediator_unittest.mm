@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/location_bar/badge/coordinator/location_bar_badge_mediator.h"
 
 #import <memory>
+#import <vector>
 
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -146,9 +147,11 @@ class FakeContextualPanelTabHelper : public ContextualPanelTabHelper {
 // Test fixture for LocationBarBadgeMediator.
 class LocationBarBadgeMediatorTest : public PlatformTest {
  protected:
-  LocationBarBadgeMediatorTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{kPageActionMenu, {}}, {kLocationBarBadgeMigration, {}}}, {});
+  explicit LocationBarBadgeMediatorTest(
+      std::vector<base::test::FeatureRef> enabled_features =
+          {kPageActionMenu, kLocationBarBadgeMigration},
+      std::vector<base::test::FeatureRef> disabled_features = {}) {
+    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
 
     iph_feature_list_.InitAndEnableFeatures(
         {feature_engagement::kIPHiOSContextualPanelSampleModelFeature});
@@ -176,26 +179,8 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
         feature_engagement::TrackerFactory::GetForProfile(profile_));
     web_state_list_ = browser_->GetWebStateList();
 
-    // Create WebState to pass Gemini eligibility.
-    std::unique_ptr<web::FakeWebState> web_state =
-        std::make_unique<web::FakeWebState>();
-    web_state->SetBrowserState(profile_);
-    web_state->SetCurrentURL(GURL("https://www.google.com"));
-    web_state->SetContentsMimeType("text/html");
-    web_state->WasShown();
-
-    // Contextual Panel setup.
-    std::map<ContextualPanelItemType, raw_ptr<ContextualPanelModel>> models;
-    FakeContextualPanelTabHelper::CreateForWebState(web_state.get(), models);
-    InfoBarManagerImpl::CreateForWebState(web_state.get());
-    InfobarBadgeTabHelper::CreateForWebState(web_state.get());
-    GeminiTabHelper::CreateForWebState(web_state.get());
-    contextual_cueing::ContextualCueingTabHelper::CreateForWebState(
-        web_state.get());
-
-    web_state_list_->InsertWebState(
-        std::move(web_state),
-        WebStateList::InsertionParams::Automatic().Activate());
+    // Insert an initial active tab with Gemini eligibility and tab helpers.
+    InsertAndActivateTab();
 
     // Seed fullscreen agents to satisfy the GeminiBrowserAgent's dependency
     // without crashing.
@@ -299,11 +284,10 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
                              bool badge_is_visible) {
     EXPECT_CALL(*tracker_, WouldTriggerHelpUI(testing::_))
         .WillRepeatedly(testing::Return(trigger_help_ui));
-    if (show_gemini_chip) {
-      OCMExpect([mock_consumer_ isBadgeVisible]).andReturn(badge_is_visible);
-    } else {
-      // Triggers an early return, therefore this check shouldn't happen.
-      OCMReject([mock_consumer_ isBadgeVisible]);
+    OCMExpect([mock_consumer_ isBadgeVisible]).andReturn(badge_is_visible);
+    if (!show_gemini_chip) {
+      // Triggers an early return, so no badge should be shown.
+      OCMReject([mock_consumer_ showBadge]);
     }
   }
 
@@ -321,6 +305,57 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
         CreateBadgeConfiguration(badge_type);
     [mediator_ updateBadgeConfig:config];
     return config;
+  }
+
+  // Inserts a new tab with the tab helpers the mediator uses.
+  web::FakeWebState* InsertTab(WebStateList::InsertionParams params) {
+    auto web_state = std::make_unique<web::FakeWebState>();
+    web_state->SetBrowserState(profile_.get());
+    web_state->SetCurrentURL(GURL("https://www.google.com"));
+    web_state->SetContentsMimeType("text/html");
+    web_state->WasShown();
+    FakeContextualPanelTabHelper::CreateForWebState(web_state.get(), {});
+    InfoBarManagerImpl::CreateForWebState(web_state.get());
+    InfobarBadgeTabHelper::CreateForWebState(web_state.get());
+    GeminiTabHelper::CreateForWebState(web_state.get());
+    contextual_cueing::ContextualCueingTabHelper::CreateForWebState(
+        web_state.get());
+    web::FakeWebState* raw_web_state = web_state.get();
+    web_state_list_->InsertWebState(std::move(web_state), params);
+    return raw_web_state;
+  }
+
+  // Inserts and activates a new tab with the tab helpers the mediator uses.
+  web::FakeWebState* InsertAndActivateTab() {
+    return InsertTab(WebStateList::InsertionParams::Automatic().Activate());
+  }
+
+  // Returns the `GeminiTabHelper` for the active `WebState`, or `nullptr` if
+  // there is no active `WebState`.
+  GeminiTabHelper* ActiveGeminiTabHelper() {
+    web::WebState* active_web_state = web_state_list_->GetActiveWebState();
+    return active_web_state ? GeminiTabHelper::FromWebState(active_web_state)
+                            : nullptr;
+  }
+
+  // Shows the Ask Gemini cue badge on the active tab and returns its config.
+  LocationBarBadgeConfiguration* ShowAskGeminiCue() {
+    EXPECT_CALL(*tracker_,
+                ShouldTriggerHelpUI(testing::Ref(
+                    feature_engagement::kIPHiOSGeminiContextualCueChip)))
+        .WillOnce(testing::Return(true));
+    LocationBarBadgeConfiguration* config = CreateBadgeConfiguration(
+        LocationBarBadgeType::kGeminiContextualCueChip);
+    config.badgeText = kTestAccessibilityLabel;
+    [mediator_ updateBadgeConfig:config];
+    return config;
+  }
+
+  // Expects the Ask Gemini cue Feature Engagement Tracker promo to dismiss.
+  void ExpectGeminiCueDismissed() {
+    EXPECT_CALL(*tracker_,
+                Dismissed(testing::Ref(
+                    feature_engagement::kIPHiOSGeminiContextualCueChip)));
   }
 
   web::WebTaskEnvironment task_environment_{
@@ -361,6 +396,29 @@ TEST_F(LocationBarBadgeMediatorTest, TestCurrentVisibleBadge) {
       CreateBadgeConfiguration(LocationBarBadgeType::kReaderMode);
   [mediator_ updateBadgeConfig:config];
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
+}
+
+// Tests that an Ask Gemini cue update while another badge is already visible
+// does not trigger Feature Engagement Tracker state or suppress contextual
+// panel entrypoints.
+TEST_F(LocationBarBadgeMediatorTest,
+       IgnoresAskGeminiCueWhenBadgeAlreadyVisible) {
+  GeminiTabHelper* tab_gemini = ActiveGeminiTabHelper();
+  ASSERT_TRUE(tab_gemini);
+  ASSERT_FALSE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
+
+  OCMExpect([mock_consumer_ isBadgeVisible]).andReturn(YES);
+  OCMReject([mock_consumer_ setBadgeConfig:[OCMArg any]]);
+  OCMReject([mock_consumer_ showBadge]);
+  EXPECT_CALL(*tracker_, ShouldTriggerHelpUI(testing::_)).Times(0);
+
+  [mediator_
+      updateBadgeConfig:CreateBadgeConfiguration(
+                            LocationBarBadgeType::kGeminiContextualCueChip)];
+
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
+  EXPECT_FALSE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
 }
 
 // Tests that the consumer is updated when the color is updated for IPH.
@@ -405,31 +463,35 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiContextualChipTimestampUpdated) {
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
-// Tests that tapping the gemini chip calls the BWG command handler and logs
-// FET metrics.
+// Tests that tapping the gemini chip cleans up cue state before starting the
+// Gemini entry flow and logs Feature Engagement Tracker metrics.
 TEST_F(LocationBarBadgeMediatorTest, TestGeminiChipTapped) {
   auto* tab_helper = contextual_cueing::ContextualCueingTabHelper::FromWebState(
       web_state_list_->GetActiveWebState());
   ASSERT_TRUE(tab_helper);
+  GeminiTabHelper* tab_gemini = ActiveGeminiTabHelper();
+  ASSERT_TRUE(tab_gemini);
   optimization_guide::proto::ContextualCue cue;
   cue.mutable_gemini_in_chrome_surface()->set_prompt("Summarize this page");
   tab_helper->SetContextualCueForTesting(std::move(cue));
 
-  EXPECT_CALL(*tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
-      .WillOnce(testing::Return(true));
-  LocationBarBadgeConfiguration* config =
-      CreateBadgeConfiguration(LocationBarBadgeType::kGeminiContextualCueChip);
-  config.badgeText = kTestAccessibilityLabel;
-  [mediator_ updateBadgeConfig:config];
+  LocationBarBadgeConfiguration* config = ShowAskGeminiCue();
+  ASSERT_TRUE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
 
+  bool fet_dismissed = false;
+  bool* fet_dismissed_ptr = &fet_dismissed;
+  EXPECT_CALL(*tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .WillOnce(testing::Assign(fet_dismissed_ptr, true));
   OCMExpect([mock_delegate_
                   locationBarBadgeMediator:mediator_
       startGeminiEntryFlowWithStartupState:[OCMArg checkWithBlock:^BOOL(
                                                        GeminiStartupState*
                                                            state) {
-        return state.entryPoint == gemini::EntryPoint::ContextualCueChip &&
+        return *fet_dismissed_ptr &&
+               !tab_gemini->ShouldPreventContextualPanelEntryPoint() &&
+               state.entryPoint == gemini::EntryPoint::ContextualCueChip &&
                [state.prepopulatedPrompt
                    isEqualToString:@"Summarize this page"] &&
                state.shouldAutoSubmit == NO;
@@ -439,12 +501,16 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiChipTapped) {
       *tracker_,
       NotifyEvent(feature_engagement::events::kIOSGeminiContextualCueChipUsed));
   [mediator_ badgeTapped:config];
+  testing::Mock::VerifyAndClearExpectations(tracker_);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
+  EXPECT_FALSE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
 }
 
 // Tests that hideBadgeForType hides the badge when the current badge type
 // matches, and ignores when it does not match.
 TEST_F(LocationBarBadgeMediatorTest, TestHideBadgeForType) {
+  GeminiTabHelper* tab_gemini = ActiveGeminiTabHelper();
+  ASSERT_TRUE(tab_gemini);
   LocationBarBadgeConfiguration* config =
       CreateBadgeConfiguration(LocationBarBadgeType::kGeminiContextualCueChip);
   config.badgeText = kTestAccessibilityLabel;
@@ -454,11 +520,13 @@ TEST_F(LocationBarBadgeMediatorTest, TestHideBadgeForType) {
   [mediator_ updateBadgeConfig:config];
   task_environment_.FastForwardBy(base::Seconds(3));
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
+  ASSERT_TRUE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
 
   // Calling hide for an unrelated badge type should not hide the badge.
   [[mock_consumer_ reject] hideBadge];
   [mediator_ hideBadgeForType:LocationBarBadgeType::kReaderMode];
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
+  EXPECT_TRUE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
 
   // Reset consumer to clear previous reject expectation before testing hide.
   mock_consumer_ = OCMProtocolMock(@protocol(LocationBarBadgeConsumer));
@@ -466,8 +534,11 @@ TEST_F(LocationBarBadgeMediatorTest, TestHideBadgeForType) {
 
   // Calling hide for the matching badge type hides the badge.
   OCMExpect([mock_consumer_ hideBadge]);
+  ExpectGeminiCueDismissed();
   [mediator_ hideBadgeForType:LocationBarBadgeType::kGeminiContextualCueChip];
+  testing::Mock::VerifyAndClearExpectations(tracker_);
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
+  EXPECT_FALSE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
 }
 // Tests that the Gemini contextual cue chip is not shown if it was recently
 // displayed.
@@ -1089,6 +1160,22 @@ TEST_F(LocationBarBadgeMediatorTest, DisconnectsWhenWebStateListDestroyed) {
   testing::Mock::VerifyAndClearExpectations(tracker_);
 }
 
+// Tests that disconnecting the mediator dismisses an active Ask Gemini cue
+// promo and clears contextual panel suppression on the active tab.
+TEST_F(LocationBarBadgeMediatorTest, CleansUpGeminiCueWhenDisconnected) {
+  GeminiTabHelper* tab_gemini = ActiveGeminiTabHelper();
+  ASSERT_TRUE(tab_gemini);
+  ShowAskGeminiCue();
+  ASSERT_TRUE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
+
+  ExpectGeminiCueDismissed();
+  [mediator_ disconnect];
+  mediator_ = nil;
+
+  EXPECT_FALSE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+}
+
 // Tests that destroying the active `WebState` hides any visible badge and
 // resets `InfobarBadgeTabHelper` observation.
 TEST_F(LocationBarBadgeMediatorTest,
@@ -1105,4 +1192,72 @@ TEST_F(LocationBarBadgeMediatorTest,
   // Removing `InfobarBadgeTabHelper` triggers its `ObserverList` emptiness
   // check, confirming `webStateDestroyed:` reset the observation.
   active_web_state->RemoveUserData(InfobarBadgeTabHelper::UserDataKey());
+}
+
+// Tests that destroying the active `WebState` dismisses an active Ask Gemini
+// cue promo.
+TEST_F(LocationBarBadgeMediatorTest,
+       DismissesPromoWhenActiveWebStateDestroyed) {
+  ShowAskGeminiCue();
+
+  OCMExpect([mock_consumer_ hideBadge]);
+  ExpectGeminiCueDismissed();
+  web::WebStateObserverBridge bridge(mediator_);
+  bridge.WebStateDestroyed(web_state_list_->GetActiveWebState());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
+}
+
+// Tests that switching tabs hides the cue UI, clears suppression, and displays
+// the incoming tab's cached contextual panel entrypoint during activation.
+TEST_F(LocationBarBadgeMediatorTest,
+       CleansUpGeminiCueWhenSwitchingTabsBeforeExpansion) {
+  GeminiTabHelper* tab_a_gemini = ActiveGeminiTabHelper();
+  ASSERT_TRUE(tab_a_gemini);
+  ShowAskGeminiCue();
+  ASSERT_TRUE(tab_a_gemini->ShouldPreventContextualPanelEntryPoint());
+
+  web::FakeWebState* tab_b =
+      InsertTab(WebStateList::InsertionParams::Automatic());
+  auto sample_config = std::make_unique<SamplePanelItemConfiguration>();
+  sample_config->entrypoint_symbol = SymbolChromeProduct;
+  static_cast<FakeContextualPanelTabHelper*>(
+      FakeContextualPanelTabHelper::FromWebState(tab_b))
+      ->AddToCachedConfigs(std::move(sample_config));
+
+  OCMExpect([mock_consumer_ hideBadge]);
+  OCMExpect([mock_consumer_ showBadge]);
+  ExpectGeminiCueDismissed();
+  const int tab_b_index = web_state_list_->GetIndexOfWebState(tab_b);
+  ASSERT_NE(WebStateList::kInvalidIndex, tab_b_index);
+  web_state_list_->ActivateWebStateAt(tab_b_index);
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
+  EXPECT_FALSE(tab_a_gemini->ShouldPreventContextualPanelEntryPoint());
+}
+
+// Test fixture for location bar badge behavior with badge migration disabled.
+class LocationBarBadgeMediatorWithoutMigrationTest
+    : public LocationBarBadgeMediatorTest {
+ protected:
+  LocationBarBadgeMediatorWithoutMigrationTest()
+      : LocationBarBadgeMediatorTest({kPageActionMenu},
+                                     {kLocationBarBadgeMigration}) {}
+};
+
+// Tests that switching tabs clears cue state with badge migration disabled.
+TEST_F(LocationBarBadgeMediatorWithoutMigrationTest,
+       CleansUpGeminiCueWhenSwitchingTabs) {
+  GeminiTabHelper* tab_a_gemini = ActiveGeminiTabHelper();
+  ASSERT_TRUE(tab_a_gemini);
+  ShowAskGeminiCue();
+
+  OCMExpect([mock_consumer_ hideBadge]);
+  ExpectGeminiCueDismissed();
+  InsertAndActivateTab();
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
+  EXPECT_FALSE(tab_a_gemini->ShouldPreventContextualPanelEntryPoint());
 }
