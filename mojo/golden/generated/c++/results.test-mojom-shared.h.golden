@@ -77,7 +77,6 @@ struct Serializer<::golden::ResultInterface_Method_ResponseParam_ResultDataView,
   NOINLINE static void Serialize(MaybeConstUserType& input,
                                  MessageFragment<::golden::internal::ResultInterface_Method_ResponseParam_Result_Data>& fragment,
                                  bool inlined) {
-    
     if (CallIsNullIfExists<Traits>(input)) {
        if (inlined)
         fragment->set_null();
@@ -105,16 +104,14 @@ switch (tag) {
     mojo::internal::MessageFragment<
       typename decltype(fragment->data.f_failure)::BaseType>
     value_fragment(fragment.message());
-        
-mojo::internal::Serialize<::golden::ResultTestErrorDataView>(
-  in_failure,
-  value_fragment);
-  
-MOJO_INTERNAL_CHECK_SERIALIZATION(
-  mojo::internal::SendValidation::kDefault,
-  !(value_fragment.is_null()),
-  mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
-  "null failure in ResultInterface_Method_ResponseParam_Result union");
+    mojo::internal::Serialize<::golden::ResultTestErrorDataView>(
+      in_failure,
+      value_fragment);
+    MOJO_INTERNAL_CHECK_SERIALIZATION(
+      mojo::internal::SendValidation::kDefault,
+      !(value_fragment.is_null()),
+      mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
+      "null failure in ResultInterface_Method_ResponseParam_Result union");
     fragment.SetPointer(8, value_fragment);
     break;
   }
@@ -145,7 +142,6 @@ struct Serializer<::golden::ResultInterface_SyncMethod_ResponseParam_ResultDataV
   NOINLINE static void Serialize(MaybeConstUserType& input,
                                  MessageFragment<::golden::internal::ResultInterface_SyncMethod_ResponseParam_Result_Data>& fragment,
                                  bool inlined) {
-    
     if (CallIsNullIfExists<Traits>(input)) {
        if (inlined)
         fragment->set_null();
@@ -173,16 +169,14 @@ switch (tag) {
     mojo::internal::MessageFragment<
       typename decltype(fragment->data.f_failure)::BaseType>
     value_fragment(fragment.message());
-        
-mojo::internal::Serialize<::golden::ResultTestErrorDataView>(
-  in_failure,
-  value_fragment);
-  
-MOJO_INTERNAL_CHECK_SERIALIZATION(
-  mojo::internal::SendValidation::kDefault,
-  !(value_fragment.is_null()),
-  mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
-  "null failure in ResultInterface_SyncMethod_ResponseParam_Result union");
+    mojo::internal::Serialize<::golden::ResultTestErrorDataView>(
+      in_failure,
+      value_fragment);
+    MOJO_INTERNAL_CHECK_SERIALIZATION(
+      mojo::internal::SendValidation::kDefault,
+      !(value_fragment.is_null()),
+      mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
+      "null failure in ResultInterface_SyncMethod_ResponseParam_Result union");
     fragment.SetPointer(8, value_fragment);
     break;
   }

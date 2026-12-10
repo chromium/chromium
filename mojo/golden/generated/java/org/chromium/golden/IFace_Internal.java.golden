@@ -57,9 +57,7 @@ class IFace_Internal {
 
 
         @Override
-        public void method(
-boolean param, 
-Method_Response callback) {
+        public void method(boolean param, Method_Response callback) {
 
             IFaceMethodParams _message = new IFaceMethodParams();
 
@@ -111,7 +109,6 @@ Method_Response callback) {
     }
 
 
-    
     static final class IFaceMethodParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 16;
@@ -161,7 +158,6 @@ Method_Response callback) {
 
 
 
-    
     static final class IFaceMethodResponseParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 16;

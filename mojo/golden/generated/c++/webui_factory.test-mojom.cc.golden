@@ -99,7 +99,6 @@ void PageProxy::OnSomethingHappened(
 #if BUILDFLAG(MOJO_TRACE_ENABLED)
   TRACE_EVENT0("mojom", "Send golden::Page::OnSomethingHappened");
 #endif
-
   const bool kExpectsResponse = false;
   const bool kIsSync = false;
   const bool kAllowInterrupt = true;
@@ -131,12 +130,10 @@ bool PageStubDispatch::Accept(
   switch (static_cast<messages::Page>(message->header()->name)) {
     case messages::Page::kOnSomethingHappened: {
       DCHECK(message->is_serialized());
-      
-
       // Validation for Page.0
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->OnSomethingHappened(        );
+      impl->OnSomethingHappened();
       return true;
     }
   }
@@ -231,7 +228,6 @@ void PageHandlerProxy::DoSomething(
 #if BUILDFLAG(MOJO_TRACE_ENABLED)
   TRACE_EVENT0("mojom", "Send golden::PageHandler::DoSomething");
 #endif
-
   const bool kExpectsResponse = false;
   const bool kIsSync = false;
   const bool kAllowInterrupt = true;
@@ -263,12 +259,10 @@ bool PageHandlerStubDispatch::Accept(
   switch (static_cast<messages::PageHandler>(message->header()->name)) {
     case messages::PageHandler::kDoSomething: {
       DCHECK(message->is_serialized());
-      
-
       // Validation for PageHandler.0
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->DoSomething(        );
+      impl->DoSomething();
       return true;
     }
   }
@@ -373,7 +367,6 @@ void WebUiPageHandlerFactoryProxy::CreatePageHandler(
                         "<value of type ::mojo::PendingReceiver<PageHandler>>");
    });
 #endif
-
   const bool kExpectsResponse = false;
   const bool kIsSync = false;
   const bool kAllowInterrupt = true;
@@ -392,26 +385,22 @@ void WebUiPageHandlerFactoryProxy::CreatePageHandler(
       message);
   params.ClaimInitialPayload();
 
-  
   mojo::internal::Serialize<mojo::InterfacePtrDataView<::golden::PageInterfaceBase>>(
     in_page,
     &params->page,
     &params.message());
 
-  
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
     !(!mojo::internal::IsHandleOrInterfaceValid(params->page)),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_INVALID_HANDLE,
     "invalid page in WebUiPageHandlerFactory.CreatePageHandler request");
 
-  
   mojo::internal::Serialize<mojo::InterfaceRequestDataView<::golden::PageHandlerInterfaceBase>>(
     in_handler,
     &params->handler,
     &params.message());
 
-  
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
     !(!mojo::internal::IsHandleOrInterfaceValid(params->handler)),
@@ -434,8 +423,6 @@ bool WebUiPageHandlerFactoryStubDispatch::Accept(
   switch (static_cast<messages::WebUiPageHandlerFactory>(message->header()->name)) {
     case messages::WebUiPageHandlerFactory::kCreatePageHandler: {
       DCHECK(message->is_serialized());
-      
-
       // Validation for WebUiPageHandlerFactory.0
       ::mojo::PendingRemote<Page> p_page{};
       ::mojo::PendingReceiver<PageHandler> p_handler{};
@@ -448,8 +435,8 @@ bool WebUiPageHandlerFactoryStubDispatch::Accept(
       input_data_view.TakeHandler(&p_handler);
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->CreatePageHandler(        
-        std::move(p_page), 
+      impl->CreatePageHandler(
+        std::move(p_page),
         std::move(p_handler));
       return true;
     }
@@ -529,10 +516,8 @@ PageHandlerAsyncWaiter::~PageHandlerAsyncWaiter() = default;
 
 void WebUiPageHandlerFactoryInterceptorForTesting::CreatePageHandler(::mojo::PendingRemote<Page> page, ::mojo::PendingReceiver<PageHandler> handler) {
   GetForwardingInterface()->CreatePageHandler(
-    std::move(page)
-    , 
-    std::move(handler)
-    );
+    std::move(page),
+    std::move(handler));
 }
 WebUiPageHandlerFactoryAsyncWaiter::WebUiPageHandlerFactoryAsyncWaiter(
     WebUiPageHandlerFactory* proxy) : proxy_(proxy) {}

@@ -48,7 +48,7 @@ class {{export_attribute|append_space_if_nonempty}}{{interface.name}}{{'Interfac
 {%- set sync_method_ordinals = interface|get_sync_method_ordinals -%}
 {%- if sync_method_ordinals %}
   static inline constexpr uint32_t kSyncMethodOrdinals[] = {
-    {{sync_method_ordinals|sort|join(', \n')|indent(4)}}
+    {{sync_method_ordinals|sort|join(',\n')|indent(4)}}
   };
 {%- endif %}
   static constexpr bool HasUninterruptableMethods_ =
@@ -77,13 +77,13 @@ class {{export_attribute|append_space_if_nonempty}}{{interface.name}}{{'Interfac
 
 {#--- Enums #}
 {%- for enum in interface.enums %}
-  {{ kythe_annotation(enum|get_full_mojom_name_for_kind()) }}
+  {{- kythe_annotation(enum|get_full_mojom_name_for_kind()) }}
   using {{enum.name}} = {{enum|get_name_for_kind(flatten_nested_kind=True)}};
 {%- endfor %}
 
 {#--- Constants #}
 {%- for constant in interface.constants %}
-  {{ kythe_annotation("%s.%s"|format(interface_prefix, constant.name)) }}
+  {{- kythe_annotation("%s.%s"|format(interface_prefix, constant.name)) }}
   static {{constant|format_constant_declaration(nested=True)}};
 {%- endfor %}
 
@@ -124,14 +124,14 @@ class {{export_attribute|append_space_if_nonempty}}{{interface.name}}
 {%-     if method.sync and not interface.has_unverified_parameters %}
   // Sync method. This signature is used by the client side; the service side
   // should implement the signature with callback below.
-  {{ kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
+  {{- kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
   virtual bool {{method.name}}({{interface_macros.declare_sync_method_params("", method)}});
 {%-     endif %}
 {%-     if not interface.has_unverified_parameters %}
 {{- declare_method_callbacks(method) }}
 {%-     endif %}
 {%   endif -%}
-  {{ kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
+  {{- kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
   virtual void {{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) = 0;
 {%-   if method|has_non_const_ref_param %}
   // Default implementation for non-const ref params. This method can be

@@ -41,9 +41,18 @@ def CheckGoldenFilesUpToDate(input_api, output_api):
     input_api.PresubmitLocalPath(), 'golden/generated'
   )
   with tempfile.TemporaryDirectory() as tmp_dir:
-    subprocess.run(
-      ['python3', generate_script, '--output-dir', tmp_dir], check=True
+    result = subprocess.run(
+      ['python3', generate_script, '--output-dir', tmp_dir],
+      capture_output=True,
+      text=True,
     )
+    if result.returncode != 0:
+      return [
+        output_api.PresubmitError(
+          'Failed to generate golden files from mojo/golden/corpus.',
+          long_text=(result.stderr or result.stdout).strip(),
+        )
+      ]
 
     diff_files = []
 

@@ -125,7 +125,6 @@ class ResultInterface_Method_ResponseParamsDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadResult(UserType* output) {
-    
     auto* pointer = !data_->result.is_null() ? &data_->result : nullptr;
     return mojo::internal::Deserialize<::golden::ResultInterface_Method_ResponseParam_ResultDataView>(
         pointer, output, message_);
@@ -169,7 +168,6 @@ class ResultInterface_SyncMethod_ResponseParamsDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadResult(UserType* output) {
-    
     auto* pointer = !data_->result.is_null() ? &data_->result : nullptr;
     return mojo::internal::Deserialize<::golden::ResultInterface_SyncMethod_ResponseParam_ResultDataView>(
         pointer, output, message_);

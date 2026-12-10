@@ -63,14 +63,12 @@ struct Serializer<::golden::OptionalPrimitivesDataView, MaybeConstUserType> {
     mojo::internal::MessageFragment<
         typename decltype(fragment->uints)::BaseType>
         uints_fragment(fragment.message());
-    
     mojo::internal::Serialize<mojo::ArrayDataView<std::optional<uint32_t>>>(
       in_uints,
       uints_fragment,
       &mojo::internal::GetArrayValidator<0, true, nullptr>());
     fragment.SetPointer(24, uints_fragment);
 
-    
     MOJO_INTERNAL_CHECK_SERIALIZATION(
       mojo::internal::SendValidation::kDefault,
       !(fragment->uints.is_null()),
@@ -81,14 +79,12 @@ struct Serializer<::golden::OptionalPrimitivesDataView, MaybeConstUserType> {
     mojo::internal::MessageFragment<
         typename decltype(fragment->boolarray)::BaseType>
         boolarray_fragment(fragment.message());
-    
     mojo::internal::Serialize<mojo::ArrayDataView<std::optional<bool>>>(
       in_boolarray,
       boolarray_fragment,
       &mojo::internal::GetArrayValidator<0, true, nullptr>());
     fragment.SetPointer(32, boolarray_fragment);
 
-    
     MOJO_INTERNAL_CHECK_SERIALIZATION(
       mojo::internal::SendValidation::kDefault,
       !(fragment->boolarray.is_null()),
@@ -99,14 +95,12 @@ struct Serializer<::golden::OptionalPrimitivesDataView, MaybeConstUserType> {
     mojo::internal::MessageFragment<
         typename decltype(fragment->bitmap)::BaseType>
         bitmap_fragment(fragment.message());
-    
     mojo::internal::Serialize<mojo::MapDataView<bool, std::optional<bool>>>(
       in_bitmap,
       bitmap_fragment,
       &mojo::internal::GetMapValidator<*&mojo::internal::GetArrayValidator<0, false, nullptr>(), *&mojo::internal::GetArrayValidator<0, true, nullptr>()>());
     fragment.SetPointer(40, bitmap_fragment);
 
-    
     MOJO_INTERNAL_CHECK_SERIALIZATION(
       mojo::internal::SendValidation::kDefault,
       !(fragment->bitmap.is_null()),

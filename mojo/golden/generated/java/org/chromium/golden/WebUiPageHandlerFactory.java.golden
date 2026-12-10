@@ -28,8 +28,7 @@ public interface WebUiPageHandlerFactory extends org.chromium.mojo.bindings.Inte
 
     Manager<WebUiPageHandlerFactory, WebUiPageHandlerFactory.Proxy> MANAGER = WebUiPageHandlerFactory_Internal.MANAGER;
 
-    void createPageHandler(
-Page page, org.chromium.mojo.bindings.InterfaceRequest<PageHandler> handler);
+    void createPageHandler(Page page, org.chromium.mojo.bindings.InterfaceRequest<PageHandler> handler);
 
 
 }

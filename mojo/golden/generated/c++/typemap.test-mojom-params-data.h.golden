@@ -73,7 +73,6 @@ class IFaceWithTypemap_Echo_ParamsDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadParam(UserType* output) {
-    
     auto* pointer = data_->param.Get();
     return mojo::internal::Deserialize<::golden::TypemappedDataView>(
         pointer, output, message_);
@@ -99,7 +98,6 @@ class IFaceWithTypemap_Echo_ResponseParamsDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadOut(UserType* output) {
-    
     auto* pointer = data_->out.Get();
     return mojo::internal::Deserialize<::golden::TypemappedDataView>(
         pointer, output, message_);

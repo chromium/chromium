@@ -57,9 +57,7 @@ class IFaceWithTypemap_Internal {
 
 
         @Override
-        public void echo(
-Typemapped param, 
-Echo_Response callback) {
+        public void echo(Typemapped param, Echo_Response callback) {
 
             IFaceWithTypemapEchoParams _message = new IFaceWithTypemapEchoParams();
 
@@ -111,7 +109,6 @@ Echo_Response callback) {
     }
 
 
-    
     static final class IFaceWithTypemapEchoParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 16;
@@ -162,7 +159,6 @@ Echo_Response callback) {
 
 
 
-    
     static final class IFaceWithTypemapEchoResponseParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 16;

@@ -7,11 +7,11 @@
     |args| is the list of args, already formatted
     |declaration| is the optional declaration for send validation. #}
 {%- macro get_serialize_call(compiler_setting, type, args, declaration = "send_validation") -%}
-{%-  if compiler_setting == "runtime" %}
+{%-  if compiler_setting == "runtime" -%}
 mojo::internal::SerializeWithSendValidation<{{type}}>({{declaration}},
-{%-  elif compiler_setting == "template" %}
+{%-  elif compiler_setting == "template" -%}
 mojo::internal::Serialize<{{type}}, {{declaration}}>(
-{%-  else %}
+{%-  else -%}
 mojo::internal::Serialize<{{type}}>(
 {%-  endif %}
 {%-  for arg in args %}
@@ -33,13 +33,13 @@ mojo::internal::Serialize<{{type}}>(
     |description| is the already formatted description
     |declaration| is the optional declaration for send validation. #}
 {%- macro get_validation_check(compiler_setting, check, error_code, description, declaration = "send_validation") -%}
-{%-  if compiler_setting == "runtime" %}
+{%-  if compiler_setting == "runtime" -%}
 RUNTIME_MOJO_INTERNAL_CHECK_SERIALIZATION(
   {{declaration}},
-{%-  elif compiler_setting == "template" %}
+{%-  elif compiler_setting == "template" -%}
 MOJO_INTERNAL_CHECK_SERIALIZATION(
   {{declaration}},
-{%-  else %}
+{%-  else -%}
 MOJO_INTERNAL_CHECK_SERIALIZATION(
   mojo::internal::SendValidation::kDefault,
 {%-  endif %}

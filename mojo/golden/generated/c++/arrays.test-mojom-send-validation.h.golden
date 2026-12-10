@@ -46,14 +46,12 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->structs)::BaseType>
           structs_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<::golden::ArrayElementDataView>, send_validation>(
         in_structs,
         structs_fragment,
         &mojo::internal::GetArrayValidator<0, false, nullptr>());
       fragment.SetPointer(8, structs_fragment);
 
-      
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
         !(fragment->structs.is_null()),
@@ -64,7 +62,6 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->nullable_structs)::BaseType>
           nullable_structs_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<::golden::ArrayElementDataView>, send_validation>(
         in_nullable_structs,
         nullable_structs_fragment,
@@ -75,14 +72,12 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->nullable_elements)::BaseType>
           nullable_elements_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<::golden::ArrayElementDataView>, send_validation>(
         in_nullable_elements,
         nullable_elements_fragment,
         &mojo::internal::GetArrayValidator<0, true, nullptr>());
       fragment.SetPointer(24, nullable_elements_fragment);
 
-      
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
         !(fragment->nullable_elements.is_null()),
@@ -93,14 +88,12 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->fixed_size_structs)::BaseType>
           fixed_size_structs_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<::golden::ArrayElementDataView>, send_validation>(
         in_fixed_size_structs,
         fixed_size_structs_fragment,
         &mojo::internal::GetArrayValidator<2, false, nullptr>());
       fragment.SetPointer(32, fixed_size_structs_fragment);
 
-      
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
         !(fragment->fixed_size_structs.is_null()),
@@ -111,14 +104,12 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->nested_structs)::BaseType>
           nested_structs_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<mojo::ArrayDataView<::golden::ArrayElementDataView>>, send_validation>(
         in_nested_structs,
         nested_structs_fragment,
         &mojo::internal::GetArrayValidator<0, false, &mojo::internal::GetArrayValidator<0, false, nullptr>()>());
       fragment.SetPointer(40, nested_structs_fragment);
 
-      
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
         !(fragment->nested_structs.is_null()),
@@ -129,7 +120,6 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->nullable_nested_structs)::BaseType>
           nullable_nested_structs_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<mojo::ArrayDataView<::golden::ArrayElementDataView>>, send_validation>(
         in_nullable_nested_structs,
         nullable_nested_structs_fragment,
@@ -140,14 +130,12 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->struct_map)::BaseType>
           struct_map_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::MapDataView<mojo::StringDataView, ::golden::ArrayElementDataView>, send_validation>(
         in_struct_map,
         struct_map_fragment,
         &mojo::internal::GetMapValidator<*&mojo::internal::GetArrayValidator<0, false, &mojo::internal::GetArrayValidator<0, false, nullptr>()>(), *&mojo::internal::GetArrayValidator<0, false, nullptr>()>());
       fragment.SetPointer(56, struct_map_fragment);
 
-      
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
         !(fragment->struct_map.is_null()),
@@ -158,7 +146,6 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->nullable_struct_map)::BaseType>
           nullable_struct_map_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::MapDataView<mojo::StringDataView, ::golden::ArrayElementDataView>, send_validation>(
         in_nullable_struct_map,
         nullable_struct_map_fragment,
@@ -169,14 +156,12 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->strings)::BaseType>
           strings_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<mojo::StringDataView>, send_validation>(
         in_strings,
         strings_fragment,
         &mojo::internal::GetArrayValidator<0, false, &mojo::internal::GetArrayValidator<0, false, nullptr>()>());
       fragment.SetPointer(72, strings_fragment);
 
-      
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
         !(fragment->strings.is_null()),
@@ -187,7 +172,6 @@ struct SendValidationSerializer<::golden::StructWithArraysDataView, MaybeConstUs
       mojo::internal::MessageFragment<
           typename decltype(fragment->nullable_strings)::BaseType>
           nullable_strings_fragment(fragment.message());
-      
       mojo::internal::Serialize<mojo::ArrayDataView<mojo::StringDataView>, send_validation>(
         in_nullable_strings,
         nullable_strings_fragment,

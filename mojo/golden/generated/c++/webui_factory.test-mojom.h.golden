@@ -174,7 +174,6 @@ class  PageProxy
   using InterfaceType = Page;
 
   explicit PageProxy(mojo::MessageReceiverWithResponder* receiver);
-  
   void OnSomethingHappened() final;
 
  private:
@@ -189,7 +188,6 @@ class  PageHandlerProxy
   using InterfaceType = PageHandler;
 
   explicit PageHandlerProxy(mojo::MessageReceiverWithResponder* receiver);
-  
   void DoSomething() final;
 
  private:
@@ -204,7 +202,6 @@ class  WebUiPageHandlerFactoryProxy
   using InterfaceType = WebUiPageHandlerFactory;
 
   explicit WebUiPageHandlerFactoryProxy(mojo::MessageReceiverWithResponder* receiver);
-  
   void CreatePageHandler(::mojo::PendingRemote<Page> page, ::mojo::PendingReceiver<PageHandler> handler) final;
 
  private:

@@ -17,7 +17,6 @@ import androidx.annotation.IntDef;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
-
 @NullMarked
 @SuppressWarnings("NullAway")
 public final class BasicStruct extends org.chromium.mojo.bindings.Struct {

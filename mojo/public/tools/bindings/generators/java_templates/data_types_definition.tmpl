@@ -158,11 +158,11 @@ if ({{variable}} != null) {
 {%-   endfor %}
 {%- endmacro %}
 
-{%- macro struct_def(struct, inner_class=False) %}
-{%- if not inner_class %}
+{%- macro struct_def(struct, inner_class=False) -%}
+{%- if not inner_class -%}
 @NullMarked
 @SuppressWarnings("NullAway")
-{%- endif %}
+{% endif -%}
 {{'static' if inner_class else 'public'}} final class {{struct|name}} extends org.chromium.mojo.bindings.Struct {
 
     private static final int STRUCT_SIZE = {{struct.versions[-1].num_bytes}};

@@ -175,7 +175,6 @@ void IFaceWithTypemapProxy::Echo(
                         "<value of type TypemappedPtr>");
    });
 #endif
-
   const bool kExpectsResponse = true;
   const bool kIsSync = false;
   const bool kAllowInterrupt = true;
@@ -196,13 +195,11 @@ void IFaceWithTypemapProxy::Echo(
   mojo::internal::MessageFragment<
       typename decltype(params->param)::BaseType> param_fragment(
           params.message());
-  
   mojo::internal::Serialize<::golden::TypemappedDataView>(
     in_param,
     param_fragment);
   params.SetPointer(8, param_fragment);
 
-  
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
     !(params->param.is_null()),
@@ -250,8 +247,6 @@ class IFaceWithTypemap_Echo_ProxyToResponder {
 bool IFaceWithTypemap_Echo_ForwardToCallback::Accept(
     mojo::Message* message) {
   DCHECK(message->is_serialized());
-  
-
   // Validation for IFaceWithTypemap.0
   TypemappedPtr p_out{};
   IFaceWithTypemap_Echo_ResponseParamsDataView input_data_view(
@@ -265,8 +260,7 @@ bool IFaceWithTypemap_Echo_ForwardToCallback::Accept(
     return false;
   }
   if (!callback_.is_null()) {
-    std::move(callback_).Run(
-std::move(p_out));
+    std::move(callback_).Run(std::move(p_out));
   }
   return true;
 }
@@ -293,13 +287,11 @@ void IFaceWithTypemap_Echo_ProxyToResponder::Run(
   mojo::internal::MessageFragment<
       typename decltype(params->out)::BaseType> out_fragment(
           params.message());
-  
   mojo::internal::Serialize<::golden::TypemappedDataView>(
     in_out,
     out_fragment);
   params.SetPointer(8, out_fragment);
 
-  
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
     !(params->out.is_null()),
@@ -336,8 +328,6 @@ bool IFaceWithTypemapStubDispatch::AcceptWithResponder(
   [[maybe_unused]] const uint64_t request_id = message->request_id();
   switch (static_cast<messages::IFaceWithTypemap>(message->header()->name)) {
     case messages::IFaceWithTypemap::kEcho: {
-      
-
       // Validation for IFaceWithTypemap.0
       TypemappedPtr p_param{};
       IFaceWithTypemap_Echo_ParamsDataView input_data_view(
@@ -355,7 +345,7 @@ bool IFaceWithTypemapStubDispatch::AcceptWithResponder(
               *message, std::move(responder));
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->Echo(        
+      impl->Echo(
         std::move(p_param), std::move(callback));
       return true;
     }
@@ -417,8 +407,7 @@ namespace golden {
 
 void IFaceWithTypemapInterceptorForTesting::Echo(TypemappedPtr param, EchoCallback callback) {
   GetForwardingInterface()->Echo(
-    std::move(param)
-    , std::move(callback));
+    std::move(param), std::move(callback));
 }
 IFaceWithTypemapAsyncWaiter::IFaceWithTypemapAsyncWaiter(
     IFaceWithTypemap* proxy) : proxy_(proxy) {}

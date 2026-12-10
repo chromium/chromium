@@ -162,21 +162,13 @@ class  OptionalPrimitives {
         input, input.payload(), input.payload_num_bytes(), output, Validate);
   }
 
-  
   std::optional<int32_t> int;
-  
   std::optional<int64_t> long;
-  
   std::vector<std::optional<uint32_t>> uints;
-  
   std::vector<std::optional<bool>> boolarray;
-  
   base::flat_map<bool, std::optional<bool>> bitmap;
-  
   std::optional<int32_t> int_with_default;
-  
   std::optional<int64_t> long_with_default;
-  
   std::optional<bool> bool_with_default;
 
   // Serialise this struct into a trace.
