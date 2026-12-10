@@ -21,6 +21,7 @@
 #include "base/callback_list.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_view_util.h"
@@ -35,9 +36,16 @@
 #include "chrome/browser/browser_actuator/colocation/colocation_proof_signer.h"
 #include "chrome/browser/browser_actuator/colocation/test_support/fake_colocation_proof_signer.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
+#include "chrome/browser/profiles/nuke_profile_directory_utils.h"
+#include "chrome/browser/profiles/profile_attributes_init_params.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile_manager.h"
 #include "components/browser_actuator/colocation/colocation_proof_builder.h"
 #include "components/browser_actuator/colocation/proto/chrome_colocation_proof.pb.h"
 #include "components/network_time/network_time_tracker.h"
+#include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/sync/model/data_type_controller_delegate.h"
 #include "components/sync_device_info/device_info.h"
@@ -159,6 +167,8 @@ class ColocationProofServiceTest : public testing::Test {
 
     network_time::NetworkTimeTracker::RegisterPrefs(
         local_state_prefs_.registry());
+    profile_prefs_.registry()->RegisterBooleanPref(
+        prefs::kForceEphemeralProfiles, false);
 
     auto tracker_clock = std::make_unique<base::SimpleTestClock>();
     tracker_clock->SetNow(task_environment_.GetMockClock()->Now());
@@ -169,6 +179,12 @@ class ColocationProofServiceTest : public testing::Test {
         &local_state_prefs_,
         /*url_loader_factory=*/nullptr,
         network_time::NetworkTimeTracker::FETCHES_ON_DEMAND_ONLY);
+  }
+
+  void SetUp() override {
+    profile_manager_ = std::make_unique<TestingProfileManager>(
+        TestingBrowserProcess::GetGlobal());
+    ASSERT_TRUE(profile_manager_->SetUp());
   }
 
   ~ColocationProofServiceTest() override {
@@ -184,10 +200,15 @@ class ColocationProofServiceTest : public testing::Test {
   }
 
   FakeColocationProofSigner* CreateService(
-      std::unique_ptr<FakeColocationProofSigner> signer) {
+      std::unique_ptr<FakeColocationProofSigner> signer,
+      base::FilePath profile_path = {}) {
+    if (profile_path.empty()) {
+      profile_path = profile_manager_->profiles_dir().AppendASCII("Default");
+    }
     FakeColocationProofSigner* raw_signer = signer.get();
     service_ = std::make_unique<ColocationProofService>(
-        std::string(kKeychainAccount), &device_info_sync_service_,
+        std::string(kKeychainAccount), std::move(profile_path), &profile_prefs_,
+        profile_manager_->profile_manager(), &device_info_sync_service_,
         network_time_tracker_.get(), std::move(signer),
         task_environment_.GetMockClock(), task_environment_.GetMockTickClock());
     return raw_signer;
@@ -254,6 +275,8 @@ class ColocationProofServiceTest : public testing::Test {
   crypto::apple::ScopedFakeKeychainV2 fake_keychain_{
       kLocalActuationKeychainAccessGroup};
   TestingPrefServiceSimple local_state_prefs_;
+  TestingPrefServiceSimple profile_prefs_;
+  std::unique_ptr<TestingProfileManager> profile_manager_;
   std::unique_ptr<network_time::NetworkTimeTracker> network_time_tracker_;
   TestDeviceInfoSyncService device_info_sync_service_;
   std::unique_ptr<ColocationProofService> service_;
@@ -953,6 +976,196 @@ TEST_F(ColocationProofServiceTest, LosingLocalDeviceInfoDropsPendingSign) {
   ASSERT_TRUE(proof.has_value());
   EXPECT_THAT(base::as_byte_span(proof->signature()),
               ElementsAreArray(kSignature2));
+}
+
+TEST_F(ColocationProofServiceTest,
+       WritesOnlyAfterEphemeralProfilesAreNoLongerForced) {
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, true);
+  FakeColocationProofSigner* signer =
+      CreateService(std::make_unique<FakeColocationProofSigner>());
+  device_info_sync_service_.local_provider().SetReady(kClientId,
+                                                      /*keyset=*/{});
+  task_environment_.FastForwardBy(base::Hours(2));
+
+  // Publishes no key, signs nothing, and does not retry.
+  EXPECT_EQ(signer->ensure_key_published_call_count(), 0);
+  EXPECT_EQ(signer->sign_call_count(), 0);
+
+  signer->SetSigningKey(kKeyset1, kSignature1);
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset1);
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, false);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       StopsRefreshingOnceEphemeralProfilesAreForced) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, true);
+  task_environment_.FastForwardBy(base::Hours(25));
+  EXPECT_EQ(signer->sign_call_count(), 1);
+
+  // `OnDeviceInfoChange()` does not restart writes either.
+  device_info_sync_service_.local_provider().SetDeviceState(kOtherClientId,
+                                                            kKeyset1);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 1);
+}
+
+TEST_F(ColocationProofServiceTest, ForcingEphemeralProfilesDropsPendingSign) {
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer = CreateService(std::move(owned_signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, true);
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       ForcingEphemeralProfilesStopsPendingKeychainWriteFromRearmingTimer) {
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer = CreateService(std::move(owned_signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+
+  // Post `WriteProof()`, then force ephemeral profiles before its reply
+  // reaches the UI sequence.
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  profile_prefs_.SetBoolean(prefs::kForceEphemeralProfiles, true);
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  task_environment_.FastForwardBy(base::Hours(25));
+  EXPECT_EQ(signer->sign_call_count(), 1);
+}
+
+TEST_F(ColocationProofServiceTest,
+       HandlesProfileManagerDestroyedBeforeShutdown) {
+  CreateServiceWithDefaultKeys();
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  profile_manager_.reset();
+  ASSERT_TRUE(DeleteColocationProofFromKeychain(kKeychainAccount));
+  device_info_sync_service_.local_provider().SetDeviceState(kOtherClientId,
+                                                            kKeyset1);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       DoesNotWriteForOmittedProfileAfterProfileManagerDestroyed) {
+  const base::FilePath profile_path =
+      profile_manager_->profiles_dir().AppendASCII("Hidden");
+  ProfileAttributesInitParams init_params;
+  init_params.profile_path = profile_path;
+  init_params.profile_name = u"Hidden";
+  init_params.is_ephemeral = true;
+  init_params.is_omitted = true;
+  profile_manager_->profile_attributes_storage()->AddProfile(
+      std::move(init_params));
+
+  auto signer = std::make_unique<FakeColocationProofSigner>();
+  signer->SetSigningKey(kKeyset1, kSignature1);
+  CreateService(std::move(signer), profile_path);
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  task_environment_.RunUntilIdle();
+  ASSERT_FALSE(ReadUnpackedProof().has_value());
+
+  profile_manager_.reset();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest, DeletionWhileSignInFlightDropsPendingSign) {
+  const base::FilePath profile_path =
+      profile_manager_->profiles_dir().AppendASCII("EphemeralDeleting");
+  ProfileAttributesInitParams init_params;
+  init_params.profile_path = profile_path;
+  init_params.profile_name = u"EphemeralDeleting";
+  init_params.is_ephemeral = true;
+  profile_manager_->profile_attributes_storage()->AddProfile(
+      std::move(init_params));
+
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer =
+      CreateService(std::move(owned_signer), profile_path);
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+
+  // Marking an already-ephemeral profile for deletion does not flip
+  // `IsOmitted()`, so `OnPayloadSigned()` must re-check `CanWriteProof()`.
+  MarkProfileDirectoryForDeletion(profile_path);
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest,
+       DeletionAndDeviceInfoClearWhileSignInFlightStopsRefreshTimer) {
+  const base::FilePath profile_path =
+      profile_manager_->profiles_dir().AppendASCII("DeletingDuringSign");
+  ProfileAttributesInitParams init_params;
+  init_params.profile_path = profile_path;
+  init_params.profile_name = u"DeletingDuringSign";
+  init_params.is_ephemeral = true;
+  profile_manager_->profile_attributes_storage()->AddProfile(
+      std::move(init_params));
+
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetSigningKey(kKeyset1, kSignature1);
+  device_info_sync_service_.local_provider().SetReady(kClientId, kKeyset1);
+  FakeColocationProofSigner* signer =
+      CreateService(std::move(owned_signer), profile_path);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  ASSERT_TRUE(service_->IsRefreshTimerRunningForTesting());
+
+  signer->SetDeferSign(true);
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset2);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+  ASSERT_TRUE(service_->IsRefreshTimerRunningForTesting());
+
+  // Marking the profile for deletion before Sync clears local `DeviceInfo`
+  // must stop the refresh timer instead of arming a retry.
+  MarkProfileDirectoryForDeletion(profile_path);
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
+
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset2),
+                                                 base::ToVector(kSignature2)));
+  task_environment_.RunUntilIdle();
+  task_environment_.FastForwardBy(base::Hours(25));
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  EXPECT_FALSE(service_->IsRefreshTimerRunningForTesting());
 }
 
 TEST_F(ColocationProofServiceTest,

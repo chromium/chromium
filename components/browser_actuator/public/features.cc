@@ -31,6 +31,8 @@ const base::FeatureParam<std::string> kWatchSessionsPathParam{
 BASE_FEATURE(kBrowserActuator, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kBrowserActuatorInternals, base::FEATURE_DISABLED_BY_DEFAULT);
 #if BUILDFLAG(IS_MAC)
+BASE_FEATURE(kBrowserActuatorColocationProof,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kBrowserActuatorProfileRegistry,
              base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kBrowserActuatorLocalActuationService,

@@ -1128,7 +1128,10 @@ source_set("profiles_extra_parts_impl") {
   }
 
   if (is_mac) {
-    deps += [ "//chrome/browser/browser_actuator/profile_registry" ]
+    deps += [
+      "//chrome/browser/browser_actuator/colocation",
+      "//chrome/browser/browser_actuator/profile_registry",
+    ]
   }
 
   if (!is_android) {

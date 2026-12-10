@@ -525,8 +525,9 @@
 #endif
 
 #if BUILDFLAG(IS_MAC)
+#include "chrome/browser/browser_actuator/colocation/colocation_proof_service_factory.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_service_factory.h"
-#endif
+#endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN)
 #include "chrome/browser/win/jumplist_factory.h"
@@ -865,6 +866,7 @@ void ChromeBrowserMainExtraPartsProfiles::
 #endif
   browser_actuator::BrowserActuatorServiceFactory::GetInstance();
 #if BUILDFLAG(IS_MAC)
+  browser_actuator::ColocationProofServiceFactory::GetInstance();
   browser_actuator::ProfileRegistryServiceFactory::GetInstance();
 #endif
   stream_transport::TransportServiceFactory::GetInstance();

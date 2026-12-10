@@ -10,20 +10,32 @@ source_set("colocation") {
     "colocation_proof_keychain_store_mac.mm",
     "colocation_proof_service.cc",
     "colocation_proof_service.h",
+    "colocation_proof_service_factory.cc",
+    "colocation_proof_service_factory.h",
     "colocation_proof_signer.cc",
     "colocation_proof_signer.h",
   ]
 
   public_deps = [
     "//base",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_util",
     "//components/keyed_service/core",
+    "//components/prefs",
     "//components/sync_device_info",
   ]
 
   deps = [
+    "//chrome/browser:browser_process",
     "//chrome/browser/browser_actuator/local_actuation:names",
+    "//chrome/browser/browser_actuator/local_actuation:service_name",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/sync:factories",
+    "//chrome/common:constants",
     "//components/browser_actuator/colocation",
+    "//components/browser_actuator/public:feature_list",
     "//components/network_time",
+    "//content/public/browser",
     "//crypto",
   ]
 
@@ -52,6 +64,7 @@ source_set("unit_tests") {
 
   sources = [
     "colocation_proof_keychain_store_mac_unittest.mm",
+    "colocation_proof_service_factory_unittest.mm",
     "colocation_proof_service_unittest.mm",
   ]
 
@@ -61,12 +74,23 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/browser/browser_actuator/local_actuation:names",
+    "//chrome/browser/browser_actuator/local_actuation:service_name",
+    "//chrome/browser/prefs",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/profiles:profile_util",
+    "//chrome/browser/sync:factories",
+    "//chrome/common:constants",
+    "//chrome/test:test_support",
+    "//chrome/test/base:testing_browser_process",
     "//components/browser_actuator/colocation",
     "//components/browser_actuator/colocation/proto",
+    "//components/browser_actuator/public:feature_list",
     "//components/network_time",
     "//components/prefs:test_support",
     "//components/sync",
     "//components/sync_device_info:test_support",
+    "//components/sync_preferences:test_support",
     "//content/test:test_support",
     "//crypto:test_support",
     "//services/network/public/cpp",
