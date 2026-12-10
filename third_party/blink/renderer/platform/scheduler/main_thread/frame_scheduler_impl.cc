@@ -806,17 +806,6 @@ void FrameSchedulerImpl::OnStartedUsingNonStickyFeature(
   }
 
   if (feature == SchedulingPolicy::Feature::kWebRTC) {
-    // If kWebRtcUseMediaThreadTypes is enabled, we rely on WebRTC setting
-    // appropriate thread priorities for its tasks.
-    if (!base::FeatureList::IsEnabled(
-            blink::features::kWebRtcUseMediaThreadTypes) &&
-        base::FeatureList::IsEnabled(
-            blink::features::kRendererMainIsDefaultThreadTypeForWebRTC)) {
-      if (thread_type_throttled_to_default_count_++ == 0) {
-        main_thread_scheduler_->IncreaseDefaultThreadTypeUsageCount();
-      }
-    }
-
     if (auto* rc = delegate_->GetDocumentResourceCoordinator()) {
       rc->OnStartedUsingWebRTC();
     }
@@ -848,14 +837,6 @@ void FrameSchedulerImpl::OnStoppedUsingNonStickyFeature(
   }
 
   if (handle->GetFeature() == SchedulingPolicy::Feature::kWebRTC) {
-    if (!base::FeatureList::IsEnabled(
-            blink::features::kWebRtcUseMediaThreadTypes) &&
-        base::FeatureList::IsEnabled(
-            blink::features::kRendererMainIsDefaultThreadTypeForWebRTC)) {
-      if (--thread_type_throttled_to_default_count_ == 0) {
-        main_thread_scheduler_->DecreaseDefaultThreadTypeUsageCount();
-      }
-    }
     if (auto* rc = delegate_->GetDocumentResourceCoordinator()) {
       rc->OnStoppedUsingWebRTC();
     }

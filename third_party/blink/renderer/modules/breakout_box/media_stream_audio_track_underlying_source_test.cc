@@ -11,7 +11,6 @@
 #include "media/base/audio_bus.h"
 #include "media/base/audio_timestamp_helper.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/platform/modules/mediastream/web_media_stream_track.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/web/web_heap.h"
@@ -462,10 +461,7 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest, BufferPooling_FormatChange) {
   track->stopTrack(v8_scope.GetExecutionContext());
 }
 
-TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
-       LeaseOnMainThreadFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kWebRtcUseMediaThreadTypes);
+TEST_F(MediaStreamAudioTrackUnderlyingSourceTest, AvoidsLeaseOnMainThread) {
   V8TestingScope scope;
   auto* track = CreateTrack(scope.GetExecutionContext());
   auto* source = CreateSource(scope.GetScriptState(), track);
@@ -483,52 +479,7 @@ TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
   EXPECT_FALSE(source->GetRealmThreadTypeLeasedForTesting().has_value());
 }
 
-TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
-       LeaseOnMainThreadFeatureEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kWebRtcUseMediaThreadTypes);
-  V8TestingScope scope;
-  auto* track = CreateTrack(scope.GetExecutionContext());
-  auto* source = CreateSource(scope.GetScriptState(), track);
-
-  auto* stream = ReadableStream::CreateWithCountQueueingStrategy(
-      scope.GetScriptState(), source, 0);
-  NonThrowableExceptionState exception_state;
-  auto* reader = stream->GetDefaultReaderForTesting(scope.GetScriptState(),
-                                                    exception_state);
-  ScriptPromiseTester tester(
-      scope.GetScriptState(),
-      reader->read(scope.GetScriptState(), exception_state));
-  PushData(track);
-  tester.WaitUntilSettled();
-  EXPECT_FALSE(source->GetRealmThreadTypeLeasedForTesting().has_value());
-}
-
-TEST_F(MediaStreamAudioTrackUnderlyingSourceTest,
-       LeaseOnWorkerFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kWebRtcUseMediaThreadTypes);
-  V8TestingScope scope;
-  auto* track = CreateTrack(scope.GetExecutionContext());
-  auto* source = CreateSource(scope.GetScriptState(), track);
-  source->SetRealmIsBoostableContextForTesting(true);
-
-  auto* stream = ReadableStream::CreateWithCountQueueingStrategy(
-      scope.GetScriptState(), source, 0);
-  NonThrowableExceptionState exception_state;
-  auto* reader = stream->GetDefaultReaderForTesting(scope.GetScriptState(),
-                                                    exception_state);
-  ScriptPromiseTester tester(
-      scope.GetScriptState(),
-      reader->read(scope.GetScriptState(), exception_state));
-  PushData(track);
-  tester.WaitUntilSettled();
-  EXPECT_FALSE(source->GetRealmThreadTypeLeasedForTesting().has_value());
-}
-
-TEST_F(MediaStreamAudioTrackUnderlyingSourceTest, LeaseOnWorkerFeatureEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kWebRtcUseMediaThreadTypes);
+TEST_F(MediaStreamAudioTrackUnderlyingSourceTest, LeaseOnWorker) {
   V8TestingScope scope;
   auto* track = CreateTrack(scope.GetExecutionContext());
   auto* source = CreateSource(scope.GetScriptState(), track);

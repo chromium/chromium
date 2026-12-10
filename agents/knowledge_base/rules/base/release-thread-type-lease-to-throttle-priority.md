@@ -22,7 +22,7 @@ Bad:
 // If MainThreadSchedulerImpl holds RaiseThreadTypeLease(kPresentation),
 // SetCurrentThreadType only updates the base priority; the effective
 // priority remains kPresentation because leases take precedence via std::max.
-if (feature == SchedulingPolicy::Feature::kWebRTC) {
+if (should_throttle_to_default) {
   base::PlatformThread::SetCurrentThreadType(base::ThreadType::kDefault);
 }
 ```
@@ -31,15 +31,9 @@ Good:
 
 ```cpp
 // Coordinate with the component holding the lease to drop or suppress it
-// when throttling or lower priority is needed:
-if (feature == SchedulingPolicy::Feature::kWebRTC) {
-  if (thread_type_throttled_to_default_count_++ == 0) {
-    main_thread_scheduler_->IncreaseDefaultThreadTypeUsageCount();
-  }
-}
-
-// In MainThreadSchedulerImpl:
-if (default_thread_type_usage_count_ > 0) {
+// when throttling or lower priority is needed. In the lease holder (e.g.
+// MainThreadSchedulerImpl):
+if (should_throttle_to_default) {
   raise_thread_type_lease_.reset();
 }
 ```

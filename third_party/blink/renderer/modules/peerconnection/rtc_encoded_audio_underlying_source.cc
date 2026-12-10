@@ -9,12 +9,10 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/unguessable_token.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
@@ -153,8 +151,7 @@ void RTCEncodedAudioUnderlyingSource::OnFrameFromSource(
     encoded_frame =
         MakeGarbageCollected<RTCEncodedAudioFrame>(std::move(webrtc_frame));
   }
-  if (base::FeatureList::IsEnabled(features::kWebRtcUseMediaThreadTypes) &&
-      realm_is_boostable_context_ && !realm_thread_type_lease_.has_value()) {
+  if (realm_is_boostable_context_ && !realm_thread_type_lease_.has_value()) {
     realm_thread_type_lease_.emplace(base::ThreadType::kAudioProcessing);
   }
   GetController()->Enqueue(encoded_frame);

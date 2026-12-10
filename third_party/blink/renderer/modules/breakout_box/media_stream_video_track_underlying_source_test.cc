@@ -11,12 +11,10 @@
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "media/base/video_frame_metadata.h"
 #include "media/capture/video/video_capture_buffer_pool_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/platform/modules/mediastream/web_media_stream_track.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
@@ -931,7 +929,7 @@ TEST_F(MediaStreamVideoTrackUnderlyingSourceTest,
 
 class MediaStreamVideoTrackUnderlyingSourceLeaseTest
     : public testing::Test,
-      public testing::WithParamInterface<std::tuple<bool, bool, bool>> {
+      public testing::WithParamInterface<std::tuple<bool, bool>> {
  public:
   MediaStreamVideoTrackUnderlyingSourceLeaseTest() = default;
 
@@ -962,16 +960,8 @@ class MediaStreamVideoTrackUnderlyingSourceLeaseTest
 };
 
 TEST_P(MediaStreamVideoTrackUnderlyingSourceLeaseTest, CheckThreadTypeLease) {
-  const bool feature_enabled = std::get<0>(GetParam());
-  const bool is_worker = std::get<1>(GetParam());
-  const bool allows_override = std::get<2>(GetParam());
-
-  base::test::ScopedFeatureList feature_list;
-  if (feature_enabled) {
-    feature_list.InitAndEnableFeature(features::kWebRtcUseMediaThreadTypes);
-  } else {
-    feature_list.InitAndDisableFeature(features::kWebRtcUseMediaThreadTypes);
-  }
+  const bool is_worker = std::get<0>(GetParam());
+  const bool allows_override = std::get<1>(GetParam());
 
   Initialize(allows_override);
   V8TestingScope v8_scope;
@@ -1001,8 +991,7 @@ TEST_P(MediaStreamVideoTrackUnderlyingSourceLeaseTest, CheckThreadTypeLease) {
   tester.WaitUntilSettled();
   EXPECT_TRUE(tester.IsFulfilled());
 
-  const bool should_have_lease =
-      feature_enabled && is_worker && allows_override;
+  const bool should_have_lease = is_worker && allows_override;
   EXPECT_EQ(source->GetRealmThreadTypeLeasedForTesting(),
             should_have_lease
                 ? std::make_optional(base::ThreadType::kPresentation)
@@ -1015,8 +1004,6 @@ TEST_P(MediaStreamVideoTrackUnderlyingSourceLeaseTest, CheckThreadTypeLease) {
 
 INSTANTIATE_TEST_SUITE_P(All,
                          MediaStreamVideoTrackUnderlyingSourceLeaseTest,
-                         testing::Combine(testing::Bool(),
-                                          testing::Bool(),
-                                          testing::Bool()));
+                         testing::Combine(testing::Bool(), testing::Bool()));
 
 }  // namespace blink

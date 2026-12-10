@@ -1421,12 +1421,6 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 BlinkFeatures.WEB_RTC_PQC_FOR_DTLS, "Enable Post-Quantum Cryptography in WebRTC"),
         Flag.baseFeature(
-                BlinkFeatures.WEB_RTC_USE_MEDIA_THREAD_TYPES,
-                "Elevates WebRTC and media threads in the renderer to media thread types."),
-        Flag.baseFeature(
-                BlinkFeatures.WEB_RTC_USE_MEDIA_THREAD_TYPES,
-                "Use media thread types (presentation, audio processing) for WebRTC."),
-        Flag.baseFeature(
                 NetFeatures.WEB_SOCKET_EXTENSION_PARSER_IN_RUST,
                 "Enables the Rust-based WebSocket extension parser instead of C++."),
         Flag.baseFeature(

@@ -12,7 +12,6 @@
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -567,8 +566,7 @@ void FrameQueueUnderlyingSource<NativeFrameType>::DeliverFrame() {
     return;
   }
 
-  if (base::FeatureList::IsEnabled(features::kWebRtcUseMediaThreadTypes) &&
-      realm_is_boostable_context_ && !realm_thread_type_lease_.has_value() &&
+  if (realm_is_boostable_context_ && !realm_thread_type_lease_.has_value() &&
       thread_type_.has_value()) {
     realm_thread_type_lease_.emplace(thread_type_.value());
   }

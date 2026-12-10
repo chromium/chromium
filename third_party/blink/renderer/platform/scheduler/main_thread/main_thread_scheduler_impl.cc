@@ -454,14 +454,11 @@ MainThreadSchedulerImpl::~MainThreadSchedulerImpl() {
 }
 
 void MainThreadSchedulerImpl::MaybeUpdateThreadTypeLease() {
-  // Boost the main thread priority to kPresentation for performance, except:
-  // 1. (under kLowerPriorityForCompositorGestures) During compositor gestures
-  // (to avoid contending with the compositor).
-  // 2. When default thread type is explicitly requested (e.g. by WebRTC being
-  // in use).
-  if ((base::FeatureList::IsEnabled(kLowerPriorityForCompositorGestures) &&
-       main_thread_only().current_use_case == UseCase::kCompositorGesture) ||
-      default_thread_type_usage_count_ > 0) {
+  // Boost the main thread priority to kPresentation for performance, except
+  // (under kLowerPriorityForCompositorGestures) during compositor gestures (to
+  // avoid contending with the compositor).
+  if (base::FeatureList::IsEnabled(kLowerPriorityForCompositorGestures) &&
+      main_thread_only().current_use_case == UseCase::kCompositorGesture) {
     raise_thread_type_lease_ = std::nullopt;
   } else if (!raise_thread_type_lease_) {
     raise_thread_type_lease_.emplace(base::ThreadType::kPresentation);
@@ -1776,16 +1773,6 @@ void MainThreadSchedulerImpl::UpdatePagePoliciesForScroll() {
   for (PageSchedulerImpl* page_scheduler : main_thread_only().page_schedulers) {
     page_scheduler->OnScrollStateChanged();
   }
-}
-
-void MainThreadSchedulerImpl::IncreaseDefaultThreadTypeUsageCount() {
-  default_thread_type_usage_count_++;
-  MaybeUpdateThreadTypeLease();
-}
-
-void MainThreadSchedulerImpl::DecreaseDefaultThreadTypeUsageCount() {
-  default_thread_type_usage_count_--;
-  MaybeUpdateThreadTypeLease();
 }
 
 bool MainThreadSchedulerImpl::ComputeIsInputHandlingFromPerformanceScenario(

@@ -145,7 +145,6 @@
 #include "services/viz/public/cpp/gpu/gpu.h"
 #include "skia/ext/font_utils.h"
 #include "skia/ext/skia_memory_dump_provider.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/origin_trials/origin_trials_settings_provider.h"
 #include "third_party/blink/public/common/page/launching_process_state.h"
 #include "third_party/blink/public/common/scheme_registry.h"
@@ -1701,16 +1700,10 @@ RenderThreadImpl::GetMediaSequencedTaskRunner() {
 #if BUILDFLAG(IS_FUCHSIA)
     // Start IO thread on Fuchsia to make that thread usable for FIDL.
     base::Thread::Options options(base::MessagePumpType::IO, 0);
-    // TODO(crbug.com/40250424): Use kDisplayCritical to address media latency
-    // on Fuchsia until alignment on new media thread types is achieved.
-    options.thread_type = base::ThreadType::kPresentation;
 #else
     base::Thread::Options options;
-    if (base::FeatureList::IsEnabled(
-            blink::features::kWebRtcUseMediaThreadTypes)) {
-      options.thread_type = base::ThreadType::kPresentation;
-    }
 #endif
+    options.thread_type = base::ThreadType::kPresentation;
     media_thread_->StartWithOptions(std::move(options));
   }
   return media_thread_->task_runner();

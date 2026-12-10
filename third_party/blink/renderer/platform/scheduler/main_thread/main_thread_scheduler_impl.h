@@ -409,11 +409,6 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
     return main_thread_only().current_task_start_time;
   }
 
-  // TODO(crbug.com/470337728): Remove these functions when
-  // kWebRtcUseMediaThreadTypes is enabled by default.
-  void IncreaseDefaultThreadTypeUsageCount();
-  void DecreaseDefaultThreadTypeUsageCount();
-
  protected:
   // ThreadSchedulerBase implementation:
   Vector<base::OnceClosure>& GetOnTaskCompletionCallbacks() override;
@@ -917,7 +912,6 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
 
   std::optional<base::PlatformThread::RaiseThreadTypeLease>
       raise_thread_type_lease_;
-  size_t default_thread_type_usage_count_ = 0;
 
   // This is accessed from both the main and IO (IPC) threads. It's incremented
   // when an urgent IPC task is posted and decremented when that IPC task runs

@@ -477,10 +477,8 @@ class PeerConnectionStaticDeps {
     }
 
     if (!chrome_network_thread_.IsRunning()) {
-      chrome_network_thread_.StartWithOptions(base::Thread::Options(
-          base::FeatureList::IsEnabled(features::kWebRtcUseMediaThreadTypes)
-              ? base::ThreadType::kAudioProcessing
-              : base::ThreadType::kDefault));
+      chrome_network_thread_.StartWithOptions(
+          base::Thread::Options(base::ThreadType::kAudioProcessing));
     }
     // To allow sending to the signaling/network threads.
     webrtc::ThreadWrapper::EnsureForCurrentMessageLoop();
