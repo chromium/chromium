@@ -216,10 +216,6 @@ external/wpt/paint-timing/fcp-only/fcp-document-opacity-text.html
 external/wpt/paint-timing/with-first-paint/first-contentful-canvas-webgl2.html
 external/wpt/permissions-policy/bluetooth-*
 external/wpt/permissions-policy/reporting/bluetooth-*
-external/wpt/permissions-policy/reporting/report-only-and-enforce.https.sub.html
-external/wpt/permissions-policy/reporting/report-only-single-endpoint.https.sub.html
-external/wpt/permissions-policy/reporting/report-to-multiple-endpoints.https.sub.html
-external/wpt/permissions-policy/reporting/report-to-single-endpoint.https.sub.html
 external/wpt/pointerevents/capturing_boundary_event_handler_at_ua_shadowdom.html*
 external/wpt/pointerevents/coalesced_events_attributes_under_load.https.optional.html*
 external/wpt/pointerevents/pointerevent_contextmenu_is_a_pointerevent.html?touch
