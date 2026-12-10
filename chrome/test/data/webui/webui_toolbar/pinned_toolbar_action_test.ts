@@ -37,6 +37,7 @@ suite('PinnedToolbarAction', function() {
       action: 1,  // PinnedToolbarAction.kNewIncognitoWindow
       highlighted: false,
       enabled: true,
+      reorderable: true,
       elementId: null,
     };
     document.body.appendChild(action);
@@ -118,6 +119,27 @@ suite('PinnedToolbarAction', function() {
     };
     await microtasksFinished();
     assertEquals('false', button.getAttribute('draggable'));
+  });
+
+  test('Sets draggable attribute based on reorderable state', async () => {
+    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
+    assertEquals('true', button.getAttribute('draggable'));
+
+    // The browser disallows reordering, e.g. in Incognito windows.
+    action.state = {
+      ...action.state,
+      reorderable: false,
+    };
+    await microtasksFinished();
+    assertEquals('false', button.getAttribute('draggable'));
+
+    const dragStartEvent = new DragEvent('dragstart', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    button.dispatchEvent(dragStartEvent);
+    assertTrue(dragStartEvent.defaultPrevented);
   });
 
   test('Renders the progress ring', async () => {
@@ -340,6 +362,44 @@ suite('PinnedToolbarAction', function() {
     assertEquals(0, moveByCalls);
     assertEquals(0, reorderEvents);
   });
+
+  test(
+      'Keyboard left/right arrows do not move non-reorderable action',
+      async () => {
+        let moveByCalls = 0;
+        const mockHandler = {
+          movePinnedToolbarActionBy: () => {
+            moveByCalls++;
+          },
+          invokePinnedToolbarAction: () => {},
+        };
+        BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+
+        // The browser disallows reordering, e.g. in Incognito windows.
+        action.state = {
+          ...action.state,
+          reorderable: false,
+        };
+        await microtasksFinished();
+
+        let reorderEvents = 0;
+        action.addEventListener('toolbar-action-keyboard-reorder', () => {
+          reorderEvents++;
+        });
+
+        const button = action.shadowRoot!.querySelector('toolbar-chip-button');
+        for (const key of ['ArrowLeft', 'ArrowRight']) {
+          button.dispatchEvent(new KeyboardEvent('keydown', {
+            key,
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }));
+        }
+        assertEquals(0, moveByCalls);
+        assertEquals(0, reorderEvents);
+      });
 
   test('Sets aria-pressed based on highlighted state', async () => {
     const button = action.shadowRoot!.querySelector('toolbar-chip-button')!

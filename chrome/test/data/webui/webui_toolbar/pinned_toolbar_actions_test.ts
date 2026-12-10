@@ -89,6 +89,7 @@ suite('PinnedToolbarActions', function() {
         action: 1,  // kNewIncognitoWindow
         highlighted: false,
         enabled: true,
+        reorderable: true,
         activated: false,
         tooltip: 'Action 1',
         accessibilityText: '',
@@ -105,6 +106,7 @@ suite('PinnedToolbarActions', function() {
         action: 2,  // kShowPasswordsBubbleOrPage
         highlighted: false,
         enabled: true,
+        reorderable: true,
         activated: false,
         tooltip: 'Action 2',
         accessibilityText: '',
@@ -121,6 +123,7 @@ suite('PinnedToolbarActions', function() {
         action: PinnedToolbarAction.kDivider,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: '',
         accessibilityText: '',
@@ -143,6 +146,7 @@ suite('PinnedToolbarActions', function() {
         action: 1,
         highlighted: false,
         enabled: true,
+        reorderable: true,
         activated: false,
         tooltip: 'Action 1',
         accessibilityText: '',
@@ -159,6 +163,7 @@ suite('PinnedToolbarActions', function() {
         action: PinnedToolbarAction.kDivider,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: '',
         accessibilityText: '',
@@ -175,6 +180,7 @@ suite('PinnedToolbarActions', function() {
         action: 3,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: 'Action 3',
         accessibilityText: '',
@@ -305,6 +311,7 @@ suite('PinnedToolbarActions', function() {
         action: 1,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: 'Action 1',
         accessibilityText: '',
@@ -321,6 +328,7 @@ suite('PinnedToolbarActions', function() {
         action: 2,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: 'Action 2',
         accessibilityText: '',
@@ -384,6 +392,7 @@ suite('PinnedToolbarActions', function() {
         action: 1,
         highlighted: false,
         enabled: true,
+        reorderable: true,
         activated: false,
         tooltip: 'Action 1',
         accessibilityText: '',
@@ -400,6 +409,7 @@ suite('PinnedToolbarActions', function() {
         action: PinnedToolbarAction.kDivider,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: '',
         accessibilityText: '',
@@ -416,6 +426,7 @@ suite('PinnedToolbarActions', function() {
         action: 3,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: 'Action 3',
         accessibilityText: '',
@@ -473,6 +484,66 @@ suite('PinnedToolbarActions', function() {
     assertEquals('3', keyedStates[2]!.key);
   });
 
+  test('Does not reorder actions that are not reorderable', async () => {
+    // The browser disallows reordering pinned actions in some windows, e.g.
+    // Incognito ones, so that they don't change the original profile.
+    container.states = container.states.map(s => ({...s, reorderable: false}));
+    await microtasksFinished();
+
+    const actionElements =
+        container.shadowRoot.querySelectorAll('pinned-toolbar-action');
+    assertEquals(2, actionElements.length);
+    for (const action of actionElements) {
+      assertFalse(action.poppedOut);
+      assertFalse(
+          action.shadowRoot.querySelector('toolbar-chip-button')!.draggable);
+    }
+
+    // Keyboard reordering is ignored.
+    actionElements[0]!.shadowRoot.querySelector('toolbar-chip-button')!
+        .dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'ArrowRight',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }));
+    assertEquals(0, moveByCalls.length);
+
+    // Dragging an action over another one doesn't reorder them.
+    const helperChannel = new BroadcastChannel('pinned-action-drag');
+    helperChannel.postMessage({type: 'drag-start', itemId: '1'});
+
+    const dragEnterEvent = new DragEvent('dragenter', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    Object.defineProperty(dragEnterEvent, 'dataTransfer', {
+      value: {types: ['application/x-webui-pinned-action']},
+    });
+    container.dispatchEvent(dragEnterEvent);
+
+    const dragOverEvent = new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    Object.defineProperty(dragOverEvent, 'dataTransfer', {
+      value: {
+        types: ['application/x-webui-pinned-action'],
+        dropEffect: 'none',
+      },
+    });
+    actionElements[1]!.dispatchEvent(dragOverEvent);
+
+    const keyedStates = container.keyedStates;
+    assertEquals(3, keyedStates.length);
+    assertEquals('1', keyedStates[0]!.key);
+    assertEquals('2', keyedStates[1]!.key);
+    assertEquals(PinnedToolbarAction.kDivider.toString(), keyedStates[2]!.key);
+  });
+
   test('Keyboard reorder retains focus', async () => {
     const actionElements =
         container.shadowRoot.querySelectorAll('pinned-toolbar-action');
@@ -505,6 +576,7 @@ suite('PinnedToolbarActions', function() {
         action: 2,
         highlighted: false,
         enabled: true,
+        reorderable: true,
         activated: false,
         tooltip: 'Action 2',
         accessibilityText: '',
@@ -521,6 +593,7 @@ suite('PinnedToolbarActions', function() {
         action: 1,
         highlighted: false,
         enabled: true,
+        reorderable: true,
         activated: false,
         tooltip: 'Action 1',
         accessibilityText: '',
@@ -537,6 +610,7 @@ suite('PinnedToolbarActions', function() {
         action: PinnedToolbarAction.kDivider,
         highlighted: false,
         enabled: true,
+        reorderable: false,
         activated: false,
         tooltip: '',
         accessibilityText: '',

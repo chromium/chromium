@@ -110,11 +110,12 @@ export class PinnedToolbarActionsElement extends
   override isDraggable(state: PinnedToolbarActionState, index: number):
       boolean {
     // Only pinned actions, which precede the divider, may be dragged. If there
-    // is no divider, all actions are popped out, so none are draggable.
+    // is no divider, all actions are popped out, so none are draggable. The
+    // browser also disallows reordering in some windows, e.g. Incognito ones.
     if (index >= this.dividerIndex) {
       return false;
     }
-    return state.enabled;
+    return state.enabled && state.reorderable;
   }
 }
 

@@ -13,6 +13,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -253,6 +254,7 @@ void WebUIPinnedToolbarActions::OnActionsChanged() {
     state->highlighted =
         IsActionHighlighted(id) || state->is_context_menu_visible;
     state->enabled = item->GetEnabled();
+    state->reorderable = pinned && CanReorderPinnedActions();
     state->activated = item->GetProperty(kActionItemUnderlineIndicatorKey);
     switch (item->GetProperty(kActionItemEngagedIndicatorStyleKey)) {
       case ActionItemEngagedIndicatorStyle::kUnderline:
@@ -623,8 +625,16 @@ WebUIPinnedToolbarActions::GetVisiblePinnedActionIds() {
   return visible_pinned_actions;
 }
 
+bool WebUIPinnedToolbarActions::CanReorderPinnedActions() const {
+  return delegate_->GetBrowser()->GetProfile()->IsRegularProfile();
+}
+
 void WebUIPinnedToolbarActions::MovePinnedAction(actions::ActionId action_id,
                                                  int target_index) {
+  // The renderer is not trusted to respect `reorderable`, so check again here.
+  if (!CanReorderPinnedActions()) {
+    return;
+  }
   // `target_index` passed from WebUI is the index within the visible pinned
   // actions. Map it to the index in `model_->PinnedActionIds()`.
   std::vector<actions::ActionId> visible_pinned_actions =
@@ -643,6 +653,9 @@ void WebUIPinnedToolbarActions::MovePinnedAction(actions::ActionId action_id,
 
 void WebUIPinnedToolbarActions::MovePinnedActionBy(actions::ActionId action_id,
                                                    int delta) {
+  if (!CanReorderPinnedActions()) {
+    return;
+  }
   // The renderer's view of which actions are pinned can lag behind the
   // browser, e.g. if the action was unpinned while a keyboard reorder request
   // was in flight. Popped-out (active but unpinned) actions can't be

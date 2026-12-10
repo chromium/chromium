@@ -850,6 +850,10 @@ struct PinnedToolbarActionState {
   // Should this button appear enabled?
   bool enabled;
 
+  // Whether this button can be reordered by drag or keyboard. False for
+  // popped-out actions and in non-regular profiles (e.g. Incognito).
+  bool reorderable = false;
+
   // Should this button appear activated?
   bool activated;
 

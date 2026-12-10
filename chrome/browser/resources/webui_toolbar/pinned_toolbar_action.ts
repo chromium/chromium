@@ -26,6 +26,7 @@ const initialState: PinnedToolbarActionState = {
   action: PinnedToolbarAction.kUnspecified,
   highlighted: false,
   enabled: true,
+  reorderable: false,
   activated: false,
   engagedIndicatorStyle: PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
   tooltip: '',
@@ -288,7 +289,7 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
   }
 
   override isDraggable() {
-    return this.state.enabled && !this.poppedOut &&
+    return this.state.enabled && this.state.reorderable && !this.poppedOut &&
         this.state.action !== PinnedToolbarAction.kDivider;
   }
 

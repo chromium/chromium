@@ -707,6 +707,7 @@ suite('ToolbarActionContainerMixinTest', function() {
           action: PinnedToolbarAction.kNewIncognitoWindow,
           highlighted: false,
           enabled: true,
+          reorderable: true,
           activated: false,
           engagedIndicatorStyle:
               PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
@@ -727,6 +728,7 @@ suite('ToolbarActionContainerMixinTest', function() {
           action: PinnedToolbarAction.kDivider,
           highlighted: false,
           enabled: false,
+          reorderable: false,
           activated: false,
           engagedIndicatorStyle:
               PinnedToolbarActionEngagedIndicatorStyle.kUnderline,

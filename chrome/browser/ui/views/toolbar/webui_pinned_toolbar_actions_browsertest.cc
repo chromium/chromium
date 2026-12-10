@@ -21,6 +21,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
@@ -50,6 +51,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
+#include "components/collaboration/public/features.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/test/browser_test.h"
@@ -1499,6 +1501,133 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
   pinned_actions->UpdateActionState(popped_out, /*is_active=*/false);
   model_->UpdatePinnedState(pinned1, /*should_pin=*/false);
   model_->UpdatePinnedState(pinned2, /*should_pin=*/false);
+}
+
+// Pinned actions are reorderable in regular windows, while popped-out actions
+// and the divider aren't.
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
+                       ReorderableStateInRegularWindow) {
+  auto* pinned_actions = GetPinnedToolbarActions();
+
+  // Ensure nothing is pinned before testing.
+  while (!pinned_actions->PinnedActionIds().empty()) {
+    model_->UpdatePinnedState(pinned_actions->PinnedActionIds().front(),
+                              /*should_pin=*/false);
+  }
+
+  model_->UpdatePinnedState(kActionPrint, /*should_pin=*/true);
+  pinned_actions->UpdateActionState(kActionTaskManager, /*is_active=*/true);
+  ASSERT_TRUE(pinned_actions->IsActionPoppedOut(kActionTaskManager));
+
+  bool found_print = false;
+  bool found_task_manager = false;
+  const WebUIToolbarControlDelegate* delegate =
+      GetWebUIToolbarWebView(browser());
+  for (const auto& state : delegate->GetState().pinned_toolbar_actions_state) {
+    switch (state->action) {
+      case toolbar_ui_api::mojom::PinnedToolbarAction::kPrint:
+        found_print = true;
+        EXPECT_TRUE(state->reorderable);
+        break;
+      case toolbar_ui_api::mojom::PinnedToolbarAction::kTaskManager:
+        found_task_manager = true;
+        EXPECT_FALSE(state->reorderable);
+        break;
+      case toolbar_ui_api::mojom::PinnedToolbarAction::kDivider:
+        EXPECT_FALSE(state->reorderable);
+        break;
+      default:
+        break;
+    }
+  }
+  EXPECT_TRUE(found_print);
+  EXPECT_TRUE(found_task_manager);
+
+  // Cleanup.
+  pinned_actions->UpdateActionState(kActionTaskManager, /*is_active=*/false);
+  model_->UpdatePinnedState(kActionPrint, /*should_pin=*/false);
+}
+
+// Incognito windows share the original profile's pinned actions model. Like the
+// Views toolbar, they must not reorder its pinned actions, by drag and drop or
+// with the keyboard.
+class WebUIPinnedToolbarActionsIncognitoBrowserTest
+    : public WebUIPinnedToolbarActionsBrowserTest {
+ public:
+  WebUIPinnedToolbarActionsIncognitoBrowserTest() {
+    // CommentsSidePanelCoordinator, which the base fixture enables, doesn't
+    // support Incognito browsers, as it requires a TabGroupSyncService.
+    feature_list_.InitAndDisableFeature(
+        collaboration::features::kCollaborationComments);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsIncognitoBrowserTest,
+                       DoesNotReorderPinnedActionsFromIncognito) {
+  auto* pinned_actions = GetPinnedToolbarActions();
+
+  // Ensure nothing is pinned before testing.
+  while (!pinned_actions->PinnedActionIds().empty()) {
+    model_->UpdatePinnedState(pinned_actions->PinnedActionIds().front(),
+                              /*should_pin=*/false);
+  }
+
+  actions::ActionId action1 = kActionTaskManager;
+  actions::ActionId action2 = kActionPrint;
+  model_->UpdatePinnedState(action1, /*should_pin=*/true);
+  model_->UpdatePinnedState(action2, /*should_pin=*/true);
+  const std::vector<actions::ActionId> expected_pinned = {action1, action2};
+  ASSERT_EQ(model_->PinnedActionIds(), expected_pinned);
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ASSERT_TRUE(incognito_browser);
+  ASSERT_EQ(model_.get(),
+            PinnedToolbarActionsModel::Get(incognito_browser->GetProfile()));
+  WebUIToolbarWebView* incognito_toolbar =
+      GetWebUIToolbarWebView(incognito_browser);
+  ASSERT_TRUE(incognito_toolbar);
+
+  // Both actions are displayed, but the renderer is told that none of them is
+  // reorderable.
+  const WebUIToolbarControlDelegate* incognito_delegate = incognito_toolbar;
+  const auto& states =
+      incognito_delegate->GetState().pinned_toolbar_actions_state;
+  ASSERT_EQ(3u, states.size());
+  EXPECT_EQ(toolbar_ui_api::mojom::PinnedToolbarAction::kTaskManager,
+            states[0]->action);
+  EXPECT_EQ(toolbar_ui_api::mojom::PinnedToolbarAction::kPrint,
+            states[1]->action);
+  EXPECT_EQ(toolbar_ui_api::mojom::PinnedToolbarAction::kDivider,
+            states[2]->action);
+  for (const auto& state : states) {
+    EXPECT_FALSE(state->reorderable) << state->action;
+  }
+
+  // Reorder requests from the renderer are ignored.
+  incognito_toolbar->MovePinnedToolbarAction(
+      toolbar_ui_api::mojom::PinnedToolbarAction::kPrint, 0);
+  EXPECT_EQ(model_->PinnedActionIds(), expected_pinned);
+
+  incognito_toolbar->MovePinnedToolbarActionBy(
+      toolbar_ui_api::mojom::PinnedToolbarAction::kTaskManager, 1);
+  EXPECT_EQ(model_->PinnedActionIds(), expected_pinned);
+
+  incognito_toolbar->MovePinnedToolbarActionBy(
+      toolbar_ui_api::mojom::PinnedToolbarAction::kPrint, -1);
+  EXPECT_EQ(model_->PinnedActionIds(), expected_pinned);
+
+  // The same requests from the regular window still reorder the actions.
+  GetWebUIToolbarWebView(browser())->MovePinnedToolbarActionBy(
+      toolbar_ui_api::mojom::PinnedToolbarAction::kPrint, -1);
+  const std::vector<actions::ActionId> expected_reordered = {action2, action1};
+  EXPECT_EQ(model_->PinnedActionIds(), expected_reordered);
+
+  // Cleanup.
+  model_->UpdatePinnedState(action1, /*should_pin=*/false);
+  model_->UpdatePinnedState(action2, /*should_pin=*/false);
 }
 
 class WebUIPinnedToolbarActionsAiOverlayBrowserTest

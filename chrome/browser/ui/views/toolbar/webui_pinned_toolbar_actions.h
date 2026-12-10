@@ -94,6 +94,10 @@ class WebUIPinnedToolbarActions : public PinnedToolbarActions,
   bool ShouldDisplayAction(actions::ActionItem* item);
   std::vector<actions::ActionId> GetVisiblePinnedActionIds();
 
+  // Pinned actions can only be reordered from regular profiles, matching the
+  // Views toolbar.
+  bool CanReorderPinnedActions() const;
+
   void OnElementShown(actions::ActionId action_id, ui::TrackedElement* element);
   void RetryPostOrQueueAction(base::OnceClosure action,
                               BubbleAnchorResult result);
