@@ -76,6 +76,12 @@ ActorOriginGatingCheckerDelegateIOS::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 
+void ActorOriginGatingCheckerDelegateIOS::
+    SetIsHintsComponentLoadedCallbackForTesting(
+        IsHintsComponentLoadedCallback callback) {
+  is_hints_component_loaded_callback_ = std::move(callback);
+}
+
 void ActorOriginGatingCheckerDelegateIOS::DoesOriginRequireUserConfirmation(
     origin_gating::GatingDecisionContext* context,
     const origin_gating::GateableEvent& event,

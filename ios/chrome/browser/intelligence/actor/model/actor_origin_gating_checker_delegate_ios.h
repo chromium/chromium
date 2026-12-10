@@ -62,6 +62,11 @@ class ActorOriginGatingCheckerDelegateIOS
   // Returns a weak pointer to this delegate.
   base::WeakPtr<ActorOriginGatingCheckerDelegateIOS> GetWeakPtr();
 
+  // Overrides the callback reporting whether the Optimization Hints component
+  // is loaded.
+  void SetIsHintsComponentLoadedCallbackForTesting(
+      IsHintsComponentLoadedCallback callback);
+
   // OriginGatingChecker::Delegate overrides:
   void DoesOriginRequireUserConfirmation(
       origin_gating::GatingDecisionContext* context,

@@ -6,7 +6,6 @@
 
 #import <string_view>
 
-#import "base/files/scoped_temp_dir.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/weak_ptr.h"
@@ -17,14 +16,12 @@
 #import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
-#import "base/version.h"
 #import "components/actor/core/actor_switches.h"
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/core/safety_list_manager.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/keyed_service/core/keyed_service.h"
-#import "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
 #import "components/optimization_guide/core/hints/optimization_guide_decision.h"
 #import "components/optimization_guide/core/hints/optimization_guide_store.h"
 #import "components/optimization_guide/core/hints/optimization_metadata.h"
@@ -253,6 +250,16 @@ class ActorEngineTest : public PlatformTest {
   void SetOriginGatingRegistration(
       std::unique_ptr<origin_gating::OriginGatingRegistration> registration) {
     engine_->origin_gating_registration_ = std::move(registration);
+  }
+
+  void SetIsHintsComponentLoadedCallbackForTesting(
+      ActorOriginGatingCheckerDelegateIOS::IsHintsComponentLoadedCallback
+          callback) {
+    engine_->origin_gating_delegate_
+        .SetIsHintsComponentLoadedCallbackForTesting(callback);
+    task_->engine()
+        .origin_gating_delegate_.SetIsHintsComponentLoadedCallbackForTesting(
+            std::move(callback));
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -2719,14 +2726,11 @@ class ActorEngineOptimizationGuideTest : public ActorEngineOriginGatingTest {
     optimization_guide_service_ = static_cast<TestOptimizationGuideService*>(
         OptimizationGuideServiceFactory::GetForProfile(profile_.get()));
     ASSERT_NE(optimization_guide_service_, nullptr);
-    // Simulate the Optimization Hints component loading so `ActorEngine`'s
-    // component-loaded callback returns true; actual decisions come from
-    // `TestOptimizationGuideService`.
-    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
-    optimization_guide::OptimizationHintsComponentUpdateListener::GetInstance()
-        ->MaybeUpdateHintsComponent(
-            {base::Version("123"),
-             temp_dir_.GetPath().Append(FILE_PATH_LITERAL("dont_care"))});
+    // Override the component-loaded callback instead of mutating the global
+    // `OptimizationHintsComponentUpdateListener` singleton, which would leak
+    // across tests in the same process.
+    SetIsHintsComponentLoadedCallbackForTesting(
+        base::BindRepeating([]() { return true; }));
   }
 
   void TearDown() override {
@@ -2744,7 +2748,6 @@ class ActorEngineOptimizationGuideTest : public ActorEngineOriginGatingTest {
   }
 
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
-  base::ScopedTempDir temp_dir_;
   raw_ptr<TestOptimizationGuideService> optimization_guide_service_ = nullptr;
 };
 
