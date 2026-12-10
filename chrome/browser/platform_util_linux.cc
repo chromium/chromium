@@ -6,12 +6,12 @@
 
 #include <fcntl.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <queue>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -24,6 +24,7 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/nix/xdg_util.h"
 #include "base/no_destructor.h"
 #include "base/posix/eintr_wrapper.h"
@@ -37,6 +38,8 @@
 #include "components/dbus/thread_linux/dbus_thread_linux.h"
 #include "components/dbus/utils/call_method.h"
 #include "components/dbus/utils/check_for_service_and_start.h"
+#include "components/dbus/xdg/portal.h"
+#include "components/dbus/xdg/portal_constants.h"
 #include "components/dbus/xdg/request.h"
 #include "content/public/browser/browser_thread.h"
 #include "dbus/bus.h"
@@ -54,13 +57,17 @@ const char kFreedesktopFileManagerName[] = "org.freedesktop.FileManager1";
 const char kFreedesktopFileManagerPath[] = "/org/freedesktop/FileManager1";
 const char kMethodShowItems[] = "ShowItems";
 
-const char kFreedesktopPortalName[] = "org.freedesktop.portal.Desktop";
-const char kFreedesktopPortalPath[] = "/org/freedesktop/portal/desktop";
 const char kFreedesktopPortalOpenURI[] = "org.freedesktop.portal.OpenURI";
 const char kMethodOpenDirectory[] = "OpenDirectory";
 const char kMethodOpenURI[] = "OpenURI";
 const char kMethodOpenFile[] = "OpenFile";
+const char kMethodSchemeSupported[] = "SchemeSupported";
 const char kActivationTokenKey[] = "activation_token";
+
+constexpr uint32_t kOpenUriMinVersion = 1;
+constexpr uint32_t kOpenFileMinVersion = 2;
+constexpr uint32_t kOpenDirectoryMinVersion = 3;
+constexpr uint32_t kSchemeSupportedMinVersion = 5;
 
 void OnLaunchOptionsCreated(const std::string& command,
                             const base::FilePath& working_directory,
@@ -133,20 +140,15 @@ class PortalHelper {
     if (!internal::AreShellOperationsAllowed()) {
       return;
     }
-    if (!bus_) {
-      bus_ = dbus_thread_linux::GetSharedSessionBus();
-    }
-
-    if (api_type_.has_value()) {
-      OnApiTypeSet(full_path);
+    if (!EnsureBus()) {
+      OpenParentFolderFallback(full_path);
       return;
     }
 
-    bool api_availability_check_in_progress = !pending_requests_.empty();
-    pending_requests_.push(full_path);
-    if (!api_availability_check_in_progress) {
-      CheckPortalAvailability();
-    }
+    dbus_xdg::RequestXdgDesktopPortal(
+        bus_.get(), kFreedesktopPortalOpenURI,
+        base::BindOnce(&PortalHelper::OnShowItemPortalVersion,
+                       weak_ptr_factory_.GetWeakPtr(), full_path));
   }
 
   void OpenExternal(const GURL& url) {
@@ -161,121 +163,184 @@ class PortalHelper {
       OpenExternalFallback(url);
       return;
     }
-    if (!bus_) {
-      bus_ = dbus_thread_linux::GetSharedSessionBus();
-    }
-
-    if (api_type_.has_value()) {
-      OnApiTypeSet(url);
+    if (!EnsureBus()) {
+      OpenExternalFallback(url);
       return;
     }
 
-    bool api_availability_check_in_progress = !pending_requests_.empty();
-    pending_requests_.push(url);
-    if (!api_availability_check_in_progress) {
-      CheckPortalAvailability();
+    dbus_xdg::RequestXdgDesktopPortal(
+        bus_.get(), kFreedesktopPortalOpenURI,
+        base::BindOnce(&PortalHelper::OnOpenExternalPortalVersion,
+                       weak_ptr_factory_.GetWeakPtr(), url));
+  }
+
+  void OpenItem(const base::FilePath& path,
+                OpenItemType type,
+                base::ScopedFD fd) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+    if (!internal::AreShellOperationsAllowed()) {
+      return;
     }
+    if (!fd.is_valid() || !EnsureBus()) {
+      OpenItemFallback(path, type);
+      return;
+    }
+
+    dbus_xdg::RequestXdgDesktopPortal(
+        bus_.get(), kFreedesktopPortalOpenURI,
+        base::BindOnce(&PortalHelper::OnOpenItemPortalVersion,
+                       weak_ptr_factory_.GetWeakPtr(), path, type,
+                       std::move(fd)));
+  }
+
+  void CheckSchemeSupported(
+      const std::string& scheme,
+      base::OnceCallback<void(std::optional<bool>)> callback) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+    if (!EnsureBus()) {
+      std::move(callback).Run(std::nullopt);
+      return;
+    }
+
+    dbus_xdg::RequestXdgDesktopPortal(
+        bus_.get(), kFreedesktopPortalOpenURI,
+        base::BindOnce(&PortalHelper::OnSchemeSupportedPortalVersion,
+                       weak_ptr_factory_.GetWeakPtr(), scheme,
+                       std::move(callback)));
   }
 
   void ResetForTesting(scoped_refptr<dbus::Bus> bus_override) {
+    weak_ptr_factory_.InvalidateWeakPtrs();
     requests_.clear();
-    pending_requests_ = {};
-    api_type_.reset();
+    pending_file_manager_requests_ = {};
+    file_manager_available_.reset();
     portal_object_proxy_ = nullptr;
     file_manager_object_proxy_ = nullptr;
     bus_ = std::move(bus_override);
   }
 
  private:
-  enum class ApiType { kNone, kPortal, kFileManager };
-
-  using PendingRequest = std::variant<base::FilePath, GURL>;
-
-  void CheckPortalAvailability() {
+  bool EnsureBus() {
     if (!bus_) {
-      api_type_ = ApiType::kNone;
-      ProcessPendingRequests();
-      return;
+      bus_ = dbus_thread_linux::GetSharedSessionBus();
     }
-
-    // Initiate check to determine if portal or the FileManager API should
-    // be used. The portal API is always preferred if available.
-    dbus_utils::CheckForServiceAndStart(
-        bus_.get(), kFreedesktopPortalName,
-        base::BindOnce(&PortalHelper::CheckPortalRunningResponse,
-                       // Unretained is safe, the PortalHelper instance is
-                       // never destroyed.
-                       base::Unretained(this)));
+    return !!bus_;
   }
 
-  void OnApiTypeSet(const PendingRequest& request) {
+  dbus::ObjectProxy* GetPortalObjectProxy() {
+    if (!portal_object_proxy_) {
+      portal_object_proxy_ =
+          bus_->GetObjectProxy(dbus_xdg::kPortalServiceName,
+                               dbus::ObjectPath(dbus_xdg::kPortalObjectPath));
+    }
+    return portal_object_proxy_;
+  }
+
+  void OnShowItemPortalVersion(const base::FilePath& full_path,
+                               uint32_t version) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-    CHECK(api_type_.has_value());
-    if (const base::FilePath* path = std::get_if<base::FilePath>(&request)) {
-      switch (*api_type_) {
-        case ApiType::kPortal:
-          ShowItemUsingPortal(*path);
-          break;
-        case ApiType::kFileManager:
-          ShowItemUsingFileManager(*path);
-          break;
-        case ApiType::kNone:
-          OpenParentFolderFallback(*path);
-          break;
+    if (version >= kOpenDirectoryMinVersion) {
+      ShowItemUsingPortal(full_path);
+      return;
+    }
+    ShowItemUsingFileManagerOrFallback(full_path);
+  }
+
+  void ShowItemUsingFileManagerOrFallback(const base::FilePath& full_path) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+    if (file_manager_available_.has_value()) {
+      if (*file_manager_available_) {
+        ShowItemUsingFileManager(full_path);
+      } else {
+        OpenParentFolderFallback(full_path);
       }
       return;
     }
-    CHECK(std::holds_alternative<GURL>(request));
-    const GURL& url = std::get<GURL>(request);
-    if (*api_type_ == ApiType::kPortal) {
+    if (!bus_) {
+      OpenParentFolderFallback(full_path);
+      return;
+    }
+
+    const bool check_in_progress = !pending_file_manager_requests_.empty();
+    pending_file_manager_requests_.push(full_path);
+    if (!check_in_progress) {
+      dbus_utils::CheckForServiceAndStart(
+          bus_, kFreedesktopFileManagerName,
+          base::BindOnce(&PortalHelper::OnFileManagerChecked,
+                         weak_ptr_factory_.GetWeakPtr()));
+    }
+  }
+
+  void OnFileManagerChecked(std::optional<bool> is_running) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+    file_manager_available_ = is_running.value_or(false);
+    auto pending = std::move(pending_file_manager_requests_);
+    pending_file_manager_requests_ = {};
+    while (!pending.empty()) {
+      base::FilePath path = std::move(pending.front());
+      pending.pop();
+      if (*file_manager_available_) {
+        ShowItemUsingFileManager(path);
+      } else {
+        OpenParentFolderFallback(path);
+      }
+    }
+  }
+
+  void OnOpenExternalPortalVersion(const GURL& url, uint32_t version) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+    const uint32_t min_version =
+        url.SchemeIs("file") ? kOpenFileMinVersion : kOpenUriMinVersion;
+    if (version >= min_version) {
       OpenExternalUsingPortal(url);
     } else {
       OpenExternalFallback(url);
     }
   }
 
-  void ProcessPendingRequests() {
+  void OnOpenItemPortalVersion(const base::FilePath& path,
+                               OpenItemType type,
+                               base::ScopedFD fd,
+                               uint32_t version) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-
-    CHECK(!pending_requests_.empty());
-    while (!pending_requests_.empty()) {
-      OnApiTypeSet(pending_requests_.front());
-      pending_requests_.pop();
+    if (version < kOpenFileMinVersion || !bus_) {
+      OpenItemFallback(path, type);
+      return;
     }
+    base::nix::CreateXdgActivationToken(base::BindOnce(
+        &PortalHelper::OpenItemUsingPortalWithToken,
+        weak_ptr_factory_.GetWeakPtr(), path, type, std::move(fd)));
   }
 
-  void CheckPortalRunningResponse(std::optional<bool> is_running) {
+  void OnSchemeSupportedPortalVersion(
+      const std::string& scheme,
+      base::OnceCallback<void(std::optional<bool>)> callback,
+      uint32_t version) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-    if (is_running.value_or(false)) {
-      api_type_ = ApiType::kPortal;
-      ProcessPendingRequests();
-    } else {
-      // Portal is unavailable.
-      // Check if FileManager is available.
-      dbus_utils::CheckForServiceAndStart(
-          bus_.get(), kFreedesktopFileManagerName,
-          base::BindOnce(&PortalHelper::CheckFileManagerRunningResponse,
-                         // Unretained is safe, the PortalHelper instance is
-                         // never destroyed.
-                         base::Unretained(this)));
+    if (version < kSchemeSupportedMinVersion || !bus_) {
+      std::move(callback).Run(std::nullopt);
+      return;
     }
-  }
 
-  void CheckFileManagerRunningResponse(std::optional<bool> is_running) {
-    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-    if (is_running.value_or(false)) {
-      api_type_ = ApiType::kFileManager;
-    } else {
-      // Neither portal nor FileManager is available.
-      api_type_ = ApiType::kNone;
-    }
-    ProcessPendingRequests();
+    dbus_xdg::Dictionary options;
+    dbus_utils::CallMethod<"sa{sv}", "b">(
+        GetPortalObjectProxy(), kFreedesktopPortalOpenURI,
+        kMethodSchemeSupported,
+        base::BindOnce(
+            [](base::OnceCallback<void(std::optional<bool>)> callback,
+               dbus_utils::CallMethodResultSig<"b"> response) {
+              if (!response.has_value()) {
+                std::move(callback).Run(std::nullopt);
+                return;
+              }
+              std::move(callback).Run(std::get<0>(response.value()));
+            },
+            std::move(callback)),
+        scheme, options);
   }
 
   void ShowItemUsingPortal(const base::FilePath& full_path) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-    CHECK(api_type_.has_value());
-    CHECK_EQ(*api_type_, ApiType::kPortal);
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::MayBlock()},
         base::BindOnce(
@@ -286,9 +351,7 @@ class PortalHelper {
             },
             full_path),
         base::BindOnce(&PortalHelper::ShowItemUsingPortalFdOpened,
-                       // Unretained is safe, the PortalHelper instance is
-                       // never destroyed.
-                       base::Unretained(this), full_path));
+                       weak_ptr_factory_.GetWeakPtr(), full_path));
   }
 
   void ShowItemUsingPortalFdOpened(const base::FilePath& full_path,
@@ -305,8 +368,7 @@ class PortalHelper {
     }
     base::nix::CreateXdgActivationToken(base::BindOnce(
         &PortalHelper::ShowItemUsingPortalWithToken,
-        // Unretained is safe, the PortalHelper instance is never destroyed.
-        base::Unretained(this), full_path, std::move(fd)));
+        weak_ptr_factory_.GetWeakPtr(), full_path, std::move(fd)));
   }
 
   void ShowItemUsingPortalWithToken(const base::FilePath& full_path,
@@ -317,21 +379,16 @@ class PortalHelper {
       return;
     }
 
-    if (!portal_object_proxy_) {
-      portal_object_proxy_ = bus_->GetObjectProxy(
-          kFreedesktopPortalName, dbus::ObjectPath(kFreedesktopPortalPath));
-    }
-
     dbus_xdg::Dictionary options;
     options[kActivationTokenKey] =
         dbus_utils::Variant::Wrap<"s">(activation_token);
 
     auto request = std::make_unique<dbus_xdg::Request>(
-        bus_, portal_object_proxy_, kFreedesktopPortalOpenURI,
+        bus_, GetPortalObjectProxy(), kFreedesktopPortalOpenURI,
         kMethodOpenDirectory, std::move(options), std::string(), std::move(fd));
-    request->SetCallback(
-        base::BindOnce(&PortalHelper::ShowItemUsingPortalResponse,
-                       base::Unretained(this), request.get(), full_path));
+    request->SetCallback(base::BindOnce(
+        &PortalHelper::ShowItemUsingPortalResponse,
+        weak_ptr_factory_.GetWeakPtr(), request.get(), full_path));
     requests_.insert(std::move(request));
   }
 
@@ -350,8 +407,6 @@ class PortalHelper {
 
   void OpenExternalUsingPortal(const GURL& url) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-    CHECK(api_type_.has_value());
-    CHECK_EQ(*api_type_, ApiType::kPortal);
     if (url.SchemeIs("file")) {
       base::FilePath path;
       if (!net::FileURLToFilePath(url, &path)) {
@@ -368,9 +423,7 @@ class PortalHelper {
               },
               path),
           base::BindOnce(&PortalHelper::OpenExternalUsingPortalFdOpened,
-                         // Unretained is safe, the PortalHelper instance is
-                         // never destroyed.
-                         base::Unretained(this), url));
+                         weak_ptr_factory_.GetWeakPtr(), url));
     } else {
       OpenExternalUsingPortalFdOpened(url, base::ScopedFD());
     }
@@ -385,10 +438,9 @@ class PortalHelper {
       OpenExternalFallback(url);
       return;
     }
-    base::nix::CreateXdgActivationToken(base::BindOnce(
-        &PortalHelper::OpenExternalUsingPortalWithToken,
-        // Unretained is safe, the PortalHelper instance is never destroyed.
-        base::Unretained(this), url, std::move(fd)));
+    base::nix::CreateXdgActivationToken(
+        base::BindOnce(&PortalHelper::OpenExternalUsingPortalWithToken,
+                       weak_ptr_factory_.GetWeakPtr(), url, std::move(fd)));
   }
 
   void OpenExternalUsingPortalWithToken(const GURL& url,
@@ -399,11 +451,6 @@ class PortalHelper {
       return;
     }
 
-    if (!portal_object_proxy_) {
-      portal_object_proxy_ = bus_->GetObjectProxy(
-          kFreedesktopPortalName, dbus::ObjectPath(kFreedesktopPortalPath));
-    }
-
     dbus_xdg::Dictionary options;
     options[kActivationTokenKey] =
         dbus_utils::Variant::Wrap<"s">(activation_token);
@@ -411,16 +458,16 @@ class PortalHelper {
     std::unique_ptr<dbus_xdg::Request> request;
     if (fd.is_valid()) {
       request = std::make_unique<dbus_xdg::Request>(
-          bus_, portal_object_proxy_, kFreedesktopPortalOpenURI,
+          bus_, GetPortalObjectProxy(), kFreedesktopPortalOpenURI,
           kMethodOpenFile, std::move(options), std::string(), std::move(fd));
     } else {
       request = std::make_unique<dbus_xdg::Request>(
-          bus_, portal_object_proxy_, kFreedesktopPortalOpenURI, kMethodOpenURI,
-          std::move(options), std::string(), url.spec());
+          bus_, GetPortalObjectProxy(), kFreedesktopPortalOpenURI,
+          kMethodOpenURI, std::move(options), std::string(), url.spec());
     }
     request->SetCallback(
         base::BindOnce(&PortalHelper::OpenExternalUsingPortalResponse,
-                       base::Unretained(this), request.get(), url));
+                       weak_ptr_factory_.GetWeakPtr(), request.get(), url));
     requests_.insert(std::move(request));
   }
 
@@ -437,13 +484,47 @@ class PortalHelper {
     CHECK_EQ(requests_.erase(request), 1u);
   }
 
+  void OpenItemUsingPortalWithToken(const base::FilePath& path,
+                                    OpenItemType type,
+                                    base::ScopedFD fd,
+                                    std::string activation_token) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+    if (!bus_) {
+      return;
+    }
+
+    dbus_xdg::Dictionary options;
+    options[kActivationTokenKey] =
+        dbus_utils::Variant::Wrap<"s">(activation_token);
+
+    auto request = std::make_unique<dbus_xdg::Request>(
+        bus_, GetPortalObjectProxy(), kFreedesktopPortalOpenURI,
+        kMethodOpenFile, std::move(options), std::string(), std::move(fd));
+    request->SetCallback(base::BindOnce(
+        &PortalHelper::OpenItemUsingPortalResponse,
+        weak_ptr_factory_.GetWeakPtr(), request.get(), path, type));
+    requests_.insert(std::move(request));
+  }
+
+  void OpenItemUsingPortalResponse(
+      dbus_xdg::Request* request,
+      const base::FilePath& path,
+      OpenItemType type,
+      base::expected<dbus_xdg::Dictionary, dbus_xdg::ResponseError> results) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+
+    if (!results.has_value() &&
+        results.error() != dbus_xdg::ResponseError::kRequestCancelledByUser) {
+      OpenItemFallback(path, type);
+    }
+    CHECK_EQ(requests_.erase(request), 1u);
+  }
+
   void ShowItemUsingFileManager(const base::FilePath& full_path) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
     if (!bus_) {
       return;
     }
-    CHECK(api_type_.has_value());
-    CHECK_EQ(*api_type_, ApiType::kFileManager);
     if (!file_manager_object_proxy_) {
       file_manager_object_proxy_ =
           bus_->GetObjectProxy(kFreedesktopFileManagerName,
@@ -456,9 +537,7 @@ class PortalHelper {
         file_manager_object_proxy_, kFreedesktopFileManagerName,
         kMethodShowItems,
         base::BindOnce(&PortalHelper::ShowItemUsingFileManagerResponse,
-                       // Unretained is safe, the PortalHelper instance is
-                       // never destroyed.
-                       base::Unretained(this), full_path),
+                       weak_ptr_factory_.GetWeakPtr(), full_path),
         std::move(file_to_highlight), /*startup-id=*/"");
   }
 
@@ -473,7 +552,7 @@ class PortalHelper {
   }
 
   void OpenParentFolderFallback(const base::FilePath& full_path) {
-    OpenItem(
+    platform_util::OpenItem(
         // profile is not used in linux
         /*profile=*/nullptr, full_path.DirName(), OPEN_FOLDER,
         OpenOperationCallback());
@@ -487,21 +566,42 @@ class PortalHelper {
     }
   }
 
+  void OpenItemFallback(const base::FilePath& path, OpenItemType type) {
+    switch (type) {
+      case OPEN_FILE:
+        XDGOpen(path.DirName(), path.value());
+        break;
+      case OPEN_FOLDER:
+        XDGOpen(path, ".");
+        break;
+    }
+  }
+
   scoped_refptr<dbus::Bus> bus_;
 
-  std::optional<ApiType> api_type_;
+  std::optional<bool> file_manager_available_;
   // The proxy objects are owned by `bus_`.
   raw_ptr<dbus::ObjectProxy> portal_object_proxy_ = nullptr;
   raw_ptr<dbus::ObjectProxy> file_manager_object_proxy_ = nullptr;
 
-  // Requests that are queued until the API availability is determined.
-  std::queue<PendingRequest> pending_requests_;
+  // ShowItemInFolder requests queued while org.freedesktop.FileManager1
+  // availability is checked.
+  std::queue<base::FilePath> pending_file_manager_requests_;
 
   base::flat_set<std::unique_ptr<dbus_xdg::Request>, base::UniquePtrComparator>
       requests_;
+
+  base::WeakPtrFactory<PortalHelper> weak_ptr_factory_{this};
 };
 
 }  // namespace
+
+void CheckSchemeSupportedByPortal(
+    const std::string& scheme,
+    base::OnceCallback<void(std::optional<bool>)> callback) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M163);
+  PortalHelper::GetInstance().CheckSchemeSupported(scheme, std::move(callback));
+}
 
 void SetPortalHooksForTesting(
     scoped_refptr<dbus::Bus> bus_override,
@@ -514,6 +614,23 @@ void SetPortalHooksForTesting(
 namespace internal {
 
 void PlatformOpenVerifiedItem(const base::FilePath& path, OpenItemType type) {
+  if (base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone) {
+    int flags = O_RDONLY | O_CLOEXEC;
+    if (type == OPEN_FOLDER) {
+      flags |= O_DIRECTORY;
+    }
+    base::ScopedFD fd(HANDLE_EINTR(open(path.value().c_str(), flags)));
+    content::GetUIThreadTaskRunner()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](const base::FilePath& path, OpenItemType type,
+                          base::ScopedFD fd) {
+                         PortalHelper::GetInstance().OpenItem(path, type,
+                                                              std::move(fd));
+                       },
+                       path, type, std::move(fd)));
+    return;
+  }
+
   switch (type) {
     case OPEN_FILE:
       // Launch options with xdg activation token can only be obtained on the UI

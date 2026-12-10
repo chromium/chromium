@@ -20,6 +20,7 @@
 #include "base/threading/scoped_blocking_call.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/policy/policy_path_parser.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
@@ -43,6 +44,16 @@
 #include "chrome/common/channel_info.h"
 #include "chrome/grit/branded_strings.h"
 #include "ui/base/l10n/l10n_util.h"
+#endif
+
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+#include <optional>
+#include <string>
+
+#include "base/feature_list.h"
+#include "base/nix/xdg_util.h"
+#include "chrome/browser/external_protocol/features.h"
+#include "chrome/browser/platform_util.h"
 #endif
 
 using content::BrowserThread;
@@ -93,6 +104,34 @@ DefaultWebClientSetPermission GetDefaultWebClientSetPermission(
   return internal::GetPlatformSpecificDefaultWebClientSetPermission(method);
 #endif
 }
+
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+using SchemeClientValueCompleteCallback =
+    base::OnceCallback<void(std::u16string,
+                            DefaultSchemeHandlerWorkerCallback)>;
+
+void OnSchemeSupportedByPortalResult(
+    std::u16string fallback_name,
+    SchemeClientValueCompleteCallback finish,
+    DefaultSchemeHandlerWorkerCallback callback,
+    std::optional<bool> supported) {
+  if (supported.has_value() && !*supported) {
+    fallback_name.clear();
+  }
+  std::move(finish).Run(std::move(fallback_name), std::move(callback));
+}
+
+void CheckSandboxSchemeHandlerOnUI(
+    std::string scheme,
+    std::u16string fallback_name,
+    SchemeClientValueCompleteCallback finish,
+    DefaultSchemeHandlerWorkerCallback callback) {
+  platform_util::CheckSchemeSupportedByPortal(
+      scheme,
+      base::BindOnce(&OnSchemeSupportedByPortalResult, std::move(fallback_name),
+                     std::move(finish), std::move(callback)));
+}
+#endif
 
 }  // namespace
 
@@ -396,6 +435,22 @@ void DefaultSchemeClientWorker::CheckIsDefaultAndGetDefaultClientName(
 
   DefaultWebClientState state = CheckIsDefaultImpl();
   std::u16string program_name = GetDefaultClientNameImpl();
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+  if (state != IS_DEFAULT && program_name == u"xdg-open" &&
+      base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone &&
+      base::FeatureList::IsEnabled(features::kXdgRequireSchemeHandler) &&
+      url_.has_scheme() && !url_.SchemeIsFile()) {
+    auto finish =
+        base::BindOnce(&DefaultSchemeClientWorker::
+                           OnCheckIsDefaultAndGetDefaultClientValueComplete,
+                       base::WrapRefCounted(this), state);
+    content::GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE, base::BindOnce(&CheckSandboxSchemeHandlerOnUI,
+                                  url_.GetScheme(), std::move(program_name),
+                                  std::move(finish), std::move(callback)));
+    return;
+  }
+#endif
   content::GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(&DefaultSchemeClientWorker::

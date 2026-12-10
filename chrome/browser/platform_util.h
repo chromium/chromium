@@ -13,6 +13,7 @@
 #include "ui/gfx/native_ui_types.h"
 
 #if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+#include <optional>
 #include <string>
 
 #include "base/memory/scoped_refptr.h"
@@ -146,6 +147,15 @@ bool IsBrowserLockedFullscreen(const BrowserWindowInterface* browser);
 #endif
 
 #if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+// Queries org.freedesktop.portal.OpenURI.SchemeSupported for `scheme` when the
+// portal supports version 5 or higher. Invokes `callback` on the UI thread with
+// true or false if the portal answered, or std::nullopt if the portal is
+// unavailable, older than version 5, or the D-Bus call failed.
+// Must be called on the UI thread.
+void CheckSchemeSupportedByPortal(
+    const std::string& scheme,
+    base::OnceCallback<void(std::optional<bool>)> callback);
+
 using RunCommandCallbackForTesting =
     base::RepeatingCallback<void(const std::string& command,
                                  const base::FilePath& working_directory,
