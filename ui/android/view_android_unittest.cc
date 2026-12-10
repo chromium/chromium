@@ -33,6 +33,7 @@
 #include "ui/events/motionevent_jni_headers/MotionEvent_jni.h"
 #include "ui/events/test/scoped_event_test_tick_clock.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/size_f.h"
 #include "ui/native_theme/native_theme.h"
@@ -840,6 +841,30 @@ TEST(ViewAndroidTest, GetLocationQueriesContainerCoordinates) {
   delegate.ClearContainerView();
   EXPECT_EQ(gfx::Point(0, 0), view.GetLocationOfContainerViewInWindow());
   EXPECT_EQ(gfx::PointF(1.5f, 2.5f), view.GetLocationOnScreen(1.5f, 2.5f));
+}
+
+TEST(ViewAndroidTest, ViewportDipToContainerPx) {
+  TestViewAndroid view(ViewAndroid::LayoutType::kNormal);
+  view.set_dip_scale(2.f);
+
+  // DIPs are scaled to pixels.
+  EXPECT_EQ(gfx::PointF(200.f, 100.f),
+            view.ViewportDipToContainerPx(gfx::PointF(100.f, 50.f)));
+
+  // The horizontal offset is in pixels, and the vertical one in DIPs.
+  view.set_content_offset_x(30.f);
+  view.UpdateFrameInfo({gfx::SizeF(400.f, 300.f), 56.f});
+  EXPECT_EQ(gfx::PointF(230.f, 212.f),
+            view.ViewportDipToContainerPx(gfx::PointF(100.f, 50.f)));
+  EXPECT_EQ(gfx::PointF(30.f, 112.f),
+            view.ViewportDipToContainerPx(gfx::PointF()));
+  EXPECT_EQ(gfx::PointF(51.f, 152.5f),
+            view.ViewportDipToContainerPx(gfx::PointF(10.5f, 20.25f)));
+
+  // The result is not rounded.
+  view.set_dip_scale(1.75f);
+  EXPECT_EQ(gfx::PointF(206.75f, 187.25f),
+            view.ViewportDipToContainerPx(gfx::PointF(101.f, 51.f)));
 }
 
 TEST(ViewAndroidTest, FrameInfoDefaultsToZero) {

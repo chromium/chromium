@@ -303,18 +303,26 @@ void ViewAndroid::SetAnchorRect(const JavaRef<jobject>& anchor,
     return;
   }
 
-  float dip_scale = GetDipScale();
-  int left_margin =
-      std::round(GetTotalContentOffsetX() + bounds_dip.x() * dip_scale);
-  // Note that content_offset() is in CSS scale and bounds_dip is in DIP scale
-  // (i.e., CSS pixels * page scale factor), but the height of browser control
-  // is not affected by page scale factor. Thus, content_offset() in CSS scale
-  // is also in DIP scale.
-  int top_margin = std::round((content_offset() + bounds_dip.y()) * dip_scale);
-  const gfx::RectF bounds_px = gfx::ScaleRect(bounds_dip, dip_scale);
+  const gfx::PointF origin_px = ViewportDipToContainerPx(bounds_dip.origin());
+  int left_margin = std::round(origin_px.x());
+  int top_margin = std::round(origin_px.y());
+  const gfx::RectF bounds_px = gfx::ScaleRect(bounds_dip, GetDipScale());
   Java_ViewAndroidDelegate_setViewPosition(
       env, delegate, anchor, bounds_px.x(), bounds_px.y(), bounds_px.width(),
       bounds_px.height(), left_margin, top_margin);
+}
+
+gfx::PointF ViewAndroid::ViewportDipToContainerPx(
+    const gfx::PointF& point_dip) {
+  const float dip_scale = GetDipScale();
+  // GetTotalContentOffsetX() is in physical pixels.
+  const float x_px = GetTotalContentOffsetX() + point_dip.x() * dip_scale;
+  // Note that content_offset() is in CSS scale and `point_dip` is in DIP scale
+  // (i.e., CSS pixels * page scale factor), but the height of browser control
+  // is not affected by page scale factor. Thus, content_offset() in CSS scale
+  // is also in DIP scale.
+  const float y_px = (content_offset() + point_dip.y()) * dip_scale;
+  return gfx::PointF(x_px, y_px);
 }
 
 ScopedJavaLocalRef<jobject> ViewAndroid::GetContainerView() {

@@ -82,28 +82,14 @@ void SessionViewAndroid::OnPointerLocationsReported(
     return;
   }
   JNIEnv* env = base::android::AttachCurrentThread();
-  // These are the same for every point.
   const auto java_window = window->GetJavaObject();
-  const float dip_scale = view->GetDipScale();
-  const float content_offset_x_px = view->content_offset_x();
-  const float content_offset_y_dip = view->content_offset();
   for (const gfx::Point& point : points) {
-    const gfx::Point center = PointerMarkCenterInContainer(
-        point, dip_scale, content_offset_x_px, content_offset_y_dip);
+    // `point` is in DIPs from the top left of the contents' viewport.
+    const gfx::Point center =
+        gfx::ToRoundedPoint(view->ViewportDipToContainerPx(gfx::PointF(point)));
     Java_TtcPointerMark_show(env, container, java_window, center.x(),
                              center.y());
   }
-}
-
-// TODO(crbug.com/594871315): Share this with ui::ViewAndroid::SetAnchorRect(),
-// which does the same arithmetic.
-gfx::Point PointerMarkCenterInContainer(const gfx::Point& point,
-                                        float dip_scale,
-                                        float content_offset_x_px,
-                                        float content_offset_y_dip) {
-  return gfx::ToRoundedPoint(
-      gfx::PointF(content_offset_x_px + point.x() * dip_scale,
-                  (content_offset_y_dip + point.y()) * dip_scale));
 }
 
 }  // namespace ttc

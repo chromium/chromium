@@ -29,6 +29,7 @@ class Layer;
 
 namespace gfx {
 class Point;
+class PointF;
 class Size;
 }
 
@@ -212,6 +213,13 @@ class UI_ANDROID_EXPORT ViewAndroid {
   ScopedAnchorView AcquireAnchorView();
   void SetAnchorRect(const base::android::JavaRef<jobject>& anchor,
                      const gfx::RectF& bounds);
+
+  // Returns where `point_dip` is in the container view (see
+  // GetContainerView()), in physical pixels. `point_dip` is in DIPs from the
+  // top left of the viewport. The container view also covers the top controls
+  // and any UI on the left side, so the viewport is offset in it: vertically
+  // by content_offset() and horizontally by GetTotalContentOffsetX().
+  gfx::PointF ViewportDipToContainerPx(const gfx::PointF& point_dip);
 
   // This may return null.
   base::android::ScopedJavaLocalRef<jobject> GetContainerView();

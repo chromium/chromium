@@ -49,16 +49,6 @@ class SessionViewAndroid : public SessionView {
   const raw_ref<TtcKeyedServiceAndroid> bridge_;
 };
 
-// Returns where the pointer mark for `point` goes in the view that holds the
-// contents, in that view's pixels. `point` is in DIPs from the top left of the
-// contents' viewport. The view also covers the top controls, so the offsets
-// are those that ui::ViewAndroid::SetAnchorRect() adds: a horizontal one in
-// pixels and a vertical one in DIPs. Exposed for testing.
-gfx::Point PointerMarkCenterInContainer(const gfx::Point& point,
-                                        float dip_scale,
-                                        float content_offset_x_px,
-                                        float content_offset_y_dip);
-
 }  // namespace ttc
 
 #endif  // CHROME_BROWSER_TTC_ANDROID_SESSION_VIEW_ANDROID_H_

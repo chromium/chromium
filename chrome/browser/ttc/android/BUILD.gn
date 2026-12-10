@@ -270,20 +270,15 @@ source_set("browser_tests") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [
-    "session_view_android_unittest.cc",
-    "ttc_shortcut_handler_android_unittest.cc",
-  ]
+  sources = [ "ttc_shortcut_handler_android_unittest.cc" ]
   deps = [
     ":android",
     "//base",
-    "//chrome/browser/ttc/core",
     "//chrome/browser/ttc/core:prefs",
     "//components/prefs:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
     "//ui/events",
-    "//ui/gfx/geometry",
   ]
 }

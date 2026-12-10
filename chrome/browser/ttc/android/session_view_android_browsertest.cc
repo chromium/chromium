@@ -21,6 +21,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/android/view_android.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_conversions.h"
+#include "ui/gfx/geometry/point_f.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ttc/android/jni_headers/TtcPointerMark_jni.h"
@@ -72,14 +74,12 @@ class SessionViewAndroidBrowserTest : public TtcCoreBrowserTestBase {
   }
 
   // Returns where the mark for `point` belongs in the view that holds the
-  // active tab's contents, in that view's pixels. This takes the scale and the
-  // offsets from that view, as the session's view should. The arithmetic has a
-  // unit test of its own.
+  // active tab's contents, in that view's pixels. The mapping is that view's,
+  // as the session's view should use. It has a unit test of its own.
   gfx::Point CenterInContainer(const gfx::Point& point) {
-    ui::ViewAndroid* view = web_contents()->GetNativeView();
-    return PointerMarkCenterInContainer(point, view->GetDipScale(),
-                                        view->content_offset_x(),
-                                        view->content_offset());
+    return gfx::ToRoundedPoint(
+        web_contents()->GetNativeView()->ViewportDipToContainerPx(
+            gfx::PointF(point)));
   }
 };
 
