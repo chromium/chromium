@@ -67,8 +67,8 @@ public class TouchToFillAutofillRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(4)
-                    .setDescription("Reworded attribution message")
+                    .setRevision(5)
+                    .setDescription("Convert fre_product_logo PNGs to VectorDrawable")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 

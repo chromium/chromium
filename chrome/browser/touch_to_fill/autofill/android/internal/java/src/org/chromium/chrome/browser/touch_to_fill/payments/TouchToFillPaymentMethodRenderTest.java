@@ -101,8 +101,8 @@ public class TouchToFillPaymentMethodRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(19)
-                    .setDescription("Vectorize expand_more and expand_less icons")
+                    .setRevision(20)
+                    .setDescription("Convert fre_product_logo PNGs to VectorDrawable")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
