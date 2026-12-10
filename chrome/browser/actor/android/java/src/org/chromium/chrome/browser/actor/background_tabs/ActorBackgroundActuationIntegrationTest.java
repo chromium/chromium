@@ -607,7 +607,12 @@ public class ActorBackgroundActuationIntegrationTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     ActorTabStateHelper.listenAndSelectTabOnAdded(
-                            selector, activity.getLayoutManager(), originalTabId);
+                            selector,
+                            activity.getLayoutManager(),
+                            originalTabId,
+                            /* onTabSelected= */ null,
+                            /* routingSource= */ ActorForegroundServiceController.ActorRoutingSource
+                                    .NOTIFICATION);
 
                     TabState placeholderTabState = new TabState();
                     placeholderTabState.tabGroupId = tabGroupId;

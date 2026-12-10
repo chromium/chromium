@@ -16,6 +16,7 @@ import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.actor.ActorMetrics;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorUtils;
+import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -448,39 +449,29 @@ public class ActorTabStateHelper {
      * @param selector The {@link TabModelSelector} to act on.
      * @param layoutManager The {@link LayoutManager} for switching layouts.
      * @param tabId The ID of the tab to select when added.
-     */
-    public static void listenAndSelectTabOnAdded(
-            @Nullable TabModelSelector selector, @Nullable LayoutManager layoutManager, int tabId) {
-        listenAndSelectTabOnAdded(selector, layoutManager, tabId, null);
-    }
-
-    /**
-     * Listens for the tab with the specified ID to be added to the {@link TabModelSelector}, and
-     * selects it once added. Automatically cleans up the observer when the tab is added or when tab
-     * state initialization completes.
-     *
-     * @param selector The {@link TabModelSelector} to act on.
-     * @param layoutManager The {@link LayoutManager} for switching layouts.
-     * @param tabId The ID of the tab to select when added.
      * @param onTabSelected Optional callback invoked with the selected tab once added and shown, or
      *     with null if initialization completes and the tab was not found.
+     * @param routingSource The {@link ActorForegroundServiceController.ActorRoutingSource} for the
+     *     routing intent; notification-specific fetch status metrics are recorded only for {@link
+     *     ActorForegroundServiceController.ActorRoutingSource#NOTIFICATION}.
      */
     public static void listenAndSelectTabOnAdded(
             @Nullable TabModelSelector selector,
             @Nullable LayoutManager layoutManager,
             int tabId,
-            @Nullable Callback<@Nullable Tab> onTabSelected) {
+            @Nullable Callback<@Nullable Tab> onTabSelected,
+            @ActorForegroundServiceController.ActorRoutingSource int routingSource) {
         if (tabId == Tab.INVALID_TAB_ID) {
-            ActorMetrics.recordNotificationFetchTabIdStatus(
-                    ActorMetrics.ActorFetchTabIdStatus.INVALID_ID);
+            maybeRecordNotificationFetchTabIdStatus(
+                    routingSource, ActorMetrics.ActorFetchTabIdStatus.INVALID_ID);
             if (onTabSelected != null) {
                 onTabSelected.onResult(null);
             }
             return;
         }
         if (selector == null) {
-            ActorMetrics.recordNotificationFetchTabIdStatus(
-                    ActorMetrics.ActorFetchTabIdStatus.TAB_NOT_FOUND);
+            maybeRecordNotificationFetchTabIdStatus(
+                    routingSource, ActorMetrics.ActorFetchTabIdStatus.TAB_NOT_FOUND);
             if (onTabSelected != null) {
                 onTabSelected.onResult(null);
             }
@@ -489,15 +480,16 @@ public class ActorTabStateHelper {
         Tab existingTab = selector.getTabById(tabId);
         if (existingTab != null) {
             if (existingTab.isClosing() || existingTab.isDestroyed()) {
-                ActorMetrics.recordNotificationFetchTabIdStatus(
-                        ActorMetrics.ActorFetchTabIdStatus.TAB_CLOSED);
+                maybeRecordNotificationFetchTabIdStatus(
+                        routingSource, ActorMetrics.ActorFetchTabIdStatus.TAB_CLOSED);
                 if (onTabSelected != null) {
                     onTabSelected.onResult(null);
                 }
                 return;
             }
             Tab target = selectTabAndShow(selector, layoutManager, tabId);
-            ActorMetrics.recordNotificationFetchTabIdStatus(
+            maybeRecordNotificationFetchTabIdStatus(
+                    routingSource,
                     target != null
                             ? ActorMetrics.ActorFetchTabIdStatus.SUCCESS
                             : ActorMetrics.ActorFetchTabIdStatus.TAB_NOT_FOUND);
@@ -528,7 +520,8 @@ public class ActorTabStateHelper {
                                         /* selected= */ null,
                                         ActorMetrics.ActorFetchTabIdStatus.TAB_CLOSED,
                                         startTimeMs,
-                                        isColdStart);
+                                        isColdStart,
+                                        routingSource);
                                 return;
                             }
                             Tab selected = selectTabAndShow(selector, layoutManager, tabId);
@@ -541,7 +534,8 @@ public class ActorTabStateHelper {
                                             ? ActorMetrics.ActorFetchTabIdStatus.SUCCESS
                                             : ActorMetrics.ActorFetchTabIdStatus.TAB_NOT_FOUND,
                                     startTimeMs,
-                                    isColdStart);
+                                    isColdStart,
+                                    routingSource);
                         }
                     }
                 };
@@ -559,7 +553,8 @@ public class ActorTabStateHelper {
                                     /* selected= */ null,
                                     ActorMetrics.ActorFetchTabIdStatus.TAB_CLOSED,
                                     startTimeMs,
-                                    isColdStart);
+                                    isColdStart,
+                                    routingSource);
                             return;
                         }
                         Tab selected = selectTabAndShow(selector, layoutManager, tabId);
@@ -572,7 +567,8 @@ public class ActorTabStateHelper {
                                         ? ActorMetrics.ActorFetchTabIdStatus.SUCCESS
                                         : ActorMetrics.ActorFetchTabIdStatus.TAB_NOT_FOUND,
                                 startTimeMs,
-                                isColdStart);
+                                isColdStart,
+                                routingSource);
                         return;
                     }
                     // Background tab restoration runs on tab state initialized as well. Post a task
@@ -610,7 +606,8 @@ public class ActorTabStateHelper {
                                         selected,
                                         status,
                                         startTimeMs,
-                                        isColdStart);
+                                        isColdStart,
+                                        routingSource);
                             });
                 });
     }
@@ -621,15 +618,24 @@ public class ActorTabStateHelper {
             @Nullable Tab selected,
             @ActorMetrics.ActorFetchTabIdStatus int status,
             long startTimeMs,
-            boolean isColdStart) {
+            boolean isColdStart,
+            @ActorForegroundServiceController.ActorRoutingSource int routingSource) {
         if (isCompleted.getAndSet(true)) return;
-        ActorMetrics.recordNotificationFetchTabIdStatus(status);
+        maybeRecordNotificationFetchTabIdStatus(routingSource, status);
         if (selected != null) {
             ActorMetrics.recordOnTabAddedLatency(
                     TimeUtils.uptimeMillis() - startTimeMs, isColdStart);
         }
         if (onTabSelected != null) {
             onTabSelected.onResult(selected);
+        }
+    }
+
+    private static void maybeRecordNotificationFetchTabIdStatus(
+            @ActorForegroundServiceController.ActorRoutingSource int routingSource,
+            @ActorMetrics.ActorFetchTabIdStatus int status) {
+        if (routingSource == ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION) {
+            ActorMetrics.recordNotificationFetchTabIdStatus(status);
         }
     }
 

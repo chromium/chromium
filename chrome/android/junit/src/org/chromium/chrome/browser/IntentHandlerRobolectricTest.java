@@ -1230,31 +1230,31 @@ public class IntentHandlerRobolectricTest {
     }
 
     @Test
-    public void testIsActorNotificationIntent() {
+    public void testIsActorBringToFrontIntent() {
         Context context = ContextUtils.getApplicationContext();
 
-        assertFalse(IntentHandler.isActorNotificationIntent(null));
+        assertFalse(IntentHandler.isActorBringToFrontIntent(null));
 
         Intent intent = new Intent(Intent.ACTION_VIEW);
-        assertFalse(IntentHandler.isActorNotificationIntent(intent));
+        assertFalse(IntentHandler.isActorBringToFrontIntent(intent));
 
         // Untrusted intents with Actor extras should be rejected.
         intent.putExtra(ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, true);
-        assertFalse(IntentHandler.isActorNotificationIntent(intent));
+        assertFalse(IntentHandler.isActorBringToFrontIntent(intent));
         intent.setPackage(context.getPackageName());
-        assertFalse(IntentHandler.isActorNotificationIntent(intent));
+        assertFalse(IntentHandler.isActorBringToFrontIntent(intent));
 
         IntentUtils.addTrustedIntentExtras(intent);
-        assertTrue(IntentHandler.isActorNotificationIntent(intent));
+        assertTrue(IntentHandler.isActorBringToFrontIntent(intent));
 
         intent = new Intent(Intent.ACTION_VIEW);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 123);
-        assertFalse(IntentHandler.isActorNotificationIntent(intent));
+        assertFalse(IntentHandler.isActorBringToFrontIntent(intent));
         intent.setPackage(context.getPackageName());
-        assertFalse(IntentHandler.isActorNotificationIntent(intent));
+        assertFalse(IntentHandler.isActorBringToFrontIntent(intent));
 
         IntentUtils.addTrustedIntentExtras(intent);
-        assertTrue(IntentHandler.isActorNotificationIntent(intent));
+        assertTrue(IntentHandler.isActorBringToFrontIntent(intent));
     }
 
     @Test

@@ -1130,7 +1130,7 @@ public class ActorNotificationConfigTest {
     @Test
     public void testFactoryParity_LiveUpdatesEnabled() {
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        eq(TASK_ID), anyInt(), any(), anyInt()))
+                        eq(TASK_ID), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent("DEFAULT_ACTION"));
         assertFactoryParity(STEP);
     }
@@ -1139,7 +1139,7 @@ public class ActorNotificationConfigTest {
     @DisableFeatures(ChromeFeatureList.ACTOR_LIVE_NOTIFICATION)
     public void testFactoryParity_LiveUpdatesDisabled() {
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        eq(TASK_ID), anyInt(), any(), anyInt()))
+                        eq(TASK_ID), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent("DEFAULT_ACTION"));
         assertFactoryParity(/* stepProgressText= */ null);
     }

@@ -108,7 +108,8 @@ public class ActorNotificationFactory {
                                 config.getNotificationId(),
                                 config.getTargetTabId(),
                                 config.getGlicConversationId(),
-                                config.getTaskState());
+                                config.getTaskState(),
+                                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         if (intent == null) return null;
         return PendingIntentProvider.getActivity(
                 context, config.getNotificationId(), intent, PendingIntent.FLAG_UPDATE_CURRENT);

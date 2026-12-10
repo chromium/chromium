@@ -55,7 +55,8 @@ public class NoOpActorForegroundServiceController implements ActorForegroundServ
             int taskId,
             @TabId int targetTabId,
             @Nullable String glicConversationId,
-            @ActorTaskState int taskState) {
+            @ActorTaskState int taskState,
+            @ActorRoutingSource int routingSource) {
         return null;
     }
 

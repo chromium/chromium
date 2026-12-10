@@ -31,6 +31,7 @@ import org.robolectric.shadows.ShadowNotificationManager;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -213,8 +214,13 @@ public class ActorMetricsTest {
         when(mActorService.getTask(taskId)).thenReturn(mockTask);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, intentState);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         var watcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -245,8 +251,13 @@ public class ActorMetricsTest {
         when(mActorService.getTask(taskId)).thenReturn(null);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, intentState);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         var watcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -274,8 +285,13 @@ public class ActorMetricsTest {
 
         // Click on Task 2's notification.
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId2);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.CREATED);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         var watcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -1117,9 +1133,14 @@ public class ActorMetricsTest {
     public void testMaybeRecordMetricsFromIntent_FetchConversationId_Success() {
         int taskId = 701;
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.ACTING);
         intent.putExtra(GlicIntentConstants.EXTRA_CONVERSATION_ID, "conv_123");
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         var watcher =
                 HistogramWatcher.newBuilder()
@@ -1141,8 +1162,13 @@ public class ActorMetricsTest {
         when(mActorService.getTask(taskId)).thenReturn(null);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.FINISHED);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         var watcher =
                 HistogramWatcher.newBuilder()
@@ -1163,9 +1189,14 @@ public class ActorMetricsTest {
     public void testMaybeRecordMetricsFromIntent_FetchConversationId_RoutingDisabled() {
         int taskId = 704;
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.ACTING);
         intent.putExtra(GlicIntentConstants.EXTRA_CONVERSATION_ID, "conv_123");
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         var watcher =
                 HistogramWatcher.newBuilder()
@@ -1175,6 +1206,64 @@ public class ActorMetricsTest {
                         .build();
 
         ActorMetrics.maybeRecordMetricsFromIntent(intent, mProfile);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ACTOR_NOTIFICATION_INTENT_ROUTING)
+    public void testMaybeRecordMetricsFromIntent_NonNotificationSource_DoesNotRecord() {
+        Intent externalTriggerIntent = new Intent();
+        externalTriggerIntent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(externalTriggerIntent);
+        externalTriggerIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 705);
+        externalTriggerIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.ACTING);
+        externalTriggerIntent.putExtra(GlicIntentConstants.EXTRA_CONVERSATION_ID, "conv_123");
+        externalTriggerIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.EXTERNAL_TRIGGER);
+
+        Intent missingSourceIntent = new Intent();
+        missingSourceIntent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(missingSourceIntent);
+        missingSourceIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 706);
+        missingSourceIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.ACTING);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Actor.Notification.ClickTaskState")
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_FETCH_CONVERSATION_ID_STATUS)
+                        .build();
+
+        ActorMetrics.maybeRecordMetricsFromIntent(externalTriggerIntent, mProfile);
+        ActorMetrics.maybeRecordMetricsFromIntent(missingSourceIntent, mProfile);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ACTOR_NOTIFICATION_INTENT_ROUTING)
+    public void testMaybeRecordMetricsFromIntent_UntrustedIntent_DoesNotRecord() {
+        Intent untrustedIntent = new Intent();
+        untrustedIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 707);
+        untrustedIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.ACTING);
+        untrustedIntent.putExtra(GlicIntentConstants.EXTRA_CONVERSATION_ID, "conv_123");
+        untrustedIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Actor.Notification.ClickTaskState")
+                        .expectNoRecords(
+                                ActorMetrics.ACTOR_NOTIFICATION_FETCH_CONVERSATION_ID_STATUS)
+                        .build();
+
+        ActorMetrics.maybeRecordMetricsFromIntent(untrustedIntent, mProfile);
 
         watcher.assertExpected();
     }

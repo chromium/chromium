@@ -198,7 +198,7 @@ public class ActorForegroundServiceManagerIntegrationTest {
         lenient()
                 .when(
                         mServiceController.createTrustedBringTabToFrontIntent(
-                                anyInt(), anyInt(), any(), anyInt()))
+                                anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent());
         lenient()
                 .when(mServiceController.createTrustedPendingActorTaskNewTabIntent())

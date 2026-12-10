@@ -25,6 +25,8 @@ import org.chromium.chrome.browser.actor.ActorMetrics;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.actor.ActorUtils;
+import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
+import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController.ActorRoutingSource;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceManager;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationConfig.TaskSnapshot;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationConfig.Trigger;
@@ -455,8 +457,11 @@ public class ActorNotificationService {
      */
     public static void maybeDismissNotificationFromIntent(
             @Nullable Intent intent, @Nullable Profile profile) {
-        if (intent == null) return;
-        if (!intent.hasExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID)) return;
+        if (ActorForegroundServiceController.getActorRoutingSource(intent)
+                != ActorRoutingSource.NOTIFICATION) {
+            return;
+        }
+        if (intent == null || !intent.hasExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID)) return;
 
         int taskId = intent.getIntExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, INVALID_TASK_ID);
         if (taskId == INVALID_TASK_ID) return;

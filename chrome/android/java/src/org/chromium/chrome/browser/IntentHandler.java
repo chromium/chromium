@@ -546,6 +546,7 @@ public class IntentHandler {
     }
 
     @IntDef({
+        BringToFrontSource.INVALID,
         BringToFrontSource.ACTIVATE_TAB,
         BringToFrontSource.NOTIFICATION,
         BringToFrontSource.SEARCH_ACTIVITY
@@ -1879,7 +1880,9 @@ public class IntentHandler {
         Intent intent = new Intent(context, ChromeLauncherActivity.class);
         intent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
         intent.putExtra(BRING_TAB_TO_FRONT_EXTRA, tabId);
-        intent.putExtra(BRING_TAB_TO_FRONT_SOURCE_EXTRA, bringToFrontSource);
+        if (bringToFrontSource != BringToFrontSource.INVALID) {
+            intent.putExtra(BRING_TAB_TO_FRONT_SOURCE_EXTRA, bringToFrontSource);
+        }
         IntentUtils.addTrustedIntentExtras(intent);
         return intent;
     }
@@ -1970,10 +1973,11 @@ public class IntentHandler {
     }
 
     /**
+     * Returns whether {@code intent} is a trusted Actor bring-tab-to-front routing intent.
+     *
      * @param intent The intent to check.
-     * @return Whether the intent originated from an Actor notification.
      */
-    public static boolean isActorNotificationIntent(@Nullable Intent intent) {
+    public static boolean isActorBringToFrontIntent(@Nullable Intent intent) {
         if (!wasIntentSenderChrome(intent)) return false;
         return IntentUtils.safeGetBooleanExtra(
                         intent, ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, false)

@@ -41,7 +41,9 @@ import org.robolectric.shadows.ShadowApplication;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.FeatureOverrides;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.IntentHandler;
@@ -238,7 +240,11 @@ public class ActorForegroundServiceControllerImplTest {
         String glicConversationId = "conv_test_123";
         Intent intent =
                 mController.createTrustedBringTabToFrontIntent(
-                        taskId, tabId, glicConversationId, taskState);
+                        taskId,
+                        tabId,
+                        glicConversationId,
+                        taskState,
+                        ActorForegroundServiceControllerImpl.ActorRoutingSource.NOTIFICATION);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain the correct tabId.",
@@ -259,6 +265,41 @@ public class ActorForegroundServiceControllerImplTest {
                 "Intent should have the correct task state.",
                 taskState,
                 intent.getIntExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, -1));
+        assertEquals(
+                "Intent should have NOTIFICATION routing source.",
+                ActorForegroundServiceControllerImpl.ActorRoutingSource.NOTIFICATION,
+                intent.getIntExtra(
+                        NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                        ActorForegroundServiceControllerImpl.ActorRoutingSource.INVALID));
+        assertEquals(
+                "Notification intent should stamp BringToFrontSource.NOTIFICATION.",
+                IntentHandler.BringToFrontSource.NOTIFICATION,
+                intent.getIntExtra(
+                        IntentHandler.BRING_TAB_TO_FRONT_SOURCE_EXTRA,
+                        IntentHandler.BringToFrontSource.INVALID));
+    }
+
+    @Test
+    public void testCreateTrustedBringTabToFrontIntent_ExternalTrigger() {
+        int tabId = 123;
+        int taskId = 456;
+        int taskState = ActorTaskState.ACTING;
+        Intent intent =
+                mController.createTrustedBringTabToFrontIntent(
+                        taskId,
+                        tabId,
+                        "conv_test_123",
+                        taskState,
+                        ActorForegroundServiceControllerImpl.ActorRoutingSource.EXTERNAL_TRIGGER);
+        assertNotNull("Intent should not be null.", intent);
+        assertEquals(
+                ActorForegroundServiceControllerImpl.ActorRoutingSource.EXTERNAL_TRIGGER,
+                intent.getIntExtra(
+                        NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                        ActorForegroundServiceControllerImpl.ActorRoutingSource.INVALID));
+        assertFalse(
+                "External trigger intent should not stamp BringToFrontSource.NOTIFICATION.",
+                intent.hasExtra(IntentHandler.BRING_TAB_TO_FRONT_SOURCE_EXTRA));
     }
 
     @Test
@@ -270,7 +311,11 @@ public class ActorForegroundServiceControllerImplTest {
         String glicConversationId = "conv_test_123";
         Intent intent =
                 mController.createTrustedBringTabToFrontIntent(
-                        taskId, tabId, glicConversationId, taskState);
+                        taskId,
+                        tabId,
+                        glicConversationId,
+                        taskState,
+                        ActorForegroundServiceControllerImpl.ActorRoutingSource.NOTIFICATION);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain the correct tabId.",
@@ -299,7 +344,11 @@ public class ActorForegroundServiceControllerImplTest {
         int taskState = ActorTaskState.FINISHED;
         Intent intent =
                 mController.createTrustedBringTabToFrontIntent(
-                        taskId, tabId, /* glicConversationId= */ null, taskState);
+                        taskId,
+                        tabId,
+                        /* glicConversationId= */ null,
+                        taskState,
+                        ActorForegroundServiceControllerImpl.ActorRoutingSource.NOTIFICATION);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain the preserved tabId after task completion.",
@@ -324,7 +373,11 @@ public class ActorForegroundServiceControllerImplTest {
         int taskState = ActorTaskState.FINISHED;
         Intent intent =
                 mController.createTrustedBringTabToFrontIntent(
-                        taskId, Tab.INVALID_TAB_ID, /* glicConversationId= */ null, taskState);
+                        taskId,
+                        Tab.INVALID_TAB_ID,
+                        /* glicConversationId= */ null,
+                        taskState,
+                        ActorForegroundServiceControllerImpl.ActorRoutingSource.NOTIFICATION);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain INVALID_TAB_ID for invalid tab ID.",
@@ -739,6 +792,58 @@ public class ActorForegroundServiceControllerImplTest {
         mController.onTaskCompleted(service, 123);
 
         verify(mMockBackgroundManager).onTaskCompleted(service, 123);
+    }
+
+    @Test
+    public void testGetActorRoutingSource() {
+        String packageName = ContextUtils.getApplicationContext().getPackageName();
+
+        assertEquals(
+                ActorForegroundServiceController.ActorRoutingSource.INVALID,
+                ActorForegroundServiceController.getActorRoutingSource(null));
+
+        Intent untrustedIntent = new Intent(Intent.ACTION_VIEW);
+        untrustedIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
+        assertEquals(
+                ActorForegroundServiceController.ActorRoutingSource.INVALID,
+                ActorForegroundServiceController.getActorRoutingSource(untrustedIntent));
+
+        Intent missingSourceIntent = new Intent(Intent.ACTION_VIEW);
+        missingSourceIntent.setPackage(packageName);
+        IntentUtils.addTrustedIntentExtras(missingSourceIntent);
+        assertEquals(
+                ActorForegroundServiceController.ActorRoutingSource.INVALID,
+                ActorForegroundServiceController.getActorRoutingSource(missingSourceIntent));
+
+        Intent notificationIntent = new Intent(Intent.ACTION_VIEW);
+        notificationIntent.setPackage(packageName);
+        notificationIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
+        IntentUtils.addTrustedIntentExtras(notificationIntent);
+        assertEquals(
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION,
+                ActorForegroundServiceController.getActorRoutingSource(notificationIntent));
+
+        Intent externalTriggerIntent = new Intent(Intent.ACTION_VIEW);
+        externalTriggerIntent.setPackage(packageName);
+        externalTriggerIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.EXTERNAL_TRIGGER);
+        IntentUtils.addTrustedIntentExtras(externalTriggerIntent);
+        assertEquals(
+                ActorForegroundServiceController.ActorRoutingSource.EXTERNAL_TRIGGER,
+                ActorForegroundServiceController.getActorRoutingSource(externalTriggerIntent));
+
+        Intent outOfRangeIntent = new Intent(Intent.ACTION_VIEW);
+        outOfRangeIntent.setPackage(packageName);
+        outOfRangeIntent.putExtra(NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE, 99);
+        IntentUtils.addTrustedIntentExtras(outOfRangeIntent);
+        assertEquals(
+                ActorForegroundServiceController.ActorRoutingSource.INVALID,
+                ActorForegroundServiceController.getActorRoutingSource(outOfRangeIntent));
     }
 
     public ServiceConnection getServiceConnectionForTesting() {

@@ -259,7 +259,9 @@ public class LaunchIntentDispatcher {
                                 task.getId(),
                                 task.getTargetTabId(),
                                 task.getGlicConversationId(),
-                                task.getState());
+                                task.getState(),
+                                ActorForegroundServiceController.ActorRoutingSource
+                                        .EXTERNAL_TRIGGER);
         if (bringToFrontIntent == null) {
             currentActivity.setResult(Activity.RESULT_CANCELED);
             recordExternalTriggerDispatchResult(

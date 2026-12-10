@@ -44,7 +44,9 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSystemClock;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.FeatureOverrides;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -322,7 +324,7 @@ public class ActorNotificationServiceTest {
         when(mTask.getState()).thenReturn(ActorTaskState.WAITING_ON_USER);
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        anyInt(), anyInt(), any(), anyInt()))
+                        anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent());
 
         // Post waiting on user notification.
@@ -667,7 +669,7 @@ public class ActorNotificationServiceTest {
     public void testTerminalNotificationStates() {
         when(mTask.getTitle()).thenReturn("Test Task");
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        anyInt(), anyInt(), any(), anyInt()))
+                        anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent());
 
         int[] terminalStates = {
@@ -729,7 +731,7 @@ public class ActorNotificationServiceTest {
         when(mTask.getState()).thenReturn(ActorTaskState.FINISHED);
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        anyInt(), anyInt(), any(), anyInt()))
+                        anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent());
 
         // Post finished notification.
@@ -789,7 +791,7 @@ public class ActorNotificationServiceTest {
         when(mTask.getState()).thenReturn(ActorTaskState.FAILED);
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        anyInt(), anyInt(), any(), anyInt()))
+                        anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent());
 
         // Post stopped notification.
@@ -1052,7 +1054,7 @@ public class ActorNotificationServiceTest {
 
         assertEquals(1, mMockNotificationManager.getMutationCountAndDecrement());
         verify(mServiceController, atLeastOnce())
-                .createTrustedBringTabToFrontIntent(eq(taskId), eq(11), any(), anyInt());
+                .createTrustedBringTabToFrontIntent(eq(taskId), eq(11), any(), anyInt(), anyInt());
         Notification rebuilt = findNotification(/* tag= */ null, taskId);
         assertNotNull(rebuilt);
         assertTrue(
@@ -1122,8 +1124,13 @@ public class ActorNotificationServiceTest {
         ActorKeyedServiceFactory.setForTesting(mKeyedService);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         mMockNotificationManager.notify(taskId, new Notification());
         assertEquals(1, mMockNotificationManager.getNotifications().size());
@@ -1144,8 +1151,13 @@ public class ActorNotificationServiceTest {
         when(mKeyedService.getTask(taskId)).thenReturn(null);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         mMockNotificationManager.notify(taskId, new Notification());
         assertEquals(1, mMockNotificationManager.getNotifications().size());
@@ -1168,8 +1180,13 @@ public class ActorNotificationServiceTest {
         ActorKeyedServiceFactory.setForTesting(mKeyedService);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         mMockNotificationManager.notify(taskId, new Notification());
 
         ActorNotificationService.maybeDismissNotificationFromIntent(intent, mockProfile);
@@ -1194,8 +1211,13 @@ public class ActorNotificationServiceTest {
         ActorKeyedServiceFactory.setForTesting(mKeyedService);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         mMockNotificationManager.notify(taskId, new Notification());
         assertEquals(1, mMockNotificationManager.getNotifications().size());
@@ -1223,8 +1245,13 @@ public class ActorNotificationServiceTest {
         assertEquals(1, mMockNotificationManager.getNotifications().size());
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.FINISHED);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         ActorNotificationService.maybeDismissNotificationFromIntent(intent, null);
 
@@ -1592,8 +1619,13 @@ public class ActorNotificationServiceTest {
         mMockNotificationManager.notify(
                 ActorNotificationService.UNPINNED_NOTIFICATION_TAG, taskId, new Notification());
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.FINISHED);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         ActorNotificationService.maybeDismissNotificationFromIntent(intent, null);
 
@@ -1629,8 +1661,13 @@ public class ActorNotificationServiceTest {
         BaseNotificationManagerProxyFactory.setInstanceForTesting(spyNotificationManager);
 
         Intent intent = new Intent();
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.FINISHED);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
 
         ActorNotificationService.maybeDismissNotificationFromIntent(intent, null);
 
@@ -1639,6 +1676,58 @@ public class ActorNotificationServiceTest {
         inOrder.verify(spyNotificationManager).cancel(taskId);
         inOrder.verify(spyNotificationManager)
                 .cancel(ActorNotificationService.UNPINNED_NOTIFICATION_TAG, taskId);
+    }
+
+    @Test
+    public void testMaybeDismissNotificationFromIntent_NonNotificationSource_DoesNotDismiss() {
+        int taskId = 106;
+        mMockNotificationManager.notify(taskId, new Notification());
+
+        Intent externalTriggerIntent = new Intent();
+        externalTriggerIntent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(externalTriggerIntent);
+        externalTriggerIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
+        externalTriggerIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.FINISHED);
+        externalTriggerIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.EXTERNAL_TRIGGER);
+
+        Intent missingSourceIntent = new Intent();
+        missingSourceIntent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(missingSourceIntent);
+        missingSourceIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
+        missingSourceIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.FINISHED);
+
+        ActorNotificationService.maybeDismissNotificationFromIntent(externalTriggerIntent, null);
+        ActorNotificationService.maybeDismissNotificationFromIntent(missingSourceIntent, null);
+
+        assertEquals(
+                "Non-notification intents must not dismiss the task notification",
+                1,
+                mMockNotificationManager.getNotifications().size());
+    }
+
+    @Test
+    public void testMaybeDismissNotificationFromIntent_UntrustedIntent_DoesNotDismiss() {
+        int taskId = 107;
+        mMockNotificationManager.notify(taskId, new Notification());
+
+        Intent untrustedIntent = new Intent();
+        untrustedIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
+        untrustedIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_TASK_STATE, ActorTaskState.FINISHED);
+        untrustedIntent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
+
+        ActorNotificationService.maybeDismissNotificationFromIntent(untrustedIntent, null);
+
+        assertEquals(
+                "Untrusted intents must not dismiss the task notification",
+                1,
+                mMockNotificationManager.getNotifications().size());
     }
 
     /**
@@ -1771,13 +1860,14 @@ public class ActorNotificationServiceTest {
         when(mTask.getTitle()).thenReturn("Test Task");
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        eq(taskId), anyInt(), any(), anyInt()))
+                        eq(taskId), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent());
 
         mNotificationService.updateNotificationForTask(
                 taskId, ActorTaskState.CREATED, /* isTabVisible= */ false, /* isWarning= */ false);
         verify(mServiceController, org.mockito.Mockito.times(1))
-                .createTrustedBringTabToFrontIntent(eq(taskId), anyInt(), any(), anyInt());
+                .createTrustedBringTabToFrontIntent(
+                        eq(taskId), anyInt(), any(), anyInt(), anyInt());
         assertEquals(1, mMockNotificationManager.getMutationCountAndDecrement());
         assertAlerts(mNotificationService.getCachedNotificationWrapperForTesting(taskId));
 
@@ -1787,7 +1877,8 @@ public class ActorNotificationServiceTest {
         mNotificationService.updateNotificationForTask(
                 taskId, ActorTaskState.ACTING, /* isTabVisible= */ false, /* isWarning= */ false);
         verify(mServiceController, org.mockito.Mockito.times(2))
-                .createTrustedBringTabToFrontIntent(eq(taskId), anyInt(), any(), anyInt());
+                .createTrustedBringTabToFrontIntent(
+                        eq(taskId), anyInt(), any(), anyInt(), anyInt());
         assertEquals(1, mMockNotificationManager.getMutationCountAndDecrement());
         NotificationWrapper acting =
                 mNotificationService.getCachedNotificationWrapperForTesting(taskId);
@@ -2147,7 +2238,7 @@ public class ActorNotificationServiceTest {
         assertNotNull(demoted.contentIntent);
 
         Intent demotedIntent = getLastIntent(createdIntents);
-        assertTrue(IntentHandler.isActorNotificationIntent(demotedIntent));
+        assertTrue(IntentHandler.isActorBringToFrontIntent(demotedIntent));
         assertEquals(88, IntentHandler.getBringTabToFrontId(demotedIntent));
         assertEquals("conv-id-53", IntentHandler.getGlicConversationId(demotedIntent));
         assertEquals(
@@ -2724,7 +2815,7 @@ public class ActorNotificationServiceTest {
                             return intent;
                         })
                 .when(controller)
-                .createTrustedBringTabToFrontIntent(anyInt(), anyInt(), any(), anyInt());
+                .createTrustedBringTabToFrontIntent(anyInt(), anyInt(), any(), anyInt(), anyInt());
         ActorForegroundServiceController.setInstanceForTesting(controller);
         return createdIntents;
     }

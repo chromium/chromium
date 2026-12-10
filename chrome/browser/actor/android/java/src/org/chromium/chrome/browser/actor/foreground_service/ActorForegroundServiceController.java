@@ -8,6 +8,8 @@ import android.app.Notification;
 import android.content.Intent;
 import android.text.TextUtils;
 
+import androidx.annotation.IntDef;
+
 import org.chromium.base.Callback;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ResettersForTesting;
@@ -29,6 +31,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.ui.base.WindowAndroid;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.Set;
 
 /**
@@ -37,6 +41,19 @@ import java.util.Set;
  */
 @NullMarked
 public interface ActorForegroundServiceController {
+    /** Identifies what triggered an Actor bring-tab-to-front routing intent. */
+    @IntDef({
+        ActorRoutingSource.INVALID,
+        ActorRoutingSource.NOTIFICATION,
+        ActorRoutingSource.EXTERNAL_TRIGGER
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface ActorRoutingSource {
+        int INVALID = -1;
+        int NOTIFICATION = 0;
+        int EXTERNAL_TRIGGER = 1;
+    }
+
     /**
      * Starts the service and binds to it.
      *
@@ -164,13 +181,15 @@ public interface ActorForegroundServiceController {
      * @param targetTabId The ID of the tab to bring to front.
      * @param glicConversationId The Glic conversation of the task, if any.
      * @param taskState The current {@link ActorTaskState} of the task.
+     * @param routingSource The {@link ActorRoutingSource} that created this intent.
      * @return Created Intent, or null if this controller cannot route to tabs.
      */
     @Nullable Intent createTrustedBringTabToFrontIntent(
             int taskId,
             @TabId int targetTabId,
             @Nullable String glicConversationId,
-            @ActorTaskState int taskState);
+            @ActorTaskState int taskState,
+            @ActorRoutingSource int routingSource);
 
     /**
      * Creates a trusted Intent to open a new tab on the New Tab Page in Chrome and mark it with
@@ -253,6 +272,28 @@ public interface ActorForegroundServiceController {
     static @TabId int resolveActorIntentTabId(@Nullable Intent intent) {
         ActorTask task = resolveActorIntentTask(intent);
         return task != null ? task.getTargetTabId() : Tab.INVALID_TAB_ID;
+    }
+
+    /**
+     * Returns the {@link ActorRoutingSource} extra from a trusted Chrome intent, or {@link
+     * ActorRoutingSource#INVALID} if missing, untrusted, or out of range.
+     */
+    static @ActorRoutingSource int getActorRoutingSource(@Nullable Intent intent) {
+        if (intent == null || !IntentUtils.isTrustedIntentFromSelf(intent)) {
+            return ActorRoutingSource.INVALID;
+        }
+        int routingSource =
+                IntentUtils.safeGetIntExtra(
+                        intent,
+                        NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                        ActorRoutingSource.INVALID);
+        switch (routingSource) {
+            case ActorRoutingSource.NOTIFICATION:
+            case ActorRoutingSource.EXTERNAL_TRIGGER:
+                return routingSource;
+            default:
+                return ActorRoutingSource.INVALID;
+        }
     }
 
     /** Returns the singleton instance. */

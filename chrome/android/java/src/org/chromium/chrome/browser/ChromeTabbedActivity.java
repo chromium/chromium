@@ -2195,12 +2195,16 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 ChromeFeatureList.sActorNotificationIntentRouting.isEnabled()
                         ? IntentHandler.getGlicConversationId(intent)
                         : null;
-        if (IntentHandler.isActorNotificationIntent(intent)) {
+        if (IntentHandler.isActorBringToFrontIntent(intent)) {
             ActorNotificationService.maybeDismissNotificationFromIntent(
                     intent, mTabModelProfileSupplier.get());
             if (tabIdToBringToFront == Tab.INVALID_TAB_ID) {
                 ActorTabStateHelper.listenAndSelectTabOnAdded(
-                        getTabModelSelector(), getLayoutManager(), tabIdToBringToFront);
+                        getTabModelSelector(),
+                        getLayoutManager(),
+                        tabIdToBringToFront,
+                        /* onTabSelected= */ null,
+                        ActorForegroundServiceController.getActorRoutingSource(intent));
             }
         }
         if (url == null
@@ -2240,7 +2244,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
         boolean isActorBringToFront =
                 tabOpenType == TabOpenType.BRING_TAB_TO_FRONT
-                        && IntentHandler.isActorNotificationIntent(intent);
+                        && IntentHandler.isActorBringToFrontIntent(intent);
         if (isActorBringToFront) {
             return true;
         }
@@ -3159,10 +3163,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 // should be warm and be in a PAUSED state in the background. This is best-effort
                 // and may fail if that's not the case.
                 var profile = assertNonNull(mTabModelProfileSupplier.get());
-                boolean isActorIntent = IntentHandler.isActorNotificationIntent(intent);
+                boolean isActorIntent = IntentHandler.isActorBringToFrontIntent(intent);
                 if (!isActorIntent) {
-                    // For Actor notification intents on cold start, the background tab is restored
-                    // and attached into TabModel asynchronously during tab state initialization.
+                    // For Actor bring-to-front intents on cold start, the background tab is
+                    // restored and attached into TabModel asynchronously during tab state
+                    // initialization.
                     // Standard tryToRestoreTabStateForId is only needed for non-Actor intents.
                     mTabModelOrchestrator.tryToRestoreTabStateForId(tabIdToBringToFront);
                     maybeRescueArchivedTab(profile, tabIdToBringToFront);
@@ -3184,7 +3189,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                             getProfileProviderSupplier(),
                                             selectedTab,
                                             glicConversationId);
-                                });
+                                },
+                                ActorForegroundServiceController.getActorRoutingSource(intent));
                     }
                 }
                 break;

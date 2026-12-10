@@ -18,6 +18,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
+import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController.ActorRoutingSource;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
@@ -535,8 +536,11 @@ public class ActorMetrics implements ActorKeyedService.Observer {
      */
     public static void maybeRecordMetricsFromIntent(
             @Nullable Intent intent, @Nullable Profile profile) {
-        if (intent == null) return;
-        if (!intent.hasExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID)) return;
+        if (ActorForegroundServiceController.getActorRoutingSource(intent)
+                != ActorRoutingSource.NOTIFICATION) {
+            return;
+        }
+        if (intent == null || !intent.hasExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID)) return;
         if (sRecordedIntents.contains(intent)) return;
 
         int taskId = intent.getIntExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, INVALID_TASK_ID);

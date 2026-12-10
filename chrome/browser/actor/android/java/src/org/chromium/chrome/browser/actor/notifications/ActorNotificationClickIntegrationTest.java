@@ -156,6 +156,9 @@ public class ActorNotificationClickIntegrationTest {
         intent.putExtra(ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, true);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         IntentUtils.addTrustedIntentExtras(intent);
 
         var watcher =
@@ -177,6 +180,9 @@ public class ActorNotificationClickIntegrationTest {
         Intent intent = new Intent(mContext, ChromeTabbedActivity.class);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         IntentUtils.addTrustedIntentExtras(intent);
 
         var watcher =
@@ -269,9 +275,16 @@ public class ActorNotificationClickIntegrationTest {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         IntentUtils.addTrustedIntentExtras(intent);
         when(controller.createTrustedBringTabToFrontIntent(
-                        taskId, Tab.INVALID_TAB_ID, /* glicConversationId= */ null, state))
+                        taskId,
+                        Tab.INVALID_TAB_ID,
+                        /* glicConversationId= */ null,
+                        state,
+                        ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION))
                 .thenReturn(intent);
 
         // Verify that building a notification for this task produces a PendingIntent.
@@ -318,6 +331,9 @@ public class ActorNotificationClickIntegrationTest {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, intentState);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         IntentUtils.addTrustedIntentExtras(intent);
 
         var watcher =
@@ -347,6 +363,9 @@ public class ActorNotificationClickIntegrationTest {
         intent.putExtra(ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, true);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         IntentUtils.addTrustedIntentExtras(intent);
 
         mActivityTestRule.startMainActivityFromIntent(intent, null);
@@ -373,6 +392,9 @@ public class ActorNotificationClickIntegrationTest {
         intent.putExtra(ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, true);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         IntentUtils.addTrustedIntentExtras(intent);
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -432,6 +454,9 @@ public class ActorNotificationClickIntegrationTest {
         intent.putExtra(ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, true);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
+        intent.putExtra(
+                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION);
         IntentUtils.addTrustedIntentExtras(intent);
 
         mActivityTestRule.startMainActivityFromIntent(intent, null);
@@ -532,7 +557,7 @@ public class ActorNotificationClickIntegrationTest {
                             return intent;
                         })
                 .when(controller)
-                .createTrustedBringTabToFrontIntent(anyInt(), anyInt(), any(), anyInt());
+                .createTrustedBringTabToFrontIntent(anyInt(), anyInt(), any(), anyInt(), anyInt());
         ActorForegroundServiceController.setInstanceForTesting(controller);
 
         Profile profile =
@@ -656,12 +681,12 @@ public class ActorNotificationClickIntegrationTest {
         MockNotificationManagerProxy notificationManager =
                 postRoutedTaskNotification(taskId, ActorTaskState.FINISHED, actingTab);
         Tab selectedTab = mActivityTestRule.getActivityTab();
-        // Spoofed intents with actor extras still record the click.
+        // Spoofed intents with actor extras must not record notification metrics either.
         var watcher =
                 HistogramWatcher.newBuilder()
-                        .expectIntRecord(
-                                "Actor.Notification.ClickTaskState", ActorTaskState.FINISHED)
+                        .expectNoRecords("Actor.Notification.ClickTaskState")
                         .expectNoRecords("Actor.Notification.FetchTabId.Status")
+                        .expectNoRecords("Actor.Notification.FetchConversationId.Status")
                         .expectNoRecords("Android.Intent.BringTabToFront.Result")
                         .build();
 
@@ -679,17 +704,64 @@ public class ActorNotificationClickIntegrationTest {
                                 NotificationConstants.EXTRA_ACTOR_TASK_STATE,
                                 ActorTaskState.FINISHED)
                         .putExtra(
+                                NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE,
+                                ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION)
+                        .putExtra(
                                 GlicIntentConstants.EXTRA_CONVERSATION_ID, ROUTED_CONVERSATION_ID);
         mContext.startActivity(intent);
 
-        // The rest of the intent is handled synchronously after the click is recorded.
-        watcher.pollInstrumentationThreadUntilSatisfied();
-        ThreadUtils.runOnUiThreadBlocking(() -> {});
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Intent activityIntent = mActivityTestRule.getActivity().getIntent();
+                    return activityIntent != null
+                            && activityIntent.getIntExtra(
+                                            NotificationConstants.EXTRA_ACTOR_TASK_ID,
+                                            ActorTask.INVALID_TASK_ID)
+                                    == taskId;
+                });
         watcher.assertExpected();
         assertEquals(selectedTab, mActivityTestRule.getActivityTab());
         verify(mGlicKeyedService, never()).invokeWithConversation(any(), anyString(), anyInt());
         assertNotNull(
                 "Spoofed intent must not dismiss the notification",
+                findPostedNotification(notificationManager, taskId));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.ACTOR_NOTIFICATION_INTENT_ROUTING)
+    public void testExternalTriggerRoute_SelectsTabAndOpensGlicWithoutDismissalOrMetrics()
+            throws Exception {
+        int taskId = 307;
+        Tab actingTab = startWithActingTabInBackground();
+        MockNotificationManagerProxy notificationManager =
+                postRoutedTaskNotification(taskId, ActorTaskState.FINISHED, actingTab);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Actor.Notification.ClickTaskState")
+                        .expectNoRecords("Actor.Notification.FetchTabId.Status")
+                        .expectNoRecords("Actor.Notification.FetchConversationId.Status")
+                        .build();
+
+        Intent intent =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                new ActorForegroundServiceControllerImpl()
+                                        .createTrustedBringTabToFrontIntent(
+                                                taskId,
+                                                actingTab.getId(),
+                                                ROUTED_CONVERSATION_ID,
+                                                ActorTaskState.FINISHED,
+                                                ActorForegroundServiceController.ActorRoutingSource
+                                                        .EXTERNAL_TRIGGER));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(intent);
+
+        waitForSelectedTab(actingTab);
+        verifyGlicOpenedOn(actingTab);
+        watcher.assertExpected();
+        assertNotNull(
+                "External trigger routing must not dismiss the notification",
                 findPostedNotification(notificationManager, taskId));
     }
 
@@ -995,7 +1067,9 @@ public class ActorNotificationClickIntegrationTest {
                                         taskId,
                                         tabId,
                                         GLIC_CONVERSATION_ID,
-                                        ActorTaskState.WAITING_ON_USER));
+                                        ActorTaskState.WAITING_ON_USER,
+                                        ActorForegroundServiceController.ActorRoutingSource
+                                                .NOTIFICATION));
     }
 
     private static void waitForTabFocusedInBrowsingLayout(

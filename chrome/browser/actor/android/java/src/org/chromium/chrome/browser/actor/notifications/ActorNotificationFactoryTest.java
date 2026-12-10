@@ -89,7 +89,7 @@ public class ActorNotificationFactoryTest {
         when(mTask.getTitle()).thenReturn(TASK_TITLE);
         when(mTask.getProfile()).thenReturn(mProfile);
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        anyInt(), anyInt(), any(), anyInt()))
+                        anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(new Intent("DEFAULT_ACTION"));
     }
 
@@ -236,7 +236,7 @@ public class ActorNotificationFactoryTest {
         when(mTask.getTargetTabId()).thenReturn(42);
         when(mTask.getGlicConversationId()).thenReturn("conv");
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        anyInt(), anyInt(), any(), anyInt()))
+                        anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(mockIntent);
 
         NotificationWrapper wrapper =
@@ -248,7 +248,11 @@ public class ActorNotificationFactoryTest {
 
         verify(mServiceController, times(1))
                 .createTrustedBringTabToFrontIntent(
-                        eq(1), eq(42), eq("conv"), eq(ActorTaskState.WAITING_ON_USER));
+                        eq(1),
+                        eq(42),
+                        eq("conv"),
+                        eq(ActorTaskState.WAITING_ON_USER),
+                        eq(ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION));
         Notification notification = wrapper.getNotification();
         assertNotNull("Content intent should not be null", notification.contentIntent);
         assertAction(notification);
@@ -273,7 +277,11 @@ public class ActorNotificationFactoryTest {
 
         verify(mServiceController, times(1))
                 .createTrustedBringTabToFrontIntent(
-                        eq(1), anyInt(), any(), eq(ActorTaskState.PAUSED_BY_USER));
+                        eq(1),
+                        anyInt(),
+                        any(),
+                        eq(ActorTaskState.PAUSED_BY_USER),
+                        eq(ActorForegroundServiceController.ActorRoutingSource.NOTIFICATION));
     }
 
     @Test
@@ -281,7 +289,7 @@ public class ActorNotificationFactoryTest {
         Intent routingIntent = new Intent("MOCK_ACTION");
         routingIntent.putExtra("mock_extra", 7);
         when(mServiceController.createTrustedBringTabToFrontIntent(
-                        anyInt(), anyInt(), any(), anyInt()))
+                        anyInt(), anyInt(), any(), anyInt(), anyInt()))
                 .thenReturn(routingIntent);
 
         Notification notification =

@@ -1040,7 +1040,8 @@ public class LaunchIntentDispatcherTest {
                         task.getId(),
                         task.getTargetTabId(),
                         task.getGlicConversationId(),
-                        task.getState()))
+                        task.getState(),
+                        ActorForegroundServiceController.ActorRoutingSource.EXTERNAL_TRIGGER))
                 .thenReturn(bringToFront);
         return controller;
     }
@@ -1060,7 +1061,8 @@ public class LaunchIntentDispatcherTest {
                         task.getId(),
                         task.getTargetTabId(),
                         task.getGlicConversationId(),
-                        task.getState());
+                        task.getState(),
+                        ActorForegroundServiceController.ActorRoutingSource.EXTERNAL_TRIGGER);
         verify(mActorKeyedService, never()).addExternalTriggerPendingTask();
 
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();

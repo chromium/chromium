@@ -225,7 +225,7 @@ public class ChromeLauncherActivity extends Activity {
     }
 
     private static @WindowId int resolveActorIntentWindowId(Intent intent) {
-        if (!IntentHandler.isActorNotificationIntent(intent)) {
+        if (!IntentHandler.isActorBringToFrontIntent(intent)) {
             return TabWindowManager.INVALID_WINDOW_ID;
         }
         ActorTask task = ActorForegroundServiceController.resolveActorIntentTask(intent);

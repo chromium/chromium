@@ -71,6 +71,8 @@ public class NotificationConstants {
     public static final String EXTRA_ACTOR_TASK_ID = "org.chromium.chrome.browser.actor.TASK_ID";
     public static final String EXTRA_ACTOR_TASK_STATE =
             "org.chromium.chrome.browser.actor.TASK_STATE";
+    public static final String EXTRA_ACTOR_ROUTING_SOURCE =
+            "org.chromium.chrome.browser.actor.ROUTING_SOURCE";
     public static final String EXTRA_ACTOR_PAUSE_RESUME_SOURCE =
             "org.chromium.chrome.browser.actor.PAUSE_RESUME_SOURCE";
 

@@ -216,10 +216,15 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
             int taskId,
             @TabId int targetTabId,
             @Nullable String glicConversationId,
-            @ActorTaskState int taskState) {
+            @ActorTaskState int taskState,
+            @ActorRoutingSource int routingSource) {
+        assert routingSource != ActorRoutingSource.INVALID;
         Intent intent =
                 IntentHandler.createTrustedBringTabToFrontIntent(
-                        targetTabId, IntentHandler.BringToFrontSource.NOTIFICATION);
+                        targetTabId,
+                        routingSource == ActorRoutingSource.NOTIFICATION
+                                ? IntentHandler.BringToFrontSource.NOTIFICATION
+                                : IntentHandler.BringToFrontSource.INVALID);
         intent.putExtra(ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, true);
         if (ChromeFeatureList.sActorNotificationIntentRouting.isEnabled()
                 && !TextUtils.isEmpty(glicConversationId)) {
@@ -227,6 +232,7 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
         }
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, taskState);
+        intent.putExtra(NotificationConstants.EXTRA_ACTOR_ROUTING_SOURCE, routingSource);
         return intent;
     }
 
