@@ -127,7 +127,7 @@ TEST_F(CredentialManagementHandlerTest, TestDeleteCredentials) {
 
   EXPECT_TRUE(delete_future_.Wait());
   ASSERT_EQ(CtapDeviceResponseCode::kSuccess, delete_future_.Get());
-  EXPECT_EQ(virtual_device_factory_.mutable_state()->registrations.size(), 0u);
+  EXPECT_EQ(virtual_device_factory_.mutable_state()->NumRegistrations(), 0u);
   EXPECT_FALSE(finished_future_.IsReady());
 }
 
@@ -157,13 +157,13 @@ TEST_F(CredentialManagementHandlerTest, TestGarbageCollectLargeBlob_Startup) {
   std::vector<uint8_t> credential_id = base::ToVector(kCredentialID);
   LargeBlob blob(std::vector<uint8_t>{'b', 'l', 'o', 'b'}, 4);
   virtual_device_factory_.mutable_state()->InjectLargeBlob(
-      &virtual_device_factory_.mutable_state()->registrations.at(credential_id),
+      virtual_device_factory_.mutable_state()->FindRegistration(credential_id),
       std::move(blob));
   ASSERT_NE(virtual_device_factory_.mutable_state()->large_blob,
             empty_large_blob);
 
   // Orphan the large blob by removing the credential.
-  virtual_device_factory_.mutable_state()->registrations.clear();
+  virtual_device_factory_.mutable_state()->ClearRegistrations();
 
   auto handler = MakeHandler();
   EXPECT_TRUE(ready_future_.Wait());
@@ -200,7 +200,7 @@ TEST_F(CredentialManagementHandlerTest, TestGarbageCollectLargeBlob_Delete) {
   std::vector<uint8_t> credential_id = base::ToVector(kCredentialID);
   LargeBlob blob(std::vector<uint8_t>{'b', 'l', 'o', 'b'}, 4);
   virtual_device_factory_.mutable_state()->InjectLargeBlob(
-      &virtual_device_factory_.mutable_state()->registrations.at(credential_id),
+      virtual_device_factory_.mutable_state()->FindRegistration(credential_id),
       std::move(blob));
   ASSERT_NE(virtual_device_factory_.mutable_state()->large_blob,
             empty_large_blob);
@@ -210,7 +210,7 @@ TEST_F(CredentialManagementHandlerTest, TestGarbageCollectLargeBlob_Delete) {
   handler->DeleteCredentials({credential}, delete_future_.GetCallback());
   EXPECT_TRUE(delete_future_.Wait());
   ASSERT_EQ(CtapDeviceResponseCode::kSuccess, delete_future_.Get());
-  EXPECT_EQ(virtual_device_factory_.mutable_state()->registrations.size(), 0u);
+  EXPECT_EQ(virtual_device_factory_.mutable_state()->NumRegistrations(), 0u);
   EXPECT_EQ(virtual_device_factory_.mutable_state()->large_blob,
             empty_large_blob);
 }
@@ -244,13 +244,13 @@ TEST_F(CredentialManagementHandlerTest,
   std::vector<uint8_t> credential_id = base::ToVector(kCredentialID);
   LargeBlob blob(std::vector<uint8_t>{'b', 'l', 'o', 'b'}, 4);
   virtual_device_factory_.mutable_state()->InjectLargeBlob(
-      &virtual_device_factory_.mutable_state()->registrations.at(credential_id),
+      virtual_device_factory_.mutable_state()->FindRegistration(credential_id),
       std::move(blob));
   ASSERT_NE(virtual_device_factory_.mutable_state()->large_blob,
             empty_large_blob);
 
   // Delete the credential directly from the authenticator.
-  virtual_device_factory_.mutable_state()->registrations.clear();
+  virtual_device_factory_.mutable_state()->ClearRegistrations();
 
   // Trying to delete the credential again should fail, and it should not
   // trigger garbage collection.
@@ -298,8 +298,8 @@ TEST_F(CredentialManagementHandlerTest, TestUpdateUserInformation) {
   ASSERT_EQ(CtapDeviceResponseCode::kSuccess, update_user_info_future_.Get());
 
   EXPECT_EQ(virtual_device_factory_.mutable_state()
-                ->registrations[credential_id]
-                .user,
+                ->FindRegistration(credential_id)
+                ->user,
             updated_user);
   EXPECT_FALSE(finished_future_.IsReady());
 }

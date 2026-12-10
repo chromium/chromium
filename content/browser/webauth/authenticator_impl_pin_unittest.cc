@@ -592,8 +592,9 @@ TEST_F(PINAuthenticatorImplTest, MakeCredUvNotRqd) {
       EXPECT_EQ(result.status, AuthenticatorStatus::SUCCESS);
       // Requests shouldn't fall back to creating U2F credentials.
       EXPECT_FALSE(virtual_device_factory_->mutable_state()
-                       ->registrations.begin()
-                       ->second.is_u2f);
+                       ->GetAllRegistrations()
+                       .front()
+                       .second->is_u2f);
     }
   }
 }
@@ -678,8 +679,9 @@ TEST_P(PINAuthenticatorImplU2fFallbackTest, U2fFallbackRequiresPreferredEs256) {
               static_cast<int32_t>(expect_u2f ? Alg::kEs256
                                               : test.rp_algorithms.front()));
     EXPECT_EQ(virtual_device_factory_->mutable_state()
-                  ->registrations.begin()
-                  ->second.is_u2f,
+                  ->GetAllRegistrations()
+                  .front()
+                  .second->is_u2f,
               expect_u2f);
   }
 }
@@ -1006,8 +1008,7 @@ TEST_F(PINAuthenticatorImplTest, HmacSecretMcWithVirtualAuthenticator) {
   EXPECT_TRUE(has_hmac_secret);
   EXPECT_TRUE(has_hmac_secret_mc);
 
-  EXPECT_TRUE(
-      authenticator->registrations().contains(result.response->info->raw_id));
+  EXPECT_TRUE(authenticator->FindRegistration(result.response->info->raw_id));
 }
 
 TEST_F(PINAuthenticatorImplTest, GetAssertion) {
@@ -1781,8 +1782,9 @@ TEST_F(InternalUVAuthenticatorImplTest, MakeCredUvNotRqd) {
       EXPECT_FALSE(test_client_.collected_pin);
       // Requests shouldn't fall back to creating U2F credentials.
       EXPECT_FALSE(virtual_device_factory_->mutable_state()
-                       ->registrations.begin()
-                       ->second.is_u2f);
+                       ->GetAllRegistrations()
+                       .front()
+                       .second->is_u2f);
     }
   }
 }

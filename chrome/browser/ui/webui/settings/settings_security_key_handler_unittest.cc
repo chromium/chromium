@@ -197,8 +197,8 @@ TEST_F(SecurityKeysCredentialHandlerTest, TestUpdateUserInformation) {
 
   EXPECT_EQ(handler_->GetDiscoveryFactory()
                 ->mutable_state()
-                ->registrations[credential_id]
-                .user,
+                ->FindRegistration(credential_id)
+                ->user,
             user);
 
   std::string credential_id_hex = base::HexEncode(credential_id);
@@ -228,8 +228,8 @@ TEST_F(SecurityKeysCredentialHandlerTest, TestUpdateUserInformation) {
 
   EXPECT_EQ(handler_->GetDiscoveryFactory()
                 ->mutable_state()
-                ->registrations[credential_id]
-                .user,
+                ->FindRegistration(credential_id)
+                ->user,
             updated_user);
 }
 

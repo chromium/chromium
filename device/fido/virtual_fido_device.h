@@ -342,6 +342,22 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
     void NotifyAssertion(const std::pair<base::span<const uint8_t>,
                                          RegistrationData*>& credential);
 
+    // Looks up a registration by credential ID. Returns nullptr if not found.
+    RegistrationData* FindRegistration(base::span<const uint8_t> credential_id);
+
+    // Erases a registration by credential ID. Returns true if a registration
+    // was found and erased.
+    bool EraseRegistration(base::span<const uint8_t> credential_id);
+
+    // Clears all registrations.
+    void ClearRegistrations();
+
+    // Returns all registrations.
+    std::vector<Credential> GetAllRegistrations();
+
+    // Returns the total number of stored registrations.
+    size_t NumRegistrations() const;
+
     // Adds a new credential to the authenticator. Returns true on success,
     // false if there already exists a credential with the given ID.
     bool InjectRegistration(base::span<const uint8_t> credential_id,

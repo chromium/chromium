@@ -95,7 +95,7 @@ TEST_F(VirtualFidoDeviceAuthenticatorTest,
     EXPECT_EQ(
         std::get<1>(future.Get()),
         FidoRequestHandlerBase::RecognizedCredential::kNoRecognizedCredential);
-    authenticator_state_->registrations.clear();
+    authenticator_state_->ClearRegistrations();
   }
   {
     // A non-resident credential with an empty allow-list.
@@ -110,7 +110,7 @@ TEST_F(VirtualFidoDeviceAuthenticatorTest,
     EXPECT_EQ(
         std::get<1>(future.Get()),
         FidoRequestHandlerBase::RecognizedCredential::kNoRecognizedCredential);
-    authenticator_state_->registrations.clear();
+    authenticator_state_->ClearRegistrations();
   }
   {
     // A non-resident credential that matches the allow-list.
@@ -131,7 +131,7 @@ TEST_F(VirtualFidoDeviceAuthenticatorTest,
     EXPECT_EQ(
         std::get<1>(future.Get()),
         FidoRequestHandlerBase::RecognizedCredential::kHasRecognizedCredential);
-    authenticator_state_->registrations.clear();
+    authenticator_state_->ClearRegistrations();
   }
   {
     // A set of matching resident credentials.
@@ -158,7 +158,7 @@ TEST_F(VirtualFidoDeviceAuthenticatorTest,
     EXPECT_EQ(
         std::get<1>(future.Get()),
         FidoRequestHandlerBase::RecognizedCredential::kHasRecognizedCredential);
-    authenticator_state_->registrations.clear();
+    authenticator_state_->ClearRegistrations();
   }
 }
 

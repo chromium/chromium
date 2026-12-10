@@ -270,6 +270,40 @@ void VirtualFidoDevice::State::NotifyAssertion(const Credential& credential) {
   }
 }
 
+VirtualFidoDevice::RegistrationData* VirtualFidoDevice::State::FindRegistration(
+    base::span<const uint8_t> credential_id) {
+  auto it = registrations.find(credential_id);
+  return it != registrations.end() ? &it->second : nullptr;
+}
+
+bool VirtualFidoDevice::State::EraseRegistration(
+    base::span<const uint8_t> credential_id) {
+  auto it = registrations.find(credential_id);
+  if (it == registrations.end()) {
+    return false;
+  }
+  registrations.erase(it);
+  return true;
+}
+
+void VirtualFidoDevice::State::ClearRegistrations() {
+  registrations.clear();
+}
+
+std::vector<VirtualFidoDevice::Credential>
+VirtualFidoDevice::State::GetAllRegistrations() {
+  std::vector<Credential> result;
+  result.reserve(registrations.size());
+  for (auto& [cred_id, registration] : registrations) {
+    result.emplace_back(cred_id, &registration);
+  }
+  return result;
+}
+
+size_t VirtualFidoDevice::State::NumRegistrations() const {
+  return registrations.size();
+}
+
 bool VirtualFidoDevice::State::InjectRegistration(
     base::span<const uint8_t> credential_id,
     RegistrationData registration) {

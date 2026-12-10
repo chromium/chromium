@@ -720,8 +720,8 @@ BuildPRFGetAssertion(device::VirtualCtap2Device& virtual_device,
   CHECK(virtual_device.mutable_state()->InjectRegistration(
       options->allow_credentials[0].id, options->relying_party_id));
   virtual_device.mutable_state()
-      ->registrations.begin()
-      ->second.hmac_key.emplace(key1, key2);
+      ->FindRegistration(options->allow_credentials[0].id)
+      ->hmac_key.emplace(key1, key2);
 
   std::vector<blink::mojom::PRFValuesPtr> prf_inputs;
   auto prf_value = blink::mojom::PRFValues::New();

@@ -4817,7 +4817,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalUnknownCredentialId) {
     options->relying_party_id = kDifferentTestRelyingPartyId;
     options->unknown_credential_id = credential_id_;
     AuthenticatorReport(std::move(options));
-    EXPECT_TRUE(authenticator_->registrations().contains(credential_id_));
+    EXPECT_TRUE(authenticator_->FindRegistration(credential_id_));
   }
   {
     // Verify that we do not remove passkeys that don't match the cred id.
@@ -4826,7 +4826,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalUnknownCredentialId) {
     options->relying_party_id = kTestRelyingPartyId;
     options->unknown_credential_id = std::vector<uint8_t>{4, 3, 2, 1};
     AuthenticatorReport(std::move(options));
-    EXPECT_TRUE(authenticator_->registrations().contains(credential_id_));
+    EXPECT_TRUE(authenticator_->FindRegistration(credential_id_));
   }
   {
     // Remove the passkey when the rp id and credential id match.
@@ -4835,7 +4835,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalUnknownCredentialId) {
     options->relying_party_id = kTestRelyingPartyId;
     options->unknown_credential_id = credential_id_;
     AuthenticatorReport(std::move(options));
-    EXPECT_FALSE(authenticator_->registrations().contains(credential_id_));
+    EXPECT_FALSE(authenticator_->FindRegistration(credential_id_));
   }
 }
 
@@ -4849,7 +4849,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalAllAcceptableCredentials) {
         blink::mojom::AllAcceptedCredentialsOptions::New(
             kUserId, std::vector<std::vector<uint8_t>>{});
     AuthenticatorReport(std::move(options));
-    EXPECT_TRUE(authenticator_->registrations().contains(credential_id_));
+    EXPECT_TRUE(authenticator_->FindRegistration(credential_id_));
   }
   {
     // Verify that we do not remove passkeys that don't match the user id.
@@ -4860,7 +4860,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalAllAcceptableCredentials) {
         blink::mojom::AllAcceptedCredentialsOptions::New(
             std::vector<uint8_t>{99}, std::vector<std::vector<uint8_t>>{});
     AuthenticatorReport(std::move(options));
-    EXPECT_TRUE(authenticator_->registrations().contains(credential_id_));
+    EXPECT_TRUE(authenticator_->FindRegistration(credential_id_));
   }
   {
     // Verify that we do not remove passkeys that are present on the list.
@@ -4871,7 +4871,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalAllAcceptableCredentials) {
         blink::mojom::AllAcceptedCredentialsOptions::New(
             kUserId, std::vector<std::vector<uint8_t>>{credential_id_});
     AuthenticatorReport(std::move(options));
-    EXPECT_TRUE(authenticator_->registrations().contains(credential_id_));
+    EXPECT_TRUE(authenticator_->FindRegistration(credential_id_));
   }
   {
     // Verify that we remove passkeys that are not present on the list.
@@ -4882,7 +4882,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalAllAcceptableCredentials) {
         blink::mojom::AllAcceptedCredentialsOptions::New(
             kUserId, std::vector<std::vector<uint8_t>>{});
     AuthenticatorReport(std::move(options));
-    EXPECT_FALSE(authenticator_->registrations().contains(credential_id_));
+    EXPECT_FALSE(authenticator_->FindRegistration(credential_id_));
   }
 }
 
@@ -4898,8 +4898,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalCurrentUserDetails) {
         blink::mojom::CurrentUserDetailsOptions::New(kUserId, kNewUsername,
                                                      kNewDisplayName);
     AuthenticatorReport(std::move(options));
-    const auto& cred =
-        authenticator_->registrations().find(credential_id_)->second;
+    const auto& cred = *authenticator_->FindRegistration(credential_id_);
     EXPECT_EQ(cred.user->name, kUsername);
     EXPECT_EQ(cred.user->display_name, kDisplayName);
   }
@@ -4912,8 +4911,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalCurrentUserDetails) {
         blink::mojom::CurrentUserDetailsOptions::New(
             std::vector<uint8_t>{9}, kNewUsername, kNewDisplayName);
     AuthenticatorReport(std::move(options));
-    const auto& cred =
-        authenticator_->registrations().find(credential_id_)->second;
+    const auto& cred = *authenticator_->FindRegistration(credential_id_);
     EXPECT_EQ(cred.user->name, kUsername);
     EXPECT_EQ(cred.user->display_name, kDisplayName);
   }
@@ -4926,8 +4924,7 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalCurrentUserDetails) {
         blink::mojom::CurrentUserDetailsOptions::New(kUserId, kNewUsername,
                                                      kNewDisplayName);
     AuthenticatorReport(std::move(options));
-    const auto& cred =
-        authenticator_->registrations().find(credential_id_)->second;
+    const auto& cred = *authenticator_->FindRegistration(credential_id_);
     EXPECT_EQ(cred.user->name, kNewUsername);
     EXPECT_EQ(cred.user->display_name, kNewDisplayName);
   }
@@ -5680,8 +5677,8 @@ TEST_F(AuthenticatorImplTest, CmtgKeyEndToEnd) {
 
   // Trigger generation of a new CMTG key on next assertion.
   virtual_device_factory_->mutable_state()
-      ->registrations.at(credential_id)
-      .generate_cmtg_key_on_next_operation = true;
+      ->FindRegistration(credential_id)
+      ->generate_cmtg_key_on_next_operation = true;
   PublicKeyCredentialRequestOptionsPtr get_options2 =
       GetTestPublicKeyCredentialRequestOptions();
   get_options2->allow_credentials[0].id = credential_id;

@@ -83,8 +83,8 @@ class FidoDeviceAuthenticatorTest : public testing::Test {
     CHECK(virtual_device->mutable_state()->InjectResidentKey(
         kCredentialId1, kRpId, kUserId1, "rosa", "Rosalina"));
     virtual_device->mutable_state()
-        ->registrations.at(kCredentialId1)
-        .large_blob_key = {{1}};
+        ->FindRegistration(kCredentialId1)
+        ->large_blob_key = {{1}};
 
     virtual_device_ = virtual_device.get();
     authenticator_ =
@@ -252,8 +252,8 @@ TEST_F(FidoDeviceAuthenticatorTest, TestUpdateLargeBlob) {
   virtual_device_->mutable_state()->InjectResidentKey(kCredentialId2, kRpId,
                                                       kUserId2, "luma", "Luma");
   virtual_device_->mutable_state()
-      ->registrations.at(kCredentialId2)
-      .large_blob_key = {{2}};
+      ->FindRegistration(kCredentialId2)
+      ->large_blob_key = {{2}};
 
   {
     AuthenticatorGetAssertionResponse write =
@@ -321,15 +321,15 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExceedsMaxSize) {
   virtual_device_->mutable_state()->InjectResidentKey(kCredentialId2, kRpId,
                                                       kUserId2, "luma", "Luma");
   virtual_device_->mutable_state()
-      ->registrations.at(kCredentialId2)
-      .large_blob_key = {{2}};
+      ->FindRegistration(kCredentialId2)
+      ->large_blob_key = {{2}};
 
   AuthenticatorGetAssertionResponse write =
       GetAssertionForWrite(kSmallBlob1, kCredentialId1);
   EXPECT_TRUE(write.large_blob_written);
 
   virtual_device_->mutable_state()->InjectLargeBlob(
-      &virtual_device_->mutable_state()->registrations.at(kCredentialId2),
+      virtual_device_->mutable_state()->FindRegistration(kCredentialId2),
       LargeBlob(/*compressed_data=*/{0x03, 0x00}, kMaxLargeBlobReadSize + 1));
 
   std::vector<AuthenticatorGetAssertionResponse> read =
@@ -359,8 +359,8 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {
   config.ctap2_versions = {Ctap2Version::kCtap2_1};
   SetUpAuthenticator(std::move(config));
   virtual_device_->mutable_state()
-      ->registrations.at(kCredentialId1)
-      .large_blob_key.reset();
+      ->FindRegistration(kCredentialId1)
+      ->large_blob_key.reset();
 
   const std::vector<uint8_t> max_blob(kMaxLargeBlobReadSize, 0x00);
   AuthenticatorGetAssertionResponse write = GetAssertionForWrite(max_blob);
@@ -373,8 +373,8 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {
   }
 
   virtual_device_->mutable_state()
-      ->registrations.at(kCredentialId1)
-      .large_blob->original_size = kMaxLargeBlobReadSize + 1;
+      ->FindRegistration(kCredentialId1)
+      ->large_blob->original_size = kMaxLargeBlobReadSize + 1;
   {
     std::vector<AuthenticatorGetAssertionResponse> read = GetAssertionForRead();
     ASSERT_EQ(read.size(), 1u);
@@ -385,8 +385,9 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {
 // Tests writing a large blob for a credential that does not have a large blob
 // key set.
 TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobNoLargeBlobKey) {
-  for (auto& registration : virtual_device_->mutable_state()->registrations) {
-    registration.second.large_blob_key = std::nullopt;
+  for (auto& [cred_id, registration] :
+       virtual_device_->mutable_state()->GetAllRegistrations()) {
+    registration->large_blob_key = std::nullopt;
   }
   AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
   EXPECT_FALSE(write.large_blob_written);
@@ -423,12 +424,12 @@ TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlob) {
     virtual_device_->mutable_state()->InjectResidentKey(
         kCredentialId2, kRpId, kUserId2, "luma", "Luma");
     virtual_device_->mutable_state()
-        ->registrations.at(kCredentialId2)
-        .large_blob_key = {{2}};
+        ->FindRegistration(kCredentialId2)
+        ->large_blob_key = {{2}};
     AuthenticatorGetAssertionResponse write =
         GetAssertionForWrite(kSmallBlob2, kCredentialId2);
     EXPECT_TRUE(write.large_blob_written);
-    virtual_device_->mutable_state()->registrations.erase(kCredentialId2);
+    virtual_device_->mutable_state()->EraseRegistration(kCredentialId2);
   }
   // Write an opaque large blob.
   virtual_device_->mutable_state()->InjectOpaqueLargeBlob(
@@ -503,7 +504,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobNoCredentials) {
     // Write an orphaned large blob.
     AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
     EXPECT_TRUE(write.large_blob_written);
-    virtual_device_->mutable_state()->registrations.clear();
+    virtual_device_->mutable_state()->ClearRegistrations();
   }
 
   // At this point, there should be a single blob stored.

@@ -88,9 +88,12 @@ class CONTENT_EXPORT VirtualAuthenticator
 
   ~VirtualAuthenticator() override;
 
-  device::VirtualFidoDevice::State::RegistrationsMap& registrations() const {
-    return state_->registrations;
-  }
+  // Returns all registrations stored on this authenticator.
+  std::vector<device::VirtualFidoDevice::Credential> GetRegistrations();
+
+  // Looks up a registration by `key_handle`. Returns nullptr if not found.
+  device::VirtualFidoDevice::RegistrationData* FindRegistration(
+      base::span<const uint8_t> key_handle);
 
   // Register a new credential. Returns true if the registration was successful,
   // false otherwise.

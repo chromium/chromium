@@ -696,13 +696,17 @@ void DeleteUnacceptedVirtualAuthenticatorCreds(
   for (VirtualAuthenticator* authenticator :
        virtual_authenticator_manager->GetAuthenticators()) {
     std::vector<std::vector<uint8_t>> credential_ids_to_remove;
-    for (const auto& registration : authenticator->registrations()) {
-      if (registration.second.user && registration.second.rp &&
-          registration.second.rp->id == relying_party_id &&
-          registration.second.user->id == user_id &&
-          !std::ranges::contains(all_accepted_credentials_ids,
-                                 registration.first)) {
-        credential_ids_to_remove.push_back(registration.first);
+    for (const auto& [cred_id, registration] :
+         authenticator->GetRegistrations()) {
+      if (registration->user && registration->rp &&
+          registration->rp->id == relying_party_id &&
+          registration->user->id == user_id &&
+          !std::ranges::any_of(
+              all_accepted_credentials_ids,
+              [&cred_id](const std::vector<uint8_t>& accepted_id) {
+                return std::ranges::equal(accepted_id, cred_id);
+              })) {
+        credential_ids_to_remove.push_back(base::ToVector(cred_id));
       }
     }
     for (const std::vector<uint8_t>& credential_id : credential_ids_to_remove) {
@@ -745,13 +749,12 @@ void DeleteVirtualAuthenticatorCreds(
   }
   for (VirtualAuthenticator* authenticator :
        virtual_authenticator_manager->GetAuthenticators()) {
-    for (const auto& registration : authenticator->registrations()) {
-      if (registration.second.rp &&
-          registration.second.rp->id == relying_party_id &&
-          registration.first == passkey_credential_id) {
-        authenticator->RemoveRegistration(passkey_credential_id);
-        return;
-      }
+    if (const device::VirtualFidoDevice::RegistrationData* registration =
+            authenticator->FindRegistration(passkey_credential_id);
+        registration && registration->rp &&
+        registration->rp->id == relying_party_id) {
+      authenticator->RemoveRegistration(passkey_credential_id);
+      return;
     }
   }
 }

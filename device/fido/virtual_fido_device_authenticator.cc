@@ -4,6 +4,9 @@
 
 #include "device/fido/virtual_fido_device_authenticator.h"
 
+#include <algorithm>
+
+#include "base/containers/to_vector.h"
 #include "crypto/hash.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/fido_device_authenticator.h"
@@ -30,19 +33,19 @@ void VirtualFidoDeviceAuthenticator::GetPlatformCredentialInfoForRequest(
   std::vector<DiscoverableCredentialMetadata> credentials;
   std::array<uint8_t, kRpIdHashLength> rp_id_hash =
       crypto::hash::Sha256(request.rp_id);
-  for (const auto& registration :
-       virtual_device->mutable_state()->registrations) {
-    if (rp_id_hash == registration.second.application_parameter &&
+  for (const auto& [cred_id, registration] :
+       virtual_device->mutable_state()->GetAllRegistrations()) {
+    if (rp_id_hash == registration->application_parameter &&
         // Discoverable credentials are found if the allow-list is empty.
-        ((request.allow_list.empty() && registration.second.is_resident) ||
+        ((request.allow_list.empty() && registration->is_resident) ||
          // Otherwise any credentials are found if enumerated in the allowlist.
-         std::ranges::any_of(request.allow_list,
-                             [&registration](const auto& cred_descriptor) {
-                               return cred_descriptor.id == registration.first;
-                             }))) {
+         std::ranges::any_of(
+             request.allow_list, [&cred_id](const auto& cred_descriptor) {
+               return std::ranges::equal(cred_descriptor.id, cred_id);
+             }))) {
       credentials.emplace_back(
-          AuthenticatorType::kOther, request.rp_id, registration.first,
-          registration.second.user.value_or(PublicKeyCredentialUserEntity()),
+          AuthenticatorType::kOther, request.rp_id, base::ToVector(cred_id),
+          registration->user.value_or(PublicKeyCredentialUserEntity()),
           std::nullopt);
     }
   }
