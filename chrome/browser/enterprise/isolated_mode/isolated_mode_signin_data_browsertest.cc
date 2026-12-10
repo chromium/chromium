@@ -23,6 +23,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "content/public/browser/storage_partition.h"
@@ -89,6 +90,37 @@ std::string GetAllCookiesForUrl(Profile* profile, const GURL& url) {
                       net::CookiePartitionKeyCollection::ContainsAll(),
                       future.GetCallback());
   return net::CanonicalCookie::BuildCookieLine(future.Get<0>());
+}
+
+// Verifies that `profile`'s account-related sign-in prefs and cached
+// `IdentityManager` cookie-jar accounts are empty. Non-account prefs (such as
+// `kSigninAllowed` and `kGoogleServicesSigninScopedDeviceId`, which have
+// non-empty or profile-type-specific defaults) are intentionally excluded.
+void ExpectSignInPrefsAndCachedAccountsEmpty(Profile& profile) {
+  PrefService* prefs = profile.GetPrefs();
+  EXPECT_THAT(prefs->GetString(prefs::kGaiaCookieLastListAccountsBinaryData),
+              testing::IsEmpty());
+  EXPECT_THAT(prefs->GetList(prefs::kAccountInfo), testing::IsEmpty());
+  EXPECT_THAT(prefs->GetString(prefs::kGoogleServicesAccountId),
+              testing::IsEmpty());
+  EXPECT_THAT(prefs->GetString(prefs::kGoogleServicesLastSignedInUsername),
+              testing::IsEmpty());
+  EXPECT_THAT(prefs->GetString(prefs::kGoogleServicesLastSyncingGaiaId),
+              testing::IsEmpty());
+  EXPECT_THAT(prefs->GetString(prefs::kGoogleServicesLastSyncingUsername),
+              testing::IsEmpty());
+  EXPECT_FALSE(prefs->GetBoolean(prefs::kGoogleServicesConsentedToSync));
+  EXPECT_FALSE(prefs->GetBoolean(prefs::kExplicitBrowserSignin));
+  EXPECT_FALSE(SigninPrefs(*prefs).HasAccountPrefs(GaiaId(kCanaryGaiaId)));
+
+  const signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfileIfExists(&profile);
+  EXPECT_NE(identity_manager, nullptr);
+  if (identity_manager) {
+    EXPECT_THAT(
+        identity_manager->GetCachedAccountsInCookieJar().GetAllAccounts(),
+        testing::IsEmpty());
+  }
 }
 
 // Fake Gaia sign-in and `/ListAccounts` server handler.
@@ -213,6 +245,7 @@ IN_PROC_BROWSER_TEST_F(IsolatedModeSigninDataBrowserTest,
   ASSERT_TRUE(isolated_browser);
   Profile* isolated_profile = isolated_browser->GetProfile();
   Profile* regular_profile = browser()->GetProfile();
+  ASSERT_TRUE(regular_profile);
   const GURL gaia_url = GaiaUrls::GetInstance()->gaia_url();
 
   signin::IdentityManager* isolated_identity_manager =
@@ -288,19 +321,34 @@ IN_PROC_BROWSER_TEST_F(IsolatedModeSigninDataBrowserTest,
       isolated_browser, {kCanaryEmail, kCanaryGaiaId, kCanarySapisid,
                          kCanarySid, kCanaryLsid, encoded_list_accounts}));
 
+  // Verify parent profile sign-in prefs and cached `IdentityManager` state
+  // remain empty in memory after OTR teardown.
+  {
+    SCOPED_TRACE("regular_profile");
+    ExpectSignInPrefsAndCachedAccountsEmpty(*regular_profile);
+  }
   EXPECT_THAT(GetFreshAccountsInCookieJar(regular_identity_manager),
               is_empty_cookie_jar);
   EXPECT_THAT(GetAllCookiesForUrl(regular_profile, gaia_url),
               testing::IsEmpty());
 
-  // Reopen Isolated Mode and verify the new Isolated Mode `IdentityManager` and
-  // `CookieStore` start empty, then wait for full OTR profile destruction.
+  // Reopen Isolated Mode and verify the new Isolated Mode sign-in prefs,
+  // `IdentityManager`, and `CookieStore` start empty, then wait for full OTR
+  // profile destruction.
   BrowserWindowInterface* new_isolated_browser = CreateIsolatedModeBrowser();
   ASSERT_TRUE(new_isolated_browser);
   Profile* new_isolated_profile = new_isolated_browser->GetProfile();
+  ASSERT_TRUE(new_isolated_profile);
   signin::IdentityManager* new_isolated_identity_manager =
       IdentityManagerFactory::GetForProfile(new_isolated_profile);
   ASSERT_TRUE(new_isolated_identity_manager);
+  // Verify the reopened Isolated Mode profile's sign-in prefs and cached
+  // cookie-jar accounts start empty before waiting for a fresh cookie-jar
+  // check.
+  {
+    SCOPED_TRACE("new_isolated_profile");
+    ExpectSignInPrefsAndCachedAccountsEmpty(*new_isolated_profile);
+  }
   EXPECT_THAT(GetFreshAccountsInCookieJar(new_isolated_identity_manager),
               is_empty_cookie_jar);
   EXPECT_THAT(GetAllCookiesForUrl(new_isolated_profile, gaia_url),
