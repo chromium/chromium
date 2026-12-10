@@ -40,8 +40,11 @@ using actor::ActorControlState;
 
 class ActorBrowserAgentTest : public PlatformTest {
  public:
-  ActorBrowserAgentTest() {
-    profile_ = TestProfileIOS::Builder().Build();
+  void SetUp() override {
+    PlatformTest::SetUp();
+    TestProfileIOS::Builder builder;
+    ConfigureProfileBuilder(builder);
+    profile_ = std::move(builder).Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
 
     mock_actor_overlay_handler_ =
@@ -53,11 +56,6 @@ class ActorBrowserAgentTest : public PlatformTest {
     ActorBrowserAgent::CreateForBrowser(browser_.get());
     agent_ = ActorBrowserAgent::FromBrowser(browser_.get());
   }
-
-  ActorBrowserAgentTest(const ActorBrowserAgentTest&) = delete;
-  ActorBrowserAgentTest& operator=(const ActorBrowserAgentTest&) = delete;
-
-  ~ActorBrowserAgentTest() override = default;
 
   // Appends a `WebState` with an `ActorTabHelper` to the `WebStateList`.
   web::FakeWebState* AppendActiveWebState() {
@@ -89,6 +87,12 @@ class ActorBrowserAgentTest : public PlatformTest {
   }
 
  protected:
+  // Allows subclasses to register testing factories before the profile is
+  // built.
+  virtual void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) {
+    // No-op.
+  }
+
   // Task environment to support asynchronous runs.
   web::WebTaskEnvironment task_environment_;
   // Profile used for testing.
@@ -254,12 +258,25 @@ TEST_F(ActorBrowserAgentTest, CloseActiveUserControlledWebState) {
 // Fixture creating actor tasks, to test that they end when their tab closes.
 class ActorBrowserAgentTaskTest : public ActorBrowserAgentTest {
  public:
-  ActorBrowserAgentTaskTest() {
+  void SetUp() override {
     feature_list_.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
                                    {});
+    ActorBrowserAgentTest::SetUp();
     actor_service_ = actor::ActorServiceFactory::GetForProfile(profile_.get());
   }
 
+  void TearDown() override {
+    actor_service_ = nullptr;
+    ActorBrowserAgentTest::TearDown();
+  }
+
+ protected:
+  void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) override {
+    builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
+                              actor::ActorServiceFactory::GetDefaultFactory());
+  }
+
+ public:
   // Appends a `WebState` controlled by a new task.
   web::FakeWebState* AppendControlledWebState() {
     web::FakeWebState* web_state = AppendActiveWebState();

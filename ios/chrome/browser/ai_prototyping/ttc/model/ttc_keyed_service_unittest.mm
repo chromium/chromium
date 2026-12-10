@@ -19,6 +19,7 @@
 #import "ios/chrome/browser/ai_prototyping/ttc/model/ttc_keyed_service_factory.h"
 #import "ios/chrome/browser/ai_prototyping/ttc/model/ttc_session_controller.h"
 #import "ios/chrome/browser/ai_prototyping/ttc/model/ttc_states.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -45,16 +46,20 @@ class TTCKeyedServiceTest : public PlatformTest {
 
   void InitProfile(bool enable_ttc) {
     profile_.reset();
+    TestProfileIOS::Builder builder;
     if (enable_ttc) {
       scoped_feature_list_.Reset();
       scoped_feature_list_.InitWithFeatures(
           {kTTCEnabled, kPageActionMenu, kActorTools, kGeminiActor}, {});
       TTCKeyedServiceFactory::GetInstance();
+      builder.AddTestingFactory(
+          actor::ActorServiceFactory::GetInstance(),
+          actor::ActorServiceFactory::GetDefaultFactory());
     } else {
       scoped_feature_list_.Reset();
       scoped_feature_list_.InitAndDisableFeature(kTTCEnabled);
     }
-    profile_ = TestProfileIOS::Builder().Build();
+    profile_ = std::move(builder).Build();
   }
 
  protected:

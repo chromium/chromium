@@ -139,6 +139,8 @@ class GeminiActuationHandlerTest : public PlatformTest {
   GeminiActuationHandlerTest() {
     scoped_feature_list_.InitAndEnableFeature(kActorTools);
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
+                              actor::ActorServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
         AuthenticationServiceFactory::GetDefaultFactory());

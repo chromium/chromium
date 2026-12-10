@@ -313,10 +313,7 @@ class ActorServiceTest : public PlatformTest {
       base::test::TaskEnvironment::TimeSource time_source =
           base::test::TaskEnvironment::TimeSource::DEFAULT)
       : task_environment_(time_source),
-        web_client_(std::make_unique<web::FakeWebClient>()) {
-    ActorServiceFactory::GetInstance();
-    profile_ = TestProfileIOS::Builder().Build();
-  }
+        web_client_(std::make_unique<web::FakeWebClient>()) {}
 
   void SetUp() override {
     PlatformTest::SetUp();
@@ -325,6 +322,11 @@ class ActorServiceTest : public PlatformTest {
     scoped_feature_list_.InitWithFeatures(
         {kPageActionMenu, kActorTools, kGeminiActor},
         {kEnableBackgroundContinuedProcessing});
+
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(ActorServiceFactory::GetInstance(),
+                              ActorServiceFactory::GetDefaultFactory());
+    profile_ = std::move(builder).Build();
 
     static_cast<web::FakeWebClient*>(web_client_.Get())
         ->SetJavaScriptFeatures({
@@ -452,17 +454,19 @@ class ActorServiceMockTimeTest : public ActorServiceTest {
       : ActorServiceTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 };
 
-// Tests that `ActorService` is successfully created when the `kActorTools`
+// Tests that `ActorService` is eagerly created when the `kActorTools`
 // feature is enabled.
 TEST_F(ActorServiceTest, ServiceCreationWithFeatureEnabled) {
+  EXPECT_NE(nullptr,
+            ActorServiceFactory::GetForProfileIfExists(profile_.get()));
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   EXPECT_NE(nullptr, service);
 }
 
 using ActorServiceOptimizationGuideTest = PlatformTest;
 
-// Tests that creating `ActorService` registers `GLIC_ACTION_PAGE_BLOCK` with
-// `OptimizationGuideService`.
+// Tests that `ActorService` is eagerly created with the profile and registers
+// `GLIC_ACTION_PAGE_BLOCK` with `OptimizationGuideService`.
 TEST_F(ActorServiceOptimizationGuideTest,
        RegistersSensitiveSiteOptimizationType) {
   base::test::ScopedFeatureList feature_list;
@@ -477,10 +481,11 @@ TEST_F(ActorServiceOptimizationGuideTest,
   builder.AddTestingFactory(
       OptimizationGuideServiceFactory::GetInstance(),
       OptimizationGuideServiceFactory::GetDefaultFactory());
+  builder.AddTestingFactory(ActorServiceFactory::GetInstance(),
+                            ActorServiceFactory::GetDefaultFactory());
   std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
 
-  ActorService* service = ActorServiceFactory::GetForProfile(profile.get());
-  ASSERT_NE(service, nullptr);
+  EXPECT_NE(nullptr, ActorServiceFactory::GetForProfileIfExists(profile.get()));
 
   OptimizationGuideService* optimization_guide_service =
       OptimizationGuideServiceFactory::GetForProfile(profile.get());
@@ -493,11 +498,17 @@ TEST_F(ActorServiceOptimizationGuideTest,
 // Tests that `ActorService` is not created when the `kActorTools` feature is
 // disabled.
 TEST_F(ActorServiceTest, ServiceCreationWithFeatureDisabled) {
+  profile_.reset();
   scoped_feature_list_.Reset();
   scoped_feature_list_.InitAndDisableFeature(kActorTools);
 
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  EXPECT_EQ(nullptr, service);
+  TestProfileIOS::Builder builder;
+  builder.AddTestingFactory(ActorServiceFactory::GetInstance(),
+                            ActorServiceFactory::GetDefaultFactory());
+  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
+
+  EXPECT_EQ(nullptr, ActorServiceFactory::GetForProfileIfExists(profile.get()));
+  EXPECT_EQ(nullptr, ActorServiceFactory::GetForProfile(profile.get()));
 }
 
 // Tests that `CreateTask` generates unique IDs for sequential tasks.
@@ -2186,11 +2197,19 @@ TEST_F(ActorServiceTest, GetWeakTaskBackgroundWorkers) {
   EXPECT_EQ(second_id, workers[0]->task_id());
 }
 
-// Test that `GetForProfileIfExists()` returns null until the service is
-// created, and the same instance afterwards.
-TEST_F(ActorServiceTest, GetForProfileIfExistsDoesNotCreateService) {
+// Tests that `GetForProfileIfExists()` returns null when no service exists,
+// does not create a service in incognito, and returns the existing instance
+// when present.
+TEST_F(ActorServiceTest, GetForProfileIfExists) {
+  std::unique_ptr<TestProfileIOS> profile_without_service =
+      TestProfileIOS::Builder().Build();
+  EXPECT_EQ(nullptr, ActorServiceFactory::GetForProfileIfExists(
+                         profile_without_service.get()));
   EXPECT_EQ(nullptr,
-            ActorServiceFactory::GetForProfileIfExists(profile_.get()));
+            ActorServiceFactory::GetForProfile(profile_without_service.get()));
+
+  EXPECT_EQ(nullptr, ActorServiceFactory::GetForProfileIfExists(
+                         profile_->GetOffTheRecordProfile()));
 
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);

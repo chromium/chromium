@@ -56,6 +56,18 @@
 using ::testing::IsEmpty;
 using ::testing::Not;
 
+namespace {
+
+// Builds a test profile with `ActorService` enabled for actuation tests.
+std::unique_ptr<TestProfileIOS> BuildActorProfile() {
+  TestProfileIOS::Builder builder;
+  builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
+                            actor::ActorServiceFactory::GetDefaultFactory());
+  return std::move(builder).Build();
+}
+
+}  // namespace
+
 #pragma mark - Fake Audio Controller
 
 @interface FakeTTCSessionAudioController : NSObject <TTCAudioController>
@@ -809,7 +821,7 @@ TEST_F(TtcSessionControllerTest,
        TestOnToolCallAfterStopSessionFailsWithExecutorDestroyed) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kActorTools);
-  std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
+  std::unique_ptr<TestProfileIOS> profile = BuildActorProfile();
   actor::ActorService* actor_service =
       actor::ActorServiceFactory::GetForProfile(profile.get());
   ASSERT_TRUE(actor_service);
@@ -839,7 +851,7 @@ TEST_F(TtcSessionControllerTest,
 TEST_F(TtcSessionControllerTest, TestOnToolCallExecutesToolOnActiveWebState) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kActorTools);
-  std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
+  std::unique_ptr<TestProfileIOS> profile = BuildActorProfile();
   actor::ActorService* actor_service =
       actor::ActorServiceFactory::GetForProfile(profile.get());
   ASSERT_TRUE(actor_service);
@@ -878,7 +890,7 @@ TEST_F(TtcSessionControllerTest, TestOnToolCallExecutesToolOnActiveWebState) {
 TEST_F(TtcSessionControllerTest, TestStopSessionStopsActiveActorTask) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kActorTools);
-  std::unique_ptr<TestProfileIOS> profile = TestProfileIOS::Builder().Build();
+  std::unique_ptr<TestProfileIOS> profile = BuildActorProfile();
   actor::ActorService* actor_service =
       actor::ActorServiceFactory::GetForProfile(profile.get());
   ASSERT_TRUE(actor_service);

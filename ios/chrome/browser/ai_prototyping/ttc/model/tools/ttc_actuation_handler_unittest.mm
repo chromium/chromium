@@ -56,9 +56,10 @@ class TtcActuationHandlerTest : public PlatformTest {
  public:
   TtcActuationHandlerTest() {
     scoped_feature_list_.InitAndEnableFeature(kActorTools);
-    profile_ = TestProfileIOS::Builder().Build();
-    // Eagerly instantiates the `ActorService` keyed service for `profile_`.
-    GetActorService();
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
+                              actor::ActorServiceFactory::GetDefaultFactory());
+    profile_ = std::move(builder).Build();
 
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     BrowserList* browser_list =

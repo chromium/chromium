@@ -128,6 +128,8 @@ class GeminiGatewayManagerTest : public PlatformTest {
     profile_.reset();
 
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
+                              actor::ActorServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
         AuthenticationServiceFactory::GetDefaultFactory());

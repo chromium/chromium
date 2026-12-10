@@ -90,8 +90,10 @@ class ActorProfileAgentTest : public PlatformTest {
         {kPageActionMenu, kActorTools, kGeminiActor,
          kEnableBackgroundContinuedProcessing},
         {});
-    actor::ActorServiceFactory::GetInstance();
-    profile_ = TestProfileIOS::Builder().Build();
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
+                              actor::ActorServiceFactory::GetDefaultFactory());
+    profile_ = std::move(builder).Build();
 
     mock_app_state_ = OCMClassMock([AppState class]);
     mock_app_agent_ =
@@ -229,24 +231,30 @@ TEST_F(ActorProfileAgentTest, NoRequestsWithoutProfile) {
 // Tests that no request is returned without an actor service, and that asking
 // does not create the service.
 TEST_F(ActorProfileAgentTest, NoRequestsWithoutServiceAndNoServiceCreation) {
+  std::unique_ptr<TestProfileIOS> profile_without_service =
+      TestProfileIOS::Builder().Build();
+  profile_state_.profile = profile_without_service.get();
   [profile_state_ addAgent:agent_];
 
   EXPECT_NSEQ(@[], agent_.continuedProcessingTaskRequests);
-  EXPECT_EQ(nullptr,
-            actor::ActorServiceFactory::GetForProfileIfExists(profile_.get()));
+  EXPECT_EQ(nullptr, actor::ActorServiceFactory::GetForProfileIfExists(
+                         profile_without_service.get()));
+  profile_state_.profile = nullptr;
 }
 
-// Tests that a service created after an empty ask is picked up by later asks,
-// i.e. the agent does not remember the service's absence, returning a request
-// when backgrounding is available and recording `kBackgroundingDisabled` when
-// it is not.
+// Tests that tasks from a profile attached after an empty ask are picked up by
+// later asks, i.e. the agent does not remember the service's absence,
+// returning a request when backgrounding is available and recording
+// `kBackgroundingDisabled` when it is not.
 TEST_F(ActorProfileAgentTest, RequestsTasksOfServiceCreatedAfterFirstAsk) {
   base::HistogramTester histogram_tester;
+  profile_state_.profile = nullptr;
   [profile_state_ addAgent:agent_];
   ASSERT_NSEQ(@[], agent_.continuedProcessingTaskRequests);
   histogram_tester.ExpectTotalCount(
       actor::kActorBackgroundTaskRequestEligibilityHistogram, 0);
 
+  profile_state_.profile = profile_.get();
   actor::ActorTaskId task_id = CreateTask("Task");
   NSArray<BackgroundContinuedProcessingTaskRequest*>* requests =
       agent_.continuedProcessingTaskRequests;
@@ -565,12 +573,16 @@ TEST_F(ActorProfileAgentBackgroundingTest,
 // Tests that a scene transition without an actor service is a no-op that does
 // not create the service.
 TEST_F(ActorProfileAgentTest, SceneTransitionWithoutServiceDoesNotCreateIt) {
+  std::unique_ptr<TestProfileIOS> profile_without_service =
+      TestProfileIOS::Builder().Build();
+  profile_state_.profile = profile_without_service.get();
   [profile_state_ addAgent:agent_];
   SceneState* scene_state = [[SceneState alloc] init];
 
   [agent_ sceneState:scene_state
       transitionedToActivationLevel:SceneActivationLevelBackground];
 
-  EXPECT_EQ(nullptr,
-            actor::ActorServiceFactory::GetForProfileIfExists(profile_.get()));
+  EXPECT_EQ(nullptr, actor::ActorServiceFactory::GetForProfileIfExists(
+                         profile_without_service.get()));
+  profile_state_.profile = nullptr;
 }

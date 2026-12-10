@@ -194,8 +194,10 @@ class GeminiActorTaskStoreTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     scoped_feature_list_.InitAndEnableFeature(kActorTools);
-    actor::ActorServiceFactory::GetInstance();
-    profile_ = TestProfileIOS::Builder().Build();
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
+                              actor::ActorServiceFactory::GetDefaultFactory());
+    profile_ = std::move(builder).Build();
     actor_service_ = actor::ActorServiceFactory::GetForProfile(profile_.get());
     ASSERT_TRUE(actor_service_);
     task_id_ = CreateTask();
