@@ -13,6 +13,7 @@
 #include "components/download/internal/background_service/blob_task_proxy.h"
 #include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
+#include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -20,6 +21,7 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "storage/browser/blob/blob_data_handle.h"
 #include "storage/browser/blob/blob_storage_context.h"
+#include "url/origin.h"
 
 namespace download {
 
@@ -272,6 +274,11 @@ void InMemoryDownloadImpl::OnRedirect(
     const net::RedirectInfo& redirect_info,
     const network::mojom::URLResponseHead& response_head,
     std::vector<std::string>* to_be_removed_headers) {
+  // Step 13 of https://fetch.spec.whatwg.org/#http-redirect-fetch: remove
+  // Authorization header upon cross-origin redirect.
+  if (!url::IsSameOriginWith(url_before_redirect, redirect_info.new_url)) {
+    to_be_removed_headers->push_back(net::HttpRequestHeaders::kAuthorization);
+  }
   url_chain_.push_back(redirect_info.new_url);
 }
 

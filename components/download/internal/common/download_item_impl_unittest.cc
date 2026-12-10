@@ -45,9 +45,14 @@
 #include "components/download/public/common/download_url_parameters.h"
 #include "components/download/public/common/mock_download_file.h"
 #include "crypto/hash.h"
+#include "net/base/isolation_info.h"
+#include "net/cookies/site_for_cookies.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 using ::testing::_;
 using ::testing::AnyNumber;
@@ -2953,6 +2958,121 @@ TEST_F(DownloadItemTest, NonGetDownloadDoesNotAutoResumeAsGet) {
   // Manual Resume() must also refuse to downgrade a non-GET download to GET.
   item->Resume(/*user_resume=*/true);
   EXPECT_EQ(DownloadItem::INTERRUPTED, item->GetState());
+}
+
+TEST_F(DownloadItemTest,
+       UpdateValidatorsOnResumptionUpdatesRequestHeadersAndIsolationInfo) {
+  const GURL kInitialUrl("https://a.example/start");
+  const GURL kRedirectUrl("https://b.example/target");
+  const url::Origin kOriginA = url::Origin::Create(kInitialUrl);
+  const url::Origin kOriginB = url::Origin::Create(kRedirectUrl);
+  const net::IsolationInfo kIsolationInfoA = net::IsolationInfo::Create(
+      net::IsolationInfo::RequestType::kMainFrame, kOriginA, kOriginA,
+      net::SiteForCookies::FromOrigin(kOriginA));
+  const net::IsolationInfo kIsolationInfoB = net::IsolationInfo::Create(
+      net::IsolationInfo::RequestType::kMainFrame, kOriginB, kOriginB,
+      net::SiteForCookies::FromOrigin(kOriginB));
+
+  create_info()->url_chain = {kInitialUrl};
+  create_info()->request_headers = {
+      {net::HttpRequestHeaders::kAuthorization, "Bearer secret"},
+      {"X-Custom", "value"}};
+  create_info()->isolation_info = kIsolationInfoA;
+
+  DownloadItemImpl* item = CreateDownloadItem();
+  MockDownloadFile* file =
+      DoIntermediateRename(item, DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+  ASSERT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+
+  // First interruption triggers resumption targeting the initial URL.
+  {
+    GURL resumed_url;
+    DownloadUrlParameters::RequestHeadersType resumed_headers;
+    std::optional<net::IsolationInfo> resumed_isolation_info;
+    base::RunLoop run_loop;
+    EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_))
+        .WillOnce([&](DownloadUrlParameters* params) {
+          resumed_url = params->url();
+          resumed_headers = params->request_headers();
+          resumed_isolation_info = params->isolation_info();
+          run_loop.Quit();
+        });
+    EXPECT_CALL(*file, Detach()).Times(AnyNumber());
+    EXPECT_CALL(*file, FullPath())
+        .WillRepeatedly(ReturnRefOfCopy(base::FilePath()));
+    item->DestinationObserverAsWeakPtr()->DestinationError(
+        DOWNLOAD_INTERRUPT_REASON_FILE_TRANSIENT_ERROR, 100, std::nullopt);
+    run_loop.Run();
+
+    EXPECT_EQ(kInitialUrl, resumed_url);
+    EXPECT_THAT(resumed_headers,
+                testing::ElementsAre(
+                    testing::Pair(net::HttpRequestHeaders::kAuthorization,
+                                  "Bearer secret"),
+                    testing::Pair("X-Custom", "value"),
+                    testing::Pair(net::HttpRequestHeaders::kAcceptEncoding,
+                                  "identity")));
+    ASSERT_TRUE(resumed_isolation_info.has_value());
+    EXPECT_TRUE(kIsolationInfoA.IsEqualForTesting(*resumed_isolation_info));
+  }
+
+  // Simulate the resumed attempt redirecting cross-origin with Authorization
+  // stripped and IsolationInfo rebased by DownloadResponseHandler.
+  create_info()->url_chain = {kInitialUrl, kRedirectUrl};
+  create_info()->request_headers = {
+      {"X-Custom", "value"},
+      {net::HttpRequestHeaders::kAcceptEncoding, "identity"}};
+  create_info()->isolation_info = kIsolationInfoB;
+
+  download::DownloadTargetCallback target_callback;
+  MockDownloadFile* resumed_file =
+      CallDownloadItemStart(item, &target_callback);
+  ASSERT_TRUE(target_callback);
+  download::DownloadTargetInfo target_info;
+  target_info.target_path = base::FilePath(kDummyTargetPath);
+  target_info.intermediate_path = base::FilePath(kDummyIntermediatePath);
+  std::move(target_callback).Run(std::move(target_info));
+  task_environment_.RunUntilIdle();
+
+  EXPECT_EQ(kRedirectUrl, item->GetURL());
+  EXPECT_THAT(
+      item->request_headers(),
+      testing::ElementsAre(
+          testing::Pair("X-Custom", "value"),
+          testing::Pair(net::HttpRequestHeaders::kAcceptEncoding, "identity")));
+  ASSERT_TRUE(item->GetIsolationInfo().has_value());
+  EXPECT_TRUE(kIsolationInfoB.IsEqualForTesting(*item->GetIsolationInfo()));
+
+  // A subsequent resumption must not replay the original Authorization header,
+  // duplicate Accept-Encoding, or send the stale IsolationInfo.
+  {
+    GURL resumed_url;
+    DownloadUrlParameters::RequestHeadersType resumed_headers;
+    std::optional<net::IsolationInfo> resumed_isolation_info;
+    base::RunLoop run_loop;
+    EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_))
+        .WillOnce([&](DownloadUrlParameters* params) {
+          resumed_url = params->url();
+          resumed_headers = params->request_headers();
+          resumed_isolation_info = params->isolation_info();
+          run_loop.Quit();
+        });
+    EXPECT_CALL(*resumed_file, Detach()).Times(AnyNumber());
+    EXPECT_CALL(*resumed_file, FullPath())
+        .WillRepeatedly(ReturnRefOfCopy(base::FilePath()));
+    item->DestinationObserverAsWeakPtr()->DestinationError(
+        DOWNLOAD_INTERRUPT_REASON_FILE_TRANSIENT_ERROR, 100, std::nullopt);
+    run_loop.Run();
+
+    EXPECT_EQ(kRedirectUrl, resumed_url);
+    EXPECT_THAT(resumed_headers,
+                testing::ElementsAre(
+                    testing::Pair("X-Custom", "value"),
+                    testing::Pair(net::HttpRequestHeaders::kAcceptEncoding,
+                                  "identity")));
+    ASSERT_TRUE(resumed_isolation_info.has_value());
+    EXPECT_TRUE(kIsolationInfoB.IsEqualForTesting(*resumed_isolation_info));
+  }
 }
 
 }  // namespace

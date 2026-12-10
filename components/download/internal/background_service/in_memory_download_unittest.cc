@@ -14,13 +14,16 @@
 #include "base/message_loop/message_pump_type.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/threading/thread.h"
 #include "base/uuid.h"
 #include "net/base/io_buffer.h"
 #include "net/base/isolation_info.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
@@ -203,7 +206,8 @@ class InMemoryDownloadTest : public testing::Test {
   std::unique_ptr<NiceMock<MockDelegate>> mock_delegate_;
 
   // Used by SimpleURLLoader network backend.
-  network::TestURLLoaderFactory url_loader_factory_;
+  network::TestURLLoaderFactory url_loader_factory_{
+      /*observe_loader_requests=*/true};
 
   // Memory backed blob storage that can never page to disk.
   std::unique_ptr<storage::BlobStorageContext> blob_storage_context_;
@@ -393,6 +397,45 @@ TEST_F(InMemoryDownloadTest, EmptyIsolationInfoDoesNotSetTrustedParams) {
   EXPECT_EQ(InMemoryDownload::State::COMPLETE, download()->state());
   ASSERT_TRUE(intercepted_request.has_value());
   EXPECT_FALSE(intercepted_request->trusted_params.has_value());
+}
+
+TEST_F(InMemoryDownloadTest, StripAuthorizationOnCrossOriginRedirect) {
+  RequestParams request_params;
+  request_params.url = GURL("https://example.com/start");
+  request_params.request_headers.SetHeader(
+      net::HttpRequestHeaders::kAuthorization, "Bearer secret");
+  CreateDownload(request_params);
+
+  download()->Start();
+  url_loader_factory()->WaitForRequest(request_params.url);
+  network::TestURLLoaderFactory::PendingRequest* pending_request =
+      url_loader_factory()->GetPendingRequest(0);
+  ASSERT_TRUE(pending_request);
+  ASSERT_TRUE(pending_request->test_url_loader);
+
+  net::RedirectInfo same_origin_redirect;
+  same_origin_redirect.new_url = GURL("https://example.com/same");
+  pending_request->client->OnReceiveRedirect(
+      same_origin_redirect, network::mojom::URLResponseHead::New());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return pending_request->test_url_loader->follow_redirect_params().size() ==
+           1;
+  }));
+  EXPECT_THAT(pending_request->test_url_loader->follow_redirect_params()[0]
+                  .headers_update_params.removed_headers,
+              testing::IsEmpty());
+
+  net::RedirectInfo cross_origin_redirect;
+  cross_origin_redirect.new_url = GURL("https://other.example/cross");
+  pending_request->client->OnReceiveRedirect(
+      cross_origin_redirect, network::mojom::URLResponseHead::New());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return pending_request->test_url_loader->follow_redirect_params().size() ==
+           2;
+  }));
+  EXPECT_THAT(pending_request->test_url_loader->follow_redirect_params()[1]
+                  .headers_update_params.removed_headers,
+              testing::ElementsAre(net::HttpRequestHeaders::kAuthorization));
 }
 
 }  // namespace

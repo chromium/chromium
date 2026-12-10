@@ -23,6 +23,10 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/origin.h"
 
+namespace network {
+struct HttpRequestHeadersUpdateParams;
+}  // namespace network
+
 namespace download {
 
 // This class is responsible for handling the server response for a download.
@@ -38,7 +42,8 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadResponseHandler
     virtual void OnResponseStarted(
         std::unique_ptr<DownloadCreateInfo> download_create_info,
         mojom::DownloadStreamHandlePtr stream_handle) = 0;
-    virtual void OnReceiveRedirect() = 0;
+    virtual void OnReceiveRedirect(
+        network::HttpRequestHeadersUpdateParams headers_update_params) = 0;
     virtual void OnResponseCompleted() = 0;
     virtual bool CanRequestURL(const GURL& url) = 0;
     virtual void OnUploadProgress(uint64_t bytes_uploaded) = 0;
@@ -117,6 +122,7 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadResponseHandler
   ::network::mojom::CredentialsMode credentials_mode_;
   ::network::mojom::RequestMode fetch_request_mode_;
   std::optional<net::IsolationInfo> isolation_info_;
+  const bool update_first_party_url_on_redirect_;
   bool is_partial_request_;
   bool completed_;
   bool require_safety_checks_;

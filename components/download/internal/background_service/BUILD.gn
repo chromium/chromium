@@ -54,6 +54,7 @@ if (use_blink) {
       "//net",
       "//services/network/public/cpp",
       "//storage/browser",
+      "//url",
     ]
 
     if (is_android) {

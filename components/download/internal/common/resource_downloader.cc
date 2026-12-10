@@ -18,6 +18,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/public/mojom/wake_lock_provider.mojom.h"
+#include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/record_ontransfersizeupdate_utils.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
@@ -286,8 +287,9 @@ void ResourceDownloader::OnResponseStarted(
           reinterpret_cast<UrlDownloadHandlerID>(this), std::move(callback_)));
 }
 
-void ResourceDownloader::OnReceiveRedirect() {
-  url_loader_->FollowRedirect(/*headers_update_params=*/{},
+void ResourceDownloader::OnReceiveRedirect(
+    network::HttpRequestHeadersUpdateParams headers_update_params) {
+  url_loader_->FollowRedirect(std::move(headers_update_params),
                               /*new_url=*/std::nullopt);
 }
 

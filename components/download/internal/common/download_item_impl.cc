@@ -23,6 +23,7 @@
 
 #include "components/download/public/common/download_item_impl.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -62,6 +63,7 @@
 #include "components/download/public/common/download_url_parameters.h"
 #include "components/download/public/common/download_utils.h"
 #include "net/base/network_change_notifier.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -1506,6 +1508,10 @@ void DownloadItemImpl::UpdateValidatorsOnResumption(
   // It is possible that the previous download attempt failed right before the
   // response is received. Need to reset the MIME type.
   mime_type_ = new_create_info.mime_type;
+  request_headers_ = new_create_info.request_headers;
+  if (new_create_info.isolation_info.has_value()) {
+    request_info_.isolation_info = new_create_info.isolation_info;
+  }
 
   // Don't update observers. This method is expected to be called just before a
   // DownloadFile is created and Start() is called. The observers will be
@@ -2759,8 +2765,15 @@ void DownloadItemImpl::ResumeInterruptedDownload(
   }
 
   // The offset is calculated after decompression, so the range request cannot
-  // involve any compression,
-  download_params->add_request_header("Accept-Encoding", "identity");
+  // involve any compression. Avoid duplicating Accept-Encoding when resuming
+  // multiple times after UpdateValidatorsOnResumption() persists it.
+  if (!std::ranges::any_of(request_headers_, [](const auto& header) {
+        return base::EqualsCaseInsensitiveASCII(
+            header.first, net::HttpRequestHeaders::kAcceptEncoding);
+      })) {
+    download_params->add_request_header(
+        net::HttpRequestHeaders::kAcceptEncoding, "identity");
+  }
 
   // Note that resumed downloads disallow redirects. Hence the referrer URL
   // (which is the contents of the Referer header for the last download request)

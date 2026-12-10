@@ -20,6 +20,10 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 
+namespace network {
+struct HttpRequestHeadersUpdateParams;
+}  // namespace network
+
 namespace download {
 // Class for handing the download of a url. Lives on IO thread.
 class COMPONENTS_DOWNLOAD_EXPORT ResourceDownloader
@@ -87,7 +91,8 @@ class COMPONENTS_DOWNLOAD_EXPORT ResourceDownloader
   void OnResponseStarted(
       std::unique_ptr<download::DownloadCreateInfo> download_create_info,
       mojom::DownloadStreamHandlePtr stream_handle) override;
-  void OnReceiveRedirect() override;
+  void OnReceiveRedirect(
+      network::HttpRequestHeadersUpdateParams headers_update_params) override;
   void OnResponseCompleted() override;
   bool CanRequestURL(const GURL& url) override;
   void OnUploadProgress(uint64_t bytes_uploaded) override;
