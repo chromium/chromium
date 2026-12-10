@@ -349,6 +349,11 @@ void SendTabToSelfBubbleController::OnManageDevicesClicked(
 }
 
 void SendTabToSelfBubbleController::PrimaryPageChanged(content::Page& page) {
+  // Keep avatar-pill-anchored sign-in and reauth promo bubbles open across
+  // same-tab navigations, consistent with other profile-pill promos.
+  if (is_bubble_anchored_to_avatar_pill_) {
+    return;
+  }
   HideBubble();
 }
 

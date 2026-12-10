@@ -112,6 +112,27 @@ constexpr char16_t kTargetDeviceNameUtf16[] = u"device_name_1";
 constexpr char kSecondDeviceId[] = "device_0";
 constexpr char kSecondDeviceName[] = "device_name_0";
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Simulates clicking the primary sign-in button in `promo_bubble` and waits
+// until the promo widget is destroyed.
+void ClickSignInPromoButtonAndWaitForClose(
+    LocationBarBubbleDelegateView* promo_bubble) {
+  ASSERT_TRUE(promo_bubble);
+  views::Widget* promo_widget = promo_bubble->GetWidget();
+  ASSERT_TRUE(promo_widget);
+  views::Button* sign_in_button =
+      views::Button::AsButton(promo_bubble->GetInitiallyFocusedView());
+  ASSERT_TRUE(sign_in_button);
+  views::test::WidgetDestroyedWaiter promo_destroyed_waiter(promo_widget);
+  views::test::ButtonTestApi(sign_in_button)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(),
+                                  ui::EF_LEFT_MOUSE_BUTTON,
+                                  ui::EF_LEFT_MOUSE_BUTTON));
+  promo_destroyed_waiter.Wait();
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 const char* DisplayReasonToString(EntryPointDisplayReason reason) {
   switch (reason) {
     case EntryPointDisplayReason::kOfferFeature:
@@ -238,6 +259,16 @@ class SendTabToSelfBubbleControllerBrowserTest : public SigninBrowserTestBase {
  protected:
   GURL empty_url() const {
     return embedded_test_server()->GetURL("/empty.html");
+  }
+
+  GURL title1_url() const {
+    return embedded_test_server()->GetURL("/title1.html");
+  }
+
+  actions::ActionItem* GetSendTabToSelfActionItem() {
+    return actions::ActionManager::Get().FindAction(
+        kActionSendTabToSelf,
+        BrowserActions::From(browser())->root_action_item());
   }
 
   base::CallbackListSubscription create_services_subscription_;
@@ -755,6 +786,12 @@ class SendTabToSelfAvatarPillSigninPromoBrowserTest
     : public SendTabToSelfBubbleControllerBrowserTest,
       public WithParamInterface<EntryPointDisplayReason> {
  public:
+  explicit SendTabToSelfAvatarPillSigninPromoBrowserTest(
+      bool anchor_to_avatar_pill = true) {
+    feature_list_.InitWithFeatureState(kSendTabToSelfAnchorPromosToProfilePill,
+                                       anchor_to_avatar_pill);
+  }
+
   void SetUpOnMainThread() override {
     SendTabToSelfBubbleControllerBrowserTest::SetUpOnMainThread();
     // Ignore spurious window deactivation from parallel browser test shards so
@@ -769,8 +806,7 @@ class SendTabToSelfAvatarPillSigninPromoBrowserTest
   }
 
  private:
-  base::test::ScopedFeatureList feature_list_{
-      kSendTabToSelfAnchorPromosToProfilePill};
+  base::test::ScopedFeatureList feature_list_;
 };
 
 // Verifies that when `kSendTabToSelfAnchorPromosToProfilePill` is enabled,
@@ -781,9 +817,7 @@ IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillSigninPromoBrowserTest,
                        AnchorsPromoBubbleToAvatarPillAndResetsStateOnClose) {
   base::HistogramTester histogram_tester;
   PinnedActionTestAccessor accessor(browser(), kActionSendTabToSelf);
-  actions::ActionItem* action_item = actions::ActionManager::Get().FindAction(
-      kActionSendTabToSelf,
-      BrowserActions::From(browser())->root_action_item());
+  actions::ActionItem* action_item = GetSendTabToSelfActionItem();
   ASSERT_TRUE(action_item);
   ASSERT_FALSE(accessor.IsPinnedOrPoppedOut());
 
@@ -829,9 +863,107 @@ IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillSigninPromoBrowserTest,
   EXPECT_EQ(controller->send_tab_to_self_bubble_view(), nullptr);
 }
 
-// Verifies that navigating to a new page hides the avatar-pill-anchored
-// sign-in and reauth promo bubbles and resets controller state.
+// Verifies that navigating to another shareable or unsupported page keeps
+// avatar-pill-anchored sign-in and reauth promo bubbles open, suppresses
+// duplicate invocations, and still resets controller state when closed.
 IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillSigninPromoBrowserTest,
+                       KeepsPromoBubbleOpenOnNavigation) {
+  base::HistogramTester histogram_tester;
+  actions::ActionItem* action_item = GetSendTabToSelfActionItem();
+  ASSERT_TRUE(action_item);
+
+  SendTabToSelfBubbleController* controller =
+      NavigateToUrlAndGetController(empty_url());
+  ASSERT_TRUE(controller);
+
+  ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  views::Widget* bubble_widget = bubble_view->GetWidget();
+  ASSERT_TRUE(bubble_widget);
+
+  // Navigating to another HTTP page keeps the same promo bubble open.
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), title1_url()));
+  EXPECT_FALSE(bubble_widget->IsClosed());
+  EXPECT_TRUE(controller->IsBubbleShown());
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), bubble_view);
+  EXPECT_TRUE(action_item->GetIsShowingBubble());
+
+  // Navigating to an unsupported chrome:// page also keeps the promo open.
+  ASSERT_TRUE(
+      content::NavigateToURL(GetActiveWebContents(), GURL("chrome://flags")));
+  EXPECT_FALSE(bubble_widget->IsClosed());
+  EXPECT_TRUE(controller->IsBubbleShown());
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), bubble_view);
+  EXPECT_TRUE(action_item->GetIsShowingBubble());
+
+  // Re-invoking `ShowBubble()` while the promo is open is a no-op and does not
+  // overwrite `entry_point_` or double-record invocation metrics.
+  controller->ShowBubble(ShareEntryPoint::kContentMenu);
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), bubble_view);
+  EXPECT_EQ(controller->entry_point(), ShareEntryPoint::kToolbarIcon);
+  histogram_tester.ExpectUniqueSample("Sharing.SendTabToSelf.InvokedEntryPoint",
+                                      ShareEntryPoint::kToolbarIcon, 1);
+
+  // Programmatically hiding the bubble still closes it and resets state.
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  controller->HideBubble();
+  destroyed_waiter.Wait();
+  EXPECT_FALSE(controller->IsBubbleShown());
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), nullptr);
+  EXPECT_FALSE(action_item->GetIsShowingBubble());
+}
+
+// Verifies that switching away to another foreground tab still closes the
+// avatar-pill-anchored sign-in and reauth promo bubbles and resets controller
+// state.
+IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillSigninPromoBrowserTest,
+                       HidesPromoBubbleOnTabSwitch) {
+  actions::ActionItem* action_item = GetSendTabToSelfActionItem();
+  ASSERT_TRUE(action_item);
+
+  SendTabToSelfBubbleController* controller =
+      NavigateToUrlAndGetController(empty_url());
+  ASSERT_TRUE(controller);
+
+  ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  views::Widget* bubble_widget = bubble_view->GetWidget();
+  ASSERT_TRUE(bubble_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+
+  chrome::AddTabAt(browser(), GURL("about:blank"), /*index=*/-1,
+                   /*foreground=*/true);
+  destroyed_waiter.Wait();
+
+  EXPECT_FALSE(controller->IsBubbleShown());
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), nullptr);
+  EXPECT_FALSE(action_item->GetIsShowingBubble());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    SendTabToSelfAvatarPillSigninPromoBrowserTest,
+    Values(EntryPointDisplayReason::kOfferSignIn,
+           EntryPointDisplayReason::kOfferReauth),
+    [](const TestParamInfo<EntryPointDisplayReason>& info) {
+      return DisplayReasonToString(info.param);
+    });
+
+class SendTabToSelfToolbarSigninPromoBrowserTest
+    : public SendTabToSelfAvatarPillSigninPromoBrowserTest {
+ public:
+  SendTabToSelfToolbarSigninPromoBrowserTest()
+      : SendTabToSelfAvatarPillSigninPromoBrowserTest(
+            /*anchor_to_avatar_pill=*/false) {}
+};
+
+// Verifies that when `kSendTabToSelfAnchorPromosToProfilePill` is disabled,
+// toolbar-anchored sign-in and reauth promo bubbles still close on navigation.
+IN_PROC_BROWSER_TEST_P(SendTabToSelfToolbarSigninPromoBrowserTest,
                        HidesPromoBubbleOnNavigation) {
   SendTabToSelfBubbleController* controller =
       NavigateToUrlAndGetController(empty_url());
@@ -854,7 +986,7 @@ IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillSigninPromoBrowserTest,
 
 INSTANTIATE_TEST_SUITE_P(
     ,
-    SendTabToSelfAvatarPillSigninPromoBrowserTest,
+    SendTabToSelfToolbarSigninPromoBrowserTest,
     Values(EntryPointDisplayReason::kOfferSignIn,
            EntryPointDisplayReason::kOfferReauth),
     [](const TestParamInfo<EntryPointDisplayReason>& info) {
@@ -863,9 +995,46 @@ INSTANTIATE_TEST_SUITE_P(
 
 class SendTabToSelfAvatarPillSigninPromoFlowBrowserTest
     : public SendTabToSelfBubbleControllerBrowserTest {
+ public:
+  SendTabToSelfAvatarPillSigninPromoFlowBrowserTest() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    // Disable the cross-device QR code promo so
+    // `HidesNoTargetDeviceBubbleOnNavigation` deterministically exercises
+    // `SendTabToSelfNoTargetDeviceBubbleView`.
+    feature_list_.InitWithFeatures(
+        {kSendTabToSelfAnchorPromosToProfilePill},
+        {switches::kCrossDeviceSigninFromDesktopFollowup});
+#else
+    feature_list_.InitAndEnableFeature(kSendTabToSelfAnchorPromosToProfilePill);
+#endif
+  }
+
+  void ExpectToolbarBubbleHidesOnNavigation(EntryPointDisplayReason reason) {
+    views::DisableActivationChangeHandlingForTests();
+    identity_test_env()->MakePrimaryAccountAvailable(
+        "user@gmail.com", signin::ConsentLevel::kSignin);
+    GetStubSyncService()->SetEntryPointDisplayReason(reason);
+
+    SendTabToSelfBubbleController* controller =
+        NavigateToUrlAndGetController(empty_url());
+    ASSERT_TRUE(controller);
+
+    ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
+    LocationBarBubbleDelegateView* bubble_view =
+        controller->send_tab_to_self_bubble_view();
+    ASSERT_TRUE(bubble_view);
+    views::Widget* bubble_widget = bubble_view->GetWidget();
+    ASSERT_TRUE(bubble_widget);
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+
+    ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), title1_url()));
+    destroyed_waiter.Wait();
+    EXPECT_FALSE(controller->IsBubbleShown());
+    EXPECT_EQ(controller->send_tab_to_self_bubble_view(), nullptr);
+  }
+
  private:
-  base::test::ScopedFeatureList feature_list_{
-      kSendTabToSelfAnchorPromosToProfilePill};
+  base::test::ScopedFeatureList feature_list_;
 };
 
 // Verifies that accepting the avatar-pill sign-in promo signs in the web-only
@@ -896,24 +1065,13 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
   EXPECT_TRUE(promo_bubble->IsSameAnchor(
       views::BubbleAnchor(BrowserElements::From(browser())->GetElement(
           kToolbarAvatarButtonElementId))));
-  views::Widget* promo_widget = promo_bubble->GetWidget();
-  ASSERT_TRUE(promo_widget);
 
   // Transition the stub sync service so that when the post-signin callback
   // invokes `ShowBubble()`, the device picker bubble is shown.
   sync_service->SetEntryPointDisplayReason(
       EntryPointDisplayReason::kOfferFeature);
 
-  views::Button* sign_in_button =
-      views::Button::AsButton(promo_bubble->GetInitiallyFocusedView());
-  ASSERT_TRUE(sign_in_button);
-  views::test::WidgetDestroyedWaiter promo_destroyed_waiter(promo_widget);
-  views::test::ButtonTestApi(sign_in_button)
-      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
-                                  gfx::Point(), ui::EventTimeForNow(),
-                                  ui::EF_LEFT_MOUSE_BUTTON,
-                                  ui::EF_LEFT_MOUSE_BUTTON));
-  promo_destroyed_waiter.Wait();
+  ASSERT_NO_FATAL_FAILURE(ClickSignInPromoButtonAndWaitForClose(promo_bubble));
   ASSERT_NO_FATAL_FAILURE(WaitForBubbleShown(controller));
 
   EXPECT_TRUE(
@@ -922,9 +1080,75 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
   EXPECT_TRUE(accessor.IsPoppedOut());
 }
 
+// Verifies that after a same-tab navigation keeps the avatar-pill sign-in
+// promo open, accepting it signs in and shows the toolbar-anchored device
+// picker, which then closes normally on subsequent navigation.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
+                       AcceptingSigninPromoAfterNavigationResumesFlow) {
+  views::DisableActivationChangeHandlingForTests();
+  PinnedActionTestAccessor accessor(browser(), kActionSendTabToSelf);
+  SetAccountsCookiesAndTokens({"user@gmail.com"});
+  StubSendTabToSelfSyncService* sync_service = GetStubSyncService();
+  ASSERT_TRUE(sync_service);
+  sync_service->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferSignIn);
+
+  SendTabToSelfBubbleController* controller =
+      NavigateToUrlAndGetController(empty_url());
+  ASSERT_TRUE(controller);
+
+  ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
+  LocationBarBubbleDelegateView* promo_bubble =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(promo_bubble);
+
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), title1_url()));
+  ASSERT_EQ(controller->send_tab_to_self_bubble_view(), promo_bubble);
+
+  // Transition the stub sync service so that when the post-signin callback
+  // invokes `ShowBubble()`, the device picker bubble is shown.
+  sync_service->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferFeature);
+
+  ASSERT_NO_FATAL_FAILURE(ClickSignInPromoButtonAndWaitForClose(promo_bubble));
+  ASSERT_NO_FATAL_FAILURE(WaitForBubbleShown(controller));
+
+  EXPECT_TRUE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+  LocationBarBubbleDelegateView* device_picker =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(device_picker);
+  EXPECT_TRUE(accessor.IsPoppedOut());
+
+  // The resumed device picker is anchored to the toolbar button, so navigating
+  // away must dismiss it.
+  views::Widget* picker_widget = device_picker->GetWidget();
+  ASSERT_TRUE(picker_widget);
+  views::test::WidgetDestroyedWaiter picker_destroyed_waiter(picker_widget);
+  ASSERT_TRUE(
+      content::NavigateToURL(GetActiveWebContents(), GURL("chrome://flags")));
+  picker_destroyed_waiter.Wait();
+  EXPECT_FALSE(controller->IsBubbleShown());
+}
+
+// Verifies that when `kSendTabToSelfAnchorPromosToProfilePill` is enabled, the
+// toolbar-anchored device picker bubble still closes on navigation.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
+                       HidesDevicePickerBubbleOnNavigation) {
+  ExpectToolbarBubbleHidesOnNavigation(EntryPointDisplayReason::kOfferFeature);
+}
+
+// Verifies that when `kSendTabToSelfAnchorPromosToProfilePill` is enabled, the
+// toolbar-anchored fallback no-target-device bubble still closes on navigation.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
+                       HidesNoTargetDeviceBubbleOnNavigation) {
+  ExpectToolbarBubbleHidesOnNavigation(
+      EntryPointDisplayReason::kInformNoTargetDevice);
+}
+
 // Verifies that in windows without an avatar toolbar button (such as popup
 // windows), the sign-in promo falls back to `ToolbarButtonProvider`'s fallback
-// anchor instead of crashing.
+// anchor and remains open across same-tab navigations.
 IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
                        PopupWindowWithoutAvatarButtonFallsBackToToolbarAnchor) {
   GetStubSyncService()->SetEntryPointDisplayReason(
@@ -956,6 +1180,11 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
   ASSERT_TRUE(promo_bubble);
   EXPECT_TRUE(promo_bubble->IsSameAnchor(
       toolbar_button_provider->GetBubbleAnchor(kActionSendTabToSelf)));
+
+  // Navigating within the popup tab keeps the promo bubble open.
+  ASSERT_TRUE(content::NavigateToURL(popup_contents, title1_url()));
+  EXPECT_TRUE(controller->IsBubbleShown());
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), promo_bubble);
 
   views::Widget* promo_widget = promo_bubble->GetWidget();
   ASSERT_TRUE(promo_widget);
@@ -1171,6 +1400,52 @@ IN_PROC_BROWSER_TEST_P(SendTabToSelfAvatarPillOverflowBrowserTest,
         BrowserView::GetBrowserViewForBrowser(browser()));
   }
 
+  EXPECT_FALSE(controller->IsBubbleShown());
+  EXPECT_TRUE(WaitForAvatarElementVisibility(false));
+}
+
+// Verifies that when the avatar button is overflowed (in both Views and WebUI
+// toolbars), an already-shown promo stays open across same-tab navigations
+// while keeping the avatar button popped out, and re-overflows the avatar
+// button once the tab is switched away.
+IN_PROC_BROWSER_TEST_P(
+    SendTabToSelfAvatarPillOverflowBrowserTest,
+    KeepsOverflowedAvatarVisibleAcrossNavigationAndReoverflowsOnTabSwitch) {
+  SendTabToSelfBubbleController* controller =
+      NavigateToUrlAndGetController(empty_url());
+  ASSERT_TRUE(controller);
+  ASSERT_NO_FATAL_FAILURE(OverflowAvatarButton());
+
+  ASSERT_NO_FATAL_FAILURE(ShowToolbarBubble(controller));
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  views::Widget* bubble_widget = bubble_view->GetWidget();
+  ASSERT_TRUE(bubble_widget);
+  EXPECT_TRUE(WaitForAvatarElementVisibility(true));
+
+  // Same-tab navigation keeps both the promo bubble and the popped-out avatar
+  // button visible.
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), title1_url()));
+  if (!use_webui_toolbar()) {
+    views::test::RunScheduledLayout(
+        BrowserView::GetBrowserViewForBrowser(browser()));
+  }
+  EXPECT_FALSE(bubble_widget->IsClosed());
+  EXPECT_TRUE(controller->IsBubbleShown());
+  EXPECT_EQ(controller->send_tab_to_self_bubble_view(), bubble_view);
+  EXPECT_TRUE(WaitForAvatarElementVisibility(true));
+
+  // Switching to another foreground tab closes the promo and releases overflow
+  // prevention so the avatar button re-overflows.
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  chrome::AddTabAt(browser(), GURL("about:blank"), /*index=*/-1,
+                   /*foreground=*/true);
+  destroyed_waiter.Wait();
+  if (!use_webui_toolbar()) {
+    views::test::RunScheduledLayout(
+        BrowserView::GetBrowserViewForBrowser(browser()));
+  }
   EXPECT_FALSE(controller->IsBubbleShown());
   EXPECT_TRUE(WaitForAvatarElementVisibility(false));
 }
