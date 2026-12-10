@@ -3147,6 +3147,18 @@ class ActorTaskToolInterruptTest : public ActorTaskTest {
     ASSERT_EQ(task_->GetState(), ActorTaskState::kActing);
   }
 
+  // Starts an action, triggers a tool-owned user wait, and waits until the task
+  // enters `kWaitingOnUser`.
+  void StartActionAndWaitForToolInterrupt(
+      PerformActionsCallback callback = base::DoNothing()) {
+    ASSERT_NO_FATAL_FAILURE(
+        StartActionAndWaitForExecuting(std::move(callback)));
+    task_->engine().InterruptFromTool();
+    ASSERT_TRUE(base::test::RunUntil([this]() {
+      return task_->GetState() == ActorTaskState::kWaitingOnUser;
+    }));
+  }
+
   ControllableToolHooks hooks_;
 };
 
@@ -3286,16 +3298,50 @@ TEST_F(ActorTaskToolInterruptTest,
                                               "tab_observation_started"}));
 }
 
+// Tests that a blocked navigation while a tool waits on the user cancels the
+// tool, exits `kWaitingOnUser`, and fails the act.
+TEST_F(ActorTaskToolInterruptTest,
+       NavigationBlockedWhileToolWaitsOnUserCancelsToolAndExitsWait) {
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActionAndWaitForToolInterrupt(future.GetCallback()));
+
+  BlockNavigation();
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
+            results[0].tool_result.code());
+  EXPECT_TRUE(hooks_.tool_destroyed);
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+}
+
+// Tests that a tool finishing without releasing its user wait still exits
+// `kWaitingOnUser` and completes the act.
+TEST_F(ActorTaskToolInterruptTest,
+       ToolCompletingWhileWaitingOnUserExitsWaitAndCompletesAct) {
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartActionAndWaitForToolInterrupt(future.GetCallback()));
+
+  std::move(hooks_.execute_callback)
+      .Run(ToolExecutionResult(mojom::ActionResultCode::kTabWentAway));
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTabWentAway,
+            results[0].tool_result.code());
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+}
+
 // Tests that pausing while a tool waits on the user cancels the tool, ignores a
 // late uninterrupt from it, and holds the act's reply until the user resumes,
 // which replies `kTaskPaused`.
 TEST_F(ActorTaskToolInterruptTest,
        PauseWhileToolWaitsOnUserHoldsReplyUntilResume) {
   base::test::TestFuture<PerformActionsResult> future;
-  ASSERT_NO_FATAL_FAILURE(StartActionAndWaitForExecuting(future.GetCallback()));
-  task_->engine().InterruptFromTool();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return task_->GetState() == ActorTaskState::kWaitingOnUser; }));
+  ASSERT_NO_FATAL_FAILURE(
+      StartActionAndWaitForToolInterrupt(future.GetCallback()));
 
   task_->Pause();
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
@@ -3318,10 +3364,8 @@ TEST_F(ActorTaskToolInterruptTest,
 TEST_F(ActorTaskToolInterruptTest,
        StopWhileToolWaitsOnUserRepliesTaskWentAway) {
   base::test::TestFuture<PerformActionsResult> future;
-  ASSERT_NO_FATAL_FAILURE(StartActionAndWaitForExecuting(future.GetCallback()));
-  task_->engine().InterruptFromTool();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return task_->GetState() == ActorTaskState::kWaitingOnUser; }));
+  ASSERT_NO_FATAL_FAILURE(
+      StartActionAndWaitForToolInterrupt(future.GetCallback()));
 
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
   EXPECT_EQ(ActorTaskState::kCancelled, task_->GetState());

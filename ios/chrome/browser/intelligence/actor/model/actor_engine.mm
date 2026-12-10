@@ -687,6 +687,8 @@ void ActorEngine::OnToolValidationComplete(ToolExecutionResult result) {
 }
 
 void ActorEngine::OnToolExecutionComplete(ToolExecutionResult result) {
+  // Release any wait on the user still held by the completed tool.
+  owner_task_->UninterruptForTool(base::PassKey<ActorEngine>());
   FinishedToolInvoke(ActionResult(result));
 }
 
