@@ -173,7 +173,8 @@ void MetricsServicesManager::UpdatePermissions(bool current_may_record,
   // TODO(crbug.com/40267999): The purges clean up the logs in the local state
   // but there is an additional last log that is created and stored right after
   // this in UpdateRunningServices() and is not cleaned up. Fix this.
-  if (consent_given_ && !current_consent_given) {
+  const bool opted_out = consent_given_ && !current_consent_given;
+  if (opted_out) {
     metrics::MetricsService* metrics = GetMetricsService();
     if (metrics) {
       metrics->Purge();
@@ -238,6 +239,18 @@ void MetricsServicesManager::UpdatePermissions(bool current_may_record,
   consent_given_ = current_consent_given;
   may_upload_ = current_may_upload;
   UpdateRunningServices(may_record_and_upload_changed);
+
+  if (opted_out) {
+    // Stopping the metrics service inside UpdateRunningServices() may close and
+    // finalize the open log, incrementing `kMetricsLogFinalizedRecordId`. Clear
+    // the log record and session counters after stopping so they stay reset
+    // across opt-out and any in-session re-opt-in. Skip if recording remained
+    // active (for example in recording-only mode).
+    metrics::MetricsService* metrics = GetMetricsService();
+    if (metrics && !metrics->recording_active()) {
+      metrics->ClearLogRecordAndSessionIdPrefs();
+    }
+  }
 }
 
 void MetricsServicesManager::LoadingStateChanged(bool is_loading) {

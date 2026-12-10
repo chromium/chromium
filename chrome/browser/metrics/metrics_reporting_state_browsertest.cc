@@ -338,6 +338,9 @@ IN_PROC_BROWSER_TEST_F(MetricsReportingStateDemographicsSuppressionTest,
   local_state->SetInteger(
       metrics::prefs::kMetricsUserDemographicsBirthYearOffset,
       metrics::BirthYearOffsetState::kUnavailableValue);
+  local_state->SetInteger(metrics::prefs::kMetricsLogRecordId, 42);
+  local_state->SetInteger(metrics::prefs::kMetricsLogFinalizedRecordId, 41);
+  local_state->SetInteger(metrics::prefs::kMetricsSessionID, 7);
 
   // Opt out: suppression sentinel must remain set and no offset may be rolled.
   {
@@ -354,6 +357,13 @@ IN_PROC_BROWSER_TEST_F(MetricsReportingStateDemographicsSuppressionTest,
   EXPECT_EQ(local_state->GetInteger(
                 metrics::prefs::kMetricsUserDemographicsBirthYearOffset),
             metrics::BirthYearOffsetState::kUnavailableValue);
+  EXPECT_TRUE(local_state->FindPreference(metrics::prefs::kMetricsLogRecordId)
+                  ->IsDefaultValue());
+  EXPECT_TRUE(
+      local_state->FindPreference(metrics::prefs::kMetricsLogFinalizedRecordId)
+          ->IsDefaultValue());
+  EXPECT_TRUE(local_state->FindPreference(metrics::prefs::kMetricsSessionID)
+                  ->IsDefaultValue());
 
   // Opt back in: a fresh, unlinked client ID is minted, any stale current_log_
   // pinned to `initial_client_id` is replaced, suppression is cleared, and a
@@ -378,6 +388,8 @@ IN_PROC_BROWSER_TEST_F(MetricsReportingStateDemographicsSuppressionTest,
   ASSERT_TRUE(current_log);
   EXPECT_EQ(current_log->uma_proto()->client_id(),
             metrics::MetricsLog::Hash(new_client_id));
+  EXPECT_EQ(current_log->uma_proto()->session_id(), 0);
+  EXPECT_EQ(local_state->GetInteger(metrics::prefs::kMetricsSessionID), 0);
   const int offset = local_state->GetInteger(
       metrics::prefs::kMetricsUserDemographicsBirthYearOffset);
   EXPECT_GE(offset, -metrics::BirthYearOffsetState::kRange);

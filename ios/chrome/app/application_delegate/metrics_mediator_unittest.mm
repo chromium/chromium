@@ -18,8 +18,10 @@
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/timer/elapsed_timer.h"
+#import "components/metrics/metrics_pref_names.h"
 #import "components/metrics/metrics_service.h"
 #import "components/password_manager/core/common/browser_assisted_login_type.h"
+#import "components/prefs/pref_service.h"
 #import "components/previous_session_info/previous_session_info.h"
 #import "components/previous_session_info/previous_session_info_private.h"
 #import "components/signin/public/identity_manager/tribool.h"
@@ -33,6 +35,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/connection_information.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -1177,4 +1180,30 @@ TEST_F(MetricsMediatorPermissionsTest,
   EXPECT_TRUE([mediator.permissionChangeCalls isEqualToArray:expected_calls]);
 
   [subscriber_mock stopMocking];
+}
+
+// Tests that opting out via -updateMetricsPrefsOnPermissionChange: clears the
+// client ID, log record ID, finalized log record ID, and session ID prefs.
+TEST_F(MetricsMediatorPermissionsTest, OptOutClearsLogRecordAndSessionIdPrefs) {
+  IOSChromeScopedTestingLocalState scoped_testing_local_state;
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+
+  local_state->SetString(metrics::prefs::kMetricsClientID,
+                         "11111111-1111-4111-8111-111111111111");
+  local_state->SetInteger(metrics::prefs::kMetricsLogRecordId, 42);
+  local_state->SetInteger(metrics::prefs::kMetricsLogFinalizedRecordId, 41);
+  local_state->SetInteger(metrics::prefs::kMetricsSessionID, 7);
+
+  MetricsMediator* mediator = [[MetricsMediator alloc] init];
+  [mediator updateMetricsPrefsOnPermissionChange:NO];
+
+  EXPECT_TRUE(local_state->FindPreference(metrics::prefs::kMetricsClientID)
+                  ->IsDefaultValue());
+  EXPECT_TRUE(local_state->FindPreference(metrics::prefs::kMetricsLogRecordId)
+                  ->IsDefaultValue());
+  EXPECT_TRUE(
+      local_state->FindPreference(metrics::prefs::kMetricsLogFinalizedRecordId)
+          ->IsDefaultValue());
+  EXPECT_TRUE(local_state->FindPreference(metrics::prefs::kMetricsSessionID)
+                  ->IsDefaultValue());
 }

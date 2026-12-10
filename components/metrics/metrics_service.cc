@@ -339,8 +339,7 @@ MetricsService::MetricsService(MetricsStateManager* state_manager,
       recording_state_(UNSET),
       test_mode_active_(false),
       state_(CONSTRUCTED),
-      idle_since_last_transmission_(false),
-      session_id_(-1) {
+      idle_since_last_transmission_(false) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(state_manager_);
   DCHECK(client_);
@@ -488,6 +487,18 @@ void MetricsService::Purge() {
   reporting_service_.metrics_log_store()->Purge();
 }
 
+// static
+void MetricsService::ClearLogRecordAndSessionIdPrefs(PrefService* local_state) {
+  local_state->ClearPref(prefs::kMetricsLogRecordId);
+  local_state->ClearPref(prefs::kMetricsLogFinalizedRecordId);
+  local_state->ClearPref(prefs::kMetricsSessionID);
+}
+
+void MetricsService::ClearLogRecordAndSessionIdPrefs() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ClearLogRecordAndSessionIdPrefs(local_state_);
+}
+
 int MetricsService::GetOldLowEntropySource() {
   return state_manager_->GetOldLowEntropySource();
 }
@@ -511,12 +522,23 @@ void MetricsService::EnableRecording() {
   state_manager_->ForceClientIdCreation();
   client_->SetMetricsClientId(state_manager_->client_id());
 
+  // If `kMetricsSessionID` was cleared (for example after an opt-out earlier in
+  // this session), re-initialize it to 0 before opening a new log so the fresh
+  // recording session does not carry over the prior counter.
+  const bool session_id_reset =
+      local_state_->GetInteger(prefs::kMetricsSessionID) < 0;
+  if (session_id_reset) {
+    local_state_->SetInteger(prefs::kMetricsSessionID, 0);
+  }
+
   // If recording was disabled while `IsTooEarlyToCloseLog()` was true,
-  // `current_log_` may still be open with a prior client ID (for example after
-  // opting out and opting back in during the same session). Discard it so a
-  // fresh log is opened under the current client ID and its birth-year offset.
-  if (current_log_ && current_log_->uma_proto()->client_id() !=
-                          MetricsLog::Hash(state_manager_->client_id())) {
+  // `current_log_` may still be open with a prior client ID or pre-reset
+  // session/record IDs (for example after opting out and opting back in during
+  // the same session). Discard it so a fresh log is opened under the current
+  // client ID, birth-year offset, and reset counters.
+  if (current_log_ &&
+      (session_id_reset || current_log_->uma_proto()->client_id() !=
+                               MetricsLog::Hash(state_manager_->client_id()))) {
     current_log_.reset();
   }
 
@@ -849,11 +871,11 @@ void MetricsService::ResetClientId() {
   // clearing demographics suppression and rolling a fresh offset cannot attach
   // the new offset to a log stamped with the old client ID.
   current_log_.reset();
-  local_state_->ClearPref(prefs::kMetricsLogFinalizedRecordId);
-  local_state_->ClearPref(prefs::kMetricsLogRecordId);
+  ClearLogRecordAndSessionIdPrefs();
   state_manager_->ResetClientId();
   client_->SetMetricsClientId(state_manager_->client_id());
   if (recording_active()) {
+    local_state_->SetInteger(prefs::kMetricsSessionID, 0);
     OpenNewLog(/*call_providers=*/!pending_ongoing_log_);
     RecordCurrentEnvironment(current_log_.get(), /*complete=*/false);
   }
@@ -910,8 +932,6 @@ void MetricsService::InitializeMetricsState() {
     version_changed = true;
   }
 
-  session_id_ = local_state_->GetInteger(prefs::kMetricsSessionID);
-
   StabilityMetricsProvider& provider = *stability_metrics_provider_;
   const bool was_last_shutdown_clean = WasLastShutdownClean();
   if (!was_last_shutdown_clean) {
@@ -960,8 +980,9 @@ void MetricsService::InitializeMetricsState() {
   }
 
   // Update session ID.
-  ++session_id_;
-  local_state_->SetInteger(prefs::kMetricsSessionID, session_id_);
+  local_state_->SetInteger(
+      prefs::kMetricsSessionID,
+      local_state_->GetInteger(prefs::kMetricsSessionID) + 1);
 
   // Notify stability metrics providers about the launch.
   provider.LogLaunch();
@@ -1492,7 +1513,8 @@ bool MetricsService::ShouldResetClientIdsOnClonedInstall() {
 std::unique_ptr<MetricsLog> MetricsService::CreateLog(
     MetricsLog::LogType log_type) {
   auto new_metrics_log = std::make_unique<MetricsLog>(
-      state_manager_->client_id(), session_id_, log_type, client_);
+      state_manager_->client_id(),
+      local_state_->GetInteger(prefs::kMetricsSessionID), log_type, client_);
   new_metrics_log->AssignRecordId(local_state_);
 
 #if BUILDFLAG(IS_CHROMEOS)

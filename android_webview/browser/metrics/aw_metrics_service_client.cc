@@ -395,7 +395,7 @@ void AwMetricsServiceClient::MaybeStartMetrics() {
                                   /* metrics_reporting_enabled */ false));
     local_state_->ClearPref(metrics::prefs::kMetricsClientID);
     local_state_->ClearPref(metrics::prefs::kMetricsProvisionalClientID);
-    local_state_->ClearPref(metrics::prefs::kMetricsLogRecordId);
+    metrics::MetricsService::ClearLogRecordAndSessionIdPrefs(local_state_);
   }
 }
 

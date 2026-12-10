@@ -869,13 +869,13 @@ BOOL _credentialExtensionWasUsed = NO;
 - (void)updateMetricsPrefsOnPermissionChange:(BOOL)enabled {
   // TODO(crbug.com/41268699): Consolidate with metrics_reporting_state.cc
   // function.
-  metrics::MetricsService* metrics =
-      GetApplicationContext()->GetMetricsService();
-  DCHECK(metrics);
-  if (!metrics) {
-    return;
-  }
   if (enabled) {
+    metrics::MetricsService* metrics =
+        GetApplicationContext()->GetMetricsService();
+    DCHECK(metrics);
+    if (!metrics) {
+      return;
+    }
     // When a user opts in to the metrics reporting service, the previously
     // collected data should be cleared to ensure that nothing is reported
     // before a user opts in and all reported data is accurate.
@@ -890,6 +890,8 @@ BOOL _credentialExtensionWasUsed = NO;
         metrics::prefs::kMetricsClientID);
     GetApplicationContext()->GetLocalState()->ClearPref(
         metrics::prefs::kMetricsProvisionalClientID);
+    metrics::MetricsService::ClearLogRecordAndSessionIdPrefs(
+        GetApplicationContext()->GetLocalState());
     GetApplicationContext()->GetLocalState()->ClearPref(
         metrics::prefs::kMetricsReportingEnabledTimestamp);
     crash_keys::ClearMetricsClientId();

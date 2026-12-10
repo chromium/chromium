@@ -187,7 +187,7 @@ void UpdateMetricsPrefsOnPermissionChange(
 
   local_state->ClearPref(metrics::prefs::kMetricsClientID);
   local_state->ClearPref(metrics::prefs::kMetricsProvisionalClientID);
-  local_state->ClearPref(metrics::prefs::kMetricsLogRecordId);
+  MetricsService::ClearLogRecordAndSessionIdPrefs(local_state);
   // Intentionally do NOT clear `kMetricsUserDemographicsBirthYearOffset` here
   // (even when it holds `BirthYearOffsetState::kUnavailableValue`):
   // `MetricsService::Stop()` -> `CloseCurrentLog()` still runs after this call

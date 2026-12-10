@@ -38,6 +38,7 @@
 #include "components/metrics/enabled_state_provider.h"
 #include "components/metrics/entropy_state.h"
 #include "components/metrics/metrics_features.h"
+#include "components/metrics/metrics_service.h"
 #include "components/metrics/metrics_log.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/metrics/metrics_provider.h"
@@ -696,7 +697,7 @@ void MetricsStateManager::ResetMetricsIDsIfNecessary() {
   DCHECK(client_id_.empty());
 
   local_state_->ClearPref(prefs::kMetricsClientID);
-  local_state_->ClearPref(prefs::kMetricsLogRecordId);
+  MetricsService::ClearLogRecordAndSessionIdPrefs(local_state_);
   local_state_->ClearPref(prefs::kInstallDate);
   EntropyState::ClearPrefs(local_state_);
 

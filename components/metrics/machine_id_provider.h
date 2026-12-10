@@ -5,7 +5,15 @@
 #ifndef COMPONENTS_METRICS_MACHINE_ID_PROVIDER_H_
 #define COMPONENTS_METRICS_MACHINE_ID_PROVIDER_H_
 
+#include <stdint.h>
+
 #include <string>
+
+#include "build/build_config.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "base/containers/span.h"
+#endif
 
 namespace metrics {
 
@@ -31,6 +39,14 @@ class MachineIdProvider {
   // model name. Should not be called if HasId() returns false.
   // The return value should not be stored to disk or transmitted.
   virtual std::string GetMachineId() const;
+
+#if BUILDFLAG(IS_WIN)
+  // Parses the drive serial number from a `STORAGE_DEVICE_DESCRIPTOR` buffer
+  // returned by `IOCTL_STORAGE_QUERY_PROPERTY`. Returns an empty string if the
+  // buffer is malformed, truncated, or contains no serial number.
+  static std::string ParseSerialNumberForTesting(
+      base::span<const uint8_t> buffer);
+#endif
 };
 
 }  //  namespace metrics

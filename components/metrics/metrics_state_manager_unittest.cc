@@ -245,6 +245,9 @@ TEST_F(MetricsStateManagerTest, ResetMetricsIDs) {
   // metrics state manager to generate this id randomly.
   const std::string kInitialClientId = "initial client id";
   prefs_.SetString(prefs::kMetricsClientID, kInitialClientId);
+  prefs_.SetInteger(prefs::kMetricsLogRecordId, 42);
+  prefs_.SetInteger(prefs::kMetricsLogFinalizedRecordId, 41);
+  prefs_.SetInteger(prefs::kMetricsSessionID, 7);
 
   EnableMetricsReporting();
 
@@ -284,6 +287,12 @@ TEST_F(MetricsStateManagerTest, ResetMetricsIDs) {
   }
 
   EXPECT_NE(prefs_.GetString(prefs::kMetricsClientID), kInitialClientId);
+  EXPECT_TRUE(
+      prefs_.FindPreference(prefs::kMetricsLogRecordId)->IsDefaultValue());
+  EXPECT_TRUE(prefs_.FindPreference(prefs::kMetricsLogFinalizedRecordId)
+                  ->IsDefaultValue());
+  EXPECT_TRUE(
+      prefs_.FindPreference(prefs::kMetricsSessionID)->IsDefaultValue());
 }
 
 TEST_F(MetricsStateManagerTest, LogHasSessionShutdownCleanly) {

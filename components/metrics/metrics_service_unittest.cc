@@ -2181,10 +2181,54 @@ TEST_F(MetricsServiceTest,
   EXPECT_EQ(MetricsLog::Hash(kRecoveredClientId), last_log.client_id());
 }
 
+TEST_F(MetricsServiceTest, ClearLogRecordAndSessionIdPrefsResetsOnReEnable) {
+  GetLocalState()->SetInteger(prefs::kMetricsLogRecordId, 42);
+  GetLocalState()->SetInteger(prefs::kMetricsLogFinalizedRecordId, 41);
+  GetLocalState()->SetInteger(prefs::kMetricsSessionID, 10);
+
+  EnableMetricsReporting();
+  TestMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  ASSERT_TRUE(service.recording_active());
+  ASSERT_NE(nullptr, service.GetCurrentLogForTest());
+  EXPECT_EQ(11, service.GetCurrentLogForTest()->uma_proto()->session_id());
+
+  // Simulate opt-out while `IsTooEarlyToCloseLog()` keeps `current_log_` open:
+  // stop recording and clear log record and session IDs, keeping the same
+  // client ID to verify `current_log_` is still replaced when `session_id` was
+  // reset.
+  service.Stop();
+  service.ClearLogRecordAndSessionIdPrefs();
+  EXPECT_TRUE(GetLocalState()
+                  ->FindPreference(prefs::kMetricsLogRecordId)
+                  ->IsDefaultValue());
+  EXPECT_TRUE(GetLocalState()
+                  ->FindPreference(prefs::kMetricsLogFinalizedRecordId)
+                  ->IsDefaultValue());
+  EXPECT_TRUE(GetLocalState()
+                  ->FindPreference(prefs::kMetricsSessionID)
+                  ->IsDefaultValue());
+
+  // Re-enabling recording in the same session must discard the stale open log,
+  // start at session_id 0, and persist it.
+  service.Start();
+  ASSERT_NE(nullptr, service.GetCurrentLogForTest());
+  EXPECT_EQ(0, service.GetCurrentLogForTest()->uma_proto()->session_id());
+  EXPECT_EQ(1, service.GetCurrentLogForTest()->uma_proto()->record_id());
+  EXPECT_EQ(0, GetLocalState()->GetInteger(prefs::kMetricsSessionID));
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 TEST_F(MetricsServiceTest, ResetClientIdReplacesOpenCurrentLog) {
   constexpr char kRecoveredClientId[] = "11111111-1111-4111-8111-111111111111";
   GetLocalState()->SetString(prefs::kMetricsClientID, kRecoveredClientId);
+  GetLocalState()->SetInteger(prefs::kMetricsLogRecordId, 42);
+  GetLocalState()->SetInteger(prefs::kMetricsLogFinalizedRecordId, 41);
+  GetLocalState()->SetInteger(prefs::kMetricsSessionID, 10);
   GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
                               BirthYearOffsetState::kUnavailableValue);
 
@@ -2200,9 +2244,11 @@ TEST_F(MetricsServiceTest, ResetClientIdReplacesOpenCurrentLog) {
   ASSERT_NE(nullptr, service.GetCurrentLogForTest());
   EXPECT_EQ(MetricsLog::Hash(kRecoveredClientId),
             service.GetCurrentLogForTest()->uma_proto()->client_id());
+  EXPECT_EQ(11, service.GetCurrentLogForTest()->uma_proto()->session_id());
 
   // Resetting the client ID while recording is active must discard the open log
-  // bound to the old ID and open a fresh log stamped with the new ID.
+  // bound to the old ID and open a fresh log stamped with the new ID and
+  // reset session/record IDs.
   service.ResetClientId();
 
   const std::string new_client_id = service.GetClientId();
@@ -2215,6 +2261,11 @@ TEST_F(MetricsServiceTest, ResetClientIdReplacesOpenCurrentLog) {
   ASSERT_NE(nullptr, service.GetCurrentLogForTest());
   EXPECT_EQ(MetricsLog::Hash(new_client_id),
             service.GetCurrentLogForTest()->uma_proto()->client_id());
+  EXPECT_EQ(0, service.GetCurrentLogForTest()->uma_proto()->session_id());
+  EXPECT_EQ(0, GetLocalState()->GetInteger(prefs::kMetricsSessionID));
+  EXPECT_TRUE(GetLocalState()
+                  ->FindPreference(prefs::kMetricsLogFinalizedRecordId)
+                  ->IsDefaultValue());
 }
 
 TEST_F(MetricsServiceTest,

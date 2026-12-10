@@ -254,10 +254,17 @@ TEST_F(AwMetricsServiceClientTest, TestKeepExistingClientIdAndEnabledDate) {
 TEST_F(AwMetricsServiceClientTest, TestSetConsentFalseClearsIdAndEnabledDate) {
   auto prefs = CreateTestPrefs();
   prefs->SetString(metrics::prefs::kMetricsClientID, kTestClientId);
+  prefs->SetInteger(metrics::prefs::kMetricsLogRecordId, 42);
+  prefs->SetInteger(metrics::prefs::kMetricsLogFinalizedRecordId, 41);
+  prefs->SetInteger(metrics::prefs::kMetricsSessionID, 7);
   auto client = CreateAndInitTestClient(prefs.get());
   client->SetHaveMetricsConsent(false, false);
   EXPECT_FALSE(client->IsRecordingActive());
   EXPECT_FALSE(prefs->HasPrefPath(metrics::prefs::kMetricsClientID));
+  EXPECT_FALSE(prefs->HasPrefPath(metrics::prefs::kMetricsLogRecordId));
+  EXPECT_FALSE(
+      prefs->HasPrefPath(metrics::prefs::kMetricsLogFinalizedRecordId));
+  EXPECT_FALSE(prefs->HasPrefPath(metrics::prefs::kMetricsSessionID));
   EXPECT_FALSE(
       prefs->HasPrefPath(metrics::prefs::kMetricsReportingEnabledTimestamp));
 }
