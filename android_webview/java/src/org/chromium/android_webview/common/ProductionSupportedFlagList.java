@@ -1272,6 +1272,9 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 BlinkFeatures.THROTTLE_UNIMPORTANT_FRAME_TIMERS,
                 "Throttles Javascript timer wake ups of unimportant frames."),
+        Flag.baseFeature(
+                NetFeatures.TLS_KEY_EXCHANGE_ECC_PREFER_P384,
+                "Prefer P-384 over smaller ECC groups and send a P-384 key share in TLS/QUIC."),
         Flag.baseFeature("TransportSecurityFileWriterSchedule"),
         Flag.baseFeature(NetFeatures.TRY_QUIC_BY_DEFAULT, "Allow sending QUIC connection options."),
         Flag.baseFeature(
