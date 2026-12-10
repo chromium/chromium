@@ -68,7 +68,6 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.components.browser_ui.bottomsheet.UserCriticalFeature;
 import org.chromium.content_public.browser.test.util.TouchCommon;
-import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.url.GURL;
 
 import java.util.Arrays;
@@ -80,7 +79,6 @@ import java.util.Collections;
  */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
-@DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/562626839
 public class TouchToFillPasswordManagerIntegrationTest {
     private static GURL sExampleUrl;
     private static final String EXAMPLE_DISPLAY_ORIGIN = "www.example.xyz";
@@ -190,9 +188,8 @@ public class TouchToFillPasswordManagerIntegrationTest {
                 });
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
 
-        pollUiThread(() -> getCredentials().getChildAt(1) != null);
         mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
-        TouchCommon.singleClickView(getCredentials().getChildAt(1));
+        waitForView(withId(R.id.username), withText("Ana")).click();
 
         waitForEvent(mMockBridge).onCredentialSelected(sAna);
         verify(mMockBridge, never()).onDismissed();
@@ -214,9 +211,8 @@ public class TouchToFillPasswordManagerIntegrationTest {
                 });
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
 
-        pollUiThread(() -> getCredentials().getChildAt(1) != null);
         mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
-        TouchCommon.singleClickView(getCredentials().getChildAt(1));
+        waitForView(withId(R.id.username), withText("cam@example.net")).click();
 
         waitForEvent(mMockBridge).onWebAuthnCredentialSelected(sCam);
         verify(mMockBridge, never()).onDismissed();
@@ -238,9 +234,8 @@ public class TouchToFillPasswordManagerIntegrationTest {
                 });
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
 
-        pollUiThread(() -> getCredentials().getChildAt(2) != null);
         mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
-        TouchCommon.singleClickView(getCredentials().getChildAt(2));
+        waitForView(withId(R.id.touch_to_fill_button_title)).click();
 
         waitForEvent(mMockBridge).onCredentialSelected(sAna);
         verify(mMockBridge, never()).onDismissed();
@@ -292,9 +287,8 @@ public class TouchToFillPasswordManagerIntegrationTest {
                     sheetSupport.setSheetState(SheetState.FULL, false);
                 });
 
-        pollUiThread(() -> getManagePasswordsButton() != null);
         mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
-        TouchCommon.singleClickView(getManagePasswordsButton());
+        waitForView(withId(R.id.touch_to_fill_sheet_manage_passwords)).click();
         waitForEvent(mMockBridge).onManagePasswordsSelected(/* passkeysShown= */ false);
         verify(mMockBridge, never()).onDismissed();
         verify(mMockBridge, never()).onCredentialSelected(any());
@@ -326,9 +320,8 @@ public class TouchToFillPasswordManagerIntegrationTest {
                     sheetSupport.setSheetState(SheetState.FULL, false);
                 });
 
-        pollUiThread(() -> getHybridSignInButton() != null);
         mFakeTimeTestRule.advanceMillis(POTENTIALLY_UNINTENDED_INPUT_THRESHOLD_MS);
-        TouchCommon.singleClickView(getHybridSignInButton());
+        waitForView(withId(R.id.touch_to_fill_sheet_use_passkeys_other_device)).click();
         waitForEvent(mMockBridge).onHybridSignInSelected();
         verify(mMockBridge, never()).onDismissed();
         verify(mMockBridge, never()).onCredentialSelected(any());
@@ -483,18 +476,6 @@ public class TouchToFillPasswordManagerIntegrationTest {
 
     private RecyclerView getCredentials() {
         return mActivityTestRule.getActivity().findViewById(R.id.sheet_item_list);
-    }
-
-    private TextView getManagePasswordsButton() {
-        return mActivityTestRule
-                .getActivity()
-                .findViewById(R.id.touch_to_fill_sheet_manage_passwords);
-    }
-
-    private TextView getHybridSignInButton() {
-        return mActivityTestRule
-                .getActivity()
-                .findViewById(R.id.touch_to_fill_sheet_use_passkeys_other_device);
     }
 
     public static <T> T waitForEvent(T mock) {
