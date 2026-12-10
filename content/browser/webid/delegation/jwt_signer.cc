@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -98,13 +99,7 @@ std::optional<Jwk> ExportPublicKeyEs256(
                     .subspan<1, 2 * kP256CoordSize>()
                     .split_at<kP256CoordSize>();
 
-  Jwk jwk;
-  jwk.kty = "EC";
-  jwk.crv = "P-256";
-  jwk.alg = "ES256";
-  jwk.x = base::Base64UrlEncode(x, base::Base64UrlEncodePolicy::OMIT_PADDING);
-  jwk.y = base::Base64UrlEncode(y, base::Base64UrlEncodePolicy::OMIT_PADDING);
-  return jwk;
+  return Jwk::Es256(x, y);
 }
 
 std::optional<Jwk> ExportPublicKeyRsa256(
@@ -112,43 +107,7 @@ std::optional<Jwk> ExportPublicKeyRsa256(
   crypto::keypair::PublicKey public_key =
       crypto::keypair::PublicKey::FromPrivateKey(private_key);
 
-  Jwk jwk;
-  jwk.kty = "RSA";
-  jwk.alg = "RS256";
-  jwk.n = base::Base64UrlEncode(public_key.GetRsaModulus(),
-                                base::Base64UrlEncodePolicy::OMIT_PADDING);
-  jwk.e = base::Base64UrlEncode(public_key.GetRsaExponent(),
-                                base::Base64UrlEncodePolicy::OMIT_PADDING);
-  return jwk;
-}
-
-std::optional<Jwk> ExportPublicKeyEdDsa(
-    const crypto::keypair::PrivateKey& private_key) {
-  Jwk jwk;
-
-  jwk.kty = "OKP";
-  jwk.crv = "Ed25519";
-  // RFC 9864 deprecated the polymorphic "EdDSA" in favour of naming the curve.
-  jwk.alg = "Ed25519";
-
-  std::array<uint8_t, kEd25519KeySize> public_key_raw =
-      private_key.ToEd25519PublicKey();
-
-  jwk.x = base::Base64UrlEncode(public_key_raw,
-                                base::Base64UrlEncodePolicy::OMIT_PADDING);
-
-  return jwk;
-}
-
-std::optional<Jwk> ExportPublicKeyMldsa(
-    std::string_view alg,
-    base::span<const uint8_t> public_key_raw) {
-  Jwk jwk;
-  jwk.kty = "AKP";
-  jwk.alg = std::string(alg);
-  jwk.pub = base::Base64UrlEncode(public_key_raw,
-                                  base::Base64UrlEncodePolicy::OMIT_PADDING);
-  return jwk;
+  return Jwk::Rs256(public_key.GetRsaModulus(), public_key.GetRsaExponent());
 }
 
 }  // namespace
@@ -160,13 +119,13 @@ std::optional<Jwk> ExportPublicKey(
   } else if (private_key.IsRsa()) {
     return ExportPublicKeyRsa256(private_key);
   } else if (private_key.IsEd25519()) {
-    return ExportPublicKeyEdDsa(private_key);
+    return Jwk::Ed25519(private_key.ToEd25519PublicKey());
   } else if (private_key.IsMldsa44()) {
-    return ExportPublicKeyMldsa("ML-DSA-44", private_key.ToMldsa44PublicKey());
+    return Jwk::Mldsa44(private_key.ToMldsa44PublicKey());
   } else if (private_key.IsMldsa65()) {
-    return ExportPublicKeyMldsa("ML-DSA-65", private_key.ToMldsa65PublicKey());
+    return Jwk::Mldsa65(private_key.ToMldsa65PublicKey());
   } else if (private_key.IsMldsa87()) {
-    return ExportPublicKeyMldsa("ML-DSA-87", private_key.ToMldsa87PublicKey());
+    return Jwk::Mldsa87(private_key.ToMldsa87PublicKey());
   }
   return std::nullopt;
 }
@@ -195,19 +154,24 @@ Signer CreateJwtSigner(crypto::keypair::PrivateKey private_key) {
 }
 
 std::optional<crypto::keypair::PublicKey> ImportPublicKey(const Jwk& jwk) {
-  if (jwk.kty == "OKP" && jwk.crv == "Ed25519") {
-    std::optional<std::vector<uint8_t>> x_bytes = base::Base64UrlDecode(
-        jwk.x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+  if (jwk.GetKty() == "OKP" && jwk.GetCrv() == "Ed25519") {
+    std::optional<std::string_view> x = jwk.GetX();
+    CHECK(x);
+    std::optional<std::vector<uint8_t>> x_bytes =
+        base::Base64UrlDecode(*x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
     if (!x_bytes || x_bytes->size() != kEd25519KeySize) {
       return std::nullopt;
     }
     return crypto::keypair::PublicKey::FromEd25519PublicKey(
         base::span(*x_bytes).first<kEd25519KeySize>());
-  } else if (jwk.kty == "EC" && jwk.crv == "P-256") {
-    std::optional<std::vector<uint8_t>> x_bytes = base::Base64UrlDecode(
-        jwk.x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
-    std::optional<std::vector<uint8_t>> y_bytes = base::Base64UrlDecode(
-        jwk.y, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+  } else if (jwk.GetKty() == "EC" && jwk.GetCrv() == "P-256") {
+    std::optional<std::string_view> x = jwk.GetX();
+    std::optional<std::string_view> y = jwk.GetY();
+    CHECK(x && y);
+    std::optional<std::vector<uint8_t>> x_bytes =
+        base::Base64UrlDecode(*x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    std::optional<std::vector<uint8_t>> y_bytes =
+        base::Base64UrlDecode(*y, base::Base64UrlDecodePolicy::IGNORE_PADDING);
     if (!x_bytes || !y_bytes || x_bytes->size() != kP256CoordSize ||
         y_bytes->size() != kP256CoordSize) {
       return std::nullopt;
@@ -221,27 +185,32 @@ std::optional<crypto::keypair::PublicKey> ImportPublicKey(const Jwk& jwk) {
     y_dest.copy_from(*y_bytes);
 
     return crypto::keypair::PublicKey::FromEcP256Point(point);
-  } else if (jwk.kty == "RSA") {
-    std::optional<std::vector<uint8_t>> n_bytes = base::Base64UrlDecode(
-        jwk.n, base::Base64UrlDecodePolicy::IGNORE_PADDING);
-    std::optional<std::vector<uint8_t>> e_bytes = base::Base64UrlDecode(
-        jwk.e, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+  } else if (jwk.GetKty() == "RSA") {
+    std::optional<std::string_view> n = jwk.GetN();
+    std::optional<std::string_view> e = jwk.GetE();
+    CHECK(n && e);
+    std::optional<std::vector<uint8_t>> n_bytes =
+        base::Base64UrlDecode(*n, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    std::optional<std::vector<uint8_t>> e_bytes =
+        base::Base64UrlDecode(*e, base::Base64UrlDecodePolicy::IGNORE_PADDING);
     if (!n_bytes || !e_bytes) {
       return std::nullopt;
     }
     return crypto::keypair::PublicKey::FromRsaPublicKeyComponents(*n_bytes,
                                                                   *e_bytes);
-  } else if (jwk.kty == "AKP") {
+  } else if (jwk.GetKty() == "AKP") {
+    std::optional<std::string_view> pub = jwk.GetPub();
+    CHECK(pub);
     std::optional<std::vector<uint8_t>> pub_bytes = base::Base64UrlDecode(
-        jwk.pub, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+        *pub, base::Base64UrlDecodePolicy::IGNORE_PADDING);
     if (!pub_bytes) {
       return std::nullopt;
     }
-    if (jwk.alg == "ML-DSA-44") {
+    if (jwk.GetAlg() == "ML-DSA-44") {
       return crypto::keypair::PublicKey::FromMldsa44PublicKey(*pub_bytes);
-    } else if (jwk.alg == "ML-DSA-65") {
+    } else if (jwk.GetAlg() == "ML-DSA-65") {
       return crypto::keypair::PublicKey::FromMldsa65PublicKey(*pub_bytes);
-    } else if (jwk.alg == "ML-DSA-87") {
+    } else if (jwk.GetAlg() == "ML-DSA-87") {
       return crypto::keypair::PublicKey::FromMldsa87PublicKey(*pub_bytes);
     }
   }
@@ -259,28 +228,29 @@ bool VerifyJwt(const Jwk& jwk,
   }
 
   // `header.alg` has to name the algorithm implied by the key's `kty`/`crv`,
-  // and is checked here rather than taken from `Jwk::alg`, which a key parsed
-  // off the network may omit or disagree with.
+  // and is checked here rather than taken from `Jwk::GetAlg()`, which a key
+  // parsed off the network may omit or disagree with.
   //
   // TODO(crbug.com/561405995): drop "EdDSA" once no deployed issuer sends it.
   // RFC 9864 deprecated it in favour of the fully-specified "Ed25519"; it is
   // accepted here only so the browser keeps working with issuers that have not
   // migrated yet. Nothing emits it.
   crypto::sign::SignatureKind kind;
-  if (jwk.kty == "OKP" && jwk.crv == "Ed25519" &&
+  if (jwk.GetKty() == "OKP" && jwk.GetCrv() == "Ed25519" &&
       (header.alg == "Ed25519" || header.alg == "EdDSA")) {
     kind = crypto::sign::SignatureKind::ED25519;
-  } else if (jwk.kty == "EC" && jwk.crv == "P-256" && header.alg == "ES256") {
+  } else if (jwk.GetKty() == "EC" && jwk.GetCrv() == "P-256" &&
+             header.alg == "ES256") {
     kind = crypto::sign::SignatureKind::ECDSA_SHA256;
-  } else if (jwk.kty == "RSA" && header.alg == "RS256") {
+  } else if (jwk.GetKty() == "RSA" && header.alg == "RS256") {
     kind = crypto::sign::SignatureKind::RSA_PKCS1_SHA256;
-  } else if (jwk.kty == "AKP" && jwk.alg == "ML-DSA-44" &&
+  } else if (jwk.GetKty() == "AKP" && jwk.GetAlg() == "ML-DSA-44" &&
              header.alg == "ML-DSA-44") {
     kind = crypto::sign::SignatureKind::MLDSA_44;
-  } else if (jwk.kty == "AKP" && jwk.alg == "ML-DSA-65" &&
+  } else if (jwk.GetKty() == "AKP" && jwk.GetAlg() == "ML-DSA-65" &&
              header.alg == "ML-DSA-65") {
     kind = crypto::sign::SignatureKind::MLDSA_65;
-  } else if (jwk.kty == "AKP" && jwk.alg == "ML-DSA-87" &&
+  } else if (jwk.GetKty() == "AKP" && jwk.GetAlg() == "ML-DSA-87" &&
              header.alg == "ML-DSA-87") {
     kind = crypto::sign::SignatureKind::MLDSA_87;
   } else {

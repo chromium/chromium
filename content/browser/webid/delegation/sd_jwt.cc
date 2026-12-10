@@ -4,11 +4,16 @@
 
 #include "content/browser/webid/delegation/sd_jwt.h"
 
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <utility>
+
 #include "base/base64url.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
-#include "base/logging.h"
 #include "base/strings/string_split.h"
 #include "base/values.h"
 #include "crypto/random.h"
@@ -35,141 +40,176 @@ Base64String Base64UrlEncode(const std::string_view& str) {
       base::Base64UrlEncode(str, base::Base64UrlEncodePolicy::OMIT_PADDING));
 }
 
+std::string Base64UrlEncodeBytes(base::span<const uint8_t> bytes) {
+  return base::Base64UrlEncode(bytes,
+                               base::Base64UrlEncodePolicy::OMIT_PADDING);
+}
+
 }  // namespace
 
-Jwk::Jwk() = default;
+Jwk::Jwk(base::DictValue dict) : dict_(std::move(dict)) {}
+Jwk::Jwk(const Jwk& other) : dict_(other.dict_.Clone()) {}
+Jwk& Jwk::operator=(const Jwk& other) {
+  if (this != &other) {
+    dict_ = other.dict_.Clone();
+  }
+  return *this;
+}
+Jwk::Jwk(Jwk&& other) noexcept = default;
+Jwk& Jwk::operator=(Jwk&& other) = default;
 Jwk::~Jwk() = default;
-Jwk::Jwk(const Jwk& other) = default;
 
-bool Jwk::operator==(const Jwk& other) const {
-  if (kty != other.kty) {
-    return false;
-  }
-  if (kty == "AKP" && alg != other.alg) {
-    return false;
-  }
-  return crv == other.crv && x == other.x && y == other.y && d == other.d &&
-         n == other.n && e == other.e && pub == other.pub;
+// static
+Jwk Jwk::Es256(base::span<const uint8_t> x, base::span<const uint8_t> y) {
+  CHECK(!x.empty());
+  CHECK(!y.empty());
+  return Jwk(base::DictValue()
+                 .Set("kty", "EC")
+                 .Set("crv", "P-256")
+                 .Set("alg", "ES256")
+                 .Set("x", Base64UrlEncodeBytes(x))
+                 .Set("y", Base64UrlEncodeBytes(y)));
 }
 
 // static
-std::optional<Jwk> Jwk::From(const base::DictValue& dict) {
-  Jwk result;
+Jwk Jwk::Rs256(base::span<const uint8_t> n, base::span<const uint8_t> e) {
+  CHECK(!n.empty());
+  CHECK(!e.empty());
+  return Jwk(base::DictValue()
+                 .Set("kty", "RSA")
+                 .Set("alg", "RS256")
+                 .Set("n", Base64UrlEncodeBytes(n))
+                 .Set("e", Base64UrlEncodeBytes(e)));
+}
 
-  auto* kty = dict.FindString("kty");
+// static
+Jwk Jwk::Ed25519(base::span<const uint8_t> x) {
+  CHECK(!x.empty());
+  // RFC 9864 deprecated the polymorphic "EdDSA" in favour of naming the curve.
+  return Jwk(base::DictValue()
+                 .Set("kty", "OKP")
+                 .Set("crv", "Ed25519")
+                 .Set("alg", "Ed25519")
+                 .Set("x", Base64UrlEncodeBytes(x)));
+}
+
+// static
+Jwk Jwk::Mldsa44(base::span<const uint8_t> pub) {
+  CHECK(!pub.empty());
+  return Jwk(base::DictValue()
+                 .Set("kty", "AKP")
+                 .Set("alg", "ML-DSA-44")
+                 .Set("pub", Base64UrlEncodeBytes(pub)));
+}
+
+// static
+Jwk Jwk::Mldsa65(base::span<const uint8_t> pub) {
+  CHECK(!pub.empty());
+  return Jwk(base::DictValue()
+                 .Set("kty", "AKP")
+                 .Set("alg", "ML-DSA-65")
+                 .Set("pub", Base64UrlEncodeBytes(pub)));
+}
+
+// static
+Jwk Jwk::Mldsa87(base::span<const uint8_t> pub) {
+  CHECK(!pub.empty());
+  return Jwk(base::DictValue()
+                 .Set("kty", "AKP")
+                 .Set("alg", "ML-DSA-87")
+                 .Set("pub", Base64UrlEncodeBytes(pub)));
+}
+
+// static
+std::optional<Jwk> Jwk::From(base::DictValue dict) {
+  std::optional<std::string_view> kty = dict.FindStr("kty");
   if (!kty) {
     return std::nullopt;
   }
-  result.kty = *kty;
 
-  if (result.kty == "EC") {
-    auto* crv = dict.FindString("crv");
-    if (!crv) {
+  if (*kty == "EC") {
+    if (!dict.FindStr("crv") || !dict.FindStr("x") || !dict.FindStr("y")) {
       return std::nullopt;
     }
-    result.crv = *crv;
-
-    auto* x = dict.FindString("x");
-    if (!x) {
+  } else if (*kty == "RSA") {
+    if (!dict.FindStr("n") || !dict.FindStr("e")) {
       return std::nullopt;
     }
-    result.x = *x;
-
-    auto* y = dict.FindString("y");
-    if (!y) {
+  } else if (*kty == "OKP") {
+    if (!dict.FindStr("crv") || !dict.FindStr("x")) {
       return std::nullopt;
     }
-    result.y = *y;
-  } else if (result.kty == "RSA") {
-    auto* n = dict.FindString("n");
-    if (!n) {
-      return std::nullopt;
-    }
-    result.n = *n;
-
-    auto* e = dict.FindString("e");
-    if (!e) {
-      return std::nullopt;
-    }
-    result.e = *e;
-  } else if (result.kty == "OKP") {
-    auto* crv = dict.FindString("crv");
-    if (!crv) {
-      return std::nullopt;
-    }
-    result.crv = *crv;
-
-    auto* x = dict.FindString("x");
-    if (!x) {
-      return std::nullopt;
-    }
-    result.x = *x;
-  } else if (result.kty == "AKP") {
+  } else if (*kty == "AKP") {
     // RFC 9964 Section 3: AKP keys require both "alg" and "pub".
     std::optional<std::string_view> alg = dict.FindStr("alg");
-    if (!alg || alg->empty()) {
-      return std::nullopt;
-    }
-    result.alg = std::string(*alg);
-
     std::optional<std::string_view> pub = dict.FindStr("pub");
-    if (!pub || pub->empty()) {
+    if (!alg || alg->empty() || !pub || pub->empty()) {
       return std::nullopt;
     }
-    result.pub = std::string(*pub);
   } else {
     return std::nullopt;
   }
 
-  // The "d" parameters is an optional parameter and unavailable in public keys.
-  auto* d = dict.FindString("d");
-  if (d) {
-    result.d = *d;
-  }
+  return Jwk(std::move(dict));
+}
 
-  auto* alg = dict.FindString("alg");
-  if (alg) {
-    result.alg = *alg;
-  }
+std::string_view Jwk::GetKty() const {
+  std::optional<std::string_view> kty = dict_.FindStr("kty");
+  CHECK(kty);
+  return *kty;
+}
 
-  return result;
+std::optional<std::string_view> Jwk::GetCrv() const {
+  return dict_.FindStr("crv");
+}
+
+std::optional<std::string_view> Jwk::GetX() const {
+  return dict_.FindStr("x");
+}
+
+std::optional<std::string_view> Jwk::GetY() const {
+  return dict_.FindStr("y");
+}
+
+std::optional<std::string_view> Jwk::GetD() const {
+  return dict_.FindStr("d");
+}
+
+std::optional<std::string_view> Jwk::GetAlg() const {
+  return dict_.FindStr("alg");
+}
+
+std::optional<std::string_view> Jwk::GetN() const {
+  return dict_.FindStr("n");
+}
+
+std::optional<std::string_view> Jwk::GetE() const {
+  return dict_.FindStr("e");
+}
+
+std::optional<std::string_view> Jwk::GetPub() const {
+  return dict_.FindStr("pub");
+}
+
+bool operator==(const Jwk& lhs, const Jwk& rhs) {
+  if (lhs.GetKty() != rhs.GetKty()) {
+    return false;
+  }
+  if (lhs.GetKty() == "AKP" && lhs.GetAlg() != rhs.GetAlg()) {
+    return false;
+  }
+  return lhs.GetCrv() == rhs.GetCrv() && lhs.GetX() == rhs.GetX() &&
+         lhs.GetY() == rhs.GetY() && lhs.GetD() == rhs.GetD() &&
+         lhs.GetN() == rhs.GetN() && lhs.GetE() == rhs.GetE() &&
+         lhs.GetPub() == rhs.GetPub();
 }
 
 base::DictValue Jwk::ToDict() const {
-  base::DictValue result;
-
-  result.Set("kty", kty);
-  if (kty == "EC") {
-    result.Set("crv", crv);
-    result.Set("x", x);
-    result.Set("y", y);
-  } else if (kty == "RSA") {
-    result.Set("n", n);
-    result.Set("e", e);
-  } else if (kty == "OKP") {
-    result.Set("crv", crv);
-    result.Set("alg", alg);
-    result.Set("x", x);
-  } else if (kty == "AKP") {
-    result.Set("alg", alg);
-    result.Set("pub", pub);
-  } else {
-    NOTREACHED() << "Unsupported key type: " << kty;
-  }
-
-  // Private parameter d is optional.
-  if (!d.empty()) {
-    result.Set("d", d);
-  }
-
-  if (!alg.empty()) {
-    result.Set("alg", alg);
-  }
-  return result;
+  return dict_.Clone();
 }
 
 std::optional<std::string> Jwk::Serialize() const {
-  return base::WriteJson(ToDict());
+  return base::WriteJson(dict_);
 }
 
 Disclosure::Disclosure() = default;
@@ -342,7 +382,7 @@ std::optional<Header> Header::From(const base::DictValue& json) {
   auto* jwk = json.FindDict("jwk");
   if (jwk) {
     // JWK is an optional parameter.
-    result.jwk = Jwk::From(*jwk);
+    result.jwk = Jwk::From(jwk->Clone());
   }
 
   return result;
@@ -378,7 +418,7 @@ std::optional<Base64String> Header::Serialize() const {
   return Base64UrlEncode(header_json->value());
 }
 
-ConfirmationKey::ConfirmationKey() = default;
+ConfirmationKey::ConfirmationKey(Jwk jwk) : jwk(std::move(jwk)) {}
 ConfirmationKey::~ConfirmationKey() = default;
 ConfirmationKey::ConfirmationKey(const ConfirmationKey& other) = default;
 
@@ -429,11 +469,9 @@ std::optional<Payload> Payload::From(const base::DictValue& json) {
 
   auto* cnf = json.FindDictByDottedPath("cnf.jwk");
   if (cnf) {
-    auto jwk = Jwk::From(*cnf);
+    auto jwk = Jwk::From(cnf->Clone());
     if (jwk) {
-      ConfirmationKey key;
-      key.jwk = *jwk;
-      result.cnf = key;
+      result.cnf = ConfirmationKey(std::move(*jwk));
     }
   }
 

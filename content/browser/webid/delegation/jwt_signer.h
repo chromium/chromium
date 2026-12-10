@@ -18,7 +18,7 @@
 
 namespace content::sdjwt {
 
-struct Jwk;
+class Jwk;
 struct Header;
 
 typedef base::OnceCallback<std::optional<std::vector<uint8_t>>(

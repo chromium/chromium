@@ -5,10 +5,15 @@
 #ifndef CONTENT_BROWSER_WEBID_DELEGATION_SD_JWT_H_
 #define CONTENT_BROWSER_WEBID_DELEGATION_SD_JWT_H_
 
+#include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
@@ -96,33 +101,52 @@ namespace content::sdjwt {
 // A public key representation.
 // https://datatracker.ietf.org/doc/html/rfc7517#section-3
 // Supports EC, RSA, OKP (RFC 8037), and AKP (RFC 9964) key types.
-struct CONTENT_EXPORT Jwk {
-  std::string kty;
-  std::string crv;
-  std::string x;
-  std::string y;
-  std::string d;
-  std::string alg;
-  std::string n;
-  std::string e;
-  // RFC 9964 Algorithm Key Pair ("AKP") public key parameter.
-  std::string pub;
-
-  Jwk();
-  ~Jwk();
+class CONTENT_EXPORT Jwk {
+ public:
   Jwk(const Jwk& other);
+  Jwk& operator=(const Jwk& other);
+  Jwk(Jwk&& other) noexcept;
+  Jwk& operator=(Jwk&& other);
+  ~Jwk();
+
+  // Statically typed factories for supported JWK algorithms. Key material
+  // parameters are raw bytes and are base64url-encoded internally.
+  static Jwk Es256(base::span<const uint8_t> x, base::span<const uint8_t> y);
+  static Jwk Rs256(base::span<const uint8_t> n, base::span<const uint8_t> e);
+  static Jwk Ed25519(base::span<const uint8_t> x);
+  static Jwk Mldsa44(base::span<const uint8_t> pub);
+  static Jwk Mldsa65(base::span<const uint8_t> pub);
+  static Jwk Mldsa87(base::span<const uint8_t> pub);
+
+  // Validates required parameters for `kty` and takes ownership of `dict`.
+  static std::optional<Jwk> From(base::DictValue dict);
+
+  // Guaranteed present by `From()`.
+  std::string_view GetKty() const LIFETIME_BOUND;
+  std::optional<std::string_view> GetCrv() const LIFETIME_BOUND;
+  std::optional<std::string_view> GetX() const LIFETIME_BOUND;
+  std::optional<std::string_view> GetY() const LIFETIME_BOUND;
+  std::optional<std::string_view> GetD() const LIFETIME_BOUND;
+  std::optional<std::string_view> GetAlg() const LIFETIME_BOUND;
+  std::optional<std::string_view> GetN() const LIFETIME_BOUND;
+  std::optional<std::string_view> GetE() const LIFETIME_BOUND;
+  // RFC 9964 Algorithm Key Pair ("AKP") public key parameter.
+  std::optional<std::string_view> GetPub() const LIFETIME_BOUND;
 
   // Compares key material only: for EC/RSA/OKP keys, `alg` is deliberately
   // excluded because keys from ExportPublicKey() always set `alg`, but issuers
   // need not echo it back in `cnf.jwk` (Google's issuer omits it), so comparing
   // it would reject valid tokens (see crbug.com/561405995). For AKP keys
   // (RFC 9964), `alg` is a required key-identifying parameter and is compared.
-  bool operator==(const Jwk& other) const;
-
-  static std::optional<Jwk> From(const base::DictValue& json);
+  CONTENT_EXPORT friend bool operator==(const Jwk& lhs, const Jwk& rhs);
 
   base::DictValue ToDict() const;
   std::optional<std::string> Serialize() const;
+
+ private:
+  explicit Jwk(base::DictValue dict);
+
+  base::DictValue dict_;
 };
 
 // A string that can be parsed as application/json.
@@ -162,7 +186,7 @@ struct CONTENT_EXPORT Header {
 struct CONTENT_EXPORT ConfirmationKey {
   Jwk jwk;
 
-  ConfirmationKey();
+  explicit ConfirmationKey(Jwk jwk);
   ~ConfirmationKey();
   ConfirmationKey(const ConfirmationKey& other);
 };

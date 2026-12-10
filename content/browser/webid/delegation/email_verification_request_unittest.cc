@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -69,7 +70,7 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
                             const std::string& path,
                             const std::string& expected_alg,
                             const std::string& post_data = "",
-                            sdjwt::Jwk* out_jwk = nullptr) {
+                            std::optional<sdjwt::Jwk>* out_jwk = nullptr) {
   // 1. Verify Content-Digest
   std::optional<std::string> content_digest_header =
       extra_headers.GetHeader("Content-Digest");
@@ -128,8 +129,7 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
 
   std::optional<crypto::keypair::PublicKey> public_key;
   crypto::sign::SignatureKind sig_kind;
-  sdjwt::Jwk jwk;
-  jwk.kty = *kty;
+  std::optional<sdjwt::Jwk> jwk;
 
   if (*kty == "OKP") {
     auto crv_it = std::ranges::find_if(sig_member_params, [](const auto& pair) {
@@ -139,7 +139,7 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'crv' parameter in Signature-Key";
     const std::string* crv = crv_it->second.GetIfString();
     ASSERT_TRUE(crv) << "'crv' parameter is not a string";
-    jwk.crv = *crv;
+    ASSERT_EQ(*crv, "Ed25519") << "Unsupported OKP curve: " << *crv;
 
     auto x_it = std::ranges::find_if(
         sig_member_params, [](const auto& pair) { return pair.first == "x"; });
@@ -147,7 +147,6 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'x' parameter in Signature-Key";
     const std::string* base64url_x = x_it->second.GetIfString();
     ASSERT_TRUE(base64url_x) << "'x' parameter is not a string";
-    jwk.x = *base64url_x;
 
     std::string x_bytes;
     ASSERT_TRUE(base::Base64UrlDecode(
@@ -156,6 +155,7 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
     ASSERT_EQ(x_bytes.size(), 32u) << "Invalid 'x' length";
     std::array<uint8_t, 32> public_key_array;
     std::copy(x_bytes.begin(), x_bytes.end(), public_key_array.begin());
+    jwk = sdjwt::Jwk::Ed25519(public_key_array);
     public_key =
         crypto::keypair::PublicKey::FromEd25519PublicKey(public_key_array);
     sig_kind = crypto::sign::SignatureKind::ED25519;
@@ -166,7 +166,6 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'n' parameter in Signature-Key";
     const std::string* base64url_n = n_it->second.GetIfString();
     ASSERT_TRUE(base64url_n) << "'n' parameter is not a string";
-    jwk.n = *base64url_n;
 
     auto e_it = std::ranges::find_if(
         sig_member_params, [](const auto& pair) { return pair.first == "e"; });
@@ -174,7 +173,6 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'e' parameter in Signature-Key";
     const std::string* base64url_e = e_it->second.GetIfString();
     ASSERT_TRUE(base64url_e) << "'e' parameter is not a string";
-    jwk.e = *base64url_e;
 
     std::string n_bytes, e_bytes;
     ASSERT_TRUE(base::Base64UrlDecode(
@@ -183,6 +181,8 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
     ASSERT_TRUE(base::Base64UrlDecode(
         *base64url_e, base::Base64UrlDecodePolicy::IGNORE_PADDING, &e_bytes))
         << "Failed to decode 'e' parameter";
+    jwk = sdjwt::Jwk::Rs256(base::as_byte_span(n_bytes),
+                            base::as_byte_span(e_bytes));
     public_key = crypto::keypair::PublicKey::FromRsaPublicKeyComponents(
         base::as_byte_span(n_bytes), base::as_byte_span(e_bytes));
     sig_kind = crypto::sign::SignatureKind::RSA_PKCS1_SHA256;
@@ -194,7 +194,6 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'alg' parameter in Signature-Key";
     const std::string* akp_alg = alg_it->second.GetIfString();
     ASSERT_TRUE(akp_alg) << "'alg' parameter is not a string";
-    jwk.alg = *akp_alg;
 
     auto pub_it = std::ranges::find_if(sig_member_params, [](const auto& pair) {
       return pair.first == "pub";
@@ -203,18 +202,20 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'pub' parameter in Signature-Key";
     const std::string* base64url_pub = pub_it->second.GetIfString();
     ASSERT_TRUE(base64url_pub) << "'pub' parameter is not a string";
-    jwk.pub = *base64url_pub;
 
     std::optional<std::vector<uint8_t>> pub_bytes = base::Base64UrlDecode(
         *base64url_pub, base::Base64UrlDecodePolicy::IGNORE_PADDING);
     ASSERT_TRUE(pub_bytes) << "Failed to decode 'pub' parameter";
     if (*akp_alg == "ML-DSA-44") {
+      jwk = sdjwt::Jwk::Mldsa44(*pub_bytes);
       public_key = crypto::keypair::PublicKey::FromMldsa44PublicKey(*pub_bytes);
       sig_kind = crypto::sign::SignatureKind::MLDSA_44;
     } else if (*akp_alg == "ML-DSA-65") {
+      jwk = sdjwt::Jwk::Mldsa65(*pub_bytes);
       public_key = crypto::keypair::PublicKey::FromMldsa65PublicKey(*pub_bytes);
       sig_kind = crypto::sign::SignatureKind::MLDSA_65;
     } else if (*akp_alg == "ML-DSA-87") {
+      jwk = sdjwt::Jwk::Mldsa87(*pub_bytes);
       public_key = crypto::keypair::PublicKey::FromMldsa87PublicKey(*pub_bytes);
       sig_kind = crypto::sign::SignatureKind::MLDSA_87;
     } else {
@@ -229,7 +230,6 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
     const std::string* crv = crv_it->second.GetIfString();
     ASSERT_TRUE(crv) << "'crv' parameter is not a string";
     ASSERT_EQ(*crv, "P-256") << "Unsupported EC curve: " << *crv;
-    jwk.crv = *crv;
 
     auto x_it = std::ranges::find_if(
         sig_member_params, [](const auto& pair) { return pair.first == "x"; });
@@ -237,7 +237,6 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'x' parameter in Signature-Key";
     const std::string* base64url_x = x_it->second.GetIfString();
     ASSERT_TRUE(base64url_x) << "'x' parameter is not a string";
-    jwk.x = *base64url_x;
 
     auto y_it = std::ranges::find_if(
         sig_member_params, [](const auto& pair) { return pair.first == "y"; });
@@ -245,7 +244,6 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         << "Missing 'y' parameter in Signature-Key";
     const std::string* base64url_y = y_it->second.GetIfString();
     ASSERT_TRUE(base64url_y) << "'y' parameter is not a string";
-    jwk.y = *base64url_y;
 
     std::optional<std::vector<uint8_t>> x_bytes = base::Base64UrlDecode(
         *base64url_x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
@@ -253,6 +251,7 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
         *base64url_y, base::Base64UrlDecodePolicy::IGNORE_PADDING);
     ASSERT_TRUE(x_bytes && x_bytes->size() == 32u) << "Invalid 'x' parameter";
     ASSERT_TRUE(y_bytes && y_bytes->size() == 32u) << "Invalid 'y' parameter";
+    jwk = sdjwt::Jwk::Es256(*x_bytes, *y_bytes);
     std::array<uint8_t, 65> point;
     point[0] = 0x04;
     auto [x_dest, y_dest] = base::span(point).subspan<1, 64>().split_at<32>();
@@ -377,6 +376,7 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
 
   if (out_jwk) {
     *out_jwk = std::move(jwk);
+    ASSERT_TRUE(out_jwk->has_value());
   }
 }
 
@@ -580,12 +580,13 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
               const net::HttpRequestHeaders& extra_headers,
               EmailVerifierNetworkRequestManager::TokenRequestCallback
                   callback) {
-            sdjwt::Jwk verified_public_key;
+            std::optional<sdjwt::Jwk> verified_public_key;
             // Whatever the issuer advertised, the browser conveys the
             // fully-specified identifier in `Signature-Key`.
             ASSERT_NO_FATAL_FAILURE(VerifyMessageSignature(
                 extra_headers, "issuer.example.com", "/token",
                 expected_signature_key_alg, post_data, &verified_public_key));
+            ASSERT_TRUE(verified_public_key);
 
             sdjwt::SdJwt token;
             sdjwt::Header h;
@@ -597,11 +598,9 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
             p.email = kEmail;
             p.email_verified = true;
             p.iat = base::Time::Now();
-            sdjwt::ConfirmationKey cnf;
             // The issuer echoes back the key the browser conveyed, `alg`
             // included.
-            cnf.jwk = verified_public_key;
-            p.cnf = cnf;
+            p.cnf = sdjwt::ConfirmationKey(std::move(*verified_public_key));
 
             auto signer = sdjwt::CreateJwtSigner(issuer_key);
             sdjwt::Jwt issued_jwt;
@@ -755,10 +754,11 @@ TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
         ASSERT_TRUE(email);
         EXPECT_EQ(*email, kEmail);
 
-        sdjwt::Jwk verified_public_key;
+        std::optional<sdjwt::Jwk> verified_public_key;
         ASSERT_NO_FATAL_FAILURE(VerifyMessageSignature(
             extra_headers, "issuer.example.com", "/token", "Ed25519", post_data,
             &verified_public_key));
+        ASSERT_TRUE(verified_public_key);
 
         sdjwt::SdJwt token;
         sdjwt::Header h;
@@ -770,9 +770,7 @@ TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
         p.email = kEmail;
         p.email_verified = true;
         p.iat = base::Time::Now();
-        sdjwt::ConfirmationKey cnf;
-        cnf.jwk = verified_public_key;
-        p.cnf = cnf;
+        p.cnf = sdjwt::ConfirmationKey(std::move(*verified_public_key));
 
         auto key = crypto::keypair::PrivateKey::GenerateEd25519();
         auto signer = sdjwt::CreateJwtSigner(issuer_key);
@@ -1626,10 +1624,11 @@ TEST_F(EmailVerificationRequestTest, CaseInsensitiveEmailMatch) {
         ASSERT_TRUE(email);
         EXPECT_EQ(*email, kEmail);
 
-        sdjwt::Jwk verified_public_key;
+        std::optional<sdjwt::Jwk> verified_public_key;
         ASSERT_NO_FATAL_FAILURE(VerifyMessageSignature(
             extra_headers, "issuer.example.com", "/token", "RS256", post_data,
             &verified_public_key));
+        ASSERT_TRUE(verified_public_key);
 
         sdjwt::SdJwt token;
         sdjwt::Header h;
@@ -1640,9 +1639,7 @@ TEST_F(EmailVerificationRequestTest, CaseInsensitiveEmailMatch) {
         p.email = kEmail;
         p.iat = base::Time::Now();
         p.email_verified = true;
-        sdjwt::ConfirmationKey cnf;
-        cnf.jwk = verified_public_key;
-        p.cnf = cnf;
+        p.cnf = sdjwt::ConfirmationKey(std::move(*verified_public_key));
 
         auto signer = sdjwt::CreateJwtSigner(issuer_key);
 

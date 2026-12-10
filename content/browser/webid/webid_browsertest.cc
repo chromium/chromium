@@ -2020,7 +2020,7 @@ class WebIdDelegationBrowserTest : public WebIdBrowserTest {
           auto holder_key_value = base::JSONReader::ReadDict(
               holder_key_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
           EXPECT_TRUE(holder_key_value);
-          auto holder_key = sdjwt::Jwk::From(*holder_key_value);
+          auto holder_key = sdjwt::Jwk::From(std::move(*holder_key_value));
           EXPECT_TRUE(holder_key);
 
           std::string account_id;
@@ -2044,11 +2044,9 @@ class WebIdDelegationBrowserTest : public WebIdBrowserTest {
 
           sdjwt::Header header;
           sdjwt::Payload payload;
-          sdjwt::ConfirmationKey confirmation;
 
           // Binds the holder's public key to the issued JWT.
-          confirmation.jwk = *holder_key;
-          payload.cnf = confirmation;
+          payload.cnf = sdjwt::ConfirmationKey(std::move(*holder_key));
           payload._sd = {
               *sub.Digest(base::BindRepeating(TestSha256)),
               *name.Digest(base::BindRepeating(TestSha256)),

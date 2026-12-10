@@ -94,7 +94,7 @@ base::expected<void, Result> VerifyEVT(const sdjwt::SdJwt& sd_jwt,
       }
     }
 
-    auto jwk_parsed = sdjwt::Jwk::From(*key_dict);
+    auto jwk_parsed = sdjwt::Jwk::From(key_dict->Clone());
     if (jwk_parsed) {
       auto verifier = sdjwt::CreateJwtVerifier(*jwk_parsed, header);
       if (verifier && sd_jwt.jwt.Verify(std::move(verifier))) {

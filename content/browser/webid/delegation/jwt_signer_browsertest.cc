@@ -55,9 +55,7 @@ std::pair<SdJwtKb, Jwk> CreateTestSdJwtKb(const std::string aud,
 
   payload._sd = {*name.Digest(base::BindRepeating(Sha256))};
 
-  ConfirmationKey confirmation;
-  confirmation.jwk = *jwk;
-  payload.cnf = confirmation;
+  payload.cnf = ConfirmationKey(*jwk);
 
   Jwt issued;
   issued.header = *header.ToJson();

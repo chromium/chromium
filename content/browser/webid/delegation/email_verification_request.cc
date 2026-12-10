@@ -128,8 +128,8 @@ std::string CreateMessageSignatureKey(const sdjwt::Jwk& public_key) {
   // present and fully specified: the verifier takes the algorithm from it
   // rather than deriving it from `kty` and `crv`. `ExportPublicKey()` populates
   // it, so the whole JWK is emitted verbatim here, less the private parameter.
-  CHECK(!public_key.alg.empty())
-      << "Missing alg for the hwk scheme: " << public_key.kty;
+  CHECK(public_key.GetAlg() && !public_key.GetAlg()->empty())
+      << "Missing alg for the hwk scheme: " << public_key.GetKty();
   net::structured_headers::Parameters params;
   for (auto [key, value] : public_key.ToDict()) {
     if (key == "d" || key == "priv") {
@@ -805,7 +805,8 @@ void EmailVerificationRequest::OnTokenAndKeysFetchComplete(
   sdjwt::Header header;
   // Matches what the browser conveyed in the Signature-Key header, and so what
   // the issuer echoes back in `cnf.jwk`.
-  header.alg = holder_pub_key->alg;
+  CHECK(holder_pub_key->GetAlg());
+  header.alg = std::string(*holder_pub_key->GetAlg());
   header.typ = "kb+jwt";
 
   sdjwt::Payload payload;

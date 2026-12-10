@@ -4,7 +4,14 @@
 
 #include "content/browser/webid/delegation/sd_jwt.h"
 
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include "base/base64url.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
@@ -33,123 +40,167 @@ class SdJwtTest : public testing::Test {
   void TearDown() override {}
 };
 
+namespace {
+
+base::DictValue ParseJsonDict(std::string_view json) {
+  std::optional<base::DictValue> dict =
+      base::JSONReader::ReadDict(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  CHECK(dict);
+  return std::move(*dict);
+}
+
+}  // namespace
+
 TEST_F(SdJwtTest, JwkParsing) {
   // Example from
   // https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-13.html#appendix-A.5
-  std::string json =
-      R"({
-      "kty": "EC",
-      "crv": "P-256",
-      "x": "b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ",
-      "y": "Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8"
-    })";
+  constexpr char kJson[] = R"({
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ",
+    "y": "Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8"
+  })";
 
-  auto jwk = Jwk::From(
-      *base::JSONReader::ReadDict(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS));
-  EXPECT_TRUE(jwk);
+  auto jwk = Jwk::From(ParseJsonDict(kJson));
+  ASSERT_TRUE(jwk);
 
-  EXPECT_EQ(jwk->kty, "EC");
-  EXPECT_EQ(jwk->crv, "P-256");
-  EXPECT_EQ(jwk->x, "b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ");
-  EXPECT_EQ(jwk->y, "Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8");
+  EXPECT_EQ(jwk->GetKty(), "EC");
+  EXPECT_EQ(jwk->GetCrv(), "P-256");
+  EXPECT_EQ(jwk->GetX(), "b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ");
+  EXPECT_EQ(jwk->GetY(), "Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8");
+  EXPECT_EQ(jwk->GetAlg(), std::nullopt);
+  EXPECT_EQ(jwk->GetD(), std::nullopt);
 }
 
 TEST_F(SdJwtTest, JWkSerializing) {
   // Example from
   // https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-13.html#appendix-A.5
+  std::optional<std::vector<uint8_t>> x =
+      base::Base64UrlDecode("b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ",
+                            base::Base64UrlDecodePolicy::IGNORE_PADDING);
+  std::optional<std::vector<uint8_t>> y =
+      base::Base64UrlDecode("Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8",
+                            base::Base64UrlDecodePolicy::IGNORE_PADDING);
+  ASSERT_TRUE(x);
+  ASSERT_TRUE(y);
+  Jwk jwk = Jwk::Es256(*x, *y);
 
-  Jwk jwk;
-
-  jwk.kty = "EC";
-  jwk.crv = "P-256";
-  jwk.x = "b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ";
-  jwk.y = "Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8";
-
-  std::string json =
-      "{"
-      "\"crv\":\"P-256\","
-      "\"kty\":\"EC\","
-      "\"x\":\"b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ\","
-      "\"y\":\"Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8\""
-      "}";
-  EXPECT_STREQ(jwk.Serialize()->c_str(), json.c_str());
+  constexpr char kExpectedJson[] =
+      R"({"alg":"ES256",)"
+      R"("crv":"P-256",)"
+      R"("kty":"EC",)"
+      R"("x":"b28d4MwZMjw8-00CG4xfnn9SLMVMM19SlqZpVb_uNtQ",)"
+      R"("y":"Xv5zWwuoaTgdS6hV43yI6gBwTnjukmFQQnJ_kCxzqk8"})";
+  EXPECT_EQ(jwk.Serialize(), kExpectedJson);
 }
 
 TEST_F(SdJwtTest, JwkParsingAndSerializingRs256) {
-  Jwk jwk;
-  jwk.kty = "RSA";
-  jwk.alg = "RS256";
-  jwk.n = "n-value";
-  jwk.e = "e-value";
+  Jwk jwk = Jwk::Rs256(base::byte_span_from_cstring("n-value"),
+                       base::byte_span_from_cstring("e-value"));
 
   auto serialized = jwk.Serialize();
   ASSERT_TRUE(serialized);
 
-  auto parsed = Jwk::From(*base::JSONReader::ReadDict(
-      *serialized, base::JSON_PARSE_CHROMIUM_EXTENSIONS));
+  auto parsed = Jwk::From(ParseJsonDict(*serialized));
   ASSERT_TRUE(parsed);
-  EXPECT_EQ(parsed->kty, "RSA");
-  EXPECT_EQ(parsed->alg, "RS256");
-  EXPECT_EQ(parsed->n, "n-value");
-  EXPECT_EQ(parsed->e, "e-value");
+  EXPECT_EQ(parsed->GetKty(), "RSA");
+  EXPECT_EQ(parsed->GetAlg(), "RS256");
+  EXPECT_EQ(parsed->GetN(),
+            base::Base64UrlEncode("n-value",
+                                  base::Base64UrlEncodePolicy::OMIT_PADDING));
+  EXPECT_EQ(parsed->GetE(),
+            base::Base64UrlEncode("e-value",
+                                  base::Base64UrlEncodePolicy::OMIT_PADDING));
 }
 
 TEST_F(SdJwtTest, JwkParsingAndSerializingEdDsa) {
-  Jwk jwk;
-  jwk.kty = "OKP";
-  jwk.alg = "EdDSA";
-  jwk.crv = "Ed25519";
-  jwk.x = "x-value";
+  Jwk jwk = Jwk::Ed25519(base::byte_span_from_cstring("x-value"));
 
   auto serialized = jwk.Serialize();
   ASSERT_TRUE(serialized);
 
-  auto parsed = Jwk::From(*base::JSONReader::ReadDict(
-      *serialized, base::JSON_PARSE_CHROMIUM_EXTENSIONS));
+  auto parsed = Jwk::From(ParseJsonDict(*serialized));
   ASSERT_TRUE(parsed);
-  EXPECT_EQ(parsed->kty, "OKP");
-  EXPECT_EQ(parsed->alg, "EdDSA");
-  EXPECT_EQ(parsed->crv, "Ed25519");
-  EXPECT_EQ(parsed->x, "x-value");
+  EXPECT_EQ(parsed->GetKty(), "OKP");
+  EXPECT_EQ(parsed->GetAlg(), "Ed25519");
+  EXPECT_EQ(parsed->GetCrv(), "Ed25519");
+  EXPECT_EQ(parsed->GetX(),
+            base::Base64UrlEncode("x-value",
+                                  base::Base64UrlEncodePolicy::OMIT_PADDING));
 }
 
 TEST_F(SdJwtTest, JwkParsingAndSerializingMldsa) {
-  for (const char* alg : {"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}) {
-    SCOPED_TRACE(alg);
-    Jwk jwk;
-    jwk.kty = "AKP";
-    jwk.alg = alg;
-    jwk.pub = "pub-value";
+  struct {
+    const char* alg;
+    Jwk (*make_jwk)(base::span<const uint8_t>);
+  } kCases[] = {
+      {"ML-DSA-44", &Jwk::Mldsa44},
+      {"ML-DSA-65", &Jwk::Mldsa65},
+      {"ML-DSA-87", &Jwk::Mldsa87},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.alg);
+    Jwk jwk = test_case.make_jwk(base::byte_span_from_cstring("pub-value"));
 
     auto serialized = jwk.Serialize();
     ASSERT_TRUE(serialized);
 
-    auto parsed = Jwk::From(*base::JSONReader::ReadDict(
-        *serialized, base::JSON_PARSE_CHROMIUM_EXTENSIONS));
+    auto parsed = Jwk::From(ParseJsonDict(*serialized));
     ASSERT_TRUE(parsed);
-    EXPECT_EQ(parsed->kty, "AKP");
-    EXPECT_EQ(parsed->alg, alg);
-    EXPECT_EQ(parsed->pub, "pub-value");
+    EXPECT_EQ(parsed->GetKty(), "AKP");
+    EXPECT_EQ(parsed->GetAlg(), test_case.alg);
+    EXPECT_EQ(parsed->GetPub(),
+              base::Base64UrlEncode("pub-value",
+                                    base::Base64UrlEncodePolicy::OMIT_PADDING));
     EXPECT_EQ(*parsed, jwk);
   }
 
   // RFC 9964 Section 3 requires both "alg" and "pub" on AKP JWKs.
-  EXPECT_FALSE(Jwk::From(
-      *base::JSONReader::ReadDict(R"({"kty":"AKP","pub":"pub-value"})",
-                                  base::JSON_PARSE_CHROMIUM_EXTENSIONS)));
-  EXPECT_FALSE(Jwk::From(
-      *base::JSONReader::ReadDict(R"({"kty":"AKP","alg":"ML-DSA-44"})",
-                                  base::JSON_PARSE_CHROMIUM_EXTENSIONS)));
+  EXPECT_FALSE(Jwk::From(ParseJsonDict(R"({
+    "kty": "AKP",
+    "pub": "pub-value"
+  })")));
+  EXPECT_FALSE(Jwk::From(ParseJsonDict(R"({
+    "kty": "AKP",
+    "alg": "ML-DSA-44"
+  })")));
 
   // For AKP keys, `alg` is part of the key's identity and affects equality.
-  Jwk mldsa44;
-  mldsa44.kty = "AKP";
-  mldsa44.alg = "ML-DSA-44";
-  mldsa44.pub = "same-pub";
-
-  Jwk mldsa65 = mldsa44;
-  mldsa65.alg = "ML-DSA-65";
+  Jwk mldsa44 = Jwk::Mldsa44(base::byte_span_from_cstring("same-pub"));
+  Jwk mldsa65 = Jwk::Mldsa65(base::byte_span_from_cstring("same-pub"));
   EXPECT_NE(mldsa44, mldsa65);
+}
+
+TEST_F(SdJwtTest, JwkEqualityIgnoresAlgForClassicalKeys) {
+  Jwk with_alg = Jwk::Ed25519(base::byte_span_from_cstring("x-value"));
+  auto without_alg = Jwk::From(
+      base::DictValue()
+          .Set("kty", "OKP")
+          .Set("crv", "Ed25519")
+          .Set("x", base::Base64UrlEncode(
+                        "x-value", base::Base64UrlEncodePolicy::OMIT_PADDING)));
+  ASSERT_TRUE(without_alg);
+
+  EXPECT_EQ(with_alg, *without_alg);
+  // OKP key without `alg` does not emit an empty `alg` field in ToDict().
+  EXPECT_FALSE(without_alg->ToDict().contains("alg"));
+}
+
+TEST_F(SdJwtTest, JwkCopyProducesEqualIndependentCopy) {
+  Jwk original = Jwk::Rs256(base::byte_span_from_cstring("n-value"),
+                            base::byte_span_from_cstring("e-value"));
+
+  Jwk copy = original;
+  EXPECT_EQ(original, copy);
+  EXPECT_EQ(original.Serialize(), copy.Serialize());
+}
+
+TEST_F(SdJwtTest, JwkRejectsUnknownOrIncompleteJwk) {
+  EXPECT_FALSE(Jwk::From(ParseJsonDict(R"({})")));
+  EXPECT_FALSE(Jwk::From(ParseJsonDict(R"({"kty": "unknown"})")));
+  EXPECT_FALSE(Jwk::From(ParseJsonDict(R"({"kty": "EC", "crv": "P-256"})")));
+  EXPECT_FALSE(Jwk::From(ParseJsonDict(R"({"kty": "RSA", "n": "n"})")));
+  EXPECT_FALSE(Jwk::From(ParseJsonDict(R"({"kty": "OKP", "crv": "Ed25519"})")));
 }
 
 TEST_F(SdJwtTest, DisclosureParsing) {
@@ -236,11 +287,7 @@ TEST_F(SdJwtTest, JwtVerification) {
   auto pub_bytes =
       crypto::keypair::PublicKey::FromPrivateKey(key).ToEd25519PublicKey();
 
-  sdjwt::Jwk jwk;
-  jwk.kty = "OKP";
-  jwk.crv = "Ed25519";
-  jwk.x = base::Base64UrlEncode(pub_bytes,
-                                base::Base64UrlEncodePolicy::OMIT_PADDING);
+  sdjwt::Jwk jwk = sdjwt::Jwk::Ed25519(pub_bytes);
 
   Jwt token;
   token.header = JSONString(R"({"alg":"EdDSA","kid":"test_kid","typ":"JWT"})");
@@ -362,11 +409,13 @@ TEST_F(SdJwtTest, JwtParsingRFC) {
   EXPECT_EQ(payload->iat, base::Time::FromTimeT(1683000000));
   EXPECT_EQ(payload->_sd_alg, "sha-256");
 
-  EXPECT_TRUE(payload->cnf);
-  EXPECT_EQ(payload->cnf->jwk.kty, "EC");
-  EXPECT_EQ(payload->cnf->jwk.crv, "P-256");
-  EXPECT_EQ(payload->cnf->jwk.x, "TCAER19Zvu3OHF4j4W4vfSVoHIP1ILilDls7vCeGemc");
-  EXPECT_EQ(payload->cnf->jwk.y, "ZxjiWWbZMQGHVWKVQ4hbSIirsVfuecCE6t4jT9F2HZQ");
+  ASSERT_TRUE(payload->cnf);
+  EXPECT_EQ(payload->cnf->jwk.GetKty(), "EC");
+  EXPECT_EQ(payload->cnf->jwk.GetCrv(), "P-256");
+  EXPECT_EQ(payload->cnf->jwk.GetX(),
+            "TCAER19Zvu3OHF4j4W4vfSVoHIP1ILilDls7vCeGemc");
+  EXPECT_EQ(payload->cnf->jwk.GetY(),
+            "ZxjiWWbZMQGHVWKVQ4hbSIirsVfuecCE6t4jT9F2HZQ");
 }
 
 TEST_F(SdJwtTest, SdJwtParsingAndSerializing) {
@@ -537,8 +586,6 @@ TEST_F(SdJwtTest, SdJwtKb_Bind) {
   email.salt = Base64String("fake-salt2");
   email.name = "email";
   email.value = "goto@email.com";
-
-  Jwk key;
 
   auto disclosures = SdJwt::Disclose(
       {

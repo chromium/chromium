@@ -93,9 +93,7 @@ TokenContext CreateTokenContext(const TokenOptions& options = TokenOptions()) {
   p.email = options.evt_email;
   p.email_verified = true;
   p.iat = options.evt_iat;
-  sdjwt::ConfirmationKey cnf;
-  cnf.jwk = browser_jwk;
-  p.cnf = cnf;
+  p.cnf = sdjwt::ConfirmationKey(browser_jwk);
 
   auto issuer_signer = sdjwt::CreateJwtSigner(issuer_key);
   sdjwt::Jwt issued_jwt;
@@ -205,7 +203,7 @@ TEST_F(EvtVerifierTest, MldsaVerification) {
 
     // Passing a different valid ML-DSA key of the same algorithm as the
     // expected holder key must fail the `cnf.jwk` comparison (guarding
-    // `Jwk::pub` equality).
+    // `Jwk::GetPub()` equality).
     auto other_browser_key = test_case.generate();
     sdjwt::Jwk other_browser_jwk = *sdjwt::ExportPublicKey(other_browser_key);
     EXPECT_EQ(EvtVerifier::Verify(ctx.full_token, ctx.issuer_origin, ctx.jwks,
