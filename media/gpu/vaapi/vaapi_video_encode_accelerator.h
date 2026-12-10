@@ -175,9 +175,9 @@ class MEDIA_GPU_EXPORT VaapiVideoEncodeAccelerator
   // Creates |vpp_vaapi_wrapper_| if it hasn't been created.
   scoped_refptr<VaapiWrapper> CreateVppVaapiWrapper();
 
-  // Executes BlitSurface() using |vpp_vaapi_wrapper_| with |source_surface|,
-  // |source_visible_rect|. Returns the destination VASurface in BlitSurface()
-  // whose size is |encode_size| on success, otherwise nullptr.
+  // Executes BlitSurface() using |vpp_vaapi_wrapper_| with |source_surface| and
+  // |source_visible_rect| into |encode_size|. Returns the destination VASurface
+  // allocated at the codec-aligned coded size on success, otherwise nullptr.
   std::unique_ptr<ScopedVASurfaceWrapper> ExecuteBlitSurface(
       const ScopedVASurface* source_surface,
       const gfx::Rect source_visible_rect,

@@ -628,11 +628,16 @@ class VaapiVideoEncodeAcceleratorTest
         std::to_array<VASurfaceID>({458, 459, 460});
     for (size_t i = 0; i < num_spatial_layers; i++) {
       // For reconstructed surface.
+      const gfx::Size aligned_layer_size(
+          base::bits::AlignUp(static_cast<uint32_t>(svc_resolutions[i].width()),
+                              16u),
+          base::bits::AlignUp(
+              static_cast<uint32_t>(svc_resolutions[i].height()), 16u));
       if (va_encode_surface_ids_[i].empty()) {
         EXPECT_CALL(
             *mock_vaapi_wrapper_,
             CreateScopedVASurfaces(
-                VA_RT_FORMAT_YUV420, svc_resolutions[i],
+                VA_RT_FORMAT_YUV420, aligned_layer_size,
                 std::vector<VaapiWrapper::SurfaceUsageHint>{
                     VaapiWrapper::SurfaceUsageHint::kVideoEncoder},
                 _, std::optional<gfx::Size>(), std::optional<uint32_t>()))
@@ -665,27 +670,32 @@ class VaapiVideoEncodeAcceleratorTest
 
     // Create Surfaces.
     for (size_t i = 0; i < num_spatial_layers - 1; ++i) {
-        if (va_vpp_dest_surface_ids_[i] == VA_INVALID_ID) {
-          EXPECT_CALL(
-              *mock_vpp_vaapi_wrapper_,
-              CreateScopedVASurfaces(
-                  VA_RT_FORMAT_YUV420, svc_resolutions[i],
-                  std::vector<VaapiWrapper::SurfaceUsageHint>{
-                      VaapiWrapper::SurfaceUsageHint::kVideoProcessWrite,
-                      VaapiWrapper::SurfaceUsageHint::kVideoEncoder},
-                  1, std::optional<gfx::Size>(), std::optional<uint32_t>()))
-              .WillOnce(WithArgs<0, 1>(
-                  [&surface_id = this->va_vpp_dest_surface_ids_[i],
-                   &vaapi_wrapper = this->mock_vpp_vaapi_wrapper_,
-                   vpp_dest_surface_id = kVppDestSurfaceIds[i]](
-                      unsigned int format, const gfx::Size& size) {
-                    surface_id = vpp_dest_surface_id;
-                    std::vector<std::unique_ptr<ScopedVASurface>> va_surfaces;
-                    va_surfaces.push_back(std::make_unique<ScopedVASurface>(
-                        vaapi_wrapper, vpp_dest_surface_id, size, format));
-                    return va_surfaces;
-                  }));
-        }
+      const gfx::Size aligned_layer_size(
+          base::bits::AlignUp(static_cast<uint32_t>(svc_resolutions[i].width()),
+                              16u),
+          base::bits::AlignUp(
+              static_cast<uint32_t>(svc_resolutions[i].height()), 16u));
+      if (va_vpp_dest_surface_ids_[i] == VA_INVALID_ID) {
+        EXPECT_CALL(
+            *mock_vpp_vaapi_wrapper_,
+            CreateScopedVASurfaces(
+                VA_RT_FORMAT_YUV420, aligned_layer_size,
+                std::vector<VaapiWrapper::SurfaceUsageHint>{
+                    VaapiWrapper::SurfaceUsageHint::kVideoProcessWrite,
+                    VaapiWrapper::SurfaceUsageHint::kVideoEncoder},
+                1, std::optional<gfx::Size>(), std::optional<uint32_t>()))
+            .WillOnce(
+                WithArgs<0, 1>([&surface_id = this->va_vpp_dest_surface_ids_[i],
+                                &vaapi_wrapper = this->mock_vpp_vaapi_wrapper_,
+                                vpp_dest_surface_id = kVppDestSurfaceIds[i]](
+                                   unsigned int format, const gfx::Size& size) {
+                  surface_id = vpp_dest_surface_id;
+                  std::vector<std::unique_ptr<ScopedVASurface>> va_surfaces;
+                  va_surfaces.push_back(std::make_unique<ScopedVASurface>(
+                      vaapi_wrapper, vpp_dest_surface_id, size, format));
+                  return va_surfaces;
+                }));
+      }
         std::optional<gfx::Rect> default_rect = gfx::Rect(kDefaultEncodeSize);
         std::optional<gfx::Rect> layer_rect = gfx::Rect(svc_resolutions[i]);
         EXPECT_CALL(*mock_vpp_vaapi_wrapper_,

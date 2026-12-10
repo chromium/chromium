@@ -24,6 +24,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
@@ -66,6 +67,18 @@ constexpr size_t kMinNumFramesInFlight = 4;
 
 // VASurfaceIDs internal format.
 constexpr unsigned int kVaSurfaceFormat = VA_RT_FORMAT_YUV420;
+
+// Aligns |size| to the block size required by |codec|'s hardware encoder
+// (64x64 for AV1 superblocks, 16x16 for H.264/VP8/VP9).
+gfx::Size GetAlignedSurfaceSize(VideoCodec codec, const gfx::Size& size) {
+  const uint32_t alignment = (codec == VideoCodec::kAV1) ? 64u : 16u;
+  return gfx::Size(base::bits::AlignUp(
+                       base::CheckedNumeric<uint32_t>(size.width()), alignment)
+                       .ValueOrDie<int>(),
+                   base::bits::AlignUp(
+                       base::CheckedNumeric<uint32_t>(size.height()), alignment)
+                       .ValueOrDie<int>());
+}
 
 // Creates one |encode_size| ScopedVASurface using |vaapi_wrapper|.
 std::unique_ptr<ScopedVASurface> CreateScopedSurface(
@@ -773,8 +786,9 @@ VaapiVideoEncodeAccelerator::GetOrCreateInputSurface(
     const std::vector<VaapiWrapper::SurfaceUsageHint>& surface_usage_hints) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(encoder_sequence_checker_);
   if (!input_surfaces_.contains(encode_size)) {
-    auto surface =
-        CreateScopedSurface(vaapi_wrapper, encode_size, surface_usage_hints);
+    auto surface = CreateScopedSurface(
+        vaapi_wrapper, GetAlignedSurfaceSize(output_codec_, encode_size),
+        surface_usage_hints);
     if (!surface) {
       NotifyError({EncoderStatus::Codes::kEncoderHardwareDriverError,
                    "Failed to create surface"});
@@ -808,9 +822,9 @@ VaapiVideoEncodeAccelerator::GetOrCreateReconstructedSurface(
   }
 
   if (no_surfaces_available) {
-    auto surface =
-        CreateScopedSurface(*vaapi_wrapper_, encode_size,
-                            {VaapiWrapper::SurfaceUsageHint::kVideoEncoder});
+    auto surface = CreateScopedSurface(
+        *vaapi_wrapper_, GetAlignedSurfaceSize(output_codec_, encode_size),
+        {VaapiWrapper::SurfaceUsageHint::kVideoEncoder});
     if (!surface) {
       NotifyError({EncoderStatus::Codes::kEncoderHardwareDriverError,
                    "Failed creating surfaces"});
@@ -871,6 +885,9 @@ VaapiVideoEncodeAccelerator::ExecuteBlitSurface(
     }
   }
 
+  // GetOrCreateInputSurface() allocates at the codec-aligned coded size while
+  // BlitSurface() targets |encode_size| so VPP's background fill initializes
+  // the non-visible padding region consumed by the hardware encoder.
   auto blit_surface = GetOrCreateInputSurface(
       *vpp_vaapi_wrapper_, encode_size,
       {VaapiWrapper::SurfaceUsageHint::kVideoProcessWrite,
