@@ -1117,8 +1117,11 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
           (initial_tab_count == 0) && (i == selected_tab_index);
 
       // Convert the last active time because WebContents needs a TimeTicks.
+      // Clamp future timestamps (e.g. from system clock adjustments) to `now`
+      // so restored tabs never receive a future `last_active_time_ticks` that
+      // breaks recency sorting.
       const base::TimeTicks last_active_time_ticks =
-          now_ticks - (now - tab.last_active_time);
+          now_ticks - std::max(base::TimeDelta(), now - tab.last_active_time);
 
       // If the browser already has tabs, we want to restore the new ones after
       // the existing ones. E.g. this happens in Win8 Metro where we merge

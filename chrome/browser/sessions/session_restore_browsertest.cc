@@ -180,6 +180,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
@@ -1025,6 +1026,56 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest, RestoreForeignSession) {
   entry = web_contents_2->GetController().GetLastCommittedEntry();
   ASSERT_TRUE(entry);
   ASSERT_FALSE(entry->GetIsOverridingUserAgent());
+}
+
+// Regression test for crbug.com/433475752: a restored tab whose persisted
+// `last_active_time` is in the future (e.g. due to system clock adjustments)
+// must not receive a future `last_active_time_ticks`.
+IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
+                       RestoreFutureLastActiveTimeClampedToNow) {
+  Profile* profile = browser()->GetProfile();
+  const GURL url1 = GetUrl1();
+  const GURL url2 = GetUrl2();
+
+  sessions::SessionWindow window;
+  window.selected_tab_index = 1;
+  window.show_state = ui::mojom::WindowShowState::kNormal;
+
+  const base::Time now = base::Time::Now();
+  {
+    auto tab1 = std::make_unique<sessions::SessionTab>();
+    tab1->tab_visual_index = 0;
+    tab1->current_navigation_index = 0;
+    tab1->last_active_time = now + base::Hours(1);
+    tab1->navigations.push_back(
+        ContentTestHelper::CreateNavigation(url1.spec(), "one"));
+    window.tabs.push_back(std::move(tab1));
+  }
+  {
+    auto tab2 = std::make_unique<sessions::SessionTab>();
+    tab2->tab_visual_index = 1;
+    tab2->current_navigation_index = 0;
+    tab2->last_active_time = now - base::Minutes(10);
+    tab2->navigations.push_back(
+        ContentTestHelper::CreateNavigation(url2.spec(), "two"));
+    window.tabs.push_back(std::move(tab2));
+  }
+
+  std::vector<const sessions::SessionWindow*> session = {&window};
+  base::test::TestFuture<std::vector<BrowserWindowInterface*>> future;
+  SessionRestore::RestoreForeignSessionWindows(
+      profile, session.begin(), session.end(), future.GetCallback());
+  std::vector<BrowserWindowInterface*> browsers = future.Get();
+  ASSERT_EQ(1u, browsers.size());
+
+  TabListInterface* tab_list = TabListInterface::From(browsers[0]);
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(2, tab_list->GetTabCount());
+
+  content::WebContents* background_contents =
+      tab_list->GetTab(0)->GetContents();
+  EXPECT_LE(background_contents->GetLastActiveTimeTicks(),
+            base::TimeTicks::Now());
 }
 
 // Test that a session can be restored even if the PageState were corrupted.
