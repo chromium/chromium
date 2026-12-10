@@ -531,14 +531,10 @@ crbug.com/498282277 [ linux angle-opengl nvidia ] conformance/extensions/oes-tex
 # Android failures #
 ####################
 
-
+crbug.com/594831810 [ android no-passthrough ] conformance/glsl/bugs/sampler-struct-function-arg.html [ Failure ]
 
 # Failure on validating command decoder only; won't fix.
 crbug.com/angleproject/5038 [ android no-passthrough qualcomm renderer-skia-gl ] conformance/extensions/ext-color-buffer-half-float.html [ Failure ]
-
-
-## Android NVIDIA Shield TV ##
-
 
 ## Pixel 2 ##
 
@@ -547,7 +543,6 @@ crbug.com/40236526 [ android android-pixel-2 no-passthrough ] conformance/render
 ## Pixel 4 ##
 
 crbug.com/1175226 [ android android-pixel-4 no-passthrough ] conformance/rendering/blending.html [ Failure ]
-crbug.com/594831810 [ android android-pixel-4 no-passthrough ] conformance/glsl/bugs/sampler-struct-function-arg.html [ Failure ]
 
 ## Pixel 6 ##
 
