@@ -7946,6 +7946,15 @@
     "expiry_milestone": 150
   },
   {
+    "name": "page-content-sharing",
+    "owners": [
+      "sideyilmaz@chromium.org",
+      "tommasin@chromium.org",
+      "olesiamarukhno@google.com"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "page-context-pdf",
     "owners": [ "mreichhoff@chromium.org", "bling-ai-foundations@google.com" ],
     "expiry_milestone": 160

@@ -57,6 +57,7 @@
 #include "chrome/browser/net/stub_resolver_config_reader.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/notifications/scheduler/public/features.h"
+#include "chrome/browser/page_content_sharing/page_content_sharing_features.h"
 #include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/permissions/notifications_permission_revocation_config.h"
 #include "chrome/browser/permissions/quiet_notification_permission_ui_config.h"
@@ -13795,6 +13796,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kContextualCueingV2UcbControlArmName,
      flag_descriptions::kContextualCueingV2UcbControlArmDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(contextual_cueing::kContextualCueingV2UcbControlArm)},
+
+    {"page-content-sharing", flag_descriptions::kPageContentSharingName,
+     flag_descriptions::kPageContentSharingDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(page_content_sharing::features::kPageContentSharing)},
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum

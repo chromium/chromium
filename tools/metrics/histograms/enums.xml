@@ -11502,6 +11502,7 @@ from previous Chrome versions.
   <int value="-1055289598"
       label="NotificationOneTapUnsubscribeOnDesktop:enabled"/>
   <int value="-1053496936" label="WebViewSendVariationsHeaders:disabled"/>
+  <int value="-1053299071" label="PageContentSharing:disabled"/>
   <int value="-1053198238" label="kScrollableTabStripWithDragging:enabled"/>
   <int value="-1052980318"
       label="ExposeOutOfProcessVideoDecodingToLacros:enabled"/>
@@ -14666,6 +14667,7 @@ from previous Chrome versions.
   <int value="-125741019" label="CompareConfirmationToast:enabled"/>
   <int value="-124907886" label="UseRustCborWriter:enabled"/>
   <int value="-124604747" label="WebViewRestrictSensitiveContent:disabled"/>
+  <int value="-124599179" label="PageContentSharing:enabled"/>
   <int value="-124405552" label="PermissionsAIP92:disabled"/>
   <int value="-124291249" label="HistoryOptInEducationalTip:disabled"/>
   <int value="-124235074" label="IOSPromoPaymentBubble:enabled"/>

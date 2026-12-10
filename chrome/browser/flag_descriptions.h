@@ -4064,6 +4064,11 @@ inline constexpr char kPageContentCacheName[] = "Page content cache";
 inline constexpr char kPageContentCacheDescription[] =
     "Enables caching of the annotated page content and screenshot";
 
+inline constexpr char kPageContentSharingName[] = "Page content sharing";
+inline constexpr char kPageContentSharingDescription[] =
+    "Enables the page content sharing framework, which mediates page content "
+    "sharing from a single place in the browser.";
+
 inline constexpr char kParallelDownloadingName[] = "Parallel downloading";
 inline constexpr char kParallelDownloadingDescription[] =
     "Enable parallel downloading to accelerate download speed.";
