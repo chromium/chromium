@@ -166,14 +166,6 @@ public class TabCache {
         FutureTask<@Nullable LoadedTabState> task = mPreloadTasks.remove(key);
         if (task != null && !task.isCancelled()) {
             try {
-                if (!task.isDone()) {
-                    // Run inline if a background worker has not started the task yet, so the UI
-                    // thread does not wait behind unrelated queued tasks. FutureTask.run() is a
-                    // no-op if a worker has already started it.
-                    try (StrictModeContext ignored = StrictModeContext.allowDiskReads()) {
-                        task.run();
-                    }
-                }
                 return task.get();
             } catch (ExecutionException | InterruptedException e) {
                 // Ignore and attempt to restore on the UI thread.
