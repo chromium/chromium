@@ -4303,10 +4303,13 @@ public class LocationBarMediatorUnitTest {
         assertTrue(mMediator.isParentedToSuggestionsContainer());
 
         clearInvocations(mLocationBarLayout);
-        doReturn(mDeleteButton).when(mLocationBarLayout).getDeleteButton();
-        doReturn(mUrlBar).when(mLocationBarLayout).getUrlBar();
 
         return mSessionState.getAutocompleteInput();
+    }
+
+    private AutocompleteInput setupDesktopDynamicFulfillmentSession(boolean willFulfillInAim) {
+        setWillFulfillInAim(willFulfillInAim);
+        return setupDesktopSuggestionsSession();
     }
 
     @Test
@@ -4387,6 +4390,102 @@ public class LocationBarMediatorUnitTest {
         assertEquals(TextSelection.SELECT_END, input.getSelection());
         assertEquals(AutocompleteState.STANDBY, input.getAutocompleteState());
         assertEquals(DisplayState.DRAFTING, input.getDisplayState());
+        assertEquals(AutocompleteRequestType.SEARCH, input.getRequestType());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testDesktopDeleteButton_srpTool_returnsToSearch() {
+        AutocompleteInput input =
+                setupDesktopDynamicFulfillmentSession(/* willFulfillInAim= */ false);
+        doReturn(false).when(mFuseboxAttachmentModelList).isEmpty();
+        mMediator.setAttachmentModelList(mFuseboxAttachmentModelList);
+        input.setUserText("draw a cat").setInitialUserText("initial text");
+        input.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+
+        mMediator.deleteButtonClicked(null);
+
+        verify(mFuseboxAttachmentModelList).clear();
+        assertEquals("", input.getUserText());
+        assertEquals(AutocompleteRequestType.SEARCH, input.getRequestType());
+        verify(mLocationBarLayout, atLeastOnce()).setDeleteButtonVisibility(false);
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testDesktopDeleteButton_srpToolWithoutText_returnsToSearch() {
+        AutocompleteInput input =
+                setupDesktopDynamicFulfillmentSession(/* willFulfillInAim= */ false);
+        input.setUserText("").setInitialUserText("initial text");
+        input.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+
+        mMediator.deleteButtonClicked(null);
+
+        assertEquals("", input.getUserText());
+        assertEquals(AutocompleteRequestType.SEARCH, input.getRequestType());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testDesktopDeleteButton_aimFulfillingTool_revertsToAiMode() {
+        AutocompleteInput input =
+                setupDesktopDynamicFulfillmentSession(/* willFulfillInAim= */ true);
+        input.setUserText("draw a cat").setInitialUserText("initial text");
+        input.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+
+        mMediator.deleteButtonClicked(null);
+        assertEquals("", input.getUserText());
+        assertEquals(AutocompleteRequestType.AI_MODE, input.getRequestType());
+        verify(mComposeboxBridge, never()).enterExplicitAimMode();
+
+        mMediator.deleteButtonClicked(null);
+        assertEquals("initial text", input.getUserText());
+        assertEquals(AutocompleteState.STANDBY, input.getAutocompleteState());
+        assertEquals(DisplayState.DRAFTING, input.getDisplayState());
+        assertEquals(AutocompleteRequestType.SEARCH, input.getRequestType());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testDesktopDeleteButton_searchWithAttachments_clearsAndStaysInSearch() {
+        AutocompleteInput input =
+                setupDesktopDynamicFulfillmentSession(/* willFulfillInAim= */ false);
+        doReturn(false).when(mFuseboxAttachmentModelList).isEmpty();
+        mMediator.setAttachmentModelList(mFuseboxAttachmentModelList);
+        input.setUserText("photo query").setInitialUserText("initial text");
+        input.setRequestType(AutocompleteRequestType.SEARCH);
+
+        mMediator.deleteButtonClicked(null);
+
+        verify(mFuseboxAttachmentModelList).clear();
+        assertEquals("", input.getUserText());
+        assertEquals(AutocompleteRequestType.SEARCH, input.getRequestType());
+    }
+
+    @Test
+    public void testDesktopDeleteButton_searchWithoutContent_doesNotExitAiMode() {
+        AutocompleteInput input = setupDesktopSuggestionsSession();
+        input.setUserText("").setInitialUserText("initial text");
+        input.setRequestType(AutocompleteRequestType.SEARCH);
+        clearInvocations(mUrlCoordinator);
+
+        mMediator.deleteButtonClicked(null);
+
+        verify(mUrlCoordinator, never()).setUrlBarData(any(), anyInt(), any());
+        assertEquals("", input.getUserText());
+        assertEquals(DisplayState.SUGGESTIONS, input.getDisplayState());
         assertEquals(AutocompleteRequestType.SEARCH, input.getRequestType());
     }
 

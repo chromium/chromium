@@ -1290,22 +1290,27 @@ public class LocationBarMediator
         if (mCurrentInput == null) return; // session not started yet.
 
         if (OmniboxCapabilities.hasDesktopExperience(mContext)) {
-            // Should only have been visible when in any aim type.
-            assert ToolModeUtils.isAimRequest(mCurrentInput.getRequestType());
-
+            @AutocompleteRequestType int requestType = mCurrentInput.getRequestType();
+            boolean isAimRequest = ToolModeUtils.isAimRequest(requestType);
             boolean hasAttachments = fuseboxHasAttachments();
-            boolean hasCustomTool =
-                    mCurrentInput.getRequestType() != AutocompleteRequestType.AI_MODE;
+            boolean hasCustomTool = isAimRequest && requestType != AutocompleteRequestType.AI_MODE;
             boolean hasText = !TextUtils.isEmpty(mCurrentInput.getUserText());
 
-            // The first button press removes everything else, but stays in AI Mode.
+            // The first button press removes everything else, staying in AI Mode only when the
+            // session is fulfilling in AI Mode.
             if (hasAttachments || hasCustomTool || hasText) {
+                boolean isFulfillingInAim =
+                        assumeNonNull(mCurrentSession).getFulfillmentModeSupplier().get()
+                                == FulfillmentMode.AIM;
                 if (mFuseboxAttachmentModelList != null) {
                     mFuseboxAttachmentModelList.clear();
                 }
-                mCurrentInput.setRequestType(AutocompleteRequestType.AI_MODE);
+                mCurrentInput.setRequestType(
+                        isFulfillingInAim
+                                ? AutocompleteRequestType.AI_MODE
+                                : AutocompleteRequestType.SEARCH);
                 clearText();
-            } else {
+            } else if (isAimRequest) {
                 exitAiMode();
             }
         } else {

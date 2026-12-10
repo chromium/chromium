@@ -562,9 +562,19 @@ class FuseboxMediator implements BackPressHandler {
         // Assumes that clicking the request type button always removes a visible tool/mode chip.
         FuseboxMetrics.recordChipRemovedByUser(MobileFuseboxChipType.TOOL);
 
-        // On Desktop, dedicated button shows in specialized modes only, and reverts to AI Mode.
-        if (ToolModeUtils.isAimRequest(mInput.getRequestType()) && !mIsDesktopPlatform) {
-            activateSearchMode();
+        // On Desktop, dedicated button shows in specialized modes only: revert to AI Mode when
+        // fulfilling in AI Mode or when attachments are present (preserving SRP attachments),
+        // otherwise drop the tool directly back to Search without running full AI Mode exit logic
+        // in activateSearchMode() (such as resetting the active model).
+        if (ToolModeUtils.isAimRequest(mInput.getRequestType())) {
+            if (!mIsDesktopPlatform) {
+                activateSearchMode();
+            } else if (isFulfillingInAim() || !mModelList.isEmpty()) {
+                activateAiMode(
+                        AutocompleteRequestType.AI_MODE, AiModeActivationSource.DEDICATED_BUTTON);
+            } else {
+                trySetRequestType(AutocompleteRequestType.SEARCH);
+            }
         } else {
             activateAiMode(
                     AutocompleteRequestType.AI_MODE, AiModeActivationSource.DEDICATED_BUTTON);

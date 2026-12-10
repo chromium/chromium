@@ -4746,6 +4746,7 @@ public class FuseboxMediatorUnitTest {
     public void onRequestTypeButtonClicked_desktopToolRemoval_doesNotEnterExplicitAimMode() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ true);
         recreateMediator();
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
         mInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
 
         mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
@@ -4886,5 +4887,61 @@ public class FuseboxMediatorUnitTest {
 
         mMediator.destroy();
         assertFalse(nextSupplier.hasObservers());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void onRequestTypeButtonClicked_desktopSrpTool_returnsToSearchWithoutModelReset() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ true);
+        recreateMediator();
+        setInputState(
+                createDefaultInputStateBuilder()
+                        .withActiveModel(ModelMode.MODEL_MODE_UNSPECIFIED)
+                        .withDefaultModel(ModelMode.MODEL_MODE_GEMINI_PRO_AUTOROUTE)
+                        .withWillFulfillInAim(false));
+        mInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        mFulfillmentModeSupplier.set(FulfillmentMode.SRP);
+        clearInvocations(mComposeboxQueryControllerBridge);
+
+        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
+
+        assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
+        verify(mComposeboxQueryControllerBridge, never()).setActiveModel(anyInt());
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void onRequestTypeButtonClicked_desktopSrpToolWithAttachments_preservesAttachments() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ true);
+        recreateMediator();
+        addAttachment("photo.png", "token-1", FuseboxAttachmentType.ATTACHMENT_IMAGE);
+        mInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        mFulfillmentModeSupplier.set(FulfillmentMode.SRP);
+        clearInvocations(mComposeboxQueryControllerBridge);
+
+        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
+
+        assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
+        assertEquals(1, mAttachments.size());
+        verify(mComposeboxQueryControllerBridge, never()).enterExplicitAimMode();
+    }
+
+    @Test
+    public void onRequestTypeButtonClicked_mobileAimTool_activatesSearchMode() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        recreateMediator();
+        mInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
+
+        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
+
+        assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
     }
 }
