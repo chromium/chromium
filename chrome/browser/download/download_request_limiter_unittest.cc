@@ -4,11 +4,18 @@
 
 #include "chrome/browser/download/download_request_limiter.h"
 
+#include <array>
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -18,6 +25,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/content_settings/core/browser/content_settings_observer.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -29,6 +37,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/web_contents_tester.h"
+#include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_gesture_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
@@ -47,6 +56,41 @@ enum TestingAction {
   ACCEPT,
   CANCEL,
   WAIT
+};
+
+class ReentrantContentSettingsObserver : public content_settings::Observer {
+ public:
+  explicit ReentrantContentSettingsObserver(
+      HostContentSettingsMap* settings_map) {
+    observation_.Observe(settings_map);
+  }
+  ~ReentrantContentSettingsObserver() override = default;
+
+  void SetOnChange(base::OnceClosure callback) {
+    on_change_ = std::move(callback);
+  }
+
+  int notification_count() const { return notification_count_; }
+
+  // content_settings::Observer:
+  void OnContentSettingChanged(
+      const ContentSettingsPattern& primary_pattern,
+      const ContentSettingsPattern& secondary_pattern,
+      ContentSettingsTypeSet content_type_set) override {
+    if (!content_type_set.Contains(ContentSettingsType::AUTOMATIC_DOWNLOADS)) {
+      return;
+    }
+    ++notification_count_;
+    if (on_change_) {
+      std::move(on_change_).Run();
+    }
+  }
+
+ private:
+  base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
+      observation_{this};
+  base::OnceClosure on_change_;
+  int notification_count_ = 0;
 };
 }  // namespace
 
@@ -80,14 +124,44 @@ class DownloadRequestLimiterTest : public ChromeRenderViewHostTestHarness {
   void CanDownloadFor(const GURL& url,
                       WebContents* web_contents,
                       std::optional<url::Origin> origin) {
-    download_request_limiter_->CanDownloadImpl(
-        url, web_contents,
-        "GET",  // request method
-        std::move(origin),
-        false,  // from_download_cross_origin_redirect
+    CanDownloadForWithCallback(
+        url, web_contents, std::move(origin),
         base::BindOnce(&DownloadRequestLimiterTest::ContinueDownload,
                        base::Unretained(this)));
     base::RunLoop().RunUntilIdle();
+  }
+
+  void CanDownloadForWithCallback(const GURL& url,
+                                  WebContents* web_contents,
+                                  std::optional<url::Origin> origin,
+                                  DownloadRequestLimiter::Callback callback) {
+    CanDownloadForWithCallbackOnLimiter(download_request_limiter_.get(), url,
+                                        web_contents, std::move(origin),
+                                        std::move(callback));
+  }
+
+  void CanDownloadForWithCallbackOnLimiter(
+      DownloadRequestLimiter* limiter,
+      const GURL& url,
+      WebContents* web_contents,
+      std::optional<url::Origin> origin,
+      DownloadRequestLimiter::Callback callback) {
+    limiter->CanDownloadImpl(url, web_contents,
+                             "GET",  // request method
+                             std::move(origin),
+                             false,  // from_download_cross_origin_redirect
+                             std::move(callback));
+  }
+
+  void SetOnCanDownloadDecidedCallback(
+      DownloadRequestLimiter* limiter,
+      base::RepeatingCallback<void(bool)> callback) {
+    limiter->SetOnCanDownloadDecidedCallbackForTesting(std::move(callback));
+  }
+
+  void SetOnLocationBarUiUpdateCallback(base::RepeatingClosure callback) {
+    download_request_limiter_->SetOnLocationBarUiUpdateCallbackForTesting(
+        std::move(callback));
   }
 
   void OnUserInteraction(blink::WebInputEvent::Type type) {
@@ -1335,4 +1409,238 @@ TEST_F(DownloadRequestLimiterTest,
   hcsm->GetWebsiteSetting(kTestURL, kTestURL,
                           ContentSettingsType::AUTOMATIC_DOWNLOADS, &info);
   EXPECT_EQ(base::Time(), info.metadata.last_visited());
+}
+
+// Regression test for https://crbug.com/590484045.
+TEST_F(DownloadRequestLimiterTest,
+       StateDestroyedDuringLocationBarUpdateAtMaxDownloads) {
+  constexpr size_t kMaxDownloads = DownloadRequestLimiter::kMaxDownloadsAtOnce;
+
+  NavigateAndCommit(kTestURL);
+  LoadCompleted();
+  SetHostContentSetting(web_contents(), CONTENT_SETTING_ALLOW);
+
+  auto pending_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("http://foo.com/reloaded"), web_contents());
+  pending_nav->Start();
+
+  for (size_t i = 0; i < kMaxDownloads; ++i) {
+    CanDownload(kTestURL);
+  }
+  ExpectAndResetCounts(kMaxDownloads, 0, 0, __LINE__);
+  ASSERT_EQ(DownloadRequestLimiter::ALLOW_ALL_DOWNLOADS,
+            download_request_limiter_->GetDownloadStatus(web_contents()));
+
+  // At kMaxDownloadsAtOnce, SetDownloadStatusAndNotify() notifies the location
+  // bar. Committing a browser-initiated navigation during that update destroys
+  // TabDownloadState before CanDownloadImpl() returns.
+  int update_count = 0;
+  SetOnLocationBarUiUpdateCallback(base::BindLambdaForTesting([&]() {
+    if (++update_count == 1) {
+      pending_nav->Commit();
+    }
+  }));
+  CanDownload(kTestURL);
+  EXPECT_EQ(1, update_count);
+  EXPECT_EQ(nullptr, GetTabDownloadState(web_contents()));
+  ExpectAndResetCounts(1, 0, 0, __LINE__);
+}
+
+// Regression test for https://crbug.com/590484045.
+TEST_F(DownloadRequestLimiterTest,
+       StateDestroyedDuringLocationBarUpdateBeforePrompt) {
+  NavigateAndCommit(kTestURL);
+  LoadCompleted();
+  SetHostContentSetting(web_contents(), CONTENT_SETTING_ALLOW);
+
+  // Reach DOWNLOAD_UI_ALLOWED so switching to PROMPT_BEFORE_DOWNLOAD for a
+  // second origin triggers a location bar update before PromptUserForDownload.
+  CanDownload(kTestURL);
+  CanDownload(kTestURL);
+  ExpectAndResetCounts(2, 0, 0, __LINE__);
+
+  int update_count = 0;
+  SetOnLocationBarUiUpdateCallback(base::BindLambdaForTesting([&]() {
+    if (++update_count == 1) {
+      content::NavigationSimulator::NavigateAndCommitFromBrowser(
+          web_contents(), GURL("http://navigated.com/"));
+    }
+  }));
+
+  UpdateExpectations(WAIT);
+  CanDownloadFor(GURL("http://other-origin.com/file"), web_contents(),
+                 url::Origin::Create(GURL("http://other-origin.com")));
+  EXPECT_EQ(1, update_count);
+  EXPECT_EQ(nullptr, GetTabDownloadState(web_contents()));
+  ExpectAndResetCounts(0, 1, 0, __LINE__);
+}
+
+// Regression test for https://crbug.com/590484045.
+TEST_F(DownloadRequestLimiterTest, StateDestroyedDuringCanDownloadCallback) {
+  // Destroying WebContents synchronously inside CanDownloadImpl's callback
+  // across ALLOW_ONE_DOWNLOAD, PROMPT_BEFORE_DOWNLOAD (ALLOW), and
+  // ALLOW_ALL_DOWNLOADS must not access freed TabDownloadState.
+  constexpr std::array<DownloadRequestLimiter::DownloadStatus, 3>
+      kExpectedStatuses = {
+          DownloadRequestLimiter::ALLOW_ONE_DOWNLOAD,
+          DownloadRequestLimiter::PROMPT_BEFORE_DOWNLOAD,
+          DownloadRequestLimiter::ALLOW_ALL_DOWNLOADS,
+      };
+  for (size_t setup_downloads = 0; setup_downloads < kExpectedStatuses.size();
+       ++setup_downloads) {
+    SCOPED_TRACE(setup_downloads);
+    std::unique_ptr<WebContents> contents = CreateTestWebContents();
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(contents.get(),
+                                                               kTestURL);
+    SetHostContentSetting(contents.get(), CONTENT_SETTING_ALLOW);
+
+    for (size_t i = 0; i < setup_downloads; ++i) {
+      CanDownloadFor(kTestURL, contents.get());
+    }
+    ExpectAndResetCounts(setup_downloads, 0, 0, __LINE__);
+    ASSERT_EQ(kExpectedStatuses[setup_downloads],
+              download_request_limiter_->GetDownloadStatus(contents.get()));
+
+    bool callback_allowed = false;
+    base::RunLoop run_loop;
+    CanDownloadForWithCallback(kTestURL, contents.get(), std::nullopt,
+                               base::BindLambdaForTesting([&](bool allow) {
+                                 callback_allowed = allow;
+                                 contents.reset();
+                                 run_loop.Quit();
+                               }));
+    run_loop.Run();
+
+    EXPECT_TRUE(callback_allowed);
+    EXPECT_EQ(nullptr, contents.get());
+  }
+}
+
+// Regression test for https://crbug.com/590484045.
+TEST_F(DownloadRequestLimiterTest, LimiterReleasedDuringCanDownloadCallback) {
+  auto local_limiter = base::MakeRefCounted<DownloadRequestLimiter>();
+  bool decided_allowed = false;
+  SetOnCanDownloadDecidedCallback(
+      local_limiter.get(),
+      base::BindLambdaForTesting([&](bool allow) { decided_allowed = allow; }));
+
+  std::unique_ptr<WebContents> contents = CreateTestWebContents();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(contents.get(),
+                                                             kTestURL);
+  CanDownloadForWithCallbackOnLimiter(
+      local_limiter.get(), kTestURL, contents.get(), std::nullopt,
+      base::BindLambdaForTesting([&](bool allow) {
+        EXPECT_TRUE(allow);
+        contents.reset();
+        local_limiter.reset();
+      }));
+
+  EXPECT_TRUE(decided_allowed);
+  EXPECT_EQ(nullptr, local_limiter.get());
+}
+
+// Regression test for https://crbug.com/590484045.
+TEST_F(DownloadRequestLimiterTest, StateDestroyedDuringPromptDecision) {
+  HostContentSettingsMap* settings_map =
+      HostContentSettingsMapFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents()->GetBrowserContext()));
+  ASSERT_TRUE(settings_map);
+
+  for (bool accept : {true, false}) {
+    SCOPED_TRACE(accept ? "accept" : "cancel");
+    const GURL site(accept ? "http://destroy-accept.com/page"
+                           : "http://destroy-cancel.com/page");
+    NavigateAndCommit(site);
+    LoadCompleted();
+    CanDownload(site);
+    ExpectAndResetCounts(1, 0, 0, __LINE__);
+
+    UpdateExpectations(WAIT);
+    CanDownload(site);
+    ExpectAndResetCounts(0, 0, 1, __LINE__);
+    DownloadRequestLimiter::TabDownloadState* state =
+        GetTabDownloadState(web_contents());
+    ASSERT_TRUE(state);
+
+    ReentrantContentSettingsObserver observer(settings_map);
+    observer.SetOnChange(base::BindOnce(
+        [](WebContents* contents) {
+          content::NavigationSimulator::Reload(contents);
+        },
+        web_contents()));
+    if (accept) {
+      state->Accept(state->origin());
+    } else {
+      state->Cancel(state->origin());
+    }
+    LoadCompleted();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return (accept ? continue_count_ : cancel_count_) == 1; }));
+
+    EXPECT_GT(observer.notification_count(), 0);
+    EXPECT_EQ(nullptr, GetTabDownloadState(web_contents()));
+    ExpectAndResetCounts(accept ? 1 : 0, accept ? 0 : 1, 0, __LINE__);
+  }
+}
+
+// Regression test for https://crbug.com/590484045.
+TEST_F(DownloadRequestLimiterTest, OriginDestroyedDuringPromptDecision) {
+  HostContentSettingsMap* settings_map =
+      HostContentSettingsMapFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents()->GetBrowserContext()));
+  ASSERT_TRUE(settings_map);
+
+  const GURL site("http://origin-accept.com/page");
+  const url::Origin expected_origin = url::Origin::Create(site);
+  NavigateAndCommit(site);
+  LoadCompleted();
+  CanDownload(site);
+  ExpectAndResetCounts(1, 0, 0, __LINE__);
+
+  UpdateExpectations(WAIT);
+  CanDownload(site);
+  ExpectAndResetCounts(0, 0, 1, __LINE__);
+  DownloadRequestLimiter::TabDownloadState* state =
+      GetTabDownloadState(web_contents());
+  ASSERT_TRUE(state);
+
+  auto caller_origin = std::make_unique<url::Origin>(expected_origin);
+  ReentrantContentSettingsObserver observer(settings_map);
+  observer.SetOnChange(base::BindOnce(
+      [](std::unique_ptr<url::Origin>* owned_origin) { owned_origin->reset(); },
+      &caller_origin));
+  state->Accept(*caller_origin);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return continue_count_ == 1; }));
+
+  EXPECT_EQ(nullptr, caller_origin.get());
+  EXPECT_EQ(DownloadRequestLimiter::ALLOW_ALL_DOWNLOADS,
+            download_request_limiter_->GetDownloadStatus(web_contents()));
+  EXPECT_EQ(expected_origin.GetURL(),
+            download_request_limiter_->GetDownloadOrigin(web_contents()));
+  ExpectAndResetCounts(1, 0, 0, __LINE__);
+}
+
+// Regression test for https://crbug.com/590484045.
+TEST_F(DownloadRequestLimiterTest,
+       BrowserNavigationAbortedWhilePromptIsPending) {
+  NavigateAndCommit(kTestURL);
+  LoadCompleted();
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("http://nav-target.com/"), web_contents());
+  navigation->Start();
+
+  CanDownload(kTestURL);
+  ExpectAndResetCounts(1, 0, 0, __LINE__);
+
+  UpdateExpectations(WAIT);
+  CanDownload(kTestURL);
+  ExpectAndResetCounts(0, 0, 0, __LINE__);
+  ASSERT_NE(nullptr, GetTabDownloadState(web_contents()));
+
+  navigation->Fail(net::ERR_ABORTED);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return cancel_count_ == 1; }));
+
+  EXPECT_EQ(nullptr, GetTabDownloadState(web_contents()));
+  ExpectAndResetCounts(0, 1, 0, __LINE__);
 }
