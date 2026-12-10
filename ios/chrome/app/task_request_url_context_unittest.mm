@@ -1914,19 +1914,21 @@ TEST_F(TaskRequestAppSwitcherParamsTest, TestNotAllowlistedSourceApp) {
   histogram_tester.ExpectTotalCount("IOS.AppSwitcher.FetchOutcome", 0);
 }
 
-// Tests that no fetch occurs when incognito is forced by policy.
+// Tests that no fetch occurs when incognito is forced by policy and that the
+// unforced requested mode is forwarded to SceneController.
 TEST_F(TaskRequestAppSwitcherParamsTest, TestForcedIncognitoPolicy) {
   base::HistogramTester histogram_tester;
   SetIncognitoPolicy(IncognitoModePrefs::kForced);
   TaskRequestURLContextTestTabOpener* tab_opener =
       ExecuteStandardURLRequest(GURL(kErrorUrl), kYouTubeSourceAppID);
 
-  EXPECT_EQ(tab_opener.targetMode, ApplicationModeForTabOpening::INCOGNITO);
+  EXPECT_EQ(tab_opener.targetMode, ApplicationModeForTabOpening::UNDETERMINED);
   histogram_tester.ExpectTotalCount("IOS.AppSwitcher.FetchOutcome", 0);
 }
 
-// Tests that the fetched incognito mode is neither applied nor recorded when
-// incognito is disabled by policy.
+// Tests that the fetched mode is forwarded unmodified and recorded when
+// incognito is disabled by policy, leaving policy resolution to
+// SceneController.
 TEST_F(TaskRequestAppSwitcherParamsTest, TestDisabledIncognitoPolicy) {
   TaskRequestDeferredModeFetcherTestHelper* mode_fetcher_helper =
       UseDeferredModeFetcher();
@@ -1937,8 +1939,10 @@ TEST_F(TaskRequestAppSwitcherParamsTest, TestDisabledIncognitoPolicy) {
 
   [mode_fetcher_helper completeWithIncognito:YES];
 
-  EXPECT_EQ(tab_opener.targetMode, ApplicationModeForTabOpening::NORMAL);
-  histogram_tester.ExpectTotalCount("IOS.AppModeFetching.Outcome", 0);
+  EXPECT_EQ(tab_opener.targetMode,
+            ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO);
+  histogram_tester.ExpectUniqueSample("IOS.AppModeFetching.Outcome",
+                                      kAppModeFetchingOutcomeIncognito, 1);
 }
 
 // Tests that no fetch occurs for a caller app only allowlisted for AI

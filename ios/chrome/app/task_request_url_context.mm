@@ -13,7 +13,6 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
-#import "components/prefs/pref_service.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/application_delegate/startup_information.h"
 #import "ios/chrome/app/application_delegate/tab_opening.h"
@@ -29,11 +28,9 @@
 #import "ios/chrome/app/task_request_url_context_private.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_constants.h"
-#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_controller.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/signin/model/system_identity_manager.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
@@ -158,23 +155,6 @@ void TriggerPostOpeningAction(id<TabOpening> tab_opener,
       << "-handleCommandWithSceneState: must be implemented by sub-classes";
 }
 
-- (ApplicationModeForTabOpening)
-    targetModeForSceneState:(SceneState*)sceneState
-                defaultMode:(ApplicationModeForTabOpening)defaultMode {
-  PrefService* prefService = sceneState.profileState.profile->GetPrefs();
-  if (IsIncognitoModeDisabled(prefService)) {
-    return ApplicationModeForTabOpening::NORMAL;
-  }
-  if (IsIncognitoModeForced(prefService)) {
-    return ApplicationModeForTabOpening::INCOGNITO;
-  }
-  if (self.callerApp == CALLER_APP_GOOGLE_CHROME &&
-      defaultMode != ApplicationModeForTabOpening::INCOGNITO) {
-    return ApplicationModeForTabOpening::CURRENT;
-  }
-  return defaultMode;
-}
-
 - (void)openTabWithSceneState:(SceneState*)sceneState
                 urlLoadParams:(const UrlLoadParams&)urlLoadParams
                    targetMode:(ApplicationModeForTabOpening)targetMode
@@ -183,8 +163,14 @@ void TriggerPostOpeningAction(id<TabOpening> tab_opener,
   CHECK(!postOpeningAction || !postOpeningCompletion, base::NotFatalUntil::M170)
       << "Can't provide both postOpeningAction and postOpeningCompletion";
 
-  ApplicationModeForTabOpening resolvedMode =
-      [self targetModeForSceneState:sceneState defaultMode:targetMode];
+  // Keep links opened from Chrome itself in the current mode unless incognito
+  // was explicitly requested. Enterprise incognito policy is resolved later in
+  // SceneController.
+  ApplicationModeForTabOpening resolvedMode = targetMode;
+  if (self.callerApp == CALLER_APP_GOOGLE_CHROME &&
+      targetMode != ApplicationModeForTabOpening::INCOGNITO) {
+    resolvedMode = ApplicationModeForTabOpening::CURRENT;
+  }
 
   const BOOL dismissOmnibox =
       postOpeningAction != TabOpeningPostOpeningAction::FOCUS_OMNIBOX;

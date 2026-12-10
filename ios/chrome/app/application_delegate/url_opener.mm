@@ -13,7 +13,6 @@
 #import "ios/chrome/app/application_delegate/url_opener_params.h"
 #import "ios/chrome/app/startup/chrome_app_startup_parameters.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/connection_information.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -45,28 +44,13 @@ const char* const kUMAShowDefaultPromoFromAppsHistogram =
                 initStage:(ProfileInitStage)initStage {
   NSURL* URL = options.URL;
   NSString* sourceApplication = options.sourceApplication;
-  ChromeAppStartupParameters* params;
-
-  if (IsIncognitoModeDisabled(prefService)) {
-    params = [ChromeAppStartupParameters
-        startupParametersWithURL:URL
-               sourceApplication:sourceApplication
-                 applicationMode:ApplicationModeForTabOpening::NORMAL
-            forceApplicationMode:YES];
-
-  } else if (IsIncognitoModeForced(prefService)) {
-    params = [ChromeAppStartupParameters
-        startupParametersWithURL:URL
-               sourceApplication:sourceApplication
-                 applicationMode:ApplicationModeForTabOpening::INCOGNITO
-            forceApplicationMode:YES];
-  } else {
-    params = [ChromeAppStartupParameters
-        startupParametersWithURL:URL
-               sourceApplication:sourceApplication
-                 applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-            forceApplicationMode:NO];
-  }
+  // Pass the unforced requested mode; enterprise incognito policy is resolved
+  // later in SceneController.
+  ChromeAppStartupParameters* params = [ChromeAppStartupParameters
+      startupParametersWithURL:URL
+             sourceApplication:sourceApplication
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
+          forceApplicationMode:NO];
 
   MobileSessionCallerApp callerApp = [params callerApp];
 

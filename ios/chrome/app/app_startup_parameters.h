@@ -157,6 +157,11 @@ struct RemoteActorRequest;
 - (void)setApplicationMode:(ApplicationModeForTabOpening)applicationMode
       forceApplicationMode:(BOOL)forceApplicationMode;
 
+// Updates `unexpectedMode` if the requested mode conflicts with incognito
+// enterprise policy, without overwriting the requested mode itself.
+- (void)updateUnexpectedModeForIncognitoForced:(BOOL)incognitoForced
+                             incognitoDisabled:(BOOL)incognitoDisabled;
+
 @end
 
 #endif  // IOS_CHROME_APP_APP_STARTUP_PARAMETERS_H_

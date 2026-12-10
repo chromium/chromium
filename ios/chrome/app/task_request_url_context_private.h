@@ -43,12 +43,6 @@ struct UrlLoadParams;
 // Handles the command associated with the request using the given scene state.
 - (void)handleCommandWithSceneState:(SceneState*)sceneState;
 
-// Computes the adjusted application mode based on incognito enterprise policy
-// and the initial mode.
-- (ApplicationModeForTabOpening)
-    targetModeForSceneState:(SceneState*)sceneState
-                defaultMode:(ApplicationModeForTabOpening)defaultMode;
-
 // Opens a tab loading `urlLoadParams` and dismisses modals. At most one of
 // `postOpeningAction` (other than `NO_ACTION`) and `postOpeningCompletion` may
 // be provided. If `postOpeningCompletion` is non-nil, it is executed after

@@ -43,10 +43,6 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
   // The mode in which the tab must be opened. Defaults to UNDETERMINED.
   ApplicationModeForTabOpening _applicationMode;
 
-  // Whether the application mode is forced or not (for example incognito mode
-  // or regular mode were forced based on the profile prefs).
-  BOOL _forceApplicationMode;
-
   // An array of blocks to execute once the `applicationMode` is available.
   NSMutableArray<AppSwitcherParamsRequestBlock>* _pendingBlocks;
 
@@ -86,7 +82,6 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
     _applicationMode = mode;
     _appSwitcherParamsRequestStatus =
         AppSwitcherParamsRequestStatus::kAvailable;
-    _forceApplicationMode = forceApplicationMode;
   }
   return self;
 }
@@ -105,7 +100,6 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
     _applicationMode = mode;
     _appSwitcherParamsRequestStatus =
         AppSwitcherParamsAvailability(sourceAppID, mode, forceApplicationMode);
-    _forceApplicationMode = forceApplicationMode;
   }
   return self;
 }
@@ -287,11 +281,9 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
     self.postOpeningAction = START_GEMINI_AI_SUMMARIZATION;
     self.appSwitcherHashedUserID = params.hashed_user_id;
   }
-  // A mode forced by policy takes precedence over the fetched one. The forced
-  // state is read now because it may have been updated during the fetch.
-  bool shouldApplyMode =
-      params.can_change_application_mode && !_forceApplicationMode;
-  if (shouldApplyMode) {
+  // Keep the mode requested by the App Switcher when the caller is allowlisted.
+  // Enterprise incognito policy is resolved later in SceneController.
+  if (params.can_change_application_mode) {
     _applicationMode =
         ApplicationModeForAppSwitcherParams(params, _applicationMode);
   }
@@ -301,7 +293,7 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
   }
   _pendingBlocks = nil;
 
-  if (shouldApplyMode) {
+  if (params.can_change_application_mode) {
     RecordAppModeFetchingMetrics(params);
   }
 }
@@ -319,7 +311,17 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
     }
   }
   _applicationMode = applicationMode;
-  _forceApplicationMode = forceApplicationMode;
+}
+
+- (void)updateUnexpectedModeForIncognitoForced:(BOOL)incognitoForced
+                             incognitoDisabled:(BOOL)incognitoDisabled {
+  if (incognitoForced) {
+    self.unexpectedMode =
+        _applicationMode == ApplicationModeForTabOpening::NORMAL;
+  } else if (incognitoDisabled) {
+    self.unexpectedMode =
+        _applicationMode == ApplicationModeForTabOpening::INCOGNITO;
+  }
 }
 
 @end

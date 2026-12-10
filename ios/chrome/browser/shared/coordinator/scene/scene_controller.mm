@@ -308,6 +308,54 @@ GeminiAppSwitcherAccountStatus GetAppSwitcherAccountStatus(
   return GeminiAppSwitcherAccountStatus::kBothSignedOut;
 }
 
+// Sheet to present when opening a tab from an external request.
+enum class ExternalTabSheet {
+  kNone,
+  kIncognitoInterstitial,
+  kYoutubeIncognito,
+};
+
+// Resolved concrete tab mode and optional sheet for an external tab request.
+struct ResolvedTabOpeningMode {
+  // Concrete mode (`NORMAL`, `INCOGNITO`, or `CURRENT`) used for reauth,
+  // omnibox/Gemini dismissal, and `openSelectedTabInMode:`.
+  ApplicationModeForTabOpening tab_mode;
+  ExternalTabSheet sheet = ExternalTabSheet::kNone;
+};
+
+// Resolves a requested `ApplicationModeForTabOpening` against incognito policy
+// and the incognito interstitial preference.
+ResolvedTabOpeningMode ResolveTabOpeningMode(
+    ApplicationModeForTabOpening requested_mode,
+    bool incognito_forced,
+    bool incognito_disabled,
+    bool interstitial_enabled) {
+  if (incognito_forced) {
+    return {ApplicationModeForTabOpening::INCOGNITO, ExternalTabSheet::kNone};
+  }
+  if (incognito_disabled) {
+    return {ApplicationModeForTabOpening::NORMAL, ExternalTabSheet::kNone};
+  }
+  switch (requested_mode) {
+    case ApplicationModeForTabOpening::NORMAL:
+    case ApplicationModeForTabOpening::INCOGNITO:
+    case ApplicationModeForTabOpening::CURRENT:
+      return {requested_mode, ExternalTabSheet::kNone};
+    case ApplicationModeForTabOpening::UNDETERMINED:
+      return {ApplicationModeForTabOpening::NORMAL,
+              interstitial_enabled ? ExternalTabSheet::kIncognitoInterstitial
+                                   : ExternalTabSheet::kNone};
+    case ApplicationModeForTabOpening::APP_SWITCHER_UNDETERMINED:
+      return {ApplicationModeForTabOpening::NORMAL,
+              ExternalTabSheet::kIncognitoInterstitial};
+    case ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO:
+      return {ApplicationModeForTabOpening::INCOGNITO,
+              interstitial_enabled ? ExternalTabSheet::kIncognitoInterstitial
+                                   : ExternalTabSheet::kYoutubeIncognito};
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 // If `params` is for a Dino game URL, update transition type to allow opening.
@@ -996,37 +1044,22 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
 }
 
 - (void)dismissModalsAndMaybeOpenSelectedTabInMode:
-            (ApplicationModeForTabOpening)targetMode
+            (ApplicationModeForTabOpening)requestedMode
                                  withUrlLoadParams:(UrlLoadParams)urlLoadParams
                                     dismissOmnibox:(BOOL)dismissOmnibox
                                         completion:(ProceduralBlock)completion {
-  PrefService* prefs = GetApplicationContext()->GetLocalState();
-  BOOL canShowIncognitoInterstitial =
-      prefs->GetBoolean(prefs::kIncognitoInterstitialEnabled);
-
-  if ([self isIncognitoForced]) {
-    targetMode = ApplicationModeForTabOpening::INCOGNITO;
-  } else if ([self isIncognitoDisabled]) {
-    targetMode = ApplicationModeForTabOpening::NORMAL;
-  } else if (!canShowIncognitoInterstitial &&
-             targetMode == ApplicationModeForTabOpening::UNDETERMINED) {
-    // Fallback to NORMAL mode if the Incognito interstitial is not
-    // available.
-    targetMode = ApplicationModeForTabOpening::NORMAL;
-  }
+  ResolvedTabOpeningMode resolved = [self resolveTabOpeningMode:requestedMode];
 
   urlLoadParams = UpdateParamsForDinoGame(urlLoadParams);
 
   __weak SceneController* weakSelf = self;
   void (^dismissModalsCompletion)() = ^{
-    [weakSelf handleModalsDismissalWithMode:targetMode
+    [weakSelf handleModalsDismissalWithMode:requestedMode
                               urlLoadParams:urlLoadParams
                                  completion:completion];
   };
 
-  if (targetMode == ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO) {
-    targetMode = ApplicationModeForTabOpening::INCOGNITO;
-  }
+  ApplicationModeForTabOpening targetMode = resolved.tab_mode;
 
   // Wrap the post-dismiss-modals action with the incognito auth check.
   if (targetMode == ApplicationModeForTabOpening::INCOGNITO) {
@@ -1455,15 +1488,9 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   self.sceneState.connectionOptions = nil;
 
   if (self.startupParameters) {
-    if ([self isIncognitoForced]) {
-      [self.startupParameters
-            setApplicationMode:ApplicationModeForTabOpening::INCOGNITO
-          forceApplicationMode:YES];
-    } else if ([self isIncognitoDisabled]) {
-      [self.startupParameters
-            setApplicationMode:ApplicationModeForTabOpening::NORMAL
-          forceApplicationMode:YES];
-    }
+    [self.startupParameters
+        updateUnexpectedModeForIncognitoForced:[self isIncognitoForced]
+                             incognitoDisabled:[self isIncognitoDisabled]];
 
     userActivityBrowserAgent->RouteToCorrectTab();
 
@@ -2067,7 +2094,8 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   return identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
 }
 
-- (void)handleModalsDismissalWithMode:(ApplicationModeForTabOpening)targetMode
+- (void)handleModalsDismissalWithMode:
+            (ApplicationModeForTabOpening)requestedMode
                         urlLoadParams:(const UrlLoadParams&)urlLoadParams
                            completion:(ProceduralBlock)completion {
   // Disconnected scenes should no-op, since browser objects may not exist.
@@ -2079,34 +2107,25 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
     return;
   }
 
-  BOOL incognitoDisabled = [self isIncognitoDisabled];
-
-  if ([self canShowIncognitoInterstitialForTargetMode:targetMode]) {
-    [self.mainCoordinator
-        showIncognitoInterstitialWithUrlLoadParams:urlLoadParams];
-    completion();
-  } else {
-    if (incognitoDisabled &&
-        targetMode == ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO) {
-      UrlLoadParams params = UrlLoadParams::InNewTab(GURL(kChromeUINewTabURL));
-      [self openSelectedTabInMode:ApplicationModeForTabOpening::NORMAL
-                withUrlLoadParams:params
+  ResolvedTabOpeningMode resolved = [self resolveTabOpeningMode:requestedMode];
+  switch (resolved.sheet) {
+    case ExternalTabSheet::kIncognitoInterstitial:
+      [self.mainCoordinator
+          showIncognitoInterstitialWithUrlLoadParams:urlLoadParams];
+      completion();
+      break;
+    case ExternalTabSheet::kYoutubeIncognito:
+      [self openSelectedTabInMode:resolved.tab_mode
+                withUrlLoadParams:urlLoadParams
                        completion:completion];
       [self.mainCoordinator
           showYoutubeIncognitoWithUrlLoadParams:urlLoadParams];
-    } else {
-      ApplicationModeForTabOpening tabOpeningMode =
-          (targetMode == ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO)
-              ? ApplicationModeForTabOpening::INCOGNITO
-              : targetMode;
-      [self openSelectedTabInMode:tabOpeningMode
+      break;
+    case ExternalTabSheet::kNone:
+      [self openSelectedTabInMode:resolved.tab_mode
                 withUrlLoadParams:urlLoadParams
                        completion:completion];
-      if (targetMode == ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO) {
-        [self.mainCoordinator
-            showYoutubeIncognitoWithUrlLoadParams:urlLoadParams];
-      }
-    }
+      break;
   }
 }
 
@@ -2705,21 +2724,15 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
                                             std::move(remoteActorRequest));
 }
 
-// Returns the condition to check in order to show the `IncognitoIntertitial`
-// for a given `ApplicationModeForTabOpening`.
-- (BOOL)canShowIncognitoInterstitialForTargetMode:
-    (ApplicationModeForTabOpening)targetMode {
-  // The incognito intertitial can be shown in two cases:
-  //    1- The incognito interstitial is enabled and the target mode is either
-  //    `UNDETERMINED` or `APP_SWITCHER_INCOGNITO`.
-  //    2- The mode is `APP_SWITCHER_UNDETERMINED`.
-  PrefService* prefs = GetApplicationContext()->GetLocalState();
-  BOOL shouldShowIncognitoInterstitial =
-      prefs->GetBoolean(prefs::kIncognitoInterstitialEnabled) &&
-      (targetMode == ApplicationModeForTabOpening::UNDETERMINED ||
-       targetMode == ApplicationModeForTabOpening::APP_SWITCHER_INCOGNITO);
-  return shouldShowIncognitoInterstitial ||
-         targetMode == ApplicationModeForTabOpening::APP_SWITCHER_UNDETERMINED;
+// Resolves `requestedMode` using the scene's current incognito policy and the
+// local incognito interstitial preference.
+- (ResolvedTabOpeningMode)resolveTabOpeningMode:
+    (ApplicationModeForTabOpening)requestedMode {
+  BOOL interstitialEnabled =
+      GetApplicationContext()->GetLocalState()->GetBoolean(
+          prefs::kIncognitoInterstitialEnabled);
+  return ResolveTabOpeningMode(requestedMode, [self isIncognitoForced],
+                               [self isIncognitoDisabled], interstitialEnabled);
 }
 
 #pragma mark - SceneUIHandler

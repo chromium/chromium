@@ -267,22 +267,15 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
     withAppSwitcherParams:(const AppSwitcherParams&)params
                sceneState:(SceneState*)sceneState
       executionCompletion:(base::OnceClosure)executionCompletion {
-  ProfileIOS* profile = sceneState.profileState.profile;
-  if (!profile) {
+  if (!sceneState.profileState.profile) {
     // The scene was disconnected or its profile unloaded during the fetch.
     return;
   }
-  // When incognito is forced or disabled by policy, the policy mode applied by
-  // `-openTabWithSceneState:...` wins, so the fetched mode is neither applied
-  // nor recorded. The policy is read again as it may have changed during the
-  // fetch.
-  PrefService* prefs = profile->GetPrefs();
-  ApplicationModeForTabOpening targetMode =
-      ApplicationModeForTabOpening::UNDETERMINED;
-  if (!IsIncognitoModeForced(prefs) && !IsIncognitoModeDisabled(prefs)) {
-    targetMode = ApplicationModeForAppSwitcherParams(params, targetMode);
-    RecordAppModeFetchingMetrics(params);
-  }
+  // Keep the mode requested by the App Switcher; enterprise incognito policy is
+  // resolved later in SceneController.
+  ApplicationModeForTabOpening targetMode = ApplicationModeForAppSwitcherParams(
+      params, ApplicationModeForTabOpening::UNDETERMINED);
+  RecordAppModeFetchingMetrics(params);
   // TODO(crbug.com/493816082): Start the AI summarization requested by the App
   // Switcher (`params.is_ai_summarization`) and pass `params.hashed_user_id`
   // to `SceneController`.
