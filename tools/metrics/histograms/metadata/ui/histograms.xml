@@ -1701,18 +1701,6 @@ features through Chrome Labs. -->
   <token key="WebUIName" variants="TopChromeWebUIName"/>
 </histogram>
 
-<histogram name="WebUI.WebUIURLLoaderFactory.URLRequestLoadTime" units="ms"
-    expires_after="2022-10-30">
-  <owner>dpapad@chromium.org</owner>
-  <owner>etienneb@chromium.org</owner>
-  <owner>tluk@chromium.org</owner>
-  <summary>
-    The elapsed time for URL requests made through the WebUIURLLoaderFactory.
-    The reported duration is the time spent in the browser process from the
-    reception of the mojo request up to the content delivery through mojo call.
-  </summary>
-</histogram>
-
 <histogram name="WebUICodeCache.FeatureEnabled" enum="Boolean"
     expires_after="2025-06-08">
   <owner>tluk@chromium.org</owner>

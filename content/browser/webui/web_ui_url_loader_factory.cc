@@ -17,12 +17,10 @@
 #include "base/logging.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/self_deleting.h"
-#include "base/metrics/histogram_macros.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
-#include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected.h"
 #include "content/browser/bad_message.h"
@@ -64,7 +62,6 @@ void ReadData(
     scoped_refptr<URLDataSourceImpl> data_source,
     mojo::PendingRemote<network::mojom::URLLoaderClient> client_remote,
     std::optional<net::HttpByteRange> requested_range,
-    base::ElapsedTimer url_request_elapsed_timer,
     scoped_refptr<base::RefCountedMemory> bytes) {
   TRACE_EVENT0("ui", "WebUIURLLoader::ReadData");
   if (!bytes) {
@@ -86,15 +83,8 @@ void ReadData(
     bytes = base::MakeRefCounted<base::RefCountedString>(std::move(temp_str));
   }
 
-  // Send the bytes to the client. Failed requests do not count towards load
-  // time metrics.
-  if (!webui::SendData(std::move(headers), std::move(client_remote),
-                       std::move(requested_range), bytes)) {
-    return;
-  }
-
-  UMA_HISTOGRAM_TIMES("WebUI.WebUIURLLoaderFactory.URLRequestLoadTime",
-                      url_request_elapsed_timer.Elapsed());
+  webui::SendData(std::move(headers), std::move(client_remote),
+                  std::move(requested_range), bytes);
 }
 
 void DataAvailable(
@@ -104,7 +94,6 @@ void DataAvailable(
     scoped_refptr<URLDataSourceImpl> source,
     mojo::PendingRemote<network::mojom::URLLoaderClient> client_remote,
     std::optional<net::HttpByteRange> requested_range,
-    base::ElapsedTimer url_request_elapsed_timer,
     scoped_refptr<base::RefCountedMemory> bytes) {
   TRACE_EVENT0("ui", "WebUIURLLoader::DataAvailable");
   // Since the bytes are from the memory mapped resource file, copying the
@@ -116,8 +105,7 @@ void DataAvailable(
       ->PostTask(FROM_HERE,
                  base::BindOnce(ReadData, std::move(headers), replacements,
                                 replace_in_js, source, std::move(client_remote),
-                                std::move(requested_range),
-                                std::move(url_request_elapsed_timer), bytes));
+                                std::move(requested_range), bytes));
 }
 
 // This is a non-network factory, so requests made through it are not
@@ -148,8 +136,6 @@ void StartURLLoader(
     const std::optional<url::Origin>& request_initiator_origin_lock,
     mojo::PendingRemote<network::mojom::URLLoaderClient> client_remote,
     BrowserContext* browser_context) {
-  base::ElapsedTimer url_request_elapsed_timer;
-
   // NOTE: this duplicates code in URLDataManagerBackend::StartRequest.
   if (!URLDataManagerBackend::CheckURLIsValid(request.url)) {
     webui::CallOnError(std::move(client_remote), net::ERR_INVALID_URL);
@@ -247,10 +233,10 @@ void StartURLLoader(
   // To keep the same behavior as the old WebUI code, we call the source to get
   // the value for |replacements| on the IO thread. Since |replacements| is
   // owned by |source| keep a reference to it in the callback.
-  URLDataSource::GotDataCallback data_available_callback = base::BindOnce(
-      DataAvailable, std::move(resource_response), replacements, replace_in_js,
-      base::RetainedRef(source), std::move(client_remote),
-      std::move(maybe_range), std::move(url_request_elapsed_timer));
+  URLDataSource::GotDataCallback data_available_callback =
+      base::BindOnce(DataAvailable, std::move(resource_response), replacements,
+                     replace_in_js, base::RetainedRef(source),
+                     std::move(client_remote), std::move(maybe_range));
 
   source->source()->StartDataRequest(request.url, std::move(wc_getter),
                                      std::move(data_available_callback));
