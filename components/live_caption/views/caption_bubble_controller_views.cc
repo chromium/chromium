@@ -169,6 +169,9 @@ void CaptionBubbleControllerViews::OnAudioStreamEnd(
 
 void CaptionBubbleControllerViews::UpdateCaptionStyle(
     std::optional<ui::CaptionStyle> caption_style) {
+  if (!caption_bubble_) {
+    return;
+  }
   caption_bubble_->UpdateCaptionStyle(caption_style);
 }
 

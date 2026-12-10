@@ -1054,5 +1054,24 @@ TEST_F(CaptionBubbleTest, NonClientHitTest) {
   EXPECT_EQ(HTNOWHERE, frame_view->NonClientHitTest(gfx::Point(-1, -1)));
 }
 
+// Updating caption style after the bubble widget has been destroyed must not
+// crash. Regression test for b/595188435.
+TEST_F(CaptionBubbleTest, UpdateCaptionStyleAfterBubbleDestroyed) {
+  LiveCaptionBubbleSettings settings(&pref_service_);
+  CaptionBubbleControllerViews controller(
+      &settings, /*application_locale=*/std::string(),
+      std::make_unique<TranslationViewWrapper>(&settings));
+  views::Widget* caption_widget = controller.GetCaptionWidgetForTesting();
+  ASSERT_TRUE(caption_widget);
+
+  caption_widget->CloseNow();
+  EXPECT_EQ(nullptr, controller.GetCaptionBubbleForTesting());
+  EXPECT_EQ(nullptr, controller.GetCaptionWidgetForTesting());
+
+  ui::CaptionStyle style;
+  style.text_size = "150%";
+  controller.UpdateCaptionStyle(style);
+}
+
 }  // namespace
 }  // namespace captions
