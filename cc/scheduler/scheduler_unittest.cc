@@ -139,6 +139,9 @@ class FakeSchedulerClient : public SchedulerClient,
       scheduler_->SetNeedsOneBeginImplFrame();
     if (will_begin_impl_frame_causes_redraw_)
       scheduler_->SetNeedsRedraw();
+    if (will_begin_impl_frame_sets_waiting_for_scroll_event_) {
+      scheduler_->SetWaitingForScrollEvent(true);
+    }
     return will_begin_impl_frame_might_have_damage_;
   }
   void DidFinishImplFrame(
@@ -179,6 +182,9 @@ class FakeSchedulerClient : public SchedulerClient,
   }
   void set_did_finish_impl_frame_calls_did_prepare_tiles(bool enable) {
     did_finish_impl_frame_calls_did_prepare_tiles_ = enable;
+  }
+  void set_will_begin_impl_frame_sets_waiting_for_scroll_event(bool enable) {
+    will_begin_impl_frame_sets_waiting_for_scroll_event_ = enable;
   }
   void DidChangeBeginFrameSourcePaused(bool paused) override {}
 
@@ -320,6 +326,7 @@ class FakeSchedulerClient : public SchedulerClient,
   std::optional<FrameSkippedReason> last_frame_skipped_reason_;
   bool next_commit_has_save_directive_for_snapshot_ = false;
   bool did_finish_impl_frame_calls_did_prepare_tiles_ = false;
+  bool will_begin_impl_frame_sets_waiting_for_scroll_event_ = false;
 };
 
 enum BeginFrameSourceType {
@@ -4897,6 +4904,139 @@ TEST_P(SchedulerTest, AddObserverToPausedBeginFrameSourceForcesActivation) {
   EXPECT_FALSE(scheduler_->state_machine().has_pending_tree());
   EXPECT_EQ(scheduler_->state_machine().NextAction(),
             SchedulerStateMachine::Action::NONE);
+}
+
+// Ending a scroll while waiting in `DeadlineMode::WAIT_FOR_SCROLL` must
+// immediately process scheduled actions so any blocked BeginMainFrame is sent
+// and the deadline switches to `IMMEDIATE` without waiting for the scroll
+// deadline timer to expire.
+TEST_P(SchedulerTest, ScrollDeadlineEndsImmediatelyWhenScrollEnds) {
+  scheduler_settings_.scroll_deadline_mode_enabled = true;
+  scheduler_settings_.scroll_deadline_ratio = 0.5;
+  SetUpScheduler(EXTERNAL_BFS);
+
+  scheduler_->SetTreePrioritiesAndScrollState(SMOOTHNESS_TAKES_PRIORITY, false);
+  scheduler_->SetIsScrolling(true);
+  client_->set_will_begin_impl_frame_sets_waiting_for_scroll_event(true);
+  scheduler_->SetNeedsBeginMainFrame();
+  scheduler_->SetNeedsRedraw();
+  client_->Reset();
+
+  // Start a frame while scrolling with no scroll event yet: BeginMainFrame is
+  // delayed and the deadline is scheduled at `scroll_deadline_ratio` (not now).
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  client_->Reset();
+  EXPECT_GT(task_runner_->NextPendingTaskDelay(), base::TimeDelta());
+  task_runner_->RunUntilIdle();
+  EXPECT_NO_ACTION();
+  EXPECT_TRUE(client_->IsInsideBeginImplFrame());
+
+  // Ending the scroll clears `is_scrolling_` (matching
+  // `LayerTreeHostImpl::DidEndScroll()`), which must immediately send the
+  // blocked BeginMainFrame and reschedule the deadline to `IMMEDIATE`.
+  scheduler_->SetIsScrolling(false);
+  scheduler_->SetWaitingForScrollEvent(false);
+  EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
+  client_->Reset();
+
+  EXPECT_EQ(task_runner_->NextPendingTaskDelay(), base::TimeDelta());
+  task_runner_->RunUntilIdle();
+  EXPECT_ACTIONS("ScheduledActionDrawIfPossible");
+  EXPECT_FALSE(client_->IsInsideBeginImplFrame());
+}
+
+// Clearing `SetWaitingForScrollEvent(false)` while waiting in
+// `DeadlineMode::WAIT_FOR_SCROLL` must immediately unblock BeginMainFrame and
+// reschedule the deadline to `IMMEDIATE`.
+TEST_P(SchedulerTest, ScrollDeadlineEndsImmediatelyWhenScrollEventArrives) {
+  scheduler_settings_.scroll_deadline_mode_enabled = true;
+  scheduler_settings_.scroll_deadline_ratio = 0.5;
+  SetUpScheduler(EXTERNAL_BFS);
+
+  scheduler_->SetTreePrioritiesAndScrollState(SMOOTHNESS_TAKES_PRIORITY, false);
+  scheduler_->SetIsScrolling(true);
+  client_->set_will_begin_impl_frame_sets_waiting_for_scroll_event(true);
+  scheduler_->SetNeedsBeginMainFrame();
+  scheduler_->SetNeedsRedraw();
+  client_->Reset();
+
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  client_->Reset();
+  EXPECT_GT(task_runner_->NextPendingTaskDelay(), base::TimeDelta());
+  task_runner_->RunUntilIdle();
+  EXPECT_NO_ACTION();
+  EXPECT_TRUE(client_->IsInsideBeginImplFrame());
+
+  scheduler_->SetWaitingForScrollEvent(false);
+  EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
+  client_->Reset();
+
+  EXPECT_EQ(task_runner_->NextPendingTaskDelay(), base::TimeDelta());
+  task_runner_->RunUntilIdle();
+  EXPECT_ACTIONS("ScheduledActionDrawIfPossible");
+  EXPECT_FALSE(client_->IsInsideBeginImplFrame());
+}
+
+// Enabling `SetRequestHighFramerate(true)` while a BeginMainFrame is throttled
+// inside an active impl frame must immediately process scheduled actions and
+// send the unthrottled BeginMainFrame.
+TEST_P(SchedulerTest,
+       SetRequestHighFramerateUnthrottlesBeginMainFrameImmediately) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kThrottleMainFrameTo60Hz,
+       features::kHighFramerateRequestFromClient},
+      {});
+  SetUpScheduler(EXTERNAL_BFS);
+
+  const base::TimeDelta interval_120hz = base::Hertz(120);
+  uint64_t next_seq =
+      client_->last_begin_impl_frame_args().frame_id.sequence_number + 1;
+
+  // Run an initial 120Hz frame to set `main_frame_throttled_interval_` to 60Hz
+  // and send a BeginMainFrame.
+  task_runner_->AdvanceMockTickClock(base::Milliseconds(100));
+  scheduler_->SetNeedsBeginMainFrame();
+  client_->Reset();
+  {
+    const base::TimeTicks now = task_runner_->NowTicks();
+    viz::BeginFrameArgs args = viz::BeginFrameArgs::Create(
+        BEGINFRAME_FROM_HERE, fake_external_begin_frame_source_->source_id(),
+        next_seq++, now, now + interval_120hz, interval_120hz,
+        viz::BeginFrameArgs::NORMAL);
+    fake_external_begin_frame_source_->TestOnBeginFrame(args);
+  }
+  EXPECT_ACTIONS("WillBeginImplFrame", "ScheduledActionSendBeginMainFrame");
+  client_->Reset();
+
+  scheduler_->NotifyBeginMainFrameStarted(task_runner_->NowTicks());
+  scheduler_->NotifyReadyToCommit(nullptr);
+  scheduler_->NotifyReadyToActivate();
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  client_->Reset();
+
+  // Start a second 120Hz frame 8.33ms later: BeginMainFrame is throttled.
+  task_runner_->AdvanceMockTickClock(interval_120hz);
+  scheduler_->SetNeedsBeginMainFrame();
+  client_->Reset();
+  {
+    const base::TimeTicks now = task_runner_->NowTicks();
+    viz::BeginFrameArgs args = viz::BeginFrameArgs::Create(
+        BEGINFRAME_FROM_HERE, fake_external_begin_frame_source_->source_id(),
+        next_seq++, now, now + interval_120hz, interval_120hz,
+        viz::BeginFrameArgs::NORMAL);
+    fake_external_begin_frame_source_->TestOnBeginFrame(args);
+  }
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  client_->Reset();
+
+  // Requesting high framerate must immediately unthrottle and send the pending
+  // BeginMainFrame in the current impl frame.
+  scheduler_->SetRequestHighFramerate(true);
+  EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
+  scheduler_->SetRequestHighFramerate(false);
 }
 
 INSTANTIATE_TEST_SUITE_P(, SchedulerTest, Bool(), &SchedulerTest::GetTestName);

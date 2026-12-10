@@ -4933,9 +4933,6 @@ void LayerTreeHostImpl::DidScrollContent(ElementId element_id,
   // interacting with content, but this needs to be evaluated only for direct
   // user scrolls, not for programmatic scrolls.
   if (input_delegate_->IsCurrentlyScrolling()) {
-    if (!settings().single_thread_proxy_scheduler) {
-      delegate_->SetWaitingForScrollEvent(false);
-    }
     // If checkerboarding is going to happen, we want to renew the tree priority
     // to avoid smoothness and give the frame more time to paint the missing
     // content.
@@ -4999,6 +4996,12 @@ void LayerTreeHostImpl::DidScrollContent(ElementId element_id,
       }
     }
     RenewTreePriority();
+    // Clear waiting-for-scroll-event after renewing tree priority so any
+    // scheduled actions triggered by ending the scroll deadline observe the
+    // updated priority.
+    if (!settings().single_thread_proxy_scheduler) {
+      delegate_->SetWaitingForScrollEvent(false);
+    }
   }
 
   if (!animated) {

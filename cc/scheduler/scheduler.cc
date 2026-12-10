@@ -600,11 +600,19 @@ void Scheduler::SetVideoNeedsBeginFrames(bool video_needs_begin_frames) {
 }
 
 void Scheduler::SetIsScrolling(bool is_scrolling) {
+  const bool was_waiting = state_machine_->ShouldWaitForScrollEvent();
   state_machine_->set_is_scrolling(is_scrolling);
+  if (was_waiting != state_machine_->ShouldWaitForScrollEvent()) {
+    ProcessScheduledActions();
+  }
 }
 
 void Scheduler::SetWaitingForScrollEvent(bool waiting_for_scroll_event) {
+  const bool was_waiting = state_machine_->ShouldWaitForScrollEvent();
   state_machine_->set_waiting_for_scroll_event(waiting_for_scroll_event);
+  if (was_waiting != state_machine_->ShouldWaitForScrollEvent()) {
+    ProcessScheduledActions();
+  }
 }
 
 void Scheduler::OnDrawForLayerTreeFrameSink(bool resourceless_software_draw,
@@ -1268,7 +1276,12 @@ void Scheduler::ClearHistory() {
 
 void Scheduler::SetRequestHighFramerate(bool flag) {
   TRACE_EVENT("blink", __PRETTY_FUNCTION__);
+  const base::TimeDelta old_interval =
+      state_machine_->MainFrameThrottledInterval();
   state_machine_->SetRequestHighFramerate(flag);
+  if (old_interval != state_machine_->MainFrameThrottledInterval()) {
+    ProcessScheduledActions();
+  }
 }
 
 void Scheduler::SetViewTransitionSnapshotCapturing(bool capturing) {
