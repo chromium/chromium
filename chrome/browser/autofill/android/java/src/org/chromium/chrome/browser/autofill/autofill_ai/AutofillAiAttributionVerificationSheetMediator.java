@@ -15,6 +15,7 @@ import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVer
 import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -56,15 +57,22 @@ import java.util.List;
         mModel.set(TITLE, title);
         mModel.set(SUBTITLE, subtitle);
         mModel.set(ATTRIBUTES, attributes);
-        if (!mBottomSheetController.requestShowContent(mBottomSheetContent, /* animate= */ true)) {
+        @ShowContentResult
+        int result =
+                mBottomSheetController.requestShowContentWithResult(
+                        mBottomSheetContent, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN) {
+            if (!mIsShowing) {
+                return;
+            }
+            mBottomSheetController.expandSheet();
+            return;
+        }
+        if (result == ShowContentResult.QUEUED) {
+            // Retract from the queue before notifying dismissal so it cannot reappear later.
             mBottomSheetController.hideContent(mBottomSheetContent, /* animate= */ false);
-            onDismissed();
-            return;
         }
-        if (!mIsShowing) {
-            return;
-        }
-        mBottomSheetController.expandSheet();
+        onDismissed();
     }
 
     void destroy() {

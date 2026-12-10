@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -40,6 +41,7 @@ import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -97,8 +99,8 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
 
     @Test
     public void testRequestShowContent_showsAndExpandsSheetOnce() {
-        when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
-                .thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(mBottomSheetContent), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
 
         mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
         mMediator.requestShowContent(OTHER_TITLE, OTHER_SUBTITLE, OTHER_ATTRIBUTES);
@@ -108,44 +110,74 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
         assertEquals(SAMPLE_ATTRIBUTES, mModel.get(ATTRIBUTES));
         InOrder inOrder = Mockito.inOrder(mBottomSheetController);
         inOrder.verify(mBottomSheetController)
-                .requestShowContent(eq(mBottomSheetContent), /* animate= */ eq(true));
+                .requestShowContentWithResult(eq(mBottomSheetContent), /* animate= */ eq(true));
         inOrder.verify(mBottomSheetController).expandSheet();
         verify(mBottomSheetController, times(1))
-                .requestShowContent(eq(mBottomSheetContent), anyBoolean());
+                .requestShowContentWithResult(eq(mBottomSheetContent), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
         verifyNoInteractions(mDelegate);
     }
 
     @Test
-    public void testRequestShowContent_rejectedPurgesQueueAndNotifiesDelegate() {
-        when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
-                .thenReturn(false);
+    public void testRequestShowContent_queuedRetractsFromQueueAndNotifiesDelegate() {
+        when(mBottomSheetController.requestShowContentWithResult(eq(mBottomSheetContent), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
 
         mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+
+        InOrder inOrder = Mockito.inOrder(mBottomSheetController, mDelegate);
+        inOrder.verify(mBottomSheetController)
+                .requestShowContentWithResult(eq(mBottomSheetContent), /* animate= */ eq(true));
+        inOrder.verify(mBottomSheetController)
+                .hideContent(eq(mBottomSheetContent), /* animate= */ eq(false));
+        inOrder.verify(mDelegate).onDecision(AutofillAiVerificationDecision.DISMISS);
+        verifyNoMoreInteractions(mBottomSheetController, mDelegate);
+
+        Mockito.clearInvocations(mBottomSheetController, mDelegate);
         mModel.get(DISMISS_HANDLER).run();
+        mMediator.destroy();
+        verifyNoInteractions(mBottomSheetController, mDelegate);
+    }
+
+    @Test
+    public void testRequestShowContent_failedNotifiesDelegateWithoutHiding() {
+        when(mBottomSheetController.requestShowContentWithResult(eq(mBottomSheetContent), eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+
+        mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         verify(mBottomSheetController)
-                .hideContent(eq(mBottomSheetContent), /* animate= */ eq(false));
-        verify(mBottomSheetController, never()).expandSheet();
-        verify(mDelegate, times(1)).onDecision(AutofillAiVerificationDecision.DISMISS);
-        verifyNoMoreInteractions(mDelegate);
+                .requestShowContentWithResult(eq(mBottomSheetContent), /* animate= */ eq(true));
+        verify(mDelegate).onDecision(AutofillAiVerificationDecision.DISMISS);
+        verifyNoMoreInteractions(mBottomSheetController, mDelegate);
+
+        Mockito.clearInvocations(mBottomSheetController, mDelegate);
+        mModel.get(DISMISS_HANDLER).run();
+        mMediator.destroy();
+        verifyNoInteractions(mBottomSheetController, mDelegate);
     }
 
     @Test
     public void
             testRequestShowContent_dismissedSynchronouslyDuringShow_notifiesDelegateWithoutExpanding() {
-        when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
+        when(mBottomSheetController.requestShowContentWithResult(eq(mBottomSheetContent), eq(true)))
                 .thenAnswer(
                         invocation -> {
                             mModel.get(DISMISS_HANDLER).run();
-                            return true;
+                            return ShowContentResult.SHOWN;
                         });
 
         mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
-        mModel.get(DISMISS_HANDLER).run();
 
-        verify(mBottomSheetController, never()).expandSheet();
-        verify(mDelegate, times(1)).onDecision(AutofillAiVerificationDecision.DISMISS);
-        verifyNoMoreInteractions(mDelegate);
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(eq(mBottomSheetContent), /* animate= */ eq(true));
+        verify(mDelegate).onDecision(AutofillAiVerificationDecision.DISMISS);
+        verifyNoMoreInteractions(mBottomSheetController, mDelegate);
+
+        Mockito.clearInvocations(mBottomSheetController, mDelegate);
+        mModel.get(DISMISS_HANDLER).run();
+        verifyNoInteractions(mBottomSheetController, mDelegate);
     }
 
     @Test
@@ -174,8 +206,8 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
 
     @Test
     public void testDismissHandler_whenShowing_notifiesDelegateOnceWithoutRehiding() {
-        when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
-                .thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(mBottomSheetContent), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         mModel.get(DISMISS_HANDLER).run();
@@ -195,8 +227,8 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
 
     @Test
     public void testDestroy_whenShowing_hidesContentWithoutNotifyingDelegate() {
-        when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
-                .thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(mBottomSheetContent), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         doAnswer(
                         invocation -> {
                             mModel.get(DISMISS_HANDLER).run();
@@ -223,8 +255,8 @@ public class AutofillAiAttributionVerificationSheetMediatorTest {
 
     private void assertActionHidesSheetAndNotifiesDelegateOnce(
             @AutofillAiVerificationDecision int decision) {
-        when(mBottomSheetController.requestShowContent(eq(mBottomSheetContent), eq(true)))
-                .thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(mBottomSheetContent), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         doAnswer(
                         invocation -> {
                             mModel.get(DISMISS_HANDLER).run();

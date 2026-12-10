@@ -6,7 +6,11 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -34,6 +38,7 @@ import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVer
 import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.base.TestActivity;
 
@@ -78,11 +83,13 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     @Test
     public void testRequestShowContent_showsAndExpandsSheet() {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
-        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(view), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
 
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
-        verify(mBottomSheetController).requestShowContent(eq(view), /* animate= */ eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(eq(view), /* animate= */ eq(true));
         verify(mBottomSheetController).expandSheet();
         TextView titleView =
                 view.getContentView()
@@ -107,12 +114,30 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     }
 
     @Test
-    public void testRequestShowContent_rejectedNotifiesDelegate() {
+    public void testRequestShowContent_queuedRetractsAndNotifiesDelegate() {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
-        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(false);
+        when(mBottomSheetController.requestShowContentWithResult(eq(view), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
 
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
+        verify(mBottomSheetController).hideContent(eq(view), /* animate= */ eq(false));
+        verify(mBottomSheetController, never()).expandSheet();
+        verify(mDelegate, times(1)).onDecision(AutofillAiVerificationDecision.DISMISS);
+        verifyNoMoreInteractions(mDelegate);
+    }
+
+    @Test
+    public void testRequestShowContent_failedNotifiesDelegateWithoutHiding() {
+        AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
+        when(mBottomSheetController.requestShowContentWithResult(eq(view), eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
+
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mBottomSheetController, never()).expandSheet();
         verify(mDelegate, times(1)).onDecision(AutofillAiVerificationDecision.DISMISS);
         verifyNoMoreInteractions(mDelegate);
     }
@@ -141,7 +166,8 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     @Test
     public void testViewDestroyed_notifiesDelegateOnce() {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
-        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(view), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         view.destroy();
@@ -154,7 +180,8 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     @Test
     public void testDestroy_hidesSheetWithoutNotifyingDelegate() {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
-        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(view), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         mCoordinator.destroy();
@@ -167,7 +194,8 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     private void assertButtonClickHidesSheetAndNotifiesDelegateOnce(
             @IdRes int buttonId, @AutofillAiVerificationDecision int expectedDecision) {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
-        when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(eq(view), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         View button = view.getContentView().findViewById(buttonId);

@@ -43,6 +43,7 @@ import org.chromium.chrome.browser.autofill.R;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetBridge.NativeAutofillAiAttributionVerificationSheetBridge;
 import org.chromium.components.autofill.AutofillAiVerificationDecision;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
@@ -94,8 +95,8 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
         mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         mWindow = new WindowAndroid(mActivity, /* occlusionTrackingAllowed= */ true);
         lenient()
-                .when(mBottomSheetController.requestShowContent(any(), anyBoolean()))
-                .thenReturn(true);
+                .when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
         BottomSheetControllerFactory.attach(mWindow, mBottomSheetController);
         AutofillAiAttributionVerificationSheetBridgeJni.setInstanceForTesting(mBridgeNatives);
         mNativeBridge = JniRawPtr.createForTesting(NATIVE_BRIDGE);
@@ -120,7 +121,8 @@ public class AutofillAiAttributionVerificationSheetBridgeTest {
         assertEquals(SAMPLE_SUBTITLE, coordinator.getPropertyModelForTesting().get(SUBTITLE));
         assertEquals(SAMPLE_ATTRIBUTES, coordinator.getPropertyModelForTesting().get(ATTRIBUTES));
         verify(mBottomSheetController)
-                .requestShowContent(eq(coordinator.getViewForTesting()), /* animate= */ eq(true));
+                .requestShowContentWithResult(
+                        eq(coordinator.getViewForTesting()), /* animate= */ eq(true));
         verify(mBottomSheetController).expandSheet();
     }
 
