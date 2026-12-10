@@ -76,6 +76,8 @@
 #include "skia/ext/image_operations.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/base/class_property.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -83,6 +85,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_types.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
@@ -91,6 +94,7 @@
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -98,6 +102,7 @@
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -264,6 +269,53 @@ bool IsDialogClosing(
   return !host->GetWidget() || host->GetWidget()->IsClosed();
 }
 
+// Checks that the element identified by `id` fits unclipped within its
+// ancestor viewports inside `contents_view`. When `require_drawn` is false,
+// missing or hidden elements are treated as non-failing so invisible steps do
+// not trigger dismissal before being shown.
+bool IsElementFullyVisible(views::View* contents_view,
+                           ui::ElementContext context,
+                           ui::ElementIdentifier id,
+                           bool require_drawn) {
+  if (!contents_view) {
+    return !require_drawn;
+  }
+  views::View* view = nullptr;
+  for (views::View* candidate :
+       views::ElementTrackerViews::GetInstance()->GetAllMatchingViews(
+           id, context, /*require_visible=*/require_drawn)) {
+    if (contents_view->Contains(candidate) &&
+        (!require_drawn || candidate->IsDrawn())) {
+      view = candidate;
+      break;
+    }
+  }
+  if (!view || !view->IsDrawn()) {
+    return !require_drawn;
+  }
+  return !view->size().IsEmpty() &&
+         view->GetVisibleBounds() == view->GetLocalBounds();
+}
+
+// Resets any vertically scrolled `ScrollView` within `root` back to the top.
+// Returns true if any scroll offset was adjusted.
+bool ResetVerticalScrollIfNeeded(views::View* root) {
+  if (!root) {
+    return false;
+  }
+  bool scrolled = false;
+  if (auto* scroll_view = views::AsViewClass<views::ScrollView>(root)) {
+    if (scroll_view->CurrentOffset().y() > 0.0f) {
+      scroll_view->ScrollToOffset(gfx::PointF(0, 0));
+      scrolled = true;
+    }
+  }
+  for (views::View* child : root->children()) {
+    scrolled |= ResetVerticalScrollIfNeeded(child);
+  }
+  return scrolled;
+}
+
 }  // namespace
 
 WebAppInstallFlowDialogDelegate::WebAppInstallFlowDialogDelegate(
@@ -312,13 +364,53 @@ bool WebAppInstallFlowDialogDelegate::AdvanceToNextStepOrClose() {
     return true;
   }
 
-  // During the grace period, a clipped dialog may remain open while bounds
-  // settle. Block advancement during this period if the layout is unsafe.
-  if (use_app_shim_workaround_ && app_shim_grace_timer_.IsRunning() &&
-      (current_step_ == InstallDialogStep::kInstallDialog ||
-       current_step_ == InstallDialogStep::kInstallerOptions) &&
-      (!dialog_widget_ || !IsDialogLayoutSafe(dialog_widget_.get()))) {
-    return false;
+  auto* host =
+      static_cast<views::BubbleDialogModelHost*>(dialog_model()->host());
+  views::Widget* widget = host->GetWidget();
+
+  if (current_step_ == InstallDialogStep::kInstallDialog ||
+      current_step_ == InstallDialogStep::kInstallerOptions) {
+    if (!widget) {
+      return false;
+    }
+    if (!IsDialogLayoutSafe(widget)) {
+      if (IsDialogClosing(weak_this)) {
+        return true;
+      }
+      // During the grace period, a clipped dialog may remain open while bounds
+      // settle. Block advancement without dismissing.
+      if (use_app_shim_workaround_ && app_shim_grace_timer_.IsRunning()) {
+        return false;
+      }
+#if BUILDFLAG(IS_MAC)
+      // Ignore transient 1x1 placeholder bounds from the app shim.
+      if (widget->GetWindowBoundsInScreen() == gfx::Rect(0, 0, 1, 1)) {
+        return false;
+      }
+#endif
+      // If the user scrolled down (e.g. to read a detailed description or
+      // inspect screenshots), scroll back to the top so the app title and
+      // origin are clearly visible before confirming.
+      if (ResetVerticalScrollIfNeeded(widget->GetContentsView())) {
+        widget->LayoutRootViewIfNecessary();
+        if (IsDialogClosing(weak_this)) {
+          return true;
+        }
+        if (IsDialogLayoutSafe(widget)) {
+          return false;
+        }
+        if (IsDialogClosing(weak_this)) {
+          return true;
+        }
+      }
+      // Layout cannot recover (e.g. viewport too small or permanently clipped);
+      // dismiss the dialog rather than leaving an enabled button unresponsive.
+      CloseDialogAsIgnored();
+      return true;
+    }
+    if (IsDialogClosing(weak_this)) {
+      return true;
+    }
   }
 
   // Update install dialog step.
@@ -365,9 +457,7 @@ bool WebAppInstallFlowDialogDelegate::AdvanceToNextStepOrClose() {
   // Additionally, only clear focus when it is within the dialog so we do not
   // take focus away if the user moved focus elsewhere in the browser (e.g. the
   // omnibox).
-  auto* host =
-      static_cast<views::BubbleDialogModelHost*>(dialog_model()->host());
-  if (views::Widget* widget = host->GetWidget()) {
+  if (widget) {
     if (views::FocusManager* focus_manager = widget->GetFocusManager()) {
       views::View* focused_view = focus_manager->GetFocusedView();
       if (focused_view && widget->GetRootView() &&
@@ -383,6 +473,10 @@ bool WebAppInstallFlowDialogDelegate::AdvanceToNextStepOrClose() {
       break;
 
     case InstallDialogStep::kInstallerOptions: {
+      // Only DIY installs allow editing the app title on the intro step.
+      if (dialog_type_ == InstallDialogType::kDiy && options_view_) {
+        options_view_->SetAppTitle(text_field_contents_);
+      }
       ui::DialogModel::Button* ok_button =
           dialog_model()->GetButtonByUniqueId(kInstallButton);
       if (ok_button) {
@@ -440,6 +534,16 @@ bool WebAppInstallFlowDialogDelegate::AdvanceToNextStepOrClose() {
                              current_step_ == InstallDialogStep::kSuccessful);
 
   UpdateDialogTitleAndHeader(current_step_);
+  if (current_step_ == InstallDialogStep::kInstallerOptions &&
+      !(use_app_shim_workaround_ && app_shim_grace_timer_.IsRunning())) {
+    widget = host->GetWidget();
+    if (widget && !IsDialogLayoutSafe(widget)) {
+      if (!IsDialogClosing(weak_this)) {
+        CloseDialogAsIgnored();
+      }
+      return true;
+    }
+  }
   UpdateFocusAndAnnounceStep(current_step_);
 
   if (current_step_ == InstallDialogStep::kProgress) {
@@ -632,8 +736,33 @@ void WebAppInstallFlowDialogDelegate::OnWidgetBoundsChanged(
   if (use_app_shim_workaround_ && app_shim_grace_timer_.IsRunning()) {
     return;
   }
-  if (IsWidgetCurrentSizeSmallerThanPreferredSize(
-          widget, GetMaxAllowedShrinkage(dialog_type_))) {
+#if BUILDFLAG(IS_MAC)
+  // The app shim can asynchronously report this initial 1x1 placeholder after
+  // the dialog is sized (see crbug.com/567218109); ignore it here so step-2
+  // layout checks don't inspect stale placeholder bounds.
+  if (widget->GetWindowBoundsInScreen() == gfx::Rect(0, 0, 1, 1)) {
+    return;
+  }
+#endif
+  bool should_close = IsWidgetCurrentSizeSmallerThanPreferredSize(
+      widget, GetMaxAllowedShrinkage(dialog_type_));
+  if (!should_close && current_step_ == InstallDialogStep::kInstallerOptions &&
+      (os_type_ == InstallOsType::kMac || os_type_ == InstallOsType::kCros)) {
+    // `IsWidgetCurrentSizeSmallerThanPreferredSize()` only inspects the intro
+    // origin label; also guard step 2's drawn title and origin labels against
+    // clipping.
+    views::View* contents_view = widget->GetContentsView();
+    const ui::ElementContext context =
+        views::ElementTrackerViews::GetContextForWidget(widget);
+    should_close =
+        !IsElementFullyVisible(contents_view, context,
+                               WebAppInstallOptionsView::kAppTitleLabelId,
+                               /*require_drawn=*/false) ||
+        !IsElementFullyVisible(contents_view, context,
+                               WebAppInstallOptionsView::kOriginLabelId,
+                               /*require_drawn=*/false);
+  }
+  if (should_close) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&WebAppInstallFlowDialogDelegate::CloseDialogAsIgnored,
@@ -653,29 +782,37 @@ bool WebAppInstallFlowDialogDelegate::IsDialogLayoutSafe(
     return false;
   }
 
-  // Only check the intro step's title and origin here. Other steps rely on the
-  // size checks above.
-  if (current_step_ != InstallDialogStep::kInstallDialog) {
-    return true;
-  }
-
   views::View* contents_view = widget->GetContentsView();
-  auto* tracker = views::ElementTrackerViews::GetInstance();
   const ui::ElementContext context =
       views::ElementTrackerViews::GetContextForWidget(widget);
 
-  auto is_fully_visible = [contents_view](views::View* view) {
-    return view && contents_view->Contains(view) && view->IsDrawn() &&
-           !view->size().IsEmpty() &&
-           view->GetVisibleBounds() == view->GetLocalBounds();
-  };
+  // TODO(crbug.com/567218109): `InstallDialogType::kDiy` uses
+  // `SiteIconTextAndOriginView`, which does not set
+  // `kSimpleInstallDialogAppTitle` / `kSimpleInstallDialogAppInfoLabel` and
+  // relies on the size check above.
+  if (current_step_ == InstallDialogStep::kInstallDialog &&
+      dialog_type_ != InstallDialogType::kDiy) {
+    return IsElementFullyVisible(contents_view, context,
+                                 kSimpleInstallDialogAppTitle,
+                                 /*require_drawn=*/true) &&
+           IsElementFullyVisible(contents_view, context,
+                                 kSimpleInstallDialogAppInfoLabel,
+                                 /*require_drawn=*/true);
+  }
 
-  return is_fully_visible(tracker->GetFirstMatchingView(
-             kSimpleInstallDialogAppTitle, context,
-             /*require_visible=*/true)) &&
-         is_fully_visible(tracker->GetFirstMatchingView(
-             kSimpleInstallDialogAppInfoLabel, context,
-             /*require_visible=*/true));
+  if (current_step_ == InstallDialogStep::kInstallerOptions &&
+      (os_type_ == InstallOsType::kMac || os_type_ == InstallOsType::kCros)) {
+    return IsElementFullyVisible(contents_view, context,
+                                 WebAppInstallOptionsView::kAppTitleLabelId,
+                                 /*require_drawn=*/true) &&
+           IsElementFullyVisible(contents_view, context,
+                                 WebAppInstallOptionsView::kOriginLabelId,
+                                 /*require_drawn=*/true);
+  }
+
+  // Other steps, DIY intro, and Windows options (without an app title/origin
+  // row) rely on the size checks above.
+  return true;
 }
 
 void WebAppInstallFlowDialogDelegate::OnAppShimGraceExpired() {

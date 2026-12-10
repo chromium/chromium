@@ -161,8 +161,10 @@ class WebAppInstallFlowDialogDelegate : public WebAppModalDialogDelegate {
   base::WeakPtr<WebAppInstallOptionsView> options_view_;
 
  private:
-  // Helpers for the macOS app-shim bounds workaround.
+  // Verifies modal bounds and active confirmation-step label visibility.
   bool IsDialogLayoutSafe(views::Widget* widget) const;
+
+  // Helper for the macOS app-shim bounds workaround.
   void OnAppShimGraceExpired();
 
   void OnLearnMoreButtonClicked();

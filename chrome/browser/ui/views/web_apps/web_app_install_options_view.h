@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -20,6 +21,7 @@
 namespace views {
 class Checkbox;
 class ImageView;
+class Label;
 }  // namespace views
 
 namespace web_app {
@@ -30,16 +32,14 @@ class WebAppInstallOptionsView : public views::View {
   METADATA_HEADER(WebAppInstallOptionsView, views::View)
  public:
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kViewId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kAppIconViewId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kAppTitleLabelId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kOriginLabelId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kArrowViewId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kDestinationIconViewId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kDestinationLabelId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCreateShortcutCheckboxId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPinToTaskbarCheckboxId);
-
-  // Maximum single-line width for each icon label in the 3-column horizontal
-  // row (app icon/origin, arrow, launcher/folder). Derived from the 448dp
-  // modal dialog budget: 448dp - 40dp (INSETS_DIALOG) - 20dp (view insets) =
-  // 388dp; minus 64dp (Mac arrow) and 2 * 16dp
-  // (DISTANCE_RELATED_CONTROL_HORIZONTAL) = 292dp / 2 = 146dp per column.
-  static constexpr int kMaxColumnLabelWidth = 146;
 
   // Encapsulates the parameters required to construct a
   // WebAppInstallOptionsView.
@@ -73,6 +73,10 @@ class WebAppInstallOptionsView : public views::View {
 
   void SetPinToShelfCheckedForTesting(bool checked);
 
+  // Updates the displayed app title for platforms that show it in the options
+  // step (kMac and kCros). Trims leading and trailing whitespace.
+  void SetAppTitle(std::u16string_view title);
+
   // Returns true if the "Add desktop shortcut" option is checked.
   // Only applicable for kWin.
   bool IsAddDesktopShortcutChecked() const;
@@ -96,6 +100,7 @@ class WebAppInstallOptionsView : public views::View {
   raw_ptr<views::Checkbox> add_desktop_shortcut_checkbox_ = nullptr;
   raw_ptr<views::Checkbox> pin_to_task_bar_checkbox_ = nullptr;
   raw_ptr<views::ImageView> icon_view_ = nullptr;
+  raw_ptr<views::Label> app_title_label_ = nullptr;
 
   base::WeakPtrFactory<WebAppInstallOptionsView> weak_ptr_factory_{this};
 };
