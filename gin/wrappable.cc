@@ -9,6 +9,7 @@
 #include "gin/per_isolate_data.h"
 #include "v8/include/cppgc/visitor.h"
 #include "v8/include/v8-cppgc.h"
+#include "v8/include/v8-isolate.h"
 #include "v8/include/v8-sandbox.h"
 
 namespace gin {
@@ -43,6 +44,9 @@ v8::MaybeLocal<v8::Object> WrappableBase::GetWrapper(v8::Isolate* isolate) {
   if (!wrapper_.IsEmpty()) {
     return wrapper_.Get(isolate);
   }
+
+  v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+      isolate, v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
 
   const WrapperInfo* info = wrapper_info();
   PerIsolateData* data = PerIsolateData::From(isolate);

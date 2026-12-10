@@ -4,10 +4,12 @@
 
 #include "gin/wrappable.h"
 
+#include <tuple>
 #include <utility>
 
 #include "base/check.h"
 #include "base/strings/strcat.h"
+#include "base/test/gtest_util.h"
 #include "gin/arguments.h"
 #include "gin/handle.h"
 #include "gin/object_template_builder.h"
@@ -130,6 +132,35 @@ class MyNamedObject : public Wrappable<MyNamedObject> {
         .SetMethod<&NonMemberMethod>("directNonMemberMethod");
   }
   const char* GetHumanReadableName() const final { return "MyNamedObject"; }
+};
+
+class MyReentrantObject : public Wrappable<MyReentrantObject> {
+ public:
+  MyReentrantObject(const MyReentrantObject&) = delete;
+  MyReentrantObject& operator=(const MyReentrantObject&) = delete;
+  MyReentrantObject() = default;
+
+  static constexpr WrapperInfo kWrapperInfo = {{kEmbedderNativeGin},
+                                               kTestObject2};
+
+  const WrapperInfo* wrapper_info() const override { return &kWrapperInfo; }
+
+  const char* GetHumanReadableName() const final { return "MyReentrantObject"; }
+
+  static MyReentrantObject* Create(v8::Isolate* isolate) {
+    return cppgc::MakeGarbageCollected<MyReentrantObject>(
+        isolate->GetCppHeap()->GetAllocationHandle());
+  }
+
+ private:
+  ObjectTemplateBuilder GetObjectTemplateBuilder(v8::Isolate* isolate) final {
+    v8::Local<v8::Context> context = isolate->GetCurrentContext();
+    v8::Local<v8::Script> script =
+        v8::Script::Compile(context, StringToV8(isolate, "1 + 1"))
+            .ToLocalChecked();
+    std::ignore = script->Run(context);
+    return Wrappable<MyReentrantObject>::GetObjectTemplateBuilder(isolate);
+  }
 };
 
 }  // namespace
@@ -479,6 +510,14 @@ TEST_F(WrappableTest, CannotConstruct) {
                     .IsEmpty());
     EXPECT_TRUE(try_catch.HasCaught());
   }
+}
+
+TEST_F(WrappableTest, DisallowJavascriptExecutionInGetWrapper) {
+  v8::Isolate* isolate = instance_->isolate();
+  v8::HandleScope handle_scope(isolate);
+
+  MyReentrantObject* obj = MyReentrantObject::Create(isolate);
+  BASE_EXPECT_DEATH(std::ignore = ConvertToV8(isolate, obj), "");
 }
 
 }  // namespace gin
