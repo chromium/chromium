@@ -18,17 +18,7 @@ namespace {
 using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
 using NestedProto = ::optimization_guide::proto::ExampleForTestingMessage;
 
-class MultimodalMessageTest : public testing::Test {
- public:
-  void SetUp() override {
-#if defined(OFFICIAL_BUILD)
-    GTEST_SKIP() << "ExampleForTesting proto descriptors are omitted in "
-                    "official builds.";
-#endif
-  }
-};
-
-TEST_F(MultimodalMessageTest, InvalidField) {
+TEST(MultimodalMessageTest, InvalidField) {
   auto field = ProtoField({999});
   MultimodalMessage builder{RequestProto()};
   EXPECT_FALSE(builder.read().GetValue(field));
@@ -36,7 +26,7 @@ TEST_F(MultimodalMessageTest, InvalidField) {
   EXPECT_EQ(builder.read().GetRepeated(field)->Size(), 0);
 }
 
-TEST_F(MultimodalMessageTest, InvalidNestedField) {
+TEST(MultimodalMessageTest, InvalidNestedField) {
   auto field = ProtoField({999, 1});
   MultimodalMessage builder{RequestProto()};
   EXPECT_FALSE(builder.read().GetValue(field));
@@ -44,7 +34,7 @@ TEST_F(MultimodalMessageTest, InvalidNestedField) {
   EXPECT_FALSE(builder.read().GetRepeated(field));
 }
 
-TEST_F(MultimodalMessageTest, StringField) {
+TEST(MultimodalMessageTest, StringField) {
   auto field = ProtoField({RequestProto::kStringValueFieldNumber});
   MultimodalMessage builder{RequestProto()};
   EXPECT_EQ(builder.read().GetValue(field).value().string_value(), "");
@@ -57,7 +47,7 @@ TEST_F(MultimodalMessageTest, StringField) {
   EXPECT_EQ(builder.read().GetRepeated(field)->Size(), 0);
 }
 
-TEST_F(MultimodalMessageTest, ImageField) {
+TEST(MultimodalMessageTest, ImageField) {
   auto field = ProtoField(
       {RequestProto::kNested1FieldNumber, NestedProto::kMediaFieldNumber});
   MultimodalMessage builder{RequestProto()};
@@ -77,7 +67,7 @@ TEST_F(MultimodalMessageTest, ImageField) {
   EXPECT_EQ(builder.read().GetImage(field)->width(), 2);
 }
 
-TEST_F(MultimodalMessageTest, ImageFieldInRepeated) {
+TEST(MultimodalMessageTest, ImageFieldInRepeated) {
   auto repeated = ProtoField({RequestProto::kRepeatedFieldFieldNumber});
   auto field = ProtoField({NestedProto::kMediaFieldNumber});
   MultimodalMessage builder{RequestProto()};
@@ -91,7 +81,7 @@ TEST_F(MultimodalMessageTest, ImageFieldInRepeated) {
 }
 
 // Test that fields of nested messages can be initialized and read.
-TEST_F(MultimodalMessageTest, NestedMessage) {
+TEST(MultimodalMessageTest, NestedMessage) {
   auto nested_field = ProtoField({RequestProto::kNested1FieldNumber});
   auto bool_field = ProtoField(
       {RequestProto::kNested1FieldNumber, NestedProto::kBoolValueFieldNumber});
@@ -125,7 +115,7 @@ TEST_F(MultimodalMessageTest, NestedMessage) {
 }
 
 // Tests the behavior of CheckTypeAndMergeFrom on a message with a nested field.
-TEST_F(MultimodalMessageTest, MergeWithNestedField) {
+TEST(MultimodalMessageTest, MergeWithNestedField) {
   auto nested_field = ProtoField({RequestProto::kNested1FieldNumber});
   auto bool_field = ProtoField(
       {RequestProto::kNested1FieldNumber, NestedProto::kBoolValueFieldNumber});
@@ -155,7 +145,7 @@ TEST_F(MultimodalMessageTest, MergeWithNestedField) {
   EXPECT_TRUE(builder.read().GetImage(image_field));
 }
 
-TEST_F(MultimodalMessageTest, RepeatedMessages) {
+TEST(MultimodalMessageTest, RepeatedMessages) {
   auto repeated = ProtoField({RequestProto::kRepeatedFieldFieldNumber});
   auto string_field = ProtoField({NestedProto::kStringValueFieldNumber});
   auto image_field = ProtoField({NestedProto::kMediaFieldNumber});
@@ -205,7 +195,7 @@ TEST_F(MultimodalMessageTest, RepeatedMessages) {
   EXPECT_FALSE(repeated_view->Get(3).GetImage(image_field));
 }
 
-TEST_F(MultimodalMessageTest, EmptyMerge) {
+TEST(MultimodalMessageTest, EmptyMerge) {
   auto string_field = ProtoField({RequestProto::kStringValueFieldNumber});
   MultimodalMessage empty;
 
@@ -218,7 +208,7 @@ TEST_F(MultimodalMessageTest, EmptyMerge) {
             "my_value");
 }
 
-TEST_F(MultimodalMessageTest, NonEmptyMerge) {
+TEST(MultimodalMessageTest, NonEmptyMerge) {
   auto bool_field = ProtoField({RequestProto::kBoolValueFieldNumber});
   auto string_field = ProtoField({RequestProto::kStringValueFieldNumber});
 

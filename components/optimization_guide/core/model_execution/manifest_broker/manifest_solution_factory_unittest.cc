@@ -117,21 +117,8 @@ TEST_F(ManifestSolutionFactoryTest, SessionFailsForMissingFeature) {
   EXPECT_FALSE(session_future.Take());
 }
 
-class ExampleProtoManifestSolutionFactoryTest
-    : public ManifestSolutionFactoryTest {
- public:
-  void SetUp() override {
-#if defined(OFFICIAL_BUILD)
-    GTEST_SKIP() << "ExampleForTesting proto descriptors are omitted in "
-                    "official builds.";
-#else
-    ManifestSolutionFactoryTest::SetUp();
-#endif
-  }
-};
-
 // Test that a simple feature can be executed successfully.
-TEST_F(ExampleProtoManifestSolutionFactoryTest, ExecuteTestFeature) {
+TEST_F(ManifestSolutionFactoryTest, ExecuteTestFeature) {
   ScenarioBuilder(fake_.component_state())
       .AddBaseModel("model_A")
       .AddUnsafeSolution("test", "model_A")
@@ -163,7 +150,7 @@ TEST_F(ExampleProtoManifestSolutionFactoryTest, ExecuteTestFeature) {
 }
 
 // Test that the GPU cache feature can be executed successfully.
-TEST_F(ExampleProtoManifestSolutionFactoryTest, ExecuteTestGpuCacheFeature) {
+TEST_F(ManifestSolutionFactoryTest, ExecuteTestGpuCacheFeature) {
   base::test::ScopedFeatureList feature_list;
   // TODO(crbug.com/461547475): GPU cache flag is experimental for now, remove
   // once it's no longer needed.
@@ -219,8 +206,7 @@ TEST_F(ExampleProtoManifestSolutionFactoryTest, ExecuteTestGpuCacheFeature) {
 
 // Test that MTP drafter weight and program caches are plumbed when speculative
 // decoding is enabled.
-TEST_F(ExampleProtoManifestSolutionFactoryTest,
-       ExecuteTestGpuMtpDrafterCacheFeature) {
+TEST_F(ManifestSolutionFactoryTest, ExecuteTestGpuMtpDrafterCacheFeature) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {on_device_model::features::kOnDeviceModelGpuProgramCache,
@@ -277,8 +263,7 @@ TEST_F(ExampleProtoManifestSolutionFactoryTest,
 
 // Test that weight caches written by the CPU backend are invalidated before
 // they are used by the GPU backend, while the program cache is kept.
-TEST_F(ExampleProtoManifestSolutionFactoryTest,
-       InvalidatesWeightCachesOnBackendChange) {
+TEST_F(ManifestSolutionFactoryTest, InvalidatesWeightCachesOnBackendChange) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {on_device_model::features::kOnDeviceModelGpuProgramCache,
@@ -329,7 +314,7 @@ TEST_F(ExampleProtoManifestSolutionFactoryTest,
 }
 
 // Test that a simple feature can be executed successfully.
-TEST_F(ExampleProtoManifestSolutionFactoryTest, ExecuteTestFeatureWithHints) {
+TEST_F(ManifestSolutionFactoryTest, ExecuteTestFeatureWithHints) {
   ScenarioBuilder(fake_.component_state())
       .AddBaseModel(
           "model_A",
@@ -368,8 +353,7 @@ TEST_F(ExampleProtoManifestSolutionFactoryTest, ExecuteTestFeatureWithHints) {
   EXPECT_EQ(*response.value(), expected_response);
 }
 
-TEST_F(ExampleProtoManifestSolutionFactoryTest,
-       ExecuteTestFeatureWithAdaptation) {
+TEST_F(ManifestSolutionFactoryTest, ExecuteTestFeatureWithAdaptation) {
   ScenarioBuilder(fake_.component_state())
       .AddBaseModel("model_A")
       .AddAdaptation("model_A1", "model_A")
@@ -538,7 +522,7 @@ TEST_F(ManifestSolutionFactoryTest, IdleTimeoutOverride) {
   EXPECT_FALSE(fake_.launcher().is_service_running());
 }
 
-TEST_F(ExampleProtoManifestSolutionFactoryTest, ExecuteModelWithPostprocessor) {
+TEST_F(ManifestSolutionFactoryTest, ExecuteModelWithPostprocessor) {
   base::test::ScopedFeatureList feature_list{kOnDeviceWebSpeechPolisherModel};
 
   ScenarioBuilder(fake_.component_state())

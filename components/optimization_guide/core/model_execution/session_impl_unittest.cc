@@ -896,19 +896,7 @@ TEST_F(SessionImplTest, UsesSessionTopKAndTemperature) {
   EXPECT_THAT(response_.partials(), ElementsAreArray(partial_responses));
 }
 
-class ExampleProtoSessionImplTest : public SessionImplTest {
- public:
-  void SetUp() override {
-#if defined(OFFICIAL_BUILD)
-    GTEST_SKIP() << "ExampleForTesting proto descriptors are omitted in "
-                    "official builds.";
-#else
-    SessionImplTest::SetUp();
-#endif
-  }
-};
-
-TEST_F(ExampleProtoSessionImplTest, ImageExecutionSuccess) {
+TEST_F(SessionImplTest, ImageExecutionSuccess) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
   using NestedProto = ::optimization_guide::proto::ExampleForTestingMessage;
   proto::SolutionConfig solution_config;
@@ -981,7 +969,7 @@ proto::SubstitutedString EmptySubstitution() {
   return result;
 }
 
-TEST_F(ExampleProtoSessionImplTest, KeepInputOnExtension) {
+TEST_F(SessionImplTest, KeepInputOnExtension) {
   using Request = proto::ExampleForTestingRequest;
   auto kRepeatedTag = Request::kRepeatedFieldFieldNumber;
   using Msg = proto::ExampleForTestingMessage;
@@ -1077,7 +1065,7 @@ TEST_F(ExampleProtoSessionImplTest, KeepInputOnExtension) {
             "v3 max:8174");
 }
 
-TEST_F(ExampleProtoSessionImplTest, OmitEmptyInputs) {
+TEST_F(SessionImplTest, OmitEmptyInputs) {
   // Avoid calling Append with empty inputs.
   Initialize([]() {
     proto::SolutionConfig config;

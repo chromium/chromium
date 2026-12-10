@@ -522,19 +522,7 @@ ml::AudioBuffer CreateAudioBuffer() {
   return b;
 }
 
-class ExampleProtoSubstitutionTest : public SubstitutionTest {
- public:
-  void SetUp() override {
-#if defined(OFFICIAL_BUILD)
-    GTEST_SKIP() << "ExampleForTesting proto descriptors are omitted in "
-                    "official builds.";
-#else
-    SubstitutionTest::SetUp();
-#endif
-  }
-};
-
-TEST_F(ExampleProtoSubstitutionTest, Image) {
+TEST_F(SubstitutionTest, Image) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
   using NestedProto = ::optimization_guide::proto::ExampleForTestingMessage;
   MultimodalMessage request{RequestProto()};
@@ -547,7 +535,7 @@ TEST_F(ExampleProtoSubstitutionTest, Image) {
   EXPECT_EQ(result->ToString(), "<image>");
 }
 
-TEST_F(ExampleProtoSubstitutionTest, Audio) {
+TEST_F(SubstitutionTest, Audio) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
   using NestedProto = ::optimization_guide::proto::ExampleForTestingMessage;
   MultimodalMessage request{RequestProto()};
@@ -560,7 +548,7 @@ TEST_F(ExampleProtoSubstitutionTest, Audio) {
   EXPECT_EQ(result->ToString(), "<audio>");
 }
 
-TEST_F(ExampleProtoSubstitutionTest, ExcludesEmptyPieces) {
+TEST_F(SubstitutionTest, ExcludesEmptyPieces) {
   // We should not omit pieces for empty strings, so that empty outputs
   // can be filtered.
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
@@ -608,7 +596,7 @@ Substitutions BlockCheck(proto::StringSubstitution sub) {
   return result;
 }
 
-TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingField) {
+TEST_F(SubstitutionTest, BlockOnPendingField) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
 
   Substitutions substitutions = BlockCheck(
@@ -623,7 +611,7 @@ TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingField) {
   EXPECT_EQ(result->ToString(), "waiting for...");
 }
 
-TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingMediaField) {
+TEST_F(SubstitutionTest, BlockOnPendingMediaField) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
   using Msg = ::optimization_guide::proto::ExampleForTestingMessage;
 
@@ -639,7 +627,7 @@ TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingMediaField) {
   EXPECT_EQ(result->ToString(), "waiting for...");
 }
 
-TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingFieldInCondition) {
+TEST_F(SubstitutionTest, BlockOnPendingFieldInCondition) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
   using Msg = ::optimization_guide::proto::ExampleForTestingMessage;
 
@@ -684,7 +672,7 @@ MultimodalMessage RepeatedMessage() {
   return msg;
 }
 
-TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingRepeated) {
+TEST_F(SubstitutionTest, BlockOnPendingRepeated) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
 
   Substitutions substitutions = BlockCheckRepeatedSubstitution();
@@ -698,7 +686,7 @@ TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingRepeated) {
   EXPECT_EQ(result->ToString(), "waiting for...");
 }
 
-TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingFieldInRepeated) {
+TEST_F(SubstitutionTest, BlockOnPendingFieldInRepeated) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
   using Msg = ::optimization_guide::proto::ExampleForTestingMessage;
 
@@ -716,7 +704,7 @@ TEST_F(ExampleProtoSubstitutionTest, BlockOnPendingFieldInRepeated) {
   EXPECT_EQ(result->ToString(), "waiting for...A");
 }
 
-TEST_F(ExampleProtoSubstitutionTest, BlockOnIncompleteRepeated) {
+TEST_F(SubstitutionTest, BlockOnIncompleteRepeated) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
 
   Substitutions substitutions = BlockCheckRepeatedSubstitution();
@@ -745,7 +733,7 @@ TEST_F(SubstitutionTest, OnDeviceInputToStringToolCall) {
       R"(<tool-call id=call-1 name=get_weather arguments={"city":"Paris"}>)");
 }
 
-TEST_F(ExampleProtoSubstitutionTest, MergeClearsPendingFields) {
+TEST_F(SubstitutionTest, MergeClearsPendingFields) {
   using RequestProto = ::optimization_guide::proto::ExampleForTestingRequest;
 
   Substitutions substitutions = BlockCheck(

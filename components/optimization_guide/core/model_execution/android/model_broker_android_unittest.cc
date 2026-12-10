@@ -211,20 +211,8 @@ TEST_F(ModelBrokerAndroidTest, PendingClient) {
   EXPECT_TRUE(client.HasSubscriber(mojom::OnDeviceFeature::kTest));
 }
 
-class ExampleProtoModelBrokerAndroidTest : public ModelBrokerAndroidTest {
- public:
-  void SetUp() override {
-#if defined(OFFICIAL_BUILD)
-    GTEST_SKIP() << "ExampleForTesting proto descriptors are omitted in "
-                    "official builds.";
-#else
-    ModelBrokerAndroidTest::SetUp();
-#endif
-  }
-};
-
 // Verify that CreateSession and ExecuteModel works when the download succeeds.
-TEST_F(ExampleProtoModelBrokerAndroidTest, ExecuteModel) {
+TEST_F(ModelBrokerAndroidTest, ExecuteModel) {
   InstallTestFeatureConfig();
   ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
 
@@ -262,7 +250,7 @@ TEST_F(ExampleProtoModelBrokerAndroidTest, ExecuteModel) {
 }
 
 // Verify that ExecuteModel succeeds after the model is disconnected.
-TEST_F(ExampleProtoModelBrokerAndroidTest, ExecuteModelAfterModelDisconnected) {
+TEST_F(ModelBrokerAndroidTest, ExecuteModelAfterModelDisconnected) {
   InstallTestFeatureConfig();
   ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
 
@@ -471,8 +459,7 @@ TEST_F(ModelBrokerAndroidTest, FailedManifestLoadPreservesCurrentSolution) {
             kAndroidMaxExecuteTokens);
 }
 
-TEST_F(ExampleProtoModelBrokerAndroidTest,
-       ComponentConfigReplacesBuiltinForNewSessions) {
+TEST_F(ModelBrokerAndroidTest, ComponentConfigReplacesBuiltinForNewSessions) {
   constexpr uint32_t kComponentMaxExecuteTokens = 1234;
 
   ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
