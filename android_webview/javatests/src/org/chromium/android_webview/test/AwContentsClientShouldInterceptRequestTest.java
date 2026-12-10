@@ -1734,6 +1734,24 @@ public class AwContentsClientShouldInterceptRequestTest extends AwParameterizedT
     @Test
     @SmallTest
     @Feature({"AndroidWebView", "Network"})
+    public void testInterceptedSetCookie_invalidCookieHeaderDoesNotCrash() throws Throwable {
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setIncludeCookiesOnIntercept(true);
+        var cookieManager = mAwContents.getBrowserContextForPublicApi().getCookieManager();
+        cookieManager.removeAllCookies();
+
+        final String destinationUrl = mWebServer.setResponse("/invalid_cookie.html", "", null);
+        mShouldInterceptRequestHelper.enqueueHtmlResponseForUrl(
+                destinationUrl, "hello", Map.of("set-cookie", "sample=1; Domain=other.test"));
+
+        mActivityTestRule.loadUrlSync(
+                mAwContents, mContentsClient.getOnPageFinishedHelper(), destinationUrl);
+
+        Assert.assertNull(cookieManager.getCookie(destinationUrl));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView", "Network"})
     public void testInjectCorsFailure() throws Throwable {
         AwActivityTestRule.enableJavaScriptOnUiThread(mAwContents);
 

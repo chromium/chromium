@@ -1481,6 +1481,9 @@ void AwProxyingURLLoaderFactory::SetCookieHeader(
       request.url, cookie_string, base::Time::Now(), server_time,
       GetPartitionKey(isolation_info, request), net::CookieSourceType::kHTTP,
       &returned_status);
+  if (!cookie || !returned_status.IsInclude()) {
+    return;
+  }
 
   cookie_manager_->SetCanonicalCookie(*cookie, request.url,
                                       net::CookieOptions::MakeAllInclusive(),
