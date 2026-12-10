@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/compiler_specific.h"
 #include "base/dcheck_is_on.h"
 #include "mojo/public/cpp/bindings/lib/send_message_helper.h"
 #include "mojo/public/cpp/bindings/message.h"
@@ -18,7 +19,7 @@
 namespace mojo {
 namespace internal {
 
-ProxyToResponder::ProxyToResponder(
+NOINLINE ProxyToResponder::ProxyToResponder(
     const Message& message,
     std::unique_ptr<ResponderThunk>&& responder
 #if DCHECK_IS_ON()
@@ -41,7 +42,7 @@ ProxyToResponder::ProxyToResponder(
 {
 }
 
-ProxyToResponder::~ProxyToResponder() {
+NOINLINE ProxyToResponder::~ProxyToResponder() {
 #if DCHECK_IS_ON()
   if (responder_ && on_is_connected_complete_) {
     // If we're being destroyed without being run, we want to ensure the
@@ -60,7 +61,7 @@ ProxyToResponder::~ProxyToResponder() {
   responder_.reset();
 }
 
-void ProxyToResponder::SendResponse(Message& message) {
+NOINLINE void ProxyToResponder::SendResponse(Message& message) {
   DCHECK(responder_);
   message.set_request_id(request_id_);
   message.set_trace_nonce(trace_nonce_);

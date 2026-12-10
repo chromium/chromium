@@ -262,9 +262,9 @@ Message CreateUnserializedMessage(
 
 }  // namespace
 
-Message::Message() = default;
+NOINLINE Message::Message() = default;
 
-Message::Message(Message&& other) noexcept
+NOINLINE Message::Message(Message&& other) noexcept
     : handle_(std::move(other.handle_)),
       payload_buffer_(std::move(other.payload_buffer_)),
       handles_(std::move(other.handles_)),
@@ -287,13 +287,13 @@ Message::Message(std::unique_ptr<internal::UnserializedMessageContext> context,
     : Message(CreateUnserializedMessage(std::move(context),
                                         create_message_flags)) {}
 
-Message::Message(uint32_t name,
-                 uint32_t flags,
-                 size_t payload_size,
-                 size_t payload_interface_id_count,
-                 MojoCreateMessageFlags create_message_flags,
-                 std::vector<ScopedHandle>* handles,
-                 size_t estimated_payload_size) {
+NOINLINE Message::Message(uint32_t name,
+                          uint32_t flags,
+                          size_t payload_size,
+                          size_t payload_interface_id_count,
+                          MojoCreateMessageFlags create_message_flags,
+                          std::vector<ScopedHandle>* handles,
+                          size_t estimated_payload_size) {
   int64_t creation_timeticks_us = 0;
   // Sub-sample end to end time histogram on the sender side to reduce overhead.
   if (base::TimeTicks::IsConsistentAcrossProcesses() &&
@@ -346,9 +346,9 @@ Message::Message(uint32_t name,
   *payload_buffer_.Get<internal::StructHeader>(index) = payload_header;
 }
 
-Message::Message(uint32_t name,
-                 uint32_t flags,
-                 internal::StructHeader payload_header)
+NOINLINE Message::Message(uint32_t name,
+                          uint32_t flags,
+                          internal::StructHeader payload_header)
     : Message(name, flags, MOJO_CREATE_MESSAGE_FLAG_NONE, 0, payload_header) {}
 
 Message::Message(ScopedMessageHandle handle,
@@ -496,7 +496,7 @@ Message Message::CreateFromMessageHandle(ScopedMessageHandle* message_handle) {
                  false /* serialized */);
 }
 
-Message::~Message() = default;
+NOINLINE Message::~Message() = default;
 
 Message& Message::operator=(Message&& other) noexcept {
   payload_buffer_ = std::move(other.payload_buffer_);

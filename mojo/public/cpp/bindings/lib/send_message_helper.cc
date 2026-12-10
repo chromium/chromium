@@ -7,6 +7,7 @@
 #include <tuple>
 #include <utility>
 
+#include "base/compiler_specific.h"
 #include "base/trace_event/typed_macros.h"
 #include "mojo/public/cpp/bindings/lib/responder_thunk.h"
 #include "mojo/public/cpp/bindings/message.h"
@@ -14,7 +15,7 @@
 namespace mojo {
 namespace internal {
 
-void SendMojoMessage(MessageReceiver& receiver, Message& message) {
+NOINLINE void SendMojoMessage(MessageReceiver& receiver, Message& message) {
   uint64_t flow_id = message.GetTraceId();
   bool is_sync_non_response = message.has_flag(Message::kFlagIsSync) &&
                               !message.has_flag(Message::kFlagIsResponse);

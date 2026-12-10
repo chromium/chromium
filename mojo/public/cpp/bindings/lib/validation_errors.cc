@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/dcheck_is_on.h"
 #include "base/debug/crash_logging.h"
@@ -109,9 +110,9 @@ const char* ValidationErrorToString(ValidationError error) {
   return "Unknown error";
 }
 
-void ReportValidationError(ValidationContext* context,
-                           ValidationError error,
-                           const char* description) {
+NOINLINE void ReportValidationError(ValidationContext* context,
+                                    ValidationError error,
+                                    const char* description) {
   SCOPED_CRASH_KEY_STRING64("mojo-message", "header-bytes",
                             MessageHeaderAsHexString(context->message()));
 
@@ -158,11 +159,11 @@ void ReportValidationError(ValidationContext* context,
                         ArrayExpectedSizeErrorToString(error_info).c_str());
 }
 
-void ReportValidationErrorForMessage(mojo::Message* message,
-                                     ValidationError error,
-                                     const char* interface_name,
-                                     unsigned int method_ordinal,
-                                     bool is_response) {
+NOINLINE void ReportValidationErrorForMessage(mojo::Message* message,
+                                              ValidationError error,
+                                              const char* interface_name,
+                                              unsigned int method_ordinal,
+                                              bool is_response) {
   std::string description =
       base::StringPrintf("%s.%d %s", interface_name, method_ordinal,
                          is_response ? " response" : "");
@@ -171,10 +172,10 @@ void ReportValidationErrorForMessage(mojo::Message* message,
   ReportValidationError(&validation_context, error);
 }
 
-void ReportDeserializationErrorForMessage(mojo::Message* message,
-                                          const char* interface_name,
-                                          unsigned int method_ordinal,
-                                          bool is_response) {
+NOINLINE void ReportDeserializationErrorForMessage(mojo::Message* message,
+                                                   const char* interface_name,
+                                                   unsigned int method_ordinal,
+                                                   bool is_response) {
   ReportValidationErrorForMessage(message,
                                   VALIDATION_ERROR_DESERIALIZATION_FAILED,
                                   interface_name, method_ordinal, is_response);
