@@ -3317,6 +3317,15 @@ void Document::UnscheduleUseShadowTreeUpdate(SVGUseElement& element) {
 
 void Document::UpdateUseShadowTreesIfNeeded() {
   ScriptForbiddenScope forbid_script;
+  std::optional<EventDispatchForbiddenScope> forbid_event_dispatch;
+  // Prevent synchronous event dispatch (which can still invoke
+  // `NativeEventListener` such as `Observable` under `ScriptForbiddenScope`)
+  // while rebuilding `<use>` shadow trees. Removable once
+  // `ScriptForbiddenScope` blocks all script execution or
+  // `OmitBlurEventOnElementRemoval` ships.
+  if (RuntimeEnabledFeatures::OmitBlurEventWhenScriptForbiddenEnabled()) {
+    forbid_event_dispatch.emplace();
+  }
 
   // Breadth-first search since nested use elements add to the queue.
   while (!use_elements_needing_update_.empty()) {
@@ -5836,10 +5845,16 @@ void Document::RemoveFocusedElementOfSubtree(Node& node,
       // up with the new node's position in the DOM.
       SetShouldUpdateSelectionAfterLayout(true);
     } else {
+      // Synchronous blur/change dispatch while script is forbidden can still
+      // invoke `NativeEventListener` (e.g. `Observable`) and re-enter callers
+      // that rely on `ScriptForbiddenScope`.
+      const bool should_omit_blur =
+          RuntimeEnabledFeatures::OmitBlurEventOnElementRemovalEnabled() ||
+          (RuntimeEnabledFeatures::OmitBlurEventWhenScriptForbiddenEnabled() &&
+           ScriptForbiddenScope::IsScriptForbidden());
       BlurEventBehavior blur_event_behavior =
-          RuntimeEnabledFeatures::OmitBlurEventOnElementRemovalEnabled()
-              ? BlurEventBehavior::kDropWhenRemoving
-              : BlurEventBehavior::kFire;
+          should_omit_blur ? BlurEventBehavior::kDropWhenRemoving
+                           : BlurEventBehavior::kFire;
       ClearFocusedElement(blur_event_behavior);
     }
   }
