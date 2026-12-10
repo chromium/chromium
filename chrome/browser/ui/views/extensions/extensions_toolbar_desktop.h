@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
 #include "chrome/browser/ui/views/extensions/extensions_request_access_button.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_action_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_icon_container_view.h"
@@ -42,11 +43,13 @@ class ExtensionsMenuCoordinator;
 // Container for extensions shown in the toolbar. These include pinned
 // extensions and extensions that are 'popped out' transitively to show dialogs
 // or be called out to the user.
-class ExtensionsToolbarDesktop : public ToolbarIconContainerView,
-                                 public ExtensionsContainerViews,
-                                 public ToolbarActionView::Delegate,
-                                 public ExtensionsToolbarViewModel::Delegate,
-                                 public ExtensionsToolbarViewModel::Observer {
+class ExtensionsToolbarDesktop
+    : public ToolbarIconContainerView,
+      public ExtensionsContainerViews,
+      public ToolbarActionView::Delegate,
+      public ToolbarActionHoverCardController::Delegate,
+      public ExtensionsToolbarViewModel::Delegate,
+      public ExtensionsToolbarViewModel::Observer {
   METADATA_HEADER(ExtensionsToolbarDesktop, ToolbarIconContainerView)
 
  public:
@@ -245,6 +248,17 @@ class ExtensionsToolbarDesktop : public ToolbarIconContainerView,
                            const gfx::Point& press_pt,
                            const gfx::Point& p) override;
   bool IsFocusOnExtensionAction() const override;
+
+  // ToolbarActionHoverCardController::Delegate:
+  views::Widget* GetHoverCardParentWidget() override;
+  content::WebContents* GetHoverCardWebContents() override;
+  ToolbarActionViewModel* GetHoverCardActionViewModel(
+      const ToolbarActionsModel::ActionId& action_id) override;
+  views::BubbleAnchor GetHoverCardAnchor(
+      const ToolbarActionsModel::ActionId& action_id) const override;
+  bool IsHoverCardActionFocused(
+      const ToolbarActionsModel::ActionId& action_id) const override;
+  bool IsExtensionsContainerFocused() const override;
 
   // ExtensionsToolbarViewModel::Delegate:
   std::unique_ptr<ExtensionActionViewModel> CreateActionViewModel(

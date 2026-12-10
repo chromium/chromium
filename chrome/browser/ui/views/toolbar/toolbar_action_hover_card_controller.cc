@@ -4,7 +4,10 @@
 
 #include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_controller.h"
 
+#include <optional>
+
 #include "base/callback_list.h"
+#include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -13,16 +16,17 @@
 #include "build/build_config.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_hover_card_types.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
-#include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
+#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_bubble_view.h"
-#include "chrome/browser/ui/views/toolbar/toolbar_action_view.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/common/extension_features.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "ui/events/event_observer.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/event_monitor.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #if defined(USE_AURA)
@@ -33,6 +37,31 @@ namespace {
 
 constexpr base::TimeDelta kTriggerDelay = base::Milliseconds(300);
 constexpr base::TimeDelta kHoverCardSlideDuration = base::Milliseconds(200);
+
+views::BubbleAnchor NormalizeAnchor(views::BubbleAnchor anchor) {
+  if (ui::TrackedElement* element = anchor.GetIfElement()) {
+    if (auto* element_views = element->AsA<views::TrackedElementViews>()) {
+      return views::BubbleAnchor(element_views->view());
+    }
+  }
+  return anchor;
+}
+
+bool AreSameAnchors(const views::BubbleAnchor& a,
+                    const views::BubbleAnchor& b) {
+  views::BubbleAnchor norm_a = NormalizeAnchor(a);
+  views::BubbleAnchor norm_b = NormalizeAnchor(b);
+  if (norm_a.IsNull() || norm_b.IsNull()) {
+    return norm_a.IsNull() && norm_b.IsNull();
+  }
+  if (const views::View* a_view = norm_a.GetIfView()) {
+    return a_view == norm_b.GetIfView();
+  }
+  if (const ui::TrackedElement* a_element = norm_a.GetIfElement()) {
+    return a_element == norm_b.GetIfElement();
+  }
+  return false;
+}
 
 }  // namespace
 
@@ -57,9 +86,11 @@ class ToolbarActionHoverCardController::EventSniffer
     // some reason there is no native window it simply falls back to
     // application-wide event-sniffing, which for this case is better than not
     // watching events at all.
+    views::Widget* parent_widget =
+        controller_->delegate_->GetHoverCardParentWidget();
     event_monitor_ = views::EventMonitor::CreateWindowMonitor(
         this,
-        controller_->extensions_container_->GetWidget()->GetNativeWindow(),
+        parent_widget ? parent_widget->GetNativeWindow() : gfx::NativeWindow(),
         {ui::EventType::kKeyPressed, ui::EventType::kKeyReleased,
          ui::EventType::kMousePressed, ui::EventType::kMouseReleased,
          ui::EventType::kGestureBegin, ui::EventType::kGestureEnd});
@@ -72,26 +103,20 @@ class ToolbarActionHoverCardController::EventSniffer
   void OnEvent(const ui::Event& event) override {
     bool close_hover_card = true;
     if (event.IsKeyEvent()) {
-      close_hover_card = event.AsKeyEvent()->key_code() == ui::VKEY_RETURN ||
-                         event.AsKeyEvent()->key_code() == ui::VKEY_ESCAPE ||
-                         event.AsKeyEvent()->key_code() == ui::VKEY_SPACE ||
-                         !IsExtensionsContainerFocused();
+      close_hover_card =
+          event.AsKeyEvent()->key_code() == ui::VKEY_RETURN ||
+          event.AsKeyEvent()->key_code() == ui::VKEY_ESCAPE ||
+          event.AsKeyEvent()->key_code() == ui::VKEY_SPACE ||
+          !controller_->delegate_->IsExtensionsContainerFocused();
     }
 
     if (close_hover_card) {
-      controller_->UpdateHoverCard(nullptr,
+      controller_->UpdateHoverCard(std::nullopt,
                                    ToolbarActionHoverCardUpdateType::kEvent);
     }
   }
 
  private:
-  bool IsExtensionsContainerFocused() const {
-    views::View* container_view = controller_->extensions_container_;
-    return container_view && container_view->GetFocusManager() &&
-           container_view->Contains(
-               container_view->GetFocusManager()->GetFocusedView());
-  }
-
   const raw_ptr<ToolbarActionHoverCardController> controller_;
   std::unique_ptr<views::EventMonitor> event_monitor_;
 };
@@ -100,8 +125,8 @@ class ToolbarActionHoverCardController::EventSniffer
 // ToolbarActionHoverCardController
 
 ToolbarActionHoverCardController::ToolbarActionHoverCardController(
-    ExtensionsToolbarDesktop* extensions_container)
-    : extensions_container_(extensions_container) {}
+    Delegate* delegate)
+    : delegate_(CHECK_DEREF(delegate)) {}
 
 ToolbarActionHoverCardController::~ToolbarActionHoverCardController() = default;
 
@@ -116,15 +141,17 @@ bool ToolbarActionHoverCardController::IsHoverCardVisible() const {
 }
 
 bool ToolbarActionHoverCardController::IsHoverCardShowingForAction(
-    ToolbarActionView* action_view) const {
-  CHECK(action_view, base::NotFatalUntil::M162);
-  return extensions_container_->GetCurrentWebContents() &&
-         IsHoverCardVisible() && !fade_animator_->IsFadingOut() &&
-         GetTargetAnchorView() == action_view;
+    const ToolbarActionsModel::ActionId& action_id) const {
+  views::BubbleAnchor anchor = delegate_->GetHoverCardAnchor(action_id);
+  return !anchor.IsNull() &&
+         delegate_->GetHoverCardActionViewModel(action_id) &&
+         delegate_->GetHoverCardWebContents() && IsHoverCardVisible() &&
+         !fade_animator_->IsFadingOut() &&
+         AreSameAnchors(GetTargetAnchor(), anchor);
 }
 
 void ToolbarActionHoverCardController::UpdateHoverCard(
-    ToolbarActionView* action_view,
+    std::optional<ToolbarActionsModel::ActionId> action_id,
     ToolbarActionHoverCardUpdateType update_type) {
   if (!base::FeatureList::IsEnabled(
           extensions_features::kExtensionsMenuAccessControl)) {
@@ -134,39 +161,80 @@ void ToolbarActionHoverCardController::UpdateHoverCard(
   // TODO(crbug.com/40857356): Check if we need to handle never displaying a
   // hover card for a toolbar action that is closing (pin was removed).
 
+  // Treat an invalid, removed, or not-yet-anchorable `action_id` (e.g. a stale
+  // or untrusted ID from WebUI, or a button still animating in) as having no
+  // target so we safely hide or no-op rather than attempting to show a card
+  // without a valid model or anchor.
+  views::BubbleAnchor new_anchor;
+  if (action_id) {
+    new_anchor = delegate_->GetHoverCardAnchor(*action_id);
+    if (!delegate_->GetHoverCardActionViewModel(*action_id) ||
+        new_anchor.IsNull()) {
+      action_id = std::nullopt;
+      new_anchor = views::BubbleAnchor();
+    }
+  }
+
+  views::BubbleAnchor observed_anchor;
+  if (target_action_view_observation_.IsObserving()) {
+    observed_anchor =
+        views::BubbleAnchor(target_action_view_observation_.GetSource());
+  } else if (target_element_) {
+    observed_anchor = views::BubbleAnchor(target_element_.get());
+  }
+
   // Update this ASAP so that if we try to fade-in and we have the wrong target
   // then when the fade timer elapses we won't incorrectly try to fade in on the
-  // wrong action view.
-  if (target_action_view_ != action_view) {
+  // wrong action.
+  if (target_action_id_ != action_id ||
+      !AreSameAnchors(observed_anchor, new_anchor)) {
     delayed_show_timer_.Stop();
     target_action_view_observation_.Reset();
-    if (action_view) {
-      target_action_view_observation_.Observe(action_view);
+    target_element_hidden_subscription_ = {};
+    target_element_ = nullptr;
+    if (!action_id && slide_animator_) {
+      // Stop any in-flight slide animation before releasing observation of the
+      // previous anchor so `desired_anchor_` cannot outlive its underlying
+      // View or TrackedElement while `delayed_hide_timer_` is pending.
+      slide_animator_->StopAnimation();
     }
-    target_action_view_ = action_view;
+    target_action_id_ = action_id;
+    if (action_id) {
+      if (views::View* view = new_anchor.GetIfView()) {
+        target_action_view_observation_.Observe(view);
+      } else if (ui::TrackedElement* element = new_anchor.GetIfElement()) {
+        target_element_ = element;
+        target_element_hidden_subscription_ =
+            ui::ElementTracker::GetElementTracker()->AddElementHiddenCallback(
+                element->identifier(), element->context(),
+                base::BindRepeating(
+                    &ToolbarActionHoverCardController::OnTargetElementHidden,
+                    base::Unretained(this)));
+      }
+    }
   }
 
   // If there's nothing to attach to then there's no point in creating a card.
-  if (!hover_card_ &&
-      (!action_view || !extensions_container_->GetCurrentWebContents() ||
-       !extensions_container_->GetWidget())) {
+  if (!hover_card_ && (!action_id || !delegate_->GetHoverCardWebContents() ||
+                       !delegate_->GetHoverCardParentWidget())) {
     return;
   }
 
   switch (update_type) {
     case ToolbarActionHoverCardUpdateType::kHover:
-      if (!action_view) {
+      if (!action_id) {
         last_mouse_exit_timestamp_ = base::TimeTicks::Now();
       }
       break;
     case ToolbarActionHoverCardUpdateType::kToolbarActionUpdated:
-      CHECK(action_view, base::NotFatalUntil::M162);
-      CHECK(IsHoverCardShowingForAction(action_view),
-            base::NotFatalUntil::M162);
+      if (!action_id.has_value()) {
+        break;
+      }
+      CHECK(IsHoverCardShowingForAction(*action_id), base::NotFatalUntil::M162);
       break;
     case ToolbarActionHoverCardUpdateType::kToolbarActionRemoved:
-      // Should not have an action view associated.
-      CHECK(!action_view, base::NotFatalUntil::M162);
+      // Should not have an action associated.
+      CHECK(!action_id.has_value(), base::NotFatalUntil::M162);
       break;
     case ToolbarActionHoverCardUpdateType::kEvent:
       // No special action taken for this type of event.
@@ -176,10 +244,13 @@ void ToolbarActionHoverCardController::UpdateHoverCard(
       break;
   }
 
-  if (action_view && extensions_container_->GetCurrentWebContents()) {
+  if (action_id && delegate_->GetHoverCardWebContents()) {
     delayed_hide_timer_.Stop();
-    UpdateOrShowHoverCard(action_view, update_type);
+    UpdateOrShowHoverCard(*action_id, update_type);
   } else {
+    if (slide_animator_) {
+      slide_animator_->StopAnimation();
+    }
     if (update_type == ToolbarActionHoverCardUpdateType::kHover &&
         !disable_animations_for_testing_) {
       delayed_hide_timer_.Start(
@@ -193,11 +264,10 @@ void ToolbarActionHoverCardController::UpdateHoverCard(
 }
 
 void ToolbarActionHoverCardController::UpdateOrShowHoverCard(
-    ToolbarActionView* action_view,
+    const ToolbarActionsModel::ActionId& action_id,
     ToolbarActionHoverCardUpdateType update_type) {
-  CHECK(action_view, base::NotFatalUntil::M162);
-
-  views::BubbleAnchor action_view_anchor = views::BubbleAnchor(action_view);
+  views::BubbleAnchor action_anchor = delegate_->GetHoverCardAnchor(action_id);
+  CHECK(!action_anchor.IsNull(), base::NotFatalUntil::M162);
 
   // Close is asynchronous, so make sure that if we're closing we clear out all
   // of our data *now* rather than waiting for the deletion message.
@@ -211,15 +281,15 @@ void ToolbarActionHoverCardController::UpdateOrShowHoverCard(
   }
 
   if (hover_card_) {
-    UpdateHoverCardContent(action_view);
+    UpdateHoverCardContent(action_id);
 
-    // If widget is already visible and anchored to the correct action view we
-    // should not try to reset the anchor view or reshow.
-    if (!UseAnimations() || (hover_card_->IsSameAnchor(action_view_anchor) &&
+    // If widget is already visible and anchored to the correct action we
+    // should not try to reset the anchor or reshow.
+    if (!UseAnimations() || (hover_card_->IsSameAnchor(action_anchor) &&
                              !slide_animator_->is_animating())) {
-      slide_animator_->SnapToAnchor(action_view_anchor);
+      slide_animator_->SnapToAnchor(action_anchor);
     } else {
-      slide_animator_->AnimateToAnchor(action_view_anchor);
+      slide_animator_->AnimateToAnchor(action_anchor);
     }
     return;
   }
@@ -227,36 +297,37 @@ void ToolbarActionHoverCardController::UpdateOrShowHoverCard(
   // Maybe make hover card visible. Disabling animations for testing also
   // eliminates the show timer, lest the tests have to be significantly more
   // complex and time-consuming.
-  const bool is_initial = !ShouldShowImmediately(action_view);
+  const bool is_initial = !ShouldShowImmediately(action_id);
   if (is_initial && !disable_animations_for_testing_) {
     delayed_show_timer_.Start(
         FROM_HERE, kTriggerDelay,
         base::BindOnce(&ToolbarActionHoverCardController::ShowHoverCard,
-                       weak_ptr_factory_.GetWeakPtr(), true, action_view));
+                       weak_ptr_factory_.GetWeakPtr(), true, action_id));
   } else {
     // Just in case, cancel the timer. This shouldn't cancel a delayed capture
     // since delayed capture only happens when the hover card already exists,
     // and this code is only invoked if there is no hover card yet.
     delayed_show_timer_.Stop();
-    CHECK_EQ(target_action_view_, action_view, base::NotFatalUntil::M162);
-    ShowHoverCard(is_initial, action_view);
+    CHECK(target_action_id_ == action_id, base::NotFatalUntil::M162);
+    ShowHoverCard(is_initial, action_id);
   }
 }
 
 void ToolbarActionHoverCardController::UpdateHoverCardContent(
-    ToolbarActionView* action_view) {
-  CHECK(action_view, base::NotFatalUntil::M162);
-  content::WebContents* web_contents =
-      extensions_container_->GetCurrentWebContents();
+    const ToolbarActionsModel::ActionId& action_id) {
+  content::WebContents* web_contents = delegate_->GetHoverCardWebContents();
   CHECK(web_contents, base::NotFatalUntil::M162);
 
   // If the hover card is transitioning between extensions, we need to do a
   // cross-fade.
-  if (hover_card_->GetAnchorView() != action_view) {
+  views::BubbleAnchor action_anchor = delegate_->GetHoverCardAnchor(action_id);
+  if (!hover_card_->IsSameAnchor(action_anchor)) {
     hover_card_->SetTextFade(0.0);
   }
 
-  ToolbarActionViewModel* const action_view_model = action_view->view_model();
+  ToolbarActionViewModel* const action_view_model =
+      delegate_->GetHoverCardActionViewModel(action_id);
+  CHECK(action_view_model);
   std::u16string extension_name = action_view_model->GetActionName();
   std::u16string action_title = action_view_model->GetActionTitle(web_contents);
   // Hover card only uses the action title when it's different than the
@@ -273,11 +344,11 @@ void ToolbarActionHoverCardController::UpdateHoverCardContent(
 }
 
 void ToolbarActionHoverCardController::CreateHoverCard(
-    ToolbarActionView* action_view) {
-  CHECK(action_view, base::NotFatalUntil::M162);
+    views::BubbleAnchor anchor) {
+  CHECK(!anchor.IsNull(), base::NotFatalUntil::M162);
 
   hover_card_ = new ToolbarActionHoverCardBubbleView(
-      action_view, weak_ptr_factory_.GetWeakPtr());
+      anchor, weak_ptr_factory_.GetWeakPtr());
   hover_card_observation_.Observe(hover_card_.get());
   event_sniffer_ = std::make_unique<EventSniffer>(this);
 
@@ -302,17 +373,19 @@ void ToolbarActionHoverCardController::CreateHoverCard(
 
 void ToolbarActionHoverCardController::ShowHoverCard(
     bool is_initial,
-    const ToolbarActionView* intended_action_view) {
+    const ToolbarActionsModel::ActionId& intended_action_id) {
   // Make sure the hover card isn't accidentally shown if it's already visible
   // or if the anchor is gone or changed.
-  if (hover_card_ || target_action_view_ != intended_action_view ||
-      !TargetActionViewIsValid()) {
+  if (hover_card_ || target_action_id_ != intended_action_id ||
+      !TargetActionIsValid()) {
     return;
   }
 
-  CreateHoverCard(target_action_view_);
-  UpdateHoverCardContent(target_action_view_);
-  slide_animator_->UpdateTargetBounds(views::BubbleAnchor(target_action_view_));
+  views::BubbleAnchor anchor =
+      delegate_->GetHoverCardAnchor(*target_action_id_);
+  CreateHoverCard(anchor);
+  UpdateHoverCardContent(*target_action_id_);
+  slide_animator_->UpdateTargetBounds(anchor);
   // TODO(crbug.com/40857356): Do we need to fix widget stack order? Revisit
   // this, specially after adding IPH.
 
@@ -352,7 +425,7 @@ void ToolbarActionHoverCardController::HideHoverCard(bool force) {
 }
 
 bool ToolbarActionHoverCardController::ShouldShowImmediately(
-    const ToolbarActionView* action_view) const {
+    const ToolbarActionsModel::ActionId& action_id) const {
   // If less than `kShowWithoutDelayTimeBuffer` time has passed since the hover
   // card was last visible then it is shown immediately. This is to account for
   // if hover unintentionally leaves the extensions container.
@@ -364,28 +437,53 @@ bool ToolbarActionHoverCardController::ShouldShowImmediately(
   bool within_delay_time_buffer = !last_mouse_exit_timestamp_.is_null() &&
                                   elapsed_time <= kShowWithoutDelayTimeBuffer;
   // Hover cards should be shown without delay if triggered within the time
-  // buffer or if the action view is keyboard focused.
-  return within_delay_time_buffer || action_view->HasFocus();
+  // buffer or if the action is keyboard focused.
+  return within_delay_time_buffer ||
+         delegate_->IsHoverCardActionFocused(action_id);
 }
 
-const views::View* ToolbarActionHoverCardController::GetTargetAnchorView()
-    const {
+views::BubbleAnchor ToolbarActionHoverCardController::GetTargetAnchor() const {
   if (!hover_card_) {
-    return nullptr;
+    return views::BubbleAnchor();
   }
   if (slide_animator_->is_animating()) {
-    views::BubbleAnchor desired_anchor = slide_animator_->desired_anchor();
-    views::View* anchor_view = desired_anchor.GetIfView();
-    CHECK(anchor_view);
-    return anchor_view;
+    return slide_animator_->desired_anchor();
   }
-  return hover_card_->GetAnchorView();
+  return hover_card_->GetAnchor();
 }
 
-bool ToolbarActionHoverCardController::TargetActionViewIsValid() const {
-  // TODO(crbug.com/40857356): Explore more conditions where an action view is
+bool ToolbarActionHoverCardController::TargetActionIsValid() const {
+  // TODO(crbug.com/40857356): Explore more conditions where an action is
   // no longer valid.
-  return target_action_view_ && target_action_view_->GetVisible();
+  if (!target_action_id_ || !delegate_->GetHoverCardParentWidget() ||
+      !delegate_->GetHoverCardWebContents() ||
+      !delegate_->GetHoverCardActionViewModel(*target_action_id_)) {
+    return false;
+  }
+  views::BubbleAnchor anchor =
+      delegate_->GetHoverCardAnchor(*target_action_id_);
+  if (anchor.IsNull()) {
+    return false;
+  }
+  if (const views::View* view = anchor.GetIfView()) {
+    return view->GetVisible();
+  }
+  return true;
+}
+
+void ToolbarActionHoverCardController::OnTargetElementHidden(
+    ui::TrackedElement* element) {
+  if (!target_action_id_) {
+    return;
+  }
+  views::BubbleAnchor anchor =
+      delegate_->GetHoverCardAnchor(*target_action_id_);
+  if (!element || element == target_element_ || anchor.IsNull() ||
+      anchor.GetIfElement() == element ||
+      AreSameAnchors(GetTargetAnchor(), views::BubbleAnchor(element))) {
+    UpdateHoverCard(std::nullopt,
+                    ToolbarActionHoverCardUpdateType::kToolbarActionRemoved);
+  }
 }
 
 void ToolbarActionHoverCardController::OnFadeAnimationEnded(
@@ -425,12 +523,12 @@ void ToolbarActionHoverCardController::OnViewIsDeleting(
     slide_animator_.reset();
     fade_animator_.reset();
     hover_card_ = nullptr;
-  } else if (target_action_view_ == observed_view) {
-    UpdateHoverCard(nullptr,
+  } else if (target_action_view_observation_.IsObservingSource(observed_view)) {
+    UpdateHoverCard(std::nullopt,
                     ToolbarActionHoverCardUpdateType::kToolbarActionRemoved);
     // These postconditions should always be met after calling
-    // UpdateHoverCard(nullptr, ...)
-    CHECK(!target_action_view_, base::NotFatalUntil::M162);
+    // UpdateHoverCard(std::nullopt, ...)
+    CHECK(!target_action_id_.has_value(), base::NotFatalUntil::M162);
     CHECK(!target_action_view_observation_.IsObserving(),
           base::NotFatalUntil::M162);
   }
@@ -441,7 +539,7 @@ void ToolbarActionHoverCardController::OnViewVisibilityChanged(
     views::View* starting_view,
     bool visible) {
   // Only care about target action view becoming invisible.
-  if (observed_view != target_action_view_) {
+  if (!target_action_view_observation_.IsObservingSource(observed_view)) {
     return;
   }
   // If visibility anywhere in the hierarchy changed to false, then the target
@@ -482,10 +580,15 @@ bool ToolbarActionHoverCardController::IsMouseOverHoverCard() const {
 }
 
 bool ToolbarActionHoverCardController::IsMouseOverAnchorView() const {
-  if (!target_action_view_) {
+  if (!target_action_id_) {
     return false;
   }
-  gfx::Rect bounds = target_action_view_->GetBoundsInScreen();
+  views::BubbleAnchor anchor =
+      delegate_->GetHoverCardAnchor(*target_action_id_);
+  if (anchor.IsNull()) {
+    return false;
+  }
+  gfx::Rect bounds = anchor.GetAnchorRect();
   if (test_mouse_location_.has_value()) {
     return bounds.Contains(test_mouse_location_.value());
   }

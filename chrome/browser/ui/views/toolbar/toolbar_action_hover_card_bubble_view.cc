@@ -22,6 +22,7 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/view_class_properties.h"
@@ -44,9 +45,9 @@ constexpr int kHoverCardLabelMaxLines = 3;
 }  // namespace
 
 ToolbarActionHoverCardBubbleView::ToolbarActionHoverCardBubbleView(
-    ToolbarActionView* action_view,
+    views::BubbleAnchor anchor,
     base::WeakPtr<ToolbarActionHoverCardController> controller)
-    : BubbleDialogDelegateView(action_view,
+    : BubbleDialogDelegateView(anchor,
                                views::BubbleBorder::TOP_LEFT,
                                views::BubbleBorder::STANDARD_SHADOW),
       controller_(controller) {

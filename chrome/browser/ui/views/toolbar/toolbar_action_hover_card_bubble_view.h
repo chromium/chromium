@@ -11,13 +11,15 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/views/tabs/hovercard/fade_label_view.h"
-#include "chrome/browser/ui/views/toolbar/toolbar_action_view.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/separator.h"
 
+namespace views {
+class BubbleAnchor;
+}
+
 class ToolbarActionHoverCardController;
-class ToolbarActionView;
 
 // Dialog that displays a hover card with extensions information.
 class ToolbarActionHoverCardBubbleView
@@ -27,7 +29,7 @@ class ToolbarActionHoverCardBubbleView
 
  public:
   explicit ToolbarActionHoverCardBubbleView(
-      ToolbarActionView* action_view,
+      views::BubbleAnchor anchor,
       base::WeakPtr<ToolbarActionHoverCardController> controller);
   ToolbarActionHoverCardBubbleView(const ToolbarActionHoverCardBubbleView&) =
       delete;
