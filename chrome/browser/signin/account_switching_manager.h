@@ -89,6 +89,11 @@ class AccountSwitchingManager : public KeyedService,
   static constexpr base::TimeDelta kPostSwitchCooldown = base::Days(7);
   static constexpr base::TimeDelta kSwitchBackWindowDuration = base::Days(7);
   static constexpr int kMaxPairExplicitDismissals = 2;
+  // Maximum time to wait on cold startup for an already in-flight
+  // `AccountPreviewDataService` batch refresh (e.g. a periodic refresh) to
+  // compute a fresh switching candidate before giving up for the session.
+  static constexpr base::TimeDelta kStartupSwitchingCandidateTimeout =
+      base::Seconds(5);
 
   static bool IsFeatureEnabled();
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
@@ -102,9 +107,13 @@ class AccountSwitchingManager : public KeyedService,
   // `local_state`, `account_preview_data_service`, and `browser_collection` may
   // be null (e.g. in tests) and must outlive `this` until `Shutdown()` if
   // non-null. When `browser_collection` is non-null and the feature is enabled,
-  // cold-startup promo presentation is attempted once after
-  // `switches::kAccountPreviewSwitchingAccountStartupDelay` (skipping for the
-  // session if refresh tokens or an eligible browser window are not ready).
+  // cold-startup eligibility is evaluated once refresh tokens finish loading
+  // (or immediately if already loaded), waiting up to
+  // `kStartupSwitchingCandidateTimeout` if `account_preview_data_service` has
+  // a batch refresh in progress. Only if eligible is the remaining
+  // `switches::kAccountPreviewSwitchingAccountStartupDelay` waited (or promo
+  // presentation attempted immediately if that delay already elapsed while
+  // waiting).
   // TODO(crbug.com/591135993): Temporarily accepts `profile` as an exception
   // for new-profile switching (`StartAccountSwitchingProfileCreation()`, Arm
   // 2). Decouple `DiceSignedInProfileCreator` / profile creation helpers from
@@ -179,6 +188,13 @@ class AccountSwitchingManager : public KeyedService,
   std::optional<AccountPreviewDataService::AccountPreviewPreference>
   GetEligibleAccountForSwitching() const;
   bool IsAccountEligible(const AccountInfo& account_info) const;
+  // Evaluates target-independent promo prerequisites (profile/switching
+  // eligibility, loaded refresh tokens, eligible primary account and its
+  // sign-in grace period, and global promo caps/cooldowns). Called early on
+  // startup to short-circuit before waiting on `AccountPreviewDataService` for
+  // a switching candidate, avoiding unnecessary waiting and checks for
+  // ineligible profiles.
+  bool PassesPreliminaryPromoChecks() const;
   bool CanShowPromoForPair(const AccountPair& pair) const;
 
   // Promo result handling and throttling state updates.
@@ -198,6 +214,11 @@ class AccountSwitchingManager : public KeyedService,
   void OnSwitchFinished(bool success);
 
   // Cold-startup promo trigger and presentation.
+  void MaybeEvaluateStartupEligibility();
+  void OnStartupSwitchingCandidateReady(
+      base::TimeTicks evaluation_start_time,
+      std::optional<AccountPreviewDataService::AccountPreviewPreference>
+          candidate);
   void TryShowStartupPromo();
   void ShowPromo(BrowserWindowInterface* browser_window);
 
@@ -218,6 +239,8 @@ class AccountSwitchingManager : public KeyedService,
   base::ScopedObservation<IdentityManager, IdentityManager::Observer>
       identity_manager_observation_{this};
 
+  bool has_evaluated_startup_ = false;
+  bool is_waiting_for_startup_candidate_ = false;
   base::OneShotTimer startup_delay_timer_;
 
   std::optional<AccountPair> active_promo_;

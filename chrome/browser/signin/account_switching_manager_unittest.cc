@@ -2201,23 +2201,31 @@ TEST(AccountSwitchingManagerStandaloneTest, ReturnsFalseWithoutPreviewService) {
 
 TEST_F(AccountSwitchingManagerTest,
        CreatedAutomaticallyAtProfileCreationWhenEnabled) {
+  AccountInfo primary;
+  AccountInfo secondary;
   TestingProfile::TestingFactories factories =
       IdentityTestEnvironmentProfileAdaptor::
           GetIdentityTestEnvironmentFactories();
   factories.emplace_back(
       AccountPreviewDataServiceFactory::GetInstance(),
-      base::BindRepeating(
-          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
-            return std::make_unique<TestAccountPreviewDataService>();
-          }));
+      base::BindLambdaForTesting([&](content::BrowserContext* context)
+                                     -> std::unique_ptr<KeyedService> {
+        // `AccountSwitchingManagerFactory` depends on
+        // `AccountPreviewDataServiceFactory`, so populate accounts while tokens
+        // are loaded and then mark them unloaded to simulate cold startup
+        // before the automatically created `AccountSwitchingManager` runs.
+        IdentityTestEnvironmentProfileAdaptor adaptor(
+            Profile::FromBrowserContext(context));
+        primary = adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+            "auto_primary@gmail.com", ConsentLevel::kSignin);
+        secondary = adaptor.identity_test_env()->MakeAccountAvailable(
+            "auto_secondary@gmail.com");
+        adaptor.identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
+        return std::make_unique<TestAccountPreviewDataService>();
+      }));
   TestingProfile* auto_profile = profile_manager_.CreateTestingProfile(
       "AutoCreatedProfile", std::move(factories));
   IdentityTestEnvironmentProfileAdaptor adaptor(auto_profile);
-  AccountInfo primary =
-      adaptor.identity_test_env()->MakePrimaryAccountAvailable(
-          "auto_primary@gmail.com", ConsentLevel::kSignin);
-  AccountInfo secondary = adaptor.identity_test_env()->MakeAccountAvailable(
-      "auto_secondary@gmail.com");
   SigninPrefs(*auto_profile->GetPrefs())
       .SetChromeLastSigninTime(
           primary.GetGaiaId(),
@@ -2230,11 +2238,12 @@ TEST_F(AccountSwitchingManagerTest,
       AccountPreviewDataServiceFactory::GetForProfile(auto_profile))
       ->SetPreferredAccountForSwitching(MakePreference(secondary.GetGaiaId()));
 
-  // Without calling `AccountSwitchingManagerFactory::GetForProfile()`, opening
-  // a normal browser triggers the cold-startup promo via automatic
-  // `ServiceIsCreatedWithBrowserContext()` instantiation.
+  // Without calling `AccountSwitchingManagerFactory::GetForProfile()`, loading
+  // refresh tokens and opening a normal browser triggers the cold-startup promo
+  // via automatic `ServiceIsCreatedWithBrowserContext()` instantiation.
   const int initial_show_count = promo_show_count_;
   ScopedTestBrowser test_browser(auto_profile);
+  adaptor.identity_test_env()->ReloadAccountsFromDisk();
   EnsureStartupEvaluationFlushed();
   EXPECT_EQ(promo_show_count_, initial_show_count + 1);
   ResolvePendingPromo(AccountSwitchingPromoResult::kIgnored);
@@ -2242,22 +2251,25 @@ TEST_F(AccountSwitchingManagerTest,
 
 TEST_F(AccountSwitchingManagerTest,
        StartupTriggersPromoWhenNormalBrowserOpensAfterTokensLoaded) {
-  ASSERT_FALSE(manager_->HasCompletedStartupEvaluationForTesting());
-  ASSERT_FALSE(manager_->IsPromoActiveForTesting());
-
   ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  ASSERT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  ASSERT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
   // Triggering is delayed until the startup grace period completes.
   task_environment_.FastForwardBy(
       switches::kAccountPreviewSwitchingAccountStartupDelay.Get() -
       base::Milliseconds(1));
   FlushPostedTasks();
-  EXPECT_FALSE(manager_->HasCompletedStartupEvaluationForTesting());
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
 
   task_environment_.FastForwardBy(base::Milliseconds(1));
   FlushPostedTasks();
-  ASSERT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
-  EXPECT_TRUE(manager_->IsPromoActiveForTesting());
+  ASSERT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_TRUE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest, StartupDelayConfigurableViaFeatureParam) {
@@ -2282,19 +2294,33 @@ TEST_F(AccountSwitchingManagerTest, StartupDelayConfigurableViaFeatureParam) {
 }
 
 TEST_F(AccountSwitchingManagerTest,
-       StartupSkipsIfRefreshTokensNotLoadedAfterDelay) {
+       StartupWaitsForRefreshTokensLoadedBeforeStartingDelay) {
   identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
   ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
 
+  // While refresh tokens have not yet finished loading, startup evaluation does
+  // not complete or start the startup delay timer.
   EnsureStartupEvaluationFlushed();
-  EXPECT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
 
-  // Tokens finishing later in the session do not retroactively trigger the
-  // promo; it will be offered on a future startup instead.
+  // Once refresh tokens load for an eligible profile, the full startup delay
+  // timer starts and presents the promo when it elapses.
   identity_test_env()->ReloadAccountsFromDisk();
+  task_environment_.FastForwardBy(
+      switches::kAccountPreviewSwitchingAccountStartupDelay.Get() -
+      base::Milliseconds(1));
   FlushPostedTasks();
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  FlushPostedTasks();
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_TRUE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -2316,15 +2342,18 @@ TEST_F(AccountSwitchingManagerTest,
     transient_browser.Close();
   }
 
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
   EnsureStartupEvaluationFlushed();
-  EXPECT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
 
   // Opening a normal browser after the startup delay already elapsed does not
   // trigger the promo during this session.
   ScopedTestBrowser normal_browser(profile_);
   FlushPostedTasks();
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -2336,17 +2365,20 @@ TEST_F(AccountSwitchingManagerTest,
         "true"}});
 
   ScopedTestBrowser first_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
   EnsureStartupEvaluationFlushed();
-  ASSERT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
-  ASSERT_TRUE(manager_->IsPromoActiveForTesting());
+  ASSERT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  ASSERT_TRUE(standalone_manager->IsPromoActiveForTesting());
 
   ResolvePendingPromo(AccountSwitchingPromoResult::kIgnored);
-  ASSERT_FALSE(manager_->IsPromoActiveForTesting());
+  ASSERT_FALSE(standalone_manager->IsPromoActiveForTesting());
 
   // Opening a second browser window must not re-trigger the startup promo.
   ScopedTestBrowser second_browser(profile_);
   EnsureStartupEvaluationFlushed();
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest,
@@ -2374,39 +2406,214 @@ TEST_F(AccountSwitchingManagerTest, StartupBlockedWhenSigninAvatarUiIsShowing) {
   EXPECT_CALL(user_education, IsAnyFeaturePromoActive())
       .WillOnce(testing::Return(true));
 
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
   EnsureStartupEvaluationFlushed();
-  ASSERT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  ASSERT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
 
   // Even after the blocking UI clears and another browser opens, cold-startup
   // evaluation has completed and does not trigger later in the session.
   ScopedTestBrowser second_browser(profile_);
   EnsureStartupEvaluationFlushed();
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest,
        StartupSkipsWithoutWaitingWhenNoCandidateAvailable) {
   ClearCandidate();
+  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
   ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
 
-  EnsureStartupEvaluationFlushed();
-  EXPECT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  // When refresh tokens load without an eligible candidate, startup evaluation
+  // completes without starting the startup delay timer.
+  identity_test_env()->ReloadAccountsFromDisk();
+  FlushPostedTasks();
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
 
   // A candidate arriving later in the session does not auto-trigger the promo;
   // it will be offered on a subsequent startup instead.
   SetCandidate(secondary_account_.GetGaiaId());
   EnsureStartupEvaluationFlushed();
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
 }
 
 TEST_F(AccountSwitchingManagerTest, StartupShutdownCancelsPendingEvaluation) {
   ScopedTestBrowser test_browser(profile_);
-  manager_->Shutdown();
-  EXPECT_TRUE(manager_->HasCompletedStartupEvaluationForTesting());
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  ASSERT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  standalone_manager->Shutdown();
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
   EnsureStartupEvaluationFlushed();
-  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupWaitsForOngoingRefreshAndSchedulesRemainingDelay) {
+  ClearCandidate();
+  preview_service_->set_defer_switching_account_requests(true);
+  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+
+  // Does not query the preview service until refresh tokens finish loading.
+  EXPECT_FALSE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+
+  identity_test_env()->ReloadAccountsFromDisk();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_EQ(preview_service_->last_switching_account_request_timeout(),
+            AccountSwitchingManager::kStartupSwitchingCandidateTimeout);
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
+  // Advance partway through the startup delay, then resolve the refresh.
+  const base::TimeDelta startup_delay =
+      switches::kAccountPreviewSwitchingAccountStartupDelay.Get();
+  const base::TimeDelta refresh_elapsed = base::Milliseconds(1500);
+  ASSERT_LT(refresh_elapsed, startup_delay);
+  task_environment_.FastForwardBy(refresh_elapsed);
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
+  preview_service_->RunPendingSwitchingAccountRequests(
+      MakePreference(secondary_account_.GetGaiaId()));
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
+  // Only the remaining startup delay (`startup_delay - refresh_elapsed`) is
+  // waited before presenting the promo.
+  const base::TimeDelta remaining_delay = startup_delay - refresh_elapsed;
+  task_environment_.FastForwardBy(remaining_delay - base::Milliseconds(1));
+  FlushPostedTasks();
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  FlushPostedTasks();
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_TRUE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupTriggersImmediatelyWhenOngoingRefreshExceedsStartupDelay) {
+  ClearCandidate();
+  preview_service_->set_defer_switching_account_requests(true);
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+
+  // Advance past the 4s startup delay while still within the 5s refresh
+  // timeout.
+  const base::TimeDelta startup_delay =
+      switches::kAccountPreviewSwitchingAccountStartupDelay.Get();
+  const base::TimeDelta refresh_elapsed =
+      startup_delay + base::Milliseconds(500);
+  ASSERT_LT(refresh_elapsed,
+            AccountSwitchingManager::kStartupSwitchingCandidateTimeout);
+  task_environment_.FastForwardBy(refresh_elapsed);
+  EXPECT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
+  // Resolving the refresh after the startup delay already elapsed triggers the
+  // promo right away without scheduling another timer.
+  preview_service_->RunPendingSwitchingAccountRequests(
+      MakePreference(secondary_account_.GetGaiaId()));
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_TRUE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupSkipsPromoWhenOngoingRefreshTimesOut) {
+  ClearCandidate();
+  preview_service_->set_defer_switching_account_requests(true);
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+
+  task_environment_.FastForwardBy(
+      AccountSwitchingManager::kStartupSwitchingCandidateTimeout -
+      base::Milliseconds(1));
+  EXPECT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_FALSE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
+
+  // Setting a candidate later in the session does not trigger the promo.
+  SetCandidate(secondary_account_.GetGaiaId());
+  EnsureStartupEvaluationFlushed();
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupSkipsPromoWhenOngoingRefreshReturnsNoCandidate) {
+  ClearCandidate();
+  preview_service_->set_defer_switching_account_requests(true);
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  preview_service_->RunPendingSwitchingAccountRequests(std::nullopt);
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupSkipsWaitingWhenPrimaryAccountInGracePeriod) {
+  preview_service_->set_defer_switching_account_requests(true);
+  SwitchPrimaryAccountInProfile(fourth_account_,
+                                /*stamp_past_grace_period=*/false);
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+
+  EXPECT_FALSE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupShutdownWhileWaitingForOngoingRefreshCancelsCleanly) {
+  ClearCandidate();
+  preview_service_->set_defer_switching_account_requests(true);
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+  ASSERT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+
+  standalone_manager->Shutdown();
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+
+  // Late refresh resolution after `Shutdown()` is ignored safely.
+  preview_service_->RunPendingSwitchingAccountRequests(
+      MakePreference(secondary_account_.GetGaiaId()));
+  EnsureStartupEvaluationFlushed();
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
 }
 
 TEST_F(AccountSwitchingManagerTest,

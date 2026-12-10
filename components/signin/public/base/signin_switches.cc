@@ -437,7 +437,7 @@ BASE_FEATURE_ENUM_PARAM(
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kAccountPreviewSwitchingAccountStartupDelay,
                    &kEnableAccountPreviewSwitchingAccount,
-                   base::Seconds(5));
+                   base::Seconds(4));
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_ANDROID)

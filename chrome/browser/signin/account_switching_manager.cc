@@ -176,19 +176,12 @@ AccountSwitchingManager::AccountSwitchingManager(
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
       browser_collection_(browser_collection),
       profile_(profile) {
+  if (!IsFeatureEnabled()) {
+    return;
+  }
   identity_manager_observation_.Observe(&identity_manager_.get());
   ValidateOrClearSwitchBackWindow();
-
-  if (IsFeatureEnabled() && browser_collection_) {
-    // Wait for the startup avatar greeting delay to finish, which assumes most
-    // startup dependencies (refresh tokens loaded and a normal browser window
-    // created) are ready. In the rare case they are not ready yet when the
-    // timer fires, skip showing the promo for this session.
-    startup_delay_timer_.Start(
-        FROM_HERE, GetStartupEvaluationDelay(),
-        base::BindOnce(&AccountSwitchingManager::TryShowStartupPromo,
-                       base::Unretained(this)));
-  }
+  MaybeEvaluateStartupEligibility();
 }
 
 AccountSwitchingManager::~AccountSwitchingManager() = default;
@@ -196,6 +189,7 @@ AccountSwitchingManager::~AccountSwitchingManager() = default;
 void AccountSwitchingManager::Shutdown() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   identity_manager_observation_.Reset();
+  is_waiting_for_startup_candidate_ = false;
   startup_delay_timer_.Stop();
   browser_collection_ = nullptr;
   profile_ = nullptr;
@@ -286,6 +280,7 @@ void AccountSwitchingManager::OnRefreshTokensLoaded() {
     return;
   }
   ValidateOrClearSwitchBackWindow();
+  MaybeEvaluateStartupEligibility();
 }
 
 void AccountSwitchingManager::OnRefreshTokenRemovedForAccount(
@@ -309,6 +304,8 @@ bool AccountSwitchingManager::CanShowPromoForTesting() const {
 }
 
 void AccountSwitchingManager::TriggerStartupEvaluationForTesting() {
+  has_evaluated_startup_ = true;
+  is_waiting_for_startup_candidate_ = false;
   startup_delay_timer_.Stop();
   TryShowStartupPromo();
 }
@@ -404,15 +401,22 @@ bool AccountSwitchingManager::IsSwitchBackWindowActiveForTesting() const {
 }
 
 bool AccountSwitchingManager::HasCompletedStartupEvaluationForTesting() const {
-  return !startup_delay_timer_.IsRunning();
+  return (!browser_collection_ ||
+          !identity_manager_observation_.IsObserving() ||
+          has_evaluated_startup_) &&
+         !is_waiting_for_startup_candidate_ &&
+         !startup_delay_timer_.IsRunning();
 }
 
 std::optional<AccountSwitchingManager::AccountPair>
 AccountSwitchingManager::GetEligiblePromoPair(
     bool check_promo_eligibility) const {
-  if ((check_promo_eligibility && active_promo_.has_value()) ||
-      !IsProfileEligibleForSwitching() ||
-      !identity_manager_->AreRefreshTokensLoaded()) {
+  if (check_promo_eligibility) {
+    if (!PassesPreliminaryPromoChecks()) {
+      return std::nullopt;
+    }
+  } else if (!IsProfileEligibleForSwitching() ||
+             !identity_manager_->AreRefreshTokensLoaded()) {
     return std::nullopt;
   }
 
@@ -489,8 +493,17 @@ bool AccountSwitchingManager::IsAccountEligible(
          account_info.IsChildAccount() != Tribool::kTrue;
 }
 
-bool AccountSwitchingManager::CanShowPromoForPair(
-    const AccountPair& pair) const {
+bool AccountSwitchingManager::PassesPreliminaryPromoChecks() const {
+  if (active_promo_.has_value() || !IsProfileEligibleForSwitching() ||
+      !identity_manager_->AreRefreshTokensLoaded()) {
+    return false;
+  }
+
+  std::optional<CoreAccountInfo> primary_account = GetEligiblePrimaryAccount();
+  if (!primary_account.has_value()) {
+    return false;
+  }
+
   if (switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.Get()) {
     return true;
   }
@@ -500,7 +513,7 @@ bool AccountSwitchingManager::CanShowPromoForPair(
 
   // 28-day primary-account sign-in/switch grace period.
   std::optional<base::Time> last_signin_time =
-      signin_prefs.GetChromeLastSigninTime(pair.primary_gaia_id);
+      signin_prefs.GetChromeLastSigninTime(primary_account->gaia);
   if (!last_signin_time.has_value() || last_signin_time->is_null() ||
       now - *last_signin_time < kPrimaryAccountSigninGracePeriod) {
     return false;
@@ -531,7 +544,17 @@ bool AccountSwitchingManager::CanShowPromoForPair(
     return false;
   }
 
+  return true;
+}
+
+bool AccountSwitchingManager::CanShowPromoForPair(
+    const AccountPair& pair) const {
+  if (switches::kEnableAccountPreviewSwitchingAccountSkipCooldown.Get()) {
+    return true;
+  }
+
   // Bi-directional per-pair suppression rules in `SigninPrefs`.
+  const SigninPrefs signin_prefs(*prefs_);
   if (signin_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
           pair.primary_gaia_id, pair.target_gaia_id)) {
     return false;
@@ -754,6 +777,58 @@ void AccountSwitchingManager::OnSwitchFinished(bool success) {
   // while both accounts remain in the profile.
   SigninPrefs(*prefs_).SetAccountSwitchingPromoSuppressedBySwitch(
       completed_switch.primary_gaia_id, completed_switch.target_gaia_id);
+}
+
+void AccountSwitchingManager::MaybeEvaluateStartupEligibility() {
+  if (has_evaluated_startup_ || !IsFeatureEnabled() || !browser_collection_ ||
+      !identity_manager_->AreRefreshTokensLoaded()) {
+    return;
+  }
+  has_evaluated_startup_ = true;
+  if (!account_preview_data_service_ || !PassesPreliminaryPromoChecks()) {
+    return;
+  }
+
+  // Wait for any in-flight `AccountPreviewDataService` batch refresh (such as
+  // a cold-startup periodic refresh that clears the stored switching candidate
+  // while fetching) before evaluating the switching candidate and starting the
+  // remaining startup delay.
+  is_waiting_for_startup_candidate_ = true;
+  account_preview_data_service_->GetPreferredAccountForSwitchingWhenReady(
+      base::BindOnce(&AccountSwitchingManager::OnStartupSwitchingCandidateReady,
+                     weak_ptr_factory_.GetWeakPtr(), base::TimeTicks::Now()),
+      kStartupSwitchingCandidateTimeout);
+}
+
+void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
+    base::TimeTicks evaluation_start_time,
+    std::optional<AccountPreviewDataService::AccountPreviewPreference>
+        candidate) {
+  if (!is_waiting_for_startup_candidate_) {
+    return;
+  }
+  is_waiting_for_startup_candidate_ = false;
+
+  if (!candidate.has_value() || !IsFeatureEnabled() || !browser_collection_ ||
+      !GetEligiblePromoPair().has_value()) {
+    return;
+  }
+
+  // Wait only the remaining portion of the startup delay (used to avoid
+  // overlapping the startup avatar greeting), or attempt to show immediately if
+  // the delay already elapsed while waiting for the candidate.
+  const base::TimeDelta elapsed =
+      base::TimeTicks::Now() - evaluation_start_time;
+  const base::TimeDelta remaining_delay = GetStartupEvaluationDelay() - elapsed;
+  if (remaining_delay.is_positive()) {
+    startup_delay_timer_.Start(
+        FROM_HERE, remaining_delay,
+        base::BindOnce(&AccountSwitchingManager::TryShowStartupPromo,
+                       base::Unretained(this)));
+    return;
+  }
+
+  TryShowStartupPromo();
 }
 
 void AccountSwitchingManager::TryShowStartupPromo() {
