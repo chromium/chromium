@@ -17,6 +17,7 @@
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_item_span.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_layout_algorithm.h"
+#include "third_party/blink/renderer/core/layout/inline/inline_node_data.h"
 #include "third_party/blink/renderer/core/layout/inline/physical_line_box_fragment.h"
 #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
 #include "third_party/blink/renderer/core/layout/layout_result.h"
@@ -1870,6 +1871,46 @@ TEST_F(InlineNodeTest, NeedsCollectInlinesOnInsertAfterPreLayoutMeasure) {
     EXPECT_FALSE(child_box->NeedsLayout());
     EXPECT_EQ(LayoutUnit(50), child_box->StitchedSize().width);
   }
+}
+
+// crbug.com/592003422
+TEST_F(InlineNodeTest, HasBlockLevelText) {
+  SetBodyInnerHTML(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      .oof { position: absolute; }
+      .flt { float: left; }
+      .pre-line { white-space: pre-line; }
+    </style>
+    <div id="oof-only"><div class="oof"></div></div>
+    <div id="float-only"><div class="flt"></div></div>
+    <div id="collapsed-text" class="pre-line"> <div class="oof"></div></div>
+    <div id="normal-text">hello<div class="oof"></div></div>
+  )HTML");
+
+  const auto* oof_only_data =
+      GetLayoutBlockFlowByElementId("oof-only")->GetInlineNodeData();
+  ASSERT_TRUE(oof_only_data);
+  EXPECT_TRUE(oof_only_data->IsBlockLevel());
+  EXPECT_FALSE(oof_only_data->HasBlockLevelText());
+
+  const auto* float_only_data =
+      GetLayoutBlockFlowByElementId("float-only")->GetInlineNodeData();
+  ASSERT_TRUE(float_only_data);
+  EXPECT_TRUE(float_only_data->IsBlockLevel());
+  EXPECT_FALSE(float_only_data->HasBlockLevelText());
+
+  const auto* collapsed_data =
+      GetLayoutBlockFlowByElementId("collapsed-text")->GetInlineNodeData();
+  ASSERT_TRUE(collapsed_data);
+  EXPECT_TRUE(collapsed_data->IsBlockLevel());
+  EXPECT_TRUE(collapsed_data->HasBlockLevelText());
+
+  const auto* normal_data =
+      GetLayoutBlockFlowByElementId("normal-text")->GetInlineNodeData();
+  ASSERT_TRUE(normal_data);
+  EXPECT_FALSE(normal_data->IsBlockLevel());
+  EXPECT_FALSE(normal_data->HasBlockLevelText());
 }
 
 }  // namespace blink

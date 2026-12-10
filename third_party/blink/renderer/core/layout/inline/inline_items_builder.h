@@ -200,6 +200,7 @@ class InlineItemsBuilderTemplate {
   bool has_ruby_ = false;
   bool has_text_emphasis_ = false;
   bool is_block_level_ = true;
+  bool has_text_ = false;
   bool has_unicode_bidi_plain_text_ = false;
   bool is_bisect_line_break_disabled_ = false;
   bool is_score_line_break_disabled_ = false;

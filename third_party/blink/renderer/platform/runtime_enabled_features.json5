@@ -4488,6 +4488,13 @@
       public: true,
     },
     {
+      // Killswitch for clearing NeedsLayout on collapsed LayoutText children in
+      // BlockNode::FinishLayout() instead of FirstChild()/NextBlockSibling().
+      // See crbug.com/592003422.
+      name: "LayoutClearCollapsedTextInFinishLayout",
+      status: "stable",
+    },
+    {
       name: "LayoutIgnoreMarginsForSticky",
     },
     {
