@@ -15,6 +15,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/hash/hash.h"
 #include "base/i18n/case_conversion.h"
@@ -25,6 +26,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
@@ -38,6 +40,7 @@
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
@@ -541,25 +544,20 @@ ProfileAttributesEntry* FindMatchingEntry(
   return it != entries.end() ? *it : nullptr;
 }
 
-void ClearPrimaryOrRemoveAccount(
+void ClearEnterpriseAccountState(
     base::WeakPtr<signin::IdentityManager> identity_manager,
-    const CoreAccountId& account_id,
-    bool should_clear_primary_account,
-    bool should_remove_account) {
+    const CoreAccountId& account_id) {
   if (!identity_manager) {
     return;
   }
-  if (should_clear_primary_account &&
-      account_id == identity_manager->GetPrimaryAccountId(
-                        signin::ConsentLevel::kSignin)) {
+  if (account_id ==
+      identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin)) {
     identity_manager->GetPrimaryAccountMutator()->ClearPrimaryAccount(
         signin_metrics::ProfileSignout::kAbortSignin);
   }
-  if (should_remove_account) {
-    identity_manager->GetAccountsMutator()->RemoveAccount(
-        account_id, signin_metrics::SourceForRefreshTokenOperation::
-                        kEnterpriseForcedProfileCreation_UserDecline);
-  }
+  identity_manager->GetAccountsMutator()->RemoveAccount(
+      account_id, signin_metrics::SourceForRefreshTokenOperation::
+                      kEnterpriseForcedProfileCreation_UserDecline);
 }
 
 }  // namespace
@@ -576,6 +574,7 @@ DiceWebSigninInterceptor::DiceWebSigninInterceptor(
   CHECK(profile_, base::NotFatalUntil::M162);
   CHECK(identity_manager_, base::NotFatalUntil::M162);
   CHECK(delegate_, base::NotFatalUntil::M162);
+  profile_observation_.Observe(profile_);
 }
 
 DiceWebSigninInterceptor::~DiceWebSigninInterceptor() = default;
@@ -849,6 +848,7 @@ void DiceWebSigninInterceptor::CreateBrowserAfterSigninInterception(
 }
 
 void DiceWebSigninInterceptor::Shutdown() {
+  profile_observation_.Reset();
   if (state_->is_interception_in_progress_ &&
       !state_->was_interception_ui_displayed_) {
     AbortInterception(SigninInterceptionHeuristicOutcome::kAbortShutdown);
@@ -857,6 +857,17 @@ void DiceWebSigninInterceptor::Shutdown() {
   }
   session_startup_bubble_handles_.clear();
   session_startup_helper_.reset();
+}
+
+void DiceWebSigninInterceptor::OnProfileWillBeDestroyed(Profile* profile) {
+  CHECK_EQ(profile, profile_);
+  profile_observation_.Reset();
+  if (state_->should_clear_enterprise_account_on_reset_) {
+    // Clean up synchronously before `KeyedService::Shutdown()` runs so peer
+    // `IdentityManager` observers (such as `GAIAInfoUpdateService` and
+    // `SigninProfileAttributesUpdater`) still receive sign-out notifications.
+    Reset(/*synchronous_account_cleanup=*/true);
+  }
 }
 
 void DiceWebSigninInterceptor::OnDiceSigninSessionComplete(
@@ -884,10 +895,32 @@ void DiceWebSigninInterceptor::OnDiceSigninSessionComplete(
   }
 }
 
-void DiceWebSigninInterceptor::Reset() {
-  state_ = std::make_unique<ResetableState>();
-  account_info_update_observation_.Reset();
+void DiceWebSigninInterceptor::Reset(bool synchronous_account_cleanup) {
+  const bool should_clear_account =
+      state_->should_clear_enterprise_account_on_reset_;
+  const CoreAccountId account_id = state_->account_id_;
+
+  // Invalidate weak pointers and stop observing `IdentityManager` before
+  // destroying the previous state so bubble handle destructors cannot re-enter
+  // this interceptor.
   weak_factory_.InvalidateWeakPtrs();
+  account_info_update_observation_.Reset();
+  state_ = std::make_unique<ResetableState>();
+
+  if (should_clear_account) {
+    if (synchronous_account_cleanup) {
+      ClearEnterpriseAccountState(identity_manager_->GetWeakPtr(), account_id);
+    } else {
+      // Defer account mutations because `Reset()` may run synchronously inside
+      // `IdentityManager` observer dispatch (e.g. `kNotDisplayed`), avoiding
+      // re-entrant/out-of-order notifications to other observers and teardown
+      // of live fetchers on the stack.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&ClearEnterpriseAccountState,
+                         identity_manager_->GetWeakPtr(), account_id));
+    }
+  }
 }
 
 void DiceWebSigninInterceptor::AbortInterception(
@@ -1449,26 +1482,32 @@ void DiceWebSigninInterceptor::OnInterceptionReadyToBeProcessed(
   switch (*interception_type) {
     case WebSigninInterceptor::SigninInterceptionType::kProfileSwitch:
     case WebSigninInterceptor::SigninInterceptionType::kProfileSwitchForced:
-      callback =
-          base::BindOnce(&DiceWebSigninInterceptor::OnProfileSwitchChoice,
-                         base::Unretained(this), switch_to_entry->GetPath());
+      callback = base::BindOnce(
+          &DiceWebSigninInterceptor::OnProfileSwitchChoice,
+          weak_factory_.GetWeakPtr(), switch_to_entry->GetPath());
       break;
     case WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced:
+      // Arm cleanup until interception succeeds (management accepted in this
+      // profile or account moved to a new profile). Any other exit path
+      // (decline, `kNotDisplayed`, `Reset()`, profile destruction, or profile
+      // creation failure) cleans up the account automatically.
+      state_->should_clear_enterprise_account_on_reset_ = true;
+      [[fallthrough]];
     case WebSigninInterceptor::SigninInterceptionType::
         kEnterpriseAcceptManagement:
       callback = base::BindOnce(
           &DiceWebSigninInterceptor::OnEnterpriseProfileCreationResult,
-          base::Unretained(this), info, profile_color);
+          weak_factory_.GetWeakPtr(), info, profile_color);
       break;
     case WebSigninInterceptor::SigninInterceptionType::kEnterprise:
     case WebSigninInterceptor::SigninInterceptionType::kMultiUser:
       callback =
           base::BindOnce(&DiceWebSigninInterceptor::OnProfileCreationChoice,
-                         base::Unretained(this), info, profile_color);
+                         weak_factory_.GetWeakPtr(), info, profile_color);
       break;
     case WebSigninInterceptor::SigninInterceptionType::kChromeSignin:
       callback = base::BindOnce(&DiceWebSigninInterceptor::OnChromeSigninChoice,
-                                base::Unretained(this), info);
+                                weak_factory_.GetWeakPtr(), info);
       break;
     case WebSigninInterceptor::SigninInterceptionType::kEnterpriseOIDC:
     case WebSigninInterceptor::SigninInterceptionType::
@@ -1803,6 +1842,9 @@ void DiceWebSigninInterceptor::OnNewSignedInProfileCreated(
     return;
   }
 
+  // The account has been moved to `new_profile`; suppress automatic cleanup.
+  state_->should_clear_enterprise_account_on_reset_ = false;
+
   // `profile_color` is set only when the profile has just been created (with
   // interception type kMultiUser or kEnterprise). If the profile is not new
   // (kProfileSwitch) or if it is a guest profile, then the theme color is not
@@ -1903,6 +1945,7 @@ void DiceWebSigninInterceptor::OnEnterpriseProfileCreationResult(
                                  identity_manager_)) {
         enterprise_util::SetUserAcceptedAccountManagement(
             profile_, state_->intercepted_account_management_accepted_);
+        state_->should_clear_enterprise_account_on_reset_ = false;
         Reset();
       } else {
         signin_metrics::LogSignInStarted(
@@ -1932,34 +1975,18 @@ void DiceWebSigninInterceptor::OnEnterpriseProfileCreationResult(
 
       enterprise_util::SetUserAcceptedAccountManagement(
           profile_, state_->intercepted_account_management_accepted_);
+      state_->should_clear_enterprise_account_on_reset_ = false;
       Reset();
       return;
     case SigninInterceptionResult::kDeclined:
       record_user_choice(/*created=*/false);
       [[fallthrough]];
-    case SigninInterceptionResult::kNotDisplayed: {
-      const bool should_clear_primary_account =
-          account_info.GetCoreAccountInfo() ==
-          identity_manager_->GetPrimaryAccountInfo(
-              signin::ConsentLevel::kSignin);
-      const bool should_remove_account =
-          state_->interception_type_ ==
-          WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced;
-      if (should_clear_primary_account || should_remove_account) {
-        // Defer account mutations because this callback may run synchronously
-        // inside `IdentityManager` observer dispatch (e.g. `kNotDisplayed`),
-        // avoiding re-entrant/out-of-order notifications to other observers and
-        // teardown of live fetchers on the stack.
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, base::BindOnce(&ClearPrimaryOrRemoveAccount,
-                                      identity_manager_->GetWeakPtr(),
-                                      account_info.GetAccountId(),
-                                      should_clear_primary_account,
-                                      should_remove_account));
-      }
+    case SigninInterceptionResult::kNotDisplayed:
+      // `OnProfileCreationChoice()` calls `Reset()`, which posts
+      // `ClearEnterpriseAccountState()` when
+      // `should_clear_enterprise_account_on_reset_` is armed.
       OnProfileCreationChoice(account_info, profile_color, create);
       return;
-    }
     case SigninInterceptionResult::kIgnored:
     case SigninInterceptionResult::kDismissed:
       NOTREACHED() << "The user can only accept or decline";

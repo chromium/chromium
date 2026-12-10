@@ -12,9 +12,11 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -45,6 +47,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/metrics/profile_metrics_service.h"
+#include "components/policy/core/browser/cloud/user_cloud_management_status_fetcher.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
@@ -208,6 +211,26 @@ class TestScopedWebSigninInterceptionBubbleHandle
  private:
   base::WeakPtrFactory<TestScopedWebSigninInterceptionBubbleHandle>
       weak_factory_{this};
+};
+
+// Mirrors `ForcedEnterpriseSigninInterceptionHandle`'s destructor by
+// synchronously invoking the interception callback with `kDeclined` if it has
+// not yet run.
+class DeclineOnDestroyBubbleHandle
+    : public ScopedWebSigninInterceptionBubbleHandle {
+ public:
+  explicit DeclineOnDestroyBubbleHandle(
+      base::OnceCallback<void(SigninInterceptionResult)> callback)
+      : callback_(std::move(callback)) {}
+
+  ~DeclineOnDestroyBubbleHandle() override {
+    if (callback_) {
+      std::move(callback_).Run(SigninInterceptionResult::kDeclined);
+    }
+  }
+
+ private:
+  base::OnceCallback<void(SigninInterceptionResult)> callback_;
 };
 
 }  // namespace
@@ -2263,7 +2286,8 @@ TEST_F(DiceWebSigninInterceptorTest,
   histogram_tester.ExpectUniqueSample(
       "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", false, 1);
 
-  // Account removal is deferred via PostTask and does not happen synchronously.
+  // Account removal is deferred via `PostTask()` and does not happen
+  // synchronously.
   EXPECT_TRUE(
       identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
           account_info.GetAccountId()));
@@ -2327,7 +2351,8 @@ TEST_F(DiceWebSigninInterceptorTest,
   histogram_tester.ExpectTotalCount(
       "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", 0);
 
-  // Account removal is deferred via PostTask and does not happen synchronously.
+  // Account removal is deferred via `PostTask()` and does not happen
+  // synchronously.
   EXPECT_TRUE(
       identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
           account_info.GetAccountId()));
@@ -2335,6 +2360,308 @@ TEST_F(DiceWebSigninInterceptorTest,
     return !identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
         account_info.GetAccountId());
   }));
+}
+
+TEST_F(DiceWebSigninInterceptorTest,
+       ForcedEnterpriseInterceptionResetRemovesAccountViaPostTask) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("alice@example.com");
+  MakeValidAccountInfo(&account_info, "example.com");
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  policy::UserManagementStatus management_status;
+  management_status.is_account_managed = true;
+  management_status.is_chrome_profile_management_enabled = true;
+  interceptor()->SetInterceptedAccountManagementStatusForTesting(
+      management_status);
+  interceptor()->SetInterceptedAccountProfileSeparationPoliciesForTesting(
+      policy::ProfileSeparationPolicies("primary_account"));
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(
+      *mock_delegate(),
+      ShowSigninInterceptionBubble(
+          web_contents(),
+          testing::Field(
+              &WebSigninInterceptor::Delegate::BubbleParameters::
+                  interception_type,
+              WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced),
+          testing::_))
+      .WillOnce(testing::WithArg<2>(
+          [](base::OnceCallback<void(SigninInterceptionResult)> callback) {
+            return std::make_unique<DeclineOnDestroyBubbleHandle>(
+                std::move(callback));
+          }));
+
+  MaybeIntercept(account_info.GetAccountId());
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+  ASSERT_TRUE(interceptor()->has_interception_bubble_handle_for_testing());
+
+  // Destroying the bubble handle inside `Reset()` must not re-enter the
+  // interceptor; user-choice metrics and the decline count pref are skipped,
+  // while the automatic cleanup still schedules account removal.
+  interceptor()->Reset();
+
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(profile()
+                  ->GetPrefs()
+                  ->GetDict(prefs::kProfileCreationInterceptionDeclined)
+                  .empty());
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", 0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedWithPolicySet", 0);
+
+  // Outside profile destruction, account removal remains deferred via
+  // `PostTask()`.
+  EXPECT_TRUE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return !identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+        account_info.GetAccountId());
+  }));
+}
+
+TEST_F(
+    DiceWebSigninInterceptorTest,
+    ForcedEnterpriseInterceptionProfileDestroyedRemovesAccountSynchronously) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("alice@example.com");
+  MakeValidAccountInfo(&account_info, "example.com");
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  policy::UserManagementStatus management_status;
+  management_status.is_account_managed = true;
+  management_status.is_chrome_profile_management_enabled = true;
+  interceptor()->SetInterceptedAccountManagementStatusForTesting(
+      management_status);
+  interceptor()->SetInterceptedAccountProfileSeparationPoliciesForTesting(
+      policy::ProfileSeparationPolicies("primary_account"));
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(
+      *mock_delegate(),
+      ShowSigninInterceptionBubble(
+          web_contents(),
+          testing::Field(
+              &WebSigninInterceptor::Delegate::BubbleParameters::
+                  interception_type,
+              WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced),
+          testing::_))
+      .WillOnce(testing::WithArg<2>(
+          [](base::OnceCallback<void(SigninInterceptionResult)> callback) {
+            return std::make_unique<DeclineOnDestroyBubbleHandle>(
+                std::move(callback));
+          }));
+
+  MaybeIntercept(account_info.GetAccountId());
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+  ASSERT_TRUE(interceptor()->has_interception_bubble_handle_for_testing());
+
+  // On profile destruction (before `KeyedService::Shutdown()` runs), account
+  // removal must happen synchronously so peer `IdentityManager` observers
+  // still receive notifications before teardown.
+  profile()->MaybeSendDestroyedNotification();
+
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_FALSE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+  EXPECT_TRUE(profile()
+                  ->GetPrefs()
+                  ->GetDict(prefs::kProfileCreationInterceptionDeclined)
+                  .empty());
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", 0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedWithPolicySet", 0);
+
+  // Subsequent `KeyedService::Shutdown()` is a clean no-op.
+  interceptor()->Shutdown();
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+}
+
+TEST_F(
+    DiceWebSigninInterceptorTest,
+    ForcedEnterpriseInterceptionReauthProfileDestroyedClearsPrimaryAndRemovesAccount) {
+  AccountInfo account_info = identity_test_env()->MakePrimaryAccountAvailable(
+      "alice@example.com", signin::ConsentLevel::kSignin);
+  MakeValidAccountInfo(&account_info, "example.com");
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  policy::UserManagementStatus management_status;
+  management_status.is_account_managed = true;
+  management_status.is_chrome_profile_management_enabled = true;
+  interceptor()->SetInterceptedAccountManagementStatusForTesting(
+      management_status);
+  interceptor()->SetInterceptedAccountProfileSeparationPoliciesForTesting(
+      policy::ProfileSeparationPolicies("primary_account"));
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(
+      *mock_delegate(),
+      ShowSigninInterceptionBubble(
+          web_contents(),
+          testing::Field(
+              &WebSigninInterceptor::Delegate::BubbleParameters::
+                  interception_type,
+              WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced),
+          testing::_))
+      .WillOnce(testing::WithArg<2>(
+          [](base::OnceCallback<void(SigninInterceptionResult)> callback) {
+            return std::make_unique<DeclineOnDestroyBubbleHandle>(
+                std::move(callback));
+          }));
+
+  interceptor()->MaybeInterceptWebSignin(
+      web_contents(), account_info.GetAccountId(),
+      signin_metrics::AccessPoint::kWebSignin, /*is_new_account=*/false,
+      /*is_chrome_signin=*/false,
+      /*primary_is_connected=*/signin::Tribool::kUnknown);
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+  ASSERT_TRUE(interceptor()->has_interception_bubble_handle_for_testing());
+  ASSERT_TRUE(identity_test_env()->identity_manager()->HasPrimaryAccount(
+      signin::ConsentLevel::kSignin));
+
+  profile()->MaybeSendDestroyedNotification();
+
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_FALSE(identity_test_env()->identity_manager()->HasPrimaryAccount(
+      signin::ConsentLevel::kSignin));
+  EXPECT_FALSE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+  EXPECT_TRUE(profile()
+                  ->GetPrefs()
+                  ->GetDict(prefs::kProfileCreationInterceptionDeclined)
+                  .empty());
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", 0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedWithPolicySet", 0);
+}
+
+TEST_F(
+    DiceWebSigninInterceptorTest,
+    ForcedEnterpriseInterceptionAcceptedProfileDestroyedBeforeProfileCreated) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("alice@example.com");
+  MakeValidAccountInfo(&account_info, "example.com");
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  policy::UserManagementStatus management_status;
+  management_status.is_account_managed = true;
+  management_status.is_chrome_profile_management_enabled = true;
+  interceptor()->SetInterceptedAccountManagementStatusForTesting(
+      management_status);
+  interceptor()->SetInterceptedAccountProfileSeparationPoliciesForTesting(
+      policy::ProfileSeparationPolicies("primary_account"));
+
+  base::OnceCallback<void(SigninInterceptionResult)> bubble_callback;
+  EXPECT_CALL(
+      *mock_delegate(),
+      ShowSigninInterceptionBubble(
+          web_contents(),
+          testing::Field(
+              &WebSigninInterceptor::Delegate::BubbleParameters::
+                  interception_type,
+              WebSigninInterceptor::SigninInterceptionType::kEnterpriseForced),
+          testing::_))
+      .WillOnce(testing::WithArg<2>(
+          [&bubble_callback](
+              base::OnceCallback<void(SigninInterceptionResult)> callback) {
+            bubble_callback = std::move(callback);
+            return std::make_unique<
+                TestScopedWebSigninInterceptionBubbleHandle>();
+          }));
+
+  MaybeIntercept(account_info.GetAccountId());
+  ASSERT_TRUE(bubble_callback);
+
+  // User accepts new profile creation, but profile destruction occurs before
+  // the new profile finishes creating and moving the account. The automatic
+  // cleanup must still remove the forced account synchronously.
+  std::move(bubble_callback).Run(SigninInterceptionResult::kAccepted);
+  interceptor()->OnDiceSigninSessionComplete(account_info.GetAccountId(), {});
+  ASSERT_TRUE(interceptor()->has_dice_signed_in_profile_creator_for_testing());
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+  ASSERT_TRUE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+
+  profile()->MaybeSendDestroyedNotification();
+
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_FALSE(interceptor()->has_dice_signed_in_profile_creator_for_testing());
+  EXPECT_FALSE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+}
+
+TEST_F(DiceWebSigninInterceptorTest,
+       EnterpriseAcceptManagementProfileDestroyedDoesNotClearOrRemoveAccount) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("alice@example.com");
+  MakeValidAccountInfo(&account_info, "example.com");
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  policy::UserManagementStatus management_status;
+  management_status.is_account_managed = true;
+  management_status.is_chrome_profile_management_enabled = true;
+  interceptor()->SetInterceptedAccountManagementStatusForTesting(
+      management_status);
+  interceptor()->SetInterceptedAccountProfileSeparationPoliciesForTesting(
+      policy::ProfileSeparationPolicies(""));
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(*mock_delegate(),
+              ShowSigninInterceptionBubble(
+                  web_contents(),
+                  testing::Field(&WebSigninInterceptor::Delegate::
+                                     BubbleParameters::interception_type,
+                                 WebSigninInterceptor::SigninInterceptionType::
+                                     kEnterpriseAcceptManagement),
+                  testing::_))
+      .WillOnce(testing::WithArg<2>(
+          [](base::OnceCallback<void(SigninInterceptionResult)> callback) {
+            return std::make_unique<DeclineOnDestroyBubbleHandle>(
+                std::move(callback));
+          }));
+
+  MaybeIntercept(account_info.GetAccountId());
+  ASSERT_TRUE(interceptor()->is_interception_in_progress());
+  ASSERT_TRUE(interceptor()->has_interception_bubble_handle_for_testing());
+
+  // Even if the account signs in via another flow while the accept-management
+  // dialog is open, teardown must not sign out the profile or remove the
+  // account.
+  identity_test_env()->SetPrimaryAccount(account_info.GetEmail(),
+                                         signin::ConsentLevel::kSignin);
+
+  profile()->MaybeSendDestroyedNotification();
+  interceptor()->Shutdown();
+  // Drain any tasks already posted to the current sequence to confirm no
+  // deferred account removal or sign-out was scheduled either.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_FALSE(interceptor()->is_interception_in_progress());
+  EXPECT_TRUE(identity_test_env()->identity_manager()->HasPrimaryAccount(
+      signin::ConsentLevel::kSignin));
+  EXPECT_TRUE(
+      identity_test_env()->identity_manager()->HasAccountWithRefreshToken(
+          account_info.GetAccountId()));
+  EXPECT_TRUE(profile()
+                  ->GetPrefs()
+                  ->GetDict(prefs::kProfileCreationInterceptionDeclined)
+                  .empty());
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedWithPolicySet", 0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset", 0);
 }
 
 TEST_F(DiceWebSigninInterceptorTest, ConsumerAccountAllowedOnEmptyProfile) {

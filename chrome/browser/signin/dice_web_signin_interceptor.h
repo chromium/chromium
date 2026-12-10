@@ -18,6 +18,7 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/signin/web_signin_interceptor.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -115,6 +116,7 @@ enum class SigninInterceptEnterprisePolicyDecisionSource {
 //   - The interception bubble is closed by deleting the handle,
 //   - The profile customization bubble is shown.
 class DiceWebSigninInterceptor : public KeyedService,
+                                 public ProfileObserver,
                                  public signin::IdentityManager::Observer {
  public:
   DiceWebSigninInterceptor(
@@ -275,6 +277,9 @@ class DiceWebSigninInterceptor : public KeyedService,
                            ShouldShowEnterpriseDialog_AlwaysAsk);
   FRIEND_TEST_ALL_PREFIXES(DiceWebSigninInterceptorTest, StateResetTest);
   FRIEND_TEST_ALL_PREFIXES(
+      DiceWebSigninInterceptorTest,
+      ForcedEnterpriseInterceptionResetRemovesAccountViaPostTask);
+  FRIEND_TEST_ALL_PREFIXES(
       DiceWebSigninInterceptorTestWithAccountPreview,
       InterceptBubbleWithAccountPreviewDataDelayedCallbackAfterReset);
   FRIEND_TEST_ALL_PREFIXES(DiceWebSigninInterceptorTest,
@@ -285,8 +290,10 @@ class DiceWebSigninInterceptor : public KeyedService,
   // Cancels any current outgoing signin interception and resets `state_` to its
   // initial state. Any pending incoming session startup in
   // `session_startup_helper_` / `session_startup_bubble_handles_` is
-  // intentionally preserved.
-  void Reset();
+  // intentionally preserved. When `synchronous_account_cleanup` is true, any
+  // pending forced enterprise account cleanup runs synchronously; otherwise it
+  // is deferred via `PostTask()`.
+  void Reset(bool synchronous_account_cleanup = false);
 
   // Records an abort `outcome` metric and resets the interceptor. Must not be
   // called with success outcomes or `kAbortInterceptInProgress` (which
@@ -324,6 +331,9 @@ class DiceWebSigninInterceptor : public KeyedService,
   void ProcessInterceptionOrWait(const AccountInfo& info, bool timed_out);
 
   void OnInterceptionReadyToBeProcessed(const AccountInfo& info);
+
+  // ProfileObserver:
+  void OnProfileWillBeDestroyed(Profile* profile) override;
 
   // signin::IdentityManager::Observer:
   void OnExtendedAccountInfoUpdated(const AccountInfo& info) override;
@@ -534,6 +544,13 @@ class DiceWebSigninInterceptor : public KeyedService,
     // preview data) before showing the bubble.
     base::OnceCallback<void(SigninInterceptionResult)>
         interception_bubble_callback_;
+
+    // Armed when a `kEnterpriseForced` dialog is shown and disarmed only once
+    // interception succeeds (management accepted in this profile or the account
+    // moved to a new profile). While true, `Reset()` clears/removes the
+    // intercepted account (deferred via `PostTask()`, or synchronously from
+    // `OnProfileWillBeDestroyed()`).
+    bool should_clear_enterprise_account_on_reset_ = false;
   };
 
   void OnAccountPreviewPreferenceReceived(
@@ -546,6 +563,7 @@ class DiceWebSigninInterceptor : public KeyedService,
   const raw_ptr<signin::IdentityManager> identity_manager_;
   std::unique_ptr<WebSigninInterceptor::Delegate> delegate_;
   const raw_ref<metrics::ProfileMetricsService> profile_metrics_service_;
+  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       account_info_update_observation_{this};
