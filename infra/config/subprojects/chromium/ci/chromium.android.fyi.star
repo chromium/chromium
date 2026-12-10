@@ -233,6 +233,10 @@ ci.builder(
                     # https://crbug.com/375086487
                     "--gtest_filter=-InstallableManagerBrowserTest.CheckManifestWithIconThatIsTooSmall",
                 ],
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 6,
+                ),
             ),
         },
     ),
@@ -411,18 +415,26 @@ ci.builder(
         per_test_modifications = {
             "android_browsertests": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 10,
+                    hard_timeout_sec = 7200,
+                    shards = 4,
                 ),
             ),
             "android_browsertests_no_fieldtrial": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 10,
+                    hard_timeout_sec = 7200,
+                    shards = 5,
                 ),
             ),
             "base_unittests": targets.mixin(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_14_15_16.base_unittests.filter;../../testing/buildbot/filters/android.emulator_17.base_unittests.filter",
                 ],
+            ),
+            "blink_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 1,
+                ),
             ),
             "chrome_public_test_apk": targets.mixin(
                 args = [
@@ -439,9 +451,15 @@ ci.builder(
                     "--skia-gold-consider-unsupported",
                 ],
             ),
+            "components_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 1,
+                ),
+            ),
             "content_browsertests": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 30,
+                    hard_timeout_sec = 7200,
+                    shards = 11,
                 ),
             ),
             "content_shell_crash_test": targets.remove(
@@ -485,6 +503,10 @@ ci.builder(
                     # Don't enable render tests on non-CQ builders
                     "--skia-gold-consider-unsupported",
                 ],
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 2,
+                ),
             ),
         },
     ),
@@ -541,6 +563,20 @@ ci.thin_tester(
             "has_native_resultdb_integration",
             "linux-jammy",
         ],
+        per_test_modifications = {
+            "webview_instrumentation_test_apk_mutations": targets.mixin(
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 4,
+                ),
+            ),
+            "webview_instrumentation_test_apk_no_field_trial": targets.mixin(
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 2,
+                ),
+            ),
+        },
     ),
     targets_settings = targets.settings(
         os_type = targets.os_type.ANDROID,
@@ -587,6 +623,23 @@ ci.thin_tester(
             "has_native_resultdb_integration",
             "linux-jammy",
         ],
+        per_test_modifications = {
+            "webview_64_32_cts_tests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 1,
+                ),
+            ),
+            "webview_64_cts_tests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 1,
+                ),
+            ),
+            "webview_64_cts_tests_no_field_trial": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 1,
+                ),
+            ),
+        },
     ),
     targets_settings = targets.settings(
         os_type = targets.os_type.ANDROID,
