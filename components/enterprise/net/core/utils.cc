@@ -244,6 +244,10 @@ AuthType ParseAuthType(std::string_view type_str) {
   return it != kAuthTypeMap.end() ? it->second : AuthType::kNone;
 }
 
+// Parses an `extra_headers` list from policy or a remote PvD response. Entries
+// with invalid HTTP header names or values are intentionally dropped per-entry
+// without failing the surrounding proxy/PvD config and without noisy runtime
+// logging.
 std::vector<ProxyExtraHeader> ParseExtraHeadersList(
     const base::ListValue* extra_headers_list) {
   std::vector<ProxyExtraHeader> extra_headers;
@@ -256,20 +260,29 @@ std::vector<ProxyExtraHeader> ParseExtraHeadersList(
     }
     const base::DictValue& header_dict = header_value.GetDict();
     std::optional<std::string_view> key = header_dict.FindStr(kKeyKey);
-    if (!key || key->empty()) {
+    if (!key || !net::HttpUtil::IsValidHeaderName(*key)) {
       continue;
     }
 
     if (std::optional<std::string_view> constant_val =
             header_dict.FindStr("constant")) {
+      if (!net::HttpUtil::IsValidHeaderValue(*constant_val)) {
+        continue;
+      }
       extra_headers.emplace_back(std::string(*key), std::string(*constant_val),
                                  ProxyExtraHeader::HeaderType::kConstant);
     } else if (std::optional<std::string_view> variable_val =
                    header_dict.FindStr("variable")) {
+      if (!net::HttpUtil::IsValidHeaderValue(*variable_val)) {
+        continue;
+      }
       extra_headers.emplace_back(std::string(*key), std::string(*variable_val),
                                  ProxyExtraHeader::HeaderType::kVariable);
     } else if (std::optional<std::string_view> value =
                    header_dict.FindStr(kValueKey)) {
+      if (!net::HttpUtil::IsValidHeaderValue(*value)) {
+        continue;
+      }
       ProxyExtraHeader::HeaderType header_type =
           ProxyExtraHeader::HeaderType::kConstant;
       if (std::optional<std::string_view> type =
@@ -714,8 +727,14 @@ net::HttpRequestHeaders ResolveExtraHeadersWithValues(
 
   net::HttpRequestHeaders headers;
   for (const auto& header : extra_headers) {
+    if (!net::HttpUtil::IsValidHeaderName(header.key)) {
+      continue;
+    }
+
     if (header.type == ProxyExtraHeader::HeaderType::kConstant) {
-      headers.SetHeader(header.key, header.value);
+      if (net::HttpUtil::IsValidHeaderValue(header.value)) {
+        headers.SetHeader(header.key, header.value);
+      }
       continue;
     }
 
@@ -738,7 +757,9 @@ net::HttpRequestHeaders ResolveExtraHeadersWithValues(
           continue;
         }
       }
-      headers.SetHeader(header.key, expanded_value);
+      if (net::HttpUtil::IsValidHeaderValue(expanded_value)) {
+        headers.SetHeader(header.key, expanded_value);
+      }
     }
   }
   return headers;

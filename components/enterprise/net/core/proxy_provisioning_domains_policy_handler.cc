@@ -21,6 +21,7 @@
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_value_map.h"
 #include "components/strings/grit/components_strings.h"
+#include "net/http/http_util.h"
 
 namespace enterprise_net {
 
@@ -94,6 +95,48 @@ bool ProxyProvisioningDomainsPolicyHandler::CheckAndGetValidatedValue(
       }
       continue;
     }
+
+    static constexpr char kExtraHeadersKey[] = "extra_headers";
+    if (base::ListValue* extra_headers =
+            entry.GetDict().FindList(kExtraHeadersKey)) {
+      static constexpr char kKeyKey[] = "key";
+      static constexpr char kValueKey[] = "value";
+      base::ListValue valid_headers;
+      for (size_t j = 0; j < extra_headers->size(); ++j) {
+        base::Value& header = (*extra_headers)[j];
+        const base::DictValue* header_dict = header.GetIfDict();
+        const std::optional<std::string_view> key =
+            header_dict ? header_dict->FindStr(kKeyKey) : std::nullopt;
+        const std::optional<std::string_view> val =
+            header_dict ? header_dict->FindStr(kValueKey) : std::nullopt;
+
+        bool header_valid = true;
+        if (!key || !net::HttpUtil::IsValidHeaderName(*key)) {
+          header_valid = false;
+          if (errors) {
+            errors->AddError(policy_name(), IDS_POLICY_VALUE_FORMAT_ERROR,
+                             policy::PolicyErrorPath{
+                                 base::saturated_cast<int>(i), kExtraHeadersKey,
+                                 base::saturated_cast<int>(j), kKeyKey});
+          }
+        }
+        if (!val || !net::HttpUtil::IsValidHeaderValue(*val)) {
+          header_valid = false;
+          if (errors) {
+            errors->AddError(policy_name(), IDS_POLICY_VALUE_FORMAT_ERROR,
+                             policy::PolicyErrorPath{
+                                 base::saturated_cast<int>(i), kExtraHeadersKey,
+                                 base::saturated_cast<int>(j), kValueKey});
+          }
+        }
+
+        if (header_valid) {
+          valid_headers.Append(std::move(header));
+        }
+      }
+      *extra_headers = std::move(valid_headers);
+    }
+
     valid_entries.Append(std::move(entry));
   }
 

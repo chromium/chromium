@@ -306,6 +306,62 @@ TEST(ResolveExtraHeadersTest, ExpandsPlaceholdersAndEnforcesTypes) {
   ExpectHeader(isolated_headers, "X-Isolated-Snake", "true");
 }
 
+TEST(ResolveExtraHeadersTest, DropsInvalidHeaderNamesAndValuesWithoutCrashing) {
+  std::vector<ProxyExtraHeader> extra_headers = {
+      // Valid entries that must still be resolved.
+      ProxyExtraHeader("X-Valid-Const", "ok-value",
+                       ProxyExtraHeader::HeaderType::kConstant),
+      ProxyExtraHeader("X-Valid-Var", "${profile_id}",
+                       ProxyExtraHeader::HeaderType::kVariable),
+      // Invalid header names (must not trigger SetHeader CHECK).
+      ProxyExtraHeader("", "value", ProxyExtraHeader::HeaderType::kConstant),
+      ProxyExtraHeader("Invalid Key", "value",
+                       ProxyExtraHeader::HeaderType::kConstant),
+      ProxyExtraHeader("X-Colon:Key", "value",
+                       ProxyExtraHeader::HeaderType::kConstant),
+      ProxyExtraHeader("X-Bad\r\nKey", "value",
+                       ProxyExtraHeader::HeaderType::kVariable),
+      // Invalid constant header values (CR, LF, NUL).
+      ProxyExtraHeader("X-Crlf-Const", "ok\r\nX-Injected: 1",
+                       ProxyExtraHeader::HeaderType::kConstant),
+      ProxyExtraHeader("X-Lf-Const", "ok\nline2",
+                       ProxyExtraHeader::HeaderType::kConstant),
+      ProxyExtraHeader("X-Cr-Const", "ok\rline2",
+                       ProxyExtraHeader::HeaderType::kConstant),
+      ProxyExtraHeader("X-Nul-Const", std::string("ok\0nul", 6),
+                       ProxyExtraHeader::HeaderType::kConstant),
+      // Invalid variable header value after placeholder expansion.
+      ProxyExtraHeader("X-Crlf-Template", "prefix\r\n${profile_id}",
+                       ProxyExtraHeader::HeaderType::kVariable),
+  };
+
+  net::HttpRequestHeaders headers = ResolveExtraHeadersWithValues(
+      extra_headers, kTestProfileId, kTestAcceptLanguages,
+      /*is_isolated_mode=*/false);
+  ExpectHeader(headers, "X-Valid-Const", "ok-value");
+  ExpectHeader(headers, "X-Valid-Var", kTestProfileId);
+  EXPECT_FALSE(headers.HasHeader("X-Crlf-Const"));
+  EXPECT_FALSE(headers.HasHeader("X-Lf-Const"));
+  EXPECT_FALSE(headers.HasHeader("X-Cr-Const"));
+  EXPECT_FALSE(headers.HasHeader("X-Nul-Const"));
+  EXPECT_FALSE(headers.HasHeader("X-Crlf-Template"));
+
+  // Runtime-expanded dynamic values containing CRLF must also be dropped
+  // safely rather than crashing SetHeader().
+  net::HttpRequestHeaders poisoned_headers = ResolveExtraHeadersWithValues(
+      {ProxyExtraHeader("X-Profile", "${profile_id}",
+                        ProxyExtraHeader::HeaderType::kVariable),
+       ProxyExtraHeader("X-Lang", "accept_language",
+                        ProxyExtraHeader::HeaderType::kVariable),
+       ProxyExtraHeader("X-Safe", "still-valid",
+                        ProxyExtraHeader::HeaderType::kConstant)},
+      "bad-profile\r\nX-Injected: 1", "en-US\nX-Injected: 2",
+      /*is_isolated_mode=*/false);
+  EXPECT_FALSE(poisoned_headers.HasHeader("X-Profile"));
+  EXPECT_FALSE(poisoned_headers.HasHeader("X-Lang"));
+  ExpectHeader(poisoned_headers, "X-Safe", "still-valid");
+}
+
 TEST(ParseProxyProvisioningDomainPolicyTest, ParsesValidPolicyDict) {
   std::string policy_json = R"({
     "pvd_id": "example.pvd.com",
@@ -534,6 +590,87 @@ TEST(ParseProxyProvisioningDomainPolicyTest, RejectsInvalidPolicyDict) {
   scheme_prefixed_pvd_id.Set("pvd_id", "https://example.pvd.com:443");
   EXPECT_FALSE(
       ParseProxyProvisioningDomainPolicy(scheme_prefixed_pvd_id).has_value());
+}
+
+TEST(ParseProxyProvisioningDomainPolicyTest, DropsInvalidExtraHeaders) {
+  base::ListValue extra_headers;
+  extra_headers.Append(
+      base::DictValue().Set("key", "x-valid").Set("value", "ok"));
+  extra_headers.Append(
+      base::DictValue().Set("key", "Invalid Key").Set("value", "ok"));
+  extra_headers.Append(
+      base::DictValue().Set("key", "x-colon:key").Set("value", "ok"));
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "x-crlf-val")
+                           .Set("value", "ok\r\nX-Injected: 1"));
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "x-nul-val")
+                           .Set("value", std::string("ok\0nul", 6)));
+
+  base::DictValue dict;
+  dict.Set("pvd_id", "example.pvd.com");
+  dict.Set("extra_headers", std::move(extra_headers));
+
+  std::optional<ProvisioningDomainConfig> policy =
+      ParseProxyProvisioningDomainPolicy(dict);
+  ASSERT_TRUE(policy.has_value());
+  ASSERT_EQ(1u, policy->extra_headers.size());
+  EXPECT_EQ("x-valid", policy->extra_headers[0].key);
+  EXPECT_EQ("ok", policy->extra_headers[0].value);
+
+  net::HttpRequestHeaders resolved = ResolveExtraHeadersWithValues(
+      policy->extra_headers, kTestProfileId, kTestAcceptLanguages,
+      /*is_isolated_mode=*/false);
+  ExpectHeader(resolved, "x-valid", "ok");
+}
+
+TEST(ParseProvisioningDomainConfigTest, DropsInvalidProxyExtraHeaders) {
+  constexpr char kPvdJsonWithInvalidExtraHeaders[] = R"({
+    "identifier": "api.prod.securegateway.goog:443",
+    "proxies": [
+      {
+        "protocol": "https-connect",
+        "proxy": "via.prod.securegateway.goog:443",
+        "identifier": "proxy1",
+        "google_chrome": {
+          "extra_headers": [
+            {"key": "x-valid-const", "constant": "good"},
+            {"key": "x-valid-var", "variable": "${profile_id}"},
+            {"key": "Invalid Key", "constant": "bad-key"},
+            {"key": "X-Colon:Key", "value": "bad-colon"},
+            {"key": "", "value": "empty-key"},
+            {"key": "x-bad-const", "constant": "bad\r\nX-Injected: 1"},
+            {"key": "x-bad-var", "variable": "${profile_id}\n"},
+            {"key": "x-bad-val", "value": "bad\rvalue"}
+          ]
+        }
+      }
+    ],
+    "proxy-match": [
+      {
+        "proxies": ["proxy1"],
+        "domains": ["example.com"]
+      }
+    ]
+  })";
+
+  std::optional<ProvisioningDomainProxyConfig> config =
+      ParseProvisioningDomainConfig(kPvdJsonWithInvalidExtraHeaders);
+  ASSERT_TRUE(config.has_value());
+  auto it = config->proxy_endpoints.find("proxy1");
+  ASSERT_NE(config->proxy_endpoints.end(), it);
+  EXPECT_THAT(
+      it->second.extra_headers,
+      ElementsAre(ProxyExtraHeader("x-valid-const", "good",
+                                   ProxyExtraHeader::HeaderType::kConstant),
+                  ProxyExtraHeader("x-valid-var", "${profile_id}",
+                                   ProxyExtraHeader::HeaderType::kVariable)));
+
+  net::HttpRequestHeaders resolved = ResolveExtraHeadersWithValues(
+      it->second.extra_headers, kTestProfileId, kTestAcceptLanguages,
+      /*is_isolated_mode=*/false);
+  ExpectHeader(resolved, "x-valid-const", "good");
+  ExpectHeader(resolved, "x-valid-var", kTestProfileId);
 }
 
 TEST(ParseProvisioningDomainConfigTest, ParsesValidPvdResponse) {

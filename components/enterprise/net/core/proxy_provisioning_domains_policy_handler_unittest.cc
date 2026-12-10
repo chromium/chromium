@@ -330,6 +330,71 @@ TEST_F(ProxyProvisioningDomainsPolicyHandlerTest, EmptyListAllowed) {
   EXPECT_TRUE(value->GetList().empty());
 }
 
+TEST_F(ProxyProvisioningDomainsPolicyHandlerTest,
+       InvalidExtraHeadersAreDroppedWithErrors) {
+  ProxyProvisioningDomainsPolicyHandler handler(GetTestSchema());
+
+  base::ListValue extra_headers;
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "x-valid-constant")
+                           .Set("value", "valid-value"));
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "x-valid-var")
+                           .Set("value", "${profile_id}"));
+  extra_headers.Append(
+      base::DictValue().Set("key", "").Set("value", "empty-key"));
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "Invalid Key")
+                           .Set("value", "spaces-in-key"));
+  extra_headers.Append(
+      base::DictValue().Set("key", "X-Colon:Key").Set("value", "colon-in-key"));
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "x-crlf-value")
+                           .Set("value", "val\r\nX-Injected: 1"));
+  extra_headers.Append(
+      base::DictValue().Set("key", "x-lf-value").Set("value", "val\nline2"));
+  extra_headers.Append(
+      base::DictValue().Set("key", "x-cr-value").Set("value", "val\rline2"));
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "x-nul-value")
+                           .Set("value", std::string("val\0nul", 7)));
+
+  base::ListValue domains;
+  domains.Append(base::DictValue()
+                     .Set("pvd_id", "api.prod.securegateway.goog:443")
+                     .Set("extra_headers", std::move(extra_headers)));
+
+  policy::PolicyMap policy_map;
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(domains)),
+                 nullptr);
+
+  policy::PolicyErrorMap errors;
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_TRUE(errors.HasError(policy::key::kProxyProvisioningDomains));
+  EXPECT_NE(errors.GetErrorMessages(policy::key::kProxyProvisioningDomains)
+                .find(l10n_util::GetStringUTF16(IDS_POLICY_VALUE_FORMAT_ERROR)),
+            std::u16string::npos);
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, nullptr));
+
+  PrefValueMap prefs;
+  handler.ApplyPolicySettings(policy_map, &prefs);
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(prefs.GetValue(kProxyProvisioningDomains, &value));
+  ASSERT_TRUE(value->is_list());
+  ASSERT_EQ(1u, value->GetList().size());
+  const base::DictValue* entry = value->GetList()[0].GetIfDict();
+  ASSERT_NE(nullptr, entry);
+  const base::ListValue* applied_headers = entry->FindList("extra_headers");
+  ASSERT_NE(nullptr, applied_headers);
+  ASSERT_EQ(2u, applied_headers->size());
+  EXPECT_EQ("x-valid-constant", (*applied_headers)[0].GetDict().FindStr("key"));
+  EXPECT_EQ("valid-value", (*applied_headers)[0].GetDict().FindStr("value"));
+  EXPECT_EQ("x-valid-var", (*applied_headers)[1].GetDict().FindStr("key"));
+  EXPECT_EQ("${profile_id}", (*applied_headers)[1].GetDict().FindStr("value"));
+}
+
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
     BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 class ProxyProvisioningDomainsPolicyHandlerAffiliationTest
