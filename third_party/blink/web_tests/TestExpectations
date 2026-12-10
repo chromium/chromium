@@ -1141,6 +1141,9 @@ crbug.com/384930424 [ Win ] external/wpt/css/css-values/ident-function-substitut
 
 crbug.com/591927056 external/wpt/css/css-overflow/scroll-markers/scroll-marker-oof-containment-change-container-query.html [ Crash Pass ]
 
+crbug.com/591923433 external/wpt/css/css-anchor-position/position-static-during-interleaved-recalc-crash.html [ Crash ]
+crbug.com/591923433 external/wpt/css/selectors/nth-child-of-whole-subtree-invalidation-crash.html [ Crash ]
+
 # ====== Style team owned tests to here ======
 
 crbug.com/384523570 fast/animation/scroll-animations/scroll-timeline-snapshotting.html [ Failure ]

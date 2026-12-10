@@ -6532,6 +6532,7 @@ StyleRecalcChange Element::RecalcOwnStyle(
     const bool needs_reinsert =
         ComputedStyle::NeedsReinsertLayoutTree(*old_style, *layout_style);
     if (needs_reinsert) {
+      CHECK_EQ(apply_changes, LayoutObject::ApplyStyleChanges::kYes);
       layout_object->Remove();
     }
     layout_object->SetStyle(*layout_style, apply_changes);
