@@ -86,6 +86,16 @@ source_set("unit_tests") {
     "//ui/views/controls/webview",
   ]
 
+  if (use_aura && !is_chromeos) {
+    sources += [ "chrome_web_contents_view_delegate_views_death_unittest.cc" ]
+    deps += [
+      "//chrome/browser/apps/app_service",
+      "//chrome/test/base:testing_browser_process",
+      "//components/keyed_service/content",
+      "//content/public/common:buildflags",
+    ]
+  }
+
   if (is_chromeos) {
     deps += [
       "//ash:test_support",
