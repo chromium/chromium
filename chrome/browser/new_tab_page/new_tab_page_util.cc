@@ -8,6 +8,7 @@
 
 #include "base/command_line.h"
 #include "base/hash/hash.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
@@ -73,8 +74,7 @@ bool IsOsSupportedForDrive() {
 bool IsInUS() {
   return g_browser_process->GetFeatures()
                  ->application_locale_storage()
-                 ->GetTag()
-                 .tag_string() == "en-US" &&
+                 ->GetTag() == base::i18n::GetKnownLanguageTag("en-US") &&
          GetVariationsServiceCountryCode(
              g_browser_process->variations_service()) == "us";
 }

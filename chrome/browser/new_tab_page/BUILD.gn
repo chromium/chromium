@@ -105,6 +105,7 @@ source_set("impl") {
 
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
     "//chrome/browser:global_features",
     "//chrome/browser/content_settings:content_settings_factory",
