@@ -687,13 +687,18 @@ void GlicSidePanelUi::RunFileChooser(
     const blink::mojom::FileChooserParams& params) {
   // `use_media_capture` is set by <input capture>, which the "+" menu's camera
   // option uses to open the device camera. Before opening it, ask the user to
-  // turn on camera access for Glic if it's off.
+  // turn on camera access for Glic if it's off, then make sure Android's CAMERA
+  // permission is granted.
   if (!params.use_media_capture || !IsCameraCaptureRequest(params) ||
       !profile_ ||
-      !base::FeatureList::IsEnabled(features::kGlicCameraSetting) ||
-      profile_->GetPrefs()->GetBoolean(prefs::kGlicCameraEnabled)) {
+      !base::FeatureList::IsEnabled(features::kGlicCameraSetting)) {
     FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
                                      params);
+    return;
+  }
+  if (profile_->GetPrefs()->GetBoolean(prefs::kGlicCameraEnabled)) {
+    RunCameraFileChooserIfOsPermitted(render_frame_host->GetWeakDocumentPtr(),
+                                      std::move(listener), params.Clone());
     return;
   }
   MicPermissionUi* permission_ui = GetMicPermissionUi();
@@ -740,18 +745,65 @@ void GlicSidePanelUi::OnCameraPermissionDialogResult(
     PrefService* pref_service = profile_->GetPrefs();
     pref_service->SetBoolean(prefs::kGlicCameraEnabled, true);
     pref_service->ClearPref(prefs::kGlicCameraPermissionDialogDeclined);
-    content::RenderFrameHost* render_frame_host = GetLiveFrame(document);
-    if (render_frame_host) {
-      FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
-                                       *params);
-    } else {
-      listener->FileSelectionCanceled();
-    }
+    RunCameraFileChooserIfOsPermitted(std::move(document), std::move(listener),
+                                      std::move(params));
   }
   // Last, so that a prompt started above keeps the panel from being treated
   // as backgrounded in between.
   --camera_permission_prompts_;
   SyncEmbedderWindowActivation();
+}
+
+void GlicSidePanelUi::RunCameraFileChooserIfOsPermitted(
+    content::WeakDocumentPtr document,
+    scoped_refptr<content::FileSelectListener> listener,
+    blink::mojom::FileChooserParamsPtr params) {
+  content::RenderFrameHost* render_frame_host = GetLiveFrame(document);
+  MicPermissionUi* permission_ui = GetMicPermissionUi();
+  if (!render_frame_host || !permission_ui) {
+    listener->FileSelectionCanceled();
+    return;
+  }
+  ui::WindowAndroid* window_android =
+      content::WebContents::FromRenderFrameHost(render_frame_host)
+          ->GetTopLevelNativeWindow();
+  if (permission_ui->HasCameraOsPermission(window_android)) {
+    FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
+                                     *params);
+    return;
+  }
+  if (!permission_ui->CanRequestCameraOsPermission(window_android)) {
+    // Android won't show its prompt anymore (e.g. the user denied it twice),
+    // so point the user to Android settings instead.
+    permission_ui->ShowCameraDisabledSnackbar(window_android,
+                                              /*open_glic_settings=*/false);
+    listener->FileSelectionCanceled();
+    return;
+  }
+  ++camera_permission_prompts_;
+  permission_ui->RequestCameraOsPermission(
+      window_android,
+      WrapCameraPermissionCallback(
+          std::move(listener),
+          base::BindOnce(&GlicSidePanelUi::OnCameraOsPermissionResult,
+                         weak_ptr_factory_.GetWeakPtr(), std::move(document),
+                         std::move(params))));
+}
+
+void GlicSidePanelUi::OnCameraOsPermissionResult(
+    content::WeakDocumentPtr document,
+    blink::mojom::FileChooserParamsPtr params,
+    scoped_refptr<content::FileSelectListener> listener,
+    bool granted) {
+  --camera_permission_prompts_;
+  SyncEmbedderWindowActivation();
+  content::RenderFrameHost* render_frame_host = GetLiveFrame(document);
+  if (!granted || !render_frame_host) {
+    listener->FileSelectionCanceled();
+    return;
+  }
+  FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
+                                   *params);
 }
 
 bool GlicSidePanelUi::HandleWindowCreation(

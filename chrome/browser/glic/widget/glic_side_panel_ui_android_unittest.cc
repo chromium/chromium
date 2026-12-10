@@ -275,11 +275,27 @@ class FakeMicPermissionUi : public MicPermissionUi {
     }
     std::move(callback).Run(camera_dialog_result_);
   }
+  bool HasCameraOsPermission(ui::WindowAndroid* window_android) override {
+    return has_camera_os_permission_;
+  }
+  bool CanRequestCameraOsPermission(
+      ui::WindowAndroid* window_android) override {
+    return can_request_camera_os_permission_;
+  }
+  void RequestCameraOsPermission(
+      ui::WindowAndroid* window_android,
+      base::OnceCallback<void(bool)> callback) override {
+    ++camera_os_prompt_count_;
+    if (defer_camera_prompts_) {
+      pending_camera_os_callback_ = std::move(callback);
+      return;
+    }
+    std::move(callback).Run(camera_os_prompt_result_);
+  }
   void ShowCameraDisabledSnackbar(ui::WindowAndroid* window_android,
                                   bool open_glic_settings) override {
-    if (open_glic_settings) {
-      ++camera_setting_snackbar_count_;
-    }
+    ++(open_glic_settings ? camera_setting_snackbar_count_
+                          : camera_snackbar_count_);
   }
 
   void set_dialog_result(bool allowed) { dialog_result_ = allowed; }
@@ -288,18 +304,34 @@ class FakeMicPermissionUi : public MicPermissionUi {
   void set_camera_dialog_result(CameraDialogResult result) {
     camera_dialog_result_ = result;
   }
-  // Leaves the camera dialog unanswered until the test takes the pending
-  // callback.
+  void set_camera_os_prompt_result(bool granted) {
+    camera_os_prompt_result_ = granted;
+  }
+  // Leaves the camera dialog and OS prompt unanswered until the test takes the
+  // pending callback.
   void set_defer_camera_prompts(bool defer) { defer_camera_prompts_ = defer; }
   base::OnceCallback<void(CameraDialogResult)>
   TakePendingCameraDialogCallback() {
     return std::move(pending_camera_dialog_callback_);
+  }
+  base::OnceCallback<void(bool)> TakePendingCameraOsCallback() {
+    return std::move(pending_camera_os_callback_);
+  }
+  void set_has_camera_os_permission(bool granted) {
+    has_camera_os_permission_ = granted;
+  }
+  // False once Android stops showing its prompt (the user denied it twice).
+  void set_can_request_camera_os_permission(bool can_request) {
+    can_request_camera_os_permission_ = can_request;
   }
 
   int dialog_count() const { return dialog_count_; }
   int os_prompt_count() const { return os_prompt_count_; }
   int snackbar_count() const { return snackbar_count_; }
   int camera_dialog_count() const { return camera_dialog_count_; }
+  int camera_os_prompt_count() const { return camera_os_prompt_count_; }
+  // Snackbars pointing to Chrome's Android app settings.
+  int camera_snackbar_count() const { return camera_snackbar_count_; }
   // Snackbars pointing to the Gemini camera setting.
   int camera_setting_snackbar_count() const {
     return camera_setting_snackbar_count_;
@@ -316,6 +348,12 @@ class FakeMicPermissionUi : public MicPermissionUi {
   bool defer_camera_prompts_ = false;
   base::OnceCallback<void(CameraDialogResult)> pending_camera_dialog_callback_;
   int camera_dialog_count_ = 0;
+  bool camera_os_prompt_result_ = true;
+  base::OnceCallback<void(bool)> pending_camera_os_callback_;
+  bool has_camera_os_permission_ = true;
+  bool can_request_camera_os_permission_ = true;
+  int camera_os_prompt_count_ = 0;
+  int camera_snackbar_count_ = 0;
   int camera_setting_snackbar_count_ = 0;
 };
 
@@ -1291,7 +1329,8 @@ class CameraSettingFeature {
 };
 
 // Covers the camera option in Gemini's "+" menu (<input capture>), which asks
-// for the Gemini camera setting with Chrome's dialog before opening the camera.
+// for camera access in two steps: Chrome's dialog for the Gemini camera
+// setting, then Android's CAMERA permission.
 class GlicSidePanelUiAndroidCameraTest : private CameraSettingFeature,
                                          public GlicSidePanelUiAndroidTest {
  protected:
@@ -1300,7 +1339,7 @@ class GlicSidePanelUiAndroidCameraTest : private CameraSettingFeature,
     kCancelled,
     // The camera (the file chooser) was opened.
     kOpened,
-    // Still waiting on a deferred dialog.
+    // Still waiting on a deferred dialog or OS prompt.
     kPending,
   };
 
@@ -1350,6 +1389,13 @@ class GlicSidePanelUiAndroidCameraTest : private CameraSettingFeature,
   Result Answer(CameraDialogResult result) {
     int opened_before = file_dialog_open_count_;
     permission_ui_.TakePendingCameraDialogCallback().Run(result);
+    return GetResult(opened_before);
+  }
+
+  // Answers the deferred OS prompt and returns what happened.
+  Result AnswerOsPrompt(bool granted) {
+    int opened_before = file_dialog_open_count_;
+    permission_ui_.TakePendingCameraOsCallback().Run(granted);
     return GetResult(opened_before);
   }
 
@@ -1505,6 +1551,7 @@ TEST_F(GlicSidePanelUiAndroidCameraTest, SettingOnOpensDirectly) {
 
   EXPECT_EQ(Result::kOpened, TapCamera());
   EXPECT_EQ(0, permission_ui().camera_dialog_count());
+  EXPECT_EQ(0, permission_ui().camera_os_prompt_count());
 }
 
 // Without the camera permission UI (e.g. no GlicKeyedService), the request is
@@ -1620,6 +1667,92 @@ TEST_F(GlicSidePanelUiAndroidCameraTest, RendererCrashedWhileDialogShowing) {
       web_contents()->GetPrimaryMainFrame()->GetProcess())
       ->SimulateCrash();
   EXPECT_EQ(Result::kCancelled, Answer(CameraDialogResult::kAllowed));
+}
+
+// --- Android's CAMERA permission. ---
+
+// Denying Android's prompt cancels the request, with no snackbar.
+TEST_F(GlicSidePanelUiAndroidCameraTest, OsPromptDenied) {
+  set_camera_setting(true);
+  permission_ui().set_has_camera_os_permission(false);
+  permission_ui().set_camera_os_prompt_result(false);
+
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_os_prompt_count());
+  EXPECT_EQ(0, permission_ui().camera_snackbar_count());
+}
+
+// If Android won't show its prompt anymore, a snackbar pointing to Android
+// settings is shown instead.
+TEST_F(GlicSidePanelUiAndroidCameraTest, OsBlockedShowsSnackbar) {
+  set_camera_setting(true);
+  permission_ui().set_has_camera_os_permission(false);
+  permission_ui().set_can_request_camera_os_permission(false);
+
+  EXPECT_EQ(Result::kCancelled, TapCamera());
+  EXPECT_EQ(0, permission_ui().camera_os_prompt_count());
+  EXPECT_EQ(1, permission_ui().camera_snackbar_count());
+}
+
+// A new user allows Chrome's dialog, then Android's prompt. While Android's
+// permission is still missing (e.g. "Only this time" expired), the next tap
+// shows Android's prompt again, but not Chrome's dialog.
+TEST_F(GlicSidePanelUiAndroidCameraTest, AllowThenOsPermissionMissing) {
+  permission_ui().set_has_camera_os_permission(false);
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_os_prompt_count());
+
+  EXPECT_EQ(Result::kOpened, TapCamera());
+  EXPECT_EQ(1, permission_ui().camera_dialog_count());
+  EXPECT_EQ(2, permission_ui().camera_os_prompt_count());
+}
+
+// Android's prompt stays up until the user answers it.
+TEST_F(GlicSidePanelUiAndroidCameraTest, OsPromptAnsweredLater) {
+  set_camera_setting(true);
+  permission_ui().set_has_camera_os_permission(false);
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+
+  EXPECT_EQ(Result::kOpened, AnswerOsPrompt(true));
+}
+
+// Android's prompt doesn't count as backgrounding the panel while it's up,
+// including between Chrome's dialog closing and Android's prompt opening.
+TEST_F(GlicSidePanelUiAndroidCameraTest, OsPromptSuppressesDeactivation) {
+  permission_ui().set_has_camera_os_permission(false);
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+  EXPECT_TRUE(side_panel_ui()->IsShowingPermissionPrompt());
+
+  EXPECT_EQ(Result::kPending, Answer(CameraDialogResult::kAllowed));
+  EXPECT_TRUE(side_panel_ui()->IsShowingPermissionPrompt());
+
+  EXPECT_EQ(Result::kOpened, AnswerOsPrompt(true));
+  EXPECT_FALSE(side_panel_ui()->IsShowingPermissionPrompt());
+}
+
+// The side panel going away while Android's prompt is up cancels the request.
+TEST_F(GlicSidePanelUiAndroidCameraTest, PanelClosedWhileOsPromptShowing) {
+  set_camera_setting(true);
+  permission_ui().set_has_camera_os_permission(false);
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+
+  side_panel_ui().reset();
+  EXPECT_EQ(Result::kCancelled, AnswerOsPrompt(true));
+}
+
+// The Gemini page going away while Android's prompt is up cancels the request
+// instead of opening the camera for a page that's gone.
+TEST_F(GlicSidePanelUiAndroidCameraTest, PageClosedWhileOsPromptShowing) {
+  set_camera_setting(true);
+  permission_ui().set_has_camera_os_permission(false);
+  permission_ui().set_defer_camera_prompts(true);
+  EXPECT_EQ(Result::kPending, TapCamera());
+
+  web_contents().reset();
+  EXPECT_EQ(Result::kCancelled, AnswerOsPrompt(true));
 }
 
 }  // namespace glic

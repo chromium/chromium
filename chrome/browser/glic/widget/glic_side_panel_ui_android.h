@@ -192,6 +192,8 @@ class GlicSidePanelUi
                            MicOsPermissionResultRejectsWhenWebContentsGone);
   FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidCameraTest,
                            DialogSuppressesDeactivation);
+  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidCameraTest,
+                           OsPromptSuppressesDeactivation);
 
   GlicSidePanelCoordinator* GetGlicSidePanelCoordinator() const;
 
@@ -213,14 +215,30 @@ class GlicSidePanelUi
                                bool granted);
 
   // Called with the user's answer to Chrome's camera pre-prompt. Turns the Glic
-  // camera setting on and opens the camera if allowed. Otherwise cancels the
-  // file chooser, and remembers a "Don't allow" so the next request shows a
-  // snackbar instead of the dialog.
+  // camera setting on and continues to the Android CAMERA permission check if
+  // allowed. Otherwise cancels the file chooser, and remembers a "Don't allow"
+  // so the next request shows a snackbar instead of the dialog.
   void OnCameraPermissionDialogResult(
       content::WeakDocumentPtr document,
       blink::mojom::FileChooserParamsPtr params,
       scoped_refptr<content::FileSelectListener> listener,
       CameraDialogResult result);
+
+  // Opens the camera if the Android CAMERA permission is granted. Otherwise
+  // shows Android's prompt if it can still be shown, or the "camera disabled"
+  // snackbar if it can't, and cancels the file chooser.
+  void RunCameraFileChooserIfOsPermitted(
+      content::WeakDocumentPtr document,
+      scoped_refptr<content::FileSelectListener> listener,
+      blink::mojom::FileChooserParamsPtr params);
+
+  // Called with the result of the Android CAMERA permission request. Opens the
+  // camera when `granted`, otherwise cancels the file chooser.
+  void OnCameraOsPermissionResult(
+      content::WeakDocumentPtr document,
+      blink::mojom::FileChooserParamsPtr params,
+      scoped_refptr<content::FileSelectListener> listener,
+      bool granted);
 
   // Returns the GlicKeyedService's microphone and camera permission UI, or null
   // if there is no service.
