@@ -2278,9 +2278,6 @@ void RenderText::ItemizeAndShapeText(std::u16string_view text,
 
   run_list->InitIndexMap();
   run_list->ComputePrecedingRunWidths();
-
-  UMA_HISTOGRAM_COUNTS_1000("RenderTextHarfBuzz.MissingGlyphCount",
-                            run_list->MissingGlyphCount());
 }
 
 bool RenderText::ItemizeAndShapeTextImpl(

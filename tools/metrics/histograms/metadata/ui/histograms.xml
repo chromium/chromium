@@ -1208,13 +1208,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="RenderTextHarfBuzz.MissingGlyphCount" units="count"
-    expires_after="2025-07-13">
-  <owner>dayeung@chromium.org</owner>
-  <owner>etienneb@chromium.org</owner>
-  <summary>Count of missing glyphs at the end of text shaping.</summary>
-</histogram>
-
 <histogram name="RenderTextHarfBuzz.ShapeRunsFallback" enum="ShapeRunFallback"
     expires_after="2027-05-23">
   <owner>dayeung@chromium.org</owner>

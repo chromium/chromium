@@ -7867,33 +7867,6 @@ TEST_F(RenderTextTest, HarfBuzz_EmptyRun) {
   EXPECT_EQ(Range(), glyphs);
 }
 
-TEST_F(RenderTextTest, HarfBuzz_HistogramMissingGlyphsNone) {
-  base::HistogramTester histograms;
-  internal::TextRunHarfBuzz run((Font()));
-  RenderText* render_text = GetRenderText();
-  render_text->SetText(u"abcdefgh");
-  const internal::TextRunList* run_list = GetHarfBuzzRunList();
-  ASSERT_EQ(1U, run_list->size());
-
-  // Since there are no missing glyphs, we should have 1 bucket with 0 sum.
-  histograms.ExpectTotalCount("RenderTextHarfBuzz.MissingGlyphCount", 1);
-  EXPECT_EQ(histograms.GetTotalSum("RenderTextHarfBuzz.MissingGlyphCount"), 0);
-}
-
-TEST_F(RenderTextTest, HarfBuzz_HistogramMissingGlyphsCount) {
-  base::HistogramTester histograms;
-  internal::TextRunHarfBuzz run((Font()));
-  RenderText* render_text = GetRenderText();
-  render_text->SetText(u"a\nb");
-  render_text->SetMultiline(true);
-  const internal::TextRunList* run_list = GetHarfBuzzRunList();
-  ASSERT_EQ(3U, run_list->size());
-
-  // Newlines should always be considered a missing glyph in multiline text.
-  histograms.ExpectTotalCount("RenderTextHarfBuzz.MissingGlyphCount", 1);
-  EXPECT_EQ(histograms.GetTotalSum("RenderTextHarfBuzz.MissingGlyphCount"), 1);
-}
-
 // Ensure the line breaker doesn't compute the word's width bigger than the
 // actual size. See http://crbug.com/470073
 TEST_F(RenderTextTest, HarfBuzz_WordWidthWithDiacritics) {
