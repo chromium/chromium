@@ -89,10 +89,8 @@ TraceSessionObserverList::TraceSessionObserverList()
       start_observers_(base::MakeRefCounted<ObserverList>()),
       stop_observers_(base::MakeRefCounted<ObserverList>()),
       incremental_state_observers_(base::MakeRefCounted<ObserverList>()) {
-  if (base::SingleThreadTaskRunner::HasMainThreadDefault()) {
-    main_thread_task_runner_ =
-        base::SingleThreadTaskRunner::GetMainThreadDefault();
-  }
+  main_thread_task_runner_ =
+      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
   base::TrackEvent::AddSessionObserver(this);
 }
 

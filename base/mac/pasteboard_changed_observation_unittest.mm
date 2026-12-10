@@ -71,7 +71,7 @@ TEST_F(PasteboardChangedObservationTest, TestChangeAfterMainThreadShutdown) {
     [pasteboard clearContents];
     run_loop.Run();
   }
-  ASSERT_FALSE(SingleThreadTaskRunner::HasMainThreadDefault());
+  ASSERT_FALSE(SingleThreadTaskRunner::TryGetMainThreadDefault());
 
   // Pasteboard changes are processed on an internal CFPasteboard dispatch
   // queue, so make this change from a thread other than the main thread.

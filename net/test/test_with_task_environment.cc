@@ -39,7 +39,7 @@ void NetTaskEnvironment::Init() {
   if (base::FeatureList::IsEnabled(features::kNetTaskScheduler)) {
     scheduler_ =
         NetTaskScheduler::CreateForNetTaskEnvironment(sequence_manager());
-    DeferredInitFromSubclass(scheduler_->GetDefaultTaskQueue());
+    DeferredInitFromSubclass();
   } else {
     // If the scheduler is disabled, we must still fulfill our promise to the
     // parent class (since we passed SubclassCreatesDefaultTaskRunner{} in the

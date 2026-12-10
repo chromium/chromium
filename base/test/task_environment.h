@@ -469,6 +469,11 @@ class TaskEnvironment {
 
   sequence_manager::SequenceManager* sequence_manager() const;
 
+  // Completes initialization for a subclass that constructed with
+  // `SubclassCreatesDefaultTaskRunner`. Use the 0-arg overload if the subclass
+  // already registered a default task runner on `sequence_manager()`; otherwise
+  // pass the `task_queue` to set as the default.
+  void DeferredInitFromSubclass();
   void DeferredInitFromSubclass(sequence_manager::TaskQueue* task_queue);
 
   // Derived classes may need to control when the task environment goes away

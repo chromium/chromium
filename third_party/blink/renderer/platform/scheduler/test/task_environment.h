@@ -91,7 +91,7 @@ class TaskEnvironmentWithMainThreadSchedulerBase
       : base::test::TaskEnvironment(std::move(scoped_task_environment)) {
     CHECK(IsMainThread());
     scheduler_ = std::make_unique<MainThreadScheduler>(sequence_manager());
-    DeferredInitFromSubclass(scheduler_->DefaultTaskQueue()->GetTaskQueue());
+    DeferredInitFromSubclass();
   }
 
   std::unique_ptr<MainThreadScheduler> scheduler_;

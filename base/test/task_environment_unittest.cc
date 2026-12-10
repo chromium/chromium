@@ -1873,17 +1873,15 @@ TEST_F(TaskEnvironmentTest, RunUntilQuit_MustCallQuitClosureFirst) {
       R"(QuitClosure\(\) not called before RunUntilQuit\(\))");
 }
 
-TEST_F(TaskEnvironmentTest, SingleThreadTaskRunnerGetMainThreadDefault) {
-  EXPECT_CHECK_DEATH(
-      { std::ignore = SingleThreadTaskRunner::GetMainThreadDefault(); });
+TEST_F(TaskEnvironmentTest, SingleThreadTaskRunnerTryGetMainThreadDefault) {
+  EXPECT_FALSE(SingleThreadTaskRunner::TryGetMainThreadDefault());
 
   {
     TaskEnvironment task_environment;
-    ASSERT_TRUE(SingleThreadTaskRunner::GetMainThreadDefault());
+    ASSERT_TRUE(SingleThreadTaskRunner::TryGetMainThreadDefault());
   }
 
-  EXPECT_CHECK_DEATH(
-      { std::ignore = SingleThreadTaskRunner::GetMainThreadDefault(); });
+  EXPECT_FALSE(SingleThreadTaskRunner::TryGetMainThreadDefault());
 }
 
 }  // namespace base::test

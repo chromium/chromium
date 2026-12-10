@@ -48,8 +48,10 @@ void SkiaBufferReleaseProc(const void* data, void* ctx) {
       static_cast<PaintManager::BufferData*>(ctx));
   CHECK_EQ(buffer_data->allocation.data(), data);
 
-  if (base::SingleThreadTaskRunner::GetMainThreadDefault()
-          ->RunsTasksInCurrentSequence()) {
+  auto main_thread_task_runner =
+      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
+  CHECK(main_thread_task_runner);
+  if (main_thread_task_runner->RunsTasksInCurrentSequence()) {
     // Happens when a buffer gets returned in the destructor of cc::PaintImage
     // on UpdateSnapshot. Otherwise it gets returned at some unknowable point in
     // the future from the Compositor thread.
@@ -59,7 +61,7 @@ void SkiaBufferReleaseProc(const void* data, void* ctx) {
     return;
   }
   // Happens when the compositor gives us back a buffer some other time.
-  base::SingleThreadTaskRunner::GetMainThreadDefault()->PostTask(
+  main_thread_task_runner->PostTask(
       FROM_HERE, base::BindOnce(&PaintManager::BufferFinishedOnMainThread,
                                 buffer_data->owner, std::move(buffer_data)));
 }
@@ -259,7 +261,10 @@ void PaintManager::EnsureCallbackPending() {
     return;
   }
 
-  base::SingleThreadTaskRunner::GetMainThreadDefault()->PostTask(
+  auto main_thread_task_runner =
+      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
+  CHECK(main_thread_task_runner);
+  main_thread_task_runner->PostTask(
       FROM_HERE, base::BindOnce(&PaintManager::OnManualCallbackComplete,
                                 weak_factory_.GetWeakPtr()));
   manual_callback_pending_ = true;

@@ -20,8 +20,10 @@ static bool JNI_MemoryMetricsLoggerUtils_ForceRecordHistograms(JNIEnv* env) {
   // sequenced context. Also can't use a TaskEnvironment because this function
   // is not running on the main thread.
   CHECK(!base::SequencedTaskRunner::HasCurrentDefault());
-  CHECK(!base::SingleThreadTaskRunner::GetMainThreadDefault()
-             ->BelongsToCurrentThread());
+  auto main_thread_task_runner =
+      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
+  CHECK(main_thread_task_runner &&
+        !main_thread_task_runner->BelongsToCurrentThread());
 
   auto* memory_metrics_logger =
       ::metrics::MemoryMetricsLogger::GetInstanceForTesting();
