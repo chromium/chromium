@@ -735,9 +735,6 @@ SchedulerImpl::Sequence* SchedulerImpl::FindNextTask() {
 
 // See comments in scheduler.h for a high-level overview of the algorithm.
 void SchedulerImpl::RunNextTask() {
-  SequenceId sequence_id;
-  DCHECK(sequence_id.is_null());
-
   {
     base::AutoLock auto_lock(lock());
     auto* task_runner = base::SingleThreadTaskRunner::GetCurrentDefault().get();
@@ -786,11 +783,11 @@ void SchedulerImpl::RunNextTask() {
     DCHECK(sequence->task_runner() == task_runner)
         << "FindNextTaskFromRoot returned sequence that does not belong to "
            "this thread.";
-    sequence_id = sequence->sequence_id();
-  }
 
-  // Now, execute the sequence's task.
-  ExecuteSequence(sequence_id);
+    // Now, execute the sequence's task without releasing `lock()` first so that
+    // a concurrent DestroySequence() cannot remove it before BeginTask().
+    ExecuteSequence(sequence->sequence_id());
+  }
 
   // Finally, reschedule RunNextTask if there is any potential remaining work.
   {
@@ -818,7 +815,6 @@ void SchedulerImpl::RunNextTask() {
 }
 
 void SchedulerImpl::ExecuteSequence(const SequenceId sequence_id) {
-  base::AutoLock auto_lock(lock());
   auto* task_runner = base::SingleThreadTaskRunner::GetCurrentDefault().get();
   auto& thread_state = GetThreadState(task_runner);
 

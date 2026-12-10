@@ -115,8 +115,9 @@ class GPU_COMMAND_BUFFER_SERVICE_EXPORT Scheduler {
       CommandBufferNamespace namespace_id,
       CommandBufferId command_buffer_id) LOCKS_EXCLUDED(lock()) = 0;
 
-  // Destroy the sequence and run any scheduled tasks immediately. Sequence
-  // could be destroyed outside of GPU thread.
+  // Destroy the sequence and drop any unrun scheduled tasks on the calling
+  // thread. Sequence could be destroyed outside of its bound task runner's
+  // thread.
   virtual void DestroySequence(SequenceId sequence_id)
       LOCKS_EXCLUDED(lock()) = 0;
 
@@ -489,7 +490,8 @@ class GPU_COMMAND_BUFFER_SERVICE_EXPORT SchedulerImpl : public Scheduler {
 
   // Executes the closure of the first task for |sequence_id|. Assumes that
   // the sequence has tasks, and that the first task is unblocked.
-  void ExecuteSequence(SequenceId sequence_id) LOCKS_EXCLUDED(lock());
+  // Temporarily releases `lock()` while running the task closure.
+  void ExecuteSequence(SequenceId sequence_id) EXCLUSIVE_LOCKS_REQUIRED(lock());
 
   // The scheduler's main loop. At each tick, it will call FindNextTask on the
   // sorted list of sequences to find the highest priority available sequence.
