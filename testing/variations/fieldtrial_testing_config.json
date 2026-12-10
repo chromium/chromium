@@ -15766,6 +15766,24 @@
             ]
         }
     ],
+    "PageContentStoreLimitSqliteCacheSize": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261209",
+                    "enable_features": [
+                        "PageContentStoreLimitSqliteCacheSize"
+                    ]
+                }
+            ]
+        }
+    ],
     "PageInfoAboutThisSite40Langs": [
         {
             "platforms": [
