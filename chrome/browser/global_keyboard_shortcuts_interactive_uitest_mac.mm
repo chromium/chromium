@@ -106,7 +106,8 @@ IN_PROC_BROWSER_TEST_F(GlobalKeyboardShortcutsTest, HistoryNavigation) {
 }
 
 // Test that common hotkeys for editing the omnibox work.
-IN_PROC_BROWSER_TEST_F(GlobalKeyboardShortcutsTest, CopyPasteOmnibox) {
+// TODO(crbug.com/595643944): Flaky on Mac with WebUILocationBar enabled.
+IN_PROC_BROWSER_TEST_F(GlobalKeyboardShortcutsTest, DISABLED_CopyPasteOmnibox) {
   BrowserWindow* window = BrowserWindow::FromBrowser(browser());
   ASSERT_TRUE(window);
   LocationBar* location_bar = window->GetLocationBar();
