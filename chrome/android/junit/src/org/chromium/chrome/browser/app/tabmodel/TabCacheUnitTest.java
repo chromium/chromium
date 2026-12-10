@@ -166,6 +166,32 @@ public class TabCacheUnitTest {
     }
 
     @Test
+    public void testGetPreLoadedTabOrLoad_RunsInlineWhenPreloadNotStarted() {
+        initTabCache(/* hasSessionStateCryptor= */ false);
+
+        Tab tab = mock(Tab.class);
+        when(tab.getId()).thenReturn(10);
+        when(tab.isOffTheRecord()).thenReturn(false);
+
+        TabState tabState = createMockTabState();
+        TabStateExtractor.setTabStateForTesting(10, tabState);
+
+        TabCacheKey key = new TabCacheKey("0", /* isIncognito= */ false);
+        mTabCache.saveTab(key, tab);
+        mExecutor.runAll();
+
+        // Queue preload without running the executor.
+        mTabCache.preloadTab(key);
+
+        LoadedTabState loaded = mTabCache.getPreLoadedTabOrLoad(key);
+        assertNotNull(loaded);
+        assertEquals(10, loaded.tabId);
+
+        // Draining the queued FutureTask afterwards should be a safe no-op.
+        mExecutor.runAll();
+    }
+
+    @Test
     public void testGetAllTabIds() {
         initTabCache(/* hasSessionStateCryptor= */ false);
         assertTrue(mTabCache.getAllTabIds().isEmpty());
