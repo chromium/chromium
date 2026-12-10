@@ -54,6 +54,7 @@ source_set("tests") {
 
   sources = [
     "gzipper_unittest.cc",
+    "public/cpp/data_decoder_unittest.cc",
     "public/cpp/safe_xml_parser_unittest.cc",
     "public/cpp/xml_dom_unittest.cc",
     "xml/xml_parser_rs_unittest.cc",
