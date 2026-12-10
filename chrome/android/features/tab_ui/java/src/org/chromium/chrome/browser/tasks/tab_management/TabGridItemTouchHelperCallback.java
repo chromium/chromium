@@ -43,7 +43,6 @@ import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 import org.chromium.ui.recyclerview.widget.ItemTouchHelper2;
 
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * A {@link ItemTouchHelper2.SimpleCallback} implementation to host the logic for swipe and drag
@@ -74,7 +73,18 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
         void updateUngroupBarStatus(@TabGridDialogView.UngroupBarStatus int status);
     }
 
+    /** An interface to look up the {@link TabModel} that holds what a card shows. */
+    @FunctionalInterface
+    public interface TabModelLookup {
+        /**
+         * Returns the {@link TabModel} that holds the tab or tab group shown by {@code card}, or
+         * null if none holds it.
+         */
+        @Nullable TabModel getTabModelForCard(PropertyModel card);
+    }
+
     private final TabSwipeHandler mTabSwipeHandler;
+    private final TabModelLookup mTabModelLookup;
     private final String mComponentName;
     private final @Nullable UngroupBarStatusHandler mUngroupBarStatusHandler;
     private final int mLongPressDpThresholdSquared;
@@ -94,8 +104,7 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
      * @param context The activity context.
      * @param tabGroupCreationDialogManager The manager for showing a dialog on group creation.
      * @param tabListModel The property model of tab data to act on.
-     * @param currentTabModelSupplier The supplier of the current {@link TabModel}. It should never
-     *     return null.
+     * @param tabModelLookup Looks up the {@link TabModel} that holds what a card shows.
      * @param tabSwipeHandler The {@link TabSwipeHandler} to handle swipe gestures.
      * @param ungroupBarStatusHandler The interface for sending ungroup bar status updates.
      * @param componentName The name of the component for metrics logging.
@@ -106,13 +115,14 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
             Context context,
             TabGroupCreationDialogManager tabGroupCreationDialogManager,
             TabListModel tabListModel,
-            Supplier<TabModel> currentTabModelSupplier,
+            TabModelLookup tabModelLookup,
             TabSwipeHandler tabSwipeHandler,
             @Nullable UngroupBarStatusHandler ungroupBarStatusHandler,
             String componentName,
             @TabListLayoutType int layoutType,
             Runnable onDragStateChangedListener) {
-        super(context, tabListModel, currentTabModelSupplier);
+        super(context, tabListModel);
+        mTabModelLookup = tabModelLookup;
         mTabSwipeHandler = tabSwipeHandler;
         mComponentName = componentName;
         mLayoutType = layoutType;
@@ -216,16 +226,18 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
         assert !(fromViewHolder instanceof SimpleRecyclerViewAdapter.ViewHolder)
                 || hasTabPropertiesModel(fromViewHolder);
 
+        PropertyModel draggedCard =
+                assumeNonNull(((SimpleRecyclerViewAdapter.ViewHolder) fromViewHolder).model);
+        TabModel tabModel = mTabModelLookup.getTabModelForCard(draggedCard);
+        if (tabModel == null) return false;
+
         mSelectedTabIndex = toViewHolder.getAdapterPosition();
         if (mHoveredTabIndex != TabModel.INVALID_TAB_INDEX) {
             mModel.updateHoveredCardForHover(mHoveredTabIndex, false);
             mHoveredTabIndex = TabModel.INVALID_TAB_INDEX;
         }
 
-        @TabId
-        int currentTabId =
-                assumeNonNull(((SimpleRecyclerViewAdapter.ViewHolder) fromViewHolder).model)
-                        .get(TabProperties.TAB_ID);
+        @TabId int currentTabId = draggedCard.get(TabProperties.TAB_ID);
 
         PropertyModel model =
                 assumeNonNull(((SimpleRecyclerViewAdapter.ViewHolder) toViewHolder).model);
@@ -235,7 +247,6 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
 
         @TabId int destinationTabId = model.get(TabProperties.TAB_ID);
         int distance = toViewHolder.getAdapterPosition() - fromViewHolder.getAdapterPosition();
-        TabModel tabModel = mCurrentTabModelSupplier.get();
         Tab destinationTab = tabModel.getTabById(destinationTabId);
         if (mLayoutType == TabListLayoutType.FLAT) {
             tabModel.moveTab(currentTabId, tabModel.indexOf(destinationTab));
@@ -333,26 +344,31 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
                 deselectSelectedCard();
             }
             if (mUnGroupTabIndex != TabModel.INVALID_TAB_INDEX) {
-                TabModel tabModel = mCurrentTabModelSupplier.get();
                 RecyclerView.ViewHolder ungroupViewHolder =
                         recyclerView.findViewHolderForAdapterPosition(mUnGroupTabIndex);
-                if (ungroupViewHolder != null && !recyclerView.isComputingLayout()) {
-                    View ungroupItemView = ungroupViewHolder.itemView;
-                    int tabId = mModel.get(mUnGroupTabIndex).model.get(TabProperties.TAB_ID);
-                    @Nullable Tab tab = tabModel.getTabById(tabId);
-                    if (tab != null) {
-                        tabModel.getTabUngrouper()
-                                .ungroupTabs(
-                                        List.of(tab),
-                                        /* trailing= */ true,
-                                        /* allowDialog= */ true);
+                if (ungroupViewHolder != null
+                        && !recyclerView.isComputingLayout()
+                        && mModel.isValidIndex(mUnGroupTabIndex)) {
+                    PropertyModel ungroupModel = mModel.get(mUnGroupTabIndex).model;
+                    TabModel tabModel = mTabModelLookup.getTabModelForCard(ungroupModel);
+                    if (tabModel != null) {
+                        View ungroupItemView = ungroupViewHolder.itemView;
+                        int tabId = ungroupModel.get(TabProperties.TAB_ID);
+                        @Nullable Tab tab = tabModel.getTabById(tabId);
+                        if (tab != null) {
+                            tabModel.getTabUngrouper()
+                                    .ungroupTabs(
+                                            List.of(tab),
+                                            /* trailing= */ true,
+                                            /* allowDialog= */ true);
+                        }
+                        // Handle the case where the recyclerView is cleared out after ungrouping
+                        // the last tab in group.
+                        if (assumeNonNull(recyclerView.getAdapter()).getItemCount() != 0) {
+                            maybeRemoveRecyclerViewChild(recyclerView, ungroupItemView);
+                        }
+                        RecordUserAction.record("TabGrid.Drag.RemoveFromGroup." + mComponentName);
                     }
-                    // Handle the case where the recyclerView is cleared out after ungrouping the
-                    // last tab in group.
-                    if (assumeNonNull(recyclerView.getAdapter()).getItemCount() != 0) {
-                        maybeRemoveRecyclerViewChild(recyclerView, ungroupItemView);
-                    }
-                    RecordUserAction.record("TabGrid.Drag.RemoveFromGroup." + mComponentName);
                 }
                 mActionAttempted = true;
             }
@@ -561,7 +577,8 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
         if (!model.containsKey(TabProperties.TAB_ID)) return false;
 
         @TabId int tabId = model.get(TabProperties.TAB_ID);
-        TabModel tabModel = mCurrentTabModelSupplier.get();
+        TabModel tabModel = mTabModelLookup.getTabModelForCard(model);
+        if (tabModel == null) return false;
 
         Tab tab = tabModel.getTabById(tabId);
         if (tab == null) return false;
@@ -636,7 +653,10 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
     }
 
     private boolean onTabMergeToGroup(int selectedCardIndex, int hoveredCardIndex) {
-        TabModel tabModel = mCurrentTabModelSupplier.get();
+        if (!mModel.isValidIndex(selectedCardIndex)) return false;
+        // Drag only runs on lists with one TabModel, so the hovered card is in the same one.
+        TabModel tabModel = mTabModelLookup.getTabModelForCard(mModel.get(selectedCardIndex).model);
+        if (tabModel == null) return false;
         List<Tab> selectedTabs = getTabsForCardIndex(tabModel, selectedCardIndex);
         List<Tab> hoveredTabs = getTabsForCardIndex(tabModel, hoveredCardIndex);
         if (selectedTabs.isEmpty() || hoveredTabs.isEmpty()) return false;

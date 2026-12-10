@@ -26,8 +26,6 @@ import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 import org.chromium.ui.recyclerview.widget.ItemTouchHelper2;
 
-import java.util.function.Supplier;
-
 /**
  * Shared base touch helper callback containing common fields and helper checks for tab list
  * layouts.
@@ -37,7 +35,6 @@ public abstract class TabListItemTouchHelperCallback extends ItemTouchHelper2.Si
     protected static final long LONGPRESS_DURATION_MS = ViewConfiguration.getLongPressTimeout();
 
     protected final TabListModel mModel;
-    protected final Supplier<TabModel> mCurrentTabModelSupplier;
     protected final SettableMonotonicObservableSupplier<RecyclerView> mRecyclerViewSupplier =
             ObservableSuppliers.createMonotonic();
     protected final float mLongPressDpCancelThreshold;
@@ -64,13 +61,10 @@ public abstract class TabListItemTouchHelperCallback extends ItemTouchHelper2.Si
      *
      * @param context The Android Context used to load dimension resources.
      * @param model The model representing the list of tabs.
-     * @param currentTabModelSupplier The supplier providing the active TabModel.
      */
-    public TabListItemTouchHelperCallback(
-            Context context, TabListModel model, Supplier<TabModel> currentTabModelSupplier) {
+    public TabListItemTouchHelperCallback(Context context, TabListModel model) {
         super(0, 0);
         mModel = model;
-        mCurrentTabModelSupplier = currentTabModelSupplier;
         mLongPressDpCancelThreshold =
                 context.getResources().getDimensionPixelSize(R.dimen.long_press_cancel_threshold);
     }

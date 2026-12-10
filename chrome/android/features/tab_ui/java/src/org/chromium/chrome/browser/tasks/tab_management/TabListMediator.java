@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
-import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.tasks.tab_management.MessageCardViewProperties.MESSAGE_TYPE;
 import static org.chromium.chrome.browser.tasks.tab_management.TabListModel.CardProperties.CARD_ALPHA;
@@ -928,8 +927,7 @@ public class TabListMediator implements TabListNotificationHandler {
                         activity,
                         tabGroupCreationDialogManager,
                         mModelList,
-                        // Drag only runs on lists that support reorder, which have one TabModel.
-                        () -> assertNonNull(mCurrentTabModelSupplier.get()),
+                        this::getTabModelForCard,
                         new TabSwipeHandler(mModelList, swipeSafeTabActionListener, componentName),
                         mUngroupBarStatusHandler,
                         componentName,

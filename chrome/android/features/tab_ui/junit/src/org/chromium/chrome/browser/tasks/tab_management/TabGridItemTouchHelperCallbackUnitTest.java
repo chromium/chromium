@@ -11,6 +11,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -58,8 +59,6 @@ import org.robolectric.Robolectric;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Token;
-import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.UserActionTester;
@@ -167,8 +166,8 @@ public class TabGridItemTouchHelperCallbackUnitTest {
     @Mock private TabGroupColorViewProvider mTabGroupColorViewProvider;
     @Mock private TabGridItemLongPressOrchestrator mTabGridItemLongPressOrchestrator;
 
-    private final SettableMonotonicObservableSupplier<TabModel> mTabModelSupplier =
-            ObservableSuppliers.createMonotonic();
+    // The TabModel the callback's lookup returns for every card.
+    private @Nullable TabModel mCardTabModel;
 
     private RecyclerView mRecyclerView;
     private TestGridLayoutManager mGridLayoutManager;
@@ -203,7 +202,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         mTab3 = prepareTab(TAB3_ID, TAB3_TITLE);
         mTab4 = prepareTab(TAB4_ID, TAB4_TITLE);
 
-        mTabModelSupplier.set(mTabModel);
+        mCardTabModel = mTabModel;
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         doReturn(mProfile).when(mTabModel).getProfile();
         doReturn(mTab1).when(mTabModel).getTabAt(POSITION1);
@@ -266,7 +265,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
                         ContextUtils.getApplicationContext(),
                         mTabGroupCreationDialogManager,
                         mModel,
-                        mTabModelSupplier,
+                        card -> mCardTabModel,
                         new TabSwipeHandler(mModel, mTabClosedListener, ""),
                         isDialog ? mUngroupBarStatusHandler : null,
                         "",
@@ -647,6 +646,19 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         verify(mUngroupBarStatusHandler)
                 .updateUngroupBarStatus(TabGridDialogView.UngroupBarStatus.HIDE);
         verify(mGridLayoutManager, never()).removeView(mItemView1);
+    }
+
+    @Test
+    public void onReleaseTab_Ungroup_NoTabModelForCard() {
+        setupItemTouchHelperCallback(true);
+        mItemTouchHelperCallback.setUnGroupTabIndexForTesting(POSITION1);
+        mCardTabModel = null;
+
+        mItemTouchHelperCallback.onSelectedChanged(mViewHolder1, ItemTouchHelper.ACTION_STATE_IDLE);
+
+        verify(mTabUngrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean());
+        verify(mGridLayoutManager, never()).removeView(mItemView1);
+        assertEquals(0, mActionTester.getActionCount("TabGrid.Drag.RemoveFromGroup."));
     }
 
     @Test
@@ -1112,6 +1124,33 @@ public class TabGridItemTouchHelperCallbackUnitTest {
     }
 
     @Test
+    public void onDropOverArchivalCard_noTabModelForCard_doesNotDrop() {
+        setupItemTouchHelperCallback(false);
+        addArchivedMessageCard();
+        mCardTabModel = null;
+
+        AtomicInteger recordedTabId = new AtomicInteger(TabModel.INVALID_TAB_INDEX);
+        mItemTouchHelperCallback.setOnDropOnArchivalMessageCardEventListener(recordedTabId::set);
+        mItemTouchHelperCallback.setSelectedTabIndexForTesting(POSITION1);
+
+        mItemTouchHelperCallback.onChildDraw(
+                mCanvas,
+                mRecyclerView,
+                mViewHolder1,
+                4,
+                8,
+                ItemTouchHelper.ACTION_STATE_DRAG,
+                true);
+
+        assertEquals(
+                AnimationStatus.CARD_RESTORE,
+                mModel.get(ARCHIVED_MSG_CARD_POSITION).model.get(CARD_ANIMATION_STATUS));
+
+        mItemTouchHelperCallback.onSelectedChanged(null, ItemTouchHelper.ACTION_STATE_IDLE);
+        assertEquals(TabModel.INVALID_TAB_INDEX, recordedTabId.get());
+    }
+
+    @Test
     public void onDropOverArchivalCard_withoutHovering() {
         setupItemTouchHelperCallback(false);
         addArchivedMessageCard();
@@ -1278,6 +1317,21 @@ public class TabGridItemTouchHelperCallbackUnitTest {
                         TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         verify(mTabGroupCreationDialogManager).showDialog(groupId, mTabModel);
         assertEquals(1, mActionTester.getActionCount("TabGroup.Created.DropToMergeV2"));
+        assertEquals(0, mActionTester.getActionCount("TabGrid.Drag.DropToMergeV2"));
+    }
+
+    @Test
+    public void onTabMergeToGroup_noTabModelForCard_doesNotMerge() {
+        mCardTabModel = null;
+        mItemTouchHelperCallback.setSelectedTabIndexForTesting(POSITION1);
+        mItemTouchHelperCallback.setHoveredTabIndexForTesting(POSITION2);
+
+        mItemTouchHelperCallback.onSelectedChanged(mViewHolder1, ItemTouchHelper.ACTION_STATE_IDLE);
+
+        verify(mTabModel, never()).mergeListOfTabsToGroup(any(), any(), anyInt());
+        verify(mTabGroupCreationDialogManager, never()).showDialog(any(), any());
+        verify(mGridLayoutManager, never()).removeView(mItemView1);
+        assertEquals(0, mActionTester.getActionCount("TabGroup.Created.DropToMergeV2"));
         assertEquals(0, mActionTester.getActionCount("TabGrid.Drag.DropToMergeV2"));
     }
 
@@ -1479,6 +1533,27 @@ public class TabGridItemTouchHelperCallbackUnitTest {
 
         // Verify that tab3 is moved to index 3.
         verify(mTabModel).moveTab(TAB3_ID, 3);
+    }
+
+    @Test
+    public void testOnMove_UsesCardTabModel() {
+        TabModel cardTabModel = mock(TabModel.class);
+        mCardTabModel = cardTabModel;
+
+        assertTrue(mItemTouchHelperCallback.onMove(mRecyclerView, mViewHolder3, mViewHolder4));
+
+        verify(cardTabModel).moveTab(eq(TAB3_ID), anyInt());
+        verify(mTabModel, never()).moveTab(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testOnMove_NoTabModelForCard_DoesNotMove() {
+        mCardTabModel = null;
+
+        assertFalse(mItemTouchHelperCallback.onMove(mRecyclerView, mViewHolder3, mViewHolder4));
+
+        verify(mTabModel, never()).moveTab(anyInt(), anyInt());
+        verify(mTabModel, never()).moveGroupToIndex(any(), anyInt());
     }
 
     @Test

@@ -93,6 +93,7 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
     private static final long CONTEXT_MENU_ORCHESTRATOR_DELAY_MS = 10L;
     private static final long MAX_UNGROUP_TRACKING_DURATION_MS = 3 * DateUtils.MINUTE_IN_MILLIS;
     private final int mMouseDragThresholdSquared;
+    private final Supplier<TabModel> mCurrentTabModelSupplier;
     private final Set<Object> mDraggedChildKeys = new HashSet<>();
     private final List<Integer> mSelectedGroupTabIds = new ArrayList<>();
     private final List<RecyclerView.ViewHolder> mDraggedChildViewHolders = new ArrayList<>();
@@ -164,7 +165,8 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
             TabListModel model,
             Supplier<TabModel> currentTabModelSupplier,
             @Nullable UndoBarThrottle undoBarThrottle) {
-        super(context, model, currentTabModelSupplier);
+        super(context, model);
+        mCurrentTabModelSupplier = currentTabModelSupplier;
         mUndoBarThrottle = undoBarThrottle;
         int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop() / 4;
         mMouseDragThresholdSquared = touchSlop * touchSlop;
