@@ -46,14 +46,9 @@ class TokenHandleStore {
                               const std::string& token,
                               bool reauth_required)>;
 
-  // Takes an account id, and a callback.
-  // Responds on the callback with -
-  // `true` if the given account id uses Gaia password for authentication.
-  // `false` if the given account id does not use Gaia password for
-  // authentication. `nullopt` if the given account id uses an unknown
-  // authentication scheme.
-  using DoesUserHaveGaiaPasswordCallback = base::RepeatingCallback<
-      void(const AccountId&, base::OnceCallback<void(std::optional<bool>)>)>;
+  // See `TokenHandleChecker::DoesUserHaveGaiaPasswordCallback`.
+  using DoesUserHaveGaiaPasswordCallback =
+      TokenHandleChecker::DoesUserHaveGaiaPasswordCallback;
 
   TokenHandleStore(
       std::unique_ptr<user_manager::KnownUser> known_user,
@@ -110,10 +105,6 @@ class TokenHandleStore {
   void SetInvalidTokenForTesting(const char* token);
 
  private:
-  void OnCheckToken(const AccountId& account_id,
-                    const std::string& token,
-                    const TokenHandleChecker::Status& status);
-
   void FetchTokenHandle(
       PrefService* token_handle_mapping_store,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
@@ -127,14 +118,21 @@ class TokenHandleStore {
                     bool success,
                     const std::string& token);
 
-  // Replies to all pending token handle checks for `account_id`.
-  // `user_has_gaia_password` is used to determine whether reauth is required in
-  // the case where the token handle has expired. If the user does have a gaia
-  // password, an expired token will lead to a reauth.
-  void ReplyToTokenHandleCheck(const std::string& token,
-                               const AccountId& account_id,
-                               const TokenHandleChecker::Status& status,
-                               std::optional<bool> user_has_gaia_password);
+  // Called when the `TokenHandleChecker` for `account_id` completes its check.
+  // Unless the token handle has been marked as stale, records the result and
+  // replies to all pending token handle checks for `account_id`. The last
+  // checked timestamp is only updated if `status` is not `kUnknown`.
+  void ReplyToTokenHandleCheck(const AccountId& account_id,
+                               const std::string& token,
+                               const TokenHandleChecker::Status& status);
+
+  // Destroys the pending `TokenHandleChecker` for `account_id`, if any, before
+  // replying to all pending token handle checks for `account_id`. Arguments
+  // are taken by value, since the callbacks may destroy whatever owns the
+  // originals.
+  void CompletePendingCheck(AccountId account_id,
+                            std::string token,
+                            bool reauth_required);
 
   // We schedule the delete for `account_id`'s token handle fetcher to give a
   // chance for the stack to unwind. Otherwise we might return to invalid

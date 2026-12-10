@@ -140,10 +140,10 @@ TEST_F(TokenHandleStoreFactoryTest,
   fake_user_manager_->RemoveUserFromList(account_id);
   const GURL& url = GaiaUrls::GetInstance()->oauth2_token_info_url();
 
-  // Simulate the URL loader response to trigger the callback chain into
+  // Simulate an expired token handle to trigger the callback chain into
   // DoesUserHaveGaiaPassword::Run.
   url_loader_factory_.SimulateResponseForPendingRequest(
-      url.spec(), base::StringPrintf(kTokenInfoResponse, kTestEmail, 1000),
+      url.spec(), base::StringPrintf(kTokenInfoResponse, kTestEmail, -1),
       net::HTTP_OK, network::TestURLLoaderFactory::kMostRecentMatch);
 
   EXPECT_TRUE(future.Wait());
@@ -213,17 +213,17 @@ TEST_F(TokenHandleStoreFactoryTest, ConcurrentReauthRequestsArePooled) {
       account_id, url_loader_factory_.GetSafeWeakWrapper(),
       future1.GetCallback());
 
-  // Complete the first network request. This triggers the async DBus call
-  // to check Gaia password.
+  // Complete the first network request with an expired token handle. This
+  // triggers the async DBus call to check Gaia password.
   const GURL& url = GaiaUrls::GetInstance()->oauth2_token_info_url();
   url_loader_factory_.SimulateResponseForPendingRequest(
-      url.spec(), base::StringPrintf(kTokenInfoResponse, kTestEmail, 1000),
+      url.spec(), base::StringPrintf(kTokenInfoResponse, kTestEmail, -1),
       net::HTTP_OK, network::TestURLLoaderFactory::kMostRecentMatch);
 
   // At this point, the DBus call for check 1 is in flight.
 
-  // Start second reauth check. This will cancel the (already completed)
-  // check 1 in TokenHandleStore, and start check 2.
+  // Start second reauth check. This will cancel check 1 in TokenHandleStore,
+  // including its pending Gaia password check, and start check 2.
   token_handle_store_->IsReauthRequired(
       account_id, url_loader_factory_.GetSafeWeakWrapper(),
       future2.GetCallback());
@@ -232,11 +232,12 @@ TEST_F(TokenHandleStoreFactoryTest, ConcurrentReauthRequestsArePooled) {
   // DoesUserHaveGaiaPassword::Run. Since the DBus call from step 2 is still
   // in flight, this second call should be pooled.
   url_loader_factory_.SimulateResponseForPendingRequest(
-      url.spec(), base::StringPrintf(kTokenInfoResponse, kTestEmail, 1000),
+      url.spec(), base::StringPrintf(kTokenInfoResponse, kTestEmail, -1),
       net::HTTP_OK, network::TestURLLoaderFactory::kMostRecentMatch);
 
   // Now run the loop to allow the DBus response to propagate.
-  // This should reply to both pooled requests.
+  // This should reply to both pooled requests, with only check 2's reply
+  // reaching TokenHandleStore.
   counting_client_->CompleteNextListAuthFactors();
   EXPECT_TRUE(future1.Wait());
   EXPECT_TRUE(future2.Wait());

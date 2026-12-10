@@ -36,6 +36,8 @@ std::string StatusToString(const TokenHandleChecker::Status& status) {
       return "Invalid";
     case TokenHandleChecker::Status::kExpired:
       return "Expired";
+    case TokenHandleChecker::Status::kExpiredWithoutGaiaPassword:
+      return "ExpiredWithoutGaiaPassword";
     case TokenHandleChecker::Status::kUnknown:
       return "Unknown";
   }
@@ -46,10 +48,12 @@ std::string StatusToString(const TokenHandleChecker::Status& status) {
 TokenHandleChecker::TokenHandleChecker(
     const AccountId& account_id,
     std::string_view token,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    DoesUserHaveGaiaPasswordCallback does_user_have_gaia_password)
     : account_id_(account_id),
       token_(token),
-      gaia_client_(std::move(url_loader_factory)) {}
+      gaia_client_(std::move(url_loader_factory)),
+      does_user_have_gaia_password_(std::move(does_user_have_gaia_password)) {}
 
 TokenHandleChecker::~TokenHandleChecker() = default;
 
@@ -93,7 +97,37 @@ void TokenHandleChecker::SendCallbackResponse(
     RecordTokenCheckResponseTime();
   }
 
-  std::move(callback_).Run(account_id_, token_, outcome);
+  if (outcome != Status::kExpired) {
+    RunCallback(outcome);
+    return;
+  }
+
+  // An expired token handle requires reauthentication only if the user signs
+  // in with their Gaia password. The reply is bound to a weak pointer so that
+  // destroying `this` also cancels the lookup. It may run synchronously and
+  // destroy `this`, so pass a copy of `account_id_` and do not touch `this`
+  // afterwards.
+  const AccountId account_id = account_id_;
+  does_user_have_gaia_password_.Run(
+      account_id,
+      base::BindOnce(&TokenHandleChecker::OnUserHasGaiaPasswordDetermined,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void TokenHandleChecker::OnUserHasGaiaPasswordDetermined(
+    std::optional<bool> user_has_gaia_password) {
+  // Require reauthentication if the authentication scheme is unknown.
+  RunCallback(user_has_gaia_password.value_or(true)
+                  ? Status::kExpired
+                  : Status::kExpiredWithoutGaiaPassword);
+}
+
+void TokenHandleChecker::RunCallback(const Status& status) {
+  // `callback_` may destroy `this`, so run it with copies of the members, and
+  // do not touch `this` afterwards.
+  const AccountId account_id = account_id_;
+  const std::string token = token_;
+  std::move(callback_).Run(account_id, token, status);
 }
 
 void TokenHandleChecker::RecordTokenCheckResponseTime() {

@@ -391,6 +391,9 @@ class TokenHandleStoreIsReauthRequiredTest : public TokenHandleStoreTest {
             net::HTTP_UNAUTHORIZED);
         return;
       case TokenHandleChecker::Status::kExpired:
+      // Whether the user signs in with their Gaia password is not part of the
+      // tokeninfo response.
+      case TokenHandleChecker::Status::kExpiredWithoutGaiaPassword:
         AddFakeResponse(
             GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1),
             net::HTTP_OK);
@@ -598,6 +601,29 @@ TEST_F(TokenHandleStoreIsReauthRequiredTest,
 }
 
 TEST_F(TokenHandleStoreIsReauthRequiredTest,
+       IsReauthRequiredDoesNotSetLastCheckedPrefTimestampWhenStatusIsUnknown) {
+  auto injected_known_user =
+      std::make_unique<user_manager::KnownUser>(local_state());
+  injected_known_user->SetStringPref(account_id_, kTokenHandlePref, kFakeToken);
+  injected_known_user->SetStringPref(account_id_, kTokenHandleStatusPref,
+                                     kTokenHandleStatusValid);
+  AddFakeCheckResponseForStatus(TokenHandleChecker::Status::kUnknown);
+  std::unique_ptr<TokenHandleStore> token_handle_store =
+      CreateTokenHandleStore(std::move(injected_known_user));
+  TokenValidationFuture future;
+
+  token_handle_store->IsReauthRequired(account_id_, GetSharedURLLoaderFactory(),
+                                       future.GetCallback());
+
+  EXPECT_TRUE(future.Wait());
+  EXPECT_FALSE(future.Get<bool>());
+  auto known_user = std::make_unique<user_manager::KnownUser>(local_state());
+  EXPECT_FALSE(known_user->FindPath(account_id_, kTokenHandleLastCheckedPref));
+  EXPECT_EQ(kTokenHandleStatusValid,
+            *known_user->FindStringPath(account_id_, kTokenHandleStatusPref));
+}
+
+TEST_F(TokenHandleStoreIsReauthRequiredTest,
        ConcurrentIsReauthRequiredRequestsForTheSameAccountIdGetPooled) {
   auto injected_known_user =
       std::make_unique<user_manager::KnownUser>(local_state());
@@ -733,13 +759,13 @@ TEST_F(TokenHandleStoreIsReauthRequiredTest,
   TokenValidationFuture future1;
   TokenValidationFuture future2;
 
-  // Start the first check and complete its HTTP request as invalid so it waits
+  // Start the first check and complete its HTTP request as expired so it waits
   // on `does_user_have_gaia_password`.
   token_handle_store->IsReauthRequired(account_id_, GetSharedURLLoaderFactory(),
                                        future1.GetCallback());
   url_loader_factory_.WaitForRequest(url);
   url_loader_factory_.SimulateResponseForPendingRequest(
-      url.spec(), std::string(), net::HTTP_UNAUTHORIZED);
+      url.spec(), GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1));
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return gaia_password_callbacks.size() == 1u; }));
 
@@ -767,6 +793,63 @@ TEST_F(TokenHandleStoreIsReauthRequiredTest,
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, pending_tasks_drained.GetCallback());
   EXPECT_TRUE(pending_tasks_drained.Wait());
+}
+
+TEST_F(TokenHandleStoreIsReauthRequiredTest,
+       SupersededCheckGaiaPasswordCallbackDoesNotResolveNewerCheck) {
+  auto injected_known_user =
+      std::make_unique<user_manager::KnownUser>(local_state());
+  injected_known_user->SetStringPref(account_id_, kTokenHandlePref, kFakeToken);
+  injected_known_user->SetStringPref(account_id_, kTokenHandleStatusPref,
+                                     kTokenHandleStatusValid);
+  std::deque<base::OnceCallback<void(std::optional<bool>)>>
+      gaia_password_callbacks;
+  auto token_handle_store = std::make_unique<TokenHandleStore>(
+      std::move(injected_known_user),
+      base::BindLambdaForTesting(
+          [&](const AccountId& account_id,
+              base::OnceCallback<void(std::optional<bool>)> continuation) {
+            gaia_password_callbacks.push_back(std::move(continuation));
+          }));
+  const GURL& url = GaiaUrls::GetInstance()->oauth2_token_info_url();
+  TokenValidationFuture future1;
+  TokenValidationFuture future2;
+
+  // Start the first check and complete its HTTP request as expired so it waits
+  // on `does_user_have_gaia_password`.
+  token_handle_store->IsReauthRequired(account_id_, GetSharedURLLoaderFactory(),
+                                       future1.GetCallback());
+  url_loader_factory_.WaitForRequest(url);
+  url_loader_factory_.SimulateResponseForPendingRequest(
+      url.spec(), GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return gaia_password_callbacks.size() == 1u; }));
+
+  // Start a second check before the first check's Gaia password callback runs.
+  token_handle_store->IsReauthRequired(account_id_, GetSharedURLLoaderFactory(),
+                                       future2.GetCallback());
+  url_loader_factory_.WaitForRequest(url);
+
+  // The superseded first check's Gaia password reply must neither resolve the
+  // pending callbacks nor cancel the second check.
+  std::move(gaia_password_callbacks.front()).Run(true);
+  gaia_password_callbacks.pop_front();
+  EXPECT_FALSE(future1.IsReady());
+  EXPECT_FALSE(future2.IsReady());
+
+  // The second check completes as valid, which does not need a Gaia password
+  // lookup, and resolves both callbacks.
+  ASSERT_TRUE(url_loader_factory_.SimulateResponseForPendingRequest(
+      url.spec(), GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/1000)));
+
+  EXPECT_TRUE(future1.Wait());
+  EXPECT_TRUE(future2.Wait());
+  EXPECT_TRUE(gaia_password_callbacks.empty());
+  EXPECT_FALSE(future1.Get<bool>());
+  EXPECT_FALSE(future2.Get<bool>());
+  auto known_user = std::make_unique<user_manager::KnownUser>(local_state());
+  EXPECT_EQ(kTokenHandleStatusValid,
+            *known_user->FindStringPath(account_id_, kTokenHandleStatusPref));
 }
 
 class TokenHandleStoreMaybeFetchTokenHandleTest
@@ -870,6 +953,60 @@ TEST_F(TokenHandleStoreMaybeFetchTokenHandleTest,
   EXPECT_EQ(account_id_, future.Get<AccountId>());
   EXPECT_EQ(kFakeOtherToken, future.Get<std::string>());
   EXPECT_FALSE(future.Get<bool>());
+}
+
+TEST_F(TokenHandleStoreMaybeFetchTokenHandleTest,
+       FetchSupersedesCheckWaitingOnGaiaPasswordWithoutInvalidatingNewToken) {
+  auto injected_known_user =
+      std::make_unique<user_manager::KnownUser>(local_state());
+  injected_known_user->SetStringPref(account_id_, kTokenHandlePref, kFakeToken);
+  injected_known_user->SetStringPref(account_id_, kTokenHandleStatusPref,
+                                     kTokenHandleStatusValid);
+  std::deque<base::OnceCallback<void(std::optional<bool>)>>
+      gaia_password_callbacks;
+  auto token_handle_store = std::make_unique<TokenHandleStore>(
+      std::move(injected_known_user),
+      base::BindLambdaForTesting(
+          [&](const AccountId& account_id,
+              base::OnceCallback<void(std::optional<bool>)> continuation) {
+            gaia_password_callbacks.push_back(std::move(continuation));
+          }));
+  const GURL& url = GaiaUrls::GetInstance()->oauth2_token_info_url();
+  TokenValidationFuture future;
+
+  // Start a check for the old token handle and complete its HTTP request as
+  // expired while holding `does_user_have_gaia_password` in flight.
+  token_handle_store->IsReauthRequired(account_id_, GetSharedURLLoaderFactory(),
+                                       future.GetCallback());
+  url_loader_factory_.WaitForRequest(url);
+  url_loader_factory_.SimulateResponseForPendingRequest(
+      url.spec(), GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return gaia_password_callbacks.size() == 1u; }));
+
+  // Mark the handle stale and complete a fetch for a new valid token handle
+  // before the old check's Gaia password callback returns.
+  token_handle_store->SetTokenHandleStale(account_id_);
+  token_handle_store->MaybeFetchTokenHandle(
+      &token_handle_mapping_store_, GetSharedURLLoaderFactory(), account_id_,
+      kFakeAccessToken, kFakeRefreshTokenHash);
+  url_loader_factory_.WaitForRequest(url);
+  ASSERT_TRUE(url_loader_factory_.SimulateResponseForPendingRequest(
+      url.spec(), GetTokenInfoFetchResponse(kFakeEmail, kFakeOtherToken),
+      net::HTTP_OK));
+
+  EXPECT_TRUE(future.Wait());
+  std::move(gaia_password_callbacks.front()).Run(true);
+  gaia_password_callbacks.pop_front();
+
+  EXPECT_EQ(account_id_, future.Get<AccountId>());
+  EXPECT_EQ(kFakeOtherToken, future.Get<std::string>());
+  EXPECT_FALSE(future.Get<bool>());
+  auto known_user = std::make_unique<user_manager::KnownUser>(local_state());
+  EXPECT_EQ(kFakeOtherToken,
+            *known_user->FindStringPath(account_id_, kTokenHandlePref));
+  EXPECT_EQ(kTokenHandleStatusValid,
+            *known_user->FindStringPath(account_id_, kTokenHandleStatusPref));
 }
 
 TEST_F(TokenHandleStoreMaybeFetchTokenHandleTest,

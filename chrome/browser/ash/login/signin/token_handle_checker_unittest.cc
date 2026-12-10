@@ -4,12 +4,18 @@
 
 #include "chrome/browser/ash/login/signin/token_handle_checker.h"
 
+#include <deque>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/account_id/account_id.h"
@@ -49,6 +55,7 @@ class TokenHandleCheckerTest : public ::testing::Test {
       base::test::TestFuture<const AccountId&,
                              const std::string&,
                              const TokenHandleChecker::Status&>;
+  using GaiaPasswordCallback = base::OnceCallback<void(std::optional<bool>)>;
 
   TokenHandleCheckerTest() = default;
   ~TokenHandleCheckerTest() override = default;
@@ -57,11 +64,17 @@ class TokenHandleCheckerTest : public ::testing::Test {
     return url_loader_factory_.GetSafeWeakWrapper();
   }
 
+  // Returns a checker whose Gaia password lookups are queued in
+  // `gaia_password_callbacks_` until the test replies to them.
   std::unique_ptr<TokenHandleChecker> MakeTokenHandleChecker(
       const AccountId& account_id,
       const std::string& token) {
-    return std::make_unique<TokenHandleChecker>(account_id, token,
-                                                GetSharedURLLoaderFactory());
+    return std::make_unique<TokenHandleChecker>(
+        account_id, token, GetSharedURLLoaderFactory(),
+        base::BindLambdaForTesting(
+            [this](const AccountId&, GaiaPasswordCallback callback) {
+              gaia_password_callbacks_.push_back(std::move(callback));
+            }));
   }
 
   void AddFakeResponse(const std::string& response,
@@ -71,9 +84,20 @@ class TokenHandleCheckerTest : public ::testing::Test {
         http_status);
   }
 
+  // Waits for a Gaia password lookup, and replies to it with
+  // `user_has_gaia_password`.
+  void ReplyToGaiaPasswordLookup(std::optional<bool> user_has_gaia_password) {
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !gaia_password_callbacks_.empty(); }));
+    GaiaPasswordCallback callback = std::move(gaia_password_callbacks_.front());
+    gaia_password_callbacks_.pop_front();
+    std::move(callback).Run(user_has_gaia_password);
+  }
+
  protected:
   base::test::TaskEnvironment task_environment_;
   network::TestURLLoaderFactory url_loader_factory_;
+  std::deque<GaiaPasswordCallback> gaia_password_callbacks_;
 };
 
 TEST_F(TokenHandleCheckerTest, ValidTokenReturnsValidStatus) {
@@ -101,6 +125,7 @@ TEST_F(TokenHandleCheckerTest, NegativeExpiryTimeReturnsExpiredStatus) {
 
   TokenCheckedFuture future;
   token_handle_checker->StartCheck(future.GetCallback());
+  ReplyToGaiaPasswordLookup(/*user_has_gaia_password=*/true);
 
   EXPECT_EQ(future.Get<AccountId>(), account_id);
   EXPECT_EQ(future.Get<std::string>(), kFakeToken);
@@ -137,6 +162,115 @@ TEST_F(TokenHandleCheckerTest, InvalidResponseReturnsUnknownStatus) {
   EXPECT_EQ(future.Get<std::string>(), kFakeToken);
   EXPECT_EQ(future.Get<TokenHandleChecker::Status>(),
             TokenHandleChecker::Status::kUnknown);
+}
+
+TEST_F(TokenHandleCheckerTest, GaiaPasswordIsOnlyLookedUpForExpiredToken) {
+  AccountId account_id = AccountId::FromUserEmail(kFakeEmail);
+
+  AddFakeResponse(GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/1000),
+                  net::HTTP_OK);
+  std::unique_ptr<TokenHandleChecker> valid_checker =
+      MakeTokenHandleChecker(account_id, kFakeToken);
+  TokenCheckedFuture valid_future;
+  valid_checker->StartCheck(valid_future.GetCallback());
+  EXPECT_EQ(valid_future.Get<TokenHandleChecker::Status>(),
+            TokenHandleChecker::Status::kValid);
+
+  AddFakeResponse(std::string(), net::HTTP_UNAUTHORIZED);
+  std::unique_ptr<TokenHandleChecker> invalid_checker =
+      MakeTokenHandleChecker(account_id, kFakeToken);
+  TokenCheckedFuture invalid_future;
+  invalid_checker->StartCheck(invalid_future.GetCallback());
+  EXPECT_EQ(invalid_future.Get<TokenHandleChecker::Status>(),
+            TokenHandleChecker::Status::kInvalid);
+
+  AddFakeResponse(std::string(), net::HTTP_OK);
+  std::unique_ptr<TokenHandleChecker> unknown_checker =
+      MakeTokenHandleChecker(account_id, kFakeToken);
+  TokenCheckedFuture unknown_future;
+  unknown_checker->StartCheck(unknown_future.GetCallback());
+  EXPECT_EQ(unknown_future.Get<TokenHandleChecker::Status>(),
+            TokenHandleChecker::Status::kUnknown);
+
+  EXPECT_TRUE(gaia_password_callbacks_.empty());
+
+  AddFakeResponse(GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1),
+                  net::HTTP_OK);
+  std::unique_ptr<TokenHandleChecker> expired_checker =
+      MakeTokenHandleChecker(account_id, kFakeToken);
+  TokenCheckedFuture expired_future;
+  expired_checker->StartCheck(expired_future.GetCallback());
+
+  // The expired token handle check only completes once the Gaia password
+  // lookup replies.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return gaia_password_callbacks_.size() == 1u; }));
+  EXPECT_FALSE(expired_future.IsReady());
+}
+
+TEST_F(TokenHandleCheckerTest,
+       ExpiredTokenReturnsExpiredWithoutGaiaPasswordIfUserHasNoGaiaPassword) {
+  AccountId account_id = AccountId::FromUserEmail(kFakeEmail);
+  std::unique_ptr<TokenHandleChecker> token_handle_checker =
+      MakeTokenHandleChecker(account_id, kFakeToken);
+  AddFakeResponse(GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1),
+                  net::HTTP_OK);
+
+  TokenCheckedFuture future;
+  token_handle_checker->StartCheck(future.GetCallback());
+  ReplyToGaiaPasswordLookup(/*user_has_gaia_password=*/false);
+
+  EXPECT_EQ(future.Get<TokenHandleChecker::Status>(),
+            TokenHandleChecker::Status::kExpiredWithoutGaiaPassword);
+}
+
+TEST_F(TokenHandleCheckerTest, DestroyingCheckerCancelsGaiaPasswordLookup) {
+  AccountId account_id = AccountId::FromUserEmail(kFakeEmail);
+  std::unique_ptr<TokenHandleChecker> token_handle_checker =
+      MakeTokenHandleChecker(account_id, kFakeToken);
+  AddFakeResponse(GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1),
+                  net::HTTP_OK);
+
+  TokenCheckedFuture future;
+  token_handle_checker->StartCheck(future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return gaia_password_callbacks_.size() == 1u; }));
+
+  // Destroy the checker while its Gaia password lookup is in flight, as
+  // `TokenHandleStore` does when a newer check supersedes it. The reply to the
+  // lookup must be dropped.
+  token_handle_checker.reset();
+  ReplyToGaiaPasswordLookup(/*user_has_gaia_password=*/true);
+
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(TokenHandleCheckerTest, CallbackMayDestroyChecker) {
+  AccountId account_id = AccountId::FromUserEmail(kFakeEmail);
+  // The Gaia password lookup replies synchronously, so the callback runs, and
+  // destroys the checker, while the checker is still handling its tokeninfo
+  // response.
+  auto token_handle_checker = std::make_unique<TokenHandleChecker>(
+      account_id, kFakeToken, GetSharedURLLoaderFactory(),
+      base::BindRepeating([](const AccountId&, GaiaPasswordCallback callback) {
+        std::move(callback).Run(/*user_has_gaia_password=*/true);
+      }));
+  AddFakeResponse(GetValidTokenInfoResponse(kFakeEmail, /*expires_in=*/-1),
+                  net::HTTP_OK);
+
+  TokenCheckedFuture future;
+  token_handle_checker->StartCheck(base::BindLambdaForTesting(
+      [&](const AccountId& checked_account_id, const std::string& token,
+          const TokenHandleChecker::Status& status) {
+        token_handle_checker.reset();
+        future.SetValue(checked_account_id, token, status);
+      }));
+
+  EXPECT_EQ(future.Get<AccountId>(), account_id);
+  EXPECT_EQ(future.Get<std::string>(), kFakeToken);
+  EXPECT_EQ(future.Get<TokenHandleChecker::Status>(),
+            TokenHandleChecker::Status::kExpired);
+  EXPECT_FALSE(token_handle_checker);
 }
 
 TEST_F(TokenHandleCheckerTest, ValidTokenRecordsResponseTime) {
