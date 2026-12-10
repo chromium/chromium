@@ -259,14 +259,6 @@ TEST_F(HotlManagerTest,
   base::test::TestFuture<HotlValidator::Result> on_tool_done;
   manager_.RequestConfirmation(args, on_tool_done.GetCallback());
 
-  // A kExecutorBusy rejection leaves the active confirmation intact.
-  EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(0);
-  session_controller_.NotifyToolExecutionCompleted(
-      "unknown_tool",
-      ToolResponse::Error(actor::mojom::ActionResultCode::kExecutorBusy));
-  EXPECT_TRUE(manager_.HasPendingConfirmation());
-  Mock::VerifyAndClearExpectations(&hotl_observer);
-
   EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(1);
   session_controller_.NotifyToolExecutionCompleted(
       "unknown_tool",

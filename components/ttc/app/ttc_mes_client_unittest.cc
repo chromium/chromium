@@ -807,6 +807,33 @@ TEST_F(TtcMesClientTest, ToolCallBatchInvalidJsonAbortsLaterCalls) {
       static_cast<int>(actor::mojom::ActionResultCode::kActionsCancelled));
 }
 
+TEST_F(TtcMesClientTest,
+       ToolCallBatchInvalidJsonCancelsSubsequentBatchUntilNewTurn) {
+  using Proto = optimization_guide::proto::ModelTurnStateUpdate;
+  client().HandleServerFrame(MakeModelTurnStateFrame(Proto::TURN_STARTED, 1));
+  client().HandleServerFrame(MakeToolCallBatchFrame({{"call-1", "{not json"}}));
+  client().HandleServerFrame(
+      MakeToolCallBatchFrame({{"call-2", R"({"url":"https://a.test"})"}}));
+
+  EXPECT_TRUE(observer_.tool_call_batches().empty());
+  ASSERT_TRUE(last_sent_frame().has_tool_response());
+  EXPECT_EQ(last_sent_frame().tool_response().call_id(), "call-2");
+  std::optional<base::DictValue> cancelled_response =
+      base::JSONReader::ReadDict(
+          last_sent_frame().tool_response().response_json(),
+          base::JSON_PARSE_RFC);
+  ASSERT_TRUE(cancelled_response);
+  EXPECT_EQ(
+      cancelled_response->FindIntByDottedPath("error.code"),
+      static_cast<int>(actor::mojom::ActionResultCode::kActionsCancelled));
+
+  client().HandleServerFrame(MakeModelTurnStateFrame(Proto::TURN_STARTED, 2));
+  client().HandleServerFrame(
+      MakeToolCallBatchFrame({{"call-3", R"({"url":"https://b.test"})"}}));
+  EXPECT_THAT(observer_.tool_call_batches(),
+              testing::ElementsAre(testing::ElementsAre("call-3")));
+}
+
 TEST_F(TtcMesClientTest, DebugSinkGetsServerErrorDetails) {
   optimization_guide::proto::TtcServerFrame error =
       MakeServerErrorFrame(optimization_guide::proto::ServerErrorNotification::

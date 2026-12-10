@@ -177,6 +177,14 @@ void BlockSafetyListLoad(base::WaitableEvent& allow_safety_check,
           started.GetSequenceBoundCallback()));
 }
 
+ToolRequest MakeOpenUrlRequest(const GURL& url) {
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam, url.spec());
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
+  return tool_request;
+}
+
 class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
  public:
   ToolControllerBrowserTest() = default;
@@ -904,6 +912,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, OpenUrlInvalidArguments) {
 
   for (const auto& test_case : kCases) {
     SCOPED_TRACE(test_case.description);
+    // Start a new turn per case so an earlier failure does not cancel
+    // subsequent cases.
+    session_controller->OnModelTurnStarted();
     base::test::TestFuture<ToolResponse> future;
     ToolRequest tool_request;
     tool_request.name =
@@ -960,6 +971,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, OpenUrlRejectsBlockedUrls) {
     for (bool new_tab : {false, true}) {
       SCOPED_TRACE(test_case.url);
       SCOPED_TRACE(new_tab);
+      session_controller->OnModelTurnStarted();
       base::test::TestFuture<ToolResponse> future;
       ToolRequest tool_request;
       tool_request.name =
@@ -1030,6 +1042,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 
   for (std::string_view url_str : kLookalikeUrls) {
     SCOPED_TRACE(url_str);
+    session_controller->OnModelTurnStarted();
     base::test::TestFuture<ToolResponse> future;
     ToolRequest tool_request;
     tool_request.name =
@@ -1464,6 +1477,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 
   for (const char* timecode : {"abc", "-5", "1:2:3:4", ""}) {
     SCOPED_TRACE(timecode);
+    session_controller->OnModelTurnStarted();
     base::test::TestFuture<ToolResponse> future;
     ToolRequest tool_request;
     tool_request.name =
@@ -1895,9 +1909,10 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBatchBrowserTest,
   EXPECT_EQ(1, GetClickCount());
 }
 
-// Aborting a batch finishes it, so the next batch is accepted.
+// When a batch fails, subsequent batches in the same model turn are cancelled
+// with kActionsCancelled until a new turn starts.
 IN_PROC_BROWSER_TEST_F(ToolControllerBatchBrowserTest,
-                       BatchAcceptedAfterEarlierBatchAborts) {
+                       FailedBatchCancelsSubsequentBatchInSameTurn) {
   ToolRequest unsupported_request;
   unsupported_request.name = "unsupported_tool";
 
@@ -1911,45 +1926,102 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBatchBrowserTest,
   EXPECT_FALSE(first_future.Take().Ok());
   EXPECT_FALSE(second_future.Take().Ok());
 
-  base::test::TestFuture<ToolResponse> third_future;
-  std::vector<PendingToolCall> second_batch;
-  second_batch.emplace_back(MakeClickRequest(), third_future.GetCallback());
-  session_controller()->ProcessToolCallBatch(std::move(second_batch));
-  EXPECT_TRUE(third_future.Take().Ok());
+  // A subsequent batch in the same turn is cancelled without running.
+  base::test::TestFuture<ToolResponse> same_turn_future;
+  std::vector<PendingToolCall> same_turn_batch;
+  same_turn_batch.emplace_back(MakeClickRequest(),
+                               same_turn_future.GetCallback());
+  session_controller()->ProcessToolCallBatch(std::move(same_turn_batch));
+  ToolResponse same_turn_response = same_turn_future.Take();
+  EXPECT_TOOL_ERROR(same_turn_response,
+                    actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_EQ(0, GetClickCount());
+
+  // Starting a new model turn allows subsequent batches to run.
+  session_controller()->OnModelTurnStarted();
+  base::test::TestFuture<ToolResponse> next_turn_future;
+  std::vector<PendingToolCall> next_turn_batch;
+  next_turn_batch.emplace_back(MakeClickRequest(),
+                               next_turn_future.GetCallback());
+  session_controller()->ProcessToolCallBatch(std::move(next_turn_batch));
+  EXPECT_TRUE(next_turn_future.Take().Ok());
   EXPECT_EQ(1, GetClickCount());
 }
 
-// A batch received while an earlier batch is unfinished is rejected without
-// being run. Once the earlier batch is done, batches are accepted again.
+// A batch received while an earlier batch is unfinished is queued and runs in
+// order after the earlier batch completes.
 IN_PROC_BROWSER_TEST_F(ToolControllerBatchBrowserTest,
-                       SecondBatchRejectedWhileFirstIsUnfinished) {
+                       SecondBatchQueuedWhileFirstIsUnfinished) {
+  std::vector<int> completion_order;
+  auto record = [&](int index, ToolResponseCallback callback) {
+    return base::BindOnce(
+        [](std::vector<int>* order, int index, ToolResponseCallback callback,
+           ToolResponse response) {
+          order->push_back(index);
+          std::move(callback).Run(std::move(response));
+        },
+        &completion_order, index, std::move(callback));
+  };
+
+  base::test::TestFuture<ToolResponse> first_future;
+  base::test::TestFuture<ToolResponse> second_future;
+  std::vector<PendingToolCall> first_batch;
+  first_batch.emplace_back(MakeClickRequest(),
+                           record(1, first_future.GetCallback()));
+  first_batch.emplace_back(MakeClickRequest(),
+                           record(2, second_future.GetCallback()));
+  session_controller()->ProcessToolCallBatch(std::move(first_batch));
+
+  base::test::TestFuture<ToolResponse> third_future;
+  std::vector<PendingToolCall> second_batch;
+  second_batch.emplace_back(MakeClickRequest(),
+                            record(3, third_future.GetCallback()));
+  session_controller()->ProcessToolCallBatch(std::move(second_batch));
+
+  // Neither batch completes synchronously; the second batch waits behind the
+  // first instead of failing immediately.
+  EXPECT_FALSE(first_future.IsReady());
+  EXPECT_FALSE(third_future.IsReady());
+
+  EXPECT_TRUE(first_future.Take().Ok());
+  EXPECT_TRUE(second_future.Take().Ok());
+  EXPECT_TRUE(third_future.Take().Ok());
+  EXPECT_EQ(completion_order, (std::vector<int>{1, 2, 3}));
+  EXPECT_EQ(3, GetClickCount());
+}
+
+// When a call in the active batch fails, queued calls from a subsequent batch
+// are aborted with kActionsCancelled without running.
+IN_PROC_BROWSER_TEST_F(ToolControllerBatchBrowserTest,
+                       FailedFirstBatchAbortsQueuedSecondBatch) {
+  ToolRequest unsupported_request;
+  unsupported_request.name = "unsupported_tool";
+
   base::test::TestFuture<ToolResponse> first_future;
   base::test::TestFuture<ToolResponse> second_future;
   std::vector<PendingToolCall> first_batch;
   first_batch.emplace_back(MakeClickRequest(), first_future.GetCallback());
-  first_batch.emplace_back(MakeClickRequest(), second_future.GetCallback());
+  first_batch.emplace_back(std::move(unsupported_request),
+                           second_future.GetCallback());
   session_controller()->ProcessToolCallBatch(std::move(first_batch));
 
-  base::test::TestFuture<ToolResponse> rejected_future;
+  base::test::TestFuture<ToolResponse> third_future;
   std::vector<PendingToolCall> second_batch;
-  second_batch.emplace_back(MakeClickRequest(), rejected_future.GetCallback());
+  second_batch.emplace_back(MakeClickRequest(), third_future.GetCallback());
   session_controller()->ProcessToolCallBatch(std::move(second_batch));
 
-  // The rejection is immediate.
-  ASSERT_TRUE(rejected_future.IsReady());
-  EXPECT_FALSE(rejected_future.Take().Ok());
   EXPECT_FALSE(first_future.IsReady());
+  EXPECT_FALSE(third_future.IsReady());
 
   EXPECT_TRUE(first_future.Take().Ok());
-  EXPECT_TRUE(second_future.Take().Ok());
-  EXPECT_EQ(2, GetClickCount());
-
-  base::test::TestFuture<ToolResponse> third_future;
-  std::vector<PendingToolCall> third_batch;
-  third_batch.emplace_back(MakeClickRequest(), third_future.GetCallback());
-  session_controller()->ProcessToolCallBatch(std::move(third_batch));
-  EXPECT_TRUE(third_future.Take().Ok());
-  EXPECT_EQ(3, GetClickCount());
+  ToolResponse second_response = second_future.Take();
+  EXPECT_TOOL_ERROR(second_response,
+                    actor::mojom::ActionResultCode::kToolUnknown);
+  ToolResponse third_response = third_future.Take();
+  EXPECT_TOOL_ERROR(third_response,
+                    actor::mojom::ActionResultCode::kActionsCancelled);
+  // The aborted call from the second batch didn't run.
+  EXPECT_EQ(1, GetClickCount());
 }
 
 // Stopping the session's task fails the running call, which drops the rest of
@@ -1967,15 +2039,6 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   ASSERT_EQ(tasks.size(), 1u);
   const actor::TaskId first_task_id = tasks.begin()->first;
 
-  auto make_open_url_request = [](const GURL& url) {
-    ToolRequest tool_request;
-    tool_request.name =
-        std::string(actor::OpenUrlToolRequest::kModelFacingName);
-    tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
-                               url.spec());
-    tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
-    return tool_request;
-  };
   const GURL first_url =
       embedded_https_test_server().GetURL("example.com", "/title1.html");
   const GURL second_url =
@@ -1985,9 +2048,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   base::test::TestFuture<ToolResponse> first_future;
   base::test::TestFuture<ToolResponse> second_future;
   std::vector<PendingToolCall> batch;
-  batch.emplace_back(make_open_url_request(first_url),
-                     first_future.GetCallback());
-  batch.emplace_back(make_open_url_request(second_url),
+  batch.emplace_back(MakeOpenUrlRequest(first_url), first_future.GetCallback());
+  batch.emplace_back(MakeOpenUrlRequest(second_url),
                      second_future.GetCallback());
   session_controller->ProcessToolCallBatch(std::move(batch));
 
@@ -2001,11 +2063,82 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
                     actor::mojom::ActionResultCode::kTaskWentAway);
   EXPECT_FALSE(second_future.Take().Ok());
 
+  session_controller->OnModelTurnStarted();
   base::test::TestFuture<ToolResponse> third_future;
-  ProcessToolCall(session_controller, make_open_url_request(second_url),
+  ProcessToolCall(session_controller, MakeOpenUrlRequest(second_url),
                   third_future.GetCallback());
   EXPECT_TRUE(third_future.Take().Ok());
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), second_url);
+
+  const std::map<actor::TaskId, const actor::ActorTask*> new_tasks =
+      actor_service->GetActiveTasks();
+  ASSERT_EQ(new_tasks.size(), 1u);
+  EXPECT_NE(new_tasks.begin()->first, first_task_id);
+}
+
+// Failing an in-flight call from an earlier turn aborts remaining queued calls
+// from that turn, while calls queued or sent in a newer turn still run.
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       FailedCallFromPreviousTurnDoesNotAbortNewTurn) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  auto* actor_service = actor::ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  const std::map<actor::TaskId, const actor::ActorTask*> tasks =
+      actor_service->GetActiveTasks();
+  ASSERT_EQ(tasks.size(), 1u);
+  const actor::TaskId first_task_id = tasks.begin()->first;
+
+  const GURL first_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  const GURL second_url =
+      embedded_https_test_server().GetURL("example.com", "/title2.html");
+
+  std::optional<content::TestNavigationManager> first_navigation(
+      std::in_place, web_contents(), first_url);
+  base::test::TestFuture<ToolResponse> first_future;
+  base::test::TestFuture<ToolResponse> queued_turn_1_future;
+  std::vector<PendingToolCall> turn_1_batch;
+  turn_1_batch.emplace_back(MakeOpenUrlRequest(first_url),
+                            first_future.GetCallback());
+  turn_1_batch.emplace_back(MakeOpenUrlRequest(second_url),
+                            queued_turn_1_future.GetCallback());
+  session_controller->ProcessToolCallBatch(std::move(turn_1_batch));
+  ASSERT_TRUE(first_navigation->WaitForRequestStart());
+
+  // Start a new turn and queue a call in it while turn 1's first call is still
+  // running and its second call is queued.
+  session_controller->OnModelTurnStarted();
+  base::test::TestFuture<ToolResponse> turn_2_first_future;
+  ProcessToolCall(session_controller, MakeOpenUrlRequest(second_url),
+                  turn_2_first_future.GetCallback());
+  EXPECT_FALSE(queued_turn_1_future.IsReady());
+  EXPECT_FALSE(turn_2_first_future.IsReady());
+
+  // Stopping the first actor task fails turn 1's in-flight call with
+  // kTaskWentAway and cancels turn 1's queued call, without aborting turn 2's
+  // queued call or blocking subsequent calls in turn 2.
+  actor_service->StopTask(first_task_id,
+                          actor::ActorTask::StoppedReason::kStoppedByUser);
+
+  ToolResponse first_response = first_future.Take();
+  EXPECT_TOOL_ERROR(first_response,
+                    actor::mojom::ActionResultCode::kTaskWentAway);
+  first_navigation.reset();
+  ToolResponse queued_turn_1_response = queued_turn_1_future.Take();
+  EXPECT_TOOL_ERROR(queued_turn_1_response,
+                    actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_TRUE(turn_2_first_future.Take().Ok());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), second_url);
+
+  // Subsequent calls sent in turn 2 after turn 1's failure also succeed.
+  base::test::TestFuture<ToolResponse> turn_2_second_future;
+  ProcessToolCall(session_controller, MakeOpenUrlRequest(first_url),
+                  turn_2_second_future.GetCallback());
+  EXPECT_TRUE(turn_2_second_future.Take().Ok());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), first_url);
 
   const std::map<actor::TaskId, const actor::ActorTask*> new_tasks =
       actor_service->GetActiveTasks();
@@ -2611,6 +2744,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest, InvalidArguments) {
   };
   for (const auto& test_case : kCases) {
     SCOPED_TRACE(test_case.name);
+    ttc_service().session_controller()->OnModelTurnStarted();
     ToolResponse response = ScrollPage(test_case.arguments.Clone());
     EXPECT_TOOL_ERROR(response,
                       actor::mojom::ActionResultCode::kArgumentsInvalid);

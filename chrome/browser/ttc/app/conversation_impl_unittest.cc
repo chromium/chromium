@@ -501,6 +501,29 @@ TEST_F(ConversationImplTest, OnPlaybackCompletedReportsStatus) {
   run_loop.Run();
 }
 
+TEST_F(ConversationImplTest,
+       OnModelTurnStateUpdateForwardsOnlyTurnStartedToSessionController) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  EXPECT_EQ(session_controller_.turn_started_count(), 0);
+
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/1);
+  EXPECT_EQ(session_controller_.turn_started_count(), 1);
+
+  conversation.OnModelTurnStateUpdate(
+      ModelTurnStateUpdate::kGenerationCompleted, /*generation_id=*/1);
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kInterrupted,
+                                      /*generation_id=*/1);
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnCompleted,
+                                      /*generation_id=*/1);
+  EXPECT_EQ(session_controller_.turn_started_count(), 1);
+
+  conversation.OnModelTurnStateUpdate(ModelTurnStateUpdate::kTurnStarted,
+                                      /*generation_id=*/2);
+  EXPECT_EQ(session_controller_.turn_started_count(), 2);
+}
+
 TEST_F(ConversationImplTest, SendTextInputForwardsToBackend) {
   ConversationImpl& conversation = CreateConversation();
 

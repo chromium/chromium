@@ -121,10 +121,11 @@ class SessionController {
   // Sets the server-assigned session ID for this session.
   virtual void SetSessionId(const std::string& session_id) = 0;
 
-  // Runs the tools in `tool_calls` in order, calling each call's callback with
-  // its result (or an error). Once a call fails, the later ones aren't run and
-  // are answered with errors. The whole batch is rejected with errors if an
-  // earlier batch hasn't finished yet. `tool_calls` must not be empty.
+  // Queues the tools in `tool_calls` to run one at a time, in order, calling
+  // each call's callback with its result (or an error). Once a call fails,
+  // remaining queued and subsequent calls from the same model turn are
+  // cancelled with `kActionsCancelled` without being run. `tool_calls` must
+  // not be empty.
   virtual void ProcessToolCallBatch(
       std::vector<PendingToolCall> tool_calls) = 0;
 
@@ -148,7 +149,8 @@ class SessionController {
   virtual void OnSystemMicMuteChanged(bool muted, bool at_stream_start) = 0;
 
   // Called by `Conversation` to notify about model turn lifecycle and
-  // transcripts.
+  // transcripts. `OnModelTurnStarted()` also starts a new model turn for queued
+  // tool execution.
   virtual void OnModelTurnStarted() = 0;
   virtual void OnModelTurnComplete() = 0;
   virtual void OnModelInterrupted() = 0;

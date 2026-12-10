@@ -343,7 +343,9 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   EXPECT_EQ(chime_count_, 0);
   EXPECT_FALSE(IsConfirmationVisible());
 
-  // Scrolling the button into view refreshes actionable APC and succeeds.
+  // Scrolling the button into view refreshes actionable APC and succeeds in a
+  // new model turn.
+  controller.OnModelTurnStarted();
   ASSERT_TRUE(content::ExecJs(web_contents(), "window.scrollTo(0, 1750);"));
   base::test::TestFuture<ToolResponse> scrolled;
   ProcessToolCall(&controller, MakeClickRequest(), scrolled.GetCallback());
@@ -394,8 +396,10 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
       base::test::RunUntil([first_tab]() { return first_tab->IsActivated(); }));
   EXPECT_EQ(GetClickCount(), 0);
 
-  // Stopping the actor task externally clears the pending confirmation so the
-  // next click succeeds on a replacement task.
+  // Switching back starts a new turn; stopping the actor task externally clears
+  // the pending confirmation so the next click succeeds in a new turn on a
+  // replacement task.
+  controller.OnModelTurnStarted();
   base::test::TestFuture<ToolResponse> stopped;
   ProcessToolCall(&controller, MakeClickRequest(), stopped.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kYesButtonElementId),
@@ -407,6 +411,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   EXPECT_EQ(GetClickCount(), 0);
   EXPECT_FALSE(IsConfirmationVisible());
 
+  controller.OnModelTurnStarted();
   base::test::TestFuture<ToolResponse> next_click;
   ProcessToolCall(&controller, MakeClickRequest(), next_click.GetCallback());
   ClickConfirmationButton(TtcConfirmationView::kYesButtonElementId);

@@ -379,6 +379,7 @@ void SessionControllerImpl::OnError(ErrorCode error) {
 }
 
 void SessionControllerImpl::OnModelTurnStarted() {
+  tool_controller_.OnModelTurnStarted();
   for (SessionController::Observer& observer : observers_) {
     observer.OnModelTurnStarted();
   }

@@ -258,6 +258,7 @@ void ConversationImpl::OnModelTurnStateUpdate(ModelTurnStateUpdate update,
 
   switch (update) {
     case ModelTurnStateUpdate::kTurnStarted:
+      session_controller_->OnModelTurnStarted();
       playback_status_reporter_ = std::make_unique<PlaybackStatusReporter>(
           generation_id,
           base::BindRepeating(&ConversationImpl::SendPlaybackStatusReport,

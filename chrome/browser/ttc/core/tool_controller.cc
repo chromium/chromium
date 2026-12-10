@@ -231,23 +231,32 @@ bool ToolController::IsIdle() const {
   return !in_flight_tool_call_ && pending_tool_calls_.empty();
 }
 
-// The actor only runs one action at a time per task, so the calls in a batch
-// are queued and run one at a time, in order.
+void ToolController::OnModelTurnStarted() {
+  ++current_turn_;
+  current_turn_failed_ = false;
+}
+
+// The actor only runs one action at a time per task, so incoming batches are
+// appended to `pending_tool_calls_` and run one at a time, in order.
 void ToolController::ProcessToolCallBatch(
     std::vector<PendingToolCall> tool_calls) {
   CHECK(!tool_calls.empty());
-  if (!IsIdle()) {
-    session_controller_->GetJournal().Log(
-        "TtcToolCallBatchRejected",
-        actor::JournalDetailsBuilder().Add("size", tool_calls.size()).Build());
+  if (current_turn_failed_) {
+    for (const PendingToolCall& tool_call : tool_calls) {
+      session_controller_->GetJournal().Log(
+          "TtcToolCallAborted", actor::JournalDetailsBuilder()
+                                    .Add("name", tool_call.request.name)
+                                    .Build());
+    }
     for (PendingToolCall& tool_call : tool_calls) {
       std::move(tool_call.callback)
           .Run(ToolResponse::Error(
-              actor::mojom::ActionResultCode::kExecutorBusy));
+              actor::mojom::ActionResultCode::kActionsCancelled));
     }
     return;
   }
 
+  const bool was_idle = IsIdle();
   for (PendingToolCall& tool_call : tool_calls) {
     session_controller_->GetJournal().Log(
         "TtcToolCallQueued",
@@ -256,11 +265,14 @@ void ToolController::ProcessToolCallBatch(
             .Add("arguments",
                  base::WriteJson(tool_call.request.arguments).value_or(""))
             .Build());
-    pending_tool_calls_.push_back(std::move(tool_call));
+    pending_tool_calls_.push_back(
+        QueuedToolCall{std::move(tool_call), current_turn_});
   }
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&ToolController::RunNextToolCall,
-                                weak_factory_.GetWeakPtr()));
+  if (was_idle) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ToolController::RunNextToolCall,
+                                  weak_factory_.GetWeakPtr()));
+  }
 }
 
 void ToolController::RunNextToolCall() {
@@ -268,7 +280,7 @@ void ToolController::RunNextToolCall() {
   CHECK(!pending_tool_calls_.empty());
   in_flight_tool_call_.emplace(std::move(pending_tool_calls_.front()));
   pending_tool_calls_.pop_front();
-  RunToolCall(in_flight_tool_call_->request,
+  RunToolCall(in_flight_tool_call_->call.request,
               base::BindOnce(&ToolController::OnToolCallDone,
                              weak_factory_.GetWeakPtr()));
 }
@@ -277,25 +289,34 @@ void ToolController::OnToolCallDone(ToolResponse response) {
   CHECK(in_flight_tool_call_);
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   if (TtcToolCallTracer* tracer = session_controller_->tool_call_tracer()) {
-    tracer->OnToolFinished(in_flight_tool_call_->request.call_id, response);
+    tracer->OnToolFinished(in_flight_tool_call_->call.request.call_id,
+                           response);
   }
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
-  PendingToolCall tool_call = std::move(*in_flight_tool_call_);
+  QueuedToolCall tool_call = std::move(*in_flight_tool_call_);
   in_flight_tool_call_.reset();
 
-  // Queued calls may depend on a failed call, or follow a call that ended the
-  // session, so they're dropped rather than run.
-  std::vector<PendingToolCall> aborted_tool_calls;
-  if (!response.Ok() || session_controller_->GetSessionLifecycle() ==
-                            SessionLifecycle::kFinished) {
-    for (PendingToolCall& aborted_tool_call : pending_tool_calls_) {
+  // Queued calls from the failed turn may depend on a failed call, or follow a
+  // call that ended the session, so they're dropped rather than run.
+  const bool session_finished =
+      session_controller_->GetSessionLifecycle() == SessionLifecycle::kFinished;
+  if (!response.Ok() && tool_call.turn == current_turn_) {
+    current_turn_failed_ = true;
+  }
+  std::vector<QueuedToolCall> aborted_tool_calls;
+  if (!response.Ok() || session_finished) {
+    while (!pending_tool_calls_.empty() &&
+           (session_finished ||
+            pending_tool_calls_.front().turn == tool_call.turn)) {
+      QueuedToolCall aborted_tool_call = std::move(pending_tool_calls_.front());
+      pending_tool_calls_.pop_front();
       session_controller_->GetJournal().Log(
-          "TtcToolCallAborted", actor::JournalDetailsBuilder()
-                                    .Add("name", aborted_tool_call.request.name)
-                                    .Build());
+          "TtcToolCallAborted",
+          actor::JournalDetailsBuilder()
+              .Add("name", aborted_tool_call.call.request.name)
+              .Build());
       aborted_tool_calls.push_back(std::move(aborted_tool_call));
     }
-    pending_tool_calls_.clear();
   }
 
   // Start the next tool call asynchronously rather than from within the
@@ -308,9 +329,9 @@ void ToolController::OnToolCallDone(ToolResponse response) {
                                   weak_factory_.GetWeakPtr()));
   }
 
-  std::move(tool_call.callback).Run(std::move(response));
-  for (PendingToolCall& aborted_tool_call : aborted_tool_calls) {
-    std::move(aborted_tool_call.callback)
+  std::move(tool_call.call.callback).Run(std::move(response));
+  for (QueuedToolCall& aborted_tool_call : aborted_tool_calls) {
+    std::move(aborted_tool_call.call.callback)
         .Run(ToolResponse::Error(
             actor::mojom::ActionResultCode::kActionsCancelled));
   }
@@ -1341,7 +1362,7 @@ void ToolController::PerformActionOnTrackedContents(
   // Every actor tool that acts on the tracked contents runs through here, so
   // no tool has to say which tab it acts on.
   if (TtcToolCallTracer* tracer = session_controller_->tool_call_tracer()) {
-    tracer->OnToolTarget(in_flight_tool_call_->request.call_id, *contents);
+    tracer->OnToolTarget(in_flight_tool_call_->call.request.call_id, *contents);
   }
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 

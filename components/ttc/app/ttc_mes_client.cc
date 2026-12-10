@@ -258,6 +258,7 @@ void TtcMesClient::Connect(Observer* observer) {
     return;
   }
 
+  current_turn_parse_failed_ = false;
   observer_ = observer;
 
   if (!model_executor_) {
@@ -442,6 +443,9 @@ void TtcMesClient::HandleServerFrame(
     const auto& update = frame.model_turn_state_update();
     if (std::optional<ModelTurnStateUpdate> state =
             ToModelTurnStateUpdate(update.state())) {
+      if (*state == ModelTurnStateUpdate::kTurnStarted) {
+        current_turn_parse_failed_ = false;
+      }
       observer_->OnModelTurnStateUpdate(*state, update.generation_id());
     }
   }
@@ -499,8 +503,18 @@ void TtcMesClient::HandleToolCallBatch(
   if (!observer_) {
     return;
   }
-  // A call that can't be converted fails the batch like any other failure:
-  // the calls after it aren't passed on, but are answered with an error.
+  if (current_turn_parse_failed_) {
+    for (const auto& tool_call : batch.tool_calls()) {
+      OnToolExecutionComplete(
+          tool_call.call_id(), tool_call.name(),
+          ToolResponse::Error(
+              actor::mojom::ActionResultCode::kActionsCancelled));
+    }
+    return;
+  }
+  // A call that can't be converted fails the batch (and the remainder of the
+  // current model turn): the calls after it aren't passed on, and are
+  // answered with errors.
   std::vector<PendingToolCall> tool_calls;
   bool aborted = false;
   for (const auto& tool_call : batch.tool_calls()) {
@@ -517,6 +531,7 @@ void TtcMesClient::HandleToolCallBatch(
       OnToolExecutionComplete(tool_call.call_id(), tool_call.name(),
                               std::move(tool_request).error());
       aborted = true;
+      current_turn_parse_failed_ = true;
       continue;
     }
     tool_calls.emplace_back(
@@ -1058,6 +1073,7 @@ void TtcMesClient::Close() {
   }
   observer_ = nullptr;
   is_transport_connected_ = false;
+  current_turn_parse_failed_ = false;
   session_id_.clear();
 }
 

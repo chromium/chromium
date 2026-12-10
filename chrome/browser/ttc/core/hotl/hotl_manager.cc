@@ -17,7 +17,6 @@
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/services/speech/buildflags/buildflags.h"
 #include "components/actor/core/journal_details_builder.h"
-#include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/ttc/app/public/session_journal.h"
 #include "components/ttc/app/public/tool_types.h"
 
@@ -97,12 +96,6 @@ void HotlManager::OnSessionLifecycleChanged(SessionLifecycle lifecycle) {
 void HotlManager::OnToolExecutionCompleted(const std::string& tool_name,
                                            const base::DictValue& arguments,
                                            const ToolResponse& response) {
-  // A kExecutorBusy response means ToolController rejected an overlapping batch
-  // without running it because another call is still in flight.
-  if (!response.Ok() &&
-      response.error().code == actor::mojom::ActionResultCode::kExecutorBusy) {
-    return;
-  }
   CancelPendingConfirmation("tool_completed");
 }
 
