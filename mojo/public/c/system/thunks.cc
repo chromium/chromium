@@ -54,245 +54,257 @@ MojoResult MojoInitialize(const struct MojoInitializeOptions* options) {
   return MOJO_RESULT_UNIMPLEMENTED;
 }
 
-MojoTimeTicks MojoGetTimeTicksNow() {
+// Mark all `INVOKE_THUNK` C ABI thunks `NOINLINE` so ThinLTO + PGO cannot
+// inline the `g_thunks.size` check, `NotImplemented()` fallback, or
+// indirect-call-promoted implementation bodies into callers across Chromium.
+NOINLINE MojoTimeTicks MojoGetTimeTicksNow() {
   return INVOKE_THUNK(GetTimeTicksNow);
 }
 
-MojoResult MojoClose(MojoHandle handle) {
+NOINLINE MojoResult MojoClose(MojoHandle handle) {
   return INVOKE_THUNK(Close, handle);
 }
 
-MojoResult MojoQueryHandleSignalsState(
-    MojoHandle handle,
-    struct MojoHandleSignalsState* signals_state) {
+NOINLINE MojoResult
+MojoQueryHandleSignalsState(MojoHandle handle,
+                            struct MojoHandleSignalsState* signals_state) {
   return INVOKE_THUNK(QueryHandleSignalsState, handle, signals_state);
 }
 
-MojoResult MojoCreateMessagePipe(const MojoCreateMessagePipeOptions* options,
-                                 MojoHandle* message_pipe_handle0,
-                                 MojoHandle* message_pipe_handle1) {
+NOINLINE MojoResult
+MojoCreateMessagePipe(const MojoCreateMessagePipeOptions* options,
+                      MojoHandle* message_pipe_handle0,
+                      MojoHandle* message_pipe_handle1) {
   return INVOKE_THUNK(CreateMessagePipe, options, message_pipe_handle0,
                       message_pipe_handle1);
 }
 
-MojoResult MojoWriteMessage(MojoHandle message_pipe_handle,
-                            MojoMessageHandle message_handle,
-                            const MojoWriteMessageOptions* options) {
+NOINLINE MojoResult MojoWriteMessage(MojoHandle message_pipe_handle,
+                                     MojoMessageHandle message_handle,
+                                     const MojoWriteMessageOptions* options) {
   return INVOKE_THUNK(WriteMessage, message_pipe_handle, message_handle,
                       options);
 }
 
-MojoResult MojoReadMessage(MojoHandle message_pipe_handle,
-                           const MojoReadMessageOptions* options,
-                           MojoMessageHandle* message_handle) {
+NOINLINE MojoResult MojoReadMessage(MojoHandle message_pipe_handle,
+                                    const MojoReadMessageOptions* options,
+                                    MojoMessageHandle* message_handle) {
   return INVOKE_THUNK(ReadMessage, message_pipe_handle, options,
                       message_handle);
 }
 
-MojoResult MojoFuseMessagePipes(MojoHandle handle0,
-                                MojoHandle handle1,
-                                const MojoFuseMessagePipesOptions* options) {
+NOINLINE MojoResult
+MojoFuseMessagePipes(MojoHandle handle0,
+                     MojoHandle handle1,
+                     const MojoFuseMessagePipesOptions* options) {
   return INVOKE_THUNK(FuseMessagePipes, handle0, handle1, options);
 }
 
-MojoResult MojoCreateDataPipe(const MojoCreateDataPipeOptions* options,
-                              MojoHandle* data_pipe_producer_handle,
-                              MojoHandle* data_pipe_consumer_handle) {
+NOINLINE MojoResult MojoCreateDataPipe(const MojoCreateDataPipeOptions* options,
+                                       MojoHandle* data_pipe_producer_handle,
+                                       MojoHandle* data_pipe_consumer_handle) {
   return INVOKE_THUNK(CreateDataPipe, options, data_pipe_producer_handle,
                       data_pipe_consumer_handle);
 }
 
-MojoResult MojoWriteData(MojoHandle data_pipe_producer_handle,
-                         const void* elements,
-                         uint32_t* num_elements,
-                         const MojoWriteDataOptions* options) {
+NOINLINE MojoResult MojoWriteData(MojoHandle data_pipe_producer_handle,
+                                  const void* elements,
+                                  uint32_t* num_elements,
+                                  const MojoWriteDataOptions* options) {
   return INVOKE_THUNK(WriteData, data_pipe_producer_handle, elements,
                       num_elements, options);
 }
 
-MojoResult MojoBeginWriteData(MojoHandle data_pipe_producer_handle,
-                              const MojoBeginWriteDataOptions* options,
-                              void** buffer,
-                              uint32_t* buffer_num_elements) {
+NOINLINE MojoResult MojoBeginWriteData(MojoHandle data_pipe_producer_handle,
+                                       const MojoBeginWriteDataOptions* options,
+                                       void** buffer,
+                                       uint32_t* buffer_num_elements) {
   return INVOKE_THUNK(BeginWriteData, data_pipe_producer_handle, options,
                       buffer, buffer_num_elements);
 }
 
-MojoResult MojoEndWriteData(MojoHandle data_pipe_producer_handle,
-                            uint32_t num_elements_written,
-                            const MojoEndWriteDataOptions* options) {
+NOINLINE MojoResult MojoEndWriteData(MojoHandle data_pipe_producer_handle,
+                                     uint32_t num_elements_written,
+                                     const MojoEndWriteDataOptions* options) {
   return INVOKE_THUNK(EndWriteData, data_pipe_producer_handle,
                       num_elements_written, options);
 }
 
-MojoResult MojoReadData(MojoHandle data_pipe_consumer_handle,
-                        const MojoReadDataOptions* options,
-                        void* elements,
-                        uint32_t* num_elements) {
+NOINLINE MojoResult MojoReadData(MojoHandle data_pipe_consumer_handle,
+                                 const MojoReadDataOptions* options,
+                                 void* elements,
+                                 uint32_t* num_elements) {
   return INVOKE_THUNK(ReadData, data_pipe_consumer_handle, options, elements,
                       num_elements);
 }
 
-MojoResult MojoBeginReadData(MojoHandle data_pipe_consumer_handle,
-                             const MojoBeginReadDataOptions* options,
-                             const void** buffer,
-                             uint32_t* buffer_num_elements) {
+NOINLINE MojoResult MojoBeginReadData(MojoHandle data_pipe_consumer_handle,
+                                      const MojoBeginReadDataOptions* options,
+                                      const void** buffer,
+                                      uint32_t* buffer_num_elements) {
   return INVOKE_THUNK(BeginReadData, data_pipe_consumer_handle, options, buffer,
                       buffer_num_elements);
 }
 
-MojoResult MojoEndReadData(MojoHandle data_pipe_consumer_handle,
-                           uint32_t num_elements_read,
-                           const MojoEndReadDataOptions* options) {
+NOINLINE MojoResult MojoEndReadData(MojoHandle data_pipe_consumer_handle,
+                                    uint32_t num_elements_read,
+                                    const MojoEndReadDataOptions* options) {
   return INVOKE_THUNK(EndReadData, data_pipe_consumer_handle, num_elements_read,
                       options);
 }
 
-MojoResult MojoCreateSharedBuffer(uint64_t num_bytes,
-                                  const MojoCreateSharedBufferOptions* options,
-                                  MojoHandle* shared_buffer_handle) {
+NOINLINE MojoResult
+MojoCreateSharedBuffer(uint64_t num_bytes,
+                       const MojoCreateSharedBufferOptions* options,
+                       MojoHandle* shared_buffer_handle) {
   return INVOKE_THUNK(CreateSharedBuffer, num_bytes, options,
                       shared_buffer_handle);
 }
 
-MojoResult MojoDuplicateBufferHandle(
-    MojoHandle buffer_handle,
-    const MojoDuplicateBufferHandleOptions* options,
-    MojoHandle* new_buffer_handle) {
+NOINLINE MojoResult
+MojoDuplicateBufferHandle(MojoHandle buffer_handle,
+                          const MojoDuplicateBufferHandleOptions* options,
+                          MojoHandle* new_buffer_handle) {
   return INVOKE_THUNK(DuplicateBufferHandle, buffer_handle, options,
                       new_buffer_handle);
 }
 
-MojoResult MojoMapBuffer(MojoHandle buffer_handle,
-                         uint64_t offset,
-                         uint64_t num_bytes,
-                         const MojoMapBufferOptions* options,
-                         void** buffer) {
+NOINLINE MojoResult MojoMapBuffer(MojoHandle buffer_handle,
+                                  uint64_t offset,
+                                  uint64_t num_bytes,
+                                  const MojoMapBufferOptions* options,
+                                  void** buffer) {
   return INVOKE_THUNK(MapBuffer, buffer_handle, offset, num_bytes, options,
                       buffer);
 }
 
-MojoResult MojoUnmapBuffer(void* buffer) {
+NOINLINE MojoResult MojoUnmapBuffer(void* buffer) {
   return INVOKE_THUNK(UnmapBuffer, buffer);
 }
 
-MojoResult MojoGetBufferInfo(MojoHandle buffer_handle,
-                             const MojoGetBufferInfoOptions* options,
-                             MojoSharedBufferInfo* info) {
+NOINLINE MojoResult MojoGetBufferInfo(MojoHandle buffer_handle,
+                                      const MojoGetBufferInfoOptions* options,
+                                      MojoSharedBufferInfo* info) {
   return INVOKE_THUNK(GetBufferInfo, buffer_handle, options, info);
 }
 
-MojoResult MojoCreateTrap(MojoTrapEventHandler handler,
-                          const MojoCreateTrapOptions* options,
-                          MojoHandle* trap_handle) {
+NOINLINE MojoResult MojoCreateTrap(MojoTrapEventHandler handler,
+                                   const MojoCreateTrapOptions* options,
+                                   MojoHandle* trap_handle) {
   return INVOKE_THUNK(CreateTrap, handler, options, trap_handle);
 }
 
-MojoResult MojoAddTrigger(MojoHandle trap_handle,
-                          MojoHandle handle,
-                          MojoHandleSignals signals,
-                          MojoTriggerCondition condition,
-                          uintptr_t context,
-                          const MojoAddTriggerOptions* options) {
+NOINLINE MojoResult MojoAddTrigger(MojoHandle trap_handle,
+                                   MojoHandle handle,
+                                   MojoHandleSignals signals,
+                                   MojoTriggerCondition condition,
+                                   uintptr_t context,
+                                   const MojoAddTriggerOptions* options) {
   return INVOKE_THUNK(AddTrigger, trap_handle, handle, signals, condition,
                       context, options);
 }
 
-MojoResult MojoRemoveTrigger(MojoHandle trap_handle,
-                             uintptr_t context,
-                             const MojoRemoveTriggerOptions* options) {
+NOINLINE MojoResult MojoRemoveTrigger(MojoHandle trap_handle,
+                                      uintptr_t context,
+                                      const MojoRemoveTriggerOptions* options) {
   return INVOKE_THUNK(RemoveTrigger, trap_handle, context, options);
 }
 
-MojoResult MojoArmTrap(MojoHandle trap_handle,
-                       const MojoArmTrapOptions* options,
-                       uint32_t* num_blocking_events,
-                       MojoTrapEvent* blocking_events) {
+NOINLINE MojoResult MojoArmTrap(MojoHandle trap_handle,
+                                const MojoArmTrapOptions* options,
+                                uint32_t* num_blocking_events,
+                                MojoTrapEvent* blocking_events) {
   return INVOKE_THUNK(ArmTrap, trap_handle, options, num_blocking_events,
                       blocking_events);
 }
 
-MojoResult MojoCreateMessage(const MojoCreateMessageOptions* options,
-                             MojoMessageHandle* message) {
+NOINLINE MojoResult MojoCreateMessage(const MojoCreateMessageOptions* options,
+                                      MojoMessageHandle* message) {
   return INVOKE_THUNK(CreateMessage, options, message);
 }
 
-MojoResult MojoDestroyMessage(MojoMessageHandle message) {
+NOINLINE MojoResult MojoDestroyMessage(MojoMessageHandle message) {
   return INVOKE_THUNK(DestroyMessage, message);
 }
 
-MojoResult MojoSerializeMessage(MojoMessageHandle message,
-                                const MojoSerializeMessageOptions* options) {
+NOINLINE MojoResult
+MojoSerializeMessage(MojoMessageHandle message,
+                     const MojoSerializeMessageOptions* options) {
   return INVOKE_THUNK(SerializeMessage, message, options);
 }
 
-MojoResult MojoReserveMessageCapacity(MojoMessageHandle message,
-                                      uint32_t payload_buffer_size,
-                                      uint32_t* buffer_size) {
+NOINLINE MojoResult MojoReserveMessageCapacity(MojoMessageHandle message,
+                                               uint32_t payload_buffer_size,
+                                               uint32_t* buffer_size) {
   return INVOKE_THUNK(ReserveMessageCapacity, message, payload_buffer_size,
                       buffer_size);
 }
 
-MojoResult MojoAppendMessageData(MojoMessageHandle message,
-                                 uint32_t payload_size,
-                                 const MojoHandle* handles,
-                                 uint32_t num_handles,
-                                 const MojoAppendMessageDataOptions* options,
-                                 void** buffer,
-                                 uint32_t* buffer_size) {
+NOINLINE MojoResult
+MojoAppendMessageData(MojoMessageHandle message,
+                      uint32_t payload_size,
+                      const MojoHandle* handles,
+                      uint32_t num_handles,
+                      const MojoAppendMessageDataOptions* options,
+                      void** buffer,
+                      uint32_t* buffer_size) {
   return INVOKE_THUNK(AppendMessageData, message, payload_size, handles,
                       num_handles, options, buffer, buffer_size);
 }
 
-MojoResult MojoGetMessageData(MojoMessageHandle message,
-                              const MojoGetMessageDataOptions* options,
-                              void** buffer,
-                              uint32_t* num_bytes,
-                              MojoHandle* handles,
-                              uint32_t* num_handles) {
+NOINLINE MojoResult MojoGetMessageData(MojoMessageHandle message,
+                                       const MojoGetMessageDataOptions* options,
+                                       void** buffer,
+                                       uint32_t* num_bytes,
+                                       MojoHandle* handles,
+                                       uint32_t* num_handles) {
   return INVOKE_THUNK(GetMessageData, message, options, buffer, num_bytes,
                       handles, num_handles);
 }
 
-MojoResult MojoSetMessageContext(MojoMessageHandle message,
-                                 uintptr_t context,
-                                 MojoMessageContextSerializer serializer,
-                                 MojoMessageContextDestructor destructor,
-                                 const MojoSetMessageContextOptions* options) {
+NOINLINE MojoResult
+MojoSetMessageContext(MojoMessageHandle message,
+                      uintptr_t context,
+                      MojoMessageContextSerializer serializer,
+                      MojoMessageContextDestructor destructor,
+                      const MojoSetMessageContextOptions* options) {
   return INVOKE_THUNK(SetMessageContext, message, context, serializer,
                       destructor, options);
 }
 
-MojoResult MojoGetMessageContext(MojoMessageHandle message,
-                                 const MojoGetMessageContextOptions* options,
-                                 uintptr_t* context) {
+NOINLINE MojoResult
+MojoGetMessageContext(MojoMessageHandle message,
+                      const MojoGetMessageContextOptions* options,
+                      uintptr_t* context) {
   return INVOKE_THUNK(GetMessageContext, message, options, context);
 }
 
-MojoResult MojoNotifyBadMessage(MojoMessageHandle message,
-                                const char* error,
-                                uint32_t error_num_bytes,
-                                const MojoNotifyBadMessageOptions* options) {
+NOINLINE MojoResult
+MojoNotifyBadMessage(MojoMessageHandle message,
+                     const char* error,
+                     uint32_t error_num_bytes,
+                     const MojoNotifyBadMessageOptions* options) {
   return INVOKE_THUNK(NotifyBadMessage, message, error, error_num_bytes,
                       options);
 }
 
-MojoResult MojoWrapPlatformHandle(const MojoPlatformHandle* platform_handle,
-                                  const MojoWrapPlatformHandleOptions* options,
-                                  MojoHandle* mojo_handle) {
+NOINLINE MojoResult
+MojoWrapPlatformHandle(const MojoPlatformHandle* platform_handle,
+                       const MojoWrapPlatformHandleOptions* options,
+                       MojoHandle* mojo_handle) {
   return INVOKE_THUNK(WrapPlatformHandle, platform_handle, options,
                       mojo_handle);
 }
 
-MojoResult MojoUnwrapPlatformHandle(
-    MojoHandle mojo_handle,
-    const MojoUnwrapPlatformHandleOptions* options,
-    MojoPlatformHandle* platform_handle) {
+NOINLINE MojoResult
+MojoUnwrapPlatformHandle(MojoHandle mojo_handle,
+                         const MojoUnwrapPlatformHandleOptions* options,
+                         MojoPlatformHandle* platform_handle) {
   return INVOKE_THUNK(UnwrapPlatformHandle, mojo_handle, options,
                       platform_handle);
 }
 
-MojoResult MojoWrapPlatformSharedMemoryRegion(
+NOINLINE MojoResult MojoWrapPlatformSharedMemoryRegion(
     const struct MojoPlatformHandle* platform_handles,
     uint32_t num_platform_handles,
     uint64_t num_bytes,
@@ -305,7 +317,7 @@ MojoResult MojoWrapPlatformSharedMemoryRegion(
                       options, mojo_handle);
 }
 
-MojoResult MojoUnwrapPlatformSharedMemoryRegion(
+NOINLINE MojoResult MojoUnwrapPlatformSharedMemoryRegion(
     MojoHandle mojo_handle,
     const MojoUnwrapPlatformSharedMemoryRegionOptions* options,
     struct MojoPlatformHandle* platform_handles,
@@ -318,12 +330,13 @@ MojoResult MojoUnwrapPlatformSharedMemoryRegion(
                       access_mode);
 }
 
-MojoResult MojoCreateInvitation(const MojoCreateInvitationOptions* options,
-                                MojoHandle* invitation_handle) {
+NOINLINE MojoResult
+MojoCreateInvitation(const MojoCreateInvitationOptions* options,
+                     MojoHandle* invitation_handle) {
   return INVOKE_THUNK(CreateInvitation, options, invitation_handle);
 }
 
-MojoResult MojoAttachMessagePipeToInvitation(
+NOINLINE MojoResult MojoAttachMessagePipeToInvitation(
     MojoHandle invitation_handle,
     const void* name,
     uint32_t name_num_bytes,
@@ -333,7 +346,7 @@ MojoResult MojoAttachMessagePipeToInvitation(
                       name_num_bytes, options, message_pipe_handle);
 }
 
-MojoResult MojoExtractMessagePipeFromInvitation(
+NOINLINE MojoResult MojoExtractMessagePipeFromInvitation(
     MojoHandle invitation_handle,
     const void* name,
     uint32_t name_num_bytes,
@@ -343,38 +356,38 @@ MojoResult MojoExtractMessagePipeFromInvitation(
                       name_num_bytes, options, message_pipe_handle);
 }
 
-MojoResult MojoSendInvitation(
-    MojoHandle invitation_handle,
-    const MojoPlatformProcessHandle* process_handle,
-    const MojoInvitationTransportEndpoint* transport_endpoint,
-    MojoProcessErrorHandler error_handler,
-    uintptr_t error_handler_context,
-    const MojoSendInvitationOptions* options) {
+NOINLINE MojoResult
+MojoSendInvitation(MojoHandle invitation_handle,
+                   const MojoPlatformProcessHandle* process_handle,
+                   const MojoInvitationTransportEndpoint* transport_endpoint,
+                   MojoProcessErrorHandler error_handler,
+                   uintptr_t error_handler_context,
+                   const MojoSendInvitationOptions* options) {
   return INVOKE_THUNK(SendInvitation, invitation_handle, process_handle,
                       transport_endpoint, error_handler, error_handler_context,
                       options);
 }
 
-MojoResult MojoAcceptInvitation(
-    const MojoInvitationTransportEndpoint* transport_endpoint,
-    const MojoAcceptInvitationOptions* options,
-    MojoHandle* invitation_handle) {
+NOINLINE MojoResult
+MojoAcceptInvitation(const MojoInvitationTransportEndpoint* transport_endpoint,
+                     const MojoAcceptInvitationOptions* options,
+                     MojoHandle* invitation_handle) {
   return INVOKE_THUNK(AcceptInvitation, transport_endpoint, options,
                       invitation_handle);
 }
 
-MojoResult MojoSetQuota(MojoHandle handle,
-                        MojoQuotaType type,
-                        uint64_t limit,
-                        const MojoSetQuotaOptions* options) {
+NOINLINE MojoResult MojoSetQuota(MojoHandle handle,
+                                 MojoQuotaType type,
+                                 uint64_t limit,
+                                 const MojoSetQuotaOptions* options) {
   return INVOKE_THUNK(SetQuota, handle, type, limit, options);
 }
 
-MojoResult MojoQueryQuota(MojoHandle handle,
-                          MojoQuotaType type,
-                          const MojoQueryQuotaOptions* options,
-                          uint64_t* limit,
-                          uint64_t* usage) {
+NOINLINE MojoResult MojoQueryQuota(MojoHandle handle,
+                                   MojoQuotaType type,
+                                   const MojoQueryQuotaOptions* options,
+                                   uint64_t* limit,
+                                   uint64_t* usage) {
   return INVOKE_THUNK(QueryQuota, handle, type, options, limit, usage);
 }
 
@@ -382,7 +395,7 @@ MojoResult MojoShutdown(const MojoShutdownOptions* options) {
   return MOJO_RESULT_UNIMPLEMENTED;
 }
 
-MojoResult MojoSetDefaultProcessErrorHandler(
+NOINLINE MojoResult MojoSetDefaultProcessErrorHandler(
     MojoDefaultProcessErrorHandler handler,
     const struct MojoSetDefaultProcessErrorHandlerOptions* options) {
   return INVOKE_THUNK(SetDefaultProcessErrorHandler, handler, options);

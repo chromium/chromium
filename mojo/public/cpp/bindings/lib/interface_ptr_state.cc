@@ -8,6 +8,7 @@
 
 #include <utility>
 
+#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
@@ -18,9 +19,9 @@
 namespace mojo {
 namespace internal {
 
-InterfacePtrStateBase::InterfacePtrStateBase() = default;
+NOINLINE InterfacePtrStateBase::InterfacePtrStateBase() = default;
 
-InterfacePtrStateBase::~InterfacePtrStateBase() {
+NOINLINE InterfacePtrStateBase::~InterfacePtrStateBase() {
   endpoint_client_.reset();
   if (router_) {
     router_->CloseMessagePipe();
@@ -127,7 +128,7 @@ void InterfacePtrStateBase::Swap(InterfacePtrStateBase* other) {
   swap(other->version_, version_);
 }
 
-MessageReceiverWithResponder* InterfacePtrStateBase::Bind(
+NOINLINE MessageReceiverWithResponder* InterfacePtrStateBase::Bind(
     PendingRemoteState* remote_state,
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     bool passes_associated_kinds,
@@ -180,7 +181,7 @@ MessageReceiverWithResponder* InterfacePtrStateBase::Bind(
   return endpoint_client_.get();
 }
 
-MessageReceiverWithResponder* InterfacePtrStateBase::BindNewPipe(
+NOINLINE MessageReceiverWithResponder* InterfacePtrStateBase::BindNewPipe(
     PendingReceiverState* receiver_state,
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     bool passes_associated_kinds,

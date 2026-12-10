@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
 #include "mojo/public/cpp/bindings/interface_endpoint_client.h"
@@ -21,9 +22,9 @@
 namespace mojo {
 namespace internal {
 
-BindingStateBase::BindingStateBase() = default;
+NOINLINE BindingStateBase::BindingStateBase() = default;
 
-BindingStateBase::~BindingStateBase() = default;
+NOINLINE BindingStateBase::~BindingStateBase() = default;
 
 void BindingStateBase::SetFilter(std::unique_ptr<MessageFilter> filter) {
   DCHECK(endpoint_client_);
@@ -58,7 +59,7 @@ void BindingStateBase::FlushAsync(AsyncFlusher flusher) {
   router_->FlushAsync(std::move(flusher));
 }
 
-void BindingStateBase::Close() {
+NOINLINE void BindingStateBase::Close() {
   if (!router_) {
     return;
   }
@@ -126,16 +127,17 @@ scoped_refptr<internal::MultiplexRouter> BindingStateBase::RouterForTesting() {
   return router_;
 }
 
-void BindingStateBase::Bind(PendingReceiverState* receiver_state,
-                            scoped_refptr<base::SequencedTaskRunner> runner,
-                            const char* interface_name,
-                            MessageValidatorFunc request_validator,
-                            bool passes_associated_kinds,
-                            base::span<const uint32_t> sync_method_ordinals,
-                            MessageReceiverWithResponderStatus* stub,
-                            uint32_t interface_version,
-                            MessageToMethodInfoCallback method_info_callback,
-                            MessageToMethodNameCallback method_name_callback) {
+NOINLINE void BindingStateBase::Bind(
+    PendingReceiverState* receiver_state,
+    scoped_refptr<base::SequencedTaskRunner> runner,
+    const char* interface_name,
+    MessageValidatorFunc request_validator,
+    bool passes_associated_kinds,
+    base::span<const uint32_t> sync_method_ordinals,
+    MessageReceiverWithResponderStatus* stub,
+    uint32_t interface_version,
+    MessageToMethodInfoCallback method_info_callback,
+    MessageToMethodNameCallback method_name_callback) {
   DCHECK(!is_bound()) << "Attempting to bind interface that is already bound: "
                       << interface_name;
   // Handled here rather than in Receiver<T>::Bind() to avoid duplicating the
@@ -173,7 +175,7 @@ void BindingStateBase::Bind(PendingReceiverState* receiver_state,
 #endif
 }
 
-void BindingStateBase::BindNewPipe(
+NOINLINE void BindingStateBase::BindNewPipe(
     PendingRemoteState* remote_state,
     scoped_refptr<base::SequencedTaskRunner> runner,
     const char* interface_name,
