@@ -1039,52 +1039,25 @@ void DocumentSpeculationRules::AddLinkBasedSpeculationCandidates(
     pending_links_.swap(pending_links);
 
     for (HTMLAnchorElementBase* link : pending_links) {
+      if (rule_sets_.empty()) {
+        unmatched_links_.insert(link);
+        continue;
+      }
+
+      const KURL href_url = link->HrefURL();
+      if (!IsLinkEligibleForSpeculation(*link, href_url)) {
+        unmatched_links_.insert(link);
+        continue;
+      }
+
       GCedHeapVector<Member<SpeculationCandidate>>* link_candidates =
           MakeGarbageCollected<GCedHeapVector<Member<SpeculationCandidate>>>();
 
       const auto push_link_candidates =
-          [&link, &link_candidates, &document, this](
+          [&link, &href_url, &link_candidates, &document](
               mojom::blink::SpeculationAction action,
               SpeculationRuleSet* rule_set,
               const HeapVector<Member<SpeculationRule>>& speculation_rules) {
-            const KURL href_url = link->HrefURL();
-            if (!href_url.ProtocolIsInHttpFamily() ||
-                href_url.PotentiallyDanglingMarkup()) {
-              return;
-            }
-
-            // We exclude links that don't have a ComputedStyle stored (or have
-            // a ComputedStyle only because EnsureComputedStyle was called, and
-            // otherwise wouldn't). This corresponds to links that are not in
-            // the flat tree or links with a "display: none" inclusive-ancestor.
-            if (ComputedStyle::IsNullOrEnsured(link->GetComputedStyle())) {
-              return;
-            }
-
-            // A default-styled <area> has no box of its own. Judge it by the
-            // <img> that uses its <map> instead.
-            if (const auto* area = DynamicTo<HTMLAreaElement>(link);
-                area && !area->GetLayoutObject()) {
-              const HTMLImageElement* image = area->ImageElement();
-              if (!image ||
-                  ComputedStyle::IsNullOrEnsured(image->GetComputedStyle())) {
-                return;
-              }
-            }
-
-            // Links with display locked ancestors can have a stale
-            // ComputedStyle, i.e. a ComputedStyle that wasn't updated during a
-            // style update because the element isn't currently being rendered,
-            // but is not discarded either. We ignore these links as well.
-            // We also check LockedAncestorPreventingStyle here
-            // because stale_links_ may not be populated for newly inserted
-            // links (AddLink doesn't check for locked ancestors to avoid
-            // triggering slot assignment during node insertion).
-            if (stale_links_.Contains(link) ||
-                DisplayLockUtilities::LockedAncestorPreventingStyle(*link)) {
-              return;
-            }
-
             for (SpeculationRule* rule : speculation_rules) {
               if (!rule->predicate()) {
                 continue;
@@ -1169,6 +1142,48 @@ void DocumentSpeculationRules::AddLinkBasedSpeculationCandidates(
   for (auto& it : matched_links_) {
     candidates.append_range(*(it.value));
   }
+}
+
+bool DocumentSpeculationRules::IsLinkEligibleForSpeculation(
+    const HTMLAnchorElementBase& link,
+    const KURL& href_url) const {
+  if (!href_url.ProtocolIsInHttpFamily() ||
+      href_url.PotentiallyDanglingMarkup()) {
+    return false;
+  }
+
+  // We exclude links that don't have a ComputedStyle stored (or have
+  // a ComputedStyle only because EnsureComputedStyle was called, and
+  // otherwise wouldn't). This corresponds to links that are not in
+  // the flat tree or links with a "display: none" inclusive-ancestor.
+  if (ComputedStyle::IsNullOrEnsured(link.GetComputedStyle())) {
+    return false;
+  }
+
+  // A default-styled <area> has no box of its own. Judge it by the
+  // <img> that uses its <map> instead.
+  if (const auto* area = DynamicTo<HTMLAreaElement>(link);
+      area && !area->GetLayoutObject()) {
+    const HTMLImageElement* image = area->ImageElement();
+    if (!image || ComputedStyle::IsNullOrEnsured(image->GetComputedStyle())) {
+      return false;
+    }
+  }
+
+  // Links with display locked ancestors can have a stale
+  // ComputedStyle, i.e. a ComputedStyle that wasn't updated during a
+  // style update because the element isn't currently being rendered,
+  // but is not discarded either. We ignore these links as well.
+  // We also check LockedAncestorPreventingStyle here
+  // because stale_links_ may not be populated for newly inserted links
+  // (AddLink doesn't check for locked ancestors to avoid triggering
+  // slot assignment during node insertion).
+  if (stale_links_.Contains(&link) ||
+      DisplayLockUtilities::LockedAncestorPreventingStyle(link)) {
+    return false;
+  }
+
+  return true;
 }
 
 void DocumentSpeculationRules::InitializeIfNecessary() {

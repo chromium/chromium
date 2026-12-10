@@ -150,6 +150,11 @@ class CORE_EXPORT DocumentSpeculationRules final
   void AddLinkBasedSpeculationCandidates(
       HeapVector<Member<SpeculationCandidate>>& candidates);
 
+  // Returns true if `link` (with `href_url`) has a valid HTTP-family URL, a
+  // computed style, and is not under a display-locked ancestor.
+  bool IsLinkEligibleForSpeculation(const HTMLAnchorElementBase& link,
+                                    const KURL& href_url) const;
+
   // Records newly sent candidates (and immediate activations) for the
   // SpeculationMeasurement API and renderer-driven heuristic enactment.
   void RecordSentCandidates(
@@ -230,7 +235,7 @@ class CORE_EXPORT DocumentSpeculationRules final
 
   // Links with ComputedStyle that wasn't updated after the most recent style
   // update (due to having a display-locked ancestor).
-  HeapHashSet<Member<HTMLAnchorElementBase>> stale_links_;
+  HeapHashSet<Member<const HTMLAnchorElementBase>> stale_links_;
   HeapHashSet<Member<Element>> elements_blocking_child_style_recalc_;
 
   // Collects every CSS selector from every CSS selector document rule predicate
