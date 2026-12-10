@@ -175,27 +175,26 @@ ActivityReporterConfigurator::GetNetworkFetcherFactory() {
 scoped_refptr<update_client::CrxDownloaderFactory>
 ActivityReporterConfigurator::GetCrxDownloaderFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Every component that the reporter passes to update_client has updates
-  // disabled, so even if the server returns an update, update_client doesn't
-  // try to apply it.
+  // Every component that the reporter passes to `update_client` has updates
+  // disabled, so `update_client` never runs a pipeline or asks for a
+  // downloader.
   NOTREACHED();
 }
 
 scoped_refptr<update_client::UnzipperFactory>
 ActivityReporterConfigurator::GetUnzipperFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // update_client calls this to build the pipeline of an offered update,
-  // before it ends that update with an update-disabled error. The reporter
-  // relies on the server never offering an update for its app ids.
+  // Every component that the reporter passes to `update_client` has updates
+  // disabled, so `update_client` never runs a pipeline or asks for an
+  // unzipper.
   NOTREACHED();
 }
 
 scoped_refptr<update_client::PatcherFactory>
 ActivityReporterConfigurator::GetPatcherFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // update_client calls this to build the pipeline of an offered update,
-  // before it ends that update with an update-disabled error. The reporter
-  // relies on the server never offering an update for its app ids.
+  // Every component that the reporter passes to `update_client` has updates
+  // disabled, so `update_client` never runs a pipeline or asks for a patcher.
   NOTREACHED();
 }
 

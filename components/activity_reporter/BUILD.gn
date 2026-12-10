@@ -138,6 +138,7 @@ source_set("unit_tests") {
       "//components/prefs:test_support",
       "//components/update_client",
       "//testing/gmock",
+      "//url",
     ]
   }
 
