@@ -220,6 +220,15 @@
 -FieldLogUkmMetricTest/LogFocusedComplexFormAtFormRemoveTest.TestEmittedUKM/ablation_study_in_dry_run_mode
 -PrivateAiNetworkDriverIOSTest.CreateNetworkContext
 
+# TODO(crbug.com/594831220): IOSBookmarkParser calls
+# content::BrowserTaskExecutor, which web::WebTaskEnvironment does not
+# set up under USE_BLINK.
+-IOSBookmarkParserTest.BlocksInlineScriptFromRewritingDom
+-IOSBookmarkParserTest.BlocksRemoteNetworkRequests
+-IOSBookmarkParserTest.ParsesValidBookmarks
+-IOSBookmarkParserTest.ReturnsParsingFailedOnMissingFile
+-IOSBookmarkParserTest.ReturnsParsingFailedOnWebContentProcessTermination
+
 # TODO(crbug.com/538332325): PasskeyTabHelperTest have been failing on iOS blink
 # port. Some of the tests were added by https://crrev.com/c/7868131.
 -PasskeyTabHelperDeviceAuthorizationTest.SecurityDomainEncryptedConditionalCreateDisallowsReAuth
