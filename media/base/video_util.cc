@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cmath>
+#include <memory>
 
 #include "base/bits.h"
 #include "base/check_op.h"
@@ -21,9 +22,12 @@
 #include "base/trace_event/trace_event.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/GLES2/gl2extchromium.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/client/raster_interface.h"
+#include "media/base/color_plane_layout.h"
 #include "media/base/limits.h"
 #include "media/base/video_frame.h"
+#include "media/base/video_frame_layout.h"
 #include "media/base/video_frame_pool.h"
 #include "media/base/video_types.h"
 #include "media/base/wait_and_replace_sync_token_client.h"
@@ -195,30 +199,48 @@ void LetterboxPlane(VideoFrame* frame,
   LetterboxPlane(frame, plane, plane_data, view_area_in_pixels, fill_byte);
 }
 
-void ProcessAsyncMappingResult(
+scoped_refptr<VideoFrame> CreateMemoryMappedFrame(
     scoped_refptr<VideoFrame> video_frame,
-    base::OnceCallback<void(scoped_refptr<VideoFrame>)> result_cb,
     std::unique_ptr<gpu::ClientSharedImage::ScopedMapping> scoped_mapping) {
   CHECK(video_frame);
   if (!scoped_mapping) {
-    std::move(result_cb).Run(nullptr);
-    return;
+    return nullptr;
   }
 
-  const size_t num_planes = VideoFrame::NumPlanes(video_frame->format());
-  std::array<base::span<uint8_t>, VideoFrame::kMaxPlanes> planes = {};
-  for (size_t i = 0; i < num_planes; i++) {
-    planes[i] = scoped_mapping->GetMemoryForPlane(i);
+  const VideoPixelFormat format = video_frame->format();
+  const size_t num_planes = VideoFrame::NumPlanes(format);
+  scoped_refptr<VideoFrame> mapped_frame;
+  if (IsYuvPlanar(format) && num_planes <= 3) {
+    std::array<base::span<uint8_t>, VideoFrame::kMaxPlanes> planes = {};
+    for (size_t i = 0; i < num_planes; i++) {
+      planes[i] = scoped_mapping->GetMemoryForPlane(i);
+    }
+    mapped_frame = VideoFrame::WrapExternalYuvDataWithLayout(
+        video_frame->layout(), video_frame->visible_rect(),
+        video_frame->natural_size(), planes[0], planes[1], planes[2],
+        video_frame->timestamp());
+  } else if (num_planes == 1 && video_frame->layout().num_planes() == 1) {
+    base::span<uint8_t> plane_data = scoped_mapping->GetMemoryForPlane(0);
+    // Use offset 0 because GetMemoryForPlane(0) already points to the start of
+    // plane 0 (e.g. NativePixmap mappings apply plane.offset internally).
+    auto layout = VideoFrameLayout::CreateWithPlanes(
+        format, video_frame->coded_size(),
+        {ColorPlaneLayout(video_frame->layout().planes()[0].stride,
+                          /*offset=*/0, plane_data.size())},
+        video_frame->layout().buffer_addr_align(),
+        video_frame->layout().modifier());
+    if (layout) {
+      mapped_frame = VideoFrame::WrapExternalDataWithLayout(
+          *layout, video_frame->visible_rect(), video_frame->natural_size(),
+          plane_data, video_frame->timestamp());
+    }
   }
-
-  auto mapped_frame = VideoFrame::WrapExternalYuvDataWithLayout(
-      video_frame->layout(), video_frame->visible_rect(),
-      video_frame->natural_size(), planes[0], planes[1], planes[2],
-      video_frame->timestamp());
 
   if (!mapped_frame) {
-    std::move(result_cb).Run(nullptr);
-    return;
+    // Destroy the ScopedMapping before `video_frame` since parameter
+    // destruction order is ABI-dependent.
+    scoped_mapping.reset();
+    return nullptr;
   }
 
   mapped_frame->set_color_space(video_frame->ColorSpace());
@@ -232,12 +254,20 @@ void ProcessAsyncMappingResult(
          std::unique_ptr<gpu::ClientSharedImage::ScopedMapping>
              scoped_mapping) {
         CHECK(scoped_mapping);
-        // The VideoFrame::ScopedMapping must be destroyed before the
-        // VideoFrame that produced it in order to avoid dangling pointers.
+        // The ScopedMapping must be destroyed before the VideoFrame that
+        // produced it in order to avoid dangling pointers.
         scoped_mapping.reset();
       },
       std::move(video_frame), std::move(scoped_mapping)));
-  std::move(result_cb).Run(std::move(mapped_frame));
+  return mapped_frame;
+}
+
+void ProcessAsyncMappingResult(
+    scoped_refptr<VideoFrame> video_frame,
+    base::OnceCallback<void(scoped_refptr<VideoFrame>)> result_cb,
+    std::unique_ptr<gpu::ClientSharedImage::ScopedMapping> scoped_mapping) {
+  std::move(result_cb).Run(CreateMemoryMappedFrame(std::move(video_frame),
+                                                   std::move(scoped_mapping)));
 }
 
 }  // namespace
@@ -628,41 +658,8 @@ scoped_refptr<VideoFrame> ConvertToMemoryMappedFrame(
   CHECK(video_frame->HasMappableSharedImage());
 
   auto scoped_mapping = video_frame->shared_image()->Map();
-  if (!scoped_mapping) {
-    return nullptr;
-  }
-
-  const size_t num_planes = VideoFrame::NumPlanes(video_frame->format());
-  std::array<base::span<uint8_t>, VideoFrame::kMaxPlanes> planes = {};
-  for (size_t i = 0; i < num_planes; i++)
-    planes[i] = scoped_mapping->GetMemoryForPlane(i);
-
-  auto mapped_frame = VideoFrame::WrapExternalYuvDataWithLayout(
-      video_frame->layout(), video_frame->visible_rect(),
-      video_frame->natural_size(), planes[0], planes[1], planes[2],
-      video_frame->timestamp());
-
-  if (!mapped_frame) {
-    return nullptr;
-  }
-
-  mapped_frame->set_color_space(video_frame->ColorSpace());
-  mapped_frame->set_hdr_metadata(video_frame->hdr_metadata());
-  mapped_frame->metadata().MergeMetadataFrom(video_frame->metadata());
-
-  // Pass |video_frame| so that it outlives |mapped_frame| and the mapped buffer
-  // is unmapped on destruction.
-  mapped_frame->AddDestructionObserver(base::BindOnce(
-      [](scoped_refptr<VideoFrame> frame,
-         std::unique_ptr<gpu::ClientSharedImage::ScopedMapping>
-             scoped_mapping) {
-        CHECK(scoped_mapping);
-        // The ScopedMapping must be destroyed before the VideoFrame that
-        // produced it in order to avoid dangling pointers.
-        scoped_mapping.reset();
-      },
-      std::move(video_frame), std::move(scoped_mapping)));
-  return mapped_frame;
+  return CreateMemoryMappedFrame(std::move(video_frame),
+                                 std::move(scoped_mapping));
 }
 
 void ConvertToMemoryMappedFrameAsync(

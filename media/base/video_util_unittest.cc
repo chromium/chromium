@@ -13,10 +13,18 @@
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr_exclusion.h"
+#include "base/test/bind.h"
+#include "components/viz/common/resources/shared_image_format.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
+#include "gpu/command_buffer/client/test_shared_image_interface.h"
+#include "gpu/command_buffer/common/shared_image_usage.h"
 #include "media/base/limits.h"
 #include "media/base/video_frame.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/buffer_types.h"
+#include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 
@@ -794,6 +802,62 @@ TEST_F(VideoUtilTest, VideoPixelFormatFromSkColorType) {
     EXPECT_EQ(VideoPixelFormatFromSkColorType(kBGR_888x_SkColorType, is_opaque),
               PIXEL_FORMAT_XRGB);
   }
+}
+
+TEST_F(VideoUtilTest, ConvertToMemoryMappedFrameSinglePlaneRgb) {
+  constexpr gfx::Size kCodedSize(16, 8);
+  constexpr gfx::Rect kVisibleRect(2, 2, 10, 4);
+  constexpr gfx::Size kNaturalSize(10, 4);
+  constexpr auto kTimestamp = base::Milliseconds(42);
+  const gfx::ColorSpace kColorSpace = gfx::ColorSpace::CreateSRGB();
+
+  auto test_sii = base::MakeRefCounted<gpu::TestSharedImageInterface>();
+  auto shared_image = test_sii->CreateSharedImage(
+      {viz::SinglePlaneFormat::kRGBX_8888, kCodedSize, kColorSpace,
+       gpu::SHARED_IMAGE_USAGE_CPU_WRITE_ONLY |
+           gpu::SHARED_IMAGE_USAGE_DISPLAY_READ,
+       "VideoUtilTest"},
+      gpu::kNullSurfaceHandle, gfx::BufferUsage::SCANOUT_CPU_READ_WRITE);
+  ASSERT_TRUE(shared_image);
+
+  {
+    auto mapping = shared_image->Map();
+    ASSERT_TRUE(mapping);
+    base::span<uint8_t> plane = mapping->GetMemoryForPlane(0);
+    for (size_t i = 0; i < plane.size(); ++i) {
+      plane[i] = static_cast<uint8_t>((i * 7 + 3) & 0xff);
+    }
+  }
+
+  auto mappable_frame = VideoFrame::WrapMappableSharedImage(
+      std::move(shared_image), test_sii->GenVerifiedSyncToken(),
+      base::DoNothing(), kVisibleRect, kNaturalSize, kTimestamp);
+  ASSERT_TRUE(mappable_frame);
+  ASSERT_EQ(mappable_frame->format(), PIXEL_FORMAT_XBGR);
+
+  auto mapped_frame = ConvertToMemoryMappedFrame(mappable_frame);
+  ASSERT_TRUE(mapped_frame);
+  EXPECT_EQ(mapped_frame->storage_type(), VideoFrame::STORAGE_UNOWNED_MEMORY);
+  EXPECT_EQ(mapped_frame->format(), PIXEL_FORMAT_XBGR);
+  EXPECT_EQ(mapped_frame->coded_size(), kCodedSize);
+  EXPECT_EQ(mapped_frame->visible_rect(), kVisibleRect);
+  EXPECT_EQ(mapped_frame->natural_size(), kNaturalSize);
+  EXPECT_EQ(mapped_frame->timestamp(), kTimestamp);
+  EXPECT_EQ(mapped_frame->ColorSpace(), kColorSpace);
+  EXPECT_EQ(mapped_frame->data_span(0)[0], 3u);
+  EXPECT_EQ(mapped_frame->data_span(0)[1], 10u);
+
+  scoped_refptr<VideoFrame> async_mapped_frame;
+  ConvertToMemoryMappedFrameAsync(
+      mappable_frame,
+      base::BindLambdaForTesting([&](scoped_refptr<VideoFrame> frame) {
+        async_mapped_frame = frame;
+      }));
+  ASSERT_TRUE(async_mapped_frame);
+  EXPECT_EQ(async_mapped_frame->format(), PIXEL_FORMAT_XBGR);
+  EXPECT_EQ(async_mapped_frame->visible_rect(), kVisibleRect);
+  EXPECT_EQ(async_mapped_frame->data_span(0)[0], 3u);
+  EXPECT_EQ(async_mapped_frame->data_span(0)[1], 10u);
 }
 
 }  // namespace media

@@ -25,6 +25,8 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "components/viz/common/resources/shared_image_format.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/client/shared_image_interface.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
 #include "gpu/command_buffer/service/feature_info.h"
@@ -99,10 +101,16 @@ class MockCommandBufferHelper : public CommandBufferHelper {
   ~MockCommandBufferHelper() override = default;
 };
 
+enum class InputType {
+  kMemory,
+  kAhbSharedImage,
+  kShmemMappableSharedImage,
+};
+
 struct VideoParams {
   VideoCodecProfile profile;
   VideoPixelFormat pixel_format;
-  bool use_shared_image = false;
+  InputType input_type = InputType::kMemory;
 };
 
 // We're putting this *after* VideoParams, so that it can be used with
@@ -129,7 +137,7 @@ class NdkVideoEncoderAcceleratorTest
     enabled_features.push_back(kPlatformHEVCEncoderSupport);
 #endif
 
-    if (args.use_shared_image) {
+    if (args.input_type == InputType::kAhbSharedImage) {
       enabled_features.push_back(media::kAndroidZeroCopyVideoCapture);
       SetupSharedImages();
     }
@@ -400,6 +408,86 @@ class NdkVideoEncoderAcceleratorTest
         base::DoNothing(), gfx::Rect(size), size, software_frame->timestamp());
   }
 
+  scoped_refptr<VideoFrame> WrapInShmemMappableSharedImageFrame(
+      scoped_refptr<VideoFrame> software_frame,
+      gpu::SyncToken sync_token = gpu::SyncToken(),
+      std::optional<gfx::Rect> visible_rect_override = std::nullopt) {
+    const gfx::Size coded_size = software_frame->coded_size();
+    const gfx::Rect visible_rect =
+        visible_rect_override.value_or(software_frame->visible_rect());
+    const gfx::Size natural_size = visible_rect.size();
+
+    viz::SharedImageFormat viz_format;
+    if (software_frame->format() == PIXEL_FORMAT_NV12) {
+      viz_format = viz::MultiPlaneFormat::kNV12;
+    } else if (software_frame->format() == PIXEL_FORMAT_XBGR) {
+      viz_format = viz::SinglePlaneFormat::kRGBX_8888;
+    } else {
+      NOTREACHED() << "Unsupported format: " << software_frame->format();
+    }
+
+    auto test_sii = base::MakeRefCounted<gpu::TestSharedImageInterface>();
+    const SkAlphaType alpha_type = software_frame->format() == PIXEL_FORMAT_NV12
+                                       ? kUnpremul_SkAlphaType
+                                       : kPremul_SkAlphaType;
+    gpu::SharedImageMetadata metadata{
+        viz_format,
+        coded_size,
+        software_frame->ColorSpace(),
+        kTopLeft_GrSurfaceOrigin,
+        alpha_type,
+        gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+            gpu::SHARED_IMAGE_USAGE_RASTER_WRITE |
+            gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
+            gpu::SHARED_IMAGE_USAGE_CPU_READ |
+            gpu::SHARED_IMAGE_USAGE_CPU_WRITE_ONLY};
+    auto client_shared_image = gpu::ClientSharedImage::CreateForTesting(
+        gpu::Mailbox::Generate(), metadata, sync_token, /*premapped=*/false,
+        base::NullCallback(), gfx::BufferUsage::SCANOUT_CPU_READ_WRITE,
+        base::MakeRefCounted<gpu::SharedImageInterfaceHolder>(test_sii.get()));
+    CHECK(client_shared_image);
+
+    {
+      auto mapping = client_shared_image->Map();
+      CHECK(mapping);
+      CHECK(mapping->IsSharedMemory());
+      const size_t num_planes = VideoFrame::NumPlanes(software_frame->format());
+      for (size_t i = 0; i < num_planes; ++i) {
+        libyuv::CopyPlane(
+            software_frame->data(i), software_frame->stride(i),
+            mapping->GetMemoryForPlane(i).data(), mapping->Stride(i),
+            VideoFrame::RowBytes(i, software_frame->format(),
+                                 coded_size.width()),
+            VideoFrame::Rows(i, software_frame->format(), coded_size.height()));
+      }
+    }
+
+    // Export and re-import as unowned to mirror Mojo deserialization in the
+    // GPU process.
+    auto imported_si = gpu::ClientSharedImage::ImportUnowned(
+        client_shared_image->Export(/*with_buffer_handle=*/true));
+    auto frame = VideoFrame::WrapMappableSharedImage(
+        std::move(imported_si), sync_token, base::DoNothing(), visible_rect,
+        natural_size, software_frame->timestamp());
+    CHECK(frame);
+    CHECK(frame->HasMappableSharedImage());
+    CHECK(!frame->HasNativeMappableSharedImage());
+    return frame;
+  }
+
+  scoped_refptr<VideoFrame> PrepareFrame(
+      scoped_refptr<VideoFrame> software_frame) {
+    switch (GetParam().input_type) {
+      case InputType::kMemory:
+        return software_frame;
+      case InputType::kAhbSharedImage:
+        return WrapInSharedImageFrame(std::move(software_frame));
+      case InputType::kShmemMappableSharedImage:
+        return WrapInShmemMappableSharedImageFrame(std::move(software_frame));
+    }
+    NOTREACHED();
+  }
+
   VideoEncodeAccelerator::Config GetDefaultConfig() {
     gfx::Size frame_size(640, 480);
     uint32_t framerate = 30;
@@ -446,7 +534,7 @@ class NdkVideoEncoderAcceleratorTest
   }
 
   void SetCommandBufferHelper() {
-    if (GetParam().use_shared_image) {
+    if (GetParam().input_type == InputType::kAhbSharedImage) {
       accelerator_->SetCommandBufferHelperCB(
           base::BindLambdaForTesting(
               [&, this]() { return command_buffer_helper_; }),
@@ -677,8 +765,8 @@ TEST_P(NdkVideoEncoderAcceleratorTest, InitializeAndDestroy) {
 }
 
 TEST_P(NdkVideoEncoderAcceleratorTest, WorkaroundDisablesZeroCopy) {
-  if (!GetParam().use_shared_image) {
-    GTEST_SKIP() << "Test only relevant for shared image input";
+  if (GetParam().input_type != InputType::kAhbSharedImage) {
+    GTEST_SKIP() << "Test only relevant for AHB shared image input";
   }
 
   std::vector<int32_t> workaround_list;
@@ -740,11 +828,8 @@ TEST_P(NdkVideoEncoderAcceleratorTest, EncodeSeveralFrames) {
   for (auto frame_index = 0u; frame_index < total_frames_count; frame_index++) {
     auto timestamp = frame_index * duration;
     uint32_t color = random_color_.Rand() & 0x00FFFFFF;
-    auto frame =
-        CreateFrame(config.input_visible_size, pixel_format_, timestamp, color);
-    if (GetParam().use_shared_image) {
-      frame = WrapInSharedImageFrame(frame);
-    }
+    auto frame = PrepareFrame(CreateFrame(config.input_visible_size,
+                                          pixel_format_, timestamp, color));
 
     bool key_frame = (frame_index == key_frame_index);
     accelerator_->Encode(frame, key_frame);
@@ -796,11 +881,8 @@ TEST_P(NdkVideoEncoderAcceleratorTest, ResizeOnEncode) {
   for (auto frame_index = 0u; frame_index < total_frames_count; frame_index++) {
     auto timestamp = frame_index * duration;
     uint32_t color = random_color_.Rand() & 0x00FFFFFF;
-    auto frame =
-        CreateFrame(frame_sizes[frame_index], pixel_format_, timestamp, color);
-    if (GetParam().use_shared_image) {
-      frame = WrapInSharedImageFrame(frame);
-    }
+    auto frame = PrepareFrame(
+        CreateFrame(frame_sizes[frame_index], pixel_format_, timestamp, color));
 
     accelerator_->Encode(frame, /*force_keyframe=*/false);
   }
@@ -845,11 +927,8 @@ TEST_P(NdkVideoEncoderAcceleratorTest, EncodeWithTemporalLayers) {
   for (auto frame_index = 0u; frame_index < total_frames_count; frame_index++) {
     auto timestamp = frame_index * duration;
     uint32_t color = random_color_.Rand() & 0x00FFFFFF;
-    auto frame =
-        CreateFrame(config.input_visible_size, pixel_format_, timestamp, color);
-    if (GetParam().use_shared_image) {
-      frame = WrapInSharedImageFrame(frame);
-    }
+    auto frame = PrepareFrame(CreateFrame(config.input_visible_size,
+                                          pixel_format_, timestamp, color));
     bool key_frame = (frame_index == 0);
     accelerator_->Encode(frame, key_frame);
   }
@@ -929,12 +1008,7 @@ TEST_P(NdkVideoEncoderAcceleratorE2ETest, EncodeAndDecode) {
     uint32_t color = random_color_.Rand() & 0x00FFFFFF;
     auto software_frame =
         CreateFrame(config.input_visible_size, pixel_format_, timestamp, color);
-    scoped_refptr<VideoFrame> frame;
-    if (GetParam().use_shared_image) {
-      frame = WrapInSharedImageFrame(software_frame);
-    } else {
-      frame = software_frame;
-    }
+    auto frame = PrepareFrame(software_frame);
 
     frames_to_encode_.push_back(software_frame);
     accelerator_->Encode(frame, false);
@@ -957,8 +1031,15 @@ TEST_P(NdkVideoEncoderAcceleratorE2ETest, EncodeAndDecode) {
 std::string PrintTestParams(const testing::TestParamInfo<VideoParams>& info) {
   auto result = GetProfileName(info.param.profile) + "__" +
                 VideoPixelFormatToString(info.param.pixel_format);
-  if (info.param.use_shared_image) {
-    result += "__SharedImage";
+  switch (info.param.input_type) {
+    case InputType::kMemory:
+      break;
+    case InputType::kAhbSharedImage:
+      result += "__SharedImage";
+      break;
+    case InputType::kShmemMappableSharedImage:
+      result += "__ShmemMappableSharedImage";
+      break;
   }
 
   // GTest doesn't like spaces, but profile names have spaces, so we need
@@ -1036,25 +1117,177 @@ TEST_P(NdkVideoEncoderAcceleratorTest, SvcHistograms) {
       "Media.VideoEncoder.NDKVEA.TemporalLayerEncodingEnabled", 1);
 }
 
+TEST_P(NdkVideoEncoderAcceleratorTest,
+       ShmemMappableSharedImageWaitsForSyncToken) {
+  if (GetParam().input_type != InputType::kShmemMappableSharedImage ||
+      profile_ != H264PROFILE_BASELINE) {
+    GTEST_SKIP() << "Test only relevant for H.264 shmem mappable SI";
+  }
+
+  auto config = GetDefaultConfig();
+  accelerator_ = MakeNdkAccelerator();
+  EXPECT_CALL(*this, OnRequireBuffer()).WillOnce(Return(false));
+  EXPECT_CALL(*this, OnBufferReady()).WillOnce(Return(false));
+
+  auto status = accelerator_->Initialize(config, this, NullLog());
+  ASSERT_TRUE(status.is_ok()) << MediaSerializeForTesting(status);
+  // Deliberately do not call SetCommandBufferHelper(): shmem mappable SIs
+  // should wait on pending SyncTokens via gpu_scheduler_ without requiring
+  // SharedImageManager / CommandBufferHelper.
+  Run();
+
+  auto order_data = sync_point_manager_.CreateSyncPointOrderData();
+  const auto command_buffer_id = gpu::CommandBufferId::FromUnsafeValue(1);
+  auto release_state = sync_point_manager_.CreateSyncPointClientState(
+      gpu::CommandBufferNamespace::GPU_IO, command_buffer_id,
+      order_data->sequence_id());
+  gpu::SyncToken sync_token(gpu::CommandBufferNamespace::GPU_IO,
+                            command_buffer_id, /*release_count=*/1);
+  sync_token.SetVerifyFlush();
+
+  const uint64_t order_num = order_data->GenerateUnprocessedOrderNumber();
+  auto software_frame =
+      CreateFrame(config.input_visible_size, pixel_format_, base::TimeDelta());
+  auto frame = WrapInShmemMappableSharedImageFrame(software_frame, sync_token);
+  ASSERT_EQ(frame->shared_image()->GetSyncTokensForVideoFrame(
+                frame->acquire_sync_token()),
+            std::vector<gpu::SyncToken>{sync_token});
+
+  auto* ndk_accelerator =
+      static_cast<NdkVideoEncodeAccelerator*>(accelerator_.get());
+  accelerator_->Encode(frame, /*force_keyframe=*/true);
+
+  // Flush the main thread so an already-released or ignored SyncToken would
+  // invoke OnSyncDone() and clear kSyncInProgress.
+  base::RunLoop flush_loop;
+  task_environment_.GetMainThreadTaskRunner()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  EXPECT_TRUE(ndk_accelerator->IsWaitingForSyncForTesting());
+  EXPECT_FALSE(error_status_.has_value());
+
+  order_data->BeginProcessingOrderNumber(order_num);
+  sync_point_manager_.EnsureFenceSyncReleased(
+      sync_token, gpu::ReleaseCause::kExplicitClientRelease);
+  order_data->FinishProcessingOrderNumber(order_num);
+
+  Run();
+  EXPECT_FALSE(ndk_accelerator->IsWaitingForSyncForTesting());
+  EXPECT_FALSE(error_status_.has_value());
+  EXPECT_EQ(outputs_.size(), 1u);
+
+  release_state->Destroy();
+  order_data->Destroy();
+}
+
+TEST_P(NdkVideoEncoderAcceleratorTest, NullCommandBufferHelper) {
+  if (profile_ != H264PROFILE_BASELINE || pixel_format_ != PIXEL_FORMAT_NV12 ||
+      (GetParam().input_type != InputType::kShmemMappableSharedImage &&
+       GetParam().input_type != InputType::kAhbSharedImage)) {
+    GTEST_SKIP() << "Test only relevant for H.264 NV12 SharedImage inputs";
+  }
+
+  auto config = GetDefaultConfig();
+  accelerator_ = MakeNdkAccelerator();
+  EXPECT_CALL(*this, OnRequireBuffer()).WillOnce(Return(false));
+
+  accelerator_->SetCommandBufferHelperCB(
+      base::BindRepeating(
+          []() -> scoped_refptr<CommandBufferHelper> { return nullptr; }),
+      fake_gpu_runner_);
+  auto status = accelerator_->Initialize(config, this, NullLog());
+  ASSERT_TRUE(status.is_ok()) << MediaSerializeForTesting(status);
+  Run();
+
+  // Wait for OnCommandBufferHelperAvailable(nullptr) and any posted error
+  // callback to finish before encoding.
+  base::RunLoop flush_loop;
+  fake_gpu_runner_->PostTaskAndReply(
+      FROM_HERE, base::DoNothing(), base::BindLambdaForTesting([&] {
+        task_environment_.GetMainThreadTaskRunner()->PostTask(
+            FROM_HERE, flush_loop.QuitClosure());
+      }));
+  flush_loop.Run();
+  EXPECT_FALSE(error_status_.has_value());
+
+  auto frame = PrepareFrame(
+      CreateFrame(config.input_visible_size, pixel_format_, base::TimeDelta()));
+  if (GetParam().input_type == InputType::kShmemMappableSharedImage) {
+    EXPECT_CALL(*this, OnBufferReady()).WillOnce(Return(false));
+    accelerator_->Encode(frame, /*force_keyframe=*/true);
+    Run();
+    EXPECT_FALSE(error_status_.has_value());
+    EXPECT_EQ(outputs_.size(), 1u);
+  } else {
+    EXPECT_CALL(*this, OnError()).WillOnce(Return(false));
+    accelerator_->Encode(frame, /*force_keyframe=*/true);
+    Run();
+    ASSERT_TRUE(error_status_.has_value());
+    EXPECT_EQ(error_status_->code(),
+              EncoderStatus::Codes::kGPUCommandBufferNotAvailable);
+  }
+}
+
+TEST_P(NdkVideoEncoderAcceleratorTest,
+       ShmemMappableSharedImageWithCroppedVisibleRectAndNoScheduler) {
+  if (GetParam().input_type != InputType::kShmemMappableSharedImage ||
+      profile_ != H264PROFILE_BASELINE) {
+    GTEST_SKIP() << "Test only relevant for H.264 shmem mappable SI";
+  }
+
+  auto config = GetDefaultConfig();
+  // Construct with no gpu_scheduler and do not set CommandBufferHelper:
+  // shmem mappable SIs without pending SyncTokens should encode directly.
+  accelerator_ = base::WrapUnique<VideoEncodeAccelerator>(
+      new NdkVideoEncodeAccelerator(task_environment_.GetMainThreadTaskRunner(),
+                                    gpu::GpuDriverBugWorkarounds(),
+                                    /*gpu_scheduler=*/nullptr));
+  EXPECT_CALL(*this, OnRequireBuffer()).WillOnce(Return(false));
+  EXPECT_CALL(*this, OnBufferReady()).WillOnce(Return(false));
+
+  auto status = accelerator_->Initialize(config, this, NullLog());
+  ASSERT_TRUE(status.is_ok()) << MediaSerializeForTesting(status);
+  Run();
+
+  const gfx::Size coded_size(720, 576);
+  const gfx::Rect visible_rect(32, 16, config.input_visible_size.width(),
+                               config.input_visible_size.height());
+  auto software_frame =
+      CreateFrame(coded_size, pixel_format_, base::TimeDelta());
+  auto frame = WrapInShmemMappableSharedImageFrame(
+      software_frame, gpu::SyncToken(), visible_rect);
+  accelerator_->Encode(frame, /*force_keyframe=*/true);
+
+  Run();
+  EXPECT_FALSE(error_status_.has_value());
+  EXPECT_EQ(outputs_.size(), 1u);
+}
+
 std::vector<VideoParams> GenerateVariants(
     base::span<const VideoParams> params) {
   std::vector<VideoParams> result;
   for (auto param : params) {
     switch (param.pixel_format) {
       case PIXEL_FORMAT_I420:
-        param.use_shared_image = false;
+        param.input_type = InputType::kMemory;
         result.push_back(param);
         break;
       case PIXEL_FORMAT_NV12:
-        param.use_shared_image = false;
+        param.input_type = InputType::kMemory;
         result.push_back(param);
 
-        param.use_shared_image = true;
+        param.input_type = InputType::kAhbSharedImage;
+        result.push_back(param);
+
+        param.input_type = InputType::kShmemMappableSharedImage;
         result.push_back(param);
         break;
       case PIXEL_FORMAT_XBGR:
         // RGB always assumes shared image input
-        param.use_shared_image = true;
+        param.input_type = InputType::kAhbSharedImage;
+        result.push_back(param);
+
+        param.input_type = InputType::kShmemMappableSharedImage;
         result.push_back(param);
         break;
       default:

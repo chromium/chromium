@@ -99,6 +99,8 @@ class REQUIRES_ANDROID_API(NDK_MEDIA_CODEC_MIN_API) MEDIA_GPU_EXPORT
   static std::string GetSvcBitrateRatiosString(
       const std::vector<double>& ratios);
 
+  bool IsWaitingForSyncForTesting() const;
+
  private:
   struct FrameTimestampInfo {
     // The original timestamp of the input VideoFrame, it's used for
@@ -180,7 +182,9 @@ class REQUIRES_ANDROID_API(NDK_MEDIA_CODEC_MIN_API) MEDIA_GPU_EXPORT
   void OnCommandBufferHelperAvailable(
       scoped_refptr<CommandBufferHelper> command_buffer_helper);
 
-  scoped_refptr<VideoFrame> MapSharedImage(const VideoFrame& frame);
+  scoped_refptr<VideoFrame> MapSharedImage(scoped_refptr<VideoFrame> frame);
+  scoped_refptr<VideoFrame> MapAHardwareBufferSharedImage(
+      scoped_refptr<VideoFrame> frame);
 
   std::vector<VideoPixelFormat> GetSupportedSharedImagePixelFormats();
 
@@ -257,6 +261,7 @@ class REQUIRES_ANDROID_API(NDK_MEDIA_CODEC_MIN_API) MEDIA_GPU_EXPORT
 
   scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
   scoped_refptr<CommandBufferHelper> command_buffer_helper_;
+  bool command_buffer_helper_pending_ = false;
   const raw_ptr<gpu::Scheduler> gpu_scheduler_;
   gpu::WaitSequenceId wait_sequence_id_;
 

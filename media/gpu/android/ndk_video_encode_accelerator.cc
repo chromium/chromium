@@ -10,6 +10,7 @@
 #include <media/NdkMediaCodecStore.h>
 #include <media/NdkMediaFormat.h>
 
+#include <memory>
 #include <optional>
 
 #include "base/android/android_info.h"
@@ -30,6 +31,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/common/scheduling_priority.h"
 #include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
@@ -40,6 +42,7 @@
 #include "media/base/media_serializers_base.h"
 #include "media/base/media_switches.h"
 #include "media/base/video_frame.h"
+#include "media/base/video_util.h"
 #include "media/gpu/android/video_accelerator_util.h"
 #include "media/gpu/command_buffer_helper.h"
 #include "media/gpu/gpu_video_encode_accelerator_helpers.h"
@@ -662,6 +665,11 @@ std::string GetInitStatusHistogramName(VideoCodecProfile profile) {
       {kInitStatusHistogramPrefix,
        GetCodecNameForUMA(VideoCodecProfileToVideoCodec(profile))});
 }
+
+bool IsSharedMemoryMappableSharedImage(const VideoFrame& frame) {
+  return frame.HasMappableSharedImage() &&
+         !frame.HasNativeMappableSharedImage();
+}
 }  // namespace
 
 // static
@@ -1000,6 +1008,8 @@ void NdkVideoEncodeAccelerator::SetCommandBufferHelperCB(
     base::RepeatingCallback<scoped_refptr<CommandBufferHelper>()>
         get_command_buffer_helper_cb,
     scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  command_buffer_helper_pending_ = true;
   gpu_task_runner_ = std::move(gpu_task_runner);
   gpu_task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE, std::move(get_command_buffer_helper_cb),
@@ -1010,16 +1020,22 @@ void NdkVideoEncodeAccelerator::SetCommandBufferHelperCB(
 void NdkVideoEncodeAccelerator::OnCommandBufferHelperAvailable(
     scoped_refptr<CommandBufferHelper> command_buffer_helper) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  command_buffer_helper_pending_ = false;
+  shared_image_manager_ = nullptr;
   command_buffer_helper_ = std::move(command_buffer_helper);
-  if (!command_buffer_helper_) {
-    NotifyErrorStatus(EncoderStatus::Codes::kGPUCommandBufferNotAvailable);
-    return;
+  if (command_buffer_helper_) {
+    shared_image_manager_ = command_buffer_helper_->GetSharedImageManager();
   }
-  shared_image_manager_ = command_buffer_helper_->GetSharedImageManager();
 
   // Call FeedInput() in case we have pending frames waiting for
-  // synchronization.
+  // CommandBufferHelper.
   FeedInput();
+}
+
+bool NdkVideoEncodeAccelerator::IsWaitingForSyncForTesting() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return !pending_frames_.empty() &&
+         pending_frames_.front().sync_state == SyncState::kSyncInProgress;
 }
 
 bool NdkVideoEncodeAccelerator::SetInputBufferLayout(
@@ -1117,6 +1133,58 @@ void NdkVideoEncodeAccelerator::FeedInput() {
     return;
   }
 
+  auto& next_encode = pending_frames_.front();
+  auto& frame = next_encode.frame;
+  // Handle frame synchronization before encoding, this does nothing for
+  // frames that don't have shared images.
+  switch (next_encode.sync_state) {
+    case SyncState::kReadyForEncoding:
+      // The frame is ready, so we can proceed with encoding.
+      break;
+    case SyncState::kNeedsSync: {
+      // This frame requires synchronization. We start the sync process and
+      // transition the state to kSyncInProgress.
+      auto sync_tokens = frame->shared_image()->GetSyncTokensForVideoFrame(
+          frame->acquire_sync_token());
+      if (sync_tokens.empty()) {
+        next_encode.sync_state = SyncState::kReadyForEncoding;
+        break;
+      }
+      if (!gpu_scheduler_) {
+        NotifyErrorStatus({EncoderStatus::Codes::kEncoderInitializationError,
+                           "GPU scheduler is not available"});
+        return;
+      }
+      if (wait_sequence_id_.is_null()) {
+        wait_sequence_id_ = gpu_scheduler_->CreateWaitSequence(
+            gpu::SchedulingPriority::kNormal,
+            base::SingleThreadTaskRunner::GetCurrentDefault());
+      }
+      next_encode.sync_state = SyncState::kSyncInProgress;
+      auto sync_done_callback =
+          base::BindOnce(&NdkVideoEncodeAccelerator::OnSyncDone,
+                         weak_ptr_factory_.GetWeakPtr(), frame->unique_id());
+      gpu_scheduler_->WaitForSyncTokens(wait_sequence_id_,
+                                        std::move(sync_tokens),
+                                        std::move(sync_done_callback));
+      return;
+    }
+    case SyncState::kSyncInProgress:
+      // Synchronization is already in progress for this frame, so we wait.
+      return;
+  }
+
+  if (frame->HasSharedImage() && !IsSharedMemoryMappableSharedImage(*frame)) {
+    if (command_buffer_helper_pending_) {
+      // AHB SharedImages require SharedImageManager from CommandBufferHelper.
+      return;
+    }
+    if (!command_buffer_helper_) {
+      NotifyErrorStatus(EncoderStatus::Codes::kGPUCommandBufferNotAvailable);
+      return;
+    }
+  }
+
   if (!media_codec_->HasInput()) {
     // The encode is in a mode where it uses input buffers to feed new frames,
     // but we have no input buffers available.
@@ -1128,43 +1196,7 @@ void NdkVideoEncodeAccelerator::FeedInput() {
     return;
   }
 
-  auto& next_encode = pending_frames_.front();
-  auto& frame = next_encode.frame;
   bool key_frame = next_encode.options.key_frame;
-  // Handle frame synchronization before encoding, this dos nothing for
-  // frames that don't have shared images.
-  switch (next_encode.sync_state) {
-    case SyncState::kReadyForEncoding:
-      // The frame is ready, so we can proceed with encoding.
-      break;
-    case SyncState::kNeedsSync: {
-      // This frame requires synchronization. We start the sync process and
-      // transition the state to kSyncInProgress.
-      if (!command_buffer_helper_) {
-        // We don't have CommandBufferHelper yet, let's wait till it's set.
-        return;
-      }
-      CHECK(gpu_scheduler_);
-      if (wait_sequence_id_.is_null()) {
-        wait_sequence_id_ = gpu_scheduler_->CreateWaitSequence(
-            gpu::SchedulingPriority::kNormal,
-            base::SingleThreadTaskRunner::GetCurrentDefault());
-      }
-      next_encode.sync_state = SyncState::kSyncInProgress;
-      auto sync_done_callback =
-          base::BindOnce(&NdkVideoEncodeAccelerator::OnSyncDone,
-                         weak_ptr_factory_.GetWeakPtr(), frame->unique_id());
-      gpu_scheduler_->WaitForSyncTokens(
-          wait_sequence_id_,
-          frame->shared_image()->GetSyncTokensForVideoFrame(
-              frame->acquire_sync_token()),
-          std::move(sync_done_callback));
-      return;
-    }
-    case SyncState::kSyncInProgress:
-      // Synchronization is already in progress for this frame, so we wait.
-      return;
-  }
 
   const auto frame_cs = VideoFrameConverter::GetDestinationColorSpace(*frame);
   if (!encoder_color_space_ || *encoder_color_space_ != frame_cs) {
@@ -1229,22 +1261,40 @@ void NdkVideoEncodeAccelerator::OnSyncDone(VideoFrame::ID frame_id) {
 }
 
 scoped_refptr<VideoFrame> NdkVideoEncodeAccelerator::MapSharedImage(
-    const VideoFrame& frame) {
-  TRACE_EVENT0("media", "NdkVideoEncodeAccelerator::MapSharedImage");
+    scoped_refptr<VideoFrame> frame) {
+  if (IsSharedMemoryMappableSharedImage(*frame)) {
+    TRACE_EVENT0("media",
+                 "NdkVideoEncodeAccelerator::MapSharedMemorySharedImage");
+    auto mapped_frame = ConvertToMemoryMappedFrame(std::move(frame));
+    if (!mapped_frame) {
+      NotifyErrorStatus({EncoderStatus::Codes::kSystemAPICallError,
+                         "Failed to map shared memory SharedImage"});
+      return nullptr;
+    }
+    return mapped_frame;
+  }
+  return MapAHardwareBufferSharedImage(std::move(frame));
+}
+
+scoped_refptr<VideoFrame>
+NdkVideoEncodeAccelerator::MapAHardwareBufferSharedImage(
+    scoped_refptr<VideoFrame> frame) {
+  TRACE_EVENT0("media",
+               "NdkVideoEncodeAccelerator::MapAHardwareBufferSharedImage");
   if (!shared_image_manager_) {
     NotifyErrorStatus({EncoderStatus::Codes::kEncoderInitializationError,
                        "SharedImageManager is not available"});
     return nullptr;
   }
   auto representation = shared_image_manager_->ProduceVideo(
-      nullptr, frame.shared_image()->mailbox(), &memory_type_tracker_);
+      nullptr, frame->shared_image()->mailbox(), &memory_type_tracker_);
   if (!representation) {
     NotifyErrorStatus({EncoderStatus::Codes::kSystemAPICallError,
                        "Failed to produce VideoImageRepresentation"});
     return nullptr;
   }
 
-  if (representation->size() != frame.coded_size()) {
+  if (representation->size() != frame->coded_size()) {
     NotifyErrorStatus({EncoderStatus::Codes::kEncoderFailedEncode,
                        "SharedImage size mismatch"});
     return nullptr;
@@ -1313,9 +1363,9 @@ scoped_refptr<VideoFrame> NdkVideoEncodeAccelerator::MapSharedImage(
                                                      PIXEL_FORMAT_I420,
                                                      coded_size.height())));
           src_frame = VideoFrame::WrapExternalYuvData(
-              PIXEL_FORMAT_I420, coded_size, frame.visible_rect(),
-              frame.visible_rect().size(), y_stride, u_stride, v_stride, y_span,
-              u_span, v_span, frame.timestamp());
+              PIXEL_FORMAT_I420, coded_size, frame->visible_rect(),
+              frame->visible_rect().size(), y_stride, u_stride, v_stride,
+              y_span, u_span, v_span, frame->timestamp());
         } else if (u_pixel_stride == 2 && v_pixel_stride == 2 &&
                    u_stride == v_stride) {
           // NV12
@@ -1325,9 +1375,9 @@ scoped_refptr<VideoFrame> NdkVideoEncodeAccelerator::MapSharedImage(
                                                      PIXEL_FORMAT_NV12,
                                                      coded_size.height())));
           src_frame = VideoFrame::WrapExternalYuvData(
-              PIXEL_FORMAT_NV12, coded_size, frame.visible_rect(),
-              frame.visible_rect().size(), y_stride, u_stride, y_span, uv_span,
-              frame.timestamp());
+              PIXEL_FORMAT_NV12, coded_size, frame->visible_rect(),
+              frame->visible_rect().size(), y_stride, u_stride, y_span, uv_span,
+              frame->timestamp());
         }
       }
       if (!src_frame) {
@@ -1363,8 +1413,8 @@ scoped_refptr<VideoFrame> NdkVideoEncodeAccelerator::MapSharedImage(
           VideoFrameLayout::CreateWithStrides(PIXEL_FORMAT_XBGR, coded_size,
                                               {stride_bytes})
               .value(),
-          frame.visible_rect(), frame.visible_rect().size(), data_span,
-          frame.timestamp());
+          frame->visible_rect(), frame->visible_rect().size(), data_span,
+          frame->timestamp());
 
       if (!src_frame) {
         AHardwareBuffer_unlock(ahb, nullptr);
@@ -1383,24 +1433,26 @@ scoped_refptr<VideoFrame> NdkVideoEncodeAccelerator::MapSharedImage(
   }
 
   if (src_frame) {
-    src_frame->set_color_space(frame.ColorSpace());
-    src_frame->set_hdr_metadata(frame.hdr_metadata());
+    src_frame->set_color_space(frame->ColorSpace());
+    src_frame->set_hdr_metadata(frame->hdr_metadata());
   }
 
   src_frame->AddDestructionObserver(base::BindOnce(
       [](void* buffer_ptr,
          std::unique_ptr<gpu::VideoImageRepresentation::ScopedReadAccess>
              scoped_access,
-         std::unique_ptr<gpu::VideoImageRepresentation> representation) {
+         std::unique_ptr<gpu::VideoImageRepresentation> representation,
+         scoped_refptr<VideoFrame> frame) {
         AHardwareBuffer* buffer = static_cast<AHardwareBuffer*>(buffer_ptr);
         AHardwareBuffer_unlock(buffer, nullptr);
-        // Explicitly reset scoped_access to ensure it is destroyed before
-        // representation. ScopedReadAccess destructor calls EndReadAccess on
-        // representation.
+        // Explicitly reset scoped_access and representation before frame is
+        // destroyed so EndReadAccess completes before the frame is released
+        // back to the producer.
         scoped_access.reset();
+        representation.reset();
       },
       static_cast<void*>(ahb), std::move(scoped_access),
-      std::move(representation)));
+      std::move(representation), std::move(frame)));
 
   return src_frame;
 }
@@ -1410,12 +1462,14 @@ void NdkVideoEncodeAccelerator::FeedInputBuffer(scoped_refptr<VideoFrame> frame,
   TRACE_EVENT1("media", "NdkVideoEncodeAccelerator::FeedInputBuffer",
                "timestamp", timestamp);
 
-  scoped_refptr<VideoFrame> src_frame = frame;
+  scoped_refptr<VideoFrame> src_frame;
   if (frame->HasSharedImage()) {
-    src_frame = MapSharedImage(*frame);
+    src_frame = MapSharedImage(std::move(frame));
     if (!src_frame) {
       return;
     }
+  } else {
+    src_frame = std::move(frame);
   }
 
   const size_t buffer_idx = media_codec_->TakeInput();
