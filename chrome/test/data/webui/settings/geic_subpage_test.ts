@@ -61,7 +61,6 @@ suite('GeicSubpage', function() {
   }: Partial<CreatePageOptions> = {}): Promise<void> {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
-      showGeicDevicePolicyToggle: showDevicePolicyToggle,
       ...(isWebActuationDisabledForEnterprise === undefined ?
               {} :
               {isWebActuationDisabledForEnterprise}),
@@ -73,6 +72,7 @@ suite('GeicSubpage', function() {
     glicBrowserProxy.setWebActuationToggleVisibilityResponse(
         webActuationVisible);
     glicBrowserProxy.setWebActuationEnabledResponse(webActuationEnabled);
+    glicBrowserProxy.setShowGeicDevicePolicyToggle(showDevicePolicyToggle);
     GlicBrowserProxyImpl.setInstance(glicBrowserProxy);
 
     page = document.createElement('settings-geic-subpage');
@@ -80,6 +80,7 @@ suite('GeicSubpage', function() {
     await Promise.all([
       glicBrowserProxy.whenCalled('getWebActuationToggleVisibility'),
       glicBrowserProxy.whenCalled('getWebActuationEnabled'),
+      glicBrowserProxy.whenCalled('getShowGeicDevicePolicyToggle'),
     ]);
     await microtasksFinished();
     const webActuationSection = getSection();
@@ -259,6 +260,21 @@ suite('GeicSubpage', function() {
       assertTrue(!!switcher);
       assertTrue(isVisible(switcher));
       assertEquals(GlicAssistantSelection.CONSUMER, switcher.targetSelection);
+    });
+
+    test('DevicePolicySwitcherUpdatesWhenVisibilityChanges', async () => {
+      await createPage({showDevicePolicyToggle: false});
+      assertFalse(!!page.shadowRoot.querySelector('#assistantSwitcher'));
+
+      webUIListenerCallback('show-geic-device-policy-toggle-changed', true);
+      await microtasksFinished();
+      assertTrue(isVisible(
+          page.shadowRoot.querySelector<SettingsGeicAssistantSwitcherElement>(
+              '#assistantSwitcher')));
+
+      webUIListenerCallback('show-geic-device-policy-toggle-changed', false);
+      await microtasksFinished();
+      assertFalse(!!page.shadowRoot.querySelector('#assistantSwitcher'));
     });
 
     test('WebActuationSectionHiddenByDefault', async () => {

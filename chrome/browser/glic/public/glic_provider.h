@@ -13,6 +13,7 @@ enum class GlicProvider {
   kGemini,
   // Gemini Enterprise in Chrome (GEiC).
   kGeminiEnterprise,
+  kMaxValue = kGeminiEnterprise,
 };
 
 }  // namespace glic

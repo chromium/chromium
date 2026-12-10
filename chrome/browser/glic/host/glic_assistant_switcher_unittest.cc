@@ -5,11 +5,14 @@
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -20,6 +23,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -116,6 +120,7 @@ TEST_F(GlicAssistantSwitcherUnitTest,
   TestingProfile::Builder builder;
   builder.OverridePolicyConnectorIsManagedForTesting(true);
   std::unique_ptr<TestingProfile> managed_profile = builder.Build();
+  GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_enablement_checks;
   managed_profile->GetPrefs()->SetString(
       prefs::kGlicProviderSwitchNoticeKnownProviderKey,
       "https://business.gemini.google/side-panel");
@@ -166,6 +171,7 @@ TEST_F(GlicAssistantSwitcherUnitTest,
   TestingProfile::Builder builder;
   builder.OverridePolicyConnectorIsManagedForTesting(true);
   std::unique_ptr<TestingProfile> consumer_profile = builder.Build();
+  GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_enablement_checks;
   ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*consumer_profile),
             GlicProvider::kGemini);
   consumer_profile->GetPrefs()->SetString(
@@ -239,6 +245,7 @@ TEST_F(GlicAssistantSwitcherUnitTest,
   TestingProfile::Builder builder;
   builder.OverridePolicyConnectorIsManagedForTesting(true);
   std::unique_ptr<TestingProfile> managed_profile = builder.Build();
+  GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_enablement_checks;
 
   EXPECT_EQ(GetAssistantChoiceState(*managed_profile),
             AssistantChoiceState::kPrompt);
@@ -345,11 +352,16 @@ class GlicAssistantSwitcherPolicyTest : public GlicAssistantSwitcherUnitTest {
     builder.SetPolicyService(
         std::make_unique<policy::PolicyServiceImpl>(std::move(providers)));
     policy_profile_ = builder.Build();
+    // Makes the signed-out testing profile eligible. Set after building it, or
+    // keyed services that need a `ProfileManager` get created.
+    bypass_enablement_checks_.emplace();
     return policy_profile_.get();
   }
 
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
   std::unique_ptr<TestingProfile> policy_profile_;
+  std::optional<GlicEnabling::ScopedBypassEnablementChecksForTesting>
+      bypass_enablement_checks_;
 };
 
 TEST_F(GlicAssistantSwitcherPolicyTest, SwitchToConsumerAllowed) {
@@ -471,6 +483,33 @@ TEST_F(GlicAssistantSwitcherPolicyTest,
       mojom::SwitchAssistantResult::kErrorNotAllowed, 1);
 }
 
+// A Gemini Enterprise profile that isn't eligible for consumer Gemini can't
+// switch to it. The unmet system requirement stands in for any reason.
+TEST_F(GlicAssistantSwitcherPolicyTest,
+       SwitchToConsumerNotAllowedWhenIneligibleForConsumerGemini) {
+  TestingProfile* profile = CreatePolicyProfile(policy::POLICY_SCOPE_MACHINE);
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGeminiEnterprise);
+  ASSERT_TRUE(
+      CanSwitchAssistant(*profile, mojom::AssistantTarget::kGeminiConsumer));
+  bypass_enablement_checks_.reset();
+  GlicEnabling::SetSystemRequirementMetForTesting(false);
+  base::ScopedClosureRunner reset_system_requirement(base::BindOnce(
+      &GlicEnabling::SetSystemRequirementMetForTesting, std::nullopt));
+  ASSERT_FALSE(
+      GlicEnabling::IsEnabledForProvider(profile, GlicProvider::kGemini));
+
+  EXPECT_FALSE(CanSwitchToAnyAssistant(*profile));
+  EXPECT_FALSE(
+      CanSwitchAssistant(*profile, mojom::AssistantTarget::kGeminiConsumer));
+  EXPECT_EQ(
+      RunSwitchAssistant(*profile, mojom::AssistantTarget::kGeminiConsumer),
+      mojom::SwitchAssistantResult::kErrorNotAllowed);
+  EXPECT_EQ(relaunch_count_, 0);
+  EXPECT_EQ(profile->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+}
+
 TEST_F(GlicAssistantSwitcherPolicyTest, DisallowedWithUserScopePolicy) {
   TestingProfile* profile = CreatePolicyProfile(policy::POLICY_SCOPE_USER);
 
@@ -589,6 +628,9 @@ TEST_F(GlicAssistantChoicePromptTest, NotShownWithUserScopePolicy) {
 
 TEST_F(GlicAssistantChoicePromptTest, NoneForOffTheRecordProfile) {
   TestingProfile* profile = CreatePolicyProfile(policy::POLICY_SCOPE_MACHINE);
+  // Otherwise building the incognito profile creates keyed services that need
+  // a `ProfileManager`.
+  bypass_enablement_checks_.reset();
   TestingProfile::Builder otr_builder;
   Profile* otr_profile = otr_builder.BuildIncognito(profile);
 

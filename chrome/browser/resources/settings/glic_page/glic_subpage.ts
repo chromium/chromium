@@ -97,6 +97,7 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
   static override get properties() {
     return {
       disallowedByAdmin_: {type: Boolean},
+      showDevicePolicyToggle_: {type: Boolean},
       userStatusPref_: {type: Object},
       launcherEnabledPref_: {type: Object},
       registeredShortcut_: {type: String},
@@ -154,8 +155,7 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
       loadTimeData.getBoolean('isWebActuationDisabledForEnterprise');
   protected readonly actorLoginFederatedLoginSupportEnabled_: boolean =
       loadTimeData.getBoolean('actorLoginFederatedLoginSupportEnabled');
-  protected readonly showDevicePolicyToggle_: boolean =
-      loadTimeData.getBoolean('showGeicDevicePolicyToggle');
+  protected accessor showDevicePolicyToggle_: boolean = false;
 
   private shortcutInput_: string = '';
   private focusToggleShortcutInput_: string = '';
@@ -194,6 +194,11 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
     this.addWebUiListener(
         'glic-disallowed-by-admin-changed',
         this.disallowedByAdminChanged_.bind(this));
+    this.browserProxy_.getShowGeicDevicePolicyToggle().then(
+        (show: boolean) => this.showDevicePolicyToggle_ = show);
+    this.addWebUiListener(
+        'show-geic-device-policy-toggle-changed',
+        (show: boolean) => this.showDevicePolicyToggle_ = show);
     this.addWebUiListener(
         'glic-web-actuation-disabled-for-enterprise-changed',
         (disabledForEnterprise: boolean) => {

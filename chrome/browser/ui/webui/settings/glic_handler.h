@@ -120,6 +120,12 @@ class GlicHandler : public SettingsPageUIHandler,
   // Sends the client whether glic is disallowed by the admin or not.
   void HandleGetGlicDisallowedByAdmin(const base::ListValue& args);
 
+  // Sends the client whether to show the control to switch Glic providers.
+  void HandleGetShowGeicDevicePolicyToggle(const base::ListValue& args);
+
+  // Notifies the client when that changes.
+  void FireShowGeicDevicePolicyToggleChanged();
+
   // Sets the assistant selection the user picked before restarting Chrome to
   // switch Glic provider.
   void HandleSwitchAssistantSelection(const base::ListValue& args);
@@ -149,6 +155,10 @@ class GlicHandler : public SettingsPageUIHandler,
   // Notifies the client whether glic is disallowed by their administrator,
   // either on request or because it changed.
   void FireOnGlicDisallowedByAdminChanged();
+
+  // Notifies the client of the values that depend on Glic enablement when it
+  // changes.
+  void OnGlicAllowedChanged();
 
   // Sends the client whether the web actuation toggle should be visible.
   void HandleGetWebActuationToggleVisibility(const base::ListValue& args);

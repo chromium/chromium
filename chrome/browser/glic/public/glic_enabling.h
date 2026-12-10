@@ -431,6 +431,20 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // Whether the profile is in the Glic tiered rollout population.
   static bool IsEligibleForGlicTieredRollout(Profile* profile);
 
+  // Whether Glic would be enabled for `profile` if it were latched to
+  // `provider`, using that provider's checks instead of the latched one's. Like
+  // `ProfileEnablement::IsEnabled()`, it doesn't consider FRE consent.
+  static bool IsEnabledForProvider(Profile* profile, GlicProvider provider);
+
+  // Whether `profile` can switch to a provider other than its current one (see
+  // `GlicProviderSpec::CanSwitchToProvider()`) and would be enabled for it
+  // after the relaunch (see `IsEnabledForProvider()`).
+  static bool CanSwitchToEligibleProvider(Profile* profile);
+
+  // Whether the Settings page shows the control to switch providers. Can change
+  // at runtime.
+  static bool ShouldShowProviderSwitcherInSettings(Profile* profile);
+
   // Whether the glic internals page is enabled.
   static bool IsInternalsWebUIEnabled(Profile* profile);
 
@@ -730,7 +744,8 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   static void RecordProfileIneligibilityMetricsAtStartup(Profile* profile);
 
   // The user status fetcher only exists if `features::kGlicUserStatusCheck` is
-  // enabled and the profile's provider requires Gemini account eligibility.
+  // enabled and the profile's provider requires Gemini account eligibility, or
+  // the profile can switch between Gemini providers.
   bool HasUserStatusFetcherForTesting() const {
     return !!glic_user_status_fetcher_;
   }

@@ -54,27 +54,37 @@ std::string_view GetAssistantTargetHistogramSuffix(
 // LINT.ThenChange(//chrome/browser/glic/host/glic.mojom:AssistantTarget,
 // //tools/metrics/histograms/metadata/glic/histograms.xml:GlicAssistantTarget)
 
+std::optional<GlicProvider> ToGlicProvider(mojom::AssistantTarget target) {
+  switch (target) {
+    case mojom::AssistantTarget::kUnknown:
+      return std::nullopt;
+    case mojom::AssistantTarget::kGeminiConsumer:
+      return GlicProvider::kGemini;
+    case mojom::AssistantTarget::kGeminiEnterprise:
+      return GlicProvider::kGeminiEnterprise;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 bool CanSwitchToAnyAssistant(Profile& profile) {
-  return CanSwitchAssistant(profile, mojom::AssistantTarget::kGeminiConsumer) ||
-         CanSwitchAssistant(profile, mojom::AssistantTarget::kGeminiEnterprise);
+  return profile.GetPrefs() &&
+         GlicEnabling::CanSwitchToEligibleProvider(&profile);
 }
 
 bool CanSwitchAssistant(Profile& profile, mojom::AssistantTarget target) {
   if (profile.IsOffTheRecord() || !profile.GetPrefs()) {
     return false;
   }
-  switch (target) {
-    case mojom::AssistantTarget::kUnknown:
-      return false;
-    case mojom::AssistantTarget::kGeminiConsumer:
-      return GetGlicProviderSpec(&profile).CanSwitchToProvider(
-          profile, GlicProvider::kGemini);
-    case mojom::AssistantTarget::kGeminiEnterprise:
-      return GetGlicProviderSpec(&profile).CanSwitchToProvider(
-          profile, GlicProvider::kGeminiEnterprise);
+  const std::optional<GlicProvider> provider = ToGlicProvider(target);
+  if (!provider) {
+    return false;
   }
+  // Don't offer a provider the profile couldn't use after the relaunch.
+  return GetGlicProviderSpec(&profile).CanSwitchToProvider(profile,
+                                                           *provider) &&
+         GlicEnabling::IsEnabledForProvider(&profile, *provider);
 }
 
 void SwitchAssistant(

@@ -108,6 +108,10 @@ void GlicHandler::RegisterMessages() {
       base::BindRepeating(&GlicHandler::HandleGetGlicDisallowedByAdmin,
                           base::Unretained(this)));
   web_ui()->RegisterMessageCallback(
+      "getShowGeicDevicePolicyToggle",
+      base::BindRepeating(&GlicHandler::HandleGetShowGeicDevicePolicyToggle,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
       "switchAssistantSelection",
       base::BindRepeating(&GlicHandler::HandleSwitchAssistantSelection,
                           base::Unretained(this)));
@@ -166,7 +170,7 @@ void GlicHandler::OnJavascriptAllowed() {
     // Unretained is safe here since our subscription will expire upon our
     // destruction.
     glic_enabling_subscription_ = service->enabling().RegisterAllowedChanged(
-        base::BindRepeating(&GlicHandler::FireOnGlicDisallowedByAdminChanged,
+        base::BindRepeating(&GlicHandler::OnGlicAllowedChanged,
                             base::Unretained(this)));
 
     web_actuation_subscription_ = service->AddActOnWebCapabilityChangedCallback(
@@ -343,6 +347,25 @@ void GlicHandler::HandleGetGlicDisallowedByAdmin(const base::ListValue& args) {
   ResolveJavascriptCallback(callback_id, base::Value(disallowed));
 }
 
+void GlicHandler::HandleGetShowGeicDevicePolicyToggle(
+    const base::ListValue& args) {
+  CHECK_EQ(1U, args.size());
+  const base::Value& callback_id = args[0];
+  AllowJavascript();
+
+  ResolveJavascriptCallback(
+      callback_id,
+      base::Value(glic::GlicEnabling::ShouldShowProviderSwitcherInSettings(
+          Profile::FromWebUI(web_ui()))));
+}
+
+void GlicHandler::FireShowGeicDevicePolicyToggleChanged() {
+  FireWebUIListener(
+      "show-geic-device-policy-toggle-changed",
+      base::Value(glic::GlicEnabling::ShouldShowProviderSwitcherInSettings(
+          Profile::FromWebUI(web_ui()))));
+}
+
 void GlicHandler::HandleSwitchAssistantSelection(const base::ListValue& args) {
   CHECK_EQ(1U, args.size());
   const int selection = args[0].GetInt();
@@ -376,6 +399,11 @@ void GlicHandler::HandleSetGlicSelectionShortcut(const base::ListValue& args) {
 
   AllowJavascript();
   ResolveJavascriptCallback(callback_id, base::Value());
+}
+
+void GlicHandler::OnGlicAllowedChanged() {
+  FireOnGlicDisallowedByAdminChanged();
+  FireShowGeicDevicePolicyToggleChanged();
 }
 
 void GlicHandler::FireOnGlicDisallowedByAdminChanged() {

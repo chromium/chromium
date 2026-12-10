@@ -24,6 +24,8 @@ export interface GlicBrowserProxy {
   setGlicFocusToggleShortcut(shortcut: string): Promise<void>;
   setShortcutSuspensionState(isSuspended: boolean): void;
   getDisallowedByAdmin(): Promise<boolean>;
+  /** Whether to show the control to switch Glic providers. */
+  getShowGeicDevicePolicyToggle(): Promise<boolean>;
   /**
    * Get the list of actor login permissions.
    */
@@ -74,6 +76,10 @@ export class GlicBrowserProxyImpl implements GlicBrowserProxy {
 
   getDisallowedByAdmin() {
     return sendWithPromise<boolean>('getGlicDisallowedByAdmin');
+  }
+
+  getShowGeicDevicePolicyToggle() {
+    return sendWithPromise<boolean>('getShowGeicDevicePolicyToggle');
   }
 
   getActorLoginPermissions() {

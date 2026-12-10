@@ -12,8 +12,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
+#include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
@@ -36,6 +38,7 @@
 #include "chrome/browser/glic/common/glic_relaunch.h"
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_types.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_fre.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -50,8 +53,10 @@
 #include "chrome/browser/glic/public/glic_fre_store.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
+#include "chrome/browser/glic/public/glic_provider_latch_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
@@ -72,6 +77,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/actor/core/aggregated_journal.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
@@ -89,6 +95,7 @@
 #include "components/variations/service/test_variations_service.h"
 #include "components/variations/service/variations_service.h"
 #include "components/variations/variations_switches.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "pdf/buildflags.h"
@@ -1452,6 +1459,65 @@ TEST_F(GlicEnablingGeicAnchorEntryPointTest,
   EXPECT_FALSE(enablement.ShouldShowGlicButton());
   EXPECT_EQ(GlicEnabling::GetProfileReadyState(profile()),
             mojom::ProfileReadyState::kIneligible);
+}
+
+// `IsEnabledForProvider(kGemini)` applies consumer Gemini's account checks to a
+// GEiC profile, which `EnablementForProfile()` skips for GEiC.
+TEST_F(GlicEnablingGeicAnchorEntryPointTest,
+       EnabledForConsumerGeminiWithCapableAccount) {
+  base::test::ScopedFeatureList features(features::kGlic);
+
+  EXPECT_TRUE(GlicEnabling::EnablementForProfile(profile()).IsEnabled());
+  EXPECT_TRUE(
+      GlicEnabling::IsEnabledForProvider(profile(), GlicProvider::kGemini));
+}
+
+TEST_F(GlicEnablingGeicAnchorEntryPointTest,
+       NotEnabledForConsumerGeminiWithIncapableAccount) {
+  base::test::ScopedFeatureList features(features::kGlic);
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile());
+  AccountInfo account_info =
+      identity_manager->FindExtendedAccountInfoByAccountId(
+          identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin));
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  SetGlicCapability(mutator, false);
+  signin::UpdateAccountInfoForAccount(identity_manager, account_info);
+
+  // GEiC itself is still enabled.
+  EXPECT_TRUE(GlicEnabling::EnablementForProfile(profile()).IsEnabled());
+  EXPECT_TRUE(GlicEnabling::IsEnabledForProvider(
+      profile(), GlicProvider::kGeminiEnterprise));
+  EXPECT_FALSE(
+      GlicEnabling::IsEnabledForProvider(profile(), GlicProvider::kGemini));
+}
+
+// ClearPrimaryAccount() isn't supported on ChromeOS.
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(GlicEnablingGeicAnchorEntryPointTest,
+       NotEnabledForConsumerGeminiWhenSignedOut) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures({features::kGlic},
+                            {features::kGlicShowForSignedOut});
+  identity_test_env_adaptor_->identity_test_env()->ClearPrimaryAccount();
+
+  EXPECT_TRUE(GlicEnabling::EnablementForProfile(profile()).IsEnabled());
+  EXPECT_FALSE(
+      GlicEnabling::IsEnabledForProvider(profile(), GlicProvider::kGemini));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(GlicEnablingGeicAnchorEntryPointTest,
+       NotEnabledForConsumerGeminiWhenDisabledByGeminiSettingsPolicy) {
+  base::test::ScopedFeatureList features(features::kGlic);
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+
+  EXPECT_TRUE(GlicEnabling::EnablementForProfile(profile()).IsEnabled());
+  EXPECT_FALSE(
+      GlicEnabling::IsEnabledForProvider(profile(), GlicProvider::kGemini));
 }
 
 // Without `features::kGeicFre`, every GEiC profile reads as consented, so GEiC
@@ -5143,6 +5209,101 @@ TEST_F(GlicEnablingGeicPolicyFeatureDisabledTest,
   ASSERT_TRUE(service);
   EXPECT_TRUE(service->enabling().HasUserStatusFetcherForTesting());
 }
+
+// Latches the test profile to Gemini Enterprise, able to switch providers.
+class GlicEnablingGeicSwitchableTest
+    : public GlicEnablingProfileEligibilityTest {
+ public:
+  void SetUp() override {
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindRepeating([](content::BrowserContext* context) {
+                  GlicProviderLatchFactory::SetProviderForTesting(
+                      context, GlicProvider::kGeminiEnterprise,
+                      {.guest_url = geic::GeicGuestUrl::FromPolicy(
+                                        "https://business.gemini.google/home/"
+                                        "cid/abc123")
+                                        .value(),
+                       .can_switch_between_gemini_providers = true});
+                }));
+    GlicEnablingProfileEligibilityTest::SetUp();
+  }
+
+ private:
+  base::CallbackListSubscription create_services_subscription_;
+};
+
+// A Gemini Enterprise profile that can switch to consumer Gemini creates the
+// user status fetcher, which `IsEnabledForProvider()` relies on.
+TEST_F(GlicEnablingGeicSwitchableTest, CreatesUserStatusFetcher) {
+  ASSERT_TRUE(base::FeatureList::IsEnabled(features::kGlicUserStatusCheck));
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*profile()),
+            GlicProvider::kGeminiEnterprise);
+  ASSERT_TRUE(GetGlicProviderSpec(profile()).CanSwitchBetweenGeminiProviders());
+  GlicKeyedService* service =
+      GlicKeyedServiceFactory::GetGlicKeyedService(profile(), /*create=*/true);
+  ASSERT_TRUE(service);
+  EXPECT_TRUE(service->enabling().HasUserStatusFetcherForTesting());
+}
+
+// A Gemini Enterprise profile that can switch notifies enablement listeners
+// when the primary account changes.
+TEST_F(GlicEnablingGeicSwitchableTest, NotifiesListenersOnAccountChanges) {
+  // Otherwise signed-out counts as enabled, the default on Android.
+  base::test::ScopedFeatureList features;
+  features.InitAndDisableFeature(features::kGlicShowForSignedOut);
+  GlicKeyedService* service =
+      GlicKeyedServiceFactory::GetGlicKeyedService(profile(), /*create=*/true);
+  ASSERT_TRUE(service);
+  EXPECT_FALSE(
+      GlicEnabling::IsEnabledForProvider(profile(), GlicProvider::kGemini));
+  int allowed_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      service->enabling().RegisterAllowedChanged(base::BindLambdaForTesting(
+          [&allowed_changed_count] { ++allowed_changed_count; }));
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile());
+  AccountInfo account_info = signin::MakePrimaryAccountAvailable(
+      identity_manager, "test@example.com", signin::ConsentLevel::kSignin);
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  SetGlicCapability(mutator, true);
+  signin::UpdateAccountInfoForAccount(identity_manager, account_info);
+
+  EXPECT_GT(allowed_changed_count, 0);
+  EXPECT_TRUE(
+      GlicEnabling::IsEnabledForProvider(profile(), GlicProvider::kGemini));
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+// Clearing the Chrome primary account on a switchable Gemini Enterprise profile
+// clears client data storage for every provider, so that consumer Gemini's
+// data doesn't carry over to another account.
+TEST_F(GlicEnablingGeicSwitchableTest,
+       PrimaryAccountClearClearsClientDataStorage) {
+  GlicKeyedService* service =
+      GlicKeyedServiceFactory::GetGlicKeyedService(profile(), /*create=*/true);
+  ASSERT_TRUE(service);
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile());
+  signin::MakePrimaryAccountAvailable(identity_manager, "test@example.com",
+                                      signin::ConsentLevel::kSignin);
+  service->client_data_storage().SetItem("key", "value");
+  service->client_data_storage().Flush();
+  {
+    ScopedDictPrefUpdate update(profile()->GetPrefs(),
+                                prefs::kGlicClientDataStorage);
+    update->Set(kGeminiGuestUrlKey, base::DictValue().Set("k", "v"));
+  }
+
+  signin::ClearPrimaryAccount(identity_manager);
+
+  EXPECT_TRUE(service->client_data_storage().GetAll().empty());
+  EXPECT_FALSE(
+      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Consumer Gemini observes the GeminiSettings policy and fires enablement
 // callbacks when it changes.

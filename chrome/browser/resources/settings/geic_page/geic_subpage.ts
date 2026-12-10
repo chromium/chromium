@@ -16,17 +16,18 @@ import '../internal/icons.html.js';
 // </if>
 
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {GlicBrowserProxyImpl} from '../glic_page/glic_browser_proxy.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
 import {getCss} from './geic_subpage.css.js';
 import {getHtml} from './geic_subpage.html.js';
 
 const SettingsGeicSubpageElementBase =
-    SettingsViewMixinLit(I18nMixinLit(CrLitElement));
+    SettingsViewMixinLit(I18nMixinLit(WebUiListenerMixinLit(CrLitElement)));
 
 export class SettingsGeicSubpageElement extends SettingsGeicSubpageElementBase {
   static get is() {
@@ -44,12 +45,21 @@ export class SettingsGeicSubpageElement extends SettingsGeicSubpageElementBase {
   static override get properties() {
     return {
       defaultTabAccessToggleExpanded_: {type: Boolean},
+      showDevicePolicyToggle_: {type: Boolean},
     };
   }
 
   protected accessor defaultTabAccessToggleExpanded_: boolean = false;
-  protected readonly showDevicePolicyToggle_: boolean =
-      loadTimeData.getBoolean('showGeicDevicePolicyToggle');
+  protected accessor showDevicePolicyToggle_: boolean = false;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    GlicBrowserProxyImpl.getInstance().getShowGeicDevicePolicyToggle().then(
+        (show: boolean) => this.showDevicePolicyToggle_ = show);
+    this.addWebUiListener(
+        'show-geic-device-policy-toggle-changed',
+        (show: boolean) => this.showDevicePolicyToggle_ = show);
+  }
 
   protected onDefaultTabAccessExpandClick_() {
     this.defaultTabAccessToggleExpanded_ =

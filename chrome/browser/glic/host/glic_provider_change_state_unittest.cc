@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/host/glic_provider_change_state.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -225,6 +226,9 @@ class GlicProviderChangeStateChoiceTest : public testing::Test {
     builder.SetPolicyService(
         std::make_unique<policy::PolicyServiceImpl>(std::move(providers)));
     profile_ = builder.Build();
+    // Makes the signed-out testing profile eligible for the provider it can
+    // switch to.
+    bypass_enablement_checks_.emplace();
     return *profile_;
   }
 
@@ -236,6 +240,8 @@ class GlicProviderChangeStateChoiceTest : public testing::Test {
   base::test::ScopedFeatureList feature_list_;
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
   std::unique_ptr<TestingProfile> profile_;
+  std::optional<GlicEnabling::ScopedBypassEnablementChecksForTesting>
+      bypass_enablement_checks_;
 };
 
 // Accepting when already latched to Gemini Enterprise clears the choice without

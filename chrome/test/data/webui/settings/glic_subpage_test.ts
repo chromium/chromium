@@ -28,7 +28,8 @@ suite('GlicSubpage', function() {
   let metricsBrowserProxy: TestMetricsBrowserProxy;
 
   async function createGlicPage(
-      initialShortcut: string, webActuationVisible: boolean = false) {
+      initialShortcut: string, webActuationVisible: boolean = false,
+      showDevicePolicyToggle: boolean = false) {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     metricsBrowserProxy = new TestMetricsBrowserProxy();
     MetricsBrowserProxyImpl.setInstance(metricsBrowserProxy);
@@ -37,6 +38,7 @@ suite('GlicSubpage', function() {
     glicBrowserProxy.setWebActuationToggleVisibilityResponse(
         webActuationVisible);
     glicBrowserProxy.setGlicShortcutResponse(initialShortcut);
+    glicBrowserProxy.setShowGeicDevicePolicyToggle(showDevicePolicyToggle);
     GlicBrowserProxyImpl.setInstance(glicBrowserProxy);
 
     openWindowProxy = new TestOpenWindowProxy();
@@ -118,7 +120,6 @@ suite('GlicSubpage', function() {
       glicHotkeyLocalScopeEnabled: false,
       headlessCaptionsEnabled: false,
       showGlicShakeTrigger: false,
-      showGeicDevicePolicyToggle: false,
     });
     resetRouterForTesting();
     prefService = PrefService.getInstance();
@@ -1480,28 +1481,36 @@ suite('GlicSubpage', function() {
   });
 
   suite('DevicePolicyToggle', () => {
-    teardown(function() {
-      loadTimeData.overrideValues({
-        showGeicDevicePolicyToggle: false,
-      });
-    });
-
     test('DevicePolicyRowHiddenByDefault', () => {
       assertFalse(
           !!$<SettingsGeicAssistantSwitcherElement>('assistantSwitcher'));
     });
 
     test('DevicePolicySwitcherConfigured', async () => {
-      loadTimeData.overrideValues({
-        showGeicDevicePolicyToggle: true,
-      });
-      await createGlicPage(/*initialShortcut=*/ '⌃A');
+      await createGlicPage(
+          /*initialShortcut=*/ '⌃A', /*webActuationVisible=*/ false,
+          /*showDevicePolicyToggle=*/ true);
 
       const switcher =
           $<SettingsGeicAssistantSwitcherElement>('assistantSwitcher');
       assertTrue(!!switcher);
       assertTrue(isVisible(switcher));
       assertEquals(GlicAssistantSelection.ENTERPRISE, switcher.targetSelection);
+    });
+
+    test('DevicePolicySwitcherUpdatesWhenVisibilityChanges', async () => {
+      assertFalse(
+          !!$<SettingsGeicAssistantSwitcherElement>('assistantSwitcher'));
+
+      webUIListenerCallback('show-geic-device-policy-toggle-changed', true);
+      await microtasksFinished();
+      assertTrue(isVisible(
+          $<SettingsGeicAssistantSwitcherElement>('assistantSwitcher')));
+
+      webUIListenerCallback('show-geic-device-policy-toggle-changed', false);
+      await microtasksFinished();
+      assertFalse(
+          !!$<SettingsGeicAssistantSwitcherElement>('assistantSwitcher'));
     });
   });
 });

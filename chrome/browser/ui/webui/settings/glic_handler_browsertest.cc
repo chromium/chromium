@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/settings/glic_handler.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -35,6 +36,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_permissions_manager.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/prefs/pref_service.h"
@@ -761,6 +763,86 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(CallBooleanWebUiMessage("getWebActuationToggleVisibility",
                                        "visibility_cb"));
   EXPECT_TRUE(CallBooleanWebUiMessage("getWebActuationEnabled", "enabled_cb"));
+}
+
+class GlicHandlerProviderSwitcherBrowserTest : public GlicHandlerBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    GlicHandlerBrowserTest::SetUpOnMainThread();
+    glic_handler()->RegisterMessages();
+  }
+};
+
+// A consumer profile without the machine-level GeminiEnterpriseUrl policy
+// can't switch providers, so the Settings switcher is hidden.
+IN_PROC_BROWSER_TEST_F(GlicHandlerProviderSwitcherBrowserTest,
+                       GetShowGeicDevicePolicyToggle) {
+  EXPECT_FALSE(
+      CallBooleanWebUiMessage("getShowGeicDevicePolicyToggle", "switcher_cb"));
+}
+
+// Enablement changes, such as the GeminiSettings policy changing, tell the page
+// whether to show the Settings switcher.
+IN_PROC_BROWSER_TEST_F(GlicHandlerProviderSwitcherBrowserTest,
+                       FiresShowGeicDevicePolicyToggleChanged) {
+  glic_handler()->AllowJavascriptForTesting();
+  web_ui()->ClearTrackedCalls();
+
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+
+  auto it = std::ranges::find_if(web_ui()->call_data(), [](const auto& call) {
+    return call->function_name() == "cr.webUIListenerCallback" &&
+           call->arg1()->GetString() ==
+               "show-geic-device-policy-toggle-changed";
+  });
+  ASSERT_NE(it, web_ui()->call_data().end());
+  EXPECT_FALSE((*it)->arg2()->GetBool());
+}
+
+// A Gemini Enterprise profile that can switch providers.
+class GlicHandlerSwitchableProviderBrowserTest
+    : public GlicHandlerProviderSwitcherBrowserTest {
+ private:
+  glic::ScopedGeicTestFeatures geic_features_;
+  base::test::ScopedFeatureList allow_switch_{
+      features::kGeicAllowAssistantSwitch};
+};
+
+// A profile that can switch to a provider it's eligible for shows the Settings
+// switcher.
+IN_PROC_BROWSER_TEST_F(GlicHandlerSwitchableProviderBrowserTest,
+                       GetShowGeicDevicePolicyToggle) {
+  // Makes the signed-out testing profile eligible for consumer Gemini.
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting bypass;
+
+  EXPECT_TRUE(
+      CallBooleanWebUiMessage("getShowGeicDevicePolicyToggle", "switcher_cb"));
+}
+
+// Disabling consumer Gemini with the GeminiSettings policy hides the Settings
+// switcher.
+IN_PROC_BROWSER_TEST_F(GlicHandlerSwitchableProviderBrowserTest,
+                       HidesSwitcherWhenGeminiSettingsDisabled) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting bypass;
+  ASSERT_TRUE(
+      CallBooleanWebUiMessage("getShowGeicDevicePolicyToggle", "switcher_cb"));
+  web_ui()->ClearTrackedCalls();
+
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+
+  auto it = std::ranges::find_if(web_ui()->call_data(), [](const auto& call) {
+    return call->function_name() == "cr.webUIListenerCallback" &&
+           call->arg1()->GetString() ==
+               "show-geic-device-policy-toggle-changed";
+  });
+  ASSERT_NE(it, web_ui()->call_data().end());
+  EXPECT_FALSE((*it)->arg2()->GetBool());
 }
 
 }  // namespace settings
