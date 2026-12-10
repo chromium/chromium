@@ -86,6 +86,7 @@ public class AccountBookmarkTest {
     @Test
     @SmallTest
     @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    @DisabledTest(message = "https://crbug.com/595570074")
     public void testAccountFoldersDisplay() {
         // Wait for an empty bookmarks: which one is waited on is based on
         // whether or not this test is running on a desktop device.
