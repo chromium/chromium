@@ -16,7 +16,7 @@ package omnibox;
 // Configuration for the native folded LHS rail in Chrome NTP.
 // Next ID: 2
 message LhsRailConfig {
-  // Next ID: 5
+  // Next ID: 7
   message LhsItem {
     // Where in the folded LHS rail this item should be rendered.
     // Unrecognized future enum values (preserved as raw integers in binary
@@ -38,11 +38,35 @@ message LhsRailConfig {
       PLACEMENT_BRANDMARK_HOVER = 2;
     }
 
-    // Monochrome vector icon rendered directly by Chrome WebUI. Always a
-    // complete, raw `<svg>...</svg>` element, never bare path data such as a
-    // standalone `<path d="...">`. Clients must treat this markup as untrusted
-    // and sanitize it before inserting it into the DOM to prevent DOM-based
-    // XSS.
+    // How the client should render `icon_svg` (and `dark_icon_svg`, if set).
+    // Unrecognized future enum values (preserved as raw integers in binary
+    // proto3/open enums) should fall back to `ICON_RENDER_MODE_MONOCHROME`,
+    // matching older clients that do not know about `icon_render_mode`.
+    // Next ID: 3
+    enum IconRenderMode {
+      // Default when `icon_render_mode` is omitted or zero: render as a
+      // monochrome mask (`-webkit-mask-image`), matching older clients.
+      ICON_RENDER_MODE_UNSPECIFIED = 0;
+      // Tinted as a monochrome mask (`-webkit-mask-image`).
+      ICON_RENDER_MODE_MONOCHROME = 1;
+      // Preserves the SVG's own fills and gradients (e.g., rendered via CSS
+      // `background-image`). Servers must only send this mode (with a
+      // multicolor `icon_svg`) to clients gated on a version or Finch flag that
+      // advertises support, since older clients ignore `icon_render_mode` and
+      // would render `icon_svg` as a monochrome silhouette.
+      ICON_RENDER_MODE_MULTICOLOR = 2;
+    }
+
+    // Vector icon rendered directly by Chrome WebUI (monochrome by default, or
+    // light-theme variant when `dark_icon_svg` / `ICON_RENDER_MODE_MULTICOLOR`
+    // are set). Always a complete, raw `<svg>...</svg>` element, never bare
+    // path data such as a standalone `<path d="...">`. Clients must treat this
+    // markup as untrusted and sanitize it before inserting it into the DOM to
+    // prevent DOM-based XSS.
+    //
+    // Skew safety: servers must only populate a multicolor SVG here when the
+    // request is gated to Chrome clients that support
+    // `ICON_RENDER_MODE_MULTICOLOR`.
     string icon_svg = 1;
 
     // Server-localized name (resolved via `client_locale` on `/async/folae`).
@@ -55,6 +79,15 @@ message LhsRailConfig {
 
     // Target slot for this item in the folded LHS rail.
     Placement placement = 4;
+
+    // Optional dark-theme vector icon rendered directly by Chrome WebUI when
+    // the browser is in dark mode. Always a complete, raw `<svg>...</svg>`
+    // element, subject to the same untrusted-markup sanitization requirements
+    // as `icon_svg`. When unset, clients fall back to `icon_svg`.
+    string dark_icon_svg = 5;
+
+    // Rendering mode for `icon_svg` (and `dark_icon_svg`, if set).
+    IconRenderMode icon_render_mode = 6;
   }
 
   // Next ID: 3

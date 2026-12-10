@@ -2,8 +2,8 @@ Name: Omnibox Protos
 Short Name: omnibox_proto
 URL: This is the canonical public repository
 Update Mechanism: Manual
-Version: 1039327007
-Date: 2026-12-08
+Version: 1040304088
+Date: 2026-12-09
 License: BSD-3-Clause
 License File: LICENSE
 Shipped: yes
