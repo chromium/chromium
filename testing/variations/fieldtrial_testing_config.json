@@ -15098,6 +15098,21 @@
             ]
         }
     ],
+    "OmniboxPopupDesktopWidget": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "OmniboxPopupDesktopWidget"
+                    ]
+                }
+            ]
+        }
+    ],
     "OmniboxPostFrameAutocompleteStart": [
         {
             "platforms": [
