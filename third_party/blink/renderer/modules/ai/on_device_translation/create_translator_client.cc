@@ -6,11 +6,16 @@
 
 #include <optional>
 
+#include "base/notreached.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-blink-forward.h"
+#include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
 namespace blink {
@@ -72,45 +77,89 @@ String ConvertCreateTranslatorErrorToDebugString(CreateTranslatorError error) {
   }
 }
 
-String ConvertCanCreateTranslatorResultToDebugString(
-    CanCreateTranslatorResult error) {
-  CreateTranslatorError equivalent_error;
-  switch (error) {
+// Must only be called with unavailable results routed to RejectUnavailable().
+CreateTranslatorError ConvertUnavailableResultToCreateTranslatorError(
+    CanCreateTranslatorResult result) {
+  switch (result) {
     case CanCreateTranslatorResult::kReadily:
     case CanCreateTranslatorResult::kAfterDownloadLibraryNotReady:
     case CanCreateTranslatorResult::kAfterDownloadLanguagePackNotReady:
     case CanCreateTranslatorResult::
         kAfterDownloadLibraryAndLanguagePackNotReady:
     case CanCreateTranslatorResult::kAfterDownloadTranslatorCreationRequired:
+      // Callers only pass unavailable kNo* results from RejectUnavailable().
       NOTREACHED();
     case CanCreateTranslatorResult::kNoNotSupportedLanguage:
-      return "The language pair is unsupported.";
+      return CreateTranslatorError::kNotSupportedLanguage;
     case CanCreateTranslatorResult::kNoServiceCrashed:
-      equivalent_error = CreateTranslatorError::kServiceCrashed;
-      break;
+      return CreateTranslatorError::kServiceCrashed;
     case CanCreateTranslatorResult::kNoDisallowedByPolicy:
-      equivalent_error = CreateTranslatorError::kDisallowedByPolicy;
-      break;
+      return CreateTranslatorError::kDisallowedByPolicy;
     case CanCreateTranslatorResult::kNoExceedsServiceCountLimitation:
-      equivalent_error = CreateTranslatorError::kExceedsServiceCountLimitation;
-      break;
+      return CreateTranslatorError::kExceedsServiceCountLimitation;
     case CanCreateTranslatorResult::kNoInvalidStoragePartition:
-      equivalent_error = CreateTranslatorError::kInvalidStoragePartition;
-      break;
+      return CreateTranslatorError::kInvalidStoragePartition;
     case CanCreateTranslatorResult::kNoUnsupportedDevice:
-      equivalent_error = CreateTranslatorError::kUnsupportedDevice;
-      break;
+      return CreateTranslatorError::kUnsupportedDevice;
     case CanCreateTranslatorResult::kNoNotEnoughDiskSpace:
-      equivalent_error = CreateTranslatorError::kNotEnoughDiskSpace;
-      break;
+      return CreateTranslatorError::kNotEnoughDiskSpace;
     case CanCreateTranslatorResult::kNoDataSaverEnabled:
-      equivalent_error = CreateTranslatorError::kDataSaverEnabled;
-      break;
+      return CreateTranslatorError::kDataSaverEnabled;
     case CanCreateTranslatorResult::kNoMeteredConnectionBlocked:
-      equivalent_error = CreateTranslatorError::kMeteredConnectionBlocked;
-      break;
+      return CreateTranslatorError::kMeteredConnectionBlocked;
   }
-  return ConvertCreateTranslatorErrorToDebugString(equivalent_error);
+}
+
+String ConvertCanCreateTranslatorResultToDebugString(
+    CanCreateTranslatorResult error) {
+  if (error == CanCreateTranslatorResult::kNoNotSupportedLanguage) {
+    return "The language pair is unsupported.";
+  }
+  return ConvertCreateTranslatorErrorToDebugString(
+      ConvertUnavailableResultToCreateTranslatorError(error));
+}
+
+BuiltInAIIssueReason ConvertCreateTranslatorErrorToIssueReason(
+    CreateTranslatorError error) {
+  switch (error) {
+    case CreateTranslatorError::kInvalidBinary:
+    case CreateTranslatorError::kInvalidFunctionPointer:
+    case CreateTranslatorError::kFailedToInitialize:
+    case CreateTranslatorError::kFailedToCreateTranslator:
+    case CreateTranslatorError::kServiceCrashed:
+    case CreateTranslatorError::kInvalidVersion:
+      return BuiltInAIIssueReason::kInitializationFailed;
+    case CreateTranslatorError::kDisallowedByPolicy:
+      return BuiltInAIIssueReason::kDisallowedByPolicy;
+    case CreateTranslatorError::kExceedsServiceCountLimitation:
+    case CreateTranslatorError::kExceedsPendingTaskCountLimitation:
+      return BuiltInAIIssueReason::kServiceLimitExceeded;
+    case CreateTranslatorError::kInvalidStoragePartition:
+      return BuiltInAIIssueReason::kInvalidStoragePartition;
+    case CreateTranslatorError::kNotSupportedLanguage:
+      return BuiltInAIIssueReason::kUnsupportedLanguage;
+    case CreateTranslatorError::kLibraryInstallFailed:
+    case CreateTranslatorError::kLanguagePackDownloadFailed:
+      return BuiltInAIIssueReason::kDownloadFailed;
+    case CreateTranslatorError::kNotEnoughDiskSpace:
+      return BuiltInAIIssueReason::kInsufficientDiskSpace;
+    case CreateTranslatorError::kOffline:
+      return BuiltInAIIssueReason::kOffline;
+    case CreateTranslatorError::kUnsupportedDevice:
+      return BuiltInAIIssueReason::kUnsupportedDevice;
+    case CreateTranslatorError::kDataSaverEnabled:
+      return BuiltInAIIssueReason::kDataSaverEnabled;
+    case CreateTranslatorError::kExceedsLanguagePackCountLimitation:
+      return BuiltInAIIssueReason::kLanguagePackLimitExceeded;
+    case CreateTranslatorError::kMeteredConnectionBlocked:
+      return BuiltInAIIssueReason::kMeteredConnectionBlocked;
+  }
+}
+
+BuiltInAIIssueReason ConvertCanCreateTranslatorResultToIssueReason(
+    CanCreateTranslatorResult result) {
+  return ConvertCreateTranslatorErrorToIssueReason(
+      ConvertUnavailableResultToCreateTranslatorError(result));
 }
 
 enum class AvailabilityAction {
@@ -144,17 +193,6 @@ AvailabilityAction GetAvailabilityAction(CanCreateTranslatorResult result) {
   }
 }
 
-void RejectUnavailable(ExecutionContext* context,
-                       ScriptPromiseResolver<Translator>* resolver,
-                       CanCreateTranslatorResult result) {
-  context->AddConsoleMessage(
-      mojom::blink::ConsoleMessageSource::kJavaScript,
-      mojom::blink::ConsoleMessageLevel::kWarning,
-      ConvertCanCreateTranslatorResultToDebugString(result));
-  resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
-                                   kExceptionMessageUnableToCreateTranslator);
-}
-
 }  // namespace
 
 CreateTranslatorClient::CreateTranslatorClient(
@@ -168,6 +206,7 @@ CreateTranslatorClient::CreateTranslatorClient(
                         options->getSignalOr(nullptr)),
       source_language_(options->sourceLanguage()),
       target_language_(options->targetLanguage()),
+      source_location_(CaptureSourceLocation(GetExecutionContext())),
       receiver_(this, GetExecutionContext()),
       task_runner_(AIInterfaceProxy::GetTaskRunner(GetExecutionContext())) {
   InitCreateMetrics(AIMetrics::AISessionType::kTranslator);
@@ -187,6 +226,7 @@ CreateTranslatorClient::~CreateTranslatorClient() = default;
 void CreateTranslatorClient::Trace(Visitor* visitor) const {
   AIContextObserver::Trace(visitor);
   ExecutionContextClient::Trace(visitor);
+  visitor->Trace(source_location_);
   visitor->Trace(receiver_);
 }
 
@@ -211,17 +251,13 @@ void CreateTranslatorClient::OnResult(
     CHECK(!target_language);
     CHECK(!input_quota);
 
+    const CreateTranslatorError error = result->get_error();
     if (GetCreateRecorder()) {
       GetCreateRecorder()->RecordFailure(
-          AISessionCreateRecorder::ToSessionCreateResult(result->get_error()));
+          AISessionCreateRecorder::ToSessionCreateResult(error));
     }
-    GetExecutionContext()->AddConsoleMessage(
-        mojom::blink::ConsoleMessageSource::kJavaScript,
-        mojom::blink::ConsoleMessageLevel::kWarning,
-        ConvertCreateTranslatorErrorToDebugString(result->get_error()));
-    GetResolver()->RejectWithDOMException(
-        DOMExceptionCode::kNotSupportedError,
-        kExceptionMessageUnableToCreateTranslator);
+    RejectUnavailable(ConvertCreateTranslatorErrorToIssueReason(error),
+                      ConvertCreateTranslatorErrorToDebugString(error));
     return;
   }
 
@@ -263,7 +299,7 @@ void CreateTranslatorClient::OnGotAvailability(
     if (availability_result && GetCreateRecorder()) {
       GetCreateRecorder()->RecordFailure(*availability_result);
     }
-    RejectUnavailable(context, GetResolver(), result);
+    RejectUnavailable(result);
     Cleanup();
     return;
   }
@@ -287,7 +323,7 @@ void CreateTranslatorClient::OnGotAvailability(
       // for both missing and masked installed pairs and records
       // `CreateTranslatorError` (plus `FreeDiskSpaceAtInstall` for missing
       // packs).
-      RejectUnavailable(context, GetResolver(), result);
+      RejectUnavailable(result);
     } else {
       if (GetCreateRecorder()) {
         GetCreateRecorder()->RecordFailure(
@@ -316,5 +352,28 @@ void CreateTranslatorClient::OnGotAvailability(
 
 void CreateTranslatorClient::ResetReceiver() {
   receiver_.reset();
+  source_location_ = nullptr;
+}
+
+void CreateTranslatorClient::RejectUnavailable(
+    CanCreateTranslatorResult result) {
+  RejectUnavailable(ConvertCanCreateTranslatorResultToIssueReason(result),
+                    ConvertCanCreateTranslatorResultToDebugString(result));
+}
+
+void CreateTranslatorClient::RejectUnavailable(BuiltInAIIssueReason reason,
+                                               const String& debug_message) {
+  ExecutionContext* context = GetExecutionContext();
+  AuditsIssue::ReportBuiltInAIIssue(context, BuiltInAIApi::kTranslator, reason,
+                                    source_language_, target_language_,
+                                    source_location_);
+  // TODO(crbug.com/589758623): Remove this console warning once the DevTools
+  // frontend UI for BuiltInAIIssue lands.
+  context->AddConsoleMessage(mojom::blink::ConsoleMessageSource::kJavaScript,
+                             mojom::blink::ConsoleMessageLevel::kWarning,
+                             debug_message);
+  GetResolver()->RejectWithDOMException(
+      DOMExceptionCode::kNotSupportedError,
+      kExceptionMessageUnableToCreateTranslator);
 }
 }  // namespace blink

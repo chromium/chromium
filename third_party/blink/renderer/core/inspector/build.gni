@@ -157,6 +157,7 @@ blink_core_tests_inspector = [
   "agent_registry_test.cc",
   "input_visualizer_test.cc",
   "inspected_frames_test.cc",
+  "inspector_audits_issue_test.cc",
   "inspector_contrast_test.cc",
   "inspector_css_agent_test.cc",
   "inspector_css_parser_observer_test.cc",

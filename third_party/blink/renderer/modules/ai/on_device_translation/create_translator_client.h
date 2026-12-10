@@ -14,9 +14,13 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
 #include "third_party/blink/renderer/modules/ai/ai_context_observer.h"
 #include "third_party/blink/renderer/modules/ai/on_device_translation/translator.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_receiver.h"
 
 namespace blink {
+
+class SourceLocation;
+enum class BuiltInAIIssueReason;
 
 class CreateTranslatorClient
     : public GarbageCollected<CreateTranslatorClient>,
@@ -44,8 +48,13 @@ class CreateTranslatorClient
   void ResetReceiver() override;
 
  private:
+  void RejectUnavailable(mojom::blink::CanCreateTranslatorResult result);
+  void RejectUnavailable(BuiltInAIIssueReason reason,
+                         const String& debug_message);
+
   String source_language_;
   String target_language_;
+  Member<SourceLocation> source_location_;
 
   HeapMojoReceiver<mojom::blink::TranslationManagerCreateTranslatorClient,
                    CreateTranslatorClient>

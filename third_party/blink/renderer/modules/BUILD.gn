@@ -431,6 +431,7 @@ source_set("unit_tests") {
     "ai/language_model_test.cc",
     "ai/language_model_tool_types_test.cc",
     "ai/model_execution_responder_test.cc",
+    "ai/on_device_translation/create_translator_client_test.cc",
     "ai/on_device_translation/language_detector_test.cc",
     "ai/on_device_translation/translator_test.cc",
     "ai/proofreader_test.cc",

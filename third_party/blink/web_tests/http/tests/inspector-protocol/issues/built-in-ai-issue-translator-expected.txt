@@ -1,0 +1,59 @@
+Verifies that Translator.create() failures emit BuiltInAIIssue via Audits.issueAdded.
+Inspector issue: {
+    issue : {
+        code : BuiltInAIIssue
+        details : {
+            builtInAIIssueDetails : {
+                api : Translator
+                reason : UnsupportedLanguage
+                sourceCodeLocation : {
+                    columnNumber : 25
+                    lineNumber : 3
+                    scriptId : <string>
+                    url : built-in-ai-issue-translator-test.js
+                }
+                sourceLanguage : en
+                targetLanguage : zz
+            }
+        }
+    }
+}
+Inspector issue: {
+    issue : {
+        code : BuiltInAIIssue
+        details : {
+            builtInAIIssueDetails : {
+                api : Translator
+                reason : DataSaverEnabled
+                sourceCodeLocation : {
+                    columnNumber : 25
+                    lineNumber : 3
+                    scriptId : <string>
+                    url : built-in-ai-issue-translator-test.js
+                }
+                sourceLanguage : en
+                targetLanguage : es
+            }
+        }
+    }
+}
+Inspector issue: {
+    issue : {
+        code : BuiltInAIIssue
+        details : {
+            builtInAIIssueDetails : {
+                api : Translator
+                reason : Offline
+                sourceCodeLocation : {
+                    columnNumber : 25
+                    lineNumber : 3
+                    scriptId : <string>
+                    url : built-in-ai-issue-translator-test.js
+                }
+                sourceLanguage : en
+                targetLanguage : ja
+            }
+        }
+    }
+}
+

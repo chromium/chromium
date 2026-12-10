@@ -75,6 +75,65 @@ enum class ElementAccessibilityIssueReason {
   kValidChild,
 };
 
+// Identifies which Built-in AI API reported an Audits.BuiltInAIIssue.
+enum class BuiltInAIApi {
+  // The Translator API.
+  kTranslator,
+  // The Language Detector API.
+  kLanguageDetector,
+  // The Prompt / Language Model API.
+  kLanguageModel,
+  // The Summarizer API.
+  kSummarizer,
+  // The Writer API.
+  kWriter,
+  // The Rewriter API.
+  kRewriter,
+  // The Proofreader API.
+  kProofreader,
+  kMaxValue = kProofreader,
+};
+
+// Failure reason reported via Audits.BuiltInAIIssue when a Built-in AI API
+// operation fails.
+enum class BuiltInAIIssueReason {
+  // One or both requested languages, or the requested pair, are unsupported.
+  kUnsupportedLanguage,
+  // The device does not meet hardware, memory, or platform requirements.
+  kUnsupportedDevice,
+  // The Built-in AI API is disabled by enterprise policy.
+  kDisallowedByPolicy,
+  // The calling context uses a storage partition that does not support
+  // on-device AI.
+  kInvalidStoragePartition,
+  // Downloading a required model or language pack requires network access,
+  // but the device is offline.
+  kOffline,
+  // Downloading a required model or language pack was blocked because Data
+  // Saver is enabled on a metered network.
+  kDataSaverEnabled,
+  // Downloading a required model or language pack was blocked on a metered
+  // network.
+  kMeteredConnectionBlocked,
+  // Downloading or installing a required model, library, or language pack
+  // failed.
+  kDownloadFailed,
+  // Available disk space is below the threshold required to download or
+  // install the model or language pack.
+  kInsufficientDiskSpace,
+  // Installing the required language packs would exceed the limit on total
+  // installed language packs.
+  kLanguagePackLimitExceeded,
+  // The browser reached the limit on concurrent on-device AI service processes
+  // or pending creation tasks.
+  kServiceLimitExceeded,
+  // The on-device AI engine failed to load or initialize (covers invalid
+  // binary or version, missing ABI symbols, initialization failure, session or
+  // translator creation failure, and service crashes).
+  kInitializationFailed,
+  kMaxValue = kInitializationFailed,
+};
+
 // |AuditsIssue| is a thin wrapper around the Audits::InspectorIssue
 // protocol class.
 //
@@ -236,6 +295,16 @@ class CORE_EXPORT AuditsIssue {
   // env(safe-area-inset-top) and has DOM content likely to be occluded.
   static void ReportViewportFitCoverMissingSafeAreaInsetTopIssue(
       LocalFrame* frame);
+
+  // Reports a DevTools BuiltInAIIssue to `execution_context`. No-op if
+  // `execution_context` is null or destroyed. Empty language tags and null or
+  // incomplete `source_location` values are omitted from the issue.
+  static void ReportBuiltInAIIssue(ExecutionContext* execution_context,
+                                   BuiltInAIApi api,
+                                   BuiltInAIIssueReason reason,
+                                   const String& source_language,
+                                   const String& target_language,
+                                   const SourceLocation* source_location);
 
  private:
   std::unique_ptr<protocol::Audits::InspectorIssue> issue_;

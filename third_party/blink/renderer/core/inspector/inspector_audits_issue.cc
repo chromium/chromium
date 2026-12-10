@@ -115,6 +115,57 @@ protocol::Network::CorsError RendererCorsIssueCodeToProtocol(
       return protocol::Network::CorsErrorEnum::DisallowedByMode;
   }
 }
+
+protocol::Audits::BuiltInAIApi BuiltInAIApiToProtocol(BuiltInAIApi api) {
+  namespace Api = protocol::Audits::BuiltInAIApiEnum;
+  switch (api) {
+    case BuiltInAIApi::kTranslator:
+      return Api::Translator;
+    case BuiltInAIApi::kLanguageDetector:
+      return Api::LanguageDetector;
+    case BuiltInAIApi::kLanguageModel:
+      return Api::LanguageModel;
+    case BuiltInAIApi::kSummarizer:
+      return Api::Summarizer;
+    case BuiltInAIApi::kWriter:
+      return Api::Writer;
+    case BuiltInAIApi::kRewriter:
+      return Api::Rewriter;
+    case BuiltInAIApi::kProofreader:
+      return Api::Proofreader;
+  }
+}
+
+protocol::Audits::BuiltInAIIssueReason BuiltInAIIssueReasonToProtocol(
+    BuiltInAIIssueReason reason) {
+  namespace Reason = protocol::Audits::BuiltInAIIssueReasonEnum;
+  switch (reason) {
+    case BuiltInAIIssueReason::kUnsupportedLanguage:
+      return Reason::UnsupportedLanguage;
+    case BuiltInAIIssueReason::kUnsupportedDevice:
+      return Reason::UnsupportedDevice;
+    case BuiltInAIIssueReason::kDisallowedByPolicy:
+      return Reason::DisallowedByPolicy;
+    case BuiltInAIIssueReason::kInvalidStoragePartition:
+      return Reason::InvalidStoragePartition;
+    case BuiltInAIIssueReason::kOffline:
+      return Reason::Offline;
+    case BuiltInAIIssueReason::kDataSaverEnabled:
+      return Reason::DataSaverEnabled;
+    case BuiltInAIIssueReason::kMeteredConnectionBlocked:
+      return Reason::MeteredConnectionBlocked;
+    case BuiltInAIIssueReason::kDownloadFailed:
+      return Reason::DownloadFailed;
+    case BuiltInAIIssueReason::kInsufficientDiskSpace:
+      return Reason::InsufficientDiskSpace;
+    case BuiltInAIIssueReason::kLanguagePackLimitExceeded:
+      return Reason::LanguagePackLimitExceeded;
+    case BuiltInAIIssueReason::kServiceLimitExceeded:
+      return Reason::ServiceLimitExceeded;
+    case BuiltInAIIssueReason::kInitializationFailed:
+      return Reason::InitializationFailed;
+  }
+}
 }  // namespace
 
 protocol::Audits::GenericIssueErrorType
@@ -1099,6 +1150,47 @@ void AuditsIssue::ReportLazyLoadImageIssue(ExecutionContext* execution_context,
   auto issue =
       protocol::Audits::InspectorIssue::create()
           .setCode(protocol::Audits::InspectorIssueCodeEnum::LazyLoadImageIssue)
+          .setDetails(std::move(details))
+          .build();
+  execution_context->AddInspectorIssue(AuditsIssue(std::move(issue)));
+}
+
+// static
+void AuditsIssue::ReportBuiltInAIIssue(ExecutionContext* execution_context,
+                                       BuiltInAIApi api,
+                                       BuiltInAIIssueReason reason,
+                                       const String& source_language,
+                                       const String& target_language,
+                                       const SourceLocation* source_location) {
+  if (!execution_context || execution_context->IsContextDestroyed()) {
+    return;
+  }
+
+  auto built_in_ai_issue_details =
+      protocol::Audits::BuiltInAIIssueDetails::create()
+          .setApi(BuiltInAIApiToProtocol(api))
+          .setReason(BuiltInAIIssueReasonToProtocol(reason))
+          .build();
+  if (!source_language.empty()) {
+    built_in_ai_issue_details->setSourceLanguage(source_language);
+  }
+  if (!target_language.empty()) {
+    built_in_ai_issue_details->setTargetLanguage(target_language);
+  }
+  if (source_location && source_location->LineNumber() > 0 &&
+      source_location->ColumnNumber() > 0) {
+    built_in_ai_issue_details->setSourceCodeLocation(
+        CreateProtocolLocation(*source_location));
+  }
+
+  auto details =
+      protocol::Audits::InspectorIssueDetails::create()
+          .setBuiltInAIIssueDetails(std::move(built_in_ai_issue_details))
+          .build();
+
+  auto issue =
+      protocol::Audits::InspectorIssue::create()
+          .setCode(protocol::Audits::InspectorIssueCodeEnum::BuiltInAIIssue)
           .setDetails(std::move(details))
           .build();
   execution_context->AddInspectorIssue(AuditsIssue(std::move(issue)));
