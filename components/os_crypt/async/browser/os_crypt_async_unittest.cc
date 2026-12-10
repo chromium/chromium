@@ -4,9 +4,13 @@
 
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 
+#include <array>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <utility>
 
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -18,11 +22,31 @@
 #include "components/os_crypt/async/browser/key_provider.h"
 #include "components/os_crypt/async/browser/test_key_provider.h"
 #include "components/os_crypt/async/browser/test_utils.h"
+#include "components/os_crypt/async/common/algorithm.mojom.h"
 #include "components/os_crypt/async/common/encryptor.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace os_crypt_async {
+
+namespace {
+
+class DeferredKeyProvider : public KeyProvider {
+ public:
+  explicit DeferredKeyProvider(base::OnceCallback<void(KeyCallback)> on_get_key)
+      : on_get_key_(std::move(on_get_key)) {}
+
+ private:
+  void GetKey(KeyCallback callback) override {
+    std::move(on_get_key_).Run(std::move(callback));
+  }
+
+  bool UseForEncryption() override { return true; }
+
+  base::OnceCallback<void(KeyCallback)> on_get_key_;
+};
+
+}  // namespace
 
 class OSCryptAsyncTest : public ::testing::Test {
  protected:
@@ -629,6 +653,104 @@ TEST_F(OSCryptAsyncTest, Metrics) {
       "OSCrypt.EncryptorKeyCount.TemporarilyUnavailable", 1, 1);
   histograms.ExpectBucketCount(
       "OSCrypt.EncryptorKeyCount.PermanentlyUnavailable", 1, 1);
+}
+
+TEST_F(OSCryptAsyncTest, ReentrantGetInstanceSync) {
+  ProviderList providers;
+  providers.emplace_back(
+      /*precedence=*/10u,
+      std::make_unique<TestKeyProvider>("TEST", /*use_for_encryption=*/true));
+  OSCryptAsync factory(std::move(providers));
+
+  scoped_refptr<Encryptor> encryptor1;
+  scoped_refptr<Encryptor> encryptor2;
+
+  factory.GetInstance(
+      base::BindLambdaForTesting([&](scoped_refptr<Encryptor> encryptor) {
+        encryptor1 = std::move(encryptor);
+        factory.GetInstance(base::BindLambdaForTesting(
+            [&](scoped_refptr<Encryptor> reentrant_encryptor) {
+              encryptor2 = std::move(reentrant_encryptor);
+            }));
+      }));
+
+  ASSERT_TRUE(encryptor1);
+  ASSERT_TRUE(encryptor2);
+  EXPECT_EQ(encryptor1, encryptor2);
+  EXPECT_EQ(encryptor2->provider_for_encryption(), "TEST");
+}
+
+TEST_F(OSCryptAsyncTest, ReentrantGetInstanceAsync) {
+  base::test::TestFuture<KeyProvider::KeyCallback> key_callback;
+  ProviderList providers;
+  providers.emplace_back(
+      /*precedence=*/10u,
+      std::make_unique<DeferredKeyProvider>(key_callback.GetCallback()));
+  OSCryptAsync factory(std::move(providers));
+
+  scoped_refptr<Encryptor> encryptor1;
+  scoped_refptr<Encryptor> encryptor2;
+  scoped_refptr<Encryptor> reentrant_encryptor;
+
+  factory.GetInstance(
+      base::BindLambdaForTesting([&](scoped_refptr<Encryptor> encryptor) {
+        encryptor1 = std::move(encryptor);
+        factory.GetInstance(base::BindLambdaForTesting(
+            [&](scoped_refptr<Encryptor> nested_encryptor) {
+              reentrant_encryptor = std::move(nested_encryptor);
+            }));
+      }));
+  factory.GetInstance(
+      base::BindLambdaForTesting([&](scoped_refptr<Encryptor> encryptor) {
+        encryptor2 = std::move(encryptor);
+      }));
+
+  ASSERT_TRUE(key_callback.IsReady());
+  EXPECT_FALSE(encryptor1);
+  EXPECT_FALSE(encryptor2);
+  EXPECT_FALSE(reentrant_encryptor);
+
+  key_callback.Take().Run(
+      "TEST",
+      Encryptor::Key(std::array<uint8_t, Encryptor::Key::kAES256GCMKeySize>{},
+                     mojom::Algorithm::kAES256GCM));
+
+  ASSERT_TRUE(encryptor1);
+  ASSERT_TRUE(encryptor2);
+  ASSERT_TRUE(reentrant_encryptor);
+  EXPECT_EQ(encryptor1, encryptor2);
+  EXPECT_EQ(encryptor1, reentrant_encryptor);
+  EXPECT_EQ(reentrant_encryptor->provider_for_encryption(), "TEST");
+}
+
+TEST_F(OSCryptAsyncTest, DestroyDuringInitCallbacks) {
+  base::test::TestFuture<KeyProvider::KeyCallback> key_callback;
+  ProviderList providers;
+  providers.emplace_back(
+      /*precedence=*/10u,
+      std::make_unique<DeferredKeyProvider>(key_callback.GetCallback()));
+  auto factory = std::make_unique<OSCryptAsync>(std::move(providers));
+
+  bool first_called = false;
+  bool second_called = false;
+
+  factory->GetInstance(
+      base::BindLambdaForTesting([&](scoped_refptr<Encryptor> encryptor) {
+        first_called = true;
+        EXPECT_TRUE(encryptor);
+        factory.reset();
+      }));
+  factory->GetInstance(base::BindLambdaForTesting(
+      [&](scoped_refptr<Encryptor> encryptor) { second_called = true; }));
+
+  ASSERT_TRUE(key_callback.IsReady());
+  key_callback.Take().Run(
+      "TEST",
+      Encryptor::Key(std::array<uint8_t, Encryptor::Key::kAES256GCMKeySize>{},
+                     mojom::Algorithm::kAES256GCM));
+
+  EXPECT_TRUE(first_called);
+  EXPECT_FALSE(second_called);
 }
 
 }  // namespace os_crypt_async

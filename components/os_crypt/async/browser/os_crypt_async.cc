@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -103,12 +104,13 @@ void OSCryptAsync::HandleKey(
   }
 
   if (++current == providers_.end()) {
+    is_initializing_ = false;
     SetEncryptorInstance(base::WrapRefCounted(
         new Encryptor(std::move(key_ring_), provider_for_encryption_)));
-    for (auto& callback : callbacks_) {
+    auto callbacks = std::exchange(callbacks_, {});
+    for (auto& callback : callbacks) {
       std::move(callback).Run();
     }
-    is_initializing_ = false;
     return;
   }
 
@@ -119,6 +121,7 @@ void OSCryptAsync::HandleKey(
 void OSCryptAsync::SetEncryptorInstance(scoped_refptr<Encryptor> encryptor) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!is_initialized_);
+  CHECK(!is_initializing_);
   is_initialized_ = true;
   encryptor_instance_ = std::move(encryptor);
   size_t available_keys = 0;
