@@ -20,6 +20,7 @@ import logging
 import os
 import platform
 import re
+import select
 import shlex
 import shutil
 import socket
@@ -168,7 +169,12 @@ PRE_SESSION_TIMEOUT_SECONDS = 30
 DEBIAN_XSESSION_PATH = "/etc/X11/Xsession"
 
 X_SOCKET_FILE_TEMPLATE = "/tmp/.X11-unix/X%d"
+X_LOCK_FILE_TEMPLATE = "/tmp/.X%d-lock"
 FIRST_X_DISPLAY_NUMBER = 20
+MAX_X_DISPLAY_NUMBER = 59535
+MAX_X_SERVER_START_ATTEMPTS = 10
+X_SERVER_READY_TIMEOUT_SECONDS = 10
+X_SERVER_REPLY_TIMEOUT_SECONDS = 5
 
 # Amount of time to wait between relaunching processes.
 SHORT_BACKOFF_TIME = 5
@@ -1470,13 +1476,36 @@ class XDesktop(Desktop):
     return False
 
   @staticmethod
-  def get_unused_display_number():
+  def _is_abstract_socket_in_use(socket_path):
+    """Returns True if the Linux abstract UNIX socket for |socket_path| is
+    already bound."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+      try:
+        sock.bind("\0" + socket_path)
+      except OSError as e:
+        if e.errno == errno.EADDRINUSE:
+          return True
+        if e.errno in (errno.EACCES, errno.EPERM, errno.EAFNOSUPPORT):
+          return False
+        raise
+    return False
+
+  @classmethod
+  def get_unused_display_number(cls, min_display=FIRST_X_DISPLAY_NUMBER):
     """Return a candidate display number for which there is currently no
-    X Server domain socket"""
-    display = FIRST_X_DISPLAY_NUMBER
-    while os.path.exists(X_SOCKET_FILE_TEMPLATE % display):
+    X Server domain socket (filesystem or abstract) or lock file."""
+    display = min_display
+    while display <= MAX_X_DISPLAY_NUMBER:
+      socket_path = X_SOCKET_FILE_TEMPLATE % display
+      lock_path = X_LOCK_FILE_TEMPLATE % display
+      if (
+        not os.path.lexists(socket_path)
+        and not os.path.lexists(lock_path)
+        and not cls._is_abstract_socket_in_use(socket_path)
+      ):
+        return display
       display += 1
-    return display
+    raise Exception("Could not find an unused X display number.")
 
   def _init_child_env(self):
     super(XDesktop, self)._init_child_env()
@@ -1509,22 +1538,114 @@ class XDesktop(Desktop):
       del env_copy["TMPDIR"]
       return env_copy
 
+  @staticmethod
+  def _is_process_alive(proc):
+    """Returns True if |proc| is alive without reaping it."""
+    if proc is None or not proc.pid or proc.returncode is not None:
+      return False
+    try:
+      return (
+        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+        is None
+      )
+    except ChildProcessError:
+      return False
+
+  @staticmethod
+  def _terminate_and_reap(proc):
+    try:
+      if proc.poll() is None:
+        proc.terminate()
+        try:
+          proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+          proc.kill()
+          proc.wait(timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as e:
+      logging.error("Failed to clean up X server process: %s", e)
+
   def check_server_responding(self):
-    """Checks if the X server is responding to connections."""
-    exit_code = subprocess.call(
-      "xdpyinfo", env=self.child_env, stdout=subprocess.DEVNULL
-    )
-    return exit_code == 0
+    """Checks if the X server is alive and responding to connections."""
+    if not self._is_process_alive(self.server_proc):
+      return False
+    try:
+      exit_code = subprocess.call(
+        "xdpyinfo",
+        env=self.child_env,
+        stdout=subprocess.DEVNULL,
+        timeout=X_SERVER_REPLY_TIMEOUT_SECONDS,
+      )
+    except subprocess.TimeoutExpired:
+      logging.warning("Timed out waiting for xdpyinfo response.")
+      return False
+    return exit_code == 0 and self._is_process_alive(self.server_proc)
 
-  def _wait_for_x(self):
-    # Wait for X to be active.
-    for _test in range(20):
-      if self.check_server_responding():
+  def _wait_for_displayfd(self, read_fd, proc, display):
+    """Waits for the X server to report readiness on |read_fd| for |display|."""
+    data = b""
+    deadline = time.monotonic() + X_SERVER_READY_TIMEOUT_SECONDS
+    poller = select.poll()
+    poller.register(read_fd, select.POLLIN)
+    while b"\n" not in data and len(data) < 64:
+      remaining = deadline - time.monotonic()
+      if remaining <= 0 or not poller.poll(remaining * 1000):
+        raise TimeoutError(
+          "Timed out waiting for X server on display :%d." % display
+        )
+      chunk = os.read(read_fd, 64 - len(data))
+      if not chunk:
+        break
+      data += chunk
+
+    expected = ("%d\n" % display).encode("ascii")
+    if data != expected:
+      if data:
+        logging.warning(
+          "X server reported unexpected displayfd payload %r (expected %r).",
+          data,
+          expected,
+        )
+      return False
+    return self._is_process_alive(proc)
+
+  def _spawn_x_server(self, args, display, name):
+    """Spawns the X server with -displayfd and -nopn and waits for readiness."""
+    read_fd, write_fd = os.pipe()
+    proc = None
+    try:
+      try:
+        # Note: Xorg/Xvfb implies -nolock when -displayfd is used, skipping
+        # /tmp/.X<N>-lock creation/checks even with explicit :<display>. -nopn
+        # still ensures both abstract and filesystem sockets bind exclusively,
+        # and get_unused_display_number() skips existing lock files.
+        proc = subprocess.Popen(
+          args + ["-displayfd", str(write_fd), "-nopn"],
+          env=self._x_env(),
+          pass_fds=(write_fd,),
+        )
+      finally:
+        os.close(write_fd)
+
+      if not proc.pid:
+        raise Exception("Could not start %s." % name)
+
+      if self._wait_for_displayfd(read_fd, proc, display):
         logging.info("X server is active.")
-        return
-      time.sleep(0.5)
+        self.child_env["DISPLAY"] = ":%d" % display
+        self.server_proc = proc
+        return True
 
-    raise Exception("Could not connect to X server.")
+      self._terminate_and_reap(proc)
+      return False
+    except BaseException:
+      if proc is not None and proc.pid:
+        self._terminate_and_reap(proc)
+      if self.server_proc is proc:
+        self.server_proc = None
+      self.child_env.pop("DISPLAY", None)
+      raise
+    finally:
+      os.close(read_fd)
 
   def _launch_xvfb(self, display, x_auth_file, extra_x_args):
     max_width = max([width for width, height in self.sizes])
@@ -1532,7 +1653,7 @@ class XDesktop(Desktop):
 
     logging.info("Starting Xvfb on display :%d" % display)
     screen_option = "%dx%dx24" % (max_width, max_height)
-    self.server_proc = subprocess.Popen(
+    if not self._spawn_x_server(
       [
         "Xvfb",
         ":%d" % display,
@@ -1546,12 +1667,10 @@ class XDesktop(Desktop):
         screen_option,
       ]
       + extra_x_args,
-      env=self._x_env(),
-    )
-    if not self.server_proc.pid:
-      raise Exception("Could not start Xvfb.")
-
-    self._wait_for_x()
+      display,
+      "Xvfb",
+    ):
+      return False
 
     exit_code = subprocess.call(
       "xrandr",
@@ -1563,15 +1682,15 @@ class XDesktop(Desktop):
       # RandR is supported
       self.server_supports_randr = True
       self.randr_add_sizes = True
+    return True
 
   def _launch_xorg(self, display, x_auth_file, extra_x_args):
-    config_dir = tempfile.mkdtemp(prefix="chrome_remote_desktop_")
-    with open(os.path.join(config_dir, "xorg.conf"), "wb") as config_file:
-      config_file.write(gen_xorg_config().encode())
-
-    self.server_supports_randr = True
-    self.randr_add_sizes = True
-    self.xorg_conf = config_file.name
+    if self.xorg_conf is None or not os.path.exists(self.xorg_conf):
+      config_dir = tempfile.mkdtemp(prefix="chrome_remote_desktop_")
+      with open(os.path.join(config_dir, "xorg.conf"), "wb") as config_file:
+        config_file.write(gen_xorg_config().encode())
+      self.xorg_conf = config_file.name
+    config_dir = os.path.dirname(self.xorg_conf)
 
     xorg_binary = "/usr/lib/xorg/Xorg"
     if not os.access(xorg_binary, os.X_OK):
@@ -1583,7 +1702,7 @@ class XDesktop(Desktop):
     # LD_LIBRARY_PATH.
     # Note: This prevents any environment variable the user has set from
     # affecting the Xorg server.
-    self.server_proc = subprocess.Popen(
+    if not self._spawn_x_server(
       [
         xorg_binary,
         ":%d" % display,
@@ -1606,25 +1725,22 @@ class XDesktop(Desktop):
         os.path.join(config_dir, "none"),
       ]
       + extra_x_args,
-      env=self._x_env(),
-    )
-    if not self.server_proc.pid:
-      raise Exception("Could not start Xorg.")
-    self._wait_for_x()
+      display,
+      "Xorg",
+    ):
+      return False
+    self.server_supports_randr = True
+    self.randr_add_sizes = True
+    return True
 
   def _launch_server(self, extra_x_args):
     x_auth_file = os.path.expanduser("~/.Xauthority")
     self.child_env["XAUTHORITY"] = x_auth_file
-    display = self.get_unused_display_number()
+    self.child_env.pop("DISPLAY", None)
+    self.server_supports_randr = False
+    self.randr_add_sizes = False
 
-    # Run "xauth add" with |child_env| so that it modifies the same XAUTHORITY
-    # file which will be used for the X session.
-    exit_code = subprocess.call(
-      "xauth add :%d . `mcookie`" % display, env=self.child_env, shell=True
-    )
-    if exit_code != 0:
-      raise Exception("xauth failed with code %d" % exit_code)
-
+    server_args = list(extra_x_args)
     # Disable the Composite extension iff the X session is the default
     # Unity-2D, since it uses Metacity which fails to generate DAMAGE
     # notifications correctly. See crbug.com/166468.
@@ -1633,14 +1749,39 @@ class XDesktop(Desktop):
       len(x_session) == 2
       and x_session[1] == "/usr/bin/gnome-session --session=ubuntu-2d"
     ):
-      extra_x_args.extend(["-extension", "Composite"])
+      server_args.extend(["-extension", "Composite"])
 
-    self.child_env["DISPLAY"] = ":%d" % display
+    next_display = FIRST_X_DISPLAY_NUMBER
+    for attempt in range(MAX_X_SERVER_START_ATTEMPTS):
+      display = self.get_unused_display_number(next_display)
+      next_display = display + 1
 
-    if self.use_xvfb:
-      self._launch_xvfb(display, x_auth_file, extra_x_args)
+      # Run "xauth add" with |child_env| so that it modifies the same XAUTHORITY
+      # file which will be used for the X session.
+      exit_code = subprocess.call(
+        "xauth add :%d . `mcookie`" % display, env=self.child_env, shell=True
+      )
+      if exit_code != 0:
+        raise Exception("xauth failed with code %d" % exit_code)
+
+      if self.use_xvfb:
+        started = self._launch_xvfb(display, x_auth_file, server_args)
+      else:
+        started = self._launch_xorg(display, x_auth_file, server_args)
+      if started:
+        break
+
+      logging.warning(
+        "X server failed to start on display :%d (attempt %d/%d).",
+        display,
+        attempt + 1,
+        MAX_X_SERVER_START_ATTEMPTS,
+      )
     else:
-      self._launch_xorg(display, x_auth_file, extra_x_args)
+      raise Exception(
+        "Could not start X server after %d attempts."
+        % MAX_X_SERVER_START_ATTEMPTS
+      )
 
     # The remoting host expects the server to use "evdev" keycodes, but Xvfb
     # starts configured to use the "base" ruleset, resulting in XKB configuring
