@@ -3965,13 +3965,6 @@
       name: "HideVideoControlsWhenUnneeded",
       status: "stable",
     },
-    {
-      // Kill switch for painting highlight part text unclipped, so glyph ink
-      // that overflows its part boundary stays visible below adjacent
-      // highlight backgrounds. https://crbug.com/465531995
-      name: "HighlightGlyphOverhang",
-      status: "stable",
-    },
 
     {
       name: "HighlightsFromPoint",
