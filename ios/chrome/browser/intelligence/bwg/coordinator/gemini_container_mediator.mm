@@ -1083,6 +1083,7 @@ class GeminiContainerMediatorTabHelperObserver
       setAssistantContainerGrabberHidden:!containerUIState.hasGrabber
                                 animated:YES];
   ios::provider::SetShouldShowInputPlate(containerUIState.InputPlateVisible());
+  ios::provider::SetShouldShowHeader(containerUIState.HeaderVisible());
 }
 
 #pragma mark - GeminiContainerMutator

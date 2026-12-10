@@ -143,6 +143,16 @@ TEST_F(GeminiContainerUIStateManagerTest, TestInputPlateVisible) {
   EXPECT_FALSE(GeminiContainerUIState::Actuating().InputPlateVisible());
 }
 
+// Tests that `HeaderVisible()` is false only while actuating.
+TEST_F(GeminiContainerUIStateManagerTest, TestHeaderVisible) {
+  EXPECT_TRUE(GeminiContainerUIState().HeaderVisible());
+  EXPECT_TRUE(GeminiContainerUIState::ZeroState().HeaderVisible());
+  EXPECT_TRUE(GeminiContainerUIState::ExpandedResponse().HeaderVisible());
+  EXPECT_TRUE(
+      GeminiContainerUIState::Minimized(/*has_grabber=*/YES).HeaderVisible());
+  EXPECT_FALSE(GeminiContainerUIState::Actuating().HeaderVisible());
+}
+
 // Tests that initial state properties are correctly set upon initialization.
 TEST_F(GeminiContainerUIStateManagerTest, TestInitialProperties) {
   EXPECT_EQ(ios::provider::GeminiViewMode::kUnknown, state_manager_.viewMode);

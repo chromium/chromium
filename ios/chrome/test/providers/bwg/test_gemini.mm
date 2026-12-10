@@ -108,6 +108,7 @@ static int g_update_active_page_context_call_count = 0;
 static UIImage* g_last_attached_image = nil;
 static std::optional<bool> g_last_should_show_suggestion_chips;
 static std::optional<bool> g_last_should_show_input_plate;
+static std::optional<bool> g_last_should_show_header;
 static std::optional<bool> g_last_block_query_submission_while_loading;
 static std::optional<bool>
     g_last_show_page_loading_snackbar_on_opening_invocation;
@@ -130,6 +131,7 @@ void ResetGemini() {
   g_last_attached_image = nil;
   g_last_should_show_suggestion_chips.reset();
   g_last_should_show_input_plate.reset();
+  g_last_should_show_header.reset();
   g_last_block_query_submission_while_loading.reset();
   g_last_show_page_loading_snackbar_on_opening_invocation.reset();
   g_show_account_snackbar_called = false;
@@ -281,7 +283,13 @@ std::optional<bool> GetLastShouldShowInputPlate() {
   return g_last_should_show_input_plate;
 }
 
-void SetShouldShowHeader(bool should_show) {}
+void SetShouldShowHeader(bool should_show) {
+  g_last_should_show_header = should_show;
+}
+
+std::optional<bool> GetLastShouldShowHeader() {
+  return g_last_should_show_header;
+}
 
 void SetBlockQuerySubmissionWhileLoading(bool block_submission) {
   g_last_block_query_submission_while_loading = block_submission;

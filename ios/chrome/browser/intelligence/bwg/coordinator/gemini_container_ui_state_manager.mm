@@ -63,6 +63,10 @@ bool GeminiContainerUIState::InputPlateVisible() const {
   return !actuating;
 }
 
+bool GeminiContainerUIState::HeaderVisible() const {
+  return !actuating;
+}
+
 std::optional<ActuationWorklogDisplayMode>
 GeminiContainerUIState::WorklogDisplayMode() const {
   if (!actuating) {
