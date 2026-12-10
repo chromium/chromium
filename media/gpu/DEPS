@@ -23,3 +23,10 @@ include_rules = [
   # video_decode_accelerator_perf_tests uses it.
   "+sandbox/linux/services/resource_limits.h"
 ]
+
+specific_include_rules = {
+  "d3d11_texture_wrapper_unittest\\.cc": [
+    "+third_party/dawn/include/dawn/dawn_proc.h",
+    "+third_party/dawn/include/dawn/native/DawnNative.h",
+  ],
+}

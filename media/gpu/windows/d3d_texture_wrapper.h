@@ -7,12 +7,14 @@
 
 #include <memory>
 #include <optional>
+#include <variant>
 #include <vector>
 
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/sequence_bound.h"
 #include "components/viz/common/resources/shared_image_format.h"
+#include "gpu/command_buffer/service/shared_image/d3d_access_object.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "gpu/command_buffer/service/texture_manager.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
@@ -42,6 +44,8 @@ using GetCommandBufferHelperCB =
 // processed image is no longer needed.
 class MEDIA_GPU_EXPORT D3DTextureWrapper {
  public:
+  using D3DTexture = std::variant<ComD3D11Texture2D, ComD3D12Resource>;
+
   using PictureBufferGPUResourceInitDoneCB =
       base::OnceCallback<void(scoped_refptr<media::D3DPictureBuffer>)>;
 
@@ -52,8 +56,8 @@ class MEDIA_GPU_EXPORT D3DTextureWrapper {
   virtual D3DStatus Init(
       scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
       GetCommandBufferHelperCB get_helper_cb,
-      ComD3D11Texture2D texture,
-      size_t array_size,
+      D3DTexture texture,
+      size_t array_slice,
       scoped_refptr<media::D3DPictureBuffer> picture_buffer,
       PictureBufferGPUResourceInitDoneCB
           picture_buffer_gpu_resource_init_done_cb) = 0;
@@ -77,10 +81,9 @@ class MEDIA_GPU_EXPORT D3DTextureWrapper {
   virtual const gfx::Size& GetSize() const = 0;
 };
 
-// The default texture wrapper that uses GPUResources to talk to hardware
-// on behalf of a Texture2D.  Each DefaultD3DTextureWrapper owns GL textures
-// that it uses to bind the provided input texture.  Thus, one needs one wrapper
-// instance for each concurrently outstanding texture.
+// Creates a shared image and video representation from a D3D11 texture or a
+// D3D12 resource. One wrapper is needed for each concurrently outstanding
+// texture.
 class MEDIA_GPU_EXPORT DefaultD3DTextureWrapper : public D3DTextureWrapper {
  public:
   // Error callback for GpuResource to notify us of errors.
@@ -98,13 +101,13 @@ class MEDIA_GPU_EXPORT DefaultD3DTextureWrapper : public D3DTextureWrapper {
   DefaultD3DTextureWrapper(const gfx::Size& size,
                            const gfx::ColorSpace& output_color_space,
                            viz::SharedImageFormat output_si_format,
-                           ComD3D11Device device,
+                           gpu::D3DAccessObject video_access_object,
                            gpu::GpuDriverBugWorkarounds workarounds);
   ~DefaultD3DTextureWrapper() override;
 
   D3DStatus Init(scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
                  GetCommandBufferHelperCB get_helper_cb,
-                 ComD3D11Texture2D in_texture,
+                 D3DTexture texture,
                  size_t array_slice,
                  scoped_refptr<media::D3DPictureBuffer> picture_buffer,
                  D3DTextureWrapper::PictureBufferGPUResourceInitDoneCB
@@ -123,11 +126,9 @@ class MEDIA_GPU_EXPORT DefaultD3DTextureWrapper : public D3DTextureWrapper {
       std::unique_ptr<gpu::VideoImageRepresentation> shared_image_rep,
       scoped_refptr<gpu::ClientSharedImage> client_shared_image);
 
-  ComD3D11Device GetVideoDevice() { return video_device_; }
-
  private:
-  // Things that are to be accessed / freed only on the main thread.  In
-  // addition to setting up the textures to render from a D3D11 texture,
+  // Things that are to be accessed / freed only on the main thread. In
+  // addition to setting up the textures to render from a D3D texture,
   // these also hold the chrome GL Texture objects so that the client
   // can use the mailbox.
   class GpuResources {
@@ -137,8 +138,8 @@ class MEDIA_GPU_EXPORT DefaultD3DTextureWrapper : public D3DTextureWrapper {
                  const gfx::Size& size,
                  const gfx::ColorSpace& color_space,
                  viz::SharedImageFormat output_si_format,
-                 ComD3D11Device video_device,
-                 ComD3D11Texture2D texture,
+                 gpu::D3DAccessObject access_object,
+                 D3DTexture texture,
                  size_t array_slice,
                  scoped_refptr<media::D3DPictureBuffer> picture_buffer,
                  GPUResourceInitCB gpu_resource_init_cb,
@@ -169,7 +170,7 @@ class MEDIA_GPU_EXPORT DefaultD3DTextureWrapper : public D3DTextureWrapper {
   std::unique_ptr<gpu::VideoImageRepresentation::ScopedWriteAccess>
       shared_image_access_;
 
-  ComD3D11Device video_device_;
+  gpu::D3DAccessObject video_access_object_;
   const gpu::GpuDriverBugWorkarounds workarounds_;
 
   D3DTextureWrapper::PictureBufferGPUResourceInitDoneCB

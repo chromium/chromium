@@ -53,6 +53,8 @@ class MockVideoProcessorProxy : public VideoProcessorProxy {
       ID3D11Texture2D* input_texture,
       D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC* input_view_descriptor,
       ID3D11VideoProcessorInputView** input_view) override {
+    last_input_texture_ = input_texture;
+    last_input_array_slice_ = input_view_descriptor->Texture2D.ArraySlice;
     return MockCreateVideoProcessorInputView();
   }
 
@@ -79,6 +81,8 @@ class MockVideoProcessorProxy : public VideoProcessorProxy {
   // Most recent arguments to SetStream/OutputColorSpace()/etc.
   std::optional<DXGI_COLOR_SPACE_TYPE> last_stream_color_space_;
   std::optional<DXGI_COLOR_SPACE_TYPE> last_output_color_space_;
+  ComD3D11Texture2D last_input_texture_;
+  UINT last_input_array_slice_ = 0;
 
  private:
   ~MockVideoProcessorProxy() override = default;
@@ -86,23 +90,22 @@ class MockVideoProcessorProxy : public VideoProcessorProxy {
 
 class MockTexture2DWrapper : public D3DTextureWrapper {
  public:
-  MockTexture2DWrapper() {}
+  MockTexture2DWrapper() = default;
+
+  MOCK_METHOD(D3DStatus,
+              Init,
+              (scoped_refptr<base::SingleThreadTaskRunner>,
+               GetCommandBufferHelperCB,
+               D3DTexture,
+               size_t,
+               scoped_refptr<D3DPictureBuffer>,
+               PictureBufferGPUResourceInitDoneCB),
+              (override));
 
   D3DStatus ProcessTexture(
       scoped_refptr<gpu::ClientSharedImage>& shared_image_dest,
       scoped_refptr<gfx::D3DSharedFence>) override {
     return MockProcessTexture();
-  }
-
-  D3DStatus Init(scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
-                 GetCommandBufferHelperCB get_helper_cb,
-                 ComD3D11Texture2D in_texture,
-                 size_t array_slice,
-                 scoped_refptr<media::D3DPictureBuffer> picture_buffer,
-                 PictureBufferGPUResourceInitDoneCB
-                     picture_buffer_gpu_resource_init_done_cb) override {
-    gpu_task_runner_ = std::move(gpu_task_runner);
-    return MockInit();
   }
 
   D3DStatus BeginSharedImageAccess() override {
@@ -111,11 +114,9 @@ class MockTexture2DWrapper : public D3DTextureWrapper {
 
   const gfx::Size& GetSize() const override { return size_; }
 
-  MOCK_METHOD0(MockInit, D3DStatus());
   MOCK_METHOD0(MockProcessTexture, D3DStatus());
   MOCK_METHOD0(MockBeginSharedImageAccess, D3DStatus());
 
-  scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
   gfx::Size size_;
 };
 
@@ -126,6 +127,19 @@ CommandBufferHelperPtr UselessHelper() {
 GetCommandBufferHelperCB CreateMockHelperCB() {
   return base::BindRepeating(&UselessHelper);
 }
+
+namespace {
+
+scoped_refptr<D3DPictureBuffer> CreatePictureBuffer(
+    scoped_refptr<base::SequencedTaskRunner> task_runner,
+    ComD3D11Texture2D texture,
+    size_t array_slice = 0) {
+  return base::MakeRefCounted<D3D11PictureBufferImpl>(
+      std::move(task_runner), std::move(texture), array_slice,
+      /*texture_wrapper=*/nullptr, gfx::Size(), /*picture_index=*/0);
+}
+
+}  // namespace
 
 class D3D11CopyingTexture2DWrapperTest
     : public ::testing::TestWithParam<
@@ -169,7 +183,7 @@ class D3D11CopyingTexture2DWrapperTest
   std::unique_ptr<MockTexture2DWrapper> ExpectTextureWrapper() {
     auto result = std::make_unique<MockTexture2DWrapper>();
 
-    ON_CALL(*result.get(), MockInit())
+    ON_CALL(*result.get(), Init(_, _, _, _, _, _))
         .WillByDefault(
             Return(GetTextureWrapperInit()
                        ? D3DStatus::Codes::kOk
@@ -218,29 +232,40 @@ TEST_P(D3D11CopyingTexture2DWrapperTest,
   MockVideoProcessorProxy* processor_raw = processor.get();
   auto texture_wrapper = ExpectTextureWrapper();
   MockTexture2DWrapper* texture_wrapper_raw = texture_wrapper.get();
+  auto input_texture = MakeComPtr<NiceMock<D3D11Texture2DMock>>();
+  auto output_texture = MakeComPtr<NiceMock<D3D11Texture2DMock>>();
+  constexpr size_t kArraySlice = 3;
+  auto picture_buffer =
+      CreatePictureBuffer(gpu_task_runner_, input_texture, kArraySlice);
+  EXPECT_CALL(
+      *texture_wrapper_raw,
+      Init(gpu_task_runner_, _,
+           D3DTextureWrapper::D3DTexture(ComD3D11Texture2D(output_texture)), 0,
+           picture_buffer, _))
+      .Times(GetProcessorProxyInit() ? 1 : 0);
   gfx::ColorSpace input_color_space = gfx::ColorSpace::CreateSRGBLinear();
   gfx::ColorSpace output_color_space = gfx::ColorSpace::CreateHDR10();
   auto wrapper = std::make_unique<CopyingTexture2DWrapper>(
       size, input_color_space, output_color_space, std::move(texture_wrapper),
-      processor, nullptr, gpu::GpuDriverBugWorkarounds());
+      processor, output_texture, gpu::GpuDriverBugWorkarounds());
 
-  // TODO: check |gpu_task_runner_|.
   scoped_refptr<gpu::ClientSharedImage> shared_image;
   EXPECT_EQ(
       wrapper
           ->Init(gpu_task_runner_, CreateMockHelperCB(),
-                 /*texture=*/nullptr, /*array_slice=*/0,
-                 /*picture_buffer=*/nullptr,
+                 ComD3D11Texture2D(input_texture), kArraySlice, picture_buffer,
                  /*picture_buffer_gpu_resource_init_done_cb=*/base::DoNothing())
           .is_ok(),
       InitSucceeds());
   task_environment_.RunUntilIdle();
-  if (GetProcessorProxyInit()) {
-    EXPECT_EQ(texture_wrapper_raw->gpu_task_runner_, gpu_task_runner_);
-  }
   EXPECT_EQ(
       wrapper->ProcessTexture(shared_image, /*decode_fence=*/nullptr).is_ok(),
       ProcessTextureSucceeds());
+  if (GetProcessorProxyInit() &&
+      SUCCEEDED(GetCreateVideoProcessorOutputView())) {
+    EXPECT_EQ(processor_raw->last_input_texture_.Get(), input_texture.Get());
+    EXPECT_EQ(processor_raw->last_input_array_slice_, kArraySlice);
+  }
 
   if (InitSucceeds()) {
     // Also expect that the input and copy spaces were provided to the video
@@ -286,11 +311,12 @@ class CopyingTexture2DWrapperColorSpaceTest : public ::testing::Test {
         gfx::Size(), input_color_space, output_color_space,
         MakeTextureWrapper(), processor, MakeTexture(output_format),
         workarounds);
+    auto input_texture = MakeTexture(input_format);
+    auto picture_buffer = CreatePictureBuffer(gpu_task_runner_, input_texture);
     ASSERT_TRUE(wrapper
                     ->Init(gpu_task_runner_,
-                           base::BindRepeating(&UselessHelper),
-                           MakeTexture(input_format), /*array_slice=*/0,
-                           /*picture_buffer=*/nullptr,
+                           base::BindRepeating(&UselessHelper), input_texture,
+                           /*array_slice=*/0, picture_buffer,
                            /*picture_buffer_gpu_resource_init_done_cb=*/
                            base::DoNothing())
                     .is_ok());
@@ -324,7 +350,8 @@ class CopyingTexture2DWrapperColorSpaceTest : public ::testing::Test {
 
   std::unique_ptr<MockTexture2DWrapper> MakeTextureWrapper() {
     auto wrapper = std::make_unique<MockTexture2DWrapper>();
-    ON_CALL(*wrapper, MockInit()).WillByDefault(Return(D3DStatus::Codes::kOk));
+    ON_CALL(*wrapper, Init(_, _, _, _, _, _))
+        .WillByDefault(Return(D3DStatus::Codes::kOk));
     return wrapper;
   }
 
@@ -457,16 +484,19 @@ class CopyingTexture2DWrapperDecodeFenceTest : public ::testing::Test {
 
     auto output_wrapper = std::make_unique<MockTexture2DWrapper>();
     output_wrapper_ = output_wrapper.get();
-    ON_CALL(*output_wrapper_, MockInit())
+    ON_CALL(*output_wrapper_, Init(_, _, _, _, _, _))
         .WillByDefault(Return(D3DStatus::Codes::kOk));
     wrapper_ = std::make_unique<CopyingTexture2DWrapper>(
         gfx::Size(), gfx::ColorSpace::CreateREC709(),
         gfx::ColorSpace::CreateREC709(), std::move(output_wrapper), processor_,
         /*output_texture=*/nullptr, gpu::GpuDriverBugWorkarounds());
+    auto picture_buffer = CreatePictureBuffer(
+        task_environment_.GetMainThreadTaskRunner(), input_texture_);
     ASSERT_TRUE(wrapper_
                     ->Init(task_environment_.GetMainThreadTaskRunner(),
-                           CreateMockHelperCB(), input_texture_,
-                           /*array_slice=*/0, /*picture_buffer=*/nullptr,
+                           CreateMockHelperCB(),
+                           ComD3D11Texture2D(input_texture_),
+                           /*array_slice=*/0, picture_buffer,
                            /*picture_buffer_gpu_resource_init_done_cb=*/
                            base::DoNothing())
                     .is_ok());

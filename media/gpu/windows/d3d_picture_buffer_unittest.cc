@@ -25,7 +25,7 @@ class D3DPictureBufferTest : public ::testing::Test {
     const gfx::Size size_{100, 200};
     auto wrapper = std::make_unique<DefaultD3DTextureWrapper>(
         size_, gfx::ColorSpace::CreateREC709(), viz::MultiPlaneFormat::kNV12,
-        /*device=*/nullptr, gpu::GpuDriverBugWorkarounds());
+        ComD3D11Device(), gpu::GpuDriverBugWorkarounds());
     auto texture = MakeComPtr<NiceMock<D3D11Texture2DMock>>();
     picture_buffer_ = base::MakeRefCounted<D3D11PictureBufferImpl>(
         task_environment_.GetMainThreadTaskRunner(), std::move(texture), 0,

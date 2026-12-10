@@ -6,6 +6,9 @@
 
 #include <d3d11.h>
 
+#include <variant>
+
+#include "base/check.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "media/base/video_types.h"
 #include "media/gpu/windows/d3d_picture_buffer.h"
@@ -142,18 +145,20 @@ const gfx::Size& CopyingTexture2DWrapper::GetSize() const {
 D3DStatus CopyingTexture2DWrapper::Init(
     scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
     GetCommandBufferHelperCB get_helper_cb,
-    ComD3D11Texture2D texture,
+    D3DTexture texture,
     size_t array_slice,
     scoped_refptr<media::D3DPictureBuffer> picture_buffer,
     PictureBufferGPUResourceInitDoneCB
         picture_buffer_gpu_resource_init_done_cb) {
+  CHECK(std::holds_alternative<ComD3D11Texture2D>(texture))
+      << "CopyingTexture2DWrapper only supports D3D11 textures";
   auto result = video_processor_->Init(size_.width(), size_.height());
   if (!result.is_ok())
     return std::move(result).AddHere();
 
   // Remember the texture + array_slice so later, ProcessTexture can still use
   // it.
-  texture_ = texture;
+  texture_ = std::get<ComD3D11Texture2D>(std::move(texture));
   array_slice_ = array_slice;
 
   DXGI_COLOR_SPACE_TYPE input_color_space =
@@ -171,7 +176,7 @@ D3DStatus CopyingTexture2DWrapper::Init(
 
   return output_texture_wrapper_->Init(
       std::move(gpu_task_runner), std::move(get_helper_cb), output_texture_,
-      /*array_size=*/0, std::move(picture_buffer),
+      /*array_slice=*/0, std::move(picture_buffer),
       std::move(picture_buffer_gpu_resource_init_done_cb));
 }
 

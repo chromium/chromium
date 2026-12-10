@@ -702,7 +702,11 @@ source_set("unit_tests") {
       "windows/scoped_d3d_buffers_unittest.cc",
       "windows/supported_profile_helpers_unittest.cc",
     ]
-    deps += [ "//gpu:test_support" ]
+    deps += [
+      "//gpu:test_support",
+      "//third_party/dawn/src/dawn:proc",
+      "//third_party/dawn/src/dawn/native",
+    ]
     libs = [
       "dxguid.lib",
       "d3d12.lib",

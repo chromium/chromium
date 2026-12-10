@@ -44,7 +44,7 @@ class MEDIA_GPU_EXPORT CopyingTexture2DWrapper : public D3DTextureWrapper {
 
   D3DStatus Init(scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
                  GetCommandBufferHelperCB get_helper_cb,
-                 ComD3D11Texture2D texture,
+                 D3DTexture texture,
                  size_t array_slice,
                  scoped_refptr<media::D3DPictureBuffer> picture_buffer,
                  PictureBufferGPUResourceInitDoneCB

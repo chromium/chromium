@@ -156,8 +156,13 @@ GpuChannelSharedImageInterface::CreateSharedImageForD3D12Video(
     return nullptr;
   }
 
+  const scoped_refptr<SharedContextState>& shared_context =
+      shared_image_stub_->shared_context_state();
+  CHECK(shared_context);
+  CHECK(shared_context->IsGraphiteDawnD3D12());
+
   auto mailbox = Mailbox::Generate();
-  auto caps = shared_image_stub_->shared_context_state()->GetGLFormatCaps();
+  auto caps = shared_context->GetGLFormatCaps();
   std::unique_ptr<gpu::SharedImageBacking> backing =
       gpu::D3DImageBacking::CreateFromD3D12Texture(
           mailbox, si_info, std::move(d3d12_resource), caps,
