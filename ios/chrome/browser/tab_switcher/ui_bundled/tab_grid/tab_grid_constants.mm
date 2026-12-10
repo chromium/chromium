@@ -59,6 +59,8 @@ NSString* const kTabGridNewTabButtonIdentifier =
     @"TabGridNewTabButtonIdentifier";
 NSString* const kTabGridVerticalSidebarIdentifier =
     @"TabGridVerticalSidebarIdentifier";
+NSString* const kTabGridFloatingPageControlIdentifier =
+    @"TabGridFloatingPageControlIdentifier";
 
 NSString* const kTabCellActivityLabelIdentifier =
     @"TabCellActivityLabelIdentifier";

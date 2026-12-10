@@ -46,6 +46,9 @@ extern NSString* const kTabGridNewTabButtonIdentifier;
 // Accessibility identifier of the sidebar hosting the tab grid buttons in the
 // iPhone Duo vertical bar column.
 extern NSString* const kTabGridVerticalSidebarIdentifier;
+// Accessibility identifier of the container of the page control floating at
+// the bottom of the tab grid next to the vertical sidebar.
+extern NSString* const kTabGridFloatingPageControlIdentifier;
 
 // Accessibility identifier for the activity label on a tab cell.
 extern NSString* const kTabCellActivityLabelIdentifier;

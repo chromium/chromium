@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_view_controller.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
@@ -15,7 +16,9 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_source_tab_helper.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
@@ -23,10 +26,14 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/incognito/incognito_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs/pinned_tabs_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs/pinned_tabs_view_controller.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mutator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_bottom_toolbar.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_new_tab_button.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_page_control.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_view_controller.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -36,9 +43,57 @@
 
 @interface TabGridViewController (Testing)
 - (void)handleTraitChanges;
+- (BOOL)isInForegroundActiveScene;
 @end
 
 namespace {
+
+// Frame of the tab grid view on iPhone Duo folded, in portrait.
+constexpr CGRect kFoldedViewFrame = {{0, 0}, {466, 678}};
+// Frame of the vertical bar column on the right edge of `kFoldedViewFrame`.
+constexpr CGRect kRightColumnFrame = {{382, 0}, {84, 678}};
+// Frame of the vertical bar column on the left edge of `kFoldedViewFrame`.
+constexpr CGRect kLeftColumnFrame = {{0, 0}, kRightColumnFrame.size};
+
+// Lays `view` out at `kFoldedViewFrame`.
+void LayOutFolded(UIView* view) {
+  view.frame = kFoldedViewFrame;
+  [view layoutIfNeeded];
+}
+
+// Changes the vertical bar column to `frame`, and lays `view` out for it.
+void SetColumnFrame(ScopedVerticalBarColumnFrameForTesting& column_frame,
+                    CGRect frame,
+                    UIView* view) {
+  column_frame.SetFrame(frame);
+  [view setNeedsLayout];
+  [view layoutIfNeeded];
+}
+
+// Returns the number of views with `identifier` in `view`'s hierarchy.
+NSUInteger CountViews(UIView* view, NSString* identifier) {
+  return chrome_test_util::FindViewsWithPredicate(
+             view,
+             ^BOOL(UIView* candidate) {
+               return [candidate.accessibilityIdentifier
+                   isEqualToString:identifier];
+             })
+      .count;
+}
+
+// Expects the tab grid toolbars to hold their buttons, the top toolbar the ones
+// with `top_toolbar_identifiers`.
+void ExpectToolbarButtons(UIView* top_toolbar,
+                          UIView* bottom_toolbar,
+                          NSArray<NSString*>* top_toolbar_identifiers) {
+  for (NSString* identifier in top_toolbar_identifiers) {
+    EXPECT_EQ(1u, CountViews(top_toolbar, identifier)) << identifier;
+  }
+  // Both the small and the large New Tab buttons have the identifier.
+  EXPECT_EQ(2u, CountViews(bottom_toolbar, kTabGridNewTabButtonIdentifier));
+  EXPECT_EQ(1u,
+            CountViews(bottom_toolbar, kTabGridExitTabGridButtonIdentifier));
+}
 
 // Fake WebStateList delegate that attaches the required tab helper.
 class TabGridFakeWebStateListDelegate : public FakeWebStateListDelegate {
@@ -82,6 +137,8 @@ class TabGridViewControllerTest : public PlatformTest,
         [[TabGridTopToolbar alloc] initWithLayoutGuideCenter:layoutGuideCenter];
     view_controller_.bottomToolbar =
         [[TabGridBottomToolbar alloc] initWithFrame:CGRectZero];
+    view_controller_.verticalSidebarViewController =
+        [[TabGridVerticalSidebarViewController alloc] init];
 
     regular_grid_ = [[GridContainerViewController alloc] init];
     incognito_grid_ = [[GridContainerViewController alloc] init];
@@ -597,6 +654,221 @@ TEST_F(TabGridViewControllerTest, OnlySizeClassChangesTriggerTraitUpdates) {
   EXPECT_EQ(1, trait_change_count);
 
   [mock_vc stopMocking];
+  window.rootViewController = nil;
+}
+
+// Tests that while the vertical bar column is active (iPhone Duo folded), the
+// tab grid hosts its vertical sidebar with the toolbars' buttons over the
+// column, hides the top toolbar in normal mode only and floats the page
+// control, and that it undoes all of it once the column goes away, leaving the
+// toolbars' buttons in place throughout.
+TEST_F(TabGridViewControllerTest, VerticalSidebarFollowsColumn) {
+  CGRect column = kRightColumnFrame;
+  ScopedVerticalBarColumnFrameForTesting column_frame(column);
+  UIView* view = view_controller_.view;
+  TabGridTopToolbar* top_toolbar = view_controller_.topToolbar;
+  TabGridBottomToolbar* bottom_toolbar = view_controller_.bottomToolbar;
+  TabGridVerticalSidebarViewController* sidebar_view_controller =
+      view_controller_.verticalSidebarViewController;
+  // Only loaded once the column is active.
+  EXPECT_FALSE(sidebar_view_controller.viewLoaded);
+  NSArray<NSString*>* top_toolbar_identifiers =
+      @[ kTabGridSearchButtonIdentifier, kTabGridOverflowMenuButtonIdentifier ];
+  NSArray<NSString*>* bottom_toolbar_identifiers =
+      @[ kTabGridNewTabButtonIdentifier, kTabGridExitTabGridButtonIdentifier ];
+  ExpectToolbarButtons(top_toolbar, bottom_toolbar, top_toolbar_identifiers);
+  LayOutFolded(view);
+
+  EXPECT_EQ(view_controller_, sidebar_view_controller.parentViewController);
+  VerticalSidebarView* sidebar = base::apple::ObjCCast<VerticalSidebarView>(
+      chrome_test_util::FindViewById(view, kTabGridVerticalSidebarIdentifier));
+  ASSERT_NE(sidebar, nil);
+  EXPECT_EQ(sidebar_view_controller.view, sidebar);
+  EXPECT_FALSE(sidebar.hidden);
+  EXPECT_TRUE(CGRectEqualToRect(column, sidebar.frame));
+  EXPECT_EQ(UIRectEdgeRight, sidebar.outerEdge);
+  // The sidebar has its own instance of each of the toolbars' buttons.
+  for (NSString* identifier in [top_toolbar_identifiers
+           arrayByAddingObjectsFromArray:bottom_toolbar_identifiers]) {
+    EXPECT_EQ(1u, CountViews(sidebar, identifier)) << identifier;
+  }
+  EXPECT_TRUE(bottom_toolbar.verticalSidebarActive);
+  EXPECT_TRUE(bottom_toolbar.hidden);
+  EXPECT_TRUE(top_toolbar.hidden);
+  ExpectToolbarButtons(top_toolbar, bottom_toolbar, top_toolbar_identifiers);
+  UIView* page_control_container = chrome_test_util::FindViewById(
+      view, kTabGridFloatingPageControlIdentifier);
+  ASSERT_NE(page_control_container, nil);
+  EXPECT_FALSE(page_control_container.hidden);
+
+  // Search mode uses the top toolbar for its search bar, and drops Search
+  // and the overflow menu from the sidebar, like from the toolbar. The
+  // toolbars and the sidebar get the mode from their mediator.
+  [view_controller_ setMode:TabGridMode::kSearch];
+  top_toolbar.mode = TabGridMode::kSearch;
+  bottom_toolbar.mode = TabGridMode::kSearch;
+  sidebar_view_controller.mode = TabGridMode::kSearch;
+  EXPECT_FALSE(top_toolbar.hidden);
+  EXPECT_TRUE(page_control_container.hidden);
+  for (NSString* identifier in top_toolbar_identifiers) {
+    EXPECT_EQ(0u, CountViews(sidebar, identifier)) << identifier;
+  }
+  // Like the toolbars, no New Tab in search mode.
+  EXPECT_EQ(0u, CountViews(sidebar, kTabGridNewTabButtonIdentifier));
+  EXPECT_EQ(1u, CountViews(sidebar, kTabGridExitTabGridButtonIdentifier));
+  [view_controller_ setMode:TabGridMode::kNormal];
+  top_toolbar.mode = TabGridMode::kNormal;
+  bottom_toolbar.mode = TabGridMode::kNormal;
+  sidebar_view_controller.mode = TabGridMode::kNormal;
+  EXPECT_TRUE(top_toolbar.hidden);
+  for (NSString* identifier in top_toolbar_identifiers) {
+    EXPECT_EQ(1u, CountViews(sidebar, identifier)) << identifier;
+  }
+
+  // The sidebar follows the column to the left edge (rotated the other way).
+  column = kLeftColumnFrame;
+  SetColumnFrame(column_frame, column, view);
+  EXPECT_TRUE(CGRectEqualToRect(column, sidebar.frame));
+  EXPECT_EQ(UIRectEdgeLeft, sidebar.outerEdge);
+  EXPECT_EQ(
+      UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleRightMargin,
+      sidebar.autoresizingMask);
+
+  // The column goes away as the layout unfolds. While folded, the sidebar
+  // would stay without it.
+  view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  [view_controller_ updateTraitsIfNeeded];
+  SetColumnFrame(column_frame, CGRectNull, view);
+  EXPECT_TRUE(sidebar.hidden);
+  // Kept hosted, hidden, for the next time the column is active.
+  EXPECT_EQ(view_controller_, sidebar_view_controller.parentViewController);
+  EXPECT_FALSE(bottom_toolbar.verticalSidebarActive);
+  EXPECT_FALSE(top_toolbar.hidden);
+  EXPECT_TRUE(page_control_container.hidden);
+  EXPECT_TRUE([top_toolbar.pageControl isDescendantOfView:top_toolbar]);
+  ExpectToolbarButtons(top_toolbar, bottom_toolbar, top_toolbar_identifiers);
+}
+
+// Tests that the vertical sidebar only switches once size transitions end, and
+// right away when there is no transition coordinator to end it.
+TEST_F(TabGridViewControllerTest, VerticalSidebarWaitsForSizeTransitions) {
+  // Unfolded, so that the sidebar doesn't stay without the column.
+  view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  ScopedVerticalBarColumnFrameForTesting column_frame;
+  UIView* view = view_controller_.view;
+  LayOutFolded(view);
+  TabGridBottomToolbar* bottom_toolbar = view_controller_.bottomToolbar;
+  ASSERT_FALSE(bottom_toolbar.verticalSidebarActive);
+
+  // Nothing enforces a non-nil `coordinator` at runtime.
+  id<UIViewControllerTransitionCoordinator> no_coordinator = nil;
+  [view_controller_ viewWillTransitionToSize:view.bounds.size
+                   withTransitionCoordinator:no_coordinator];
+  SetColumnFrame(column_frame, kRightColumnFrame, view);
+  EXPECT_TRUE(bottom_toolbar.verticalSidebarActive);
+
+  __block void (^completion)(id<UIViewControllerTransitionCoordinatorContext>) =
+      nil;
+  id<UIViewControllerTransitionCoordinator> coordinator =
+      OCMProtocolMock(@protocol(UIViewControllerTransitionCoordinator));
+  OCMStub([coordinator
+      animateAlongsideTransition:[OCMArg any]
+                      completion:[OCMArg checkWithBlock:^BOOL(id block) {
+                        completion = block;
+                        return YES;
+                      }]]);
+  [view_controller_ viewWillTransitionToSize:view.bounds.size
+                   withTransitionCoordinator:coordinator];
+  SetColumnFrame(column_frame, CGRectNull, view);
+  EXPECT_TRUE(bottom_toolbar.verticalSidebarActive);
+  ASSERT_TRUE(completion);
+  completion(nil);
+  EXPECT_FALSE(bottom_toolbar.verticalSidebarActive);
+}
+
+// Tests that outside of a foreground active scene, while the layout stays
+// folded, the vertical sidebar stays when the column goes away, and that it
+// goes away once the layout unfolds. The view isn't in a window here, like
+// when UIKit lays it out in a separate window to take a snapshot.
+TEST_F(TabGridViewControllerTest,
+       VerticalSidebarStaysWhileFoldedWithoutColumn) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassCompact;
+  ScopedVerticalBarColumnFrameForTesting column_frame(kRightColumnFrame);
+  UIView* view = view_controller_.view;
+  LayOutFolded(view);
+  TabGridBottomToolbar* bottom_toolbar = view_controller_.bottomToolbar;
+  ASSERT_TRUE(bottom_toolbar.verticalSidebarActive);
+
+  SetColumnFrame(column_frame, CGRectNull, view);
+  EXPECT_TRUE(bottom_toolbar.verticalSidebarActive);
+
+  view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  [view_controller_ updateTraitsIfNeeded];
+  [view layoutIfNeeded];
+  EXPECT_FALSE(bottom_toolbar.verticalSidebarActive);
+}
+
+// Tests that in a foreground active scene, the vertical sidebar goes away with
+// the column even while the layout stays folded, so it doesn't cover the grid.
+TEST_F(TabGridViewControllerTest,
+       VerticalSidebarFollowsColumnWhileFoldedInForegroundScene) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  ScopedKeyWindow scoped_key_window;
+  ASSERT_EQ(UISceneActivationStateForegroundActive,
+            scoped_key_window.GetScene().activationState);
+  UIWindow* window = scoped_key_window.Get();
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  ScopedVerticalBarColumnFrameForTesting column_frame(kRightColumnFrame);
+  window.rootViewController = view_controller_;
+  UIView* view = view_controller_.view;
+  [window layoutIfNeeded];
+  TabGridBottomToolbar* bottom_toolbar = view_controller_.bottomToolbar;
+  ASSERT_TRUE(bottom_toolbar.verticalSidebarActive);
+
+  SetColumnFrame(column_frame, CGRectNull, view);
+  EXPECT_FALSE(bottom_toolbar.verticalSidebarActive);
+
+  window.rootViewController = nil;
+}
+
+// Tests that once its scene is foreground active again, the vertical sidebar
+// goes away if the column went away while the scene wasn't.
+TEST_F(TabGridViewControllerTest,
+       VerticalSidebarFollowsColumnOnceSceneActivates) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  ScopedKeyWindow scoped_key_window;
+  UIWindow* window = scoped_key_window.Get();
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  ScopedVerticalBarColumnFrameForTesting column_frame(kRightColumnFrame);
+  // The test scene stays foreground active, so its state is faked.
+  __block BOOL foreground_active = NO;
+  id mock_view_controller = OCMPartialMock(view_controller_);
+  OCMStub([mock_view_controller isInForegroundActiveScene])
+      .andDo(^(NSInvocation* invocation) {
+        [invocation setReturnValue:&foreground_active];
+      });
+  window.rootViewController = view_controller_;
+  UIView* view = view_controller_.view;
+  [window layoutIfNeeded];
+  TabGridBottomToolbar* bottom_toolbar = view_controller_.bottomToolbar;
+  ASSERT_TRUE(bottom_toolbar.verticalSidebarActive);
+
+  SetColumnFrame(column_frame, CGRectNull, view);
+  EXPECT_TRUE(bottom_toolbar.verticalSidebarActive);
+
+  foreground_active = YES;
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UISceneDidActivateNotification
+                    object:scoped_key_window.GetScene()];
+  [view layoutIfNeeded];
+  EXPECT_FALSE(bottom_toolbar.verticalSidebarActive);
+
+  [mock_view_controller stopMocking];
   window.rootViewController = nil;
 }
 
