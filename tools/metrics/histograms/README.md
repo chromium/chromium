@@ -214,7 +214,7 @@ There are three substitute approaches people have taken here:
     repeating timer that emits upon startup and every hour thereafter will only
     be emitted on the first day.
 
-#### Discouraged: Emit when Chrome is conceptually opened
+#### Discouraged: Emit when Chrome is conceptually opened {#discouraged-emit-when-chrome-is-conceptually-opened}
 
 You may see code that emits when Chrome is conceptually opened. This can mean:
 
@@ -237,6 +237,16 @@ and leave Chrome quickly. However, the `MetricsProvider` approach is better
 on desktop platforms, as it better reflects people who leave their browser open
 for a long time. Emitting on startup on desktop will underweight those users.
 Leaving a browser open for a long time is not an unusual behavior on desktop.
+
+#### Discouraged: Emit when user education tracker identifier as new session {#discouraged-emit-using-user-education-tracker}
+
+The user education component has a framework that detects new sessions by
+activity after a period of inactivity. Other code can hook into it to be
+notified when a new session begins. See
+`UserEducationSessionProvider::AddNewSessionCallback()`. This framework is
+implemented only on desktop. As with the section immediately above, it
+overweights short-session users and underweights users who spent a long time in
+their browser. Prefer `MetricsProvider` as described above.
 
 #### Difficult: Identify time a feature is in use {#time-feature-is-in-use}
 
