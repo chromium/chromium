@@ -794,7 +794,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, SimpleSignaturelessMtcSuccess) {
 
   // The CA key isn't actually used by this test, but one is needed to
   // create the MTC CA certificate.
-  auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
+  auto ca_key = crypto::keypair::PrivateKey::GenerateEcP384();
 
   bssl::TrustStoreInMemory trust_store;
   auto mtc_ca_cert =
@@ -1628,7 +1628,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcCrsAnchorUsageHistogram) {
 
   // The CA key isn't actually used by this test, but one is needed to
   // create the MTC CA certificate.
-  auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
+  auto ca_key = crypto::keypair::PrivateKey::GenerateEcP384();
 
   bssl::TrustStoreInMemory trust_store;
   auto mtc_ca_cert =
@@ -1846,7 +1846,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest,
 
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
-  auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
+  auto ca_key = crypto::keypair::PrivateKey::GenerateEcP384();
   bssl::TrustStoreInMemory trust_store;
   ASSERT_TRUE(
       AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,

@@ -9,6 +9,7 @@
 
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
+#include "crypto/keypair.h"
 #include "net/cert/x509_certificate.h"
 #include "net/cert/x509_util.h"
 #include "net/test/cert_builder.h"
@@ -453,7 +454,7 @@ TEST_F(X509CertificateModelTest, ECPublicKey) {
   std::unique_ptr<net::CertBuilder> builder =
       net::CertBuilder::FromFile(certs_dir.AppendASCII("ok_cert.pem"), nullptr);
   ASSERT_TRUE(builder);
-  builder->GenerateECKey();
+  builder->SetKey(crypto::keypair::PrivateKey::GenerateEcP256());
   // This is a self-signed cert, so the signature algorithm must match the new
   // key type, otherwise signing fails.
   builder->SetSignatureAlgorithm(bssl::SignatureAlgorithm::kEcdsaSha256);
