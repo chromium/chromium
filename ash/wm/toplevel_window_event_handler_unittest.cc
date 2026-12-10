@@ -32,6 +32,7 @@
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
@@ -51,6 +52,7 @@
 #include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/events/event.h"
+#include "ui/events/event_handler.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/wm/core/window_util.h"
 #include "ui/wm/public/window_move_client.h"
@@ -183,6 +185,37 @@ class EndDragOnBoundsChangeObserver : public aura::WindowObserver {
   bool did_end_drag_ = false;
   base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
       this};
+};
+
+// Deletes `window_to_delete` when a touch on `window` is cancelled. This
+// mimics a handler that closes a window in response to the touch cancel that
+// wm::CaptureController::SetCapture() sends to the windows losing their
+// touches.
+class DeleteWindowOnTouchCancelHandler : public ui::EventHandler {
+ public:
+  DeleteWindowOnTouchCancelHandler(aura::Window* window,
+                                   aura::Window* window_to_delete)
+      : window_(window), window_to_delete_(window_to_delete) {
+    window_->AddPreTargetHandler(this);
+  }
+  DeleteWindowOnTouchCancelHandler(const DeleteWindowOnTouchCancelHandler&) =
+      delete;
+  DeleteWindowOnTouchCancelHandler& operator=(
+      const DeleteWindowOnTouchCancelHandler&) = delete;
+  ~DeleteWindowOnTouchCancelHandler() override {
+    window_->RemovePreTargetHandler(this);
+  }
+
+  // ui::EventHandler:
+  void OnTouchEvent(ui::TouchEvent* event) override {
+    if (event->type() == ui::EventType::kTouchCancelled) {
+      delete window_to_delete_.ExtractAsDangling();
+    }
+  }
+
+ private:
+  raw_ptr<aura::Window> window_;
+  raw_ptr<aura::Window> window_to_delete_;
 };
 
 class ToplevelWindowEventHandlerTest : public AshTestBase {
@@ -1680,6 +1713,35 @@ TEST_F(ToplevelWindowEventHandlerTest, DragEndedDuringTabletModeDrag) {
 
   generator->MoveTouchBy(0, 50);
   generator->ReleaseTouch();
+}
+
+using ToplevelWindowEventHandlerDeathTest = ToplevelWindowEventHandlerTest;
+
+// Tests that deleting a window while its drag is being set up is blocked (and
+// crashes via ScopedDeleteBlocker): capturing the dragged window cancels the
+// touches on the other windows, and a handler of the cancel may delete the
+// dragged window. See crbug.com/553123362.
+TEST_F(ToplevelWindowEventHandlerDeathTest, WindowDeletedDuringDragStart) {
+  std::unique_ptr<aura::Window> other(CreateWindow(HTCLIENT));
+  other->SetBounds({200, 0, 100, 100});
+  std::unique_ptr<aura::Window> window(CreateWindow(HTCAPTION));
+
+  ui::test::EventGenerator* generator = GetEventGenerator();
+  // Keep a finger on `other` so that there is a touch to cancel.
+  generator->PressTouchId(1, other->GetBoundsInScreen().CenterPoint());
+  const gfx::Point caption = window->GetBoundsInScreen().CenterPoint();
+  generator->PressTouchId(0, caption);
+
+  DeleteWindowOnTouchCancelHandler deleter(other.get(), window.get());
+
+  // Dragging the caption starts a drag, which captures `window`. This cancels
+  // the touch on `other`, which deletes `window`.
+  EXPECT_CHECK_DEATH_WITH(
+      generator->MoveTouchId(caption + gfx::Vector2d(0, 70), 0),
+      "Check failed: delete_block_count_ == 0u");
+
+  generator->ReleaseTouchId(0);
+  generator->ReleaseTouchId(1);
 }
 
 }  // namespace ash
