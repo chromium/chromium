@@ -689,4 +689,56 @@ TEST(AudioDiscardHelperTest, FrontDiscardCarryoverLargerThanDecoderDelay) {
                   ExtractDecodedData(*decoded_buffer, 0));
 }
 
+class AudioDiscardHelperDelayedEndDiscardTest : public ::testing::Test {
+ protected:
+  static constexpr int kDecoderDelay = 240;
+  static constexpr int kFrames = 480;
+  static constexpr int kDefaultEndDiscard = 100;
+
+  AudioDiscardHelperDelayedEndDiscardTest() { Prime(); }
+
+  void Prime() {
+    timestamp_ = PrimeDecoderDelay(discard_helper_, kDecoderDelay, kFrames);
+  }
+
+  scoped_refptr<AudioBuffer> ProcessNext(int frames = kFrames,
+                                         int front_discard = 0,
+                                         int end_discard = 0) {
+    scoped_refptr<AudioBuffer> buffer = Process(
+        discard_helper_, timestamp_, frames, front_discard, end_discard);
+    timestamp_ += FramesToTime(frames);
+    return buffer;
+  }
+
+  // Returns a front discard on a `kFrames` buffer that carries `carryover`
+  // frames into the next buffer.
+  static constexpr int FrontDiscardWithCarryover(int carryover) {
+    return (kFrames - kDecoderDelay) + carryover;
+  }
+
+  AudioDiscardHelper discard_helper_{kSampleRate, kDecoderDelay, false};
+  base::TimeDelta timestamp_;
+};
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest,
+       DroppedWhenCarryoverConsumesBuffer) {
+  ASSERT_TRUE(ProcessNext(kFrames, FrontDiscardWithCarryover(kFrames),
+                          kDefaultEndDiscard));
+  EXPECT_FALSE(ProcessNext());
+
+  // Next buffer must not receive the stale delayed end discard.
+  auto buffer = ProcessNext();
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(kFrames, buffer->frame_count());
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest, ClearedOnReset) {
+  ASSERT_TRUE(ProcessNext(kFrames, 0, kDefaultEndDiscard));
+
+  discard_helper_.Reset(0);
+  auto buffer = ProcessNext();
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(kFrames, buffer->frame_count());
+}
+
 }  // namespace media

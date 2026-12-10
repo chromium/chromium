@@ -47,6 +47,7 @@ void AudioDiscardHelper::Reset(size_t initial_discard) {
   last_input_timestamp_ = kNoTimestamp;
   timestamp_helper_.Reset();
   delayed_discard_padding_ = DecoderBuffer::DiscardPadding();
+  delayed_end_discard_ = 0;
 }
 
 bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
@@ -111,8 +112,9 @@ bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
 
     // If everything would be discarded, indicate a new buffer is required.
     if (frames_to_discard == decoded_frames) {
-      // For simplicity, we just drop any discard padding if |discard_frames_|
+      // For simplicity, we just drop any discard padding if `discard_frames_`
       // consumes the entire buffer.
+      delayed_end_discard_ = 0;
       return false;
     }
 
