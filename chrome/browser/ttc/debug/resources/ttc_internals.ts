@@ -12,7 +12,7 @@ import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
 import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
-import {$, download, el, formatClock, logError, num} from './util.js';
+import {$, download, el, formatClock, kvTable, logError, num} from './util.js';
 
 const HEALTH: Record<Health, string> = {
   [Health.kIdle]: 'idle',
@@ -256,6 +256,17 @@ function renderProblems() {
       '';
 
   $('problems').replaceChildren(...issues.map(issue => {
+    const evidence =
+        el('details', {open: state.openEvidence.has(issue.id)},
+           el('summary', {}, 'Evidence'),
+           kvTable(issue.evidence.map(item => [item.key, item.value])));
+    evidence.addEventListener('toggle', () => {
+      if (evidence.open) {
+        state.openEvidence.add(issue.id);
+      } else {
+        state.openEvidence.delete(issue.id);
+      }
+    });
     const when = issue.count > 1 ?
         `${formatClock(issue.firstMs)}–${formatClock(issue.lastMs)}` :
         formatClock(issue.firstMs);
@@ -284,7 +295,8 @@ function renderProblems() {
                   `resolved at ${formatClock(issue.resolvedMs)}`) :
                null),
         el('div', {className: 'detail'},
-           issue.detail || (issue.textDropped ? TEXT_DROPPED : '')));
+           issue.detail || (issue.textDropped ? TEXT_DROPPED : '')),
+        issue.evidence.length ? evidence : null);
   }));
 }
 
@@ -355,8 +367,9 @@ function main() {
   proxy.callbackRouter.onState.addListener(onState);
   proxy.callbackRouter.onUpdate.addListener(onUpdate);
   proxy.callbackRouter.onSessionChanged.addListener(() => {
-    // If a request is already pending, its reply comes after this message, so
-    // it has the new session.
+    // Ids restart with the new session. If a request is already pending, its
+    // reply comes after this message, so it has the new session.
+    state.openEvidence.clear();
     requestState();
   });
 

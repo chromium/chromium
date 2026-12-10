@@ -22,6 +22,7 @@ interface PageState {
   snapshotReceivedAt: number;
   events: TimelineEvent[];
   issues: Map<number, Issue>;
+  openEvidence: Set<number>;
   dirty: DirtyLists;
 }
 
@@ -32,6 +33,7 @@ export const state: PageState = {
   snapshotReceivedAt: 0,
   events: [],
   issues: new Map(),
+  openEvidence: new Set(),
   dirty: {
     problems: true,
     events: true,

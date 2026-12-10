@@ -11,6 +11,7 @@ type Child = Node|string|null|undefined;
 interface ElementProps {
   className?: string;
   title?: string;
+  open?: boolean;
   // Set as attributes, e.g. 'data-id'.
   attributes?: Record<string, string>;
 }
@@ -26,6 +27,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   }
   if (props.title !== undefined) {
     node.title = props.title;
+  }
+  if (props.open !== undefined && node instanceof HTMLDetailsElement) {
+    node.open = props.open;
   }
   for (const [name, value] of Object.entries(props.attributes || {})) {
     node.setAttribute(name, value);
@@ -47,6 +51,21 @@ export function formatClock(ms: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = (totalSeconds % 60).toFixed(1).padStart(4, '0');
   return `${minutes}:${seconds}`;
+}
+
+// A two-column key/value table, skipping empty values.
+export function kvTable(
+    rows: Array<[string, string | number | null | undefined]>):
+    HTMLTableElement {
+  return el(
+      'table', {className: 'kv'},
+      ...rows
+          .filter(
+              ([, value]) =>
+                  value !== '' && value !== undefined && value !== null)
+          .map(
+              ([key, value]) => el(
+                  'tr', {}, el('td', {}, key), el('td', {}, String(value)))));
 }
 
 export function download(blob: Blob, filename: string) {

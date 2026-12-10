@@ -290,6 +290,19 @@ button:hover {
   overflow-wrap: anywhere;
 }
 
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid #f1f3f4;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
 .events {
   font-size: 12px;
   max-height: 220px;
@@ -352,6 +365,37 @@ button:hover {
 
 .problem .detail {
   margin-top: 2px;
+}
+
+.problem details {
+  margin-top: 4px;
+}
+
+.problem summary {
+  color: var(--idle);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.kv {
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.kv td {
+  border: none;
+  padding: 1px 6px 1px 0;
+}
+
+.kv td:first-child {
+  color: var(--idle);
+  white-space: nowrap;
+}
+
+.kv td:last-child {
+  font-family: 'Roboto Mono', monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 @container page (max-width: 720px) {
