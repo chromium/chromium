@@ -220,14 +220,6 @@ void NDEFReader::ReadOnRequestCompleted(
   if (!scan_resolver_)
     return;
 
-  ScriptState* script_state = scan_resolver_->GetScriptState();
-
-  if (!IsInParallelAlgorithmRunnable(scan_resolver_->GetExecutionContext(),
-                                     script_state)) {
-    scan_resolver_.Clear();
-    return;
-  }
-
   if (error) {
     scan_resolver_->RejectWithDOMException(
         NDEFErrorTypeToDOMExceptionCode(error->error_type),
@@ -555,14 +547,6 @@ void NDEFReader::ReadOnMojoConnectionError() {
   if (!scan_resolver_)
     return;
 
-  ScriptState* script_state = scan_resolver_->GetScriptState();
-
-  if (!IsInParallelAlgorithmRunnable(scan_resolver_->GetExecutionContext(),
-                                     script_state)) {
-    scan_resolver_.Clear();
-    return;
-  }
-
   scan_resolver_->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
                                          kNotSupportedOrPermissionDenied);
   scan_resolver_.Clear();
@@ -578,14 +562,6 @@ void NDEFReader::WriteOnMojoConnectionError() {
   write_requests_.swap(write_requests);
   for (ScriptPromiseResolverBase* resolver : write_requests) {
     DCHECK(resolver);
-
-    ScriptState* script_state = resolver->GetScriptState();
-
-    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                       script_state)) {
-      continue;
-    }
-
     resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
                                      kNotSupportedOrPermissionDenied);
   }
@@ -602,14 +578,6 @@ void NDEFReader::MakeReadOnlyOnMojoConnectionError() {
   make_read_only_requests_.swap(make_read_only_requests);
   for (ScriptPromiseResolverBase* resolver : make_read_only_requests) {
     DCHECK(resolver);
-
-    ScriptState* script_state = resolver->GetScriptState();
-
-    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                       script_state)) {
-      continue;
-    }
-
     resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
                                      kNotSupportedOrPermissionDenied);
   }

@@ -50,7 +50,7 @@ v8::Local<v8::Value> WorldSafeV8ReferenceInternal::ToWorldSafeValue(
 
   CHECK(source_script_state);
   v8::Local<v8::Context> source_context = source_script_state->GetContext();
-  if (source_context.IsEmpty()) {
+  if (source_context.IsEmpty() || isolate->IsExecutionTerminating()) {
     return v8::Null(isolate);
   }
 
@@ -66,7 +66,8 @@ v8::Local<v8::Value> WorldSafeV8ReferenceInternal::ToWorldSafeValue(
         SerializedScriptValue::SerializeAndSwallowExceptions(isolate, value);
   }
   CHECK(serialized);
-  if (!HasValidExecutionContext(target_script_state)) {
+  if (isolate->IsExecutionTerminating() ||
+      !HasValidExecutionContext(target_script_state)) {
     return v8::Null(isolate);
   }
 

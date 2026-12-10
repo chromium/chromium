@@ -352,12 +352,6 @@ void BarcodeDetector::OnConnectionError() {
   HeapHashSet<Member<ScriptPromiseResolverBase>> resolvers;
   resolvers.swap(detect_requests_);
   for (const auto& resolver : resolvers) {
-    // Check if callback's resolver is still valid.
-    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                       resolver->GetScriptState())) {
-      continue;
-    }
-
     resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
                                      "Barcode Detection not implemented.");
   }

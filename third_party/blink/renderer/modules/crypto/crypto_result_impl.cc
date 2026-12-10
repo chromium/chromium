@@ -93,12 +93,6 @@ void CryptoResultImpl::CompleteWithError(WebCryptoErrorType error_type,
   if (!resolver_)
     return;
 
-  ScriptState* resolver_script_state = resolver_->GetScriptState();
-  if (!IsInParallelAlgorithmRunnable(resolver_->GetExecutionContext(),
-                                     resolver_script_state)) {
-    return;
-  }
-
   ExceptionCode exception_code = WebCryptoErrorToExceptionCode(error_type);
 
   // Handle TypeError separately, as it cannot be created using

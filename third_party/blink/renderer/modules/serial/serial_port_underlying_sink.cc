@@ -155,10 +155,7 @@ void SerialPortUnderlyingSink::SignalError(SerialSendError error) {
   }
 
   if (pending_operation_) {
-    if (IsInParallelAlgorithmRunnable(pending_operation_->GetExecutionContext(),
-                                      pending_operation_->GetScriptState())) {
-      pending_operation_->RejectWithDOMException(code, message);
-    }
+    pending_operation_->RejectWithDOMException(code, message);
     pending_operation_ = nullptr;
   } else {
     ScriptState::Scope script_state_scope(script_state_);

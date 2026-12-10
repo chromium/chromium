@@ -450,6 +450,281 @@ TEST_F(ScriptPromiseResolverBaseTest,
   EXPECT_FALSE(isolated_state->ContextIsValid());
 }
 
+TEST_F(ScriptPromiseResolverBaseTest, RejectWithExceptionOnDetachedContext) {
+  auto target_page = std::make_unique<DummyPageHolder>();
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(&target_page->GetFrame());
+
+  Persistent<ScriptPromiseResolver<IDLUndefined>> dom_resolver;
+  Persistent<ScriptPromiseResolver<IDLUndefined>> security_resolver;
+  Persistent<ScriptPromiseResolver<IDLUndefined>> type_resolver;
+  Persistent<ScriptPromiseResolver<IDLUndefined>> range_resolver;
+  {
+    ScriptState::Scope scope(script_state);
+    dom_resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
+    security_resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
+    type_resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
+    range_resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
+    dom_resolver->Promise();
+    security_resolver->Promise();
+    type_resolver->Promise();
+    range_resolver->Promise();
+  }
+
+  target_page.reset();
+  ASSERT_FALSE(script_state->ContextIsValid());
+
+  dom_resolver->RejectWithDOMException(DOMExceptionCode::kAbortError, "abort");
+  security_resolver->RejectWithSecurityError("sanitized", "unsanitized");
+  type_resolver->RejectWithTypeError("type error");
+  range_resolver->RejectWithRangeError("range error");
+}
+
+TEST_F(ScriptPromiseResolverBaseTest,
+       RejectWithExceptionOnDestroyedExecutionContext) {
+  v8::HandleScope handle_scope(GetIsolate());
+  ScriptPromiseResolver<IDLUndefined>* dom_resolver = nullptr;
+  ScriptPromiseResolver<IDLUndefined>* security_resolver = nullptr;
+  ScriptPromiseResolver<IDLUndefined>* type_resolver = nullptr;
+  ScriptPromiseResolver<IDLUndefined>* range_resolver = nullptr;
+  {
+    ScriptState::Scope scope(GetScriptState());
+    dom_resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+        GetScriptState());
+    security_resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+            GetScriptState());
+    type_resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+        GetScriptState());
+    range_resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+        GetScriptState());
+    dom_resolver->Promise();
+    security_resolver->Promise();
+    type_resolver->Promise();
+    range_resolver->Promise();
+  }
+
+  GetExecutionContext()->NotifyContextDestroyed();
+
+  dom_resolver->RejectWithDOMException(DOMExceptionCode::kAbortError, "abort");
+  security_resolver->RejectWithSecurityError("sanitized", "unsanitized");
+  type_resolver->RejectWithTypeError("type error");
+  range_resolver->RejectWithRangeError("range error");
+
+  EXPECT_EQ(dom_resolver->V8Promise()->State(), v8::Promise::kPending);
+  EXPECT_EQ(security_resolver->V8Promise()->State(), v8::Promise::kPending);
+  EXPECT_EQ(type_resolver->V8Promise()->State(), v8::Promise::kPending);
+  EXPECT_EQ(range_resolver->V8Promise()->State(), v8::Promise::kPending);
+}
+
+TEST_F(ScriptPromiseResolverBaseTest,
+       CrossWorldRejectTerminatingExecutionDoesNotCrash) {
+  auto target_page = std::make_unique<DummyPageHolder>();
+  ScriptState* main_state = ToScriptStateForMainWorld(&target_page->GetFrame());
+  v8::Isolate* isolate = main_state->GetIsolate();
+  ScriptState* isolated_state =
+      ToScriptState(&target_page->GetFrame(),
+                    *DOMWrapperWorld::EnsureIsolatedWorld(isolate, 1));
+
+  {
+    v8::HandleScope handle_scope(isolate);
+    std::optional<ScriptValue> reason_value;
+    bool unreachable_called = false;
+    {
+      ScriptState::Scope main_scope(main_state);
+      V8DoNotRunMicrotasksScope microtasks_scope(main_state);
+      v8::Local<v8::Context> main_ctx = main_state->GetContext();
+      v8::Local<v8::Function> terminate_fn =
+          v8::FunctionTemplate::New(
+              isolate,
+              [](const v8::FunctionCallbackInfo<v8::Value>& info) {
+                info.GetIsolate()->TerminateExecution();
+              })
+              ->GetFunction(main_ctx)
+              .ToLocalChecked();
+      v8::Local<v8::Function> mark_unreachable =
+          v8::FunctionTemplate::New(
+              isolate,
+              [](const v8::FunctionCallbackInfo<v8::Value>& info) {
+                *static_cast<bool*>(info.Data().As<v8::External>()->Value(
+                    v8::kExternalPointerTypeTagDefault)) = true;
+              },
+              v8::External::New(isolate, &unreachable_called,
+                                v8::kExternalPointerTypeTagDefault))
+              ->GetFunction(main_ctx)
+              .ToLocalChecked();
+      // Invoke another JS function after TerminateExecution() so V8 converts
+      // the pending stack-guard interrupt into a termination exception while
+      // still inside the getter during serialization.
+      v8::Local<v8::Function> make_obj =
+          v8::Script::Compile(main_ctx,
+                              V8String(isolate,
+                                       "(terminate, markUnreachable) => ({\n"
+                                       "  get terminateSelf() {\n"
+                                       "    terminate();\n"
+                                       "    (() => {})();\n"
+                                       "    markUnreachable();\n"
+                                       "  },\n"
+                                       "  get afterTerminate() {\n"
+                                       "    markUnreachable();\n"
+                                       "  },\n"
+                                       "})"))
+              .ToLocalChecked()
+              ->Run(main_ctx)
+              .ToLocalChecked()
+              .As<v8::Function>();
+      v8::Local<v8::Value> args[] = {terminate_fn, mark_unreachable};
+      v8::Local<v8::Value> obj =
+          make_obj->Call(main_ctx, v8::Undefined(isolate), 2, args)
+              .ToLocalChecked();
+      reason_value.emplace(isolate, obj);
+    }
+
+    ScriptPromiseResolver<IDLAny>* resolver = nullptr;
+    {
+      ScriptState::Scope isolated_scope(isolated_state);
+      resolver =
+          MakeGarbageCollected<ScriptPromiseResolver<IDLAny>>(isolated_state);
+      resolver->Promise();
+    }
+
+    v8::TryCatch outer_try_catch(isolate);
+    resolver->Reject(std::move(*reason_value));
+    EXPECT_FALSE(unreachable_called);
+    EXPECT_TRUE(isolate->IsExecutionTerminating());
+    EXPECT_TRUE(outer_try_catch.HasTerminated());
+
+    isolate->CancelTerminateExecution();
+    outer_try_catch.Reset();
+    PerformMicrotaskCheckpoint();
+    test::RunPendingTasks();
+
+    EXPECT_EQ(resolver->V8Promise()->State(), v8::Promise::kPending);
+  }
+
+  ASSERT_FALSE(target_page->GetFrame().DomWindow()->IsContextDestroyed());
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      ThreadState::StackState::kNoHeapPointers);
+}
+
+TEST_F(ScriptPromiseResolverBaseTest, RejectWithExceptionWhileTerminating) {
+  test::RunPendingTasks();
+  ScriptState* script_state = GetScriptState();
+  v8::Isolate* isolate = GetIsolate();
+
+  {
+    v8::HandleScope handle_scope(isolate);
+    ScriptPromiseResolver<IDLUndefined>* dom_resolver = nullptr;
+    ScriptPromiseResolver<IDLUndefined>* security_resolver = nullptr;
+    ScriptPromiseResolver<IDLUndefined>* type_resolver = nullptr;
+    ScriptPromiseResolver<IDLUndefined>* range_resolver = nullptr;
+    ScriptPromiseResolver<IDLUndefined>* reject_resolver = nullptr;
+    ScriptPromiseResolver<IDLString>* resolve_resolver = nullptr;
+    ScriptPromiseResolver<IDLString>* deferred_resolver = nullptr;
+    ScriptPromiseResolver<IDLUndefined>* post_promise_resolver = nullptr;
+
+    {
+      ScriptState::Scope scope(script_state);
+      dom_resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+          script_state);
+      security_resolver =
+          MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+              script_state);
+      type_resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+          script_state);
+      range_resolver =
+          MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+              script_state);
+      reject_resolver =
+          MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+              script_state);
+      resolve_resolver =
+          MakeGarbageCollected<ScriptPromiseResolver<IDLString>>(script_state);
+      deferred_resolver =
+          MakeGarbageCollected<ScriptPromiseResolver<IDLString>>(script_state);
+      post_promise_resolver =
+          MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+              script_state);
+
+      dom_resolver->Promise();
+      security_resolver->Promise();
+      type_resolver->Promise();
+      range_resolver->Promise();
+      reject_resolver->Promise();
+      resolve_resolver->Promise();
+      deferred_resolver->Promise();
+
+      {
+        ScriptForbiddenScope forbidden_scope;
+        deferred_resolver->Resolve("deferred");
+      }
+    }
+
+    v8::TryCatch outer_try_catch(isolate);
+    {
+      ScriptState::Scope scope(script_state);
+      V8DoNotRunMicrotasksScope microtasks_scope(script_state);
+      v8::Local<v8::Context> context = script_state->GetContext();
+      v8::Local<v8::Script> script =
+          v8::Script::Compile(context, V8String(isolate, "(function() {})"))
+              .ToLocalChecked();
+      v8::Local<v8::Function> noop =
+          script->Run(context).ToLocalChecked().As<v8::Function>();
+
+      isolate->TerminateExecution();
+      EXPECT_TRUE(
+          noop->Call(context, v8::Undefined(isolate), 0, nullptr).IsEmpty());
+    }
+    ASSERT_TRUE(isolate->IsExecutionTerminating());
+
+    // Call without an active ScriptState::Scope to verify each method bails
+    // out before entering V8 or creating exceptions.
+    dom_resolver->RejectWithDOMException(DOMExceptionCode::kAbortError,
+                                         "abort");
+    security_resolver->RejectWithSecurityError("sanitized", "unsanitized");
+    type_resolver->RejectWithTypeError("type error");
+    range_resolver->RejectWithRangeError("range error");
+    reject_resolver->Reject("rejected");
+    resolve_resolver->Resolve("resolved");
+    post_promise_resolver->RejectWithDOMException(DOMExceptionCode::kAbortError,
+                                                  "abort");
+    EXPECT_FALSE(post_promise_resolver->Promise().IsEmpty());
+
+    EXPECT_TRUE(isolate->IsExecutionTerminating());
+    EXPECT_TRUE(outer_try_catch.HasTerminated());
+
+    // Runs ResolveOrRejectDeferred() for `deferred_resolver` while execution
+    // is terminating.
+    test::RunPendingTasks();
+
+    EXPECT_TRUE(outer_try_catch.HasTerminated());
+    isolate->CancelTerminateExecution();
+    outer_try_catch.Reset();
+    PerformMicrotaskCheckpoint();
+    test::RunPendingTasks();
+
+    EXPECT_EQ(dom_resolver->V8Promise()->State(), v8::Promise::kPending);
+    EXPECT_EQ(security_resolver->V8Promise()->State(), v8::Promise::kPending);
+    EXPECT_EQ(type_resolver->V8Promise()->State(), v8::Promise::kPending);
+    EXPECT_EQ(range_resolver->V8Promise()->State(), v8::Promise::kPending);
+    EXPECT_EQ(reject_resolver->V8Promise()->State(), v8::Promise::kPending);
+    EXPECT_EQ(resolve_resolver->V8Promise()->State(), v8::Promise::kPending);
+    EXPECT_EQ(deferred_resolver->V8Promise()->State(), v8::Promise::kPending);
+    EXPECT_EQ(post_promise_resolver->V8Promise()->State(),
+              v8::Promise::kPending);
+  }
+
+  // Verify that GCing the resolvers while ExecutionContext is still alive does
+  // not trigger the detach DCHECK in ScriptPromiseResolverBase::Dispose().
+  ASSERT_FALSE(GetExecutionContext()->IsContextDestroyed());
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      ThreadState::StackState::kNoHeapPointers);
+}
+
 }  // namespace
 
 }  // namespace blink

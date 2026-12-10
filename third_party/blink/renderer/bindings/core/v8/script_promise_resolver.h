@@ -195,6 +195,10 @@ class CORE_EXPORT ScriptPromiseResolverBase
     if (state_ != kPending || !GetExecutionContext()) {
       return false;
     }
+    if (script_state_->GetIsolate()->IsExecutionTerminating()) [[unlikely]] {
+      state_ = kDone;
+      return false;
+    }
     state_ = new_state;
     return true;
   }

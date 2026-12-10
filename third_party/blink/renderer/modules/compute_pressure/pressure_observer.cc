@@ -12,7 +12,6 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_pressure_observer_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_pressure_record.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_pressure_source.h"
@@ -33,20 +32,6 @@ constexpr char kFeaturePolicyBlocked[] =
     "Access to the feature \"compute pressure\" is disallowed by permissions "
     "policy.";
 
-// TODO(crbug.com/592341377): Remove once
-// ScriptPromiseResolverBase::RejectWithDOMException guards detached contexts
-// and terminating isolates before entering ScriptState::Scope.
-bool CanSettleOrDetachResolver(ScriptPromiseResolver<IDLUndefined>* resolver) {
-  ScriptState* script_state = resolver->GetScriptState();
-  if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                     script_state) ||
-      script_state->GetIsolate()->IsExecutionTerminating()) {
-    resolver->Detach();
-    return false;
-  }
-  return true;
-}
-
 // Settling a promise can synchronously run script (for example via debugger
 // Error.prepareStackTrace) that mutates PressureObserver, detaches the frame,
 // or terminates execution before remaining resolvers are processed. Callers
@@ -57,9 +42,7 @@ void RejectResolvers(
     DOMExceptionCode exception_code,
     const String& message) {
   for (const auto& resolver : resolvers) {
-    if (CanSettleOrDetachResolver(resolver.Get())) {
-      resolver->RejectWithDOMException(exception_code, message);
-    }
+    resolver->RejectWithDOMException(exception_code, message);
   }
 }
 
@@ -345,9 +328,7 @@ void PressureObserver::ResolvePendingResolvers(V8PressureSource::Enum source) {
   HeapHashSet<Member<ScriptPromiseResolver<IDLUndefined>>> pending_resolvers;
   pending_resolvers_[source_index].swap(pending_resolvers);
   for (const auto& resolver : pending_resolvers) {
-    if (CanSettleOrDetachResolver(resolver.Get())) {
-      resolver->Resolve();
-    }
+    resolver->Resolve();
   }
 }
 

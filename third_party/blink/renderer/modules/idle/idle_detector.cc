@@ -208,11 +208,7 @@ void IdleDetector::Abort() {
 }
 
 void IdleDetector::OnMonitorDisconnected() {
-  ScriptState* resolver_script_state(nullptr);
-
-  if (resolver_ && (resolver_script_state = resolver_->GetScriptState()) &&
-      IsInParallelAlgorithmRunnable(resolver_->GetExecutionContext(),
-                                    resolver_script_state)) {
+  if (resolver_) {
     resolver_->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
                                       "Idle detection not available.");
   }
@@ -234,7 +230,6 @@ void IdleDetector::OnAddMonitor(ScriptPromiseResolver<IDLUndefined>* resolver,
     resolver_ = nullptr;
     return;
   }
-  ScriptState::Scope script_state_scope(resolver_script_state);
 
   switch (error) {
     case IdleManagerError::kPermissionDisabled:

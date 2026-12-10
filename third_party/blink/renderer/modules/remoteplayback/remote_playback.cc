@@ -371,10 +371,7 @@ void RemotePlayback::NotifyInitialAvailability(int callback_id) {
 
 void RemotePlayback::StateChanged(
     mojom::blink::PresentationConnectionState state) {
-  if (prompt_promise_resolver_ &&
-      IsInParallelAlgorithmRunnable(
-          prompt_promise_resolver_->GetExecutionContext(),
-          prompt_promise_resolver_->GetScriptState())) {
+  if (prompt_promise_resolver_) {
     // Changing state to "CLOSED" from "CLOSED" or "CONNECTING"
     // means that establishing connection with remote playback device failed.
     // Changing state to anything else means the state change intended by
@@ -387,8 +384,8 @@ void RemotePlayback::StateChanged(
     } else {
       prompt_promise_resolver_->Resolve();
     }
+    prompt_promise_resolver_ = nullptr;
   }
-  prompt_promise_resolver_ = nullptr;
 
   if (state_ == state)
     return;
@@ -418,11 +415,7 @@ void RemotePlayback::StateChanged(
 }
 
 void RemotePlayback::PromptCancelled() {
-  if (!prompt_promise_resolver_ ||
-      !IsInParallelAlgorithmRunnable(
-          prompt_promise_resolver_->GetExecutionContext(),
-          prompt_promise_resolver_->GetScriptState())) {
-    prompt_promise_resolver_ = nullptr;
+  if (!prompt_promise_resolver_) {
     return;
   }
 
@@ -531,13 +524,9 @@ bool RemotePlayback::RemotePlaybackAvailable() const {
 
 void RemotePlayback::RemotePlaybackDisabled() {
   if (prompt_promise_resolver_) {
-    if (IsInParallelAlgorithmRunnable(
-            prompt_promise_resolver_->GetExecutionContext(),
-            prompt_promise_resolver_->GetScriptState())) {
-      prompt_promise_resolver_->RejectWithDOMException(
-          DOMExceptionCode::kInvalidStateError,
-          "disableRemotePlayback attribute is present.");
-    }
+    prompt_promise_resolver_->RejectWithDOMException(
+        DOMExceptionCode::kInvalidStateError,
+        "disableRemotePlayback attribute is present.");
     prompt_promise_resolver_ = nullptr;
   }
 

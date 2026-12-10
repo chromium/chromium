@@ -112,9 +112,6 @@ void FontAccess::DidGetEnumerationResponse(
     ScriptPromiseResolver<IDLSequence<FontMetadata>>* resolver,
     FontEnumerationStatus status,
     base::ReadOnlySharedMemoryRegion region) {
-  if (!resolver->GetScriptState()->ContextIsValid())
-    return;
-
   if (RejectPromiseIfNecessary(status, resolver))
     return;
 
