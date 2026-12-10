@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.download;
 import static android.app.DownloadManager.ACTION_NOTIFICATION_CLICKED;
 
 import static org.chromium.build.NullUtil.assertNonNull;
+import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.download.DownloadNotificationService.ACTION_DOWNLOAD_CANCEL;
 import static org.chromium.chrome.browser.download.DownloadNotificationService.ACTION_DOWNLOAD_OPEN;
 import static org.chromium.chrome.browser.download.DownloadNotificationService.ACTION_DOWNLOAD_PAUSE;
@@ -32,15 +33,13 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.ContentUriUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.SplitCompatService;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorNotificationBridgeUiFactory;
-import org.chromium.chrome.browser.init.BrowserParts;
-import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
-import org.chromium.chrome.browser.init.EmptyBrowserParts;
 import org.chromium.chrome.browser.notifications.TrampolineActivityTracker;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.components.download.DownloadDangerType;
@@ -237,37 +236,30 @@ public class DownloadBroadcastManagerImpl extends SplitCompatService.Impl {
     @VisibleForTesting
     void loadNativeAndPropagateInteraction(final Intent intent) {
         final ContentId id = getContentIdFromIntent(intent);
-        final BrowserParts parts =
-                new EmptyBrowserParts() {
-                    @Override
-                    public void finishNativeInitialization() {
-                        // Delay the stop of the service by WAIT_TIME_MS after native library is
-                        // loaded.
-                        mHandler.postDelayed(mStopSelfRunnable, WAIT_TIME_MS);
+        boolean startMinimalBrowser =
+                LegacyHelpers.isLegacyDownload(id)
+                        && !ACTION_DOWNLOAD_OPEN.equals(intent.getAction());
+        assumeNonNull(ServiceLoaderUtil.maybeCreate(DownloadBrowserStartupHelper.class))
+                .startBrowserAndRun(
+                        startMinimalBrowser,
+                        () -> {
+                            // Delay the stop of the service by WAIT_TIME_MS after native library is
+                            // loaded.
+                            mHandler.postDelayed(mStopSelfRunnable, WAIT_TIME_MS);
 
-                        DownloadStartupUtils.ensureDownloadSystemInitialized(
-                                BrowserStartupController.getInstance().isFullBrowserStarted(),
-                                IntentUtils.safeGetBooleanExtra(
-                                        intent, EXTRA_IS_OFF_THE_RECORD, false));
-                        // Download notification Id is an integer, generate a UUID instead as the
-                        // job ID.
-                        String uuid = UUID.randomUUID().toString();
-                        TrampolineActivityTracker.getInstance()
-                                .startProcessingNewIntent(
-                                        uuid, TrampolineActivityTracker.JobDuration.IMMEDIATE);
-                        propagateInteraction(intent);
-                        TrampolineActivityTracker.getInstance().onIntentCompleted(uuid);
-                    }
-
-                    @Override
-                    public boolean startMinimalBrowser() {
-                        if (!LegacyHelpers.isLegacyDownload(id)) return false;
-                        return !ACTION_DOWNLOAD_OPEN.equals(intent.getAction());
-                    }
-                };
-
-        ChromeBrowserInitializer.getInstance().handlePreNativeStartupAndLoadLibraries(parts);
-        ChromeBrowserInitializer.getInstance().handlePostNativeStartup(true, parts);
+                            DownloadStartupUtils.ensureDownloadSystemInitialized(
+                                    BrowserStartupController.getInstance().isFullBrowserStarted(),
+                                    IntentUtils.safeGetBooleanExtra(
+                                            intent, EXTRA_IS_OFF_THE_RECORD, false));
+                            // Download notification Id is an integer, generate a UUID instead as
+                            // the job ID.
+                            String uuid = UUID.randomUUID().toString();
+                            TrampolineActivityTracker.getInstance()
+                                    .startProcessingNewIntent(
+                                            uuid, TrampolineActivityTracker.JobDuration.IMMEDIATE);
+                            propagateInteraction(intent);
+                            TrampolineActivityTracker.getInstance().onIntentCompleted(uuid);
+                        });
     }
 
     @VisibleForTesting

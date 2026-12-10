@@ -18,6 +18,8 @@ import org.chromium.base.task.ChainedTasks;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
+import org.chromium.chrome.browser.download.DownloadBrowserStartupHelper;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.components.background_task_scheduler.BackgroundTaskSchedulerFactory;
@@ -340,5 +342,32 @@ public class ChromeBrowserInitializer {
         boolean oldValue = mPostInflationStartupComplete;
         mPostInflationStartupComplete = complete;
         ResettersForTesting.register(() -> mPostInflationStartupComplete = oldValue);
+    }
+
+    /**
+     * Stateless {@link DownloadBrowserStartupHelper} delegating to {@link
+     * ChromeBrowserInitializer}.
+     */
+    @ServiceImpl(DownloadBrowserStartupHelper.class)
+    public static final class DownloadBrowserStartupHelperImpl
+            implements DownloadBrowserStartupHelper {
+        @Override
+        public void startBrowserAndRun(boolean startMinimalBrowser, Runnable onNativeInitialized) {
+            BrowserParts parts =
+                    new EmptyBrowserParts() {
+                        @Override
+                        public void finishNativeInitialization() {
+                            onNativeInitialized.run();
+                        }
+
+                        @Override
+                        public boolean startMinimalBrowser() {
+                            return startMinimalBrowser;
+                        }
+                    };
+            ChromeBrowserInitializer initializer = ChromeBrowserInitializer.getInstance();
+            initializer.handlePreNativeStartupAndLoadLibraries(parts);
+            initializer.handlePostNativeStartup(/* isAsync= */ true, parts);
+        }
     }
 }

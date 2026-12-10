@@ -6,10 +6,13 @@ package org.chromium.chrome.browser.init;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -24,6 +27,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -32,7 +36,9 @@ import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowProcess;
 
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.download.DownloadBrowserStartupHelper;
 import org.chromium.chrome.browser.language.GlobalAppLocaleController;
 import org.chromium.chrome.browser.lifetime.ApplicationLifetime;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -177,5 +183,46 @@ public class ChromeBrowserInitializerUnitTest {
             GlobalAppLocaleController.getInstance()
                     .init(ApplicationProvider.getApplicationContext());
         }
+    }
+
+    @Test
+    public void testDownloadBrowserStartupHelper_MinimalBrowserMode() {
+        ChromeBrowserInitializer.setForTesting(mMockInitializer);
+        DownloadBrowserStartupHelper helper =
+                ServiceLoaderUtil.maybeCreate(DownloadBrowserStartupHelper.class);
+        assertNotNull(helper);
+        assertTrue(helper instanceof ChromeBrowserInitializer.DownloadBrowserStartupHelperImpl);
+
+        Runnable onNativeInitialized = mock(Runnable.class);
+        helper.startBrowserAndRun(/* startMinimalBrowser= */ true, onNativeInitialized);
+
+        ArgumentCaptor<BrowserParts> partsCaptor = ArgumentCaptor.forClass(BrowserParts.class);
+        verify(mMockInitializer).handlePreNativeStartupAndLoadLibraries(partsCaptor.capture());
+        BrowserParts parts = partsCaptor.getValue();
+        verify(mMockInitializer).handlePostNativeStartup(/* isAsync= */ eq(true), eq(parts));
+        assertTrue(parts.startMinimalBrowser());
+
+        parts.finishNativeInitialization();
+        verify(onNativeInitialized).run();
+    }
+
+    @Test
+    public void testDownloadBrowserStartupHelper_FullBrowserMode() {
+        ChromeBrowserInitializer.setForTesting(mMockInitializer);
+        DownloadBrowserStartupHelper helper =
+                ServiceLoaderUtil.maybeCreate(DownloadBrowserStartupHelper.class);
+        assertNotNull(helper);
+
+        Runnable onNativeInitialized = mock(Runnable.class);
+        helper.startBrowserAndRun(/* startMinimalBrowser= */ false, onNativeInitialized);
+
+        ArgumentCaptor<BrowserParts> partsCaptor = ArgumentCaptor.forClass(BrowserParts.class);
+        verify(mMockInitializer).handlePreNativeStartupAndLoadLibraries(partsCaptor.capture());
+        BrowserParts parts = partsCaptor.getValue();
+        verify(mMockInitializer).handlePostNativeStartup(/* isAsync= */ eq(true), eq(parts));
+        assertFalse(parts.startMinimalBrowser());
+
+        parts.finishNativeInitialization();
+        verify(onNativeInitialized).run();
     }
 }
