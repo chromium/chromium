@@ -23,6 +23,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/task_environment.h"
@@ -3804,6 +3805,115 @@ TEST_P(LayerWithRealCompositorTest, NoContentNoDraw) {
   EXPECT_FALSE(GetLayerTreeHost()->CommitRequested());
   root->SetBounds({100, 100});
   EXPECT_FALSE(GetLayerTreeHost()->CommitRequested());
+}
+
+TEST(LayerDeathTest, ScopedDeleteBlockerNullLayer) {
+  using Behavior = Layer::ScopedDeleteBlocker::Behavior;
+
+  // Blocking an empty range is a no-op; blocking nullptr CHECK-fails.
+  {
+    std::vector<Layer*> empty_layers;
+    Layer::ScopedDeleteBlocker empty_check(empty_layers);
+    Layer::ScopedDeleteBlocker empty_dump(empty_layers,
+                                          Behavior::kDumpWithoutCrashing);
+  }
+  EXPECT_CHECK_DEATH(Layer::ScopedDeleteBlocker blocker(nullptr));
+  EXPECT_CHECK_DEATH(Layer::ScopedDeleteBlocker blocker(
+      nullptr, Behavior::kDumpWithoutCrashing));
+
+  auto l1 = std::make_unique<LayerTextured>();
+  std::vector<Layer*> layers_with_null = {l1.get(), nullptr};
+  EXPECT_CHECK_DEATH(Layer::ScopedDeleteBlocker blocker(layers_with_null));
+  EXPECT_CHECK_DEATH(Layer::ScopedDeleteBlocker blocker(
+      layers_with_null, Behavior::kDumpWithoutCrashing));
+}
+
+TEST(LayerDeathTest, ScopedDeleteBlockerSingleLayer) {
+  auto l1 = std::make_unique<LayerTextured>();
+  auto l2 = std::make_unique<LayerTextured>();
+
+  // Single-layer blocker blocks only the specified layer and supports nesting.
+  {
+    Layer::ScopedDeleteBlocker blocker1(l1.get());
+    {
+      Layer::ScopedDeleteBlocker blocker2(l1.get());
+      EXPECT_CHECK_DEATH_WITH(l1.reset(), "delete_block_count_");
+    }
+    EXPECT_CHECK_DEATH_WITH(l1.reset(), "delete_block_count_");
+    // Unblocked layer can be deleted.
+    l2.reset();
+  }
+  l1.reset();
+}
+
+TEST(LayerDeathTest, ScopedDeleteBlockerRange) {
+  auto l1 = std::make_unique<LayerTextured>();
+  auto l2 = std::make_unique<LayerTextured>();
+  {
+    std::vector<Layer*> layers = {l1.get(), l2.get()};
+    Layer::ScopedDeleteBlocker blocker(layers);
+    EXPECT_CHECK_DEATH_WITH(l1.reset(), "delete_block_count_");
+    EXPECT_CHECK_DEATH_WITH(l2.reset(), "delete_block_count_");
+  }
+  l1.reset();
+  l2.reset();
+}
+
+TEST(LayerDeathTest, ScopedDeleteBlockerMutatedChildren) {
+  // Multi-layer children() blocker stays valid even if children() is mutated.
+  auto parent = std::make_unique<LayerTextured>();
+  auto l1 = std::make_unique<LayerTextured>();
+  auto l2 = std::make_unique<LayerTextured>();
+  parent->Add(l1.get());
+  parent->Add(l2.get());
+  {
+    Layer::ScopedDeleteBlocker blocker(parent->children());
+    parent->Remove(l1.get());
+    EXPECT_CHECK_DEATH_WITH(l1.reset(), "delete_block_count_");
+    EXPECT_CHECK_DEATH_WITH(l2.reset(), "delete_block_count_");
+  }
+  l1.reset();
+  l2.reset();
+}
+
+TEST(LayerDeathTest, ScopedDeleteBlockerDumpWithoutCrashing) {
+  using Behavior = Layer::ScopedDeleteBlocker::Behavior;
+
+  auto l1 = std::make_unique<LayerTextured>();
+  auto l2 = std::make_unique<LayerTextured>();
+  {
+    Layer::ScopedDeleteBlocker dump_blocker1(l1.get(),
+                                             Behavior::kDumpWithoutCrashing);
+    {
+      Layer::ScopedDeleteBlocker dump_blocker2(l1.get(),
+                                               Behavior::kDumpWithoutCrashing);
+      EXPECT_DCHECK_DEATH_WITH(l1.reset(), "dump_on_delete_count_");
+    }
+    EXPECT_DCHECK_DEATH_WITH(l1.reset(), "dump_on_delete_count_");
+    // kCheck takes precedence when both modes are active.
+    {
+      Layer::ScopedDeleteBlocker check_blocker(l1.get(), Behavior::kCheck);
+      EXPECT_CHECK_DEATH_WITH(l1.reset(), "delete_block_count_");
+    }
+    l2.reset();
+  }
+  l1.reset();
+}
+
+TEST(LayerDeathTest, ScopedDeleteBlockerDumpWithoutCrashingRange) {
+  using Behavior = Layer::ScopedDeleteBlocker::Behavior;
+
+  auto l1 = std::make_unique<LayerTextured>();
+  auto l2 = std::make_unique<LayerTextured>();
+  {
+    std::vector<Layer*> layers = {l1.get(), l2.get()};
+    Layer::ScopedDeleteBlocker dump_blocker(layers,
+                                            Behavior::kDumpWithoutCrashing);
+    EXPECT_DCHECK_DEATH_WITH(l1.reset(), "dump_on_delete_count_");
+    EXPECT_DCHECK_DEATH_WITH(l2.reset(), "dump_on_delete_count_");
+  }
+  l1.reset();
+  l2.reset();
 }
 
 }  // namespace ui

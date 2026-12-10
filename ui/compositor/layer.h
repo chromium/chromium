@@ -8,14 +8,18 @@
 #include <stddef.h>
 
 #include <array>
+#include <concepts>
 #include <memory>
+#include <ranges>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/sanitized_object.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/stack_allocated.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "cc/base/region.h"
@@ -81,6 +85,86 @@ class COMPOSITOR_EXPORT Layer : public LayerAnimationDelegate,
 
  public:
   using ShapeRects = std::vector<gfx::Rect>;
+
+  // A helper class to ensure that one or more Layers are not deleted during
+  // critical operations where re-entrant deletion would be problematic (e.g.,
+  // while reparenting or notifying animation observers). Attempting to delete
+  // a Layer while a ScopedDeleteBlocker is active on it triggers a CHECK
+  // failure (or DUMP_WILL_BE_CHECK when `Behavior::kDumpWithoutCrashing` is
+  // used). The Layer pointer (and all entries in a range) must be non-null;
+  // passing an empty range is a no-op.
+  class COMPOSITOR_EXPORT ScopedDeleteBlocker {
+    STACK_ALLOCATED();
+
+   public:
+    // TODO(crbug.com/522418908): Remove `Behavior` and `kDumpWithoutCrashing`
+    // support (along with `WeakPtr` tracking) once all callers are upgraded to
+    // fatal CHECKs.
+    enum class Behavior {
+      // Triggers a fatal CHECK if a blocked Layer is deleted.
+      kCheck,
+      // Triggers DUMP_WILL_BE_CHECK (dumps without crashing in official
+      // non-DCHECK builds; fatal in DCHECK/non-official builds) if a blocked
+      // Layer is deleted. Callers using this mode must still guard against the
+      // Layer being deleted (e.g., via WeakPtr) when continuing after
+      // callbacks.
+      kDumpWithoutCrashing,
+    };
+
+    explicit ScopedDeleteBlocker(Layer* layer,
+                                 Behavior behavior = Behavior::kCheck);
+
+    template <typename Range>
+      requires(std::ranges::input_range<const Range> &&
+               std::convertible_to<std::ranges::range_reference_t<const Range>,
+                                   Layer*>)
+    explicit ScopedDeleteBlocker(const Range& layers,
+                                 Behavior behavior = Behavior::kCheck) {
+      if constexpr (std::ranges::sized_range<const Range>) {
+        if (std::ranges::empty(layers)) {
+          return;
+        }
+      }
+      if (behavior == Behavior::kCheck) {
+        auto& blocked = blocked_.emplace<std::vector<Layer*>>();
+        if constexpr (std::ranges::sized_range<const Range>) {
+          blocked.reserve(std::ranges::size(layers));
+        }
+        for (Layer* layer : layers) {
+          BlockLayer(layer, blocked);
+        }
+      } else {
+        auto& blocked = blocked_.emplace<std::vector<base::WeakPtr<Layer>>>();
+        if constexpr (std::ranges::sized_range<const Range>) {
+          blocked.reserve(std::ranges::size(layers));
+        }
+        for (Layer* layer : layers) {
+          BlockLayer(layer, blocked);
+        }
+      }
+    }
+
+    ScopedDeleteBlocker(const ScopedDeleteBlocker&) = delete;
+    ScopedDeleteBlocker& operator=(const ScopedDeleteBlocker&) = delete;
+    ~ScopedDeleteBlocker();
+
+   private:
+    static void BlockLayer(Layer* layer, std::vector<Layer*>& blocked);
+    static void BlockLayer(Layer* layer,
+                           std::vector<base::WeakPtr<Layer>>& blocked);
+
+    // Stores the blocked layer(s). Raw pointers are used for `kCheck` (safe
+    // because deleting a blocked Layer triggers a fatal CHECK before
+    // destruction ends), and `WeakPtr` is used for `kDumpWithoutCrashing` so
+    // ~ScopedDeleteBlocker does not dangle when DUMP_WILL_BE_CHECK is
+    // non-fatal. `std::monostate` represents an empty range.
+    std::variant<std::monostate,
+                 Layer*,
+                 base::WeakPtr<Layer>,
+                 std::vector<Layer*>,
+                 std::vector<base::WeakPtr<Layer>>>
+        blocked_;
+  };
 
   // Creates a Layer of the given type.
   static std::unique_ptr<Layer> Create(LayerType type);
@@ -780,6 +864,12 @@ class COMPOSITOR_EXPORT Layer : public LayerAnimationDelegate,
   // If true, scroll updates will not use the impl-side fast-path, and will be
   // applied to the main layer tree.
   bool main_side_scrolling_enabled_ = false;
+
+  // Number of active `ScopedDeleteBlocker` instances blocking deletion of this
+  // Layer with `Behavior::kCheck` or `Behavior::kDumpWithoutCrashing`.
+  size_t delete_block_count_ = 0;
+  // TODO(crbug.com/522418908): Remove once `kDumpWithoutCrashing` is removed.
+  size_t dump_on_delete_count_ = 0;
 
   base::WeakPtrFactory<Layer> weak_ptr_factory_{this};
 };

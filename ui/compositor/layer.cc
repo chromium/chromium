@@ -10,6 +10,8 @@
 #include <optional>
 #include <sstream>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -19,6 +21,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/trace_event/trace_event.h"
@@ -27,6 +30,7 @@
 #include "cc/paint/filter_operations.h"
 #include "cc/trees/layer_tree_settings.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/compositor_switches.h"
@@ -238,6 +242,11 @@ Layer::~Layer() {
 }
 
 void Layer::Destroy() {
+  CHECK_EQ(delete_block_count_, 0u);
+  // TODO(crbug.com/522418908): Upgrade callers using kDumpWithoutCrashing to
+  // kCheck once crash reports confirm no legitimate deletion occurs.
+  DUMP_WILL_BE_CHECK_EQ(dump_on_delete_count_, 0u);
+
   observer_list_.Notify(&LayerObserver::LayerDestroyed, this);
 
   // Destroying the animator may cause observers to use the layer. Destroy the
@@ -1649,6 +1658,66 @@ bool Layer::GetTransformRelativeToImpl(const Layer* ancestor,
     transform->PostConcat(translation);
   }
   return p == ancestor;
+}
+
+Layer::ScopedDeleteBlocker::ScopedDeleteBlocker(Layer* layer,
+                                                Behavior behavior) {
+  CHECK(layer);
+  if (behavior == Behavior::kCheck) {
+    blocked_ = layer;
+    layer->delete_block_count_++;
+  } else {
+    blocked_ = layer->weak_ptr_factory_.GetWeakPtr();
+    layer->dump_on_delete_count_++;
+  }
+}
+
+// static
+void Layer::ScopedDeleteBlocker::BlockLayer(Layer* layer,
+                                            std::vector<Layer*>& blocked) {
+  CHECK(layer);
+  layer->delete_block_count_++;
+  blocked.push_back(layer);
+}
+
+// static
+void Layer::ScopedDeleteBlocker::BlockLayer(
+    Layer* layer,
+    std::vector<base::WeakPtr<Layer>>& blocked) {
+  CHECK(layer);
+  layer->dump_on_delete_count_++;
+  blocked.push_back(layer->weak_ptr_factory_.GetWeakPtr());
+}
+
+Layer::ScopedDeleteBlocker::~ScopedDeleteBlocker() {
+  std::visit(absl::Overload{
+                 [](std::monostate) {},
+                 [](Layer* layer) {
+                   CHECK_GT(layer->delete_block_count_, 0u);
+                   --layer->delete_block_count_;
+                 },
+                 [](const base::WeakPtr<Layer>& weak_layer) {
+                   if (weak_layer) {
+                     CHECK_GT(weak_layer->dump_on_delete_count_, 0u);
+                     --weak_layer->dump_on_delete_count_;
+                   }
+                 },
+                 [](const std::vector<Layer*>& layers) {
+                   for (Layer* layer : layers) {
+                     CHECK_GT(layer->delete_block_count_, 0u);
+                     --layer->delete_block_count_;
+                   }
+                 },
+                 [](const std::vector<base::WeakPtr<Layer>>& weak_layers) {
+                   for (const base::WeakPtr<Layer>& weak_layer : weak_layers) {
+                     if (weak_layer) {
+                       CHECK_GT(weak_layer->dump_on_delete_count_, 0u);
+                       --weak_layer->dump_on_delete_count_;
+                     }
+                   }
+                 },
+             },
+             blocked_);
 }
 
 }  // namespace ui
