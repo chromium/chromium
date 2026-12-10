@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "base/check.h"
@@ -16,6 +17,7 @@
 #include "base/containers/span.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/process/process.h"
 #include "base/sequence_checker.h"
@@ -35,6 +37,8 @@
 #include "net/device_bound_sessions/proto/storage.pb.h"
 #include "net/device_bound_sessions/session.h"
 #include "net/device_bound_sessions/session_store.h"
+#include "sql/database.h"
+#include "sql/recovery.h"
 
 namespace net::device_bound_sessions {
 
@@ -167,23 +171,57 @@ SessionStoreImpl::AttestationKeySaveOutcome SetWrappedAttestationKey(
   return AttestationKeySaveOutcome::kSaveSessionKeySuccess;
 }
 
+// Kill switch for recovering, or failing that razing, a corrupt database.
+BASE_FEATURE(kDeviceBoundSessionsRecoverCorruptStore,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+void OnDatabaseError(sql::Database* db, int error, sql::Statement* statement) {
+  if (!base::FeatureList::IsEnabled(kDeviceBoundSessionsRecoverCorruptStore)) {
+    return;
+  }
+  // Attempt to recover the database if the error indicates corruption. If
+  // recovery was attempted, `db` is poisoned until it is reopened.
+  std::ignore = sql::Recovery::RecoverIfPossible(
+      db, error, sql::Recovery::Strategy::kRecoverWithMetaVersionOrRaze);
+}
+
+// Recovery resets the error callback, and it can run inside `Open()`.
+void EnsureErrorCallback(sql::Database* db) {
+  if (!db->has_error_callback()) {
+    // `base::Unretained` is safe because `db` owns the callback.
+    db->set_error_callback(
+        base::BindRepeating(&OnDatabaseError, base::Unretained(db)));
+  }
+}
+
 SessionStoreImpl::DBStatus InitializeOnDbSequence(
     sql::Database* db,
     base::FilePath db_storage_path,
     sqlite_proto::ProtoTableManager* table_manager,
     sqlite_proto::KeyValueData<proto::SiteSessions>* session_data) {
-  if (db->Open(db_storage_path) == false) {
-    return SessionStoreImpl::DBStatus::kFailure;
+  // Corruption found while loading poisons `db`. The second attempt loads the
+  // recovered or razed database. `Open()` retries by itself after recovery.
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    EnsureErrorCallback(db);
+    if (!db->Open(db_storage_path)) {
+      break;
+    }
+    EnsureErrorCallback(db);
+
+    // Control the schema version with a feature param so that the database can
+    // be wiped between Origin Trials and going into the final release.
+    table_manager->InitializeOnDbSequence(
+        db, std::vector<std::string>{kSessionTableName},
+        features::kDeviceBoundSessionsSchemaVersion.Get());
+    session_data->InitializeOnDBSequence();
+
+    if (db->is_open()) {
+      return SessionStoreImpl::DBStatus::kSuccess;
+    }
+    db->Close();
   }
 
-  // Control the schema version with a feature param so that the database can be
-  // wiped between Origin Trials and going into the final release.
-  table_manager->InitializeOnDbSequence(
-      db, std::vector<std::string>{kSessionTableName},
-      features::kDeviceBoundSessionsSchemaVersion.Get());
-  session_data->InitializeOnDBSequence();
-
-  return SessionStoreImpl::DBStatus::kSuccess;
+  return SessionStoreImpl::DBStatus::kFailure;
 }
 
 }  // namespace

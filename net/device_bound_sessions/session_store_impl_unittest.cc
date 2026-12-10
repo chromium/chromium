@@ -5,11 +5,14 @@
 #include "net/device_bound_sessions/session_store_impl.h"
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/containers/map_util.h"
 #include "base/containers/to_vector.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/strings/string_util.h"
@@ -45,6 +48,9 @@
 #include "net/device_bound_sessions/session_store.h"
 #include "net/dns/public/secure_dns_mode.h"
 #include "net/test/test_with_task_environment.h"
+#include "sql/sqlite_result_code_values.h"
+#include "sql/test/scoped_error_expecter.h"
+#include "sql/test/test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -65,6 +71,7 @@ using ::testing::Pair;
 using ::testing::Property;
 using ::testing::Return;
 using ::testing::SizeIs;
+using ::testing::UnorderedElementsAre;
 
 using AttestationKeySaveOutcome = SessionStoreImpl::AttestationKeySaveOutcome;
 
@@ -321,6 +328,118 @@ TEST_F(SessionStoreImplTest, FailDBLoadFromInvalidPath) {
   CreateStore(invalid_path);
   LoadSessions();
   EXPECT_FALSE(store().db_status() == SessionStoreImpl::DBStatus::kSuccess);
+}
+
+class SessionStoreImplCorruptionTest : public SessionStoreImplTest {
+ protected:
+  void SaveSession(const std::string& url, const std::string& session_id) {
+    CreateAndSaveSessions({{url, session_id, url}}, unexportable_key_service(),
+                          store());
+  }
+
+  // Leaves a closed database holding one session for https://old.test at
+  // `GetDBPath()`.
+  void CreateDatabaseWithOldSession() {
+    CreateStoreAndLoadSessions();
+    SaveSession("https://old.test", "old");
+    DeleteStore();
+  }
+
+  std::vector<std::string> LoadSessionIds() {
+    return base::ToVector(LoadSessions(), [](const auto& entry) {
+      return entry.first.id.value();
+    });
+  }
+};
+
+// Corruption found while opening the database is recovered before the load, so
+// the stored sessions survive.
+TEST_F(SessionStoreImplCorruptionTest, RecoversFromCorruptHeader) {
+  CreateDatabaseWithOldSession();
+  ASSERT_TRUE(sql::test::CorruptSizeInHeader(GetDBPath()));
+
+  CreateStore(GetDBPath());
+  {
+    sql::test::ScopedErrorExpecter expecter;
+    expecter.ExpectError(sql::SqliteResultCode::kCorrupt);
+    EXPECT_THAT(LoadSessionIds(), ElementsAre("old"));
+    EXPECT_TRUE(expecter.SawExpectedErrors());
+  }
+  EXPECT_EQ(store().db_status(), SessionStoreImpl::DBStatus::kSuccess);
+
+  SaveSession("https://new.test", "new");
+  MimicRestart();
+  EXPECT_THAT(LoadSessionIds(), UnorderedElementsAre("old", "new"));
+}
+
+// Corruption found by the initial load, after `Open()` succeeded, is recovered
+// and the load is retried, so the stored sessions survive.
+TEST_F(SessionStoreImplCorruptionTest, RecoversFromCorruptionFoundByLoad) {
+  CreateDatabaseWithOldSession();
+  ASSERT_TRUE(
+      sql::test::CorruptIndexRootPage(GetDBPath(), "sqlite_autoindex_meta_1"));
+
+  CreateStore(GetDBPath());
+  {
+    sql::test::ScopedErrorExpecter expecter;
+    expecter.ExpectError(sql::SqliteResultCode::kCorrupt);
+    EXPECT_THAT(LoadSessionIds(), ElementsAre("old"));
+    EXPECT_TRUE(expecter.SawExpectedErrors());
+  }
+  EXPECT_EQ(store().db_status(), SessionStoreImpl::DBStatus::kSuccess);
+
+  SaveSession("https://new.test", "new");
+  MimicRestart();
+  EXPECT_THAT(LoadSessionIds(), UnorderedElementsAre("old", "new"));
+}
+
+// Loading does not read the index of the session table, so the corruption is
+// only found by the first write. That write is lost to the recovery, and later
+// writes persist again.
+TEST_F(SessionStoreImplCorruptionTest, RecoversFromCorruptIndex) {
+  CreateDatabaseWithOldSession();
+  ASSERT_TRUE(sql::test::CorruptIndexRootPage(
+      GetDBPath(), "sqlite_autoindex_dbsc_session_tbl_1"));
+
+  CreateStore(GetDBPath());
+  EXPECT_THAT(LoadSessionIds(), ElementsAre("old"));
+  {
+    sql::test::ScopedErrorExpecter expecter;
+    expecter.ExpectError(sql::SqliteResultCode::kCorrupt);
+    SaveSession("https://lost.test", "lost");
+    MimicRestart();
+    EXPECT_TRUE(expecter.SawExpectedErrors());
+  }
+  EXPECT_THAT(LoadSessionIds(), ElementsAre("old"));
+
+  SaveSession("https://new.test", "new");
+  MimicRestart();
+  EXPECT_THAT(LoadSessionIds(), UnorderedElementsAre("old", "new"));
+}
+
+// A database that cannot be recovered is razed so that new sessions persist.
+TEST_F(SessionStoreImplCorruptionTest, RazesUnrecoverableDatabase) {
+  CreateDatabaseWithOldSession();
+  // Overwrite the SQLite header.
+  {
+    base::File file(GetDBPath(),
+                    base::File::FLAG_OPEN | base::File::FLAG_WRITE);
+    ASSERT_TRUE(file.IsValid());
+    ASSERT_TRUE(file.WriteAndCheck(0, std::vector<uint8_t>(100, 0)));
+  }
+
+  CreateStore(GetDBPath());
+  {
+    sql::test::ScopedErrorExpecter expecter;
+    expecter.ExpectError(sql::SqliteResultCode::kNotADatabase);
+    EXPECT_THAT(LoadSessionIds(), IsEmpty());
+    EXPECT_TRUE(expecter.SawExpectedErrors());
+  }
+  EXPECT_EQ(store().db_status(), SessionStoreImpl::DBStatus::kSuccess);
+
+  SaveSession("https://new.test", "new");
+  MimicRestart();
+  EXPECT_THAT(LoadSessionIds(), ElementsAre("new"));
 }
 
 TEST_F(SessionStoreImplTest, InitializeStore) {
