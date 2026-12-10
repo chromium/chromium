@@ -24,6 +24,18 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<!-- LINT.IfChange(BrowserActuatorProfileRegistryDeleteReason) -->
+
+<enum name="BrowserActuatorProfileRegistryDeleteReason">
+  <int value="0" label="Sign-out"/>
+  <int value="1" label="Primary account switched"/>
+  <int value="2" label="Local DeviceInfo cleared"/>
+  <int value="3" label="Profile marked for deletion"/>
+  <int value="4" label="Forced ephemeral policy"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h:ProfileRegistryDeleteReason) -->
+
 <!-- LINT.IfChange(BrowserActuatorProfileRegistryServiceCreationResult) -->
 
 <enum name="BrowserActuatorProfileRegistryServiceCreationResult">

@@ -22,6 +22,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_service_name.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -49,8 +50,14 @@ bool WriteOnKeychainSequence(const std::string& key,
       key, base::as_byte_span(serialized_entry));
 }
 
-bool DeleteOnKeychainSequence(const std::string& key) {
-  return DeleteProfileRegistryEntryFromKeychain(key);
+bool DeleteOnKeychainSequence(const std::string& key,
+                              ProfileRegistryDeleteReason reason) {
+  const ProfileRegistryKeychainDeleteResult result =
+      DeleteProfileRegistryEntryFromKeychain(key);
+  if (result == ProfileRegistryKeychainDeleteResult::kDeleted) {
+    RecordProfileRegistryDeleteReason(reason);
+  }
+  return result != ProfileRegistryKeychainDeleteResult::kFailed;
 }
 
 }  // namespace
@@ -75,7 +82,7 @@ ProfileRegistryService::ProfileRegistryService(
 
   if (IsProfileDirectoryMarkedForDeletion(profile_->GetPath())) {
     // Chrome loaded this profile only to finish deleting it.
-    DeleteEntry();
+    DeleteEntry(ProfileRegistryDeleteReason::kProfileDeleted);
     StopObserving();
     return;
   }
@@ -145,14 +152,14 @@ void ProfileRegistryService::OnPrimaryAccountChanged(
             provider && provider->GetLocalDeviceInfo()) {
           retired_client_id_ = provider->GetLocalDeviceInfo()->guid();
         }
-        DeleteEntry();
+        DeleteEntry(ProfileRegistryDeleteReason::kAccountSwitched);
       }
       MaybeUpdateEntry(/*from_device_info_change=*/false);
       break;
     }
     case signin::PrimaryAccountChangeEvent::Type::kCleared:
       retired_client_id_.clear();
-      DeleteEntry();
+      DeleteEntry(ProfileRegistryDeleteReason::kSignOut);
       break;
     case signin::PrimaryAccountChangeEvent::Type::kNone:
       break;
@@ -168,7 +175,7 @@ void ProfileRegistryService::OnProfileMarkedForPermanentDeletion(
     Profile* profile) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (profile_ && profile == profile_) {
-    DeleteEntry();
+    DeleteEntry(ProfileRegistryDeleteReason::kProfileDeleted);
     // Later events during profile teardown must not publish the entry again.
     StopObserving();
   }
@@ -212,7 +219,7 @@ void ProfileRegistryService::MaybeUpdateEntry(bool from_device_info_change) {
   if (IsProfileForcedEphemeral()) {
     // Chrome deletes this profile at the next startup without loading it.
     if (may_have_keychain_entry_) {
-      DeleteEntry();
+      DeleteEntry(ProfileRegistryDeleteReason::kForcedEphemeral);
     }
     return;
   }
@@ -221,7 +228,7 @@ void ProfileRegistryService::MaybeUpdateEntry(bool from_device_info_change) {
       identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
   if (account.gaia.empty()) {
     if (may_have_keychain_entry_) {
-      DeleteEntry();
+      DeleteEntry(ProfileRegistryDeleteReason::kSignOut);
     }
     return;
   }
@@ -239,7 +246,7 @@ void ProfileRegistryService::MaybeUpdateEntry(bool from_device_info_change) {
     // and one that a failed write left unchanged.
     if (!last_serialized_entry_.empty() ||
         (from_device_info_change && !local_info && may_have_keychain_entry_)) {
-      DeleteEntry();
+      DeleteEntry(ProfileRegistryDeleteReason::kLocalDeviceInfoCleared);
     }
     // `RegisterOnInitializedCallback()` requires `GetLocalDeviceInfo()` to be
     // null. If it still holds `retired_client_id_`, Sync clears it and calls
@@ -323,13 +330,14 @@ void ProfileRegistryService::OnEntryDeleted(uint64_t generation,
   }
 }
 
-void ProfileRegistryService::DeleteEntry() {
+void ProfileRegistryService::DeleteEntry(ProfileRegistryDeleteReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   local_device_info_ready_subscription_ = {};
   last_serialized_entry_.clear();
   may_have_keychain_entry_ = false;
   keychain_task_runner_->PostTaskAndReplyWithResult(
-      FROM_HERE, base::BindOnce(&DeleteOnKeychainSequence, keychain_key_),
+      FROM_HERE,
+      base::BindOnce(&DeleteOnKeychainSequence, keychain_key_, reason),
       base::BindOnce(&ProfileRegistryService::OnEntryDeleted,
                      weak_ptr_factory_.GetWeakPtr(), ++keychain_generation_));
 }

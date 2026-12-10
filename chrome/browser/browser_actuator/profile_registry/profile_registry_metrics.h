@@ -27,6 +27,22 @@ enum class ProfileRegistryServiceCreationResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/browser_actuator/enums.xml:BrowserActuatorProfileRegistryServiceCreationResult)
 
+// Why `ProfileRegistryService` deleted a profile's Keychain registry item.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(ProfileRegistryDeleteReason)
+enum class ProfileRegistryDeleteReason {
+  kSignOut = 0,
+  kAccountSwitched = 1,
+  kLocalDeviceInfoCleared = 2,
+  kProfileDeleted = 3,
+  kForcedEphemeral = 4,
+  kMaxValue = kForcedEphemeral,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/browser_actuator/enums.xml:BrowserActuatorProfileRegistryDeleteReason)
+
 inline void RecordProfileRegistryServiceCreationResult(
     ProfileRegistryServiceCreationResult result) {
   base::UmaHistogramEnumeration(
@@ -46,6 +62,12 @@ inline void RecordProfileRegistryKeychainDeleteStatus(OSStatus status) {
 inline void RecordProfileRegistryKeychainReadAllStatus(OSStatus status) {
   base::UmaHistogramSparse(
       "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus", status);
+}
+
+inline void RecordProfileRegistryDeleteReason(
+    ProfileRegistryDeleteReason reason) {
+  base::UmaHistogramEnumeration("Browser.Actuator.ProfileRegistry.DeleteReason",
+                                reason);
 }
 
 }  // namespace browser_actuator

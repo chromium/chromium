@@ -41,6 +41,8 @@ class DeviceInfoSyncService;
 
 namespace browser_actuator {
 
+enum class ProfileRegistryDeleteReason;
+
 // Publishes a `ChromeProfileRegistryEntry` for its profile to the Keychain
 // while the profile has a primary account and local sync `DeviceInfo`. Deletes
 // the entry when either goes away or the profile is deleted. The entry stays
@@ -107,8 +109,8 @@ class ProfileRegistryService : public KeyedService,
   // Restores `may_have_keychain_entry_` if the latest queued delete
   // (`generation`) failed.
   void OnEntryDeleted(uint64_t generation, bool succeeded);
-  // Deletes this profile's Keychain item.
-  void DeleteEntry();
+  // Deletes this profile's Keychain item and records `reason` on removal.
+  void DeleteEntry(ProfileRegistryDeleteReason reason);
   // Drops all observers and pending callbacks.
   void StopObserving();
 

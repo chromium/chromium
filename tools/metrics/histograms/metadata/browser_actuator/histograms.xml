@@ -22,6 +22,19 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
+<histogram name="Browser.Actuator.ProfileRegistry.DeleteReason"
+    enum="BrowserActuatorProfileRegistryDeleteReason"
+    expires_after="2027-12-07">
+  <owner>mcadelago@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records the reason a profile registry item was removed from the macOS Data
+    Protection Keychain. Emitted on the registry Keychain sequence once per item
+    actually deleted (`errSecSuccess`) by `ProfileRegistryService` on macOS; not
+    emitted when `ItemDelete` returns `errSecItemNotFound` or fails.
+  </summary>
+</histogram>
+
 <histogram name="Browser.Actuator.ProfileRegistry.Keychain.{Operation}Status"
     enum="MacSecurityFrameworkOSStatus" expires_after="2027-12-07">
   <owner>mcadelago@google.com</owner>

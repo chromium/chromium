@@ -131,7 +131,8 @@ TEST_F(ProfileRegistryKeychainStoreTest, DeleteRemovesEntry) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
   base::HistogramTester histogram_tester;
 
-  ASSERT_TRUE(DeleteProfileRegistryEntryFromKeychain(kKey));
+  ASSERT_EQ(DeleteProfileRegistryEntryFromKeychain(kKey),
+            ProfileRegistryKeychainDeleteResult::kDeleted);
 
   EXPECT_EQ(ReadEntry(kKey), std::nullopt);
   histogram_tester.ExpectUniqueSample(
@@ -143,14 +144,16 @@ TEST_F(ProfileRegistryKeychainStoreTest, DeleteLeavesOtherClientIds) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kOtherKey, kNewerEntry));
 
-  ASSERT_TRUE(DeleteProfileRegistryEntryFromKeychain(kKey));
+  ASSERT_EQ(DeleteProfileRegistryEntryFromKeychain(kKey),
+            ProfileRegistryKeychainDeleteResult::kDeleted);
 
   EXPECT_THAT(ReadEntry(kOtherKey), Optional(ElementsAreArray(kNewerEntry)));
 }
 
-TEST_F(ProfileRegistryKeychainStoreTest, DeleteMissingEntrySucceeds) {
+TEST_F(ProfileRegistryKeychainStoreTest, DeleteMissingEntryReturnsNotFound) {
   base::HistogramTester histogram_tester;
-  EXPECT_TRUE(DeleteProfileRegistryEntryFromKeychain(kKey));
+  EXPECT_EQ(DeleteProfileRegistryEntryFromKeychain(kKey),
+            ProfileRegistryKeychainDeleteResult::kNotFound);
   histogram_tester.ExpectUniqueSample(
       "Browser.Actuator.ProfileRegistry.Keychain.DeleteStatus",
       errSecItemNotFound, 1);
@@ -174,7 +177,8 @@ TEST_F(ProfileRegistryKeychainStoreTest,
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
   base::HistogramTester histogram_tester;
 
-  EXPECT_FALSE(DeleteProfileRegistryEntryFromKeychain("\xff\xfe"));
+  EXPECT_EQ(DeleteProfileRegistryEntryFromKeychain("\xff\xfe"),
+            ProfileRegistryKeychainDeleteResult::kFailed);
 
   EXPECT_THAT(ReadEntry(kKey), Optional(ElementsAreArray(kEntry)));
   histogram_tester.ExpectTotalCount(
@@ -205,7 +209,8 @@ TEST_F(ProfileRegistryKeychainStoreTest, DeleteFailsWithoutEntitlement) {
   fake_keychain_.emplace("TEAMID.com.example.other-group");
   base::HistogramTester histogram_tester;
 
-  EXPECT_FALSE(DeleteProfileRegistryEntryFromKeychain(kKey));
+  EXPECT_EQ(DeleteProfileRegistryEntryFromKeychain(kKey),
+            ProfileRegistryKeychainDeleteResult::kFailed);
   histogram_tester.ExpectUniqueSample(
       "Browser.Actuator.ProfileRegistry.Keychain.DeleteStatus",
       errSecMissingEntitlement, 1);
@@ -285,7 +290,8 @@ TEST_F(ProfileRegistryKeychainStoreTest, DeleteLeavesOtherServices) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
   ASSERT_NO_FATAL_FAILURE(AddItemUnderOtherService(kKey));
 
-  ASSERT_TRUE(DeleteProfileRegistryEntryFromKeychain(kKey));
+  ASSERT_EQ(DeleteProfileRegistryEntryFromKeychain(kKey),
+            ProfileRegistryKeychainDeleteResult::kDeleted);
 
   // The registry item is gone; the item under the other service remains.
   EXPECT_EQ(ReadEntry(kKey), std::nullopt);

@@ -127,23 +127,27 @@ bool WriteProfileRegistryEntryToKeychain(
   return true;
 }
 
-bool DeleteProfileRegistryEntryFromKeychain(std::string_view key) {
+ProfileRegistryKeychainDeleteResult DeleteProfileRegistryEntryFromKeychain(
+    std::string_view key) {
   CHECK(!key.empty());
   NSMutableDictionary* query = ItemQuery(key);
   if (!query) {
     DLOG(ERROR) << "Profile registry key is not valid UTF-8";
-    return false;
+    return ProfileRegistryKeychainDeleteResult::kFailed;
   }
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::WILL_BLOCK);
   OSStatus status =
       crypto::apple::KeychainV2::GetInstance().ItemDelete(NSToCFPtrCast(query));
   RecordProfileRegistryKeychainDeleteStatus(status);
-  if (status != errSecSuccess && status != errSecItemNotFound) {
-    OSSTATUS_DLOG(ERROR, status) << "Deleting profile registry entry failed";
-    return false;
+  if (status == errSecSuccess) {
+    return ProfileRegistryKeychainDeleteResult::kDeleted;
   }
-  return true;
+  if (status == errSecItemNotFound) {
+    return ProfileRegistryKeychainDeleteResult::kNotFound;
+  }
+  OSSTATUS_DLOG(ERROR, status) << "Deleting profile registry entry failed";
+  return ProfileRegistryKeychainDeleteResult::kFailed;
 }
 
 std::vector<ProfileRegistryKeychainItem>

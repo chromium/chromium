@@ -24,11 +24,13 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/version_info/channel.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_service_name.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -272,6 +274,7 @@ class ProfileRegistryServiceTest : public testing::Test {
 
 TEST_F(ProfileRegistryServiceTest,
        SignedOutWritesNothingEvenAfterDeviceInfoReady) {
+  base::HistogramTester histogram_tester;
   CreateService();
   FlushService();
   EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
@@ -281,6 +284,8 @@ TEST_F(ProfileRegistryServiceTest,
   FlushService();
 
   EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason", 0);
 }
 
 TEST_F(ProfileRegistryServiceTest,
@@ -291,16 +296,21 @@ TEST_F(ProfileRegistryServiceTest,
   SeedEntry(kClientId1, kProfileDirName, MachServiceName());
   SeedEntry(kClientId2, "Profile 2", MachServiceName());
   SeedEntry("other-install", kProfileDirName, "other.local-actuation.name");
+  base::HistogramTester histogram_tester;
 
   CreateService();
   FlushService();
 
   EXPECT_THAT(StoredClientIds(),
               testing::UnorderedElementsAre(kClientId2, "other-install"));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSignOut, 1);
 }
 
 TEST_F(ProfileRegistryServiceTest,
        SignedInWaitsForDeviceInfoThenWritesExpectedEntry) {
+  base::HistogramTester histogram_tester;
   const CoreAccountInfo account = SignIn();
   CreateService();
   FlushService();
@@ -324,6 +334,9 @@ TEST_F(ProfileRegistryServiceTest,
   EXPECT_EQ(parsed->bundle_id(), base::apple::BaseBundleID());
   EXPECT_EQ(parsed->mach_service_name(),
             GetLocalActuationInstallId(user_data_dir_.GetPath()));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.WriteStatus", errSecSuccess,
+      1);
 }
 
 TEST_F(ProfileRegistryServiceTest,
@@ -358,6 +371,7 @@ TEST_F(ProfileRegistryServiceTest, SignOutDeletesEntry) {
   FlushService();
   ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
 
+  base::HistogramTester histogram_tester;
   // Sync may clear local `DeviceInfo` before this service hears about the
   // sign-out.
   local_provider()->ClearLocalDeviceInfo();
@@ -365,6 +379,9 @@ TEST_F(ProfileRegistryServiceTest, SignOutDeletesEntry) {
   FlushService();
 
   EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSignOut, 1);
 }
 
 TEST_F(ProfileRegistryServiceTest,
@@ -376,12 +393,16 @@ TEST_F(ProfileRegistryServiceTest,
   FlushService();
   ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
 
+  base::HistogramTester histogram_tester;
   // Stopping `DEVICE_INFO` sync with `CLEAR_METADATA` while still signed in
   // clears local `DeviceInfo` and notifies `DeviceInfoTracker` observers.
   local_provider()->ClearLocalDeviceInfo();
   device_info_sync_service()->NotifyDeviceInfoChanged();
   FlushService();
   EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kLocalDeviceInfoCleared, 1);
 
   // Re-initializing `LocalDeviceInfo` with a new GUID re-publishes the entry.
   local_provider()->SetLocalDeviceGuid(kClientId2, /*notify_initialized=*/true);
@@ -456,10 +477,14 @@ TEST_F(ProfileRegistryServiceTest,
   EXPECT_THAT(StoredClientIds(),
               testing::UnorderedElementsAre(kClientId1, kClientId2));
 
+  base::HistogramTester histogram_tester;
   profile_manager.profile_manager()->NotifyOnProfileMarkedForPermanentDeletion(
       profile_.get());
   FlushService();
   EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId2));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kProfileDeleted, 1);
 
   // Later `DeviceInfo` changes during profile teardown must not publish the
   // deleted profile's entry again.
@@ -483,11 +508,15 @@ TEST_F(ProfileRegistryServiceTest, DeletesEntryOfProfileLoadedForDeletion) {
   SignIn();
   local_provider()->SetLocalDeviceGuid(kClientId1,
                                        /*notify_initialized=*/false);
+  base::HistogramTester histogram_tester;
 
   CreateService(profile_manager.profile_manager());
   FlushService();
 
   EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kProfileDeleted, 1);
 }
 
 TEST_F(ProfileRegistryServiceTest, OmittedProfileIsPublishedOnceShown) {
@@ -570,9 +599,13 @@ TEST_F(ProfileRegistryServiceTest,
   FlushService();
   ASSERT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
 
+  base::HistogramTester histogram_tester;
   profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, true);
   FlushService();
   EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kForcedEphemeral, 1);
 
   profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, false);
   FlushService();
@@ -588,10 +621,14 @@ TEST_F(ProfileRegistryServiceTest,
   SignIn();
   local_provider()->SetLocalDeviceGuid(kClientId1,
                                        /*notify_initialized=*/false);
+  base::HistogramTester histogram_tester;
 
   CreateService();
   FlushService();
   EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kForcedEphemeral, 1);
 
   profile_->GetPrefs()->SetBoolean(prefs::kForceEphemeralProfiles, false);
   FlushService();
@@ -670,12 +707,18 @@ TEST_F(ProfileRegistryServiceTest, FailedDeleteIsRetriedOnNextUpdate) {
   FlushService();
   ASSERT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
 
+  base::HistogramTester histogram_tester;
   // Another access group makes `ItemDelete` fail with
   // `errSecMissingEntitlement`.
   fake_keychain_.emplace("TEAMID.com.example.other-group");
   local_provider()->ClearLocalDeviceInfo();
   identity_test_env()->ClearPrimaryAccount();
   FlushService();
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason", 0);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.DeleteStatus",
+      errSecMissingEntitlement, 1);
 
   // Restore the access group with the item still present, as after a failed
   // delete.
@@ -685,6 +728,9 @@ TEST_F(ProfileRegistryServiceTest, FailedDeleteIsRetriedOnNextUpdate) {
   FlushService();
 
   EXPECT_THAT(StoredClientIds(), testing::IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSignOut, 1);
 }
 
 TEST_F(ProfileRegistryServiceTest,
