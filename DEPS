@@ -356,7 +356,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling googletest
   # and whatever else without interference from each other.
-  'googletest_revision': 'fe2dedddad3dc24e144ad83f39dcc9f393136be0',
+  'googletest_revision': 'c502cb4da473fc2596097cd49317690171900688',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling lss
   # and whatever else without interference from each other.
