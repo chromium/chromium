@@ -11,6 +11,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
@@ -62,6 +63,9 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
+#include "ui/base/ui_base_features.h"
+#include "ui/gfx/vector_icon_types.h"
 #include "ui/views/view_class_properties.h"
 #include "url/gurl.h"
 
@@ -1059,9 +1063,14 @@ TEST_F(ActionAppMenuManagerTest,
       stts_action->GetChildren().children()[0]->GetActionItem()->GetSynonyms(),
       stts_action->GetActionItem()->GetSynonyms());
 
-  EXPECT_EQ(
-      stts_action->GetChildren().children()[2]->GetActionItem()->GetText(),
-      l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_MANAGE_DEVICES));
+  actions::ActionItem* const manage_devices_item =
+      stts_action->GetChildren().children()[2]->GetActionItem();
+  EXPECT_EQ(manage_devices_item->GetText(),
+            l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_MANAGE_DEVICES));
+  ASSERT_TRUE(manage_devices_item->GetImage().IsVectorIcon());
+  EXPECT_EQ(manage_devices_item->GetImage().GetVectorIcon().vector_icon(),
+            features::IsRoundedIconsEnabled() ? &kSettingsIcon
+                                              : &kSettingsMenuOldIcon);
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // 3. `kOfferSignIn` and `kOfferReauth` create a sign-in promo submenu.
