@@ -2357,10 +2357,15 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /**
-     * Sets the correct size for {@link View} on {@code tab} and sets the correct rendering
-     * parameters on {@link WebContents} on {@code tab}.
+     * Sets the correct size for the ContentView of {@code tab}, if {@code tab} shows its
+     * ContentView, and sets the correct rendering parameters on {@link WebContents} on {@code tab}.
+     * If {@code tab} is the tab that should be shown, also uses its virtual keyboard mode.
      *
-     * @param tab The {@link Tab} to initialize.
+     * <p>If {@code tab} shows something else, such as a native page, that is not sized here. It is
+     * sized by the regular layout.
+     *
+     * @param tab The {@link Tab} to initialize. It does not have to be a tab that will be shown.
+     *     For example, it can be a tab that was added in the background.
      */
     private void initializeTab(Tab tab) {
         WebContents webContents = tab.getWebContents();
@@ -2368,10 +2373,16 @@ public class CompositorViewHolder extends FrameLayout
             onPhysicalBackingSizeChanged(
                     webContents, mCompositorView.getWidth(), mCompositorView.getHeight());
             onControlsResizeViewChanged(webContents, mControlsResizeView);
+        }
 
-            updateVirtualKeyboardMode(webContents.getVirtualKeyboardMode());
-        } else if (tab.getView() != null) {
-            updateVirtualKeyboardMode(VirtualKeyboardMode.UNSET);
+        // The virtual keyboard mode is the mode of the visible tab. A tab that is not shown must
+        // not change it.
+        if (tab == getForegroundTab()) {
+            if (webContents != null) {
+                updateVirtualKeyboardMode(webContents.getVirtualKeyboardMode());
+            } else if (tab.getView() != null) {
+                updateVirtualKeyboardMode(VirtualKeyboardMode.UNSET);
+            }
         }
 
         if (tab.getView() == null) return;

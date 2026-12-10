@@ -103,6 +103,8 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabCreationState;
+import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -2940,6 +2942,90 @@ public class CompositorViewHolderUnitTest {
         assertNotEquals(
                 VirtualKeyboardMode.OVERLAYS_CONTENT,
                 mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+    }
+
+    @Test
+    public void testSwitchTab_usesVirtualKeyboardModeOfIncomingTab() {
+        // Arrange: show the current tab. Add another tab whose page asked for another virtual
+        // keyboard mode.
+        showCurrentTab();
+        assertNotEquals(
+                VirtualKeyboardMode.OVERLAYS_CONTENT,
+                mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+        Tab newTab = mTabModelSelector.addMockTab();
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        WebContents newWebContents = mock(WebContents.class);
+        when(newWebContents.getVirtualKeyboardMode())
+                .thenReturn(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        when(newTab.getWebContents()).thenReturn(newWebContents);
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getView()).thenReturn(newContentView);
+
+        // Act: switch to the other tab.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the mode of the incoming tab is used.
+        assertEquals(
+                VirtualKeyboardMode.OVERLAYS_CONTENT,
+                mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+    }
+
+    @Test
+    public void testSwitchTab_toTabWithoutWebContents_usesDefaultVirtualKeyboardMode() {
+        // Arrange: show the current tab. Its page asks for a virtual keyboard mode that is not
+        // the default. Add another tab that has a view and no WebContents, so that there is no
+        // WebContents to take a virtual keyboard mode from.
+        TabObserver tabObserver = showCurrentTabAndCaptureTabObserver();
+        tabObserver.onVirtualKeyboardModeChanged(mTab, VirtualKeyboardMode.OVERLAYS_CONTENT);
+        assertEquals(
+                VirtualKeyboardMode.OVERLAYS_CONTENT,
+                mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+        Tab newTab = mTabModelSelector.addMockTab();
+        when(newTab.getView()).thenReturn(new View(mContext));
+
+        // Act: switch to the other tab.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the default mode is used.
+        assertEquals(
+                VirtualKeyboardMode.RESIZES_VISUAL,
+                mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+    }
+
+    @Test
+    public void testTabAddedInBackground_keepsVirtualKeyboardModeOfShownTab() {
+        // Arrange: show the current tab. Its page asks for a virtual keyboard mode that is not
+        // the default. Create another tab whose page has not set a virtual keyboard mode.
+        TabObserver tabObserver = showCurrentTabAndCaptureTabObserver();
+        tabObserver.onVirtualKeyboardModeChanged(mTab, VirtualKeyboardMode.OVERLAYS_CONTENT);
+        MockTab backgroundTab = spy(new MockTab(/* id= */ 4321, mProfile));
+        WebContents backgroundWebContents = mock(WebContents.class);
+        when(backgroundTab.getWebContents()).thenReturn(backgroundWebContents);
+        clearInvocations(mCompositorViewJni);
+
+        // Act: the other tab is added in the background.
+        mTabModelSelector
+                .getModel(false)
+                .addTab(
+                        backgroundTab,
+                        TabModel.INVALID_TAB_INDEX,
+                        TabLaunchType.FROM_LONGPRESS_BACKGROUND,
+                        TabCreationState.LIVE_IN_BACKGROUND);
+
+        // Assert: the current tab is still the shown tab, and its mode is still used. The added
+        // tab still gets the surface size and whether the browser controls resize the view.
+        assertEquals(mTab, mTabModelSelector.getCurrentTab());
+        assertEquals(
+                VirtualKeyboardMode.OVERLAYS_CONTENT,
+                mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+        verify(mCompositorViewJni)
+                .onPhysicalBackingSizeChanged(
+                        any(), eq(backgroundWebContents), anyInt(), anyInt(), anyBoolean());
+        verify(mCompositorViewJni)
+                .onControlsResizeViewChanged(any(), eq(backgroundWebContents), anyBoolean());
     }
 
     @Test
