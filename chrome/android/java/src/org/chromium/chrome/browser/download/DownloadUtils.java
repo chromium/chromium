@@ -50,13 +50,13 @@ import org.chromium.base.TriState;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.download.home.DownloadActivityLauncher;
 import org.chromium.chrome.browser.download.DownloadMetrics.DownloadOpenTarget;
 import org.chromium.chrome.browser.download.DownloadMetrics.OpenWithExternalAppsSource;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.pdf.PdfUtils;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -632,7 +632,7 @@ public class DownloadUtils {
                                 req.mContext);
         if (intent != null) {
             try {
-                IntentHandler.startActivityForTrustedIntent(req.mContext, intent);
+                BrowserIntentUtils.startActivityForTrustedIntent(req.mContext, intent);
                 return true;
             } catch (Exception e) {
                 Log.e(TAG, "Cannot start activity to open file", e);
@@ -758,7 +758,7 @@ public class DownloadUtils {
     static boolean fireOpenIntentForDownload(Context context, Intent intent) {
         try {
             if (TextUtils.equals(intent.getPackage(), context.getPackageName())) {
-                IntentHandler.startActivityForTrustedIntent(intent);
+                BrowserIntentUtils.startActivityForTrustedIntent(/* context= */ null, intent);
             } else {
                 context.startActivity(intent);
             }

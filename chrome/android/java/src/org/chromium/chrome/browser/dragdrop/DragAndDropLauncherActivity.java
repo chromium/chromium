@@ -27,6 +27,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -75,11 +76,11 @@ public class DragAndDropLauncherActivity extends Activity {
 
         // Launch the intent in an existing Chrome window, referenced by the EXTRA_WINDOW_ID intent
         // extra, if required.
-        if (intent.hasExtra(IntentHandler.EXTRA_WINDOW_ID)) {
+        if (intent.hasExtra(BrowserIntentUtils.EXTRA_WINDOW_ID)) {
             int windowId =
                     IntentUtils.safeGetIntExtra(
                             intent,
-                            IntentHandler.EXTRA_WINDOW_ID,
+                            BrowserIntentUtils.EXTRA_WINDOW_ID,
                             TabWindowManager.INVALID_WINDOW_ID);
             MultiWindowUtils.launchIntentInInstance(intent, windowId);
         } else {
@@ -122,7 +123,7 @@ public class DragAndDropLauncherActivity extends Activity {
         if (IncognitoUtils.shouldOpenIncognitoAsWindow()
                 && sourceActivity instanceof ChromeTabbedActivity tabbedActivity) {
             intent.putExtra(
-                    IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB,
+                    BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB,
                     /* value= */ tabbedActivity.getSupportedProfileType()
                             == SupportedProfileType.OFF_THE_RECORD);
         }
@@ -203,9 +204,9 @@ public class DragAndDropLauncherActivity extends Activity {
         intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
 
         if (destWindowId != INVALID_WINDOW_ID) {
-            intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, destWindowId);
+            intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, destWindowId);
         }
-        intent.putExtra(IntentHandler.EXTRA_PREFER_NEW, true);
+        intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
         intent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
         intent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
         intent.putExtra(

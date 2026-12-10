@@ -8,6 +8,7 @@ include_rules = [
   "+chrome/android/features/tab_ui",
   "+chrome/browser/actor/android",
   "+chrome/browser/android/browserservices/intents",
+  "+chrome/browser/android/intents",
   "+chrome/browser/android/lifecycle",
   "+chrome/browser/android/session_crypto",
   "+chrome/browser/auxiliary_search",

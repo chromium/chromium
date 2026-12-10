@@ -93,7 +93,6 @@ import org.chromium.build.annotations.UsedByReflection;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler.ExternalAppId;
-import org.chromium.chrome.browser.IntentHandler.TabOpenType;
 import org.chromium.chrome.browser.accessibility.settings.CaretBrowsingDialog;
 import org.chromium.chrome.browser.actor.background_tabs.ActorTabStateHelper;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
@@ -187,6 +186,8 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoWindowNightModeStateProvider;
 import org.chromium.chrome.browser.incognito_window.PreAttachIntentObserver;
 import org.chromium.chrome.browser.init.ActivityProfileProvider;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils.TabOpenType;
 import org.chromium.chrome.browser.latency_injection.StartupLatencyInjector;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -462,14 +463,11 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class ChromeTabbedActivity extends ChromeActivity implements PreAttachIntentObserver {
-    // Name of the ChromeTabbedActivity alias that handles MAIN intents.
-    public static final String MAIN_LAUNCHER_ACTIVITY_NAME = "com.google.android.apps.chrome.Main";
-
     public static final Set<String> TABBED_MODE_COMPONENT_NAMES =
             Set.of(
                     ChromeTabbedActivity.class.getName(),
                     ChromeTabbedActivity2.class.getName(),
-                    MAIN_LAUNCHER_ACTIVITY_NAME);
+                    BrowserIntentUtils.MAIN_LAUNCHER_ACTIVITY_NAME);
 
     public static final String HISTOGRAM_DRAGGED_TAB_OPENED_NEW_WINDOW =
             "Android.MultiWindowMode.DraggedTabOpenedNewWindow";
@@ -923,7 +921,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         if (getClass().equals(ChromeTabbedActivity.class)
                 && Intent.ACTION_VIEW.equals(intent.getAction())
                 && intent.getComponent() != null
-                && MAIN_LAUNCHER_ACTIVITY_NAME.equals(intent.getComponent().getClassName())) {
+                && BrowserIntentUtils.MAIN_LAUNCHER_ACTIVITY_NAME.equals(
+                        intent.getComponent().getClassName())) {
             @LaunchIntentDispatcher.Action
             int action = LaunchIntentDispatcher.dispatchToCustomTabActivity(this, intent);
             switch (dispatchedBy) {
@@ -4121,7 +4120,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         && intent != null
                         && IntentHandler.wasIntentSenderChrome(intent)
                         && IntentUtils.safeGetBooleanExtra(
-                                intent, IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false);
+                                intent, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false);
         boolean startIncognito =
                 (mSupportedProfileType == SupportedProfileType.OFF_THE_RECORD)
                         || (mSupportedProfileType == SupportedProfileType.MIXED
@@ -4591,7 +4590,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             return false;
         }
 
-        intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, instanceId);
+        intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, instanceId);
         return MultiWindowUtils.launchIntentInInstance(intent, instanceId);
     }
 
@@ -4603,7 +4602,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     private static int getExtraWindowIdFromIntent(Intent intent) {
         int windowId =
                 IntentUtils.safeGetIntExtra(
-                        intent, IntentHandler.EXTRA_WINDOW_ID, INVALID_WINDOW_ID);
+                        intent, BrowserIntentUtils.EXTRA_WINDOW_ID, INVALID_WINDOW_ID);
         return IntentUtils.isTrustedIntentFromSelf(intent) ? windowId : INVALID_WINDOW_ID;
     }
 
@@ -5577,7 +5576,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             boolean isIncognito =
                     isIncognitoForced
                             || IntentUtils.safeGetBooleanExtra(
-                                    intent, IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
+                                    intent, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
             @TabLaunchType Integer launchType = IntentHandler.getTabLaunchType(intent);
             if (launchType == null) {
                 if (IntentUtils.safeGetBooleanExtra(
@@ -5601,7 +5600,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             if (launchType == TabLaunchType.FROM_CHROME_UI) {
                 int parentIdFromIntent =
                         IntentUtils.safeGetIntExtra(
-                                intent, IntentHandler.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID);
+                                intent, BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID);
                 if (parentIdFromIntent != Tab.INVALID_TAB_ID && mTabModelSelector != null) {
                     parentTab = mTabModelSelector.getTabById(parentIdFromIntent);
                 }
@@ -5609,10 +5608,12 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             List<String> additionalUrls =
                     IntentUtils.safeGetSerializableExtra(
-                            intent, IntentHandler.EXTRA_ADDITIONAL_URLS);
+                            intent, BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
             boolean openAdditionalUrlsInTabGroup =
                     IntentUtils.safeGetBooleanExtra(
-                            intent, IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false);
+                            intent,
+                            BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP,
+                            false);
 
             Tab firstTab =
                     tabCreator.createNewTabs(
@@ -5634,7 +5635,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 if (groupId != null) {
                     String groupTitle =
                             IntentUtils.safeGetStringExtra(
-                                    intent, IntentHandler.EXTRA_TAB_GROUP_TITLE);
+                                    intent, BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE);
                     if (groupTitle != null) {
                         tabModel.setTabGroupTitle(groupId, groupTitle);
                     }
@@ -6414,9 +6415,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         if (mHasIncognitoExtra || intent == null) return;
 
         mHasIncognitoExtra =
-                intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false)
                         || intent.getBooleanExtra(
-                                IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false);
+                                BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false);
     }
 
     private @Nullable BottomBarHostManager getBottomBarHostManager() {

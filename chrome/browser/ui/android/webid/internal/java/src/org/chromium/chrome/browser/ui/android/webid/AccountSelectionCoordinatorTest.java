@@ -50,6 +50,7 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.IncognitoCustomTabIntentDataProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.android.webid.AccountSelectionProperties.HeaderProperties.HeaderType;
@@ -554,7 +555,8 @@ public class AccountSelectionCoordinatorTest {
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(launchedIntent);
         assertFalse(
-                launchedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+                launchedIntent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
         assertFalse(launchedIntent.hasExtra(IntentHandler.EXTRA_INCOGNITO_CCT_CALLER_ID));
         assertFalse(
                 IncognitoCustomTabIntentDataProvider.isValidIncognitoIntent(
@@ -572,7 +574,8 @@ public class AccountSelectionCoordinatorTest {
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(launchedIntent);
         assertTrue(
-                launchedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+                launchedIntent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
         assertEquals(
                 IncognitoCctCallerId.FEDCM,
                 launchedIntent.getIntExtra(IntentHandler.EXTRA_INCOGNITO_CCT_CALLER_ID, -1));

@@ -60,6 +60,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.history.HistoryTabHelper;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.merchant_viewer.PageInfoStoreInfoController.StoreInfoActionHandler;
 import org.chromium.chrome.browser.night_mode.NightModeStateProvider;
 import org.chromium.chrome.browser.page_info.ChromePageInfo;
@@ -641,7 +642,7 @@ public class CustomTabActivity extends BaseCustomTabActivity {
     public static void showInfoPage(
             Context context, String url, @PageTransition int pageTransition) {
         Intent intent = createInfoPageIntent(context, url);
-        intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, pageTransition);
+        intent.putExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE, pageTransition);
         context.startActivity(intent);
     }
 

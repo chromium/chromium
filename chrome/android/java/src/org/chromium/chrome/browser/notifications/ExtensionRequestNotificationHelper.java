@@ -15,8 +15,8 @@ import org.jni_zero.JniType;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 
 import java.util.ArrayList;
 
@@ -56,7 +56,7 @@ public class ExtensionRequestNotificationHelper {
 
         if (urls.size() > 1) {
             ArrayList<String> additionalUrls = new ArrayList<>(urls.subList(1, urls.size()));
-            intent.putExtra(IntentHandler.EXTRA_ADDITIONAL_URLS, additionalUrls);
+            intent.putExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS, additionalUrls);
         }
 
         IntentUtils.addTrustedIntentExtras(intent);

@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.externalnav.ExternalNavigationDelegateImpl;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
 import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroid;
@@ -351,7 +352,7 @@ public class CustomTabActivityNavigationController
         int windowId = TabWindowManagerSingleton.getInstance().getIdForWindow(adjacentActivity);
         newIntent.setClassName(
                 ContextUtils.getApplicationContext(), adjacentActivity.getClass().getName());
-        newIntent.putExtra(IntentHandler.EXTRA_WINDOW_ID, windowId);
+        newIntent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
         newIntent.putExtra(IntentHandler.EXTRA_FROM_OPEN_IN_BROWSER, true);
         IntentUtils.addTrustedIntentExtras(newIntent);
         MultiWindowUtils.setOpenInOtherWindowIntentExtras(
@@ -427,7 +428,7 @@ public class CustomTabActivityNavigationController
             intent.putExtra(
                     Browser.EXTRA_APPLICATION_ID,
                     ContextUtils.getApplicationContext().getPackageName());
-            intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+            intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
             IntentUtils.addTrustedIntentExtras(intent);
             mActivity.startActivity(intent, startActivityOptions);
             finish(FinishReason.OPEN_IN_BROWSER);

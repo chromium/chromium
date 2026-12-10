@@ -48,7 +48,6 @@ import org.chromium.base.library_loader.ProcessInitException;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
@@ -56,6 +55,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.init.BrowserParts;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -127,7 +127,7 @@ public class BookmarkWidgetProxyTest {
         // The upper case host checks that the model's canonical URL is forwarded.
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://WWW.GOOGLE.COM"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         intent.putExtra("attacker_extra_key", "attacker_extra_value");
 
         BookmarkWidgetProxy activity =
@@ -148,7 +148,7 @@ public class BookmarkWidgetProxyTest {
                         WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, false));
         assertEquals(
                 mHttpsBookmarkId.toString(),
-                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                nextIntent.getStringExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertNull(
                 "Attacker injected extras should not be propagated.",
                 nextIntent.getStringExtra("attacker_extra_key"));
@@ -162,7 +162,7 @@ public class BookmarkWidgetProxyTest {
     public void testOnCreate_SafeHttpUrl_Trusted() {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com/path"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -174,7 +174,7 @@ public class BookmarkWidgetProxyTest {
         assertEquals(Uri.parse("http://example.com/path"), nextIntent.getData());
         assertEquals(
                 mHttpBookmarkId.toString(),
-                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                nextIntent.getStringExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(
                 "HTTP URL should have trusted extras attached.",
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
@@ -185,7 +185,7 @@ public class BookmarkWidgetProxyTest {
     public void testOnCreate_EmptyUrl_LaunchesChromeMain() {
         Intent intent = new Intent();
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -203,7 +203,7 @@ public class BookmarkWidgetProxyTest {
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
         assertNull(
                 "Bookmark ID extra should be stripped from empty launches.",
-                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                nextIntent.getStringExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(activity.isFinishing());
     }
 
@@ -211,7 +211,7 @@ public class BookmarkWidgetProxyTest {
     public void testOnCreate_AboutBlank_Trusted() {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("about:blank"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -224,7 +224,7 @@ public class BookmarkWidgetProxyTest {
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
         assertNull(
                 "Bookmark ID extra should be stripped from about:blank launches.",
-                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                nextIntent.getStringExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(activity.isFinishing());
     }
 
@@ -249,7 +249,7 @@ public class BookmarkWidgetProxyTest {
         Intent intent =
                 new Intent(Intent.ACTION_VIEW, Uri.parse("chrome-native://bookmarks/folder/1"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
 
@@ -262,7 +262,7 @@ public class BookmarkWidgetProxyTest {
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
         assertNull(
                 "Bookmark ID extra should be stripped from chrome-native:// launches.",
-                nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                nextIntent.getStringExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertTrue(activity.isFinishing());
     }
 
@@ -523,7 +523,8 @@ public class BookmarkWidgetProxyTest {
         for (BookmarkId bookmarkId : new BookmarkId[] {partnerId, readingListId}) {
             String url = mBookmarkModel.getBookmarkById(bookmarkId).getUrl().getSpec();
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId.toString());
+            intent.putExtra(
+                    BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId.toString());
 
             BookmarkWidgetProxy activity =
                     Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
@@ -533,7 +534,8 @@ public class BookmarkWidgetProxyTest {
             assertEquals(Uri.parse(url), nextIntent.getData());
             assertEquals(
                     bookmarkId.toString(),
-                    nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+                    nextIntent.getStringExtra(
+                            BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
             assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
             assertTrue(activity.isFinishing());
         }
@@ -555,7 +557,8 @@ public class BookmarkWidgetProxyTest {
         for (BookmarkId shiftedId : new BookmarkId[] {missingReadingListId, firstReadingListId}) {
             Intent intent =
                     new Intent(Intent.ACTION_VIEW, Uri.parse("https://reading.test/second"));
-            intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, shiftedId.toString());
+            intent.putExtra(
+                    BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, shiftedId.toString());
 
             BookmarkWidgetProxy activity =
                     Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
@@ -563,7 +566,9 @@ public class BookmarkWidgetProxyTest {
             Intent nextIntent = Shadows.shadowOf(activity).getNextStartedActivity();
             assertNotNull(nextIntent);
             assertEquals(Uri.parse("https://reading.test/second"), nextIntent.getData());
-            assertNull(nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+            assertNull(
+                    nextIntent.getStringExtra(
+                            BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
             assertTrue(IntentUtils.isTrustedIntentFromSelf(nextIntent));
             assertTrue(activity.isFinishing());
         }
@@ -643,7 +648,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -681,7 +686,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -708,7 +713,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -734,7 +739,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -763,7 +768,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent firstIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         firstIntent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, firstIntent).setup();
@@ -798,7 +803,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent firstIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         firstIntent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, firstIntent).setup();
@@ -811,7 +816,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent secondIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com/path"));
         secondIntent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpBookmarkId.toString());
         controller.newIntent(secondIntent);
         assertFalse(activity.isFinishing());
         assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
@@ -855,7 +860,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent firstIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         firstIntent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, firstIntent).setup();
@@ -867,7 +872,7 @@ public class BookmarkWidgetProxyTest {
         Intent duplicateIntent =
                 new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         duplicateIntent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
         controller.newIntent(duplicateIntent);
         assertFalse(activity.isFinishing());
         assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
@@ -897,7 +902,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -938,7 +943,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -972,7 +977,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -1014,7 +1019,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -1037,7 +1042,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -1067,7 +1072,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -1097,7 +1102,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         ActivityController<BookmarkWidgetProxy> controller =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup();
@@ -1119,7 +1124,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
@@ -1131,7 +1136,7 @@ public class BookmarkWidgetProxyTest {
         assertEquals(Intent.ACTION_MAIN, nextIntent.getAction());
         assertTrue(nextIntent.hasCategory(Intent.CATEGORY_LAUNCHER));
         assertNull(nextIntent.getData());
-        assertNull(nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+        assertNull(nextIntent.getStringExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertFalse(
                 "Pre-FRE fallback launch should not attach trusted intent extras.",
                 IntentUtils.isTrustedIntentFromSelf(nextIntent));
@@ -1148,7 +1153,7 @@ public class BookmarkWidgetProxyTest {
 
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
         intent.putExtra(
-                IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, mHttpsBookmarkId.toString());
 
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();
@@ -1182,7 +1187,7 @@ public class BookmarkWidgetProxyTest {
         assertEquals(Intent.ACTION_VIEW, nextIntent.getAction());
         assertEquals(Uri.parse(expectedUrl), nextIntent.getData());
         assertTrue(nextIntent.hasCategory(Intent.CATEGORY_BROWSABLE));
-        assertNull(nextIntent.getStringExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
+        assertNull(nextIntent.getStringExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID));
         assertFalse(nextIntent.hasExtra(WebappConstants.EXTRA_SOURCE));
         assertFalse(nextIntent.hasExtra(WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB));
         assertFalse(
@@ -1213,7 +1218,7 @@ public class BookmarkWidgetProxyTest {
             String url, @Nullable String bookmarkId, String message) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         if (bookmarkId != null) {
-            intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId);
+            intent.putExtra(BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, bookmarkId);
         }
         BookmarkWidgetProxy activity =
                 Robolectric.buildActivity(BookmarkWidgetProxy.class, intent).setup().get();

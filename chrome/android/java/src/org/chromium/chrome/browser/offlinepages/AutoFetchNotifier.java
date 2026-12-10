@@ -27,8 +27,9 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.IntentHandler.TabOpenType;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils.TabOpenType;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.notifications.NotificationWrapperBuilderFactory;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
@@ -314,7 +315,7 @@ public class AutoFetchNotifier {
             viewIntent.putExtras(intent);
             viewIntent.setPackage(context.getPackageName());
             viewIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            IntentHandler.startActivityForTrustedIntent(viewIntent);
+            BrowserIntentUtils.startActivityForTrustedIntent(/* context= */ null, viewIntent);
         }
     }
 

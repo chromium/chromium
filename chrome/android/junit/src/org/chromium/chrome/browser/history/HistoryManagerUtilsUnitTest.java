@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.IntentRecordingActivity;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
@@ -178,7 +179,8 @@ public class HistoryManagerUtilsUnitTest {
         assertEquals(HistoryActivity.class.getName(), intent.getComponent().getClassName());
         assertEquals(
                 mActivity.getComponentName(),
-                IntentUtils.safeGetParcelableExtra(intent, IntentHandler.EXTRA_PARENT_COMPONENT));
+                IntentUtils.safeGetParcelableExtra(
+                        intent, BrowserIntentUtils.EXTRA_PARENT_COMPONENT));
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         verify(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
     }

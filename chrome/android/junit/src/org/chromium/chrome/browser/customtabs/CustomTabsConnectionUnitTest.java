@@ -91,7 +91,6 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.WarmupManager;
 import org.chromium.chrome.browser.browserservices.PostMessageHandler;
 import org.chromium.chrome.browser.browserservices.SessionDataHolder;
@@ -106,6 +105,7 @@ import org.chromium.chrome.browser.customtabs.apptabs.TabbedCctServiceApi;
 import org.chromium.chrome.browser.customtabs.content.EngagementSignalsHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
 import org.chromium.chrome.browser.metrics.UmaSessionStatsJni;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
@@ -1485,7 +1485,7 @@ public class CustomTabsConnectionUnitTest {
 
         Bundle extras = new Bundle();
         extras.putIntArray(CustomTabIntentDataProvider.EXPERIMENT_IDS, new int[] {101});
-        extras.putBoolean(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        extras.putBoolean(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
 
         mConnection.enableExperimentIdsIfNecessary(mSessionHolder, extras);
         verify(umaSessionStatsJni, never()).registerExternalExperiment(any(), eq(false));

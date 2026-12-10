@@ -94,6 +94,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.google_bottom_bar.proto.IntentParams.GoogleBottomBarIntentParams;
@@ -3593,7 +3594,7 @@ public class CustomTabIntentDataProviderTest {
     public void testIncognitoFedCmModal_untrustedIntentIgnoresFedCmId() {
         Intent intent = new CustomTabsIntent.Builder().build().intent;
         intent.setData(Uri.parse("https://idp.example/login"));
-        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         intent.putExtra(IntentHandler.EXTRA_FEDCM_ID, 42);
 
         IncognitoCustomTabIntentDataProvider provider =

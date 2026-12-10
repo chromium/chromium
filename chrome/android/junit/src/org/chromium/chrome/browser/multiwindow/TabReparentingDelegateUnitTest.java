@@ -43,6 +43,7 @@ import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabGroupTask
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabsTask;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -175,13 +176,15 @@ public class TabReparentingDelegateUnitTest {
                 (intentCaptor.getValue().getFlags() & Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT) != 0);
         assertTrue(
                 "EXTRA_PREFER_NEW is not set as expected.",
-                intentCaptor.getValue().getBooleanExtra(IntentHandler.EXTRA_PREFER_NEW, false));
+                intentCaptor
+                        .getValue()
+                        .getBooleanExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, false));
         assertEquals(
                 "EXTRA_WINDOW_ID is not set as expected.",
                 INVALID_WINDOW_ID,
                 intentCaptor
                         .getValue()
-                        .getIntExtra(IntentHandler.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
+                        .getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
         assertEquals(
                 "EXTRA_DEST_TAB_ID should not be set when invalid.",
                 Tab.INVALID_TAB_ID,
@@ -224,13 +227,15 @@ public class TabReparentingDelegateUnitTest {
                 (intentCaptor.getValue().getFlags() & Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT) != 0);
         assertFalse(
                 "EXTRA_PREFER_NEW is not set as expected.",
-                intentCaptor.getValue().getBooleanExtra(IntentHandler.EXTRA_PREFER_NEW, false));
+                intentCaptor
+                        .getValue()
+                        .getBooleanExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, false));
         assertEquals(
                 "EXTRA_WINDOW_ID is not set as expected.",
                 DEST_WINDOW_ID,
                 intentCaptor
                         .getValue()
-                        .getIntExtra(IntentHandler.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
+                        .getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
         assertEquals(
                 "EXTRA_DEST_TAB_ID is not set as expected.",
                 destGroupTabId,
@@ -297,7 +302,8 @@ public class TabReparentingDelegateUnitTest {
         org.junit.Assert.assertNotNull(intent);
         org.junit.Assert.assertFalse(
                 intent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, /* defaultValue= */ true));
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW,
+                        /* defaultValue= */ true));
     }
 
     @Test
@@ -328,7 +334,8 @@ public class TabReparentingDelegateUnitTest {
         org.junit.Assert.assertNotNull(intent);
         org.junit.Assert.assertTrue(
                 intent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, /* defaultValue= */ false));
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW,
+                        /* defaultValue= */ false));
         org.junit.Assert.assertEquals(1, intent.getIntExtra("extra", 0));
     }
 
@@ -555,14 +562,15 @@ public class TabReparentingDelegateUnitTest {
                 "EXTRA_PREFER_NEW is not set as expected.",
                 setupIntentCaptor
                         .getValue()
-                        .getBooleanExtra(IntentHandler.EXTRA_PREFER_NEW, false));
+                        .getBooleanExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, false));
         assertEquals(
                 "EXTRA_WINDOW_ID is not set as expected.",
                 DEST_WINDOW_ID,
                 setupIntentCaptor
                         .getValue()
                         .getIntExtra(
-                                IntentHandler.EXTRA_WINDOW_ID, TabWindowManager.INVALID_WINDOW_ID));
+                                BrowserIntentUtils.EXTRA_WINDOW_ID,
+                                TabWindowManager.INVALID_WINDOW_ID));
         assertTrue(
                 "EXTRA_REPARENT_START_TIME is not set.",
                 setupIntentCaptor.getValue().hasExtra(IntentHandler.EXTRA_REPARENT_START_TIME));

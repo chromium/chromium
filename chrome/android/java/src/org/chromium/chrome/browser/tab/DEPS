@@ -41,6 +41,7 @@ include_rules = [
   "+chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabbedModeTabPersistencePolicy.java",
   "+chrome/android/java/src/org/chromium/chrome/browser/tabmodel/document/ChromeAsyncTabLauncher.java",
   "+chrome/browser/android/content",
+  "+chrome/browser/android/intents",
   "+chrome/browser/android/lifecycle",
   "+chrome/browser/android/session_crypto/java/src/org/chromium/chrome/browser/session_crypto/SessionStateCryptor.java",
   "+chrome/browser/browser_controls/android/java",

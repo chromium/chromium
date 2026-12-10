@@ -12,6 +12,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -62,7 +63,7 @@ public class HistoryManagerUtils {
             Intent intent = new Intent();
             intent.setClass(appContext, HistoryActivity.class);
 
-            intent.putExtra(IntentHandler.EXTRA_PARENT_COMPONENT, activity.getComponentName());
+            intent.putExtra(BrowserIntentUtils.EXTRA_PARENT_COMPONENT, activity.getComponentName());
             ProfileTokenUtils.addProfileToIntent(profile, intent);
             activity.startActivity(intent);
         }

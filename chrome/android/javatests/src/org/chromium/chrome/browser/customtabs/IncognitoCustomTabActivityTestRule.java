@@ -14,8 +14,8 @@ import androidx.browser.customtabs.CustomTabsSessionToken;
 import org.junit.Assert;
 import org.mockito.Mockito;
 
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.components.externalauth.ExternalAuthUtils;
 
 import java.util.concurrent.TimeoutException;
@@ -37,7 +37,7 @@ public class IncognitoCustomTabActivityTestRule extends CustomTabActivityTestRul
     }
 
     private static boolean isIntentIncognito(Intent intent) {
-        return intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
+        return intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false);
     }
 
     @Override
