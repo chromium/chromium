@@ -97,6 +97,44 @@ suite('AgentsFlyoutApp', function() {
     assertEquals('Second', shortcuts[1]!.textContent.trim());
   });
 
+  test('ScrollsLongConversationList', async function() {
+    const conversations: Conversation[] = [];
+    for (let i = 0; i < 30; i++) {
+      conversations.push(createConversation({id: `conversation${i}`}));
+    }
+    await createApp([createAgent({conversations})]);
+
+    const list = app.shadowRoot.querySelector<HTMLElement>('#conversations');
+    assertTrue(!!list);
+    assertEquals(30, app.shadowRoot.querySelectorAll('.conversation').length);
+    // The list is capped and scrolls, so that the flyout doesn't grow with the
+    // number of conversations.
+    assertTrue(list.scrollHeight > list.clientHeight);
+    assertEquals('auto', getComputedStyle(list).overflowY);
+
+    // The header and the shortcuts stay within the flyout, around the list.
+    const appRect = app.getBoundingClientRect();
+    const header = app.shadowRoot.querySelector<HTMLElement>('#header');
+    const shortcuts = app.shadowRoot.querySelector<HTMLElement>('#shortcuts');
+    assertTrue(!!header);
+    assertTrue(!!shortcuts);
+    assertTrue(
+        header.getBoundingClientRect().bottom <=
+        list.getBoundingClientRect().top);
+    assertTrue(
+        list.getBoundingClientRect().bottom <=
+        shortcuts.getBoundingClientRect().top);
+    assertTrue(shortcuts.getBoundingClientRect().bottom <= appRect.bottom);
+    assertTrue(appRect.height < 30 * list.firstElementChild!.clientHeight);
+  });
+
+  test('DoesNotScrollShortConversationList', async function() {
+    await createApp([createAgent()]);
+    const list = app.shadowRoot.querySelector<HTMLElement>('#conversations');
+    assertTrue(!!list);
+    assertEquals(list.scrollHeight, list.clientHeight);
+  });
+
   test('ShowsUIAfterRendering', async function() {
     handler.setAgents([createAgent()]);
     handler.deferGetAgents();

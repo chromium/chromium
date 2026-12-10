@@ -33,6 +33,15 @@ ul {
   padding: 8px 0;
 }
 
+/* An agent can provide many conversations. Scroll them rather than letting the
+ * flyout grow, since a flyout taller than the space below its anchor is
+ * repositioned over the anchor. The header and shortcuts stay visible. */
+#conversations {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 #conversations + #shortcuts {
   border-top: 1px solid var(--color-sys-divider);
 }
