@@ -231,7 +231,12 @@ class ProfileRegistryServiceTest : public testing::Test {
   // Returns the client ID in every stored registry entry.
   std::vector<std::string> StoredClientIds() {
     std::vector<std::string> client_ids;
-    for (const auto& item : ReadAllProfileRegistryEntriesFromKeychain()) {
+    const std::optional<std::vector<ProfileRegistryKeychainItem>> items =
+        ReadAllProfileRegistryEntriesFromKeychain();
+    if (!items.has_value()) {
+      return client_ids;
+    }
+    for (const auto& item : *items) {
       std::optional<ChromeProfileRegistryEntry> entry =
           ParseProfileRegistryEntryFromAny(item.entry_bytes);
       client_ids.push_back(entry ? entry->client_id() : std::string());
@@ -277,13 +282,15 @@ TEST_F(ProfileRegistryServiceTest,
   base::HistogramTester histogram_tester;
   CreateService();
   FlushService();
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::IsEmpty()));
 
   local_provider()->SetLocalDeviceGuid(kClientId1, /*notify_initialized=*/true);
   device_info_sync_service()->NotifyDeviceInfoChanged();
   FlushService();
 
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::IsEmpty()));
   histogram_tester.ExpectTotalCount(
       "Browser.Actuator.ProfileRegistry.DeleteReason", 0);
 }
@@ -314,19 +321,24 @@ TEST_F(ProfileRegistryServiceTest,
   const CoreAccountInfo account = SignIn();
   CreateService();
   FlushService();
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::IsEmpty()));
 
   local_provider()->SetLocalDeviceGuid(kClientId1, /*notify_initialized=*/true);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return !ReadAllProfileRegistryEntriesFromKeychain().empty(); }));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    const std::optional<std::vector<ProfileRegistryKeychainItem>> items =
+        ReadAllProfileRegistryEntriesFromKeychain();
+    return items.has_value() && !items->empty();
+  }));
 
-  std::vector<ProfileRegistryKeychainItem> items =
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
-  EXPECT_EQ(items[0].key, base::StrCat({MachServiceName(), "/Profile 1"}));
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
+  EXPECT_EQ((*items)[0].key, base::StrCat({MachServiceName(), "/Profile 1"}));
 
   std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
+      ParseProfileRegistryEntryFromAny((*items)[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->client_id(), kClientId1);
   EXPECT_EQ(parsed->gaia_id(), account.gaia.ToString());
@@ -346,7 +358,8 @@ TEST_F(ProfileRegistryServiceTest,
                                        /*notify_initialized=*/false);
   CreateService();
   FlushService();
-  ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
+  ASSERT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::SizeIs(1)));
 
   // Overwrite the stored item directly. A `DeviceInfo` notification that leaves
   // the local GUID and entry unchanged must not write the item again.
@@ -354,11 +367,12 @@ TEST_F(ProfileRegistryServiceTest,
   device_info_sync_service()->NotifyDeviceInfoChanged();
   FlushService();
 
-  std::vector<ProfileRegistryKeychainItem> items =
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
   std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
+      ParseProfileRegistryEntryFromAny((*items)[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->gaia_id(), "gaia");
 }
@@ -369,7 +383,8 @@ TEST_F(ProfileRegistryServiceTest, SignOutDeletesEntry) {
                                        /*notify_initialized=*/false);
   CreateService();
   FlushService();
-  ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
+  ASSERT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::SizeIs(1)));
 
   base::HistogramTester histogram_tester;
   // Sync may clear local `DeviceInfo` before this service hears about the
@@ -378,7 +393,8 @@ TEST_F(ProfileRegistryServiceTest, SignOutDeletesEntry) {
   identity_test_env()->ClearPrimaryAccount();
   FlushService();
 
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(
       "Browser.Actuator.ProfileRegistry.DeleteReason",
       ProfileRegistryDeleteReason::kSignOut, 1);
@@ -391,7 +407,8 @@ TEST_F(ProfileRegistryServiceTest,
                                        /*notify_initialized=*/false);
   CreateService();
   FlushService();
-  ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
+  ASSERT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::SizeIs(1)));
 
   base::HistogramTester histogram_tester;
   // Stopping `DEVICE_INFO` sync with `CLEAR_METADATA` while still signed in
@@ -399,7 +416,8 @@ TEST_F(ProfileRegistryServiceTest,
   local_provider()->ClearLocalDeviceInfo();
   device_info_sync_service()->NotifyDeviceInfoChanged();
   FlushService();
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(
       "Browser.Actuator.ProfileRegistry.DeleteReason",
       ProfileRegistryDeleteReason::kLocalDeviceInfoCleared, 1);
@@ -407,12 +425,13 @@ TEST_F(ProfileRegistryServiceTest,
   // Re-initializing `LocalDeviceInfo` with a new GUID re-publishes the entry.
   local_provider()->SetLocalDeviceGuid(kClientId2, /*notify_initialized=*/true);
   FlushService();
-  std::vector<ProfileRegistryKeychainItem> items =
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
   EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId2));
   std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
+      ParseProfileRegistryEntryFromAny((*items)[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->gaia_id(), account.gaia.ToString());
 }
@@ -429,7 +448,8 @@ TEST_F(ProfileRegistryServiceTest,
   identity_test_env()->ClearPrimaryAccount();
   FlushService();
 
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), testing::IsEmpty());
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::IsEmpty()));
 }
 
 TEST_F(ProfileRegistryServiceTest, ClientIdChangeRewritesEntry) {
@@ -438,19 +458,21 @@ TEST_F(ProfileRegistryServiceTest, ClientIdChangeRewritesEntry) {
                                        /*notify_initialized=*/false);
   CreateService();
   FlushService();
-  ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
+  ASSERT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::SizeIs(1)));
 
   local_provider()->SetLocalDeviceGuid(kClientId2,
                                        /*notify_initialized=*/false);
   device_info_sync_service()->NotifyDeviceInfoChanged();
   FlushService();
 
-  std::vector<ProfileRegistryKeychainItem> items =
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
   EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId2));
   std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
+      ParseProfileRegistryEntryFromAny((*items)[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->gaia_id(), account.gaia.ToString());
 }
@@ -746,12 +768,13 @@ TEST_F(ProfileRegistryServiceTest,
   local_provider()->SetLocalDeviceGuid(kClientId1, /*notify_initialized=*/true);
   FlushService();
 
-  std::vector<ProfileRegistryKeychainItem> items =
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
   EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
   std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
+      ParseProfileRegistryEntryFromAny((*items)[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->gaia_id(), account.gaia.ToString());
 }
@@ -767,12 +790,13 @@ TEST_F(ProfileRegistryServiceTest,
   const CoreAccountInfo account = SignIn();
   FlushService();
 
-  std::vector<ProfileRegistryKeychainItem> items =
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
   EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
   std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
+      ParseProfileRegistryEntryFromAny((*items)[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->gaia_id(), account.gaia.ToString());
 }
@@ -844,15 +868,17 @@ TEST_F(ProfileRegistryServiceTest, ShutdownLeavesKeychainEntryInPlace) {
                                        /*notify_initialized=*/false);
   CreateService();
   FlushService();
-  ASSERT_EQ(ReadAllProfileRegistryEntriesFromKeychain().size(), 1u);
+  ASSERT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              testing::Optional(testing::SizeIs(1)));
 
   service_->Shutdown();
   FlushService();
   service_.reset();
 
-  std::vector<ProfileRegistryKeychainItem> items =
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
   EXPECT_THAT(StoredClientIds(), testing::ElementsAre(kClientId1));
 }
 

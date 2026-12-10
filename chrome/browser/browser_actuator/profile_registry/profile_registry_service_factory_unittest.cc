@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/files/file_path.h"
@@ -121,14 +122,18 @@ class ProfileRegistryServiceFactoryTest : public testing::Test {
     };
     if (created_hidden) {
       flush();
-      EXPECT_TRUE(ReadAllProfileRegistryEntriesFromKeychain().empty());
+      const std::optional<std::vector<ProfileRegistryKeychainItem>> items =
+          ReadAllProfileRegistryEntriesFromKeychain();
+      EXPECT_TRUE(items.has_value() && items->empty());
     }
 
     entry->SetIsOmitted(false);
     entry->SetIsEphemeral(false);
 
     flush();
-    return ReadAllProfileRegistryEntriesFromKeychain().size();
+    const std::optional<std::vector<ProfileRegistryKeychainItem>> items =
+        ReadAllProfileRegistryEntriesFromKeychain();
+    return items.has_value() ? items->size() : 0u;
   }
 
   base::test::ScopedFeatureList feature_list_{kBrowserActuatorProfileRegistry};

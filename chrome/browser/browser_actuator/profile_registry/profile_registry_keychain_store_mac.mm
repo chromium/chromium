@@ -7,7 +7,9 @@
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/apple/bridging.h"
 #include "base/apple/foundation_util.h"
@@ -150,7 +152,7 @@ ProfileRegistryKeychainDeleteResult DeleteProfileRegistryEntryFromKeychain(
   return ProfileRegistryKeychainDeleteResult::kFailed;
 }
 
-std::vector<ProfileRegistryKeychainItem>
+std::optional<std::vector<ProfileRegistryKeychainItem>>
 ReadAllProfileRegistryEntriesFromKeychain() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::WILL_BLOCK);
@@ -166,11 +168,11 @@ ReadAllProfileRegistryEntriesFromKeychain() {
       NSToCFPtrCast(query), result.InitializeInto());
   RecordProfileRegistryKeychainReadAllStatus(status);
   if (status == errSecItemNotFound) {
-    return {};
+    return std::vector<ProfileRegistryKeychainItem>{};
   }
   if (status != errSecSuccess) {
     OSSTATUS_DLOG(ERROR, status) << "Listing profile registry entries failed";
-    return {};
+    return std::nullopt;
   }
 
   std::vector<ProfileRegistryKeychainItem> items;

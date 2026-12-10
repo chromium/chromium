@@ -191,8 +191,12 @@ class ProfileRegistrySweeperTest : public testing::Test {
 
   std::vector<std::string> StoredKeys() {
     std::vector<std::string> keys;
-    for (const ProfileRegistryKeychainItem& item :
-         ReadAllProfileRegistryEntriesFromKeychain()) {
+    const std::optional<std::vector<ProfileRegistryKeychainItem>> items =
+        ReadAllProfileRegistryEntriesFromKeychain();
+    if (!items.has_value()) {
+      return keys;
+    }
+    for (const ProfileRegistryKeychainItem& item : *items) {
       keys.push_back(item.key);
     }
     return keys;
@@ -471,12 +475,13 @@ TEST_F(ProfileRegistrySweeperTest,
   FlushKeychainSequence();
   service->Shutdown();
 
-  const std::vector<ProfileRegistryKeychainItem> items =
+  const std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
-  ASSERT_EQ(items.size(), 1u);
-  EXPECT_EQ(items[0].key, ProfileKey(kProfile1Dir));
+  ASSERT_TRUE(items.has_value());
+  ASSERT_EQ(items->size(), 1u);
+  EXPECT_EQ((*items)[0].key, ProfileKey(kProfile1Dir));
   std::optional<ChromeProfileRegistryEntry> parsed =
-      ParseProfileRegistryEntryFromAny(items[0].entry_bytes);
+      ParseProfileRegistryEntryFromAny((*items)[0].entry_bytes);
   ASSERT_TRUE(parsed.has_value());
   EXPECT_EQ(parsed->gaia_id(), account.GetGaiaId().ToString());
 }

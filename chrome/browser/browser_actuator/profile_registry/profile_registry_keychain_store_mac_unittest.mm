@@ -246,7 +246,7 @@ TEST_F(ProfileRegistryKeychainStoreTest,
 
 TEST_F(ProfileRegistryKeychainStoreTest, ReadAllIsEmptyWhenNothingStored) {
   base::HistogramTester histogram_tester;
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), IsEmpty());
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), Optional(IsEmpty()));
   histogram_tester.ExpectUniqueSample(
       "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus",
       errSecItemNotFound, 1);
@@ -256,7 +256,7 @@ TEST_F(ProfileRegistryKeychainStoreTest, ReadAllFailsWithoutEntitlement) {
   fake_keychain_.emplace("TEAMID.com.example.other-group");
   base::HistogramTester histogram_tester;
 
-  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), IsEmpty());
+  EXPECT_EQ(ReadAllProfileRegistryEntriesFromKeychain(), std::nullopt);
   histogram_tester.ExpectUniqueSample(
       "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus",
       errSecMissingEntitlement, 1);
@@ -267,11 +267,11 @@ TEST_F(ProfileRegistryKeychainStoreTest, ReadAllReturnsEveryEntry) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kOtherKey, kNewerEntry));
   base::HistogramTester histogram_tester;
 
-  EXPECT_THAT(
-      ReadAllProfileRegistryEntriesFromKeychain(),
-      UnorderedElementsAre(
-          ProfileRegistryKeychainItem(kKey, base::ToVector(kEntry)),
-          ProfileRegistryKeychainItem(kOtherKey, base::ToVector(kNewerEntry))));
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
+              Optional(UnorderedElementsAre(
+                  ProfileRegistryKeychainItem(kKey, base::ToVector(kEntry)),
+                  ProfileRegistryKeychainItem(kOtherKey,
+                                              base::ToVector(kNewerEntry)))));
   histogram_tester.ExpectUniqueSample(
       "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus", errSecSuccess,
       1);
@@ -282,8 +282,8 @@ TEST_F(ProfileRegistryKeychainStoreTest, ReadAllIgnoresOtherServices) {
   ASSERT_NO_FATAL_FAILURE(AddItemUnderOtherService(kKey));
 
   EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(),
-              UnorderedElementsAre(
-                  ProfileRegistryKeychainItem(kKey, base::ToVector(kEntry))));
+              Optional(UnorderedElementsAre(
+                  ProfileRegistryKeychainItem(kKey, base::ToVector(kEntry)))));
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, DeleteLeavesOtherServices) {

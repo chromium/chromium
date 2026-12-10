@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/apple/foundation_util.h"
 #include "base/check.h"
@@ -49,8 +50,14 @@ void SweepOnKeychainSequence(
     const std::string& bundle_id,
     const std::string& install_id,
     const absl::flat_hash_map<std::string, ExpectedProfile>& expected_by_key) {
-  for (const ProfileRegistryKeychainItem& item :
-       ReadAllProfileRegistryEntriesFromKeychain()) {
+  std::optional<std::vector<ProfileRegistryKeychainItem>> items =
+      ReadAllProfileRegistryEntriesFromKeychain();
+  if (!items) {
+    // TODO(b/534995082): Record startup sweep RemovedCount UMA after the
+    // loop so failed Keychain reads skip emitting zero.
+    return;
+  }
+  for (const ProfileRegistryKeychainItem& item : *items) {
     if (item.key.empty()) {
       continue;
     }

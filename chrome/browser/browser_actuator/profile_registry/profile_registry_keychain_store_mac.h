@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_BROWSER_ACTUATOR_PROFILE_REGISTRY_PROFILE_REGISTRY_KEYCHAIN_STORE_MAC_H_
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -71,13 +72,13 @@ bool WriteProfileRegistryEntryToKeychain(std::string_view key,
 ProfileRegistryKeychainDeleteResult DeleteProfileRegistryEntryFromKeychain(
     std::string_view key);
 
-// Returns every registry item in no particular order, or an empty vector if
-// there are none or the query fails. The result includes items written by
-// other Chrome channels and user data directories: before deleting, filter on
-// the parsed entry's `bundle_id` and `mach_service_name`.
+// Returns every registry item in no particular order, or `std::nullopt` if
+// the Keychain query fails. The result includes items written by other Chrome
+// channels and user data directories: before deleting, filter on the parsed
+// entry's `bundle_id` and `mach_service_name`.
 //
 // Blocks on Keychain I/O: call on a sequence that allows blocking.
-std::vector<ProfileRegistryKeychainItem>
+std::optional<std::vector<ProfileRegistryKeychainItem>>
 ReadAllProfileRegistryEntriesFromKeychain();
 
 // Returns the shared blocking sequence for profile registry Keychain I/O.
