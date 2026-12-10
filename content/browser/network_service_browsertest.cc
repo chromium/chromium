@@ -5,6 +5,7 @@
 #include "services/network/network_service.h"
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <optional>
 
@@ -20,10 +21,14 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/json/values_util.h"
+#include "base/location.h"
 #include "base/memory/memory_pressure_level.h"
 #include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory_coordinator/scoped_memory_pressure_level_override.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -31,6 +36,7 @@
 #include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/platform_thread.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/os_crypt/async/browser/key_provider.h"
@@ -39,6 +45,7 @@
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/os_crypt/async/common/algorithm.mojom.h"
 #include "components/os_crypt/async/common/encryptor.h"
+#include "content/browser/network_service_instance_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -56,6 +63,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
+#include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/simple_url_loader_test_helper.h"
 #include "content/public/test/test_utils.h"
@@ -104,7 +112,6 @@
 
 #include "base/files/memory_mapped_file.h"
 #include "base/files/scoped_temp_file.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/rand_util.h"
 #include "content/browser/network/network_service_process_tracker_win.h"
 #include "content/common/features.h"
@@ -1819,6 +1826,154 @@ IN_PROC_BROWSER_TEST_F(NetworkServiceInProcessBrowserTest, Basic) {
   EXPECT_TRUE(NavigateToURL(shell(), test_url));
   ASSERT_EQ(net::OK,
             LoadBasicRequest(partition->GetNetworkContext(), test_url));
+}
+
+class NetworkServiceInProcessDedicatedThreadBrowserTest
+    : public NetworkServiceInProcessBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    // Install the `ContentBrowserClient` override once during
+    // `SetUpOnMainThread()` rather than mutating `ContentClient::browser_`
+    // mid-test while background threads are active.
+    browser_client_ = std::make_unique<ShutdownAwareContentBrowserClient>();
+    NetworkServiceInProcessBrowserTest::SetUpOnMainThread();
+  }
+
+ protected:
+  // Marks the browser as shutting down for the remainder of the test so
+  // `StoragePartitionImpl`'s Mojo disconnect handler does not attempt to
+  // restart a stopped dedicated network thread during browser teardown.
+  void MarkBrowserAsShuttingDown() { browser_client_->MarkAsShuttingDown(); }
+
+ private:
+  class ShutdownAwareContentBrowserClient
+      : public ContentBrowserTestContentBrowserClient {
+   public:
+    bool IsShuttingDown() override {
+      return is_shutting_down_.load(std::memory_order_acquire);
+    }
+
+    void MarkAsShuttingDown() {
+      is_shutting_down_.store(true, std::memory_order_release);
+    }
+
+   private:
+    std::atomic<bool> is_shutting_down_{false};
+  };
+
+  base::test::ScopedFeatureList feature_{kNetworkServiceDedicatedThread};
+  std::unique_ptr<ShutdownAwareContentBrowserClient> browser_client_;
+};
+
+class NetworkServiceInProcessDedicatedThreadRestartBrowserTest
+    : public NetworkServiceInProcessBrowserTest {
+ private:
+  // Disable `kCompressionDictionaryTransport` so `StoragePartitionImpl` does
+  // not attach an on-disk `SharedDictionaryManagerOnDisk` to the default
+  // `NetworkContext`. In-process `RestartNetworkService()` destroys the old
+  // `NetworkContext` (closing its `SQLitePersistentSharedDictionaryStore`
+  // asynchronously on a ThreadPool sequence) while immediately creating a
+  // replacement `NetworkContext` opening the same SQLite DB on a different
+  // sequence, which flakily races on Windows.
+  base::test::ScopedFeatureList feature_{
+      {kNetworkServiceDedicatedThread},
+      {network::features::kCompressionDictionaryTransport}};
+};
+
+// Verifies that restarting an in-process network service reuses the existing
+// dedicated network thread and continues serving requests.
+IN_PROC_BROWSER_TEST_F(NetworkServiceInProcessDedicatedThreadRestartBrowserTest,
+                       RestartReusesDedicatedThread) {
+  GURL test_url = embedded_test_server()->GetURL("foo.com", "/echo");
+  StoragePartitionImpl* partition =
+      static_cast<StoragePartitionImpl*>(shell()
+                                             ->web_contents()
+                                             ->GetBrowserContext()
+                                             ->GetDefaultStoragePartition());
+  ASSERT_EQ(net::OK,
+            LoadBasicRequest(partition->GetNetworkContext(), test_url));
+
+  auto get_thread_id = [](scoped_refptr<base::SequencedTaskRunner> runner) {
+    base::test::TestFuture<base::PlatformThreadId> future;
+    runner->PostTaskAndReplyWithResult(
+        FROM_HERE, base::BindOnce(&base::PlatformThread::CurrentId),
+        future.GetCallback());
+    return future.Take();
+  };
+
+  const base::PlatformThreadId io_thread_id =
+      get_thread_id(GetIOThreadTaskRunner({}));
+  const base::PlatformThreadId network_thread_id_before =
+      get_thread_id(GetNetworkTaskRunner());
+  EXPECT_NE(network_thread_id_before, base::PlatformThread::CurrentId());
+  EXPECT_NE(network_thread_id_before, io_thread_id);
+
+  RestartNetworkService();
+
+  const base::PlatformThreadId network_thread_id_after =
+      get_thread_id(GetNetworkTaskRunner());
+  EXPECT_EQ(network_thread_id_before, network_thread_id_after);
+
+  // Flush so `StoragePartitionImpl` observes the disconnect and rebinds its
+  // `NetworkContext` against the restarted in-process `NetworkService`.
+  partition->FlushNetworkInterfaceForTesting();
+  EXPECT_EQ(net::OK,
+            LoadBasicRequest(partition->GetNetworkContext(), test_url));
+}
+
+// Verifies that `ShutDownNetworkService()` followed by
+// `StopNetworkServiceDedicatedThread()` destroys the in-process
+// `NetworkService` and drains queued network-thread tasks before returning.
+IN_PROC_BROWSER_TEST_F(NetworkServiceInProcessDedicatedThreadBrowserTest,
+                       StopDedicatedThreadDrainsQueuedTasks) {
+  GURL test_url = embedded_test_server()->GetURL("foo.com", "/echo");
+  StoragePartitionImpl* partition =
+      static_cast<StoragePartitionImpl*>(shell()
+                                             ->web_contents()
+                                             ->GetBrowserContext()
+                                             ->GetDefaultStoragePartition());
+  ASSERT_EQ(net::OK,
+            LoadBasicRequest(partition->GetNetworkContext(), test_url));
+
+  scoped_refptr<base::SequencedTaskRunner> network_task_runner =
+      GetNetworkTaskRunner();
+  ASSERT_TRUE(network_task_runner);
+
+  base::WaitableEvent task_started;
+  base::WaitableEvent shutdown_called;
+  std::atomic<bool> service_alive_before_shutdown{false};
+  std::atomic<bool> chained_task_ran{false};
+  std::atomic<bool> service_destroyed_after_shutdown{false};
+  network_task_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        service_alive_before_shutdown.store(
+            network::NetworkService::GetNetworkServiceForTesting() != nullptr,
+            std::memory_order_release);
+        task_started.Signal();
+        shutdown_called.Wait();
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              service_destroyed_after_shutdown.store(
+                  network::NetworkService::GetNetworkServiceForTesting() ==
+                      nullptr,
+                  std::memory_order_release);
+              chained_task_ran.store(true, std::memory_order_release);
+            }));
+      }));
+
+  MarkBrowserAsShuttingDown();
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    task_started.Wait();
+    ShutDownNetworkService();
+    EXPECT_FALSE(GetNetworkTaskRunner());
+    shutdown_called.Signal();
+    StopNetworkServiceDedicatedThread();
+  }
+  EXPECT_TRUE(service_alive_before_shutdown.load(std::memory_order_acquire));
+  EXPECT_TRUE(chained_task_ran.load(std::memory_order_acquire));
+  EXPECT_TRUE(service_destroyed_after_shutdown.load(std::memory_order_acquire));
 }
 
 class NetworkServiceInvalidLogBrowserTest : public ContentBrowserTest {

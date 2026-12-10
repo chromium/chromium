@@ -819,6 +819,7 @@ void BrowserTestBase::SetUp() {
     base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
     // Shutting these down will block the thread.
     ShutDownNetworkService();
+    StopNetworkServiceDedicatedThread();
     ipc_support.reset();
   }
 

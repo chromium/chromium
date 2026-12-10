@@ -1376,6 +1376,14 @@ void BrowserMainLoop::ShutdownThreadsAndCleanUp() {
     ResetThread_IO(std::move(io_thread_));
   }
 
+  // Must be done before ThreadPool shutdown since the in-process
+  // `NetworkService` and its `NetworkContext`s post `BLOCK_SHUTDOWN` tasks
+  // (e.g. closing SQLite stores) to the ThreadPool during teardown.
+  {
+    TRACE_EVENT0("shutdown", "BrowserMainLoop::Subsystem:NetworkServiceThread");
+    StopNetworkServiceDedicatedThread();
+  }
+
   // Must be done before ThreadPool shutdown since the trace report database
   // lives on the ThreadPool.
   {

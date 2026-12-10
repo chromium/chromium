@@ -93,6 +93,12 @@ enum class SSLKeyLogFileAction {
 // process one, allowing it to shut down.
 CONTENT_EXPORT void ShutDownNetworkService();
 
+// Stops and joins the dedicated in-process network service thread if it was
+// started. Must be called during shutdown after `ShutDownNetworkService()` and
+// before ThreadPool shutdown so in-process `NetworkContext` teardown completes
+// before `BLOCK_SHUTDOWN` tasks stop being accepted.
+CONTENT_EXPORT void StopNetworkServiceDedicatedThread();
+
 // `on_restart` will be called at the end of every RestartNetworkService().
 CONTENT_EXPORT void OnRestartNetworkServiceForTesting(
     base::RepeatingClosure on_restart);
