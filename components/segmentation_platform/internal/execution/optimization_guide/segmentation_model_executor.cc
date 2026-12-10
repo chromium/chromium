@@ -8,7 +8,7 @@
 
 #include "base/check_op.h"
 #include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
-#include "third_party/tflite/src/tensorflow/lite/c/common.h"
+#include "third_party/litert/src/tflite/c/common.h"
 
 namespace segmentation_platform {
 
