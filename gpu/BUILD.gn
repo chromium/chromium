@@ -33,10 +33,6 @@ config("gpu_gles2_implementation") {
   defines = [ "GPU_GLES2_IMPLEMENTATION" ]
 }
 
-config("gpu_util_implementation") {
-  defines = [ "GPU_UTIL_IMPLEMENTATION" ]
-}
-
 config("raster_implementation") {
   defines = [ "RASTER_IMPLEMENTATION" ]
 }

@@ -89,7 +89,6 @@ source_set("common_sources") {
     "sync_token.cc",
     "sync_token.h",
     "thread_local.h",
-    "time.h",
   ]
 
   configs += [ ":implementation" ]
