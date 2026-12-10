@@ -5,7 +5,10 @@
 #ifndef CHROME_BROWSER_FEATURE_ENGAGEMENT_ANDROID_BLUE_BUBBLE_CONFIGURATION_PROVIDER_H_
 #define CHROME_BROWSER_FEATURE_ENGAGEMENT_ANDROID_BLUE_BUBBLE_CONFIGURATION_PROVIDER_H_
 
+#include <optional>
+
 #include "components/feature_engagement/public/configuration_provider.h"
+#include "components/feature_engagement/public/feature_list.h"
 
 namespace feature_engagement {
 
@@ -21,6 +24,9 @@ class AndroidBlueBubbleConfigurationProvider : public ConfigurationProvider {
   AndroidBlueBubbleConfigurationProvider();
   ~AndroidBlueBubbleConfigurationProvider() override;
 
+  static AndroidBlueBubbleConfigurationProvider CreateForTesting(
+      FeatureVector blue_bubble_features);
+
   // ConfigurationProvider:
   bool MaybeProvideFeatureConfiguration(
       const base::Feature& feature,
@@ -28,6 +34,14 @@ class AndroidBlueBubbleConfigurationProvider : public ConfigurationProvider {
       const FeatureVector& known_features,
       const GroupVector& known_groups) const override;
   const char* GetConfigurationSourceDescription() const override;
+
+ private:
+  explicit AndroidBlueBubbleConfigurationProvider(
+      FeatureVector blue_bubble_features);
+
+  bool IsBlueBubbleFeature(const base::Feature& feature) const;
+
+  const std::optional<FeatureVector> blue_bubble_features_for_testing_;
 };
 
 }  // namespace feature_engagement

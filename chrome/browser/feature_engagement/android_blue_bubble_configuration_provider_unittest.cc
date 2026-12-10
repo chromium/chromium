@@ -4,10 +4,12 @@
 
 #include "chrome/browser/feature_engagement/android_blue_bubble_configuration_provider.h"
 
+#include <utility>
+
+#include "base/feature_list.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "components/feature_engagement/public/configuration.h"
-#include "components/feature_engagement/public/feature_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -17,6 +19,9 @@ namespace {
 
 using ::testing::Contains;
 using ::testing::Not;
+
+BASE_FEATURE(kTestBlueBubbleFeature, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kTestNonBlueBubbleFeature, base::FEATURE_ENABLED_BY_DEFAULT);
 
 FeatureConfig CreateBaseConfig(EventConfig trigger) {
   FeatureConfig config;
@@ -31,7 +36,9 @@ FeatureConfig CreateBaseConfig(EventConfig trigger) {
 
 class AndroidBlueBubbleConfigurationProviderTest : public testing::Test {
  protected:
-  AndroidBlueBubbleConfigurationProvider provider_;
+  AndroidBlueBubbleConfigurationProvider provider_ =
+      AndroidBlueBubbleConfigurationProvider::CreateForTesting(
+          {&kTestBlueBubbleFeature});
 };
 
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
@@ -45,7 +52,7 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHTabSwitcherButtonFeature, config, {}, {}));
+      kTestBlueBubbleFeature, config, {}, {}));
   EXPECT_EQ(config.trigger.comparator, Comparator(LESS_THAN, 5));
   EXPECT_TRUE(config.event_configs.empty());
 }
@@ -60,7 +67,7 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest, FrameworkFlagDisabled_NoOp) {
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHTabSwitcherButtonFeature, config, {}, {}));
+      kTestBlueBubbleFeature, config, {}, {}));
   EXPECT_EQ(config.trigger.comparator, Comparator(LESS_THAN, 5));
   EXPECT_TRUE(config.event_configs.empty());
 }
@@ -77,7 +84,7 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHAppRatingPromptFeature, config, {}, {}));
+      kTestNonBlueBubbleFeature, config, {}, {}));
   EXPECT_EQ(config.trigger.comparator, Comparator(LESS_THAN, 5));
   EXPECT_TRUE(config.event_configs.empty());
 }
@@ -93,7 +100,7 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(EQUAL, 0), /*window=*/360, /*storage=*/360));
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHBottomToolbarTipFeature, config, {}, {}));
+      kTestBlueBubbleFeature, config, {}, {}));
   EXPECT_EQ(config.trigger, EventConfig("test_trigger", Comparator(EQUAL, 0),
                                         /*window=*/360, /*storage=*/360));
   EXPECT_TRUE(config.event_configs.empty());
@@ -114,7 +121,7 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
                                           /*window=*/360, /*storage=*/360));
 
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHSiteControlsFeature, config, {}, {}));
+      kTestBlueBubbleFeature, config, {}, {}));
   EXPECT_EQ(config.event_configs.size(), 1u);
 }
 
@@ -129,8 +136,8 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
-  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHTabSwitcherButtonFeature, config, {}, {}));
+  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kTestBlueBubbleFeature,
+                                                         config, {}, {}));
 
   EXPECT_EQ(config.trigger,
             EventConfig("test_trigger", Comparator(LESS_THAN, 3),
@@ -150,8 +157,8 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(LESS_THAN, 1), /*window=*/1, /*storage=*/90));
-  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHReadLaterAppMenuBookmarkThisPageFeature, config, {}, {}));
+  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kTestBlueBubbleFeature,
+                                                         config, {}, {}));
 
   EXPECT_EQ(config.trigger,
             EventConfig("test_trigger", Comparator(LESS_THAN, 1), /*window=*/7,
@@ -175,7 +182,7 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   config.event_configs.insert(EventConfig(
       "test_trigger", Comparator(LESS_THAN, 1), /*window=*/1, /*storage=*/360));
 
-  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kIPHCCTMinimized,
+  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kTestBlueBubbleFeature,
                                                          config, {}, {}));
 
   EXPECT_THAT(config.event_configs,
@@ -196,8 +203,8 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(EQUAL, 0), /*window=*/90, /*storage=*/90));
-  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(
-      kIPHSiteControlsFeature, config, {}, {}));
+  EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kTestBlueBubbleFeature,
+                                                         config, {}, {}));
 
   EXPECT_EQ(config.trigger, EventConfig("test_trigger", Comparator(EQUAL, 0),
                                         /*window=*/90, /*storage=*/360));

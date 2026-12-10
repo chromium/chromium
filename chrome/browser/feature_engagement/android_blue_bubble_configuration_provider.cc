@@ -7,11 +7,13 @@
 #include <algorithm>
 #include <optional>
 #include <set>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "components/feature_engagement/public/configuration.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/feature_engagement/public/feature_list.h"
 
 namespace feature_engagement {
 
@@ -71,8 +73,20 @@ bool HasCooldownFloor(const EventConfig& event_config) {
 AndroidBlueBubbleConfigurationProvider::
     AndroidBlueBubbleConfigurationProvider() = default;
 
+AndroidBlueBubbleConfigurationProvider::AndroidBlueBubbleConfigurationProvider(
+    FeatureVector blue_bubble_features)
+    : blue_bubble_features_for_testing_(std::move(blue_bubble_features)) {}
+
 AndroidBlueBubbleConfigurationProvider::
     ~AndroidBlueBubbleConfigurationProvider() = default;
+
+// static
+AndroidBlueBubbleConfigurationProvider
+AndroidBlueBubbleConfigurationProvider::CreateForTesting(
+    FeatureVector blue_bubble_features) {
+  return AndroidBlueBubbleConfigurationProvider(
+      std::move(blue_bubble_features));
+}
 
 bool AndroidBlueBubbleConfigurationProvider::MaybeProvideFeatureConfiguration(
     const base::Feature& feature,
@@ -160,6 +174,14 @@ const char*
 AndroidBlueBubbleConfigurationProvider::GetConfigurationSourceDescription()
     const {
   return "Android Blue Bubble frequency limits";
+}
+
+bool AndroidBlueBubbleConfigurationProvider::IsBlueBubbleFeature(
+    const base::Feature& feature) const {
+  if (blue_bubble_features_for_testing_.has_value()) {
+    return std::ranges::contains(*blue_bubble_features_for_testing_, &feature);
+  }
+  return feature_engagement::IsBlueBubbleFeature(feature);
 }
 
 }  // namespace feature_engagement
