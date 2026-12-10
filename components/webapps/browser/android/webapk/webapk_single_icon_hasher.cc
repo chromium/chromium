@@ -24,8 +24,12 @@
 #include "content/public/browser/web_contents.h"
 #include "net/base/data_url.h"
 #include "net/base/network_isolation_key.h"
+#include "services/network/public/cpp/ip_address_space_util.h"
+#include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/ip_address_space.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/smhasher/src/src/MurmurHash2.h"
@@ -46,6 +50,59 @@ std::string ComputeMurmur2Hash(const std::string& raw_image_data) {
   uint64_t hash = MurmurHash64A(raw_image_data.data(), raw_image_data.size(),
                                 kMurmur2HashSeed);
   return base::NumberToString(hash);
+}
+
+// Builds a ClientSecurityState used to enforce Local Network Access (LNA) on
+// the browser-initiated icon fetch. The icon URLs come from the (untrusted)
+// web app manifest, so without a ClientSecurityState the network service would
+// allow requests to private/loopback addresses.
+//
+// If `web_contents` is still alive and its primary main frame is same-origin
+// with `request_initiator`, the address space of that frame is used. Otherwise
+// the initiator is conservatively treated as public.
+//
+// The request is not associated with a document that could hold the LNA
+// permission or show its prompt, so the policy is set to `kBlock`
+// (fail-closed) rather than `kPermissionBlock`. This also blocks local icons
+// for public sites that were granted the LNA permission.
+network::mojom::ClientSecurityStatePtr BuildClientSecurityState(
+    content::WebContents* web_contents,
+    const url::Origin& request_initiator) {
+  auto state = network::mojom::ClientSecurityState::New();
+  state->ip_address_space = network::mojom::IPAddressSpace::kPublic;
+  state->is_web_secure_context =
+      network::IsOriginPotentiallyTrustworthy(request_initiator);
+  state->local_network_access_request_policy =
+      network::mojom::LocalNetworkAccessRequestPolicy::kBlock;
+
+  if (!web_contents) {
+    return state;
+  }
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  if (request_initiator.opaque() ||
+      !request_initiator.IsSameOriginWith(rfh->GetLastCommittedOrigin())) {
+    return state;
+  }
+
+  std::optional<network::CalculateClientAddressSpaceParams> params;
+  std::optional<network::mojom::IPAddressSpace> sw_address_space;
+  if (const network::mojom::URLResponseHead* response_head =
+          rfh->GetLastResponseHead()) {
+    if (response_head->was_fetched_via_service_worker &&
+        response_head->client_address_space !=
+            network::mojom::IPAddressSpace::kUnknown) {
+      sw_address_space = response_head->client_address_space;
+    }
+    params.emplace(sw_address_space, &response_head->remote_endpoint);
+  }
+  network::mojom::IPAddressSpace frame_address_space =
+      network::CalculateClientAddressSpace(rfh->GetLastCommittedURL(), params);
+  // Fail closed: if the frame's address space cannot be determined, keep
+  // treating the initiator as public.
+  if (frame_address_space != network::mojom::IPAddressSpace::kUnknown) {
+    state->ip_address_space = frame_address_space;
+  }
+  return state;
 }
 
 }  // anonymous namespace
@@ -91,6 +148,8 @@ WebApkSingleIconHasher::WebApkSingleIconHasher(
   resource_request->trusted_params->isolation_info = net::IsolationInfo::Create(
       net::IsolationInfo::RequestType::kOther, request_initiator,
       request_initiator, net::SiteForCookies());
+  resource_request->trusted_params->client_security_state =
+      BuildClientSecurityState(web_contents.get(), request_initiator);
   resource_request->request_initiator = request_initiator;
   resource_request->url = icon_->url();
   resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;

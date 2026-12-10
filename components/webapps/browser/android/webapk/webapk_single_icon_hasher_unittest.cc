@@ -4,7 +4,10 @@
 
 #include "components/webapps/browser/android/webapk/webapk_single_icon_hasher.h"
 
+#include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/byte_size.h"
 #include "base/files/file_path.h"
@@ -23,12 +26,17 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/web_contents_tester.h"
+#include "net/base/ip_address.h"
+#include "net/base/ip_endpoint.h"
 #include "net/http/http_util.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
+#include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/ip_address_space.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -105,6 +113,44 @@ class WebApkSingleIconHasherTest : public ::testing::Test {
   }
 
   content::WebContents* web_contents() { return web_contents_; }
+
+  // Navigates the primary main frame of `web_contents()` to `url`, simulating
+  // a response served from `ip_address`.
+  void NavigateWithSocketAddress(const GURL& url,
+                                 const net::IPAddress& ip_address) {
+    auto simulator = content::NavigationSimulator::CreateBrowserInitiated(
+        url, web_contents());
+    simulator->SetSocketAddress(
+        net::IPEndPoint(ip_address, url.EffectiveIntPort()));
+    simulator->Commit();
+  }
+
+  // Starts a WebApkSingleIconHasher for `icon_url` and returns the resource
+  // request it sends to the URL loader factory, if any.
+  std::optional<network::ResourceRequest> CaptureIconRequest(
+      base::WeakPtr<content::WebContents> web_contents,
+      const url::Origin& request_initiator,
+      const GURL& icon_url) {
+    std::optional<network::ResourceRequest> captured_request;
+    test_url_loader_factory()->SetInterceptor(base::BindLambdaForTesting(
+        [&](const network::ResourceRequest& request) {
+          if (request.url == icon_url) {
+            captured_request = request;
+          }
+        }));
+
+    auto icon = std::make_unique<WebappIcon>(icon_url);
+    auto hasher = std::make_unique<WebApkSingleIconHasher>(
+        WebApkIconsHasher::PassKeyForTesting(), test_url_loader_factory(),
+        std::move(web_contents), request_initiator, /*timeout_ms=*/300,
+        icon.get(), base::DoNothing());
+    EXPECT_TRUE(
+        base::test::RunUntil([&]() { return captured_request.has_value(); }));
+    // Clear the interceptor, which references locals of this function.
+    test_url_loader_factory()->SetInterceptor(
+        network::TestURLLoaderFactory::Interceptor());
+    return captured_request;
+  }
 
   network::mojom::URLResponseHeadPtr CreateSvgResponseHead() {
     auto head = network::mojom::URLResponseHead::New();
@@ -517,6 +563,51 @@ TEST_F(WebApkSingleIconHasherTest,
   ASSERT_TRUE(done.Wait());
   EXPECT_FALSE(icon->hash().empty());
   EXPECT_FALSE(icon->unsafe_data().empty());
+}
+
+// Without a live WebContents there is no frame to derive the initiator's
+// address space from, so the icon request must fail closed: the initiator is
+// treated as public and Local Network Access requests are blocked.
+TEST_F(WebApkSingleIconHasherTest,
+       RequestTreatsInitiatorAsPublicWithoutWebContents) {
+  const GURL page_url("https://example.com/");
+  const GURL icon_url("http://127.0.0.1/icon.png");
+
+  std::optional<network::ResourceRequest> captured_request =
+      CaptureIconRequest(base::WeakPtr<content::WebContents>(),
+                         url::Origin::Create(page_url), icon_url);
+
+  ASSERT_TRUE(captured_request.has_value());
+  ASSERT_TRUE(captured_request->trusted_params.has_value());
+  const network::mojom::ClientSecurityStatePtr& state =
+      captured_request->trusted_params->client_security_state;
+  ASSERT_TRUE(state);
+  EXPECT_EQ(network::mojom::IPAddressSpace::kPublic, state->ip_address_space);
+  EXPECT_TRUE(state->is_web_secure_context);
+  EXPECT_EQ(network::mojom::LocalNetworkAccessRequestPolicy::kBlock,
+            state->local_network_access_request_policy);
+}
+
+// If the primary main frame is not same-origin with the request initiator, the
+// frame's address space must not be used; the initiator is treated as public.
+TEST_F(WebApkSingleIconHasherTest,
+       RequestTreatsInitiatorAsPublicForCrossOriginFrame) {
+  GURL page_url("https://example.com/");
+  GURL icon_url("http://192.168.0.1/icon.png");
+  NavigateWithSocketAddress(GURL("https://intranet.example/"),
+                            net::IPAddress(192, 168, 1, 10));
+
+  std::optional<network::ResourceRequest> captured_request = CaptureIconRequest(
+      web_contents()->GetWeakPtr(), url::Origin::Create(page_url), icon_url);
+
+  ASSERT_TRUE(captured_request.has_value());
+  ASSERT_TRUE(captured_request->trusted_params.has_value());
+  const network::mojom::ClientSecurityStatePtr& state =
+      captured_request->trusted_params->client_security_state;
+  ASSERT_TRUE(state);
+  EXPECT_EQ(network::mojom::IPAddressSpace::kPublic, state->ip_address_space);
+  EXPECT_EQ(network::mojom::LocalNetworkAccessRequestPolicy::kBlock,
+            state->local_network_access_request_policy);
 }
 
 }  // namespace webapps

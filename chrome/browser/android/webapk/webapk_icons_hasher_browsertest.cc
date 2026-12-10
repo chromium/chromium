@@ -5,17 +5,22 @@
 #include "components/webapps/browser/android/webapk/webapk_icons_hasher.h"
 
 #include <limits>
+#include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/thread_annotations.h"
 #include "chrome/test/base/android/android_browser_test.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/webapps/browser/android/shortcut_info.h"
@@ -30,9 +35,11 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/default_handlers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -76,12 +83,29 @@ class WebApkIconHasherBrowserTest : public AndroidBrowserTest {
 
   std::unique_ptr<net::test_server::HttpResponse> OnResourceLoad(
       const net::test_server::HttpRequest& request) {
+    base::AutoLock auto_lock(network_requests_lock_);
     network_requests_.insert(request.GetURL());
     return nullptr;
   }
 
+  // Returns whether `http_server_` has received a request for `url` since the
+  // last call to ClearNetworkRequests().
+  bool HasNetworkRequest(const GURL& url) {
+    base::AutoLock auto_lock(network_requests_lock_);
+    return network_requests_.contains(url);
+  }
+
+  void ClearNetworkRequests() {
+    base::AutoLock auto_lock(network_requests_lock_);
+    network_requests_.clear();
+  }
+
+  // `network_requests_` is written on the test server's IO thread and read on
+  // the UI thread. Declare it and its lock before `http_server_` so they
+  // outlive the server's IO thread during teardown.
+  base::Lock network_requests_lock_;
+  std::set<GURL> network_requests_ GUARDED_BY(network_requests_lock_);
   net::EmbeddedTestServer http_server_;
-  std::set<GURL> network_requests_;
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -121,8 +145,8 @@ IN_PROC_BROWSER_TEST_F(WebApkIconHasherBrowserTest,
     run_loop.Run();
   }
 
-  ASSERT_TRUE(network_requests_.count(kIconUrl));
-  network_requests_.clear();
+  ASSERT_TRUE(HasNetworkRequest(kIconUrl));
+  ClearNetworkRequests();
 
   {
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
@@ -143,7 +167,7 @@ IN_PROC_BROWSER_TEST_F(WebApkIconHasherBrowserTest,
     run_loop.Run();
   }
 
-  EXPECT_FALSE(network_requests_.count(kIconUrl));
+  EXPECT_FALSE(HasNetworkRequest(kIconUrl));
 }
 
 // Regression test for crbug.com/585559860: verifies that if the tab navigates
@@ -248,4 +272,119 @@ IN_PROC_BROWSER_TEST_F(WebApkIconHasherBrowserTest,
   if (sec_fetch_site != victim_svg_headers[0].end()) {
     EXPECT_NE("same-origin", sec_fetch_site->second);
   }
+}
+
+// Treats `https_server_` as IPAddressSpace::kPublic while the fixture's
+// `http_server_` stays on 127.0.0.1 (IPAddressSpace::kLoopback).
+class WebApkIconHasherLocalNetworkAccessBrowserTest
+    : public WebApkIconHasherBrowserTest {
+ public:
+  WebApkIconHasherLocalNetworkAccessBrowserTest()
+      : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WebApkIconHasherBrowserTest::SetUpCommandLine(command_line);
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.ServeFilesFromSourceDirectory("chrome/test/data/banners");
+    // Provides /server-redirect?<url>.
+    net::test_server::RegisterDefaultHandlers(&https_server_);
+    ASSERT_TRUE(https_server_.InitializeAndListen());
+    command_line->AppendSwitchASCII(
+        network::switches::kIpAddressSpaceOverrides,
+        base::StrCat({https_server_.host_port_pair().ToString(), "=public"}));
+  }
+
+  void SetUpOnMainThread() override {
+    WebApkIconHasherBrowserTest::SetUpOnMainThread();
+    https_server_.StartAcceptingConnections();
+  }
+
+ protected:
+  // Navigates the active tab to `page_url`, then hashes `icon_url` as a WebAPK
+  // shortcut icon on behalf of that page via the browser-process URL loader
+  // factory, as WebApkInstaller does.
+  std::map<GURL, std::unique_ptr<webapps::WebappIcon>> HashShortcutIcon(
+      const GURL& page_url,
+      const GURL& icon_url) {
+    content::WebContents* web_contents = GetActiveWebContents();
+    EXPECT_TRUE(content::NavigateToURL(web_contents, page_url));
+    ClearNetworkRequests();
+
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
+        web_contents->GetBrowserContext()
+            ->GetDefaultStoragePartition()
+            ->GetURLLoaderFactoryForBrowserProcess();
+
+    webapps::ShortcutInfo shortcut_info(page_url);
+    shortcut_info.best_shortcut_icon_urls.push_back(icon_url);
+
+    base::test::TestFuture<std::map<GURL, std::unique_ptr<webapps::WebappIcon>>>
+        hash_future;
+    webapps::WebApkIconsHasher hasher;
+    hasher.DownloadAndComputeMurmur2Hash(
+        url_loader_factory.get(), web_contents->GetWeakPtr(),
+        url::Origin::Create(page_url), shortcut_info,
+        gfx::test::CreateBitmap(1, SK_ColorRED), hash_future.GetCallback());
+    return hash_future.Take();
+  }
+
+  net::EmbeddedTestServer https_server_;
+};
+
+// Regression test for crbug.com/593572700: verifies that a public page cannot
+// use a WebAPK icon URL from its manifest to make the browser process send a
+// request to a loopback address (Local Network Access bypass).
+IN_PROC_BROWSER_TEST_F(WebApkIconHasherLocalNetworkAccessBrowserTest,
+                       PublicToLoopbackIconFetch_BlockedByLna) {
+  const GURL page_url =
+      https_server_.GetURL("a.test", "/no_manifest_test_page.html");
+  const GURL loopback_icon_url =
+      http_server_.GetURL("/192x192-red.png?action=reboot");
+  ASSERT_TRUE(loopback_icon_url.HostIsIPAddress());
+
+  auto icons = HashShortcutIcon(page_url, loopback_icon_url);
+
+  ASSERT_TRUE(icons.contains(loopback_icon_url));
+  EXPECT_TRUE(icons.at(loopback_icon_url)->hash().empty());
+  EXPECT_FALSE(icons.at(loopback_icon_url)->has_unsafe_data());
+  EXPECT_FALSE(HasNetworkRequest(loopback_icon_url));
+}
+
+// Verifies that a public icon URL that redirects to a loopback address is also
+// blocked: Local Network Access is re-checked on every redirect hop.
+IN_PROC_BROWSER_TEST_F(WebApkIconHasherLocalNetworkAccessBrowserTest,
+                       PublicToLoopbackIconRedirect_BlockedByLna) {
+  const GURL page_url =
+      https_server_.GetURL("a.test", "/no_manifest_test_page.html");
+  const GURL loopback_icon_url =
+      http_server_.GetURL("/192x192-red.png?action=reboot");
+  const GURL redirect_icon_url = https_server_.GetURL(
+      "a.test", "/server-redirect?" + loopback_icon_url.spec());
+
+  auto icons = HashShortcutIcon(page_url, redirect_icon_url);
+
+  ASSERT_TRUE(icons.contains(redirect_icon_url));
+  EXPECT_TRUE(icons.at(redirect_icon_url)->hash().empty());
+  EXPECT_FALSE(icons.at(redirect_icon_url)->has_unsafe_data());
+  EXPECT_FALSE(HasNetworkRequest(loopback_icon_url));
+}
+
+// Verifies that a page served from a non-public address space can still hash
+// a cross-origin icon from the same address space, e.g. an intranet PWA whose
+// icons are hosted on another local server. The page (http://a.test, resolved
+// to 127.0.0.1) and the icon (http://127.0.0.1) are both loopback.
+IN_PROC_BROWSER_TEST_F(WebApkIconHasherLocalNetworkAccessBrowserTest,
+                       LoopbackToLoopbackCrossOriginIconFetch_Allowed) {
+  const GURL page_url =
+      http_server_.GetURL("a.test", "/no_manifest_test_page.html");
+  const GURL loopback_icon_url = http_server_.GetURL("/192x192-red.png");
+  ASSERT_FALSE(url::Origin::Create(page_url).IsSameOriginWith(
+      url::Origin::Create(loopback_icon_url)));
+
+  auto icons = HashShortcutIcon(page_url, loopback_icon_url);
+
+  ASSERT_TRUE(icons.contains(loopback_icon_url));
+  EXPECT_FALSE(icons.at(loopback_icon_url)->hash().empty());
+  EXPECT_TRUE(icons.at(loopback_icon_url)->has_unsafe_data());
+  EXPECT_TRUE(HasNetworkRequest(loopback_icon_url));
 }

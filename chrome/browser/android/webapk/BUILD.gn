@@ -71,6 +71,7 @@ source_set("android_browsertests") {
     "//content/test:test_support",
     "//net:test_support",
     "//services/network:test_support",
+    "//services/network/public/cpp",
     "//skia",
     "//testing/gmock",
     "//testing/gtest",
