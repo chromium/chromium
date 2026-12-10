@@ -60,7 +60,6 @@ import org.chromium.chrome.browser.locale.LocaleManager;
 import org.chromium.chrome.browser.locale.LocaleManagerDelegate;
 import org.chromium.chrome.browser.overlay_panel.PanelState;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.readaloud.ReadAloudController;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -135,10 +134,10 @@ public class ContextualSearchInstrumentationBase {
     protected static class ContextualSearchManagerWrapper extends ContextualSearchManager {
         private WebContents mWebContents;
 
-        public ContextualSearchManagerWrapper(ChromeActivity activity) {
+        public ContextualSearchManagerWrapper(ChromeActivity activity, Profile profile) {
             super(
                     activity,
-                    ProfileManager.getLastUsedRegularProfile(),
+                    profile,
                     null,
                     activity.getRootUiCoordinatorForTesting().getScrimManager(),
                     activity.getActivityTabProvider(),
@@ -148,7 +147,6 @@ public class ContextualSearchInstrumentationBase {
                     activity.getTabModelSelector(),
                     activity.getEdgeToEdgeControllerSupplierForTesting());
             setSelectionController(new MockCSSelectionController(activity, this));
-            Profile profile = ProfileManager.getLastUsedRegularProfile();
             mWebContents = WebContentsFactory.createWebContents(profile, false, false);
             ContentView cv = ContentView.createContentView(activity, mWebContents);
             mWebContents.setDelegates(
@@ -384,7 +382,9 @@ public class ContextualSearchInstrumentationBase {
 
                     mPanelManager = new OverlayPanelManagerWrapper();
                     mPanelManager.setContainerView(new LinearLayout(activity));
-                    mContextualSearchManager = new ContextualSearchManagerWrapper(activity);
+                    mContextualSearchManager =
+                            new ContextualSearchManagerWrapper(
+                                    activity, mActivityTestRule.getProfile(/* incognito= */ false));
                     mContextualSearchClient =
                             mContextualSearchManager.getContextualSearchSelectionClient();
 

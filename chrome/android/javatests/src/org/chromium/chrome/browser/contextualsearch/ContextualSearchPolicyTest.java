@@ -24,7 +24,6 @@ import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.signin.services.UnifiedConsentServiceBridge;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -57,7 +56,7 @@ public class ContextualSearchPolicyTest {
     public void setUp() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mProfile = ProfileManager.getLastUsedRegularProfile();
+                    mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
                     mPolicy = new ContextualSearchPolicy(mProfile, null, mMockServer);
                 });
 

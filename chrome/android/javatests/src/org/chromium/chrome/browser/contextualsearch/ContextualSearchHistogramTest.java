@@ -23,7 +23,6 @@ import org.chromium.chrome.browser.compositor.overlay_panel.contextualsearch.Rel
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchFakeServer.FakeResolveSearch;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.UnifiedConsentServiceBridge;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.content_public.common.ContentFeatures;
@@ -230,7 +229,7 @@ public class ContextualSearchHistogramTest extends ContextualSearchInstrumentati
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         UnifiedConsentServiceBridge.setUrlKeyedAnonymizedDataCollectionEnabled(
-                                ProfileManager.getLastUsedRegularProfile(), true));
+                                mActivityTestRule.getProfile(/* incognito= */ false), true));
         mPolicy.overrideAllowSendingPageUrlForTesting(true);
         createHistogramWatcherForPeekAndExpandForRSearches(/* isUKMEnabled= */ true);
         simulateResolveSearch("intelligence");
