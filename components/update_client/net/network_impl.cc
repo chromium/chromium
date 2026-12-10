@@ -8,32 +8,43 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "base/check.h"
+#include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/timer/timer.h"
 #include "build/branding_buildflags.h"
 #include "components/update_client/net/network_chromium.h"
+#include "components/update_client/network.h"
+#include "net/base/is_potentially_trustworthy.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
+#include "net/cookies/site_for_cookies.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
-#include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(CHROME_FOR_TESTING)
 #include "net/base/request_priority.h"
 #endif
+
+namespace update_client {
 
 namespace {
 
@@ -110,9 +121,35 @@ int64_t GetInt64Header(const network::SimpleURLLoader* simple_url_loader,
   return response_info->headers->GetInt64HeaderValue(header_name).value_or(-1);
 }
 
-}  // namespace
+// Returns an uncached GET request for `url` that sends cookies only if
+// `cookie_predicate` allows it and `url` is potentially trustworthy.
+std::unique_ptr<network::ResourceRequest> BuildDownloadResourceRequest(
+    const GURL& url,
+    const SendCookiesPredicate& cookie_predicate) {
+  auto resource_request = std::make_unique<network::ResourceRequest>();
+  resource_request->url = url;
+  resource_request->method = "GET";
+#if BUILDFLAG(CHROME_FOR_TESTING)
+  // Chrome for Testing disables component updates by default, but it can
+  // optionally install required components prior to browser startup. In such
+  // cases, we must bump the request priority to avoid a deadlock in
+  // `ComponentUpdateService::EnsureRequiredComponentsReady()`.
+  // If left at the default `net::IDLE` priority, download requests are not
+  // serviced when Chrome creates a new user data directory from scratch (a
+  // common scenario in test automation) and update progress gets stuck after
+  // the first `OnEvent()` call with `ComponentState::kDownloading` state.
+  resource_request->priority = net::LOW;
+#endif
+  resource_request->load_flags = net::LOAD_DISABLE_CACHE;
+  if (!cookie_predicate.Run(url) || !net::IsUrlPotentiallyTrustworthy(url)) {
+    resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  } else {
+    resource_request->site_for_cookies = net::SiteForCookies::FromUrl(url);
+  }
+  return resource_request;
+}
 
-namespace update_client {
+}  // namespace
 
 NetworkFetcherImpl::NetworkFetcherImpl(
     scoped_refptr<network::SharedURLLoaderFactory> shared_url_network_factory,
@@ -179,27 +216,6 @@ base::OnceClosure NetworkFetcherImpl::DownloadToFile(
     ResponseStartedCallback response_started_callback,
     ProgressCallback progress_callback,
     DownloadToFileCompleteCallback download_to_file_complete_callback) {
-  auto resource_request = std::make_unique<network::ResourceRequest>();
-  resource_request->url = url;
-  resource_request->method = "GET";
-#if BUILDFLAG(CHROME_FOR_TESTING)
-  // Chrome for Testing disables component updates by default, but it can
-  // optionally install required components prior to browser startup. In such
-  // cases, we must bump the request priority to avoid a deadlock in
-  // ComponentUpdateService::EnsureRequiredComponentsReady().
-  // If left at the default net::IDLE priority, download requests are not
-  // serviced when Chrome creates a new user data directory from scratch (a
-  // common scenario in test automation) and update progress gets stuck after
-  // the first OnEvent() call with ComponentState::kDownloading state.
-  resource_request->priority = net::LOW;
-#endif
-  resource_request->load_flags = net::LOAD_DISABLE_CACHE;
-  if (!cookie_predicate_.Run(url) ||
-      !network::IsUrlPotentiallyTrustworthy(url)) {
-    resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-  } else {
-    resource_request->site_for_cookies = net::SiteForCookies::FromUrl(url);
-  }
   // The loader is owned by this fetcher so the download can be cancelled by
   // destroying it. The completion callback is kept here so that it can be run
   // after a cancellation, since a destroyed loader never runs it.
@@ -209,7 +225,7 @@ base::OnceClosure NetworkFetcherImpl::DownloadToFile(
   download_to_file_complete_callback_ =
       std::move(download_to_file_complete_callback);
   simple_url_loader_ = network::SimpleURLLoader::Create(
-      std::move(resource_request), traffic_annotation);
+      BuildDownloadResourceRequest(url, cookie_predicate_), traffic_annotation);
   simple_url_loader_->SetRetryOptions(
       kMaxRetriesOnNetworkChange,
       network::SimpleURLLoader::RetryMode::RETRY_ON_NETWORK_CHANGE);
