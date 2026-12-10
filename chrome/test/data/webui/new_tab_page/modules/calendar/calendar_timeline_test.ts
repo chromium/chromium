@@ -18,6 +18,7 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
 
   function getLabelTexts(): string[] {
     return Array.from(element.$.labels.querySelectorAll('.label'))
+        .filter(el => isVisible(el))
         .map(el => el.textContent.trim());
   }
 
@@ -213,5 +214,70 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     nowLine = element.$.track.querySelector<HTMLElement>('#nowLine');
     assertTrue(!!nowLine);
     assertEquals('93.75%', nowLine.style.getPropertyValue('--now-position'));
+  });
+
+  test('shows hourly labels when format is wide', async () => {
+    windowProxy.setResultFor(
+        'currentTimeMs', (new Date('2024-07-01T11:00:00')).valueOf());
+
+    const container = document.createElement('div');
+    container.setAttribute('format', 'narrow');
+    element = document.createElement('ntp-calendar-timeline');
+    container.append(element);
+    document.body.append(container);
+    await microtasksFinished();
+
+    assertDeepEquals(['9', '11', '1', '3', '5'], getLabelTexts());
+
+    container.setAttribute('format', 'wide');
+    await microtasksFinished();
+
+    assertDeepEquals(
+        ['9', '10', '11', '12', '1', '2', '3', '4', '5'], getLabelTexts());
+  });
+
+  test('aligns visible labels to exact hour tick positions', async () => {
+    windowProxy.setResultFor(
+        'currentTimeMs', (new Date('2024-07-01T11:00:00')).valueOf());
+
+    const container = document.createElement('div');
+    container.style.width = '400px';
+    container.setAttribute('format', 'wide');
+    element = document.createElement('ntp-calendar-timeline');
+    container.append(element);
+    document.body.append(container);
+    await microtasksFinished();
+
+    const trackRect = element.$.track.getBoundingClientRect();
+    // Reserve top clearance inside :host for the 8px #nowLine dot (top: -4px).
+    assertEquals('4px', getComputedStyle(element).paddingTop);
+
+    const labels = Array.from(
+        element.$.labels.querySelectorAll<HTMLElement>('.label'));
+    assertEquals(9, labels.length);
+    for (const format of ['narrow', 'wide']) {
+      container.setAttribute('format', format);
+      await microtasksFinished();
+      labels.forEach((label, index) => {
+        const expectedPercent = (index / (labels.length - 1)) * 100;
+        assertEquals(
+            `${expectedPercent}%`,
+            label.style.getPropertyValue('--label-position'));
+        if (!isVisible(label)) {
+          return;
+        }
+        const rect = label.getBoundingClientRect();
+        if (index === 0) {
+          assertTrue(Math.abs(rect.left - trackRect.left) <= 1);
+        } else if (index === labels.length - 1) {
+          assertTrue(Math.abs(rect.right - trackRect.right) <= 1);
+        } else {
+          const expectedCenter =
+              trackRect.left + (trackRect.width * expectedPercent) / 100;
+          const actualCenter = (rect.left + rect.right) / 2;
+          assertTrue(Math.abs(actualCenter - expectedCenter) <= 1);
+        }
+      });
+    }
   });
 });

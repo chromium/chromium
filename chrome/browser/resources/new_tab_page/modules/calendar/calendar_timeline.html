@@ -12,7 +12,10 @@
   ` : ''}
 </div>
 <div id="labels" aria-hidden="true">
-  ${this.labels_.map(item => html`
-    <span class="label">${item}</span>
+  ${this.labels_.map((item, index) => html`
+    <span class="label"
+        style="--label-position: ${this.getLabelPosition_(index)}%;">
+      ${item}
+    </span>
   `)}
 </div>

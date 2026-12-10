@@ -70,6 +70,12 @@ export class CalendarTimelineElement extends CrLitElement {
     return `--event-left: ${block.leftPercent}%; ` +
         `--event-width: ${block.widthPercent}%;`;
   }
+
+  protected getLabelPosition_(index: number): number {
+    return this.labels_.length > 1 ?
+        (index / (this.labels_.length - 1)) * 100 :
+        0;
+  }
 }
 
 declare global {

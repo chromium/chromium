@@ -8,7 +8,7 @@ import {toJsTimestamp} from './common.js';
 
 const DEFAULT_START_HOUR = 9;
 const TIMELINE_SPAN_HOURS = 8;
-const TICK_INTERVAL_HOURS = 2;
+const TICK_INTERVAL_HOURS = 1;
 
 export interface TimelineWindow {
   windowStartMs: number;
@@ -86,9 +86,10 @@ function getWindowHourBounds(nowHour: number):
 }
 
 /**
- * Generates tick labels from `startHour` to `endHour` every 2 hours.
+ * Generates hourly tick labels from `startHour` to `endHour`.
  *
- * Example: buildHourLabels(9, 17) -> ['9', '11', '1', '3', '5'].
+ * Example: buildHourLabels(9, 17) ->
+ *   ['9', '10', '11', '12', '1', '2', '3', '4', '5'].
  */
 function buildHourLabels(startHour: number, endHour: number): string[] {
   const labels: string[] = [];
@@ -99,10 +100,10 @@ function buildHourLabels(startHour: number, endHour: number): string[] {
 }
 
 /**
- * Builds the 8-hour timeline window (start/end timestamps and axis labels)
- * for the given current timestamp `nowMs`.
+ * Builds the 8-hour timeline window (start/end timestamps and hourly axis
+ * labels) for the given current timestamp `nowMs`.
  *
- * Example: 11:00 AM -> 9 AM-5 PM bounds with labels ['9', '11', '1', '3', '5'].
+ * Example: 11:00 AM -> 9 AM-5 PM bounds with hourly labels '9' through '5'.
  */
 export function getTimelineWindow(nowMs: number): TimelineWindow {
   const now = new Date(nowMs);
@@ -176,12 +177,12 @@ function buildTimelineBlock(
 }
 
 /**
- * Computes the full timeline layout (hour labels, current-time marker
+ * Computes the full timeline layout (hourly labels, current-time marker
  * position, and visible event blocks) for `<ntp-calendar-timeline>`.
  *
  * Example: at 11:00 AM with a 10:30-11:30 expanded event titled 'Sync' ->
  *   {
- *     labels: ['9', '11', '1', '3', '5'],
+ *     labels: ['9', '10', '11', '12', '1', '2', '3', '4', '5'],
  *     nowPercent: 25,
  *     blocks: [{
  *       leftPercent: 18.75,

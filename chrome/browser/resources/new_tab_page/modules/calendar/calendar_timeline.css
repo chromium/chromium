@@ -7,19 +7,16 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  background-color: var(--color-new-tab-page-module-item-background);
-  border-radius: 12px;
   box-sizing: border-box;
   display: block;
   margin-bottom: 8px;
-  margin-top: 4px;
-  padding: 10px 12px 8px;
+  padding-top: 4px;
 }
 
 #track {
-  background-color: var(--color-new-tab-page-module-background);
-  border-radius: 9999px;
-  height: 20px;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 12px;
+  height: 50px;
   position: relative;
   width: 100%;
 }
@@ -27,12 +24,12 @@
 .event-block {
   background-color: color-mix(
       in srgb, var(--color-new-tab-page-link) 28%, transparent);
-  border-radius: 9999px;
-  bottom: 0;
+  border-radius: 24px;
+  bottom: 4px;
   inset-inline-start: calc(var(--event-left) + 1.5px);
   max-width: calc(100% - var(--event-left) - 1.5px);
   position: absolute;
-  top: 0;
+  top: 4px;
   width: max(8px, calc(var(--event-width) - 3px));
 }
 
@@ -48,11 +45,11 @@
 #nowLine {
   background-color: var(--color-new-tab-page-primary-foreground);
   border-radius: 1px;
-  bottom: -3px;
+  bottom: 0;
   inset-inline-start: var(--now-position);
   pointer-events: none;
   position: absolute;
-  top: -10px;
+  top: 0;
   transform: translateX(-50%);
   width: 2px;
   z-index: 1;
@@ -80,19 +77,45 @@
 
 #labels {
   color: var(--color-new-tab-page-secondary-foreground);
-  display: flex;
   font-size: var(--ntp-module-secondary-text-size);
-  justify-content: space-between;
+  height: var(--ntp-module-secondary-line-height);
   line-height: var(--ntp-module-secondary-line-height);
-  margin-top: 8px;
-  padding: 0 2px;
+  margin-top: 4px;
+  padding: 0;
+  position: relative;
+}
+
+.label {
+  inset-inline-start: var(--label-position);
+  position: absolute;
+  white-space: nowrap;
+}
+
+.label:not(:first-child):not(:last-child) {
+  transform: translateX(-50%);
+}
+
+:host-context([dir='rtl']) .label:not(:first-child):not(:last-child) {
+  transform: translateX(50%);
+}
+
+.label:last-child {
+  transform: translateX(-100%);
+}
+
+:host-context([dir='rtl']) .label:last-child {
+  transform: translateX(100%);
+}
+
+.label:nth-child(even) {
+  display: none;
+}
+
+:host-context([format='wide']) .label:nth-child(even) {
+  display: block;
 }
 
 @media (forced-colors: active) {
-  :host {
-    border: var(--cr-border-hcm);
-  }
-
   #track {
     border: 1px solid CanvasText;
     box-sizing: border-box;
