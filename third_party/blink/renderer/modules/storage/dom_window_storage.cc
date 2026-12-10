@@ -16,10 +16,19 @@
 #include "third_party/blink/renderer/modules/storage/storage_area.h"
 #include "third_party/blink/renderer/modules/storage/storage_controller.h"
 #include "third_party/blink/renderer/modules/storage/storage_namespace.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
 namespace blink {
+
+namespace {
+
+constexpr char kStorageDisabledInWorldMessage[] =
+    "Storage is disabled in this isolated world.";
+
+}  // namespace
 
 DOMWindowStorage::DOMWindowStorage(LocalDOMWindow& window)
     : Supplement<LocalDOMWindow>(window) {}
@@ -45,14 +54,24 @@ DOMWindowStorage& DOMWindowStorage::From(LocalDOMWindow& window) {
 }
 
 // static
-StorageArea* DOMWindowStorage::sessionStorage(LocalDOMWindow& window,
+StorageArea* DOMWindowStorage::sessionStorage(ScriptState* script_state,
+                                              LocalDOMWindow& window,
                                               ExceptionState& exception_state) {
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInWorldMessage);
+    return nullptr;
+  }
   return From(window).sessionStorage(exception_state);
 }
 
 // static
-StorageArea* DOMWindowStorage::localStorage(LocalDOMWindow& window,
+StorageArea* DOMWindowStorage::localStorage(ScriptState* script_state,
+                                            LocalDOMWindow& window,
                                             ExceptionState& exception_state) {
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInWorldMessage);
+    return nullptr;
+  }
   return From(window).localStorage(exception_state);
 }
 

@@ -6,6 +6,6 @@
 [
     ImplementedAs=DOMWindowStorage
 ] interface mixin WindowLocalStorage {
-  [LogActivity=GetterOnly, RaisesException=Getter] readonly attribute Storage localStorage;
+  [CallWith=ScriptState, LogActivity=GetterOnly, RaisesException=Getter] readonly attribute Storage localStorage;
 };
 Window includes WindowLocalStorage;

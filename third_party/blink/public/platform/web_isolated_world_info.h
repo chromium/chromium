@@ -40,7 +40,9 @@ struct WebIsolatedWorldInfo {
   //   the Cookie Store API (window.cookieStore is null), though requests that
   //   the script makes still include cookies;
   // - can't access the following origin-scoped storage entry points (which
-  //   throw/reject with SecurityError):
+  //   throw/reject with SecurityError or drop events):
+  //   - DOM Storage (`localStorage`, `sessionStorage`; `StorageEvent`s are not
+  //     dispatched)
   //   - IndexedDB (`open`, `deleteDatabase`, `databases`)
   //   - Cache Storage (`window.caches`, `CacheStorage` operations)
   //   - Quota / OPFS (`navigator.storage.{persist,persisted,estimate,
@@ -69,10 +71,9 @@ struct WebIsolatedWorldInfo {
   // from the isolated world without affecting the host page's main world or
   // other isolated worlds, and script may still reach storage via other
   // main-world DOM routes (e.g. `<script>` injection or `javascript:` URLs). It
-  // also does not yet cover DOM Storage (`window.localStorage` /
-  // `sessionStorage`; a follow-up CL addresses this), Web Locks,
-  // `BroadcastChannel`, `navigator.serviceWorker`, or experimental
-  // `navigator.crossOriginStorage` (behind `CrossOriginStorage`).
+  // also does not cover Web Locks, `BroadcastChannel`,
+  // `navigator.serviceWorker`, or experimental `navigator.crossOriginStorage`
+  // (behind `CrossOriginStorage`).
   bool is_restricted = false;
 
   // Associates an isolated world with human-readable name which is useful for
