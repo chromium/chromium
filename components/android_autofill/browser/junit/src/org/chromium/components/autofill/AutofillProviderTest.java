@@ -1215,6 +1215,50 @@ public class AutofillProviderTest {
 
     @Test
     public void testStartAutofillSessionRefetchesDisabledAutofillManager() {
+        when(mAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(new ComponentName("com.google.android.gms", "AutofillService"));
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
+        Mockito.clearInvocations(mAutofillManager);
+        AutofillManager newAutofillManager =
+                moveToActivityWithAutofillManager(/* isEnabled= */ true);
+        HistogramWatcher providerWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(AutofillProviderUMA.UMA_AUTOFILL_PROVIDER)
+                        .build();
+
+        startSessionOnSingleField();
+
+        verify(newAutofillManager).notifyViewEntered(any(View.class), anyInt(), any(Rect.class));
+        verify(mAutofillManager, never())
+                .notifyViewEntered(any(View.class), anyInt(), any(Rect.class));
+        // An AutofillManager has only one AutofillCallback, which may be the app's.
+        verify(newAutofillManager, never()).registerCallback(any());
+        verify(newAutofillManager, never()).getAutofillServiceComponentName();
+        verify(mAutofillManager).unregisterCallback(any());
+        assertFalse(mAutofillProvider.isAutofillDisabled());
+        assertEquals(
+                "com.google.android.gms",
+                mAutofillProvider.getAutofillManagerWrapper().getPackageName());
+        assertTrue(mAutofillProvider.getAutofillManagerWrapper().isAwGCurrentAutofillService());
+        providerWatcher.assertExpected();
+
+        // Verify AutofillProviderUMA kept the provider package from the initial wrapper.
+        HistogramWatcher sessionWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        AutofillProviderUMA.UMA_AUTOFILL_AUTOFILL_SESSION,
+                        AutofillProviderUMA.NO_SUGGESTION_FORM_AUTOFILLED_AWG);
+        simulateOnProvideAutofillStructure();
+        SparseArray<AutofillValue> values = new SparseArray<>();
+        values.put(FormData.toFieldVirtualId(123, (short) 0), AutofillValue.forText("alice"));
+        mAutofillProvider.autofill(values);
+        mAutofillProvider.onFormSubmitted(SubmissionSource.FORM_SUBMISSION);
+        sessionWatcher.assertExpected();
+    }
+
+    @Test
+    public void testRefetchQueriesServiceInfoWhenInitialManagerWasNull() {
+        when(mContext.getSystemService(AUTOFILL_SERVICE_NAME)).thenReturn(null);
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
         AutofillManager newAutofillManager =
                 moveToActivityWithAutofillManager(/* isEnabled= */ true);
         when(newAutofillManager.getAutofillServiceComponentName())
@@ -1226,20 +1270,14 @@ public class AutofillProviderTest {
 
         startSessionOnSingleField();
 
-        verify(newAutofillManager).notifyViewEntered(any(View.class), anyInt(), any(Rect.class));
-        verify(mAutofillManager, never())
-                .notifyViewEntered(any(View.class), anyInt(), any(Rect.class));
-        // An AutofillManager has only one AutofillCallback, which may be the app's.
-        verify(newAutofillManager, never()).registerCallback(any());
-        verify(mAutofillManager).unregisterCallback(any());
-        assertFalse(mAutofillProvider.isAutofillDisabled());
+        verify(newAutofillManager).getAutofillServiceComponentName();
         assertEquals(
                 "com.google.android.gms",
                 mAutofillProvider.getAutofillManagerWrapper().getPackageName());
         assertTrue(mAutofillProvider.getAutofillManagerWrapper().isAwGCurrentAutofillService());
         providerWatcher.assertExpected();
 
-        // Verify AutofillProviderUMA also picked up the updated provider package.
+        // Verify AutofillProviderUMA also picked up the newly fetched provider package.
         HistogramWatcher sessionWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         AutofillProviderUMA.UMA_AUTOFILL_AUTOFILL_SESSION,
@@ -1414,15 +1452,17 @@ public class AutofillProviderTest {
 
     @Test
     public void testStartAutofillSessionRefetchesAutofillManagerAfterActivityChange() {
-        AutofillManager oldAutofillManager = createWrapperForNewActivity();
+        mInitialActivity = Robolectric.buildActivity(Activity.class).get();
+        AutofillManager oldAutofillManager = setActivityWithAutofillManager(mInitialActivity);
+        when(oldAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(new ComponentName("com.google.android.gms", "AutofillService"));
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
         AutofillManager newAutofillManager =
                 setActivityWithAutofillManager(Robolectric.buildActivity(Activity.class).get());
-        when(newAutofillManager.getAutofillServiceComponentName())
-                .thenReturn(new ComponentName("com.google.android.gms", "AutofillService"));
         HistogramWatcher providerWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        AutofillProviderUMA.UMA_AUTOFILL_PROVIDER,
-                        AutofillProviderUMA.Provider.AWG);
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(AutofillProviderUMA.UMA_AUTOFILL_PROVIDER)
+                        .build();
 
         startSessionOnSingleField();
 
@@ -1431,6 +1471,7 @@ public class AutofillProviderTest {
                 .notifyViewEntered(any(View.class), anyInt(), any(Rect.class));
         // An AutofillManager has only one AutofillCallback, which may be the app's.
         verify(newAutofillManager, never()).registerCallback(any());
+        verify(newAutofillManager, never()).getAutofillServiceComponentName();
         verify(oldAutofillManager).unregisterCallback(any());
         assertTrue(mAutofillProvider.getAutofillManagerWrapper().isAwGCurrentAutofillService());
         providerWatcher.assertExpected();
