@@ -174,7 +174,7 @@ source_set("base") {
     deps += [
       "//base:i18n",
       "//chrome/installer/util:work_item",
-      "//third_party/boringssl",
+      "//crypto",
     ]
     libs = [ "wtsapi32.lib" ]
     if (icu_use_data_file) {

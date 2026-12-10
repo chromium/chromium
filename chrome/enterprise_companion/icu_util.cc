@@ -4,7 +4,6 @@
 
 #include "chrome/enterprise_companion/icu_util.h"
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include "base/i18n/icu_util.h"
@@ -13,9 +12,8 @@
 #if ENTERPRISE_COMPANION_USE_ICU_DATA_FILE
 #include <array>
 #include <optional>
+#include <string>
 
-#include "base/containers/heap_array.h"
-#include "base/containers/span.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -23,8 +21,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "chrome/enterprise_companion/icu_file_checksum.h"
 #include "chrome/enterprise_companion/installer.h"
-#include "third_party/boringssl/src/include/openssl/sha.h"
-
+#include "crypto/hash.h"
 #endif  // ENTERPRISE_COMPANION_USE_ICU_DATA_FILE
 
 namespace enterprise_companion {
@@ -40,24 +37,12 @@ std::optional<std::string> HashFile(const base::FilePath& path) {
     return std::nullopt;
   }
 
-  SHA256_CTX ctx;
-  SHA256_Init(&ctx);
-
-  base::HeapArray<uint8_t> buffer = base::HeapArray<uint8_t>::WithSize(1 << 16);
-  while (true) {
-    std::optional<size_t> bytes_read = file.ReadAtCurrentPos(buffer);
-    if (!bytes_read) {
-      VLOG(1) << "Failed to read " << path;
-      return std::nullopt;
-    }
-    if (bytes_read == 0) {
-      break;
-    }
-    SHA256_Update(&ctx, buffer.data(), *bytes_read);
+  std::array<uint8_t, crypto::hash::kSha256Size> hash = {};
+  if (!crypto::hash::HashFile(crypto::hash::kSha256, &file, hash)) {
+    VLOG(1) << "Failed to read " << path;
+    return std::nullopt;
   }
 
-  std::array<uint8_t, SHA256_DIGEST_LENGTH> hash = {};
-  SHA256_Final(hash.data(), &ctx);
   return base::HexEncode(hash);
 }
 #endif  // ENTERPRISE_COMPANION_USE_ICU_DATA_FILE
