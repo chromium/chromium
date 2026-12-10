@@ -1215,4 +1215,94 @@ TEST_F(FuzzyFinderTest, FindUsesAsymmetricDiacriticSearch) {
               ElementsAre(u"Café Mode"));
 }
 
+TEST_F(FuzzyFinderTest, HasMinQueryLengthCjkAndSurrogatePairs) {
+  // Standalone CJK characters (Han, Katakana, composed Hangul, Ext B).
+  EXPECT_TRUE(FuzzyFinder::HasMinQueryLength(u"頁"));
+  EXPECT_TRUE(FuzzyFinder::HasMinQueryLength(u"タ"));
+  EXPECT_TRUE(FuzzyFinder::HasMinQueryLength(u"탭"));
+  EXPECT_TRUE(FuzzyFinder::HasMinQueryLength(u"\U00020000"));
+
+  // Single Latin, IME preedit scripts (Jamo, Bopomofo, Hiragana), and emoji.
+  EXPECT_FALSE(FuzzyFinder::HasMinQueryLength(u"a"));
+  EXPECT_FALSE(FuzzyFinder::HasMinQueryLength(u"ㅌ"));
+  EXPECT_FALSE(FuzzyFinder::HasMinQueryLength(u"ㄅ"));
+  EXPECT_FALSE(FuzzyFinder::HasMinQueryLength(u"た"));
+  EXPECT_FALSE(FuzzyFinder::HasMinQueryLength(u"\U0001F525"));
+}
+
+TEST_F(FuzzyFinderTest, SingleCharCjkMatchingAndRanking) {
+  auto items = CreateItems({
+      {u"새 탭"},
+      {u"새 창"},
+      {u"新增分頁"},
+      {u"尋找", u"", {u"頁面"}},
+      {u"新しいタブ"},
+      {u"履歴ページを開く", u"", {u"タブ"}},
+      {u"A\U00020000B"},
+  });
+  FuzzyFinder finder(items);
+
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"탭", 5)),
+              ElementsAre(u"새 탭"));
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"창", 5)),
+              ElementsAre(u"새 창"));
+  // Title infix outranks synonym prefix for single-char CJK queries.
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"頁", 5)),
+              ElementsAre(u"新增分頁", u"尋找"));
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"タ", 5)),
+              ElementsAre(u"新しいタブ", u"履歴ページを開く"));
+
+  // Surrogate-pair CJK Ext B character matches with valid UTF-16 ranges.
+  auto ext_results = finder.FuzzyFind(u"\U00020000", 5);
+  ASSERT_EQ(ext_results.size(), 1u);
+  EXPECT_EQ(ext_results[0].item->GetTitle(), u"A\U00020000B");
+  EXPECT_THAT(ext_results[0].match_ranges, ElementsAre(gfx::Range(1, 3)));
+  EXPECT_THAT(ext_results[0].highlight_ranges, ElementsAre(gfx::Range(1, 3)));
+}
+
+TEST_F(FuzzyFinderTest, MultiWordSingleCharCjkAllowedAndLatinRejected) {
+  auto items = CreateItems({
+      {u"새 탭"},
+      {u"새 창"},
+      {u"A B"},
+      {u"New tab"},
+      {u"New window"},
+  });
+  FuzzyFinder finder(items);
+
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"새 탭", 5)),
+              ElementsAre(u"새 탭"));
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"새 창", 5)),
+              ElementsAre(u"새 창"));
+  EXPECT_THAT(finder.FuzzyFind(u"a b", 5), IsEmpty());
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"new t", 5)),
+              ElementsAre(u"New tab"));
+  EXPECT_THAT(ExtractResultTitles(finder.FuzzyFind(u"new w", 5)),
+              ElementsAre(u"New window", u"New tab"));
+}
+
+TEST_F(FuzzyFinderTest, CjkSecondaryTextScoringIsMonotonic) {
+  auto items = CreateItems({
+      {u"Google パスワード マネージャー", u"パスワードと自動入力"},
+      {u"Bookmark bar", u"ブックマークとリスト"},
+      {u"Password Manager", u"비밀번호 및 자동 완성"},
+  });
+  FuzzyFinder finder(items);
+
+  auto check_monotonic = [&](std::u16string_view q1, std::u16string_view q2,
+                             std::u16string_view q3) {
+    auto r1 = finder.FuzzyFind(q1, 5);
+    auto r2 = finder.FuzzyFind(q2, 5);
+    auto r3 = finder.FuzzyFind(q3, 5);
+    ASSERT_EQ(r1.size(), 1u);
+    ASSERT_EQ(r2.size(), 1u);
+    ASSERT_EQ(r3.size(), 1u);
+    EXPECT_LE(r1[0].score, r2[0].score);
+    EXPECT_LE(r2[0].score, r3[0].score);
+  };
+  check_monotonic(u"自", u"自動", u"自動入");
+  check_monotonic(u"リ", u"リス", u"リスト");
+  check_monotonic(u"밀", u"밀번", u"밀번호");
+}
+
 }  // namespace

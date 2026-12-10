@@ -19,19 +19,21 @@
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/ui/fuzzy_search/fuzzy_search_item.h"
+#include "third_party/icu/source/common/unicode/uchar.h"
+#include "third_party/icu/source/common/unicode/uscript.h"
 
 namespace {
-
-// Minimum non-whitespace character threshold required for a search query.
-// Queries shorter than this return an empty result set.
-constexpr size_t kMinQueryLength = 2;
 
 // Base score awarded for each matching character between query and candidate.
 constexpr int kMatchScore = 16;
 
 // Extra bonus awarded when matching a character at the start of a candidate
-// string.
+// string or immediately after whitespace.
 constexpr int kInitialBoundaryBonus = 16;
+
+// Extra bonus for starting a match on a CJK character not preceded by
+// whitespace, since CJK words are not space-delimited.
+constexpr int kInitialCjkBonus = 12;
 
 // Extra bonus awarded when matching a character at a subsequent word boundary.
 constexpr int kBoundaryBonus = 8;
@@ -70,6 +72,37 @@ constexpr double kMultiTokenScale = 0.88;
 // follows a whitespace delimiter.
 bool IsWordBoundary(std::u16string_view text, size_t i) {
   return i == 0 || base::IsUnicodeWhitespace(text[i - 1]);
+}
+
+// Returns true if `code_point` is a CJK character that can start a word without
+// preceding whitespace.
+bool IsCjkCodePoint(UChar32 code_point) {
+  UErrorCode error = U_ZERO_ERROR;
+  switch (uscript_getScript(code_point, &error)) {
+    case USCRIPT_HAN:
+    case USCRIPT_HIRAGANA:
+    case USCRIPT_KATAKANA:
+    case USCRIPT_HANGUL:
+      return U_SUCCESS(error);
+    default:
+      return false;
+  }
+}
+
+// Excludes Hangul Jamo, Bopomofo, and Hiragana so unfinished IME preedit
+// keystrokes do not trigger single-character searches.
+bool IsStandaloneCjk(UChar32 code_point) {
+  UErrorCode error = U_ZERO_ERROR;
+  switch (uscript_getScript(code_point, &error)) {
+    case USCRIPT_HAN:
+    case USCRIPT_KATAKANA:
+      return U_SUCCESS(error);
+    case USCRIPT_HANGUL:
+      return U_SUCCESS(error) &&
+             ublock_getCode(code_point) == UBLOCK_HANGUL_SYLLABLES;
+    default:
+      return false;
+  }
 }
 
 using ExactSearch = base::i18n::FixedPatternStringSearch;
@@ -167,7 +200,13 @@ FuzzyFinder::~FuzzyFinder() = default;
 
 bool FuzzyFinder::HasMinQueryLength(std::u16string_view trimmed_query) {
   CHECK(trimmed_query == base::TrimWhitespace(trimmed_query, base::TRIM_ALL));
-  return trimmed_query.length() >= kMinQueryLength;
+  base::i18n::UTF16CharIterator iter(trimmed_query);
+  if (iter.end()) {
+    return false;
+  }
+  const UChar32 first_cp = iter.get();
+  iter.Advance();
+  return !iter.end() || IsStandaloneCjk(first_cp);
 }
 
 std::vector<FuzzySearchResult> FuzzyFinder::Find(std::u16string_view query,
@@ -234,9 +273,7 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
                              base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
   const bool is_multi_word = tokens.size() >= 2;
   if (is_multi_word &&
-      std::ranges::none_of(tokens, [](std::u16string_view token) {
-        return token.size() >= kMinQueryLength;
-      })) {
+      std::ranges::none_of(tokens, FuzzyFinder::HasMinQueryLength)) {
     return {};
   }
 
@@ -310,13 +347,11 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
       for (std::u16string_view token : base::SplitStringPiece(
                trimmed_query, base::kWhitespaceUTF16, base::TRIM_WHITESPACE,
                base::SPLIT_WANT_NONEMPTY)) {
-        base::i18n::UTF16CharIterator iter(token);
-        const bool is_single_char = iter.Advance() && iter.end();
         token_searches.push_back(
             {std::make_unique<ExactSearch>(
                  std::u16string(token), base::i18n::StringSearchSensitivity::
                                             kCaseInsensitiveAsymmetricAccents),
-             /*word_start_only=*/is_single_char});
+             /*word_start_only=*/!HasMinQueryLength(token)});
       }
     }
     for (FuzzySearchResult& result : results) {
@@ -458,12 +493,15 @@ double FuzzyFinder::MatchCandidate(std::u16string_view query,
       // For j > 0, only allow diagonal steps if the previous query prefix had
       // a valid alignment (score > 0) to ensure full query coverage.
       if (is_exact_match && j == 0) {
-        // The first query character is the base case where a new match
-        // begins. Matching at a word boundary receives an initial boundary
-        // bonus.
-        diagonal_score =
-            kMatchScore +
-            (IsWordBoundary(candidate, i) ? kInitialBoundaryBonus : 0);
+        int initial_bonus = 0;
+        if (IsWordBoundary(candidate, i)) {
+          initial_bonus = kInitialBoundaryBonus;
+        } else if (IsCjkCodePoint(
+                       base::i18n::UTF16CharIterator::LowerBound(candidate, i)
+                           .get())) {
+          initial_bonus = kInitialCjkBonus;
+        }
+        diagonal_score = kMatchScore + initial_bonus;
         consecutive = 1;
         diag_step = MatchStep::kExactMatch;
       } else if (is_exact_match) {
