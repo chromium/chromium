@@ -191,7 +191,6 @@ source_set("privacy") {
     "//chrome/common:constants",
     "//components/content_settings/core/browser",
     "//components/prefs",
-    "//components/spellcheck/browser",
   ]
 }
 

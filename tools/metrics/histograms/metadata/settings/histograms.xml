@@ -118,18 +118,6 @@ Regular profiles start at bucket 1. Incognito profiles count towards the origina
       summary="Validation using MACs in the Windows Registry."/>
 </variants>
 
-<histogram name="Settings.AdvancedSpellcheck.OnStartup2" enum="BooleanEnabled"
-    expires_after="2024-10-13">
-  <owner>harrisonsean@chromium.org</owner>
-  <owner>chrome-privacy-controls@google.com</owner>
-  <summary>
-    The state of the advanced spellcheck setting, recorded on profile open for
-    regular profiles (not Incognito, Guest, etc.).
-
-    Expired in M109, re-instated in M118.
-  </summary>
-</histogram>
-
 <histogram name="Settings.AiPage.Compose.Interactions"
     enum="SettingsAiPageComposeInteractions" expires_after="2027-02-28">
   <owner>sideyilmaz@chromium.org</owner>
