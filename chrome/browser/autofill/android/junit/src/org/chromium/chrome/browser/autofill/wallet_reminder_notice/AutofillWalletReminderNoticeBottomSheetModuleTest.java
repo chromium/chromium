@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.autofill.wallet_reminder_notice.AutofillWalletReminderNoticeBottomSheetMediator.HISTOGRAM_INTERACTION;
@@ -39,6 +40,7 @@ import org.chromium.chrome.R;
 import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.components.autofill.payments.WalletReminderNoticeInteraction;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 
 import java.util.List;
 
@@ -61,6 +63,12 @@ public class AutofillWalletReminderNoticeBottomSheetModuleTest {
         mCoordinator =
                 new AutofillWalletReminderNoticeBottomSheetCoordinator(
                         mActivity, mBottomSheetController, mLegalMessageLines);
+        lenient()
+                .when(
+                        mBottomSheetController.requestShowContentWithResult(
+                                any(AutofillWalletReminderNoticeBottomSheetContent.class),
+                                /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
     }
 
     @Test
@@ -68,7 +76,7 @@ public class AutofillWalletReminderNoticeBottomSheetModuleTest {
         mCoordinator.requestShowContent();
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillWalletReminderNoticeBottomSheetContent.class),
                         /* animate= */ eq(true));
     }

@@ -10,9 +10,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.autofill.wallet_reminder_notice.AutofillWalletReminderNoticeBottomSheetMediator.HISTOGRAM_INTERACTION;
@@ -32,6 +35,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.components.autofill.payments.WalletReminderNoticeInteraction;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetFeatureMap;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -64,10 +68,112 @@ public class AutofillWalletReminderNoticeBottomSheetMediatorTest {
 
     @Test
     public void testRequestShowContent() {
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        HISTOGRAM_INTERACTION, WalletReminderNoticeInteraction.ACKNOWLEDGED_CTA);
+        when(mBottomSheetController.requestShowContentWithResult(
+                        eq(mBottomSheetContent), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
+        when(mBottomSheetController.getCurrentSheetContent()).thenReturn(mBottomSheetContent);
+
         mMediator.requestShowContent();
 
         verify(mBottomSheetController)
-                .requestShowContent(eq(mBottomSheetContent), /* animate= */ eq(true));
+                .requestShowContentWithResult(eq(mBottomSheetContent), /* animate= */ eq(true));
+        verify(mBottomSheetController, never()).removeObserver(any());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+
+        mMediator.onGotItClicked();
+        verify(mBottomSheetController)
+                .hideContent(
+                        eq(mBottomSheetContent),
+                        /* animate= */ eq(true),
+                        eq(StateChangeReason.INTERACTION_COMPLETE));
+
+        mMediator.onSheetClosed(StateChangeReason.INTERACTION_COMPLETE);
+        verify(mBottomSheetController).removeObserver(mMediator);
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN)
+    public void testRequestShowContent_whenQueued() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        eq(mBottomSheetContent), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        mMediator.requestShowContent();
+
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(eq(mBottomSheetContent), /* animate= */ eq(true));
+        verify(mBottomSheetController, never()).removeObserver(any());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+
+        // Closing another sheet while queued does not destroy the mediator or log dismissal.
+        var noRecordsWatcher =
+                HistogramWatcher.newBuilder().expectNoRecords(HISTOGRAM_INTERACTION).build();
+        when(mBottomSheetController.getCurrentSheetContent()).thenReturn(mOtherBottomSheetContent);
+        mMediator.onSheetClosed(StateChangeReason.SWIPE);
+        noRecordsWatcher.assertExpected();
+        verify(mBottomSheetController, never()).removeObserver(any());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+
+        // Once the queued sheet is shown and closed by the user, it logs dismissal and cleans up.
+        var dismissedWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        HISTOGRAM_INTERACTION, WalletReminderNoticeInteraction.DISMISSED);
+        when(mBottomSheetController.getCurrentSheetContent()).thenReturn(mBottomSheetContent);
+        mMediator.onSheetClosed(StateChangeReason.SWIPE);
+        dismissedWatcher.assertExpected();
+        verify(mBottomSheetController)
+                .hideContent(
+                        eq(mBottomSheetContent),
+                        /* animate= */ eq(false),
+                        eq(StateChangeReason.NONE));
+        verify(mBottomSheetController).removeObserver(mMediator);
+    }
+
+    @Test
+    public void testRequestShowContent_whenFailed() {
+        when(mBottomSheetController.requestShowContentWithResult(
+                        eq(mBottomSheetContent), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+
+        mMediator.requestShowContent();
+
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(eq(mBottomSheetContent), /* animate= */ eq(true));
+        verify(mBottomSheetController).removeObserver(mMediator);
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+
+        // Subsequent interactions and callbacks are no-ops because the mediator is destroyed.
+        var histogramWatcher =
+                HistogramWatcher.newBuilder().expectNoRecords(HISTOGRAM_INTERACTION).build();
+        lenient()
+                .when(mBottomSheetController.getCurrentSheetContent())
+                .thenReturn(mBottomSheetContent);
+        clearInvocations(mBottomSheetController);
+        mMediator.onGotItClicked();
+        mMediator.onLegalMessageLinkClicked();
+        mMediator.onSheetClosed(StateChangeReason.SWIPE);
+        mMediator.destroy();
+        mMediator.requestShowContent();
+
+        histogramWatcher.assertExpected();
+        verifyNoInteractions(mBottomSheetController);
+    }
+
+    @Test
+    public void testRequestShowContent_whenAlreadyDestroyed() {
+        mMediator.destroy();
+        clearInvocations(mBottomSheetController);
+
+        mMediator.requestShowContent();
+
+        verifyNoInteractions(mBottomSheetController);
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.autofill.payments.WalletReminderNoticeInteraction;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetFeatureMap;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
@@ -43,7 +44,21 @@ import org.chromium.ui.modelutil.PropertyModel;
     }
 
     void requestShowContent() {
-        mBottomSheetController.requestShowContent(mBottomSheetContent, /* animate= */ true);
+        if (mIsDestroyed) {
+            return;
+        }
+        @ShowContentResult
+        int result =
+                mBottomSheetController.requestShowContentWithResult(
+                        mBottomSheetContent, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN || result == ShowContentResult.QUEUED) {
+            // Keep the observer registered so the mediator cleans up once the sheet is shown and
+            // closed, including after waiting in the queue.
+            return;
+        }
+        // Content was neither shown nor queued, so onSheetClosed() will never fire for it.
+        mIsDestroyed = true;
+        mBottomSheetController.removeObserver(this);
     }
 
     void onGotItClicked() {
@@ -72,6 +87,9 @@ import org.chromium.ui.modelutil.PropertyModel;
 
     @Override
     public void onSheetClosed(@StateChangeReason int reason) {
+        if (mIsDestroyed) {
+            return;
+        }
         if (BottomSheetFeatureMap.sBottomSheetDeferContentSwapOnHidden.isEnabled()
                 && mBottomSheetController.getCurrentSheetContent() != mBottomSheetContent) {
             return;

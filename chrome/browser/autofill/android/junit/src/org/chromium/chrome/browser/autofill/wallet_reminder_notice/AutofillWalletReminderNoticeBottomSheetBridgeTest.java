@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -27,6 +28,7 @@ import org.robolectric.Robolectric;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
 import org.chromium.ui.base.WindowAndroid;
@@ -49,6 +51,12 @@ public class AutofillWalletReminderNoticeBottomSheetBridgeTest {
         mWindow = new WindowAndroid(activity, /* occlusionTrackingAllowed= */ true);
         BottomSheetControllerFactory.attach(mWindow, mBottomSheetController);
         mBridge = new AutofillWalletReminderNoticeBottomSheetBridge(mWindow);
+        lenient()
+                .when(
+                        mBottomSheetController.requestShowContentWithResult(
+                                any(AutofillWalletReminderNoticeBottomSheetContent.class),
+                                /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
     }
 
     @After
@@ -63,7 +71,7 @@ public class AutofillWalletReminderNoticeBottomSheetBridgeTest {
         mBridge.requestShowContent(lines);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillWalletReminderNoticeBottomSheetContent.class),
                         /* animate= */ eq(true));
         assertThat(mBridge.getCoordinatorForTesting(), notNullValue());
