@@ -7,8 +7,13 @@
 #include <memory>
 
 #include "base/no_destructor.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/global_media_controls/media_notification_service.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/user_education/user_education_service_factory.h"
+#endif
 
 MediaNotificationServiceFactory::MediaNotificationServiceFactory()
     : ProfileKeyedServiceFactory(
@@ -21,7 +26,11 @@ MediaNotificationServiceFactory::MediaNotificationServiceFactory()
               // TODO(crbug.com/41488885): Check if this service is needed for
               // Ash Internals.
               .WithAshInternals(ProfileSelection::kOwnInstance)
-              .Build()) {}
+              .Build()) {
+#if !BUILDFLAG(IS_CHROMEOS)
+  DependsOn(UserEducationServiceFactory::GetInstance());
+#endif
+}
 
 MediaNotificationServiceFactory::~MediaNotificationServiceFactory() = default;
 

@@ -48,9 +48,12 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
+#include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "base/time/time.h"
 #include "build/branding_buildflags.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/user_education/tutorial_identifiers.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
@@ -1369,6 +1372,31 @@ TEST_F(MediaNotificationServiceTest,
   });
 }
 
+TEST_F(MediaNotificationServiceTest,
+       SaveVideoFrameActionNotifiesFeaturePromoUsed) {
+  IphTestBrowserContext ctx(this);
+  std::string id_str =
+      SimulatePlayingControllableMediaForWebContents(web_contents()).ToString();
+
+  // Non-SaveVideoFrame actions must not trigger any user education calls.
+  service()->OnMediaSessionActionButtonPressed(
+      id_str, media_session::mojom::MediaSessionAction::kPlay);
+
+  EXPECT_CALL(ctx.user_education(),
+              NotifyFeaturePromoFeatureUsed(
+                  testing::Ref(kIPHGMCSaveVideoFrameFeature),
+                  FeaturePromoFeatureUsedAction::kClosePromoIfPresent))
+      .Times(1);
+  service()->OnMediaSessionActionButtonPressed(
+      id_str, media_session::mojom::MediaSessionAction::kSaveVideoFrame);
+  ctx.ResetUserEducation();
+
+  // After shutdown, Save Video Frame actions must not notify user education.
+  service()->Shutdown();
+  service()->OnMediaSessionActionButtonPressed(
+      id_str, media_session::mojom::MediaSessionAction::kSaveVideoFrame);
+}
+
 #if !BUILDFLAG(CHROME_FOR_TESTING)
 TEST_F(MediaNotificationServiceTest, SaveVideoFrameIphKeepsActiveTutorial) {
   IphTestBrowserContext ctx(this);
@@ -1394,6 +1422,35 @@ TEST_F(MediaNotificationServiceTest, SaveVideoFrameIphKeepsActiveTutorial) {
   SendIphSessionInfo(id_str, {.state = SessionState::kActive,
                               .playback_state = MediaPlaybackState::kPlaying});
   tutorial_service->CancelTutorialIfRunning(kSaveVideoFrameTutorialId);
+}
+
+TEST_F(MediaNotificationServiceTest,
+       SaveVideoFrameActionIgnoresPromoWhileTutorialRunning) {
+  IphTestBrowserContext ctx(this);
+  std::string id_str =
+      SimulatePlayingControllableMediaForWebContents(web_contents()).ToString();
+
+  auto* const ue_service =
+      UserEducationServiceFactory::GetForBrowserContext(profile());
+  ASSERT_TRUE(ue_service);
+  auto* const tutorial_service = ue_service->tutorial_service();
+  ASSERT_TRUE(tutorial_service);
+  tutorial_service->StartTutorial(
+      kSaveVideoFrameTutorialId,
+      ui::ElementContext::CreateFakeContextForTesting(1));
+  base::ScopedClosureRunner cancel_tutorial(
+      base::BindLambdaForTesting([tutorial_service] {
+        tutorial_service->CancelTutorialIfRunning(kSaveVideoFrameTutorialId);
+      }));
+  ASSERT_TRUE(tutorial_service->IsRunningTutorial(kSaveVideoFrameTutorialId));
+
+  EXPECT_CALL(ctx.user_education(),
+              NotifyFeaturePromoFeatureUsed(
+                  testing::Ref(kIPHGMCSaveVideoFrameFeature),
+                  FeaturePromoFeatureUsedAction::kIgnorePromoIfPresent))
+      .Times(1);
+  service()->OnMediaSessionActionButtonPressed(
+      id_str, media_session::mojom::MediaSessionAction::kSaveVideoFrame);
 }
 #endif  // !BUILDFLAG(CHROME_FOR_TESTING)
 #endif  // !BUILDFLAG(IS_CHROMEOS)

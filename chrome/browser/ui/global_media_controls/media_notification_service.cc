@@ -417,6 +417,28 @@ void MediaNotificationService::OnMediaSessionActionButtonPressed(
   if (!web_contents) {
     return;
   }
+#if !BUILDFLAG(IS_CHROMEOS)
+  if (action == media_session::mojom::MediaSessionAction::kSaveVideoFrame &&
+      !shutdown_has_started_) {
+    if (auto* const user_ed =
+            BrowserUserEducationInterface::MaybeGetForWebContentsInTab(
+                web_contents)) {
+      // Close any showing or queued promo when the user uses the feature
+      // directly, but keep the continued promo alive while its tutorial runs.
+      auto* const ue_service =
+          UserEducationServiceFactory::GetForBrowserContext(profile_);
+      const bool is_tutorial_running =
+          ue_service && ue_service->tutorial_service() &&
+          ue_service->tutorial_service()->IsRunningTutorial(
+              kSaveVideoFrameTutorialId);
+      user_ed->NotifyFeaturePromoFeatureUsed(
+          feature_engagement::kIPHGMCSaveVideoFrameFeature,
+          is_tutorial_running
+              ? FeaturePromoFeatureUsedAction::kIgnorePromoIfPresent
+              : FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
+    }
+  }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
   base::UmaHistogramBoolean("Media.GlobalMediaControls.UserActionFocus",
                             IsWebContentsFocused(web_contents));
 
