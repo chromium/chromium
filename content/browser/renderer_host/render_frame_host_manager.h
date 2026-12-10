@@ -704,6 +704,9 @@ class CONTENT_EXPORT RenderFrameHostManager {
   // engineer-readable information describing the reason for the method
   // behavior.  The returned |reason| should fit into
   // base::debug::CrashKeySize::Size256.
+  //
+  // Also resets the request's SiteInstance-specific state (e.g. PageState) if
+  // the result differs from its dest_site_instance().
   scoped_refptr<SiteInstanceImpl> GetSiteInstanceForNavigationRequest(
       NavigationRequest* navigation_request,
       IsSameSiteGetter& is_same_site,
@@ -887,9 +890,19 @@ class CONTENT_EXPORT RenderFrameHostManager {
       bool should_replace_current_entry,
       bool has_rel_opener);
 
+  // Determines the SiteInstance that should host `navigation_request`. This
+  // never resets the request's SiteInstance-specific state, and must only be
+  // called by GetSiteInstanceForNavigationRequest(), which does so whenever the
+  // result differs from the request's dest_site_instance().
+  scoped_refptr<SiteInstanceImpl> DetermineSiteInstanceForNavigationRequest(
+      NavigationRequest* navigation_request,
+      IsSameSiteGetter& is_same_site,
+      BrowsingContextGroupSwap* browsing_context_group_swap,
+      std::string* reason);
+
   // Returns the SiteInstance to use for the navigation.
   //
-  // This is a helper function for GetSiteInstanceForNavigationRequest.
+  // This is a helper function for DetermineSiteInstanceForNavigationRequest.
   scoped_refptr<SiteInstanceImpl> GetSiteInstanceForNavigation(
       const UrlInfo& dest_url_info,
       SiteInstanceImpl* source_instance,

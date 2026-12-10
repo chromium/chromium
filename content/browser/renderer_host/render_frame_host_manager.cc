@@ -5373,6 +5373,28 @@ RenderFrameHostManager::GetSiteInstanceForNavigationRequest(
               ChromeTrackEvent::kFrameTreeNodeInfo, *frame_tree_node_,
               "navigation_request", request);
 
+  scoped_refptr<SiteInstanceImpl> dest_site_instance =
+      DetermineSiteInstanceForNavigationRequest(
+          request, is_same_site, browsing_context_group_swap, reason);
+
+  // If the NavigationRequest's dest_site_instance was present but incorrect,
+  // then ensure no sensitive state is kept on the request. This can happen for
+  // cross-process redirects, error pages, about:srcdoc history navigations
+  // that use the parent's SiteInstance, etc.
+  if (request->dest_site_instance() &&
+      request->dest_site_instance() != dest_site_instance) {
+    request->ResetStateForSiteInstanceChange();
+  }
+
+  return dest_site_instance;
+}
+
+scoped_refptr<SiteInstanceImpl>
+RenderFrameHostManager::DetermineSiteInstanceForNavigationRequest(
+    NavigationRequest* request,
+    IsSameSiteGetter& is_same_site,
+    BrowsingContextGroupSwap* browsing_context_group_swap,
+    std::string* reason) {
   SiteInstanceImpl* current_site_instance =
       render_frame_host_->GetSiteInstance();
 
@@ -5443,29 +5465,18 @@ RenderFrameHostManager::GetSiteInstanceForNavigationRequest(
   bool is_reload =
       NavigationTypeUtils::IsReload(request->common_params().navigation_type);
 
-  scoped_refptr<SiteInstanceImpl> dest_site_instance =
-      GetSiteInstanceForNavigation(
-          request->GetUrlInfo(), request->GetSourceSiteInstance(),
-          request->dest_site_instance(), candidate_site_instance,
-          ui::PageTransitionFromInt(request->common_params().transition),
-          request->ComputeErrorPageProcess(), is_reload,
-          request->IsSameDocument(), is_same_site,
-          request->commit_params().is_view_source, request->WasServerRedirect(),
-          request->coop_status().browsing_instance_swap(),
-          request->common_params().should_replace_current_entry,
-          request->force_new_browsing_instance(),
-          request->begin_params().has_rel_opener, browsing_context_group_swap,
-          reason);
-
-  // If the NavigationRequest's dest_site_instance was present but incorrect,
-  // then ensure no sensitive state is kept on the request. This can happen for
-  // cross-process redirects, error pages, etc.
-  if (request->dest_site_instance() &&
-      request->dest_site_instance() != dest_site_instance) {
-    request->ResetStateForSiteInstanceChange();
-  }
-
-  return dest_site_instance;
+  return GetSiteInstanceForNavigation(
+      request->GetUrlInfo(), request->GetSourceSiteInstance(),
+      request->dest_site_instance(), candidate_site_instance,
+      ui::PageTransitionFromInt(request->common_params().transition),
+      request->ComputeErrorPageProcess(), is_reload, request->IsSameDocument(),
+      is_same_site, request->commit_params().is_view_source,
+      request->WasServerRedirect(),
+      request->coop_status().browsing_instance_swap(),
+      request->common_params().should_replace_current_entry,
+      request->force_new_browsing_instance(),
+      request->begin_params().has_rel_opener, browsing_context_group_swap,
+      reason);
 }
 
 bool RenderFrameHostManager::InitRenderFrame(

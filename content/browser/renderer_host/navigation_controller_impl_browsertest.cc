@@ -8464,6 +8464,110 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
                        "document.getElementById('itext').value"));
 }
 
+namespace {
+
+bool PageStateHasFormValue(const blink::PageState& page_state,
+                           const std::u16string& value) {
+  blink::ExplodedPageState state;
+  return blink::DecodePageState(page_state.ToEncodedData(), &state) &&
+         std::ranges::contains(state.top.document_state,
+                               std::make_optional(value));
+}
+
+// Checks that an a.com srcdoc frame that takes a removed b.com srcdoc frame's
+// unique name does not get that frame's PageState on a history navigation. See
+// https://crbug.com/590513449.
+void TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
+    Shell* shell,
+    net::EmbeddedTestServer* server,
+    bool should_sandbox_srcdoc) {
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell->web_contents());
+  IsolateOriginsForTesting(server, web_contents, {"a.com", "b.com"});
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  auto navigate_via_script = [&](FrameTreeNode* frame,
+                                 const std::string& script) {
+    TestFrameNavigationObserver observer(frame);
+    EXPECT_TRUE(ExecJs(root, script));
+    observer.Wait();
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+  };
+
+  // The frames are created by the parser, so the b.com frames'
+  // FrameNavigationEntries outlive them.
+  ASSERT_TRUE(NavigateToURL(
+      shell, server->GetURL("a.com",
+                            "/navigation_controller/"
+                            "cross_site_srcdoc_and_nocontent_iframes.html")));
+  FrameTreeNode* b_com_srcdoc_frame = root->child_at(0)->child_at(0);
+  FrameTreeNode* a_com_frame = root->child_at(1);
+  const std::string unique_name = b_com_srcdoc_frame->unique_name();
+
+  // The same-document navigation records a.com as the initiator of the b.com
+  // srcdoc frame's FrameNavigationEntry.
+  ASSERT_TRUE(ExecJs(b_com_srcdoc_frame,
+                     "document.body.innerHTML = '<textarea name=t></textarea>';"
+                     "document.body.firstChild.value = 'b.com';"));
+  navigate_via_script(b_com_srcdoc_frame,
+                      "frames[0][0].location.replace('about:srcdoc#x');");
+  ASSERT_TRUE(PageStateHasFormValue(web_contents->GetController()
+                                        .GetLastCommittedEntry()
+                                        ->GetFrameEntry(b_com_srcdoc_frame)
+                                        ->page_state(),
+                                    u"b.com"));
+  // Remove the b.com frame. The previous NavigationEntry keeps the b.com
+  // srcdoc frame's FrameNavigationEntry.
+  navigate_via_script(root,
+                      "document.querySelector('iframe').remove();"
+                      "history.pushState({}, '');");
+
+  // The a.com frame takes the removed srcdoc frame's unique name and loads its
+  // own srcdoc with the same form control.
+  if (should_sandbox_srcdoc) {
+    ASSERT_TRUE(ExecJs(
+        root, "document.querySelector('iframe').sandbox = 'allow-scripts';"));
+  }
+  navigate_via_script(a_com_frame,
+                      JsReplace("frames[0].name = $1;"
+                                "document.querySelector('iframe').srcdoc ="
+                                "    '<textarea name=t></textarea>';",
+                                unique_name));
+  // Whether a sandboxed srcdoc document gets a sandboxed SiteInstance depends
+  // on the site isolation mode (e.g., it does not on Android).
+  auto has_sandboxed_site_instance = [&] {
+    return a_com_frame->current_frame_host()
+        ->GetSiteInstance()
+        ->GetSecurityPrincipal()
+        .IsSandboxed();
+  };
+  const bool had_sandboxed_site_instance = has_sandboxed_site_instance();
+  // Going back loads the b.com srcdoc FrameNavigationEntry in the a.com frame,
+  // which commits in a SiteInstance for a.com.
+  navigate_via_script(a_com_frame, "history.back();");
+
+  EXPECT_EQ(GURL("about:srcdoc#x"), a_com_frame->current_url());
+  EXPECT_EQ(had_sandboxed_site_instance, has_sandboxed_site_instance());
+  // Before the fix, the b.com PageState was kept, so the textarea was restored
+  // with "b.com".
+  EXPECT_EQ("",
+            EvalJs(a_com_frame, "document.querySelector('textarea').value"));
+}
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
+                       SrcdocHistoryNavigationDoesNotGetCrossSitePageState) {
+  TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
+      shell(), embedded_test_server(), /*should_sandbox_srcdoc=*/false);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    NavigationControllerBrowserTest,
+    SandboxedSrcdocHistoryNavigationDoesNotGetCrossSitePageState) {
+  TestSrcdocHistoryNavigationDoesNotGetCrossSitePageState(
+      shell(), embedded_test_server(), /*should_sandbox_srcdoc=*/true);
+}
+
 // Verify that we correctly load an injected cross-site iframe if we go back and
 // recreate the frame. The frame has an unload handler.
 //

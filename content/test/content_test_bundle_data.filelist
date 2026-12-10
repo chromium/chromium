@@ -8931,6 +8931,7 @@ data/navigation_controller/beforeunload_replacestate_2.html
 data/navigation_controller/client_redirect.html
 data/navigation_controller/client_redirect_fragment.html
 data/navigation_controller/client_redirect_server.html
+data/navigation_controller/cross_site_srcdoc_and_nocontent_iframes.html
 data/navigation_controller/dynamic_iframe.html
 data/navigation_controller/form.html
 data/navigation_controller/hash_anchor_with_iframe.html
