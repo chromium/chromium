@@ -407,6 +407,7 @@
 <translation id="144518587530125858">테마('<ph name="IMAGE_PATH" />')를 로드하지 못했습니다.</translation>
 <translation id="1447895950459090752">탭에 마우스를 가져가면 나타나는 미리보기 카드</translation>
 <translation id="1450484535522155181">게스트 프로필 열기</translation>
+<translation id="1450831951450934841">Gemini Enterprise 자동 탐색에 대해 자세히 알아보기</translation>
 <translation id="1451375123200651445">웹페이지, 단일 파일</translation>
 <translation id="1452651021404174820">기기 선택</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />디버그 로그
@@ -1150,6 +1151,7 @@
 <translation id="2241634353105152135">한 번만</translation>
 <translation id="2242687258748107519">파일 정보</translation>
 <translation id="2243452222143104807">비활성 탭</translation>
+<translation id="2243830411213202683">Gemini Enterprise가 작업을 수행하는 동안 사용하는 페이지 콘텐츠와 URL이 Google에 공유되며 안전을 위해 검토될 수 있습니다.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">비밀번호 자동 변경</translation>
 <translation id="2246549592927364792">Google에서 이미지 설명을 가져올까요?</translation>
@@ -3358,6 +3360,7 @@
 <translation id="4610022258080608778">선택 항목 수정 단축키</translation>
 <translation id="4610493438923139095">신뢰할 수 없음</translation>
 <translation id="4610637590575890427"><ph name="SITE" />(으)로 이동하려고 하셨나요?</translation>
+<translation id="4611391350618233018">Gemini Enterprise는 자동 탐색을 사용하여 탭에서 작동하고 사용자가 지정한 작업을 완료합니다. <ph name="LINK_BEGIN" />자세히 알아보기<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">여기에 파일 드래그 앤 드롭하기</translation>
 <translation id="461613135510474570">문장</translation>
 <translation id="4617001782309103936">너무 짧음</translation>
@@ -3724,6 +3727,7 @@
 <translation id="4994754230098574403">설정 중입니다.</translation>
 <translation id="4995676741161760215">켜짐, 확장 프로그램 사용 설정됨</translation>
 <translation id="4997086284911172121">인터넷에 연결되지 않았습니다.</translation>
+<translation id="4999850761179946438">이 이미지에 관해 Gemini에게 물어보기</translation>
 <translation id="5001526427543320409">서드 파티 쿠키</translation>
 <translation id="5003993274120026347">다음 문장</translation>
 <translation id="5005498671520578047">비밀번호 복사</translation>
@@ -5638,6 +5642,7 @@
 <translation id="7130680050151101667">이 카드를 표시하지 않음</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, <ph name="WEBSITE_3" />에서 데이터 읽기</translation>
 <translation id="713122686776214250">페이지 추가(&amp;G)...</translation>
+<translation id="7133176876277573225">Gemini Enterprise는 사이트 탐색, 양식 작성 또는 사용자가 지정한 기타 작업의 처리를 지원합니다.</translation>
 <translation id="7134227297966612037">이 페이지에 관해 물어보기</translation>
 <translation id="7134951043985383439">위험한 파일이 다운로드됨</translation>
 <translation id="7135729336746831607">블루투스를 사용 설정하시겠습니까?</translation>
@@ -5812,6 +5817,7 @@
 <translation id="7312040805247765153">앱을 설치할 수 없음</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{이벤트 1개의 날짜를 지정할 수 없어 표시되지 않음}other{이벤트 #개의 날짜를 지정할 수 없어 표시되지 않음}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise는 작업 단계를 표시하고, 민감한 작업은 수행 전에 확인을 시도합니다. 언제든지 중지하거나 직접 작업을 수행할 수 있습니다.</translation>
 <translation id="7314989823816739632">로맨틱</translation>
 <translation id="7317342082064136423">계정 확인</translation>
 <translation id="731827437403763009">AI 혁신</translation>
@@ -6074,6 +6080,7 @@
 <translation id="7605594153474022051">동기화가 작동하지 않음</translation>
 <translation id="7606802863538485839">효과 재생</translation>
 <translation id="7607002721634913082">일시중지됨</translation>
+<translation id="7611951270190687683">Gemini Enterprise는 신중하게 사용하세요. Gemini Enterprise는 실수를 저지르거나 예상치 못한 결과를 초래할 수 있습니다.</translation>
 <translation id="7612050744024016345">전체 확장 프로그램</translation>
 <translation id="7612497353238585898">활성 사이트</translation>
 <translation id="7612989789287281429">로그인하는 중…</translation>

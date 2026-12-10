@@ -176,6 +176,7 @@
 <translation id="164269334534774161">Та энэ хуудасны офлайн хуулбарыг <ph name="CREATION_TIME" />-с харж байна</translation>
 <translation id="1644574205037202324">Түүх</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-р нэвтрэх</translation>
+<translation id="1649481188309591322">Таныг зураг авч, Gemini-тай хуваалцах боломжтой болгохын тулд Chrome-д таны камерыг ашиглах зөвшөөрөл шаардлагатай. Та мөн үүнийг <ph name="BEGIN_LINK" />тохиргооноос<ph name="END_LINK" /> удирдах боломжтой.</translation>
 <translation id="1650979352027263879">Таны харагдах байдлын сонголтуудыг хассан</translation>
 <translation id="1671236975893690980">Таталт хүлээгдэж байна...</translation>
 <translation id="1672586136351118594">Дахиж бүү харуул</translation>
@@ -1130,6 +1131,7 @@ Tаны Google бүртгэл <ph name="BEGIN_LINK" />history.google.com<ph name
 <translation id="5342314432463739672">Зөвшөөрлийн хүсэлт</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" />-н ямар ч сайт байхгүй</translation>
 <translation id="5355191726083956201">Сайжруулсан хамгаалалт асаалттай байна</translation>
+<translation id="536615642738399091">Gemini таны камерыг ашиглахыг хүсэж байна</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, Бэхлэгдэж, хуваалцаж буй нууцлалтай таб</translation>
 <translation id="5375374982898812658">Та “<ph name="GROUP_NAME" />” табын бүлэгт хандах эрхээ тэр даруй алдах ба уг бүлгийг таны бүх төхөөрөмжөөс устгана</translation>
 <translation id="537865165090710757">Хадгалж, хуваалцах</translation>

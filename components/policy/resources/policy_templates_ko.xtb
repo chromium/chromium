@@ -4553,6 +4553,11 @@ HTTPS용 RSA 인증서에 두 가지를 모두 포함해야 합니다.</translat
 <translation id="3762520180381586267">정책을 사용 설정하면 사용자가 기기를 종료할 경우 <ph name="PRODUCT_OS_NAME" />에서 다시 시작을 트리거합니다. <ph name="PRODUCT_OS_NAME" />에서 UI 내 모든 종료 버튼을 다시 시작 버튼으로 대체합니다 사용자가 전원 버튼을 사용하여 기기를 종료하면 정책이 사용 설정되어 있더라도 자동으로 다시 시작되지 않습니다.
 
       정책을 사용 중지하거나 설정하지 않으면 <ph name="PRODUCT_OS_NAME" />에서 사용자가 기기를 종료하도록 허용합니다.</translation>
+<translation id="3762607777646064718">정책을 True로 설정하면 기업 정책에 의해 설치된 확장 프로그램에서 Enterprise Hardware Platform API를 사용할 수 있습니다.
+
+      정책을 False로 설정하거나 설정하지 않으면 확장 프로그램에서 이 API를 사용할 수 없습니다.
+
+      참고: 이 정책은 구성요소 확장 프로그램에도 적용됩니다.</translation>
 <translation id="376375951585423504">영구 할당량을 사용 중지합니다.</translation>
 <translation id="3765260570442823273">유휴 로그아웃 경고 메시지 표시 시간</translation>
 <translation id="3766695867369523703">기본적으로 서드 파티 저장용량 파티셔닝을 허용합니다.</translation>
@@ -11188,6 +11193,11 @@ Internet Explorer의 <ph name="IEEM_SITELIST_POLICY" /> 정책(https://docs.micr
       참고: <ph name="FLASH_PLUGIN_NAME" /> 플러그인을 실행할 수 있는 웹사이트를 제어하려면 <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />, <ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" />, <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" /> 정책을 참고하세요.</translation>
 <translation id="7801163363326128751">메모리 절약 모드의 절약 수준 변경</translation>
 <translation id="7802903687499576891">WebSocket에 뒤로-앞으로 캐시를 허용합니다(캐시에 저장될 때는 WebSocket 연결 해제).</translation>
+<translation id="7803746915083973120">이 정책은 지정된 패턴 중 하나 이상과 일치하는 모든 URL(<ph name="URL_BLOCKLIST_POLICY_NAME" /> 필터 형식 사용)이 브라우저에 의해 삭제되지 않도록 합니다.
+      이는 메모리 압력 및 고효율 모드 삭제에 적용됩니다.
+      삭제된 페이지는 로드 취소되고 리소스가 완전히 회수됩니다. 연결된 탭은 탭 표시줄에 남아 있지만, 표시되도록 하면 전체 새로고침이 트리거됩니다.
+      Android에서는 운영체제에서 기기의 메모리가 부족할 때 일치하는 페이지의 프로세스를 종료할 수 있습니다. 이 정책은 브라우저가 일치하는 페이지를 삭제하지 못하도록 하고 백그라운드 프로세스의 우선순위를 높입니다. 이 정책의 변경사항은 브라우저에서 시작된 삭제에는 즉시 적용되지만, 이미 열려 있는 탭의 백그라운드 프로세스 우선순위는 탭이 표시되거나, 이동되거나, 새로고침되거나, 브라우저가 다시 시작될 때까지 보류됩니다.
+      </translation>
 <translation id="7804859754080118507">등록된 기기에서 네트워크 연결 및 신호 강도 이벤트를 보고합니다.
 
       정책을 false로 설정하거나 정책이 설정되어 있지 않으면 정보가 보고되지 않습니다.
