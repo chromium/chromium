@@ -49,10 +49,6 @@ namespace {
 NSString* kDefaultAppsSettingsInstructionsVideo =
     @"default_apps_settings_instructions_video";
 
-// The video file to use for the picture-in-picture default browser video
-// instructions with text.
-NSString* kTextInstructionsVideo = @"text_instructions_video";
-
 // Histogram names for fullscreen default browser video promo opportunity
 // telemetry.
 constexpr char kFullscreenPromoOpportunityFirstTimeHistogram[] =
@@ -148,11 +144,9 @@ void showDefaultBrowserPictureInPictureInstructions(
     id<PictureInPictureCommands> handler) {
   PictureInPictureConfiguration* config =
       [[PictureInPictureConfiguration alloc] init];
-  NSString* view_source = IsDefaultBrowserPipTextVideoEnabled()
-                              ? kTextInstructionsVideo
-                              : kDefaultAppsSettingsInstructionsVideo;
-  config.videoURL = [[NSBundle mainBundle] URLForResource:view_source
-                                            withExtension:@"mp4"];
+  config.videoURL = [[NSBundle mainBundle]
+      URLForResource:kDefaultAppsSettingsInstructionsVideo
+       withExtension:@"mp4"];
   config.title = l10n_util::GetNSString(
       IDS_IOS_DEFAULT_BROWSER_PICTURE_IN_PICTURE_TITLE_TEXT);
   config.primaryButtonTitle =

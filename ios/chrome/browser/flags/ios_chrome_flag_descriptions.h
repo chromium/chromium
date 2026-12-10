@@ -622,12 +622,6 @@ inline constexpr char kDefaultBrowserOffCyclePromoName[] =
 inline constexpr char kDefaultBrowserOffCyclePromoDescription[] =
     "When enabled, an off-cycle default browser promo will be shown.";
 
-inline constexpr char kDefaultBrowserPipTextVideoName[] =
-    "Default Browser PiP Text Video";
-inline constexpr char kDefaultBrowserPipTextVideoDescription[] =
-    "When enabled, displays a text video in the default browser "
-    "picture-in-picture instead of the current one.";
-
 inline constexpr char kDefaultBrowserPromoOverflowMenuName[] =
     "Default Browser Promo in Overflow Menu";
 inline constexpr char kDefaultBrowserPromoOverflowMenuDescription[] =

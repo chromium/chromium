@@ -107,9 +107,3 @@ BASE_FEATURE_PARAM(int,
 int GetAppSwitcherPromoExperimentType() {
   return kAppSwitcherPromoExperimentArm.Get();
 }
-
-BASE_FEATURE(kDefaultBrowserPipTextVideo, base::FEATURE_DISABLED_BY_DEFAULT);
-
-bool IsDefaultBrowserPipTextVideoEnabled() {
-  return base::FeatureList::IsEnabled(kDefaultBrowserPipTextVideo);
-}

@@ -7217,21 +7217,6 @@
             ]
         }
     ],
-    "DefaultBrowserPipTextVideo": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "DefaultBrowserPipTextVideo"
-                    ]
-                }
-            ]
-        }
-    ],
     "DefaultBrowserPromoOverflowMenu": [
         {
             "platforms": [

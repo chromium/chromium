@@ -71,10 +71,4 @@ BASE_DECLARE_FEATURE(kAppSwitcherPromoExperiment);
 // Returns the active App Switcher Flow experiment arm (1 through 5).
 int GetAppSwitcherPromoExperimentType();
 
-// Feature to display a text video in the default browser picture in picture.
-BASE_DECLARE_FEATURE(kDefaultBrowserPipTextVideo);
-
-// Returns whether `kDefaultBrowserPipTextVideo` is enabled.
-bool IsDefaultBrowserPipTextVideoEnabled();
-
 #endif  // IOS_CHROME_BROWSER_DEFAULT_BROWSER_MODEL_FEATURES_H_
