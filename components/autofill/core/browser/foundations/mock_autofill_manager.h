@@ -100,7 +100,6 @@ class MockAutofillManager : public AutofillManager {
               (const FormData& form, const FieldGlobalId& field_id),
               (override));
   MOCK_METHOD(bool, ShouldParseForms, (), (override));
-  MOCK_METHOD(void, OnBeforeProcessParsedForms, (), (override));
   MOCK_METHOD(void, OnFormProcessed, (const FormStructure& form), (override));
   MOCK_METHOD(void,
               FillOrPreviewField,

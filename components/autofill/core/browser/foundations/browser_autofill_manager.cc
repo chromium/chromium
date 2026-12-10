@@ -2740,6 +2740,11 @@ void BrowserAutofillManager::OnDidDetectJavaScriptAutofillImpl(
 void BrowserAutofillManager::OnFieldTypesDeterminedImpl(
     base::span<const FormGlobalId> forms,
     FieldTypeSource source) {
+  // Record the current sync state to be used for metrics on this page.
+  metrics_->signin_state_for_metrics = client()
+                                           .GetPersonalDataManager()
+                                           .payments_data_manager()
+                                           .GetPaymentsSigninStateForMetrics();
   if (source != FieldTypeSource::kAutofillServer) {
     return;
   }
@@ -3243,16 +3248,6 @@ std::vector<Suggestion> BrowserAutofillManager::GetLoyaltyCardSuggestions(
       client().ClassifyAsPasswordForm(*this, form_structure->global_id(),
                                       autofill_field->global_id()),
       client());
-}
-
-// TODO(crbug.com/40219607) Eliminate and replace with a listener?
-// Should we do the same with all the other BrowserAutofillManager events?
-void BrowserAutofillManager::OnBeforeProcessParsedForms() {
-  // Record the current sync state to be used for metrics on this page.
-  metrics_->signin_state_for_metrics = client()
-                                           .GetPersonalDataManager()
-                                           .payments_data_manager()
-                                           .GetPaymentsSigninStateForMetrics();
 }
 
 void BrowserAutofillManager::OnFormProcessed(const FormStructure& form) {

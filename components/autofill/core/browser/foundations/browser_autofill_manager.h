@@ -368,7 +368,6 @@ class BrowserAutofillManager : public AutofillManager {
 
   // AutofillManager:
   bool ShouldParseForms() override;
-  void OnBeforeProcessParsedForms() override;
   void OnFormProcessed(const FormStructure& form) override;
 
  private:

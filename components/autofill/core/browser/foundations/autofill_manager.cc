@@ -373,8 +373,6 @@ void AutofillManager::QueryServerPredictions(
 
 void AutofillManager::OnFormsParsed(const std::vector<FormData>& forms) {
   DCHECK(!forms.empty());
-  OnBeforeProcessParsedForms();
-
   for (const FormData& form : forms) {
     // The FormStructure might not exist if the form cache hit its capacity of
     // `kAutofillManagerMaxFormCacheSize` and due to race conditions the initial

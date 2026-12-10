@@ -539,11 +539,6 @@ class AutofillManager
   // form_structures.
   virtual bool ShouldParseForms() = 0;
 
-  // Invoked before parsing the forms.
-  // TODO(crbug.com/40219607): Rename to some consistent scheme, e.g.,
-  // OnBeforeParsedForm().
-  virtual void OnBeforeProcessParsedForms() {}
-
   // Invoked when `form` has been processed into a `FormStructure`.
   virtual void OnFormProcessed(const FormStructure& form) {}
 

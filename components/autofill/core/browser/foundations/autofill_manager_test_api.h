@@ -57,7 +57,12 @@ class AutofillManagerTestApi {
                                         std::move(response));
   }
 
+  // TODO(crbug.com/40232021): Rename to OnFieldTypesDeterminedImpl() once
+  // AutofillManager::OnFormsParsed() is removed.
   void OnFormsParsed(const std::vector<FormData>& forms) {
+    manager_->OnFieldTypesDeterminedImpl(
+        base::ToVector(forms, &FormData::global_id),
+        FieldTypeSource::kHeuristicsOrAutocomplete);
     manager_->OnFormsParsed(forms);
   }
 

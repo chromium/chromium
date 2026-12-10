@@ -158,7 +158,6 @@ void OnFormsSeenWithExpectations(
   EXPECT_CALL(autofill_manager, ShouldParseForms)
       .Times(1)
       .WillOnce(Return(true));
-  EXPECT_CALL(autofill_manager, OnBeforeProcessParsedForms()).Times(num > 0);
   // By default, `num` assumes each form is processed exactly once via local
   // parsing. However, tests that simulate server parsing will override this
   // expectation to expect additional calls.
