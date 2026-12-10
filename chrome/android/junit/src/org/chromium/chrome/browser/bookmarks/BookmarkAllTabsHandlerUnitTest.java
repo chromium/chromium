@@ -22,6 +22,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.supplier.SupplierUtils;
@@ -48,7 +49,8 @@ import java.util.Collections;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public class BookmarkAllTabsHandlerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mTabModel;
@@ -59,21 +61,11 @@ public class BookmarkAllTabsHandlerUnitTest {
 
     @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
 
-    private Activity mActivity;
     private BookmarkAllTabsHandler mHandler;
 
     @Before
     public void setUp() {
         UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
-        mActivity = Robolectric.buildActivity(Activity.class).get();
-        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
-        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-
-        when(mBookmarkModel.getDefaultBookmarkFolder())
-                .thenReturn(new BookmarkId(1, BookmarkType.NORMAL));
-
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
 
         mHandler =
@@ -124,15 +116,20 @@ public class BookmarkAllTabsHandlerUnitTest {
 
     @Test
     public void testBookmarkAllTabs_Success() {
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(activity));
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mBookmarkModel.getDefaultBookmarkFolder())
+                .thenReturn(new BookmarkId(1, BookmarkType.NORMAL));
+
         GURL url = JUnitTestGURLs.EXAMPLE_URL;
 
         Tab mockTab = mock(Tab.class);
         doReturn(url).when(mockTab).getOriginalUrl();
-        doReturn(url).when(mockTab).getUrl();
         doReturn(mProfile).when(mockTab).getProfile();
 
         when(mTabModel.getCount()).thenReturn(1);
-        when(mTabModel.getTabAt(0)).thenReturn(mockTab);
         when(mTabModel.iterator()).thenAnswer(inv -> Collections.singletonList(mockTab).iterator());
 
         HistogramWatcher watcher =
