@@ -2067,6 +2067,10 @@ enum HistogramValue {
   DRIVER_GETTABID = 2002,
   AGENT_UPDATECONVERSATION = 2003,
   PDFVIEWERPRIVATE_REPORTEDITPDFCUJEVENT = 2004,
+  AGENT_STARTTASK = 2005,
+  AGENT_SETTASKPERMISSIONS = 2006,
+  AGENT_STOPTASK = 2007,
+  AGENT_ATTACHSESSION = 2008,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

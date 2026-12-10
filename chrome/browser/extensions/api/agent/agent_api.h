@@ -113,6 +113,62 @@ class AgentSetShortcutsFunction : public ExtensionFunction {
   ResponseAction Run() override;
 };
 
+// Implements `chrome.agent.startTask()`.
+class AgentStartTaskFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.startTask", AGENT_STARTTASK)
+  AgentStartTaskFunction();
+  AgentStartTaskFunction(const AgentStartTaskFunction&) = delete;
+  AgentStartTaskFunction& operator=(const AgentStartTaskFunction&) = delete;
+
+ private:
+  ~AgentStartTaskFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.setTaskPermissions()`.
+class AgentSetTaskPermissionsFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.setTaskPermissions",
+                             AGENT_SETTASKPERMISSIONS)
+  AgentSetTaskPermissionsFunction();
+  AgentSetTaskPermissionsFunction(const AgentSetTaskPermissionsFunction&) =
+      delete;
+  AgentSetTaskPermissionsFunction& operator=(
+      const AgentSetTaskPermissionsFunction&) = delete;
+
+ private:
+  ~AgentSetTaskPermissionsFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.stopTask()`.
+class AgentStopTaskFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.stopTask", AGENT_STOPTASK)
+  AgentStopTaskFunction();
+  AgentStopTaskFunction(const AgentStopTaskFunction&) = delete;
+  AgentStopTaskFunction& operator=(const AgentStopTaskFunction&) = delete;
+
+ private:
+  ~AgentStopTaskFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.attachSession()`.
+class AgentAttachSessionFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.attachSession", AGENT_ATTACHSESSION)
+  AgentAttachSessionFunction();
+  AgentAttachSessionFunction(const AgentAttachSessionFunction&) = delete;
+  AgentAttachSessionFunction& operator=(const AgentAttachSessionFunction&) =
+      delete;
+
+ private:
+  ~AgentAttachSessionFunction() override;
+  ResponseAction Run() override;
+};
+
 }  // namespace extensions
 
 #endif  // CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_API_H_

@@ -23,7 +23,10 @@ source_set("agent") {
 
   deps = [
     "//base:i18n",
+    "//chrome/browser/extensions",
     "//chrome/common/extensions/api",
+    "//components/tabs:public",
     "//content/public/browser",
+    "//url",
   ]
 }

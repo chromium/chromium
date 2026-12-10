@@ -17,6 +17,7 @@
 
 #include "base/containers/flat_set.h"
 #include "base/i18n/rtl.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
@@ -27,14 +28,21 @@
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/extensions/api/agent.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
+#include "extensions/browser/api/constants.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/event_router_factory.h"
 #include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/common/error_utils.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace extensions {
 
@@ -43,6 +51,8 @@ namespace {
 constexpr size_t kMaxConversations = 100;
 constexpr size_t kMaxIdLength = 256;
 constexpr size_t kMaxShortcuts = 10;
+constexpr size_t kMaxTaskOrigins = 100;
+constexpr size_t kMaxTaskTabs = 100;
 constexpr size_t kMaxTextLength = 256;
 // Largest timestamp representable by an ECMAScript Date (in milliseconds).
 constexpr int64_t kMaxDateMs = 8'640'000'000'000'000;
@@ -51,9 +61,18 @@ constexpr char kAgentsNotAvailableError[] = "Agents are not available.";
 constexpr char kTooManyConversationsError[] =
     "Too many conversations: maximum is *.";
 constexpr char kTooManyShortcutsError[] = "Too many shortcuts: maximum is *.";
+constexpr char kTooManyReadTabsError[] = "Too many read tabs: maximum is *.";
+constexpr char kTooManyWriteTabsError[] = "Too many write tabs: maximum is *.";
+constexpr char kTooManyOriginsError[] = "Too many origins: maximum is *.";
 constexpr char kEmptyIdError[] = "ID must not be empty.";
 constexpr char kDuplicateIdError[] = "Duplicate ID: *.";
 constexpr char kConversationNotFoundError[] = "Conversation not found: *.";
+constexpr char kTaskAlreadyActiveError[] =
+    "Conversation already has an active task: *.";
+constexpr char kNoActiveTaskError[] = "Conversation has no active task: *.";
+constexpr char kInvalidOriginError[] = "Invalid origin: *.";
+constexpr char kSessionAttachFailedError[] =
+    "Session not found or already attached: *.";
 constexpr char kTextTooLongError[] = "* is limited to * characters.";
 constexpr char kEmptyTitleError[] = "Title must not be empty.";
 constexpr char kControlCharacterError[] =
@@ -184,6 +203,146 @@ base::expected<agents::Agent::Shortcut, std::string> ParseShortcut(
   shortcut.id = std::move(id);
   shortcut.title = std::move(title);
   return shortcut;
+}
+
+struct AgentCallContext {
+  raw_ptr<agents::AgentService> service = nullptr;
+  raw_ptr<const agents::Agent> agent = nullptr;
+  std::string conversation_id;
+};
+
+base::expected<AgentCallContext, std::string> ResolveAgentCallContext(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id,
+    std::string_view raw_conversation_id) {
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context));
+  if (!service) {
+    return base::unexpected(kAgentsNotAvailableError);
+  }
+  // AgentService decides which extensions are agents. Don't assume every
+  // enabled extension with the `agent` key is one.
+  const agents::Agent* agent = service->GetAgent(extension_id);
+  if (!agent) {
+    return base::unexpected(kAgentsNotAvailableError);
+  }
+  ASSIGN_OR_RETURN(std::string conversation_id, ParseId(raw_conversation_id));
+  return AgentCallContext{
+      .service = service,
+      .agent = agent,
+      .conversation_id = std::move(conversation_id),
+  };
+}
+
+const agents::Agent::Conversation* FindConversation(
+    const agents::Agent& agent,
+    std::string_view conversation_id) {
+  auto it = std::ranges::find(agent.conversations, conversation_id,
+                              &agents::Agent::Conversation::id);
+  return it == agent.conversations.end() ? nullptr : &*it;
+}
+
+base::expected<base::flat_set<tabs::TabHandle>, std::string> ParseTabHandles(
+    const std::vector<int>& tab_ids,
+    const char* too_many_error,
+    content::BrowserContext* browser_context) {
+  if (tab_ids.size() > kMaxTaskTabs) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        too_many_error, base::NumberToString(kMaxTaskTabs)));
+  }
+  std::vector<tabs::TabHandle> handles;
+  handles.reserve(tab_ids.size());
+  for (int tab_id : tab_ids) {
+    content::WebContents* web_contents = nullptr;
+    // AgentService is regular-profile-only, so exclude incognito tabs even for
+    // spanning-mode extensions with "Allow in Incognito" enabled.
+    if (!ExtensionTabUtil::GetTabById(tab_id, browser_context,
+                                      /*include_incognito=*/false,
+                                      &web_contents) ||
+        !web_contents) {
+      return base::unexpected(ErrorUtils::FormatErrorMessage(
+          kTabNotFoundError, base::NumberToString(tab_id)));
+    }
+    tabs::TabInterface* tab =
+        tabs::TabInterface::MaybeGetFromContents(web_contents);
+    if (!tab) {
+      return base::unexpected(ErrorUtils::FormatErrorMessage(
+          kTabNotFoundError, base::NumberToString(tab_id)));
+    }
+    handles.push_back(tab->GetHandle());
+  }
+  return base::flat_set<tabs::TabHandle>(std::move(handles));
+}
+
+base::expected<url::Origin, std::string> ParseOrigin(std::string_view input) {
+  GURL gurl(input);
+  if (!gurl.is_valid() || !gurl.SchemeIsHTTPOrHTTPS() || gurl.has_username() ||
+      gurl.has_password() || gurl.has_query() || gurl.has_ref() ||
+      (!gurl.path().empty() && gurl.path() != "/")) {
+    return base::unexpected(
+        ErrorUtils::FormatErrorMessage(kInvalidOriginError, input));
+  }
+  url::Origin origin = url::Origin::Create(gurl);
+  if (origin.opaque()) {
+    return base::unexpected(
+        ErrorUtils::FormatErrorMessage(kInvalidOriginError, input));
+  }
+  return origin;
+}
+
+base::expected<agents::Agent::Conversation::Permissions, std::string>
+ParseTaskPermissions(const api::agent::TaskPermissions& input,
+                     content::BrowserContext* browser_context) {
+  agents::Agent::Conversation::Permissions permissions;
+  if (input.allowed_read_tabs) {
+    ASSIGN_OR_RETURN(permissions.allowed_read_tabs,
+                     ParseTabHandles(*input.allowed_read_tabs,
+                                     kTooManyReadTabsError, browser_context));
+  }
+  if (input.allowed_write_tabs) {
+    ASSIGN_OR_RETURN(permissions.allowed_write_tabs,
+                     ParseTabHandles(*input.allowed_write_tabs,
+                                     kTooManyWriteTabsError, browser_context));
+  }
+  if (input.allowed_origins) {
+    if (input.allowed_origins->size() > kMaxTaskOrigins) {
+      return base::unexpected(ErrorUtils::FormatErrorMessage(
+          kTooManyOriginsError, base::NumberToString(kMaxTaskOrigins)));
+    }
+    std::vector<url::Origin> origins;
+    origins.reserve(input.allowed_origins->size());
+    for (const std::string& origin_str : *input.allowed_origins) {
+      ASSIGN_OR_RETURN(url::Origin origin, ParseOrigin(origin_str));
+      origins.push_back(std::move(origin));
+    }
+    permissions.allowed_origins =
+        base::flat_set<url::Origin>(std::move(origins));
+  }
+  return permissions;
+}
+
+base::expected<agents::Agent::Conversation::Task, std::string> ParseTask(
+    const api::agent::Task& input,
+    content::BrowserContext* browser_context) {
+  ASSIGN_OR_RETURN(std::u16string title, SanitizeTitle(input.title));
+
+  std::u16string description;
+  if (input.description) {
+    ASSIGN_OR_RETURN(description,
+                     SanitizeText(*input.description, "Description"));
+  }
+
+  agents::Agent::Conversation::Permissions permissions;
+  if (input.permissions) {
+    ASSIGN_OR_RETURN(permissions,
+                     ParseTaskPermissions(*input.permissions, browser_context));
+  }
+
+  agents::Agent::Conversation::Task task;
+  task.title = std::move(title);
+  task.description = std::move(description);
+  task.permissions = std::move(permissions);
+  return task;
 }
 
 api::agent::FlyoutActionType ToApiFlyoutActionType(
@@ -397,6 +556,163 @@ ExtensionFunction::ResponseAction AgentSetShortcutsFunction::Run() {
   // enabled extension with the `agent` key is one.
   if (!service->SetShortcuts(extension_id(), std::move(shortcuts))) {
     return RespondNow(Error(kAgentsNotAvailableError));
+  }
+  return RespondNow(NoArguments());
+}
+
+AgentStartTaskFunction::AgentStartTaskFunction() = default;
+AgentStartTaskFunction::~AgentStartTaskFunction() = default;
+
+ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::StartTask::Params> params =
+      api::agent::StartTask::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAgentCallContext(browser_context(), extension_id(),
+                              params->conversation_id);
+  if (!context.has_value()) {
+    return RespondNow(Error(std::move(context.error())));
+  }
+
+  base::expected<agents::Agent::Conversation::Task, std::string> task =
+      ParseTask(params->task, browser_context());
+  if (!task.has_value()) {
+    return RespondNow(Error(std::move(task.error())));
+  }
+
+  const agents::Agent::Conversation* conversation =
+      FindConversation(*context->agent, context->conversation_id);
+  if (!conversation) {
+    return RespondNow(
+        Error(kConversationNotFoundError, context->conversation_id));
+  }
+  if (conversation->active_task.has_value()) {
+    return RespondNow(Error(kTaskAlreadyActiveError, context->conversation_id));
+  }
+
+  // TODO(crbug.com/593046030): This V2 plumbing commits directly to
+  // AgentService. Gate on `service->auto_approve_permissions()` vs showing the
+  // window-modal permission prompt (`AgentTaskPermissionDialog`).
+  if (!context->service->StartTask(extension_id(), context->conversation_id,
+                                   std::move(*task))) {
+    return RespondNow(Error(kTaskAlreadyActiveError, context->conversation_id));
+  }
+  return RespondNow(NoArguments());
+}
+
+AgentSetTaskPermissionsFunction::AgentSetTaskPermissionsFunction() = default;
+AgentSetTaskPermissionsFunction::~AgentSetTaskPermissionsFunction() = default;
+
+ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::SetTaskPermissions::Params> params =
+      api::agent::SetTaskPermissions::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAgentCallContext(browser_context(), extension_id(),
+                              params->conversation_id);
+  if (!context.has_value()) {
+    return RespondNow(Error(std::move(context.error())));
+  }
+
+  base::expected<agents::Agent::Conversation::Permissions, std::string>
+      permissions =
+          ParseTaskPermissions(params->permissions, browser_context());
+  if (!permissions.has_value()) {
+    return RespondNow(Error(std::move(permissions.error())));
+  }
+
+  const agents::Agent::Conversation* conversation =
+      FindConversation(*context->agent, context->conversation_id);
+  if (!conversation) {
+    return RespondNow(
+        Error(kConversationNotFoundError, context->conversation_id));
+  }
+  if (!conversation->active_task.has_value()) {
+    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  }
+
+  // TODO(crbug.com/593046030): This V2 plumbing commits directly to
+  // AgentService. Gate on `service->auto_approve_permissions()` vs showing the
+  // window-modal permission prompt (`AgentTaskPermissionDialog`).
+  if (!context->service->UpdateTaskPermissions(
+          extension_id(), context->conversation_id, std::move(*permissions))) {
+    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  }
+  return RespondNow(NoArguments());
+}
+
+AgentStopTaskFunction::AgentStopTaskFunction() = default;
+AgentStopTaskFunction::~AgentStopTaskFunction() = default;
+
+ExtensionFunction::ResponseAction AgentStopTaskFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::StopTask::Params> params =
+      api::agent::StopTask::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAgentCallContext(browser_context(), extension_id(),
+                              params->conversation_id);
+  if (!context.has_value()) {
+    return RespondNow(Error(std::move(context.error())));
+  }
+
+  const agents::Agent::Conversation* conversation =
+      FindConversation(*context->agent, context->conversation_id);
+  if (!conversation) {
+    return RespondNow(
+        Error(kConversationNotFoundError, context->conversation_id));
+  }
+  if (!conversation->active_task.has_value()) {
+    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  }
+
+  if (!context->service->StopTask(extension_id(), context->conversation_id)) {
+    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  }
+  return RespondNow(NoArguments());
+}
+
+AgentAttachSessionFunction::AgentAttachSessionFunction() = default;
+AgentAttachSessionFunction::~AgentAttachSessionFunction() = default;
+
+ExtensionFunction::ResponseAction AgentAttachSessionFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::AttachSession::Params> params =
+      api::agent::AttachSession::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAgentCallContext(browser_context(), extension_id(),
+                              params->conversation_id);
+  if (!context.has_value()) {
+    return RespondNow(Error(std::move(context.error())));
+  }
+
+  base::expected<std::string, std::string> session_id =
+      ParseId(params->session_id);
+  if (!session_id.has_value()) {
+    return RespondNow(Error(std::move(session_id.error())));
+  }
+
+  if (!FindConversation(*context->agent, context->conversation_id)) {
+    return RespondNow(
+        Error(kConversationNotFoundError, context->conversation_id));
+  }
+
+  agents::AgentPermissionsManager* permissions_manager =
+      context->service->GetPermissionsManager(extension_id());
+  if (!permissions_manager) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+
+  if (!permissions_manager->AttachSession(*session_id,
+                                          context->conversation_id)) {
+    return RespondNow(Error(kSessionAttachFailedError, *session_id));
   }
   return RespondNow(NoArguments());
 }

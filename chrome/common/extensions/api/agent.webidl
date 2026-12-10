@@ -74,6 +74,36 @@ dictionary Shortcut {
   required DOMString title;
 };
 
+// Permissions scoped to a conversation's active task. Omitted lists default to
+// empty sets.
+dictionary TaskPermissions {
+  // Tab IDs the agent may capture screenshots from (at most 100 entries).
+  sequence<long> allowedReadTabs;
+
+  // Tab IDs the agent may actuate (at most 100 entries).
+  sequence<long> allowedWriteTabs;
+
+  // HTTP or HTTPS origins (scheme, host, and optional port) to which the agent
+  // may navigate (at most 100 entries).
+  sequence<DOMString> allowedOrigins;
+};
+
+// Represents a task to start within a conversation.
+dictionary Task {
+  // Display title of the task. Must be non-empty and at most 256 characters.
+  // Must not contain control characters other than whitespace, which is
+  // collapsed.
+  required DOMString title;
+
+  // Optional description of the task. Must be at most 256 characters. Must not
+  // contain control characters other than whitespace, which is collapsed.
+  DOMString description;
+
+  // Initial permissions requested for the task. Defaults to empty permissions
+  // when omitted.
+  TaskPermissions permissions;
+};
+
 // The kind of action the user took in the agent's menu in browser UI.
 enum FlyoutActionType {
   // The user asked to start a new conversation.
@@ -129,6 +159,42 @@ interface Agent {
   // |shortcuts|: The new list of shortcuts (at most 10 entries).
   // |Returns|: Resolves once the shortcuts have been updated.
   static Promise<undefined> setShortcuts(sequence<Shortcut> shortcuts);
+
+  // Starts a task in an existing conversation of the calling agent. A
+  // conversation can have at most one active task at a time.
+  // |conversationId|: Identifies the conversation. Must be non-empty, at most
+  // 256 characters, and match an existing conversation of the agent.
+  // |task|: The task to start and its requested permissions.
+  // |Returns|: Resolves once the task has been started.
+  static Promise<undefined> startTask(DOMString conversationId, Task task);
+
+  // Replaces the permissions of the active task in an existing conversation of
+  // the calling agent.
+  // |conversationId|: Identifies the conversation. Must be non-empty, at most
+  // 256 characters, and match an existing conversation with an active task.
+  // |permissions|: The new permissions for the active task. Omitted lists
+  // default to empty sets.
+  // |Returns|: Resolves once the task permissions have been updated.
+  static Promise<undefined> setTaskPermissions(DOMString conversationId,
+                                               TaskPermissions permissions);
+
+  // Stops the active task in an existing conversation of the calling agent and
+  // clears its permissions.
+  // |conversationId|: Identifies the conversation. Must be non-empty, at most
+  // 256 characters, and match an existing conversation with an active task.
+  // |Returns|: Resolves once the task has been stopped.
+  static Promise<undefined> stopTask(DOMString conversationId);
+
+  // Attaches a WebDriver BiDi session to an existing conversation of the
+  // calling agent so the session's ACL requests are evaluated against that
+  // conversation's active task. Each session can be attached at most once.
+  // |sessionId|: Identifies the registered WebDriver BiDi session. Must be
+  // non-empty and at most 256 characters.
+  // |conversationId|: Identifies the conversation. Must be non-empty, at most
+  // 256 characters, and match an existing conversation of the agent.
+  // |Returns|: Resolves once the session has been attached.
+  static Promise<undefined> attachSession(DOMString sessionId,
+                                          DOMString conversationId);
 
   // Fired when the user takes an action in the calling agent's menu in
   // browser UI. Only the agent whose menu it is receives the event.
