@@ -51,7 +51,9 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -98,7 +100,14 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
     private final @Nullable ModalDialogManager mModalDialogManager;
     private final boolean mIsUndoSupported;
     private final NextTabPolicySupplier mNextTabPolicySupplier;
-    private final List<Tab> mVisibleTabs = new ArrayList<>();
+
+    /**
+     * Tabs that have been requested to be shown (i.e., tabs to hide when switching away or
+     * dissolving a Split View). A tab here can still have {@link Tab#isHidden()} returning {@code
+     * true} (e.g., while the Activity is stopped, the Tab Switcher is showing, or Incognito re-auth
+     * is pending).
+     */
+    private final Set<Tab> mTabsRequestedToShow = new LinkedHashSet<>();
 
     private @MonotonicNonNull TabContentManager mTabContentManager;
     private @MonotonicNonNull TabModelSelectorTabObserver mTabModelSelectorTabObserver;
@@ -342,7 +351,7 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
     public @TabDestroyStatus int destroy() {
         if (mTabModelSelectorTabObserver != null) mTabModelSelectorTabObserver.destroy();
         if (mTabModelSelectorTabModelObserver != null) mTabModelSelectorTabModelObserver.destroy();
-        mVisibleTabs.clear();
+        mTabsRequestedToShow.clear();
         return super.destroy();
     }
 
@@ -443,38 +452,15 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
 
         // Hide tabs that shouldn't be shown.
         List<Tab> tabsToShow = getAllTabsToShow(tab);
-        for (Tab visibleTab : new ArrayList<>(mVisibleTabs)) {
-            if (!tabsToShow.contains(visibleTab)) {
-                mVisibleTabs.remove(visibleTab);
-                hideTab(visibleTab, thumbnailCaptureMode);
+        for (Tab prevTab : new ArrayList<>(mTabsRequestedToShow)) {
+            if (!tabsToShow.contains(prevTab)) {
+                hideTab(prevTab, thumbnailCaptureMode);
             }
-        }
-
-        if (tabsToShow.isEmpty()) {
-            return;
         }
 
         // Show the requested tabs.
         for (Tab tabToShow : tabsToShow) {
-            // We hit this case when returning from the tab switcher without a tab switch, or when
-            // switching focus between panes of the same Split View.
-            if (mVisibleTabs.contains(tabToShow) && !tabToShow.isHidden()) {
-                // The current tab might have been killed by the os while in tab switcher.
-                tabToShow.loadIfNeeded(/* forceBackingSize= */ false);
-                continue;
-            }
-
-            if (!mVisibleTabs.contains(tabToShow)) {
-                mVisibleTabs.add(tabToShow);
-            }
-
-            // Don't execute the tab display part if Chrome has just been sent to background. This
-            // avoids unnecessary work (tab restore) and prevents pollution of tab display metrics -
-            // see http://crbug.com/41071624. Also avoid showing an Incognito tab while Incognito
-            // re-authentication is pending.
-            if (type != TabSelectionType.FROM_EXIT && !isIncognitoReauthPending(tabToShow)) {
-                tabToShow.show(type);
-            }
+            showTab(tabToShow, type);
         }
     }
 
@@ -511,12 +497,40 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
         return splitTabData.tabs;
     }
 
-    private void hideTab(Tab tab, @ThumbnailCaptureMode int thumbnailCaptureMode) {
-        if (!tab.isInitialized()) {
+    /**
+     * Adds {@code tab} to {@link #mTabsRequestedToShow} and prepares it to be shown via {@link
+     * Tab#show(int)}.
+     *
+     * <p>If {@code tab} is already in {@link #mTabsRequestedToShow} and not hidden, it is reloaded
+     * instead of re-shown.
+     */
+    private void showTab(Tab tab, @TabSelectionType int type) {
+        // We hit this case when returning from the tab switcher without a tab switch, or when
+        // switching focus between panes of the same Split View.
+        if (mTabsRequestedToShow.contains(tab) && !tab.isHidden()) {
+            // The current tab might have been killed by the os while in tab switcher.
+            tab.loadIfNeeded(/* forceBackingSize= */ false);
             return;
         }
 
-        if (tab.needsReload()) {
+        mTabsRequestedToShow.add(tab);
+
+        // Don't execute the tab display part (Tab#show()) if Chrome has just been sent to
+        // background. This avoids unnecessary work (tab restore) and prevents pollution of tab
+        // display metrics - see http://crbug.com/41071624. Also avoid showing an Incognito tab
+        // while Incognito re-authentication is pending.
+        if (type != TabSelectionType.FROM_EXIT && !isIncognitoReauthPending(tab)) {
+            tab.show(type);
+        }
+    }
+
+    /** Removes {@code tab} from {@link #mTabsRequestedToShow} and hides it if it was present. */
+    private void hideTab(Tab tab, @ThumbnailCaptureMode int thumbnailCaptureMode) {
+        if (!mTabsRequestedToShow.remove(tab)) {
+            return;
+        }
+
+        if (!tab.isInitialized() || tab.needsReload()) {
             return;
         }
 
