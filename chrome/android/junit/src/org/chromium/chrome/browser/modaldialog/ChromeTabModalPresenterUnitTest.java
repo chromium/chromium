@@ -30,6 +30,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.UserDataHost;
@@ -58,7 +59,8 @@ import java.util.function.Supplier;
 /** Tests for {@link ChromeTabModalPresenter}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ChromeTabModalPresenterUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private Activity mActivity;
     private TestChromeTabModalPresenter mPresenter;
@@ -140,9 +142,6 @@ public class ChromeTabModalPresenterUnitTest {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mCurrentToolbarManager = mToolbarManager;
 
-        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
-        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
-
         mPresenter =
                 new TestChromeTabModalPresenter(
                         mActivity,
@@ -169,6 +168,7 @@ public class ChromeTabModalPresenterUnitTest {
 
     @Test
     public void testDismissAfterToolbarManagerDestroyed() {
+        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
         // Set mActiveTab in the presenter.
         mPresenter.setActiveTabForTesting(mTab);
 
@@ -196,6 +196,7 @@ public class ChromeTabModalPresenterUnitTest {
 
     @Test
     public void testDismissAfterTabDestroyed() {
+        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
         // Set the active tab in the presenter.
         mPresenter.setActiveTabForTesting(mTab);
 
@@ -213,18 +214,19 @@ public class ChromeTabModalPresenterUnitTest {
      * Simulates a dialog shown over {@link #mTab} being hidden, by calling
      * setBrowserControlsAccess(false) with the given tab state.
      */
-    private void simulateDialogHidden(boolean tabInteractable, Tab currentTab) {
+    private void simulateDialogHidden(boolean tabInteractable) {
         mPresenter = spy(mPresenter);
         mPresenter.setActiveTabForTesting(mTab);
+        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mTab.isUserInteractable()).thenReturn(tabInteractable);
-        when(mTabModelSelector.getCurrentTab()).thenReturn(currentTab);
         mPresenter.setBrowserControlsAccess(false);
     }
 
     @Test
     public void testSetBrowserControlsAccess_TabInteractableAndSelected_RestoresFocus() {
-        simulateDialogHidden(/* tabInteractable= */ true, mTab);
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        simulateDialogHidden(/* tabInteractable= */ true);
         verify(mPresenter)
                 .saveOrRestoreTextSelection(
                         mWebContents, /* save= */ false, /* restoreFocus= */ true);
@@ -233,7 +235,7 @@ public class ChromeTabModalPresenterUnitTest {
     @Test
     public void testSetBrowserControlsAccess_TabNotInteractable_DoesNotRestoreFocus() {
         // E.g. the dialog is suspended because the tab switcher is showing.
-        simulateDialogHidden(/* tabInteractable= */ false, mTab);
+        simulateDialogHidden(/* tabInteractable= */ false);
         verify(mPresenter)
                 .saveOrRestoreTextSelection(
                         mWebContents, /* save= */ false, /* restoreFocus= */ false);
@@ -244,7 +246,8 @@ public class ChromeTabModalPresenterUnitTest {
     @Test
     public void testSetBrowserControlsAccess_TabNotSelected_DoesNotRestoreFocus() {
         // E.g. another tab was selected while the dialog was showing.
-        simulateDialogHidden(/* tabInteractable= */ true, mock(Tab.class));
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mock(Tab.class));
+        simulateDialogHidden(/* tabInteractable= */ true);
         verify(mPresenter)
                 .saveOrRestoreTextSelection(
                         mWebContents, /* save= */ false, /* restoreFocus= */ false);
