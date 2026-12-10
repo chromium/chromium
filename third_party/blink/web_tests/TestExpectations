@@ -2571,7 +2571,7 @@ crbug.com/595461254 external/wpt/css/filter-effects/reference-filter-geometry-00
 crbug.com/595461254 external/wpt/css/filter-effects/reference-filter-geometry-004.html [ Failure ]
 crbug.com/595461254 external/wpt/css/filter-effects/reference-filter-geometry-005.html [ Failure ]
 crbug.com/595461254 external/wpt/css/filter-effects/reference-filter-geometry-007.html [ Failure ]
-crbug.com/595442133 external/wpt/html/semantics/forms/the-select-element/select-placeholder-label-option.html [ Crash ]
+crbug.com/595442133 external/wpt/html/semantics/forms/the-select-element/select-placeholder-label-option.html [ Crash Failure ]
 crbug.com/595499443 virtual/disable-css-line-clamp-longhands/external/wpt/css/css-overflow/line-clamp/discard/discard-multicol-006.html [ Failure ]
 crbug.com/595499443 virtual/disable-css-line-clamp-longhands/external/wpt/css/css-overflow/line-clamp/discard/discard-multicol-009.html [ Failure ]
 crbug.com/595499443 virtual/disable-css-line-clamp-longhands/external/wpt/css/css-overflow/line-clamp/discard/discard-multicol-011.html [ Failure ]
@@ -2590,7 +2590,7 @@ crbug.com/595461254 virtual/scalefactor200/external/wpt/css/filter-effects/refer
 crbug.com/595461254 virtual/scalefactor200/external/wpt/css/filter-effects/reference-filter-geometry-008.html [ Failure ]
 crbug.com/595461254 virtual/scalefactor200/external/wpt/css/filter-effects/reference-filter-geometry-009.html [ Failure ]
 crbug.com/595461254 virtual/scalefactor200/external/wpt/css/filter-effects/reference-filter-geometry-010.html [ Failure ]
-crbug.com/595442133 virtual/select-parsing-filtering-disabled/external/wpt/html/semantics/forms/the-select-element/select-placeholder-label-option.html [ Crash ]
+crbug.com/595442133 virtual/select-parsing-filtering-disabled/external/wpt/html/semantics/forms/the-select-element/select-placeholder-label-option.html [ Crash Failure ]
 crbug.com/595269392 external/wpt/css/css-counter-styles/armenian/counter-armenian-range.html [ Failure ]
 crbug.com/595269392 external/wpt/css/css-counter-styles/counter-style-at-rule/system-extends-symbolic-glyph.html [ Failure ]
 crbug.com/595269392 external/wpt/css/css-counter-styles/hebrew/counter-hebrew-range.html [ Failure ]
@@ -9097,3 +9097,6 @@ crbug.com/594431295 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible
 crbug.com/595204218 [ Debug Linux ] external/wpt/webdriver/tests/classic/fullscreen_window/stress.py [ Failure Pass ]
 crbug.com/595175750 [ Win11-arm64 ] external/wpt/webnn/conformance_tests/gelu-negative-tails.https.any.html?gpu [ Failure Pass ]
 crbug.com/595175750 [ Win11-arm64 ] external/wpt/webnn/conformance_tests/gelu-negative-tails.https.any.html?npu [ Failure Pass ]
+
+# Gardener 2026-12-10
+crbug.com/595621576 [ Win10.20h2 ] external/wpt/FileAPI/blob/Blob-constructor-large-part.tentative.window.html [ Failure Pass ]
