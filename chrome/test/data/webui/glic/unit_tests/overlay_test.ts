@@ -59,6 +59,26 @@ suite('GlicOverlayTest', () => {
     assertFalse(document.body.classList.contains('floating'));
   });
 
+  test('PanelsAreNotInsetWithoutSafeArea', async () => {
+    remote.setOverlayState({loading: LoadingStyle.kSidePanel});
+    await remote.$.flushForTesting();
+
+    const loading = getElement('sidePanelLoading');
+    const header = loading.querySelector('.header');
+    const secondLine = loading.querySelector('.secondline');
+    assertTrue(!!header && !!secondLine, 'loading placeholders not found');
+    assertEquals(0, header.getBoundingClientRect().top);
+    assertEquals(window.innerHeight, secondLine.getBoundingClientRect().bottom);
+
+    remote.setOverlayState({error: ErrorPanelType.kError});
+    await remote.$.flushForTesting();
+
+    const showError = getElement('showError');
+    showError.hidden = false;
+    assertEquals(
+        window.innerHeight - 20, showError.getBoundingClientRect().bottom);
+  });
+
   test('ShowErrorPanels', async () => {
     const errorTypes: Array<{type: ErrorPanelType, id: string}> = [
       {type: ErrorPanelType.kOffline, id: 'offlinePanel'},

@@ -64,20 +64,21 @@ webview {
   color: var(--cr-fallback-color-on-surface-variant);
 }
 
+/* An edge-to-edge bottom sheet draws the panel under its drag handle and the
+ * system navigation bar. Pad by the safe area so content stays clear of them
+ * while the container background still fills the whole panel. */
 #localPanels .container {
   display: flex;
   flex-direction: column;
   background: var(--color-glic-background);
+  box-sizing: border-box;
   height: 100%;
+  padding-top: env(safe-area-max-inset-top);
+  padding-bottom: env(safe-area-max-inset-bottom);
 }
 
 #loadingPanel {
   width: 100%;
-}
-
-#loadingPanel .container {
-  padding-bottom: 0;
-  background: var(--color-glic-background);
 }
 
 #loadingPanel .secondline {
@@ -508,7 +509,7 @@ cr-progress {
 
 #showError {
   position: absolute;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-max-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   background-color: var(--cr-fallback-color-surface1);
