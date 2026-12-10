@@ -16,6 +16,8 @@
 #include <vector>
 
 #include "base/containers/flat_set.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -27,14 +29,17 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
+#include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/extensions/api/agent.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/api/constants.h"
 #include "extensions/browser/event_router.h"
@@ -43,6 +48,13 @@
 #include "extensions/common/error_utils.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/browser_window/public/browser_collection.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
+#endif
 
 namespace extensions {
 
@@ -58,6 +70,7 @@ constexpr size_t kMaxTextLength = 256;
 constexpr int64_t kMaxDateMs = 8'640'000'000'000'000;
 
 constexpr char kAgentsNotAvailableError[] = "Agents are not available.";
+constexpr char kPermissionDeniedError[] = "Permission denied.";
 constexpr char kTooManyConversationsError[] =
     "Too many conversations: maximum is *.";
 constexpr char kTooManyShortcutsError[] = "Too many shortcuts: maximum is *.";
@@ -361,6 +374,124 @@ api::agent::FlyoutActionType ToApiFlyoutActionType(
   NOTREACHED();
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/595634851): Look up the browser window associated with the
+// request rather than guessing the most recently active window.
+BrowserWindowInterface* GetActiveBrowserForProfile(Profile* profile) {
+  ProfileBrowserCollection* collection =
+      ProfileBrowserCollection::GetForProfile(profile);
+  if (!collection) {
+    return nullptr;
+  }
+  BrowserWindowInterface* result = nullptr;
+  collection->ForEach(
+      [&](BrowserWindowInterface* browser) {
+        if (browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+            !browser->IsDeleteScheduled()) {
+          result = browser;
+          return false;
+        }
+        return true;
+      },
+      BrowserCollection::Order::kActivation);
+  return result;
+}
+
+std::optional<agents::AgentTaskPermissionTab> ResolvePermissionTab(
+    tabs::TabHandle handle) {
+  tabs::TabInterface* tab = handle.Get();
+  if (!tab) {
+    return std::nullopt;
+  }
+  content::WebContents* contents = tab->GetContents();
+  agents::AgentTaskPermissionTab entry;
+  entry.title = contents->GetTitle();
+  entry.origin = contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  return entry;
+}
+
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+agents::AgentTaskPermissionRequest BuildPermissionRequest(
+    const agents::Agent& agent,
+    std::u16string_view task_title,
+    std::u16string_view task_description,
+    const agents::Agent::Conversation::Permissions& permissions) {
+  agents::AgentTaskPermissionRequest request;
+#if !BUILDFLAG(IS_ANDROID)
+  request.agent_title = agent.title;
+  request.agent_icon = agent.icon;
+  request.task_title = std::u16string(task_title);
+  request.task_description = std::u16string(task_description);
+  for (tabs::TabHandle handle : permissions.allowed_write_tabs) {
+    if (std::optional<agents::AgentTaskPermissionTab> tab =
+            ResolvePermissionTab(handle)) {
+      request.write_tabs.push_back(std::move(*tab));
+    }
+  }
+  for (tabs::TabHandle handle : permissions.allowed_read_tabs) {
+    if (permissions.allowed_write_tabs.contains(handle)) {
+      continue;
+    }
+    if (std::optional<agents::AgentTaskPermissionTab> tab =
+            ResolvePermissionTab(handle)) {
+      request.read_tabs.push_back(std::move(*tab));
+    }
+  }
+  request.allowed_origins.assign(permissions.allowed_origins.begin(),
+                                 permissions.allowed_origins.end());
+#endif  // !BUILDFLAG(IS_ANDROID)
+  return request;
+}
+
+// Shows the task permission dialog for `profile` and runs `callback` with the
+// user's decision. Returns false if no prompt can be shown (no active browser
+// window, or on Android where the prompt is not yet implemented).
+//
+// TODO(crbug.com/595634851): Handle concurrent permission requests and tab
+// lifecycle changes (e.g. closing, hiding, or navigating away while the prompt
+// is open) once the permission request scoping and lifetime settle.
+bool RequestTaskPermission(Profile* profile,
+                           agents::AgentTaskPermissionRequest request,
+                           agents::AgentTaskPermissionCallback callback) {
+#if !BUILDFLAG(IS_ANDROID)
+  BrowserWindowInterface* browser = GetActiveBrowserForProfile(profile);
+  if (!browser) {
+    return false;
+  }
+  agents::ShowAgentTaskPermissionDialog(*browser, std::move(request),
+                                        std::move(callback));
+  return true;
+#else
+  // TODO(crbug.com/595634851): Show a permission prompt on Android when
+  // auto-approve is disabled.
+  return false;
+#endif
+}
+
+// Re-validates the agent call context after an asynchronous permission prompt
+// resolves.
+base::expected<AgentCallContext, std::string> ResolveAllowedPermissionContext(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id,
+    std::string_view conversation_id,
+    agents::AgentTaskPermissionDecision decision) {
+  if (decision != agents::AgentTaskPermissionDecision::kAllowed) {
+    return base::unexpected(kPermissionDeniedError);
+  }
+  if (!browser_context) {
+    return base::unexpected(kAgentsNotAvailableError);
+  }
+  ASSIGN_OR_RETURN(
+      AgentCallContext context,
+      ResolveAgentCallContext(browser_context, extension_id, conversation_id));
+  if (!FindConversation(*context.agent, context.conversation_id)) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kConversationNotFoundError, context.conversation_id));
+  }
+  return context;
+}
+
 }  // namespace
 
 AgentAPI::AgentAPI(content::BrowserContext* context,
@@ -563,6 +694,12 @@ ExtensionFunction::ResponseAction AgentSetShortcutsFunction::Run() {
 AgentStartTaskFunction::AgentStartTaskFunction() = default;
 AgentStartTaskFunction::~AgentStartTaskFunction() = default;
 
+bool AgentStartTaskFunction::ShouldKeepWorkerAliveIndefinitely() {
+  // This function shows a user-facing permission prompt and may wait
+  // indefinitely for user input.
+  return true;
+}
+
 ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
   EXTENSION_FUNCTION_VALIDATE(extension());
   std::optional<api::agent::StartTask::Params> params =
@@ -592,18 +729,54 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
     return RespondNow(Error(kTaskAlreadyActiveError, context->conversation_id));
   }
 
-  // TODO(crbug.com/593046030): This V2 plumbing commits directly to
-  // AgentService. Gate on `service->auto_approve_permissions()` vs showing the
-  // window-modal permission prompt (`AgentTaskPermissionDialog`).
-  if (!context->service->StartTask(extension_id(), context->conversation_id,
-                                   std::move(*task))) {
-    return RespondNow(Error(kTaskAlreadyActiveError, context->conversation_id));
+  if (context->service->auto_approve_permissions()) {
+    if (!context->service->StartTask(extension_id(), context->conversation_id,
+                                     std::move(*task))) {
+      return RespondNow(
+          Error(kTaskAlreadyActiveError, context->conversation_id));
+    }
+    return RespondNow(NoArguments());
   }
-  return RespondNow(NoArguments());
+
+  agents::AgentTaskPermissionRequest request = BuildPermissionRequest(
+      *context->agent, task->title, task->description, task->permissions);
+  if (!RequestTaskPermission(
+          Profile::FromBrowserContext(browser_context()), std::move(request),
+          base::BindOnce(&AgentStartTaskFunction::OnPermissionDecision, this,
+                         std::move(context->conversation_id),
+                         std::move(*task)))) {
+    return RespondNow(Error(kPermissionDeniedError));
+  }
+  return RespondLater();
+}
+
+void AgentStartTaskFunction::OnPermissionDecision(
+    std::string conversation_id,
+    agents::Agent::Conversation::Task task,
+    agents::AgentTaskPermissionDecision decision) {
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAllowedPermissionContext(browser_context(), extension_id(),
+                                      conversation_id, decision);
+  if (!context.has_value()) {
+    Respond(Error(std::move(context.error())));
+    return;
+  }
+  if (!context->service->StartTask(extension_id(), context->conversation_id,
+                                   std::move(task))) {
+    Respond(Error(kTaskAlreadyActiveError, context->conversation_id));
+    return;
+  }
+  Respond(NoArguments());
 }
 
 AgentSetTaskPermissionsFunction::AgentSetTaskPermissionsFunction() = default;
 AgentSetTaskPermissionsFunction::~AgentSetTaskPermissionsFunction() = default;
+
+bool AgentSetTaskPermissionsFunction::ShouldKeepWorkerAliveIndefinitely() {
+  // This function shows a user-facing permission prompt and may wait
+  // indefinitely for user input.
+  return true;
+}
 
 ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
   EXTENSION_FUNCTION_VALIDATE(extension());
@@ -635,14 +808,45 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
     return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
   }
 
-  // TODO(crbug.com/593046030): This V2 plumbing commits directly to
-  // AgentService. Gate on `service->auto_approve_permissions()` vs showing the
-  // window-modal permission prompt (`AgentTaskPermissionDialog`).
-  if (!context->service->UpdateTaskPermissions(
-          extension_id(), context->conversation_id, std::move(*permissions))) {
-    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  if (context->service->auto_approve_permissions()) {
+    if (!context->service->UpdateTaskPermissions(extension_id(),
+                                                 context->conversation_id,
+                                                 std::move(*permissions))) {
+      return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+    }
+    return RespondNow(NoArguments());
   }
-  return RespondNow(NoArguments());
+
+  agents::AgentTaskPermissionRequest request = BuildPermissionRequest(
+      *context->agent, conversation->active_task->title,
+      conversation->active_task->description, *permissions);
+  if (!RequestTaskPermission(
+          Profile::FromBrowserContext(browser_context()), std::move(request),
+          base::BindOnce(&AgentSetTaskPermissionsFunction::OnPermissionDecision,
+                         this, std::move(context->conversation_id),
+                         std::move(*permissions)))) {
+    return RespondNow(Error(kPermissionDeniedError));
+  }
+  return RespondLater();
+}
+
+void AgentSetTaskPermissionsFunction::OnPermissionDecision(
+    std::string conversation_id,
+    agents::Agent::Conversation::Permissions permissions,
+    agents::AgentTaskPermissionDecision decision) {
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAllowedPermissionContext(browser_context(), extension_id(),
+                                      conversation_id, decision);
+  if (!context.has_value()) {
+    Respond(Error(std::move(context.error())));
+    return;
+  }
+  if (!context->service->UpdateTaskPermissions(
+          extension_id(), context->conversation_id, std::move(permissions))) {
+    Respond(Error(kNoActiveTaskError, context->conversation_id));
+    return;
+  }
+  Respond(NoArguments());
 }
 
 AgentStopTaskFunction::AgentStopTaskFunction() = default;

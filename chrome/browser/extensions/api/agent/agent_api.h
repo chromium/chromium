@@ -6,11 +6,14 @@
 #define CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_API_H_
 
 #include <memory>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
+#include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "extensions/browser/extension_function.h"
@@ -124,6 +127,10 @@ class AgentStartTaskFunction : public ExtensionFunction {
  private:
   ~AgentStartTaskFunction() override;
   ResponseAction Run() override;
+  bool ShouldKeepWorkerAliveIndefinitely() override;
+  void OnPermissionDecision(std::string conversation_id,
+                            agents::Agent::Conversation::Task task,
+                            agents::AgentTaskPermissionDecision decision);
 };
 
 // Implements `chrome.agent.setTaskPermissions()`.
@@ -140,6 +147,11 @@ class AgentSetTaskPermissionsFunction : public ExtensionFunction {
  private:
   ~AgentSetTaskPermissionsFunction() override;
   ResponseAction Run() override;
+  bool ShouldKeepWorkerAliveIndefinitely() override;
+  void OnPermissionDecision(
+      std::string conversation_id,
+      agents::Agent::Conversation::Permissions permissions,
+      agents::AgentTaskPermissionDecision decision);
 };
 
 // Implements `chrome.agent.stopTask()`.

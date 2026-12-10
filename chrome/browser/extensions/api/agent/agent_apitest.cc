@@ -704,6 +704,10 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, StartSetAndStopTask) {
   const tabs::TabHandle tab2_handle = tab2->GetHandle();
   ASSERT_NE(tab1_handle, tab2_handle);
 
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
+
   EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
                                     base::StringPrintf(
                                         R"('c1', {
@@ -721,8 +725,6 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, StartSetAndStopTask) {
                           })",
                                         tab1_id, tab1_id, tab2_id)));
 
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
   const Agent* agent = service->GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
   ASSERT_EQ(2u, agent->conversations.size());
@@ -796,6 +798,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, StartTaskRejectsInvalidInput) {
 
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
   ASSERT_NE(nullptr, service->GetAgent(extension->id()));
 
   const struct {
@@ -942,6 +945,9 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
             CallAgentFunction(extension->id(), "stopTask", "'existing'"));
 
   // Start a task and confirm invalid permission updates leave it unchanged.
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
   EXPECT_EQ("ok",
             CallAgentFunction(extension->id(), "startTask",
                               "'existing', {title: 'Active', permissions: "
@@ -971,8 +977,6 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
        "Invalid origin: https://example.com/path."},
   };
 
-  AgentService* service = AgentServiceFactory::GetForProfile(profile());
-  ASSERT_NE(nullptr, service);
   for (const auto& test_case : kUpdateCases) {
     SCOPED_TRACE(test_case.name);
     EXPECT_EQ(test_case.expected_error,
@@ -1029,6 +1033,10 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, TaskPermissionsRejectIncognitoTabs) {
           base::StringPrintf(
               "'c1', {title: 'Task', permissions: {allowedWriteTabs: [%d]}}",
               incognito_tab_id)));
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
 
   EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
                                     "'c1', {title: 'Task'}"));

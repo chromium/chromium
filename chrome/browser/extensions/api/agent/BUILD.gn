@@ -24,9 +24,14 @@ source_set("agent") {
   deps = [
     "//base:i18n",
     "//chrome/browser/extensions",
+    "//chrome/browser/ui/browser_window",
     "//chrome/common/extensions/api",
     "//components/tabs:public",
     "//content/public/browser",
     "//url",
   ]
+
+  if (!is_android) {
+    deps += [ "//chrome/browser/ui/views/agents:task_permission_dialog" ]
+  }
 }

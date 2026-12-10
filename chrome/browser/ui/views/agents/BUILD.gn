@@ -4,14 +4,36 @@
 
 assert(!is_android)
 
+source_set("task_permission_dialog") {
+  sources = [
+    "agent_task_permission_dialog.cc",
+    "agent_task_permission_dialog.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//chrome/browser/agents",
+    "//ui/base",
+  ]
+
+  deps = [
+    "//chrome/app:generated_resources",
+    "//chrome/browser/ui/browser_window",
+    "//components/constrained_window",
+    "//components/url_formatter",
+    "//ui/base/mojom",
+    "//ui/gfx",
+    "//ui/views",
+    "//url",
+  ]
+}
+
 source_set("agents") {
   sources = [
     "agent_flyout_bubble_controller.cc",
     "agent_flyout_bubble_controller.h",
     "agent_install_dialog.cc",
     "agent_install_dialog.h",
-    "agent_task_permission_dialog.cc",
-    "agent_task_permission_dialog.h",
     "agent_toolbar_button.cc",
     "agent_toolbar_button.h",
     "agent_toolbar_buttons_container.cc",
@@ -37,14 +59,12 @@ source_set("agents") {
     "//chrome/browser/agents",
     "//chrome/browser/agents:window_controller",
     "//chrome/browser/ui:layout_constants",
-    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/webui/agents_flyout",
     "//chrome/common",
     "//chrome/common:chrome_features",
     "//chrome/common/extensions",
     "//components/constrained_window",
-    "//components/url_formatter",
     "//content/public/common",
     "//net",
     "//skia",
@@ -62,6 +82,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":agents",
+    ":task_permission_dialog",
     "//base/test:test_support",
     "//base/version_info",
     "//chrome/browser/agents",
@@ -94,13 +115,16 @@ source_set("browser_tests") {
   sources = [
     "agent_flyout_bubble_controller_browsertest.cc",
     "agent_install_dialog_browsertest.cc",
+    "agent_task_permission_dialog_browsertest.cc",
   ]
   deps = [
     ":agents",
+    ":task_permission_dialog",
     "//base/test:test_support",
     "//base/version_info",
     "//chrome/browser/agents",
     "//chrome/browser/extensions",
+    "//chrome/browser/extensions:test_support",
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/views/bubble",
@@ -111,11 +135,14 @@ source_set("browser_tests") {
     "//chrome/test/base:chrome_test_utils",
     "//components/sessions",
     "//components/tabs:public",
+    "//components/version_info",
     "//content/public/browser",
     "//content/test:test_support",
+    "//extensions:test_support",
     "//extensions/browser",
     "//extensions/common",
     "//net",
+    "//testing/gmock",
     "//testing/gtest",
     "//ui/views",
     "//url",
