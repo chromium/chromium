@@ -441,6 +441,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
     // Get an unowned reference to the wgpu::Texture for the shared image.
     virtual wgpu::Texture texture() const = 0;
     virtual Mailbox mailbox() const = 0;
+    // Ends access and returns true iff the SharedImage contents are initialized
+    // after ending access.
+    virtual bool EndAccess() = 0;
   };
 
   // Wraps a |DawnImageRepresentation| as a wgpu::Texture.
@@ -455,6 +458,15 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
 
     wgpu::Texture texture() const override { return access_->texture(); }
     Mailbox mailbox() const override { return representation_->mailbox(); }
+    bool EndAccess() override {
+      if (!access_) {
+        return representation_->IsCleared();
+      }
+      bool is_initialized = dawn::native::IsTextureSubresourceInitialized(
+          access_->texture().Get(), 0, 1, 0, 1);
+      access_.reset();
+      return is_initialized && representation_->IsCleared();
+    }
 
    private:
     std::unique_ptr<DawnImageRepresentation> representation_;
@@ -547,7 +559,14 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
       return result;
     }
 
-    ~SharedImageRepresentationAndAccessSkiaFallback() override {
+    ~SharedImageRepresentationAndAccessSkiaFallback() override { EndAccess(); }
+
+    bool EndAccess() final {
+      if (!texture_) {
+        return representation_->IsCleared();
+      }
+      bool is_initialized = dawn::native::IsTextureSubresourceInitialized(
+          texture_.Get(), 0, 1, 0, 1);
       // If we have write access, flush any writes by uploading
       // into the SkSurface.
       if ((usage_ & kAllowedWritableMailboxTextureUsages) != 0 ||
@@ -565,6 +584,8 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
       }
 
       texture_.Destroy();
+      texture_ = nullptr;
+      return is_initialized && representation_->IsCleared();
     }
 
     wgpu::Texture texture() const override { return texture_.Get(); }
@@ -923,6 +944,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
 
     wgpu::Texture texture() const override { return texture_.Get(); }
     Mailbox mailbox() const override { return mailbox_; }
+    bool EndAccess() override { return false; }
 
    private:
     wgpu::Texture texture_;
@@ -2286,10 +2308,7 @@ error::Error WebGPUDecoderImpl::HandleDissociateMailboxForPresent(
   }
 
   Mailbox mailbox = it->second->mailbox();
-  wgpu::Texture texture = it->second->texture();
-  DCHECK(texture);
-  bool is_initialized =
-      dawn::native::IsTextureSubresourceInitialized(texture.Get(), 0, 1, 0, 1);
+  bool is_initialized = it->second->EndAccess();
 
   associated_shared_image_map_.erase(it);
   // The compositor renders uninitialized textures as red. If the texture is

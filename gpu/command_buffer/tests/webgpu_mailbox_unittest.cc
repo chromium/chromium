@@ -1694,6 +1694,77 @@ TEST_P(WebGPUMailboxTextureTest,
   }
 }
 
+// Regression test for crbug.com/583610037 and crbug.com/583618355:
+// queue.WriteTexture() sets Dawn's subresource initialized bit eagerly, while
+// device.Destroy() drops the write. Dissociating the mailbox for present
+// afterwards must still clear the uninitialized SharedImage via Skia rather
+// than trusting Dawn's pre-EndAccess() subresource state.
+TEST_P(WebGPUMailboxTextureTest,
+       WriteTextureThenDestroyDeviceForPresentClearsSharedImage) {
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
+
+  // Populate the backing with non-zero data first so that if
+  // DissociateMailboxForPresent() skips clearing after WEBGPU_MAILBOX_DISCARD,
+  // subsequent reads would fail or observe stale non-zero contents.
+  InitializeTextureColor(device_, shared_image, {1.0, 0.0, 0.0, 1.0});
+  WaitForCompletion(device_);
+
+  wgpu::Device write_device = GetNewDevice();
+  gpu::SyncToken sync_token;
+  {
+    wgpu::TextureDescriptor write_desc = {
+        .usage = wgpu::TextureUsage::CopyDst,
+    };
+    std::unique_ptr<WebGPUTextureScopedAccess> write_access =
+        shared_image->BeginWebGPUTextureAccess(
+            webgpu(), gpu::SyncToken(), write_device, write_desc, /*usage=*/0,
+            webgpu::WEBGPU_MAILBOX_DISCARD);
+    write_access->SetNeedsPresent(true);
+
+    const uint32_t bytes_per_texel = BytesPerTexel(GetParam().format);
+    std::vector<uint8_t> write_data(bytes_per_texel, 0x41);
+    wgpu::TexelCopyTextureInfo dst = {
+        .texture = write_access->texture(),
+    };
+    wgpu::TexelCopyBufferLayout data_layout = {
+        .bytesPerRow = bytes_per_texel,
+        .rowsPerImage = 1,
+    };
+    wgpu::Extent3D write_size = {1, 1, 1};
+    write_device.GetQueue().WriteTexture(
+        &dst, write_data.data(), write_data.size(), &data_layout, &write_size);
+
+    // Destroy the device before dissociating the mailbox for present so the
+    // recorded WriteTexture() copy is dropped without executing.
+    write_device.Destroy();
+
+    sync_token = WebGPUTextureScopedAccess::EndAccess(std::move(write_access));
+  }
+
+  // Read-only access without a lazy-clearing usage must succeed and observe
+  // cleared zero contents because DissociateMailboxForPresent() cleared the
+  // SharedImage with Skia after EndAccess() left it uncleared.
+  {
+    wgpu::TextureDescriptor read_only_desc = {
+        .usage = wgpu::TextureUsage::CopySrc,
+    };
+    std::unique_ptr<WebGPUTextureScopedAccess> read_only_access =
+        shared_image->BeginWebGPUTextureAccess(webgpu(), sync_token, device_,
+                                               read_only_desc, /*usage=*/0,
+                                               webgpu::WEBGPU_MAILBOX_NONE);
+
+    wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();
+    wgpu::Buffer readback_buffer =
+        EncodeT2BForReadback(encoder, read_only_access->texture());
+    wgpu::CommandBuffer commands = encoder.Finish();
+    device_.GetQueue().Submit(1, &commands);
+
+    WebGPUTextureScopedAccess::EndAccess(std::move(read_only_access));
+
+    EXPECT_THAT(MapBufferForReadback(device_, readback_buffer), Each(0));
+  }
+}
+
 INSTANTIATE_TEST_SUITE_P(
     ,
     WebGPUMailboxTextureTest,

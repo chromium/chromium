@@ -543,6 +543,12 @@ bool InProcessCommandBuffer::DestroyOnGpuThread() {
     CreateCacheUse(cache_use);
 
   if (decoder_) {
+    std::optional<raster::GrShaderCache::ScopedCacheUse> gr_cache_use;
+    if (gr_shader_cache_) {
+      gr_cache_use.emplace(gr_shader_cache_, kDisplayCompositorClientId);
+    } else if (context_state_) {
+      context_state_->UseShaderCache(gr_cache_use, kDisplayCompositorClientId);
+    }
     decoder_->Destroy(have_context);
     decoder_.reset();
   }
@@ -678,8 +684,11 @@ void InProcessCommandBuffer::FlushOnGpuThread(
 
   {
     std::optional<raster::GrShaderCache::ScopedCacheUse> gr_cache_use;
-    if (gr_shader_cache_)
+    if (gr_shader_cache_) {
       gr_cache_use.emplace(gr_shader_cache_, kDisplayCompositorClientId);
+    } else if (context_state_) {
+      context_state_->UseShaderCache(gr_cache_use, kDisplayCompositorClientId);
+    }
     command_buffer_->Flush(put_offset, decoder_.get());
   }
   // Update state before signaling the flush event.
