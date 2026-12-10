@@ -813,6 +813,7 @@ test("gfx_unittests") {
   if (is_win) {
     sources += [
       "blit_unittest.cc",
+      "color_space_win_unittest.cc",
       "font_fallback_win_unittest.cc",
       "win/get_elevation_icon_unittest.cc",
       "win/hwnd_util_unittest.cc",

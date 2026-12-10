@@ -4,7 +4,6 @@
 
 #include "ui/gfx/color_space_win.h"
 
-#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "third_party/skia/modules/skcms/skcms.h"
@@ -139,98 +138,72 @@ DXVA2_ExtendedFormat ColorSpaceWin::GetExtendedFormat(
   return format;
 }
 
+namespace {
+
+// Maps DXGI-equivalent aliases and derived ranges to a canonical ColorSpace so
+// round-trip comparison through DXGI_COLOR_SPACE_TYPE treats equivalent
+// representations as equal.
+ColorSpace CanonicalizeForDXGIComparison(const ColorSpace& color_space) {
+  auto primary = color_space.GetPrimaryID();
+  // DXGI P601 covers both BT.470BG and SMPTE 170M primaries.
+  if (primary == ColorSpace::PrimaryID::BT470BG) {
+    primary = ColorSpace::PrimaryID::SMPTE170M;
+  }
+
+  auto transfer = color_space.GetTransferID();
+  switch (transfer) {
+    // DXGI G22 represents BT.709, sRGB, SMPTE 170M, and BT.2020 SDR transfer
+    // functions.
+    case ColorSpace::TransferID::SRGB:
+    case ColorSpace::TransferID::SMPTE170M:
+    case ColorSpace::TransferID::BT2020_10:
+    case ColorSpace::TransferID::BT2020_12:
+      transfer = ColorSpace::TransferID::BT709;
+      break;
+    // DXGI G10 represents linear and linear scRGB transfer functions.
+    case ColorSpace::TransferID::LINEAR_HDR:
+    case ColorSpace::TransferID::SCRGB_LINEAR_80_NITS:
+      transfer = ColorSpace::TransferID::LINEAR;
+      break;
+    default:
+      break;
+  }
+
+  auto matrix = color_space.GetMatrixID();
+  // BT.470BG and SMPTE 170M share the same BT.601 YCbCr matrix.
+  if (matrix == ColorSpace::MatrixID::BT470BG) {
+    matrix = ColorSpace::MatrixID::SMPTE170M;
+  }
+
+  auto range = color_space.GetRangeID();
+  // Derived ranges default to FULL for RGB and LIMITED for YUV.
+  if (range == ColorSpace::RangeID::DERIVED) {
+    range = matrix == ColorSpace::MatrixID::RGB ? ColorSpace::RangeID::FULL
+                                                : ColorSpace::RangeID::LIMITED;
+  }
+
+  return ColorSpace(primary, transfer, matrix, range);
+}
+
+}  // namespace
+
 bool ColorSpaceWin::CanConvertToDXGIColorSpace(const ColorSpace& color_space) {
-  // RGB color space is not supported yet.
-  DCHECK_NE(color_space.GetMatrixID(), gfx::ColorSpace::MatrixID::RGB);
-
-  // Support both full and limited color ranges, but also for derived and
-  // invalid ones, assume limited color range regarding YUV and full color
-  // range regarding RGB.
-
-  switch (color_space.GetMatrixID()) {
-    case gfx::ColorSpace::MatrixID::BT709:
-    case gfx::ColorSpace::MatrixID::BT470BG:
-    case gfx::ColorSpace::MatrixID::SMPTE170M:
-    case gfx::ColorSpace::MatrixID::SMPTE240M:
-    case gfx::ColorSpace::MatrixID::BT2020_NCL:
-      break;
-
-    case gfx::ColorSpace::MatrixID::INVALID:
-      // Assuming BT709.
-      break;
-
-    case gfx::ColorSpace::MatrixID::RGB:
-    case gfx::ColorSpace::MatrixID::GBR:
-    case gfx::ColorSpace::MatrixID::FCC:
-    case gfx::ColorSpace::MatrixID::YCOCG:
-    case gfx::ColorSpace::MatrixID::YDZDX:
-      // Not supported.
-      return false;
+  // Unspecified video color spaces are treated as Rec. 709 by
+  // SwapChainPresenter.
+  if (color_space == ColorSpace()) {
+    return true;
+  }
+  if (!color_space.IsValid()) {
+    return false;
   }
 
-  switch (color_space.GetPrimaryID()) {
-    case gfx::ColorSpace::PrimaryID::BT709:
-    case gfx::ColorSpace::PrimaryID::BT470BG:
-    case gfx::ColorSpace::PrimaryID::SMPTE170M:
-    case gfx::ColorSpace::PrimaryID::SMPTE240M:
-    case gfx::ColorSpace::PrimaryID::BT2020:
-      break;
-
-    case gfx::ColorSpace::PrimaryID::INVALID:
-      // Assuming BT709.
-      break;
-
-    case gfx::ColorSpace::PrimaryID::BT470M:
-    case gfx::ColorSpace::PrimaryID::FILM:
-    case gfx::ColorSpace::PrimaryID::SMPTEST428_1:
-    case gfx::ColorSpace::PrimaryID::SMPTEST431_2:
-    case gfx::ColorSpace::PrimaryID::P3:
-    case gfx::ColorSpace::PrimaryID::XYZ_D50:
-    case gfx::ColorSpace::PrimaryID::ADOBE_RGB:
-    case gfx::ColorSpace::PrimaryID::APPLE_GENERIC_RGB:
-    case gfx::ColorSpace::PrimaryID::WIDE_GAMUT_COLOR_SPIN:
-    case gfx::ColorSpace::PrimaryID::CUSTOM:
-    case gfx::ColorSpace::PrimaryID::EBU_3213_E:
-      // Not supported.
-      return false;
+  const ColorSpace roundtrip =
+      FromDXGIColorSpace(GetDXGIColorSpace(color_space));
+  if (!roundtrip.IsValid()) {
+    return false;
   }
-
-  switch (color_space.GetTransferID()) {
-    case gfx::ColorSpace::TransferID::BT709:
-    case gfx::ColorSpace::TransferID::GAMMA28:
-    case gfx::ColorSpace::TransferID::SMPTE170M:
-    case gfx::ColorSpace::TransferID::SMPTE240M:
-    case gfx::ColorSpace::TransferID::SRGB:
-    case gfx::ColorSpace::TransferID::BT2020_10:
-    case gfx::ColorSpace::TransferID::BT2020_12:
-    case gfx::ColorSpace::TransferID::PQ:
-    case gfx::ColorSpace::TransferID::HLG:
-      break;
-
-    case gfx::ColorSpace::TransferID::INVALID:
-      // Assuming BT709.
-      break;
-
-    case gfx::ColorSpace::TransferID::BT709_APPLE:
-    case gfx::ColorSpace::TransferID::GAMMA18:
-    case gfx::ColorSpace::TransferID::GAMMA22:
-    case gfx::ColorSpace::TransferID::GAMMA24:
-    case gfx::ColorSpace::TransferID::LINEAR:
-    case gfx::ColorSpace::TransferID::LOG:
-    case gfx::ColorSpace::TransferID::LOG_SQRT:
-    case gfx::ColorSpace::TransferID::IEC61966_2_4:
-    case gfx::ColorSpace::TransferID::BT1361_ECG:
-    case gfx::ColorSpace::TransferID::SMPTEST428_1:
-    case gfx::ColorSpace::TransferID::SRGB_HDR:
-    case gfx::ColorSpace::TransferID::LINEAR_HDR:
-    case gfx::ColorSpace::TransferID::CUSTOM:
-    case gfx::ColorSpace::TransferID::CUSTOM_HDR:
-    case gfx::ColorSpace::TransferID::SCRGB_LINEAR_80_NITS:
-      // Not supported.
-      return false;
-  }
-
-  return true;
+  return CanonicalizeForDXGIComparison(color_space) ==
+         CanonicalizeForDXGIComparison(roundtrip);
 }
 
 DXGI_COLOR_SPACE_TYPE ColorSpaceWin::GetDXGIColorSpace(
@@ -333,9 +306,9 @@ DXGI_COLOR_SPACE_TYPE ColorSpaceWin::GetDXGIColorSpace(
     } else {
       // For YUV, we default to LIMITED
       if (color_space.GetRangeID() == gfx::ColorSpace::RangeID::FULL) {
-        switch (color_space.GetTransferID()) {
-          // TODO(hubbe): Check if this is correct.
-          case gfx::ColorSpace::TransferID::SMPTE170M:
+        switch (color_space.GetMatrixID()) {
+          case gfx::ColorSpace::MatrixID::BT470BG:
+          case gfx::ColorSpace::MatrixID::SMPTE170M:
             return DXGI_COLOR_SPACE_YCBCR_FULL_G22_NONE_P709_X601;
 
           default:
@@ -345,6 +318,97 @@ DXGI_COLOR_SPACE_TYPE ColorSpaceWin::GetDXGIColorSpace(
       return DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709;
     }
   }
+}
+
+ColorSpace ColorSpaceWin::FromDXGIColorSpace(
+    DXGI_COLOR_SPACE_TYPE dxgi_color_space) {
+  switch (dxgi_color_space) {
+    case DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709:
+      return ColorSpace::CreateSRGB();
+    case DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709:
+      return ColorSpace(ColorSpace::PrimaryID::BT709,
+                        ColorSpace::TransferID::LINEAR,
+                        ColorSpace::MatrixID::RGB, ColorSpace::RangeID::FULL);
+    case DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P709:
+      return ColorSpace(ColorSpace::PrimaryID::BT709,
+                        ColorSpace::TransferID::SRGB, ColorSpace::MatrixID::RGB,
+                        ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::BT709,
+          ColorSpace::MatrixID::RGB, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_YCBCR_FULL_G22_NONE_P709_X601:
+      return ColorSpace::CreateJpeg();
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601:
+      return ColorSpace::CreateREC601();
+    case DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P601:
+      return ColorSpace(
+          ColorSpace::PrimaryID::SMPTE170M, ColorSpace::TransferID::SMPTE170M,
+          ColorSpace::MatrixID::SMPTE170M, ColorSpace::RangeID::FULL);
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709:
+      return ColorSpace::CreateREC709();
+    case DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709:
+      return ColorSpace(ColorSpace::PrimaryID::BT709,
+                        ColorSpace::TransferID::BT709,
+                        ColorSpace::MatrixID::BT709, ColorSpace::RangeID::FULL);
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P2020:
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_TOPLEFT_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::BT709,
+          ColorSpace::MatrixID::BT2020_NCL, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::BT709,
+          ColorSpace::MatrixID::BT2020_NCL, ColorSpace::RangeID::FULL);
+    case DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020:
+      return ColorSpace::CreateHDR10();
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G2084_LEFT_P2020:
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G2084_TOPLEFT_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::PQ,
+          ColorSpace::MatrixID::BT2020_NCL, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_RGB_STUDIO_G2084_NONE_P2020:
+      return ColorSpace(ColorSpace::PrimaryID::BT2020,
+                        ColorSpace::TransferID::PQ, ColorSpace::MatrixID::RGB,
+                        ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P2020:
+      return ColorSpace(ColorSpace::PrimaryID::BT2020,
+                        ColorSpace::TransferID::BT709,
+                        ColorSpace::MatrixID::RGB, ColorSpace::RangeID::FULL);
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_GHLG_TOPLEFT_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::HLG,
+          ColorSpace::MatrixID::BT2020_NCL, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_YCBCR_FULL_GHLG_TOPLEFT_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::HLG,
+          ColorSpace::MatrixID::BT2020_NCL, ColorSpace::RangeID::FULL);
+    case DXGI_COLOR_SPACE_RGB_STUDIO_G24_NONE_P709:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT709, ColorSpace::TransferID::GAMMA24,
+          ColorSpace::MatrixID::RGB, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_RGB_STUDIO_G24_NONE_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::GAMMA24,
+          ColorSpace::MatrixID::RGB, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G24_LEFT_P709:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT709, ColorSpace::TransferID::GAMMA24,
+          ColorSpace::MatrixID::BT709, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G24_LEFT_P2020:
+    case DXGI_COLOR_SPACE_YCBCR_STUDIO_G24_TOPLEFT_P2020:
+      return ColorSpace(
+          ColorSpace::PrimaryID::BT2020, ColorSpace::TransferID::GAMMA24,
+          ColorSpace::MatrixID::BT2020_NCL, ColorSpace::RangeID::LIMITED);
+    case DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P2020:
+      return ColorSpace(ColorSpace::PrimaryID::BT2020,
+                        ColorSpace::TransferID::LINEAR,
+                        ColorSpace::MatrixID::RGB, ColorSpace::RangeID::FULL);
+    case DXGI_COLOR_SPACE_RESERVED:
+    case DXGI_COLOR_SPACE_CUSTOM:
+      return ColorSpace();
+  }
+  return ColorSpace();
 }
 
 DXGI_FORMAT ColorSpaceWin::GetDXGIFormat(const gfx::ColorSpace& color_space) {

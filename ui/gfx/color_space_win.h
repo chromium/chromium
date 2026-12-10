@@ -22,15 +22,19 @@ class COLOR_SPACE_EXPORT ColorSpaceWin {
  public:
   static DXVA2_ExtendedFormat GetExtendedFormat(const ColorSpace& color_space);
 
-  // Returns false if the given color space couldn't be supported by DXGI.
+  // Returns false if `color_space` cannot be represented by DXGI.
   static bool CanConvertToDXGIColorSpace(const ColorSpace& color_space);
 
-  // Returns a DXGI_COLOR_SPACE value based on the primaries and transfer
-  // function of |color_space|. If the color space's MatrixID is RGB, then the
-  // returned color space is also RGB unless |force_yuv| is true in which case
-  // it is a YUV color space.
+  // Returns a `DXGI_COLOR_SPACE_TYPE` value based on the primaries, transfer
+  // function, and matrix of `color_space`. If `color_space`'s `MatrixID` is
+  // `RGB`, then the returned color space is also RGB unless `force_yuv` is true
+  // in which case it is a YUV color space.
   static DXGI_COLOR_SPACE_TYPE GetDXGIColorSpace(const ColorSpace& color_space,
                                                  bool force_yuv = false);
+
+  // Converts `dxgi_color_space` to the corresponding `gfx::ColorSpace`, or an
+  // invalid `ColorSpace` for unsupported/custom DXGI values.
+  static ColorSpace FromDXGIColorSpace(DXGI_COLOR_SPACE_TYPE dxgi_color_space);
 
   // Get DXGI format for swap chain. This will default to 8-bit, but will use
   // 10-bit or half-float for HDR color spaces.
