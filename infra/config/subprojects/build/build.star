@@ -71,6 +71,12 @@ luci.bucket(
                 "mdb/chrome-ops-browser-build-team",
             ],
         ),
+        luci.binding(
+            roles = "role/buildbucket.reader",
+            groups = [
+                "googlers",
+            ],
+        ),
     ],
     dynamic = True,
 )
