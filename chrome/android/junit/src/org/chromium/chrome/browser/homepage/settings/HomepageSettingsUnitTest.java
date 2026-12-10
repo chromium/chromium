@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -94,7 +95,8 @@ public class HomepageSettingsUnitTest {
 
     @Rule public HomepageTestRule mHomepageTestRule = new HomepageTestRule();
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -762,7 +764,9 @@ public class HomepageSettingsUnitTest {
     @Feature({"Homepage"})
     public void testPolicies_HomepageIsNtpON_HomepageLocationON() {
         setHomepageIsNtpPolicy(true);
-        setHomepageLocationPolicy(new GURL(TEST_URL_BAR));
+        // Only stub isHomepageLocationPolicyManaged(); getHomepageLocationPolicyUrl() is never
+        // queried because the HomepageIsNtp policy takes precedence.
+        Mockito.doReturn(true).when(mMockHomepagePolicyManager).isHomepageLocationPolicyManaged();
 
         launchHomepageSettings();
 
@@ -1112,7 +1116,16 @@ public class HomepageSettingsUnitTest {
         // Arrange: Set both a "Managed" policy and a "Recommended" policy.
         // The managed policy should take precedence.
         setHomepageIsNtpPolicy(true); // This makes the homepage managed.
-        setHomepageSelectionRecommendation(true); // A recommendation also exists.
+        // Intentionally lenient: managed policy short-circuits before recommendation is queried,
+        // so these stubs are only invoked if precedence breaks.
+        Mockito.lenient()
+                .doReturn(true)
+                .when(mMockHomepagePolicyManager)
+                .isHomepageSelectionPolicyRecommended();
+        Mockito.lenient()
+                .doReturn(true)
+                .when(mMockHomepagePolicyManager)
+                .isFollowingHomepageSelectionPolicyRecommendation();
 
         launchHomepageSettings();
 
