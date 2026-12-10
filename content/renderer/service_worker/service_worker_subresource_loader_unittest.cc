@@ -62,7 +62,12 @@ namespace service_worker_subresource_loader_unittest {
 // A simple blob implementation for serving data stored in a vector.
 class FakeBlob final : public blink::mojom::Blob {
  public:
-  explicit FakeBlob(std::string body) : body_(std::move(body)) {}
+  // If `on_read_all` is null, ReadAll() completes synchronously; otherwise it
+  // defers completion and passes the resume closure to `on_read_all`.
+  explicit FakeBlob(
+      std::string body,
+      base::OnceCallback<void(base::OnceClosure)> on_read_all = {})
+      : body_(std::move(body)), on_read_all_(std::move(on_read_all)) {}
 
  private:
   // Implements blink::mojom::Blob.
@@ -83,13 +88,23 @@ class FakeBlob final : public blink::mojom::Blob {
   void ReadAll(
       mojo::ScopedDataPipeProducerHandle handle,
       mojo::PendingRemote<blink::mojom::BlobReaderClient> client) override {
-    mojo::Remote<blink::mojom::BlobReaderClient> client_remote(
-        std::move(client));
-    EXPECT_TRUE(mojo::BlockingCopyFromString(body_, handle));
-    if (client_remote) {
-      client_remote->OnCalculatedSize(body_.size(), body_.size());
-      client_remote->OnComplete(net::OK, body_.size());
+    auto complete_read = base::BindOnce(
+        [](std::string body, mojo::ScopedDataPipeProducerHandle handle,
+           mojo::PendingRemote<blink::mojom::BlobReaderClient> client) {
+          mojo::Remote<blink::mojom::BlobReaderClient> client_remote(
+              std::move(client));
+          EXPECT_TRUE(mojo::BlockingCopyFromString(body, handle));
+          if (client_remote) {
+            client_remote->OnCalculatedSize(body.size(), body.size());
+            client_remote->OnComplete(net::OK, body.size());
+          }
+        },
+        body_, std::move(handle), std::move(client));
+    if (on_read_all_) {
+      std::move(on_read_all_).Run(std::move(complete_read));
+      return;
     }
+    std::move(complete_read).Run();
   }
   void GetMetadata(GetMetadataCallback callback) override {
     std::move(callback).Run(
@@ -101,6 +116,7 @@ class FakeBlob final : public blink::mojom::Blob {
 
   mojo::ReceiverSet<blink::mojom::Blob> receivers_;
   std::string body_;
+  base::OnceCallback<void(base::OnceClosure)> on_read_all_;
 };
 
 class FakeControllerServiceWorker
@@ -176,11 +192,14 @@ class FakeControllerServiceWorker
   void RespondWithStream(
       mojo::PendingReceiver<blink::mojom::ServiceWorkerStreamCallback>
           callback_receiver,
-      mojo::ScopedDataPipeConsumerHandle consumer_handle) {
+      mojo::ScopedDataPipeConsumerHandle consumer_handle,
+      std::optional<std::vector<uint8_t>> metadata = std::nullopt,
+      base::OnceCallback<void(base::OnceClosure)> on_metadata_read_all = {}) {
     response_mode_ = ResponseMode::kStream;
     stream_handle_ = blink::mojom::ServiceWorkerStreamHandle::New();
     stream_handle_->callback_receiver = std::move(callback_receiver);
     stream_handle_->stream = std::move(consumer_handle);
+    SetCachedMetadata(std::move(metadata), {}, std::move(on_metadata_read_all));
   }
 
   // Tells this controller to respond to fetch events with a error response.
@@ -203,18 +222,8 @@ class FakeControllerServiceWorker
     mojo::MakeSelfOwnedReceiver(
         std::make_unique<FakeBlob>(std::move(body)),
         blob_body_->blob.InitWithNewPipeAndPassReceiver());
-    cached_metadata_.reset();
-    if (!metadata || metadata->empty()) {
-      return;
-    }
-    cached_metadata_ = blink::mojom::SerializedBlob::New();
-    cached_metadata_->uuid = "dummy-cached-metadata-uuid";
-    cached_metadata_->size = metadata->size();
-    std::string side_data(metadata->begin(), metadata->end());
-    mojo::MakeSelfOwnedReceiver(
-        std::make_unique<FakeBlob>(std::move(side_data)),
-        cached_metadata_->blob.InitWithNewPipeAndPassReceiver())
-        ->set_connection_error_handler(std::move(metadata_disconnect_handler));
+    SetCachedMetadata(std::move(metadata),
+                      std::move(metadata_disconnect_handler), {});
   }
 
   void RespondWithBlobAndHeaders(
@@ -344,15 +353,18 @@ class FakeControllerServiceWorker
         std::move(callback).Run(
             blink::mojom::ServiceWorkerEventStatus::ABORTED);
         break;
-      case ResponseMode::kStream:
+      case ResponseMode::kStream: {
+        auto response = OkResponse(nullptr /* blob_body */, response_source_,
+                                   response_time_, cache_storage_cache_name_,
+                                   response_type_);
+        response->cached_metadata = std::move(cached_metadata_);
         response_callback->OnResponseStream(
-            OkResponse(nullptr /* blob_body */, response_source_,
-                       response_time_, cache_storage_cache_name_,
-                       response_type_),
-            std::move(stream_handle_), std::move(timing), /*errors=*/nullptr);
+            std::move(response), std::move(stream_handle_), std::move(timing),
+            /*errors=*/nullptr);
         std::move(callback).Run(
             blink::mojom::ServiceWorkerEventStatus::COMPLETED);
         break;
+      }
       case ResponseMode::kBlob:
       case ResponseMode::kBlobWithHeaders: {
         auto response =
@@ -462,6 +474,25 @@ class FakeControllerServiceWorker
   }
 
  private:
+  void SetCachedMetadata(
+      std::optional<std::vector<uint8_t>> metadata,
+      base::OnceClosure metadata_disconnect_handler,
+      base::OnceCallback<void(base::OnceClosure)> on_metadata_read_all) {
+    cached_metadata_.reset();
+    if (!metadata || metadata->empty()) {
+      return;
+    }
+    cached_metadata_ = blink::mojom::SerializedBlob::New();
+    cached_metadata_->uuid = "dummy-cached-metadata-uuid";
+    cached_metadata_->size = metadata->size();
+    std::string side_data(metadata->begin(), metadata->end());
+    mojo::MakeSelfOwnedReceiver(
+        std::make_unique<FakeBlob>(std::move(side_data),
+                                   std::move(on_metadata_read_all)),
+        cached_metadata_->blob.InitWithNewPipeAndPassReceiver())
+        ->set_connection_error_handler(std::move(metadata_disconnect_handler));
+  }
+
   enum class ResponseMode {
     kDefault,
     kAbort,
@@ -770,6 +801,38 @@ class ServiceWorkerSubresourceLoaderTest : public ::testing::Test {
     EXPECT_TRUE(
         mojo::BlockingCopyToString(client->response_body_release(), &body));
     return body;
+  }
+
+  struct DeferredStreamMetadataRequest {
+    mojo::Remote<network::mojom::URLLoaderFactory> factory;
+    mojo::Remote<network::mojom::URLLoader> loader;
+    std::unique_ptr<network::TestURLLoaderClient> client;
+    mojo::Remote<blink::mojom::ServiceWorkerStreamCallback> stream_callback;
+    mojo::ScopedDataPipeProducerHandle producer_handle;
+    base::OnceClosure complete_metadata_read;
+  };
+
+  // Starts a script request served via stream with cached metadata and blocks
+  // until CachedMetadataReader begins reading the metadata blob.
+  DeferredStreamMetadataRequest StartStreamRequestWithDeferredMetadata(
+      std::vector<uint8_t> metadata) {
+    DeferredStreamMetadataRequest state;
+    mojo::ScopedDataPipeConsumerHandle consumer_handle;
+    CHECK_EQ(
+        mojo::CreateDataPipe(nullptr, state.producer_handle, consumer_handle),
+        MOJO_RESULT_OK);
+    base::test::TestFuture<base::OnceClosure> metadata_read_started;
+    fake_controller_.RespondWithStream(
+        state.stream_callback.BindNewPipeAndPassReceiver(),
+        std::move(consumer_handle), std::move(metadata),
+        metadata_read_started.GetCallback());
+    state.factory = CreateSubresourceLoaderFactory();
+    network::ResourceRequest request =
+        CreateRequest(GURL("https://www.example.com/foo.js"));
+    request.destination = network::mojom::RequestDestination::kScript;
+    StartRequest(state.factory, request, &state.loader, &state.client);
+    state.complete_metadata_read = metadata_read_started.Take();
+    return state;
   }
 
   BrowserTaskEnvironment task_environment_;
@@ -1338,6 +1401,54 @@ TEST_F(ServiceWorkerSubresourceLoaderTest, StreamResponse_Abort) {
     histogram_tester.ExpectTotalCount(
         "ServiceWorker.LoadTiming.Subresource.ResponseReceivedToCompleted2", 0);
   }
+}
+
+// Regression test for crbug.com/587018903: disconnecting the stream callback
+// pipe after OnCompleted() (e.g. due to GC on the service worker thread) must
+// not abort the request while cached metadata is still being read.
+TEST_F(ServiceWorkerSubresourceLoaderTest,
+       StreamResponseWithMetadata_DisconnectAfterComplete) {
+  const std::string_view kResponseBody = "/* script body */";
+  const std::vector<uint8_t> kMetadata = {1, 2, 3, 4};
+
+  auto state = StartStreamRequestWithDeferredMetadata(kMetadata);
+  EXPECT_FALSE(state.client->has_received_response());
+
+  size_t bytes_written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK, state.producer_handle->WriteData(
+                                base::as_byte_span(kResponseBody),
+                                MOJO_WRITE_DATA_FLAG_NONE, bytes_written));
+  EXPECT_EQ(kResponseBody.size(), bytes_written);
+  state.producer_handle.reset();
+  state.stream_callback->OnCompleted();
+  state.stream_callback.FlushForTesting();
+  state.stream_callback.reset();
+  state.loader.FlushForTesting();
+
+  ASSERT_FALSE(state.client->has_received_completion());
+
+  std::move(state.complete_metadata_read).Run();
+  state.client->RunUntilResponseReceived();
+  state.client->RunUntilComplete();
+
+  EXPECT_EQ(net::OK, state.client->completion_status().error_code);
+  ASSERT_TRUE(state.client->cached_metadata().has_value());
+  EXPECT_EQ(*state.client->cached_metadata(),
+            std::string(kMetadata.begin(), kMetadata.end()));
+  EXPECT_EQ(kResponseBody, TakeResponseBody(state.client.get()));
+}
+
+// Verify that disconnecting the stream callback pipe before OnCompleted() still
+// aborts the request immediately while cached metadata is being read.
+TEST_F(ServiceWorkerSubresourceLoaderTest,
+       StreamResponseWithMetadata_DisconnectBeforeComplete) {
+  auto state = StartStreamRequestWithDeferredMetadata({1, 2, 3, 4});
+
+  state.stream_callback.reset();
+  state.client->RunUntilComplete();
+
+  EXPECT_FALSE(state.client->has_received_response());
+  EXPECT_EQ(net::ERR_ABORTED, state.client->completion_status().error_code);
 }
 
 TEST_F(ServiceWorkerSubresourceLoaderTest, BlobResponse) {

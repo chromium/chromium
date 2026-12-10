@@ -258,9 +258,9 @@ class ServiceWorkerSubresourceLoader::CachedMetadataReader
 };
 
 // A ServiceWorkerStreamCallback implementation which waits for completion of
-// a stream response for subresource loading. It calls
-// ServiceWorkerSubresourceLoader::CommitCompleted() upon completion of the
-// response.
+// a stream response for subresource loading. It notifies
+// ServiceWorkerSubresourceLoader::OnBodyReadingComplete() upon completion or
+// abort of the stream.
 class ServiceWorkerSubresourceLoader::StreamWaiter
     : public blink::mojom::ServiceWorkerStreamCallback {
  public:
@@ -277,8 +277,14 @@ class ServiceWorkerSubresourceLoader::StreamWaiter
   StreamWaiter& operator=(const StreamWaiter&) = delete;
 
   // mojom::ServiceWorkerStreamCallback implementations:
-  void OnCompleted() override { owner_->OnBodyReadingComplete(net::OK); }
-  void OnAborted() override { owner_->OnBodyReadingComplete(net::ERR_ABORTED); }
+  void OnCompleted() override {
+    // Destroys `this`.
+    owner_->OnBodyReadingComplete(net::OK);
+  }
+  void OnAborted() override {
+    // Destroys `this`.
+    owner_->OnBodyReadingComplete(net::ERR_ABORTED);
+  }
 
  private:
   raw_ptr<ServiceWorkerSubresourceLoader> owner_;
@@ -1471,12 +1477,13 @@ void ServiceWorkerSubresourceLoader::OnCachedMetadataReadingComplete(
   DCHECK(data_pipe.is_valid());
   CommitResponseBody(response_head_, std::move(data_pipe), std::move(metadata));
 
-  // If the blob reading completed before the side data reading, then we
-  // must manually finalize the blob reading now.
+  // Errors in OnBodyReadingComplete() immediately commit and destroy
+  // `cached_metadata_reader_`, so reaching here with `body_reading_complete_`
+  // true guarantees body reading succeeded with `net::OK`.
   if (body_reading_complete_) {
-    OnBodyReadingComplete(net::OK);
+    CHECK(!stream_waiter_);
+    CommitCompleted(net::OK, "Body reading completed");
   }
-  // Otherwise we asyncly continue in `OnBodyReadingComplete()`.
 }
 
 void ServiceWorkerSubresourceLoader::OnBodyReadingComplete(int net_error) {
@@ -1484,11 +1491,16 @@ void ServiceWorkerSubresourceLoader::OnBodyReadingComplete(int net_error) {
               "ServiceWorkerSubresourceLoader::OnBodyReadingComplete",
               perfetto::Flow::ProcessScoped(
                   request_id_, kServiceWorkerSubresourceLoaderScope));
+  CHECK(!body_reading_complete_);
   body_reading_complete_ = true;
-  // If the side data has not completed reading yet, then we need to delay
-  // calling CommitCompleted.  This method will be called again from
-  // OnCachedMetadataReadingComplete(). Only delay for successful reads, though.
-  // Abort immediately on error.
+  // Destroy `stream_waiter_` before potentially returning early so a subsequent
+  // callback pipe disconnect (e.g. from GC in the service worker) cannot invoke
+  // OnAborted() while waiting for cached metadata reading to finish.
+  stream_waiter_.reset();
+  // CommitResponseBody() (OnReceiveResponse) is not sent until
+  // OnCachedMetadataReadingComplete(), so completing with `net::OK` early would
+  // violate URLLoaderClient ordering. Errors do not require OnReceiveResponse
+  // and commit immediately to cancel unused cached metadata reading.
   if (!cached_metadata_reading_complete_ && net_error == net::OK) {
     return;
   }
