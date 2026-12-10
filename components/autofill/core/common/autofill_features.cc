@@ -574,7 +574,7 @@ BASE_FEATURE(kAutofillBetterLocalHeuristicPlaceholderSupport,
 // signature and each upload in a submission is throttled independently.
 // TODO(crbug.com/569882071): Remove once rolled out.
 BASE_FEATURE(kAutofillBetterMetadataRandomizationAndThrottling,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Check that between the time a filling flow is triggered and the popup being
 // displayed, the field id to anchor the popup on did not change.
