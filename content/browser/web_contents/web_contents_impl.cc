@@ -9941,104 +9941,25 @@ void WebContentsImpl::RenderFrameDeleted(
                          blink::mojom::FullscreenOptionsPtr());
 }
 
-bool WebContentsImpl::ShowContextMenu(
+void WebContentsImpl::ShowContextMenu(
     RenderFrameHostImpl& render_frame_host,
     mojo::PendingAssociatedRemote<blink::mojom::ContextMenuClient>
         context_menu_client,
-    const ContextMenuParams& params,
-    bool coords_transformed_to_root) {
+    const ContextMenuParams& params) {
   OPTIONAL_TRACE_EVENT1("content", "WebContentsImpl::ShowContextMenu",
                         "render_frame_host", render_frame_host);
   // If a renderer fires off a second command to show a context menu before the
   // first context menu is closed, just ignore it. https://crbug.com/707534
   if (showing_context_menu_) {
-    return false;
+    return;
   }
-
-  auto notify_menu_closed = [&context_menu_client]() {
-    if (context_menu_client) {
-      mojo::AssociatedRemote<blink::mojom::ContextMenuClient>(
-          std::move(context_menu_client))
-          ->ContextMenuClosed(GURL());
-    }
-  };
-
-  WebContentsImpl* outermost_web_contents = GetOutermostWebContents();
-  WebContentsImpl* root_web_contents =
-      SurfaceEmbedConnectorImpl::GetRootWebContents(this);
-  // A background tab or hidden inner WebContents cannot show a context menu.
-  if (GetVisibility() != Visibility::VISIBLE ||
-      outermost_web_contents->GetVisibility() != Visibility::VISIBLE ||
-      root_web_contents->GetVisibility() != Visibility::VISIBLE) {
-    notify_menu_closed();
-    return false;
-  }
-
-  ContextMenuParams context_menu_params(params);
-
-  // `params.x` and `params.y` are interpreted relative to the root view's
-  // coordinate space (`root_bounds`), while allowed placement and permission
-  // prompts belong to the outermost tab WebContents (`allowed_bounds`).
-  const gfx::Rect root_bounds = root_web_contents->GetContainerBounds();
-  const gfx::Rect allowed_bounds = outermost_web_contents->GetContainerBounds();
-  const gfx::Point screen_point(
-      base::ClampAdd(context_menu_params.x, root_bounds.x()),
-      base::ClampAdd(context_menu_params.y, root_bounds.y()));
-  bool had_out_of_bounds_coords = false;
-  gfx::Point clamped_screen_point = screen_point;
-  if (!allowed_bounds.IsEmpty()) {
-    had_out_of_bounds_coords = screen_point.x() < allowed_bounds.x() ||
-                               screen_point.y() < allowed_bounds.y() ||
-                               screen_point.x() > allowed_bounds.right() ||
-                               screen_point.y() > allowed_bounds.bottom();
-    clamped_screen_point.set_x(std::clamp(screen_point.x(), allowed_bounds.x(),
-                                          allowed_bounds.right()));
-    clamped_screen_point.set_y(std::clamp(screen_point.y(), allowed_bounds.y(),
-                                          allowed_bounds.bottom()));
-    context_menu_params.x =
-        base::ClampSub(clamped_screen_point.x(), root_bounds.x());
-    context_menu_params.y =
-        base::ClampSub(clamped_screen_point.y(), root_bounds.y());
-  } else {
-    had_out_of_bounds_coords =
-        context_menu_params.x < 0 || context_menu_params.y < 0;
-    context_menu_params.x = std::max(0, context_menu_params.x);
-    context_menu_params.y = std::max(0, context_menu_params.y);
-    clamped_screen_point =
-        gfx::Point(base::ClampAdd(context_menu_params.x, root_bounds.x()),
-                   base::ClampAdd(context_menu_params.y, root_bounds.y()));
-  }
-
-  auto is_blocked_by_permission_prompt = [&](WebContentsImpl* target) {
-    auto* permission_controller = PermissionControllerImpl::FromBrowserContext(
-        target->GetBrowserContext());
-    if (!permission_controller) {
-      return false;
-    }
-    std::optional<gfx::Rect> exclusion_area_bounds =
-        permission_controller->GetExclusionAreaBoundsInScreen(target);
-    if (!exclusion_area_bounds) {
-      return false;
-    }
-    return !coords_transformed_to_root || root_bounds.IsEmpty() ||
-           allowed_bounds.IsEmpty() || had_out_of_bounds_coords ||
-           exclusion_area_bounds->Intersects(
-               gfx::Rect(clamped_screen_point, gfx::Size(1, 1)));
-  };
-  if (is_blocked_by_permission_prompt(outermost_web_contents) ||
-      (root_web_contents != outermost_web_contents &&
-       is_blocked_by_permission_prompt(root_web_contents))) {
-    notify_menu_closed();
-    return false;
-  }
-
-  render_frame_host.UpdateContextMenuRootPoint(
-      gfx::Point(context_menu_params.x, context_menu_params.y));
 
   if (context_menu_client) {
     context_menu_client_.reset();
     context_menu_client_.Bind(std::move(context_menu_client));
   }
+
+  ContextMenuParams context_menu_params(params);
 
   // Give guest a first crack at the context menu.
   if (GuestPageHolderImpl* guest_holder =
@@ -10046,7 +9967,7 @@ bool WebContentsImpl::ShowContextMenu(
     if (auto* guest_delegate = guest_holder->delegate()) {
       if (guest_delegate->GuestHandleContextMenu(render_frame_host,
                                                  context_menu_params)) {
-        return true;
+        return;
       }
     }
   }
@@ -10054,12 +9975,11 @@ bool WebContentsImpl::ShowContextMenu(
   // Allow WebContentsDelegates to handle the context menu operation first.
   if (delegate_ &&
       delegate_->HandleContextMenu(render_frame_host, context_menu_params)) {
-    return true;
+    return;
   }
 
   render_view_host_delegate_view_->ShowContextMenu(render_frame_host,
                                                    context_menu_params);
-  return true;
 }
 
 namespace {

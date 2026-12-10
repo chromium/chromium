@@ -735,12 +735,11 @@ class CONTENT_EXPORT WebContentsImpl
   void OnManifestUrlChanged(PageImpl& page) override;
   void RenderFrameCreated(RenderFrameHostImpl* render_frame_host) override;
   void RenderFrameDeleted(RenderFrameHostImpl* render_frame_host) override;
-  bool ShowContextMenu(
+  void ShowContextMenu(
       RenderFrameHostImpl& render_frame_host,
       mojo::PendingAssociatedRemote<blink::mojom::ContextMenuClient>
           context_menu_client,
-      const ContextMenuParams& params,
-      bool coords_transformed_to_root) override;
+      const ContextMenuParams& params) override;
   void RunJavaScriptDialog(RenderFrameHostImpl* render_frame_host,
                            const std::u16string& message,
                            const std::u16string& default_prompt,

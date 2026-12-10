@@ -29,15 +29,6 @@
 
 namespace content {
 
-bool RenderFrameHostDelegate::ShowContextMenu(
-    RenderFrameHostImpl& render_frame_host,
-    mojo::PendingAssociatedRemote<blink::mojom::ContextMenuClient>
-        context_menu_client,
-    const ContextMenuParams& params,
-    bool coords_transformed_to_root) {
-  return false;
-}
-
 bool RenderFrameHostDelegate::DidAddMessageToConsole(
     RenderFrameHostImpl* source_frame,
     blink::mojom::ConsoleMessageLevel log_level,
