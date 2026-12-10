@@ -769,8 +769,11 @@ void FrameTreeNode::BeforeUnloadCanceled() {
   // the observers have not been notified about its creation.
   // We also reset navigation request only when this navigation request was
   // responsible for this dialog, as a new navigation request might cancel
-  // existing unrelated dialog.
-  if (navigation_request_ && navigation_request_->IsWaitingForBeforeUnload()) {
+  // existing unrelated dialog. A NOT_STARTED request hasn't dispatched
+  // beforeunload yet and may still be being set up by TakeNavigationRequest().
+  if (navigation_request_ && navigation_request_->IsWaitingForBeforeUnload() &&
+      navigation_request_->state() ==
+          NavigationRequest::WAITING_FOR_RENDERER_RESPONSE) {
     ResetNavigationRequest(NavigationDiscardReason::kExplicitCancellation);
   }
 }

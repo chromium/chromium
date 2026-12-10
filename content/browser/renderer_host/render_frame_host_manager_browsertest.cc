@@ -7589,6 +7589,79 @@ IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerTest,
   EXPECT_FALSE(instance2->GetSiteInfo().is_jit_disabled());
 }
 
+// Regression test for https://crbug.com/591012096.
+IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerTest,
+                       BeforeUnloadCanceledDuringTakeNavigationRequest) {
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+  StartEmbeddedServer();
+
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_c(embedded_test_server()->GetURL("c.com", "/title1.html"));
+
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+
+  // Start a navigation to `url_b` and pause it at response, so that it has a
+  // live speculative RenderFrameHost.
+  TestNavigationManager nav_b(web_contents, url_b);
+  shell()->LoadURL(url_b);
+  ASSERT_TRUE(nav_b.WaitForResponse());
+  RenderFrameHostImpl* spec_rfh_b =
+      root->render_manager()->speculative_frame_host();
+  ASSERT_TRUE(spec_rfh_b);
+  ASSERT_TRUE(spec_rfh_b->IsRenderFrameLive());
+
+  class RenderFrameDeletedCallbackObserver : public WebContentsObserver {
+   public:
+    RenderFrameDeletedCallbackObserver(WebContents* web_contents,
+                                       GlobalRenderFrameHostId target_rfh_id,
+                                       base::OnceClosure on_deleted)
+        : WebContentsObserver(web_contents),
+          target_rfh_id_(target_rfh_id),
+          on_deleted_(std::move(on_deleted)) {}
+
+    void RenderFrameDeleted(RenderFrameHost* render_frame_host) override {
+      if (on_deleted_ && render_frame_host->GetGlobalId() == target_rfh_id_) {
+        std::move(on_deleted_).Run();
+      }
+    }
+
+   private:
+    const GlobalRenderFrameHostId target_rfh_id_;
+    base::OnceClosure on_deleted_;
+  };
+
+  // Navigating to `url_c` discards `spec_rfh_b` from within
+  // `TakeNavigationRequest()`, after the new request has been installed in
+  // `root`. Simulate re-entrant embedder code cancelling a beforeunload dialog
+  // at that point. Previously, BeforeUnloadCanceled() reset the NOT_STARTED
+  // request while TakeNavigationRequest() was still setting it up, freeing it
+  // mid-use. Now it should be left alone and the navigation should commit.
+  bool canceled_during_discard = false;
+  RenderFrameDeletedCallbackObserver observer(
+      web_contents, spec_rfh_b->GetGlobalId(),
+      base::BindLambdaForTesting([&]() {
+        NavigationRequest* request = root->navigation_request();
+        ASSERT_TRUE(request);
+        ASSERT_EQ(NavigationRequest::NOT_STARTED, request->state());
+
+        root->BeforeUnloadCanceled();
+
+        EXPECT_EQ(request, root->navigation_request());
+        canceled_during_discard = true;
+      }));
+
+  TestNavigationObserver nav_c_observer(web_contents);
+  shell()->LoadURL(url_c);
+  EXPECT_TRUE(canceled_during_discard);
+  nav_c_observer.Wait();
+  EXPECT_TRUE(nav_c_observer.last_navigation_succeeded());
+  EXPECT_EQ(url_c, web_contents->GetLastCommittedURL());
+}
+
 class SwapBrowsingInstancesForDifferentProcessFlagsDisabledTest
     : public RenderFrameHostManagerTest {
  public:
