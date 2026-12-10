@@ -70,8 +70,8 @@ inline constexpr base::FeatureParam<base::TimeDelta> kHotlConfirmationTimeout{
     &kTtcHotlClickConfirmation, "confirmation_timeout", base::Seconds(10)};
 
 // Warns the user with a toast when the system output is muted or very quiet,
-// so that they know why they don't hear the model. Supported on ChromeOS,
-// macOS, Windows, and Linux (PulseAudio/PipeWire).
+// so that they know why they don't hear the model. Only ChromeOS reads the
+// output volume so far; other platforms never warn.
 BASE_DECLARE_FEATURE(kTtcSpeakerVolumeWarning);
 
 // Output volume percent [0, 100] at or below which the volume counts as low.
