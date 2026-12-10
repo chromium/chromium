@@ -2452,7 +2452,7 @@ bool StyleCascade::ResolveEnvInto(CSSParserTokenStream& stream,
   DCHECK(stream.AtEnd() || (stream.Peek().GetType() == kCommaToken));
 
   CSSVariableData* data =
-      GetEnvironmentVariable(variable_name, std::move(indices));
+      GetEnvironmentVariable(variable_name, std::move(indices), context);
 
   // Appending the fallback (if any) through the same path as var() gives it
   // the same treatment: the whitespace and comments surrounding it are not
@@ -3131,16 +3131,19 @@ CSSVariableData* StyleCascade::GetVariableData(
 
 CSSVariableData* StyleCascade::GetEnvironmentVariable(
     const AtomicString& name,
-    Vector<unsigned> indices) const {
-  // If we are in a User Agent Shadow DOM then we should not record metrics.
+    Vector<unsigned> indices,
+    const CSSParserContext& context) const {
+  // Do not record metrics for User Agent Shadow DOM or parser modes with
+  // UseCounter disabled.
   ContainerNode& scope_root = state_.GetElement().GetTreeScope().RootNode();
   auto* shadow_root = DynamicTo<ShadowRoot>(&scope_root);
-  bool is_ua_scope = shadow_root && shadow_root->IsUserAgent();
+  bool record_metrics = IsUseCounterEnabledForMode(context.Mode()) &&
+                        !(shadow_root && shadow_root->IsUserAgent());
 
   return state_.GetDocument()
       .GetStyleEngine()
       .EnsureEnvironmentVariables()
-      .ResolveVariable(name, std::move(indices), !is_ua_scope);
+      .ResolveVariable(name, std::move(indices), record_metrics);
 }
 
 const CSSParserContext* StyleCascade::GetParserContext(

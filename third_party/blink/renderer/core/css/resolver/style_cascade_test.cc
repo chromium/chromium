@@ -43,6 +43,7 @@
 #include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style_property_shorthand.h"
@@ -2444,6 +2445,28 @@ TEST_F(StyleCascadeTest, ValidEnvInUsedFallback) {
   cascade.Apply();
 
   EXPECT_EQ("rgb(255, 0, 0)", cascade.ComputedValue("background-color"));
+}
+
+TEST_F(StyleCascadeTest, EnvUseCounterNotRecordedForUASheet) {
+  AutoEnv env(*this, "test", "red");
+
+  TestCascade cascade(GetDocument());
+  cascade.Add("color", "env(test, blue)", CascadeOrigin::kUserAgent);
+  cascade.Apply();
+
+  EXPECT_EQ("rgb(255, 0, 0)", cascade.ComputedValue("color"));
+  EXPECT_FALSE(GetDocument().IsUseCounted(WebFeature::kCSSEnvironmentVariable));
+}
+
+TEST_F(StyleCascadeTest, EnvUseCounterRecordedForAuthorSheet) {
+  AutoEnv env(*this, "test", "red");
+
+  TestCascade cascade(GetDocument());
+  cascade.Add("color", "env(test, blue)", CascadeOrigin::kAuthor);
+  cascade.Apply();
+
+  EXPECT_EQ("rgb(255, 0, 0)", cascade.ComputedValue("color"));
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kCSSEnvironmentVariable));
 }
 
 TEST_F(StyleCascadeTest, AnimationApplyFilter) {

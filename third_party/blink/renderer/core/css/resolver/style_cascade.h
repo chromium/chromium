@@ -801,7 +801,8 @@ class CORE_EXPORT StyleCascade {
 
   CSSVariableData* GetVariableData(const CustomProperty&) const;
   CSSVariableData* GetEnvironmentVariable(const AtomicString&,
-                                          Vector<unsigned>) const;
+                                          Vector<unsigned>,
+                                          const CSSParserContext&) const;
   const CSSParserContext* GetParserContext(const CSSUnparsedDeclarationValue&);
   static CSSParserLocalContext GetCSSParserLocalContext(
       FunctionContext* function_context,
