@@ -59,6 +59,7 @@ import org.chromium.components.browser_ui.notifications.MockNotificationManagerP
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.permissions.PermissionDialogController;
+import org.chromium.components.permissions.PermissionsAndroidFeatureList;
 import org.chromium.components.site_engagement.SiteEngagementService;
 import org.chromium.components.url_formatter.SchemeDisplay;
 import org.chromium.components.url_formatter.UrlFormatter;
@@ -156,34 +157,44 @@ public class NotificationPlatformBridgeTest {
                                 .getScore(mPermissionTestRule.getOrigin()));
     }
 
+    private void requestAndRespondToNotificationPermissionDialog(boolean allow) throws Exception {
+        String expectedPrefix = allow ? "granted: " : "denied: ";
+        Tab tab = mActivityTestRule.getActivityTab();
+        PermissionTestRule.PermissionUpdateWaiter updateWaiter =
+                new PermissionTestRule.PermissionUpdateWaiter(
+                        expectedPrefix, mActivityTestRule.getActivity());
+        ThreadUtils.runOnUiThreadBlocking(() -> tab.addObserver(updateWaiter));
+        try {
+            String javascript = "Notification.requestPermission(addCountAndSendToTest)";
+            if (allow) {
+                mPermissionTestRule.runAllowTest(
+                        updateWaiter, NOTIFICATION_TEST_PAGE, javascript, 1, false);
+            } else {
+                mPermissionTestRule.runDenyTest(
+                        updateWaiter, NOTIFICATION_TEST_PAGE, javascript, 1, false);
+            }
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(() -> tab.removeObserver(updateWaiter));
+        }
+    }
+
     /**
-     * Verifies that notifcations cannot be shown without permission, and that dismissing or denying
-     * the infobar works correctly.
+     * Verifies that notifications cannot be shown without permission, and that dismissing or
+     * denying the infobar works correctly.
      */
     @LargeTest
     @Feature({"Browser", "Notifications"})
     @Test
-    @DisabledTest(message = "https://crbug.com/40904618")
+    @Features.DisableFeatures({
+        PermissionsAndroidFeatureList.PERMISSIONS_ANDROID_CLAPPER_LOUD,
+        PermissionsAndroidFeatureList.PERMISSIONS_GESTURE_GATED_PROMPTS
+    })
     public void testPermissionDenied() throws Exception {
         // Notifications permission should initially be prompt, and showing should fail.
         Assert.assertEquals("\"default\"", runJavaScript("Notification.permission"));
         checkThatShowNotificationIsDenied();
 
-        PermissionTestRule.PermissionUpdateWaiter updateWaiter =
-                new PermissionTestRule.PermissionUpdateWaiter(
-                        "denied: ", mActivityTestRule.getActivity());
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mActivityTestRule.getActivity().getActivityTab().addObserver(updateWaiter);
-                });
-
-        mPermissionTestRule.runDenyTest(
-                updateWaiter,
-                NOTIFICATION_TEST_PAGE,
-                "Notification.requestPermission(addCountAndSendToTest)",
-                1,
-                false);
+        requestAndRespondToNotificationPermissionDialog(/* allow= */ false);
 
         // This should have caused notifications permission to become denied.
         Assert.assertEquals("\"denied\"", runJavaScript("Notification.permission"));
@@ -207,27 +218,16 @@ public class NotificationPlatformBridgeTest {
     @MediumTest
     @Feature({"Browser", "Notifications"})
     @Test
-    @DisabledTest(message = "https://crbug.com/40904618")
+    @Features.DisableFeatures({
+        PermissionsAndroidFeatureList.PERMISSIONS_ANDROID_CLAPPER_LOUD,
+        PermissionsAndroidFeatureList.PERMISSIONS_GESTURE_GATED_PROMPTS
+    })
     public void testPermissionGranted() throws Exception {
         // Notifications permission should initially be prompt, and showing should fail.
         Assert.assertEquals("\"default\"", runJavaScript("Notification.permission"));
         checkThatShowNotificationIsDenied();
 
-        PermissionTestRule.PermissionUpdateWaiter updateWaiter =
-                new PermissionTestRule.PermissionUpdateWaiter(
-                        "granted: ", mActivityTestRule.getActivity());
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mActivityTestRule.getActivity().getActivityTab().addObserver(updateWaiter);
-                });
-
-        mPermissionTestRule.runAllowTest(
-                updateWaiter,
-                NOTIFICATION_TEST_PAGE,
-                "Notification.requestPermission(addCountAndSendToTest)",
-                1,
-                false);
+        requestAndRespondToNotificationPermissionDialog(/* allow= */ true);
 
         // Reload page to ensure the grant is persisted.
         mActivityTestRule.loadUrl(mPermissionTestRule.getURL(NOTIFICATION_TEST_PAGE));
