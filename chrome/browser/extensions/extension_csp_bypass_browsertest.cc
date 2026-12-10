@@ -258,68 +258,57 @@ IN_PROC_BROWSER_TEST_F(ExtensionCSPBypassTest, FrameAncestors) {
   EXPECT_TRUE(child_frame->GetLastCommittedOrigin().opaque());
 }
 
-// Summary of `ExtensionIframeAntiFramingBrowserTest` scenarios below.
-// +----------------------------------+-----------------------+----------------+
-// | Embedding Scenario               | Target HTTP Header(s) | Expected       |
-// | (Extension Host Permissions)     |                       | Outcome        |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > a.com                | X-Frame-Options: DENY | a.com embed    |
-// | (Ext has a.com host permissions) |                       | blocked        |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > a.com                | X-Frame-Options: DENY | a.com embed    |
-// | (Ext has no host permissions)    |                       | blocked        |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > a.com > a.com/sub    | X-Frame-Options:      | a.com embed    |
-// | (Ext has a.com host permissions) | SAMEORIGIN            | commits,       |
-// |                                  |                       | a.com/sub      |
-// |                                  |                       | embed blocked  |
-// +----------------------------------+-----------------------+----------------+
-// | example.com > Extension > a.com  | X-Frame-Options: DENY | Extension      |
-// | (Ext has a.com host permissions) |                       | embed commits, |
-// |                                  |                       | a.com embed    |
-// |                                  |                       | blocked        |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > a.com                | Content-Security-     | a.com embed    |
-// | (Ext has a.com host permissions) | Policy:               | blocked        |
-// |                                  | frame-ancestors       |                |
-// |                                  | 'none' +              |                |
-// |                                  | X-Frame-Options:      |                |
-// |                                  | ALLOWALL              |                |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > a.com                | Content-Security-     | a.com embed    |
-// | (Ext has a.com host permissions) | Policy:               | blocked        |
-// |                                  | frame-ancestors       |                |
-// |                                  | 'self'                |                |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > a.com > b.com        | Content-Security-     | a.com embed    |
-// | (Ext has a.com host permissions) | Policy:               | commits,       |
-// |                                  | frame-ancestors       | b.com embed    |
-// |                                  | https://a.com         | blocked        |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > a.com > b.com        | Content-Security-     | a.com embed    |
-// | (Ext has <all_urls> host         | Policy:               | commits,       |
-// | permissions)                     | frame-ancestors       | b.com embed    |
-// |                                  | 'self'                | blocked        |
-// +----------------------------------+-----------------------+----------------+
-// | Extension A > Extension B >      | Content-Security-     | Extension B    |
-// | a.com                            | Policy:               | embed commits, |
-// | (Ext A has no host permissions,  | frame-ancestors       | a.com embed    |
-// | Ext B has a.com host             | chrome-extension://   | blocked        |
-// | permissions)                     | <ext_b_id>            |                |
-// +----------------------------------+-----------------------+----------------+
-// | Extension A > Extension B >      | Content-Security-     | Extension B    |
-// | a.com                            | Policy:               | embed commits, |
-// | (Ext A has no host permissions,  | frame-ancestors       | a.com embed    |
-// | Ext B has a.com host             | chrome-extension://   | blocked        |
-// | permissions)                     | <ext_a_id>            |                |
-// +----------------------------------+-----------------------+----------------+
-// | Extension > evil.com >           | Content-Security-     | evil.com and   |
-// | Extension > good.com             | Policy:               | Extension      |
-// | (Ext has <all_urls> host         | frame-ancestors       | embeds commit, |
-// | permissions)                     | chrome-extension://   | good.com embed |
-// |                                  | <ext_id>              | blocked        |
-// |                                  | https://good.com      |                |
-// +----------------------------------+-----------------------+----------------+
+// Summary of `ExtensionIframeAntiFramingBrowserTest` scenarios below. Each
+// entry lists the embedding chain, the extension's host permissions, and the
+// HTTP headers that the target sends.
+//
+// - Extension > a.com
+//   Host permissions: a.com
+//   Target headers: `X-Frame-Options: DENY`
+//
+// - Extension > a.com
+//   Host permissions: none
+//   Target headers: `X-Frame-Options: DENY`
+//
+// - Extension > a.com > a.com/sub
+//   Host permissions: a.com
+//   Target headers: `X-Frame-Options: SAMEORIGIN`
+//
+// - example.com > Extension > a.com
+//   Host permissions: a.com
+//   Target headers: `X-Frame-Options: DENY`
+//
+// - Extension > a.com
+//   Host permissions: a.com
+//   Target headers: `Content-Security-Policy: frame-ancestors 'none'` and
+//     `X-Frame-Options: ALLOWALL`
+//
+// - Extension > a.com
+//   Host permissions: a.com
+//   Target headers: `Content-Security-Policy: frame-ancestors 'self'`
+//
+// - Extension > a.com > b.com
+//   Host permissions: a.com
+//   Target headers: `Content-Security-Policy: frame-ancestors https://a.com`
+//
+// - Extension > a.com > b.com
+//   Host permissions: <all_urls>
+//   Target headers: `Content-Security-Policy: frame-ancestors 'self'`
+//
+// - Extension A > Extension B > a.com
+//   Host permissions: none for extension A, a.com for extension B
+//   Target headers: `Content-Security-Policy: frame-ancestors
+//     chrome-extension://<ext_b_id>`
+//
+// - Extension A > Extension B > a.com
+//   Host permissions: none for extension A, a.com for extension B
+//   Target headers: `Content-Security-Policy: frame-ancestors
+//     chrome-extension://<ext_a_id>`
+//
+// - Extension > evil.com > Extension > good.com
+//   Host permissions: <all_urls>
+//   Target headers: `Content-Security-Policy: frame-ancestors
+//     chrome-extension://<ext_id> https://good.com`
 //
 // Test fixture for verifying how HTTP anti-framing headers (`X-Frame-Options`
 // and `Content-Security-Policy: frame-ancestors`) interact with top-level and
