@@ -11,6 +11,10 @@
 #import "base/memory/weak_ptr.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 
+namespace optimization_guide::proto {
+class AnnotatedPageContent;
+}  // namespace optimization_guide::proto
+
 namespace web {
 class WebState;
 class WebFrame;
@@ -25,6 +29,14 @@ class ActorTool {
 
   // Validates the tool before execution.
   virtual void Validate(ToolExecutionCallback callback) = 0;
+
+  // Validates that the target page state at time of use still matches
+  // `last_observation`. Runs `callback` with `ToolExecutionResult::Ok()` if
+  // valid; subclasses should run `callback` as their last step because a
+  // synchronous `Ok()` enters `Execute()` before this returns.
+  virtual void TimeOfUseValidation(
+      const optimization_guide::proto::AnnotatedPageContent* last_observation,
+      ToolExecutionCallback callback);
 
   // Executes the tool.
   virtual void Execute(ToolExecutionCallback callback) = 0;

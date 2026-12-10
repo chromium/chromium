@@ -21,16 +21,20 @@
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "base/time/time.h"
+#import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_task_form_filling_handler.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/tool_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/metrics.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -237,6 +241,57 @@ class StabilizingActorToolFactory : public ActorToolFactory {
   base::WeakPtr<web::WebState> web_state_;
 };
 
+// Mock `ActorTool` for verifying `TimeOfUseValidation()` and `Execute()`
+// interactions with `ToolController`.
+class MockActorTool : public ActorTool {
+ public:
+  explicit MockActorTool(base::WeakPtr<web::WebState> web_state)
+      : web_state_(web_state) {
+    ON_CALL(*this, Validate).WillByDefault([](ToolExecutionCallback callback) {
+      std::move(callback).Run(ToolExecutionResult::Ok());
+    });
+  }
+
+  MOCK_METHOD(void, Validate, (ToolExecutionCallback callback), (override));
+  MOCK_METHOD(
+      void,
+      TimeOfUseValidation,
+      (const optimization_guide::proto::AnnotatedPageContent* last_observation,
+       ToolExecutionCallback callback),
+      (override));
+  MOCK_METHOD(void, Execute, (ToolExecutionCallback callback), (override));
+  MOCK_METHOD(void, Cancel, (), (override));
+  MOCK_METHOD(void, NotifyPaused, (), (override));
+  MOCK_METHOD(void, NotifyResumed, (), (override));
+
+  base::WeakPtr<web::WebState> GetTargetWebState() const override {
+    return web_state_;
+  }
+  ToolType GetToolType() const override { return ToolType::kClick; }
+  std::string DebugString() const override { return "MockActorTool"; }
+
+ private:
+  base::WeakPtr<web::WebState> web_state_;
+};
+
+// Factory that hands ownership of a pre-configured `ActorTool` to
+// `ToolController`.
+class SingleToolActorToolFactory : public ActorToolFactory {
+ public:
+  SingleToolActorToolFactory(ProfileIOS* profile,
+                             std::unique_ptr<ActorTool> tool)
+      : ActorToolFactory(profile), tool_(std::move(tool)) {}
+
+  base::expected<std::unique_ptr<ActorTool>, ToolExecutionResult> CreateTool(
+      const ActorToolRequest& request,
+      ToolDelegate* tool_delegate) override {
+    return std::move(tool_);
+  }
+
+ private:
+  std::unique_ptr<ActorTool> tool_;
+};
+
 class ToolControllerTest : public PlatformTest, public ToolDelegate {
  protected:
   ToolControllerTest() {
@@ -274,6 +329,17 @@ class ToolControllerTest : public PlatformTest, public ToolDelegate {
   }
   void EnqueueFollowupAction(
       std::unique_ptr<ActorToolRequest> action) override {}
+
+  // Installs `tool` as the next factory-created tool and runs
+  // `CreateToolAndValidate()`, asserting that validation succeeds.
+  void CreateAndValidateWithTool(std::unique_ptr<ActorTool> tool) {
+    tool_factory_ = std::make_unique<SingleToolActorToolFactory>(
+        profile_.get(), std::move(tool));
+    base::test::TestFuture<ToolExecutionResult> validation_future;
+    controller_->CreateToolAndValidate(*MakeSuccessfulActorToolRequest(),
+                                       validation_future.GetCallback());
+    ASSERT_TRUE(validation_future.Get().IsOk());
+  }
 
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -957,6 +1023,295 @@ TEST_F(ToolControllerTest, ObservationDelayRestartedWhilePausedStaysPaused) {
 
   controller_->Resume();
   task_environment_.FastForwardBy(GetActorObservationDelayTimeout());
+  EXPECT_TRUE(invoke_future.Get().IsOk());
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+}
+
+// Tests that `ToolController::Invoke()` passes the tab's cached APC to
+// `TimeOfUseValidation()`, aborts before `Execute()` when TOCTOU fails, and
+// logs `"TOCTOU Check Failed"` to the journal.
+TEST_F(ToolControllerTest, TimeOfUseValidationFailureAbortsExecution) {
+  web::FakeWebState fake_web_state;
+  ActorTabHelper::CreateForWebState(&fake_web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&fake_web_state);
+  tab_helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-1", optimization_guide::proto::
+                   ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  const optimization_guide::proto::AnnotatedPageContent* expected_observation =
+      tab_helper->GetLastObservedPageContent();
+  ASSERT_NE(expected_observation, nullptr);
+
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  EXPECT_CALL(*mock_tool, TimeOfUseValidation(expected_observation, testing::_))
+      .WillOnce([](const optimization_guide::proto::AnnotatedPageContent*,
+                   ToolExecutionCallback callback) {
+        std::move(callback).Run(ToolExecutionResult(
+            mojom::ActionResultCode::kFrameLocationChangedSinceObservation));
+      });
+  EXPECT_CALL(*mock_tool, Execute).Times(0);
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+
+  ToolExecutionResult result = invoke_future.Get();
+  EXPECT_EQ(result.code(),
+            mojom::ActionResultCode::kFrameLocationChangedSinceObservation);
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+  EXPECT_TRUE(HasJournalEntryWithDetail(*journal_, "TOCTOU Check Failed",
+                                        "error",
+                                        GetToolExecutionResultMessage(result)));
+}
+
+// Tests that an asynchronous `TimeOfUseValidation()` receives `nullptr` when no
+// observation is cached, holds the controller in `kPreInvoke` until it
+// completes with `Ok()`, proceeds to `Execute()`, and excludes validation time
+// from the execution duration histogram.
+TEST_F(ToolControllerTest, AsyncTimeOfUseValidationSuccessProceedsToExecute) {
+  base::HistogramTester histograms;
+  web::FakeWebState fake_web_state;
+  ToolExecutionCallback pending_toctou_callback;
+  ToolExecutionCallback pending_execute_callback;
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  EXPECT_CALL(*mock_tool, TimeOfUseValidation(nullptr, testing::_))
+      .WillOnce([&](const optimization_guide::proto::AnnotatedPageContent*,
+                    ToolExecutionCallback callback) {
+        pending_toctou_callback = std::move(callback);
+      });
+  EXPECT_CALL(*mock_tool, Execute)
+      .WillOnce([&](ToolExecutionCallback callback) {
+        pending_execute_callback = std::move(callback);
+      });
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+  ASSERT_TRUE(pending_toctou_callback);
+  EXPECT_EQ(ToolController::State::kPreInvoke, controller_->state());
+  EXPECT_FALSE(invoke_future.IsReady());
+
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  std::move(pending_toctou_callback).Run(ToolExecutionResult::Ok());
+  ASSERT_TRUE(pending_execute_callback);
+  EXPECT_EQ(ToolController::State::kInvoking, controller_->state());
+
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  std::move(pending_execute_callback).Run(ToolExecutionResult::Ok());
+  EXPECT_TRUE(invoke_future.Get().IsOk());
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+
+  histograms.ExpectUniqueTimeSample(
+      base::StrCat(
+          {kIOSActorToolsExecutionDurationPrefixMetricName, "ClickTool"}),
+      base::Milliseconds(50), 1);
+}
+
+// Tests that calling `Cancel()` while an asynchronous `TimeOfUseValidation()`
+// is in flight cancels the tool, returns to `kReady`, and drops any later
+// validation callback.
+TEST_F(ToolControllerTest,
+       CancelDuringAsyncTimeOfUseValidationCancelsToolAndDropsLateCallback) {
+  web::FakeWebState fake_web_state;
+  ToolExecutionCallback pending_toctou_callback;
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  EXPECT_CALL(*mock_tool, TimeOfUseValidation(nullptr, testing::_))
+      .WillOnce([&](const optimization_guide::proto::AnnotatedPageContent*,
+                    ToolExecutionCallback callback) {
+        pending_toctou_callback = std::move(callback);
+      });
+  EXPECT_CALL(*mock_tool, Execute).Times(0);
+  EXPECT_CALL(*mock_tool, Cancel).Times(1);
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+  ASSERT_TRUE(pending_toctou_callback);
+  EXPECT_EQ(ToolController::State::kPreInvoke, controller_->state());
+
+  controller_->Cancel();
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+  EXPECT_FALSE(invoke_future.IsReady());
+
+  // Running the stale TOCTOU callback after `Cancel()` is a no-op.
+  std::move(pending_toctou_callback).Run(ToolExecutionResult::Ok());
+  FlushCurrentSequence();
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+  EXPECT_FALSE(invoke_future.IsReady());
+}
+
+// Tests that calling `Pause()` while an asynchronous `TimeOfUseValidation()` is
+// in flight defers `NotifyPaused()` until after `Execute()`, keeps the
+// `ObservationDelayController` paused, and pairs it with `NotifyResumed()` on
+// `Resume()`.
+TEST_F(ToolControllerTest,
+       PauseDuringAsyncTimeOfUseValidationNotifiesToolAndPausesDelayer) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kActorTools, {{"PageStabilityEnabled", "true"}});
+  web::FakeWebState fake_web_state;
+  fake_web_state.SetLoading(true);
+
+  ToolExecutionCallback pending_toctou_callback;
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_tool, TimeOfUseValidation(nullptr, testing::_))
+        .WillOnce([&](const optimization_guide::proto::AnnotatedPageContent*,
+                      ToolExecutionCallback callback) {
+          pending_toctou_callback = std::move(callback);
+        });
+    EXPECT_CALL(*mock_tool, Execute)
+        .WillOnce([](ToolExecutionCallback callback) {
+          std::move(callback).Run(
+              ToolExecutionResult(mojom::ActionResultCode::kOk,
+                                  /*requires_page_stabilization=*/true));
+        });
+    EXPECT_CALL(*mock_tool, NotifyPaused).Times(1);
+    EXPECT_CALL(*mock_tool, NotifyResumed).Times(1);
+  }
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+  ASSERT_TRUE(pending_toctou_callback);
+  ASSERT_EQ(ToolController::State::kPreInvoke, controller_->state());
+
+  controller_->Pause();
+  std::move(pending_toctou_callback).Run(ToolExecutionResult::Ok());
+  FlushCurrentSequence();
+  ASSERT_EQ(ToolController::State::kInvoking, controller_->state());
+  ASSERT_FALSE(invoke_future.IsReady());
+
+  // The observation delay must remain paused until `Resume()` is called.
+  task_environment_.FastForwardBy(GetActorObservationDelayTimeout() * 2);
+  EXPECT_FALSE(invoke_future.IsReady());
+
+  controller_->Resume();
+  task_environment_.FastForwardBy(GetActorObservationDelayTimeout());
+  EXPECT_TRUE(invoke_future.Get().IsOk());
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+}
+
+// Tests that calling `Pause()` and then `Resume()` while an asynchronous
+// `TimeOfUseValidation()` is still in flight leaves the tool unpaused once
+// `Execute()` starts without calling `NotifyPaused()` or `NotifyResumed()`.
+TEST_F(ToolControllerTest,
+       PauseAndResumeDuringAsyncTimeOfUseValidationDoesNotNotifyTool) {
+  web::FakeWebState fake_web_state;
+  ToolExecutionCallback pending_toctou_callback;
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  EXPECT_CALL(*mock_tool, TimeOfUseValidation(nullptr, testing::_))
+      .WillOnce([&](const optimization_guide::proto::AnnotatedPageContent*,
+                    ToolExecutionCallback callback) {
+        pending_toctou_callback = std::move(callback);
+      });
+  EXPECT_CALL(*mock_tool, Execute).WillOnce([](ToolExecutionCallback callback) {
+    std::move(callback).Run(ToolExecutionResult::Ok());
+  });
+  EXPECT_CALL(*mock_tool, NotifyPaused).Times(0);
+  EXPECT_CALL(*mock_tool, NotifyResumed).Times(0);
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+  ASSERT_TRUE(pending_toctou_callback);
+  ASSERT_EQ(ToolController::State::kPreInvoke, controller_->state());
+
+  controller_->Pause();
+  controller_->Resume();
+  std::move(pending_toctou_callback).Run(ToolExecutionResult::Ok());
+
+  EXPECT_TRUE(invoke_future.Get().IsOk());
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+}
+
+// Tests that if `Execute()` synchronously destroys `ToolController` after
+// `Pause()` arrived during `kPreInvoke`, `PostTimeOfUseValidation()` exits
+// safely without touching freed controller state.
+TEST_F(ToolControllerTest,
+       PauseDuringAsyncTimeOfUseValidationSurvivesControllerDestruction) {
+  web::FakeWebState fake_web_state;
+  ToolExecutionCallback pending_toctou_callback;
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  EXPECT_CALL(*mock_tool, TimeOfUseValidation(nullptr, testing::_))
+      .WillOnce([&](const optimization_guide::proto::AnnotatedPageContent*,
+                    ToolExecutionCallback callback) {
+        pending_toctou_callback = std::move(callback);
+      });
+  EXPECT_CALL(*mock_tool, Execute).WillOnce([&](ToolExecutionCallback) {
+    controller_.reset();
+  });
+  EXPECT_CALL(*mock_tool, NotifyPaused).Times(0);
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  controller_->Invoke(base::DoNothing());
+  ASSERT_TRUE(pending_toctou_callback);
+  ASSERT_EQ(ToolController::State::kPreInvoke, controller_->state());
+
+  controller_->Pause();
+  std::move(pending_toctou_callback).Run(ToolExecutionResult::Ok());
+  EXPECT_EQ(controller_, nullptr);
+}
+
+// Tests that calling `FailCurrentTool()` while an asynchronous
+// `TimeOfUseValidation()` is in flight aborts the tool and drops any later
+// validation callback.
+TEST_F(ToolControllerTest,
+       FailCurrentToolDuringAsyncTimeOfUseValidationDropsLateCallback) {
+  web::FakeWebState fake_web_state;
+  ToolExecutionCallback pending_toctou_callback;
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  EXPECT_CALL(*mock_tool, TimeOfUseValidation)
+      .WillOnce([&](const optimization_guide::proto::AnnotatedPageContent*,
+                    ToolExecutionCallback callback) {
+        pending_toctou_callback = std::move(callback);
+      });
+  EXPECT_CALL(*mock_tool, Execute).Times(0);
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+  ASSERT_TRUE(pending_toctou_callback);
+  EXPECT_EQ(ToolController::State::kPreInvoke, controller_->state());
+
+  controller_->FailCurrentTool(
+      mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  EXPECT_EQ(invoke_future.Get().code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+
+  // Running the stale TOCTOU callback after `FailCurrentTool()` is a no-op.
+  std::move(pending_toctou_callback).Run(ToolExecutionResult::Ok());
+  FlushCurrentSequence();
+  EXPECT_EQ(ToolController::State::kReady, controller_->state());
+}
+
+// Tests that disabling the `kActorToolsTimeOfUseValidationParam` killswitch
+// skips `TimeOfUseValidation()` and proceeds directly to `Execute()`.
+TEST_F(ToolControllerTest, TimeOfUseValidationSkippedWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kActorTools, {{kActorToolsTimeOfUseValidationParam, "false"}});
+
+  web::FakeWebState fake_web_state;
+  auto mock_tool = std::make_unique<testing::NiceMock<MockActorTool>>(
+      fake_web_state.GetWeakPtr());
+  EXPECT_CALL(*mock_tool, TimeOfUseValidation).Times(0);
+  EXPECT_CALL(*mock_tool, Execute).WillOnce([](ToolExecutionCallback callback) {
+    std::move(callback).Run(ToolExecutionResult::Ok());
+  });
+  ASSERT_NO_FATAL_FAILURE(CreateAndValidateWithTool(std::move(mock_tool)));
+
+  base::test::TestFuture<ToolExecutionResult> invoke_future;
+  controller_->Invoke(invoke_future.GetCallback());
+
   EXPECT_TRUE(invoke_future.Get().IsOk());
   EXPECT_EQ(ToolController::State::kReady, controller_->state());
 }

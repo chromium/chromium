@@ -640,6 +640,18 @@ bool IsActorEnabledByDefaultForEnterprise() {
          kActorEnabledByDefaultForEnterprise.Get();
 }
 
+// Enabled by default; kept on a feature parameter so it can be used as a
+// killswitch if needed.
+BASE_FEATURE_PARAM(bool,
+                   kActorTimeOfUseValidationEnabled,
+                   &kActorTools,
+                   kActorToolsTimeOfUseValidationParam,
+                   true);
+
+bool IsActorTimeOfUseValidationEnabled() {
+  return IsActorEnabled() && kActorTimeOfUseValidationEnabled.Get();
+}
+
 BASE_FEATURE(kActorSuppressDialogs, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsActorSuppressDialogsEnabled() {

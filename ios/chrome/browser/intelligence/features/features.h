@@ -272,6 +272,14 @@ extern const char kActorToolsForceDisabledForEnterpriseParam[];
 // parameter.
 bool IsActorForceDisabledForEnterprise();
 
+// Feature parameter for `kActorTools` controlling whether time-of-use
+// (TOCTOU) validation runs before executing Actor tools.
+inline constexpr char kActorToolsTimeOfUseValidationParam[] =
+    "TimeOfUseValidationEnabled";
+
+// Returns true if time-of-use (TOCTOU) validation is enabled for Actor tools.
+bool IsActorTimeOfUseValidationEnabled();
+
 // Feature flag controlling Actor origin gating.
 BASE_DECLARE_FEATURE(kActorOriginGating);
 

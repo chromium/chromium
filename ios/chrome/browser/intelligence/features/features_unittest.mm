@@ -98,6 +98,31 @@ TEST_F(ActorFeaturesTest, ActorDisablesInputDuringActuation_DisabledViaParam) {
   EXPECT_FALSE(ActorDisablesInputDuringActuation());
 }
 
+// Tests that `IsActorTimeOfUseValidationEnabled()` returns false when
+// `kActorTools` is disabled.
+TEST_F(ActorFeaturesTest, IsActorTimeOfUseValidationEnabled_ActorDisabled) {
+  EXPECT_FALSE(IsActorTimeOfUseValidationEnabled());
+}
+
+// Tests that `IsActorTimeOfUseValidationEnabled()` returns true by default when
+// `kActorTools` is enabled.
+TEST_F(ActorFeaturesTest, IsActorTimeOfUseValidationEnabled_Default) {
+  base::test::ScopedFeatureList scoped_feature_list;
+
+  scoped_feature_list.InitAndEnableFeature(kActorTools);
+  EXPECT_TRUE(IsActorTimeOfUseValidationEnabled());
+}
+
+// Tests that `IsActorTimeOfUseValidationEnabled()` returns false when
+// `kActorToolsTimeOfUseValidationParam` is set to "false".
+TEST_F(ActorFeaturesTest, IsActorTimeOfUseValidationEnabled_DisabledViaParam) {
+  base::test::ScopedFeatureList scoped_feature_list;
+
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kActorTools, {{kActorToolsTimeOfUseValidationParam, "false"}});
+  EXPECT_FALSE(IsActorTimeOfUseValidationEnabled());
+}
+
 TEST_F(ActorFeaturesTest, IsPageActionMenuEnabled_Default) {
   EXPECT_FALSE(IsPageActionMenuEnabled());
 }

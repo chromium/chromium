@@ -119,6 +119,10 @@ class ToolController {
   // Called when the tool itself finishes its execution.
   void DidFinishToolExecution(ToolExecutionResult result);
 
+  // Returns true if the controller is in an active invocation state
+  // (`kPreInvoke` or `kInvoking`).
+  bool IsActiveInvocation() const;
+
   // Applies a failure posted by `FailCurrentTool()`.
   void DoFailCurrentTool(mojom::ActionResultCode code);
 
@@ -135,6 +139,8 @@ class ToolController {
 
   void PostValidate(ToolExecutionResult result);
   void PostUpdateTask(ToolExecutionResult result);
+  void PostTimeOfUseValidation(ToolExecutionResult result);
+  void FailTimeOfUseValidation(ToolExecutionResult result);
   void PostInvokeTool(ToolExecutionResult result);
   void WaitForObservation(ToolExecutionResult result);
   void ObservationDelayComplete(

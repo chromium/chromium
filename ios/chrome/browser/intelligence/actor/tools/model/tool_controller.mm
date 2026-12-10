@@ -20,6 +20,7 @@
 #import "base/time/time.h"
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/core/journal_details_builder.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
@@ -233,9 +234,38 @@ void ToolController::Invoke(ResultCallback result_callback) {
   CHECK(active_state_);
   SetState(State::kPreInvoke);
   active_state_->completion_callback = std::move(result_callback);
-  active_state_->execute_start_time = base::TimeTicks::Now();
 
-  // TODO(crbug.com/520098751): Call ActorTool::TimeOfUseValidation here.
+  if (!IsActorTimeOfUseValidationEnabled()) {
+    PostTimeOfUseValidation(ToolExecutionResult::Ok());
+    return;
+  }
+
+  const optimization_guide::proto::AnnotatedPageContent* last_observation =
+      nullptr;
+  if (base::WeakPtr<web::WebState> target_web_state =
+          active_state_->tool->GetTargetWebState()) {
+    if (ActorTabHelper* tab_helper =
+            ActorTabHelper::FromWebState(target_web_state.get())) {
+      last_observation = tab_helper->GetLastObservedPageContent();
+    }
+  }
+
+  active_state_->tool->TimeOfUseValidation(
+      last_observation, base::BindOnce(&ToolController::PostTimeOfUseValidation,
+                                       weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ToolController::PostTimeOfUseValidation(ToolExecutionResult result) {
+  CHECK(active_state_);
+  if (!result.IsOk()) {
+    // Posted so that the tool is never destroyed while it is on the stack if it
+    // ran the `TimeOfUseValidation()` callback synchronously.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&ToolController::FailTimeOfUseValidation,
+                       weak_ptr_factory_.GetWeakPtr(), std::move(result)));
+    return;
+  }
 
   SetState(State::kInvoking);
   // Created per tool so that no observation state carries over from the
@@ -244,11 +274,40 @@ void ToolController::Invoke(ResultCallback result_callback) {
     observation_delayer_ =
         std::make_unique<ObservationDelayController>(task_id(), &journal());
   }
+  // Capture whether `Pause()` arrived during `kPreInvoke` before entering
+  // `Execute()`. Because `state_` is already `kInvoking`, a synchronous
+  // `Pause()` triggered from inside `Execute()` will notify the tool itself,
+  // whereas a `kPreInvoke` pause was deferred until `Execute()` starts the
+  // tool's internal timers (e.g. navigation timeout timers).
+  const bool paused_during_pre_invoke = is_paused_;
+  base::WeakPtr<ToolController> weak_this = weak_ptr_factory_.GetWeakPtr();
+  active_state_->execute_start_time = base::TimeTicks::Now();
   // Posted so that the tool is never destroyed while it is on the stack, even
   // if it runs the callback synchronously.
   active_state_->tool->Execute(base::BindPostTaskToCurrentDefault(
-      base::BindOnce(&ToolController::DidFinishToolExecution,
-                     weak_ptr_factory_.GetWeakPtr())));
+      base::BindOnce(&ToolController::DidFinishToolExecution, weak_this)));
+  // Notify the tool after `Execute()` so timers started during `Execute()` are
+  // running when `NotifyPaused()` inspects them. Re-check `weak_this`,
+  // `is_paused_`, and `active_state_` in case `Execute()` synchronously
+  // destroyed, cancelled, or resumed the controller.
+  if (weak_this && paused_during_pre_invoke && is_paused_ && active_state_ &&
+      active_state_->tool) {
+    active_state_->tool->NotifyPaused();
+  }
+}
+
+void ToolController::FailTimeOfUseValidation(ToolExecutionResult result) {
+  if (state_ != State::kPreInvoke || !active_state_) {
+    return;
+  }
+  GURL journal_url;
+  if (base::WeakPtr<web::WebState> target_web_state =
+          active_state_->tool->GetTargetWebState()) {
+    journal_url = target_web_state->GetLastCommittedURL();
+  }
+  LogToolExecutionResult(journal(), journal_url, task_id(),
+                         "TOCTOU Check Failed", result);
+  CompleteToolRequest(std::move(result));
 }
 
 void ToolController::Cancel() {
@@ -261,8 +320,12 @@ void ToolController::Cancel() {
   SetState(State::kReady);
 }
 
+bool ToolController::IsActiveInvocation() const {
+  return state_ == State::kPreInvoke || state_ == State::kInvoking;
+}
+
 void ToolController::FailCurrentTool(mojom::ActionResultCode code) {
-  if (state_ != State::kInvoking) {
+  if (!IsActiveInvocation()) {
     return;
   }
 
@@ -273,10 +336,15 @@ void ToolController::FailCurrentTool(mojom::ActionResultCode code) {
 }
 
 void ToolController::Pause() {
-  if (state_ != State::kInvoking || !active_state_) {
+  if (!IsActiveInvocation() || !active_state_ || is_paused_) {
     return;
   }
   is_paused_ = true;
+  if (state_ != State::kInvoking) {
+    // Still in `kPreInvoke`: `PostTimeOfUseValidation()` will notify the tool
+    // once `Execute()` starts.
+    return;
+  }
   if (active_state_->tool) {
     active_state_->tool->NotifyPaused();
   }
@@ -286,10 +354,14 @@ void ToolController::Pause() {
 }
 
 void ToolController::Resume() {
-  if (state_ != State::kInvoking || !active_state_) {
+  if (!IsActiveInvocation() || !active_state_ || !is_paused_) {
     return;
   }
   is_paused_ = false;
+  if (state_ != State::kInvoking) {
+    // Still in `kPreInvoke`: `NotifyPaused()` was deferred and never sent.
+    return;
+  }
   if (active_state_->tool) {
     active_state_->tool->NotifyResumed();
   }
@@ -299,7 +371,7 @@ void ToolController::Resume() {
 }
 
 void ToolController::DoFailCurrentTool(mojom::ActionResultCode code) {
-  if (state_ != State::kInvoking) {
+  if (!IsActiveInvocation()) {
     return;
   }
 

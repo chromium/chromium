@@ -18,6 +18,12 @@ void ActorTool::Validate(ToolExecutionCallback callback) {
   std::move(callback).Run(ToolExecutionResult::Ok());
 }
 
+void ActorTool::TimeOfUseValidation(
+    const optimization_guide::proto::AnnotatedPageContent* last_observation,
+    ToolExecutionCallback callback) {
+  std::move(callback).Run(ToolExecutionResult::Ok());
+}
+
 void ActorTool::NotifyPaused() {}
 
 void ActorTool::NotifyResumed() {}
