@@ -351,12 +351,14 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
   // Helper method called after a verdict has been obtained from scanning
   // to-be-printed content, right before the actual `print_job_` starts.
   // Printing will proceed only if `allowed` is set to true, otherwise the print
-  // job will be cancelled.
+  // job will be cancelled. No-ops if `print_job_` was released or its document
+  // cookie no longer matches `document_cookie`.
   void CompletePrintDocumentAfterContentAnalysis(
       scoped_refptr<base::RefCountedMemory> print_data,
       const gfx::Size& page_size,
       const gfx::Rect& content_area,
       const gfx::Point& offsets,
+      int document_cookie,
       bool allowed);
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 
@@ -368,6 +370,10 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
 
   // Indication that the job is getting canceled.
   bool canceling_job_ = false;
+
+  // Whether `DidPrintDocument()` has already received a document for the
+  // current `print_job_`.
+  bool did_receive_document_ = false;
 
   // Set while running an inner message loop inside RenderAllMissingPagesNow().
   // This means we are _blocking_ until all the necessary pages have been

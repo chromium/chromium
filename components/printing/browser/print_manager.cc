@@ -100,6 +100,10 @@ content::RenderFrameHost& PrintManager::CurrentTargetFrame() {
   return print_manager_host_receivers_.CurrentTargetFrame();
 }
 
+void PrintManager::ReportBadMessage(const std::string& message) {
+  print_manager_host_receivers_.ReportBadMessage(message);
+}
+
 void PrintManager::PrintingRenderFrameDeleted() {
 #if BUILDFLAG(IS_ANDROID)
   PdfWritingDone(0);

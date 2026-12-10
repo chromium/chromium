@@ -5,6 +5,7 @@
 #include "chrome/browser/printing/print_view_manager.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -17,15 +18,23 @@
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/printing/print_job.h"
 #include "chrome/browser/printing/print_preview_test.h"
 #include "chrome/browser/printing/print_view_manager_base.h"
 #include "components/enterprise/buildflags/buildflags.h"
+#include "components/printing/common/print.mojom.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/test/browser_test_utils.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "printing/print_settings.h"
 #include "printing/printed_document.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
@@ -59,17 +68,11 @@
 #include "chrome/browser/printing/print_job_worker.h"
 #include "chrome/browser/printing/print_test_utils.h"
 #include "chrome/browser/printing/printer_query.h"
-#include "components/printing/common/print.mojom.h"
-#include "content/public/browser/global_routing_id.h"
 #include "content/public/test/test_renderer_host.h"
-#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "printing/mojom/print.mojom.h"
 #include "printing/print_settings_conversion.h"
 #include "printing/units.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
-#include "ui/gfx/geometry/point.h"
-#include "ui/gfx/geometry/rect.h"
-#include "ui/gfx/geometry/size.h"
 #endif  // BUILDFLAG(IS_WIN)
 
 namespace printing {
@@ -218,6 +221,7 @@ class TestPrintJobWin : public PrintJob {
     // destroyed when this function exits.
     std::unique_ptr<PrintJobWorker> worker =
         query->TransferContextToNewWorker(nullptr);
+    set_rfh_id_for_testing(query->rfh_id());
 
     scoped_refptr<PrintedDocument> new_doc =
         base::MakeRefCounted<PrintedDocument>(query->ExtractSettings(), name,
@@ -571,6 +575,8 @@ class TestPrintJobForContentAnalysis : public PrintJob {
     UpdatePrintedDocument(std::move(doc));
   }
 
+  using PrintJob::set_rfh_id_for_testing;
+
   void StartPrinting() override { set_job_pending_for_testing(true); }
   void Stop() override { set_job_pending_for_testing(false); }
   void Cancel() override { set_job_pending_for_testing(false); }
@@ -641,6 +647,8 @@ class TestPrintViewManagerForContentAnalysis : public PrintViewManagerBase {
   }
 
   using PrintViewManagerBase::ContentAnalysisBeforePrintingDocument;
+  using PrintViewManagerBase::OnJobDone;
+  using PrintViewManagerBase::set_content_analysis_before_printing_document;
 
  protected:
   void GetPrintPreviewParams(GetPrintPreviewParamsCallback callback) override {
@@ -667,6 +675,84 @@ class TestPrintViewManagerForContentAnalysis : public PrintViewManagerBase {
   }
 };
 
+mojom::DidPrintDocumentParamsPtr CreateDidPrintDocumentParams(
+    int cookie,
+    std::string_view data) {
+  base::MappedReadOnlyRegion region =
+      base::ReadOnlySharedMemoryRegion::Create(data.size());
+  EXPECT_TRUE(region.IsValid());
+  region.mapping.GetMemoryAsSpan<uint8_t>().copy_prefix_from(
+      base::as_byte_span(data));
+
+  auto params = mojom::DidPrintDocumentParams::New();
+  params->document_cookie = cookie;
+  params->page_size = gfx::Size(100, 100);
+  params->content_area = gfx::Rect(0, 0, 100, 100);
+  params->physical_offsets = gfx::Point(0, 0);
+  params->content = mojom::DidPrintContentParams::New();
+  params->content->metafile_data_region = std::move(region.region);
+  return params;
+}
+
+scoped_refptr<TestPrintJobForContentAnalysis> CreateTestPrintJob(
+    int cookie,
+    content::GlobalRenderFrameHostId rfh_id) {
+  auto test_job = base::MakeRefCounted<TestPrintJobForContentAnalysis>();
+  test_job->set_rfh_id_for_testing(rfh_id);
+  auto settings = std::make_unique<PrintSettings>();
+  settings->set_device_name(u"TestPrinter");
+  settings->set_is_modifiable(false);
+  auto document = base::MakeRefCounted<PrintedDocument>(std::move(settings),
+                                                        u"Doc", cookie);
+  test_job->SetDocument(std::move(document));
+  return test_job;
+}
+
+void SetContentAnalysisFactory(
+    enterprise_connectors::ContentAnalysisDelegate::CompletionCallback*
+        saved_callback) {
+  enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
+      base::BindLambdaForTesting(
+          [saved_callback](
+              content::WebContents* contents,
+              enterprise_connectors::ContentAnalysisDelegate::Data data,
+              enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
+                  callback,
+              enterprise_connectors::DeepScanAccessPoint access_point)
+              -> std::unique_ptr<
+                  enterprise_connectors::ContentAnalysisDelegate> {
+            return std::make_unique<FakePrintAnalysisDelegate>(
+                contents, std::move(data), std::move(callback), access_point,
+                base::BindLambdaForTesting(
+                    [saved_callback](
+                        enterprise_connectors::ContentAnalysisDelegate::
+                            CompletionCallback cb) {
+                      *saved_callback = std::move(cb);
+                    }));
+          }));
+}
+
+void ExpectPrintedData(TestPrintJobForContentAnalysis& test_job,
+                       std::string_view expected) {
+#if BUILDFLAG(IS_WIN)
+  ASSERT_TRUE(test_job.printed_data());
+  ASSERT_GE(test_job.printed_data()->size(), expected.size());
+  const std::string_view printed_data(
+      reinterpret_cast<const char*>(test_job.printed_data()->data()),
+      expected.size());
+#else
+  ASSERT_TRUE(test_job.document());
+  auto doc_data = test_job.document()->GetDocumentData();
+  ASSERT_TRUE(doc_data.data.IsValid());
+  base::ReadOnlySharedMemoryMapping mapping = doc_data.data.Map();
+  ASSERT_TRUE(mapping.IsValid());
+  ASSERT_GE(mapping.size(), expected.size());
+  const std::string_view printed_data(
+      mapping.GetMemoryAsSpan<const char>().data(), expected.size());
+#endif
+  EXPECT_EQ(expected, printed_data);
+}
+
 }  // namespace
 
 using PrintViewManagerBaseTest = PrintPreviewTest;
@@ -680,12 +766,8 @@ TEST_F(PrintViewManagerBaseTest,
   auto print_view_manager =
       std::make_unique<TestPrintViewManagerForContentAnalysis>(web_contents());
 
-  auto test_job = base::MakeRefCounted<TestPrintJobForContentAnalysis>();
-  auto settings = std::make_unique<PrintSettings>();
-  settings->set_device_name(u"TestPrinter");
-  auto document =
-      base::MakeRefCounted<PrintedDocument>(std::move(settings), u"Doc", 123);
-  test_job->SetDocument(document);
+  auto test_job = CreateTestPrintJob(
+      /*cookie=*/123, web_contents()->GetPrimaryMainFrame()->GetGlobalId());
   print_view_manager->SetPrintJobForTesting(test_job);
 
   // Set up shared memory with initial benign data.
@@ -707,23 +789,7 @@ TEST_F(PrintViewManagerBaseTest,
   // factory.
   enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
       saved_callback;
-  enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
-      base::BindLambdaForTesting(
-          [&](content::WebContents* contents,
-              enterprise_connectors::ContentAnalysisDelegate::Data data,
-              enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
-                  callback,
-              enterprise_connectors::DeepScanAccessPoint access_point)
-              -> std::unique_ptr<
-                  enterprise_connectors::ContentAnalysisDelegate> {
-            return std::make_unique<FakePrintAnalysisDelegate>(
-                contents, std::move(data), std::move(callback), access_point,
-                base::BindLambdaForTesting(
-                    [&](enterprise_connectors::ContentAnalysisDelegate::
-                            CompletionCallback cb) {
-                      saved_callback = std::move(cb);
-                    }));
-          }));
+  SetContentAnalysisFactory(&saved_callback);
 
   enterprise_connectors::ContentAnalysisDelegate::Data scanning_data;
   print_view_manager->ContentAnalysisBeforePrintingDocument(
@@ -746,22 +812,274 @@ TEST_F(PrintViewManagerBaseTest,
 
   // Verify that the data sent to the printer matches the benign snapshot taken
   // before the mutation, NOT the mutated data.
-  std::string_view printed_data;
+  ExpectPrintedData(*test_job, kBenignData);
+}
+
+TEST_F(PrintViewManagerBaseTest,
+       RejectsDuplicateDidPrintDocumentDuringPendingContentAnalysis) {
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  base::ScopedClosureRunner reset_factory(base::BindOnce(
+      &enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting));
+  enterprise_connectors::ContentAnalysisDelegate::DisableUIForTesting();
+
+  auto print_view_manager =
+      std::make_unique<TestPrintViewManagerForContentAnalysis>(web_contents());
+
+  constexpr int kCookie = 123;
+  auto test_job = CreateTestPrintJob(
+      kCookie, web_contents()->GetPrimaryMainFrame()->GetGlobalId());
+  print_view_manager->SetPrintJobForTesting(test_job);
+
+  enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
+      saved_callback;
+  SetContentAnalysisFactory(&saved_callback);
+
+  enterprise_connectors::ContentAnalysisDelegate::Data scanning_data;
+  print_view_manager->set_content_analysis_before_printing_document(
+      base::BindOnce(&TestPrintViewManagerForContentAnalysis::
+                         ContentAnalysisBeforePrintingDocument,
+                     base::Unretained(print_view_manager.get()),
+                     std::move(scanning_data)));
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> remote;
+  print_view_manager->BindReceiver(
+      remote.BindNewEndpointAndPassDedicatedReceiver(),
+      web_contents()->GetPrimaryMainFrame());
+
+  constexpr std::string_view kBenignData = "BENIGN_DECOY_DATA_12345";
+  constexpr std::string_view kSensitiveData = "TOP_SECRET_SENSITIVE_99";
+
+  // First DidPrintDocument consumes the one-shot gate and starts async scan.
+  base::test::TestFuture<bool> first_future;
+  remote->DidPrintDocument(CreateDidPrintDocumentParams(kCookie, kBenignData),
+                           first_future.GetCallback());
+  EXPECT_TRUE(first_future.Get());
+  ASSERT_TRUE(saved_callback);
+
+  // Second DidPrintDocument for the same print job while verdict is pending
+  // must be rejected as a bad message.
+  mojo::test::BadMessageObserver bad_message_observer;
+  remote->DidPrintDocument(
+      CreateDidPrintDocumentParams(kCookie, kSensitiveData), base::DoNothing());
+  EXPECT_EQ("Duplicate DidPrintDocument for the same print job",
+            bad_message_observer.WaitForBadMessage());
+
+  // Complete the scan with ALLOW and verify only the scanned benign data is
+  // printed, never the sensitive payload from the duplicate IPC.
+  enterprise_connectors::ContentAnalysisDelegate::Data result_data;
+  enterprise_connectors::ContentAnalysisDelegate::Result result;
+  result.page_result = true;
+  std::move(saved_callback).Run(result_data, result);
+
+  ExpectPrintedData(*test_job, kBenignData);
+}
+
+TEST_F(PrintViewManagerBaseTest,
+       ContentAnalysisVerdictAfterPrintJobReleasedDoesNotCrash) {
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  base::ScopedClosureRunner reset_factory(base::BindOnce(
+      &enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting));
+  enterprise_connectors::ContentAnalysisDelegate::DisableUIForTesting();
+
+  auto print_view_manager =
+      std::make_unique<TestPrintViewManagerForContentAnalysis>(web_contents());
+
+  constexpr int kCookie = 123;
+  auto test_job = CreateTestPrintJob(
+      kCookie, web_contents()->GetPrimaryMainFrame()->GetGlobalId());
+  print_view_manager->SetPrintJobForTesting(test_job);
+
+  enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
+      saved_callback;
+  SetContentAnalysisFactory(&saved_callback);
+
+  enterprise_connectors::ContentAnalysisDelegate::Data scanning_data;
+  print_view_manager->set_content_analysis_before_printing_document(
+      base::BindOnce(&TestPrintViewManagerForContentAnalysis::
+                         ContentAnalysisBeforePrintingDocument,
+                     base::Unretained(print_view_manager.get()),
+                     std::move(scanning_data)));
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> remote;
+  print_view_manager->BindReceiver(
+      remote.BindNewEndpointAndPassDedicatedReceiver(),
+      web_contents()->GetPrimaryMainFrame());
+
+  base::test::TestFuture<bool> future;
+  remote->DidPrintDocument(CreateDidPrintDocumentParams(kCookie, "BENIGN_DATA"),
+                           future.GetCallback());
+  EXPECT_TRUE(future.Get());
+  ASSERT_TRUE(saved_callback);
+
+  // Simulate the print job being released (e.g., renderer killed) before the
+  // content analysis verdict arrives.
+  print_view_manager->SetPrintJobForTesting(nullptr);
+
+  enterprise_connectors::ContentAnalysisDelegate::Data result_data;
+  enterprise_connectors::ContentAnalysisDelegate::Result result;
+  result.page_result = true;
+  std::move(saved_callback).Run(result_data, result);
+}
+
+TEST_F(PrintViewManagerBaseTest,
+       ContentAnalysisStaleVerdictForReplacedJobIsIgnored) {
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  base::ScopedClosureRunner reset_factory(base::BindOnce(
+      &enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting));
+  enterprise_connectors::ContentAnalysisDelegate::DisableUIForTesting();
+
+  auto print_view_manager =
+      std::make_unique<TestPrintViewManagerForContentAnalysis>(web_contents());
+
+  constexpr int kFirstCookie = 123;
+  auto first_job = CreateTestPrintJob(
+      kFirstCookie, web_contents()->GetPrimaryMainFrame()->GetGlobalId());
+  print_view_manager->SetPrintJobForTesting(first_job);
+
+  enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
+      saved_callback;
+  SetContentAnalysisFactory(&saved_callback);
+
+  enterprise_connectors::ContentAnalysisDelegate::Data scanning_data;
+  print_view_manager->set_content_analysis_before_printing_document(
+      base::BindOnce(&TestPrintViewManagerForContentAnalysis::
+                         ContentAnalysisBeforePrintingDocument,
+                     base::Unretained(print_view_manager.get()),
+                     std::move(scanning_data)));
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> remote;
+  print_view_manager->BindReceiver(
+      remote.BindNewEndpointAndPassDedicatedReceiver(),
+      web_contents()->GetPrimaryMainFrame());
+
+  base::test::TestFuture<bool> future;
+  remote->DidPrintDocument(
+      CreateDidPrintDocumentParams(kFirstCookie, "FIRST_JOB_DATA"),
+      future.GetCallback());
+  EXPECT_TRUE(future.Get());
+  ASSERT_TRUE(saved_callback);
+
+  // Replace the print job with a new job (different cookie) before the first
+  // job's content analysis verdict arrives.
+  constexpr int kSecondCookie = 456;
+  auto second_job = CreateTestPrintJob(
+      kSecondCookie, web_contents()->GetPrimaryMainFrame()->GetGlobalId());
+  print_view_manager->SetPrintJobForTesting(second_job);
+
+  enterprise_connectors::ContentAnalysisDelegate::Data result_data;
+  enterprise_connectors::ContentAnalysisDelegate::Result result;
+  result.page_result = true;
+  std::move(saved_callback).Run(result_data, result);
+
+  // The stale verdict must not start or print onto the replacement job.
+  EXPECT_FALSE(second_job->is_job_pending());
 #if BUILDFLAG(IS_WIN)
-  ASSERT_TRUE(test_job->printed_data());
-  printed_data = std::string_view(
-      reinterpret_cast<const char*>(test_job->printed_data()->data()),
-      kBenignData.size());
+  EXPECT_FALSE(second_job->printed_data());
 #else
-  auto doc_data = document->GetDocumentData();
-  ASSERT_TRUE(doc_data.data.IsValid());
-  base::ReadOnlySharedMemoryMapping mapping = doc_data.data.Map();
-  ASSERT_TRUE(mapping.IsValid());
-  printed_data = std::string_view(mapping.GetMemoryAsSpan<const char>().data(),
-                                  kBenignData.size());
+  EXPECT_FALSE(second_job->document()->HasDocument());
 #endif
-  EXPECT_EQ(kBenignData, printed_data);
-  EXPECT_NE(kMutatedData, printed_data);
+}
+
+TEST_F(PrintViewManagerBaseTest,
+       RejectsDuplicateDidPrintDocumentWithoutContentAnalysis) {
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  auto print_view_manager =
+      std::make_unique<TestPrintViewManagerForContentAnalysis>(web_contents());
+
+  constexpr int kCookie = 123;
+  auto test_job = CreateTestPrintJob(
+      kCookie, web_contents()->GetPrimaryMainFrame()->GetGlobalId());
+  print_view_manager->SetPrintJobForTesting(test_job);
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> remote;
+  print_view_manager->BindReceiver(
+      remote.BindNewEndpointAndPassDedicatedReceiver(),
+      web_contents()->GetPrimaryMainFrame());
+
+  constexpr std::string_view kFirstData = "FIRST_DOCUMENT_DATA";
+  constexpr std::string_view kSecondData = "SECOND_DOCUMENT_DATA";
+
+  base::test::TestFuture<bool> first_future;
+  remote->DidPrintDocument(CreateDidPrintDocumentParams(kCookie, kFirstData),
+                           first_future.GetCallback());
+  EXPECT_TRUE(first_future.Get());
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  remote->DidPrintDocument(CreateDidPrintDocumentParams(kCookie, kSecondData),
+                           base::DoNothing());
+  EXPECT_EQ("Duplicate DidPrintDocument for the same print job",
+            bad_message_observer.WaitForBadMessage());
+
+  ExpectPrintedData(*test_job, kFirstData);
+
+  // Completing the current job resets state so a subsequent print job succeeds.
+  print_view_manager->OnJobDone();
+  constexpr int kSecondCookie = 456;
+  auto second_job = CreateTestPrintJob(
+      kSecondCookie, web_contents()->GetPrimaryMainFrame()->GetGlobalId());
+  print_view_manager->SetPrintJobForTesting(second_job);
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> second_remote;
+  print_view_manager->BindReceiver(
+      second_remote.BindNewEndpointAndPassDedicatedReceiver(),
+      web_contents()->GetPrimaryMainFrame());
+
+  base::test::TestFuture<bool> second_job_future;
+  second_remote->DidPrintDocument(
+      CreateDidPrintDocumentParams(kSecondCookie, kSecondData),
+      second_job_future.GetCallback());
+  EXPECT_TRUE(second_job_future.Get());
+  ExpectPrintedData(*second_job, kSecondData);
+}
+
+TEST_F(PrintViewManagerBaseTest, IgnoresDidPrintDocumentFromNonOwningFrame) {
+  content::RenderFrameHost* main_rfh = web_contents()->GetPrimaryMainFrame();
+  content::RenderFrameHostTester::For(main_rfh)
+      ->InitializeRenderFrameIfNeeded();
+  content::RenderFrameHost* sub_frame =
+      content::RenderFrameHostTester::For(main_rfh)->AppendChild("child");
+  ASSERT_TRUE(sub_frame);
+  content::RenderFrameHostTester::For(sub_frame)
+      ->InitializeRenderFrameIfNeeded();
+
+  auto print_view_manager =
+      std::make_unique<TestPrintViewManagerForContentAnalysis>(web_contents());
+
+  constexpr int kCookie = 123;
+  auto test_job = CreateTestPrintJob(kCookie, main_rfh->GetGlobalId());
+  print_view_manager->SetPrintJobForTesting(test_job);
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> main_remote;
+  print_view_manager->BindReceiver(
+      main_remote.BindNewEndpointAndPassDedicatedReceiver(), main_rfh);
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> subframe_remote;
+  print_view_manager->BindReceiver(
+      subframe_remote.BindNewEndpointAndPassDedicatedReceiver(), sub_frame);
+
+  constexpr std::string_view kSpoofedData = "SPOOFED_SUBFRAME_DATA";
+  constexpr std::string_view kLegitimateData = "LEGITIMATE_MAIN_DATA";
+
+  // A DidPrintDocument IPC from a non-owning frame must be rejected without
+  // consuming the job's document slot or affecting the owning frame.
+  base::test::TestFuture<bool> subframe_future;
+  subframe_remote->DidPrintDocument(
+      CreateDidPrintDocumentParams(kCookie, kSpoofedData),
+      subframe_future.GetCallback());
+  EXPECT_FALSE(subframe_future.Get());
+
+  // The owning frame's subsequent DidPrintDocument must still succeed without
+  // being treated as a duplicate bad message.
+  base::test::TestFuture<bool> main_future;
+  main_remote->DidPrintDocument(
+      CreateDidPrintDocumentParams(kCookie, kLegitimateData),
+      main_future.GetCallback());
+  EXPECT_TRUE(main_future.Get());
+  ExpectPrintedData(*test_job, kLegitimateData);
 }
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 

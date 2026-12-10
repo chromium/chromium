@@ -510,6 +510,20 @@ void PrintViewManagerBase::DidPrintDocument(
     return;
   }
 
+  // Only the frame that owns the print job may submit its document. Otherwise,
+  // another frame in the same WebContents could hijack the job or cause a
+  // bad-message kill on the legitimate printing frame.
+  if (print_job_->rfh_id() != CurrentTargetFrame().GetGlobalId()) {
+    OnDidPrintDocument(std::move(callback), /*succeeded=*/false);
+    return;
+  }
+
+  if (did_receive_document_) {
+    ReportBadMessage("Duplicate DidPrintDocument for the same print job");
+    return;
+  }
+  did_receive_document_ = true;
+
   const mojom::DidPrintContentParams& content = *params->content;
   if (!content.metafile_data_region.IsValid()) {
     OnDidPrintDocument(std::move(callback), /*succeeded=*/false);
@@ -925,6 +939,7 @@ void PrintViewManagerBase::ReleasePrintJob() {
 
   // Don't close the worker thread.
   print_job_ = nullptr;
+  did_receive_document_ = false;
 }
 
 bool PrintViewManagerBase::RunInnerMessageLoop() {
@@ -1133,7 +1148,14 @@ void PrintViewManagerBase::CompletePrintDocumentAfterContentAnalysis(
     const gfx::Size& page_size,
     const gfx::Rect& content_area,
     const gfx::Point& offsets,
+    int document_cookie,
     bool allowed) {
+  // The print job may have been released or replaced while content analysis was
+  // pending.
+  if (!print_job_ || !print_job_->document() ||
+      print_job_->document()->cookie() != document_cookie) {
+    return;
+  }
   if (!allowed || IsCrashed()) {
     ReleasePrinterQuery();
     print_job_->CleanupAfterContentAnalysisDenial();
@@ -1160,7 +1182,7 @@ void PrintViewManagerBase::ContentAnalysisBeforePrintingDocument(
   auto on_verdict = base::BindOnce(
       &PrintViewManagerBase::CompletePrintDocumentAfterContentAnalysis,
       weak_ptr_factory_.GetWeakPtr(), safe_print_data, page_size, content_area,
-      offsets);
+      offsets, print_job_->document()->cookie());
 
   enterprise_data_protection::PrintIfAllowedByPolicy(
       std::move(safe_print_data), web_contents(), std::move(scanning_data),

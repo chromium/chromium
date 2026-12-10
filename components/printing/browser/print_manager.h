@@ -7,6 +7,7 @@
 
 #include <map>
 #include <memory>
+#include <string>
 
 #include "build/build_config.h"
 #include "components/printing/common/print.mojom.h"
@@ -67,6 +68,10 @@ class PrintManager : public content::WebContentsObserver,
 
   // Returns the RenderFrameHost currently targeted by message dispatch.
   content::RenderFrameHost& CurrentTargetFrame();
+
+  // Reports the currently dispatching PrintManagerHost message as bad and
+  // disconnects the receiver.
+  void ReportBadMessage(const std::string& message);
 
   content::RenderFrameHostReceiverSet<printing::mojom::PrintManagerHost>&
   print_manager_host_receivers_for_testing() {
