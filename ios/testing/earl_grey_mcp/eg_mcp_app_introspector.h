@@ -7,11 +7,23 @@
 
 #import <Foundation/Foundation.h>
 
-// Provides Objective-C runtime type-encoding helpers for EarlGrey MCP
-// introspection and dynamic invocation.
+// Introspects Objective-C classes loaded in the current process
+// (`*AppInterface`, `GREY*`, `ChromeEarlGrey*`, `ShellEarlGrey*`,
+// `ElementSelector`, etc.) and returns JSON-serializable selector and
+// type-encoding dictionaries.
 @interface EGMCPAppIntrospector : NSObject
 
 #pragma mark - Public
+
+// Returns a dictionary mapping each discovered EarlGrey-related class name to
+// a metadata dictionary containing:
+// - `className` (`NSString*`)
+// - `superclass` (`NSString*`, empty if none)
+// - `classMethods` and `instanceMethods` (`NSDictionary*` mapping selector name
+//   to a dictionary with `returnType` (`NSString*`) and `argTypes`
+//   (`NSArray<NSString*>*`))
++ (NSDictionary<NSString*, NSDictionary<NSString*, id>*>*)
+    introspectLoadedEarlGreyClasses;
 
 // Sanitizes an Objective-C++ runtime method type encoding string `rawEncoding`
 // by replacing pointer-to-C++-struct segments (`^{...}`) with `^v` so

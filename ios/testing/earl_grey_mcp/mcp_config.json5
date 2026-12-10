@@ -1,0 +1,56 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// Configures runtime class and selector filtering for `EGMCPAppIntrospector`.
+{
+  // Internal backing and test-plumbing classes excluded from runtime
+  // introspection.
+  excluded_classes: [
+    "BaseEGTestHelperImpl",
+    "BaseEarlGreyTestCaseAppInterface",
+    "BookmarkEarlGreyAppInterface",
+    "CWTWebDriverAppInterface",
+    "ChromeEarlGreyAppInterface",
+    "ChromeTestCaseAppInterface",
+    "EarlGreyScopedBlockSwizzlerAppInterface",
+    "OmniboxInttestAppInterface",
+    "PerfAppInterface",
+    "ReaderModeAppInterface",
+    "ScopedTraitOverriderAppInterface",
+    "ShellEarlGreyAppInterface",
+    "SigninEarlGreyAppInterface",
+  ],
+
+  // Internal singleton factory and lifecycle selectors excluded from tool
+  // discovery.
+  excluded_selectors: [
+    "addObserver:",
+    "invokedFromFile:lineNumber:",
+    "removeObserver:",
+    "setUpHelper",
+    "sharedInstance",
+    "sharedManager",
+  ],
+
+  // Class name prefixes that identify EarlGrey classes at runtime.
+  included_class_prefixes: [
+    "GREY",
+  ],
+
+  // Class name suffixes that identify EarlGrey helper and AppInterface
+  // classes.
+  included_class_suffixes: [
+    "AppInterface",
+    "EarlGreyImpl",
+    "EarlGreyUI",
+    "EarlGreyUIImpl",
+  ],
+
+  // Specific EarlGrey helper classes that do not match the prefix/suffix rules.
+  included_classes: [
+    "AppLaunchManager",
+    "ElementSelector",
+    "FakeSystemIdentity",
+  ],
+}

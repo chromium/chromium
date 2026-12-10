@@ -22,6 +22,12 @@ action("extract_eg_metadata") {
   ]
 }
 
+bundle_data("mcp_config_resources") {
+  testonly = true
+  sources = [ "mcp_config.json5" ]
+  outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
+}
+
 source_set("eg_app_support+eg2") {
   testonly = true
   sources = [
@@ -29,7 +35,10 @@ source_set("eg_app_support+eg2") {
     "eg_mcp_app_introspector.mm",
   ]
   configs -= [ "//build/config/clang:unsafe_buffers" ]
-  deps = [ "//base" ]
+  deps = [
+    ":mcp_config_resources",
+    "//base",
+  ]
   frameworks = [ "Foundation.framework" ]
 }
 

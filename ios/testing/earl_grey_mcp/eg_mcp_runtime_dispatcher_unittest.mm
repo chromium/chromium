@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #import <Foundation/Foundation.h>
+#import <objc/runtime.h>
 
 #import "ios/testing/earl_grey_mcp/eg_mcp_app_introspector.h"
 #import "ios/testing/earl_grey_mcp/eg_mcp_object_store.h"
@@ -25,7 +26,64 @@
 }
 @end
 
+// Fake `*AppInterface` class used to test runtime introspection.
+@interface EGMCPFakeAppInterface : NSObject
++ (instancetype)invokedFromFile:(NSString*)fileName
+                     lineNumber:(NSUInteger)lineNumber;
++ (void)_privateMethod;
++ (NSString*)sampleClassMethodWithText:(NSString*)text count:(NSInteger)count;
+- (void)sampleInstanceMethod;
+@end
+
+@implementation EGMCPFakeAppInterface
++ (instancetype)invokedFromFile:(NSString*)fileName
+                     lineNumber:(NSUInteger)lineNumber {
+  return nil;
+}
++ (void)_privateMethod {
+}
++ (NSString*)sampleClassMethodWithText:(NSString*)text count:(NSInteger)count {
+  return nil;
+}
+- (void)sampleInstanceMethod {
+}
+@end
+
+// Fake `GREY*`-prefixed class used to test prefix-based runtime discovery.
+@interface GREYEGMCPFakeHelper : NSObject
+@end
+@implementation GREYEGMCPFakeHelper
+@end
+
 namespace {
+
+// Registers a temporary empty Objective-C class named `className` for the
+// duration of its scope when no class with that name is already loaded,
+// avoiding collisions when this test suite links into larger test binaries.
+class ScopedRuntimeClass {
+ public:
+  explicit ScopedRuntimeClass(const char* className) {
+    if (!objc_lookUpClass(className)) {
+      registered_class_ =
+          objc_allocateClassPair([NSObject class], className, 0);
+      if (registered_class_) {
+        objc_registerClassPair(registered_class_);
+      }
+    }
+  }
+
+  ScopedRuntimeClass(const ScopedRuntimeClass&) = delete;
+  ScopedRuntimeClass& operator=(const ScopedRuntimeClass&) = delete;
+
+  ~ScopedRuntimeClass() {
+    if (registered_class_) {
+      objc_disposeClassPair(registered_class_);
+    }
+  }
+
+ private:
+  Class registered_class_ = Nil;
+};
 
 class EGMCPRuntimeDispatcherTest : public PlatformTest {
  protected:
@@ -82,6 +140,45 @@ TEST_F(EGMCPRuntimeDispatcherTest, SanitizesAndSplitsMethodTypeEncodings) {
 
   EXPECT_NSEQ([EGMCPAppIntrospector sanitizeMethodTypeEncoding:@""], @"");
   EXPECT_NSEQ([EGMCPAppIntrospector splitMethodTypeEncoding:@""], @[]);
+}
+
+// Tests that `EGMCPAppIntrospector` discovers `*AppInterface`, `GREY*`, and
+// explicitly included classes while filtering excluded classes and selectors.
+TEST_F(EGMCPRuntimeDispatcherTest,
+       IntrospectsFakeAppInterfaceClassAndInstanceMethods) {
+  ScopedRuntimeClass includedClass("AppLaunchManager");
+  ScopedRuntimeClass excludedClass("ShellEarlGreyAppInterface");
+
+  NSDictionary<NSString*, NSDictionary<NSString*, id>*>* allClasses =
+      [EGMCPAppIntrospector introspectLoadedEarlGreyClasses];
+  ASSERT_NE(allClasses, nil);
+
+  EXPECT_NSEQ(allClasses[@"EGMCPFakeAppInterface"], (@{
+                @"className" : @"EGMCPFakeAppInterface",
+                @"superclass" : @"NSObject",
+                @"classMethods" : @{
+                  @"sampleClassMethodWithText:count:" : @{
+                    @"returnType" : @"@",
+                    @"argTypes" : @[ @"@", @"q" ],
+                  },
+                },
+                @"instanceMethods" : @{
+                  @"sampleInstanceMethod" : @{
+                    @"returnType" : @"v",
+                    @"argTypes" : @[],
+                  },
+                },
+              }));
+  EXPECT_NSEQ(allClasses[@"GREYEGMCPFakeHelper"], (@{
+                @"className" : @"GREYEGMCPFakeHelper",
+                @"superclass" : @"NSObject",
+                @"classMethods" : @{},
+                @"instanceMethods" : @{},
+              }));
+  EXPECT_NSEQ(allClasses[@"AppLaunchManager"][@"className"],
+              @"AppLaunchManager");
+  EXPECT_EQ(allClasses[@"ShellEarlGreyAppInterface"], nil);
+  EXPECT_EQ(allClasses[@"EGMCPFakeMatcherObject"], nil);
 }
 
 }  // namespace
