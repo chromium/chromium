@@ -38,6 +38,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.omnibox.UrlBar.UrlBarDelegate;
 import org.chromium.chrome.browser.omnibox.status.StatusCoordinator;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
@@ -86,6 +87,7 @@ public class LocationBarPhoneUnitTest {
     @Mock private LocationBarDataProvider mLocationBarDataProvider;
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private Canvas mCanvas;
+    @Mock private UrlBarDelegate mUrlBarDelegate;
 
     private Activity mActivity;
     private LocationBarPhone mLocationBar;
@@ -331,6 +333,20 @@ public class LocationBarPhoneUnitTest {
         mLocationBar.drawChild(mCanvas, mUrlBar, /* drawingTime= */ 0);
 
         verifyUrlBarNotClippedAtOptionalButton();
+    }
+
+    @Test
+    public void performClick_notifiesFocusByTouchWhenCentered() {
+        mUrlBar.setDelegate(mUrlBarDelegate);
+        showUrl(SHORT_URL);
+        assertUrlBarCentered();
+        assertFalse(mUrlBar.isFocused());
+
+        mLocationBar.performClick();
+
+        verify(mUrlBarDelegate).onFocusByTouch();
+        verify(mUrlBarDelegate, never()).onTouchAfterFocus();
+        assertTrue(mUrlBar.isFocused());
     }
 
     /** Sets the URL bar text and runs a full, synchronous measure and layout pass. */
