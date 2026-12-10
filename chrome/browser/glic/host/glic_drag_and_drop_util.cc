@@ -136,7 +136,8 @@ glic::mojom::AdditionalContextPtr BuildDragDropAdditionalContext(
   parts.push_back(
       mojom::AdditionalContextPart::NewData(std::move(context_data)));
 
-  if (!drop_data.url_infos.empty()) {
+  if (!drop_data.url_infos.empty() &&
+      drop_data.url_infos.front().url.is_valid()) {
     context->name = drop_data.url_infos.front().url.spec();
   }
 

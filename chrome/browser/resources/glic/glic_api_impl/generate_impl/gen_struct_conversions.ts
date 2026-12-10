@@ -61,25 +61,7 @@ const OVERRIDE_RULES: Record<string, TypeRule> = {
 export type ConversionErrata = Record<Dir, Record<string, string[]>>;
 
 export const CONVERSION_ERRATA: ConversionErrata = {
-  toClient: {
-    // `panelOpeningDataToClient()` gates `autoSend` on `!!promptSuggestion`.
-    // Remove by moving the check to `host.cc`.
-    'PanelOpeningData': ['autoSend'],
-    // Normalizes `''` to `undefined` (`|| undefined`); `parts` is already
-    // omitted because `AdditionalContextPart` is not generated. Remove by
-    // omitting empty `name` and `frameUrl` in `glic_share_image_handler.cc`
-    // and `glic_drag_and_drop_util.cc`.
-    'AdditionalContext': ['name', 'frameUrl'],
-    // Normalizes `''` to `undefined` (`|| undefined`); suppressing avoids a
-    // duplicate export with `conversions.ts` (cascades `*Base` to
-    // `InvokeOptions`). Remove by omitting empty `additional_content` in
-    // `GlicInvokeHandler::CreateMojoOptions()`.
-    'ZssConfig': ['additionalContent'],
-    // Normalizes `''` to `undefined` (`|| undefined`), alongside wrapped
-    // `context` and `zssConfig`. Remove by omitting empty `skill_id` in
-    // `GlicInvokeHandler::CreateMojoOptions()`.
-    'InvokeOptions': ['skillId'],
-  },
+  toClient: {},
   fromClient: {
     // Maps `clientData: ''` to `null` instead of `{data: []}`
     // (`byteStringFromClient`). Remove once empty-string `clientData` handling

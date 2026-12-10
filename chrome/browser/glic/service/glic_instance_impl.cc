@@ -2478,7 +2478,6 @@ void GlicInstanceImpl::NotifyPanelWillOpen(
             kMaxRecentConversationsForPanel);
   }
   options.prompt_suggestion = prompt_suggestion;
-  options.auto_send = false;
   options.fre_override = fre_override;
   host_.PanelWillOpen(invocation_source, std::move(options));
 

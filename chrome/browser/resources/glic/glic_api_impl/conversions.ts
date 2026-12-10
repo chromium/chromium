@@ -32,7 +32,6 @@ import type {                                                                //
              TabContextOptions as TabContextOptionsMojo,                     //
              TabContextResult as TabContextResultMojo,                       //
              TabData as TabDataMojo,                                         //
-             ZssConfig as ZssConfigMojo,                                     //
 } from '../glic.mojom-webui.js';
 import {                                                             //
   MicrophoneStatus as MicrophoneStatusMojo,                          //
@@ -60,7 +59,6 @@ import type {                                                   //
              TabContextOptions,                                 //
              TabContextResult,                                  //
              TabData,                                           //
-             ZssConfig,                                         //
 } from '../glic_api/glic_api.js';
 import {                           //
   ActuationLocality,               //
@@ -98,7 +96,6 @@ import {                        //
   idToClient,                   //
   optionalToClient,             //
   urlFromClient,                //
-  urlToClient,                  //
 } from './conversion_helpers.js';
 import type {RgbaImage} from './image_utils.js';
 import {rgbaImageToBlob} from './image_utils.js';
@@ -158,7 +155,6 @@ export function panelOpeningDataToClient(
   return {
     ...base,
     conversationId: base.conversationInfo?.conversationId || undefined,
-    autoSend: panelOpeningData.autoSend && !!panelOpeningData.promptSuggestion,
   };
 }
 
@@ -211,21 +207,12 @@ export function tabContextOptionsFromClient(options: TabContextOptions):
   };
 }
 
-export function zssConfigToClient(zssConfig: ZssConfigMojo): ZssConfig {
-  return {
-    additionalContent: zssConfig.additionalContent || undefined,
-  };
-}
-
 export function invokeOptionsToClient(options: InvokeOptionsMojo):
     InvokeOptions {
   return {
     ...invokeOptionsToClientBase(options),
     context: options.context ? additionalContextToClient(options.context) :
                                undefined,
-    skillId: options.skillId || undefined,
-    zssConfig: options.zssConfig ? zssConfigToClient(options.zssConfig) :
-                                   undefined,
   };
 }
 
@@ -244,8 +231,6 @@ export function additionalContextToClient(context: AdditionalContextMojo):
 
   return {
     ...additionalContextToClientBase(context),
-    name: context.name || undefined,
-    frameUrl: context.frameUrl ? urlToClient(context.frameUrl) : undefined,
     parts: validParts,
   };
 }

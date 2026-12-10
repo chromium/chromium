@@ -269,7 +269,7 @@ void Host::PanelWillOpen(mojom::InvocationSource invocation_source,
         glic_instance_
             ? mojom::PanelOpeningData::New(
                   glic_instance_->GetPanelState()->Clone(), invocation_source,
-                  std::move(options.prompt_suggestion), options.auto_send,
+                  std::move(options.prompt_suggestion), /*auto_send=*/false,
                   /*skill_to_invoke=*/nullptr,
                   std::move(options.recently_active_conversations),
                   std::move(options.conversation_info), options.fre_override)
@@ -405,7 +405,6 @@ void Host::WebClientInitialized() {
         recently_active_conversations;
     auto conversation_info = mojom::ConversationInfo::New();
 
-    bool auto_send = false;
     mojom::FreOverride fre_override = mojom::FreOverride::kUnspecified;
     if (pending_panel_open_options_) {
       prompt_suggestion =
@@ -414,7 +413,6 @@ void Host::WebClientInitialized() {
           std::move(pending_panel_open_options_->recently_active_conversations);
       conversation_info =
           std::move(pending_panel_open_options_->conversation_info);
-      auto_send = pending_panel_open_options_->auto_send;
       fre_override = pending_panel_open_options_->fre_override;
       pending_panel_open_options_.reset();
     }
@@ -423,7 +421,8 @@ void Host::WebClientInitialized() {
         mojom::PanelOpeningData::New(
             glic_instance_ ? glic_instance_->GetPanelState()->Clone()
                            : mojom::PanelState::New(),
-            *invocation_source_, std::move(prompt_suggestion), auto_send,
+            *invocation_source_, std::move(prompt_suggestion),
+            /*auto_send=*/false,
             /*skill_to_invoke=*/nullptr,
             std::move(recently_active_conversations),
             std::move(conversation_info), fre_override),

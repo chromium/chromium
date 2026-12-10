@@ -52,10 +52,14 @@ mojom::AdditionalContextPtr CreateAdditionalContext(
   context_data->data = mojo_base::BigBuffer(thumbnail_data);
   parts.push_back(
       mojom::AdditionalContextPart::NewData(std::move(context_data)));
-  context->name = src_url.spec();
+  if (src_url.is_valid()) {
+    context->name = src_url.spec();
+  }
   context->tab_id = handle.raw_value();
   context->origin = frame_origin;
-  context->frameUrl = frame_url;
+  if (frame_url.is_valid()) {
+    context->frameUrl = frame_url;
+  }
   context->parts = std::move(parts);
   return context;
 }
