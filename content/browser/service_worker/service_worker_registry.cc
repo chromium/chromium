@@ -17,13 +17,16 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/pickle.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "components/services/storage/public/cpp/buckets/bucket_info.h"
 #include "components/services/storage/public/cpp/buckets/constants.h"
 #include "components/services/storage/public/cpp/quota_error_or.h"
 #include "components/services/storage/public/mojom/storage_policy_update.mojom.h"
+#include "components/services/storage/service_worker/service_worker_database.h"
 #include "components/services/storage/service_worker/service_worker_storage.h"
 #include "components/services/storage/service_worker/service_worker_storage_control_impl.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
@@ -31,16 +34,14 @@
 #include "content/browser/service_worker/service_worker_info.h"
 #include "content/browser/service_worker/service_worker_loader_helpers.h"
 #include "content/browser/service_worker/service_worker_registration.h"
+#include "content/browser/service_worker/service_worker_synthetic_response_manager.h"
 #include "content/browser/service_worker/service_worker_version.h"
 #include "content/common/service_worker/service_worker_router_evaluator.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
-#include "content/public/browser/network_service_instance.h"
 #include "content/public/common/content_features.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/http/http_response_headers.h"
-#include "services/network/public/mojom/network_service.mojom.h"
-#include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "storage/browser/quota/special_storage_policy.h"
@@ -108,6 +109,44 @@ void CompleteFindNow(scoped_refptr<ServiceWorkerRegistration> registration,
     return;
   }
   std::move(callback).Run(status, std::move(registration));
+}
+
+bool IsSyntheticResponseEntryValid(
+    const blink::StorageKey& key,
+    const storage::mojom::ServiceWorkerSyntheticResponseEntryPtr& entry,
+    base::Time now) {
+  return key.IsFirstPartyContext() && entry &&
+         key.origin().IsSameOriginWith(entry->scope) && entry->response_head &&
+         ServiceWorkerSyntheticResponseManager::IsEligibleResponseHead(
+             *entry->response_head) &&
+         (now - entry->captured_time).magnitude() <=
+             blink::features::kServiceWorkerSyntheticResponseMaxStoredHeaderAge
+                 .Get();
+}
+
+void EvictOldestSyntheticResponseEntriesIfNeeded(
+    storage::ServiceWorkerStorage::StorageSharedBuffer::
+        SyntheticResponseEntryMap& entries) {
+  while (entries.size() >
+         storage::ServiceWorkerDatabase::kMaxSyntheticResponseEntries) {
+    auto oldest =
+        std::ranges::min_element(entries, [](const auto& a, const auto& b) {
+          return a.second->captured_time < b.second->captured_time;
+        });
+    entries.erase(oldest);
+  }
+}
+
+void SanitizeURLResponseHeadForSyntheticResponseCache(
+    network::mojom::URLResponseHead& response_head) {
+  // Neither the in-memory cache nor storage keeps `parsed_headers` or cookie
+  // headers (`Set-Cookie`, `Set-Cookie2`, `Clear-Site-Data`).
+  response_head.parsed_headers.reset();
+  base::Pickle headers_pickle;
+  response_head.headers->Persist(
+      &headers_pickle, net::HttpResponseHeaders::PERSIST_SANS_COOKIES);
+  base::PickleIterator iter(headers_pickle);
+  response_head.headers = base::MakeRefCounted<net::HttpResponseHeaders>(&iter);
 }
 
 void CompleteFindSoon(
@@ -245,7 +284,9 @@ ServiceWorkerRegistry::ServiceWorkerRegistry(
               kServiceWorkerBackgroundUpdateForServiceWorkerScopeCache),
           base::FeatureList::IsEnabled(
               kServiceWorkerBackgroundUpdateForFindRegistrationForClientUrl),
-          /*enable_synthetic_response_entries=*/false)),
+          blink::features::
+              kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions
+                  .Get())),
       quota_manager_proxy_(quota_manager_proxy),
       special_storage_policy_(special_storage_policy),
       registration_scope_cache_(kServiceWorkerScopeCacheLimitSize),
@@ -1046,10 +1087,22 @@ void ServiceWorkerRegistry::StoreSyntheticResponseEntry(
     const GURL& scope,
     network::mojom::URLResponseHeadPtr response_head) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  CHECK(response_head);
+  CHECK(response_head->headers);
+  CHECK(key.IsFirstPartyContext());
+  CHECK(key.origin().IsSameOriginWith(scope));
   if (is_storage_disabled_) {
     return;
   }
-  TrackSyntheticResponseStorageKeys({key});
+  SanitizeURLResponseHeadForSyntheticResponseCache(*response_head);
+  synthetic_response_entries_[key] =
+      storage::mojom::ServiceWorkerSyntheticResponseEntry::New(
+          scope, base::Time::Now(), response_head.Clone());
+  EvictOldestSyntheticResponseEntriesIfNeeded(synthetic_response_entries_);
+  if (storage_policy_observer_ &&
+      synthetic_response_tracked_origins_.insert(key.origin()).second) {
+    storage_policy_observer_->StartTrackingOrigin(key.origin());
+  }
   // Synthetic response persistence is a best-effort cache, so database errors
   // are ignored rather than calling `ScheduleDeleteAndStartOver()` (which would
   // wipe all real ServiceWorker registrations and script caches).
@@ -1057,39 +1110,6 @@ void ServiceWorkerRegistry::StoreSyntheticResponseEntry(
       &storage::mojom::ServiceWorkerStorageControl::StoreSyntheticResponseEntry,
       base::BindOnce([](storage::mojom::ServiceWorkerDatabaseStatus) {}), key,
       scope, std::move(response_head));
-}
-
-void ServiceWorkerRegistry::GetSyntheticResponseEntry(
-    const blink::StorageKey& key,
-    GetSyntheticResponseEntryCallback callback) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  if (is_storage_disabled_) {
-    std::move(callback).Run(nullptr);
-    return;
-  }
-  auto wrapped_callback =
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), nullptr);
-  CreateInvokerAndStartRemoteCall(
-      &storage::mojom::ServiceWorkerStorageControl::GetSyntheticResponseEntry,
-      base::IgnoreArgs<storage::mojom::ServiceWorkerDatabaseStatus>(
-          std::move(wrapped_callback)),
-      key);
-}
-
-void ServiceWorkerRegistry::GetSyntheticResponseStorageKeys(
-    GetSyntheticResponseStorageKeysCallback callback) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  if (is_storage_disabled_) {
-    std::move(callback).Run({});
-    return;
-  }
-  auto wrapped_callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-      std::move(callback), std::vector<blink::StorageKey>());
-  CreateInvokerAndStartRemoteCall(
-      &storage::mojom::ServiceWorkerStorageControl::
-          GetSyntheticResponseStorageKeys,
-      base::IgnoreArgs<storage::mojom::ServiceWorkerDatabaseStatus>(
-          std::move(wrapped_callback)));
 }
 
 void ServiceWorkerRegistry::DeleteSyntheticResponseEntries(
@@ -1100,12 +1120,18 @@ void ServiceWorkerRegistry::DeleteSyntheticResponseEntries(
     std::move(done_callback).Run();
     return;
   }
-  ++synthetic_response_hydration_generation_;
   for (const blink::StorageKey& key : keys) {
+    synthetic_response_entries_.erase(key);
+    if (synthetic_response_keys_deleted_before_snapshot_) {
+      synthetic_response_keys_deleted_before_snapshot_->insert(key);
+    }
     // Stop tracking origins that no longer have a persisted synthetic entry or
     // any stored real registration. Wait until `registrations_initialized_` so
-    // we do not accidentally drop tracking for an origin with a real worker.
-    if (synthetic_response_tracked_origins_.erase(key.origin()) &&
+    // we do not accidentally drop tracking for an origin with a real worker,
+    // and ignore non-first-party keys so deleting a malformed snapshot entry
+    // cannot untrack a valid first-party entry of the same origin.
+    if (key.IsFirstPartyContext() &&
+        synthetic_response_tracked_origins_.erase(key.origin()) &&
         storage_policy_observer_ && registrations_initialized_ &&
         !std::ranges::any_of(registered_storage_keys_,
                              [&](const blink::StorageKey& registered_key) {
@@ -1255,22 +1281,33 @@ void ServiceWorkerRegistry::Start(base::TimeTicks start_time) {
         base::BindRepeating(&ServiceWorkerRegistry::ApplyPolicyUpdates,
                             weak_factory_.GetWeakPtr()),
         GetIOThreadTaskRunner({}), special_storage_policy_);
+  }
 
+  // Request persisted synthetic response entries before
+  // `GetRegisteredStorageKeys()` so the storage thread normally publishes them
+  // in `StorageSharedBuffer` before lookups can skip the storage round trip.
+  // Gated on `persist_headers_across_sessions` to avoid extra IPC, LevelDB
+  // scan, and `ReadResult` UMA on other profiles.
+  if (blink::features::
+          kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.Get()) {
+    synthetic_response_keys_deleted_before_snapshot_.emplace();
+    auto wrapped_callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+        base::BindOnce(
+            &ServiceWorkerRegistry::DidGetAllSyntheticResponseEntriesOnStartup,
+            weak_factory_.GetWeakPtr()),
+        storage::ServiceWorkerStorage::StorageSharedBuffer::
+            SyntheticResponseEntryMap());
+    CreateInvokerAndStartRemoteCall(
+        &storage::mojom::ServiceWorkerStorageControl::
+            GetAllSyntheticResponseEntries,
+        base::IgnoreArgs<storage::mojom::ServiceWorkerDatabaseStatus>(
+            std::move(wrapped_callback)));
+  }
+
+  if (special_storage_policy_) {
     GetRegisteredStorageKeys(base::BindOnce(
         &ServiceWorkerRegistry::DidGetRegisteredStorageKeysOnStartup,
         weak_factory_.GetWeakPtr(), start_time));
-    // Synthetic response entries can exist for origins without registrations.
-    // Gate the startup scan on `persist_headers_across_sessions` so
-    // non-persistence profiles do not pay an extra Mojo IPC, LevelDB scan, and
-    // `ReadResult` UMA sample. Entries written for a session-only origin are
-    // already tracked by `StoreSyntheticResponseEntry()` and purged on that
-    // session's shutdown.
-    if (blink::features::
-            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.Get()) {
-      GetSyntheticResponseStorageKeys(base::BindOnce(
-          &ServiceWorkerRegistry::TrackSyntheticResponseStorageKeys,
-          weak_factory_.GetWeakPtr()));
-    }
   }
 
   if (!special_storage_policy_ ||
@@ -1607,30 +1644,26 @@ void ServiceWorkerRegistry::DidFindRegistrationForClientUrl(
     // notifying quota storage.
     result = service_worker_loader_helpers::GetOrCreateSyntheticRegistration(
         client_url, key);
-    // Hydrate from `ServiceWorkerDatabase` only when neither a live synthetic
-    // registration nor a live synthetic version exists: skips per-navigation
-    // LevelDB + `ParseHeaders` IPCs and avoids overwriting in-memory state
-    // after a reset or refresh. Check both because a version can outlive its
+    // Hydrate only when neither a live synthetic registration nor a live
+    // synthetic version exists, so that in-memory state after a reset or
+    // refresh is not overwritten. Check both because a version can outlive its
     // registration while referenced by an active client and is reused by
-    // `GetOrCreateRegistration()`. `GetSyntheticResponseEntry()` already
-    // short-circuits synchronously when storage is disabled.
-    if (blink::features::
+    // `GetOrCreateRegistration()`. A registry whose storage is disabled is
+    // being wiped and must not hand out the headers it still holds.
+    const bool should_hydrate =
+        !is_storage_disabled_ &&
+        blink::features::
             kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.Get() &&
         !context_->GetLiveRegistration(result->registration->registration_id) &&
-        !context_->GetLiveVersion(result->registration->version_id)) {
-      GetSyntheticResponseEntry(
-          key,
-          base::BindOnce(
-              &ServiceWorkerRegistry::DidGetSyntheticResponseEntryForClientUrl,
-              weak_factory_.GetWeakPtr(), client_url, key, trace_event_id,
-              std::move(callback), std::move(result),
-              synthetic_response_hydration_generation_));
-      return;
+        !context_->GetLiveVersion(result->registration->version_id);
+    registration =
+        GetOrCreateRegistration(*(result->registration), result->resources,
+                                std::move(result->version_reference));
+    if (should_hydrate && registration->active_version()) {
+      MaybeHydrateSyntheticVersionSync(*registration->active_version(), key,
+                                       registration->scope());
     }
-    FinishFindingSyntheticRegistration(
-        client_url, key, trace_event_id, std::move(callback), std::move(result),
-        synthetic_response_hydration_generation_, /*response_head=*/nullptr);
-    return;
+    status = blink::ServiceWorkerStatusCode::kOk;
   }
 
   FindRegistrationForClientUrlTraceEventStatus(trace_event_id, status,
@@ -2216,117 +2249,120 @@ void ServiceWorkerRegistry::DidApplyPolicyUpdates(
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 }
 
-void ServiceWorkerRegistry::TrackSyntheticResponseStorageKeys(
-    const std::vector<blink::StorageKey>& keys) {
-  if (!storage_policy_observer_ || keys.empty()) {
+void ServiceWorkerRegistry::MaybeHydrateSyntheticVersionSync(
+    ServiceWorkerVersion& version,
+    const blink::StorageKey& key,
+    const GURL& scope) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  // Reject non-first-party or cross-origin lookups before checking the snapshot
+  // or cache so a mismatched caller cannot delete `key`'s valid persisted
+  // entry.
+  if (!key.IsFirstPartyContext() || !key.origin().IsSameOriginWith(scope)) {
     return;
   }
-  std::vector<url::Origin> origins;
-  origins.reserve(keys.size());
-  for (const blink::StorageKey& key : keys) {
-    if (synthetic_response_tracked_origins_.insert(key.origin()).second) {
-      origins.push_back(key.origin());
+  // The storage thread may have published the startup snapshot before its Mojo
+  // reply is processed here.
+  if (synthetic_response_keys_deleted_before_snapshot_) {
+    if (std::optional<storage::ServiceWorkerStorage::StorageSharedBuffer::
+                          SyntheticResponseEntryMap> entries =
+            storage_shared_buffer().TakeSyntheticResponseEntries()) {
+      ApplyInitialSyntheticResponseEntries(std::move(*entries));
     }
   }
-  if (!origins.empty()) {
-    storage_policy_observer_->StartTrackingOrigins(origins);
+  auto it = synthetic_response_entries_.find(key);
+  if (it == synthetic_response_entries_.end()) {
+    return;
   }
-}
-
-void ServiceWorkerRegistry::DidGetSyntheticResponseEntryForClientUrl(
-    const GURL& client_url,
-    const blink::StorageKey& key,
-    int64_t trace_event_id,
-    FindRegistrationCallback callback,
-    storage::mojom::ServiceWorkerFindRegistrationResultPtr result,
-    uint64_t generation,
-    storage::mojom::ServiceWorkerSyntheticResponseEntryPtr entry) {
-  const GURL scope = result->registration->scope;
-  const int64_t version_id = result->registration->version_id;
-  auto finish = base::BindOnce(
-      &ServiceWorkerRegistry::FinishFindingSyntheticRegistration,
-      weak_factory_.GetWeakPtr(), client_url, key, trace_event_id,
-      std::move(callback), std::move(result), generation);
-  // Reject entries captured for another scope, entries older than
+  const storage::mojom::ServiceWorkerSyntheticResponseEntryPtr& entry =
+      it->second;
+  // Use the entry only for the scope it was captured for and while it is within
   // `max_stored_header_age` (`magnitude()` also rejects future timestamps, e.g.
-  // after clock skew), or malformed entries missing headers. Delete the stale
-  // entry explicitly (unless a concurrent deletion or live version replaced it
-  // while the read was in flight) so `storage_policy_observer_` also stops
-  // tracking its origin.
+  // after clock skew). Delete any stale or mismatched entry explicitly so
+  // `storage_policy_observer_` also stops tracking its origin.
   const bool entry_usable =
-      entry && entry->response_head && entry->response_head->headers &&
-      entry->scope == scope &&
-      (base::Time::Now() - entry->captured_time).magnitude() <=
-          blink::features::kServiceWorkerSyntheticResponseMaxStoredHeaderAge
-              .Get();
+      IsSyntheticResponseEntryValid(key, entry, base::Time::Now()) &&
+      entry->scope == scope;
   if (!entry_usable) {
-    if (entry && generation == synthetic_response_hydration_generation_ &&
-        !context_->GetLiveVersion(version_id)) {
-      DeleteSyntheticResponseEntries({key});
-    }
-    std::move(finish).Run(nullptr);
+    DeleteSyntheticResponseEntries({key});
     return;
   }
 
-  // `parsed_headers` is not persisted. As for a network response, it is
-  // parsed from the headers by the network service (see
-  // `NavigationURLLoaderImpl::ParseHeaders()`). The header is not used if the
-  // network service does not reply.
+  // Clone so that `synthetic_response_entries_` keeps the entry for the case
+  // that this synthetic version is destroyed and created again in this
+  // session.
   network::mojom::URLResponseHeadPtr response_head =
-      std::move(entry->response_head);
-  scoped_refptr<net::HttpResponseHeaders> headers = response_head->headers;
-  GetNetworkService()->ParseHeaders(
-      client_url, std::move(headers),
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(
-              [](network::mojom::URLResponseHeadPtr response_head,
-                 network::mojom::ParsedHeadersPtr parsed_headers)
-                  -> network::mojom::URLResponseHeadPtr {
-                if (!parsed_headers) {
-                  return nullptr;
-                }
-                response_head->parsed_headers = std::move(parsed_headers);
-                return response_head;
-              },
-              std::move(response_head))
-              .Then(std::move(finish)),
-          nullptr));
+      entry->response_head.Clone();
+  // `ServiceWorkerMainResourceLoader` requires `GetMainScriptResponse()`
+  // (for `ssl_info`) even on scriptless synthetic versions.
+  version.SetMainScriptResponse(
+      std::make_unique<ServiceWorkerVersion::MainScriptResponse>(
+          *response_head));
+  version.SetResponseHeadForSyntheticResponse(std::move(response_head));
 }
 
-void ServiceWorkerRegistry::FinishFindingSyntheticRegistration(
-    const GURL& client_url,
-    const blink::StorageKey& key,
-    int64_t trace_event_id,
-    FindRegistrationCallback callback,
-    storage::mojom::ServiceWorkerFindRegistrationResultPtr result,
-    uint64_t generation,
-    network::mojom::URLResponseHeadPtr response_head) {
-  scoped_refptr<ServiceWorkerRegistration> registration =
-      GetOrCreateRegistration(*(result->registration), result->resources,
-                              std::move(result->version_reference));
-  ServiceWorkerVersion* version = registration->active_version();
-  // Do not use a header that was read before an entry was deleted, and do not
-  // replace a header that the version obtained in the meantime.
-  if (version && response_head &&
-      generation == synthetic_response_hydration_generation_ &&
-      !version->GetResponseHeadForSyntheticResponse()) {
-    // `ServiceWorkerMainResourceLoader` requires `GetMainScriptResponse()`
-    // (for `ssl_info`) even on scriptless synthetic versions.
-    version->SetMainScriptResponse(
-        std::make_unique<ServiceWorkerVersion::MainScriptResponse>(
-            *response_head));
-    version->SetResponseHeadForSyntheticResponse(std::move(response_head));
+void ServiceWorkerRegistry::ApplyInitialSyntheticResponseEntries(
+    storage::ServiceWorkerStorage::StorageSharedBuffer::
+        SyntheticResponseEntryMap entries) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  CHECK(synthetic_response_keys_deleted_before_snapshot_);
+  const base::Time now = base::Time::Now();
+  std::vector<blink::StorageKey> invalid_keys;
+  for (auto& [key, entry] : entries) {
+    if (synthetic_response_keys_deleted_before_snapshot_->contains(key)) {
+      continue;
+    }
+    if (!IsSyntheticResponseEntryValid(key, entry, now)) {
+      // Drop invalid or expired snapshot entries before eviction so a
+      // future-timestamped entry cannot evict valid live entries; only delete
+      // on disk if no newer valid entry was stored since `Start()`.
+      if (!synthetic_response_entries_.contains(key)) {
+        invalid_keys.push_back(key);
+      }
+      continue;
+    }
+    // Keep an entry that was stored since `Start()`.
+    if (synthetic_response_entries_.contains(key)) {
+      continue;
+    }
+    SanitizeURLResponseHeadForSyntheticResponseCache(*entry->response_head);
+    synthetic_response_entries_.emplace(key, std::move(entry));
+  }
+  EvictOldestSyntheticResponseEntriesIfNeeded(synthetic_response_entries_);
+  synthetic_response_keys_deleted_before_snapshot_.reset();
+  if (!invalid_keys.empty()) {
+    DeleteSyntheticResponseEntries(invalid_keys);
+  }
+}
+
+void ServiceWorkerRegistry::DidGetAllSyntheticResponseEntriesOnStartup(
+    storage::ServiceWorkerStorage::StorageSharedBuffer::
+        SyntheticResponseEntryMap entries) {
+  TRACE_EVENT(
+      "ServiceWorker",
+      "ServiceWorkerRegistry::DidGetAllSyntheticResponseEntriesOnStartup");
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+
+  // Discard any unconsumed snapshot in `storage_shared_buffer_`.
+  storage_shared_buffer().TakeSyntheticResponseEntries();
+
+  if (synthetic_response_keys_deleted_before_snapshot_) {
+    ApplyInitialSyntheticResponseEntries(std::move(entries));
   }
 
-  FindRegistrationForClientUrlTraceEventStatus(
-      trace_event_id, blink::ServiceWorkerStatusCode::kOk, std::nullopt);
-  if (base::FeatureList::IsEnabled(
-          kServiceWorkerMergeFindRegistrationForClientUrl)) {
-    RunFindRegistrationCallbacks(client_url, key, std::move(registration),
-                                 blink::ServiceWorkerStatusCode::kOk);
-  } else {
-    CompleteFindNow(std::move(registration),
-                    blink::ServiceWorkerStatusCode::kOk, std::move(callback));
+  // Track the origins of the persisted entries for the session-only purge at
+  // shutdown. Entries that storage could not decode are not returned and are
+  // therefore not tracked.
+  if (storage_policy_observer_ && !synthetic_response_entries_.empty()) {
+    std::vector<url::Origin> origins;
+    origins.reserve(synthetic_response_entries_.size());
+    for (const auto& [key, entry] : synthetic_response_entries_) {
+      if (synthetic_response_tracked_origins_.insert(key.origin()).second) {
+        origins.push_back(key.origin());
+      }
+    }
+    if (!origins.empty()) {
+      storage_policy_observer_->StartTrackingOrigins(origins);
+    }
   }
 }
 

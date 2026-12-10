@@ -7,6 +7,8 @@
 #ifndef CONTENT_BROWSER_SERVICE_WORKER_SERVICE_WORKER_SYNTHETIC_RESPONSE_MANAGER_H_
 #define CONTENT_BROWSER_SERVICE_WORKER_SERVICE_WORKER_SYNTHETIC_RESPONSE_MANAGER_H_
 
+#include "base/functional/callback.h"
+#include "base/time/time.h"
 #include "content/browser/service_worker/service_worker_fetch_dispatcher.h"
 #include "content/browser/service_worker/service_worker_synthetic_response_data_pipe_connector.h"
 #include "content/browser/service_worker/service_worker_version.h"
@@ -14,11 +16,17 @@
 #include "content/common/service_worker/race_network_request_simple_buffer_manager.h"
 #include "content/common/service_worker/race_network_request_write_buffer_manager.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "services/network/public/mojom/parsed_headers.mojom-forward.h"
 #include "services/network/public/mojom/url_loader.mojom-forward.h"
+#include "services/network/public/mojom/url_response_head.mojom-forward.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_response.mojom-forward.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_fetch_response_callback.mojom-forward.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_stream_handle.mojom-forward.h"
+
+namespace net {
+class HttpResponseHeaders;
+}  // namespace net
 
 namespace content {
 class ServiceWorkerClient;
@@ -86,12 +94,26 @@ class CONTENT_EXPORT ServiceWorkerSyntheticResponseManager {
                        OnCompleteCallback complete_callback);
   // Tries to start the synthetic response. Returns true if the synthetic
   // response is started, otherwise returns false.
+  //
+  // When started, `callback` receives a response that has `parsed_headers`,
+  // which `URLLoaderThrottle`s read, or that has `status_code` 0 when the
+  // network service disconnects before replying with parsed headers and the
+  // request must fail. `callback` runs synchronously unless the stored headers
+  // have no `parsed_headers` (e.g. they were restored from storage) and the
+  // network service runs out of process; it then runs when the network service
+  // replies.
   bool MaybeStartSyntheticResponse(FetchCallback callback);
   SyntheticResponseStatus Status() const { return status_; }
 
   // The static function to override the dry run mode.
   static void SetDryRunMode(bool enabled);
   static bool IsDryRunModeEnabledForTesting();
+
+  // Returns true if `response_head` is eligible for synthetic response caching:
+  // a 2xx response carrying both the opt-in and Content-Security-Policy
+  // headers (or any 2xx response when the header-check bypass is enabled).
+  static bool IsEligibleResponseHead(
+      const network::mojom::URLResponseHead& response_head);
 
   // Interposes a pass-through `URLLoaderClient` observer ahead of `client` that
   // populates `version`'s synthetic response header cache from eligible 2xx
@@ -108,6 +130,11 @@ class CONTENT_EXPORT ServiceWorkerSyntheticResponseManager {
 
   class SyntheticResponseURLLoaderClient;
 
+  using ParseHeadersCallback = base::RepeatingCallback<void(
+      const GURL& url,
+      scoped_refptr<net::HttpResponseHeaders> headers,
+      base::OnceCallback<void(network::mojom::ParsedHeadersPtr)> reply)>;
+
   void StartRequest(int request_id,
                     uint32_t options,
                     network::ResourceRequest& request,
@@ -120,6 +147,17 @@ class CONTENT_EXPORT ServiceWorkerSyntheticResponseManager {
   void OnReceiveRedirect(const net::RedirectInfo& redirect_info,
                          network::mojom::URLResponseHeadPtr response_head);
   void OnComplete(const network::URLLoaderCompletionStatus& status);
+
+  // Dispatches the synthetic response that waited for `headers`, the stored
+  // headers it was built from, to be parsed. `parsed_headers` is null if the
+  // network service did not reply.
+  void OnHeadersParsed(FetchCallback callback,
+                       blink::mojom::FetchAPIResponsePtr response,
+                       blink::mojom::ServiceWorkerStreamHandlePtr stream_handle,
+                       blink::mojom::ServiceWorkerFetchEventTimingPtr timing,
+                       scoped_refptr<net::HttpResponseHeaders> headers,
+                       base::TimeTicks parse_start_time,
+                       network::mojom::ParsedHeadersPtr parsed_headers);
 
   void MaybeSetResponseHead(
       const network::mojom::URLResponseHead& response_head);
@@ -175,10 +213,19 @@ class CONTENT_EXPORT ServiceWorkerSyntheticResponseManager {
   std::optional<ServiceWorkerSyntheticResponseDataPipeConnector>
       data_pipe_connector_;
   bool did_start_synthetic_response_ = false;
+  // True while the synthetic response waits for the network service to parse
+  // the stored headers.
+  bool is_waiting_for_parsed_headers_ = false;
   bool is_initiated_by_prefetch_ = false;
   bool is_guest_ = false;
-  size_t factory_interceptor_count_ = 0;
   bool bypass_redirect_checks_ = false;
+  size_t factory_interceptor_count_ = 0;
+  // Runs `complete_callback_` with the status received while waiting. The
+  // client must receive the synthetic response before the completion.
+  base::OnceClosure deferred_completion_;
+  // Replaces the network service's header parsing. Unit tests always run the
+  // network service in process, where the headers are parsed synchronously.
+  ParseHeadersCallback parse_headers_for_testing_;
 
   base::TimeTicks request_start_time_;
   base::TimeTicks response_received_time_;

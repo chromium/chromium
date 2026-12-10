@@ -4,18 +4,29 @@
 
 #include "content/browser/service_worker/service_worker_synthetic_response_manager.h"
 
+#include <memory>
+#include <string>
+#include <tuple>
+#include <utility>
+
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "components/services/storage/public/mojom/service_worker_database.mojom.h"
+#include "components/services/storage/public/mojom/service_worker_storage_control.mojom.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
+#include "content/browser/service_worker/service_worker_fetch_dispatcher.h"
 #include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_registry.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
@@ -25,17 +36,34 @@
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_utils.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/system/data_pipe.h"
+#include "mojo/public/cpp/system/data_pipe_utils.h"
+#include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "net/ssl/ssl_info.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
+#include "net/url_request/redirect_info.h"
+#include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/parsed_headers.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "third_party/blink/public/mojom/fetch/fetch_api_response.mojom.h"
+#include "third_party/blink/public/mojom/script/script_type.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_fetch_response_callback.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_registration_options.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_stream_handle.mojom.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace content {
 
@@ -62,6 +90,11 @@ class MockServiceWorkerStreamCallback
     return receiver_.BindNewPipeAndPassRemote();
   }
 
+  void Bind(mojo::PendingReceiver<blink::mojom::ServiceWorkerStreamCallback>
+                receiver) {
+    receiver_.Bind(std::move(receiver));
+  }
+
   bool is_aborted() const { return is_aborted_; }
 
  private:
@@ -80,6 +113,25 @@ class AllowAllSyntheticResponseBrowserClient : public TestContentBrowserClient {
 
 class ServiceWorkerSyntheticResponseManagerTest : public testing::Test {
  public:
+  // Receives the arguments of
+  // `ServiceWorkerSyntheticResponseManager::FetchCallback`.
+  using FetchFuture =
+      base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                             ServiceWorkerFetchDispatcher::FetchEventResult,
+                             blink::mojom::FetchAPIResponsePtr,
+                             blink::mojom::ServiceWorkerStreamHandlePtr,
+                             blink::mojom::ServiceWorkerFetchEventTimingPtr,
+                             blink::mojom::ServiceWorkerFetchHandlerErrorsPtr,
+                             scoped_refptr<ServiceWorkerVersion>>;
+  // Receives the header parse request that a manager sends to the network
+  // service when it runs out of process.
+  using ParseHeadersReply =
+      base::OnceCallback<void(network::mojom::ParsedHeadersPtr)>;
+  using ParseHeadersFuture =
+      base::test::TestFuture<GURL,
+                             scoped_refptr<net::HttpResponseHeaders>,
+                             ParseHeadersReply>;
+
   ServiceWorkerSyntheticResponseManagerTest()
       : task_environment_(BrowserTaskEnvironment::IO_MAINLOOP,
                           base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
@@ -141,6 +193,67 @@ class ServiceWorkerSyntheticResponseManagerTest : public testing::Test {
     manager->OnReceiveResponse(std::move(response_head), std::move(body));
   }
 
+  void CallOnReceiveRedirect(ServiceWorkerSyntheticResponseManager* manager) {
+    manager->OnReceiveRedirect(net::RedirectInfo(),
+                               network::mojom::URLResponseHead::New());
+  }
+
+  void CallOnComplete(ServiceWorkerSyntheticResponseManager* manager,
+                      const network::URLLoaderCompletionStatus& status) {
+    manager->OnComplete(status);
+  }
+
+  void SetCompleteCallback(
+      ServiceWorkerSyntheticResponseManager* manager,
+      ServiceWorkerSyntheticResponseManager::OnCompleteCallback callback) {
+    manager->complete_callback_ = std::move(callback);
+  }
+
+  bool IsStreamCallbackBound(ServiceWorkerSyntheticResponseManager* manager) {
+    return manager->stream_callback_.is_bound();
+  }
+
+  void SetRequestUrl(ServiceWorkerSyntheticResponseManager* manager,
+                     const GURL& url) {
+    manager->request_url_ = url;
+  }
+
+  // Makes `manager` send its header parse requests to `parse_future`, which
+  // stands in for an out-of-process network service. Unit tests always run the
+  // network service in process.
+  void InterceptParseHeaders(ServiceWorkerSyntheticResponseManager* manager,
+                             ParseHeadersFuture& parse_future) {
+    manager->parse_headers_for_testing_ = parse_future.GetRepeatingCallback<
+        const GURL&, scoped_refptr<net::HttpResponseHeaders>,
+        ParseHeadersReply>();
+  }
+
+  // Starts a synthetic response that waits for the reply to the header parse
+  // request in `parse_future`. The stored head has no `parsed_headers`, as
+  // after being restored from storage.
+  std::unique_ptr<ServiceWorkerSyntheticResponseManager>
+  StartSyntheticResponseWaitingForParsedHeaders(
+      ParseHeadersFuture& parse_future,
+      FetchFuture& fetch_future) {
+    version_->SetResponseHeadForSyntheticResponse(
+        MakeResponseHead("default-src 'self'"));
+    auto manager =
+        std::make_unique<ServiceWorkerSyntheticResponseManager>(version_);
+    SetRequestUrl(manager.get(), GURL("https://example.com/scope/page"));
+    InterceptParseHeaders(manager.get(), parse_future);
+    EXPECT_TRUE(
+        manager->MaybeStartSyntheticResponse(fetch_future.GetCallback()));
+    EXPECT_TRUE(parse_future.IsReady());
+    EXPECT_FALSE(fetch_future.IsReady());
+    return manager;
+  }
+
+  // Replies to the request in `parse_future` as the network service would.
+  static void ReplyToParseHeaders(ParseHeadersFuture& parse_future) {
+    auto [url, headers, reply] = parse_future.Take();
+    std::move(reply).Run(network::PopulateParsedHeaders(headers.get(), url));
+  }
+
   // Precondition: `ContentBrowserClient` must allow synthetic responses for
   // `client_url`.
   scoped_refptr<ServiceWorkerRegistration> FindSyntheticRegistration(
@@ -162,15 +275,41 @@ class ServiceWorkerSyntheticResponseManagerTest : public testing::Test {
       const blink::StorageKey& key,
       const GURL& scope) {
     base::test::TestFuture<
+        storage::mojom::ServiceWorkerDatabaseStatus,
         storage::mojom::ServiceWorkerSyntheticResponseEntryPtr>
         future;
-    context->registry().GetSyntheticResponseEntry(key, future.GetCallback());
+    context->registry().GetRemoteStorageControl()->GetSyntheticResponseEntry(
+        key, future.GetCallback());
     storage::mojom::ServiceWorkerSyntheticResponseEntryPtr entry =
-        future.Take();
+        std::get<1>(future.Take());
     if (!entry || entry->scope != scope) {
       return nullptr;
     }
     return std::move(entry->response_head);
+  }
+
+  static network::mojom::URLResponseHeadPtr MakeResponseHeadWithCert() {
+    network::mojom::URLResponseHeadPtr response_head =
+        MakeResponseHead("default-src 'self'");
+    net::SSLInfo ssl_info;
+    ssl_info.cert =
+        net::ImportCertFromFile(net::GetTestCertsDirectory(), "ok_cert.pem");
+    response_head->ssl_info = ssl_info;
+    return response_head;
+  }
+
+  void CapturePersistedHeader(ServiceWorkerContextCore* context,
+                              const GURL& client_url,
+                              const blink::StorageKey& key) {
+    scoped_refptr<ServiceWorkerRegistration> registration =
+        FindSyntheticRegistration(context, client_url, key);
+    ASSERT_TRUE(registration);
+    ServiceWorkerSyntheticResponseManager manager(
+        registration->active_version());
+    CallMaybeSetResponseHead(&manager, *MakeResponseHeadWithCert());
+    ASSERT_TRUE(
+        registration->active_version()->GetResponseHeadForSyntheticResponse());
+    context->registry().GetRemoteStorageControl().FlushForTesting();
   }
 
   static network::mojom::URLResponseHeadPtr MakeResponseHead(
@@ -356,6 +495,251 @@ TEST_F(ServiceWorkerSyntheticResponseManagerTest,
   ASSERT_TRUE(received_response);
   EXPECT_EQ(received_response->response_source,
             network::mojom::FetchResponseSource::kNetwork);
+}
+
+// A stored head without `parsed_headers`, such as one restored from storage,
+// is parsed before the synthetic response is dispatched, because
+// `URLLoaderThrottle`s read `parsed_headers` from the dispatched response.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       MaybeStartSyntheticResponse_ParsesStoredHeaders) {
+  version_->SetResponseHeadForSyntheticResponse(
+      MakeResponseHead("default-src 'self'"));
+  ASSERT_FALSE(version_->GetResponseHeadForSyntheticResponse()->parsed_headers);
+  ServiceWorkerSyntheticResponseManager manager(version_);
+  SetRequestUrl(&manager, GURL("https://example.com/scope/page"));
+
+  FetchFuture future;
+  ASSERT_TRUE(manager.MaybeStartSyntheticResponse(future.GetCallback()));
+  ASSERT_TRUE(future.IsReady());
+  const blink::mojom::FetchAPIResponsePtr& response =
+      future.Get<blink::mojom::FetchAPIResponsePtr>();
+  ASSERT_TRUE(response->parsed_headers);
+  EXPECT_FALSE(response->parsed_headers->content_security_policy.empty());
+  // The version keeps the result for later navigations.
+  EXPECT_TRUE(version_->GetResponseHeadForSyntheticResponse()->parsed_headers);
+}
+
+// When the network service runs out of process, the synthetic response is
+// dispatched only after the network service has parsed the stored headers.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       MaybeStartSyntheticResponse_WaitsForParsedHeaders) {
+  base::HistogramTester histogram_tester;
+  ParseHeadersFuture parse_future;
+  FetchFuture fetch_future;
+  std::unique_ptr<ServiceWorkerSyntheticResponseManager> manager =
+      StartSyntheticResponseWaitingForParsedHeaders(parse_future, fetch_future);
+  // Relative URLs in the headers resolve against the request URL.
+  EXPECT_EQ(parse_future.Get<GURL>(), GURL("https://example.com/scope/page"));
+  EXPECT_EQ(parse_future.Get<scoped_refptr<net::HttpResponseHeaders>>(),
+            version_->GetResponseHeadForSyntheticResponse()->headers);
+
+  task_environment_.FastForwardBy(base::Milliseconds(5));
+  EXPECT_FALSE(fetch_future.IsReady());
+  ReplyToParseHeaders(parse_future);
+  ASSERT_TRUE(fetch_future.IsReady());
+  const blink::mojom::FetchAPIResponsePtr& response =
+      fetch_future.Get<blink::mojom::FetchAPIResponsePtr>();
+  ASSERT_TRUE(response->parsed_headers);
+  EXPECT_FALSE(response->parsed_headers->content_security_policy.empty());
+  // `base::UmaHistogramMicrosecondsTimes()` drops samples on clients with a
+  // low-resolution clock.
+  if (base::TimeTicks::IsHighResolution()) {
+    histogram_tester.ExpectUniqueSample(
+        "ServiceWorker.SyntheticResponse.ParseHeadersRoundTripTime",
+        base::Milliseconds(5).InMicroseconds(), 1);
+  }
+
+  // The version keeps the result, so the next synthetic response neither asks
+  // the network service nor waits.
+  EXPECT_TRUE(version_->GetResponseHeadForSyntheticResponse()->parsed_headers);
+  ServiceWorkerSyntheticResponseManager next_manager(version_);
+  InterceptParseHeaders(&next_manager, parse_future);
+  FetchFuture next_fetch_future;
+  EXPECT_TRUE(next_manager.MaybeStartSyntheticResponse(
+      next_fetch_future.GetCallback()));
+  EXPECT_TRUE(next_fetch_future.IsReady());
+  EXPECT_FALSE(parse_future.IsReady());
+}
+
+// The network request can complete while the synthetic response waits for the
+// parsed headers. The client cannot complete before it has the response, so
+// the completion is held back until the response is dispatched.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       CompletionWhileWaitingForParsedHeaders) {
+  for (int error_code : {net::OK, net::ERR_FAILED}) {
+    SCOPED_TRACE(error_code);
+    ParseHeadersFuture parse_future;
+    FetchFuture fetch_future;
+    std::unique_ptr<ServiceWorkerSyntheticResponseManager> manager =
+        StartSyntheticResponseWaitingForParsedHeaders(parse_future,
+                                                      fetch_future);
+    base::test::TestFuture<network::URLLoaderCompletionStatus> complete_future;
+    SetCompleteCallback(
+        manager.get(),
+        base::BindLambdaForTesting(
+            [&](const network::URLLoaderCompletionStatus& status) {
+              EXPECT_TRUE(fetch_future.IsReady());
+              complete_future.SetValue(status);
+            }));
+
+    CallOnComplete(manager.get(),
+                   network::URLLoaderCompletionStatus(error_code));
+    EXPECT_FALSE(complete_future.IsReady());
+    ReplyToParseHeaders(parse_future);
+    ASSERT_TRUE(complete_future.IsReady());
+    EXPECT_EQ(complete_future.Get().error_code, error_code);
+  }
+}
+
+// A redirect received while the synthetic response waits for the parsed headers
+// is handled like one received after the dispatch: the client is told to
+// reload instead of being sent a redirect after a response.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       RedirectWhileWaitingForParsedHeaders) {
+  // Default parameters, so that the browser process handles the redirect.
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kServiceWorkerSyntheticResponse);
+  base::HistogramTester histogram_tester;
+  ParseHeadersFuture parse_future;
+  FetchFuture fetch_future;
+  std::unique_ptr<ServiceWorkerSyntheticResponseManager> manager =
+      StartSyntheticResponseWaitingForParsedHeaders(parse_future, fetch_future);
+
+  CallOnReceiveRedirect(manager.get());
+  histogram_tester.ExpectUniqueSample(
+      "ServiceWorker.SyntheticResponse.ReloadReason", /*kRedirect*/ 2, 1);
+  EXPECT_FALSE(version_->GetResponseHeadForSyntheticResponse());
+
+  ReplyToParseHeaders(parse_future);
+  ASSERT_TRUE(fetch_future.IsReady());
+  blink::mojom::ServiceWorkerStreamHandlePtr stream_handle =
+      std::get<blink::mojom::ServiceWorkerStreamHandlePtr>(fetch_future.Take());
+  std::string reload_body;
+  EXPECT_TRUE(mojo::BlockingCopyToString(std::move(stream_handle->stream),
+                                         &reload_body));
+  EXPECT_FALSE(reload_body.empty());
+}
+
+// The network response and its body can arrive in full while the synthetic
+// response waits for the parsed headers. The stream completion reported before
+// the client holds the stream callback must still reach it.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       NetworkResponseWhileWaitingForParsedHeaders) {
+  // Default parameters, so that the browser process transfers the body.
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kServiceWorkerSyntheticResponse);
+  ParseHeadersFuture parse_future;
+  FetchFuture fetch_future;
+  std::unique_ptr<ServiceWorkerSyntheticResponseManager> manager =
+      StartSyntheticResponseWaitingForParsedHeaders(parse_future, fetch_future);
+
+  mojo::ScopedDataPipeProducerHandle body_producer;
+  mojo::ScopedDataPipeConsumerHandle body_consumer;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, body_producer, body_consumer));
+  ASSERT_TRUE(mojo::BlockingCopyFromString("body", body_producer));
+  body_producer.reset();
+  CallOnReceiveResponse(manager.get(), MakeResponseHead("default-src 'self'"),
+                        std::move(body_consumer));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !IsStreamCallbackBound(manager.get()); }));
+
+  ReplyToParseHeaders(parse_future);
+  ASSERT_TRUE(fetch_future.IsReady());
+  blink::mojom::ServiceWorkerStreamHandlePtr stream_handle =
+      std::get<blink::mojom::ServiceWorkerStreamHandlePtr>(fetch_future.Take());
+  std::string body;
+  EXPECT_TRUE(
+      mojo::BlockingCopyToString(std::move(stream_handle->stream), &body));
+  EXPECT_EQ(body, "body");
+  MockServiceWorkerStreamCallback stream_callback;
+  stream_callback.Bind(std::move(stream_handle->callback_receiver));
+  stream_callback.Wait();
+  EXPECT_FALSE(stream_callback.is_aborted());
+}
+
+// If the network service never replies (e.g. it crashed), the request fails
+// instead of waiting forever or committing a response without
+// `parsed_headers`.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest, ParseHeadersReplyDropped) {
+  base::HistogramTester histogram_tester;
+  ParseHeadersFuture parse_future;
+  FetchFuture fetch_future;
+  std::unique_ptr<ServiceWorkerSyntheticResponseManager> manager =
+      StartSyntheticResponseWaitingForParsedHeaders(parse_future, fetch_future);
+
+  // Mojo destroys the reply callback without running it when the remote
+  // disconnects.
+  std::ignore = parse_future.Take();
+  ASSERT_TRUE(fetch_future.IsReady());
+  EXPECT_EQ(fetch_future.Get<blink::mojom::FetchAPIResponsePtr>()->status_code,
+            0);
+  EXPECT_FALSE(version_->GetResponseHeadForSyntheticResponse()->parsed_headers);
+  histogram_tester.ExpectTotalCount(
+      "ServiceWorker.SyntheticResponse.ParseHeadersRoundTripTime", 0);
+}
+
+// The loader can destroy the manager (e.g. the navigation is cancelled) while
+// the synthetic response waits for the parsed headers.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       DestroyedWhileWaitingForParsedHeaders) {
+  ParseHeadersFuture parse_future;
+  FetchFuture fetch_future;
+  std::unique_ptr<ServiceWorkerSyntheticResponseManager> manager =
+      StartSyntheticResponseWaitingForParsedHeaders(parse_future, fetch_future);
+
+  manager.reset();
+  ReplyToParseHeaders(parse_future);
+  EXPECT_FALSE(fetch_future.IsReady());
+}
+
+// Another navigation can reset or replace the version's stored head while the
+// synthetic response waits. The parsed headers belong to the old head and must
+// not be attached to the new state.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       StoredHeadChangedWhileWaitingForParsedHeaders) {
+  for (bool replace : {false, true}) {
+    SCOPED_TRACE(replace);
+    ParseHeadersFuture parse_future;
+    FetchFuture fetch_future;
+    std::unique_ptr<ServiceWorkerSyntheticResponseManager> manager =
+        StartSyntheticResponseWaitingForParsedHeaders(parse_future,
+                                                      fetch_future);
+
+    if (replace) {
+      version_->SetResponseHeadForSyntheticResponse(
+          MakeResponseHead("default-src 'none'"));
+    } else {
+      version_->ResetResponseHeadForSyntheticResponse();
+    }
+    ReplyToParseHeaders(parse_future);
+    ASSERT_TRUE(fetch_future.IsReady());
+    EXPECT_TRUE(
+        fetch_future.Get<blink::mojom::FetchAPIResponsePtr>()->parsed_headers);
+    const network::mojom::URLResponseHeadPtr& stored_head =
+        version_->GetResponseHeadForSyntheticResponse();
+    EXPECT_EQ(!!stored_head, replace);
+    EXPECT_FALSE(stored_head && stored_head->parsed_headers);
+  }
+}
+
+// In NetworkService mode, a response without headers drops the stored head
+// instead of crashing.
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       NullHeadersResetStoredHeadInNetworkServiceMode) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{blink::features::kServiceWorkerSyntheticResponse,
+        {{blink::features::kServiceWorkerSyntheticResponseOffMainThread.name,
+          "network_service"}}},
+       {network::features::kURLLoaderUseProvidedResponseBodyStream, {}}},
+      {});
+  version_->SetResponseHeadForSyntheticResponse(
+      MakeResponseHead("default-src 'self'"));
+  ServiceWorkerSyntheticResponseManager manager(version_);
+
+  CallOnReceiveResponse(&manager, network::mojom::URLResponseHead::New());
+  EXPECT_FALSE(version_->GetResponseHeadForSyntheticResponse());
 }
 
 // Verifies that on a header mismatch during `OnReceiveResponse`, the stored
@@ -561,50 +945,27 @@ TEST_F(ServiceWorkerSyntheticResponseManagerTest,
 }
 
 TEST_F(ServiceWorkerSyntheticResponseManagerTest,
-       HydratePersistedHeadersOnDemand) {
+       DoesNotHydrateWhenPersistenceDisabled) {
   AllowAllSyntheticResponseBrowserClient browser_client;
   ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
-  base::ScopedTempDir temp_dir;
-  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
-
+  base::test::ScopedFeatureList persistence_disabled(
+      blink::features::kServiceWorkerSyntheticResponse);
   const GURL client_url("https://example.com/app?q=one");
-  const GURL scope("https://example.com/app");
   const blink::StorageKey key =
       blink::StorageKey::CreateFirstParty(url::Origin::Create(client_url));
 
-  auto make_head = [] {
-    network::mojom::URLResponseHeadPtr response_head =
-        MakeResponseHead("default-src 'self'");
-    net::SSLInfo ssl_info;
-    ssl_info.cert =
-        net::ImportCertFromFile(net::GetTestCertsDirectory(), "ok_cert.pem");
-    response_head->ssl_info = ssl_info;
-    return response_head;
-  };
-  // Captures a header for a synthetic version, which is then destroyed.
-  auto capture_header = [&](ServiceWorkerContextCore* context) {
-    scoped_refptr<ServiceWorkerRegistration> registration =
-        FindSyntheticRegistration(context, client_url, key);
-    ASSERT_TRUE(registration);
-    ServiceWorkerSyntheticResponseManager manager(
-        registration->active_version());
-    CallMaybeSetResponseHead(&manager, *make_head());
-    ASSERT_TRUE(
-        registration->active_version()->GetResponseHeadForSyntheticResponse());
-  };
+  CapturePersistedHeader(helper_->context(), client_url, key);
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      FindSyntheticRegistration(helper_->context(), client_url, key);
+  ASSERT_TRUE(registration);
+  EXPECT_FALSE(
+      registration->active_version()->GetResponseHeadForSyntheticResponse());
+}
 
-  // 1. Without the parameter, a new synthetic version has no header.
-  {
-    base::test::ScopedFeatureList persistence_disabled(
-        blink::features::kServiceWorkerSyntheticResponse);
-    capture_header(helper_->context());
-    scoped_refptr<ServiceWorkerRegistration> registration =
-        FindSyntheticRegistration(helper_->context(), client_url, key);
-    ASSERT_TRUE(registration);
-    EXPECT_FALSE(
-        registration->active_version()->GetResponseHeadForSyntheticResponse());
-  }
-
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       HydratePersistedHeadersAcrossSessions) {
+  AllowAllSyntheticResponseBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       blink::features::kServiceWorkerSyntheticResponse,
@@ -613,155 +974,226 @@ TEST_F(ServiceWorkerSyntheticResponseManagerTest,
         "true"},
        {blink::features::kServiceWorkerSyntheticResponseMaxStoredHeaderAge.name,
         "24h"}});
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
 
-  // 2. A header captured in one session...
+  const GURL client_url("https://example.com/app?q=one");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(client_url));
   {
     auto session =
         std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
-    capture_header(session->context());
-    session->context()->registry().GetRemoteStorageControl().FlushForTesting();
+    CapturePersistedHeader(session->context(), client_url, key);
   }
 
-  // 3. ...is obtained by the synthetic version created in the next session.
+  auto session = std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      FindSyntheticRegistration(session->context(), client_url, key);
+  ASSERT_TRUE(registration);
+  scoped_refptr<ServiceWorkerVersion> version = registration->active_version();
+  const network::mojom::URLResponseHeadPtr& response_head =
+      version->GetResponseHeadForSyntheticResponse();
+  ASSERT_TRUE(response_head);
+  EXPECT_FALSE(response_head->headers->HasHeader("Set-Cookie"));
+  // `parsed_headers` is not persisted;
+  // `ServiceWorkerSyntheticResponseManager::MaybeStartSyntheticResponse()`
+  // parses the headers before dispatching them. The main script response
+  // carries the certificate.
+  EXPECT_FALSE(response_head->parsed_headers);
+  ASSERT_TRUE(version->GetMainScriptResponse());
+  ASSERT_TRUE(version->GetMainScriptResponse()->ssl_info.has_value());
+  EXPECT_TRUE(version->GetMainScriptResponse()->ssl_info->is_valid());
+
+  // A network response, which reaches the browser without cookie headers, is
+  // consistent with the hydrated header.
+  base::HistogramTester histogram_tester;
+  ServiceWorkerSyntheticResponseManager manager(version);
+  ASSERT_EQ(
+      manager.Status(),
+      ServiceWorkerSyntheticResponseManager::SyntheticResponseStatus::kReady);
+  InitializeWriteBufferManager(&manager);
+  MockServiceWorkerStreamCallback stream_callback;
+  SetStreamCallback(&manager, stream_callback.GetRemote());
+  mojo::ScopedDataPipeProducerHandle body_producer;
+  mojo::ScopedDataPipeConsumerHandle body_consumer;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(nullptr, body_producer, body_consumer));
+  body_producer.reset();
+  network::mojom::URLResponseHeadPtr network_head = MakeResponseHeadWithCert();
+  network_head->headers->RemoveHeader("Set-Cookie");
+  CallOnReceiveResponse(&manager, std::move(network_head),
+                        std::move(body_consumer));
+  stream_callback.Wait();
+  EXPECT_FALSE(stream_callback.is_aborted());
+  histogram_tester.ExpectUniqueSample(
+      "Network.SyntheticResponse.IsHeaderConsistent", true, 1);
+  EXPECT_TRUE(version->GetResponseHeadForSyntheticResponse());
+}
+
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       IgnoreAndDeleteExpiredPersistedHeader) {
+  AllowAllSyntheticResponseBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      blink::features::kServiceWorkerSyntheticResponse,
+      {{blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.name,
+        "true"},
+       {blink::features::kServiceWorkerSyntheticResponseMaxStoredHeaderAge.name,
+        "24h"}});
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const GURL client_url("https://example.com/app?q=one");
+  const GURL scope("https://example.com/app");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(client_url));
   {
     auto session =
         std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
-    scoped_refptr<ServiceWorkerRegistration> registration =
-        FindSyntheticRegistration(session->context(), client_url, key);
-    ASSERT_TRUE(registration);
-    scoped_refptr<ServiceWorkerVersion> version =
-        registration->active_version();
-    const network::mojom::URLResponseHeadPtr& response_head =
-        version->GetResponseHeadForSyntheticResponse();
-    ASSERT_TRUE(response_head);
-    EXPECT_FALSE(response_head->headers->HasHeader("Set-Cookie"));
-    // `parsed_headers` is not persisted but parsed again, and the main script
-    // response carries the certificate.
-    ASSERT_TRUE(response_head->parsed_headers);
-    EXPECT_FALSE(
-        response_head->parsed_headers->content_security_policy.empty());
-    ASSERT_TRUE(version->GetMainScriptResponse());
-    ASSERT_TRUE(version->GetMainScriptResponse()->ssl_info.has_value());
-    EXPECT_TRUE(version->GetMainScriptResponse()->ssl_info->is_valid());
-
-    // A network response, which reaches the browser without cookie headers, is
-    // consistent with the header.
-    base::HistogramTester histogram_tester;
-    ServiceWorkerSyntheticResponseManager manager(version);
-    ASSERT_EQ(
-        manager.Status(),
-        ServiceWorkerSyntheticResponseManager::SyntheticResponseStatus::kReady);
-    InitializeWriteBufferManager(&manager);
-    MockServiceWorkerStreamCallback stream_callback;
-    SetStreamCallback(&manager, stream_callback.GetRemote());
-    mojo::ScopedDataPipeProducerHandle body_producer;
-    mojo::ScopedDataPipeConsumerHandle body_consumer;
-    ASSERT_EQ(MOJO_RESULT_OK,
-              mojo::CreateDataPipe(nullptr, body_producer, body_consumer));
-    body_producer.reset();
-    network::mojom::URLResponseHeadPtr network_head = make_head();
-    network_head->headers->RemoveHeader("Set-Cookie");
-    CallOnReceiveResponse(&manager, std::move(network_head),
-                          std::move(body_consumer));
-    stream_callback.Wait();
-    EXPECT_FALSE(stream_callback.is_aborted());
-    histogram_tester.ExpectUniqueSample(
-        "Network.SyntheticResponse.IsHeaderConsistent", true, 1);
-    EXPECT_TRUE(version->GetResponseHeadForSyntheticResponse());
+    CapturePersistedHeader(session->context(), client_url, key);
   }
 
-  // 4. An entry older than `max_stored_header_age`, or captured for a
-  // different scope, is not used and is deleted from storage.
   task_environment_.FastForwardBy(base::Hours(25));
+  auto session = std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      FindSyntheticRegistration(session->context(), client_url, key);
+  ASSERT_TRUE(registration);
+  EXPECT_FALSE(
+      registration->active_version()->GetResponseHeadForSyntheticResponse());
+  session->context()->registry().GetRemoteStorageControl().FlushForTesting();
+  EXPECT_FALSE(GetPersistedResponseHead(session->context(), key, scope));
+}
+
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       IgnoreAndDeleteMismatchedScopePersistedHeader) {
+  AllowAllSyntheticResponseBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      blink::features::kServiceWorkerSyntheticResponse,
+      {{blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.name,
+        "true"},
+       {blink::features::kServiceWorkerSyntheticResponseMaxStoredHeaderAge.name,
+        "24h"}});
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const GURL client_url("https://example.com/app?q=one");
+  const GURL other_scope("https://example.com/other");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(client_url));
   {
     auto session =
         std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
-    scoped_refptr<ServiceWorkerRegistration> registration =
-        FindSyntheticRegistration(session->context(), client_url, key);
-    ASSERT_TRUE(registration);
-    EXPECT_FALSE(
-        registration->active_version()->GetResponseHeadForSyntheticResponse());
-    session->context()->registry().GetRemoteStorageControl().FlushForTesting();
-    EXPECT_FALSE(GetPersistedResponseHead(session->context(), key, scope));
-
-    const GURL other_scope("https://example.com/other");
-    session->context()->registry().StoreSyntheticResponseEntry(key, other_scope,
-                                                               make_head());
+    session->context()->registry().StoreSyntheticResponseEntry(
+        key, other_scope, MakeResponseHeadWithCert());
     ASSERT_TRUE(GetPersistedResponseHead(session->context(), key, other_scope));
   }
+
+  auto session = std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      FindSyntheticRegistration(session->context(), client_url, key);
+  ASSERT_TRUE(registration);
+  EXPECT_FALSE(
+      registration->active_version()->GetResponseHeadForSyntheticResponse());
+  session->context()->registry().GetRemoteStorageControl().FlushForTesting();
+  EXPECT_FALSE(GetPersistedResponseHead(session->context(), key, other_scope));
+}
+
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       DeleteBeforeStartupSnapshotPreventsHydration) {
+  AllowAllSyntheticResponseBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      blink::features::kServiceWorkerSyntheticResponse,
+      {{blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.name,
+        "true"},
+       {blink::features::kServiceWorkerSyntheticResponseMaxStoredHeaderAge.name,
+        "24h"}});
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const GURL client_url("https://example.com/app?q=one");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(client_url));
   {
     auto session =
         std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
-    scoped_refptr<ServiceWorkerRegistration> registration =
-        FindSyntheticRegistration(session->context(), client_url, key);
-    ASSERT_TRUE(registration);
-    EXPECT_FALSE(
-        registration->active_version()->GetResponseHeadForSyntheticResponse());
-    session->context()->registry().GetRemoteStorageControl().FlushForTesting();
-    EXPECT_FALSE(GetPersistedResponseHead(session->context(), key,
-                                          GURL("https://example.com/other")));
-    capture_header(session->context());
-    session->context()->registry().GetRemoteStorageControl().FlushForTesting();
+    CapturePersistedHeader(session->context(), client_url, key);
   }
 
-  // 5. Deleting the persisted entry while `FindRegistrationForClientUrl()` is
-  // in flight prevents the in-flight read from attaching the deleted header.
-  {
-    auto session =
-        std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
-    base::test::TestFuture<blink::ServiceWorkerStatusCode,
-                           scoped_refptr<ServiceWorkerRegistration>>
-        find_future;
-    session->context()->registry().FindRegistrationForClientUrl(
-        ServiceWorkerRegistry::Purpose::kNotForNavigation, client_url, key,
-        find_future.GetCallback());
-    // Flush the initial lookup IPC so `GetSyntheticResponseEntry()` is queued
-    // ahead of `DeleteForStorageKey()` on the storage pipe, exercising the
-    // generation check rather than deleting before the read starts.
-    session->context()->registry().GetRemoteStorageControl().FlushForTesting();
+  auto session = std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+  base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                         scoped_refptr<ServiceWorkerRegistration>>
+      find_future;
+  session->context()->registry().FindRegistrationForClientUrl(
+      ServiceWorkerRegistry::Purpose::kNotForNavigation, client_url, key,
+      find_future.GetCallback());
 
-    base::test::TestFuture<blink::ServiceWorkerStatusCode> delete_future;
-    session->context()->DeleteForStorageKey(key, delete_future.GetCallback());
-    EXPECT_EQ(delete_future.Get(), blink::ServiceWorkerStatusCode::kOk);
-    EXPECT_EQ(find_future.Get<0>(), blink::ServiceWorkerStatusCode::kOk);
-    scoped_refptr<ServiceWorkerRegistration> registration =
-        std::get<1>(find_future.Take());
-    ASSERT_TRUE(registration);
-    EXPECT_FALSE(
-        registration->active_version()->GetResponseHeadForSyntheticResponse());
-  }
+  // Delete before the reply to the startup `GetAllSyntheticResponseEntries()`
+  // call, which carries the snapshot, is processed.
+  base::test::TestFuture<blink::ServiceWorkerStatusCode> delete_future;
+  session->context()->DeleteForStorageKey(key, delete_future.GetCallback());
+  EXPECT_EQ(delete_future.Get(), blink::ServiceWorkerStatusCode::kOk);
+  EXPECT_EQ(find_future.Get<0>(), blink::ServiceWorkerStatusCode::kOk);
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      std::get<1>(find_future.Take());
+  ASSERT_TRUE(registration);
+  EXPECT_FALSE(
+      registration->active_version()->GetResponseHeadForSyntheticResponse());
+}
 
-  // 6. Concurrent lookups for different scopes under the same StorageKey while
-  // hydration is in flight receive distinct registrations with matching scopes.
-  {
-    auto session =
-        std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
-    const GURL other_url("https://example.com/other?q=two");
-    const GURL other_scope("https://example.com/other");
-    base::test::TestFuture<blink::ServiceWorkerStatusCode,
-                           scoped_refptr<ServiceWorkerRegistration>>
-        first_future;
-    base::test::TestFuture<blink::ServiceWorkerStatusCode,
-                           scoped_refptr<ServiceWorkerRegistration>>
-        second_future;
-    session->context()->registry().FindRegistrationForClientUrl(
-        ServiceWorkerRegistry::Purpose::kNotForNavigation, client_url, key,
-        first_future.GetCallback());
-    session->context()->registry().FindRegistrationForClientUrl(
-        ServiceWorkerRegistry::Purpose::kNotForNavigation, other_url, key,
-        second_future.GetCallback());
-    EXPECT_EQ(first_future.Get<0>(), blink::ServiceWorkerStatusCode::kOk);
-    EXPECT_EQ(second_future.Get<0>(), blink::ServiceWorkerStatusCode::kOk);
-    scoped_refptr<ServiceWorkerRegistration> first_registration =
-        std::get<1>(first_future.Take());
-    scoped_refptr<ServiceWorkerRegistration> second_registration =
-        std::get<1>(second_future.Take());
-    ASSERT_TRUE(first_registration);
-    ASSERT_TRUE(second_registration);
-    EXPECT_NE(first_registration->id(), second_registration->id());
-    EXPECT_EQ(first_registration->scope(), scope);
-    EXPECT_EQ(second_registration->scope(), other_scope);
-  }
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       ConcurrentLookupsForDifferentScopesUnderSameStorageKey) {
+  AllowAllSyntheticResponseBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      blink::features::kServiceWorkerSyntheticResponse,
+      {{blink::features::
+            kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions.name,
+        "true"},
+       {blink::features::kServiceWorkerSyntheticResponseMaxStoredHeaderAge.name,
+        "24h"}});
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const GURL client_url("https://example.com/app?q=one");
+  const GURL scope("https://example.com/app");
+  const GURL other_url("https://example.com/other?q=two");
+  const GURL other_scope("https://example.com/other");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(client_url));
+
+  auto session = std::make_unique<EmbeddedWorkerTestHelper>(temp_dir.GetPath());
+  base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                         scoped_refptr<ServiceWorkerRegistration>>
+      first_future;
+  base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                         scoped_refptr<ServiceWorkerRegistration>>
+      second_future;
+  session->context()->registry().FindRegistrationForClientUrl(
+      ServiceWorkerRegistry::Purpose::kNotForNavigation, client_url, key,
+      first_future.GetCallback());
+  session->context()->registry().FindRegistrationForClientUrl(
+      ServiceWorkerRegistry::Purpose::kNotForNavigation, other_url, key,
+      second_future.GetCallback());
+  EXPECT_EQ(first_future.Get<0>(), blink::ServiceWorkerStatusCode::kOk);
+  EXPECT_EQ(second_future.Get<0>(), blink::ServiceWorkerStatusCode::kOk);
+  scoped_refptr<ServiceWorkerRegistration> first_registration =
+      std::get<1>(first_future.Take());
+  scoped_refptr<ServiceWorkerRegistration> second_registration =
+      std::get<1>(second_future.Take());
+  ASSERT_TRUE(first_registration);
+  ASSERT_TRUE(second_registration);
+  EXPECT_NE(first_registration->id(), second_registration->id());
+  EXPECT_EQ(first_registration->scope(), scope);
+  EXPECT_EQ(second_registration->scope(), other_scope);
 }
 
 }  // namespace content

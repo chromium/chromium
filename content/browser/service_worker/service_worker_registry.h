@@ -25,11 +25,8 @@
 #include "content/common/content_export.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "storage/browser/quota/storage_policy_observer.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_ancestor_frame_type.mojom.h"
-
-namespace blink {
-class StorageKey;
-}  // namespace blink
 
 namespace storage {
 class QuotaManagerProxy;
@@ -295,25 +292,20 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
   // Synthetic response entries hold the response head that a synthetic
   // response is created from. `ServiceWorkerDatabase` stores at most one entry
   // per `StorageKey`, independently of registrations.
-  using GetSyntheticResponseEntryCallback = base::OnceCallback<void(
-      storage::mojom::ServiceWorkerSyntheticResponseEntryPtr entry)>;
-  using GetSyntheticResponseStorageKeysCallback =
-      base::OnceCallback<void(const std::vector<blink::StorageKey>& keys)>;
-  // Stores `response_head`, captured for `scope`, as the entry of `key`. The
-  // result of the write is not reported.
+  // Stores `response_head`, captured for `scope`, as the entry of `key`, both
+  // in storage and in the in-memory copy that synthetic versions are hydrated
+  // from. Requires `response_head` and `response_head->headers` to be non-null,
+  // `key` to be first-party, and `scope` to be same-origin with `key`. Cookie
+  // headers (`Set-Cookie`, `Set-Cookie2`, `Clear-Site-Data`) and
+  // `parsed_headers` are stripped; calls while storage is disabled are ignored.
+  // The result of the write is not reported.
   void StoreSyntheticResponseEntry(
       const blink::StorageKey& key,
       const GURL& scope,
       network::mojom::URLResponseHeadPtr response_head);
-  // Reads the persisted entry of `key` without modifying storage. `callback`
-  // receives null if no decodable entry exists.
-  void GetSyntheticResponseEntry(const blink::StorageKey& key,
-                                 GetSyntheticResponseEntryCallback callback);
-  // Reads the `StorageKey`s that have an entry.
-  void GetSyntheticResponseStorageKeys(
-      GetSyntheticResponseStorageKeysCallback callback);
-  // Deletes the entries of `keys`. `done_callback` runs when the deletion
-  // finishes, also if it fails or is dropped.
+  // Deletes the entries of `keys` from storage and from the in-memory copy.
+  // `done_callback` runs when the deletion from storage finishes, also if it
+  // fails or is dropped.
   void DeleteSyntheticResponseEntries(
       const std::vector<blink::StorageKey>& keys,
       base::OnceClosure done_callback = base::DoNothing());
@@ -521,40 +513,24 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
   void DidDisable();
   void DidApplyPolicyUpdates(
       storage::mojom::ServiceWorkerDatabaseStatus status);
-  // Starts tracking the origins of `keys` in `storage_policy_observer_`, so
-  // that the synthetic response entries of session-only origins are purged at
-  // shutdown even when the origin has no registration.
-  void TrackSyntheticResponseStorageKeys(
-      const std::vector<blink::StorageKey>& keys);
-  // Continues `DidFindRegistrationForClientUrl()` for a synthetic registration
-  // without a live instance. If `entry` matches the target scope and
-  // `kServiceWorkerSyntheticResponseMaxStoredHeaderAge`, its response head is
-  // parsed by the network service and given to the created version (unless an
-  // entry was deleted since `generation` was taken from
-  // `synthetic_response_hydration_generation_`); otherwise any stale entry is
-  // deleted explicitly.
-  void DidGetSyntheticResponseEntryForClientUrl(
-      const GURL& client_url,
-      const blink::StorageKey& key,
-      int64_t trace_event_id,
-      FindRegistrationCallback callback,
-      storage::mojom::ServiceWorkerFindRegistrationResultPtr result,
-      uint64_t generation,
-      storage::mojom::ServiceWorkerSyntheticResponseEntryPtr entry);
-  // Completes `FindRegistrationForClientUrl()` with the synthetic `result`.
-  // `response_head` is `nullptr` to skip hydration, or a persisted header whose
-  // `parsed_headers` was populated via `NetworkService::ParseHeaders()`; it is
-  // ignored if `generation` no longer matches
-  // `synthetic_response_hydration_generation_` or the version already has a
-  // synthetic response head.
-  void FinishFindingSyntheticRegistration(
-      const GURL& client_url,
-      const blink::StorageKey& key,
-      int64_t trace_event_id,
-      FindRegistrationCallback callback,
-      storage::mojom::ServiceWorkerFindRegistrationResultPtr result,
-      uint64_t generation,
-      network::mojom::URLResponseHeadPtr response_head);
+  // Hydrates a newly created synthetic `version` synchronously from
+  // `synthetic_response_entries_` (taking any unapplied startup snapshot
+  // first), deleting stale or mismatched entries. `parsed_headers` stays null
+  // on the hydrated head until `ServiceWorkerSyntheticResponseManager` parses
+  // it before dispatch.
+  void MaybeHydrateSyntheticVersionSync(ServiceWorkerVersion& version,
+                                        const blink::StorageKey& key,
+                                        const GURL& scope);
+  // Merges the startup snapshot `entries` into `synthetic_response_entries_`,
+  // without replacing the entries stored and without bringing back the keys
+  // deleted since `Start()`. Called once, while
+  // `synthetic_response_keys_deleted_before_snapshot_` is engaged.
+  void ApplyInitialSyntheticResponseEntries(
+      storage::ServiceWorkerStorage::StorageSharedBuffer::
+          SyntheticResponseEntryMap entries);
+  void DidGetAllSyntheticResponseEntriesOnStartup(
+      storage::ServiceWorkerStorage::StorageSharedBuffer::
+          SyntheticResponseEntryMap entries);
   void DidGetRegisteredStorageKeysOnStartup(
       base::TimeTicks start_time,
       const std::vector<blink::StorageKey>& storage_keys);
@@ -688,14 +664,21 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
   base::flat_set<std::unique_ptr<InflightCall>, base::UniquePtrComparator>
       inflight_calls_;
 
-  // Origins tracked by `TrackSyntheticResponseStorageKeys()`. Deleting the
-  // last registration of such an origin must not stop tracking it.
+  // Origins with a persisted synthetic response entry tracked in
+  // `storage_policy_observer_`. Deleting the last registration of such an
+  // origin must not stop tracking it.
   base::flat_set<url::Origin> synthetic_response_tracked_origins_;
 
-  // Incremented when persisted synthetic response entries are deleted, so that
-  // a header read from an entry before the deletion is not given to a version
-  // afterwards.
-  uint64_t synthetic_response_hydration_generation_ = 0;
+  // In-memory copy of the persisted synthetic response entries that synthetic
+  // versions are hydrated from. Filled from the startup snapshot requested in
+  // `Start()` and updated by every store and delete; holds at most
+  // `ServiceWorkerDatabase::kMaxSyntheticResponseEntries` entries.
+  storage::ServiceWorkerStorage::StorageSharedBuffer::SyntheticResponseEntryMap
+      synthetic_response_entries_;
+  // Engaged from `Start()` until the startup snapshot is applied. Holds the
+  // keys deleted in the meantime, which the snapshot must not bring back.
+  std::optional<base::flat_set<blink::StorageKey>>
+      synthetic_response_keys_deleted_before_snapshot_;
 
   base::WeakPtrFactory<ServiceWorkerRegistry> weak_factory_{this};
 };

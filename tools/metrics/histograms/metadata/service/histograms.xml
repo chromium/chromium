@@ -2240,6 +2240,23 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="ServiceWorker.SyntheticResponse.ParseHeadersRoundTripTime"
+    units="microseconds" expires_after="2027-05-30">
+  <owner>sisidovski@chromium.org</owner>
+  <owner>chrome-worker@google.com</owner>
+  <summary>
+    Records the round trip time of the network service's parse header IPC call
+    for the locally stored response headers of a synthetic response.
+
+    This is recorded in navigation when the stored headers have no parsed
+    headers yet (e.g. they were restored from storage) and the network service
+    runs out of process, at the time the reply arrives. The synthetic response
+    is not passed to the client until then. Not recorded if the reply is lost.
+
+    Note: Only reported from clients with a high-resolution clock.
+  </summary>
+</histogram>
+
 <histogram name="ServiceWorker.SyntheticResponse.ReceiveResponseToComplete"
     units="ms" expires_after="2027-04-11">
   <owner>sisidovski@chromium.org</owner>

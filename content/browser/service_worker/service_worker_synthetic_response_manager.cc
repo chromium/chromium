@@ -7,9 +7,12 @@
 #include <cstddef>
 #include <numeric>
 #include <string>
+#include <utility>
 
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -29,12 +32,20 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/global_request_id.h"
+#include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/network_service_util.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/system/data_pipe.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/header_util.h"
+#include "services/network/public/cpp/parsed_headers.h"
 #include "services/network/public/cpp/synthetic_response_util.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
+#include "services/network/public/mojom/network_service.mojom.h"
+#include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
@@ -48,6 +59,8 @@ constexpr char kHistogramSyntheticResponseBypassRedirectChecks[] =
     "ServiceWorker.SyntheticResponse.BypassRedirectChecks";
 constexpr char kHistogramIsHeaderStored[] =
     "ServiceWorker.SyntheticResponse.IsHeaderStored";
+constexpr char kHistogramParseHeadersRoundTripTime[] =
+    "ServiceWorker.SyntheticResponse.ParseHeadersRoundTripTime";
 constexpr char kHistogramStartRequestToReceiveResponse[] =
     "ServiceWorker.SyntheticResponse.StartRequestToReceiveResponse";
 constexpr char kHistogramReceiveResponseToComplete[] =
@@ -169,6 +182,22 @@ blink::mojom::FetchAPIResponsePtr GetFetchAPIResponse(
   return out_response;
 }
 
+void DispatchSyntheticResponse(
+    ServiceWorkerSyntheticResponseManager::FetchCallback callback,
+    blink::mojom::FetchAPIResponsePtr response,
+    blink::mojom::ServiceWorkerStreamHandlePtr stream_handle,
+    blink::mojom::ServiceWorkerFetchEventTimingPtr timing,
+    scoped_refptr<ServiceWorkerVersion> version) {
+  // `URLLoaderThrottle`s dereference `parsed_headers` of every response that
+  // is not a failure.
+  CHECK(response->parsed_headers || response->status_code == 0);
+  std::move(callback).Run(
+      blink::ServiceWorkerStatusCode::kOk,
+      ServiceWorkerFetchDispatcher::FetchEventResult::kGotResponse,
+      std::move(response), std::move(stream_handle), std::move(timing),
+      /*errors=*/nullptr, std::move(version));
+}
+
 void ResetResponseHeadForVersion(ServiceWorkerVersion& version) {
   // Skip the Mojo IPC and LevelDB delete when `version` holds no cached header
   // (e.g., `InterceptedResponseHeaderObserver::OnReceiveRedirect()` on a cold
@@ -192,12 +221,8 @@ void MaybeStoreResponseHeadForVersion(
   // Store only 2xx responses carrying both the explicit synthetic-response
   // opt-in header and a Content-Security-Policy header so synthesized documents
   // never execute without the server's CSP contract.
-  if (response_head.headers &&
-      network::IsSuccessfulStatus(response_head.headers->response_code()) &&
-      (IsBypassSyntheticResponseHeaderCheckEnabled() ||
-       (response_head.headers->HasHeaderValue(kOptInHeaderName,
-                                              kOptInHeaderValue) &&
-        response_head.headers->HasHeader(kCSPHeaderName)))) {
+  if (ServiceWorkerSyntheticResponseManager::IsEligibleResponseHead(
+          response_head)) {
     version.SetMainScriptResponse(
         std::make_unique<ServiceWorkerVersion::MainScriptResponse>(
             response_head));
@@ -494,6 +519,16 @@ bool ServiceWorkerSyntheticResponseManager::MaybeStartSyntheticResponse(
       "ServiceWorkerSyntheticResponseManager::MaybeStartSyntheticResponse");
   const auto& response_head = version_->GetResponseHeadForSyntheticResponse();
   CHECK(response_head);
+  // A head restored from storage has no `parsed_headers`, and
+  // `URLLoaderThrottle`s read them from the response dispatched below, so
+  // parse the headers first. As in `NavigationURLLoaderImpl::ParseHeaders()`,
+  // the browser process parses them itself only when it hosts the network
+  // service.
+  if (!response_head->parsed_headers && IsInProcessNetworkService() &&
+      !parse_headers_for_testing_) {
+    response_head->parsed_headers = network::PopulateParsedHeaders(
+        response_head->headers.get(), request_url_);
+  }
   blink::mojom::FetchAPIResponsePtr response =
       GetFetchAPIResponse(*response_head);
   CHECK(response);
@@ -504,14 +539,76 @@ bool ServiceWorkerSyntheticResponseManager::MaybeStartSyntheticResponse(
   auto timing = blink::mojom::ServiceWorkerFetchEventTiming::New();
   timing->dispatch_event_time = base::TimeTicks::Now();
 
-  std::move(callback).Run(
-      blink::ServiceWorkerStatusCode::kOk,
-      ServiceWorkerFetchDispatcher::FetchEventResult::kGotResponse,
-      std::move(response), std::move(stream_handle), std::move(timing),
-      /*errors=*/nullptr, version_);
+  // Set before dispatching: a redirect received while the headers are being
+  // parsed must take the reload path of `OnReceiveRedirect()`, as it does
+  // after the dispatch.
   did_start_synthetic_response_ = true;
 
+  if (response->parsed_headers) {
+    DispatchSyntheticResponse(std::move(callback), std::move(response),
+                              std::move(stream_handle), std::move(timing),
+                              version_);
+    return true;
+  }
+
+  is_waiting_for_parsed_headers_ = true;
+  scoped_refptr<net::HttpResponseHeaders> headers = response_head->headers;
+  // A dropped reply (e.g. the network service crashed) must still reach
+  // `OnHeadersParsed()`, or the navigation would never complete.
+  auto reply = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+      base::BindOnce(&ServiceWorkerSyntheticResponseManager::OnHeadersParsed,
+                     weak_factory_.GetWeakPtr(), std::move(callback),
+                     std::move(response), std::move(stream_handle),
+                     std::move(timing), headers, base::TimeTicks::Now()),
+      nullptr);
+  if (parse_headers_for_testing_) {
+    parse_headers_for_testing_.Run(request_url_, std::move(headers),
+                                   std::move(reply));
+  } else {
+    GetNetworkService()->ParseHeaders(request_url_, std::move(headers),
+                                      std::move(reply));
+  }
   return true;
+}
+
+void ServiceWorkerSyntheticResponseManager::OnHeadersParsed(
+    FetchCallback callback,
+    blink::mojom::FetchAPIResponsePtr response,
+    blink::mojom::ServiceWorkerStreamHandlePtr stream_handle,
+    blink::mojom::ServiceWorkerFetchEventTimingPtr timing,
+    scoped_refptr<net::HttpResponseHeaders> headers,
+    base::TimeTicks parse_start_time,
+    network::mojom::ParsedHeadersPtr parsed_headers) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  is_waiting_for_parsed_headers_ = false;
+  if (parsed_headers) {
+    base::UmaHistogramMicrosecondsTimes(
+        kHistogramParseHeadersRoundTripTime,
+        base::TimeTicks::Now() - parse_start_time);
+    // Keep the result for later navigations, unless the head it was parsed
+    // from was reset or replaced in the meantime.
+    const auto& response_head = version_->GetResponseHeadForSyntheticResponse();
+    if (response_head && !response_head->parsed_headers &&
+        response_head->headers == headers) {
+      response_head->parsed_headers = parsed_headers.Clone();
+    }
+    response->parsed_headers = std::move(parsed_headers);
+  } else {
+    // `NetworkService::ParseHeaders()` always replies with a value, so the
+    // reply was dropped. Status code 0 makes the loader fail the request
+    // rather than commit a response without `parsed_headers`.
+    response->status_code = 0;
+  }
+
+  base::WeakPtr<ServiceWorkerSyntheticResponseManager> weak_this =
+      weak_factory_.GetWeakPtr();
+  DispatchSyntheticResponse(std::move(callback), std::move(response),
+                            std::move(stream_handle), std::move(timing),
+                            version_);
+  // `callback` may have destroyed `this`.
+  if (weak_this && deferred_completion_) {
+    std::move(deferred_completion_).Run();
+  }
 }
 
 void ServiceWorkerSyntheticResponseManager::MaybeSetResponseHead(
@@ -634,7 +731,8 @@ void ServiceWorkerSyntheticResponseManager::OnReceiveResponse(
           ResetResponseHeadForVersion(*version_);
           NotifyReloading(std::move(shared_producer_->pipe));
           RecordReloadReason(SyntheticResponseReloadReason::kIntercepted);
-        } else if (!response_head->headers->HasHeader(kOptInHeaderName)) {
+        } else if (!response_head->headers ||
+                   !response_head->headers->HasHeader(kOptInHeaderName)) {
           // In the NetworkService mode, the fallback logic is executed in the
           // network service. If the fallback is triggered, the network service
           // provides a fake 200 OK response with the fallback body. This fake
@@ -650,7 +748,8 @@ void ServiceWorkerSyntheticResponseManager::OnReceiveResponse(
         return;
       }
       if (version_->GetResponseHeadForSyntheticResponse()) {
-        if (CheckHeaderConsistency(response_head->headers)) {
+        if (response_head->headers &&
+            CheckHeaderConsistency(response_head->headers)) {
           TransferResponseBody(std::move(body),
                                write_buffer_manager_->ReleaseProducerHandle());
         } else {
@@ -737,6 +836,13 @@ void ServiceWorkerSyntheticResponseManager::OnComplete(
               perfetto::Flow::FromPointer(this));
   base::UmaHistogramTimes(kHistogramReceiveResponseToComplete,
                           base::TimeTicks::Now() - response_received_time_);
+  if (is_waiting_for_parsed_headers_) {
+    // The client has not received the synthetic response yet and cannot
+    // complete before it does.
+    deferred_completion_ =
+        base::BindOnce(std::move(complete_callback_), status);
+    return;
+  }
   std::move(complete_callback_).Run(status);
 }
 
@@ -802,6 +908,17 @@ void ServiceWorkerSyntheticResponseManager::SetDryRunMode(bool enabled) {
 }
 bool ServiceWorkerSyntheticResponseManager::IsDryRunModeEnabledForTesting() {
   return dry_run_mode_for_testing_;
+}
+
+// static
+bool ServiceWorkerSyntheticResponseManager::IsEligibleResponseHead(
+    const network::mojom::URLResponseHead& response_head) {
+  return response_head.headers &&
+         network::IsSuccessfulStatus(response_head.headers->response_code()) &&
+         (IsBypassSyntheticResponseHeaderCheckEnabled() ||
+          (response_head.headers->HasHeaderValue(kOptInHeaderName,
+                                                 kOptInHeaderValue) &&
+           response_head.headers->HasHeader(kCSPHeaderName)));
 }
 
 // static
