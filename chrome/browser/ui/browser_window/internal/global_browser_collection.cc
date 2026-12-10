@@ -96,7 +96,9 @@ GlobalBrowserCollection::GetPlatformDelegate() {
 
 BrowserWindowInterface* GlobalBrowserCollection::GetActiveBrowser() {
   BrowserWindowInterface* browser = GetLastActiveBrowser();
-  return (browser && browser->GetWindow()->IsActive()) ? browser : nullptr;
+  return (browser && browser->GetWindow() && browser->GetWindow()->IsActive())
+             ? browser
+             : nullptr;
 }
 
 size_t GlobalBrowserCollection::GetIncognitoBrowserCount() {

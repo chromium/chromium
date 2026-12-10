@@ -253,7 +253,10 @@ source_set("internal") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "browser_collection_unittest.cc" ]
+  sources = [
+    "browser_collection_unittest.cc",
+    "global_browser_collection_unittest.cc",
+  ]
   deps = [
     ":internal",
     "//chrome/browser/ui:test_support",
@@ -262,6 +265,7 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_browser_process",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base:test_support",
   ]
 
   if (is_android) {
