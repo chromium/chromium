@@ -364,12 +364,12 @@ void HTMLCapabilityElementBase::AttachLayoutTree(AttachContext& context) {
   }
 }
 
-void HTMLCapabilityElementBase::DetachLayoutTree(bool performing_reattach) {
-  HTMLElement::DetachLayoutTree(performing_reattach);
+void HTMLCapabilityElementBase::DetachLayoutTree(DetachReason reason) {
+  HTMLElement::DetachLayoutTree(reason);
   if (auto* view = GetDocument().View()) {
     view->UnregisterFromLifecycleNotifications(this);
   }
-  if (!performing_reattach && intersection_observer_) {
+  if (reason == DetachReason::kRemove && intersection_observer_) {
     intersection_observer_->disconnect();
     intersection_observer_ = nullptr;
   }

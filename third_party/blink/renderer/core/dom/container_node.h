@@ -217,7 +217,7 @@ class CORE_EXPORT ContainerNode : public Node {
 
   using Node::DetachLayoutTree;
   void AttachLayoutTree(AttachContext&) override;
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
   PhysicalRect BoundingBox() const final;
 
   void RemovedFrom(ContainerNode& insertion_point) override;

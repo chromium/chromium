@@ -170,9 +170,9 @@ bool PickerIndicatorElement::IsPickerVisible() const {
   return chooser_ && chooser_->IsPickerVisible();
 }
 
-void PickerIndicatorElement::DetachLayoutTree(bool performing_reattach) {
+void PickerIndicatorElement::DetachLayoutTree(DetachReason reason) {
   ClosePopup();
-  HTMLDivElement::DetachLayoutTree(performing_reattach);
+  HTMLDivElement::DetachLayoutTree(reason);
 }
 
 AXObject* PickerIndicatorElement::PopupRootAXObject() const {

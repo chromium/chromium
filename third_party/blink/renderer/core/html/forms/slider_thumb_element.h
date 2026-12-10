@@ -59,7 +59,7 @@ class SliderThumbElement final : public HTMLDivElement {
   void DefaultEventHandler(Event&) override;
   bool WillRespondToMouseMoveEvents() const override;
   bool WillRespondToMouseClickEvents() override;
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
   const AtomicString& ShadowPseudoId() const override;
   HTMLInputElement* HostInput() const;
   void SetPositionFromPoint(const PhysicalOffset&);

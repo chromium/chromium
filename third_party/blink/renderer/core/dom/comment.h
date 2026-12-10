@@ -40,7 +40,7 @@ class CORE_EXPORT Comment final : public CharacterData {
  private:
   String nodeName() const override;
   CharacterData* CloneWithData(Document&, const String&) const override;
-  void DetachLayoutTree(bool performing_reattach) final {}
+  void DetachLayoutTree(DetachReason reason) final {}
 };
 
 template <>

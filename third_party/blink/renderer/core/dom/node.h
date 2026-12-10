@@ -919,12 +919,23 @@ class CORE_EXPORT Node : public EventTarget {
   // makes the node visible in the LocalFrameView.
   virtual void AttachLayoutTree(AttachContext&);
 
+  enum class DetachReason : uint8_t {
+    // Removing the node from the flat tree (DOM removal, slot assignment
+    // changes, etc.). Destroys layout objects and clears `ComputedStyle` and
+    // associated state.
+    kRemove,
+    // Reattaching the layout tree in place during `RebuildLayoutTree()`
+    // (including transitions to `display: none`). Preserves `ComputedStyle`
+    // and associated state.
+    kReattach,
+  };
+
   // Detaches the node from the layout tree, making it invisible in the rendered
   // view. This method will remove the node's layout object from the layout tree
   // and delete it.
-  void DetachLayoutTree() { DetachLayoutTree(/*performing_reattach=*/false); }
-  virtual void DetachLayoutTree(bool performing_reattach);
-  void DetachLayoutTree(bool performing_reattach,
+  void DetachLayoutTree() { DetachLayoutTree(DetachReason::kRemove); }
+  virtual void DetachLayoutTree(DetachReason reason);
+  void DetachLayoutTree(DetachReason reason,
                         bool dom_children_already_detached);
 
   void ReattachLayoutTree(AttachContext&);

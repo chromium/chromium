@@ -58,9 +58,9 @@ SpinButtonElement::SpinButtonElement(Document& document,
   setAttribute(html_names::kIdAttr, shadow_element_names::kIdSpinButton);
 }
 
-void SpinButtonElement::DetachLayoutTree(bool performing_reattach) {
+void SpinButtonElement::DetachLayoutTree(DetachReason reason) {
   ReleaseCapture(kEventDispatchDisallowed);
-  HTMLDivElement::DetachLayoutTree(performing_reattach);
+  HTMLDivElement::DetachLayoutTree(reason);
 }
 
 void SpinButtonElement::DefaultEventHandler(Event& event) {

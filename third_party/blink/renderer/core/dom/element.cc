@@ -4789,10 +4789,10 @@ void Element::AttachColumnPseudoElements(AttachContext& context) {
   }
 }
 
-void Element::DetachColumnPseudoElements(bool performing_reattach) {
+void Element::DetachColumnPseudoElements(DetachReason reason) {
   if (const ColumnPseudoElementsVector* columns = GetColumnPseudoElements()) {
     for (ColumnPseudoElement* column : *columns) {
-      column->DetachLayoutTree(performing_reattach);
+      column->DetachLayoutTree(reason);
     }
   }
 }
@@ -4850,38 +4850,38 @@ void Element::AttachSucceedingPseudoElements(AttachContext& context) {
   }
 }
 
-void Element::DetachPrecedingPseudoElements(bool performing_reattach) {
+void Element::DetachPrecedingPseudoElements(DetachReason reason) {
   // Both the pseudo-elements and the overscroll area tracker live in rare data.
   if (!RareData()) {
     return;
   }
   if (HasPseudoElements()) {
-    DetachPseudoElement(kPseudoIdScrollMarker, performing_reattach);
-    DetachPseudoElement(kPseudoIdScrollMarkerGroupBefore, performing_reattach);
-    DetachPseudoElement(kPseudoIdMarker, performing_reattach);
-    DetachPseudoElement(kPseudoIdCheckMark, performing_reattach);
-    DetachPseudoElement(kPseudoIdBefore, performing_reattach);
+    DetachPseudoElement(kPseudoIdScrollMarker, reason);
+    DetachPseudoElement(kPseudoIdScrollMarkerGroupBefore, reason);
+    DetachPseudoElement(kPseudoIdMarker, reason);
+    DetachPseudoElement(kPseudoIdCheckMark, reason);
+    DetachPseudoElement(kPseudoIdBefore, reason);
   }
   // The overscroll area parents belong to other elements (see
   // AttachPrecedingPseudoElements()), so detach them regardless.
-  DetachOverscrollPseudoElements(performing_reattach);
+  DetachOverscrollPseudoElements(reason);
 }
 
-void Element::DetachSucceedingPseudoElements(bool performing_reattach) {
+void Element::DetachSucceedingPseudoElements(DetachReason reason) {
   if (!HasPseudoElements()) {
     return;
   }
-  DetachPseudoElement(kPseudoIdAfter, performing_reattach);
-  DetachPseudoElement(kPseudoIdExpandIcon, performing_reattach);
-  DetachPseudoElement(kPseudoIdPickerIcon, performing_reattach);
-  DetachPseudoElement(kPseudoIdInterestButton, performing_reattach);
-  DetachPseudoElement(kPseudoIdScrollButtonBlockStart, performing_reattach);
-  DetachPseudoElement(kPseudoIdScrollButtonInlineStart, performing_reattach);
-  DetachPseudoElement(kPseudoIdScrollButtonInlineEnd, performing_reattach);
-  DetachPseudoElement(kPseudoIdScrollButtonBlockEnd, performing_reattach);
-  DetachPseudoElement(kPseudoIdScrollMarkerGroupAfter, performing_reattach);
-  DetachPseudoElement(kPseudoIdBackdrop, performing_reattach);
-  DetachPseudoElement(kPseudoIdFirstLetter, performing_reattach);
+  DetachPseudoElement(kPseudoIdAfter, reason);
+  DetachPseudoElement(kPseudoIdExpandIcon, reason);
+  DetachPseudoElement(kPseudoIdPickerIcon, reason);
+  DetachPseudoElement(kPseudoIdInterestButton, reason);
+  DetachPseudoElement(kPseudoIdScrollButtonBlockStart, reason);
+  DetachPseudoElement(kPseudoIdScrollButtonInlineStart, reason);
+  DetachPseudoElement(kPseudoIdScrollButtonInlineEnd, reason);
+  DetachPseudoElement(kPseudoIdScrollButtonBlockEnd, reason);
+  DetachPseudoElement(kPseudoIdScrollMarkerGroupAfter, reason);
+  DetachPseudoElement(kPseudoIdBackdrop, reason);
+  DetachPseudoElement(kPseudoIdFirstLetter, reason);
 }
 
 void Element::AttachLayoutTree(AttachContext& context) {
@@ -4916,7 +4916,7 @@ void Element::AttachLayoutTree(AttachContext& context) {
         // elements to be position:absolute, as an attempt to create an
         // out-of-flow positioned box, that won't work if it's a BR element, for
         // instance.
-        DetachLayoutTree(/*performing_reattach=*/false);
+        DetachLayoutTree(DetachReason::kRemove);
       }
       return;
     }
@@ -5078,13 +5078,14 @@ void Element::AttachLayoutTree(AttachContext& context) {
   }
 }
 
-void Element::DetachLayoutTree(bool performing_reattach) {
+void Element::DetachLayoutTree(DetachReason reason) {
+  const bool is_removing = reason == DetachReason::kRemove;
   // Pseudo-elements that may have child pseudo-elements (such as ::column) must
   // be cleared before clearing the rare data vector below.
   ClearColumnPseudoElements();
 
   if (NodeRareData* data = RareData()) {
-    if (!performing_reattach) {
+    if (is_removing) {
       DetachOverscroll();
       data->ClearPseudoElements();
       if (ContainerQueryData* cq_data = data->GetContainerQueryData()) {
@@ -5107,7 +5108,7 @@ void Element::DetachLayoutTree(bool performing_reattach) {
     }
 
     if (ElementAnimations* element_animations = data->GetElementAnimations()) {
-      if (!performing_reattach) {
+      if (is_removing) {
         DocumentLifecycle::DetachScope will_detach(GetDocument().Lifecycle());
         element_animations->CssAnimations().Cancel(GetDocument());
         element_animations->CssImageAnimations().Clear();
@@ -5120,8 +5121,8 @@ void Element::DetachLayoutTree(bool performing_reattach) {
   }
 
   ContainerQueryListController::InvalidateSelectorCacheFor(*this);
-  DetachColumnPseudoElements(performing_reattach);
-  DetachPrecedingPseudoElements(performing_reattach);
+  DetachColumnPseudoElements(reason);
+  DetachPrecedingPseudoElements(reason);
 
   auto* context = GetDisplayLockContext();
 
@@ -5134,27 +5135,27 @@ void Element::DetachLayoutTree(bool performing_reattach) {
   // https://crbug.com/967548
   // https://crbug.com/939769
   if (ChildNeedsReattachLayoutTree() || GetComputedStyle() ||
-      (!performing_reattach && IsUserActionElement())) {
+      (is_removing && IsUserActionElement())) {
     if (ShadowRoot* shadow_root = GetShadowRoot()) {
-      shadow_root->DetachLayoutTree(performing_reattach);
-      Node::DetachLayoutTree(performing_reattach);
+      shadow_root->DetachLayoutTree(reason);
+      Node::DetachLayoutTree(reason);
     } else {
-      ContainerNode::DetachLayoutTree(performing_reattach);
+      ContainerNode::DetachLayoutTree(reason);
     }
   } else {
-    Node::DetachLayoutTree(performing_reattach);
+    Node::DetachLayoutTree(reason);
   }
 
-  DetachSucceedingPseudoElements(performing_reattach);
-  DetachTransitionPseudoElements(performing_reattach);
+  DetachSucceedingPseudoElements(reason);
+  DetachTransitionPseudoElements(reason);
 
-  if (!performing_reattach) {
+  if (is_removing) {
     UpdateCallbackSelectors(GetComputedStyle(), nullptr);
     NotifyIfMatchedDocumentRulesSelectorsChanged(GetComputedStyle(), nullptr);
     SetComputedStyle(nullptr);
   }
 
-  if (!performing_reattach && IsUserActionElement()) {
+  if (is_removing && IsUserActionElement()) {
     if (IsHovered()) {
       GetDocument().HoveredElementDetached(*this);
     }
@@ -5204,28 +5205,26 @@ void Element::ReattachLayoutTreeChildren(base::PassKey<StyleEngine>) {
   DCHECK(ChildNeedsReattachLayoutTree());
   DCHECK(GetLayoutObject());
 
-  constexpr bool performing_reattach = true;
-
-  DetachPrecedingPseudoElements(performing_reattach);
+  DetachPrecedingPseudoElements(DetachReason::kReattach);
 
   ShadowRoot* shadow_root = GetShadowRoot();
 
   if (shadow_root) {
-    shadow_root->DetachLayoutTree(performing_reattach);
+    shadow_root->DetachLayoutTree(DetachReason::kReattach);
   } else {
     // Can not use ContainerNode::DetachLayoutTree() because that would also
     // call Node::DetachLayoutTree for this element.
     for (Node* child = firstChild(); child; child = child->nextSibling()) {
-      child->DetachLayoutTree(performing_reattach);
+      child->DetachLayoutTree(DetachReason::kReattach);
     }
   }
 
-  DetachSucceedingPseudoElements(performing_reattach);
+  DetachSucceedingPseudoElements(DetachReason::kReattach);
 
   LayoutObject* layout_object = GetLayoutObject();
   AttachContext context;
   context.parent = layout_object;
-  context.performing_reattach = performing_reattach;
+  context.performing_reattach = true;
   context.use_previous_in_flow = true;
   context.next_sibling_valid = true;
 
@@ -6602,7 +6601,7 @@ void Element::AttachOverscrollPseudoElements(AttachContext& context) {
   }
 }
 
-void Element::DetachOverscrollPseudoElements(bool performing_reattach) {
+void Element::DetachOverscrollPseudoElements(DetachReason reason) {
   OverscrollAreaTracker* overscroll_area_tracker = GetOverscrollAreaTracker();
   if (!overscroll_area_tracker) {
     return;
@@ -6618,7 +6617,7 @@ void Element::DetachOverscrollPseudoElements(bool performing_reattach) {
     PseudoElement* pseudo_element =
         overscroll_area->GetPseudoElement(kPseudoIdOverscrollAreaParent);
     if (pseudo_element) {
-      pseudo_element->DetachLayoutTree(performing_reattach);
+      pseudo_element->DetachLayoutTree(reason);
     }
   }
 }
@@ -6646,12 +6645,12 @@ void Element::AttachTransitionPseudoElements(AttachContext& context) {
       *this, attach_pseudo, ViewTransitionUtils::Filter::kDirectChildren);
 }
 
-void Element::DetachTransitionPseudoElements(bool performing_reattach) {
+void Element::DetachTransitionPseudoElements(DetachReason reason) {
   if (!HasPseudoElements()) {
     return;
   }
   auto detach_pseudo = [&](PseudoElement* pseudo_element) {
-    pseudo_element->DetachLayoutTree(performing_reattach);
+    pseudo_element->DetachLayoutTree(reason);
   };
   ViewTransitionUtils::ForEachTransitionPseudo(
       *this, detach_pseudo, ViewTransitionUtils::Filter::kDirectChildren);
@@ -11509,10 +11508,9 @@ void Element::AttachPseudoElement(PseudoId pseudo_id, AttachContext& context) {
   }
 }
 
-void Element::DetachPseudoElement(PseudoId pseudo_id,
-                                  bool performing_reattach) {
+void Element::DetachPseudoElement(PseudoId pseudo_id, DetachReason reason) {
   if (PseudoElement* pseudo_element = GetPseudoElement(pseudo_id)) {
-    pseudo_element->DetachLayoutTree(performing_reattach);
+    pseudo_element->DetachLayoutTree(reason);
   }
 }
 

@@ -2102,7 +2102,7 @@ void Node::ReattachLayoutTree(AttachContext& context) {
   context.performing_reattach = true;
   ReattachHookScope reattach_scope(*this);
 
-  DetachLayoutTree(context.performing_reattach);
+  DetachLayoutTree(DetachReason::kReattach);
   AttachLayoutTree(context);
   DCHECK(!NeedsReattachLayoutTree());
 }
@@ -2132,17 +2132,16 @@ void Node::AttachLayoutTree(AttachContext& context) {
   }
 }
 
-void Node::DetachLayoutTree(bool performing_reattach) {
-  DetachLayoutTree(performing_reattach,
-                   /*dom_children_already_detached=*/false);
+void Node::DetachLayoutTree(DetachReason reason) {
+  DetachLayoutTree(reason, /*dom_children_already_detached=*/false);
 }
 
-void Node::DetachLayoutTree(bool performing_reattach,
+void Node::DetachLayoutTree(DetachReason reason,
                             bool dom_children_already_detached) {
   DCHECK(GetDocument().Lifecycle().StateAllowsDetach() ||
          GetDocument().GetStyleEngine().InInterleavedStyleRecalc() ||
          GetDocument().GetStyleEngine().InScrollMarkersAttachment());
-  DCHECK(!performing_reattach ||
+  DCHECK(reason != DetachReason::kReattach ||
          GetDocument().GetStyleEngine().InRebuildLayoutTree() ||
          GetDocument().GetStyleEngine().InScrollMarkersAttachment());
   DocumentLifecycle::DetachScope will_detach(GetDocument().Lifecycle());
@@ -2152,15 +2151,16 @@ void Node::DetachLayoutTree(bool performing_reattach,
                          dom_children_already_detached);
   }
 
-  if (performing_reattach) {
+  if (reason == DetachReason::kReattach) {
     ReattachHookScope::NotifyDetach(*this);
   }
 
   if (GetLayoutObject()) {
-    GetLayoutObject()->DestroyAndCleanupAnonymousWrappers(performing_reattach);
+    GetLayoutObject()->DestroyAndCleanupAnonymousWrappers(
+        /*performing_reattach=*/reason == DetachReason::kReattach);
   }
   SetLayoutObject(nullptr);
-  if (!performing_reattach) {
+  if (reason == DetachReason::kRemove) {
     // We are clearing the ComputedStyle for elements, which means we should not
     // need to recalc style. Also, this way we can detect if we need to remove
     // this Node as a StyleRecalcRoot if this detach is because the node is

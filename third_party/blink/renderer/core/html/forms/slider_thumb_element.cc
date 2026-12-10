@@ -274,14 +274,14 @@ bool SliderThumbElement::WillRespondToMouseClickEvents() {
   return HTMLDivElement::WillRespondToMouseClickEvents();
 }
 
-void SliderThumbElement::DetachLayoutTree(bool performing_reattach) {
+void SliderThumbElement::DetachLayoutTree(DetachReason reason) {
   if (in_drag_mode_) {
     if (LocalFrame* frame = GetDocument().GetFrame()) {
       frame->GetEventHandler().ReleasePointerCapture(
           PointerEventFactory::kMouseId, this);
     }
   }
-  HTMLDivElement::DetachLayoutTree(performing_reattach);
+  HTMLDivElement::DetachLayoutTree(reason);
 }
 
 HTMLInputElement* SliderThumbElement::HostInput() const {

@@ -424,7 +424,7 @@ void Text::ReattachLayoutTreeIfNeeded(AttachContext& context) {
     LayoutTreeBuilderForText(*this, context, style_parent->ComputedStyleRef())
         .CreateLayoutObject();
   } else {
-    DetachLayoutTree(/*performing_reattach=*/true);
+    DetachLayoutTree(DetachReason::kReattach);
   }
   CharacterData::AttachLayoutTree(reattach_context);
 }

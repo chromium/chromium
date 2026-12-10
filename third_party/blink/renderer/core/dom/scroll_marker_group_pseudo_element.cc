@@ -226,16 +226,14 @@ void ScrollMarkerGroupPseudoElement::UpdateSelectedScrollMarker() {
   scroll_marker_group_data_->UpdateSelectedScrollMarker();
 }
 
-void ScrollMarkerGroupPseudoElement::DetachLayoutTree(
-    bool performing_reattach) {
+void ScrollMarkerGroupPseudoElement::DetachLayoutTree(DetachReason reason) {
   HeapVector<Member<Element>> focus_group =
       scroll_marker_group_data_->ScrollMarkers();
   for (Element* scroll_marker : focus_group) {
-    To<ScrollMarkerPseudoElement>(scroll_marker)
-        ->DetachLayoutTree(performing_reattach);
+    To<ScrollMarkerPseudoElement>(scroll_marker)->DetachLayoutTree(reason);
   }
   scroll_marker_group_data_->ClearFocusGroup();
-  PseudoElement::DetachLayoutTree(performing_reattach);
+  PseudoElement::DetachLayoutTree(reason);
 }
 
 void ScrollMarkerGroupPseudoElement::ScrollSelectedIntoView(bool apply_snap) {

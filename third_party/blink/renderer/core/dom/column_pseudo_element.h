@@ -32,7 +32,7 @@ class CORE_EXPORT ColumnPseudoElement : public IndexedPseudoElement {
   void SetIsInsideInactiveColumnTabForDescendants(bool is_inactive) const;
 
   void AttachLayoutTree(AttachContext&) final;
-  void DetachLayoutTree(bool performing_reattach) final;
+  void DetachLayoutTree(DetachReason reason) final;
   bool LayoutObjectIsNeeded(const DisplayStyle&) const final;
   void Dispose() final;
 

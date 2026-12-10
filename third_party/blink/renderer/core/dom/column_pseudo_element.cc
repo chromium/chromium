@@ -125,9 +125,9 @@ void ColumnPseudoElement::AttachLayoutTree(AttachContext& context) {
   ContainerNode::AttachLayoutTree(context);
 }
 
-void ColumnPseudoElement::DetachLayoutTree(bool performing_reattach) {
-  DetachPseudoElement(kPseudoIdScrollMarker, performing_reattach);
-  ContainerNode::DetachLayoutTree(performing_reattach);
+void ColumnPseudoElement::DetachLayoutTree(DetachReason reason) {
+  DetachPseudoElement(kPseudoIdScrollMarker, reason);
+  ContainerNode::DetachLayoutTree(reason);
 }
 
 void ColumnPseudoElement::Dispose() {

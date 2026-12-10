@@ -79,7 +79,7 @@ class PickerIndicatorElement final : public HTMLDivElement,
 
  private:
   void DefaultEventHandler(Event&) override;
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
   bool IsPickerIndicatorElement() const override;
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
   void DidNotifySubtreeInsertionsToDocument() override;

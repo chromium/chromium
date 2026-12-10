@@ -1892,8 +1892,8 @@ void HTMLSelectElement::AttachLayoutTree(AttachContext& context) {
   }
 }
 
-void HTMLSelectElement::DetachLayoutTree(bool performing_reattach) {
-  HTMLFormControlElementWithState::DetachLayoutTree(performing_reattach);
+void HTMLSelectElement::DetachLayoutTree(DetachReason reason) {
+  HTMLFormControlElementWithState::DetachLayoutTree(reason);
   select_type_->DidDetachLayoutTree();
 }
 

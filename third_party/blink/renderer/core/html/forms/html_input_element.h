@@ -242,7 +242,7 @@ class CORE_EXPORT HTMLInputElement
 
   bool LayoutObjectIsNeeded(const DisplayStyle&) const final;
   LayoutObject* CreateLayoutObject(const ComputedStyle&) override;
-  void DetachLayoutTree(bool performing_reattach) final;
+  void DetachLayoutTree(DetachReason reason) final;
   void UpdateSelectionOnFocus(SelectionBehaviorOnFocus,
                               const FocusOptions*) final;
 

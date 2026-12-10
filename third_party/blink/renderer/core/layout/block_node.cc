@@ -1469,7 +1469,7 @@ void BlockNode::PopulateScrollMarkerGroup(const BlockNode& scroller) const {
          walker = walker->NextInPreOrder(child)) {
       if (walker->GetNode() &&
           walker->GetNode()->IsScrollMarkerPseudoElement()) {
-        walker->GetNode()->DetachLayoutTree(/*performing_reattach=*/true);
+        walker->GetNode()->DetachLayoutTree(Node::DetachReason::kReattach);
         break;
       }
     }

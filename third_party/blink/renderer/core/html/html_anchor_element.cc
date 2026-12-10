@@ -667,9 +667,9 @@ void HTMLAnchorElement::AttachLayoutTree(AttachContext& context) {
   UpdateScrollTargetGroupMembership();
 }
 
-void HTMLAnchorElement::DetachLayoutTree(bool performing_reattach) {
+void HTMLAnchorElement::DetachLayoutTree(DetachReason reason) {
   ClearScrollTargetGroupMembership();
-  HTMLAnchorElementBase::DetachLayoutTree(performing_reattach);
+  HTMLAnchorElementBase::DetachLayoutTree(reason);
 }
 
 void HTMLAnchorElement::UpdateScrollTargetGroupMembership() {

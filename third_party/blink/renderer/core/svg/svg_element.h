@@ -235,7 +235,7 @@ class CORE_EXPORT SVGElement : public Element {
   void RemovedFrom(ContainerNode&) override;
   void ChildrenChanged(const ChildrenChange&) override;
 
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
 
   static CSSPropertyID CssPropertyIdForSVGAttributeName(const ExecutionContext*,
                                                         const QualifiedName&);

@@ -80,7 +80,7 @@ class CORE_EXPORT FirstLetterPseudoElement final : public PseudoElement {
   void UpdateTextFragments();
 
   void AttachLayoutTree(AttachContext&) override;
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
   Node* InnerNodeForHitTesting() override;
 
  private:

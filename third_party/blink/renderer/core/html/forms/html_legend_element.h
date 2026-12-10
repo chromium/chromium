@@ -41,7 +41,7 @@ class HTMLLegendElement final : public HTMLElement {
   HTMLElement* formForBinding() const override;
 
  private:
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
   LayoutObject* CreateLayoutObject(const ComputedStyle&) override;
 };
 

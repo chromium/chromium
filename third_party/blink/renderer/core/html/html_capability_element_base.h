@@ -75,7 +75,7 @@ class CORE_EXPORT HTMLCapabilityElementBase
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
   void RemovedFrom(ContainerNode&) override;
   void AttachLayoutTree(AttachContext& context) override;
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
   void Focus(const FocusParams& params) override;
   FocusableState SupportsFocus(UpdateBehavior) const override;
   int DefaultTabIndex() const override;

@@ -1103,11 +1103,11 @@ void HTMLInputElement::AttachLayoutTree(AttachContext& context) {
   input_type_->CountUsage();
 }
 
-void HTMLInputElement::DetachLayoutTree(bool performing_reattach) {
+void HTMLInputElement::DetachLayoutTree(DetachReason reason) {
   if (GetLayoutObject()) {
     input_type_->OnDetachWithLayoutObject();
   }
-  TextControlElement::DetachLayoutTree(performing_reattach);
+  TextControlElement::DetachLayoutTree(reason);
   needs_to_update_view_value_ = true;
   input_type_view_->ClosePopupView();
 }

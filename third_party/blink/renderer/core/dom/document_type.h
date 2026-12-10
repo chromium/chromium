@@ -52,7 +52,7 @@ class DocumentType final : public Node {
 
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
   void RemovedFrom(ContainerNode&) override;
-  void DetachLayoutTree(bool performing_reattach) final {}
+  void DetachLayoutTree(DetachReason reason) final {}
 
   String name_;
   String public_id_;

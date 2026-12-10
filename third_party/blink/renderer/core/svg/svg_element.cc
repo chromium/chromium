@@ -94,8 +94,8 @@ SVGAnimatedString& SVGElement::EnsureClassName() const {
   return *class_name_;
 }
 
-void SVGElement::DetachLayoutTree(bool performing_reattach) {
-  Element::DetachLayoutTree(performing_reattach);
+void SVGElement::DetachLayoutTree(DetachReason reason) {
+  Element::DetachLayoutTree(reason);
   // To avoid a noncollectable Blink GC reference cycle, we must clear the
   // ComputedStyle here. See http://crbug.com/878032#c11
   if (HasSVGRareData())

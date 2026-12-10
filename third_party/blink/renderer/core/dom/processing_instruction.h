@@ -117,7 +117,7 @@ class CORE_EXPORT ProcessingInstruction final : public CharacterData,
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
   void DidNotifySubtreeInsertionsToDocument() override;
   void RemovedFrom(ContainerNode&) override;
-  void DetachLayoutTree(bool performing_reattach) final {}
+  void DetachLayoutTree(DetachReason reason) final {}
 
   void ProcessAttributesIfNeeded();
   void MaybeRegisterPatchMarker();

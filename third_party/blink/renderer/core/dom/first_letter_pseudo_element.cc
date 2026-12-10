@@ -478,7 +478,7 @@ void FirstLetterPseudoElement::AttachLayoutTree(AttachContext& context) {
     AttachFirstLetterTextLayoutObjects(first_letter_text);
 }
 
-void FirstLetterPseudoElement::DetachLayoutTree(bool performing_reattach) {
+void FirstLetterPseudoElement::DetachLayoutTree(DetachReason reason) {
   if (remaining_text_layout_object_) {
     if (remaining_text_layout_object_->GetNode() && GetDocument().IsActive()) {
       auto* text_node = To<Text>(remaining_text_layout_object_->GetNode());
@@ -490,7 +490,7 @@ void FirstLetterPseudoElement::DetachLayoutTree(bool performing_reattach) {
   }
   remaining_text_layout_object_ = nullptr;
 
-  PseudoElement::DetachLayoutTree(performing_reattach);
+  PseudoElement::DetachLayoutTree(reason);
 }
 
 LayoutObject* FirstLetterPseudoElement::CreateLayoutObject(

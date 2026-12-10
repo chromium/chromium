@@ -92,8 +92,8 @@ bool IsFlatTreeConnected(const Node& root) {
   }
   // If the recalc root is removed from the flat tree because its assigned slot
   // is removed from the flat tree, the recalc flags will be cleared in
-  // DetachLayoutTree() with performing_reattach=false. We use that to decide if
-  // the root node is no longer part of the flat tree.
+  // `DetachLayoutTree(DetachReason::kRemove)`. We use that to decide if the
+  // root node is no longer part of the flat tree.
   return root.IsDirtyForStyleRecalc() || root.ChildNeedsStyleRecalc();
 }
 

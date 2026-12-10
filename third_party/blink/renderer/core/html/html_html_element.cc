@@ -71,10 +71,10 @@ void HTMLHtmlElement::AttachLayoutTree(AttachContext& context) {
   }
 }
 
-void HTMLHtmlElement::DetachLayoutTree(bool performing_reattach) {
-  HTMLElement::DetachLayoutTree(performing_reattach);
+void HTMLHtmlElement::DetachLayoutTree(DetachReason reason) {
+  HTMLElement::DetachLayoutTree(reason);
   if (PseudoElement* skeleton = GetPseudoElement(kPseudoIdSkeleton)) {
-    skeleton->DetachLayoutTree(performing_reattach);
+    skeleton->DetachLayoutTree(reason);
   }
 }
 

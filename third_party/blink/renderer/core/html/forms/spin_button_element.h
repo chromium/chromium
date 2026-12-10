@@ -75,7 +75,7 @@ class CORE_EXPORT SpinButtonElement final : public HTMLDivElement,
   void Trace(Visitor*) const override;
 
  private:
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
   bool IsSpinButtonElement() const override { return true; }
   bool IsDisabledFormControl() const override {
     return OwnerShadowHost() && OwnerShadowHost()->IsDisabledFormControl();

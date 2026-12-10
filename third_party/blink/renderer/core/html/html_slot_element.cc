@@ -504,12 +504,12 @@ void HTMLSlotElement::AttachLayoutTreeForSlotChildren(AttachContext& context) {
   }
 }
 
-void HTMLSlotElement::DetachLayoutTree(bool performing_reattach) {
-  DetachAssignedNodesLayoutTree(performing_reattach);
-  HTMLElement::DetachLayoutTree(performing_reattach);
+void HTMLSlotElement::DetachLayoutTree(DetachReason reason) {
+  DetachAssignedNodesLayoutTree(reason);
+  HTMLElement::DetachLayoutTree(reason);
 }
 
-void HTMLSlotElement::DetachAssignedNodesLayoutTree(bool performing_reattach) {
+void HTMLSlotElement::DetachAssignedNodesLayoutTree(DetachReason reason) {
   if (SupportsAssignment()) {
     auto* host = OwnerShadowHost();
     // Defensive copy to prevent UAF from sync recalc. See crbug.com/497830330.
@@ -526,7 +526,7 @@ void HTMLSlotElement::DetachAssignedNodesLayoutTree(bool performing_reattach) {
       //    calling DetachLayoutTree here would have incorrectly cleared those
       //    dirty bits.
       if (host == node->parentNode()) {
-        node->DetachLayoutTree(performing_reattach);
+        node->DetachLayoutTree(reason);
       }
     }
     // If pass 1 ran lazily without pass 2 yet, nodes that were previously
@@ -542,7 +542,7 @@ void HTMLSlotElement::DetachAssignedNodesLayoutTree(bool performing_reattach) {
             side_effects->old_flat_tree_children;
         for (auto& node : old_assigned) {
           if (host == node->parentNode()) {
-            node->DetachLayoutTree(performing_reattach);
+            node->DetachLayoutTree(reason);
           }
         }
       }
@@ -555,8 +555,8 @@ void HTMLSlotElement::DetachAssignedNodesLayoutTree(bool performing_reattach) {
     // ancestor). Check that layout-tree parenting relationship explicitly
     // before detaching so unrelated children under other slots/wrappers are
     // left untouched. For display:contents children (which have no
-    // LayoutObject of their own, though their descendants may even when
-    // `performing_reattach` is true), detach unconditionally rather than
+    // LayoutObject of their own, though their descendants may even on
+    // reattach), detach unconditionally rather than
     // walking their descendants. Note that if two display:contents slots share
     // the same layout container and both lost their `assigned_nodes_`, this
     // can also detach unassigned children from the sibling slot, which is safe.
@@ -575,7 +575,7 @@ void HTMLSlotElement::DetachAssignedNodesLayoutTree(bool performing_reattach) {
           if (has_display_contents ||
               (child_layout_object &&
                child_layout_object->IsDescendantOf(slot_layout_container))) {
-            child.DetachLayoutTree(performing_reattach);
+            child.DetachLayoutTree(reason);
           }
         }
       }

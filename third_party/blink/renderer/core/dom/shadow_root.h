@@ -115,7 +115,7 @@ class CORE_EXPORT ShadowRoot final : public DocumentFragment,
   unsigned ChildShadowRootCount() const { return child_shadow_root_count_; }
 
   void RebuildLayoutTree(WhitespaceAttacher&);
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
 
   SlotAssignment& GetSlotAssignment() {
     DCHECK(slot_assignment_);

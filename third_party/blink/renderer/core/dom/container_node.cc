@@ -1689,10 +1689,11 @@ void ContainerNode::AttachLayoutTree(AttachContext& context) {
   ClearChildNeedsReattachLayoutTree();
 }
 
-void ContainerNode::DetachLayoutTree(bool performing_reattach) {
-  for (Node* child = firstChild(); child; child = child->nextSibling())
-    child->DetachLayoutTree(performing_reattach);
-  Node::DetachLayoutTree(performing_reattach,
+void ContainerNode::DetachLayoutTree(DetachReason reason) {
+  for (Node* child = firstChild(); child; child = child->nextSibling()) {
+    child->DetachLayoutTree(reason);
+  }
+  Node::DetachLayoutTree(reason,
                          /*dom_children_already_detached=*/true);
 }
 

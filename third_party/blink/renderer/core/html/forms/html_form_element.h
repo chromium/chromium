@@ -116,7 +116,7 @@ class CORE_EXPORT HTMLFormElement final : public HTMLElement {
   void reset();
 
   void AttachLayoutTree(AttachContext& context) override;
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
 
   void SubmitImplicitly(const Event&, bool from_implicit_submission_trigger);
 

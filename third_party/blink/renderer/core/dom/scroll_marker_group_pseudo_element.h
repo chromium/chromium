@@ -47,7 +47,7 @@ class ScrollMarkerGroupPseudoElement : public PseudoElement {
       ScrollMarkerPseudoElement* scroll_marker,
       bool apply_snap_alignment = true);
 
-  void DetachLayoutTree(bool performing_reattach) final;
+  void DetachLayoutTree(DetachReason reason) final;
   void Dispose() final;
   void Trace(Visitor* v) const final;
 

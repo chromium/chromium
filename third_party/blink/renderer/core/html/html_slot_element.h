@@ -126,8 +126,9 @@ class CORE_EXPORT HTMLSlotElement final : public HTMLElement {
                               bool display_locked_subtree);
 
   void AttachLayoutTreeForSlotChildren(AttachContext&);
-  void DetachLayoutTree(bool performing_reattach) final;
-  void DetachAssignedNodesLayoutTree(bool performing_reattach = false);
+  void DetachLayoutTree(DetachReason reason) final;
+  void DetachAssignedNodesLayoutTree(
+      DetachReason reason = DetachReason::kRemove);
   void RebuildDistributedChildrenLayoutTrees(WhitespaceAttacher&);
 
   void AttributeChanged(const AttributeModificationParams&) final;

@@ -1014,7 +1014,7 @@ class CORE_EXPORT Element : public ContainerNode {
 
   using Node::DetachLayoutTree;
   void AttachLayoutTree(AttachContext&) override;
-  void DetachLayoutTree(bool performing_reattach) override;
+  void DetachLayoutTree(DetachReason reason) override;
 
   virtual LayoutObject* CreateLayoutObject(const ComputedStyle&);
   virtual bool LayoutObjectIsNeeded(const DisplayStyle&) const;
@@ -2403,7 +2403,7 @@ class CORE_EXPORT Element : public ContainerNode {
   std::optional<TextDirection> ResolveAutoDirectionality() const;
 
   void AttachPseudoElement(PseudoId, AttachContext&);
-  void DetachPseudoElement(PseudoId, bool performing_reattach);
+  void DetachPseudoElement(PseudoId, DetachReason reason);
 
   virtual bool SupportsBaseAppearanceInternal(BaseAppearanceValue) const {
     return false;
@@ -2625,16 +2625,16 @@ class CORE_EXPORT Element : public ContainerNode {
   // These pseudo-elements are added as siblings of the contents of this
   // element's layout children.
   void AttachOverscrollPseudoElements(AttachContext& context);
-  void DetachOverscrollPseudoElements(bool performing_reattach);
+  void DetachOverscrollPseudoElements(DetachReason reason);
 
   void AttachColumnPseudoElements(AttachContext& context);
   void AttachTransitionPseudoElements(AttachContext& context);
 
-  void DetachPrecedingPseudoElements(bool performing_reattach);
-  void DetachSucceedingPseudoElements(bool performing_reattach);
+  void DetachPrecedingPseudoElements(DetachReason reason);
+  void DetachSucceedingPseudoElements(DetachReason reason);
 
-  void DetachColumnPseudoElements(bool performing_reattach);
-  void DetachTransitionPseudoElements(bool performing_reattach);
+  void DetachColumnPseudoElements(DetachReason reason);
+  void DetachTransitionPseudoElements(DetachReason reason);
 
   void RecomputeDirectionFromParent();
 

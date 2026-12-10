@@ -162,9 +162,9 @@ void HTMLFormControlElement::AttachLayoutTree(AttachContext& context) {
   }
 }
 
-void HTMLFormControlElement::DetachLayoutTree(bool performing_reattach) {
-  HTMLElement::DetachLayoutTree(performing_reattach);
-  if (!performing_reattach) {
+void HTMLFormControlElement::DetachLayoutTree(DetachReason reason) {
+  HTMLElement::DetachLayoutTree(reason);
+  if (reason == DetachReason::kRemove) {
     FocusabilityLost();
   }
 }

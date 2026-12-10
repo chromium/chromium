@@ -303,7 +303,8 @@ network::ParsedPermissionsPolicy HTMLPlugInElement::ConstructContainerPolicy()
   return GetLegacyFramePolicies();
 }
 
-void HTMLPlugInElement::DetachLayoutTree(bool performing_reattach) {
+void HTMLPlugInElement::DetachLayoutTree(DetachReason reason) {
+  const bool is_reattaching = reason == DetachReason::kReattach;
   // Update the EmbeddedContentView the next time we attach (detaching destroys
   // the plugin).
   // FIXME: None of this "needsPluginUpdate" related code looks right.
@@ -315,7 +316,7 @@ void HTMLPlugInElement::DetachLayoutTree(bool performing_reattach) {
     GetDocument().DecrementLoadEventDelayCount();
   }
 
-  bool keep_plugin = performing_reattach && !dispose_view_;
+  bool keep_plugin = is_reattaching && !dispose_view_;
 
   // Only try to persist a plugin we actually own.
   WebPluginContainerImpl* plugin = OwnedPlugin();
@@ -339,13 +340,14 @@ void HTMLPlugInElement::DetachLayoutTree(bool performing_reattach) {
   // state. But only if we're reattaching. Otherwise we need to throw it away,
   // since there's no telling what's going to happen next, and it wouldn't be
   // safe to keep it.
-  if (!performing_reattach)
+  if (!is_reattaching) {
     SetDisposeView();
+  }
 
   RemovePluginFromFrameView(plugin);
   ResetInstance();
 
-  HTMLFrameOwnerElement::DetachLayoutTree(performing_reattach);
+  HTMLFrameOwnerElement::DetachLayoutTree(reason);
 }
 
 LayoutObject* HTMLPlugInElement::CreateLayoutObject(
