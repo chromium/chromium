@@ -7,12 +7,14 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
+import android.app.Activity;
 import android.view.View;
+import android.view.ViewGroup;
 
+import androidx.core.view.ViewCompat;
 import androidx.test.filters.MediumTest;
 
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -25,25 +27,33 @@ import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
-import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.autofill.R;
-import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
+import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
-import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.autofill.autofill_ai.EntityAttributeUpdateType;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
+import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
+import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
+import org.chromium.components.browser_ui.widget.scrim.ScrimManager.ScrimClient;
+import org.chromium.ui.KeyboardVisibilityDelegate;
+import org.chromium.ui.base.ImmutableWeakReference;
+import org.chromium.ui.insets.InsetObserver;
+import org.chromium.ui.test.util.AutoResetBlankUiTestActivityRule;
 import org.chromium.ui.test.util.RenderTestRule.Component;
 
 import java.io.IOException;
 import java.util.List;
 
 /** Render tests for the Autofill AI attribution verification bottom sheet. */
-@DoNotBatch(reason = "The tests can't be batched because they run for different UI set-ups.")
+@Batch(Batch.PER_CLASS)
+@CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 @RunWith(ParameterizedRunner.class)
 @UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 public class AutofillAiAttributionVerificationSheetRenderTest {
@@ -54,56 +64,63 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
                     new ParameterSet().value(false, true).name("RTL"),
                     new ParameterSet().value(true, false).name("NightMode"));
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
-    public FreshCtaTransitTestRule mActivityTestRule =
-            ChromeTransitTestRules.freshChromeTabbedActivityRule();
+    public final AutoResetBlankUiTestActivityRule mActivityTestRule =
+            new AutoResetBlankUiTestActivityRule();
 
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(7)
-                    .setDescription("Add Undo button below Remove button")
+                    .setRevision(8)
+                    .setDescription("Use BlankUiTestActivity for deterministic sheet height")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
     @Mock private AutofillAiAttributionVerificationSheetCoordinator.Delegate mDelegate;
 
-    private BottomSheetController mBottomSheetController;
+    private ScrimManager mScrimManager;
+    private ManagedBottomSheetController mBottomSheetController;
     private AutofillAiAttributionVerificationSheetCoordinator mCoordinator;
 
     public AutofillAiAttributionVerificationSheetRenderTest(
             boolean nightModeEnabled, boolean useRtlLayout) {
         setRtlForTesting(useRtlLayout);
-        ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled);
+        mActivityTestRule.setNightModeEnabled(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
         mRenderTestRule.setVariantPrefix(useRtlLayout ? "RTL" : "LTR");
     }
 
     @Before
     public void setUp() {
-        mActivityTestRule.startOnBlankPage();
-        mActivityTestRule.waitForActivityCompletelyLoaded();
-        mBottomSheetController =
-                mActivityTestRule
-                        .getActivity()
-                        .getRootUiCoordinatorForTesting()
-                        .getBottomSheetController();
+        mActivityTestRule.launchActivity(null);
+        runOnUiThreadBlocking(() -> setUpBottomSheetController(mActivityTestRule.getActivity()));
     }
 
     @After
     public void tearDown() {
         setRtlForTesting(false);
-        if (mCoordinator != null) {
-            runOnUiThreadBlocking(mCoordinator::destroy);
-        }
-    }
-
-    @AfterClass
-    public static void tearDownAfterClass() {
         runOnUiThreadBlocking(
-                ChromeNightModeTestUtils::tearDownNightModeAfterChromeActivityDestroyed);
+                () -> {
+                    if (mCoordinator != null) {
+                        mCoordinator.destroy();
+                    }
+                    if (mBottomSheetController != null) {
+                        mBottomSheetController.destroy();
+                    }
+                    if (mScrimManager != null) {
+                        mScrimManager.destroy();
+                    }
+                    Activity activity = mActivityTestRule.getActivity();
+                    if (activity != null) {
+                        // InsetObserver has no destroy(); clear the listeners installed on
+                        // decorView.
+                        View decorView = activity.getWindow().getDecorView();
+                        ViewCompat.setWindowInsetsAnimationCallback(decorView, null);
+                        ViewCompat.setOnApplyWindowInsetsListener(decorView, null);
+                    }
+                });
     }
 
     @Test
@@ -121,6 +138,7 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
                         createAttribute("Expiration date", "Oct. 10, 2029")));
 
         View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        CriteriaHelper.pollUiThread(bottomSheetView::isLaidOut);
         ChromeRenderTestRule.sanitize(bottomSheetView);
         mRenderTestRule.render(
                 bottomSheetView, "autofill_ai_attribution_verification_sheet_passport");
@@ -143,9 +161,31 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
                                 "US-PASSPORT-9876543210-LONG-ID-VERIFICATION")));
 
         View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        CriteriaHelper.pollUiThread(bottomSheetView::isLaidOut);
         ChromeRenderTestRule.sanitize(bottomSheetView);
         mRenderTestRule.render(
                 bottomSheetView, "autofill_ai_attribution_verification_sheet_long_values");
+    }
+
+    private void setUpBottomSheetController(Activity activity) {
+        ViewGroup contentView = activity.findViewById(android.R.id.content);
+        mScrimManager = new ScrimManager(activity, contentView, ScrimClient.NONE);
+        InsetObserver insetObserver =
+                new InsetObserver(
+                        new ImmutableWeakReference<>(activity.getWindow().getDecorView()),
+                        new ImmutableWeakReference<>(activity.getApplicationContext()),
+                        false,
+                        false);
+        mBottomSheetController =
+                BottomSheetControllerFactory.createBottomSheetController(
+                        () -> mScrimManager,
+                        activity.getWindow(),
+                        KeyboardVisibilityDelegate.getInstance(),
+                        () -> contentView,
+                        () -> 0,
+                        null,
+                        insetObserver,
+                        false);
     }
 
     private void showBottomSheet(
