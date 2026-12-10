@@ -182,7 +182,7 @@ void GroupIndicatorLayer::SetProperties(
   }
 
   // Show keyboard focus ring if needed.
-  if (is_keyboard_focused) {
+  if (is_keyboard_focused && keyboard_focus_ring_drawable) {
     float offset = keyboard_focus_ring_offset + keyboard_focus_ring_width;
     keyboard_focus_ring_->SetIsDrawable(true);
     keyboard_focus_ring_->SetUIResourceId(

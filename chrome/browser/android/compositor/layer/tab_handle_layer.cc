@@ -154,17 +154,16 @@ void TabHandleLayer::SetProperties(
       tab_handle_resource->Border(decoration_tab_->bounds()));
   decoration_tab_->SetOpacity(opacity_);
 
-  tab_outline_->SetUIResourceId(
-      tab_handle_outline_resource->ui_resource()->id());
-  tab_outline_->SetAperture(tab_handle_outline_resource->aperture());
-  tab_outline_->SetFillCenter(true);
-  tab_outline_->SetBounds(tab_bounds);
-  tab_outline_->SetBorder(
-      tab_handle_outline_resource->Border(tab_outline_->bounds()));
-
   // Display the tab outline only for the currently selected tab in group when
   // TabGroupIndicator is enabled.
-  if (shouldShowTabOutline) {
+  if (shouldShowTabOutline && tab_handle_outline_resource) {
+    tab_outline_->SetUIResourceId(
+        tab_handle_outline_resource->ui_resource()->id());
+    tab_outline_->SetAperture(tab_handle_outline_resource->aperture());
+    tab_outline_->SetFillCenter(true);
+    tab_outline_->SetBounds(tab_bounds);
+    tab_outline_->SetBorder(
+        tab_handle_outline_resource->Border(tab_outline_->bounds()));
     tab_outline_->SetIsDrawable(true);
   } else {
     tab_outline_->SetIsDrawable(false);
@@ -172,11 +171,6 @@ void TabHandleLayer::SetProperties(
 
   close_button_->SetUIResourceId(close_button_resource->ui_resource()->id());
   close_button_->SetBounds(close_button_resource->size());
-
-  close_button_hover_highlight_->SetUIResourceId(
-      close_button_background_resource->ui_resource()->id());
-  close_button_hover_highlight_->SetBounds(
-      close_button_background_resource->size());
 
   const float padding_right = content_padding_x;
   const float padding_left = content_padding_x;
@@ -325,24 +319,35 @@ void TabHandleLayer::SetProperties(
     close_button_hover_highlight_->SetIsDrawable(false);
   } else {
     close_button_->SetIsDrawable(true);
-    close_button_hover_highlight_->SetIsDrawable(true);
 
     int close_x = is_rtl ? padding_left - close_button_padding
                          : width - padding_right - close_width;
 
-    float background_left_offset =
-        (close_button_background_resource->size().width() -
-         close_button_resource->size().width()) /
-        2;
-    float background_top_offset =
-        (close_button_background_resource->size().height() -
-         close_button_resource->size().height()) /
-        2;
-    close_button_->SetPosition(
-        gfx::PointF(background_left_offset, background_top_offset));
-    close_button_->SetOpacity(close_button_alpha);
     close_button_hover_highlight_->SetPosition(gfx::PointF(close_x, close_y));
-    if (is_close_keyboard_focused) {
+    if (close_button_background_resource) {
+      close_button_hover_highlight_->SetIsDrawable(true);
+      close_button_hover_highlight_->SetUIResourceId(
+          close_button_background_resource->ui_resource()->id());
+      close_button_hover_highlight_->SetBounds(
+          close_button_background_resource->size());
+
+      float background_left_offset =
+          (close_button_background_resource->size().width() -
+           close_button_resource->size().width()) /
+          2;
+      float background_top_offset =
+          (close_button_background_resource->size().height() -
+           close_button_resource->size().height()) /
+          2;
+      close_button_->SetPosition(
+          gfx::PointF(background_left_offset, background_top_offset));
+    } else {
+      close_button_hover_highlight_->SetIsDrawable(false);
+      close_button_->SetPosition(gfx::PointF(0, 0));
+    }
+    close_button_->SetOpacity(close_button_alpha);
+    if (is_close_keyboard_focused &&
+        close_button_keyboard_focus_ring_resource) {
       close_keyboard_focus_ring_->SetIsDrawable(true);
       close_keyboard_focus_ring_->SetUIResourceId(
           close_button_keyboard_focus_ring_resource->ui_resource()->id());
@@ -447,7 +452,7 @@ void TabHandleLayer::SetProperties(
     underline_start_layer_->SetIsDrawable(false);
   }
 
-  if (is_keyboard_focused) {
+  if (is_keyboard_focused && keyboard_focus_ring_drawable) {
     keyboard_focus_ring_->SetIsDrawable(true);
     keyboard_focus_ring_->SetUIResourceId(
         keyboard_focus_ring_drawable->ui_resource()->id());

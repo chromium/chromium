@@ -10,6 +10,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/token.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
@@ -282,6 +283,11 @@ class TabStripSceneLayer : public SceneLayer {
   SkColor GetBackgroundColor() override;
 
  private:
+  FRIEND_TEST_ALL_PREFIXES(TabStripSceneLayerTest,
+                           HiddenButtonsSkipResourceLookupsAndHideLayers);
+  FRIEND_TEST_ALL_PREFIXES(TabStripSceneLayerTest,
+                           UnshownTabAndGroupResourcesSkippedSafely);
+
   scoped_refptr<TabHandleLayer> GetNextTabLayer(
       LayerTitleCache* layer_title_cache);
 
@@ -291,8 +297,10 @@ class TabStripSceneLayer : public SceneLayer {
   void UpdateCompositorButton(
       scoped_refptr<cc::slim::UIResourceLayer> button,
       scoped_refptr<cc::slim::UIResourceLayer> background,
-      ui::Resource* button_resource,
-      ui::Resource* background_resource,
+      int32_t resource_id,
+      int32_t tint,
+      int32_t bg_resource_id,
+      int32_t background_tint,
       float x,
       float y,
       bool visible,
@@ -300,7 +308,8 @@ class TabStripSceneLayer : public SceneLayer {
       float button_alpha,
       scoped_refptr<cc::slim::UIResourceLayer> keyboard_focus_ring_layer,
       bool is_keyboard_focused,
-      ui::Resource* keyboard_focus_ring_drawable);
+      int32_t keyboard_focus_ring_resource_id,
+      int32_t keyboard_focus_ring_color);
 
   void UpdateGlicButtonInternal(
       scoped_refptr<cc::slim::Layer> container_layer,
