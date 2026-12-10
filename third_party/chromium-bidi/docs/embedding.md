@@ -58,10 +58,11 @@ exports:
   [`CdpConnection`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/cdp/CdpConnection.ts),
   [`CdpClient`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/cdp/CdpClient.ts),
   [`BidiCommandParameterParser`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/BidiParser.ts),
-  [`AclConfig`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts),
   [`AclHandler`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts),
-  [`OnAclChangedListener`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts),
-  [`UpdateAclHandler`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts)
+  [`OnAccessChangedListener`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts),
+  [`RequestAccessDecision`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts),
+  [`RequestableTabAccessLevel`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts),
+  [`TabAccessLevel`](https://source.chromium.org/chromium/chromium/src/+/main:third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts)
 
 ## Starting `BidiServer`
 
@@ -226,8 +227,14 @@ Your adapter must satisfy these requirements:
 - **`restrictedMode` & `aclHandler`**: Optional parameters for restricted
   sessions (`"goog:sessionType": "restricted"`), implementing the
   [WICG/agentic-webdriver-bidi](https://github.com/WICG/agentic-webdriver-bidi)
-  proposal. A custom `aclHandler` is not supported yet: `createAndStart` fails
-  with `unsupported operation`. See the Capability `goog:sessionType`, Commands
+  proposal. The mapper owns the access grants and maps each command and event
+  to an access level. `aclHandler.requestAccess(navigables)` gets the level
+  (`read` or `write`) that a `goog:session.requestAccess` call needs in each
+  top-level navigable, and resolves with `{approved: true}` or
+  `{approved: false, reason?}`. The optional
+  `aclHandler.setOnAccessChanged(listener)` gets a listener that the embedder
+  calls with the new level (`none`, `read` or `write`) of each navigable whose
+  access changed. Without an `aclHandler`, every request is approved. See the Capability `goog:sessionType`, Commands
   `goog:session.requestAccess` and `goog:session.revokeAccess`, and Event
   `goog:session.changed` sections in [README.md](../README.md).
 

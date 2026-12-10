@@ -117,9 +117,14 @@ In a standard (non-restricted) session, both commands fail with
 - The request is all-or-nothing: an item without commands and events, with an
   unsupported command or event, out of the scope of its `context`, or with an
   unknown or non-top-level `context` fails the request and adds no grants.
-- Every valid request is granted: custom embedder ACL handlers are not supported
-  yet, and passing `aclHandler` to `runMapperInstance` fails with
-  `unsupported operation`.
+- Without an embedder `aclHandler`, every valid request is granted. With an
+  `aclHandler` passed to `runMapperInstance`, the mapper sends it the highest
+  access level (`read` or `write`) that the request needs in each navigable.
+  If the embedder refuses, the request fails with `unsupported operation` and
+  adds no grants. Requests without a navigable are not sent to the embedder.
+- The embedder can lower the access level of a navigable (`none`, `read` or
+  `write`). The mapper removes the grants that need a higher level and emits
+  `goog:session.changed`.
 - `goog:session.revokeAccess` takes a non-empty list of grant IDs and ignores
   unknown IDs. A command or event stays allowed while another grant contains
   it.

@@ -261,14 +261,14 @@ export class BidiServer extends EventEmitter<BidiServerEvent> {
     // We rely on the embedder to pass a valid `aclHandler` and only check
     // the basic contract here.
     if (aclHandler !== undefined) {
-      if (typeof aclHandler?.setAcl !== 'function') {
-        throw new TypeError('aclHandler.setAcl must be a function');
+      if (typeof aclHandler?.requestAccess !== 'function') {
+        throw new TypeError('aclHandler.requestAccess must be a function');
       }
       if (
-        aclHandler.setOnAclChanged !== undefined &&
-        typeof aclHandler.setOnAclChanged !== 'function'
+        aclHandler.setOnAccessChanged !== undefined &&
+        typeof aclHandler.setOnAccessChanged !== 'function'
       ) {
-        throw new TypeError('aclHandler.setOnAclChanged must be a function');
+        throw new TypeError('aclHandler.setOnAccessChanged must be a function');
       }
     }
     const [defaultUserContextId, version] = await Promise.all([

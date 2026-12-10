@@ -453,7 +453,7 @@ describe('SessionProcessor', () => {
   });
 
   describe('requestAccess', () => {
-    it('delegates to the ACL manager in a restricted session', () => {
+    it('delegates to the ACL manager in a restricted session', async () => {
       aclManager.enable();
       const params = {
         grants: [{commands: ['browsingContext.getTree'], events: []}],
@@ -474,21 +474,26 @@ describe('SessionProcessor', () => {
       } satisfies GoogSession.RequestAccessResult;
       const requestAccess = sinon
         .stub(aclManager, 'requestAccess')
-        .returns(result);
+        .resolves(result);
 
-      assert.deepEqual(sessionProcessor.requestAccess(params), result);
+      assert.deepEqual(await sessionProcessor.requestAccess(params), result);
       sinon.assert.calledOnceWithExactly(requestAccess, params);
     });
 
-    it('throws UnsupportedOperationException in a standard session', () => {
+    it('throws UnsupportedOperationException in a standard session', async () => {
       const requestAccess = sinon.stub(aclManager, 'requestAccess');
 
-      assert.throws(
-        () =>
-          sessionProcessor.requestAccess({
-            grants: [{commands: ['browsingContext.getTree'], events: []}],
-          }),
-        UnsupportedOperationException,
+      let error: unknown;
+      try {
+        await sessionProcessor.requestAccess({
+          grants: [{commands: ['browsingContext.getTree'], events: []}],
+        });
+      } catch (err) {
+        error = err;
+      }
+      assert.instanceOf(error, UnsupportedOperationException);
+      assert.include(
+        (error as Error).message,
         "Command 'goog:session.requestAccess' requires a restricted session.",
       );
       sinon.assert.notCalled(requestAccess);

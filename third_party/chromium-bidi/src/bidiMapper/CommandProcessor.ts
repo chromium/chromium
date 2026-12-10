@@ -577,7 +577,7 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
       // Session module
       // keep-sorted start block=yes
       case 'goog:session.requestAccess':
-        return this.#sessionProcessor.requestAccess(
+        return await this.#sessionProcessor.requestAccess(
           this.#parser.parseRequestAccessParams(command.params),
         );
       case 'goog:session.revokeAccess':

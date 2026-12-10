@@ -22,11 +22,7 @@ import sinon from 'sinon';
 
 import type {CdpClient} from '../cdp/CdpClient.js';
 import type {CdpConnection} from '../cdp/CdpConnection.js';
-import {
-  type ChromiumBidi,
-  type GoogSession,
-  UnsupportedOperationException,
-} from '../protocol/protocol.js';
+import type {ChromiumBidi, GoogSession} from '../protocol/protocol.js';
 
 import {BidiServer} from './BidiServer.js';
 import type {BidiTransport} from './BidiTransport.js';
@@ -326,23 +322,24 @@ describe('BidiServer', () => {
   });
 
   describe('aclHandler', () => {
-    it('rejects custom ACL handlers as unsupported', async () => {
-      let error: unknown;
-      try {
-        await createTestServer(true, {setAcl: (acl) => Promise.resolve({acl})});
-      } catch (err) {
-        error = err;
-      }
+    it('registers for access changes of a custom ACL handler in restricted mode', async () => {
+      const setOnAccessChanged = sinon.stub();
+      await createTestServer(true, {
+        requestAccess: () => Promise.resolve({approved: true}),
+        setOnAccessChanged,
+      });
 
-      assert.instanceOf(error, UnsupportedOperationException);
-      assert.strictEqual(
-        (error as UnsupportedOperationException).message,
-        'Custom ACL handlers are not supported yet.',
-      );
+      // Restricted mode enables ACL enforcement during startup.
+      sinon.assert.calledOnce(setOnAccessChanged);
+      assert.isFunction(setOnAccessChanged.firstCall.args[0]);
     });
 
-    it('rejects aclHandler without a callable setAcl before sending CDP commands', async () => {
-      for (const invalidHandler of [null, {}, {setAcl: 'not-a-function'}]) {
+    it('rejects aclHandler without a callable requestAccess before sending CDP commands', async () => {
+      for (const invalidHandler of [
+        null,
+        {},
+        {requestAccess: 'not-a-function'},
+      ]) {
         const setOnMessage = sinon.stub();
         const bidiTransport: BidiTransport = {
           setOnMessage,
@@ -378,15 +375,15 @@ describe('BidiServer', () => {
         assert.instanceOf(error, TypeError);
         assert.strictEqual(
           (error as TypeError).message,
-          'aclHandler.setAcl must be a function',
+          'aclHandler.requestAccess must be a function',
         );
         sinon.assert.notCalled(setOnMessage);
         sinon.assert.notCalled(sendCommand);
       }
     });
 
-    it('rejects aclHandler with non-callable setOnAclChanged before sending CDP commands', async () => {
-      for (const invalidSetOnAclChanged of [null, 'not-a-function', {}]) {
+    it('rejects aclHandler with non-callable setOnAccessChanged before sending CDP commands', async () => {
+      for (const invalidSetOnAccessChanged of [null, 'not-a-function', {}]) {
         const setOnMessage = sinon.stub();
         const bidiTransport: BidiTransport = {
           setOnMessage,
@@ -415,9 +412,9 @@ describe('BidiServer', () => {
             undefined,
             true,
             {
-              setAcl: (acl) => Promise.resolve({acl}),
-              setOnAclChanged:
-                invalidSetOnAclChanged as unknown as AclHandler['setOnAclChanged'],
+              requestAccess: () => Promise.resolve({approved: true}),
+              setOnAccessChanged:
+                invalidSetOnAccessChanged as unknown as AclHandler['setOnAccessChanged'],
             },
           );
         } catch (err) {
@@ -426,7 +423,7 @@ describe('BidiServer', () => {
         assert.instanceOf(error, TypeError);
         assert.strictEqual(
           (error as TypeError).message,
-          'aclHandler.setOnAclChanged must be a function',
+          'aclHandler.setOnAccessChanged must be a function',
         );
         sinon.assert.notCalled(setOnMessage);
         sinon.assert.notCalled(sendCommand);

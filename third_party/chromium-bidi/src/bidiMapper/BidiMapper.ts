@@ -29,8 +29,9 @@ export type {BidiTransport} from './BidiTransport.js';
 export {OutgoingMessage} from './OutgoingMessage.js';
 export type {BidiCommandParameterParser} from './BidiParser.js';
 export type {
-  AclConfig,
   AclHandler,
-  OnAclChangedListener,
-  UpdateAclHandler,
+  OnAccessChangedListener,
+  RequestAccessDecision,
+  RequestableTabAccessLevel,
+  TabAccessLevel,
 } from './modules/session/AclManager.js';

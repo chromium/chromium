@@ -152,12 +152,13 @@ class InTabMapperConnection:
       binding. The control connection receives `Runtime.bindingCalled`, and
       `_on_control_cdp_event` puts the message into `_bidi_queue`, which is
       read by `recv()`.
-    * ACL (only with `acl_handler`): the Mapper calls `aclHandler.setAcl`,
+    * ACL (only with `acl_handler`): the Mapper calls
+      `aclHandler.requestAccess`,
       which invokes the `setAclRequest_<id>` binding. `_handle_set_acl` calls
       the Python callback and delivers the result back via
       `resolveAclRequest_<id>`. Browser-initiated updates are pushed via
       `notify_acl_changed()`, which evaluates `notifyAclChanged_<id>` to invoke
-      the listener registered with `aclHandler.setOnAclChanged`.
+      the listener registered with `aclHandler.setOnAccessChanged`.
     * CDP (only with `mapper_cdp_ws`): the Mapper calls the
       `sendCdpMessage_<id>` binding, and `_forward_cdp_to_browser` sends the
       message over `mapper_cdp_ws`. Messages from the browser are delivered
@@ -174,7 +175,7 @@ class InTabMapperConnection:
         mapper_cdp_ws: websockets.WebSocketClientProtocol | None,
         mapper_session_id: str,
         instance_id: str,
-        acl_handler: Callable[[dict, str | None], Any] | None = None,
+        acl_handler: Callable[[dict], Any] | None = None,
     ):
         # CDP connection attached to the Mapper tab. Shared by all instances.
         self._control_cdp = control_cdp
@@ -184,7 +185,8 @@ class InTabMapperConnection:
         # CDP session of `_control_cdp` attached to the Mapper tab.
         self._mapper_session_id = mapper_session_id
         self._instance_id = instance_id
-        # Optional Python embedder callback for `aclHandler.setAcl(acl, reason)`.
+        # Optional Python embedder callback for
+        # `aclHandler.requestAccess(navigables)`.
         self._acl_handler = acl_handler
         # The in-tab Mapper was closed (`closeMapper_<id>` was called).
         self._mapper_closed = False
@@ -257,7 +259,7 @@ class InTabMapperConnection:
         ):
             data = json.loads(payload)
             task = asyncio.create_task(
-                self._handle_set_acl(data["requestId"], data["acl"], data.get("reason"))
+                self._handle_set_acl(data["requestId"], data["navigables"])
             )
             self._acl_tasks.add(task)
             task.add_done_callback(self._on_acl_task_done)
@@ -271,9 +273,7 @@ class InTabMapperConnection:
             if exc is not None:
                 self._bg_errors.append(exc)
 
-    async def _handle_set_acl(
-        self, request_id: int, acl: dict, reason: str | None
-    ) -> None:
+    async def _handle_set_acl(self, request_id: int, navigables: dict) -> None:
         """Runs the Python `acl_handler` callback and delivers its decision to
         the pending JS Promise in the Mapper tab.
         """
@@ -281,7 +281,7 @@ class InTabMapperConnection:
         if self._closed or self._mapper_closed:
             return
         try:
-            result = self._acl_handler(acl, reason)
+            result = self._acl_handler(navigables)
             if inspect.isawaitable(result):
                 result = await result
 
@@ -412,16 +412,16 @@ class InTabMapperConnection:
                 let nextAclRequestId = 1;
                 let onAclChanged = null;
                 const aclHandler = {{
-                    setAcl(acl, reason) {{
+                    requestAccess(navigables) {{
                         const requestId = nextAclRequestId++;
                         return new Promise((resolve) => {{
                             pendingAclRequests.set(requestId, resolve);
                             window[{json.dumps(self._set_acl_binding)}](
-                                JSON.stringify({{requestId, acl, reason}}),
+                                JSON.stringify({{requestId, navigables}}),
                             );
                         }});
                     }},
-                    setOnAclChanged(listener) {{
+                    setOnAccessChanged(listener) {{
                         onAclChanged = listener;
                     }},
                 }};
@@ -619,7 +619,8 @@ class InTabMapperConnection:
         assert "exceptionDetails" not in res, res
 
     async def notify_acl_changed(self, acl: dict, reason: str | None = None) -> None:
-        """Invokes the in-tab `aclHandler.setOnAclChanged` listener."""
+        """Invokes the in-tab `aclHandler.setOnAccessChanged` listener with
+        `acl`, the new access level of each changed navigable."""
         assert self._acl_handler is not None, (
             "notify_acl_changed requires an acl_handler"
         )
@@ -877,8 +878,8 @@ async def create_mapper(browser_ws_url, mapper_tab_cdp, capabilities):
         restricted_mode: If set, passed as `restrictedMode` to
             `runMapperInstance`.
         acl_handler: Optional sync or async Python callback
-            `(acl: dict, reason: str | None) -> dict` bridged to
-            `aclHandler.setAcl` in `runMapperInstance`.
+            `(navigables: dict) -> dict` bridged to
+            `aclHandler.requestAccess` in `runMapperInstance`.
         create_session: If `True` (default), sends `session.new` after the
             Mapper starts.
 
@@ -896,7 +897,7 @@ async def create_mapper(browser_ws_url, mapper_tab_cdp, capabilities):
         *,
         custom_cdp_transport: bool = True,
         restricted_mode: bool | None = None,
-        acl_handler: Callable[[dict, str | None], Any] | None = None,
+        acl_handler: Callable[[dict], Any] | None = None,
         create_session: bool = True,
     ) -> InTabMapperConnection:
         instance_id = f"mapper_{next(counter)}"

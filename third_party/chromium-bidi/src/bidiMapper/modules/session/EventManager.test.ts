@@ -183,7 +183,7 @@ describe('EventManager', () => {
     });
 
     it('allows subscribing to modules and sends only events that grants allow', async () => {
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [
           {
             commands: [],
@@ -220,7 +220,7 @@ describe('EventManager', () => {
       eventManager.registerEvent(NAVIGATION_COMMITTED_EVENT, SOME_CONTEXT);
       assert.isEmpty(emittedEvents);
 
-      const {grants} = aclManager.requestAccess({
+      const {grants} = await aclManager.requestAccess({
         grants: [
           {
             commands: [],
@@ -249,7 +249,7 @@ describe('EventManager', () => {
       await eventManager.subscribe([event], [], [], SOME_CHANNEL);
 
       // Grants hold events only for a navigable.
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [{commands: [], events: [event], context: SOME_CONTEXT}],
       });
       eventManager.registerGlobalEvent(NAVIGATION_COMMITTED_EVENT);
@@ -287,7 +287,7 @@ describe('EventManager', () => {
       );
       assert.isEmpty(emittedEvents);
 
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [
           {
             commands: [],
@@ -312,7 +312,7 @@ describe('EventManager', () => {
     });
 
     it('does not buffer events before subscribing', async () => {
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [
           {
             commands: [],

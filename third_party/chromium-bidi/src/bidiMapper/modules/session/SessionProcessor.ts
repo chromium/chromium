@@ -249,12 +249,12 @@ export class SessionProcessor {
     };
   }
 
-  requestAccess(
+  async requestAccess(
     params: GoogSession.RequestAccessParameters,
-  ): GoogSession.RequestAccessResult {
+  ): Promise<GoogSession.RequestAccessResult> {
     // Standard sessions have full access, so there is nothing to grant.
     this.#assertRestricted('goog:session.requestAccess');
-    return this.#aclManager.requestAccess(params);
+    return await this.#aclManager.requestAccess(params);
   }
 
   revokeAccess(params: GoogSession.RevokeAccessParameters): EmptyResult {

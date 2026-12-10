@@ -32,9 +32,12 @@ import {BrowsingContextStorage} from '../context/BrowsingContextStorage.js';
 
 import {
   ACL_EXEMPT_COMMANDS,
+  type AclHandler,
   AclManager,
+  type OnAccessChangedListener,
   SUPPORTED_ACL_COMMANDS,
   SUPPORTED_ACL_EVENTS,
+  type TabAccessLevel,
 } from './AclManager.js';
 
 const TOP_LEVEL_CONTEXT_1 = 'context-1';
@@ -98,9 +101,9 @@ describe('AclManager', () => {
   });
 
   describe('requestAccess', () => {
-    it('adds one grant per item and returns the new grants in order', () => {
+    it('adds one grant per item and returns the new grants in order', async () => {
       aclManager.enable();
-      const {grants} = aclManager.requestAccess({
+      const {grants} = await aclManager.requestAccess({
         grants: [
           {commands: ['browsingContext.getTree'], events: []},
           {
@@ -150,31 +153,336 @@ describe('AclManager', () => {
       );
     });
 
-    it('adds no grants if any item is invalid', () => {
+    it('adds no grants if any item is invalid', async () => {
       aclManager.enable();
-      assert.throws(
-        () =>
-          aclManager.requestAccess({
-            grants: [
-              {commands: ['browsingContext.getTree'], events: []},
-              // Navigable commands need a `context`.
-              {commands: ['browsingContext.navigate'], events: []},
-            ],
-          }),
-        InvalidArgumentException,
-      );
+      let error: unknown;
+      try {
+        await aclManager.requestAccess({
+          grants: [
+            {commands: ['browsingContext.getTree'], events: []},
+            // Navigable commands need a `context`.
+            {commands: ['browsingContext.navigate'], events: []},
+          ],
+        });
+      } catch (err) {
+        error = err;
+      }
+      assert.instanceOf(error, InvalidArgumentException);
 
       // The valid item is not granted either.
       assert.isFalse(aclManager.isCommandAllowed('browsingContext.getTree'));
     });
   });
 
+  describe('aclHandler', () => {
+    let emitEvent: sinon.SinonStub;
+    let requestAccess: sinon.SinonStub;
+    let onAccessChanged: OnAccessChangedListener;
+
+    beforeEach(() => {
+      emitEvent = sinon.stub();
+      requestAccess = sinon.stub().resolves({approved: true});
+      const aclHandler: AclHandler = {
+        requestAccess,
+        setOnAccessChanged: (listener) => {
+          onAccessChanged = listener;
+        },
+      };
+      aclManager = new AclManager(
+        browsingContextStorage,
+        emitEvent,
+        aclHandler,
+      );
+      aclManager.enable();
+    });
+
+    it('requests the highest level that the grants need per navigable', async () => {
+      await aclManager.requestAccess({
+        grants: [
+          // Non-navigable items are not sent to the embedder.
+          {commands: ['browsingContext.create'], events: []},
+          {
+            commands: ['browsingContext.captureScreenshot'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          {
+            commands: ['browsingContext.navigate'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          // A trailing `read` grant must not downgrade `write` to `read`.
+          {
+            commands: ['browsingContext.locateNodes'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          // An event-only grant needs `read`.
+          {
+            commands: [],
+            events: ['log.entryAdded'],
+            context: TOP_LEVEL_CONTEXT_2,
+          },
+        ],
+        reason: 'Fill in the checkout form.',
+      });
+
+      // The embedder sees only navigables and levels.
+      sinon.assert.calledOnceWithExactly(requestAccess, {
+        [TOP_LEVEL_CONTEXT_1]: 'write',
+        [TOP_LEVEL_CONTEXT_2]: 'read',
+      });
+      assert.isTrue(
+        aclManager.isCommandAllowed(
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      assert.isTrue(
+        aclManager.isEventAllowed('log.entryAdded', TOP_LEVEL_CONTEXT_2),
+      );
+    });
+
+    it('maps every supported command to one level', async () => {
+      const readCommands = [
+        'browsingContext.captureScreenshot',
+        'browsingContext.getTree',
+        'browsingContext.locateNodes',
+        'goog:browsingContext.getAccessibilityTree',
+      ];
+      for (const command of SUPPORTED_ACL_COMMANDS) {
+        // `browsingContext.create` takes no navigable, so it has no level.
+        if (command === 'browsingContext.create') {
+          continue;
+        }
+        requestAccess.resetHistory();
+        await aclManager.requestAccess({
+          grants: [
+            {commands: [command], events: [], context: TOP_LEVEL_CONTEXT_1},
+          ],
+        });
+        sinon.assert.calledOnceWithExactly(requestAccess, {
+          [TOP_LEVEL_CONTEXT_1]: readCommands.includes(command)
+            ? 'read'
+            : 'write',
+        });
+      }
+    });
+
+    it('does not ask the embedder about requests without a navigable', async () => {
+      await aclManager.requestAccess({
+        grants: [{commands: ['browsingContext.create'], events: []}],
+      });
+
+      sinon.assert.notCalled(requestAccess);
+      assert.isTrue(aclManager.isCommandAllowed('browsingContext.create'));
+    });
+
+    it('adds no grants if the embedder refuses', async () => {
+      requestAccess.resolves({approved: false, reason: 'No active task'});
+
+      let error: unknown;
+      try {
+        await aclManager.requestAccess({
+          grants: [
+            {commands: ['browsingContext.create'], events: []},
+            {
+              commands: ['browsingContext.navigate'],
+              events: [],
+              context: TOP_LEVEL_CONTEXT_1,
+            },
+          ],
+        });
+      } catch (err) {
+        error = err;
+      }
+
+      assert.instanceOf(error, UnsupportedOperationException);
+      assert.strictEqual(
+        (error as Error).message,
+        'The access request was refused: No active task',
+      );
+      // The request is all-or-nothing.
+      assert.isFalse(aclManager.isCommandAllowed('browsingContext.create'));
+      assert.isFalse(
+        aclManager.isCommandAllowed(
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+    });
+
+    it('adds no grants if the embedder gives a malformed decision or fails', async () => {
+      for (const setUp of [
+        () => requestAccess.resolves(undefined),
+        () => requestAccess.resolves({approved: 'yes'}),
+        () => requestAccess.rejects(new Error('embedder failed')),
+      ]) {
+        setUp();
+        let error: unknown;
+        try {
+          await aclManager.requestAccess({
+            grants: [
+              {
+                commands: ['browsingContext.navigate'],
+                events: [],
+                context: TOP_LEVEL_CONTEXT_1,
+              },
+            ],
+          });
+        } catch (err) {
+          error = err;
+        }
+        assert.instanceOf(error, Error);
+        assert.isFalse(
+          aclManager.isCommandAllowed(
+            'browsingContext.navigate',
+            TOP_LEVEL_CONTEXT_1,
+          ),
+        );
+      }
+    });
+
+    it('removes the grants above the new level and emits `goog:session.changed`', async () => {
+      const {grants} = await aclManager.requestAccess({
+        grants: [
+          {
+            commands: ['browsingContext.captureScreenshot'],
+            events: ['log.entryAdded'],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          {
+            commands: ['browsingContext.navigate'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          {
+            commands: ['browsingContext.navigate'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_2,
+          },
+          {commands: ['browsingContext.create'], events: []},
+        ],
+      });
+
+      // `read` keeps the read grant and removes the write grant.
+      onAccessChanged({[TOP_LEVEL_CONTEXT_1]: 'read'}, 'The user revoked it');
+
+      sinon.assert.calledOnceWithExactly(emitEvent, {
+        type: 'event',
+        method: ChromiumBidi.GoogSession.EventNames.Changed,
+        params: {
+          grants: [grants[0], grants[2], grants[3]],
+          reason: 'The user revoked it',
+        },
+      });
+      assert.isTrue(
+        aclManager.isCommandAllowed(
+          'browsingContext.captureScreenshot',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      assert.isFalse(
+        aclManager.isCommandAllowed(
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+      // Other navigables keep their access.
+      assert.isTrue(
+        aclManager.isCommandAllowed(
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_2,
+        ),
+      );
+
+      // `none`, and unknown levels, remove all grants of the navigable.
+      emitEvent.resetHistory();
+      onAccessChanged({
+        [TOP_LEVEL_CONTEXT_1]: 'none',
+        [TOP_LEVEL_CONTEXT_2]: 'unknown' as TabAccessLevel,
+      });
+
+      sinon.assert.calledOnceWithExactly(emitEvent, {
+        type: 'event',
+        method: ChromiumBidi.GoogSession.EventNames.Changed,
+        params: {grants: [grants[3]]},
+      });
+      assert.isFalse(
+        aclManager.isEventAllowed('log.entryAdded', TOP_LEVEL_CONTEXT_1),
+      );
+      assert.isTrue(aclManager.isCommandAllowed('browsingContext.create'));
+    });
+
+    it('emits no event if the access change removes no grant', async () => {
+      await aclManager.requestAccess({
+        grants: [
+          {
+            commands: ['browsingContext.captureScreenshot'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+        ],
+      });
+
+      // The level still covers the grant, and the other navigable has none.
+      onAccessChanged({
+        [TOP_LEVEL_CONTEXT_1]: 'write',
+        [TOP_LEVEL_CONTEXT_2]: 'none',
+      });
+      onAccessChanged({[TOP_LEVEL_CONTEXT_1]: 'read'});
+
+      sinon.assert.notCalled(emitEvent);
+    });
+
+    it('refuses the request if access is lowered before the request settles', async () => {
+      for (const loweredLevel of ['read', 'none'] as const) {
+        let resolveRequest!: (decision: {approved: true}) => void;
+        requestAccess.returns(
+          new Promise<{approved: true}>((resolve) => {
+            resolveRequest = resolve;
+          }),
+        );
+
+        const pending = aclManager.requestAccess({
+          grants: [
+            {commands: ['browsingContext.create'], events: []},
+            {
+              commands: ['browsingContext.navigate'],
+              events: [],
+              context: TOP_LEVEL_CONTEXT_1,
+            },
+          ],
+        });
+
+        // Resolve and lower access in the same turn before the await resumes.
+        resolveRequest({approved: true});
+        onAccessChanged({[TOP_LEVEL_CONTEXT_1]: loweredLevel});
+
+        let error: unknown;
+        try {
+          await pending;
+        } catch (err) {
+          error = err;
+        }
+        assert.instanceOf(error, UnsupportedOperationException);
+        assert.isFalse(aclManager.isCommandAllowed('browsingContext.create'));
+        assert.isFalse(
+          aclManager.isCommandAllowed(
+            'browsingContext.navigate',
+            TOP_LEVEL_CONTEXT_1,
+          ),
+        );
+      }
+    });
+  });
+
   describe('revokeAccess', () => {
-    it('removes grants by ID and ignores unknown IDs', () => {
+    it('removes grants by ID and ignores unknown IDs', async () => {
       aclManager.enable();
       const {
         grants: [treeGrant, navigateGrant],
-      } = aclManager.requestAccess({
+      } = await aclManager.requestAccess({
         grants: [
           {commands: ['browsingContext.getTree'], events: []},
           {
@@ -201,7 +509,7 @@ describe('AclManager', () => {
       assert.isFalse(aclManager.isCommandAllowed('browsingContext.getTree'));
     });
 
-    it('keeps the access of other grants with the same command', () => {
+    it('keeps the access of other grants with the same command', async () => {
       aclManager.enable();
       const request = {
         grants: [
@@ -212,9 +520,9 @@ describe('AclManager', () => {
           },
         ],
       } satisfies GoogSession.RequestAccessParameters;
-      const {grants} = aclManager.requestAccess(request);
+      const {grants} = await aclManager.requestAccess(request);
       // An identical request adds an independent grant.
-      aclManager.requestAccess(request);
+      await aclManager.requestAccess(request);
 
       aclManager.revokeAccess({grants: [grants[0].grant]});
       assert.isTrue(
@@ -227,9 +535,9 @@ describe('AclManager', () => {
   });
 
   describe('isCommandAllowed', () => {
-    it('denies commands in closed navigables', () => {
+    it('denies commands in closed navigables', async () => {
       aclManager.enable();
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [
           {
             commands: ['browsingContext.navigate'],
@@ -303,9 +611,9 @@ describe('AclManager', () => {
       }
     });
 
-    it('throws unsupported operation for commands that no grant allows', () => {
+    it('throws unsupported operation for commands that no grant allows', async () => {
       aclManager.enable();
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [{commands: ['browsingContext.getTree'], events: []}],
       });
 
@@ -365,7 +673,7 @@ describe('AclManager', () => {
       );
     });
 
-    it('checks commands without a target against `context: null` grants only', () => {
+    it('checks commands without a target against `context: null` grants only', async () => {
       aclManager.enable();
       for (const params of [
         {type: 'tab'},
@@ -381,7 +689,7 @@ describe('AclManager', () => {
         );
       }
 
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [{commands: ['browsingContext.create'], events: []}],
       });
       assert.doesNotThrow(() =>
@@ -392,9 +700,9 @@ describe('AclManager', () => {
       );
     });
 
-    it('scopes `browsingContext.getTree` by `root`', () => {
+    it('scopes `browsingContext.getTree` by `root`', async () => {
       aclManager.enable();
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [
           {
             commands: ['browsingContext.getTree'],
@@ -427,7 +735,7 @@ describe('AclManager', () => {
 
       // A `context: null` grant allows the tab overview, but not `root` in
       // other navigables.
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [{commands: ['browsingContext.getTree'], events: []}],
       });
       assert.doesNotThrow(() =>
@@ -443,10 +751,10 @@ describe('AclManager', () => {
       );
     });
 
-    it('checks `context` against the grants of its top-level navigable', () => {
+    it('checks `context` against the grants of its top-level navigable', async () => {
       aclManager.enable();
       for (const command of CONTEXT_TARGET_COMMANDS) {
-        aclManager.requestAccess({
+        await aclManager.requestAccess({
           grants: [
             {commands: [command], events: [], context: TOP_LEVEL_CONTEXT_1},
           ],
@@ -492,9 +800,9 @@ describe('AclManager', () => {
     });
 
     for (const command of ['script.callFunction', 'script.evaluate'] as const) {
-      it(`checks \`target.context\` against the grants of its top-level navigable for \`${command}\``, () => {
+      it(`checks \`target.context\` against the grants of its top-level navigable for \`${command}\``, async () => {
         aclManager.enable();
-        aclManager.requestAccess({
+        await aclManager.requestAccess({
           grants: [
             {commands: [command], events: [], context: TOP_LEVEL_CONTEXT_1},
           ],
@@ -545,9 +853,9 @@ describe('AclManager', () => {
         }
       });
 
-      it(`requires a browsing context target with a non-empty sandbox for \`${command}\``, () => {
+      it(`requires a browsing context target with a non-empty sandbox for \`${command}\``, async () => {
         aclManager.enable();
-        aclManager.requestAccess({
+        await aclManager.requestAccess({
           grants: [
             {commands: [command], events: [], context: TOP_LEVEL_CONTEXT_1},
           ],
@@ -624,9 +932,9 @@ describe('AclManager', () => {
       );
     });
 
-    it('allows the events of a grant only for its navigable and its children', () => {
+    it('allows the events of a grant only for its navigable and its children', async () => {
       aclManager.enable();
-      aclManager.requestAccess({
+      await aclManager.requestAccess({
         grants: [
           {
             commands: [],
@@ -655,9 +963,9 @@ describe('AclManager', () => {
       );
     });
 
-    it('stops the events of revoked grants', () => {
+    it('stops the events of revoked grants', async () => {
       aclManager.enable();
-      const {grants} = aclManager.requestAccess({
+      const {grants} = await aclManager.requestAccess({
         grants: [
           {
             commands: [],
