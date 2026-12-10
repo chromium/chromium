@@ -17,7 +17,6 @@
 #include "chrome/browser/ui/views/frame/browser_root_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
-#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/shared/drop_arrow.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
@@ -107,14 +106,12 @@ void TabContainer::RemoveTabDelegate::AnimationCanceled(
 
 TabContainer::TabContainer(
     TabContainerController& controller,
-    TabHoverCardController* hover_card_controller,
     TabDragPositioningDelegateBase* drag_position_delegate,
     TabSlotController& tab_slot_controller)
     : controller_(controller),
-      hover_card_controller_(hover_card_controller),
       drag_position_delegate_(drag_position_delegate),
       tab_slot_controller_(tab_slot_controller),
-      overall_bounds_view_(*AddChildView(std::make_unique<views::View>())),
+      overall_bounds_view_(AddChildView(std::make_unique<views::View>())),
       bounds_animator_(this),
       layout_helper_(std::make_unique<TabStripLayoutHelper>(
           controller,
@@ -139,6 +136,10 @@ TabContainer::~TabContainer() {
   // animation before we destroy any animated views.
   CancelAnimation();
 
+  // `layout_helper_` holds non-owning pointers to tabs and group headers, so
+  // clear it before destroying those views.
+  layout_helper_->Clear();
+
   // Since TabGroupViews expects be able to remove the views it creates, clear
   // `group_views_` before removing the remaining children below.
   group_views_.clear();
@@ -148,6 +149,7 @@ TabContainer::~TabContainer() {
   // but before moving the mouse.
   RemoveMessageLoopObserver();
 
+  overall_bounds_view_ = nullptr;
   RemoveAllChildViews();
 }
 
@@ -568,24 +570,6 @@ std::optional<int> TabContainer::GetModelIndexOfFirstNonClosingTab(
   return GetModelIndexOf(tab);
 }
 
-void TabContainer::UpdateHoverCard(HoverCardAnchorTarget* anchor_target,
-                                   HoverCardUpdateType update_type) {
-  // Some operations (including e.g. starting a drag) can cause the tab focus
-  // to change at the same time as the tabstrip is starting to animate; the
-  // hover card should not be visible at this time.
-  // See crbug.com/40773156 for an example case.
-  if (controller_->IsAnimatingInTabStrip()) {
-    anchor_target = nullptr;
-    update_type = HoverCardUpdateType::kAnimating;
-  }
-
-  if (!hover_card_controller_) {
-    return;
-  }
-
-  hover_card_controller_->UpdateHoverCard(anchor_target, update_type);
-}
-
 void TabContainer::HandleLongTap(ui::GestureEvent* event) {
   event->target()->ConvertEventToTarget(this, event);
   gfx::Point local_point = event->location();
@@ -691,7 +675,8 @@ void TabContainer::AnimateToIdealBounds() {
   animate_to_ideal_bounds_task_.Cancel();
 
   UpdateIdealBounds();
-  UpdateHoverCard(nullptr, HoverCardUpdateType::kAnimating);
+  tab_slot_controller_->UpdateHoverCard(nullptr,
+                                        HoverCardUpdateType::kAnimating);
 
   for (int i = 0; i < GetTabCount(); ++i) {
     Tab* tab = GetTabAtModelIndex(i);
@@ -708,7 +693,7 @@ void TabContainer::AnimateToIdealBounds() {
     AnimateTabSlotViewTo(header, target_bounds);
   }
 
-  AnimateViewTo(&*overall_bounds_view_, gfx::Rect(GetIdealTrailingX(), 0));
+  AnimateViewTo(overall_bounds_view_, gfx::Rect(GetIdealTrailingX(), 0));
 
   // Because the preferred size of the tabstrip depends on the IsAnimating()
   // condition, but starting an animation doesn't necessarily invalidate the
@@ -1459,7 +1444,8 @@ void TabContainer::CloseTabInViewModel(int index) {
   Tab* tab = GetTabAtModelIndex(index);
   bool tab_was_active = tab->IsActive();
 
-  UpdateHoverCard(nullptr, HoverCardUpdateType::kTabRemoved);
+  tab_slot_controller_->UpdateHoverCard(nullptr,
+                                        HoverCardUpdateType::kTabRemoved);
 
   tabs_view_model_.Remove(index);
   layout_helper_->MarkTabAsClosing(index, tab);

@@ -40,7 +40,6 @@
 #include "ui/views/view_targeter_delegate.h"
 
 class TabStrip;
-class TabHoverCardController;
 class TabDragPositioningDelegateBase;
 
 // A View that contains a sequence of Tabs for the TabStrip.
@@ -70,7 +69,6 @@ class TabContainer : public views::View,
   };
 
   TabContainer(TabContainerController& controller,
-               TabHoverCardController* hover_card_controller,
                TabDragPositioningDelegateBase* drag_position_delegate,
                TabSlotController& tab_slot_controller);
   ~TabContainer() override;
@@ -132,9 +130,6 @@ class TabContainer : public views::View,
   // Returns the model index of the first tab after (or including) `tab` which
   // is not closing.
   std::optional<int> GetModelIndexOfFirstNonClosingTab(Tab* tab) const;
-
-  void UpdateHoverCard(HoverCardAnchorTarget* anchor_target,
-                       HoverCardUpdateType update_type);
 
   void HandleLongTap(ui::GestureEvent* event);
 
@@ -426,9 +421,6 @@ class TabContainer : public views::View,
 
   const raw_ref<TabContainerController> controller_;
 
-  const raw_ptr<TabHoverCardController, AcrossTasksDanglingUntriaged>
-      hover_card_controller_;
-
   // May be nullptr in tests.
   const raw_ptr<TabDragPositioningDelegateBase> drag_position_delegate_;
 
@@ -437,7 +429,7 @@ class TabContainer : public views::View,
   // This view is animated by `bounds_animator_` to guarantee that this
   // container's bounds change smoothly when tabs are animated into or out of
   // this container.
-  const raw_ref<views::View, AcrossTasksDanglingUntriaged> overall_bounds_view_;
+  raw_ptr<views::View> overall_bounds_view_;
 
   // Responsible for animating tabs in response to model changes.
   views::BoundsAnimator bounds_animator_;

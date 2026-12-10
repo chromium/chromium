@@ -37,7 +37,7 @@ struct TabStripLayoutHelper::TabSlot {
   }
 
   TabSlotView::ViewType type;
-  raw_ptr<TabSlotView, DanglingUntriaged> view;
+  raw_ptr<TabSlotView> view;
   TabLayoutState state;
 };
 
@@ -49,6 +49,11 @@ TabStripLayoutHelper::TabStripLayoutHelper(
       tab_strip_layout_domain_(LayoutDomain::kInactiveWidthEqualsActiveWidth) {}
 
 TabStripLayoutHelper::~TabStripLayoutHelper() = default;
+
+void TabStripLayoutHelper::Clear() {
+  slots_.clear();
+  group_header_ideal_bounds_.clear();
+}
 
 std::vector<Tab*> TabStripLayoutHelper::GetTabs() const {
   std::vector<Tab*> tabs;

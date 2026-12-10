@@ -20,6 +20,7 @@
 #include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -123,11 +124,9 @@ ui::mojom::DragEventSource EventSourceFromEvent(const ui::LocatedEvent& event) {
 
 std::unique_ptr<TabContainer> MakeTabContainer(
     TabStrip* tab_strip,
-    TabHoverCardController* hover_card_controller,
     TabDragContext* drag_context) {
-  return std::make_unique<TabContainer>(*tab_strip, hover_card_controller,
-                                        drag_context->GetPositioningDelegate(),
-                                        *tab_strip);
+  return std::make_unique<TabContainer>(
+      *tab_strip, drag_context->GetPositioningDelegate(), *tab_strip);
 }
 
 void UpdateDragEventSourceCrashKey(
@@ -1179,7 +1178,7 @@ TabStrip::TabStrip(
     std::unique_ptr<TabHoverCardController> hover_card_controller)
     : controller_(std::move(controller)),
       hover_card_controller_(std::move(hover_card_controller)),
-      drag_context_(*AddChildView(std::make_unique<TabDragContextImpl>(this))),
+      drag_context_(AddChildView(std::make_unique<TabDragContextImpl>(this))),
       style_(TabStyle::Get()) {
   // TODO(pbos): This is probably incorrect, the background of individual tabs
   // depend on their selected state. This should probably be pushed down into
@@ -1207,24 +1206,27 @@ TabStrip::~TabStrip() {
     // `tab_container_`'s tabs may call back to us or to `drag_context_` from
     // their destructors. Delete them first so that if they call back we aren't
     // in a weird state.
-    RemoveChildViewT(base::to_address(tab_container_));
-    RemoveChildViewT(base::to_address(drag_context_));
+    std::unique_ptr<TabContainer> removed_tab_container =
+        RemoveChildViewT(std::exchange(tab_container_, nullptr));
+    removed_tab_container.reset();
   }
+  std::unique_ptr<TabDragContextImpl> removed_drag_context =
+      RemoveChildViewT(std::exchange(drag_context_, nullptr));
+  removed_drag_context.reset();
   CHECK(!IsInObserverList())
       << "TabStrip should not be in any observer lists at destruction.";
 }
 
 void TabStrip::Initialize() {
   CHECK(!tab_container_);
-  tab_container_ =
-      AddChildViewAt(MakeTabContainer(this, hover_card_controller_.get(),
-                                      base::to_address(drag_context_)),
-                     0);
+  tab_container_ = AddChildViewAt(MakeTabContainer(this, drag_context_), 0);
 }
 
 void TabStrip::Reset() {
   UpdateHoverCard(nullptr, HoverCardUpdateType::kTabRemoved);
-  RemoveChildViewT(std::exchange(tab_container_, nullptr));
+  std::unique_ptr<TabContainer> removed_tab_container =
+      RemoveChildViewT(std::exchange(tab_container_, nullptr));
+  removed_tab_container.reset();
   selected_tabs_.Clear();
 
   // Reset any other transient state.
@@ -1729,7 +1731,7 @@ int TabStrip::GetModelCount() const {
 }
 
 TabDragContext* TabStrip::GetDragContext() {
-  return base::to_address(drag_context_);
+  return drag_context_;
 }
 
 void TabStrip::StopAnimating() {
@@ -1817,7 +1819,8 @@ const views::View* TabStrip::GetTabClosingModeMouseWatcherHostView() const {
 }
 
 bool TabStrip::IsAnimatingInTabStrip() const {
-  return tab_container_->IsAnimating() || drag_context_->IsAnimatingDragEnd();
+  return (tab_container_ && tab_container_->IsAnimating()) ||
+         (drag_context_ && drag_context_->IsAnimatingDragEnd());
 }
 
 void TabStrip::UpdateAnimationTarget(TabSlotView* tab_slot_view,
@@ -2181,9 +2184,20 @@ void TabStrip::OnGroupContentsChanged(const tab_groups::TabGroupId& group) {
 
 void TabStrip::UpdateHoverCard(HoverCardAnchorTarget* anchor_target,
                                HoverCardUpdateType update_type) {
-  if (tab_container_) {
-    tab_container_->UpdateHoverCard(anchor_target, update_type);
+  if (!tab_container_ || !hover_card_controller_) {
+    return;
   }
+
+  // Some operations (including e.g. starting a drag) can cause the tab focus
+  // to change at the same time as the tabstrip is starting to animate; the
+  // hover card should not be visible at this time.
+  // See crbug.com/40773156 for an example case.
+  if (IsAnimatingInTabStrip()) {
+    anchor_target = nullptr;
+    update_type = HoverCardUpdateType::kAnimating;
+  }
+
+  hover_card_controller_->UpdateHoverCard(anchor_target, update_type);
 }
 
 bool TabStrip::HoverCardIsShowing(HoverCardAnchorTarget* anchor_target) {

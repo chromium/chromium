@@ -103,6 +103,9 @@ class TabStripLayoutHelper {
   // `group_headers`. Returns the total width occupied by the new ideal bounds.
   int UpdateIdealBounds(int available_width);
 
+  // Clears all tracked tab slots and cached group header bounds.
+  void Clear();
+
  private:
   struct TabSlot;
 
