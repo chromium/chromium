@@ -5,10 +5,14 @@
 package org.chromium.chrome.browser.commerce;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,12 +24,14 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -169,5 +175,75 @@ public class CommerceBottomSheetContentMediatorUnitTest {
 
         mMediator.onBottomSheetClosed();
         assertNull(mContentView.getAccessibilityDelegate());
+    }
+
+    @Test
+    public void testCancelPendingRequest_resetsStateAndHidesContentWithoutAnimation() {
+        setupMediator(/* expectedContentCount= */ 2);
+        mMediator.onContentReady(createPropertyModel(0));
+        mMediator.onContentReady(null);
+
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController, times(1))
+                .requestShowContent(contentCaptor.capture(), eq(true));
+        assertEquals(1, mModelList.size());
+        assertNotNull(mContentView.getAccessibilityDelegate());
+
+        mMediator.cancelPendingRequest();
+        verify(mBottomSheetController).hideContent(contentCaptor.getValue(), false);
+        assertEquals(0, mModelList.size());
+        assertNull(mContentView.getAccessibilityDelegate());
+
+        // Subsequent request starts from count 0 and can resolve the same ContentType and time out.
+        mMediator.onContentReady(createPropertyModel(0));
+        verify(mBottomSheetController, times(1)).requestShowContent(any(), eq(true));
+        mMediator.timeOut();
+        verify(mBottomSheetController, times(2)).requestShowContent(any(), eq(true));
+    }
+
+    @Test
+    public void testOnBottomSheetClosed_synchronousHideReentrancyDoesNotDoubleHide() {
+        setupMediator(/* expectedContentCount= */ 1);
+        mMediator.onContentReady(createPropertyModel(0));
+
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController, times(1))
+                .requestShowContent(contentCaptor.capture(), eq(true));
+        doAnswer(
+                        invocation -> {
+                            mMediator.onBottomSheetClosed();
+                            return null;
+                        })
+                .when(mBottomSheetController)
+                .hideContent(contentCaptor.getValue(), true);
+
+        mMediator.onBottomSheetClosed();
+        verify(mBottomSheetController, times(1)).hideContent(contentCaptor.getValue(), true);
+        assertEquals(0, mModelList.size());
+        assertNull(mContentView.getAccessibilityDelegate());
+    }
+
+    @Test
+    public void testIsCurrentSheetContent() {
+        setupMediator(/* expectedContentCount= */ 1);
+        BottomSheetContent otherContent = mock(BottomSheetContent.class);
+        assertFalse(mMediator.isCurrentSheetContent(null));
+        assertFalse(mMediator.isCurrentSheetContent(otherContent));
+
+        mMediator.onContentReady(createPropertyModel(0));
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController, times(1))
+                .requestShowContent(contentCaptor.capture(), eq(true));
+        BottomSheetContent shownContent = contentCaptor.getValue();
+
+        assertTrue(mMediator.isCurrentSheetContent(shownContent));
+        assertFalse(mMediator.isCurrentSheetContent(otherContent));
+        assertFalse(mMediator.isCurrentSheetContent(null));
+
+        mMediator.cancelPendingRequest();
+        assertFalse(mMediator.isCurrentSheetContent(shownContent));
     }
 }

@@ -19,7 +19,6 @@ import androidx.recyclerview.widget.RecyclerView.State;
 
 import org.chromium.base.CallbackController;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -45,11 +44,12 @@ public class CommerceBottomSheetContentCoordinator implements CommerceBottomShee
     private final RecyclerView mContentRecyclerView;
     private final View mCommerceBottomSheetContentContainer;
     private final ModelList mModelList;
-    private @Nullable Long mSheetOpenTimeMs;
-
-    @MonotonicNonNull private CallbackController mCallbackController;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Supplier<ScrimManager> mScrimManagerSupplier;
+
+    private @Nullable Long mSheetOpenTimeMs;
+    private @Nullable CallbackController mCallbackController;
+    private boolean mHasPendingOrShownContent;
 
     public CommerceBottomSheetContentCoordinator(
             Context context,
@@ -124,13 +124,17 @@ public class CommerceBottomSheetContentCoordinator implements CommerceBottomShee
 
                     @Override
                     public void onSheetClosed(int reason) {
+                        if (!mMediator.isCurrentSheetContent(
+                                bottomSheetController.getCurrentSheetContent())) {
+                            return;
+                        }
+                        cancelPendingContentRequests();
                         if (mScrimModel != null) {
                             mScrimManagerSupplier.get().hideScrim(mScrimModel, true);
                         }
                         mMediator.onBottomSheetClosed();
-                        for (CommerceBottomSheetContentProvider provider : mContentProviders) {
-                            provider.hideContentView();
-                        }
+                        hideProviderContentViews();
+                        mHasPendingOrShownContent = false;
                     }
                 });
 
@@ -149,6 +153,12 @@ public class CommerceBottomSheetContentCoordinator implements CommerceBottomShee
             "NullAway") // CallbackController#makeCancelable returns Callback<PropertyModel>
     @Override
     public void requestShowContent() {
+        if (mHasPendingOrShownContent) {
+            cancelPendingContentRequests();
+            mMediator.cancelPendingRequest();
+            hideProviderContentViews();
+        }
+        mHasPendingOrShownContent = true;
         mCallbackController = new CallbackController();
         for (CommerceBottomSheetContentProvider provider : mContentProviders) {
             provider.requestContent(mCallbackController.makeCancelable(mMediator::onContentReady));
@@ -156,10 +166,28 @@ public class CommerceBottomSheetContentCoordinator implements CommerceBottomShee
 
         mHandler.postDelayed(
                 () -> {
-                    mCallbackController.destroy();
+                    destroyCallbackController();
                     mMediator.timeOut();
                 },
                 CONTENT_PROVIDER_TIMEOUT_MS);
+    }
+
+    private void destroyCallbackController() {
+        if (mCallbackController != null) {
+            mCallbackController.destroy();
+            mCallbackController = null;
+        }
+    }
+
+    private void cancelPendingContentRequests() {
+        mHandler.removeCallbacksAndMessages(null);
+        destroyCallbackController();
+    }
+
+    private void hideProviderContentViews() {
+        for (CommerceBottomSheetContentProvider provider : mContentProviders) {
+            provider.hideContentView();
+        }
     }
 
     private void initContentProviders(

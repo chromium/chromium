@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityEvent;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.HeightMode;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
@@ -77,13 +78,28 @@ public class CommerceBottomSheetContentMediator {
     }
 
     void onBottomSheetClosed() {
-        if (mContent != null) {
-            mBottomSheetController.hideContent(mContent, true);
-        }
+        resetContent(/* animateHide= */ true);
+    }
+
+    void cancelPendingRequest() {
+        resetContent(/* animateHide= */ false);
+    }
+
+    private void resetContent(boolean animateHide) {
         mCommerceBottomSheetContentContainer.setAccessibilityDelegate(null);
-        mContent = null;
         mModelList.clear();
         mContentReadyCount = 0;
+        if (mContent != null) {
+            // Clear mContent before hideContent() so synchronous onSheetClosed() re-entrancy does
+            // not invoke hideContent() a second time.
+            CommerceBottomSheetContent content = mContent;
+            mContent = null;
+            mBottomSheetController.hideContent(content, animateHide);
+        }
+    }
+
+    boolean isCurrentSheetContent(@Nullable BottomSheetContent content) {
+        return mContent != null && mContent == content;
     }
 
     private boolean isValidPropertyModel(PropertyModel model) {
