@@ -139,13 +139,6 @@ BASE_DECLARE_FEATURE(kWebAuthnHybridUseFrameNetworkContext);
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnRemoteDesktopAllowedOriginsMachinePolicy);
 
-// Enables the fix of the logic for handling identity change (the new logic
-// might decide to not terminate the running state machine in some cases,
-// whereas the previous logic was always terminating the state machine).
-COMPONENT_EXPORT(FIDO_PUBLIC)
-BASE_DECLARE_FEATURE(
-    kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange);
-
 // Prompt the user to set a new PIN when user verification is required to
 // fulfill a GPM passkey operation but no system UV or GPM PIN is available.
 COMPONENT_EXPORT(FIDO_PUBLIC)

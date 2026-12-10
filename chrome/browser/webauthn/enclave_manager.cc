@@ -4192,11 +4192,6 @@ void EnclaveManager::TemporarilyCachePendingOpportunisticKeys(
       kOpportunisticRetrievalKeyTTL);
 }
 
-bool EnclaveManager::IsStoringKeysFromOutOfContextRetrievalEnabled() {
-  return base::FeatureList::IsEnabled(
-      device::kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange);
-}
-
 void EnclaveManager::StoreKeys(
     const GaiaId& gaia_id,
     std::vector<TrustedVaultKeyAndVersion> keys,
@@ -4208,36 +4203,30 @@ void EnclaveManager::StoreKeys(
         "PasswordManager.UserActionTriggerThatRetrievedPasskeySecret",
         user_action_trigger.value());
   }
-  if (IsStoringKeysFromOutOfContextRetrievalEnabled()) {
-    if (store_keys_lock_depth_) {
+  if (store_keys_lock_depth_) {
+    webauthn::metrics::RecordGPMRecoveryEvent(
+        webauthn::metrics::WebAuthenticationGPMRecoveryEvent::
+            kStoreKeysFromExplicitFlowStarted);
+    StorePendingKeys(gaia_id, std::move(keys));
+  } else {
+    CoreAccountInfo primary_account_info =
+        identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+    if (primary_account_info.IsEmpty() ||
+        primary_account_info.gaia != gaia_id) {
+      // We can't store keys if the primary account is empty or has a
+      // different Gaia Id (because for storing keys we need to fetch a
+      // trusted vault access token, which can't be done if the account is
+      // empty or has a different Gaia Id). Upon identity change we will
+      // re-attempt to store these keys.
+      TemporarilyCachePendingOpportunisticKeys(gaia_id, std::move(keys));
       webauthn::metrics::RecordGPMRecoveryEvent(
           webauthn::metrics::WebAuthenticationGPMRecoveryEvent::
-              kStoreKeysFromExplicitFlowStarted);
-      StorePendingKeys(gaia_id, std::move(keys));
-    } else {
-      CoreAccountInfo primary_account_info =
-          identity_manager_->GetPrimaryAccountInfo(
-              signin::ConsentLevel::kSignin);
-      if (primary_account_info.IsEmpty() ||
-          primary_account_info.gaia != gaia_id) {
-        // We can't store keys if the primary account is empty or has a
-        // different Gaia Id (because for storing keys we need to fetch a
-        // trusted vault access token, which can't be done if the account is
-        // empty or has a different Gaia Id). Upon identity change we will
-        // re-attempt to store these keys.
-        TemporarilyCachePendingOpportunisticKeys(gaia_id, std::move(keys));
-        webauthn::metrics::RecordGPMRecoveryEvent(
-            webauthn::metrics::WebAuthenticationGPMRecoveryEvent::
-                kStoreKeysFromOpportunisticFlowCachedKeysBecauseAccountDoesNotMatch);
-        return;
-      }
-      // TODO(crbug.com/450851888): Refactor the logic related to storing the
-      // keys from the out of context retrieval.
-      StoreKeysFromOutOfContextRetrieval(gaia_id, std::move(keys));
+              kStoreKeysFromOpportunisticFlowCachedKeysBecauseAccountDoesNotMatch);
+      return;
     }
-  } else {
-    // Use the old implementation:
-    StorePendingKeys(gaia_id, std::move(keys));
+    // TODO(crbug.com/450851888): Refactor the logic related to storing the
+    // keys from the out of context retrieval.
+    StoreKeysFromOutOfContextRetrieval(gaia_id, std::move(keys));
   }
 }
 
@@ -4483,15 +4472,7 @@ void EnclaveManager::HandleIdentityChange(bool is_post_load) {
 
   // If a state machine is running, there must be a current user.
   CHECK(!state_machine_ || user_);
-  // In the old implementation `need_to_stop` is always `true` (but this is
-  // being fixed by enabling the flag
-  // `kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange`).
-  bool need_to_stop = true;
-  if (base::FeatureList::IsEnabled(
-          device::
-              kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange)) {
-    need_to_stop = false;
-  }
+  bool need_to_stop = false;
 
   CoreAccountInfo primary_account_info =
       identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
@@ -4542,22 +4523,6 @@ void EnclaveManager::HandleIdentityChange(bool is_post_load) {
     if (primary_account_info_) {
       to_remove.erase(primary_account_info_->gaia);
     }
-    if (!base::FeatureList::IsEnabled(
-            device::
-                kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange)) {
-      // The old behavior assumes that `need_to_stop` is always `true` and
-      // always updates local state and writes it to disk (even if `to_remove`
-      // is empty).
-      //
-      // A `StateMachine` can also mutate the enclave state. Thus if we're
-      // about to mutate it ourselves, confirm that any `StateMachine` is
-      // about to be stopped and thus cannot overwrite these changes.
-      CHECK(need_to_stop);
-      for (const auto& gaia_id : to_remove) {
-        CHECK(local_state_->mutable_users()->erase(gaia_id.ToString()));
-      }
-      WriteState(local_state_.get());
-    }
   }
 
   if (need_to_stop && !is_post_load) {
@@ -4565,23 +4530,16 @@ void EnclaveManager::HandleIdentityChange(bool is_post_load) {
     Stopped();
   }
 
-  if (base::FeatureList::IsEnabled(
-          device::
-              kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange)) {
-    // In the new implementation we update local state only if `to_remove` is
-    // not empty.
-    if (!to_remove.empty()) {
-      // Scheduling a state machine operation, which will update the local state
-      // and will write it to disk.
-      RemoveGaiaIdsFromLocalState(std::move(to_remove));
-    }
+  if (!to_remove.empty()) {
+    // Scheduling a state machine operation, which will update the local state
+    // and will write it to disk.
+    RemoveGaiaIdsFromLocalState(std::move(to_remove));
   }
 
   // Now, as the the logic of handling identity change has finished, we can try
   // to store the cached opportunistically retrieved key (if the new primary
   // account matches).
-  if (IsStoringKeysFromOutOfContextRetrievalEnabled() &&
-      primary_account_info_ && !primary_account_info_->IsEmpty() &&
+  if (primary_account_info_ && !primary_account_info_->IsEmpty() &&
       opportunistic_pending_keys_ &&
       opportunistic_pending_keys_->gaia_id == primary_account_info_->gaia) {
     std::unique_ptr<StoreKeysArgs> store_keys_arg =

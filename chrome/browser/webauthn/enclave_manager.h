@@ -501,7 +501,6 @@ class EnclaveManager : public EnclaveManagerInterface {
       std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys,
       std::optional<trusted_vault::TrustedVaultUserActionTriggerForUMA>
           user_action_trigger);
-  bool IsStoringKeysFromOutOfContextRetrievalEnabled();
 
   // Slowly compute a PIN claim for the given PIN for submission to the enclave.
   static std::unique_ptr<device::enclave::ClaimedPIN> MakeClaimedPINSlowly(

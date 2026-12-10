@@ -545,12 +545,6 @@ class TrustedVaultEncryptionKeysTabHelperBrowserTestWithEnclaveAuthenticator
         TrustedVaultEncryptionKeysTabHelper::FromWebContents(web_contents());
     return tab_helper->HasEncryptionKeysApiForTesting(rfh);
   }
-
- private:
-  // This flag is needed for enabling the logic of storing
-  // opportunistically retrieved passkey secrets.
-  base::test::ScopedFeatureList feature_list_{
-      device::kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange};
 };
 
 IN_PROC_BROWSER_TEST_F(

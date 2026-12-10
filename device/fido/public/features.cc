@@ -135,10 +135,6 @@ BASE_FEATURE(kWebAuthnHybridUseFrameNetworkContext,
 BASE_FEATURE(kWebAuthnRemoteDesktopAllowedOriginsMachinePolicy,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enabled by default in M148. Remove in or after M152.
-BASE_FEATURE(kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enabled by default in M149. Remove in or after M152.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_FEATURE(kWebAuthnCreatePinWhenSystemUvDisabled,

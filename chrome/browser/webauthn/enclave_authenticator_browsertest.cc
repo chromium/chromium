@@ -1758,17 +1758,10 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(script_result, "\"webauthn: OK\"");
 }
 
-class OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest
-    : public EnclaveAuthenticatorBrowserTest {
- private:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      device::kWebAuthnDoNotAlwaysTerminateStateMachineDuringIdentityChange};
-};
-
 // Regression test for https://crbug.com/465139934 ("Chrome crashes after
 // unlocking passkeys in a different browser tab").
 IN_PROC_BROWSER_TEST_F(
-    OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
+    EnclaveAuthenticatorBrowserTest,
     MakeCredential_WhenPasskeysUnlockedViaOpportunisticFlowInOtherTab) {
   // Starting from the passkey locked state.
   SetTrustedVaultRecoverable();
@@ -1812,7 +1805,7 @@ IN_PROC_BROWSER_TEST_F(
 // unlocking passkeys and creating a GPM PIN, with concurrent unlocking of
 // passkeys during the PIN creation.
 IN_PROC_BROWSER_TEST_F(
-    OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
+    EnclaveAuthenticatorBrowserTest,
     MakeCredential_AndCreateGpmPin_WhenPasskeysUnlockedViaOpportunisticFlowInOtherTab) {
   // Starting from the passkey locked state and empty security domain (for
   // ensuring that we will be prompted to create a PIN).
@@ -1860,7 +1853,7 @@ IN_PROC_BROWSER_TEST_F(
 // Tests that Chrome doesn't crash when recovering from another source during a
 // WebAuthn request if GPMEnclaveController advances a step after keys have been
 // stored but before the enclave is ready.
-IN_PROC_BROWSER_TEST_F(OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
+IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
                        MakeCredentialStoreKeysFromAnotherSource) {
   // First, make sure we can recover from a PIN.
   const std::string pin = "123456";
@@ -1930,7 +1923,7 @@ IN_PROC_BROWSER_TEST_F(OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
 #define MAYBE_MakeCredential_WhenPasskeysBecomingUnregistered \
   MakeCredential_WhenPasskeysBecomingUnregistered
 #endif
-IN_PROC_BROWSER_TEST_F(OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
+IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
                        MAYBE_MakeCredential_WhenPasskeysBecomingUnregistered) {
   // Starting from the passkeys unlocked state.
   EnableUVKeySupport();
@@ -1978,7 +1971,7 @@ IN_PROC_BROWSER_TEST_F(OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
 
 // Regression test for crbug.com/485281824.
 // Tests that after recovering via the opportunistic flow, the GPM PIN works.
-IN_PROC_BROWSER_TEST_F(OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
+IN_PROC_BROWSER_TEST_F(EnclaveAuthenticatorBrowserTest,
                        UnlockedViaOpportunisticFlowWithGpmPin) {
   // First, register the device with a GPM PIN.
   SetTrustedVaultEmpty();
@@ -2037,7 +2030,7 @@ IN_PROC_BROWSER_TEST_F(OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
 // Tests that concurrent change of Sync consent shouldn't impact the
 // opportunistic key retrieval.
 IN_PROC_BROWSER_TEST_F(
-    OpportunisticKeyRetrievalEnclaveAuthenticatorBrowserTest,
+    EnclaveAuthenticatorBrowserTest,
     UnlockedViaOpportunisticFlowWithConcurrentSyncConsentChange) {
   auto* const identity_manager =
       IdentityManagerFactory::GetForProfile(browser()->GetProfile());
