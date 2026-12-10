@@ -31,6 +31,7 @@
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/strings/utf_string_conversion_utils.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "base/trace_event/typed_macros.h"
@@ -148,6 +149,37 @@ bool TryEncoding(std::u16string_view terms,
   *escaped_original_query = base::UTF8ToUTF16(
       base::EscapeQueryParamValue(encoded_original_query, true));
   return true;
+}
+
+// Replaces each escaped UTF-8 whitespace character in `term`, like "%E3%80%80"
+// (U+3000 IDEOGRAPHIC SPACE), with a space. base::UnescapeURLComponent() keeps
+// these escaped because they can be used to spoof URLs, but search terms
+// aren't shown as URLs.
+std::string ReplaceEscapedWhitespaceWithSpace(std::string_view term) {
+  std::string result;
+  result.reserve(term.size());
+  for (size_t i = 0; i < term.size();) {
+    // Unescape up to 4 bytes, the longest UTF-8 character, starting at `i`.
+    std::string bytes;
+    size_t j = i;
+    while (bytes.size() < 4 && j + 2 < term.size() && term[j] == '%' &&
+           base::IsHexDigit(term[j + 1]) && base::IsHexDigit(term[j + 2])) {
+      bytes.push_back(static_cast<char>(base::HexDigitToInt(term[j + 1]) * 16 +
+                                        base::HexDigitToInt(term[j + 2])));
+      j += 3;
+    }
+    size_t char_index = 0;
+    base_icu::UChar32 code_point;
+    if (base::ReadUnicodeCharacter(bytes, &char_index, &code_point) &&
+        base::IsUnicodeWhitespace(code_point)) {
+      result.push_back(' ');
+      i += 3 * (char_index + 1);
+    } else {
+      result.push_back(term[i]);
+      ++i;
+    }
+  }
+  return result;
 }
 
 // Finds the position of the search terms' parameter in the URL component.
@@ -688,15 +720,27 @@ std::u16string TemplateURLRef::SearchTermToString16(
   }
 
   std::string unescaped = base::UnescapeURLComponent(term, unescape_rules);
+  // Other encodings can use the same bytes for other characters, so only
+  // replace escaped whitespace when decoding as UTF-8.
+  std::string unescaped_utf8 = unescaped;
+  if (base::FeatureList::IsEnabled(
+          switches::kReplaceEscapedWhitespaceInSearchTerms)) {
+    unescaped_utf8 = base::UnescapeURLComponent(
+        ReplaceEscapedWhitespaceWithSpace(term), unescape_rules);
+  }
   for (size_t i = 0; i < encodings.size(); ++i) {
-    if (base::CodepageToUTF16(unescaped, encodings[i].c_str(),
+    const std::string& text =
+        base::EqualsCaseInsensitiveASCII(encodings[i], base::kCodepageUTF8)
+            ? unescaped_utf8
+            : unescaped;
+    if (base::CodepageToUTF16(text, encodings[i].c_str(),
                               base::OnStringConversionError::FAIL, &result)) {
       return result;
     }
   }
 
   // Always fall back on UTF-8 if it works.
-  if (base::CodepageToUTF16(unescaped, base::kCodepageUTF8,
+  if (base::CodepageToUTF16(unescaped_utf8, base::kCodepageUTF8,
                             base::OnStringConversionError::FAIL, &result)) {
     return result;
   }

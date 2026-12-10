@@ -2015,6 +2015,97 @@ TEST_F(TemplateURLTest, ExtractSearchTermsFromUTF8URL) {
   EXPECT_EQ(u"\x0431\x0443\x043A\x0432\x044B \x0410 \x0438 A", result);
 }
 
+// Checks that percent-encoded whitespace in search terms, like U+3000
+// (IDEOGRAPHIC SPACE), is extracted as a regular space, while other characters
+// that are unsafe to unescape stay escaped. https://crbug.com/40845587
+TEST_F(TemplateURLTest, ExtractSearchTermsWithEscapedWhitespace) {
+  TemplateURLData data;
+  data.SetURL("http://www.example.com/?q={searchTerms}");
+  data.alternate_urls.push_back("http://www.example.com/path/{searchTerms}");
+  TemplateURL url(data);
+  std::u16string result;
+
+  // U+3000 (IDEOGRAPHIC SPACE), with uppercase and lowercase hex digits.
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/?q=a%E3%80%80b"), search_terms_data_,
+      &result));
+  EXPECT_EQ(u"a b", result);
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/?q=a%e3%80%80b"), search_terms_data_,
+      &result));
+  EXPECT_EQ(u"a b", result);
+
+  // Japanese text with U+3000, as in the bug report.
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/?q=%E3%82%B0%E3%83%BC%E3%82%B0%E3%83%AB"
+           "%E3%80%80%E6%A4%9C%E7%B4%A2"),
+      search_terms_data_, &result));
+  EXPECT_EQ(u"\x30B0\x30FC\x30B0\x30EB \x691C\x7D22", result);
+
+  // U+00A0 (NO-BREAK SPACE) in the path.
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/path/a%C2%A0b"), search_terms_data_,
+      &result));
+  EXPECT_EQ(u"a b", result);
+
+  // An escaped tab.
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/?q=a%09b"), search_terms_data_, &result));
+  EXPECT_EQ(u"a b", result);
+
+  // Characters that aren't whitespace stay escaped, like U+202E
+  // (RIGHT-TO-LEFT OVERRIDE).
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/?q=a%E2%80%AEb"), search_terms_data_,
+      &result));
+  EXPECT_EQ(u"a%E2%80%AEb", result);
+
+  // A literal "%E3%80%80" in the search terms is kept.
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/?q=%25E3%2580%2580"), search_terms_data_,
+      &result));
+  EXPECT_EQ(u"%E3%80%80", result);
+
+  // The same with UTF-8 listed in the input encodings, in any case.
+  for (const char* encoding : {"UTF-8", "utf-8"}) {
+    SCOPED_TRACE(encoding);
+    TemplateURLData utf8_data;
+    utf8_data.SetURL("http://www.example.com/?q={searchTerms}");
+    utf8_data.input_encodings.push_back(encoding);
+    TemplateURL utf8_url(utf8_data);
+    EXPECT_TRUE(utf8_url.ExtractSearchTermsFromURL(
+        GURL("http://www.example.com/?q=a%E3%80%80b"), search_terms_data_,
+        &result));
+    EXPECT_EQ(u"a b", result);
+  }
+
+  // Other encodings can use the same bytes for other characters: in
+  // windows-1251, "%C2%A0" is U+0412 followed by U+00A0. These aren't replaced.
+  TemplateURLData windows_1251_data;
+  windows_1251_data.SetURL("http://windows-1251.ru/?q={searchTerms}");
+  windows_1251_data.input_encodings.push_back("windows-1251");
+  TemplateURL windows_1251_url(windows_1251_data);
+  EXPECT_TRUE(windows_1251_url.ExtractSearchTermsFromURL(
+      GURL("http://windows-1251.ru/?q=%C2%A0%E4%E0"), search_terms_data_,
+      &result));
+  EXPECT_EQ(u"%C2%A0\x0434\x0430", result);
+}
+
+// Escaped whitespace stays escaped when the kill switch is disabled.
+TEST_F(TemplateURLTest, ExtractSearchTermsWithEscapedWhitespaceDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kReplaceEscapedWhitespaceInSearchTerms);
+  TemplateURLData data;
+  data.SetURL("http://www.example.com/?q={searchTerms}");
+  TemplateURL url(data);
+  std::u16string result;
+  EXPECT_TRUE(url.ExtractSearchTermsFromURL(
+      GURL("http://www.example.com/?q=a%E3%80%80b"), search_terms_data_,
+      &result));
+  EXPECT_EQ(u"a%E3%80%80b", result);
+}
+
 // Checks that the ExtractSearchTermsFromURL function works correctly
 // for urls containing non-latin characters in non-UTF8 encoding.
 TEST_F(TemplateURLTest, ExtractSearchTermsFromNonUTF8URL) {
