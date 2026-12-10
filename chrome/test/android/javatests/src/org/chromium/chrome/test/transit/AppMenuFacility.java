@@ -27,12 +27,10 @@ import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuCoordinator;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuItemProperties;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuTestSupport;
 import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
 import org.chromium.ui.modelutil.MVCListAdapter;
 
 import java.util.List;
@@ -116,11 +114,6 @@ public abstract class AppMenuFacility<HostStationT extends Station<?>>
     /** Default behavior for "Delete browsing data". */
     protected QuickDeleteDialogFacility createQuickDeleteDialogFacility() {
         return new QuickDeleteDialogFacility();
-    }
-
-    /** Default behavior for "Settings". */
-    protected SettingsStation<MainSettings> createSettingsStation() {
-        return new SettingsStation<>(MainSettings.class);
     }
 
     protected static Matcher<MVCListAdapter.ListItem> withMenuItemId(@IdRes int id) {

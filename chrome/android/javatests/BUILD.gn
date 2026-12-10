@@ -576,7 +576,6 @@ android_library("chrome_test_java_org.chromium.chrome.browser.app") {
     ":chrome_test_java_helper",
     ":chrome_test_java_org.chromium.chrome.browser.tabmodel",
     "//chrome/browser/ntp_customization:java",
-    "//chrome/browser/settings:settings_in_tab_java",
     "//ui/accessibility:ui_accessibility_test_support_java",
   ]
 }
@@ -1961,7 +1960,6 @@ android_library("chrome_test_java_various") {
     "//chrome/browser/ntp_customization:java",
     "//chrome/browser/omaha/android:ui_java",
     "//chrome/browser/segmentation_platform:factory_java",
-    "//chrome/browser/settings:settings_in_tab_java",
     "//chrome/browser/ui/android/app_rating:java",
     "//chrome/browser/ui/android/bottombar:java",
     "//chrome/browser/ui/android/logo:utils_java",

@@ -32,6 +32,7 @@ import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridgeJni
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.settings.PreferenceFacility;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.chrome.test.transit.settings.SettingsStation;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.ui.test.util.RenderTestRule.Component;
@@ -80,7 +81,7 @@ public class PasswordsPreferenceTest {
         when(mLoginDbDeprecationUtilBridgeJniMock.getAutoExportCsvFilePath(any()))
                 .thenReturn("random/file/path");
 
-        SettingsStation<AutofillAndPasswordsFragment> autofillAndPasswordsPage =
+        SettingsFacility<AutofillAndPasswordsFragment> autofillAndPasswordsPage =
                 startAutofillAndPasswordsSettings();
 
         PreferenceFacility passwordsPref =
@@ -99,7 +100,7 @@ public class PasswordsPreferenceTest {
         when(mLoginDbDeprecationUtilBridgeJniMock.getAutoExportCsvFilePath(any()))
                 .thenReturn("random/file/path");
 
-        SettingsStation<AutofillAndPasswordsFragment> autofillAndPasswordsPage =
+        SettingsFacility<AutofillAndPasswordsFragment> autofillAndPasswordsPage =
                 startAutofillAndPasswordsSettings();
 
         PreferenceFacility passwordsPref =
@@ -120,7 +121,7 @@ public class PasswordsPreferenceTest {
         when(mLoginDbDeprecationUtilBridgeJniMock.getAutoExportCsvFilePath(any()))
                 .thenReturn(fakeCsv.getAbsolutePath());
 
-        SettingsStation<AutofillAndPasswordsFragment> autofillAndPasswordsPage =
+        SettingsFacility<AutofillAndPasswordsFragment> autofillAndPasswordsPage =
                 startAutofillAndPasswordsSettings();
 
         PreferenceFacility passwordsPref =
@@ -131,13 +132,14 @@ public class PasswordsPreferenceTest {
                 "passwords_preference_pwds_not_accessible_saved_info");
     }
 
-    private SettingsStation<AutofillAndPasswordsFragment> startAutofillAndPasswordsSettings() {
+    private SettingsFacility<AutofillAndPasswordsFragment> startAutofillAndPasswordsSettings() {
         EntryPointSentinelStation sentinel = new EntryPointSentinelStation();
         sentinel.setAsEntryPoint();
 
-        SettingsStation<AutofillAndPasswordsFragment> entryPageStation =
-                new SettingsStation<>(AutofillAndPasswordsFragment.class);
-        return sentinel.runTo(mAutofillSettingsActivityTestRule::startSettingsActivity)
-                .arriveAt(entryPageStation);
+        SettingsFacility<AutofillAndPasswordsFragment> settings =
+                new SettingsFacility<>(AutofillAndPasswordsFragment.class);
+        sentinel.runTo(mAutofillSettingsActivityTestRule::startSettingsActivity)
+                .arriveAt(new SettingsStation(), settings);
+        return settings;
     }
 }

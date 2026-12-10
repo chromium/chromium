@@ -28,7 +28,6 @@ import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
@@ -50,14 +49,13 @@ import org.chromium.chrome.browser.customtabs.CustomTabsTestUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
-import org.chromium.chrome.browser.settings.SettingsInTab;
+import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.CctTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.components.browser_ui.widget.R;
 import org.chromium.components.browser_ui.widget.async_image.AsyncImageView;
@@ -89,15 +87,8 @@ public class PublicTransitLeakTest {
     @LargeTest
     public void settingsActivityTest() {
         WebPageStation page = mChromeTabbedActivityTestRule.startOnBlankPage();
-        SettingsStation settings = page.openRegularTabAppMenu().openSettings();
-        // On desktop, back at the task root is handled by the system and does not close the
-        // settings tab, so close it programmatically instead.
-        TripBuilder exitSettings =
-                SettingsInTab.shouldOpenSettingsInTab()
-                        ? ChromeTriggers.closeCurrentTabTo(
-                                settings, mChromeTabbedActivityTestRule.getActivity())
-                        : settings.pressBackTo();
-        exitSettings.arriveAt(WebPageStation.newBuilder().initFrom(page).build());
+        SettingsFacility<MainSettings> settings = page.openRegularTabAppMenu().openSettings();
+        settings.closeTo().arriveAt(WebPageStation.newBuilder().initFrom(page).build());
     }
 
     @Test

@@ -236,6 +236,7 @@ android_library("chrome_java_transit") {
     "javatests/src/org/chromium/chrome/test/transit/reader_mode/ReaderModeConditions.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/PreferenceFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/SettingsActivityPublicTransitEntryPoints.java",
+    "javatests/src/org/chromium/chrome/test/transit/settings/SettingsFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/SettingsStation.java",
     "javatests/src/org/chromium/chrome/test/transit/signin/SignedOutAccountMenuFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/signin/SigninBottomSheetFacility.java",

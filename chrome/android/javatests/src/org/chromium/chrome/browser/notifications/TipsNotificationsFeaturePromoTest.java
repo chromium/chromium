@@ -57,7 +57,7 @@ import org.chromium.chrome.test.transit.notifications.TipsPromoMainPageBottomShe
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.RecentTabsPageStation;
 import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.chrome.test.transit.signin.SigninBottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -150,12 +150,12 @@ public class TipsNotificationsFeaturePromoTest {
         assertThat(((ButtonCompat) mainPageBottomSheet.detailsButtonElement.value()).getText())
                 .isEqualTo(
                         mContext.getString(R.string.tips_promo_bottom_sheet_negative_button_text));
-        SettingsStation<SafeBrowsingSettingsFragment> safeBrowsingSettings =
+        SettingsFacility<SafeBrowsingSettingsFragment> safeBrowsingSettings =
                 mainPageBottomSheet
                         .settingsButtonElement
                         .clickTo()
-                        .arriveAt(new SettingsStation<>(SafeBrowsingSettingsFragment.class));
-        assertFinalDestination(safeBrowsingSettings);
+                        .reach(SettingsFacility.showing(SafeBrowsingSettingsFragment.class));
+        assertFinalDestination(safeBrowsingSettings.getHostStation(), safeBrowsingSettings);
 
         // Return to a PageStation for InitialStateRule to reset properly.
         safeBrowsingSettings
@@ -200,12 +200,12 @@ public class TipsNotificationsFeaturePromoTest {
                 ((View) detailsPageBottomSheet.bottomSheetElement.value()),
                 "esb_feature_promo_detail_page");
 
-        SettingsStation<SafeBrowsingSettingsFragment> safeBrowsingSettings =
+        SettingsFacility<SafeBrowsingSettingsFragment> safeBrowsingSettings =
                 detailsPageBottomSheet
                         .settingsButtonElement
                         .clickTo()
-                        .arriveAt(new SettingsStation<>(SafeBrowsingSettingsFragment.class));
-        assertFinalDestination(safeBrowsingSettings);
+                        .reach(SettingsFacility.showing(SafeBrowsingSettingsFragment.class));
+        assertFinalDestination(safeBrowsingSettings.getHostStation(), safeBrowsingSettings);
 
         // Return to a PageStation for InitialStateRule to reset properly.
         safeBrowsingSettings
@@ -401,12 +401,12 @@ public class TipsNotificationsFeaturePromoTest {
         assertThat(((ButtonCompat) mainPageBottomSheet.detailsButtonElement.value()).getText())
                 .isEqualTo(
                         mContext.getString(R.string.tips_promo_bottom_sheet_negative_button_text));
-        SettingsStation<AddressBarSettingsFragment> bottomOmniboxSettings =
+        SettingsFacility<AddressBarSettingsFragment> bottomOmniboxSettings =
                 mainPageBottomSheet
                         .settingsButtonElement
                         .clickTo()
-                        .arriveAt(new SettingsStation<>(AddressBarSettingsFragment.class));
-        assertFinalDestination(bottomOmniboxSettings);
+                        .reach(SettingsFacility.showing(AddressBarSettingsFragment.class));
+        assertFinalDestination(bottomOmniboxSettings.getHostStation(), bottomOmniboxSettings);
 
         // Return to a PageStation for InitialStateRule to reset properly.
         bottomOmniboxSettings
@@ -452,12 +452,12 @@ public class TipsNotificationsFeaturePromoTest {
                 ((View) detailsPageBottomSheet.bottomSheetElement.value()),
                 "bottom_omnibox_feature_promo_detail_page");
 
-        SettingsStation<AddressBarSettingsFragment> bottomOmniboxSettings =
+        SettingsFacility<AddressBarSettingsFragment> bottomOmniboxSettings =
                 detailsPageBottomSheet
                         .settingsButtonElement
                         .clickTo()
-                        .arriveAt(new SettingsStation<>(AddressBarSettingsFragment.class));
-        assertFinalDestination(bottomOmniboxSettings);
+                        .reach(SettingsFacility.showing(AddressBarSettingsFragment.class));
+        assertFinalDestination(bottomOmniboxSettings.getHostStation(), bottomOmniboxSettings);
 
         // Return to a PageStation for InitialStateRule to reset properly.
         bottomOmniboxSettings

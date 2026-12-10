@@ -23,7 +23,7 @@ import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.browsing_data.TimePeriodUtils;
 import org.chromium.chrome.browser.browsing_data.TimePeriodUtils.TimePeriodSpinnerOption;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 
 /** Confirmation dialog that appears when "Delete browsing data" is chosen from the app menu. */
@@ -115,10 +115,10 @@ public class QuickDeleteDialogFacility extends ModalDialogFacility {
     }
 
     /** Click the "More options" button to open the in Settings. */
-    public SettingsStation<ClearBrowsingDataFragment> clickMoreOptions() {
+    public SettingsFacility<ClearBrowsingDataFragment> clickMoreOptions() {
         return moreOptionsElement
                 .clickTo()
-                .arriveAt(new SettingsStation<>(ClearBrowsingDataFragment.class));
+                .reach(SettingsFacility.showing(ClearBrowsingDataFragment.class));
     }
 
     public void expectSearchHistoryDisambiguation(boolean shown) {

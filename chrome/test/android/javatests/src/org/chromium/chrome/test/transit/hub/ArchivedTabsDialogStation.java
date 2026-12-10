@@ -21,7 +21,7 @@ import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tasks.tab_management.archived_tabs.ArchivedTabsDialogCoordinator;
 import org.chromium.chrome.browser.tasks.tab_management.archived_tabs.TabArchiveSettingsFragment;
 import org.chromium.chrome.test.transit.ChromeActivityTabModelBoundStation;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 
 /** The station for the archived tabs dialog. */
 public class ArchivedTabsDialogStation
@@ -54,9 +54,9 @@ public class ArchivedTabsDialogStation
         }
     }
 
-    public SettingsStation<TabArchiveSettingsFragment> openSettings(Runnable settingsTrigger) {
+    public SettingsFacility<TabArchiveSettingsFragment> openSettings(Runnable settingsTrigger) {
         return runTo(settingsTrigger)
-                .arriveAt(new SettingsStation<>(TabArchiveSettingsFragment.class));
+                .reach(SettingsFacility.showing(TabArchiveSettingsFragment.class));
     }
 
     public RegularTabSwitcherStation closeDialog() {

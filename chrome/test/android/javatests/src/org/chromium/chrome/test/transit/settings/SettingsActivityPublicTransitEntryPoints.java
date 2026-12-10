@@ -21,8 +21,8 @@ public class SettingsActivityPublicTransitEntryPoints {
     private static ChromeBaseAppCompatActivity sActivity;
 
     /**
-     * Constructs the settings activity entry points for Public Transit tests using
-     * {@link SettingsTestRule}.
+     * Constructs the settings activity entry points for Public Transit tests using {@link
+     * SettingsTestRule}.
      *
      * @param settingsTestRule The test rule capable of starting the settings activity.
      */
@@ -48,14 +48,14 @@ public class SettingsActivityPublicTransitEntryPoints {
     /**
      * Starts the test on the main settings page.
      *
-     * @return the active entry {@link SettingsStation}
+     * @return the active entry {@link SettingsFacility}, hosted by a {@link SettingsStation}
      */
-    public SettingsStation<MainSettings> startMainSettingsNonBatched() {
+    public SettingsFacility<MainSettings> startMainSettingsNonBatched() {
         EntryPointSentinelStation sentinel = new EntryPointSentinelStation();
         sentinel.setAsEntryPoint();
 
-        SettingsStation<MainSettings> entryPageStation = new SettingsStation<>(MainSettings.class);
-        return sentinel.runTo(
+        SettingsFacility<MainSettings> settings = new SettingsFacility<>(MainSettings.class);
+        sentinel.runTo(
                         () -> {
                             if (mSettingsTestRule != null) {
                                 mSettingsTestRule.startSettingsActivity();
@@ -63,31 +63,34 @@ public class SettingsActivityPublicTransitEntryPoints {
                                 mSettingsActivityTestRule.startSettingsActivity();
                             }
                         })
-                .arriveAt(entryPageStation);
+                .arriveAt(new SettingsStation(), settings);
+        return settings;
     }
 
     /**
      * Starts the batched test on the main settings page.
      *
-     * @return the active entry {@link SettingsStation}
+     * @return the active entry {@link SettingsFacility}, hosted by a {@link SettingsStation}
      */
-    public SettingsStation<MainSettings> startMainSettings(
-            BatchedPublicTransitRule<SettingsStation<MainSettings>> batchedRule) {
+    public SettingsFacility<MainSettings> startMainSettings(
+            BatchedPublicTransitRule<SettingsStation> batchedRule) {
         return startBatched(batchedRule, this::startMainSettingsNonBatched);
     }
 
-    private SettingsStation<MainSettings> startBatched(
-            BatchedPublicTransitRule<SettingsStation<MainSettings>> batchedRule,
-            Callable<SettingsStation<MainSettings>> entryPointCallable) {
+    @SuppressWarnings("unchecked")
+    private SettingsFacility<MainSettings> startBatched(
+            BatchedPublicTransitRule<SettingsStation> batchedRule,
+            Callable<SettingsFacility<MainSettings>> entryPointCallable) {
         if (mSettingsTestRule != null) {
             mSettingsTestRule.setFinishActivity(false);
         } else {
             mSettingsActivityTestRule.setFinishActivity(false);
         }
-        SettingsStation<MainSettings> station = batchedRule.getHomeStation();
+        SettingsStation station = batchedRule.getHomeStation();
         if (station == null) {
+            SettingsFacility<MainSettings> settingsFacility;
             try {
-                station = entryPointCallable.call();
+                settingsFacility = entryPointCallable.call();
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -96,13 +99,17 @@ public class SettingsActivityPublicTransitEntryPoints {
             } else {
                 sActivity = mSettingsActivityTestRule.getActivity();
             }
+            return settingsFacility;
         } else {
+            SettingsFacility<MainSettings> settingsFacility =
+                    station.getActiveFacility(SettingsFacility.class);
+            assert settingsFacility != null;
             if (mSettingsTestRule != null) {
                 mSettingsTestRule.setActivity(sActivity);
             } else {
                 mSettingsActivityTestRule.setActivity((SettingsActivity) sActivity);
             }
+            return settingsFacility;
         }
-        return station;
     }
 }

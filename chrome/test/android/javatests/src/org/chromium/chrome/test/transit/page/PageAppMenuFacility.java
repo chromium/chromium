@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.tabbed_mode.TabbedAppMenuPropertiesDelegate;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.transit.AppMenuSubmenuFacility;
@@ -24,7 +25,7 @@ import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageAppMenuFacility;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageAppMenuFacility;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
 
@@ -214,8 +215,8 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
     }
 
     /** Select "Settings" from the app menu. */
-    public SettingsStation openSettings() {
-        return mSettings.scrollToAndSelectTo().arriveAt(createSettingsStation());
+    public SettingsFacility<MainSettings> openSettings() {
+        return mSettings.scrollToAndSelectTo().reach(SettingsFacility.showing(MainSettings.class));
     }
 
     /** Select "Show Reading Mode" from the app menu and wait for the distilled title. */

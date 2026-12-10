@@ -12,12 +12,13 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.Station;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.test.transit.CtaAppMenuFacility;
 import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 
 import java.util.Collections;
@@ -133,8 +134,8 @@ public class TabSwitcherAppMenuFacility<HostStationT extends TabSwitcherStation>
     }
 
     /** Select "Settings" from the app menu. */
-    public SettingsStation openSettings() {
-        return mSettings.scrollToAndSelectTo().arriveAt(createSettingsStation());
+    public SettingsFacility<MainSettings> openSettings() {
+        return mSettings.scrollToAndSelectTo().reach(SettingsFacility.showing(MainSettings.class));
     }
 
     /** Select "Close all tabs" from the app menu. */

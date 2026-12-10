@@ -31,7 +31,6 @@ import org.mockito.stubbing.Answer;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.ConditionalState;
 import org.chromium.base.test.transit.TransitAsserts;
-import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.DisableIf;
@@ -46,17 +45,15 @@ import org.chromium.chrome.browser.browsing_data.TimePeriodUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.components.browsing_data.DeleteBrowsingDataAction;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -267,22 +264,17 @@ public class QuickDeleteControllerTest {
                                         .DIALOG_DISMISSED_IMPLICITLY)
                         .build();
 
-        SettingsStation<ClearBrowsingDataFragment> clearBrowsingDataSettings =
+        SettingsFacility<ClearBrowsingDataFragment> clearBrowsingDataSettings =
                 dialog.clickMoreOptions();
 
         histogramWatcher.assertExpected();
-        TransitAsserts.assertFinalDestination(clearBrowsingDataSettings);
+        TransitAsserts.assertFinalDestination(
+                clearBrowsingDataSettings.getHostStation(), clearBrowsingDataSettings);
 
-        // Return to a PageStation for InitialStateRule to reset properly. When settings are shown
-        // in a tab, back at the task root is handled by the system and does not close the settings
-        // tab, so close it programmatically instead.
-        TripBuilder exitSettings =
-                SettingsInTab.shouldOpenSettingsInTab()
-                        ? ChromeTriggers.closeCurrentTabTo(
-                                clearBrowsingDataSettings, mCtaTestRule.getActivity())
-                        : clearBrowsingDataSettings.pressBackTo();
-        exitSettings.arriveAt(
-                WebPageStation.newBuilder().withTabAlreadySelected(secondTab).build());
+        // Return to a PageStation for InitialStateRule to reset properly.
+        clearBrowsingDataSettings
+                .closeTo()
+                .arriveAt(WebPageStation.newBuilder().withTabAlreadySelected(secondTab).build());
     }
 
     @Test

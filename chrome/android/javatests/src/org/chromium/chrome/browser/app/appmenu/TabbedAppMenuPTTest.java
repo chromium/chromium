@@ -13,7 +13,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -22,12 +21,11 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
-import org.chromium.chrome.browser.settings.SettingsInTab;
+import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.bookmarks.BookmarksPhoneStation;
 import org.chromium.chrome.test.transit.bookmarks.BookmarksTabletStation;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageAppMenuFacility;
@@ -37,7 +35,7 @@ import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.IncognitoWebPageAppMenuFacility;
 import org.chromium.chrome.test.transit.page.RegularWebPageAppMenuFacility;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
+import org.chromium.chrome.test.transit.settings.SettingsFacility;
 import org.chromium.chrome.test.transit.testhtmls.NavigatePageStations;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -121,20 +119,16 @@ public class TabbedAppMenuPTTest {
     public void testOpenSettings() {
         WebPageStation pageStation = mCtaTestRule.startOnBlankPage();
         Tab tab = pageStation.loadedTabElement.value();
-        SettingsStation settings = pageStation.openRegularTabAppMenu().openSettings();
+        SettingsFacility<MainSettings> settings =
+                pageStation.openRegularTabAppMenu().openSettings();
 
-        // Exit settings for the initial state rule to be able to reset state. On desktop, back at
-        // the task root is handled by the system and does not close the settings tab, so close
-        // it programmatically instead.
-        TripBuilder exitSettings =
-                SettingsInTab.shouldOpenSettingsInTab()
-                        ? ChromeTriggers.closeCurrentTabTo(settings, mCtaTestRule.getActivity())
-                        : settings.pressBackTo();
-        exitSettings.arriveAt(
-                WebPageStation.newBuilder()
-                        .withIncognito(false)
-                        .withTabAlreadySelected(tab)
-                        .build());
+        // Exit settings for the initial state rule to be able to reset state.
+        settings.closeTo()
+                .arriveAt(
+                        WebPageStation.newBuilder()
+                                .withIncognito(false)
+                                .withTabAlreadySelected(tab)
+                                .build());
     }
 
     /**

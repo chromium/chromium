@@ -21,6 +21,7 @@ import org.mockito.Spy;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.TravelException;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -40,7 +41,6 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.transit.settings.SettingsStation;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.DeviceRestriction;
 
@@ -179,7 +179,8 @@ public class UmaActivityObserverTest {
         mInOrder.verify(mUmaSessionStatsJniSpy, Mockito.times(0)).umaEndSession();
 
         // Open settings, preserving the session.
-        SettingsStation settingsStation = pageInFirstWindow.openRegularTabAppMenu().openSettings();
+        Station<?> settingsStation =
+                pageInFirstWindow.openRegularTabAppMenu().openSettings().getHostStation();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Assert.assertEquals(

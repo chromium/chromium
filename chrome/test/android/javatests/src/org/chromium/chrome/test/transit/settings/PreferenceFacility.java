@@ -15,10 +15,11 @@ import android.view.View;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.base.test.transit.Facility;
+import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.ViewElement;
 
 /** The facility describing one setting preference item in the MainSettings fragment. */
-public class PreferenceFacility extends Facility<SettingsStation<?>> {
+public class PreferenceFacility extends Facility<Station<?>> {
     public ViewElement<View> prefViewElement;
 
     /**
