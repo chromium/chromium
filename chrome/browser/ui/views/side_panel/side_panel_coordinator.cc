@@ -377,6 +377,7 @@ void SidePanelCoordinator::PopulateSidePanel(
   if (auto* contextual_registry = GetActiveContextualRegistry()) {
     contextual_registry->ResetActiveEntry();
   }
+  const std::optional<UniqueKey> previous_key = current_key();
   side_panel->Open(/*animated=*/!suppress_animations);
   SetCurrentKey(unique_key);
   zoom_helper_.SetShowingContent(content_tracker.view());
@@ -391,10 +392,12 @@ void SidePanelCoordinator::PopulateSidePanel(
     // Notify active state change only if the entry ids for the side panel are
     // different. This is to ensure extensions container isn't notified if we
     // switch between different extensions side panels or between global to
-    // contextual side panel of the same extension.
-    if (previous_entry && previous_entry->key().id() != entry->key().id()) {
+    // contextual side panel of the same extension. Use `previous_key` rather
+    // than `previous_entry` because the previous contextual entry may have
+    // already been destroyed when its tab was closed.
+    if (previous_key && previous_key->key.id() != entry->key().id()) {
       side_panel_toolbar_pinning_controller_->UpdateActiveState(
-          previous_entry->key(), false);
+          previous_key->key, false);
     }
   }
   const bool had_previous_entry = previous_entry != nullptr;

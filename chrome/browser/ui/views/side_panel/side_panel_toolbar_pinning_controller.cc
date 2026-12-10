@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/side_panel/side_panel_toolbar_pinning_controller.h"
 
+#include <optional>
+
 #include "base/check_deref.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/profiles/profile.h"
@@ -16,6 +18,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_metrics.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
@@ -175,16 +178,36 @@ bool SidePanelToolbarPinningController::ShouldShowActiveInToolbar(
 void SidePanelToolbarPinningController::UpdateActiveState(
     SidePanelEntryKey key,
     bool show_active_in_toolbar) {
+  auto* const toolbar_button_provider = ToolbarButtonProvider::From(&*browser_);
   auto* const toolbar_container =
-      ToolbarButtonProvider::From(&*browser_)->GetPinnedToolbarActions();
+      toolbar_button_provider->GetPinnedToolbarActions();
   CHECK(toolbar_container);
 
   // Active extension side-panels have different UI in the toolbar than active
-  // built-in side-panels.
+  // built-in side-panels. Agent extensions reflect active state on their own
+  // AgentToolbarButton instead of showing the right-side extension close
+  // button.
   if (key.id() == SidePanelEntryId::kExtension) {
-    if (auto* extensions_container = ToolbarButtonProvider::From(&*browser_)
-                                         ->GetExtensionsContainerViews()) {
-      extensions_container->UpdateSidePanelState(show_active_in_toolbar);
+    auto* extensions_container =
+        toolbar_button_provider->GetExtensionsContainerViews();
+    auto* agent_container =
+        toolbar_button_provider->GetAgentToolbarButtonsContainer();
+    const bool show_in_agent_container =
+        show_active_in_toolbar && agent_container &&
+        key.extension_id().has_value() &&
+        agent_container->HasButtonFor(*key.extension_id());
+    if (agent_container) {
+      if (show_in_agent_container) {
+        agent_container->SetActiveSidePanelExtensionId(*key.extension_id());
+      } else if (show_active_in_toolbar || !key.extension_id().has_value()) {
+        agent_container->SetActiveSidePanelExtensionId(std::nullopt);
+      } else {
+        agent_container->ClearActiveSidePanelExtensionId(*key.extension_id());
+      }
+    }
+    if (extensions_container) {
+      extensions_container->UpdateSidePanelState(show_active_in_toolbar &&
+                                                 !show_in_agent_container);
     }
   } else {
     SidePanelEntryId target_id = key.id();

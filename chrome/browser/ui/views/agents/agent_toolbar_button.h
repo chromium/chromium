@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTON_H_
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTON_H_
 
+#include <optional>
 #include <string>
 
 #include "base/memory/raw_ptr.h"
@@ -24,7 +25,8 @@ struct Agent;
 class AgentToolbarButtonsContainer;
 
 // Toolbar entry point for a single agent. Clicking opens the agent's website
-// in a new tab; hovering shows the agent's flyout.
+// in a new tab (or closes the agent's side panel when it is open); hovering
+// shows the agent's flyout.
 class AgentToolbarButton : public ToolbarButton {
   METADATA_HEADER(AgentToolbarButton, ToolbarButton)
 
@@ -49,6 +51,14 @@ class AgentToolbarButton : public ToolbarButton {
   // backed by the same extension.
   void UpdateFromAgent(const Agent& agent);
 
+  // Reflects whether this agent's side panel is currently open in the browser
+  // window by toggling the button's active highlight.
+  void SetSidePanelActive(bool is_active);
+
+  bool is_side_panel_active() const {
+    return side_panel_anchor_highlight_.has_value();
+  }
+
   // ToolbarButton:
   void UpdateIcon() override;
   void OnMouseEntered(const ui::MouseEvent& event) override;
@@ -68,6 +78,8 @@ class AgentToolbarButton : public ToolbarButton {
   ui::ImageModel icon_;
   const raw_ref<AgentToolbarButtonsContainer> container_;
   base::OneShotTimer show_flyout_timer_;
+  std::optional<views::Button::ScopedAnchorHighlight>
+      side_panel_anchor_highlight_;
 };
 
 }  // namespace agents

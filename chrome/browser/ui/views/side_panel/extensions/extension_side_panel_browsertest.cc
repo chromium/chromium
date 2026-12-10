@@ -49,6 +49,8 @@
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_button.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -88,6 +90,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/events/event_utils.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
@@ -96,6 +99,8 @@
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
+#include "ui/views/test/button_test_api.h"
+#include "ui/views/view_utils.h"
 
 namespace extensions {
 namespace {
@@ -3861,23 +3866,69 @@ class AgentExtensionSidePanelViewsToolbarBrowserTest
     : public AgentExtensionSidePanelBrowserTest {
  public:
   AgentExtensionSidePanelViewsToolbarBrowserTest() {
-    views_toolbar_feature_list_.InitAndDisableFeature(
-        features::kWebUIExtensionsContainer);
+    views_toolbar_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{features::kWebUIExtensionsContainer,
+                               features::kWebUILocationBar});
   }
 
  protected:
-  const gfx::VectorIcon* GetCloseSidePanelButtonIcon() {
+  ExtensionsToolbarDesktop* GetExtensionsToolbarDesktop() const {
     ExtensionsToolbarDesktop* container =
         BrowserView::GetBrowserViewForBrowser(browser())
             ->toolbar()
             ->extensions_container_for_testing();
     CHECK(container);
-    ToolbarButton* button = container->GetCloseSidePanelButtonForTesting();
+    return container;
+  }
+
+  ToolbarButton* GetCloseSidePanelButton() {
+    ToolbarButton* button =
+        GetExtensionsToolbarDesktop()->GetCloseSidePanelButtonForTesting();
     CHECK(button);
+    return button;
+  }
+
+  void WaitForSidePanelToolbarCloseButtonVisibility(bool visible) {
+    auto* container = GetExtensionsToolbarDesktop();
+    auto* button = GetCloseSidePanelButton();
+    if (!visible && !container->GetVisible()) {
+      return;
+    }
+    if (button->GetVisible() == visible) {
+      return;
+    }
+    base::RunLoop run_loop;
+    auto button_subscription =
+        button->AddVisibleChangedCallback(run_loop.QuitClosure());
+    auto container_subscription =
+        container->AddVisibleChangedCallback(run_loop.QuitClosure());
+    run_loop.Run();
+    const bool is_visible = button->GetVisible() && container->GetVisible();
+    EXPECT_EQ(visible, is_visible);
+  }
+
+  const gfx::VectorIcon* GetCloseSidePanelButtonIcon() {
     const std::optional<ui::ImageModel> image_model =
-        button->GetImageModel(views::Button::STATE_NORMAL);
+        GetCloseSidePanelButton()->GetImageModel(views::Button::STATE_NORMAL);
     CHECK(image_model.has_value());
     return image_model->GetVectorIcon().vector_icon();
+  }
+
+  agents::AgentToolbarButton* GetAgentToolbarButton(
+      const ExtensionId& extension_id) {
+    agents::AgentToolbarButtonsContainer* container =
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->toolbar()
+            ->agent_buttons_container_for_testing();
+    CHECK(container);
+    for (views::View* child : container->children()) {
+      auto* button = views::AsViewClass<agents::AgentToolbarButton>(child);
+      if (button && button->extension_id() == extension_id) {
+        return button;
+      }
+    }
+    return nullptr;
   }
 
  private:
@@ -3885,7 +3936,7 @@ class AgentExtensionSidePanelViewsToolbarBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(AgentExtensionSidePanelViewsToolbarBrowserTest,
-                       CloseButtonIconTracksPerExtensionAlignment) {
+                       SidePanelStateReflectedOnAgentToolbarButton) {
   auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   browser_view->side_panel()->DisableAnimationsForTesting();
 
@@ -3897,35 +3948,167 @@ IN_PROC_BROWSER_TEST_F(AgentExtensionSidePanelViewsToolbarBrowserTest,
       LoadSidePanelExtension(normal_dir, "Normal Ext", /*is_agent=*/false);
   ASSERT_TRUE(normal_ext);
 
-  TestExtensionDir agent_dir;
-  const Extension* agent_ext =
-      LoadSidePanelExtension(agent_dir, "Agent Ext", /*is_agent=*/true);
-  ASSERT_TRUE(agent_ext);
+  TestExtensionDir agent_dir_a;
+  const Extension* agent_ext_a =
+      LoadSidePanelExtension(agent_dir_a, "Agent A", /*is_agent=*/true);
+  ASSERT_TRUE(agent_ext_a);
+
+  TestExtensionDir agent_dir_b;
+  const Extension* agent_ext_b =
+      LoadSidePanelExtension(agent_dir_b, "Agent B", /*is_agent=*/true);
+  ASSERT_TRUE(agent_ext_b);
+
+  agents::AgentToolbarButton* agent_button_a =
+      GetAgentToolbarButton(agent_ext_a->id());
+  agents::AgentToolbarButton* agent_button_b =
+      GetAgentToolbarButton(agent_ext_b->id());
+  ASSERT_TRUE(agent_button_a);
+  ASSERT_TRUE(agent_button_b);
 
   const gfx::VectorIcon* expected_right_icon =
       features::IsRoundedIconsEnabled() ? &kRightPanelCloseFlippableIcon
                                         : &kRightPanelCloseOldIcon;
-  const gfx::VectorIcon* expected_left_icon =
-      features::IsRoundedIconsEnabled() ? &kLeftPanelCloseFlippableIcon
-                                        : &kLeftPanelCloseOldIcon;
+
+  // Standard extension side panels use the right-side close button.
+  ShowEntryAndWait(GetKey(normal_ext->id()));
+  WaitForSidePanelToolbarCloseButtonVisibility(true);
+  EXPECT_EQ(GetCloseSidePanelButtonIcon(), expected_right_icon);
+  EXPECT_FALSE(agent_button_a->is_side_panel_active());
+  EXPECT_FALSE(agent_button_b->is_side_panel_active());
+
+  // Switching directly to an agent extension hides the right-side close button
+  // and highlights the agent's own toolbar button.
+  ShowEntryAndWait(GetKey(agent_ext_a->id()));
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+  EXPECT_TRUE(agent_button_a->is_side_panel_active());
+  EXPECT_FALSE(agent_button_b->is_side_panel_active());
+
+  // Switching directly to a second agent moves the active highlight cleanly.
+  ShowEntryAndWait(GetKey(agent_ext_b->id()));
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+  EXPECT_FALSE(agent_button_a->is_side_panel_active());
+  EXPECT_TRUE(agent_button_b->is_side_panel_active());
+
+  // Clicking the active agent toolbar button closes its side panel and clears
+  // its active state.
+  views::test::ButtonTestApi(agent_button_b)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
+  WaitForSidePanelClose();
+  EXPECT_FALSE(SidePanelUI::From(browser())->IsSidePanelShowing());
+  EXPECT_FALSE(agent_button_b->is_side_panel_active());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+
+  // Switching directly from an agent extension back to a standard extension
+  // clears the agent button highlight and shows the right-side close button.
+  ShowEntryAndWait(GetKey(agent_ext_a->id()));
+  EXPECT_TRUE(agent_button_a->is_side_panel_active());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
 
   ShowEntryAndWait(GetKey(normal_ext->id()));
+  EXPECT_FALSE(agent_button_a->is_side_panel_active());
+  WaitForSidePanelToolbarCloseButtonVisibility(true);
   EXPECT_EQ(GetCloseSidePanelButtonIcon(), expected_right_icon);
 
-  // Switching directly to an agent extension updates the close button to the
-  // left-aligned icon even though the global preference is right-aligned.
-  ShowEntryAndWait(GetKey(agent_ext->id()));
-  EXPECT_EQ(GetCloseSidePanelButtonIcon(), expected_left_icon);
+  // Unloading an agent extension while its side panel is open closes the panel
+  // cleanly without showing the right-side close button.
+  ShowEntryAndWait(GetKey(agent_ext_a->id()));
+  EXPECT_TRUE(agent_button_a->is_side_panel_active());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+  UnloadExtension(agent_ext_a->id());
+  WaitForSidePanelClose();
+  EXPECT_FALSE(SidePanelUI::From(browser())->IsSidePanelShowing());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+}
 
-  // Toggling the global preference keeps the agent's left-aligned icon.
-  prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, false);
-  EXPECT_EQ(GetCloseSidePanelButtonIcon(), expected_left_icon);
-  prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, true);
-  EXPECT_EQ(GetCloseSidePanelButtonIcon(), expected_left_icon);
+IN_PROC_BROWSER_TEST_F(
+    AgentExtensionSidePanelViewsToolbarBrowserTest,
+    ClosingTabWithContextualAgentSidePanelClearsActiveButton) {
+  auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  browser_view->side_panel()->DisableAnimationsForTesting();
 
-  // Switching back to the normal extension restores the right-aligned icon.
-  ShowEntryAndWait(GetKey(normal_ext->id()));
-  EXPECT_EQ(GetCloseSidePanelButtonIcon(), expected_right_icon);
+  // Open a global built-in side panel so closing the contextual tab falls back
+  // directly to a non-extension side panel.
+  const SidePanelEntry::Key reading_list_key(SidePanelEntry::Id::kReadingList);
+  ShowEntryAndWait(reading_list_key);
+
+  OpenNewForegroundTab();
+  ASSERT_TRUE(browser()->GetTabStripModel()->IsTabSelected(1));
+  const tabs::TabInterface* second_tab =
+      browser()->GetTabStripModel()->GetTabAtIndex(1);
+  ASSERT_TRUE(second_tab);
+  const int second_tab_id = GetCurrentTabId();
+
+  TestExtensionDir agent_dir;
+  agent_dir.WriteManifest(R"({
+    "name": "Contextual Agent",
+    "version": "1.0",
+    "manifest_version": 3,
+    "agent": {},
+    "permissions": ["sidePanel"]
+  })");
+  agent_dir.WriteFile(FILE_PATH_LITERAL("panel.html"),
+                      "<html><body></body></html>");
+  const Extension* agent_ext = LoadExtension(agent_dir.UnpackedPath());
+  ASSERT_TRUE(agent_ext);
+
+  agents::AgentToolbarButton* agent_button =
+      GetAgentToolbarButton(agent_ext->id());
+  ASSERT_TRUE(agent_button);
+
+  SidePanelRegistry* second_tab_registry =
+      SidePanelRegistry::GetDeprecated(second_tab->GetContents());
+  ASSERT_TRUE(second_tab_registry);
+  {
+    ExtensionSidePanelRegistryWaiter registry_waiter(second_tab_registry,
+                                                     agent_ext->id());
+    RunSetOptions(*agent_ext, second_tab_id, "panel.html", /*enabled=*/true);
+    registry_waiter.WaitForRegistration();
+  }
+
+  const SidePanelEntry::Key agent_key = GetKey(agent_ext->id());
+  SidePanelUI* const side_panel_ui = SidePanelUI::From(browser());
+  {
+    TestSidePanelEntryWaiter waiter(
+        second_tab_registry->GetEntryForKey(agent_key));
+    side_panel_ui->Show(agent_key);
+    waiter.WaitForEntryShown();
+  }
+  EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(agent_key));
+  EXPECT_TRUE(agent_button->is_side_panel_active());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+
+  // Switching to Tab 0 falls back to the global built-in side panel and clears
+  // the agent toolbar button; switching back to Tab 1 restores it.
+  SidePanelRegistry* global_registry = SidePanelRegistry::From(browser());
+  ASSERT_TRUE(global_registry);
+  {
+    TestSidePanelEntryWaiter waiter(
+        global_registry->GetEntryForKey(reading_list_key));
+    browser()->GetTabStripModel()->ActivateTabAt(0);
+    waiter.WaitForEntryShown();
+  }
+  EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(reading_list_key));
+  EXPECT_FALSE(agent_button->is_side_panel_active());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+
+  {
+    TestSidePanelEntryWaiter waiter(
+        second_tab_registry->GetEntryForKey(agent_key));
+    browser()->GetTabStripModel()->ActivateTabAt(1);
+    waiter.WaitForEntryShown();
+  }
+  EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(agent_key));
+  EXPECT_TRUE(agent_button->is_side_panel_active());
+
+  // Closing the tab while its contextual agent side panel is open closes the
+  // side panel and clears the agent toolbar button's active state.
+  browser()->GetTabStripModel()->CloseWebContentsAt(
+      1, TabCloseTypes::CLOSE_USER_GESTURE);
+  WaitForSidePanelClose();
+  EXPECT_FALSE(side_panel_ui->IsSidePanelShowing());
+  EXPECT_FALSE(agent_button->is_side_panel_active());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
 }
 
 class AgentExtensionSidePanelFeatureDisabledBrowserTest

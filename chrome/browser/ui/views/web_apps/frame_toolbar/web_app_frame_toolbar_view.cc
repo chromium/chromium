@@ -275,6 +275,11 @@ PinnedToolbarActions* WebAppFrameToolbarView::GetPinnedToolbarActions() {
   return right_container_->pinned_toolbar_actions_container();
 }
 
+agents::AgentToolbarButtonsContainer*
+WebAppFrameToolbarView::GetAgentToolbarButtonsContainer() {
+  return nullptr;
+}
+
 gfx::Size WebAppFrameToolbarView::GetToolbarButtonSize() const {
   const int size = GetLayoutConstant(LayoutConstant::kWebAppMenuButtonSize);
   return gfx::Size(size, size);

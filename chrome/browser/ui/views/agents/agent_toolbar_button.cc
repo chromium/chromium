@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_window_controller.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "skia/ext/image_operations.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -51,6 +52,19 @@ void AgentToolbarButton::UpdateFromAgent(const Agent& agent) {
   if (agent.icon != icon_) {
     icon_ = agent.icon;
     UpdateIcon();
+  }
+}
+
+void AgentToolbarButton::SetSidePanelActive(bool is_active) {
+  if (is_active == side_panel_anchor_highlight_.has_value()) {
+    return;
+  }
+  if (is_active) {
+    side_panel_anchor_highlight_ = AddAnchorHighlight();
+    GetViewAccessibility().SetIsExpanded();
+  } else {
+    side_panel_anchor_highlight_.reset();
+    GetViewAccessibility().RemoveExpandCollapseState();
   }
 }
 
@@ -102,6 +116,12 @@ void AgentToolbarButton::CancelPendingFlyout() {
 void AgentToolbarButton::ButtonPressed() {
   show_flyout_timer_.Stop();
   container_->CloseFlyout();
+  if (is_side_panel_active()) {
+    if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser_)) {
+      side_panel_ui->Close();
+      return;
+    }
+  }
   if (AgentWindowController* controller =
           AgentWindowController::From(browser_)) {
     controller->OpenAgentWebsite(extension_id_);

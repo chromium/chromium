@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "chrome/browser/agents/agent.h"
@@ -37,6 +39,60 @@ AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
   RemoveAllChildViews();
 }
 
+void AgentToolbarButtonsContainer::ShowFlyout(AgentToolbarButton* button) {
+  flyout_.ShowForHover(button, button->extension_id());
+}
+
+void AgentToolbarButtonsContainer::CloseFlyout() {
+  flyout_.Close();
+}
+
+bool AgentToolbarButtonsContainer::HasButtonFor(
+    const extensions::ExtensionId& extension_id) const {
+  return std::ranges::any_of(children(), [&](const views::View* view) {
+    return views::AsViewClass<AgentToolbarButton>(view)->extension_id() ==
+           extension_id;
+  });
+}
+
+void AgentToolbarButtonsContainer::SetActiveSidePanelExtensionId(
+    std::optional<extensions::ExtensionId> extension_id) {
+  if (active_side_panel_extension_id_ == extension_id) {
+    return;
+  }
+  active_side_panel_extension_id_ = std::move(extension_id);
+  UpdateActiveSidePanelButton();
+}
+
+void AgentToolbarButtonsContainer::ClearActiveSidePanelExtensionId(
+    const extensions::ExtensionId& extension_id) {
+  if (active_side_panel_extension_id_ == extension_id) {
+    SetActiveSidePanelExtensionId(std::nullopt);
+  }
+}
+
+void AgentToolbarButtonsContainer::VisibilityChanged(views::View* starting_from,
+                                                     bool is_visible) {
+  views::View::VisibilityChanged(starting_from, is_visible);
+  MaybeCloseFlyoutWhenHidden();
+}
+
+void AgentToolbarButtonsContainer::OnBoundsChanged(
+    const gfx::Rect& previous_bounds) {
+  views::View::OnBoundsChanged(previous_bounds);
+  MaybeCloseFlyoutWhenHidden();
+}
+
+void AgentToolbarButtonsContainer::MaybeCloseFlyoutWhenHidden() {
+  if (IsDrawn() && !bounds().IsEmpty()) {
+    return;
+  }
+  for (views::View* child : children()) {
+    views::AsViewClass<AgentToolbarButton>(child)->CancelPendingFlyout();
+  }
+  CloseFlyout();
+}
+
 void AgentToolbarButtonsContainer::OnAgentsChanged() {
   UpdateButtons();
 }
@@ -63,37 +119,17 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
   for (const Agent& agent : agents) {
     AddChildView(std::make_unique<AgentToolbarButton>(browser_, agent, *this));
   }
+  UpdateActiveSidePanelButton();
   PreferredSizeChanged();
 }
 
-void AgentToolbarButtonsContainer::ShowFlyout(AgentToolbarButton* button) {
-  flyout_.ShowForHover(button, button->extension_id());
-}
-
-void AgentToolbarButtonsContainer::CloseFlyout() {
-  flyout_.Close();
-}
-
-void AgentToolbarButtonsContainer::VisibilityChanged(views::View* starting_from,
-                                                     bool is_visible) {
-  views::View::VisibilityChanged(starting_from, is_visible);
-  MaybeCloseFlyoutWhenHidden();
-}
-
-void AgentToolbarButtonsContainer::OnBoundsChanged(
-    const gfx::Rect& previous_bounds) {
-  views::View::OnBoundsChanged(previous_bounds);
-  MaybeCloseFlyoutWhenHidden();
-}
-
-void AgentToolbarButtonsContainer::MaybeCloseFlyoutWhenHidden() {
-  if (IsDrawn() && !bounds().IsEmpty()) {
-    return;
-  }
+void AgentToolbarButtonsContainer::UpdateActiveSidePanelButton() {
   for (views::View* child : children()) {
-    views::AsViewClass<AgentToolbarButton>(child)->CancelPendingFlyout();
+    auto* button = views::AsViewClass<AgentToolbarButton>(child);
+    button->SetSidePanelActive(active_side_panel_extension_id_.has_value() &&
+                               button->extension_id() ==
+                                   *active_side_panel_extension_id_);
   }
-  CloseFlyout();
 }
 
 BEGIN_METADATA(AgentToolbarButtonsContainer)

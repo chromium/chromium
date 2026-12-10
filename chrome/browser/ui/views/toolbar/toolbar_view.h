@@ -330,6 +330,8 @@ class ToolbarView : public views::AccessiblePaneView,
   // ToolbarButtonProvider:
   ExtensionsContainerViews* GetExtensionsContainerViews() override;
   PinnedToolbarActions* GetPinnedToolbarActions() override;
+  agents::AgentToolbarButtonsContainer* GetAgentToolbarButtonsContainer()
+      override;
   gfx::Size GetToolbarButtonSize() const override;
   views::BubbleAnchor GetDefaultExtensionDialogAnchor() override;
   page_actions::PageActionViewInterface* GetPageActionViewInterface(

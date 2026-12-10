@@ -1961,6 +1961,11 @@ PinnedToolbarActions* ToolbarView::GetPinnedToolbarActions() {
   return pinned_toolbar_actions_;
 }
 
+agents::AgentToolbarButtonsContainer*
+ToolbarView::GetAgentToolbarButtonsContainer() {
+  return agent_buttons_container_;
+}
+
 gfx::Size ToolbarView::GetToolbarButtonSize() const {
   // Since DisplayMode::kLocation is for a slimline toolbar showing only compact
   // location bar used for popups, toolbar buttons (ie downloads) must be

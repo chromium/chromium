@@ -5,11 +5,14 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTONS_CONTAINER_H_
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_TOOLBAR_BUTTONS_CONTAINER_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
+#include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/view.h"
 
@@ -42,6 +45,18 @@ class AgentToolbarButtonsContainer : public views::View,
   // Closes the flyout if it is showing.
   void CloseFlyout();
 
+  // Returns whether this container currently hosts a button for `extension_id`.
+  bool HasButtonFor(const extensions::ExtensionId& extension_id) const;
+
+  // Marks `extension_id`'s button as having an active side panel, clearing any
+  // previously active button. Pass std::nullopt to clear all buttons.
+  void SetActiveSidePanelExtensionId(
+      std::optional<extensions::ExtensionId> extension_id);
+
+  // Clears the active side panel state if it currently matches `extension_id`.
+  void ClearActiveSidePanelExtensionId(
+      const extensions::ExtensionId& extension_id);
+
   AgentFlyoutBubbleController& flyout_for_testing() { return flyout_; }
 
   // views::View:
@@ -61,9 +76,13 @@ class AgentToolbarButtonsContainer : public views::View,
   // them in place so that an open flyout isn't disturbed.
   void UpdateButtons();
 
+  // Applies `active_side_panel_extension_id_` to all current buttons.
+  void UpdateActiveSidePanelButton();
+
   const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ref<AgentService> agent_service_;
   AgentFlyoutBubbleController flyout_;
+  std::optional<extensions::ExtensionId> active_side_panel_extension_id_;
   base::ScopedObservation<AgentService, AgentService::Observer>
       agent_service_observation_{this};
 };

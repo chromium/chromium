@@ -22,6 +22,10 @@ class ReloadControl;
 class ToolbarButton;
 class WebUIToolbarWebView;
 
+namespace agents {
+class AgentToolbarButtonsContainer;
+}  // namespace agents
+
 namespace page_actions {
 class PageActionViewInterface;
 }  // namespace page_actions
@@ -48,6 +52,11 @@ class ToolbarButtonProvider {
 
   // Gets the PinnedToolbarActions.
   virtual PinnedToolbarActions* GetPinnedToolbarActions() = 0;
+
+  // Returns the AgentToolbarButtonsContainer, or nullptr if the toolbar does
+  // not host agent buttons.
+  virtual agents::AgentToolbarButtonsContainer*
+  GetAgentToolbarButtonsContainer() = 0;
 
   // Get the default size for toolbar buttons.
   virtual gfx::Size GetToolbarButtonSize() const = 0;

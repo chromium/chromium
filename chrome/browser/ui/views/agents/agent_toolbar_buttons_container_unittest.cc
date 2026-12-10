@@ -13,12 +13,15 @@
 #include "chrome/browser/agents/agent_window_controller.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "content/public/browser/page_navigator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/base/models/image_model.h"
 #include "ui/events/event_utils.h"
 #include "ui/gfx/geometry/size.h"
@@ -206,6 +209,83 @@ TEST_F(AgentToolbarButtonsContainerTest, HoverStartsAndExitStopsFlyoutTimer) {
                                        gfx::Point(), gfx::Point(),
                                        ui::EventTimeForNow(), 0, 0));
   EXPECT_FALSE(button->IsShowFlyoutTimerRunningForTesting());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       SetActiveSidePanelHighlightsMatchingButton) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button_a = GetButton(container, 0);
+  AgentToolbarButton* button_b = GetButton(container, 1);
+
+  EXPECT_TRUE(container->HasButtonFor(kExtensionIdA));
+  EXPECT_TRUE(container->HasButtonFor(kExtensionIdB));
+  EXPECT_FALSE(container->HasButtonFor("cccccccccccccccccccccccccccccccc"));
+  EXPECT_FALSE(button_a->is_side_panel_active());
+  EXPECT_FALSE(button_b->is_side_panel_active());
+
+  auto is_expanded = [](AgentToolbarButton* button) {
+    ui::AXNodeData data;
+    button->GetViewAccessibility().GetAccessibleNodeData(&data);
+    return data.HasState(ax::mojom::State::kExpanded);
+  };
+
+  container->SetActiveSidePanelExtensionId(kExtensionIdA);
+  EXPECT_TRUE(button_a->is_side_panel_active());
+  EXPECT_FALSE(button_b->is_side_panel_active());
+  EXPECT_TRUE(is_expanded(button_a));
+  EXPECT_FALSE(is_expanded(button_b));
+
+  // Switching directly to another agent moves the active highlight.
+  container->SetActiveSidePanelExtensionId(kExtensionIdB);
+  EXPECT_FALSE(button_a->is_side_panel_active());
+  EXPECT_TRUE(button_b->is_side_panel_active());
+  EXPECT_FALSE(is_expanded(button_a));
+  EXPECT_TRUE(is_expanded(button_b));
+
+  // Clearing a non-matching extension leaves the active button intact.
+  container->ClearActiveSidePanelExtensionId(kExtensionIdA);
+  EXPECT_TRUE(button_b->is_side_panel_active());
+
+  // Clearing the matching extension resets the active highlight.
+  container->ClearActiveSidePanelExtensionId(kExtensionIdB);
+  EXPECT_FALSE(button_a->is_side_panel_active());
+  EXPECT_FALSE(button_b->is_side_panel_active());
+  EXPECT_FALSE(is_expanded(button_b));
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, ActiveSidePanelSurvivesButtonRebuild) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  container->SetActiveSidePanelExtensionId(kExtensionIdB);
+  ASSERT_TRUE(GetButton(container, 1)->is_side_panel_active());
+
+  // Removing Agent A forces UpdateButtons() to rebuild child views; Agent B
+  // must retain its active side panel highlight.
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdB);
+  agents.back().title = u"Agent B";
+  service_->SetAgentsForTesting(std::move(agents));
+
+  ASSERT_EQ(1u, container->children().size());
+  EXPECT_EQ(kExtensionIdB, GetButton(container, 0)->extension_id());
+  EXPECT_TRUE(GetButton(container, 0)->is_side_panel_active());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, ClickClosesSidePanelWhenActive) {
+  ui::UnownedUserDataHost host;
+  ON_CALL(browser_, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(host));
+  AgentWindowController window_controller(browser_, *service_);
+  MockSidePanelUI side_panel_ui(host);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+
+  container->SetActiveSidePanelExtensionId(kExtensionIdA);
+  ASSERT_TRUE(GetButton(container, 0)->is_side_panel_active());
+
+  EXPECT_CALL(side_panel_ui, Close(_, _));
+  EXPECT_CALL(browser_, OpenURL(_, _)).Times(0);
+  views::test::ButtonTestApi(GetButton(container, 0))
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
 }
 
 }  // namespace
