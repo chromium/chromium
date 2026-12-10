@@ -45,6 +45,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
+import org.chromium.chrome.browser.tasks.tab_management.TabHoverCardView;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeProvider;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -952,16 +953,32 @@ public class TabStripTest {
         checkTabStrips(page.expectTabStrip());
     }
 
-    /**
-     * Test that the right and left tab strip fades are fully visible, partially visible or hidden
-     * at various scroll positions. TODO(twellington): Also test these expectations in RTL.
-     */
     @Test
     @LargeTest
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @Feature({"TabStrip"})
     public void testScrollingStripStackerFadeOpacity() throws Exception {
+        testScrollingStripStackerFadeOpacity(/* isRtl= */ false);
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    @Feature({"TabStrip", "RTL"})
+    public void testScrollingStripStackerFadeOpacityRtl() throws Exception {
+        testScrollingStripStackerFadeOpacity(/* isRtl= */ true);
+    }
+
+    /**
+     * Test that the right and left tab strip fades are fully visible, partially visible or hidden
+     * at various scroll positions.
+     *
+     * @param isRtl whether to test RTL layouts.
+     */
+    private void testScrollingStripStackerFadeOpacity(boolean isRtl) throws ExecutionException {
         WebPageStation startPage = mActivityTestRule.startOnBlankPage();
+        ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(isRtl));
+        resetTabStripsOnUiThread();
         var initialStrip = startPage.expectTabStrip();
 
         // Check scrolling tab strip
@@ -1267,7 +1284,6 @@ public class TabStripTest {
     @LargeTest
     @Feature({"TabStrip"})
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    // TODO(crbug.com/439491767): Fix broken tests caused by desktop-like incognito window.
     @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     public void testHoverOnTabStrip_switchTabModel() throws Exception {
         // Open regular tabs.
@@ -1336,6 +1352,40 @@ public class TabStripTest {
                 hoverCardView.getBackgroundTintList());
     }
 
+    /** Tests hover cards shown in a separate incognito window. */
+    @Test
+    @LargeTest
+    @Feature({"TabStrip"})
+    @Restriction({
+        DeviceFormFactor.TABLET_OR_DESKTOP,
+        DeviceRestriction.RESTRICTION_TYPE_NON_AUTO,
+        DeviceRestriction.RESTRICTION_TYPE_NON_FOLDABLE
+    })
+    @EnableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
+    @MinAndroidSdkLevel(Build.VERSION_CODES.S)
+    @RequiresRestart("Spawns a second window")
+    public void testHoverOnTabStrip_OpenIncognitoAsNewWindow() {
+        // Hover cards only show for inactive tabs, so open two tabs in a new incognito window.
+        WebPageStation regularPage = mActivityTestRule.startOnBlankPage();
+        IncognitoNewTabPageStation firstIncognitoPage =
+                regularPage.openNewIncognitoTabOrWindowFast();
+        Assert.assertNotEquals(
+                "Incognito tab should open in a separate window.",
+                regularPage.getActivity(),
+                firstIncognitoPage.getActivity());
+        int inactiveTabId = firstIncognitoPage.getTab().getId();
+        var incognitoTabStrip = firstIncognitoPage.openNewIncognitoTabFast().expectTabStrip();
+
+        var hoverCardView = hoverTabAndWaitForHoverCard(incognitoTabStrip, inactiveTabId);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        Assert.assertEquals(
+                                "Hover card background color is incorrect.",
+                                TabUiThemeProvider.getTabHoverCardBackgroundTintList(
+                                        hoverCardView.getContext(), /* isIncognito= */ true),
+                                hoverCardView.getBackgroundTintList()));
+    }
+
     /** Tests that the tab hover state is cleared when the activity is paused. */
     @Test
     @LargeTest
@@ -1349,33 +1399,8 @@ public class TabStripTest {
         var tabStrip = page.expectTabStrip();
         int inactiveTabId =
                 ThreadUtils.runOnUiThreadBlocking(() -> page.getTabModel().getTabAt(0).getId());
-        StripLayoutTab tab = tabStrip.expectTab(inactiveTabId).getStripLayoutTab();
-
-        // Simulate a hover into the inactive tab.
+        var hoverCardView = hoverTabAndWaitForHoverCard(tabStrip, inactiveTabId);
         StripLayoutHelperManager stripLayoutHelperManager = tabStrip.getStripLayoutHelperManager();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    float xEnter = tab.getDrawX() + tab.getWidth() / 2;
-                    float yEnter = tab.getDrawY() + tab.getHeight() / 2;
-                    stripLayoutHelperManager.simulateHoverEventForTesting(
-                            MotionEvent.ACTION_HOVER_ENTER, xEnter, yEnter);
-                });
-
-        // Wait for the delayed hover card to become visible.
-        var hoverCardView =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () ->
-                                stripLayoutHelperManager
-                                        .getActiveStripLayoutHelper()
-                                        .getTabHoverCardViewForTesting());
-        Assert.assertNotNull("Hover card view should be inflated.", hoverCardView);
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            "Hover card should be visible.",
-                            hoverCardView.getVisibility(),
-                            Matchers.is(View.VISIBLE));
-                });
 
         // Simulate activity pause.
         // Note: This doesn't really pause the activity; it just triggers the code
@@ -1413,6 +1438,30 @@ public class TabStripTest {
                         mActivityTestRule.getActivity().onResumeWithNative();
                     });
         }
+    }
+
+    /** Hovers inactive strip tab {@code tabId} and waits for its delayed hover card to show. */
+    private TabHoverCardView hoverTabAndWaitForHoverCard(TabStripFacility<?> tabStrip, int tabId) {
+        StripLayoutTab tab = tabStrip.expectTab(tabId).getStripLayoutTab();
+        StripLayoutHelperManager manager = tabStrip.getStripLayoutHelperManager();
+        TabHoverCardView hoverCardView =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            manager.simulateHoverEventForTesting(
+                                    MotionEvent.ACTION_HOVER_ENTER,
+                                    tab.getDrawX() + tab.getWidth() / 2,
+                                    tab.getDrawY() + tab.getHeight() / 2);
+                            return manager.getActiveStripLayoutHelper()
+                                    .getTabHoverCardViewForTesting();
+                        });
+        Assert.assertNotNull("Hover card view should be inflated.", hoverCardView);
+        CriteriaHelper.pollUiThread(
+                () ->
+                        Criteria.checkThat(
+                                "Hover card should be visible.",
+                                hoverCardView.getVisibility(),
+                                Matchers.is(View.VISIBLE)));
+        return hoverCardView;
     }
 
     /**
