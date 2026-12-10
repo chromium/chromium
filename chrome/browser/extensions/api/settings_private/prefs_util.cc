@@ -13,7 +13,6 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/autofill/generated_find_and_fill_with_gemini_pref.h"
 #include "chrome/browser/autofill/generated_offers_and_loyalty_cards_pref.h"
 #include "chrome/browser/browser_process.h"
@@ -1197,8 +1196,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
            optimization_guide::UserVisibleFeatureKey::kContextualCueing),
        settings_api::PrefType::kNumber},
 
-      {agents::prefs::kAgentsAutoApprovePermissions,
-       settings_api::PrefType::kBoolean},
       {skills::prefs::kChromeSkillsEnabled, settings_api::PrefType::kBoolean},
 
       // AI enterprise prefs

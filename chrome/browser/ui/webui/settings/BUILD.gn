@@ -25,6 +25,7 @@ source_set("settings") {
   sources = [
     "about_handler.h",
     "accessibility_main_handler.h",
+    "agents_settings_handler.h",
     "appearance_handler.h",
     "browser_lifetime_handler.h",
     "captions_handler.h",
@@ -70,6 +71,7 @@ source_set("settings") {
     ":element_ids",
     "//base",
     "//chrome/browser:shell_integration",
+    "//chrome/browser/agents",
     "//chrome/browser/engagement",
     "//chrome/browser/importer",
     "//chrome/browser/net",
@@ -159,6 +161,7 @@ source_set("impl") {
   sources = [
     "about_handler.cc",
     "accessibility_main_handler.cc",
+    "agents_settings_handler.cc",
     "appearance_handler.cc",
     "browser_lifetime_handler.cc",
     "captions_handler.cc",
@@ -574,6 +577,7 @@ if (!is_android) {
   source_set("unit_tests") {
     testonly = true
     sources = [
+      "agents_settings_handler_unittest.cc",
       "device_tab_visibility_handler_unittest.cc",
       "dictation_handler_unittest.cc",
       "downloads_handler_unittest.cc",
@@ -604,6 +608,7 @@ if (!is_android) {
       "//chrome/browser:defaults",
       "//chrome/browser:global_features",
       "//chrome/browser/affiliations",
+      "//chrome/browser/agents",
       "//chrome/browser/apps/app_service",
       "//chrome/browser/autofill",
       "//chrome/browser/bluetooth",

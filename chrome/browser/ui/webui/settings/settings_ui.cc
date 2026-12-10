@@ -62,6 +62,7 @@
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
 #include "chrome/browser/ui/webui/settings/about_handler.h"
 #include "chrome/browser/ui/webui/settings/accessibility_main_handler.h"
+#include "chrome/browser/ui/webui/settings/agents_settings_handler.h"
 #include "chrome/browser/ui/webui/settings/appearance_handler.h"
 #include "chrome/browser/ui/webui/settings/browser_lifetime_handler.h"
 #include "chrome/browser/ui/webui/settings/device_tab_visibility_handler.h"
@@ -747,6 +748,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   const bool show_agents_settings =
       base::FeatureList::IsEnabled(features::kAgents) &&
       profile->IsRegularProfile();
+  if (show_agents_settings) {
+    AddSettingsPageUIHandler(std::make_unique<AgentsSettingsHandler>(profile));
+  }
   html_source->AddBoolean("showAgentsSettings", show_agents_settings);
   show_ai_features_section |= show_agents_settings;
 

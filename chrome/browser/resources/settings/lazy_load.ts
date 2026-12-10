@@ -161,6 +161,8 @@ export {SettingsLiveTranslateElement} from './a11y_page/live_translate.js';
 export {PageContentPageElement} from './a11y_page/page_content_page.js';
 // </if>
 
+export type {AgentsBrowserProxy} from './ai_page/agents_browser_proxy.js';
+export {AgentsBrowserProxyImpl} from './ai_page/agents_browser_proxy.js';
 export {SettingsAgentsPageElement} from './ai_page/agents_page.js';
 export {SettingsAiModeSearchPageElement} from './ai_page/ai_mode_search_page.js';
 export {isFeatureDisabledByPolicy, SettingsAiPolicyIndicatorElement} from './ai_page/ai_policy_indicator.js';
