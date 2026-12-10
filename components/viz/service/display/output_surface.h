@@ -166,8 +166,6 @@ class VIZ_SERVICE_EXPORT OutputSurface {
     // mapping it.
     bool compositor_tone_maps_using_clli = false;
     bool compositor_tone_maps_using_mdcv = false;
-    // Whether make current needs to be called for swap buffers.
-    bool present_requires_make_current = true;
 
     // Map from SharedImageFormat to its associated SkColorType.
     base::flat_map<SharedImageFormat, SkColorType> sk_color_type_map;
