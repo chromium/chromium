@@ -38,11 +38,13 @@ import org.chromium.chrome.browser.omnibox.fusebox.FuseboxProperties.AnchoringMo
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxProperties.BackgroundStyle;
 import org.chromium.chrome.browser.omnibox.fusebox.PopupButtonData.PopupButtonType;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
+import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider.DrawableIcon;
 import org.chromium.components.browser_ui.widget.RoundedCornerOutlineProvider;
 import org.chromium.components.browser_ui.widget.highlight.ViewHighlighter;
 import org.chromium.components.browser_ui.widget.highlight.ViewHighlighter.HighlightParams;
 import org.chromium.components.browser_ui.widget.highlight.ViewHighlighter.HighlightShape;
 import org.chromium.components.omnibox.IconResourceIdsProtoIntDef.IconResourceIds;
+import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -288,6 +290,9 @@ class FuseboxViewBinder {
         } else if (propertyKey == FuseboxProperties.REQUEST_TYPE_BUTTON_VISIBLE) {
             updateButtonVisibility(
                     model, FuseboxProperties.REQUEST_TYPE_BUTTON_VISIBLE, view.requestType);
+            if (model.get(FuseboxProperties.REQUEST_TYPE_BUTTON_VISIBLE)) {
+                updateRequestTypeButtonDrawables(model, view);
+            }
         }
     }
 
@@ -502,12 +507,14 @@ class FuseboxViewBinder {
         if (data.favicon != null) {
             holder.mHasColor = true;
             var drawable = new BitmapDrawable(res, data.favicon);
-            setCustomButtonDrawables(buttonView, drawable, data.selected);
+            setButtonDrawables(buttonView, drawable, data.selected);
         } else {
-            @IconResourceIds int iconId = data.iconId == 0 ? IconResourceIds.GLOBE : data.iconId;
-            @DrawableRes int iconRes = FuseboxIconUtils.getResIdForIconId(iconId);
-            holder.mHasColor = FuseboxIconUtils.isMultiColor(iconId);
-            setButtonDrawables(buttonView, iconRes, data.selected);
+            @IconResourceIds
+            int iconId =
+                    data.type == PopupButtonType.RECENT_TAB ? IconResourceIds.GLOBE : data.iconId;
+            DrawableIcon icon = getFuseboxIcon(iconId, iconSize);
+            holder.mHasColor = icon != null && icon.isMultiColor;
+            setButtonDrawables(buttonView, icon != null ? icon.drawable : null, data.selected);
         }
 
         if (holder.mHasColor) {
@@ -529,22 +536,6 @@ class FuseboxViewBinder {
         }
     }
 
-    private static void setButtonDrawables(
-            View buttonView, @DrawableRes int iconRes, boolean selected) {
-        FuseboxItemViewHolder holder = getViewHolder(buttonView);
-        ImageView imageView = holder.mActionIcon;
-
-        if (iconRes != Resources.ID_NULL) {
-            imageView.setImageResource(iconRes);
-            imageView.setVisibility(View.VISIBLE);
-        } else {
-            imageView.setImageDrawable(null);
-            imageView.setVisibility(View.GONE);
-        }
-
-        setButtonSelected(holder, selected);
-    }
-
     private static void setButtonSelected(FuseboxItemViewHolder holder, boolean selected) {
         ImageView endImageView = holder.mActionEndIcon;
         if (selected) {
@@ -556,7 +547,7 @@ class FuseboxViewBinder {
         }
     }
 
-    private static void setCustomButtonDrawables(
+    private static void setButtonDrawables(
             View buttonView, @Nullable Drawable startDrawable, boolean selected) {
         FuseboxItemViewHolder holder = getViewHolder(buttonView);
         ImageView imageView = holder.mActionIcon;
@@ -751,21 +742,22 @@ class FuseboxViewBinder {
         Resources res = context.getResources();
 
         @ColorInt int colorOnSurface = mResourceProvider.getColorOnSurface();
+        @Px int iconSizePx = res.getDimensionPixelSize(R.dimen.fusebox_button_icon_size);
 
         @IconResourceIds int iconId = model.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID);
-        @DrawableRes int startIconRes = FuseboxIconUtils.getResIdForIconId(iconId);
-        Drawable startDrawable =
-                startIconRes != Resources.ID_NULL ? context.getDrawable(startIconRes) : null;
+        DrawableIcon icon = getFuseboxIcon(iconId, iconSizePx);
+        if (icon != null) {
+            if (!icon.isMultiColor) {
+                icon.drawable.setTint(colorOnSurface);
+            }
+            icon.drawable.setBounds(0, 0, iconSizePx, iconSizePx);
+        }
+        Drawable startDrawable = icon != null ? icon.drawable : null;
+
         Drawable endDrawable =
                 assumeNonNull(context.getDrawable(R.drawable.material_ic_close_24dp)).mutate();
-        if (startDrawable != null && !FuseboxIconUtils.isMultiColor(iconId)) {
-            startDrawable.mutate().setTint(colorOnSurface);
-        }
         endDrawable.setTint(colorOnSurface);
-
-        @Px int iconSizePx = res.getDimensionPixelSize(R.dimen.fusebox_button_icon_size);
-        scaleDrawable(startDrawable, iconSizePx);
-        scaleDrawable(endDrawable, iconSizePx);
+        endDrawable.setBounds(0, 0, iconSizePx, iconSizePx);
 
         view.requestType.setCompoundDrawablesRelative(startDrawable, null, endDrawable, null);
     }
@@ -828,7 +820,7 @@ class FuseboxViewBinder {
         View addCurrentTabButton = viewHolder.popup.mAddCurrentTab;
         Bitmap favicon = model.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_FAVICON);
         Drawable drawable = FuseboxTabUtils.getDrawableForTabFavicon(context, favicon);
-        setCustomButtonDrawables(addCurrentTabButton, drawable, /* selected= */ false);
+        setButtonDrawables(addCurrentTabButton, drawable, /* selected= */ false);
 
         getViewHolder(addCurrentTabButton).mHasColor = favicon != null;
         if (favicon != null) {
@@ -836,11 +828,6 @@ class FuseboxViewBinder {
             // always be unaffected because the multiplied color is white.
             reapplyColorFilter(addCurrentTabButton);
         }
-    }
-
-    private static void scaleDrawable(@Nullable Drawable drawable, @Px int sizePx) {
-        if (drawable == null) return;
-        drawable.setBounds(0, 0, sizePx, sizePx);
     }
 
     private static void updateIconSize(@Nullable ImageView iconView, @Px int sizePx) {
@@ -862,6 +849,27 @@ class FuseboxViewBinder {
             view.setTag(R.id.fusebox_view_holder_key, holder);
         }
         return holder;
+    }
+
+    /**
+     * Returns the Fusebox icon for {@code iconId}, preferring the native icon served by {@link
+     * OmniboxResourceProvider#getIconById} when {@code kOmniboxFuseboxNativeIcons} is enabled and
+     * falling back to the bundled drawable otherwise. The returned drawable is not shared and may
+     * be tinted.
+     */
+    private @Nullable DrawableIcon getFuseboxIcon(@IconResourceIds int iconId, @Px int sizePx) {
+        if (iconId == FuseboxIconUtils.UNSPECIFIED_ICON_RESOURCE_ID) return null;
+
+        if (OmniboxFeatures.isFuseboxNativeIconsEnabled()) {
+            DrawableIcon nativeIcon = mResourceProvider.getIconById(iconId, sizePx);
+            if (nativeIcon != null) return nativeIcon;
+        }
+
+        @DrawableRes int fallbackResId = FuseboxIconUtils.getResIdForIconId(iconId);
+        if (fallbackResId == Resources.ID_NULL) return null;
+
+        Drawable fallbackDrawable = mResourceProvider.getDrawable(fallbackResId);
+        return new DrawableIcon(fallbackDrawable.mutate(), FuseboxIconUtils.isMultiColor(iconId));
     }
 
     /** View holder to cache frequently accessed views. */

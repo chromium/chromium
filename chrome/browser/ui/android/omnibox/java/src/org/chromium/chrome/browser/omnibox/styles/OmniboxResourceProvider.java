@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Drawable.ConstantState;
@@ -91,6 +92,23 @@ public class OmniboxResourceProvider implements ComponentCallbacks2 {
         int TABLET_NARROW = 2; // Tablet screen, but in narrow split-screen window (< 600dp).
         int TABLET_WIDE = 3; // Tablet screen, in wide window (>= 600dp).
         int DESKTOP = 4; // Desktop platform.
+    }
+
+    /**
+     * A resolved icon drawable paired with its coloring semantics.
+     *
+     * <p>When {@link #isMultiColor} is {@code true}, {@link #drawable} carries its own baked-in
+     * colors and callers must not apply a monochrome tint. When {@code false}, {@link #drawable} is
+     * monochrome and callers should tint it to match the current theme/surface foreground color.
+     */
+    public static final class DrawableIcon {
+        public final Drawable drawable;
+        public final boolean isMultiColor;
+
+        public DrawableIcon(Drawable drawable, boolean isMultiColor) {
+            this.drawable = drawable;
+            this.isMultiColor = isMultiColor;
+        }
     }
 
     private static final String TAG = "OmniboxResourceProvider";
@@ -900,14 +918,15 @@ public class OmniboxResourceProvider implements ComponentCallbacks2 {
     /**
      * Returns icon {@code iconId} served by {@link OmniboxIconBridge}, e.g. an AIM tool icon,
      * rendered at {@code sizePx} together with its color mode, or {@code null} if the icon is
-     * unavailable, including before {@link #onNativeInitialized}. Rendered icons are cached by
+     * unavailable, including before {@link #onNativeInitialized}. Rendered bitmaps are cached by
      * {@code (iconId, sizePx)} until the icon set or the display density changes, so repeated
-     * requests are served without a native round trip.
+     * requests are served without a native round trip; each call returns a fresh drawable that
+     * callers may safely tint or resize.
      *
      * @param iconId The icon's IconResourceIds value.
      * @param sizePx Requested edge length of the (square) icon, in px.
      */
-    public @Nullable RenderedIcon getIconById(int iconId, @Px int sizePx) {
+    public @Nullable DrawableIcon getIconById(int iconId, @Px int sizePx) {
         if (mIconBridge == null || sizePx <= 0) return null;
 
         long cacheKey = getIconCacheKey(iconId, sizePx);
@@ -921,7 +940,8 @@ public class OmniboxResourceProvider implements ComponentCallbacks2 {
             icon.bitmap.setDensity(mContext.getResources().getDisplayMetrics().densityDpi);
             mIconCache.put(cacheKey, icon);
         }
-        return icon;
+        return new DrawableIcon(
+                new BitmapDrawable(mContext.getResources(), icon.bitmap), icon.isMultiColor);
     }
 
     private static long getIconCacheKey(int iconId, @Px int sizePx) {

@@ -26,6 +26,7 @@ import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Drawable.ConstantState;
 import android.view.ContextThemeWrapper;
@@ -53,6 +54,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxDrawableState.IconSize;
+import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider.DrawableIcon;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.styles.IncognitoColors;
@@ -880,12 +882,16 @@ public class OmniboxResourceProviderUnitTest {
         RenderedIcon icon = new RenderedIcon(mBitmap1, /* isMultiColor= */ true);
         doReturn(icon).when(mIconBridgeJni).getIcon(any(), eq(ICON_ID), eq(63));
 
-        assertSame(icon, mProvider.getIconById(ICON_ID, 63));
+        DrawableIcon first = mProvider.getIconById(ICON_ID, 63);
+        assertDrawableIcon(first, mBitmap1, /* expectedIsMultiColor= */ true);
         verify(mIconBridgeJni).getIcon(any(), eq(ICON_ID), eq(63));
 
-        // Same icon and size: served from the cache without asking the bridge again.
+        // Same icon and size: served from the cache without asking the bridge again, with a fresh
+        // drawable backed by the cached bitmap.
         clearInvocations(mIconBridgeJni);
-        assertSame(icon, mProvider.getIconById(ICON_ID, 63));
+        DrawableIcon second = mProvider.getIconById(ICON_ID, 63);
+        assertDrawableIcon(second, mBitmap1, /* expectedIsMultiColor= */ true);
+        assertNotSame(first.drawable, second.drawable);
         verify(mIconBridgeJni, never()).getIcon(any(), anyInt(), anyInt());
     }
 
@@ -904,9 +910,14 @@ public class OmniboxResourceProviderUnitTest {
         doReturn(large).when(mIconBridgeJni).getIcon(any(), eq(ICON_ID), eq(94));
         doReturn(other).when(mIconBridgeJni).getIcon(any(), eq(ICON_ID + 1), eq(63));
 
-        assertSame(small, mProvider.getIconById(ICON_ID, 63));
-        assertSame(large, mProvider.getIconById(ICON_ID, 94));
-        assertSame(other, mProvider.getIconById(ICON_ID + 1, 63));
+        assertDrawableIcon(
+                mProvider.getIconById(ICON_ID, 63), mBitmap1, /* expectedIsMultiColor= */ false);
+        assertDrawableIcon(
+                mProvider.getIconById(ICON_ID, 94), mBitmap2, /* expectedIsMultiColor= */ false);
+        assertDrawableIcon(
+                mProvider.getIconById(ICON_ID + 1, 63),
+                mBitmap2,
+                /* expectedIsMultiColor= */ false);
     }
 
     @Test
@@ -914,13 +925,15 @@ public class OmniboxResourceProviderUnitTest {
         mProvider.onNativeInitialized();
         RenderedIcon oldIcon = new RenderedIcon(mBitmap1, /* isMultiColor= */ false);
         doReturn(oldIcon).when(mIconBridgeJni).getIcon(any(), eq(ICON_ID), eq(63));
-        assertSame(oldIcon, mProvider.getIconById(ICON_ID, 63));
+        assertDrawableIcon(
+                mProvider.getIconById(ICON_ID, 63), mBitmap1, /* expectedIsMultiColor= */ false);
 
         RenderedIcon newIcon = new RenderedIcon(mBitmap2, /* isMultiColor= */ false);
         doReturn(newIcon).when(mIconBridgeJni).getIcon(any(), eq(ICON_ID), eq(63));
         mProvider.clearCachedIcons();
 
-        assertSame(newIcon, mProvider.getIconById(ICON_ID, 63));
+        assertDrawableIcon(
+                mProvider.getIconById(ICON_ID, 63), mBitmap2, /* expectedIsMultiColor= */ false);
     }
 
     @Test
@@ -951,8 +964,16 @@ public class OmniboxResourceProviderUnitTest {
         config.uiMode ^= Configuration.UI_MODE_NIGHT_MASK;
         mProvider.onConfigurationChanged(config);
 
-        assertSame(icon, mProvider.getIconById(ICON_ID, 63));
+        assertDrawableIcon(
+                mProvider.getIconById(ICON_ID, 63), mBitmap1, /* expectedIsMultiColor= */ false);
         verify(mIconBridgeJni).getIcon(any(), eq(ICON_ID), eq(63));
+    }
+
+    private static void assertDrawableIcon(
+            DrawableIcon actual, Bitmap expectedBitmap, boolean expectedIsMultiColor) {
+        assertNotNull(actual);
+        assertSame(expectedBitmap, ((BitmapDrawable) actual.drawable).getBitmap());
+        assertEquals(expectedIsMultiColor, actual.isMultiColor);
     }
 
     @Test

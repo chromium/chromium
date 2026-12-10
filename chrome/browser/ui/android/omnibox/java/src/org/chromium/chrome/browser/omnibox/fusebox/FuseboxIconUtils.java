@@ -18,6 +18,9 @@ import org.chromium.components.omnibox.OmniboxFeatures;
 /** Utility for mapping icon ids served in Fusebox config protos to local drawables. */
 @NullMarked
 public final class FuseboxIconUtils {
+    /* package */ static final @IconResourceIds int UNSPECIFIED_ICON_RESOURCE_ID =
+            IconResourceIds.PLACE_WHITE;
+
     private FuseboxIconUtils() {}
 
     /**

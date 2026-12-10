@@ -4197,7 +4197,7 @@ public class FuseboxMediatorUnitTest {
                         .setIcon(
                                 Icon.newBuilder()
                                         .setIconIdValue(
-                                                FuseboxMediator.UNSPECIFIED_ICON_RESOURCE_ID))
+                                                FuseboxIconUtils.UNSPECIFIED_ICON_RESOURCE_ID))
                         .build();
         setInputState(
                 createDefaultInputStateBuilder()

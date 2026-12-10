@@ -120,10 +120,6 @@ import java.util.function.Supplier;
 /** Mediator for the Fusebox component. */
 @NullMarked
 class FuseboxMediator implements BackPressHandler {
-
-    /* package */ static final @IconResourceIds int UNSPECIFIED_ICON_RESOURCE_ID =
-            IconResourceIds.PLACE_WHITE;
-
     private final Context mContext;
     private final WindowAndroid mWindowAndroid;
     private final AndroidPermissionDelegate mPermissionDelegate;
@@ -1773,7 +1769,7 @@ class FuseboxMediator implements BackPressHandler {
                 int iconId =
                         toolConfig.hasIcon() && toolConfig.getIcon().hasIconId()
                                 ? toolConfig.getIcon().getIconIdValue()
-                                : UNSPECIFIED_ICON_RESOURCE_ID;
+                                : FuseboxIconUtils.UNSPECIFIED_ICON_RESOURCE_ID;
                 boolean selected =
                         mInput != null
                                 && ToolModeUtils.getRequestTypeForToolMode(toolMode)
@@ -1840,7 +1836,7 @@ class FuseboxMediator implements BackPressHandler {
                     int iconId =
                             modelConfig.hasIcon() && modelConfig.getIcon().hasIconId()
                                     ? modelConfig.getIcon().getIconIdValue()
-                                    : UNSPECIFIED_ICON_RESOURCE_ID;
+                                    : FuseboxIconUtils.UNSPECIFIED_ICON_RESOURCE_ID;
                     modelButtonDataList.add(
                             new PopupButtonData.Builder()
                                     .setType(PopupButtonType.MODEL)
@@ -2014,7 +2010,8 @@ class FuseboxMediator implements BackPressHandler {
             @Nullable ToolConfig toolConfig) {
         if (toolConfig != null
                 && toolConfig.getIcon().hasIconId()
-                && toolConfig.getIcon().getIconIdValue() != UNSPECIFIED_ICON_RESOURCE_ID) {
+                && toolConfig.getIcon().getIconIdValue()
+                        != FuseboxIconUtils.UNSPECIFIED_ICON_RESOURCE_ID) {
             return toolConfig.getIcon().getIconIdValue();
         }
         return IconResourceIds.SEARCH_LOUPE_WITH_SPARKLE;

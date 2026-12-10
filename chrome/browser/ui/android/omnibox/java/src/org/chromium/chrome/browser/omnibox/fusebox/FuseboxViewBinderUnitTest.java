@@ -12,6 +12,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -22,6 +25,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
@@ -36,6 +40,7 @@ import androidx.annotation.IntDef;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 
+import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -70,6 +75,10 @@ import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.IconResourceIdsProtoIntDef.IconResourceIds;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.OmniboxIconBridge;
+import org.chromium.components.omnibox.OmniboxIconBridge.NativeOmniboxIconBridge;
+import org.chromium.components.omnibox.OmniboxIconBridge.RenderedIcon;
+import org.chromium.components.omnibox.OmniboxIconBridgeJni;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.TestActivity;
@@ -106,6 +115,8 @@ public class FuseboxViewBinderUnitTest {
     @Mock private Runnable mRunnable;
     @Mock private Callback<PopupButtonData> mOnClickCallback;
     @Mock private SimpleRecyclerViewAdapter mSimpleRecyclerViewAdapter;
+    @Mock private OmniboxIconBridge.Natives mIconBridgeJni;
+    @Mock private JniUniquePtr<NativeOmniboxIconBridge> mNativeIconBridge;
 
     private final PropertyModel mModel = new PropertyModel(FuseboxProperties.ALL_KEYS);
 
@@ -114,9 +125,12 @@ public class FuseboxViewBinderUnitTest {
     private FuseboxPopup mPopup;
     private FuseboxViewBinder mBinder;
     private OmniboxResourceProvider mResourceProvider;
+    private final Bitmap mNativeIconBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
 
     @Before
     public void setUp() {
+        OmniboxIconBridgeJni.setInstanceForTesting(mIconBridgeJni);
+        lenient().doReturn(mNativeIconBridge).when(mIconBridgeJni).init(any());
         mActivityController = Robolectric.buildActivity(TestActivity.class).setup();
         Activity activity = mActivityController.get();
 
@@ -161,6 +175,8 @@ public class FuseboxViewBinderUnitTest {
         mResourceProvider = new OmniboxResourceProvider(activity, BrandedColorScheme.APP_DEFAULT);
         mBinder = new FuseboxViewBinder(mResourceProvider);
         PropertyModelChangeProcessor.create(mModel, mViewHolder, mBinder::bind);
+        // Drop drawables cached during setUp() so Robolectric's createdFromResId is preserved.
+        mResourceProvider.getDrawableCacheForTesting().clear();
     }
 
     @After
@@ -284,6 +300,33 @@ public class FuseboxViewBinderUnitTest {
         ViewGroup.LayoutParams params = button.findViewById(R.id.start_icon).getLayoutParams();
         assertEquals(expectedSizePx, params.width);
         assertEquals(expectedSizePx, params.height);
+    }
+
+    /**
+     * Initializes native icons and makes the native icon source return the same icon for every icon
+     * id and size.
+     */
+    private void stubNativeIcon(boolean isMultiColor) {
+        mResourceProvider.onNativeInitialized();
+        doReturn(new RenderedIcon(mNativeIconBitmap, isMultiColor))
+                .when(mIconBridgeJni)
+                .getIcon(any(), anyInt(), anyInt());
+    }
+
+    /** Shows a single tool button with {@code iconId} and returns its icon view. */
+    private ImageView showToolButton(@IconResourceIds int iconId) {
+        PopupButtonData buttonData =
+                new PopupButtonData.Builder()
+                        .setType(PopupButtonType.TOOL)
+                        .setIconId(iconId)
+                        .build();
+        mModel.set(FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST, List.of(buttonData));
+        return getDynamicToolButton(0).findViewById(R.id.start_icon);
+    }
+
+    private void assertShowsNativeIcon(Drawable drawable) {
+        assertNotNull(drawable);
+        assertEquals(mNativeIconBitmap, ((BitmapDrawable) drawable).getBitmap());
     }
 
     private static void assertVerticalMargins(View row, int expectedMarginPx) {
@@ -680,7 +723,9 @@ public class FuseboxViewBinderUnitTest {
         assertStartDrawable(R.drawable.draft_spark_24dp);
         assertNotNull(mViewHolder.requestType.getCompoundDrawablesRelative()[2]);
 
-        mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID, IconResourceIds.PLACE_WHITE);
+        mModel.set(
+                FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID,
+                FuseboxIconUtils.UNSPECIFIED_ICON_RESOURCE_ID);
         assertNull(mViewHolder.requestType.getCompoundDrawablesRelative()[0]);
         assertNotNull(mViewHolder.requestType.getCompoundDrawablesRelative()[2]);
     }
@@ -956,6 +1001,96 @@ public class FuseboxViewBinderUnitTest {
         mModel.set(FuseboxProperties.POPUP_MODEL_BUTTON_DATA_LIST, List.of(buttonData));
         assertNotNull(
                 ((ImageView) getDynamicButton(0).findViewById(R.id.start_icon)).getDrawable());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_NATIVE_ICONS)
+    public void toolButtonIcon_multiColorNativeIcon_isNotTinted() {
+        stubNativeIcon(/* isMultiColor= */ true);
+
+        ImageView icon = showToolButton(IconResourceIds.TRAVEL_EXPLORE);
+
+        assertShowsNativeIcon(icon.getDrawable());
+        assertNull(icon.getImageTintList());
+        assertFalse(mPopup.mDynamicThemedButtons.contains(getDynamicToolButton(0)));
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_NATIVE_ICONS)
+    public void toolButtonIcon_monochromeNativeIcon_isTinted() {
+        stubNativeIcon(/* isMultiColor= */ false);
+
+        // The native icon's color mode wins over the one of the built-in drawable.
+        ImageView icon = showToolButton(IconResourceIds.BANANA);
+
+        assertShowsNativeIcon(icon.getDrawable());
+        assertNotNull(icon.getImageTintList());
+        assertTrue(mPopup.mDynamicThemedButtons.contains(getDynamicToolButton(0)));
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_NATIVE_ICONS)
+    public void requestTypeDrawable_usesNativeIcon() {
+        stubNativeIcon(/* isMultiColor= */ false);
+
+        mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID, IconResourceIds.BANANA);
+
+        Drawable startDrawable = mViewHolder.requestType.getCompoundDrawablesRelative()[0];
+        assertShowsNativeIcon(startDrawable);
+        Resources res = mViewHolder.parentView.getResources();
+        int sizePx = res.getDimensionPixelSize(R.dimen.fusebox_button_icon_size);
+        assertEquals(new Rect(0, 0, sizePx, sizePx), startDrawable.getBounds());
+        verify(mIconBridgeJni).getIcon(any(), eq(IconResourceIds.BANANA), eq(sizePx));
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_NATIVE_ICONS)
+    public void toolButtonIcon_flagOff_usesBundledDrawable() {
+        mResourceProvider.onNativeInitialized();
+
+        ImageView icon = showToolButton(IconResourceIds.TRAVEL_EXPLORE);
+
+        assertEquals(
+                R.drawable.travel_explore_24dp, shadowOf(icon.getDrawable()).getCreatedFromResId());
+        verify(mIconBridgeJni, never()).getIcon(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_NATIVE_ICONS)
+    public void toolButtonIcon_flagOn_nativeMissFallsBackToBundledDrawable() {
+        mResourceProvider.onNativeInitialized();
+
+        ImageView icon = showToolButton(IconResourceIds.TRAVEL_EXPLORE);
+
+        assertEquals(
+                R.drawable.travel_explore_24dp, shadowOf(icon.getDrawable()).getCreatedFromResId());
+        verify(mIconBridgeJni).getIcon(any(), eq(IconResourceIds.TRAVEL_EXPLORE), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_NATIVE_ICONS)
+    public void requestTypeDrawable_refreshesWhenShownAfterNativeIconsLoad() {
+        mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID, IconResourceIds.BANANA);
+        assertStartDrawable(R.drawable.create_image_24dp);
+
+        stubNativeIcon(/* isMultiColor= */ false);
+        mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_VISIBLE, true);
+
+        assertShowsNativeIcon(mViewHolder.requestType.getCompoundDrawablesRelative()[0]);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_NATIVE_ICONS)
+    public void requestTypeDrawable_unspecifiedIconId_skipsNativeIcons() {
+        mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID, IconResourceIds.BANANA);
+        mResourceProvider.onNativeInitialized();
+
+        mModel.set(
+                FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID,
+                FuseboxIconUtils.UNSPECIFIED_ICON_RESOURCE_ID);
+
+        assertNull(mViewHolder.requestType.getCompoundDrawablesRelative()[0]);
+        verify(mIconBridgeJni, never()).getIcon(any(), anyInt(), anyInt());
     }
 
     @Test
