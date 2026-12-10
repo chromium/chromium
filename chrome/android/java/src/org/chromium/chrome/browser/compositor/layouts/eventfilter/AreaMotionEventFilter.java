@@ -169,7 +169,8 @@ public class AreaMotionEventFilter extends MotionEventFilter {
                         e.getX() * mPxToDp,
                         e.getY() * mPxToDp,
                         e.getButtonState(),
-                        e.getMetaState());
+                        e.getMetaState(),
+                        e.getEventTime());
             }
             // Intentionally return true to consume all button presses (including primary)
             // to prevent them from leaking to underlying layers, matching original behavior.

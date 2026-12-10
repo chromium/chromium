@@ -45,7 +45,6 @@ import androidx.core.view.ViewCompat;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.TimeUtils;
 import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
@@ -3371,7 +3370,8 @@ public class StripLayoutHelper
     /**
      * Called on click. This is called before the onUpOrCancel event.
      *
-     * @param time The current time of the app in ms.
+     * @param time The event timestamp in {@link SystemClock#uptimeMillis()} ms, or 0 if
+     *     unavailable.
      * @param x The x coordinate of the position of the click.
      * @param y The y coordinate of the position of the click.
      * @param buttons State of all buttons that were pressed when onDown was invoked.
@@ -3398,8 +3398,11 @@ public class StripLayoutHelper
 
     /**
      * Called on up or cancel touch events. This is called after the click and fling event if any.
+     *
+     * @param eventTimeMs The {@link MotionEvent#getEventTime()} timestamp in {@link
+     *     SystemClock#uptimeMillis()} timebase, or 0 if unavailable.
      */
-    public void onUpOrCancel() {
+    public void onUpOrCancel(long eventTimeMs) {
         /* 1. Stop any reordering that is happening. For Android drag&drop, this method is invoked
          * immediately after View#startDrag to stop ongoing gesture events. Do not stop reorder in
          * this case.
@@ -3411,7 +3414,7 @@ public class StripLayoutHelper
         if (mNewTabButton.onUpOrCancel() && mModel != null) {
             if (!mModel.isIncognito()) mModel.commitAllTabClosures();
             if (mTabCreator != null) {
-                mLastNtbInteractionTimeMs = TimeUtils.uptimeMillis();
+                mLastNtbInteractionTimeMs = eventTimeMs > 0 ? eventTimeMs : null;
                 TabCreatorUtil.launchNtp(mTabCreator);
             }
         }
@@ -3433,7 +3436,7 @@ public class StripLayoutHelper
             handleGroupTitleClick(groupTitle);
         } else if (view instanceof CompositorButton button) {
             if (button.getType() == ButtonType.NEW_TAB) {
-                handleNewTabClick(NewTabSource.BUTTON);
+                handleNewTabClick(NewTabSource.BUTTON, time);
             } else if (button.getType() == ButtonType.TAB_SEARCH) {
                 handleTabSearchClick();
             } else if (button.getType() == ButtonType.TAB_CLOSE) {
@@ -3544,7 +3547,9 @@ public class StripLayoutHelper
                             mMultiInstanceManager,
                             mWindowAndroid,
                             mSnackbarManager,
-                            () -> handleNewTabClick(NewTabSource.EMPTY_SPACE_CONTEXT_MENU),
+                            () ->
+                                    handleNewTabClick(
+                                            NewTabSource.EMPTY_SPACE_CONTEXT_MENU, INVALID_TIME),
                             mCanActivateTabLayoutToggleMenuSupplier,
                             TabStripLayoutType.HORIZONTAL,
                             /* onMenuDismissedCallback= */ null);
@@ -3655,13 +3660,13 @@ public class StripLayoutHelper
         return time;
     }
 
-    private void handleNewTabClick(@NewTabSource int source) {
+    private void handleNewTabClick(@NewTabSource int source, long eventTimeMs) {
         if (mModel == null || mTabCreator == null) return;
 
         switch (source) {
             case NewTabSource.BUTTON:
                 RecordUserAction.record("MobileToolbarNewTab");
-                mLastNtbInteractionTimeMs = TimeUtils.uptimeMillis();
+                mLastNtbInteractionTimeMs = eventTimeMs > 0 ? eventTimeMs : null;
                 break;
             case NewTabSource.EMPTY_SPACE_CONTEXT_MENU:
                 RecordUserAction.record("Android.TabStripMenu.NewTab");
