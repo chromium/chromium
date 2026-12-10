@@ -18,8 +18,6 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -31,7 +29,6 @@ import static org.chromium.components.browser_ui.widget.RecyclerViewTestUtils.wa
 
 import android.app.Activity;
 import android.content.Context;
-import android.graphics.drawable.BitmapDrawable;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
@@ -40,7 +37,6 @@ import android.view.ViewGroup;
 import androidx.annotation.ColorInt;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.espresso.NoMatchingRootException;
 import androidx.test.espresso.NoMatchingViewException;
@@ -57,6 +53,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.hamcrest.Matcher;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ConditionStatus;
 import org.chromium.base.test.transit.TrafficControl;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.transit.TripBuilder;
@@ -75,7 +72,6 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
-import org.chromium.chrome.browser.tab_ui.TabThumbnailView;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -86,6 +82,7 @@ import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.TabThumbnailsLoadedCondition;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
@@ -98,6 +95,7 @@ import org.chromium.content_public.common.ContentUrlConstants;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** Utilities helper class for tab grid/group tests. */
 public class TabUiTestHelper {
@@ -678,23 +676,9 @@ public class TabUiTestHelper {
     }
 
     public static void waitForThumbnailsToFetch(RecyclerView recyclerView) {
-        assertTrue(recyclerView instanceof TabListRecyclerView);
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    LinearLayoutManager layoutManager = getLinearLayoutManager(recyclerView);
-                    int firstVisible = layoutManager.findFirstVisibleItemPosition();
-                    int lastVisible = layoutManager.findLastVisibleItemPosition();
-                    Criteria.checkThat(
-                            "No visible items.", firstVisible, not(RecyclerView.NO_POSITION));
-                    Criteria.checkThat(
-                            "Invalid last visible item.",
-                            lastVisible,
-                            not(RecyclerView.NO_POSITION));
-                    for (int i = firstVisible; i <= lastVisible; i++) {
-                        checkThumbnailFetchedAtPosition(
-                                layoutManager, i, /* requireThumbnailView= */ false);
-                    }
-                });
+        waitForThumbnailsCondition(
+                recyclerView,
+                () -> TabThumbnailsLoadedCondition.checkThumbnailsLoaded(recyclerView));
     }
 
     /**
@@ -702,43 +686,21 @@ public class TabUiTestHelper {
      * non-placeholder thumbnail bitmap.
      */
     public static void waitForThumbnailToFetch(RecyclerView recyclerView, int position) {
+        waitForThumbnailsCondition(
+                recyclerView,
+                () ->
+                        TabThumbnailsLoadedCondition.checkThumbnailLoadedAtPosition(
+                                recyclerView, position));
+    }
+
+    private static void waitForThumbnailsCondition(
+            RecyclerView recyclerView, Supplier<ConditionStatus> conditionCheck) {
         assertTrue(recyclerView instanceof TabListRecyclerView);
         CriteriaHelper.pollUiThread(
                 () -> {
-                    LinearLayoutManager layoutManager = getLinearLayoutManager(recyclerView);
-                    checkThumbnailFetchedAtPosition(
-                            layoutManager, position, /* requireThumbnailView= */ true);
+                    ConditionStatus status = conditionCheck.get();
+                    Criteria.checkThat(status.getMessage(), status.isFulfilled(), is(true));
                 });
-    }
-
-    private static LinearLayoutManager getLinearLayoutManager(RecyclerView recyclerView) {
-        LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
-        Criteria.checkThat("LayoutManager is null.", layoutManager, notNullValue());
-        assumeNonNull(layoutManager);
-        return layoutManager;
-    }
-
-    private static void checkThumbnailFetchedAtPosition(
-            LinearLayoutManager layoutManager, int position, boolean requireThumbnailView) {
-        View v = layoutManager.findViewByPosition(position);
-        Criteria.checkThat("View at position " + position + " is null.", v, notNullValue());
-        assumeNonNull(v);
-        TabThumbnailView thumbnail = v.findViewById(R.id.tab_thumbnail);
-
-        // Some items may not be cards or may not have thumbnails.
-        if (!requireThumbnailView && thumbnail == null) return;
-        Criteria.checkThat(
-                "Thumbnail view at position " + position + " is null.", thumbnail, notNullValue());
-        assumeNonNull(thumbnail);
-
-        boolean hasValidBitmap =
-                !thumbnail.isPlaceholder()
-                        && (thumbnail.getDrawable() instanceof BitmapDrawable bitmapDrawable)
-                        && bitmapDrawable.getBitmap() != null;
-        Criteria.checkThat(
-                "The thumbnail for card at position " + position + " is missing.",
-                hasValidBitmap,
-                is(true));
     }
 
     private static void checkThumbnailsExist(Tab tab) {

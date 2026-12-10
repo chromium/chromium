@@ -50,6 +50,8 @@ import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.SoftKeyboardFacility;
 import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.TabThumbnailsLoadedCondition;
 import org.chromium.chrome.test.transit.layouts.LayoutTypeVisibleCondition;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
@@ -60,6 +62,7 @@ import org.chromium.chrome.test.transit.tab_search.TabSearchOverlayFacility;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
 import org.chromium.chrome.test.transit.tabmodel.TabAddedCondition;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
+import org.chromium.chrome.test.transit.tabmodel.TabThumbnailsCapturedCarryOn;
 import org.chromium.chrome.test.transit.toolbar.ToolbarFacility;
 import org.chromium.chrome.test.transit.vertical_tabs.VerticalTabsFacility;
 import org.chromium.components.signin.SigninFeatureMap;
@@ -463,6 +466,32 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
     /** Start a Trip pressing the toolbar tab switcher button. */
     public TripBuilder clickTabSwitcherButtonTo() {
         return getToolbar().tabSwitcherButtonElement.clickTo();
+    }
+
+    /**
+     * Opens the regular tab switcher and waits for all tab thumbnails to be captured and loaded.
+     */
+    public RegularTabSwitcherStation openRegularTabSwitcherWithThumbnails() {
+        return openTabSwitcherWithThumbnails(
+                RegularTabSwitcherStation.from(getTabModelSelector()), /* isIncognito= */ false);
+    }
+
+    /**
+     * Opens the incognito tab switcher and waits for all tab thumbnails to be captured and loaded.
+     */
+    public IncognitoTabSwitcherStation openIncognitoTabSwitcherWithThumbnails() {
+        return openTabSwitcherWithThumbnails(
+                IncognitoTabSwitcherStation.from(getTabModelSelector()), /* isIncognito= */ true);
+    }
+
+    private <T extends TabSwitcherStation> T openTabSwitcherWithThumbnails(
+            T destination, boolean isIncognito) {
+        assert mIsIncognito == isIncognito;
+        assert destination.recyclerViewElement != null;
+        return clickTabSwitcherButtonTo()
+                .enterStateAnd(new TabThumbnailsCapturedCarryOn(getTabModelSelector(), isIncognito))
+                .waitForAnd(new TabThumbnailsLoadedCondition(destination.recyclerViewElement))
+                .arriveAt(destination);
     }
 
     /** Loads a |url| leading to a web page in the same tab and waits to transition. */

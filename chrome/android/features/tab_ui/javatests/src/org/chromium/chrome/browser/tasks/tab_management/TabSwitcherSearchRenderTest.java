@@ -105,7 +105,7 @@ public class TabSwitcherSearchRenderTest {
     @Feature({"RenderTest"})
     @Restriction(PHONE)
     public void testHubSearchBox_Phone() throws IOException {
-        RegularTabSwitcherStation tabSwitcher = mInitialPage.openRegularTabSwitcher();
+        RegularTabSwitcherStation tabSwitcher = mInitialPage.openRegularTabSwitcherWithThumbnails();
 
         mRenderTestRule.render(tabSwitcher.viewHolderElement.value(), "hub_searchbox_phone");
     }
@@ -120,7 +120,7 @@ public class TabSwitcherSearchRenderTest {
         IncognitoTabSwitcherStation tabSwitcher =
                 Journeys.createIncognitoTabsWithWebPages(
                                 mInitialPage, mTestServer.getURLs(urlsToOpen))
-                        .openIncognitoTabSwitcher();
+                        .openIncognitoTabSwitcherWithThumbnails();
 
         mRenderTestRule.render(
                 tabSwitcher.viewHolderElement.value(), "hub_searchbox_phone_incognito");
@@ -134,7 +134,7 @@ public class TabSwitcherSearchRenderTest {
     public void testHubSearchBox_PhoneLandscape() throws IOException {
         ChromeTabbedActivity cta = mCtaTestRule.getActivity();
         ActivityTestUtils.rotateActivityToOrientation(cta, ORIENTATION_LANDSCAPE);
-        RegularTabSwitcherStation tabSwitcher = mInitialPage.openRegularTabSwitcher();
+        RegularTabSwitcherStation tabSwitcher = mInitialPage.openRegularTabSwitcherWithThumbnails();
 
         mRenderTestRule.render(
                 tabSwitcher.viewHolderElement.value(), "hub_searchbox_phone_landscape");
@@ -147,7 +147,7 @@ public class TabSwitcherSearchRenderTest {
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
     public void testHubSearchLoupe_Tablet(boolean nightModeEnabled) throws IOException {
-        RegularTabSwitcherStation tabSwitcher = mInitialPage.openRegularTabSwitcher();
+        RegularTabSwitcherStation tabSwitcher = mInitialPage.openRegularTabSwitcherWithThumbnails();
 
         mRenderTestRule.render(tabSwitcher.viewHolderElement.value(), "hub_searchloupe_tablet");
     }
@@ -167,7 +167,7 @@ public class TabSwitcherSearchRenderTest {
         IncognitoTabSwitcherStation tabSwitcher =
                 Journeys.createIncognitoTabsWithWebPages(
                                 mInitialPage, mTestServer.getURLs(urlsToOpen))
-                        .openIncognitoTabSwitcher();
+                        .openIncognitoTabSwitcherWithThumbnails();
 
         mRenderTestRule.render(
                 tabSwitcher.viewHolderElement.value(), "hub_searchloupe_tablet_incognito");
