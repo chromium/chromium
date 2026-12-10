@@ -358,16 +358,15 @@ enable_arm_cfi_table = is_android && !is_component_build && current_cpu == "arm"
 
 # Use relative paths for debug info. This is important to make the build
 # results independent of the checkout and build directory names, which
-# in turn is important for reclient compile hit rate.
-# Setting this to true may make it harder to debug binaries on Linux, see
+# in turn is important for reclient compile hit rate and reproducible builds.
+# Setting this to true may make it harder to debug binaries without loading
+# //tools/gdb/gdbinit or //tools/lldb/lldbinit.py, see
 # https://chromium.googlesource.com/chromium/src/+/main/docs/linux/debugging.md#Source-level-debug-with-fdebug_compilation_dir
-# It's not clear if the crash server will correctly handle dSYMs with relative
-# paths, so we disable this feature for official benefit. The main benefit is
-# deterministic builds to reduce compile times, so this is less relevant for
-# official builders.
+# Keep disabled for iOS dSYM builds until the iOS crash server normalizes
+# relative `./../../` source paths (macOS already supports them).
 strip_absolute_paths_from_debug_symbols_default =
     is_android || is_fuchsia || (is_win && use_lld) || is_linux ||
-    is_chromeos || (is_apple && !enable_dsyms)
+    is_chromeos || is_mac || (is_ios && !enable_dsyms)
 
 # If the platform uses stripped absolute paths by default, then we don't expose
 # it as a configuration option. If this is causing problems, please file a bug.
