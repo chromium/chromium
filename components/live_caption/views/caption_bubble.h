@@ -39,6 +39,7 @@ class Label;
 namespace captions {
 
 class CaptionBubbleEventObserver;
+class CaptionBubbleFrameView;
 class CaptionBubbleLabel;
 class CaptionBubbleScrollView;
 class JumpToBottomButton;
@@ -152,7 +153,8 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   void OnBeforeBubbleWidgetInit(views::Widget::InitParams* params,
                                 views::Widget* widget) const override;
   bool ShouldShowCloseButton() const override;
-  void AddedToWidget() override;
+  std::unique_ptr<views::FrameView> CreateFrameView(
+      views::Widget* widget) override;
   gfx::Rect GetBubbleBounds() override;
   void OnWidgetActivationChanged(views::Widget* widget, bool active) override;
   std::u16string GetAccessibleWindowTitle() const override;
@@ -259,10 +261,6 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
 
   std::vector<raw_ptr<views::View, DanglingUntriaged>> GetButtons();
 
-  // Additional hit-test handling so interactive controls remain clickable while
-  // the rest of the caption bubble acts as a draggable caption region.
-  int NonClientHitTest(const gfx::Point& point);
-
   void OnTitleTextChanged();
 
   void UpdateAccessibleName();
@@ -299,6 +297,7 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   raw_ptr<views::ImageButton> close_button_;
   raw_ptr<views::ImageButton> expand_button_;
   raw_ptr<views::ImageButton> collapse_button_;
+  raw_ptr<CaptionBubbleFrameView> frame_;
 
 #if BUILDFLAG(IS_WIN)
   raw_ptr<views::StyledLabel> media_foundation_renderer_error_text_;
