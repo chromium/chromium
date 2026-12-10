@@ -145,9 +145,9 @@ class PrivateVerificationTokensURLLoaderThrottleTest : public testing::Test {
     const GURL issuer_request_url_c("https://c.net/p/v/t/issue");
     const url::Origin redeemer_c = url::Origin::Create(GURL("https://c.net"));
     const std::string encoded_public_key =
-        base::Base64Encode(test_issuer_->public_key_bytes());
+        base::Base64Encode(base::span(test_issuer_->public_key_bytes()));
     const std::string encoded_public_key_proof =
-        base::Base64Encode(test_issuer_->public_key_proof_bytes());
+        base::Base64Encode(base::span(test_issuer_->public_key_proof_bytes()));
     const FutureExpiration future_expiration = GetFutureExpiration();
     const std::string expiration_str = future_expiration.string_rep;
     const std::string json_str = base::StringPrintf(

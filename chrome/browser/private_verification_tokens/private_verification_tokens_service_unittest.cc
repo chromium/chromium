@@ -252,9 +252,9 @@ class PrivateVerificationTokensServiceTest : public testing::Test {
     const GURL issuer_request_url_d("https://d.com/pvt/i");
     const url::Origin redeemer_d = url::Origin::Create(GURL("https://d.com"));
     const std::string encoded_public_key =
-        base::Base64Encode(test_issuer_->public_key_bytes());
+        base::Base64Encode(base::span(test_issuer_->public_key_bytes()));
     const std::string encoded_public_key_proof =
-        base::Base64Encode(test_issuer_->public_key_proof_bytes());
+        base::Base64Encode(base::span(test_issuer_->public_key_proof_bytes()));
     const FutureExpiration future_expiration = GetFutureExpiration();
     const std::string expiration_str = future_expiration.string_rep;
     const std::string json_str = base::StringPrintf(
@@ -1465,9 +1465,9 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
   ASSERT_TRUE(params.has_value());
 
   const std::string encoded_public_key =
-      base::Base64Encode(test_issuer().public_key_bytes());
+      base::Base64Encode(base::span(test_issuer().public_key_bytes()));
   const std::string encoded_public_key_proof =
-      base::Base64Encode(test_issuer().public_key_proof_bytes());
+      base::Base64Encode(base::span(test_issuer().public_key_proof_bytes()));
   const FutureExpiration future_expiration = GetFutureExpiration();
   const std::string json_str = base::StringPrintf(
       R"({

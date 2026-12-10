@@ -352,9 +352,9 @@ IN_PROC_BROWSER_TEST_F(PrivateVerificationTokensEndToEndBrowserTest,
   const url::Origin redeemer_origin = url::Origin::Create(redemption_url);
 
   const std::string encoded_public_key =
-      base::Base64Encode(test_issuer_->public_key_bytes());
+      base::Base64Encode(base::span(test_issuer_->public_key_bytes()));
   const std::string encoded_public_key_proof =
-      base::Base64Encode(test_issuer_->public_key_proof_bytes());
+      base::Base64Encode(base::span(test_issuer_->public_key_proof_bytes()));
   const std::string json_str = base::StringPrintf(
       R"({
     "issuers": [
@@ -453,9 +453,9 @@ IN_PROC_BROWSER_TEST_F(PrivateVerificationTokensEndToEndBrowserTest,
   const url::Origin redeemer_origin = url::Origin::Create(redirect_url);
 
   const std::string encoded_public_key =
-      base::Base64Encode(test_issuer_->public_key_bytes());
+      base::Base64Encode(base::span(test_issuer_->public_key_bytes()));
   const std::string encoded_public_key_proof =
-      base::Base64Encode(test_issuer_->public_key_proof_bytes());
+      base::Base64Encode(base::span(test_issuer_->public_key_proof_bytes()));
   const std::string json_str = base::StringPrintf(
       R"({
     "issuers": [
@@ -616,9 +616,9 @@ IN_PROC_BROWSER_TEST_F(PrivateVerificationTokensProxyEndToEndBrowserTest,
   const url::Origin redeemer_origin = url::Origin::Create(redemption_url);
 
   const std::string encoded_public_key =
-      base::Base64Encode(test_issuer_->public_key_bytes());
+      base::Base64Encode(base::span(test_issuer_->public_key_bytes()));
   const std::string encoded_public_key_proof =
-      base::Base64Encode(test_issuer_->public_key_proof_bytes());
+      base::Base64Encode(base::span(test_issuer_->public_key_proof_bytes()));
   const std::string json_str = base::StringPrintf(
       R"({
     "issuers": [
