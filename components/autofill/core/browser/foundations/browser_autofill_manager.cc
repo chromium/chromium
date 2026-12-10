@@ -3276,10 +3276,6 @@ void BrowserAutofillManager::OnFormProcessed(const FormStructure& form) {
         form, client().GetPersonalDataManager().payments_data_manager());
   }
 
-  if (AutofillAiManager* ai_manager = client().GetAutofillAiManager()) {
-    ai_manager->OnFormSeen(form);
-  }
-
   // If a form with the same FormGlobalId was previously filled, the structure
   // of the form changed, and we might be able to refill the form with other
   // information.

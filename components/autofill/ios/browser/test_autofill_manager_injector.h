@@ -7,6 +7,7 @@
 
 #import <ranges>
 
+#import "base/check.h"
 #import "base/check_deref.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/raw_ref.h"
@@ -73,13 +74,16 @@ class TestAutofillManagerInjectorIOS
     AutofillClientIOS& client =
         CHECK_DEREF(AutofillClientIOS::FromWebState(web_state));
     factory_ = &(client.GetAutofillDriverFactory());
+    CHECK(factory_->GetExistingDrivers().empty());
     test_api(*factory_).AddObserverAtIndex(this, 0);
 
     web::WebFramesManager& frames_manager = CHECK_DEREF(
         AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
             web_state_));
     if (web::WebFrame* main_frame = frames_manager.GetMainWebFrame()) {
-      Inject(CHECK_DEREF(factory_->DriverForFrame(main_frame)));
+      // Creating the driver invokes OnAutofillDriverIOSCreated(), which calls
+      // Inject() before other factory observers observe the new manager.
+      CHECK(factory_->DriverForFrame(main_frame));
     }
   }
 

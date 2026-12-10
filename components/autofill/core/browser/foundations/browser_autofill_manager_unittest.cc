@@ -6342,7 +6342,7 @@ TEST_F(BrowserAutofillManagerTest_AutofillAi,
   ASSERT_TRUE(cached_form);
   cached_form->field(0)->SetTypeTo(
       AutofillType(ORDER_ID), AutofillPredictionSource::kServerCrowdsourcing);
-  ai_manager().OnFormSeen(*cached_form);
+  ai_manager().UpdateLoggerReadinessData(*cached_form);
 
   std::vector<Suggestion> root_suggestions =
       ai_manager().GetSuggestions(*cached_form, form.fields()[0]);

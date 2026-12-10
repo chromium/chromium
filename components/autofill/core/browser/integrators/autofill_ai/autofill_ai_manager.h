@@ -88,7 +88,6 @@ class AutofillAiManager
       const AutofillSuggestionDelegate::SuggestionUiMetadata& metadata,
       ukm::SourceId ukm_source_id,
       UpdateSuggestionsCallback update_suggestions_callback);
-  virtual void OnFormSeen(const FormStructure& form);
   virtual void OnFormInteracted(const FormStructure& form,
                                 const AutofillField& field,
                                 ukm::SourceId ukm_source_id);
@@ -103,6 +102,10 @@ class AutofillAiManager
                                        ukm::SourceId ukm_source_id);
 
   // AutofillManager::Observer:
+  void OnFieldTypesDetermined(AutofillManager& manager,
+                              FormGlobalId form_id,
+                              FieldTypeSource source,
+                              bool small_forms_were_parsed) override;
   void OnAfterLoadedServerPredictions(
       AutofillManager& manager,
       base::span<const FormGlobalId> forms) override;

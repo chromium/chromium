@@ -503,9 +503,8 @@ class AutofillBottomSheetTabHelperTest : public PlatformTest {
     autofill_client_ = std::make_unique<
         autofill::WithFakedFromWebState<TestChromeAutofillClientIOS>>(
         profile_.get(), web_state_.get(), infobar_manager, autofill_agent_);
-    // Use NiceMock to ignore uninteresting lifecycle calls (e.g., OnFormSeen)
-    // that are triggered by form activities but not relevant to testing the
-    // bottom sheet trigger.
+    // Use NiceMock to ignore uninteresting calls that are triggered by form
+    // activities but not relevant to testing the bottom sheet trigger.
     mock_ai_manager_ =
         std::make_unique<NiceMock<autofill::MockAutofillAiManager>>(
             autofill_client_.get(),

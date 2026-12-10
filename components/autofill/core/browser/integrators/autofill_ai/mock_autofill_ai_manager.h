@@ -5,7 +5,9 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_INTEGRATORS_AUTOFILL_AI_MOCK_AUTOFILL_AI_MANAGER_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_INTEGRATORS_AUTOFILL_AI_MOCK_AUTOFILL_AI_MANAGER_H_
 
+#include "base/containers/span.h"
 #include "components/autofill/core/browser/form_structure.h"
+#include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/ui/autofill_suggestion_delegate.h"
@@ -44,7 +46,6 @@ class MockAutofillAiManager : public AutofillAiManager {
                ukm::SourceId,
                UpdateSuggestionsCallback),
               (override));
-  MOCK_METHOD(void, OnFormSeen, (const FormStructure&), (override));
   MOCK_METHOD(void,
               OnDidFillSuggestion,
               (const EntityInstance&,
@@ -56,6 +57,14 @@ class MockAutofillAiManager : public AutofillAiManager {
   MOCK_METHOD(void,
               OnEditedAutofilledField,
               (const FormStructure&, const AutofillField&, ukm::SourceId),
+              (override));
+  MOCK_METHOD(void,
+              OnFieldTypesDetermined,
+              (AutofillManager&, FormGlobalId, FieldTypeSource, bool),
+              (override));
+  MOCK_METHOD(void,
+              OnAfterLoadedServerPredictions,
+              (AutofillManager&, base::span<const FormGlobalId>),
               (override));
 };
 

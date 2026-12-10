@@ -24,9 +24,9 @@
 #import "components/autofill/ios/browser/autofill_driver_ios_bridge.h"
 #import "components/autofill/ios/browser/autofill_driver_ios_factory.h"
 #import "components/autofill/ios/browser/autofill_driver_ios_factory_test_api.h"
-#import "components/autofill/ios/browser/autofill_driver_ios_test_api.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
+#import "components/autofill/ios/browser/test_autofill_manager_injector.h"
 #import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "components/translate/core/common/language_detection_details.h"
@@ -199,6 +199,9 @@ class AutofillDriverIOSTest : public web::WebTest {
     test_bridge_ = [[FakeAutofillDriverIOSBridge alloc] init];
     autofill_client_ =
         std::make_unique<TestAutofillClientIOS>(&web_state_, test_bridge_);
+    autofill_manager_injector_ = std::make_unique<
+        TestAutofillManagerInjectorIOS<testing::NiceMock<MockAutofillManager>>>(
+        &web_state_);
     main_frame_driver_ =
         AutofillDriverIOS::FromWebStateAndWebFrame(&web_state_, main_frame);
     iframe_driver_ =
@@ -217,6 +220,9 @@ class AutofillDriverIOSTest : public web::WebTest {
   }
 
   AutofillDriverIOS* main_frame_driver() { return main_frame_driver_; }
+  MockAutofillManager* main_frame_manager() {
+    return autofill_manager_injector_->GetForMainFrame();
+  }
   AutofillDriverIOS* iframe_driver() { return iframe_driver_; }
   FakeAutofillDriverIOSBridge* bridge() { return test_bridge_; }
 
@@ -274,6 +280,9 @@ class AutofillDriverIOSTest : public web::WebTest {
   raw_ptr<web::FakeWebFramesManager> web_frames_manager_ = nullptr;
   FakeAutofillDriverIOSBridge* test_bridge_ = nullptr;
   std::unique_ptr<TestAutofillClientIOS> autofill_client_;
+  std::unique_ptr<
+      TestAutofillManagerInjectorIOS<testing::NiceMock<MockAutofillManager>>>
+      autofill_manager_injector_;
   raw_ptr<AutofillDriverIOS> main_frame_driver_ = nullptr;
   raw_ptr<AutofillDriverIOS> iframe_driver_ = nullptr;
 };
@@ -571,10 +580,8 @@ TEST_F(AutofillDriverIOSTest, AskForValuesToFill_ForwardsTriggerSource) {
   iframe_driver()->FormsSeen({iframe_form}, /*removed_forms=*/{});
   ASSERT_EQ(iframe_driver()->GetParent(), main_frame_driver());
 
-  auto manager = std::make_unique<testing::NiceMock<MockAutofillManager>>(
-      main_frame_driver());
-  MockAutofillManager* mock_manager = manager.get();
-  test_api(*main_frame_driver()).SetAutofillManager(std::move(manager));
+  MockAutofillManager* mock_manager = main_frame_manager();
+  ASSERT_NE(nullptr, mock_manager);
 
   const FieldGlobalId field_id = iframe_form.fields()[0].global_id();
   EXPECT_CALL(

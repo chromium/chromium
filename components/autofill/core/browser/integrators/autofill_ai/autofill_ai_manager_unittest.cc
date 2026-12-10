@@ -350,6 +350,29 @@ TEST_F(AutofillAiManagerTest,
                           HasType(kManageAutofillAiIdentityDocs)));
 }
 
+// Tests that observing `OnFieldTypesDetermined` updates logger readiness
+// without an explicit `UpdateLoggerReadinessData()` or `GetSuggestions()` call.
+TEST_F(AutofillAiManagerTest, OnFieldTypesDetermined_UpdatesLoggerReadiness) {
+  AddOrUpdateEntityInstance(GetPassportEntityInstance());
+  auto form_structure = std::make_unique<FormStructure>(
+      test::GetFormData({.fields = {{.role = PASSPORT_NUMBER}}}));
+  AddPredictionsToFormStructure(*form_structure, {{PASSPORT_NUMBER}});
+  FormStructure* form = test_api(autofill_manager())
+                            .AddSeenFormStructure(std::move(form_structure));
+
+  autofill_manager().NotifyObservers(
+      &AutofillManager::Observer::OnFieldTypesDetermined, form->global_id(),
+      AutofillManager::Observer::FieldTypeSource::kHeuristicsOrAutocomplete,
+      /*small_forms_were_parsed=*/false);
+
+  base::HistogramTester histogram_tester;
+  manager().OnFormSubmitted(*form, /*ukm_source_id=*/{});
+  histogram_tester.ExpectUniqueSample("Autofill.Ai.KeyMetrics.FillingReadiness",
+                                      1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.Ai.KeyMetrics.FillingReadiness.Passport", 1, 1);
+}
+
 // Tests that PrefetchContext is executed.
 TEST_F(AutofillAiManagerTest, OnAfterLoadedServerPredictions_TriggersFetch) {
   base::test::ScopedFeatureList feature_list;
@@ -469,7 +492,7 @@ TEST_F(AutofillAiManagerTest,
       {.fields = {{.role = ORDER_ID}}, .url = "https://other-site.example"});
   FormStructure form_structure(form);
   AddPredictionsToFormStructure(form_structure, {{ORDER_ID}});
-  manager().OnFormSeen(form_structure);
+  manager().UpdateLoggerReadinessData(form_structure);
 
   std::vector<Suggestion> root_suggestions =
       manager().GetSuggestions(form_structure, form.fields()[0]);
@@ -516,7 +539,7 @@ TEST_F(AutofillAiManagerTest,
                          .url = "https://other-site.example"});
   FormStructure form_structure(form);
   AddPredictionsToFormStructure(form_structure, {{SHIPMENT_TRACKING_NUMBER}});
-  manager().OnFormSeen(form_structure);
+  manager().UpdateLoggerReadinessData(form_structure);
 
   std::vector<Suggestion> root_suggestions =
       manager().GetSuggestions(form_structure, form.fields()[0]);
@@ -561,7 +584,7 @@ TEST_F(AutofillAiManagerTest,
       {.fields = {{.role = ORDER_ID}}, .url = "https://other-site.example"});
   FormStructure form_structure(form);
   AddPredictionsToFormStructure(form_structure, {{ORDER_ID}});
-  manager().OnFormSeen(form_structure);
+  manager().UpdateLoggerReadinessData(form_structure);
 
   Suggestion source_attribution(SuggestionType::kAutofillAiSourceAttribution);
   source_attribution.payload = Suggestion::AutofillAiPayload(order.guid());

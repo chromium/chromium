@@ -341,11 +341,9 @@ AutofillAiManager::AutofillAiManager(
     update_strike_db_ =
         std::make_unique<AutofillAiUpdateStrikeDatabase>(strike_database);
   }
-  if (base::FeatureList::IsEnabled(features::kAutofillAmbientAutofill)) {
-    autofill_managers_observation_.Observe(
-        client, ScopedAutofillManagersObservation::InitializationPolicy::
-                    kObservePreexistingManagers);
-  }
+  autofill_managers_observation_.Observe(
+      client, ScopedAutofillManagersObservation::InitializationPolicy::
+                  kObservePreexistingManagers);
   if (AutofillAiPersonalContextAccessManager* access_manager =
           client_->GetAutofillAiPersonalContextAccessManager()) {
     autofill_ai_personal_context_access_manager_observation_.Observe(
@@ -415,10 +413,6 @@ void AutofillAiManager::OnAutofillAiSuggestionsShown(
                      base::Time::Now());
     }
   }
-}
-
-void AutofillAiManager::OnFormSeen(const FormStructure& form) {
-  UpdateLoggerReadinessData(form);
 }
 
 void AutofillAiManager::OnFormInteracted(const FormStructure& form,
@@ -503,10 +497,20 @@ void AutofillAiManager::OnEditedAutofilledField(const FormStructure& form,
   logger_.OnEditedAutofilledField(form, field, ukm_source_id);
 }
 
+void AutofillAiManager::OnFieldTypesDetermined(AutofillManager& manager,
+                                               FormGlobalId form_id,
+                                               FieldTypeSource source,
+                                               bool small_forms_were_parsed) {
+  if (const FormStructure* form = manager.FindCachedFormById(form_id)) {
+    UpdateLoggerReadinessData(*form);
+  }
+}
+
 void AutofillAiManager::OnAfterLoadedServerPredictions(
     AutofillManager& manager,
     base::span<const FormGlobalId> forms) {
-  if (MayPerformAutofillAiAction(*client_,
+  if (base::FeatureList::IsEnabled(features::kAutofillAmbientAutofill) &&
+      MayPerformAutofillAiAction(*client_,
                                  AutofillAiAction::kAmbientAutofill)) {
     PrefetchAmbientAutofillContext(*client_, manager);
   }
