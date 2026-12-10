@@ -30,8 +30,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the reason a profile registry item was removed from the macOS Data
     Protection Keychain. Emitted on the registry Keychain sequence once per item
-    actually deleted (`errSecSuccess`) by `ProfileRegistryService` on macOS; not
-    emitted when `ItemDelete` returns `errSecItemNotFound` or fails.
+    actually deleted (`errSecSuccess`) by `ProfileRegistryService` or the
+    startup sweep on macOS; not emitted when `ItemDelete` returns
+    `errSecItemNotFound` or fails.
   </summary>
 </histogram>
 
@@ -66,6 +67,19 @@ chromium-metrics-reviews@google.com.
     regular profile initialization on the UI thread while
     `kBrowserActuatorProfileRegistry` is enabled; not recorded when the flag is
     disabled or for non-regular (e.g. off-the-record or guest) profiles.
+  </summary>
+</histogram>
+
+<histogram name="Browser.Actuator.ProfileRegistry.Sweep.RemovedCount"
+    units="entries" expires_after="2027-12-07">
+  <owner>mcadelago@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records the number of stale profile registry items removed from the macOS
+    Keychain during a single startup sweep. Emitted once per completed sweep on
+    the registry Keychain sequence on macOS when enumerating Keychain items
+    succeeds (including `0` when no items are removed); not recorded if the
+    Keychain read fails or the browser exits before the sweep runs.
   </summary>
 </histogram>
 

@@ -23,6 +23,7 @@
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_service_name.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -41,22 +42,43 @@ namespace browser_actuator {
 
 namespace {
 
-struct ExpectedProfile {
+struct ProfileSnapshot {
   std::string profile_dir;
   std::string gaia_id;
+  bool is_ephemeral = false;
 };
+
+// Returns why `entry` is stale relative to `snapshot`, or `std::nullopt` if
+// it should be kept. `snapshot` may be null when no matching profile exists.
+std::optional<ProfileRegistryDeleteReason> ClassifyStaleEntry(
+    const ChromeProfileRegistryEntry& entry,
+    const ProfileSnapshot* snapshot) {
+  if (!snapshot) {
+    return ProfileRegistryDeleteReason::kSweepOrphan;
+  }
+  if (snapshot->is_ephemeral) {
+    return ProfileRegistryDeleteReason::kSweepEphemeral;
+  }
+  if (snapshot->gaia_id.empty()) {
+    return ProfileRegistryDeleteReason::kSweepSignedOut;
+  }
+  if (snapshot->profile_dir != entry.profile_dir() ||
+      snapshot->gaia_id != entry.gaia_id() || entry.client_id().empty()) {
+    return ProfileRegistryDeleteReason::kSweepEntryMismatch;
+  }
+  return std::nullopt;
+}
 
 void SweepOnKeychainSequence(
     const std::string& bundle_id,
     const std::string& install_id,
-    const absl::flat_hash_map<std::string, ExpectedProfile>& expected_by_key) {
+    const absl::flat_hash_map<std::string, ProfileSnapshot>& snapshots_by_key) {
   std::optional<std::vector<ProfileRegistryKeychainItem>> items =
       ReadAllProfileRegistryEntriesFromKeychain();
   if (!items) {
-    // TODO(b/534995082): Record startup sweep RemovedCount UMA after the
-    // loop so failed Keychain reads skip emitting zero.
     return;
   }
+  int removed_count = 0;
   for (const ProfileRegistryKeychainItem& item : *items) {
     if (item.key.empty()) {
       continue;
@@ -74,14 +96,19 @@ void SweepOnKeychainSequence(
         entry->mach_service_name() != install_id) {
       continue;
     }
-    const ExpectedProfile* expected =
-        base::FindOrNull(expected_by_key, item.key);
-    if (expected && expected->profile_dir == entry->profile_dir() &&
-        expected->gaia_id == entry->gaia_id() && !entry->client_id().empty()) {
+    std::optional<ProfileRegistryDeleteReason> delete_reason =
+        ClassifyStaleEntry(*entry,
+                           base::FindOrNull(snapshots_by_key, item.key));
+    if (!delete_reason) {
       continue;
     }
-    DeleteProfileRegistryEntryFromKeychain(item.key);
+    if (DeleteProfileRegistryEntryFromKeychain(item.key) ==
+        ProfileRegistryKeychainDeleteResult::kDeleted) {
+      RecordProfileRegistryDeleteReason(*delete_reason);
+      ++removed_count;
+    }
   }
+  RecordProfileRegistrySweepRemovedCount(removed_count);
 }
 
 void ScheduleSweep(const ProfileAttributesStorage& storage,
@@ -92,14 +119,10 @@ void ScheduleSweep(const ProfileAttributesStorage& storage,
   std::string bundle_id(base::apple::BaseBundleID());
   std::string install_id = GetLocalActuationInstallId(bundle_id, install_dir);
 
-  absl::flat_hash_map<std::string, ExpectedProfile> expected_by_key;
+  absl::flat_hash_map<std::string, ProfileSnapshot> snapshots_by_key;
   for (const ProfileAttributesEntry* attr_entry :
        storage.GetAllProfilesAttributes()) {
-    if (!attr_entry || attr_entry->IsEphemeral()) {
-      continue;
-    }
-    const GaiaId& gaia_id = attr_entry->GetGAIAId();
-    if (gaia_id.empty()) {
+    if (!attr_entry) {
       continue;
     }
     const base::FilePath& profile_path = attr_entry->GetPath();
@@ -108,14 +131,16 @@ void ScheduleSweep(const ProfileAttributesStorage& storage,
       // install's ID.
       continue;
     }
-    expected_by_key.emplace(
+    snapshots_by_key.emplace(
         GetLocalActuationProfileKey(bundle_id, profile_path),
-        ExpectedProfile{profile_path.BaseName().value(), gaia_id.ToString()});
+        ProfileSnapshot{profile_path.BaseName().value(),
+                        attr_entry->GetGAIAId().ToString(),
+                        attr_entry->IsEphemeral()});
   }
 
   base::OnceClosure sweep_task =
       base::BindOnce(&SweepOnKeychainSequence, std::move(bundle_id),
-                     std::move(install_id), std::move(expected_by_key));
+                     std::move(install_id), std::move(snapshots_by_key));
   scoped_refptr<base::SequencedTaskRunner> runner =
       GetProfileRegistryKeychainTaskRunner();
   if (done) {

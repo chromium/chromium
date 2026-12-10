@@ -32,6 +32,10 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Local DeviceInfo cleared"/>
   <int value="3" label="Profile marked for deletion"/>
   <int value="4" label="Forced ephemeral policy"/>
+  <int value="5" label="Startup sweep: orphan"/>
+  <int value="6" label="Startup sweep: signed out"/>
+  <int value="7" label="Startup sweep: ephemeral"/>
+  <int value="8" label="Startup sweep: entry mismatch"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h:ProfileRegistryDeleteReason) -->

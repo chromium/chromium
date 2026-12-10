@@ -28,12 +28,14 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_service_name.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_service.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -203,8 +205,8 @@ class ProfileRegistrySweeperTest : public testing::Test {
   }
 
   base::test::ScopedFeatureList feature_list_{kBrowserActuatorProfileRegistry};
-  crypto::apple::ScopedFakeKeychainV2 fake_keychain_{
-      kLocalActuationKeychainAccessGroup};
+  std::optional<crypto::apple::ScopedFakeKeychainV2> fake_keychain_{
+      std::in_place, kLocalActuationKeychainAccessGroup};
   content::BrowserTaskEnvironment task_environment_;
   // Optional so that a test can destroy it, as browser shutdown does.
   std::optional<TestingProfileManager> profile_manager_{
@@ -216,28 +218,46 @@ TEST_F(ProfileRegistrySweeperTest,
   ASSERT_NE(AddProfileToStorage(kProfile1Dir, kGaia1), nullptr);
   SeedProfileEntry(kProfile1Dir, kGaia1);
   SeedProfileEntry(kOrphanProfileDir, kGaia2);
+  base::HistogramTester histogram_tester;
 
   RunSweep();
 
   EXPECT_THAT(StoredKeys(), UnorderedElementsAre(ProfileKey(kProfile1Dir)));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSweepOrphan, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 1, 1);
 }
 
 TEST_F(ProfileRegistrySweeperTest, DeletesSignedOutProfileEntry) {
   ASSERT_NE(AddProfileToStorage(kProfile1Dir, /*gaia_id=*/""), nullptr);
   SeedProfileEntry(kProfile1Dir, kGaia1);
+  base::HistogramTester histogram_tester;
 
   RunSweep();
 
   EXPECT_THAT(StoredKeys(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSweepSignedOut, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 1, 1);
 }
 
 TEST_F(ProfileRegistrySweeperTest, DeletesEntryWithMismatchedGaiaId) {
   ASSERT_NE(AddProfileToStorage(kProfile1Dir, kGaia2), nullptr);
   SeedProfileEntry(kProfile1Dir, kGaia1);
+  base::HistogramTester histogram_tester;
 
   RunSweep();
 
   EXPECT_THAT(StoredKeys(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSweepEntryMismatch, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 1, 1);
 }
 
 TEST_F(ProfileRegistrySweeperTest,
@@ -251,19 +271,31 @@ TEST_F(ProfileRegistrySweeperTest,
   ASSERT_NE(deleting, nullptr);
   MarkProfileDirectoryForDeletion(deleting->GetPath());
   SeedProfileEntry(kProfile2Dir, kGaia2);
+  base::HistogramTester histogram_tester;
 
   RunSweep();
 
   EXPECT_THAT(StoredKeys(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSweepEphemeral, 2);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 2, 1);
 }
 
 TEST_F(ProfileRegistrySweeperTest, DeletesEntryWithEmptyClientId) {
   ASSERT_NE(AddProfileToStorage(kProfile1Dir, kGaia1), nullptr);
   SeedProfileEntry(kProfile1Dir, kGaia1, /*client_id=*/"");
+  base::HistogramTester histogram_tester;
 
   RunSweep();
 
   EXPECT_THAT(StoredKeys(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSweepEntryMismatch, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 1, 1);
 }
 
 TEST_F(ProfileRegistrySweeperTest, DeletesStaleOrMismatchedKeyForThisInstall) {
@@ -274,10 +306,21 @@ TEST_F(ProfileRegistrySweeperTest, DeletesStaleOrMismatchedKeyForThisInstall) {
   // The key and account of `kProfile2Dir`, but the entry names
   // `kProfile1Dir`.
   SeedEntry(ProfileKey(kProfile2Dir), MakeEntry(kProfile1Dir, kGaia2));
+  base::HistogramTester histogram_tester;
 
   RunSweep();
 
   EXPECT_THAT(StoredKeys(), IsEmpty());
+  histogram_tester.ExpectBucketCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSweepOrphan, 1);
+  histogram_tester.ExpectBucketCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason",
+      ProfileRegistryDeleteReason::kSweepEntryMismatch, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason", 2);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 2, 1);
 }
 
 TEST_F(ProfileRegistrySweeperTest,
@@ -297,11 +340,49 @@ TEST_F(ProfileRegistrySweeperTest,
   SeedEntry(other_dir_key,
             MakeEntry(kOrphanProfileDir, kGaia2, kClientId1,
                       base::apple::BaseBundleID(), other_install_id));
+  base::HistogramTester histogram_tester;
 
   RunSweep();
 
   EXPECT_THAT(StoredKeys(),
               UnorderedElementsAre(other_channel_key, other_dir_key));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason", 0);
+}
+
+TEST_F(ProfileRegistrySweeperTest, SweepEmitsZeroWhenKeychainIsEmpty) {
+  ASSERT_NE(AddProfileToStorage(kProfile1Dir, kGaia1), nullptr);
+  base::HistogramTester histogram_tester;
+
+  RunSweep();
+
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus",
+      errSecItemNotFound, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason", 0);
+  EXPECT_THAT(StoredKeys(), IsEmpty());
+}
+
+TEST_F(ProfileRegistrySweeperTest,
+       SweepSkipsRemovedCountWhenKeychainReadFails) {
+  ASSERT_NE(AddProfileToStorage(kProfile1Dir, kGaia1), nullptr);
+  fake_keychain_.emplace("TEAMID.com.example.other-group");
+  base::HistogramTester histogram_tester;
+
+  RunSweep();
+
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus",
+      errSecMissingEntitlement, 1);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 0);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason", 0);
 }
 
 TEST_F(ProfileRegistrySweeperTest, SkipsUnparsableForeignTypeAndEmptyKeyItems) {
@@ -330,7 +411,7 @@ TEST_F(ProfileRegistrySweeperTest, SkipsUnparsableForeignTypeAndEmptyKeyItems) {
     CFToNSPtrCast(kSecValueData) : [NSData dataWithBytes:orphan_bytes.data()
                                                   length:orphan_bytes.size()],
   };
-  ASSERT_EQ(fake_keychain_.keychain()->ItemAdd(
+  ASSERT_EQ(fake_keychain_->keychain()->ItemAdd(
                 base::apple::NSToCFPtrCast(empty_key_item), /*result=*/nullptr),
             errSecSuccess);
 
@@ -434,12 +515,17 @@ TEST_F(ProfileRegistryStartupSweepTest, DoesNothingOnceProfileManagerIsGone) {
   ASSERT_NE(AddProfileToStorage(kProfile1Dir, kGaia1), nullptr);
   SeedProfileEntry(kOrphanProfileDir, kGaia2);
   const std::string orphan_key = ProfileKey(kOrphanProfileDir);
+  base::HistogramTester histogram_tester;
 
   MaybeSweepProfileRegistryOnStartup();
   profile_manager_.reset();
   FastForwardAndRunTasks(kProfileRegistryStartupSweepDelay);
 
   EXPECT_THAT(StoredKeys(), UnorderedElementsAre(orphan_key));
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", 0);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.DeleteReason", 0);
 }
 
 TEST_F(ProfileRegistrySweeperTest,

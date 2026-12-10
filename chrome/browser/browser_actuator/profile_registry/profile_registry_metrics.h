@@ -27,7 +27,8 @@ enum class ProfileRegistryServiceCreationResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/browser_actuator/enums.xml:BrowserActuatorProfileRegistryServiceCreationResult)
 
-// Why `ProfileRegistryService` deleted a profile's Keychain registry item.
+// Why `ProfileRegistryService` or the startup sweep deleted a profile's
+// Keychain registry item.
 //
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -39,7 +40,11 @@ enum class ProfileRegistryDeleteReason {
   kLocalDeviceInfoCleared = 2,
   kProfileDeleted = 3,
   kForcedEphemeral = 4,
-  kMaxValue = kForcedEphemeral,
+  kSweepOrphan = 5,
+  kSweepSignedOut = 6,
+  kSweepEphemeral = 7,
+  kSweepEntryMismatch = 8,
+  kMaxValue = kSweepEntryMismatch,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/browser_actuator/enums.xml:BrowserActuatorProfileRegistryDeleteReason)
 
@@ -68,6 +73,11 @@ inline void RecordProfileRegistryDeleteReason(
     ProfileRegistryDeleteReason reason) {
   base::UmaHistogramEnumeration("Browser.Actuator.ProfileRegistry.DeleteReason",
                                 reason);
+}
+
+inline void RecordProfileRegistrySweepRemovedCount(int count) {
+  base::UmaHistogramCounts100(
+      "Browser.Actuator.ProfileRegistry.Sweep.RemovedCount", count);
 }
 
 }  // namespace browser_actuator
