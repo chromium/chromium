@@ -32,6 +32,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-shared.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-test-utils.h"
+#include "third_party/blink/public/mojom/link_to_text/link_to_text.mojom-test-utils.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/test/clipboard_test_util.h"
 
@@ -72,18 +73,31 @@ class MockLinkToTextMenuObserver : public LinkToTextMenuObserver {
     reshare_selectors_.push_back(selectors);
   }
 
+  // Makes ReshareLink() request the selectors from the renderer, as in
+  // production, instead of using the ones given to SetReshareSelector().
+  void UseRealReshareLink() { use_real_reshare_link_ = true; }
+
+  // Returns once the reply to a request made by the real ReshareLink() has
+  // been handled.
+  void FlushRemoteForTesting() { GetRemote().FlushForTesting(); }
+
  private:
   std::string selector_;
   shared_highlighting::LinkGenerationError error_;
   shared_highlighting::LinkGenerationReadyStatus ready_status_;
 
   std::vector<std::string> reshare_selectors_;
+  bool use_real_reshare_link_ = false;
 
   void StartLinkGenerationRequestWithTimeout() override {
     OnRequestLinkGenerationCompleted(selector_, error_, ready_status_);
   }
 
   void ReshareLink() override {
+    if (use_real_reshare_link_) {
+      LinkToTextMenuObserver::ReshareLink();
+      return;
+    }
     OnGetExistingSelectorsComplete(reshare_selectors_);
   }
 };
@@ -130,6 +144,41 @@ class MockAnnotationAgentContainer
 
 namespace {
 
+// Replaces the TextFragmentReceiver of a frame with one that reports
+// `selectors` as the frame's existing highlights.
+class FakeTextFragmentReceiver
+    : public blink::mojom::TextFragmentReceiverInterceptorForTesting {
+ public:
+  FakeTextFragmentReceiver(content::RenderFrameHost* rfh,
+                           std::vector<std::string> selectors)
+      : selectors_(std::move(selectors)) {
+    service_manager::InterfaceProvider::TestApi test_api(
+        rfh->GetRemoteInterfaces());
+    test_api.SetBinderForName(
+        blink::mojom::TextFragmentReceiver::Name_,
+        base::BindRepeating(&FakeTextFragmentReceiver::Bind,
+                            base::Unretained(this)));
+  }
+
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receiver_.reset();
+    receiver_.Bind(mojo::PendingReceiver<blink::mojom::TextFragmentReceiver>(
+        std::move(handle)));
+  }
+
+  // blink::mojom::TextFragmentReceiverInterceptorForTesting:
+  blink::mojom::TextFragmentReceiver* GetForwardingInterface() override {
+    NOTREACHED();
+  }
+  void GetExistingSelectors(GetExistingSelectorsCallback callback) override {
+    std::move(callback).Run(selectors_);
+  }
+
+ private:
+  const std::vector<std::string> selectors_;
+  mojo::Receiver<blink::mojom::TextFragmentReceiver> receiver_{this};
+};
+
 class LinkToTextMenuObserverTest : public extensions::ExtensionBrowserTest {
  public:
   LinkToTextMenuObserverTest() = default;
@@ -159,6 +208,18 @@ class LinkToTextMenuObserverTest : public extensions::ExtensionBrowserTest {
     menu_ = std::make_unique<MockRenderViewContextMenu>(incognito);
     observer_ = MockLinkToTextMenuObserver::Create(
         menu_.get(), getRenderFrameHostId(), ToastController::From(browser()));
+    menu_->SetObserver(observer_.get());
+  }
+
+  // Recreates the menu and observer as if the context menu had been opened in
+  // `rfh`.
+  void ResetForFrame(content::RenderFrameHost* rfh) {
+    observer_.reset();
+    menu_ = std::make_unique<MockRenderViewContextMenu>(/*incognito=*/false);
+    menu_->set_web_contents(
+        browser()->GetTabStripModel()->GetActiveWebContents());
+    observer_ = MockLinkToTextMenuObserver::Create(
+        menu_.get(), rfh->GetGlobalId(), ToastController::From(browser()));
     menu_->SetObserver(observer_.get());
   }
 
@@ -756,4 +817,98 @@ IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest, RemovesGlicHighlight) {
               RemoveAgentsOfType(blink::mojom::AnnotationType::kGlic));
   menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_REMOVELINKTOTEXT, 0);
   mock_annotation_agent_container->FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest,
+                       ReshareNotOfferedInSubframe) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
+
+  content::RenderFrameHost* main_frame = browser()
+                                             ->GetTabStripModel()
+                                             ->GetActiveWebContents()
+                                             ->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_frame = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(child_frame);
+  ResetForFrame(child_frame);
+
+  content::BrowserTestClipboardScope test_clipboard_scope;
+  content::ContextMenuParams params;
+  params.page_url = main_url;
+  params.annotation_type = blink::mojom::AnnotationType::kSharedHighlight;
+  observer()->SetReshareSelector("hello%20world");
+  InitMenu(params);
+
+  // Only the remove item is offered.
+  ASSERT_EQ(1u, menu()->GetMenuSize());
+  MockRenderViewContextMenu::MockMenuItem item;
+  menu()->GetMenuItem(0, &item);
+  EXPECT_EQ(IDC_CONTENT_CONTEXT_REMOVELINKTOTEXT, item.command_id);
+
+  // Running the command anyway must not copy the main frame's URL.
+  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_RESHARELINKTOTEXT, 0);
+  ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
+  std::u16string text = ui::clipboard_test_util::ReadText(
+      clipboard, ui::ClipboardBuffer::kCopyPaste, nullptr);
+  EXPECT_TRUE(text.empty());
+}
+
+IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest,
+                       ReshareCopiesOnlyMainFrameSelectors) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
+
+  content::RenderFrameHost* main_frame = browser()
+                                             ->GetTabStripModel()
+                                             ->GetActiveWebContents()
+                                             ->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_frame = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(child_frame);
+  FakeTextFragmentReceiver main_receiver(main_frame, {"main%20text"});
+  FakeTextFragmentReceiver child_receiver(child_frame, {"child%20text"});
+  ResetForFrame(main_frame);
+  observer()->UseRealReshareLink();
+
+  content::BrowserTestClipboardScope test_clipboard_scope;
+  content::ContextMenuParams params;
+  params.page_url = main_url;
+  params.annotation_type = blink::mojom::AnnotationType::kSharedHighlight;
+  InitMenu(params);
+  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_RESHARELINKTOTEXT, 0);
+  observer()->FlushRemoteForTesting();
+
+  ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
+  std::u16string text = ui::clipboard_test_util::ReadText(
+      clipboard, ui::ClipboardBuffer::kCopyPaste, nullptr);
+  EXPECT_EQ(base::UTF8ToUTF16(main_url.spec() + "#:~:text=main%20text"), text);
+}
+
+// The frame that opened the menu decides whether a link can be generated, even
+// when the main frame is the focused frame.
+IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest,
+                       CopyDisabledInSubframeWhenMainFrameFocused) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_frame = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(child_frame);
+  ASSERT_TRUE(ExecJs(main_frame, "window.focus();"));
+  ASSERT_EQ(main_frame, web_contents->GetFocusedFrame());
+  ResetForFrame(child_frame);
+
+  content::ContextMenuParams params;
+  params.page_url = main_url;
+  params.selection_text = u"hello world";
+  observer()->SetGenerationResults(
+      "hello%20world", shared_highlighting::LinkGenerationError::kNone,
+      shared_highlighting::LinkGenerationReadyStatus::kRequestedAfterReady);
+  InitMenu(params);
+
+  EXPECT_FALSE(menu()->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_COPYLINKTOTEXT));
 }

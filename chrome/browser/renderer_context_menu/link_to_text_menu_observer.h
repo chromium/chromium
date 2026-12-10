@@ -5,12 +5,9 @@
 #ifndef CHROME_BROWSER_RENDERER_CONTEXT_MENU_LINK_TO_TEXT_MENU_OBSERVER_H_
 #define CHROME_BROWSER_RENDERER_CONTEXT_MENU_LINK_TO_TEXT_MENU_OBSERVER_H_
 
-#include <stddef.h>
-
 #include <memory>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "base/functional/callback_forward.h"
@@ -101,6 +98,10 @@ class LinkToTextMenuObserver : public RenderViewContextMenuObserver {
   void CopyTextToClipboard(const std::string& text,
                            base::OnceCallback<void(bool copied)> callback);
 
+  // Returns true if the context menu was opened in the outermost main frame,
+  // which is the frame whose URL is `ContextMenuParams::page_url`.
+  bool IsOpenedInOutermostMainFrame() const;
+
   // Returns the label for the "Copy link to text" context menu item.
   std::u16string GetCopyLinkToTextLabel() const;
 
@@ -114,16 +115,6 @@ class LinkToTextMenuObserver : public RenderViewContextMenuObserver {
   GURL url_;
   GURL raw_url_;
   content::GlobalRenderFrameHostId render_frame_host_id_;
-
-  std::unordered_map<content::GlobalRenderFrameHostId,
-                     std::vector<std::string>,
-                     content::GlobalRenderFrameHostIdHasher>
-      frames_selectors_;
-
-  std::vector<content::GlobalRenderFrameHostId> render_frame_host_ids_;
-  std::vector<mojo::Remote<blink::mojom::TextFragmentReceiver>>
-      text_fragment_remotes_;
-  size_t get_frames_existing_selectors_counter_;
 
   // True when the context menu was opened with text selected.
   bool open_from_new_selection_ = false;

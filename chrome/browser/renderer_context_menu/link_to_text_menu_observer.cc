@@ -68,22 +68,6 @@ GetGenerationCompleteCallbackForTesting() {
   return callback.get();
 }
 
-std::vector<std::string> GetAggregatedSelectors(
-    std::unordered_map<content::GlobalRenderFrameHostId,
-                       std::vector<std::string>,
-                       content::GlobalRenderFrameHostIdHasher> frames_selectors,
-    std::vector<content::GlobalRenderFrameHostId> render_frame_host_ids) {
-  std::vector<std::string> aggregated_selectors;
-  for (content::GlobalRenderFrameHostId render_frame_host_id :
-       render_frame_host_ids) {
-    std::vector<std::string>& frame_selectors =
-        frames_selectors.at(render_frame_host_id);
-    aggregated_selectors.insert(aggregated_selectors.end(),
-                                frame_selectors.begin(), frame_selectors.end());
-  }
-  return aggregated_selectors;
-}
-
 }  // namespace
 
 // static
@@ -145,9 +129,14 @@ void LinkToTextMenuObserver::InitMenu(
   } else if (annotation_type_.has_value()) {
     switch (annotation_type_.value()) {
       case blink::mojom::AnnotationType::kSharedHighlight:
-        proxy_->AddMenuItem(
-            IDC_CONTENT_CONTEXT_RESHARELINKTOTEXT,
-            l10n_util::GetStringUTF16(IDS_CONTENT_CONTEXT_RESHARELINKTOTEXT));
+        // Re-sharing copies the outermost main frame's URL, which other frames
+        // may not be allowed to see, so it is only offered when the menu was
+        // opened in that frame.
+        if (IsOpenedInOutermostMainFrame()) {
+          proxy_->AddMenuItem(
+              IDC_CONTENT_CONTEXT_RESHARELINKTOTEXT,
+              l10n_util::GetStringUTF16(IDS_CONTENT_CONTEXT_RESHARELINKTOTEXT));
+        }
         proxy_->AddMenuItem(
             IDC_CONTENT_CONTEXT_REMOVELINKTOTEXT,
             l10n_util::GetStringUTF16(IDS_CONTENT_CONTEXT_REMOVELINKTOTEXT));
@@ -191,7 +180,9 @@ void LinkToTextMenuObserver::ExecuteCommand(int command_id) {
   if (command_id == IDC_CONTENT_CONTEXT_COPYLINKTOTEXT) {
     ExecuteCopyLinkToText();
   } else if (command_id == IDC_CONTENT_CONTEXT_RESHARELINKTOTEXT) {
-    ReshareLink();
+    if (IsOpenedInOutermostMainFrame()) {
+      ReshareLink();
+    }
   } else if (command_id == IDC_CONTENT_CONTEXT_REMOVELINKTOTEXT) {
     RemoveHighlights();
   }
@@ -263,8 +254,11 @@ void LinkToTextMenuObserver::RequestLinkGeneration() {
     return;
   }
 
-  // Check whether the selected text is in an iframe.
-  if (main_frame != proxy_->GetWebContents()->GetFocusedFrame()) {
+  // Check whether the selected text is in an iframe. The focused frame alone
+  // does not tell: the selector is requested from the frame that opened the
+  // menu, so that frame has to be the main frame as well.
+  if (main_frame != proxy_->GetWebContents()->GetFocusedFrame() ||
+      !IsOpenedInOutermostMainFrame()) {
     CompleteWithError(LinkGenerationError::kIFrame);
     return;
   }
@@ -362,58 +356,19 @@ void LinkToTextMenuObserver::CompleteWithError(LinkGenerationError error) {
 }
 
 void LinkToTextMenuObserver::ReshareLink() {
-  // Get the list of RenderFrameHosts from the current page.
-  proxy_->GetWebContents()->GetPrimaryMainFrame()->ForEachRenderFrameHost(
-      [this](content::RenderFrameHost* rfh) {
-        render_frame_host_ids_.push_back(rfh->GetGlobalId());
-        mojo::Remote<blink::mojom::TextFragmentReceiver> remote;
-        text_fragment_remotes_.push_back(std::move(remote));
-      });
-
-  get_frames_existing_selectors_counter_ = render_frame_host_ids_.size();
-
-  for (size_t i = 0; i < render_frame_host_ids_.size(); i++) {
-    content::GlobalRenderFrameHostId render_frame_host_id(
-        render_frame_host_ids_.at(i));
-    content::RenderFrameHost* render_frame_host(
-        content::RenderFrameHost::FromID(render_frame_host_id));
-    render_frame_host->GetRemoteInterfaces()->GetInterface(
-        text_fragment_remotes_.at(i).BindNewPipeAndPassReceiver());
-
-    text_fragment_remotes_.at(i)->GetExistingSelectors(base::BindOnce(
-        [](const base::WeakPtr<LinkToTextMenuObserver>&
-               link_to_text_menu_observer_ptr,
-           const content::GlobalRenderFrameHostId global_render_frame_host_id,
-           const std::vector<std::string>& selectors) {
-          if (link_to_text_menu_observer_ptr == nullptr)
-            return;
-
-          link_to_text_menu_observer_ptr->frames_selectors_.insert(
-              {global_render_frame_host_id, selectors});
-
-          link_to_text_menu_observer_ptr
-              ->get_frames_existing_selectors_counter_--;
-
-          if (link_to_text_menu_observer_ptr
-                  ->get_frames_existing_selectors_counter_ == 0) {
-            std::vector<std::string> aggregated_selectors =
-                GetAggregatedSelectors(
-                    link_to_text_menu_observer_ptr->frames_selectors_,
-                    link_to_text_menu_observer_ptr->render_frame_host_ids_);
-            link_to_text_menu_observer_ptr->OnGetExistingSelectorsComplete(
-                aggregated_selectors);
-          }
-        },
-        weak_ptr_factory_.GetWeakPtr(), render_frame_host_id));
-  }
+  // The copied URL is the outermost main frame's, so only that frame's
+  // selectors are added to it; other frames may be cross-origin. The menu was
+  // opened in that frame, so `GetRemote()` is bound to it.
+  GetRemote()->GetExistingSelectors(
+      base::BindOnce(&LinkToTextMenuObserver::OnGetExistingSelectorsComplete,
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 void LinkToTextMenuObserver::OnGetExistingSelectorsComplete(
-    const std::vector<std::string>& aggregated_selectors) {
+    const std::vector<std::string>& selectors) {
   GURL url_to_share =
       shared_highlighting::RemoveFragmentSelectorDirectives(url_);
-  url_to_share =
-      shared_highlighting::AppendSelectors(url_to_share, aggregated_selectors);
+  url_to_share = shared_highlighting::AppendSelectors(url_to_share, selectors);
 
   CopyTextToClipboard(url_to_share.spec(), base::DoNothing());
 
@@ -467,6 +422,12 @@ void LinkToTextMenuObserver::CopyTextToClipboard(
 
   enterprise_data_protection::CopyTextToClipboard(*rfh, base::UTF8ToUTF16(text),
                                                   std::move(callback));
+}
+
+bool LinkToTextMenuObserver::IsOpenedInOutermostMainFrame() const {
+  content::RenderFrameHost* rfh =
+      content::RenderFrameHost::FromID(render_frame_host_id_);
+  return rfh && !rfh->GetParentOrOuterDocument();
 }
 
 std::u16string LinkToTextMenuObserver::GetCopyLinkToTextLabel() const {
