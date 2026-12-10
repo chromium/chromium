@@ -4,8 +4,10 @@
 
 #include "third_party/blink/renderer/core/input/pointer_event_manager.h"
 
+#include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-blink.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -824,16 +826,34 @@ WebInputEventResult PointerEventManager::HandlePointerEvent(
 
   // The rest of this function doesn't handle hovering (i.e. mouse like) events.
 
+  const bool is_pointer_down =
+      event.GetType() == WebInputEvent::Type::kPointerDown;
+  // While active touches are canceled, DispatchTouchPointerEvent is a no-op
+  // returning kHandledSystem and TouchEventManager::HandleTouchPoint ignores
+  // pointer_event_target. Require IsAnyTouchActive() so the reset below cannot
+  // clear non_hovering_pointers_canceled_ before dispatch, and evaluate the
+  // feature flag after local guards for lazy Finch enrollment.
+  const bool should_skip_pointer_dispatch =
+      non_hovering_pointers_canceled_ && !event.hovering && !is_pointer_down &&
+      !captured_scrollbar_ && !resize_scrollable_area_ &&
+      !resize_pointer_.has_value() && IsAnyTouchActive() &&
+      base::FeatureList::IsEnabled(
+          features::kSkipHitTestForCanceledNonHoveringPointers);
+  if (should_skip_pointer_dispatch) {
+    touch_event_manager_->HandleTouchPoint(
+        event, coalesced_events, event_handling_util::PointerEventTarget{});
+    return WebInputEventResult::kHandledSystem;
+  }
+
   WebPointerEvent pointer_event = event.WebPointerEventInRootFrame();
   if (HandleActiveResizerDrag(pointer_event)) {
     return WebInputEventResult::kHandledSuppressed;
   }
   if (ShouldAdjustPointerEvent(event))
     AdjustPointerEvent(pointer_event);
+
   event_handling_util::PointerEventTarget pointer_event_target =
       ComputePointerEventTarget(pointer_event);
-
-  bool is_pointer_down = event.GetType() == WebInputEvent::Type::kPointerDown;
   if (is_pointer_down && discarded_event_.target &&
       discarded_event_.target ==
           pointer_event_target.target_element->GetTypedDomNodeId() &&

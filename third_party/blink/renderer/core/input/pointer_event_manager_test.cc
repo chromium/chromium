@@ -9,6 +9,7 @@
 
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -16,6 +17,7 @@
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
+#include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/pointer_type_names.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
@@ -91,6 +93,15 @@ class PointerEventCoordinateListenerCallback final
   double last_movement_y_ = 0;
 };
 
+class EventCountListener final : public NativeEventListener {
+ public:
+  void Invoke(ExecutionContext*, Event*) override { ++count_; }
+  int Count() const { return count_; }
+
+ private:
+  int count_ = 0;
+};
+
 }  // namespace
 
 class PointerEventManagerTest : public SimTest {
@@ -126,6 +137,104 @@ class PointerEventManagerTest : public SimTest {
                         WebInputEvent::GetStaticTimeStampForTests());
     event.SetFrameScale(1);
     return event;
+  }
+  WebInputEventResult DispatchPointerEvent(
+      std::unique_ptr<WebPointerEvent> event) {
+    return WebView().MainFrameWidget()->HandleInputEvent(
+        WebCoalescedInputEvent(std::move(event), {}, {}, ui::LatencyInfo()));
+  }
+  unsigned RunCanceledPointerHitTestSequence(bool should_enable_feature) {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(
+        features::kSkipHitTestForCanceledNonHoveringPointers,
+        should_enable_feature);
+    WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+    SimRequest request("https://example.com/test.html", "text/html");
+    LoadURL("https://example.com/test.html");
+    request.Complete(
+        "<body style='margin: 0; width: 400px; height: 400px;'></body>");
+    Compositor().BeginFrame();
+
+    auto* pointer_callback =
+        MakeGarbageCollected<CheckPointerEventListenerCallback>();
+    auto* touch_callback = MakeGarbageCollected<EventCountListener>();
+    GetDocument().body()->addEventListener(event_type_names::kPointermove,
+                                           pointer_callback);
+    GetDocument().body()->addEventListener(event_type_names::kTouchmove,
+                                           touch_callback);
+
+    DispatchPointerEvent(
+        CreateTestPointerEvent(WebInputEvent::Type::kPointerDown,
+                               WebPointerProperties::PointerType::kTouch));
+    DispatchPointerEvent(
+        CreateTestPointerEvent(WebInputEvent::Type::kPointerCausedUaAction,
+                               WebPointerProperties::PointerType::kTouch));
+
+    LayoutView* layout_view = GetDocument().GetLayoutView();
+    const unsigned hit_tests_before_move = layout_view->HitTestCount();
+    auto move = CreateTestPointerEvent(
+        WebInputEvent::Type::kPointerMove,
+        WebPointerProperties::PointerType::kTouch, gfx::PointF(120, 120),
+        gfx::PointF(120, 120), 20, 20);
+    move->moved_beyond_slop_region = true;
+    DispatchPointerEvent(std::move(move));
+    GetEventHandler().DispatchBufferedTouchEvents();
+    const unsigned hit_tests_after_move = layout_view->HitTestCount();
+
+    auto hovering_pen_move = CreateTestPointerEvent(
+        WebInputEvent::Type::kPointerMove,
+        WebPointerProperties::PointerType::kPen, /*id=*/3);
+    hovering_pen_move->hovering = true;
+    DispatchPointerEvent(std::move(hovering_pen_move));
+    const unsigned hit_tests_after_hover_move = layout_view->HitTestCount();
+
+    GetEventHandler().HandleMouseMoveEvent(
+        CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                             gfx::PointF(200, 200)),
+        Vector<WebMouseEvent>(), Vector<WebMouseEvent>());
+    const unsigned hit_tests_after_mouse_move = layout_view->HitTestCount();
+
+    DispatchPointerEvent(CreateTestPointerEvent(
+        WebInputEvent::Type::kPointerDown,
+        WebPointerProperties::PointerType::kTouch, /*id=*/2));
+    const unsigned hit_tests_after_second_down = layout_view->HitTestCount();
+
+    DispatchPointerEvent(
+        CreateTestPointerEvent(WebInputEvent::Type::kPointerUp,
+                               WebPointerProperties::PointerType::kTouch));
+    DispatchPointerEvent(CreateTestPointerEvent(
+        WebInputEvent::Type::kPointerCancel,
+        WebPointerProperties::PointerType::kTouch, /*id=*/2));
+    const unsigned hit_tests_after_release = layout_view->HitTestCount();
+    // Clear the synthetic hovering pen pointer from TouchEventManager so
+    // IsAnyTouchActive() transitions to false on flush.
+    auto hovering_pen_cancel = CreateTestPointerEvent(
+        WebInputEvent::Type::kPointerCancel,
+        WebPointerProperties::PointerType::kPen, /*id=*/3);
+    hovering_pen_cancel->hovering = true;
+    DispatchPointerEvent(std::move(hovering_pen_cancel));
+    GetEventHandler().DispatchBufferedTouchEvents();
+
+    EXPECT_EQ(pointer_callback->numTypeTouchReceived(), 0);
+    EXPECT_EQ(pointer_callback->numTypeMouseReceived(), 1);
+    EXPECT_EQ(touch_callback->Count(), 1);
+    EXPECT_EQ(hit_tests_after_hover_move - hit_tests_after_move, 1u);
+    EXPECT_EQ(hit_tests_after_mouse_move - hit_tests_after_hover_move, 1u);
+    EXPECT_EQ(hit_tests_after_second_down - hit_tests_after_mouse_move, 2u);
+    EXPECT_EQ(hit_tests_after_release - hit_tests_after_second_down,
+              should_enable_feature ? 0u : 2u);
+
+    // After all active touches end, the next touch gesture resets cancellation
+    // and resumes hit-testing and pointermove dispatch.
+    DispatchPointerEvent(CreateTestPointerEvent(
+        WebInputEvent::Type::kPointerDown,
+        WebPointerProperties::PointerType::kTouch, /*id=*/4));
+    DispatchPointerEvent(CreateTestPointerEvent(
+        WebInputEvent::Type::kPointerMove,
+        WebPointerProperties::PointerType::kTouch, /*id=*/4));
+    EXPECT_EQ(pointer_callback->numTypeTouchReceived(), 1);
+
+    return hit_tests_after_move - hit_tests_before_move;
   }
 
  private:
@@ -1285,6 +1394,14 @@ TEST_F(TouchResizerPointerEventManagerTest,
   EXPECT_NE(
       DispatchTouch(WebInputEvent::Type::kPointerUp, 7, gfx::PointF(300, 100)),
       WebInputEventResult::kHandledSuppressed);
+}
+
+TEST_F(PointerEventManagerTest,
+       SkipsHitTestForCanceledNonHoveringPointersWhenEnabled) {
+  EXPECT_EQ(RunCanceledPointerHitTestSequence(/*should_enable_feature=*/false),
+            1u);
+  EXPECT_EQ(RunCanceledPointerHitTestSequence(/*should_enable_feature=*/true),
+            0u);
 }
 
 }  // namespace blink

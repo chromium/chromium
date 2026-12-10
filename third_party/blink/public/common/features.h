@@ -1591,6 +1591,11 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
 // simdutf.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kSimdutfTextCodecUtf8Decode);
 
+// Skips pointer hit-testing for canceled non-hovering active touches when
+// pointer dispatch is suppressed and the hit-test target is not needed.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
+    kSkipHitTestForCanceledNonHoveringPointers);
+
 // When enabled, RemoteFrame::DidStopLoading() skips sending a redundant
 // RemoteFrameHost::CheckCompleted() IPC when the parent in the current renderer
 // process is also a RemoteFrame, walking ancestors in-process instead to notify

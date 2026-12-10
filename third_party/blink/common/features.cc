@@ -1956,6 +1956,12 @@ BASE_FEATURE(kSetSelectionForAccessibilityHandlingInputEvent,
 // simdutf.
 BASE_FEATURE(kSimdutfTextCodecUtf8Decode, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Skips pointer hit-testing for canceled non-hovering active touches when
+// pointer dispatch is suppressed and the hit-test target is not needed.
+// Tracking bug: b/594642804.
+BASE_FEATURE(kSkipHitTestForCanceledNonHoveringPointers,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Skips redundant RemoteFrameHost::CheckCompleted() IPCs from
 // RemoteFrame::DidStopLoading() when the parent frame in the current renderer
 // process is a RemoteFrame, notifying any in-process LocalFrame ancestor
