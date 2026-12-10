@@ -25,6 +25,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.BaseSwitches;
 import org.chromium.base.Callback;
@@ -73,7 +74,8 @@ public class MinimizedCustomTabIphControllerUnitTest {
     public RuleChain mRuleChain =
             RuleChain.outerRule(new MinimizedFeatureRule()).around(mActivityScenarioRule);
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private UserEducationHelper mUserEducationHelper;
     @Mock private Profile mProfile;
@@ -89,11 +91,6 @@ public class MinimizedCustomTabIphControllerUnitTest {
     public void setUp() {
         mProfileSupplier = () -> mProfile;
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
-        when(mTracker.isInitialized()).thenReturn(true);
-        when(mTracker.wouldTriggerHelpUi(
-                        FeatureConstants.CCT_MINIMIZED_FEATURE,
-                        new FeatureProperties(UiFormat.BLUE_BUBBLE)))
-                .thenReturn(true);
         TrackerFactory.setTrackerForTests(mTracker);
         mController =
                 new MinimizedCustomTabIphController(
@@ -109,6 +106,11 @@ public class MinimizedCustomTabIphControllerUnitTest {
 
     @Test
     public void testShowsIphOnPageLoad() {
+        when(mTracker.isInitialized()).thenReturn(true);
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.CCT_MINIMIZED_FEATURE,
+                        new FeatureProperties(UiFormat.BLUE_BUBBLE)))
+                .thenReturn(true);
         var tabObserver = mController.getTabObserverForTesting();
         tabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
         verify(mTracker)
