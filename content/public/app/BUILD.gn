@@ -89,10 +89,19 @@ if (is_mac) {
   import("//build/util/branding.gni")
   import("//chrome/version.gni")
 
-  shared_library("aperitif") {
+  source_set("aperitif_headers") {
     sources = [ "aperitif_mac.h" ]
+    visibility = [
+      ":aperitif",
+      "//content/app:aperitif",
+    ]
+  }
 
-    public_deps = [ "//content/app:aperitif" ]
+  shared_library("aperitif") {
+    public_deps = [
+      ":aperitif_headers",
+      "//content/app:aperitif",
+    ]
 
     ldflags = [
       "-compatibility_version",
@@ -113,11 +122,5 @@ if (is_mac) {
     } else {
       ldflags += [ "-Wl,-install_name,@executable_path/../Frameworks/$chrome_product_full_name Framework.framework/Versions/$chrome_version_full/Libraries/libaperitif.dylib" ]
     }
-
-    allow_circular_includes_from = [
-      # This target is a pair with the non-public version. They always go
-      # together and include headers from each other.
-      "//content/app:aperitif",
-    ]
   }
 }

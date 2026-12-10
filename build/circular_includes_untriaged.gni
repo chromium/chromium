@@ -183,7 +183,6 @@ allow_circular_includes_from_untriaged = [
   "//components/policy/core/common:internal",
   "//components/signin/public/identity_manager:identity_manager",
   "//content/common:common",
-  "//content/public/app:aperitif",
   "//content/public/browser:browser_sources",
   "//content/public/common:common_sources",
   "//content/public/renderer:renderer_sources",

@@ -172,6 +172,7 @@ if (is_mac) {
     deps = [
       "//base:compiler_specific",
       "//base/allocator:early_zone_registration_apple",
+      "//content/public/app:aperitif_headers",
       "//sandbox/mac:seatbelt",
     ]
     visibility = [ "//content/public/app:aperitif" ]
