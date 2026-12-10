@@ -52,11 +52,7 @@ void Decryptor::Handle::CloseRecord(
   std::array<uint8_t, kKeySize> out_symmetric_key;
   auto shared_secret =
       *base::as_byte_span(shared_secret_).to_fixed_extent<kKeySize>();
-  if (!ProduceSymmetricKey(shared_secret, out_symmetric_key)) {
-    std::move(cb).Run(base::unexpected(
-        Status(error::INTERNAL, "Symmetric key extraction failed")));
-    return;
-  }
+  ProduceSymmetricKey(shared_secret, out_symmetric_key);
 
   std::string decrypted;
   PerformSymmetricDecryption(out_symmetric_key, record_, &decrypted);

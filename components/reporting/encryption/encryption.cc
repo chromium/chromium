@@ -95,11 +95,7 @@ void Encryptor::Handle::ProduceEncryptedRecord(
 
   // Produce symmetric key from shared secret using HKDF.
   std::array<uint8_t, kKeySize> out_symmetric_key;
-  if (!ProduceSymmetricKey(out_shared_secret, out_symmetric_key)) {
-    std::move(cb).Run(base::unexpected(
-        Status(error::INTERNAL, "Symmetric key production failed")));
-    return;
-  }
+  ProduceSymmetricKey(out_shared_secret, out_symmetric_key);
 
   // Perform symmmetric encryption with the shared secret as a Chacha20Poly1305
   // key and place result in |encrypted_record|.

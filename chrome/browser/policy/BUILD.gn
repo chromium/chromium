@@ -962,6 +962,7 @@ source_set("unit_tests") {
     "//components/reporting/util:test_callbacks_support",
     "//components/site_isolation",
     "//components/skills/public",
+    "//crypto",
     "//extensions/buildflags",
     "//services/device/public/cpp:device_features",
     "//testing/gmock",

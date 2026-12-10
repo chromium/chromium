@@ -18,7 +18,6 @@ static constexpr size_t kKeySize = 32u;
 static constexpr size_t kNonceSize = 12u;
 static constexpr size_t kAeadTagSize = 16u;
 static constexpr size_t kSignatureSize = 64u;
-static constexpr size_t kSignKeySize = 64u;
 
 // Computes shared secret. Generates new pair of keys, computes shared secret
 // from its private key and peer public value. Returns true, shared secret and
@@ -29,7 +28,7 @@ bool ComputeSharedSecret(base::span<const uint8_t, kKeySize> peer_public_value,
                          base::span<uint8_t, kKeySize> generated_public_value);
 
 // Produces symmetric key from shared secret using HKDF.
-bool ProduceSymmetricKey(base::span<const uint8_t, kKeySize> shared_secret,
+void ProduceSymmetricKey(base::span<const uint8_t, kKeySize> shared_secret,
                          base::span<uint8_t, kKeySize> symmetric_key);
 
 // Performs AEAD encryption with Chacha20Poly1305 key.

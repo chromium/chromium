@@ -19,6 +19,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/scoped_feature_list.h"
@@ -44,6 +45,8 @@
 #include "components/reporting/util/statusor.h"
 #include "components/reporting/util/test_support_callbacks.h"
 #include "crypto/hash.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -996,13 +999,14 @@ class StorageTest
     auto writer = base::SpanWriter<uint8_t>(value_to_sign);
     writer.Write(base::byte_span_from_ref(public_key_id));
     writer.Write(public_value);
-    std::array<uint8_t, kSignatureSize> signature;
-    test::SignMessage(signing_private_key_,
-                      Uint8ArrayToStringView(value_to_sign), signature);
-    signed_encryption_key.set_signature(Uint8ArrayToStringView(signature));
+    const std::vector<uint8_t> signature = crypto::sign::Sign(
+        crypto::sign::ED25519, *signing_private_key_, value_to_sign);
+    signed_encryption_key.set_signature(base::as_string_view(signature));
     // Double check signature.
-    CHECK(VerifySignature(signature_verification_public_key_,
-                          Uint8ArrayToStringView(value_to_sign), signature));
+    CHECK(VerifySignature(
+        signature_verification_public_key_,
+        Uint8ArrayToStringView(value_to_sign),
+        *base::span(signature).to_fixed_extent<kSignatureSize>()));
     return signed_encryption_key;
   }
 
@@ -1017,8 +1021,9 @@ class StorageTest
 
   void SetUpEncryption() {
     // Generate signing key pair.
-    test::GenerateSigningKeyPair(signing_private_key_,
-                                 signature_verification_public_key_);
+    signing_private_key_ = crypto::keypair::PrivateKey::GenerateEd25519();
+    signature_verification_public_key_ =
+        signing_private_key_->ToEd25519PublicKey();
     options_.set_signature_verification_public_key(
         Uint8ArrayToStringView(signature_verification_public_key_));
     // Create decryption module.
@@ -1056,7 +1061,7 @@ class StorageTest
   base::test::ScopedFeatureList scoped_feature_list_;
 
   std::array<uint8_t, kKeySize> signature_verification_public_key_;
-  std::array<uint8_t, kSignKeySize> signing_private_key_;
+  std::optional<crypto::keypair::PrivateKey> signing_private_key_;
 
   base::ScopedTempDir location_;
   TestStorageOptions options_;

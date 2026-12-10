@@ -6,6 +6,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -45,6 +46,8 @@
 #include "components/reporting/util/statusor.h"
 #include "components/reporting/util/test_support_callbacks.h"
 #include "content/public/test/browser_task_environment.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using ::testing::_;
@@ -67,8 +70,9 @@ class ReportClientTest : public ::testing::TestWithParam<bool> {
     // Encryption is enabled by default.
     if (is_encryption_enabled()) {
       // Generate signing key pair.
-      test::GenerateSigningKeyPair(signing_private_key_,
-                                   signature_verification_public_key_);
+      signing_private_key_ = crypto::keypair::PrivateKey::GenerateEd25519();
+      signature_verification_public_key_ =
+          signing_private_key_->ToEd25519PublicKey();
       // Create decryption module.
       auto decryptor_result = test::Decryptor::Create();
       ASSERT_OK(decryptor_result) << decryptor_result.error();
@@ -127,14 +131,13 @@ class ReportClientTest : public ::testing::TestWithParam<bool> {
         base::span(value_to_sign).split_at<sizeof(Encryptor::PublicKeyId)>();
     key_id_part.copy_from(base::byte_span_from_ref(public_key_id));
     public_value_part.copy_from(public_value);
-    std::array<uint8_t, kSignatureSize> signature;
-    test::SignMessage(signing_private_key_, base::as_string_view(value_to_sign),
-                      signature);
+    const std::vector<uint8_t> signature = crypto::sign::Sign(
+        crypto::sign::ED25519, *signing_private_key_, value_to_sign);
     signed_encryption_key.set_signature(base::as_string_view(signature));
     // Double check signature.
-    EXPECT_TRUE(VerifySignature(signature_verification_public_key_,
-                                base::as_string_view(value_to_sign),
-                                signature));
+    EXPECT_TRUE(VerifySignature(
+        signature_verification_public_key_, base::as_string_view(value_to_sign),
+        *base::span(signature).to_fixed_extent<kSignatureSize>()));
     return signed_encryption_key;
   }
 
@@ -272,7 +275,7 @@ class ReportClientTest : public ::testing::TestWithParam<bool> {
   base::ScopedTempDir location_;
 
   std::array<uint8_t, kKeySize> signature_verification_public_key_;
-  std::array<uint8_t, kSignKeySize> signing_private_key_;
+  std::optional<crypto::keypair::PrivateKey> signing_private_key_;
   scoped_refptr<test::Decryptor> decryptor_;
   SignedEncryptionInfo signed_encryption_key_;
 

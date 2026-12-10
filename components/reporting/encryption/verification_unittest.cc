@@ -4,11 +4,17 @@
 
 #include "components/reporting/encryption/verification.h"
 
+#include <array>
 #include <memory>
+#include <optional>
+#include <vector>
 
+#include "base/containers/span.h"
+#include "base/strings/string_view_util.h"
 #include "components/reporting/encryption/primitives.h"
-#include "components/reporting/encryption/testing_primitives.h"
 #include "components/reporting/util/status_macros.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -24,50 +30,49 @@ class VerificationTest : public ::testing::Test {
   VerificationTest() = default;
   void SetUp() override {
     // Generate new pair of private key and public value.
-    test::GenerateSigningKeyPair(private_key_, public_value_);
+    private_key_ = crypto::keypair::PrivateKey::GenerateEd25519();
+    public_value_ = private_key_->ToEd25519PublicKey();
   }
 
-  uint8_t public_value_[kKeySize];
-  uint8_t private_key_[kSignKeySize];
+  std::array<uint8_t, kKeySize> public_value_;
+  std::optional<crypto::keypair::PrivateKey> private_key_;
 };
 
 TEST_F(VerificationTest, SignAndVerify) {
   static constexpr char message[] = "ABCDEF 012345";
 
   // Sign the message.
-  uint8_t signature[kSignatureSize];
-  test::SignMessage(private_key_, message, signature);
+  const std::vector<uint8_t> signature =
+      crypto::sign::Sign(crypto::sign::ED25519, *private_key_,
+                         base::byte_span_from_cstring(message));
 
   // Verify the signature.
-  SignatureVerifier verifier(
-      std::string(reinterpret_cast<const char*>(public_value_), kKeySize));
-  EXPECT_OK(verifier.Verify(
-      std::string(message, strlen(message)),
-      std::string(reinterpret_cast<const char*>(signature), kSignatureSize)));
+  SignatureVerifier verifier(std::string(base::as_string_view(public_value_)));
+  EXPECT_OK(verifier.Verify(std::string(message, strlen(message)),
+                            std::string(base::as_string_view(signature))));
 }
 
 TEST_F(VerificationTest, SignAndFailBadSignature) {
   static constexpr char message[] = "ABCDEF 012345";
 
   // Sign the message.
-  uint8_t signature[kSignatureSize];
-  test::SignMessage(private_key_, message, signature);
+  std::vector<uint8_t> signature =
+      crypto::sign::Sign(crypto::sign::ED25519, *private_key_,
+                         base::byte_span_from_cstring(message));
 
   // Verify the signature - wrong length.
-  SignatureVerifier verifier(
-      std::string(reinterpret_cast<const char*>(public_value_), kKeySize));
+  SignatureVerifier verifier(std::string(base::as_string_view(public_value_)));
   Status status =
       verifier.Verify(std::string(message, strlen(message)),
-                      std::string(reinterpret_cast<const char*>(signature),
-                                  kSignatureSize - 1));
+                      std::string(base::as_string_view(signature).substr(
+                          0, kSignatureSize - 1)));
   EXPECT_THAT(status.code(), Eq(error::FAILED_PRECONDITION));
   EXPECT_THAT(status.message(), HasSubstr("Wrong signature size"));
 
   // Verify the signature - mismatch.
   signature[0] = ~signature[0];
-  status = verifier.Verify(
-      std::string(message, strlen(message)),
-      std::string(reinterpret_cast<const char*>(signature), kSignatureSize));
+  status = verifier.Verify(std::string(message, strlen(message)),
+                           std::string(base::as_string_view(signature)));
   EXPECT_THAT(status.code(), Eq(error::INVALID_ARGUMENT));
   EXPECT_THAT(status.message(), HasSubstr("Verification failed"));
 }
@@ -76,25 +81,23 @@ TEST_F(VerificationTest, SignAndFailBadPublicKey) {
   static constexpr char message[] = "ABCDEF 012345";
 
   // Sign the message.
-  uint8_t signature[kSignatureSize];
-  test::SignMessage(private_key_, message, signature);
+  const std::vector<uint8_t> signature =
+      crypto::sign::Sign(crypto::sign::ED25519, *private_key_,
+                         base::byte_span_from_cstring(message));
 
   // Verify the public key - wrong length.
   SignatureVerifier verifier(
-      std::string(reinterpret_cast<const char*>(public_value_), kKeySize - 1));
-  Status status = verifier.Verify(
-      std::string(message, strlen(message)),
-      std::string(reinterpret_cast<const char*>(signature), kSignatureSize));
+      std::string(base::as_string_view(public_value_).substr(0, kKeySize - 1)));
+  Status status = verifier.Verify(std::string(message, strlen(message)),
+                                  std::string(base::as_string_view(signature)));
   EXPECT_THAT(status.code(), Eq(error::FAILED_PRECONDITION));
   EXPECT_THAT(status.message(), HasSubstr("Wrong public key size"));
 
   // Verify the public key - mismatch.
   public_value_[0] = ~public_value_[0];
-  SignatureVerifier verifier2(
-      std::string(reinterpret_cast<const char*>(public_value_), kKeySize));
-  status = verifier2.Verify(
-      std::string(message, strlen(message)),
-      std::string(reinterpret_cast<const char*>(signature), kSignatureSize));
+  SignatureVerifier verifier2(std::string(base::as_string_view(public_value_)));
+  status = verifier2.Verify(std::string(message, strlen(message)),
+                            std::string(base::as_string_view(signature)));
   EXPECT_THAT(status.code(), Eq(error::INVALID_ARGUMENT));
   EXPECT_THAT(status.message(), HasSubstr("Verification failed"));
 }

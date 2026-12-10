@@ -7,49 +7,40 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <string_view>
 
 #include "base/check_op.h"
 #include "base/strings/string_view_util.h"
 #include "crypto/aead.h"
-#include "third_party/boringssl/src/include/openssl/curve25519.h"
-#include "third_party/boringssl/src/include/openssl/digest.h"
-#include "third_party/boringssl/src/include/openssl/hkdf.h"
-
+#include "crypto/hash.h"
+#include "crypto/kdf.h"
+#include "crypto/kex.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
 
 namespace reporting {
 
-static_assert(X25519_PRIVATE_KEY_LEN == kKeySize, "X25519 mismatch");
-static_assert(X25519_PUBLIC_VALUE_LEN == kKeySize, "X25519 mismatch");
-static_assert(X25519_SHARED_KEY_LEN == kKeySize, "X25519 mismatch");
-static_assert(ED25519_PRIVATE_KEY_LEN == kSignKeySize, "ED25519 mismatch");
-static_assert(ED25519_PUBLIC_KEY_LEN == kKeySize, "ED25519 mismatch");
-static_assert(ED25519_SIGNATURE_LEN == kSignatureSize, "ED25519 mismatch");
-
-// TODO(https://issues.chromium.org/issues/431824286): use crypto/keyexchange.
 bool ComputeSharedSecret(base::span<const uint8_t, kKeySize> peer_public_value,
                          base::span<uint8_t, kKeySize> shared_secret,
                          base::span<uint8_t, kKeySize> generated_public_value) {
   // Generate new pair of private key and public value.
-  std::array<uint8_t, kKeySize> out_private_key;
-  X25519_keypair(generated_public_value.data(), out_private_key.data());
+  const auto key = crypto::keypair::PrivateKey::GenerateX25519();
+  generated_public_value.copy_from(key.ToX25519PublicKey());
 
   // Compute shared secret.
-  return X25519(shared_secret.data(), out_private_key.data(),
-                peer_public_value.data()) == 1;
+  const auto peer_key =
+      crypto::keypair::PublicKey::FromX25519PublicKey(peer_public_value);
+  return crypto::kex::X25519(peer_key, key, shared_secret);
 }
 
-bool ProduceSymmetricKey(base::span<const uint8_t, kKeySize> shared_secret,
+void ProduceSymmetricKey(base::span<const uint8_t, kKeySize> shared_secret,
                          base::span<uint8_t, kKeySize> symmetric_key) {
   // Produce symmetric key from shared secret using HKDF.
   // Since the original keys were only used once, no salt and context is needed.
   // Since the keys above are only used once, no salt and context is provided.
-  return HKDF(symmetric_key.data(), symmetric_key.size(),
-              /*digest=*/EVP_sha256(), shared_secret.data(),
-              shared_secret.size(), /*salt=*/nullptr, /*salt_len=*/0,
-              /*info=*/nullptr, /*info_len=*/0) == 1;
+  crypto::kdf::Hkdf(crypto::hash::kSha256, shared_secret, /*salt=*/{},
+                    /*info=*/{}, symmetric_key);
 }
 
 bool PerformSymmetricEncryption(base::span<const uint8_t, kKeySize> key,
@@ -79,9 +70,10 @@ bool VerifySignature(base::span<const uint8_t, kKeySize> verification_key,
                      std::string_view message,
                      base::span<const uint8_t, kSignatureSize> signature) {
   // Verify message
-  base::span<const uint8_t> message_span = base::as_byte_span(message);
-  return ED25519_verify(message_span.data(), message_span.size(),
-                        signature.data(), verification_key.data()) == 1;
+  const auto key =
+      crypto::keypair::PublicKey::FromEd25519PublicKey(verification_key);
+  return crypto::sign::Verify(crypto::sign::ED25519, key,
+                              base::as_byte_span(message), signature);
 }
 
 }  // namespace reporting

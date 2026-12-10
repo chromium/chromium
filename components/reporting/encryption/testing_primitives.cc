@@ -13,31 +13,28 @@
 #include "base/strings/string_view_util.h"
 #include "components/reporting/encryption/primitives.h"
 #include "crypto/aead.h"
-#include "testing/gmock/include/gmock/gmock.h"
+#include "crypto/kex.h"
+#include "crypto/keypair.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/boringssl/src/include/openssl/curve25519.h"
-#include "third_party/boringssl/src/include/openssl/digest.h"
-#include "third_party/boringssl/src/include/openssl/hkdf.h"
-
-using ::testing::Eq;
-using ::testing::Ge;
-using ::testing::Gt;
-using ::testing::Ne;
 
 namespace reporting {
 namespace test {
 
 void GenerateEncryptionKeyPair(base::span<uint8_t, kKeySize> private_key,
                                base::span<uint8_t, kKeySize> public_value) {
-  X25519_keypair(public_value.data(), private_key.data());
+  const auto key = crypto::keypair::PrivateKey::GenerateX25519();
+  private_key.copy_from(key.ToX25519PrivateKey());
+  public_value.copy_from(key.ToX25519PublicKey());
 }
 
-// TODO(https://issues.chromium.org/issues/431824286): use crypto/keyexchange
 void RestoreSharedSecret(base::span<const uint8_t, kKeySize> private_key,
                          base::span<const uint8_t, kKeySize> peer_public_value,
                          base::span<uint8_t, kKeySize> shared_secret) {
-  ASSERT_TRUE(X25519(shared_secret.data(), private_key.data(),
-                     peer_public_value.data()));
+  const auto priv =
+      crypto::keypair::PrivateKey::FromX25519PrivateKey(private_key);
+  const auto pub =
+      crypto::keypair::PublicKey::FromX25519PublicKey(peer_public_value);
+  ASSERT_TRUE(crypto::kex::X25519(pub, priv, shared_secret));
 }
 
 void PerformSymmetricDecryption(base::span<const uint8_t, kKeySize> key,
@@ -59,20 +56,6 @@ void PerformSymmetricDecryption(base::span<const uint8_t, kKeySize> key,
 
   ASSERT_TRUE(decrypted.has_value());
   *output_data = std::string(base::as_string_view(*decrypted));
-}
-
-void GenerateSigningKeyPair(base::span<uint8_t, kSignKeySize> private_key,
-                            base::span<uint8_t, kKeySize> public_value) {
-  ED25519_keypair(public_value.data(), private_key.data());
-}
-
-void SignMessage(base::span<const uint8_t, kSignKeySize> signing_key,
-                 std::string_view message,
-                 base::span<uint8_t, kSignatureSize> signature) {
-  ASSERT_THAT(ED25519_sign(signature.data(),
-                           reinterpret_cast<const uint8_t*>(message.data()),
-                           message.size(), signing_key.data()),
-              Eq(1));
 }
 
 }  // namespace test

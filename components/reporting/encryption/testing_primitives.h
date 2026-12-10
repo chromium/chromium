@@ -29,15 +29,6 @@ void PerformSymmetricDecryption(base::span<const uint8_t, kKeySize> key,
                                 std::string_view input_data,
                                 std::string* output_data);
 
-// Generates new pair of signing private key and public value.
-void GenerateSigningKeyPair(base::span<uint8_t, kSignKeySize> private_key,
-                            base::span<uint8_t, kKeySize> public_value);
-
-// Signs the |message| producing ED25519 |signature|.
-void SignMessage(base::span<const uint8_t, kSignKeySize> signing_key,
-                 std::string_view message,
-                 base::span<uint8_t, kSignatureSize> signature);
-
 }  // namespace test
 }  // namespace reporting
 
