@@ -2108,7 +2108,23 @@ void HWNDMessageHandler::OnCaptureChanged(HWND window) {
 }
 
 void HWNDMessageHandler::OnClose() {
-  delegate_->HandleClose();
+  // Defer closing asynchronously so a re-entrant WM_CLOSE (for example,
+  // dispatched while the UI thread is inside a synchronous Windows
+  // accessibility or IME callout) cannot synchronously tear down tabs or
+  // widgets underneath an active call stack.
+  if (!handle_close_pending_) {
+    handle_close_pending_ = true;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&HWNDMessageHandler::HandleCloseAsync,
+                                  msg_handler_weak_factory_.GetWeakPtr()));
+  }
+}
+
+void HWNDMessageHandler::HandleCloseAsync() {
+  handle_close_pending_ = false;
+  if (CanDispatchEvent()) {
+    delegate_->HandleClose();
+  }
 }
 
 void HWNDMessageHandler::OnCommand(UINT notification_code,

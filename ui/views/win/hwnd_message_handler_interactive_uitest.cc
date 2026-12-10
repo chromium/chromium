@@ -15,6 +15,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/process/process_handle.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
@@ -95,7 +96,8 @@ class TestHWNDMessageHandlerDelegate : public HWNDMessageHandlerDelegate {
   bool HandleAppCommand(int command) override { return false; }
   void HandleCancelMode() override {}
   void HandleCaptureLost() override {}
-  void HandleClose() override {}
+  void HandleClose() override { ++close_count_; }
+  int close_count() const { return close_count_; }
   bool HandleCommand(int command) override { return false; }
   void HandleAccelerator(const ui::Accelerator& accelerator) override {
     accelerator_handled_count_++;
@@ -180,6 +182,7 @@ class TestHWNDMessageHandlerDelegate : public HWNDMessageHandlerDelegate {
   ui::Accelerator last_accelerator_;
   int key_event_count_ = 0;
   int gesture_event_count_ = 0;
+  int close_count_ = 0;
   base::OnceClosure mouse_event_callback_;
   base::OnceClosure gesture_event_callback_;
 };
@@ -544,6 +547,67 @@ TEST_F(HWNDMessageHandlerTest, DeferredDestructionInWindowEventTargetGesture) {
 
   EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_handler; }));
 
+  EXPECT_FALSE(weak_handler);
+}
+
+TEST_F(HWNDMessageHandlerTest, DeferredOnClose) {
+  TestHWNDMessageHandlerDelegate delegate;
+  std::unique_ptr<HWNDMessageHandler> handler(
+      HWNDMessageHandler::Create(&delegate, "test"));
+  ASSERT_TRUE(handler);
+  handler->Init(nullptr, gfx::Rect(0, 0, 100, 100));
+  ASSERT_TRUE(handler->hwnd());
+
+  // Sending WM_CLOSE must not invoke HandleClose() synchronously, and
+  // back-to-back WM_CLOSE messages before the posted task runs must coalesce.
+  ::SendMessage(handler->hwnd(), WM_CLOSE, 0, 0);
+  ::SendMessage(handler->hwnd(), WM_CLOSE, 0, 0);
+  EXPECT_EQ(0, delegate.close_count());
+
+  {
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+  EXPECT_EQ(1, delegate.close_count());
+
+  // After the first HandleCloseAsync() runs (for example, if close was
+  // cancelled), a subsequent WM_CLOSE must still be dispatched asynchronously.
+  ::SendMessage(handler->hwnd(), WM_CLOSE, 0, 0);
+  EXPECT_EQ(1, delegate.close_count());
+
+  {
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+  EXPECT_EQ(2, delegate.close_count());
+
+  handler->CloseNow();
+}
+
+TEST_F(HWNDMessageHandlerTest, DeferredOnCloseAfterDestroyHandler) {
+  TestHWNDMessageHandlerDelegate delegate;
+  HWNDMessageHandler* handler =
+      HWNDMessageHandler::Create(&delegate, "test").release();
+  ASSERT_TRUE(handler);
+  handler->Init(nullptr, gfx::Rect(0, 0, 100, 100));
+  ASSERT_TRUE(handler->hwnd());
+
+  base::WeakPtr<HWNDMessageHandler> weak_handler = handler->GetWeakPtr();
+  ASSERT_TRUE(weak_handler);
+
+  // Enqueue HandleCloseAsync(), then mark the handler for deferred destruction
+  // before the posted task runs. HandleCloseAsync() must safely no-op.
+  ::SendMessage(handler->hwnd(), WM_CLOSE, 0, 0);
+  handler->DestroyHandler();
+  EXPECT_TRUE(weak_handler);
+  EXPECT_TRUE(weak_handler->delete_pending_);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_handler; }));
+  EXPECT_EQ(0, delegate.close_count());
   EXPECT_FALSE(weak_handler);
 }
 

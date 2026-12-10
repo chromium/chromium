@@ -736,12 +736,21 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   // current state, so we must maintain our own state tracking.
   void UpdateRawInputButtonState(const RAWINPUT* const input);
 
+  // Invokes `delegate_->HandleClose()` asynchronously after `OnClose()` so a
+  // re-entrant `WM_CLOSE` cannot synchronously tear down views or tabs
+  // underneath an active call stack.
+  void HandleCloseAsync();
+
   raw_ptr<HWNDMessageHandlerDelegate> delegate_;
 
   std::unique_ptr<FullscreenHandler> fullscreen_handler_;
 
   // Set to true in Close() and false is CloseNow().
   bool waiting_for_close_now_;
+
+  // True while an asynchronous `HandleCloseAsync()` task posted from
+  // `OnClose()` is pending.
+  bool handle_close_pending_ = false;
 
   // Whether all ancestors have been enabled. This is only used if is_modal_ is
   // true.
