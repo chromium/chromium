@@ -38,6 +38,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.night_mode.ThemeType;
@@ -85,11 +86,32 @@ public class TabArchiverUnitTest {
 
     private MockTabModelSelector mTabModelSelector;
     private TabArchiverImpl mTabArchiver;
+    private int mActiveLeaseCount;
+    private int mTotalLeasesAcquired;
+
+    private Destroyable createTestLease() {
+        mActiveLeaseCount++;
+        mTotalLeasesAcquired++;
+        return new Destroyable() {
+            private boolean mDestroyed;
+
+            @Override
+            public void destroy() {
+                if (!mDestroyed) {
+                    mDestroyed = true;
+                    mActiveLeaseCount--;
+                }
+            }
+        };
+    }
 
     @Before
     public void setUp() {
         when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
         TabIdManager.resetInstanceForTesting();
+        mActiveLeaseCount = 0;
+        mTotalLeasesAcquired = 0;
 
         // Testing setup is:
         // 50 regular tabs, 10 incognito tabs.
@@ -103,7 +125,8 @@ public class TabArchiverUnitTest {
                         mArchivedTabCreator,
                         mTabArchiveSettings,
                         mClock,
-                        mTabGroupSyncService);
+                        mTabGroupSyncService,
+                        this::createTestLease);
     }
 
     @After
@@ -239,7 +262,10 @@ public class TabArchiverUnitTest {
         mTabArchiver.addObserver(observer);
 
         mTabArchiver.doArchivePass(mTabModelSelector);
+        assertEquals(1, mActiveLeaseCount);
         shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0, mActiveLeaseCount);
+        assertEquals(1, mTotalLeasesAcquired);
         verify(observer).onArchivePersistedTabDataCreated();
     }
 
@@ -669,5 +695,108 @@ public class TabArchiverUnitTest {
 
         verify(mArchivedTabCreator, times(1))
                 .createFrozenTab(any(), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE));
+    }
+
+    @Test
+    public void testArchiveAndAutodeletePass_HoldsLeaseContinuouslyUntilAutodeleteCompletes() {
+        when(mTabArchiveSettings.getMaxSimultaneousArchives()).thenReturn(1);
+        when(mTabArchiveSettings.isAutoDeleteEnabled()).thenReturn(true);
+        // Use an uninitialized archived tab so ArchivePersistedTabData.from() completes via a
+        // posted UI callback without touching native storage.
+        MockTab archivedTab = new MockTab(999, mProfile);
+        archivedTab.setIsInitialized(false);
+        doReturn(archivedTab)
+                .when(mArchivedTabCreator)
+                .createFrozenTab(any(), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE));
+
+        boolean[] declutterCompleted = {false};
+        boolean[] ptdCreated = {false};
+        boolean[] autodeleteCompleted = {false};
+        TabArchiver.Observer observer =
+                new TabArchiver.Observer() {
+                    @Override
+                    public void onDeclutterPassCompleted() {
+                        assertEquals(1, mActiveLeaseCount);
+                        declutterCompleted[0] = true;
+                    }
+
+                    @Override
+                    public void onArchivePersistedTabDataCreated() {
+                        assertEquals(1, mActiveLeaseCount);
+                        ptdCreated[0] = true;
+                        mTabArchiver.doAutodeletePass();
+                        assertEquals(1, mActiveLeaseCount);
+                    }
+
+                    @Override
+                    public void onAutodeletePassCompleted() {
+                        assertEquals(1, mActiveLeaseCount);
+                        autodeleteCompleted[0] = true;
+                    }
+                };
+        mTabArchiver.addObserver(observer);
+
+        mTabArchiver.doArchivePass(mTabModelSelector);
+        assertEquals(1, mActiveLeaseCount);
+        assertEquals(1, mTotalLeasesAcquired);
+
+        while (!autodeleteCompleted[0]) {
+            assertFalse(shadowOf(Looper.getMainLooper()).isIdle());
+            shadowOf(Looper.getMainLooper()).runOneTask();
+            if (!autodeleteCompleted[0]) {
+                assertEquals(1, mActiveLeaseCount);
+            }
+        }
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue(declutterCompleted[0]);
+        assertTrue(ptdCreated[0]);
+        assertTrue(autodeleteCompleted[0]);
+        assertEquals(0, mActiveLeaseCount);
+        assertEquals(1, mTotalLeasesAcquired);
+
+        // When autodelete is disabled, the lease is released after
+        // onArchivePersistedTabDataCreated.
+        when(mTabArchiveSettings.isAutoDeleteEnabled()).thenReturn(false);
+        mTabArchiver.doArchivePass(mTabModelSelector);
+        assertEquals(1, mActiveLeaseCount);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0, mActiveLeaseCount);
+        assertEquals(2, mTotalLeasesAcquired);
+
+        // Early exit when user is inactive acquires no lease.
+        mTabArchiver.removeObserver(observer);
+        TabList regularTabs =
+                mTabModelSelector.getModel(/* incognito= */ false).getComprehensiveModel();
+        for (int i = 0; i < regularTabs.getCount(); i++) {
+            ((TabImpl) regularTabs.getTabAt(i)).setLastNavigationCommittedTimestampMillis(0L);
+        }
+        mTabArchiver.doArchivePass(mTabModelSelector);
+        assertEquals(0, mActiveLeaseCount);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(2, mTotalLeasesAcquired);
+    }
+
+    @Test
+    public void testDestroy_ReleasesOutstandingLeasesAndBlocksSubsequentLeases() {
+        when(mTabArchiveSettings.isAutoDeleteEnabled()).thenReturn(true);
+        TabModel regularModel = mTabModelSelector.getModel(/* incognito= */ false);
+
+        mTabArchiver.archiveAndRemoveTabs(
+                regularModel, Collections.singletonList(regularModel.getTabAt(1)));
+        mTabArchiver.doAutodeletePass();
+        assertEquals(1, mActiveLeaseCount);
+        assertEquals(1, mTotalLeasesAcquired);
+
+        mTabArchiver.destroy();
+        assertEquals(0, mActiveLeaseCount);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0, mActiveLeaseCount);
+
+        mTabArchiver.doAutodeletePass();
+        mTabArchiver.archiveAndRemoveTabs(
+                regularModel, Collections.singletonList(regularModel.getTabAt(2)));
+        assertEquals(0, mActiveLeaseCount);
+        assertEquals(1, mTotalLeasesAcquired);
     }
 }

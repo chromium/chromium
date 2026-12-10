@@ -167,7 +167,8 @@ public class TabArchiverTest {
                                         mArchivedTabCreator,
                                         mTabArchiveSettings,
                                         mClock,
-                                        mTabGroupSyncService));
+                                        mTabGroupSyncService,
+                                        () -> () -> {}));
         mUserActionTester = new UserActionTester();
     }
 

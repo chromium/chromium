@@ -15,6 +15,7 @@ import org.chromium.base.CallbackController;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TraceEvent;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -47,6 +48,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 /** Responsible for moving tabs to/from the archived {@link TabModel}. */
 @NullMarked
@@ -67,8 +69,12 @@ public class TabArchiverImpl implements TabArchiver {
     private final TabCreator mArchivedTabCreator;
     private final TabArchiveSettings mTabArchiveSettings;
     private final TabGroupSyncService mTabGroupSyncService;
+    private final Supplier<Destroyable> mLeaseAcquirer;
 
     private Clock mClock;
+    private boolean mIsDestroyed;
+    private int mActiveAsyncTasks;
+    private @Nullable Destroyable mAsyncWorkLease;
 
     /**
      * @param archivedTabModel The archived {@link TabModel}.
@@ -76,24 +82,32 @@ public class TabArchiverImpl implements TabArchiver {
      * @param tabArchiveSettings The settings for tab archiving/deletion.
      * @param clock A clock object to get the current time.
      * @param tabGroupSyncService The {@link TabGroupSyncService}.
+     * @param leaseAcquirer Supplies a {@link Destroyable} lease held across async work.
      */
     public TabArchiverImpl(
             TabModel archivedTabModel,
             TabCreator archivedTabCreator,
             TabArchiveSettings tabArchiveSettings,
             Clock clock,
-            TabGroupSyncService tabGroupSyncService) {
+            TabGroupSyncService tabGroupSyncService,
+            Supplier<Destroyable> leaseAcquirer) {
         mArchivedTabModel = archivedTabModel;
         mArchivedTabCreator = archivedTabCreator;
         mTabArchiveSettings = tabArchiveSettings;
         mClock = clock;
         mTabGroupSyncService = tabGroupSyncService;
+        mLeaseAcquirer = leaseAcquirer;
     }
 
     @Override
     public void destroy() {
+        ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
+        mIsDestroyed = true;
         mCallbackController.destroy();
         mObservers.clear();
+        mActiveAsyncTasks = 0;
+        destroyAsyncWorkLease();
     }
 
     @Override
@@ -109,6 +123,7 @@ public class TabArchiverImpl implements TabArchiver {
     @Override
     public void doArchivePass(TabModelSelector selectorToArchive) {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
         assert mTabArchiveSettings.getArchiveEnabled();
         long startTimeMs = mClock.currentTimeMillis();
 
@@ -138,6 +153,7 @@ public class TabArchiverImpl implements TabArchiver {
         if (tabsToArchive.size() > 0) {
             archiveAndRemoveTabs(model, tabsToArchive);
         } else {
+            acquireAsyncWorkLease();
             broadcastPersistedTabDataCreated();
         }
 
@@ -230,7 +246,8 @@ public class TabArchiverImpl implements TabArchiver {
     @Override
     public void doAutodeletePass() {
         ThreadUtils.assertOnUiThread();
-        if (!mTabArchiveSettings.isAutoDeleteEnabled()) return;
+        if (mIsDestroyed || !mTabArchiveSettings.isAutoDeleteEnabled()) return;
+        acquireAsyncWorkLease();
         long startTimeMs = mClock.currentTimeMillis();
 
         List<Tab> tabs = new ArrayList<>();
@@ -257,6 +274,7 @@ public class TabArchiverImpl implements TabArchiver {
     @Override
     public void archiveAndRemoveTabs(TabModel regularTabModel, List<Tab> tabs) {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
 
         List<Tab> singleTabsToClose = new ArrayList<>();
         List<Tab> archivedTabs = new ArrayList<>();
@@ -398,6 +416,7 @@ public class TabArchiverImpl implements TabArchiver {
 
     @VisibleForTesting
     void initializePersistedTabDataAsync(List<Tab> archivedTabs) {
+        acquireAsyncWorkLease();
         postUiThreadCancellableTask(
                 () ->
                         initializePersistedTabDataAsyncImpl(
@@ -716,6 +735,7 @@ public class TabArchiverImpl implements TabArchiver {
                     for (Observer obs : mObservers) {
                         obs.onArchivePersistedTabDataCreated();
                     }
+                    releaseAsyncWorkLease();
                 });
     }
 
@@ -725,7 +745,30 @@ public class TabArchiverImpl implements TabArchiver {
                     for (Observer obs : mObservers) {
                         obs.onAutodeletePassCompleted();
                     }
+                    releaseAsyncWorkLease();
                 });
+    }
+
+    private void acquireAsyncWorkLease() {
+        if (mIsDestroyed) return;
+        if (mActiveAsyncTasks++ == 0) {
+            mAsyncWorkLease = mLeaseAcquirer.get();
+        }
+    }
+
+    private void releaseAsyncWorkLease() {
+        if (mIsDestroyed || mActiveAsyncTasks == 0) return;
+        if (--mActiveAsyncTasks == 0) {
+            destroyAsyncWorkLease();
+        }
+    }
+
+    private void destroyAsyncWorkLease() {
+        if (mAsyncWorkLease != null) {
+            Destroyable lease = mAsyncWorkLease;
+            mAsyncWorkLease = null;
+            lease.destroy();
+        }
     }
 
     // Determine if the user was active during the declutter inactivity period by checking all tabs
@@ -761,6 +804,7 @@ public class TabArchiverImpl implements TabArchiver {
 
     // Helper method to reduce boilerplate needed when posting cancellable task.
     private void postUiThreadCancellableTask(Runnable runnable) {
+        if (mIsDestroyed) return;
         PostTask.postTask(TaskTraits.UI_DEFAULT, mCallbackController.makeCancelable(runnable));
     }
 

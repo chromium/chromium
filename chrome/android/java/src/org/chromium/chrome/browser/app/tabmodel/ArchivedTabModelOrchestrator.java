@@ -119,7 +119,8 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         LeaseReason.SEARCH_OVERLAY,
         LeaseReason.FOR_TESTING,
         LeaseReason.UNDO_CLOSE_ALL_TABS,
-        LeaseReason.QUICK_DELETE
+        LeaseReason.QUICK_DELETE,
+        LeaseReason.TAB_ARCHIVER
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface LeaseReason {
@@ -133,6 +134,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         int FOR_TESTING = 7;
         int UNDO_CLOSE_ALL_TABS = 8;
         int QUICK_DELETE = 9;
+        int TAB_ARCHIVER = 10;
     }
 
     private static final int GRACE_PERIOD_DELAY_MS = 5000;
@@ -1326,7 +1328,8 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                         mArchivedTabCreator,
                         archiveSettings,
                         System::currentTimeMillis,
-                        mTabGroupSyncService);
+                        mTabGroupSyncService,
+                        () -> acquireLease(LeaseReason.TAB_ARCHIVER));
         mTabArchiver.addObserver(mTabArchiverObserver);
     }
 
