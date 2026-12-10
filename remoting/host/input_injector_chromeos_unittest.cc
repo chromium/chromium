@@ -4,9 +4,13 @@
 
 #include "remoting/host/input_injector_chromeos.h"
 
+#include <string>
+#include <string_view>
+
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
 #include "base/check_deref.h"
+#include "base/run_loop.h"
 #include "base/test/test_future.h"
 #include "chromeos/ash/components/test/ash_test_suite.h"
 #include "remoting/proto/event.pb.h"
@@ -37,13 +41,20 @@ protocol::MouseEvent MakeMouseMoveEvent(int x, int y) {
   return result;
 }
 
-protocol::MouseEvent MakeLeftClickEvent(int x, int y) {
+protocol::MouseEvent MakeMouseClickEvent(
+    protocol::MouseEvent::MouseButton button,
+    int x = 0,
+    int y = 0) {
   protocol::MouseEvent result;
   result.set_x(x);
   result.set_y(y);
   result.set_button_down(true);
-  result.set_button(protocol::MouseEvent::BUTTON_LEFT);
+  result.set_button(button);
   return result;
+}
+
+protocol::MouseEvent MakeLeftClickEvent(int x, int y) {
+  return MakeMouseClickEvent(protocol::MouseEvent::BUTTON_LEFT, x, y);
 }
 
 gfx::PointF PointFWithOffset(float x, float y, gfx::Point offset) {
@@ -87,6 +98,8 @@ class FakeSystemInputInjector : public ui::SystemInputInjector {
   ui::EventFlags WaitForMouseButtonEvent() {
     return mouse_button_event_.Take();
   }
+
+  bool HasMouseButtonEvent() const { return mouse_button_event_.IsReady(); }
 
  private:
   base::test::TestFuture<int> device_id_future_;
@@ -264,6 +277,56 @@ TEST_F(InputInjectorChromeosTest, ShouldUseCorrectPositionForMouseClick) {
             PointFInPixelIn(kFirstDisplay, 100, 200));
 
   EXPECT_EQ(delegate().WaitForMouseButtonEvent(), ui::EF_LEFT_MOUSE_BUTTON);
+}
+
+struct MouseButtonTestCase {
+  std::string_view name;
+  protocol::MouseEvent::MouseButton protocol_button;
+  ui::EventFlags expected_flag;
+};
+
+class InputInjectorChromeosMouseButtonTest
+    : public InputInjectorChromeosTest,
+      public testing::WithParamInterface<MouseButtonTestCase> {};
+
+TEST_P(InputInjectorChromeosMouseButtonTest, ShouldSupportMouseButton) {
+  CreateSingleDisplay("2000x1000");
+
+  InjectMouseEvent(MakeMouseClickEvent(GetParam().protocol_button, 100, 200));
+
+  EXPECT_EQ(delegate().NextCursorMove(),
+            PointFInPixelIn(kFirstDisplay, 100, 200));
+  EXPECT_EQ(delegate().WaitForMouseButtonEvent(), GetParam().expected_flag);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AllButtons,
+    InputInjectorChromeosMouseButtonTest,
+    testing::Values(
+        MouseButtonTestCase{"Left", protocol::MouseEvent::BUTTON_LEFT,
+                            ui::EF_LEFT_MOUSE_BUTTON},
+        MouseButtonTestCase{"Middle", protocol::MouseEvent::BUTTON_MIDDLE,
+                            ui::EF_MIDDLE_MOUSE_BUTTON},
+        MouseButtonTestCase{"Right", protocol::MouseEvent::BUTTON_RIGHT,
+                            ui::EF_RIGHT_MOUSE_BUTTON},
+        MouseButtonTestCase{"Back", protocol::MouseEvent::BUTTON_BACK,
+                            ui::EF_BACK_MOUSE_BUTTON},
+        MouseButtonTestCase{"Forward", protocol::MouseEvent::BUTTON_FORWARD,
+                            ui::EF_FORWARD_MOUSE_BUTTON}),
+    [](const testing::TestParamInfo<MouseButtonTestCase>& info) {
+      return std::string(info.param.name);
+    });
+
+TEST_F(InputInjectorChromeosTest, ShouldIgnoreUnknownMouseButtons) {
+  CreateSingleDisplay("2000x1000");
+
+  InjectMouseEvent(
+      MakeMouseClickEvent(protocol::MouseEvent::BUTTON_UNDEFINED, 100, 200));
+  InjectMouseEvent(
+      MakeMouseClickEvent(protocol::MouseEvent::BUTTON_MAX, 100, 200));
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_FALSE(delegate().HasMouseButtonEvent());
 }
 
 TEST_F(InputInjectorChromeosTest, ShouldSupportLeftRotation) {

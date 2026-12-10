@@ -5,6 +5,7 @@
 #include "remoting/host/input_injector_chromeos.h"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -44,7 +45,8 @@ using protocol::TouchEvent;
 
 namespace {
 
-ui::EventFlags MouseButtonToUIFlags(MouseEvent::MouseButton button) {
+std::optional<ui::EventFlags> MouseButtonToUIFlags(
+    MouseEvent::MouseButton button) {
   switch (button) {
     case MouseEvent::BUTTON_LEFT:
       return ui::EF_LEFT_MOUSE_BUTTON;
@@ -52,9 +54,15 @@ ui::EventFlags MouseButtonToUIFlags(MouseEvent::MouseButton button) {
       return ui::EF_RIGHT_MOUSE_BUTTON;
     case MouseEvent::BUTTON_MIDDLE:
       return ui::EF_MIDDLE_MOUSE_BUTTON;
-    default:
-      NOTREACHED();
+    case MouseEvent::BUTTON_BACK:
+      return ui::EF_BACK_MOUSE_BUTTON;
+    case MouseEvent::BUTTON_FORWARD:
+      return ui::EF_FORWARD_MOUSE_BUTTON;
+    case MouseEvent::BUTTON_UNDEFINED:
+    case MouseEvent::BUTTON_MAX:
+      return std::nullopt;
   }
+  return std::nullopt;
 }
 
 // Check if the given key could be mapped to caps lock
@@ -215,12 +223,17 @@ void InputInjectorChromeos::Core::InjectTextEvent(const TextEvent& event) {
 
 void InputInjectorChromeos::Core::InjectMouseEvent(const MouseEvent& event) {
   if (event.has_button() && event.has_button_down()) {
+    std::optional<ui::EventFlags> button_flag =
+        MouseButtonToUIFlags(event.button());
+    if (!button_flag.has_value()) {
+      LOG(WARNING) << "Ignoring unknown mouse button: " << event.button();
+      return;
+    }
     if (event.has_x() || event.has_y()) {
       // Ensure the mouse button click happens at the correct position.
       InjectMouseMove(event);
     }
-    delegate_->InjectMouseButton(MouseButtonToUIFlags(event.button()),
-                                 event.button_down());
+    delegate_->InjectMouseButton(*button_flag, event.button_down());
   } else if (event.has_wheel_delta_x() || event.has_wheel_delta_y()) {
     delegate_->InjectMouseWheel(event.wheel_delta_x(), event.wheel_delta_y());
   } else if (event.has_x() || event.has_y()) {
