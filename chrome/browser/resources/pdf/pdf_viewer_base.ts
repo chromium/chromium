@@ -8,7 +8,6 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {LoadTimeDataRaw} from 'chrome://resources/js/load_time_data.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {BrowserApi} from './browser_api.js';
@@ -84,8 +83,6 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
   protected accessor strings: LoadTimeDataRaw|undefined;
   protected tracker: EventTracker = new EventTracker();
   private delayedScriptingMessages_: MessageEvent[] = [];
-  private initialLoadComplete_: boolean = false;
-  private loaded_: PromiseResolver<void>|null = null;
   private loadState_: LoadState = LoadState.LOADING;
   private parentOrigin_: string|null = null;
   private parentWindow_: WindowProxy|null = null;
@@ -388,24 +385,12 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
     this.isUserInitiatedEvent = true;
   }
 
-  /**
-   * @return Resolved when the load state reaches LOADED, rejects on FAILED.
-   *     Returns null if no promise has been created, which is the case for
-   *     initial load of the PDF.
-   */
-  get loaded(): Promise<void>|null {
-    return this.loaded_ ? this.loaded_.promise : null;
-  }
-
   get viewport(): Viewport {
     assert(this.viewport_);
     return this.viewport_;
   }
 
-  /**
-   * Updates the load state and triggers completion of the `loaded`
-   * promise if necessary.
-   */
+  /** Updates the load state. */
   protected setLoadState(loadState: LoadState) {
     if (this.loadState_ === loadState) {
       return;
@@ -414,17 +399,6 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
         loadState === LoadState.LOADING ||
         this.loadState_ === LoadState.LOADING);
     this.loadState_ = loadState;
-    if (!this.initialLoadComplete_) {
-      this.initialLoadComplete_ = true;
-      return;
-    }
-    if (loadState === LoadState.SUCCESS) {
-      this.loaded_!.resolve();
-    } else if (loadState === LoadState.FAILED) {
-      this.loaded_!.reject();
-    } else {
-      this.loaded_ = new PromiseResolver();
-    }
   }
 
   getLoadSucceededForTesting(): boolean {
