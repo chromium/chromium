@@ -8,7 +8,9 @@ import static androidx.test.espresso.contrib.RecyclerViewActions.actionOnItem;
 import static androidx.test.espresso.contrib.RecyclerViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 
 import static org.hamcrest.core.AllOf.allOf;
 
@@ -421,6 +423,7 @@ public class ManualFillingTestHelper {
 
     /**
      * Calls cacheCredentials with two simple credentials.
+     *
      * @see ManualFillingTestHelper#cacheCredentials(String, String)
      */
     public void cacheTestCredentials() {
@@ -512,9 +515,9 @@ public class ManualFillingTestHelper {
     // Generic helpers to match, check or wait for views.
     // --------------------------------------------------
 
-
     /**
      * Use in a |onView().perform| action to select the tab at |tabIndex| for the found tab layout.
+     *
      * @param tabIndex The index to be selected.
      * @return The action executed by |perform|.
      */
@@ -557,6 +560,7 @@ public class ManualFillingTestHelper {
 
     /**
      * Use in a |onView().perform| action to scroll to the end of a {@link RecyclerView}.
+     *
      * @return The action executed by |perform|.
      */
     public static ViewAction scrollToLastElement() {
@@ -607,13 +611,16 @@ public class ManualFillingTestHelper {
     }
 
     /**
-     * Waits for the keyboard accessory bar, scrolls to the tab switcher button group, and clicks
-     * the tab matching {@code descriptionResId}.
+     * Waits for the keyboard accessory bar, scrolls to the tab switcher button group, waits for the
+     * tab matching {@code descriptionResId} to be bound, and clicks it.
      */
     public static void scrollToAndSelectTab(@StringRes int descriptionResId) {
         var barItems = waitForView(withId(R.id.bar_items_view));
         barItems.performViewAction(
                 scrollTo(isAssignableFrom(KeyboardAccessoryButtonGroupView.class)));
+        waitForView(
+                withParent(isAssignableFrom(KeyboardAccessoryButtonGroupView.class)),
+                withContentDescription(descriptionResId));
         barItems.performViewAction(
                 actionOnItem(
                         isAssignableFrom(KeyboardAccessoryButtonGroupView.class),
