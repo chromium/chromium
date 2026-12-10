@@ -61,6 +61,7 @@ import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -481,7 +482,8 @@ public class WebAppLaunchHandler {
             hasSpeculativeNavigation = TextUtils.equals(speculatedUrl, urlToLoad);
         }
 
-        return maybeNotifyLaunchQueue(launchParams, hasSpeculativeNavigation);
+        return maybeNotifyLaunchQueue(
+                launchParams, canonicalizeHttpOrHttpsUrl(urlToLoad), hasSpeculativeNavigation);
     }
 
     /**
@@ -521,18 +523,37 @@ public class WebAppLaunchHandler {
 
         CurrentPageVerifier.VerificationState state = mCurrentPageVerifier.getState();
         // If the current page is not fully verified (including if verification is still PENDING),
-        // we fallback to starting a new navigation. We choose not to wait for PENDING verification
-        // here to keep intent delivery simple and avoid stashing intents. Since the page is
-        // already loaded, verification should usually be complete and cached; if it is still
-        // pending, navigating is the safer fallback.
+        // we fallback to starting a new task. We choose not to wait for PENDING verification here
+        // to keep intent delivery simple and avoid stashing intents. Since the page is already
+        // loaded, verification should usually be complete and cached; if it is still pending,
+        // starting a new task is the safer fallback.
         if (clientMode == NAVIGATE_NEW
                 || state == null
                 || state.status != CurrentPageVerifier.VerificationStatus.SUCCESS) {
             launchNewIntent(urlToLoad, packageName, filteredData);
         } else {
-            String currentUrl = mWebContents.getLastCommittedUrl().getSpec();
-            String scopeUrl = getScopeUrl(urlToLoad);
-            boolean isInScope = UrlUtilities.isUrlWithinScope(currentUrl, scopeUrl);
+            // Only reuse the current page without navigating when the committed HTTP(S) URL
+            // matches state.scope and is still cached as verified. Leaving the branch above gated
+            // on state.status lets uncommitted loads (e.g. a second launch before initial commit)
+            // or stale verification state fall back to navigating the existing tab with a fresh
+            // launch token and target verification instead of spawning a duplicate task or
+            // bounce-looping on launchers that reuse a fixed session ID.
+            String canonicalTargetUrl = canonicalizeHttpOrHttpsUrl(urlToLoad);
+            boolean currentPageVerified = false;
+            String validatedScopeUrl = null;
+            if (clientMode == FOCUS_EXISTING) {
+                String currentUrl = getCommittedHttpOrHttpsUrl();
+                currentPageVerified = isCurrentPageVerified(state, currentUrl);
+                if (currentPageVerified && canonicalTargetUrl != null) {
+                    assumeNonNull(currentUrl);
+                    String scopeUrl = getScopeUrl(canonicalTargetUrl);
+                    if (isTargetWithinVerifiedScope(canonicalTargetUrl, scopeUrl, state.scope)
+                            && UrlUtilities.isUrlWithinScope(currentUrl, scopeUrl)) {
+                        validatedScopeUrl = scopeUrl;
+                    }
+                }
+            }
+            boolean isInScope = validatedScopeUrl != null;
 
             // Note: This models the default behavior for Android, which is to default to
             // navigate-existing rather than navigate-new when launching an app with a url.
@@ -553,18 +574,46 @@ public class WebAppLaunchHandler {
                             intentDataProvider.getSession(),
                             caller);
 
+            if (!startNavigation) {
+                if (mWebContents.isDestroyed()) {
+                    return;
+                }
+                if (validatedScopeUrl == null || canonicalTargetUrl == null) {
+                    if (clientMode == FOCUS_EXISTING && !currentPageVerified) {
+                        WebAppLaunchHandlerHistogram.logFailureReason(
+                                FailureReasonAction.CURRENT_PAGE_VERIFICATION_FAILED);
+                        Log.w(TAG, "Current page verification has been failed.");
+                    } else {
+                        WebAppLaunchHandlerHistogram.logFailureReason(
+                                FailureReasonAction.TARGET_URL_VERIFICATION_FAILED);
+                        Log.w(TAG, "Target url verification has been failed.");
+                    }
+                    return;
+                }
+                // Re-check in C++ that the last committed URL still matches the validated scope
+                // before enqueuing.
+                WebAppLaunchHandlerJni.get()
+                        .enqueueNonNavigating(
+                                mWebContents,
+                                canonicalTargetUrl,
+                                launchParams.packageName,
+                                launchParams.fileUris,
+                                launchParams.canWrite,
+                                validatedScopeUrl);
+                return;
+            }
+
             String speculatedUrl = mTabProvider.getSpeculatedUrl();
             boolean hasSpeculativeNavigation = TextUtils.equals(speculatedUrl, urlToLoad);
-            Long token = maybeNotifyLaunchQueue(launchParams, hasSpeculativeNavigation);
+            Long token =
+                    maybeNotifyLaunchQueue(
+                            launchParams, canonicalTargetUrl, hasSpeculativeNavigation);
 
-            if (startNavigation) {
-                LoadUrlParams params = new LoadUrlParams(urlToLoad);
-                if (token != null) {
-                    ChromeNavigationUiData.getOrCreate(params).setTwaLaunchToken(token);
-                }
-                mNavigationController.navigate(
-                        params, assumeNonNull(intentDataProvider.getIntent()));
+            LoadUrlParams params = new LoadUrlParams(urlToLoad);
+            if (token != null) {
+                ChromeNavigationUiData.getOrCreate(params).setTwaLaunchToken(token);
             }
+            mNavigationController.navigate(params, assumeNonNull(intentDataProvider.getIntent()));
         }
     }
 
@@ -624,45 +673,34 @@ public class WebAppLaunchHandler {
         }
     }
 
+    /**
+     * Prepares a navigating launch in C++ and runs asynchronous origin verification for the
+     * canonicalized HTTP(S) target URL.
+     */
     private @Nullable Long maybeNotifyLaunchQueue(
-            WebAppLaunchParams launchParams, boolean hasSpeculativeNavigation) {
+            WebAppLaunchParams launchParams,
+            @Nullable String canonicalTargetUrl,
+            boolean hasSpeculativeNavigation) {
+        assert launchParams.newNavigationStarted;
         // Asynchronous lifecycle events can destroy the WebContents before the intent
         // is fully processed and delivered to the launch queue.
         if (mWebContents.isDestroyed()) {
             return null;
         }
-        String scopeUrl = getScopeUrl(launchParams.targetUrl);
-
-        if (!launchParams.newNavigationStarted) {
-            CurrentPageVerifier.VerificationState state = mCurrentPageVerifier.getState();
-            if (state == null || state.status != CurrentPageVerifier.VerificationStatus.SUCCESS) {
-                WebAppLaunchHandlerHistogram.logFailureReason(
-                        FailureReasonAction.CURRENT_PAGE_VERIFICATION_FAILED);
-                Log.w(TAG, "Current page verification has been failed.");
-                return null;
-            }
-
-            // We cannot guarantee that another navigation won't occur between this
-            // Java-side verification check and the actual delivery in C++. As a
-            // safeguard, C++ will perform a final scope check against the last
-            // committed URL before enqueuing.
-            WebAppLaunchHandlerJni.get()
-                    .enqueueNonNavigating(
-                            mWebContents,
-                            launchParams.targetUrl,
-                            launchParams.packageName,
-                            launchParams.fileUris,
-                            launchParams.canWrite,
-                            scopeUrl);
+        if (canonicalTargetUrl == null) {
+            WebAppLaunchHandlerHistogram.logFailureReason(
+                    FailureReasonAction.TARGET_URL_VERIFICATION_FAILED);
+            Log.w(TAG, "Target url verification has been failed.");
             return null;
         }
+        String scopeUrl = getScopeUrl(canonicalTargetUrl);
 
         long token = ++sNextLaunchToken;
         WebAppLaunchHandlerJni.get()
                 .prepareForLaunch(
                         mWebContents,
                         token,
-                        launchParams.targetUrl,
+                        canonicalTargetUrl,
                         launchParams.packageName,
                         launchParams.fileUris,
                         launchParams.canWrite,
@@ -670,7 +708,7 @@ public class WebAppLaunchHandler {
                         hasSpeculativeNavigation);
 
         mVerifier
-                .verify(launchParams.targetUrl)
+                .verify(canonicalTargetUrl)
                 .then(
                         (verified) -> {
                             if (!verified) {
@@ -688,6 +726,52 @@ public class WebAppLaunchHandler {
                                     .onLaunchVerified(mWebContents, token, verified);
                         });
         return token;
+    }
+
+    private @Nullable String getCommittedHttpOrHttpsUrl() {
+        if (mWebContents.isDestroyed()) {
+            return null;
+        }
+        GURL committedUrl = mWebContents.getLastCommittedUrl();
+        if (GURL.isEmptyOrInvalid(committedUrl) || !UrlUtilities.isHttpOrHttps(committedUrl)) {
+            return null;
+        }
+        return committedUrl.getSpec();
+    }
+
+    private static @Nullable String canonicalizeHttpOrHttpsUrl(@Nullable String url) {
+        if (TextUtils.isEmpty(url)) {
+            return null;
+        }
+        GURL gurl = new GURL(url);
+        if (!gurl.isValid() || !UrlUtilities.isHttpOrHttps(gurl)) {
+            return null;
+        }
+        return gurl.getSpec();
+    }
+
+    private boolean isCurrentPageVerified(
+            CurrentPageVerifier.VerificationState state, @Nullable String currentUrl) {
+        if (state.status != CurrentPageVerifier.VerificationStatus.SUCCESS
+                || TextUtils.isEmpty(state.scope)
+                || TextUtils.isEmpty(currentUrl)) {
+            return false;
+        }
+        return state.scope.equals(mVerifier.getVerifiedScope(currentUrl))
+                && UrlUtilities.isUrlWithinScope(currentUrl, state.scope)
+                && mVerifier.wasPreviouslyVerified(currentUrl);
+    }
+
+    private boolean isTargetWithinVerifiedScope(
+            String targetUrl, String scopeUrl, String verifiedScope) {
+        if (TextUtils.isEmpty(targetUrl) || TextUtils.isEmpty(verifiedScope)) {
+            return false;
+        }
+        return verifiedScope.equals(mVerifier.getVerifiedScope(targetUrl))
+                && UrlUtilities.isUrlWithinScope(targetUrl, verifiedScope)
+                && UrlUtilities.isUrlWithinScope(scopeUrl, verifiedScope)
+                && UrlUtilities.isUrlWithinScope(targetUrl, scopeUrl)
+                && mVerifier.wasPreviouslyVerified(targetUrl);
     }
 
     /**

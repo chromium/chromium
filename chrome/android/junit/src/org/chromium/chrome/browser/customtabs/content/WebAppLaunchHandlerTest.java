@@ -77,8 +77,10 @@ import org.chromium.chrome.browser.browserservices.ui.controller.Verifier;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.flags.ActivityType;
+import org.chromium.components.embedder_support.util.Origin;
 import org.chromium.components.webapps.WebApkDistributor;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
+import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
@@ -194,10 +196,20 @@ public class WebAppLaunchHandlerTest {
         CustomTabsConnection.setInstanceForTesting(mCustomTabsConnectionMock);
 
         when(mVerifierMock.verify(any())).thenReturn(Promise.fulfilled(true));
+        when(mVerifierMock.wasPreviouslyVerified(any())).thenReturn(true);
+        when(mVerifierMock.getVerifiedScope(any()))
+                .thenAnswer(
+                        invocation -> {
+                            String url = invocation.getArgument(0);
+                            Origin origin = Origin.create(url);
+                            return origin != null ? origin.toString() : url;
+                        });
         when(mCurrentPageVerifierMock.getState())
                 .thenReturn(
                         new CurrentPageVerifier.VerificationState(
-                                "", "", CurrentPageVerifier.VerificationStatus.SUCCESS));
+                                Origin.createOrThrow(INITIAL_URL).toString(),
+                                INITIAL_URL,
+                                CurrentPageVerifier.VerificationStatus.SUCCESS));
 
         when(mCustomTabsConnectionMock.getClientUidForSession(any())).thenReturn(12345);
         when(mCustomTabsConnectionMock.getClientPidForSession(any())).thenReturn(67890);
@@ -451,6 +463,159 @@ public class WebAppLaunchHandlerTest {
                 OTHER_URL,
                 /* expectedLoadUrl= */ true,
                 /* expectedNotifyQueue= */ true);
+    }
+
+    @Test
+    public void focusExisting_inScopeVerified_enqueuesNonNavigating() {
+        String committedUrl = "https://initial.com/app/index.html";
+        String targetUrl = "https://initial.com/app/open?item=1";
+        when(mWebContentsMock.getLastCommittedUrl()).thenReturn(new GURL(committedUrl));
+        mFileHandlingData = new FileHandlingData(Arrays.asList(Uri.parse(CONTENT_URI)));
+        mExpectedFileList = new String[] {CONTENT_URI};
+        mExpectedCanWriteList = new boolean[] {true};
+
+        doTestHandleIntent(
+                LaunchHandlerClientMode.FOCUS_EXISTING,
+                targetUrl,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true);
+        verify(mVerifierMock, times(1)).wasPreviouslyVerified(eq(committedUrl));
+        verify(mVerifierMock, times(1)).wasPreviouslyVerified(eq(targetUrl));
+        Assert.assertNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void focusExisting_verifiedScopeMismatch_navigatesAndVerifiesTarget() {
+        String committedUrl = "https://www.example.com/app/index.html";
+        String targetUrl = "https://www.example.com/app/open?item=1";
+        when(mWebContentsMock.getLastCommittedUrl()).thenReturn(new GURL(committedUrl));
+        // CurrentPageVerifier state still reflects INITIAL_URL's origin instead of committedUrl.
+        when(mCurrentPageVerifierMock.getState())
+                .thenReturn(
+                        new CurrentPageVerifier.VerificationState(
+                                Origin.createOrThrow(INITIAL_URL).toString(),
+                                INITIAL_URL,
+                                CurrentPageVerifier.VerificationStatus.SUCCESS));
+        when(mVerifierMock.verify(targetUrl)).thenReturn(Promise.fulfilled(false));
+        mFileHandlingData = new FileHandlingData(Arrays.asList(Uri.parse(CONTENT_URI)));
+        mExpectedFileList = new String[] {CONTENT_URI};
+        mExpectedCanWriteList = new boolean[] {true};
+
+        WebAppLaunchHandler launchHandler = createWebAppLaunchHandler();
+        launchHandler.handleNewIntent(
+                createIntentDataProvider(LaunchHandlerClientMode.FOCUS_EXISTING, targetUrl));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mWebAppLaunchHandlerJniMock, never())
+                .enqueueNonNavigating(any(), any(), any(), any(), any(), any());
+        verify(mVerifierMock, times(1)).verify(eq(targetUrl));
+        verify(mWebAppLaunchHandlerJniMock, times(1))
+                .prepareForLaunch(
+                        any(),
+                        anyLong(),
+                        eq(targetUrl),
+                        eq(TEST_PACKAGE_NAME),
+                        eq(mExpectedFileList),
+                        eq(mExpectedCanWriteList),
+                        eq("https://www.example.com/app/"),
+                        eq(false));
+        verify(mWebAppLaunchHandlerJniMock, times(1)).onLaunchVerified(any(), anyLong(), eq(false));
+        verify(mNavigationControllerMock, times(1)).navigate(any(), any());
+        Assert.assertNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void focusExisting_unverifiedCommittedOrigin_navigatesAndVerifiesTarget() {
+        String committedUrl = "https://www.example.com/app/index.html";
+        String targetUrl = "https://www.example.com/app/open?item=1";
+        when(mWebContentsMock.getLastCommittedUrl()).thenReturn(new GURL(committedUrl));
+        when(mCurrentPageVerifierMock.getState())
+                .thenReturn(
+                        new CurrentPageVerifier.VerificationState(
+                                Origin.createOrThrow(committedUrl).toString(),
+                                committedUrl,
+                                CurrentPageVerifier.VerificationStatus.SUCCESS));
+        when(mVerifierMock.wasPreviouslyVerified(committedUrl)).thenReturn(false);
+        when(mVerifierMock.verify(targetUrl)).thenReturn(Promise.fulfilled(false));
+
+        WebAppLaunchHandler launchHandler = createWebAppLaunchHandler();
+        launchHandler.handleNewIntent(
+                createIntentDataProvider(LaunchHandlerClientMode.FOCUS_EXISTING, targetUrl));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mWebAppLaunchHandlerJniMock, never())
+                .enqueueNonNavigating(any(), any(), any(), any(), any(), any());
+        verify(mVerifierMock, times(1)).verify(eq(targetUrl));
+        verify(mWebAppLaunchHandlerJniMock, times(1)).onLaunchVerified(any(), anyLong(), eq(false));
+        verify(mNavigationControllerMock, times(1)).navigate(any(), any());
+        Assert.assertNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void focusExisting_nonHttpCommittedUrl_navigatesInsteadOfReusing() {
+        String targetUrl = "https://initial.com/app/open?item=1";
+        when(mWebContentsMock.getLastCommittedUrl()).thenReturn(new GURL("about:blank"));
+
+        doTestHandleIntent(
+                LaunchHandlerClientMode.FOCUS_EXISTING,
+                targetUrl,
+                /* expectedLoadUrl= */ true,
+                /* expectedNotifyQueue= */ true);
+        verify(mWebAppLaunchHandlerJniMock, never())
+                .enqueueNonNavigating(any(), any(), any(), any(), any(), any());
+        Assert.assertNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void navigateExisting_nonHttpTargetUrl_skipsLaunchQueue() {
+        String targetUrl = "about:blank";
+
+        WebAppLaunchHandler launchHandler = createWebAppLaunchHandler();
+        launchHandler.handleNewIntent(
+                createIntentDataProvider(LaunchHandlerClientMode.NAVIGATE_EXISTING, targetUrl));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verifyNoInteractions(mWebAppLaunchHandlerJniMock);
+        verifyNoInteractions(mVerifierMock);
+        verify(mWebContentsMock, never()).getLastCommittedUrl();
+        verify(mNavigationControllerMock, times(1)).navigate(any(), any());
+        Assert.assertNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void focusExisting_emptyTargetUrl_doesNotEnqueue() {
+        WebAppLaunchHandler launchHandler = createWebAppLaunchHandler();
+        launchHandler.handleNewIntent(
+                createIntentDataProvider(LaunchHandlerClientMode.FOCUS_EXISTING, ""));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verifyNoInteractions(mWebAppLaunchHandlerJniMock);
+        verifyNoInteractions(mNavigationControllerMock);
+        Assert.assertNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void navigateExisting_canonicalizesTargetUrlForVerification() {
+        String rawUrl = "HTTPS://WWW.EXAMPLE.COM:443/app/open";
+        String canonicalUrl = "https://www.example.com/app/open";
+
+        WebAppLaunchHandler launchHandler = createWebAppLaunchHandler();
+        launchHandler.handleNewIntent(
+                createIntentDataProvider(LaunchHandlerClientMode.NAVIGATE_EXISTING, rawUrl));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mVerifierMock, times(1)).verify(eq(canonicalUrl));
+        verify(mWebAppLaunchHandlerJniMock, times(1))
+                .prepareForLaunch(
+                        any(),
+                        anyLong(),
+                        eq(canonicalUrl),
+                        eq(TEST_PACKAGE_NAME),
+                        eq(mExpectedFileList),
+                        eq(mExpectedCanWriteList),
+                        eq("https://www.example.com/app/"),
+                        eq(false));
+        verify(mWebAppLaunchHandlerJniMock, times(1)).onLaunchVerified(any(), anyLong(), eq(true));
     }
 
     @Test

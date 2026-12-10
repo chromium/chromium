@@ -75,6 +75,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelInitializer;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorImpl;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
+import org.chromium.components.embedder_support.util.Origin;
 import org.chromium.content_public.browser.NavigationController;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
@@ -197,10 +198,20 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
         when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         when(webContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.INITIAL_URL);
         when(verifier.verify(any())).thenReturn(Promise.fulfilled(true));
+        when(verifier.wasPreviouslyVerified(any())).thenReturn(true);
+        when(verifier.getVerifiedScope(any()))
+                .thenAnswer(
+                        invocation -> {
+                            String url = invocation.getArgument(0);
+                            Origin origin = Origin.create(url);
+                            return origin != null ? origin.toString() : url;
+                        });
         when(currentPageVerifier.getState())
                 .thenReturn(
                         new CurrentPageVerifier.VerificationState(
-                                "", "", CurrentPageVerifier.VerificationStatus.SUCCESS));
+                                Origin.createOrThrow(INITIAL_URL).toString(),
+                                INITIAL_URL,
+                                CurrentPageVerifier.VerificationStatus.SUCCESS));
     }
 
     @Override
