@@ -11,6 +11,8 @@
 #import <string_view>
 
 #import "base/check.h"
+#import "base/containers/fixed_flat_set.h"
+#import "base/i18n/language_tag.h"
 #import "base/ios/ios_util.h"
 #import "base/metrics/field_trial_params.h"
 #import "base/notreached.h"
@@ -74,20 +76,69 @@ constexpr std::array<std::string_view, 186> kDefaultEnabledCountries = {
 
 // Default enabled locales for PageActionMenu. Locales are
 // matching desktop in chrome/browser/glic/public/glic_enabling.cc.
-// All locales have been converted to lower case with '-' where it's
-// applicable.
-constexpr std::array<std::string_view, 51> kDefaultEnabledLocales = {
-    "af", "am",     "bg",    "bn",    "ca",    "cs",    "da",    "de", "el",
-    "es", "es-419", "et",    "fi",    "fil",   "fr",    "gu",    "hi", "hr",
-    "hu", "id",     "it",    "ja",    "kn",    "ko",    "lt",    "lv", "ml",
-    "mr", "ms",     "nl",    "no",    "pl",    "pt-br", "pt-pt", "ro", "ru",
-    "sk", "sl",     "sr",    "sv",    "sw",    "ta",    "te",    "th", "tr",
-    "uk", "vi",     "zh-cn", "zh-tw", "en-gb", "en-us"};
+constexpr auto kDefaultEnabledLocales =
+    base::MakeFixedFlatSet<base::i18n::LanguageTag>({
+        base::i18n::GetKnownLanguageTag("af"),
+        base::i18n::GetKnownLanguageTag("am"),
+        base::i18n::GetKnownLanguageTag("bg"),
+        base::i18n::GetKnownLanguageTag("bn"),
+        base::i18n::GetKnownLanguageTag("ca"),
+        base::i18n::GetKnownLanguageTag("cs"),
+        base::i18n::GetKnownLanguageTag("da"),
+        base::i18n::GetKnownLanguageTag("de"),
+        base::i18n::GetKnownLanguageTag("el"),
+        base::i18n::GetKnownLanguageTag("es"),
+        base::i18n::GetKnownLanguageTag("es-419"),
+        base::i18n::GetKnownLanguageTag("et"),
+        base::i18n::GetKnownLanguageTag("fi"),
+        base::i18n::GetKnownLanguageTag("fil"),
+        base::i18n::GetKnownLanguageTag("fr"),
+        base::i18n::GetKnownLanguageTag("gu"),
+        base::i18n::GetKnownLanguageTag("hi"),
+        base::i18n::GetKnownLanguageTag("hr"),
+        base::i18n::GetKnownLanguageTag("hu"),
+        base::i18n::GetKnownLanguageTag("id"),
+        base::i18n::GetKnownLanguageTag("it"),
+        base::i18n::GetKnownLanguageTag("ja"),
+        base::i18n::GetKnownLanguageTag("kn"),
+        base::i18n::GetKnownLanguageTag("ko"),
+        base::i18n::GetKnownLanguageTag("lt"),
+        base::i18n::GetKnownLanguageTag("lv"),
+        base::i18n::GetKnownLanguageTag("ml"),
+        base::i18n::GetKnownLanguageTag("mr"),
+        base::i18n::GetKnownLanguageTag("ms"),
+        base::i18n::GetKnownLanguageTag("nl"),
+        base::i18n::GetKnownLanguageTag("no"),
+        base::i18n::GetKnownLanguageTag("pl"),
+        base::i18n::GetKnownLanguageTag("pt-BR"),
+        base::i18n::GetKnownLanguageTag("pt-PT"),
+        base::i18n::GetKnownLanguageTag("ro"),
+        base::i18n::GetKnownLanguageTag("ru"),
+        base::i18n::GetKnownLanguageTag("sk"),
+        base::i18n::GetKnownLanguageTag("sl"),
+        base::i18n::GetKnownLanguageTag("sr"),
+        base::i18n::GetKnownLanguageTag("sv"),
+        base::i18n::GetKnownLanguageTag("sw"),
+        base::i18n::GetKnownLanguageTag("ta"),
+        base::i18n::GetKnownLanguageTag("te"),
+        base::i18n::GetKnownLanguageTag("th"),
+        base::i18n::GetKnownLanguageTag("tr"),
+        base::i18n::GetKnownLanguageTag("uk"),
+        base::i18n::GetKnownLanguageTag("vi"),
+        base::i18n::GetKnownLanguageTag("zh-CN"),
+        base::i18n::GetKnownLanguageTag("zh-TW"),
+        base::i18n::GetKnownLanguageTag("en-GB"),
+        base::i18n::GetKnownLanguageTag("en-US"),
+    });
 
 // Default enabled locales that are iOS-specific. These are not shared with the
 // desktop list as iOS locales have slight differences.
-constexpr std::array<std::string_view, 3> kDefaultEnabledLocalesiOSOnly = {
-    "es-mx", "pt", "nb"};
+constexpr auto kDefaultEnabledLocalesiOSOnly =
+    base::MakeFixedFlatSet<base::i18n::LanguageTag>({
+        base::i18n::GetKnownLanguageTag("es-MX"),
+        base::i18n::GetKnownLanguageTag("pt"),
+        base::i18n::GetKnownLanguageTag("nb"),
+    });
 
 const char kPageActionMenuDirectEntryPointParam[] =
     "PageActionMenuDirectEntryPoint";
@@ -109,18 +160,13 @@ bool IsPageActionMenuEnabled() {
 
   ApplicationLocaleStorage* locale_storage =
       GetApplicationContext()->GetApplicationLocaleStorage();
-  std::string locale =
-      locale_storage ? base::ToLowerASCII(locale_storage->GetTag().tag_string())
-                     : "";
-
-  std::string normalized_locale;
-  base::ReplaceChars(locale, "_", "-", &normalized_locale);
 
   bool is_launched_country =
       std::ranges::contains(kDefaultEnabledCountries, country);
   bool is_launched_locale =
-      std::ranges::contains(kDefaultEnabledLocales, normalized_locale) ||
-      std::ranges::contains(kDefaultEnabledLocalesiOSOnly, normalized_locale);
+      locale_storage &&
+      (kDefaultEnabledLocales.contains(locale_storage->GetTag()) ||
+       kDefaultEnabledLocalesiOSOnly.contains(locale_storage->GetTag()));
 
   if (is_launched_country && is_launched_locale) {
     return true;
@@ -317,8 +363,8 @@ bool IsZeroStateSuggestionsWCGDEnabled() {
   ApplicationLocaleStorage* locale_storage =
       GetApplicationContext()->GetApplicationLocaleStorage();
   bool is_launched_locale =
-      locale_storage && base::EqualsCaseInsensitiveASCII(
-                            locale_storage->GetTag().tag_string(), "en-us");
+      locale_storage &&
+      locale_storage->GetTag() == base::i18n::GetKnownLanguageTag("en-US");
 
   if (is_launched_country && is_launched_locale) {
     return true;
@@ -680,8 +726,8 @@ bool IsModelBasedPageClassificationEnabled() {
   ApplicationLocaleStorage* locale_storage =
       GetApplicationContext()->GetApplicationLocaleStorage();
   bool is_launched_locale =
-      locale_storage && base::EqualsCaseInsensitiveASCII(
-                            locale_storage->GetTag().tag_string(), "en-us");
+      locale_storage &&
+      locale_storage->GetTag() == base::i18n::GetKnownLanguageTag("en-US");
 
   if (!is_launched_country || !is_launched_locale) {
     return false;

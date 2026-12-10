@@ -11,6 +11,7 @@ source_set("features") {
   public_deps = [ "//base" ]
 
   deps = [
+    "//base/i18n:language_tag",
     "//components/application_locale_storage",
     "//components/feature_engagement/public:feature_constants",
     "//components/page_content_annotations/core",
