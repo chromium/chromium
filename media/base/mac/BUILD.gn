@@ -26,8 +26,6 @@ source_set("mac") {
     "video_capture_device_avfoundation_helpers.mm",
     "video_frame_mac.h",
     "video_frame_mac.mm",
-    "videotoolbox_helpers.cc",
-    "videotoolbox_helpers.h",
   ]
   if (is_apple) {
     frameworks = [
@@ -35,7 +33,6 @@ source_set("mac") {
       "AVFoundation.framework",
       "CoreMedia.framework",
       "CoreVideo.framework",  # Required by video_frame_mac.cc.
-      "VideoToolbox.framework",
     ]
   }
   configs += [ "//media:subcomponent_config" ]
@@ -51,11 +48,9 @@ source_set("unit_tests") {
   sources = [
     "channel_layout_util_mac_unittest.cc",
     "video_frame_mac_unittest.cc",
-    "videotoolbox_helpers_unittest.cc",
   ]
   frameworks = [
     "AudioToolbox.framework",
-    "CoreMedia.framework",
     "CoreVideo.framework",
   ]
   configs += [ "//media:media_config" ]

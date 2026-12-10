@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef MEDIA_BASE_MAC_VIDEOTOOLBOX_HELPERS_H_
-#define MEDIA_BASE_MAC_VIDEOTOOLBOX_HELPERS_H_
+#ifndef MEDIA_GPU_MAC_VIDEOTOOLBOX_HELPERS_H_
+#define MEDIA_GPU_MAC_VIDEOTOOLBOX_HELPERS_H_
 
 #include <CoreMedia/CoreMedia.h>
 #include <VideoToolbox/VideoToolbox.h>
@@ -12,8 +12,8 @@
 #include "base/apple/scoped_cftyperef.h"
 #include "base/containers/span.h"
 #include "base/notreached.h"
-#include "media/base/media_export.h"
 #include "media/base/video_codecs.h"
+#include "media/gpu/media_gpu_export.h"
 
 namespace media::video_toolbox {
 
@@ -21,7 +21,7 @@ namespace media::video_toolbox {
 // Copies parameter sets for keyframes before the frame data as well, and
 // optionally inserts a complete Annex B `sei_nalu` after the parameter sets
 // and before the sample NAL units.
-MEDIA_EXPORT bool CopySampleBufferToAnnexBBuffer(
+MEDIA_GPU_EXPORT bool CopySampleBufferToAnnexBBuffer(
     VideoCodec codec,
     CMSampleBufferRef sbuf,
     bool keyframe,
@@ -48,7 +48,7 @@ using ScopedVTCompressionSessionRef =
                                ScopedVTCompressionSessionRefTraits>;
 
 // Helper class to add session properties to a VTCompressionSessionRef.
-class MEDIA_EXPORT SessionPropertySetter {
+class MEDIA_GPU_EXPORT SessionPropertySetter {
  public:
   SessionPropertySetter(
       base::apple::ScopedCFTypeRef<VTCompressionSessionRef> session);
@@ -70,4 +70,4 @@ class MEDIA_EXPORT SessionPropertySetter {
 
 }  // namespace media::video_toolbox
 
-#endif  // MEDIA_BASE_MAC_VIDEOTOOLBOX_HELPERS_H_
+#endif  // MEDIA_GPU_MAC_VIDEOTOOLBOX_HELPERS_H_

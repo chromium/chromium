@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/base/mac/videotoolbox_helpers.h"
+#include "media/gpu/mac/videotoolbox_helpers.h"
 
 #include <CoreMedia/CoreMedia.h>
 #include <stddef.h>
