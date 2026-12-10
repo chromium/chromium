@@ -7,8 +7,9 @@
 #include <memory>
 #include <utility>
 
-#include "base/functional/bind.h"
+#include "base/check_deref.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/mock_callback.h"
@@ -56,10 +57,13 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/test/test_sync_service.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 using testing::_;
 using testing::InSequence;
@@ -80,15 +84,25 @@ AccessorySheetData::Builder PaymentMethodAccessorySheetDataBuilder() {
 
 }  // namespace
 
-class TestAccessManager : public CreditCardAccessManager {
+class MockCreditCardAccessManager : public CreditCardAccessManager {
  public:
-  using CreditCardAccessManager::CreditCardAccessManager;
-  void FetchCreditCard(
-      const CreditCard* card,
-      bool require_user_confirmation,
-      OnCreditCardFetchedCallback on_credit_card_fetched) override {
-    std::move(on_credit_card_fetched).Run(CHECK_DEREF(card));
+  explicit MockCreditCardAccessManager(BrowserAutofillManager* bam)
+      : CreditCardAccessManager(bam) {
+    ON_CALL(*this, FetchCreditCard)
+        .WillByDefault([](const CreditCard* card,
+                          bool require_user_confirmation,
+                          OnCreditCardFetchedCallback on_credit_card_fetched) {
+          std::move(on_credit_card_fetched).Run(CHECK_DEREF(card));
+        });
   }
+  ~MockCreditCardAccessManager() override = default;
+
+  MOCK_METHOD(void,
+              FetchCreditCard,
+              (const CreditCard* card,
+               bool require_user_confirmation,
+               OnCreditCardFetchedCallback on_credit_card_fetched),
+              (override));
 };
 
 class MockAutofillDriver : public TestContentAutofillDriver {
@@ -114,9 +128,12 @@ class PaymentMethodAccessoryControllerTestBase
     autofill_client().set_last_committed_primary_main_frame_url(url());
     FocusWebContentsOnMainFrame();
 
+    auto credit_card_access_manager =
+        std::make_unique<testing::NiceMock<MockCreditCardAccessManager>>(
+            &autofill_manager());
+    credit_card_access_manager_ = credit_card_access_manager.get();
     test_api(autofill_manager())
-        .set_credit_card_access_manager(
-            std::make_unique<TestAccessManager>(&autofill_manager()));
+        .set_credit_card_access_manager(std::move(credit_card_access_manager));
     PaymentMethodAccessoryControllerImpl::CreateForWebContentsForTesting(
         web_contents(), &paydm(), &valuables_data_manager(),
         &autofill_manager(), &autofill_driver());
@@ -126,6 +143,7 @@ class PaymentMethodAccessoryControllerTestBase
   }
 
   void TearDown() override {
+    credit_card_access_manager_ = nullptr;
     paydm().SetSyncServiceForTest(nullptr);
     paydm().SetPrefService(nullptr);
     paydm().ClearCreditCards();
@@ -152,6 +170,10 @@ class PaymentMethodAccessoryControllerTestBase
     return *autofill_manager_injector_[web_contents()];
   }
 
+  testing::NiceMock<MockCreditCardAccessManager>& credit_card_access_manager() {
+    return *credit_card_access_manager_;
+  }
+
   MockIbanAccessManager& iban_access_manager() {
     return *autofill_client()
                 .GetPaymentsAutofillClient()
@@ -162,6 +184,80 @@ class PaymentMethodAccessoryControllerTestBase
 
   TestValuablesDataManager& valuables_data_manager() {
     return valuables_data_manager_;
+  }
+
+  // Adding payment data notifies the filling source observer. Tests that do not
+  // care about it call this first to keep gMock quiet.
+  void AllowFillingSourceUpdates() {
+    EXPECT_CALL(filling_source_observer_, Run).Times(testing::AnyNumber());
+  }
+
+  // Returns the id of a field in the focused main frame.
+  FieldGlobalId FieldInMainFrame() {
+    return {.frame_token = LocalFrameToken(*main_rfh()->GetFrameToken()),
+            .renderer_id = FieldRendererId(123)};
+  }
+
+  static AccessorySheetField CardNumberField(const CreditCard& card) {
+    return AccessorySheetField::Builder()
+        .SetSuggestionType(AccessorySuggestionType::kCreditCardNumber)
+        .SetDisplayText(card.ObfuscatedNumberWithVisibleLastFourDigits())
+        .SetId(card.guid())
+        .SetSelectable(true)
+        .Build();
+  }
+
+  static AccessorySheetField IbanField(const Iban& iban,
+                                       const std::string& id) {
+    return AccessorySheetField::Builder()
+        .SetSuggestionType(AccessorySuggestionType::kIban)
+        .SetDisplayText(iban.GetIdentifierStringForAutofillDisplay())
+        .SetTextToFill(iban.value())
+        .SetId(id)
+        .SetSelectable(true)
+        .Build();
+  }
+
+  // Triggers a deferred card fetch and returns the pending callback.
+  CreditCardAccessManager::OnCreditCardFetchedCallback DeferCardFetch(
+      const FieldGlobalId& field_id,
+      const CreditCard& card) {
+    CreditCardAccessManager::OnCreditCardFetchedCallback pending_fetch;
+    EXPECT_CALL(credit_card_access_manager(), FetchCreditCard)
+        .WillOnce(
+            [&pending_fetch](
+                const CreditCard* fetched_card, bool require_user_confirmation,
+                CreditCardAccessManager::OnCreditCardFetchedCallback callback) {
+              pending_fetch = std::move(callback);
+            });
+    controller()->OnFillingTriggered(field_id, CardNumberField(card));
+    return pending_fetch;
+  }
+
+  // Triggers a deferred IBAN fetch and returns the pending callback.
+  IbanAccessManager::OnIbanFetchedCallback DeferIbanFetch(
+      const FieldGlobalId& field_id,
+      const Iban& iban,
+      const std::string& id) {
+    IbanAccessManager::OnIbanFetchedCallback pending_fetch;
+    EXPECT_CALL(iban_access_manager(), FetchValue)
+        .WillOnce([&pending_fetch](
+                      const Suggestion::Payload& payload,
+                      IbanAccessManager::OnIbanFetchedCallback callback) {
+          pending_fetch = std::move(callback);
+        });
+    controller()->OnFillingTriggered(field_id, IbanField(iban, id));
+    return pending_fetch;
+  }
+
+  // Changes the main frame's committed origin in place without moving focus.
+  void OverrideMainFrameOrigin(
+      const FieldGlobalId& expected_field_id,
+      const GURL& origin_url = GURL("https://other.example")) {
+    content::OverrideLastCommittedOrigin(main_rfh(),
+                                         url::Origin::Create(origin_url));
+    EXPECT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+    EXPECT_EQ(FieldInMainFrame(), expected_field_id);
   }
 
   base::MockCallback<AccessoryController::FillingSourceObserver>
@@ -178,6 +274,8 @@ class PaymentMethodAccessoryControllerTestBase
       autofill_driver_injector_;
   TestAutofillManagerInjector<TestBrowserAutofillManager>
       autofill_manager_injector_;
+  raw_ptr<testing::NiceMock<MockCreditCardAccessManager>>
+      credit_card_access_manager_ = nullptr;
 };
 
 // Test with a secure context ("https").
@@ -446,45 +544,18 @@ TEST_F(PaymentMethodAccessoryControllerTest, IgnoresUnknownId) {
 // cancel the fill of a card that is still fetched for the same field.
 TEST_F(PaymentMethodAccessoryControllerTest,
        FillsPendingCardAfterTapOnUnknownId) {
-  class PendingCardAccessManager : public CreditCardAccessManager {
-   public:
-    using CreditCardAccessManager::CreditCardAccessManager;
-    void FetchCreditCard(
-        const CreditCard* card,
-        bool require_user_confirmation,
-        OnCreditCardFetchedCallback on_credit_card_fetched) override {
-      pending_fetch_ =
-          base::BindOnce(std::move(on_credit_card_fetched), CHECK_DEREF(card));
-    }
-    bool has_pending_fetch() const { return !pending_fetch_.is_null(); }
-    void FinishFetch() { std::move(pending_fetch_).Run(); }
-
-   private:
-    base::OnceClosure pending_fetch_;
-  };
-  auto access_manager =
-      std::make_unique<PendingCardAccessManager>(&autofill_manager());
-  PendingCardAccessManager* raw_access_manager = access_manager.get();
-  test_api(autofill_manager())
-      .set_credit_card_access_manager(std::move(access_manager));
-
-  EXPECT_CALL(filling_source_observer_, Run).Times(testing::AnyNumber());
+  AllowFillingSourceUpdates();
   CreditCard card = test::GetCreditCard();
   paydm().AddCreditCard(card);
   ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
-  const FieldGlobalId field_id{
-      .frame_token = LocalFrameToken(*main_rfh()->GetFrameToken()),
-      .renderer_id = FieldRendererId(123)};
+  const FieldGlobalId field_id = FieldInMainFrame();
 
-  controller()->OnFillingTriggered(
-      field_id,
-      AccessorySheetField::Builder()
-          .SetSuggestionType(AccessorySuggestionType::kCreditCardNumber)
-          .SetDisplayText(card.ObfuscatedNumberWithVisibleLastFourDigits())
-          .SetId(card.guid())
-          .SetSelectable(true)
-          .Build());
-  ASSERT_TRUE(raw_access_manager->has_pending_fetch());
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_fetch =
+      DeferCardFetch(field_id, card);
+  ASSERT_TRUE(pending_fetch);
+
+  EXPECT_CALL(credit_card_access_manager(), FetchCreditCard).Times(0);
+  EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
   controller()->OnFillingTriggered(
       field_id,
       AccessorySheetField::Builder()
@@ -498,7 +569,7 @@ TEST_F(PaymentMethodAccessoryControllerTest,
               ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
                                mojom::ActionPersistence::kFill, field_id,
                                card.number()));
-  raw_access_manager->FinishFetch();
+  std::move(pending_fetch).Run(card);
 }
 
 TEST_F(PaymentMethodAccessoryControllerTest,
@@ -861,6 +932,240 @@ TEST_F(PaymentMethodAccessoryControllerTest, FetchServerIban) {
   EXPECT_CALL(iban_access_manager(), FetchValue);
 
   controller()->OnFillingTriggered(field_id, field);
+}
+
+// Control for the deferred-fetch tests below: a card that arrives later is
+// filled.
+TEST_F(PaymentMethodAccessoryControllerTest, FillsCardAfterDeferredFetch) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id = FieldInMainFrame();
+
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_fetch =
+      DeferCardFetch(field_id, card);
+  ASSERT_TRUE(pending_fetch);
+
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                               mojom::ActionPersistence::kFill, field_id,
+                               card.number()));
+  std::move(pending_fetch).Run(card);
+}
+
+// Before pairing a field with the focused frame's origin and starting a fetch,
+// the field ID must be valid and belong to the focused frame.
+TEST_F(PaymentMethodAccessoryControllerTest,
+       DoesNotFetchForEmptyOrUnfocusedField) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  Iban iban;
+  iban.set_value(std::u16string(test::kIbanValue16));
+  std::string guid = paydm().AddAsLocalIban(iban);
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+
+  const FieldGlobalId empty_field_id;
+  const FieldGlobalId null_renderer_id{
+      .frame_token = LocalFrameToken(*main_rfh()->GetFrameToken()),
+      .renderer_id = FieldRendererId()};
+  const FieldGlobalId unfocused_frame_field_id{
+      .frame_token = LocalFrameToken(*subframe->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+
+  EXPECT_CALL(credit_card_access_manager(), FetchCreditCard).Times(0);
+  EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  for (const FieldGlobalId& field_id :
+       {empty_field_id, null_renderer_id, unfocused_frame_field_id}) {
+    controller()->OnFillingTriggered(field_id, CardNumberField(card));
+    controller()->OnFillingTriggered(field_id, IbanField(iban, guid));
+  }
+}
+
+// The focused frame can commit another origin while a card is fetched. The
+// card was requested for the old origin and must not be filled anymore. The
+// frame stays the same here, so only the origin tells the difference.
+// `content::OverrideLastCommittedOrigin()` changes the origin without a
+// navigation. The origin-change tests in this file therefore show that the
+// origins are compared, not that a real navigation keeps the frame.
+TEST_F(PaymentMethodAccessoryControllerTest, DoesNotFillCardAfterOriginChange) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id = FieldInMainFrame();
+
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_fetch =
+      DeferCardFetch(field_id, card);
+  ASSERT_TRUE(pending_fetch);
+
+  OverrideMainFrameOrigin(field_id);
+
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  std::move(pending_fetch).Run(card);
+}
+
+TEST_F(PaymentMethodAccessoryControllerTest,
+       DoesNotFillCardAfterFocusMovesToOtherFrame) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  const FieldGlobalId field_id = FieldInMainFrame();
+
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_fetch =
+      DeferCardFetch(field_id, card);
+  ASSERT_TRUE(pending_fetch);
+
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  FocusWebContentsOnFrame(subframe);
+
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  std::move(pending_fetch).Run(card);
+}
+
+TEST_F(PaymentMethodAccessoryControllerTest,
+       DoesNotFillCardAfterFocusedSubframeDetaches) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  FocusWebContentsOnFrame(subframe);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), subframe);
+  const FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*subframe->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_fetch =
+      DeferCardFetch(field_id, card);
+  ASSERT_TRUE(pending_fetch);
+
+  content::RenderFrameHostTester::For(subframe)->Detach();
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), nullptr);
+
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  std::move(pending_fetch).Run(card);
+}
+
+TEST_F(PaymentMethodAccessoryControllerTest, DoesNotFillIbanAfterOriginChange) {
+  AllowFillingSourceUpdates();
+  Iban iban;
+  iban.set_value(std::u16string(test::kIbanValue16));
+  std::string guid = paydm().AddAsLocalIban(iban);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id = FieldInMainFrame();
+
+  IbanAccessManager::OnIbanFetchedCallback pending_fetch =
+      DeferIbanFetch(field_id, iban, guid);
+  ASSERT_TRUE(pending_fetch);
+
+  OverrideMainFrameOrigin(field_id);
+
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  std::move(pending_fetch).Run(iban.value());
+}
+
+// The user can tap a second item while the value of the first one is still
+// fetched. Each value belongs to the field that was focused at its own tap.
+TEST_F(PaymentMethodAccessoryControllerTest,
+       FillsOverlappingFetchesIntoTheirOwnFields) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  Iban iban;
+  iban.set_value(std::u16string(test::kIbanValue16));
+  std::string guid = paydm().AddAsLocalIban(iban);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId card_field_id = FieldInMainFrame();
+  FieldGlobalId iban_field_id = FieldInMainFrame();
+  iban_field_id.renderer_id = FieldRendererId(456);
+
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_card_fetch =
+      DeferCardFetch(card_field_id, card);
+  IbanAccessManager::OnIbanFetchedCallback pending_iban_fetch =
+      DeferIbanFetch(iban_field_id, iban, guid);
+  ASSERT_TRUE(pending_card_fetch);
+  ASSERT_TRUE(pending_iban_fetch);
+
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                               mojom::ActionPersistence::kFill, card_field_id,
+                               card.number()));
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                               mojom::ActionPersistence::kFill, iban_field_id,
+                               iban.value()));
+  std::move(pending_card_fetch).Run(card);
+  std::move(pending_iban_fetch).Run(iban.value());
+}
+
+// A card is fetched for one origin. Then the frame shows another origin and
+// the user taps an IBAN there. The card must not follow the later tap into the
+// new origin. The IBAN was requested for the new origin and is filled.
+TEST_F(PaymentMethodAccessoryControllerTest,
+       DoesNotFillCardIntoOriginOfLaterTap) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  Iban iban;
+  iban.set_value(std::u16string(test::kIbanValue16));
+  std::string guid = paydm().AddAsLocalIban(iban);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id = FieldInMainFrame();
+
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_card_fetch =
+      DeferCardFetch(field_id, card);
+  ASSERT_TRUE(pending_card_fetch);
+
+  OverrideMainFrameOrigin(field_id);
+
+  IbanAccessManager::OnIbanFetchedCallback pending_iban_fetch =
+      DeferIbanFetch(field_id, iban, guid);
+  ASSERT_TRUE(pending_iban_fetch);
+
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction(_, _, _, card.number()))
+      .Times(0);
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                               mojom::ActionPersistence::kFill, field_id,
+                               iban.value()));
+  std::move(pending_card_fetch).Run(card);
+  std::move(pending_iban_fetch).Run(iban.value());
+}
+
+// As above, but the later tap asks for a second card. The access manager
+// ignores that request while the first card is fetched. The first card was
+// requested for the old origin and must not be filled.
+TEST_F(PaymentMethodAccessoryControllerTest,
+       DoesNotFillCardAfterSecondCardTapOnOtherOrigin) {
+  AllowFillingSourceUpdates();
+  CreditCard card = test::GetCreditCard();
+  CreditCard second_card = test::GetCreditCard2();
+  paydm().AddCreditCard(card);
+  paydm().AddCreditCard(second_card);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  // Both cards must be known. Otherwise, the second tap names an unknown id.
+  ASSERT_EQ(controller()->GetSheetData()->user_info_list().size(), 2u);
+  const FieldGlobalId field_id = FieldInMainFrame();
+
+  CreditCardAccessManager::OnCreditCardFetchedCallback pending_fetch =
+      DeferCardFetch(field_id, card);
+  ASSERT_TRUE(pending_fetch);
+
+  OverrideMainFrameOrigin(field_id);
+  // Like `CreditCardAccessManager` during an authentication, ignore the second
+  // request while the first card fetch is still pending.
+  EXPECT_CALL(credit_card_access_manager(), FetchCreditCard)
+      .WillOnce(testing::Return());
+  controller()->OnFillingTriggered(field_id, CardNumberField(second_card));
+
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  std::move(pending_fetch).Run(card);
 }
 
 TEST_F(PaymentMethodAccessoryControllerTest,

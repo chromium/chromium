@@ -18,6 +18,7 @@
 #include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
 #include "components/autofill/core/browser/foundations/scoped_autofill_managers_observation.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -65,6 +66,13 @@ class PaymentMethodAccessoryControllerImpl
   using CardOrVirtualCard =
       std::variant<const CreditCard*, std::unique_ptr<CreditCard>>;
 
+  // The field that a fetched value is meant for, and the origin that the
+  // field's frame showed when the user asked for the value.
+  struct FillTarget {
+    FieldGlobalId field_id;
+    url::Origin origin;
+  };
+
   // Required for construction via |CreateForWebContents|:
   explicit PaymentMethodAccessoryControllerImpl(content::WebContents* contents);
 
@@ -90,10 +98,12 @@ class PaymentMethodAccessoryControllerImpl
 
   // `OnFillingTriggered()` fetches the credit card and calls this function
   // once the `credit_card` is available. If successful, it fills it.
-  void OnCreditCardFetched(const CreditCard& credit_card);
+  void OnCreditCardFetched(const FillTarget& target,
+                           const CreditCard& credit_card);
 
-  // Applies the given `value` to the `last_focused_field_id_` if applicable.
-  void ApplyToField(const std::u16string& value);
+  // Applies the given `value` to the field of `target` if its frame is still
+  // focused and still shows the origin of `target`.
+  void ApplyToField(const FillTarget& target, const std::u16string& value);
 
   // Gets promo code offers from personal data manager.
   std::vector<const AutofillOfferData*> GetPromoCodeOffers() const;
@@ -112,11 +122,11 @@ class PaymentMethodAccessoryControllerImpl
 
   // Returns true if the given `selection_id` represents an existing credit
   // card. This method also tries to fetch credit card and fill the form field.
-  bool FetchIfCreditCardId(const std::string& selection_id);
+  bool FetchIfCreditCardId(const std::string& selection_id, FillTarget target);
 
   // Returns true if the given `selection_id` represents an existing IBAN. This
   // method also tries to fetch IBAN and fill the form field.
-  bool FetchIfIban(const std::string& selection_id);
+  bool FetchIfIban(const std::string& selection_id, FillTarget target);
 
   // ValuablesDataManager::Observer:
   void OnValuablesDataChanged() override;
@@ -147,10 +157,6 @@ class PaymentMethodAccessoryControllerImpl
 
   // The observer to notify if available suggestions change.
   FillingSourceObserver source_observer_;
-
-  // OnFillingTriggered() sets this so that OnCreditCardFetched() can assert
-  // that the focused frame has not changed and knows the field to be filled.
-  FieldGlobalId last_focused_field_id_;
 
   // Observes the `PaymentsDataManager` of the profile to react to updates.
   base::ScopedObservation<PaymentsDataManager, PaymentsDataManager::Observer>
