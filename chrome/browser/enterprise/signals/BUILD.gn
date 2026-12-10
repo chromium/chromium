@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/enterprise/buildflags/buildflags.gni")
+
 if (is_win) {
   source_set("test_support") {
     testonly = true
@@ -40,6 +42,7 @@ source_set("unit_tests") {
     "//components/device_signals/core/browser",
     "//components/device_signals/core/common:features",
     "//components/enterprise/browser/identifiers",
+    "//components/enterprise/buildflags",
     "//components/enterprise/device_trust",
     "//components/enterprise/device_trust/core:device_trust_connector_service",
     "//components/enterprise/device_trust/core:test_support",
@@ -52,8 +55,17 @@ source_set("unit_tests") {
     "//components/sync_preferences:test_support",
     "//content/test:test_support",
     "//net",
+    "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (enterprise_cloud_content_analysis || is_android) {
+    deps += [
+      "//chrome/browser/enterprise/connectors/test:test_support",
+      "//chrome/browser/policy",
+      "//components/enterprise/connectors/core",
+    ]
+  }
 
   if (is_chromeos) {
     deps += [

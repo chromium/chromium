@@ -17,16 +17,33 @@
 #include "components/device_signals/core/browser/signals_types.h"
 #include "components/device_signals/core/browser/user_permission_service.h"
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
+#include "chrome/browser/policy/dm_token_utils.h"
+#include "components/enterprise/connectors/core/common.h"
+#include "components/policy/core/common/cloud/dm_token.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+#include "base/test/scoped_feature_list.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+#include "components/enterprise/connectors/core/features.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_WIN)
 #include <optional>
 #include <string>
 
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/enterprise/signals/app_bound_encryption_test_utils_win.h"
 #include "chrome/browser/os_crypt/app_bound_encryption_provider_win.h"
 #include "chrome/browser/os_crypt/app_bound_encryption_win.h"
@@ -67,7 +84,14 @@ class ProfileSignalsCollectorUnitTest : public testing::Test {
          {enterprise_signals::features::kReportAppBoundEncryptionState,
           enable_reporting_signal}});
   }
-#endif  // BUILDFLAG(IS_WIN)
+#elif BUILDFLAG(IS_ANDROID)
+  explicit ProfileSignalsCollectorUnitTest(
+      bool enable_bulk_data_entry_android = false) {
+    scoped_feature_list_.InitWithFeatureState(
+        enterprise_connectors::kEnableBulkDataEntryAndroid,
+        enable_bulk_data_entry_android);
+  }
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 
   void SetUp() override {
     TestingProfile::Builder builder;
@@ -77,6 +101,28 @@ class ProfileSignalsCollectorUnitTest : public testing::Test {
     profile_ = builder.Build();
     collector_ = std::make_unique<ProfileSignalsCollector>(profile_.get());
   }
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+  void SetAllAnalysisConnectorPolicies() {
+    constexpr char kConnectorPolicyValue[] =
+        R"({"service_provider": "google", )"
+        R"("enable": [{"url_list": ["*"], "tags": ["dlp"]}]})";
+    enterprise_connectors::test::SetAnalysisConnector(
+        profile_->GetPrefs(), enterprise_connectors::FILE_DOWNLOADED,
+        kConnectorPolicyValue);
+    enterprise_connectors::test::SetAnalysisConnector(
+        profile_->GetPrefs(), enterprise_connectors::FILE_ATTACHED,
+        kConnectorPolicyValue);
+    enterprise_connectors::test::SetAnalysisConnector(
+        profile_->GetPrefs(), enterprise_connectors::BULK_DATA_ENTRY,
+        kConnectorPolicyValue);
+#if !BUILDFLAG(IS_ANDROID)
+    enterprise_connectors::test::SetAnalysisConnector(
+        profile_->GetPrefs(), enterprise_connectors::PRINT,
+        kConnectorPolicyValue);
+#endif  // !BUILDFLAG(IS_ANDROID)
+  }
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
   SignalsAggregationResponse CollectSignals(
       Trigger trigger = Trigger::kBrowserNavigation) {
@@ -91,8 +137,10 @@ class ProfileSignalsCollectorUnitTest : public testing::Test {
     return response;
   }
 
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
   base::test::ScopedFeatureList scoped_feature_list_;
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_WIN)
   test::ScopedAppBoundEncryptionOverrides app_bound_overrides_;
 #endif  // BUILDFLAG(IS_WIN)
   content::BrowserTaskEnvironment task_environment_;
@@ -317,5 +365,69 @@ TEST_F(ProfileSignalsCollectorAppBoundReportingEnabledTest,
   }
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+#if BUILDFLAG(IS_ANDROID)
+class ProfileSignalsCollectorAndroidConnectorsTest
+    : public ProfileSignalsCollectorUnitTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  ProfileSignalsCollectorAndroidConnectorsTest()
+      : ProfileSignalsCollectorUnitTest(
+            /*enable_bulk_data_entry_android=*/GetParam()) {}
+};
+
+TEST_P(ProfileSignalsCollectorAndroidConnectorsTest,
+       CollectSignals_AnalysisConnectorProviders) {
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
+  base::ScopedClosureRunner reset_dm_token(base::BindOnce(
+      &policy::SetDMTokenForTesting, policy::DMToken::CreateEmptyToken()));
+  SetAllAnalysisConnectorPolicies();
+
+  SignalsAggregationResponse response = CollectSignals();
+  ASSERT_FALSE(response.top_level_error.has_value());
+  ASSERT_TRUE(response.profile_signals_response.has_value());
+
+  const ProfileSignalsResponse& profile_signals =
+      response.profile_signals_response.value();
+  EXPECT_THAT(profile_signals.file_downloaded_providers,
+              testing::ElementsAre("google"));
+  if (GetParam()) {
+    EXPECT_THAT(profile_signals.bulk_data_entry_providers,
+                testing::ElementsAre("google"));
+  } else {
+    EXPECT_THAT(profile_signals.bulk_data_entry_providers, testing::IsEmpty());
+  }
+  EXPECT_THAT(profile_signals.file_attached_providers, testing::IsEmpty());
+  EXPECT_THAT(profile_signals.print_providers, testing::IsEmpty());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ProfileSignalsCollectorAndroidConnectorsTest,
+                         testing::Bool());
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+TEST_F(ProfileSignalsCollectorUnitTest,
+       CollectSignals_AnalysisConnectorProviders) {
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
+  base::ScopedClosureRunner reset_dm_token(base::BindOnce(
+      &policy::SetDMTokenForTesting, policy::DMToken::CreateEmptyToken()));
+  SetAllAnalysisConnectorPolicies();
+
+  SignalsAggregationResponse response = CollectSignals();
+  ASSERT_FALSE(response.top_level_error.has_value());
+  ASSERT_TRUE(response.profile_signals_response.has_value());
+
+  const ProfileSignalsResponse& profile_signals =
+      response.profile_signals_response.value();
+  EXPECT_THAT(profile_signals.file_downloaded_providers,
+              testing::ElementsAre("google"));
+  EXPECT_THAT(profile_signals.file_attached_providers,
+              testing::ElementsAre("google"));
+  EXPECT_THAT(profile_signals.bulk_data_entry_providers,
+              testing::ElementsAre("google"));
+  EXPECT_THAT(profile_signals.print_providers, testing::ElementsAre("google"));
+}
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 }  // namespace device_signals

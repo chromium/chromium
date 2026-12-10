@@ -131,17 +131,19 @@ void ProfileSignalsCollector::GetProfileSignals(
       connectors_service_->GetAppliedRealTimeUrlCheck();
   signal_response.security_event_providers =
       connectors_service_->GetReportingServiceProviderNames();
-
-#if !BUILDFLAG(IS_ANDROID)
   signal_response.file_downloaded_providers =
       connectors_service_->GetAnalysisServiceProviderNames(
           enterprise_connectors::FILE_DOWNLOADED);
-  signal_response.file_attached_providers =
-      connectors_service_->GetAnalysisServiceProviderNames(
-          enterprise_connectors::FILE_ATTACHED);
   signal_response.bulk_data_entry_providers =
       connectors_service_->GetAnalysisServiceProviderNames(
           enterprise_connectors::BULK_DATA_ENTRY);
+
+#if !BUILDFLAG(IS_ANDROID)
+  signal_response.file_attached_providers =
+      connectors_service_->GetAnalysisServiceProviderNames(
+          enterprise_connectors::FILE_ATTACHED);
+  // TODO(crbug.com/594804872): Collect print_providers on Android once
+  // OnPrintEnterpriseConnector is supported.
   signal_response.print_providers =
       connectors_service_->GetAnalysisServiceProviderNames(
           enterprise_connectors::PRINT);
