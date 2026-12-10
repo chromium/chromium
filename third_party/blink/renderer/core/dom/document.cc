@@ -1147,7 +1147,8 @@ Document::Document(const DocumentInit& initializer,
   // objects, else this new Document would have a new ExecutionContext which
   // suspended state would not match the one from the parent, and could start
   // loading resources ignoring the defersLoading flag.
-  CHECK(!ParentDocument() || !ParentDocument()->domWindow()->IsContextPaused());
+  DCHECK(!ParentDocument() ||
+         !ParentDocument()->domWindow()->IsContextPaused());
 
 #if DCHECK_IS_ON()
   LiveDocumentSet().insert(this);
