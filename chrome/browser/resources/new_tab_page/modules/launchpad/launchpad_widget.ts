@@ -24,7 +24,6 @@ import {ModuleDescriptor} from '../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../module_header.js';
 
 import type {LaunchpadTaskListElement} from './launchpad_task_list.js';
-import {getValidatedLaunchpadHttpsUrl} from './launchpad_utils.js';
 import {getCss} from './launchpad_widget.css.js';
 import {getHtml} from './launchpad_widget.html.js';
 
@@ -34,6 +33,22 @@ const MAX_VISIBLE_TASKS = 3;
 // loading feedback on slow cold server misses.
 const INITIAL_LOAD_SHIMMER_DELAY_MS = 400;
 const RELATIVE_TIME_UPDATE_INTERVAL_MS = 60_000;
+
+function getFeedbackFormUrl(): string {
+  if (!loadTimeData.valueExists('launchpadFeedbackUrl')) {
+    return '';
+  }
+  const rawUrl = loadTimeData.getString('launchpadFeedbackUrl').trim();
+  if (!rawUrl) {
+    return '';
+  }
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
 
 // Converts a Mojo `Time` (microseconds since the Windows epoch)
 // to a JS `Date`, returning `null` for unset or out-of-range values.
@@ -150,8 +165,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   protected accessor lastUpdatedText_: string = '';
   protected accessor totalActiveTaskCount_: number = 0;
   protected accessor visibleTasks_: LaunchpadTask[] = [];
-  protected readonly feedbackFormUrl_: string =
-      getValidatedLaunchpadHttpsUrl('launchpadFeedbackUrl');
+  protected readonly feedbackFormUrl_: string = getFeedbackFormUrl();
   protected readonly userName_: string =
       (loadTimeData.valueExists('userGivenName') ?
            loadTimeData.getString('userGivenName') :

@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_LAUNCHPAD_FEATURES_H_
 
 #include <cstddef>
-#include <string>
 
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
@@ -19,7 +18,6 @@ BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTasksCacheSize);
 BASE_DECLARE_FEATURE_PARAM(bool, kEnableFetchTasksCooldown);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kFetchTasksCooldown);
 BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTaskFeedbackCacheSize);
-BASE_DECLARE_FEATURE_PARAM(std::string, kBugReportUrl);
 
 }  // namespace launchpad::features
 

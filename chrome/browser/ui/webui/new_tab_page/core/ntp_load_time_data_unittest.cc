@@ -8,13 +8,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -42,10 +39,6 @@
 #include "ui/color/color_provider_manager.h"
 #include "ui/color/color_provider_source.h"
 #include "ui/color/color_provider_utils.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/launchpad/features.h"  // nogncheck
-#endif                                          // !BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -130,7 +123,6 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   // Navigation- and theme-dependent entries are built separately.
   EXPECT_EQ(dict.FindBool("modulesEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindBool("launchpadCanActOnWeb"), std::nullopt);
-  EXPECT_EQ(dict.FindStr("launchpadBugReportUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("launchpadFeedbackUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("userGivenName"), std::nullopt);
   EXPECT_EQ(dict.FindBool("focusModeEnabled"), std::nullopt);
@@ -158,7 +150,6 @@ TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {
       ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
   EXPECT_EQ(update.FindBool("modulesEnabled"), false);
   EXPECT_EQ(update.FindBool("launchpadCanActOnWeb"), false);
-  EXPECT_EQ(update.FindStr("launchpadBugReportUrl"), "");
   EXPECT_EQ(update.FindStr("launchpadFeedbackUrl"), "");
   EXPECT_EQ(update.FindStr("userGivenName"), "");
   EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
@@ -270,17 +261,10 @@ TEST_F(NtpLoadTimeDataTest, FocusModeEnabledWhenFeatureAndPrefEnabled) {
 
 namespace {
 
-struct LaunchpadUrlParamConfig {
-  std::string_view suite_label;
-  raw_ptr<const base::Feature> feature;
-  std::string_view param_name;
-  std::string_view load_time_data_key;
-};
-
-struct LaunchpadUrlTestCase {
+struct LaunchpadFeedbackUrlTestCase {
   std::string_view name;
-  // std::nullopt disables `feature`; a value enables it with `param_name`
-  // set to the given string.
+  // std::nullopt disables kNtpLaunchpadWidget; a value enables it with the
+  // given kNtpLaunchpadFeedbackUrlParam string.
   std::optional<std::string_view> param_value;
   bool launchpad_module_enabled = true;
   std::string_view expected_url;
@@ -288,16 +272,17 @@ struct LaunchpadUrlTestCase {
 
 // Initializes ScopedFeatureList before ChromeRenderViewHostTestHarness starts
 // BrowserTaskEnvironment threads to avoid TSAN races.
-class LaunchpadUrlFeatureMixin {
+class LaunchpadFeedbackUrlFeatureMixin {
  protected:
-  LaunchpadUrlFeatureMixin(const base::Feature& feature,
-                           std::string_view param_name,
-                           std::optional<std::string_view> param_value) {
+  explicit LaunchpadFeedbackUrlFeatureMixin(
+      std::optional<std::string_view> param_value) {
     if (param_value.has_value()) {
       feature_list_.InitAndEnableFeatureWithParameters(
-          feature, {{std::string(param_name), std::string(*param_value)}});
+          ntp_features::kNtpLaunchpadWidget,
+          {{ntp_features::kNtpLaunchpadFeedbackUrlParam.name,
+            std::string(*param_value)}});
     } else {
-      feature_list_.InitAndDisableFeature(feature);
+      feature_list_.InitAndDisableFeature(ntp_features::kNtpLaunchpadWidget);
     }
   }
 
@@ -305,108 +290,82 @@ class LaunchpadUrlFeatureMixin {
   base::test::ScopedFeatureList feature_list_;
 };
 
-class NtpLoadTimeDataLaunchpadUrlTest
-    : public testing::WithParamInterface<
-          std::tuple<LaunchpadUrlParamConfig, LaunchpadUrlTestCase>>,
-      private LaunchpadUrlFeatureMixin,
+class NtpLoadTimeDataLaunchpadFeedbackUrlTest
+    : public testing::WithParamInterface<LaunchpadFeedbackUrlTestCase>,
+      private LaunchpadFeedbackUrlFeatureMixin,
       public NtpLoadTimeDataTest {
  public:
-  NtpLoadTimeDataLaunchpadUrlTest()
-      : LaunchpadUrlFeatureMixin(*std::get<0>(GetParam()).feature,
-                                 std::get<0>(GetParam()).param_name,
-                                 std::get<1>(GetParam()).param_value) {}
+  NtpLoadTimeDataLaunchpadFeedbackUrlTest()
+      : LaunchpadFeedbackUrlFeatureMixin(GetParam().param_value) {}
 };
 
-TEST_P(NtpLoadTimeDataLaunchpadUrlTest, ValidatesAndExposesUrl) {
-  const auto& [config, test_case] = GetParam();
+TEST_P(NtpLoadTimeDataLaunchpadFeedbackUrlTest, ValidatesAndExposesUrl) {
   std::vector<ntp::ModuleIdDetail> module_id_details;
-  if (test_case.launchpad_module_enabled) {
+  if (GetParam().launchpad_module_enabled) {
     module_id_details.emplace_back(ntp_modules::kLaunchpadModuleId, 0);
   } else {
     module_id_details.emplace_back(ntp_modules::kDriveModuleId, 0);
   }
   base::DictValue update =
       ntp::BuildNavigationLoadTimeData(profile(), module_id_details);
-  EXPECT_EQ(update.FindStr(config.load_time_data_key), test_case.expected_url);
+  EXPECT_EQ(update.FindStr("launchpadFeedbackUrl"), GetParam().expected_url);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     All,
-    NtpLoadTimeDataLaunchpadUrlTest,
-    testing::Combine(
-        testing::Values(
-            LaunchpadUrlParamConfig{
-                .suite_label = "FeedbackUrl",
-                .feature = &ntp_features::kNtpLaunchpadWidget,
-                .param_name = ntp_features::kNtpLaunchpadFeedbackUrlParam.name,
-                .load_time_data_key = "launchpadFeedbackUrl",
-            }
-#if !BUILDFLAG(IS_ANDROID)
-            ,
-            LaunchpadUrlParamConfig{
-                .suite_label = "BugReportUrl",
-                .feature = &launchpad::features::kLaunchpad,
-                .param_name = launchpad::features::kBugReportUrl.name,
-                .load_time_data_key = "launchpadBugReportUrl",
-            }
-#endif  // !BUILDFLAG(IS_ANDROID)
-            ),
-        testing::Values(
-            LaunchpadUrlTestCase{
-                .name = "ModuleNotEnabled",
-                .param_value = "https://docs.google.com/forms/d/e/example/"
-                               "viewform",
-                .launchpad_module_enabled = false,
-                .expected_url = "",
-            },
-            LaunchpadUrlTestCase{
-                .name = "FeatureDisabled",
-                .param_value = std::nullopt,
-                .expected_url = "",
-            },
-            LaunchpadUrlTestCase{
-                .name = "DefaultEmpty",
-                .param_value = "",
-                .expected_url = "",
-            },
-            LaunchpadUrlTestCase{
-                .name = "WhitespaceOnly",
-                .param_value = "   ",
-                .expected_url = "",
-            },
-            LaunchpadUrlTestCase{
-                .name = "ValidHttpsUrl",
-                .param_value = "https://docs.google.com/forms/d/e/example/"
-                               "viewform",
-                .expected_url = "https://docs.google.com/forms/d/e/example/"
-                                "viewform",
-            },
-            LaunchpadUrlTestCase{
-                .name = "ValidHttpsUrlWithQuery",
-                .param_value = "https://b.corp.google.com/issues/"
-                               "new?component=2368607&template=2472809",
-                .expected_url = "https://b.corp.google.com/issues/"
-                                "new?component=2368607&template=2472809",
-            },
-            LaunchpadUrlTestCase{
-                .name = "RejectsHttpUrl",
-                .param_value = "http://docs.google.com/forms/example",
-                .expected_url = "",
-            },
-            LaunchpadUrlTestCase{
-                .name = "RejectsJavascriptUrl",
-                .param_value = "javascript:alert(1)",
-                .expected_url = "",
-            },
-            LaunchpadUrlTestCase{
-                .name = "RejectsInvalidUrl",
-                .param_value = "not-a-url",
-                .expected_url = "",
-            })),
-    [](const testing::TestParamInfo<
-        std::tuple<LaunchpadUrlParamConfig, LaunchpadUrlTestCase>>& info) {
-      return std::string(std::get<0>(info.param).suite_label) + "_" +
-             std::string(std::get<1>(info.param).name);
+    NtpLoadTimeDataLaunchpadFeedbackUrlTest,
+    testing::Values(
+        LaunchpadFeedbackUrlTestCase{
+            .name = "ModuleNotEnabled",
+            .param_value = "https://docs.google.com/forms/d/e/example/viewform",
+            .launchpad_module_enabled = false,
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "FeatureDisabled",
+            .param_value = std::nullopt,
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "DefaultEmpty",
+            .param_value = "",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "WhitespaceOnly",
+            .param_value = "   ",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "ValidHttpsUrl",
+            .param_value = "https://docs.google.com/forms/d/e/example/viewform",
+            .expected_url =
+                "https://docs.google.com/forms/d/e/example/viewform",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "ValidHttpsUrlWithQuery",
+            .param_value = "https://docs.google.com/forms/d/e/example/"
+                           "viewform?usp=pp_url&entry.1=ntp",
+            .expected_url = "https://docs.google.com/forms/d/e/example/"
+                            "viewform?usp=pp_url&entry.1=ntp",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "RejectsHttpUrl",
+            .param_value = "http://docs.google.com/forms/example",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "RejectsJavascriptUrl",
+            .param_value = "javascript:alert(1)",
+            .expected_url = "",
+        },
+        LaunchpadFeedbackUrlTestCase{
+            .name = "RejectsInvalidUrl",
+            .param_value = "not-a-url",
+            .expected_url = "",
+        }),
+    [](const testing::TestParamInfo<LaunchpadFeedbackUrlTestCase>& info) {
+      return std::string(info.param.name);
     });
 
 }  // namespace

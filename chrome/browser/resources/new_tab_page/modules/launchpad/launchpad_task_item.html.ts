@@ -55,41 +55,10 @@ export function getHtml(this: LaunchpadTaskItemElement) {
   </cr-icon-button>
 </div>
 <cr-action-menu id="menu" @close="${this.onMenuClose_}">
-  <button id="menuCompleteButton" class="dropdown-item"
-      ?disabled="${this.isStatusMutationDisabled_()}"
-      @click="${this.onMenuCompleteButtonClick_}">
-    <cr-icon id="menuCompleteIcon" class="action-menu-icon"
-        icon="cr:check-circle" aria-hidden="true">
-    </cr-icon>
-    Mark complete
-  </button>
-  ${this.sourceUrls_.length > 0 ? html`
-    <button id="viewSourcesButton" class="dropdown-item"
-        ?disabled="${this.isOpeningTabs_}"
-        @click="${this.onViewSourcesButtonClick_}">
-      <cr-icon class="action-menu-icon" icon="cr:open-in-new"
-          aria-hidden="true">
-      </cr-icon>
-      ${this.getViewSourcesLabel_()}
-    </button>
-  ` : nothing}
-  ${this.bugReportUrl_ ? html`
-    <button id="fileBugButton" class="dropdown-item"
-        @click="${this.onFileBugButtonClick_}">
-      <cr-icon class="action-menu-icon" icon="launchpad:bug-report"
-          aria-hidden="true">
-      </cr-icon>
-      File a bug
-    </button>
-  ` : nothing}
-  <hr id="actionMenuDivider">
   <button id="dismissButton" class="dropdown-item"
       ?disabled="${this.isStatusMutationDisabled_()}"
       @click="${this.onDismissButtonClick_}">
-    <cr-icon id="dismissIcon" class="action-menu-icon" icon="cr:close"
-        aria-hidden="true">
-    </cr-icon>
-    Dismiss
+    Dismiss to-do
   </button>
 </cr-action-menu>
 <!--_html_template_end_-->`;

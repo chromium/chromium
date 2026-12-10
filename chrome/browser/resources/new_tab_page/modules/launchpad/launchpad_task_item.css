@@ -142,29 +142,6 @@ cr-icon-button {
   --cr-menu-shadow: var(--ntp-menu-shadow);
 }
 
-.action-menu-icon {
-  --iron-icon-height: 18px;
-  --iron-icon-width: 18px;
-  margin-inline-end: 12px;
-}
-
-#menuCompleteIcon {
-  color: var(--color-new-tab-page-link);
-}
-
-#dismissButton,
-#dismissIcon {
-  color: var(--color-new-tab-page-module-launchpad-error-foreground);
-}
-
-#actionMenuDivider {
-  border: none;
-  border-top: 1px solid
-      var(--color-menu-separator, var(--cr-fallback-color-divider));
-  height: 0;
-  margin: 4px 12px;
-}
-
 /* 2-column widget widths (460px–727px widget / 444px–711px card): keep
  * horizontal row layout while capping CTA width to preserve title/description
  * space. Wide NTP modules (728px widget / 712px card) keep the 180px cap. */
@@ -235,8 +212,7 @@ cr-icon-button {
 }
 
 @media (forced-colors: active) {
-  :host(:not(:first-of-type)),
-  #actionMenuDivider {
+  :host(:not(:first-of-type)) {
     border-top-color: CanvasText;
   }
 

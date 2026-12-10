@@ -365,7 +365,6 @@ source_set("unit_tests") {
     sources += [ "ntp_renderer_keep_alive_unittest.cc" ]
     deps += [
       "//chrome/browser/desktop_to_mobile_promos:utils",
-      "//chrome/browser/launchpad",
       "//chrome/browser/ui/hats:test_support",
       "//chrome/browser/ui/views/side_panel/customize_chrome",
       "//chrome/browser/ui/webui/util",
