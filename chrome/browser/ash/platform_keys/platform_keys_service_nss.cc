@@ -13,10 +13,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
@@ -129,6 +131,9 @@ void DidGetCertDbOnUiThread(std::optional<TokenId> token_id,
                             NSSOperationState* state,
                             net::NSSCertDatabase* cert_db) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
+  if (!state->service_weak_ptr_) {
+    return;
+  }
   if (!cert_db) {
     LOG(ERROR) << "Couldn't get NSSCertDatabase.";
     state->OnError(FROM_HERE, Status::kErrorInternal);
@@ -957,16 +962,17 @@ class IsKeyOnTokenState : public NSSOperationState {
   IsKeyOnTokenCallback callback_;
 };
 
-// Returns the private key corresponding to the der-encoded
-// |public_key_spki_der| if found in |slot|. If |slot| is nullptr, the private
-// key will be searched in all slots.
+// Returns the private key corresponding to the DER-encoded
+// |public_key_spki_der| if found in |slot|. Returns nullptr if |slot| is
+// nullptr. Never searches other slots, because they may belong to other users
+// or to the system token.
 crypto::ScopedSECKEYPrivateKey GetPrivateKey(
     const std::vector<uint8_t>& public_key_spki_der,
     PK11SlotInfo* slot) {
-  if (slot) {
-    return crypto::FindNSSKeyFromPublicKeyInfoInSlot(public_key_spki_der, slot);
+  if (!slot) {
+    return nullptr;
   }
-  return crypto::FindNSSKeyFromPublicKeyInfo(public_key_spki_der);
+  return crypto::FindNSSKeyFromPublicKeyInfoInSlot(public_key_spki_der, slot);
 }
 
 CK_MECHANISM_TYPE GetSymMechanismFromKeyType(const SymKeyType key_type) {
@@ -1431,13 +1437,11 @@ void SignRSAPKCS1RawOnWorkerThread(std::unique_ptr<SignState> state,
   state->OnSuccess(FROM_HERE, std::move(signature));
 }
 
-// Does the actual RSA signing on a worker thread.
-void SignRSAOnWorkerThread(std::unique_ptr<SignState> state) {
-  crypto::ScopedSECKEYPrivateKey rsa_key =
-      GetPrivateKey(state->public_key_spki_der_, state->slot_.get());
-
-  // Fail if the key was not found or is of the wrong type.
-  if (!rsa_key || SECKEY_GetPrivateKeyType(rsa_key.get()) != rsaKey) {
+// Does the actual RSA signing with |rsa_key| on a worker thread.
+void SignRSAOnWorkerThread(std::unique_ptr<SignState> state,
+                           crypto::ScopedSECKEYPrivateKey rsa_key) {
+  // Fail if the key is of the wrong type.
+  if (SECKEY_GetPrivateKeyType(rsa_key.get()) != rsaKey) {
     state->OnError(FROM_HERE, Status::kErrorKeyNotFound);
     return;
   }
@@ -1478,13 +1482,11 @@ void SignRSAOnWorkerThread(std::unique_ptr<SignState> state) {
   state->OnSuccess(FROM_HERE, ScopedSECItemToBytes(sign_result));
 }
 
-// Does the actual EC Signing on a worker thread.
-void SignECOnWorkerThread(std::unique_ptr<SignState> state) {
-  crypto::ScopedSECKEYPrivateKey ec_key =
-      GetPrivateKey(state->public_key_spki_der_, state->slot_.get());
-
-  // Fail if the key was not found or is of the wrong type.
-  if (!ec_key || SECKEY_GetPrivateKeyType(ec_key.get()) != ecKey) {
+// Does the actual EC Signing with |ec_key| on a worker thread.
+void SignECOnWorkerThread(std::unique_ptr<SignState> state,
+                          crypto::ScopedSECKEYPrivateKey ec_key) {
+  // Fail if the key is of the wrong type.
+  if (SECKEY_GetPrivateKeyType(ec_key.get()) != ecKey) {
     state->OnError(FROM_HERE, Status::kErrorKeyNotFound);
     return;
   }
@@ -1523,11 +1525,18 @@ void SignECOnWorkerThread(std::unique_ptr<SignState> state) {
   state->OnSuccess(FROM_HERE, ScopedSECItemToBytes(web_crypto_signature));
 }
 
-// Decides which signing algorithm will be used. Used by SignWithDB().
-void SignOnWorkerThread(std::unique_ptr<SignState> state) {
-  crypto::ScopedSECKEYPrivateKey key =
-      GetPrivateKey(state->public_key_spki_der_, state->slot_.get());
-
+// Decides which signing algorithm will be used and signs with the private key
+// identified by the requested SPKI found in the first matching slot of |slots|.
+// Used by SignWithDB().
+void SignOnWorkerThread(std::unique_ptr<SignState> state,
+                        std::vector<crypto::ScopedPK11Slot> slots) {
+  crypto::ScopedSECKEYPrivateKey key;
+  for (const crypto::ScopedPK11Slot& slot : slots) {
+    key = GetPrivateKey(state->public_key_spki_der_, slot.get());
+    if (key) {
+      break;
+    }
+  }
   if (!key) {
     state->OnError(FROM_HERE, Status::kErrorKeyNotFound);
     return;
@@ -1535,10 +1544,10 @@ void SignOnWorkerThread(std::unique_ptr<SignState> state) {
 
   switch (state->key_type_) {
     case KeyType::kRsassaPkcs1V15:
-      SignRSAOnWorkerThread(std::move(state));
+      SignRSAOnWorkerThread(std::move(state), std::move(key));
       break;
     case KeyType::kEcdsa:
-      SignECOnWorkerThread(std::move(state));
+      SignECOnWorkerThread(std::move(state), std::move(key));
       break;
     case KeyType::kRsaOaep:
       NOTREACHED();
@@ -1549,13 +1558,28 @@ void SignOnWorkerThread(std::unique_ptr<SignState> state) {
 void SignWithDB(std::unique_ptr<SignState> state,
                 net::NSSCertDatabase* cert_db) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
-  // Only the slot and not the NSSCertDatabase is required. Ignore |cert_db|.
+  std::vector<crypto::ScopedPK11Slot> slots;
+  if (state->slot_) {
+    slots.push_back(std::move(state->slot_));
+  } else {
+    // No slot was requested. Check the slots that belong to the caller's
+    // NSSCertDatabase (in decreasing priority: private slot, public slot,
+    // system slot).
+    auto add_slot = [&slots](crypto::ScopedPK11Slot slot) {
+      if (slot && !std::ranges::contains(slots, slot)) {
+        slots.push_back(std::move(slot));
+      }
+    };
+    add_slot(cert_db->GetPrivateSlot());
+    add_slot(cert_db->GetPublicSlot());
+    add_slot(cert_db->GetSystemSlot());
+  }
   // This task interacts with the TPM, hence MayBlock().
   base::ThreadPool::PostTask(
       FROM_HERE,
       {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
        base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
-      base::BindOnce(&SignOnWorkerThread, std::move(state)));
+      base::BindOnce(&SignOnWorkerThread, std::move(state), std::move(slots)));
 }
 
 // Does the actual SHA-256 HMAC signing on a worker thread.
@@ -1614,8 +1638,8 @@ void DidSelectCertificates(std::unique_ptr<SelectCertificatesState> state,
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   // Convert the ClientCertIdentityList to a CertificateList since returning
   // ClientCertIdentities would require changing the platformKeys extension
-  // api. This assumes that the necessary keys can be found later with
-  // crypto::FindNSSKeyFromPublicKeyInfo.
+  // api. This assumes that the necessary keys can be found later in the slots
+  // of the profile's NSSCertDatabase.
   auto certs = std::make_unique<net::CertificateList>();
   for (const std::unique_ptr<net::ClientCertIdentity>& identity : identities) {
     certs->push_back(identity->certificate());
@@ -2336,9 +2360,6 @@ void PlatformKeysServiceImpl::SignRsaPkcs1(
   // callback's bound arguments.
   NSSOperationState* state_ptr = state.get();
 
-  // The NSSCertDatabase object is not required. But in case it's not available
-  // we would get more informative status codes and we can double check that we
-  // use a key of the correct token.
   GetCertDatabase(token_id, base::BindOnce(&SignWithDB, std::move(state)),
                   delegate_.get(), state_ptr);
 }
@@ -2362,9 +2383,6 @@ void PlatformKeysServiceImpl::SignRSAPKCS1Raw(
   // callback's bound arguments.
   NSSOperationState* state_ptr = state.get();
 
-  // The NSSCertDatabase object is not required. But in case it's not available
-  // we would get more informative status codes and we can double check that we
-  // use a key of the correct token.
   GetCertDatabase(token_id, base::BindOnce(&SignWithDB, std::move(state)),
                   delegate_.get(), state_ptr);
 }
@@ -2389,9 +2407,6 @@ void PlatformKeysServiceImpl::SignEcdsa(
   // callback's bound arguments.
   NSSOperationState* state_ptr = state.get();
 
-  // The NSSCertDatabase object is not required. But in case it's not available
-  // we would get more informative status codes and we can double check that we
-  // use a key of the correct token.
   GetCertDatabase(token_id, base::BindOnce(&SignWithDB, std::move(state)),
                   delegate_.get(), state_ptr);
 }

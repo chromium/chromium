@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/platform_keys/platform_keys_service.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -47,6 +48,7 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/browser_test.h"
+#include "crypto/ecdsa_utils.h"
 #include "crypto/keypair.h"
 #include "crypto/nss_key_util.h"
 #include "crypto/scoped_nss_types.h"
@@ -475,6 +477,80 @@ IN_PROC_BROWSER_TEST_P(PlatformKeysServicePerTokenBrowserTest,
   EXPECT_TRUE(crypto::sign::Verify(kSignatureAlgorithm, *public_key,
                                    kDataToSign,
                                    sign_waiter.Get<std::vector<uint8_t>>()));
+}
+
+// Generates an RSA key pair and tests that signing without specifying a token
+// finds the key in the tokens available to the profile.
+IN_PROC_BROWSER_TEST_P(PlatformKeysServicePerTokenBrowserTest,
+                       GenerateRsaAndSignWithoutTokenId) {
+  const std::vector<uint8_t> kDataToSign({1, 2, 3, 4, 5});
+  const HashAlgorithm kHashAlgorithm = HashAlgorithm::HASH_ALGORITHM_SHA256;
+  const crypto::sign::SignatureKind kSignatureAlgorithm =
+      crypto::sign::RSA_PKCS1_SHA256;
+
+  const std::vector<uint8_t> public_key_spki_der =
+      GenerateKeyPair(GetParam().token_id);
+  ASSERT_FALSE(public_key_spki_der.empty());
+
+  base::test::TestFuture<std::vector<uint8_t>, Status> sign_waiter;
+  platform_keys_service()->SignRsaPkcs1(
+      /*token_id=*/std::nullopt, kDataToSign, public_key_spki_der,
+      kHashAlgorithm, sign_waiter.GetCallback());
+  ASSERT_TRUE(sign_waiter.Wait());
+  ASSERT_EQ(sign_waiter.Get<Status>(), Status::kSuccess);
+
+  std::optional<crypto::keypair::PublicKey> public_key =
+      crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(public_key_spki_der);
+  ASSERT_TRUE(public_key);
+  EXPECT_TRUE(crypto::sign::Verify(kSignatureAlgorithm, *public_key,
+                                   kDataToSign,
+                                   sign_waiter.Get<std::vector<uint8_t>>()));
+
+  const std::array<uint8_t, crypto::kSHA256Length> kDataToSignHash =
+      crypto::SHA256Hash(kDataToSign);
+  const std::vector<uint8_t> kDigestInfoAndDataToSignHash =
+      PrependSHA256DigestInfo(kDataToSignHash);
+  base::test::TestFuture<std::vector<uint8_t>, Status> sign_raw_waiter;
+  platform_keys_service()->SignRSAPKCS1Raw(
+      /*token_id=*/std::nullopt, kDigestInfoAndDataToSignHash,
+      public_key_spki_der, sign_raw_waiter.GetCallback());
+  ASSERT_TRUE(sign_raw_waiter.Wait());
+  ASSERT_EQ(sign_raw_waiter.Get<Status>(), Status::kSuccess);
+  EXPECT_TRUE(
+      crypto::sign::Verify(kSignatureAlgorithm, *public_key, kDataToSign,
+                           sign_raw_waiter.Get<std::vector<uint8_t>>()));
+}
+
+// Generates an EC key pair and tests that signing without specifying a token
+// finds the key in the tokens available to the profile.
+IN_PROC_BROWSER_TEST_P(PlatformKeysServicePerTokenBrowserTest,
+                       GenerateEcAndSignWithoutTokenId) {
+  const std::vector<uint8_t> kDataToSign({1, 2, 3, 4, 5});
+
+  base::test::TestFuture<std::vector<uint8_t>, Status> generate_key_waiter;
+  platform_keys_service()->GenerateECKey(GetParam().token_id, "P-256",
+                                         generate_key_waiter.GetCallback());
+  ASSERT_TRUE(generate_key_waiter.Wait());
+  ASSERT_EQ(generate_key_waiter.Get<Status>(), Status::kSuccess);
+  const std::vector<uint8_t> public_key_spki_der =
+      generate_key_waiter.Get<std::vector<uint8_t>>();
+
+  base::test::TestFuture<std::vector<uint8_t>, Status> sign_waiter;
+  platform_keys_service()->SignEcdsa(
+      /*token_id=*/std::nullopt, kDataToSign, public_key_spki_der,
+      HashAlgorithm::HASH_ALGORITHM_SHA256, sign_waiter.GetCallback());
+  ASSERT_TRUE(sign_waiter.Wait());
+  ASSERT_EQ(sign_waiter.Get<Status>(), Status::kSuccess);
+
+  std::optional<crypto::keypair::PublicKey> public_key =
+      crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(public_key_spki_der);
+  ASSERT_TRUE(public_key);
+  std::optional<std::vector<uint8_t>> der_signature =
+      crypto::ConvertEcdsaRawSignatureToDer(
+          *public_key, sign_waiter.Get<std::vector<uint8_t>>());
+  ASSERT_TRUE(der_signature);
+  EXPECT_TRUE(crypto::sign::Verify(crypto::sign::ECDSA_SHA256, *public_key,
+                                   kDataToSign, *der_signature));
 }
 
 class RunLoopQuiter {
@@ -1145,4 +1221,62 @@ INSTANTIATE_TEST_SUITE_P(
                                          TokenId::kUser},
                       TestConfigPerToken{ProfileToUse::kUnaffiliatedUserProfile,
                                          TokenId::kSystem}));
+
+// Runs tests with a profile of a user that is not affiliated with the device.
+// The system slot is loaded in the process, but not available to this profile.
+class PlatformKeysServiceUnaffiliatedUserBrowserTest
+    : public PlatformKeysServiceBrowserTestBase {
+ protected:
+  ProfileToUse GetProfileToUse() override {
+    return ProfileToUse::kUnaffiliatedUserProfile;
+  }
+};
+
+// Regression test for b/593939403: signing without specifying a token must not
+// use a key that is stored on a slot which is loaded in the process, but is not
+// available to the profile.
+IN_PROC_BROWSER_TEST_F(PlatformKeysServiceUnaffiliatedUserBrowserTest,
+                       SignWithoutTokenIdDoesNotUseSystemToken) {
+  net::ScopedCERTCertificate cert;
+  std::vector<uint8_t> spki_der;
+  ASSERT_NO_FATAL_FAILURE(
+      ImportCertAndKey(TokenId::kSystem, net::GetTestCertsDirectory(),
+                       "client_1.pem", "client_1.pk8", &cert, &spki_der));
+  // The key must be on the system slot, which is not available to the profile.
+  ASSERT_TRUE(crypto::FindNSSKeyFromPublicKeyInfoInSlot(
+      spki_der, GetSlot(TokenId::kSystem)));
+
+  base::test::TestFuture<std::vector<uint8_t>, Status> sign_waiter;
+  platform_keys_service()->SignRsaPkcs1(
+      /*token_id=*/std::nullopt, /*data=*/{1, 2, 3, 4, 5}, spki_der,
+      HashAlgorithm::HASH_ALGORITHM_SHA256, sign_waiter.GetCallback());
+  ASSERT_TRUE(sign_waiter.Wait());
+  EXPECT_EQ(sign_waiter.Get<Status>(), Status::kErrorKeyNotFound);
+  EXPECT_TRUE(sign_waiter.Get<std::vector<uint8_t>>().empty());
+
+  base::test::TestFuture<std::vector<uint8_t>, Status> sign_raw_waiter;
+  platform_keys_service()->SignRSAPKCS1Raw(
+      /*token_id=*/std::nullopt, /*data=*/{1, 2, 3, 4, 5}, spki_der,
+      sign_raw_waiter.GetCallback());
+  ASSERT_TRUE(sign_raw_waiter.Wait());
+  EXPECT_EQ(sign_raw_waiter.Get<Status>(), Status::kErrorKeyNotFound);
+  EXPECT_TRUE(sign_raw_waiter.Get<std::vector<uint8_t>>().empty());
+
+  net::ScopedCERTCertificate ec_cert;
+  std::vector<uint8_t> ec_spki_der;
+  ASSERT_NO_FATAL_FAILURE(ImportCertAndKey(
+      TokenId::kSystem, net::GetTestCertsDirectory(), "client_p256.pem",
+      "client_p256.pk8", &ec_cert, &ec_spki_der));
+  ASSERT_TRUE(crypto::FindNSSKeyFromPublicKeyInfoInSlot(
+      ec_spki_der, GetSlot(TokenId::kSystem)));
+
+  base::test::TestFuture<std::vector<uint8_t>, Status> sign_ec_waiter;
+  platform_keys_service()->SignEcdsa(
+      /*token_id=*/std::nullopt, /*data=*/{1, 2, 3, 4, 5}, ec_spki_der,
+      HashAlgorithm::HASH_ALGORITHM_SHA256, sign_ec_waiter.GetCallback());
+  ASSERT_TRUE(sign_ec_waiter.Wait());
+  EXPECT_EQ(sign_ec_waiter.Get<Status>(), Status::kErrorKeyNotFound);
+  EXPECT_TRUE(sign_ec_waiter.Get<std::vector<uint8_t>>().empty());
+}
+
 }  // namespace ash::platform_keys
