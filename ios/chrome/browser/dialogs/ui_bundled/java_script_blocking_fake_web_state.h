@@ -7,6 +7,7 @@
 
 #import "base/memory/raw_ptr.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ui/base/page_transition_types.h"
 
 namespace web {
 class FakeNavigationManager;
@@ -18,13 +19,26 @@ class JavaScriptBlockingFakeWebState : public web::FakeWebState {
   JavaScriptBlockingFakeWebState();
   ~JavaScriptBlockingFakeWebState() override;
 
-  // Simulates a navigation by sending a WebStateObserver callback.
-  void SimulateNavigationStarted(bool renderer_initiated,
-                                 bool same_document,
-                                 ui::PageTransition transition,
-                                 bool change_last_committed_item);
+  // Simulates a committed navigation finishing by sending
+  // `DidFinishNavigation()`. If `change_last_committed_item` is true, commits a
+  // new `NavigationItem` before sending the callback.
+  void SimulateCommittedNavigation(bool renderer_initiated,
+                                   bool same_document,
+                                   ui::PageTransition transition,
+                                   bool change_last_committed_item);
+
+  // Simulates an uncommitted navigation finishing by sending
+  // `DidFinishNavigation()` with `HasCommitted() == false`.
+  void SimulateUncommittedNavigation(bool renderer_initiated,
+                                     bool same_document,
+                                     ui::PageTransition transition);
 
  private:
+  void FinishNavigation(bool renderer_initiated,
+                        bool same_document,
+                        ui::PageTransition transition,
+                        bool has_committed);
+
   raw_ptr<web::FakeNavigationManager> manager_ = nullptr;
 };
 

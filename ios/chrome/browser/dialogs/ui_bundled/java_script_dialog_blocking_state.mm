@@ -8,6 +8,7 @@
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ui/base/page_transition_types.h"
 
 JavaScriptDialogBlockingState::JavaScriptDialogBlockingState(
     web::WebState* web_state)
@@ -22,14 +23,19 @@ JavaScriptDialogBlockingState::~JavaScriptDialogBlockingState() {
 }
 
 void JavaScriptDialogBlockingState::JavaScriptDialogBlockingOptionSelected() {
-  blocked_item_ = web_state_->GetNavigationManager()->GetLastCommittedItem();
-  DCHECK(blocked_item_);
+  web::NavigationItem* item =
+      web_state_->GetNavigationManager()->GetLastCommittedItem();
+  DCHECK(item);
+  blocked_item_id_ = item->GetUniqueID();
 }
 
-void JavaScriptDialogBlockingState::DidStartNavigation(
+void JavaScriptDialogBlockingState::DidFinishNavigation(
     web::WebState* web_state,
     web::NavigationContext* navigation_context) {
   DCHECK_EQ(web_state_, web_state);
+  if (!navigation_context->HasCommitted()) {
+    return;
+  }
   web::NavigationItem* item =
       web_state->GetNavigationManager()->GetLastCommittedItem();
   // The dialog blocking state should be reset for user-initiated loads or for
@@ -37,17 +43,18 @@ void JavaScriptDialogBlockingState::DidStartNavigation(
   bool navigation_is_reload = ui::PageTransitionCoreTypeIs(
       navigation_context->GetPageTransition(), ui::PAGE_TRANSITION_RELOAD);
   if (!navigation_context->IsRendererInitiated() ||
-      (!navigation_context->IsSameDocument() && item != blocked_item_ &&
+      (!navigation_context->IsSameDocument() &&
+       (!item || blocked_item_id_ != item->GetUniqueID()) &&
        !navigation_is_reload)) {
-    dialog_count_ = 0;
-    blocked_item_ = nullptr;
+    show_blocking_option_ = false;
+    blocked_item_id_.reset();
   }
 }
 
 void JavaScriptDialogBlockingState::WebStateDestroyed(
     web::WebState* web_state) {
   DCHECK_EQ(web_state_, web_state);
-  blocked_item_ = nullptr;
+  blocked_item_id_.reset();
   web_state_->RemoveObserver(this);
   web_state_ = nullptr;
 }

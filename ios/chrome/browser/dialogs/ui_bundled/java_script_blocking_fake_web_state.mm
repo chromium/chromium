@@ -23,21 +23,40 @@ JavaScriptBlockingFakeWebState::JavaScriptBlockingFakeWebState()
 
 JavaScriptBlockingFakeWebState::~JavaScriptBlockingFakeWebState() = default;
 
-void JavaScriptBlockingFakeWebState::SimulateNavigationStarted(
+void JavaScriptBlockingFakeWebState::SimulateCommittedNavigation(
     bool renderer_initiated,
     bool same_document,
     ui::PageTransition transition,
     bool change_last_committed_item) {
   if (change_last_committed_item) {
     // Store simulated items in `FakeNavigationManager` so previous items
-    // outlive `DidStartNavigation()` and `WebStateDestroyed()`, matching
+    // outlive `DidFinishNavigation()` and `WebStateDestroyed()`, matching
     // `NavigationManagerImpl`.
     manager_->AddItem(GURL(), transition);
     manager_->SetLastCommittedItem(
         manager_->GetItemAtIndex(manager_->GetLastCommittedItemIndex()));
   }
+  FinishNavigation(renderer_initiated, same_document, transition,
+                   /*has_committed=*/true);
+}
+
+void JavaScriptBlockingFakeWebState::SimulateUncommittedNavigation(
+    bool renderer_initiated,
+    bool same_document,
+    ui::PageTransition transition) {
+  FinishNavigation(renderer_initiated, same_document, transition,
+                   /*has_committed=*/false);
+}
+
+void JavaScriptBlockingFakeWebState::FinishNavigation(
+    bool renderer_initiated,
+    bool same_document,
+    ui::PageTransition transition,
+    bool has_committed) {
   web::FakeNavigationContext context;
   context.SetIsRendererInitiated(renderer_initiated);
   context.SetIsSameDocument(same_document);
-  OnNavigationStarted(&context);
+  context.SetPageTransition(transition);
+  context.SetHasCommitted(has_committed);
+  OnNavigationFinished(&context);
 }
