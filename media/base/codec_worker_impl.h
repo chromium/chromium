@@ -2,9 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/feature_list.h"
-#include "media/base/media_switches.h"
-
 #ifndef MEDIA_BASE_CODEC_WORKER_IMPL_H_
 #define MEDIA_BASE_CODEC_WORKER_IMPL_H_
 
@@ -42,9 +39,7 @@ class CodecWorkerImpl {
       : thread_("CodecWorker"),
         event_(base::WaitableEvent::ResetPolicy::AUTOMATIC) {
     base::Thread::Options options;
-    if (base::FeatureList::IsEnabled(kAomVpxUsePresentationThreadType)) {
-      options.thread_type = base::ThreadType::kPresentation;
-    }
+    options.thread_type = base::ThreadType::kPresentation;
     thread_.StartWithOptions(std::move(options));
   }
 

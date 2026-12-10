@@ -325,12 +325,6 @@ public final class ProductionSupportedFlagList {
                 "Enforces 2-pixel even boundary alignment for YUV hardware video overlays in"
                         + " SurfaceControl to prevent odd-coordinate display scaling rejections."),
         Flag.baseFeature(
-                MediaFeatures.AOM_VPX_USE_PRESENTATION_THREAD_TYPE,
-                "Control use of presentation thread type for AOM and VPX encoders."),
-        Flag.baseFeature(
-                MediaFeatures.AOM_VPX_USE_PRESENTATION_THREAD_TYPE,
-                "Controls whether AOM/VPX decoders use the presentation thread type."),
-        Flag.baseFeature(
                 NetFeatures.ASSUME_QUIC_BROKEN_UNTIL_VERIFIED_ON_CURRENT_NETWORK,
                 "When enabled, assumes QUIC is broken until a QUIC handshake succeeds on"
                         + " the current network."),
