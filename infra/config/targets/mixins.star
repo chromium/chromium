@@ -2031,6 +2031,8 @@ targets.mixin(
         "--gerrit-issue=${patch_issue}",
         "--gerrit-patchset=${patch_set}",
         "--buildbucket-id=${buildbucket_build_id}",
+        "--code-review-system=${patch_host}",
+        "--continuous-integration-system=${ci_system}",
     ],
 )
 
