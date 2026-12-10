@@ -14,14 +14,14 @@ export interface OriginalPageMetrics {
 
 // Interface for accessing and updating visual presentation, layout, and theme
 // settings (such as fonts, line and letter spacing, color themes, line focus,
-// and presentation states) in Read Anything.
+// and WebUI owner) in Read Anything.
 export interface VisualBrowserProxy {
   onPinStateReceived: ChromeEvent<(pinState: boolean) => void>;
-  onPresentationStateReceived:
-      ChromeEvent<(presentationState: ReadAnythingWebUiOwner) => void>;
+  onWebUiOwnerReceived:
+      ChromeEvent<(webUiOwner: ReadAnythingWebUiOwner) => void>;
   restoreSettingsFromPrefs: ChromeEvent<() => void>;
 
-  getActivePresentationState(): ReadAnythingWebUiOwner|null;
+  getWebUiOwner(): ReadAnythingWebUiOwner|null;
   isReadAnythingImprovedUiEnabled(): boolean;
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean;
   // TODO(crbug.com/564944081): Move the translation methods (this and
@@ -79,8 +79,8 @@ export interface VisualBrowserProxy {
 
 export class VisualBrowserProxyImpl implements VisualBrowserProxy {
   onPinStateReceived = new EventForwarder<(pinState: boolean) => void>();
-  onPresentationStateReceived =
-      new EventForwarder<(presentationState: ReadAnythingWebUiOwner) => void>();
+  onWebUiOwnerReceived =
+      new EventForwarder<(webUiOwner: ReadAnythingWebUiOwner) => void>();
   restoreSettingsFromPrefs = new EventForwarder<() => void>();
 
   constructor() {
@@ -88,18 +88,17 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
       this.onPinStateReceived.forward(pinState);
     };
 
-    chrome.readingMode.onPresentationStateReceived =
-        (presentationState: number) => {
-          this.onPresentationStateReceived.forward(presentationState);
-        };
+    chrome.readingMode.onWebUiOwnerReceived = (webUiOwner: number) => {
+      this.onWebUiOwnerReceived.forward(webUiOwner);
+    };
 
     chrome.readingMode.restoreSettingsFromPrefs = () => {
       this.restoreSettingsFromPrefs.forward();
     };
   }
 
-  getActivePresentationState(): ReadAnythingWebUiOwner|null {
-    return chrome.readingMode.activePresentationState || null;
+  getWebUiOwner(): ReadAnythingWebUiOwner|null {
+    return chrome.readingMode.webUiOwner || null;
   }
 
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean {

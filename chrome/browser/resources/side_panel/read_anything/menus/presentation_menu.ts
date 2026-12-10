@@ -37,12 +37,12 @@ export class PresentationMenuElement extends PresentationMenuElementBase
 
   static override get properties() {
     return {
-      presentationState: {type: Number},
+      webUiOwner: {type: Number},
       nonModal: {type: Boolean},
       options_: {type: Array},
     };
   }
-  accessor presentationState: ReadAnythingWebUiOwner|null = null;
+  accessor webUiOwner: ReadAnythingWebUiOwner|null = null;
   accessor nonModal: boolean = true;
 
   protected accessor options_: Array<MenuStateItem<ReadAnythingWebUiOwner>> = [

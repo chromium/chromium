@@ -1384,8 +1384,7 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
           &ReadAnythingAppController::UnexpectedUpdateContentStopSource>(
           "unexpectedUpdateContentStopSource")
       .SetProperty<&ReadAnythingAppController::MaxLineWidth>("maxLineWidth")
-      .SetProperty<&ReadAnythingAppController::WebUiOwner>(
-          "activePresentationState")
+      .SetProperty<&ReadAnythingAppController::WebUiOwner>("webUiOwner")
       .SetProperty<&ReadAnythingAppController::SpeechRate>("speechRate")
       .SetProperty<&ReadAnythingAppController::IsGoogleDocs>("isGoogleDocs")
       .SetProperty<&ReadAnythingAppController::IsPdf>("isPdf")
@@ -1847,7 +1846,7 @@ std::string ReadAnythingAppController::GetHtmlId(
 void ReadAnythingAppController::ApplyWebUiOwner(
     read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner) {
   model_.set_web_ui_owner(web_ui_owner);
-  ExecuteJavaScript("chrome.readingMode.onPresentationStateReceived(" +
+  ExecuteJavaScript("chrome.readingMode.onWebUiOwnerReceived(" +
                     base::ToString(static_cast<int>(web_ui_owner)) + ");");
 }
 

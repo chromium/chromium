@@ -19,7 +19,7 @@ export function getHtml(this: AppElement) {
   </div>
   <div id="toolbar-container">
     <read-anything-toolbar .isReadAnythingPinned="${this.isReadAnythingPinned_}"
-        .presentationState="${this.presentationState_}"
+        .webUiOwner="${this.webUiOwner_}"
         .isSpeechActive="${this.isSpeechActive_}"
         .isAudioCurrentlyPlaying="${this.isAudioCurrentlyPlaying_}"
         .isReadAloudPlayable="${this.computeIsReadAloudPlayable()}"

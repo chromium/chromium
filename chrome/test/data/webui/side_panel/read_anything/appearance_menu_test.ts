@@ -53,7 +53,7 @@ suite('AppearanceMenuElement', () => {
   });
 
   test('presentation prop update changes selected items', async () => {
-    appearanceMenu.presentationState = ReadAnythingWebUiOwner.kImmersiveOverlay;
+    appearanceMenu.webUiOwner = ReadAnythingWebUiOwner.kImmersiveOverlay;
     await microtasksFinished();
 
     assertEquals(

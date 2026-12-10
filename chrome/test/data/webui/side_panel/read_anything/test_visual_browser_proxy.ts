@@ -10,7 +10,7 @@ import {TestBrowserProxy} from 'chrome-untrusted://webui-test/test_browser_proxy
 export class TestVisualBrowserProxy extends TestBrowserProxy implements
     VisualBrowserProxy {
   onPinStateReceived = new FakeChromeEvent();
-  onPresentationStateReceived = new FakeChromeEvent();
+  onWebUiOwnerReceived = new FakeChromeEvent();
   restoreSettingsFromPrefs = new FakeChromeEvent();
 
   fontName: string = 'Poppins';
@@ -27,8 +27,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   lineFocusOn: boolean = false;
   lineFocusValue: LineFocus = LineFocus.kOff;
   lineFocusLastNonDisabledValue: LineFocus = LineFocus.kOff;
-  activePresentationState: ReadAnythingWebUiOwner|null =
-      ReadAnythingWebUiOwner.kSidePanel;
+  webUiOwner: ReadAnythingWebUiOwner|null = ReadAnythingWebUiOwner.kSidePanel;
   pdf: boolean = false;
   originalPageMetrics: OriginalPageMetrics = {
     hasMathML: false,
@@ -81,7 +80,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'isReadAnythingImprovedUiEnabled',
       'isImagesEnabled',
       'isLinksEnabled',
-      'getActivePresentationState',
+      'getWebUiOwner',
       'isPdf',
       'getMaxLineWidth',
       'getOriginalPageMetrics',
@@ -201,9 +200,9 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
     return this.linksEnabled;
   }
 
-  getActivePresentationState(): ReadAnythingWebUiOwner|null {
-    this.methodCalled('getActivePresentationState');
-    return this.activePresentationState;
+  getWebUiOwner(): ReadAnythingWebUiOwner|null {
+    this.methodCalled('getWebUiOwner');
+    return this.webUiOwner;
   }
 
   isPdf(): boolean {

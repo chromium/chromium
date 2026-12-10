@@ -228,19 +228,18 @@ export class ReadAnythingLogger {
     const playbackTime = Date.now() - startTime;
     this.metrics.recordSpeechPlaybackLengthLegacy(playbackTime);
 
-    const activePresentationState =
-        this.visualBrowserProxy_.getActivePresentationState();
-    const isImmersiveState =
-        activePresentationState === ReadAnythingWebUiOwner.kImmersiveOverlay;
-    if (!isImmersiveState &&
-        activePresentationState !== ReadAnythingWebUiOwner.kSidePanel) {
+    const webUiOwner = this.visualBrowserProxy_.getWebUiOwner();
+    const isImmersiveOverlay =
+        webUiOwner === ReadAnythingWebUiOwner.kImmersiveOverlay;
+    if (!isImmersiveOverlay &&
+        webUiOwner !== ReadAnythingWebUiOwner.kSidePanel) {
       return;
     }
 
     const pageType =
         this.visualBrowserProxy_.isPdf() ? PageType.PDF : PageType.WEB_PAGE;
     const viewMode =
-        isImmersiveState ? ViewMode.FULL_PAGE : ViewMode.SIDE_PANEL;
+        isImmersiveOverlay ? ViewMode.FULL_PAGE : ViewMode.SIDE_PANEL;
     const umaName = `${UmaName.SPEECH_PLAYBACK}.${pageType}In${viewMode}`;
     this.metrics.recordSpeechPlaybackLength(umaName, playbackTime);
   }

@@ -111,7 +111,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
       speechEngineLoaded_: {type: Boolean},
       willDrawAgainSoon_: {type: Boolean},
       pageLanguage_: {type: String},
-      presentationState_: {type: Number},
+      webUiOwner_: {type: Number},
       lineFocusStyle_: {type: Object},
       lineFocusEnabled_: {type: Boolean},
       lineFocusMovement_: {type: Number},
@@ -216,10 +216,10 @@ export class AppElement extends AppElementBase implements SpeechListener,
   protected accessor isSpeechActive_: boolean = false;
   protected accessor isAudioCurrentlyPlaying_: boolean = false;
 
-  protected accessor presentationState_: ReadAnythingWebUiOwner|null = null;
+  protected accessor webUiOwner_: ReadAnythingWebUiOwner|null = null;
 
   isImmersiveMode(): boolean {
-    return this.presentationState_ === ReadAnythingWebUiOwner.kImmersiveOverlay;
+    return this.webUiOwner_ === ReadAnythingWebUiOwner.kImmersiveOverlay;
   }
 
   constructor() {
@@ -331,8 +331,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
         (pinState: boolean) => {
           this.isReadAnythingPinned_ = pinState;
         });
-    this.visualBrowserProxy_.onPresentationStateReceived.addListener(
-        this.onPresentationStateReceived_.bind(this));
+    this.visualBrowserProxy_.onWebUiOwnerReceived.addListener(
+        this.onWebUiOwnerReceived_.bind(this));
     this.visualBrowserProxy_.restoreSettingsFromPrefs.addListener(
         this.restoreSettingsFromPrefs_.bind(this));
     this.audioBrowserProxy_.languageChanged.addListener(
@@ -528,12 +528,14 @@ export class AppElement extends AppElementBase implements SpeechListener,
     this.contentController_.onRenderedTextBlocksAvailable(this.$.container);
   }
 
-  private onPresentationStateReceived_(
-      presentationState: ReadAnythingWebUiOwner) {
-    this.presentationState_ = presentationState;
-    const isHidden = presentationState === ReadAnythingWebUiOwner.kController;
-    this.logger_.setHidden(isHidden);
-    if (isHidden) {
+  private onWebUiOwnerReceived_(webUiOwner: ReadAnythingWebUiOwner) {
+    this.webUiOwner_ = webUiOwner;
+    const isOwnedByController =
+        webUiOwner === ReadAnythingWebUiOwner.kController;
+    // TODO(crbug.com/594791556): Drive logger_.setHidden() from is_shown_
+    // instead of webUiOwner.
+    this.logger_.setHidden(isOwnedByController);
+    if (isOwnedByController) {
       this.aiPlaybackController_.closeFeedbackDialog(
           /*isUserInitiated=*/ false);
     }
@@ -827,10 +829,10 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   protected onPresentationChange_(
       event: CustomEvent<{data: ReadAnythingWebUiOwner}>) {
-    const presentationState = event.detail.data;
-    if (presentationState !== this.presentationState_) {
+    const webUiOwner = event.detail.data;
+    if (webUiOwner !== this.webUiOwner_) {
       this.visualBrowserProxy_.togglePresentation();
-      this.presentationState_ = presentationState;
+      this.webUiOwner_ = webUiOwner;
     }
   }
 

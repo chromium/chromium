@@ -311,7 +311,7 @@ suite('Logger', () => {
         const startTime = Date.now();
 
         visualBrowserProxy.pdf = false;
-        visualBrowserProxy.activePresentationState =
+        visualBrowserProxy.webUiOwner =
             ReadAnythingWebUiOwner.kImmersiveOverlay;
         logger.logSpeechPlaySession(startTime, null);
         let args = await metrics.whenCalled('recordSpeechPlaybackLength');
@@ -320,8 +320,7 @@ suite('Logger', () => {
             args[0]);
 
         metrics.reset();
-        visualBrowserProxy.activePresentationState =
-            ReadAnythingWebUiOwner.kSidePanel;
+        visualBrowserProxy.webUiOwner = ReadAnythingWebUiOwner.kSidePanel;
         logger.logSpeechPlaySession(startTime, null);
         args = await metrics.whenCalled('recordSpeechPlaybackLength');
         assertEquals(
@@ -337,7 +336,7 @@ suite('Logger', () => {
             args[0]);
 
         metrics.reset();
-        visualBrowserProxy.activePresentationState =
+        visualBrowserProxy.webUiOwner =
             ReadAnythingWebUiOwner.kImmersiveOverlay;
         logger.logSpeechPlaySession(startTime, null);
         args = await metrics.whenCalled('recordSpeechPlaybackLength');
@@ -349,7 +348,7 @@ suite('Logger', () => {
   test('logSpeechPlaySession does not record with invalid page type', () => {
     const startTime = Date.now();
     visualBrowserProxy.pdf = false;
-    visualBrowserProxy.activePresentationState = null;
+    visualBrowserProxy.webUiOwner = null;
 
     logger.logSpeechPlaySession(startTime, null);
 

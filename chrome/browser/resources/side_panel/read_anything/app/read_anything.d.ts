@@ -172,8 +172,8 @@ declare namespace chrome {
     // distillation method.
     let distillationTypeReadability: number;
 
-    // The active presentation state of Reading mode.
-    let activePresentationState: number;
+    // The current ReadAnythingWebUiOwner enum value (0 if unset).
+    let webUiOwner: number;
 
     // Returns the AXTree mapping segments for the distilled block at the given
     // index. A segment links a character range within the block to its AXnode.
@@ -407,8 +407,8 @@ declare namespace chrome {
     // Display a loading screen to tell the user we are distilling the page.
     function showLoading(): void;
 
-    // Sets the current presentation state.
-    function onPresentationStateReceived(presentationState: number): void;
+    // Updates the WebUI with the current ReadAnythingWebUiOwner enum value.
+    function onWebUiOwnerReceived(webUiOwner: number): void;
 
     function onPinStateReceived(pinState: boolean): void;
 

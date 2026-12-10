@@ -1234,19 +1234,19 @@ suite('AppReceivesToolbarChanges', () => {
     });
 
     test('presentation', async () => {
-      const immersiveState = ReadAnythingWebUiOwner.kImmersiveOverlay;
+      const immersiveOverlayOwner = ReadAnythingWebUiOwner.kImmersiveOverlay;
       emitEvent(
           app, ToolbarEvent.PRESENTATION_CHANGE,
-          {detail: {data: immersiveState}});
+          {detail: {data: immersiveOverlayOwner}});
       await microtasksFinished();
 
       assertEquals(1, visualBrowserProxy.getCallCount('togglePresentation'));
-      assertEquals(immersiveState, app.$.toolbar.presentationState);
+      assertEquals(immersiveOverlayOwner, app.$.toolbar.webUiOwner);
 
-      // Selecting the current state does nothing.
+      // Selecting the current owner does nothing.
       emitEvent(
           app, ToolbarEvent.PRESENTATION_CHANGE,
-          {detail: {data: immersiveState}});
+          {detail: {data: immersiveOverlayOwner}});
       await microtasksFinished();
 
       assertEquals(1, visualBrowserProxy.getCallCount('togglePresentation'));
@@ -1637,7 +1637,7 @@ suite('AppReceivesToolbarChanges', () => {
 
         await drawContentAndEnableAiPlayback();
         await openFeedbackDialog();
-        visualBrowserProxy.onPresentationStateReceived.callListeners(
+        visualBrowserProxy.onWebUiOwnerReceived.callListeners(
             ReadAnythingWebUiOwner.kController);
         await microtasksFinished();
         assertFalse(!!getFeedbackDialog());

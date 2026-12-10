@@ -21,27 +21,26 @@ suite('PresentationMenuElement', () => {
     visualBrowserProxy = result.visualBrowserProxy;
 
     presentationMenu = document.createElement('presentation-menu');
-    presentationMenu.presentationState =
-        ReadAnythingWebUiOwner.kImmersiveOverlay;
+    presentationMenu.webUiOwner = ReadAnythingWebUiOwner.kImmersiveOverlay;
     document.body.appendChild(presentationMenu);
   });
 
-  test('restores saved presentation state', async () => {
-    const sidePanelState = ReadAnythingWebUiOwner.kSidePanel;
-    assertNotEquals(sidePanelState, presentationMenu.$.menu.selectedValue);
+  test('restores saved webUiOwner', async () => {
+    const sidePanelOwner = ReadAnythingWebUiOwner.kSidePanel;
+    assertNotEquals(sidePanelOwner, presentationMenu.$.menu.selectedValue);
 
-    presentationMenu.presentationState = sidePanelState;
+    presentationMenu.webUiOwner = sidePanelOwner;
     await microtasksFinished();
 
-    assertEquals(sidePanelState, presentationMenu.$.menu.selectedValue);
+    assertEquals(sidePanelOwner, presentationMenu.$.menu.selectedValue);
   });
 
   test('presentation change closes all menus', async () => {
-    const sidePanelState = ReadAnythingWebUiOwner.kSidePanel;
+    const sidePanelOwner = ReadAnythingWebUiOwner.kSidePanel;
     const closeAllMenusPromise =
         eventToPromise(ToolbarEvent.CLOSE_ALL_MENUS, document);
     presentationMenu.$.menu.dispatchEvent(new CustomEvent(
-        ToolbarEvent.PRESENTATION_CHANGE, {detail: {data: sidePanelState}}));
+        ToolbarEvent.PRESENTATION_CHANGE, {detail: {data: sidePanelOwner}}));
     await closeAllMenusPromise;
 
     assertEquals(0, visualBrowserProxy.getCallCount('togglePresentation'));

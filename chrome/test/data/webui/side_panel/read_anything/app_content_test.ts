@@ -954,7 +954,7 @@ suite('AppContent', () => {
       let scroller: HTMLElement;
       setup(() => {
         scroller = app.$.containerScroller;
-        visualBrowserProxy.onPresentationStateReceived.callListeners(
+        visualBrowserProxy.onWebUiOwnerReceived.callListeners(
             ReadAnythingWebUiOwner.kImmersiveOverlay);
       });
 
@@ -996,7 +996,7 @@ suite('AppContent', () => {
       });
 
       test('mousemove does nothing if not in full page immersive mode', () => {
-        visualBrowserProxy.onPresentationStateReceived.callListeners(
+        visualBrowserProxy.onWebUiOwnerReceived.callListeners(
             ReadAnythingWebUiOwner.kSidePanel);
         scroller.getBoundingClientRect = () => {
           return {

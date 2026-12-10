@@ -65,7 +65,7 @@ suite('Toolbar', () => {
     test('is reset after closing reading mode', async () => {
       toolbar.$.toolbarContainer.dispatchEvent(new FocusEvent('blur'));
       assertEquals(toolbar.$.toolbarContainer.tabIndex, -1);
-      toolbar.presentationState = ReadAnythingWebUiOwner.kController;
+      toolbar.webUiOwner = ReadAnythingWebUiOwner.kController;
       await microtasksFinished();
       assertEquals(toolbar.$.toolbarContainer.tabIndex, 0);
     });
@@ -73,7 +73,7 @@ suite('Toolbar', () => {
     test('is reset after opening reading mode in side panel', async () => {
       toolbar.$.toolbarContainer.dispatchEvent(new FocusEvent('blur'));
       assertEquals(toolbar.$.toolbarContainer.tabIndex, -1);
-      toolbar.presentationState = ReadAnythingWebUiOwner.kSidePanel;
+      toolbar.webUiOwner = ReadAnythingWebUiOwner.kSidePanel;
       await microtasksFinished();
       assertEquals(toolbar.$.toolbarContainer.tabIndex, 0);
     });

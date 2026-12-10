@@ -42,14 +42,14 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
     return {
       theme: {type: Number},
       nonModal: {type: Boolean},
-      presentationState: {type: Number},
+      webUiOwner: {type: Number},
       groups_: {type: Array},
     };
   }
 
   accessor theme: Colors = Colors.kDefault;
   accessor nonModal: boolean = false;
-  accessor presentationState: ReadAnythingWebUiOwner|null = null;
+  accessor webUiOwner: ReadAnythingWebUiOwner|null = null;
 
   private colorOptions_: Array<MenuStateItem<Colors>> = [
     {
@@ -111,8 +111,7 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
-    if (changedProperties.has('theme') ||
-        changedProperties.has('presentationState')) {
+    if (changedProperties.has('theme') || changedProperties.has('webUiOwner')) {
       this.groups_ = this.computeGroups_();
     }
   }
@@ -127,7 +126,7 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
       },
       items: this.viewOptions_,
       eventName: ToolbarEvent.PRESENTATION_CHANGE,
-      selectedValue: this.presentationState ?? undefined,
+      selectedValue: this.webUiOwner ?? undefined,
     };
     const themeGroup: MenuGroup<Colors> = {
       header: {

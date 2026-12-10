@@ -123,7 +123,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
       areFontsLoaded_: {type: Boolean},
       hideSpinner_: {type: Boolean},
       pageLanguage: {type: String},
-      presentationState: {type: Number},
+      webUiOwner: {type: Number},
       isImmersiveMode: {type: Boolean},
       isReadAnythingPinned: {type: Boolean},
       isLineFocusShowing: {type: Boolean},
@@ -137,7 +137,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   }
 
   // Reactive properties below
-  accessor presentationState: ReadAnythingWebUiOwner|null = null;
+  accessor webUiOwner: ReadAnythingWebUiOwner|null = null;
   accessor availableVoices: SpeechSynthesisVoice[] = [];
   accessor enabledLangs: string[] = [];
   // If Read Aloud is playing speech.
@@ -196,14 +196,6 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   // connectedCallback has finished executing.
   private isSetupComplete_: boolean = false;
 
-  isReadingModeInactive(): boolean {
-    return this.presentationState === ReadAnythingWebUiOwner.kController;
-  }
-
-  isReadingModeInSidePanel(): boolean {
-    return this.presentationState === ReadAnythingWebUiOwner.kSidePanel;
-  }
-
   constructor() {
     super();
     this.constructorTime_ = Date.now();
@@ -258,8 +250,9 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
       this.onSpeechPlayingStateChanged_();
     }
 
-    if (changedProperties.has('presentationState') &&
-        (this.isReadingModeInSidePanel() || this.isReadingModeInactive())) {
+    if (changedProperties.has('webUiOwner') &&
+        (this.webUiOwner === ReadAnythingWebUiOwner.kSidePanel ||
+         this.webUiOwner === ReadAnythingWebUiOwner.kController)) {
       this.$.toolbarContainer.tabIndex = 0;
       const currentFocusedElement =
           this.$.toolbarContainer.querySelector<HTMLElement>('[tabindex="0"]');
