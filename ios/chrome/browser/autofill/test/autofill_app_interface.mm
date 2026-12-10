@@ -221,6 +221,18 @@ void AddAutofillProfile(autofill::PersonalDataManager* personalDataManager,
       base::test::ios::kWaitForActionTimeout, conditionBlock));
 }
 
+// Waits for any pending web database queries on `paymentsDataManager` to
+// complete so they don't overwrite subsequent in-memory test mutations (e.g.
+// AddServerCreditCardForTest()).
+void WaitForPendingPaymentQueries(
+    autofill::PaymentsDataManager* paymentsDataManager) {
+  ConditionBlock conditionBlock = ^bool {
+    return !paymentsDataManager->HasPendingPaymentQueries();
+  };
+  CHECK(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForFileOperationTimeout, conditionBlock));
+}
+
 }  // namespace
 
 namespace autofill {
@@ -526,16 +538,18 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
 }
 
 + (void)clearCreditCardStore {
-  autofill::PaymentsDataManager& paymentsDataManager =
-      [self personalDataManager]->payments_data_manager();
+  autofill::PaymentsDataManager* paymentsDataManager =
+      &[self personalDataManager]->payments_data_manager();
   for (const autofill::CreditCard* creditCard :
-       paymentsDataManager.GetCreditCards()) {
+       paymentsDataManager->GetCreditCards()) {
     // This will not remove server cards, as they have no guid.
-    paymentsDataManager.RemoveByGUID(creditCard->guid());
+    paymentsDataManager->RemoveByGUID(creditCard->guid());
   }
 
   ProfileIOS* profile = chrome_test_util::GetOriginalProfile();
   autofill::prefs::SetAutofillPaymentMethodsEnabled(profile->GetPrefs(), YES);
+
+  WaitForPendingPaymentQueries(paymentsDataManager);
 }
 
 // Clears all server data including server cards.
@@ -553,8 +567,11 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
       personalDataManager->payments_data_manager().GetCreditCards().size();
   personalDataManager->payments_data_manager().AddCreditCard(card);
   ConditionBlock conditionBlock = ^bool {
-    return card_count <
-           personalDataManager->payments_data_manager().GetCreditCards().size();
+    return !personalDataManager->payments_data_manager()
+                .HasPendingPaymentQueries() &&
+           card_count < personalDataManager->payments_data_manager()
+                            .GetCreditCards()
+                            .size();
   };
   CHECK(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForFileOperationTimeout, conditionBlock));
@@ -571,8 +588,11 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
       personalDataManager->payments_data_manager().GetCreditCards().size();
   personalDataManager->payments_data_manager().AddCreditCard(card);
   ConditionBlock conditionBlock = ^bool {
-    return card_count <
-           personalDataManager->payments_data_manager().GetCreditCards().size();
+    return !personalDataManager->payments_data_manager()
+                .HasPendingPaymentQueries() &&
+           card_count < personalDataManager->payments_data_manager()
+                            .GetCreditCards()
+                            .size();
   };
   CHECK(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForFileOperationTimeout, conditionBlock));
@@ -602,6 +622,7 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
 + (NSString*)saveMaskedCreditCard {
   autofill::PersonalDataManager* personalDataManager =
       [self personalDataManager];
+  WaitForPendingPaymentQueries(&personalDataManager->payments_data_manager());
   autofill::CreditCard card =
       autofill::test::WithCvc(autofill::test::GetMaskedServerCard());
   DCHECK(card.record_type() != autofill::CreditCard::RecordType::kLocalCard);
@@ -614,6 +635,7 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
 + (NSString*)saveMaskedCreditCardEnrolledInVirtualCard {
   autofill::PersonalDataManager* personalDataManager =
       [self personalDataManager];
+  WaitForPendingPaymentQueries(&personalDataManager->payments_data_manager());
   size_t card_count =
       personalDataManager->payments_data_manager().GetCreditCards().size();
   autofill::CreditCard card =
@@ -638,6 +660,7 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
 + (NSString*)saveMaskedCreditCardEnrolledInCardInfoRetrieval {
   autofill::PersonalDataManager* personalDataManager =
       [self personalDataManager];
+  WaitForPendingPaymentQueries(&personalDataManager->payments_data_manager());
   autofill::CreditCard card =
       autofill::test::GetMaskedServerCardEnrolledIntoRuntimeRetrieval();
   CHECK_NE(card.record_type(), autofill::CreditCard::RecordType::kLocalCard);
