@@ -19,22 +19,30 @@
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 
 namespace {
 
-bool IsSameDomainOrHostAsMainFrame(const FormStructure& form,
-                                   const FormFieldData& field) {
-  return net::registry_controlled_domains::SameDomainOrHost(
-      field.origin(), form.main_frame_origin(),
-      net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+bool IsCryptographicOrigin(const url::Origin& origin) {
+  return !origin.opaque() && GURL::SchemeIsCryptographic(origin.scheme());
+}
+
+bool IsCryptographicAndSameDomainOrHostAsMainFrame(const FormStructure& form,
+                                                   const FormFieldData& field) {
+  return IsCryptographicOrigin(form.main_frame_origin()) &&
+         IsCryptographicOrigin(field.origin()) &&
+         net::registry_controlled_domains::SameDomainOrHost(
+             field.origin(), form.main_frame_origin(),
+             net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
 }
 
 bool HasEligibleOtpFieldProperties(const FormStructure& form,
                                    const FormFieldData& field) {
   return field.is_focusable() && !field.IsPasswordInputElement() &&
-         IsSameDomainOrHostAsMainFrame(form, field);
+         IsCryptographicAndSameDomainOrHostAsMainFrame(form, field);
 }
 
 }  // namespace
@@ -55,7 +63,7 @@ bool OtpFieldDetector::IsOtpField(const FormStructure& form,
   }
   return field.is_focusable() && !field.IsPasswordInputElement() &&
          (field.origin() == autofill_field->origin() ||
-          IsSameDomainOrHostAsMainFrame(form, field));
+          IsCryptographicAndSameDomainOrHostAsMainFrame(form, field));
 }
 
 // static

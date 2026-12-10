@@ -4,14 +4,17 @@
 
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
 
+#include <memory>
 #include <optional>
 
+#include "base/callback_list.h"
 #include "base/notreached.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/autofill_type.h"
+#include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/autofill_driver_test_api.h"
 #include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
@@ -21,8 +24,10 @@
 #include "components/autofill/core/browser/foundations/test_browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/with_test_autofill_client_driver_manager.h"
 #include "components/autofill/core/common/autofill_test_util.h"
+#include "components/autofill/core/common/form_field_data.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace autofill {
@@ -625,6 +630,20 @@ TEST_F(OtpFieldDetectorAutofillManagerObserverTest, IgnoreCrossOriginIframe) {
       CreateSimpleOtp(true, GURL("https://attacker.com"), top_frame_origin));
 }
 
+// Tests that OTP fields on plaintext HTTP pages do not trigger detection
+// callbacks or register as present.
+TEST_F(OtpFieldDetectorAutofillManagerObserverTest, IgnorePlaintextHttpOrigin) {
+  base::MockRepeatingCallback<void()> otp_detected_callback;
+  base::CallbackListSubscription subscription =
+      otp_field_detector().RegisterOtpFieldsDetectedCallback(
+          otp_detected_callback.Get());
+
+  EXPECT_CALL(otp_detected_callback, Run()).Times(0);
+  AddOtpToThePage(
+      CreateSimpleOtp(/*is_focusable=*/true, GURL("http://www.foo.com")));
+  EXPECT_FALSE(otp_field_detector().IsOtpFieldPresent());
+}
+
 namespace {
 
 // Helper to construct a FormStructure with a single field for testing
@@ -829,6 +848,105 @@ TEST(OtpFieldDetectorIsOtpFormTest,
       OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(0)));
   EXPECT_TRUE(
       OtpFieldDetector::IsOtpField(form_structure, *form_structure.field(1)));
+}
+
+// Tests that `IsOtpForm()` and `IsOtpField()` return false when both the main
+// frame and field have plaintext HTTP origins.
+TEST(OtpFieldDetectorIsOtpFormTest, PlaintextHttpMainFrameAndField) {
+  std::unique_ptr<FormStructure> form_structure = CreateFormWithField(
+      /*main_frame_origin=*/url::Origin::Create(GURL("http://example.com")),
+      /*field_origin=*/url::Origin::Create(GURL("http://example.com")),
+      /*type=*/ONE_TIME_CODE);
+  ASSERT_TRUE(form_structure);
+  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(*form_structure));
+  EXPECT_FALSE(
+      OtpFieldDetector::IsOtpField(*form_structure, *form_structure->field(0)));
+}
+
+// Tests that `IsOtpForm()` and `IsOtpField()` return false when a plaintext
+// HTTP subframe is embedded in an HTTPS main frame with the same TLD+1.
+TEST(OtpFieldDetectorIsOtpFormTest, PlaintextHttpSubframeOnHttpsMainFrame) {
+  std::unique_ptr<FormStructure> form_structure = CreateFormWithField(
+      /*main_frame_origin=*/url::Origin::Create(GURL("https://example.com")),
+      /*field_origin=*/url::Origin::Create(GURL("http://sub.example.com")),
+      /*type=*/ONE_TIME_CODE);
+  ASSERT_TRUE(form_structure);
+  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(*form_structure));
+  EXPECT_FALSE(
+      OtpFieldDetector::IsOtpField(*form_structure, *form_structure->field(0)));
+}
+
+// Tests that `IsOtpForm()` and `IsOtpField()` return false when an HTTPS
+// subframe is embedded in a plaintext HTTP main frame with the same TLD+1.
+TEST(OtpFieldDetectorIsOtpFormTest, HttpsSubframeOnPlaintextHttpMainFrame) {
+  std::unique_ptr<FormStructure> form_structure = CreateFormWithField(
+      /*main_frame_origin=*/url::Origin::Create(GURL("http://example.com")),
+      /*field_origin=*/url::Origin::Create(GURL("https://sub.example.com")),
+      /*type=*/ONE_TIME_CODE);
+  ASSERT_TRUE(form_structure);
+  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(*form_structure));
+  EXPECT_FALSE(
+      OtpFieldDetector::IsOtpField(*form_structure, *form_structure->field(0)));
+}
+
+// Tests that `IsOtpForm()` and `IsOtpField()` reject plaintext `localhost`
+// origins.
+TEST(OtpFieldDetectorIsOtpFormTest, PlaintextHttpLocalhost) {
+  std::unique_ptr<FormStructure> form_structure = CreateFormWithField(
+      /*main_frame_origin=*/url::Origin::Create(GURL("http://localhost")),
+      /*field_origin=*/url::Origin::Create(GURL("http://localhost")),
+      /*type=*/ONE_TIME_CODE);
+  ASSERT_TRUE(form_structure);
+  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(*form_structure));
+  EXPECT_FALSE(
+      OtpFieldDetector::IsOtpField(*form_structure, *form_structure->field(0)));
+}
+
+// Tests that `IsOtpForm()` and `IsOtpField()` reject an opaque main-frame
+// origin even when derived from an HTTPS precursor.
+TEST(OtpFieldDetectorIsOtpFormTest, OpaqueMainFrameOriginWithHttpsPrecursor) {
+  const url::Origin https_origin =
+      url::Origin::Create(GURL("https://example.com"));
+  std::unique_ptr<FormStructure> form_structure = CreateFormWithField(
+      /*main_frame_origin=*/https_origin.DeriveNewOpaqueOrigin(),
+      /*field_origin=*/https_origin,
+      /*type=*/ONE_TIME_CODE);
+  ASSERT_TRUE(form_structure);
+  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(*form_structure));
+  EXPECT_FALSE(
+      OtpFieldDetector::IsOtpField(*form_structure, *form_structure->field(0)));
+}
+
+// Tests that `IsOtpForm()` and `IsOtpField()` reject an opaque field origin
+// even when derived from an HTTPS precursor.
+TEST(OtpFieldDetectorIsOtpFormTest, OpaqueFieldOriginWithHttpsPrecursor) {
+  const url::Origin https_origin =
+      url::Origin::Create(GURL("https://example.com"));
+  std::unique_ptr<FormStructure> form_structure = CreateFormWithField(
+      /*main_frame_origin=*/https_origin,
+      /*field_origin=*/https_origin.DeriveNewOpaqueOrigin(),
+      /*type=*/ONE_TIME_CODE);
+  ASSERT_TRUE(form_structure);
+  EXPECT_FALSE(OtpFieldDetector::IsOtpForm(*form_structure));
+  EXPECT_FALSE(
+      OtpFieldDetector::IsOtpField(*form_structure, *form_structure->field(0)));
+}
+
+// Tests that the `FormFieldData` overload of `IsOtpField()` rejects a field
+// whose origin differs from the cached `AutofillField` and uses plaintext HTTP
+// on the same TLD+1.
+TEST(OtpFieldDetectorIsOtpFormTest, FormFieldDataWithPlaintextSameSiteOrigin) {
+  std::unique_ptr<FormStructure> form_structure = CreateFormWithField(
+      /*main_frame_origin=*/url::Origin::Create(GURL("https://example.com")),
+      /*field_origin=*/url::Origin::Create(GURL("https://example.com")),
+      /*type=*/ONE_TIME_CODE);
+  ASSERT_TRUE(form_structure);
+  ASSERT_TRUE(
+      OtpFieldDetector::IsOtpField(*form_structure, *form_structure->field(0)));
+
+  FormFieldData field_data = *form_structure->field(0);
+  field_data.set_origin(url::Origin::Create(GURL("http://sub.example.com")));
+  EXPECT_FALSE(OtpFieldDetector::IsOtpField(*form_structure, field_data));
 }
 
 }  // namespace autofill

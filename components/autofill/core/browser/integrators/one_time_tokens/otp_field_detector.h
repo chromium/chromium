@@ -60,15 +60,17 @@ class OtpFieldDetector : public AutofillManager::Observer {
   bool IsOtpFieldPresent() const;
 
   // Returns true if `field` is a focusable `ONE_TIME_CODE` field in `form` that
-  // is not a password input and is same-site with the main frame's origin.
+  // is not a password input, has a cryptographic origin, and is same-site with
+  // a cryptographic main frame origin.
   [[nodiscard]] static bool IsOtpField(const FormStructure& form,
                                        const AutofillField& field);
   [[nodiscard]] static bool IsOtpField(const FormStructure& form,
                                        const FormFieldData& field);
 
-  // Returns true if the `form` contains at least one focusable `ONE_TIME_CODE`
-  // field that is not a password input and is same-site with the main frame's
-  // origin.
+  // Returns true if the `form` has a cryptographic main frame origin and
+  // contains at least one focusable `ONE_TIME_CODE` field that is not a
+  // password input, has a cryptographic origin, and is same-site with the main
+  // frame's origin.
   [[nodiscard]] static bool IsOtpForm(const FormStructure& form);
 
   // AutofillManager::Observer:
