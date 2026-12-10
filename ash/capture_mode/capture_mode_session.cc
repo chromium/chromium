@@ -762,8 +762,17 @@ void CaptureModeSession::SetSettingsMenuShown(bool shown, bool by_key_event) {
   capture_mode_bar_view_->SetSettingsMenuShown(shown);
 
   if (!shown) {
+    base::WeakPtr<views::Widget> settings_widget =
+        capture_mode_settings_widget_
+            ? capture_mode_settings_widget_->GetWeakPtr()
+            : nullptr;
     capture_mode_settings_widget_.reset();
     capture_mode_settings_view_ = nullptr;
+
+    if (settings_widget) {
+      focus_cycler_->OnMenuClosed(settings_widget.get());
+    }
+
     // After closing CaptureMode settings view, show CaptureLabel view if it has
     // been hidden.
     if (capture_label_widget_ && !capture_label_widget_->IsVisible())
@@ -3589,8 +3598,16 @@ void CaptureModeSession::MaybeUpdateCameraPreviewBounds() {
 void CaptureModeSession::SetRecordingTypeMenuShown(bool shown,
                                                    bool by_key_event) {
   if (!shown) {
+    base::WeakPtr<views::Widget> menu_widget =
+        recording_type_menu_widget_ ? recording_type_menu_widget_->GetWeakPtr()
+                                    : nullptr;
     recording_type_menu_widget_.reset();
     recording_type_menu_view_ = nullptr;
+
+    if (menu_widget) {
+      focus_cycler_->OnMenuClosed(menu_widget.get());
+    }
+
     return;
   }
 

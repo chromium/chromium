@@ -261,6 +261,10 @@ class ASH_EXPORT CaptureModeSessionFocusCycler : public views::WidgetObserver {
                     FocusGroup focus_group,
                     bool by_key_event);
 
+  // Called synchronously when the settings or recording type menu `widget` is
+  // closed so focus is restored before the widget finishes async destruction.
+  void OnMenuClosed(views::Widget* widget);
+
   // Called when the search results panel is created. Observes the
   // `panel_widget` so focus can be changed to a different element if the panel
   // is destroyed while it has focus.
@@ -287,8 +291,7 @@ class ASH_EXPORT CaptureModeSessionFocusCycler : public views::WidgetObserver {
   void SetA11yOverrideWindowToSearchResultsPanel();
 
   // views::WidgetObserver:
-  void OnWidgetClosing(views::Widget* widget) override;
-  void OnWidgetDestroying(views::Widget* widget) override;
+  void OnWidgetDestroyed(views::Widget* widget) override;
 
  private:
   friend class CaptureModeSessionTestApi;
@@ -296,6 +299,10 @@ class ASH_EXPORT CaptureModeSessionFocusCycler : public views::WidgetObserver {
   // Removes the focus ring from the current focused item if possible. Does not
   // alter |current_focus_group_| or |focus_index_|.
   void ClearCurrentVisibleFocus();
+
+  // Stops observing `widget`, restores focus if it was in a closed menu or
+  // search results panel, and updates a11y annotations.
+  void HandleObservedWidgetClosed(views::Widget* widget);
 
   // Get the next group in the focus order.
   FocusGroup GetNextGroup(bool reverse) const;

@@ -847,6 +847,10 @@ void CaptureModeSessionFocusCycler::OnMenuOpened(views::Widget* widget,
   UpdateA11yAnnotation();
 }
 
+void CaptureModeSessionFocusCycler::OnMenuClosed(views::Widget* widget) {
+  HandleObservedWidgetClosed(widget);
+}
+
 void CaptureModeSessionFocusCycler::OnSearchResultsPanelCreated(
     views::Widget* panel_widget) {
   session_widget_observeration_.AddObservation(panel_widget);
@@ -920,22 +924,15 @@ void CaptureModeSessionFocusCycler::
       search_results_panel_widget->GetNativeWindow());
 }
 
-void CaptureModeSessionFocusCycler::OnWidgetClosing(views::Widget* widget) {
-  OnWidgetDestroying(widget);
+void CaptureModeSessionFocusCycler::OnWidgetDestroyed(views::Widget* widget) {
+  // `OnWidgetDestroyed()` is guaranteed to run once for every widget, including
+  // when the native window is deleted without `Close()` or `CloseNow()`, such
+  // as during shutdown. See https://crbug.com/1350743.
+  HandleObservedWidgetClosed(widget);
 }
 
-void CaptureModeSessionFocusCycler::OnWidgetDestroying(views::Widget* widget) {
-  // Note that we implement both `OnWidgetClosing()` and `OnWidgetDestroying()`.
-  // - `OnWidgetClosing()` is called synchronously when either `Close()` or
-  //   `CloseNow()` are called on the widget.
-  // - `OnWidgetDestroying()` is called:
-  //     - Synchronously if `CloseNow()` is used.
-  //     - Asynchronously if `Close()` is used.
-  // - However, `OnWidgetClosing()` may never get called at all if the native
-  //   window of the widget gets deleted without calling either `Close()` or
-  //   `CloseNow()`. See https://crbug.com/1350743.
-  // Implementing both let's us handle the closing synchronously via
-  // `OnWidgetClosing()`, and avoid any crashes or UAFs if it was never called.
+void CaptureModeSessionFocusCycler::HandleObservedWidgetClosed(
+    views::Widget* widget) {
   if (!session_widget_observeration_.IsObservingSource(widget)) {
     return;
   }

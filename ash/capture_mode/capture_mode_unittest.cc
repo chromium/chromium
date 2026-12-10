@@ -4515,7 +4515,16 @@ TEST_P(CaptureModeTest, SettingsMenuWidgetDestruction) {
   ClickOnView(GetSettingsButton(), GetEventGenerator());
   auto* widget = GetCaptureModeSettingsWidget();
   ASSERT_TRUE(widget);
+  CaptureModeSessionTestApi session_test_api(
+      CaptureModeController::Get()->capture_mode_session());
+  EXPECT_EQ(session_test_api.GetCurrentFocusGroup(),
+            CaptureModeSessionFocusCycler::FocusGroup::kPendingSettings);
+
   delete widget->GetNativeWindow();
+
+  // Focus must have been moved back to the settings button.
+  EXPECT_EQ(session_test_api.GetCurrentFocusGroup(),
+            CaptureModeSessionFocusCycler::FocusGroup::kSettingsClose);
 }
 
 // A test class that uses a mock time task environment.
