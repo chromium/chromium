@@ -4228,6 +4228,91 @@ TEST_P(QuicChromiumClientSessionTest,
   session_->OnHttp3GoAway(/*id=*/0);
   EXPECT_TRUE(session_->http3_goaway_received());
 }
+
+TEST_P(QuicChromiumClientSessionTest,
+       CreateWebSocketQuicStreamAdapterClosesOnIdleTimeout) {
+  base::HistogramTester histogram_tester;
+  SetQuicReloadableFlag(quic_close_on_idle_timeout, true);
+  config_.SetClientConnectionOptions({quic::kCIDT});
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+  Initialize();
+  CompleteCryptoHandshake();
+
+  session_->OnSetting(quic::SETTINGS_ENABLE_CONNECT_PROTOCOL, 1);
+
+  std::unique_ptr<QuicChromiumClientSession::Handle> active_handle =
+      session_->CreateHandle(destination_);
+  std::unique_ptr<WebSocketQuicStreamAdapter> active_adapter =
+      active_handle->CreateWebSocketQuicStreamAdapter(
+          /*delegate=*/nullptr, base::DoNothing(),
+          TRAFFIC_ANNOTATION_FOR_TESTS);
+  ASSERT_TRUE(active_adapter);
+  EXPECT_EQ(1u, session_->GetNumActiveStreams());
+
+  std::unique_ptr<QuicChromiumClientSession::Handle> idle_handle =
+      session_->CreateHandle(destination_);
+  clock_.AdvanceTime(quic::QuicTime::Delta::FromSeconds(600));
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  std::unique_ptr<WebSocketQuicStreamAdapter> idle_adapter =
+      idle_handle->CreateWebSocketQuicStreamAdapter(
+          /*delegate=*/nullptr,
+          base::BindOnce([](std::unique_ptr<WebSocketQuicStreamAdapter>) {
+            ADD_FAILURE();
+          }),
+          TRAFFIC_ANNOTATION_FOR_TESTS);
+  EXPECT_FALSE(idle_adapter);
+  EXPECT_FALSE(session_->connection()->connected());
+  EXPECT_FALSE(idle_handle->IsConnected());
+  histogram_tester.ExpectTotalCount("Net.QuicSession.NumPendingStreamRequests",
+                                    0);
+
+  // Destroying the handle after synchronous connection closure must not leave a
+  // dangling request in the session's pending queue.
+  idle_handle.reset();
+  session_.reset();
+}
+
+TEST_P(QuicChromiumClientSessionTest,
+       CreateWebSocketQuicStreamAdapterOnClosedSession) {
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+  Initialize();
+  CompleteCryptoHandshake();
+
+  session_->OnSetting(quic::SETTINGS_ENABLE_CONNECT_PROTOCOL, 1);
+
+  std::unique_ptr<QuicChromiumClientSession::Handle> existing_handle =
+      session_->CreateHandle(destination_);
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->CloseSessionOnError(ERR_ABORTED, quic::QUIC_INTERNAL_ERROR,
+                                quic::ConnectionCloseBehavior::SILENT_CLOSE);
+
+  EXPECT_FALSE(existing_handle->IsConnected());
+  EXPECT_FALSE(existing_handle->CreateWebSocketQuicStreamAdapter(
+      /*delegate=*/nullptr,
+      base::BindOnce(
+          [](std::unique_ptr<WebSocketQuicStreamAdapter>) { ADD_FAILURE(); }),
+      TRAFFIC_ANNOTATION_FOR_TESTS));
+
+  std::unique_ptr<QuicChromiumClientSession::Handle> new_handle =
+      session_->CreateHandle(destination_);
+  EXPECT_FALSE(new_handle->IsConnected());
+  EXPECT_FALSE(new_handle->CreateWebSocketQuicStreamAdapter(
+      /*delegate=*/nullptr,
+      base::BindOnce(
+          [](std::unique_ptr<WebSocketQuicStreamAdapter>) { ADD_FAILURE(); }),
+      TRAFFIC_ANNOTATION_FOR_TESTS));
+}
 #endif  // BUILDFLAG(ENABLE_WEBSOCKETS)
 
 TEST_P(QuicChromiumClientSessionTest,

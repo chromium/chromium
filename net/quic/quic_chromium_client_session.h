@@ -496,7 +496,8 @@ class NET_EXPORT_PRIVATE QuicChromiumClientSession
 #if BUILDFLAG(ENABLE_WEBSOCKETS)
     // For creation of streams for WebSockets over HTTP/3
     bool for_websockets_ = false;
-    raw_ptr<WebSocketQuicStreamAdapter::Delegate> websocket_adapter_delegate_;
+    raw_ptr<WebSocketQuicStreamAdapter::Delegate> websocket_adapter_delegate_ =
+        nullptr;
     base::OnceCallback<void(std::unique_ptr<WebSocketQuicStreamAdapter>)>
         start_websocket_callback_;
 #endif  // BUILDFLAG(ENABLE_WEBSOCKETS)

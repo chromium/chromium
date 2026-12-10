@@ -873,6 +873,9 @@ QuicChromiumClientSession::Handle::CreateWebSocketQuicStreamAdapter(
         callback,
     const NetworkTrafficAnnotationTag& traffic_annotation) {
   DCHECK(!stream_request_);
+  if (!session_) {
+    return nullptr;
+  }
   // std::make_unique does not work because the StreamRequest constructor
   // is private.
   stream_request_ = base::WrapUnique(new StreamRequest(
@@ -5063,6 +5066,12 @@ QuicChromiumClientSession::CreateWebSocketQuicStreamAdapter(
     StreamRequest* stream_request) {
   DCHECK(connection()->connected());
   if (!CanOpenNextOutgoingBidirectionalStream()) {
+    // Calling CanOpenNextOutgoingBidirectionalStream() could close the
+    // connection.
+    if (!connection()->connected()) {
+      return nullptr;
+    }
+
     stream_request->pending_start_time_ = tick_clock_->NowTicks();
     stream_request->for_websockets_ = true;
     stream_request->websocket_adapter_delegate_ = delegate;
