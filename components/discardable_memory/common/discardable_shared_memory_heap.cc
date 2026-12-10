@@ -13,14 +13,12 @@
 #include <utility>
 
 #include "base/byte_size.h"
-#include "base/format_macros.h"
 #include "base/memory/aligned_memory.h"
 #include "base/memory/discardable_shared_memory.h"
 #include "base/memory/page_size.h"
 #include "base/memory/ptr_util.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
-#include "base/trace_event/memory_dump_manager.h"
 
 namespace discardable_memory {
 

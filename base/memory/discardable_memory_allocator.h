@@ -13,7 +13,6 @@
 #include "base/memory/discardable_memory.h"
 
 namespace base {
-class DiscardableMemory;
 
 // An allocator which creates and manages DiscardableMemory. The allocator
 // selects an appropriate implementation depending on platform support.

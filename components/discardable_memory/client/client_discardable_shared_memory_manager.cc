@@ -4,24 +4,23 @@
 
 #include "components/discardable_memory/client/client_discardable_shared_memory_manager.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <utility>
 
 #include "base/atomic_sequence_num.h"
 #include "base/byte_size.h"
-#include "base/format_macros.h"
 #include "base/functional/bind.h"
 #include "base/memory/discardable_memory.h"
 #include "base/memory/discardable_shared_memory.h"
 #include "base/memory/page_size.h"
+#include "base/memory_coordinator/memory_limit.h"
 #include "base/memory_coordinator/traits.h"
-#include "base/memory_coordinator/utils.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/process/memory.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/synchronization/waitable_event.h"
-#include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
@@ -29,6 +28,10 @@
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "components/crash/core/common/crash_key.h"
+
+#if BUILDFLAG(IS_FUCHSIA) && !defined(ARCH_CPU_32_BITS)
+#include "base/system/sys_info.h"
+#endif
 
 namespace discardable_memory {
 namespace {

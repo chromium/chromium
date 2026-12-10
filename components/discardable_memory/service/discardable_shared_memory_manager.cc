@@ -4,6 +4,8 @@
 
 #include "components/discardable_memory/service/discardable_shared_memory_manager.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -11,17 +13,14 @@
 
 #include "base/atomic_sequence_num.h"
 #include "base/byte_size.h"
-#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/discardable_memory.h"
-#include "base/memory/shared_memory_tracker.h"
 #include "base/memory_coordinator/memory_consumer.h"
-#include "base/memory_coordinator/memory_coordinator_features.h"
+#include "base/memory_coordinator/memory_limit.h"
 #include "base/memory_coordinator/traits.h"
-#include "base/memory_coordinator/utils.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/process/memory.h"
 #include "base/strings/string_number_conversions.h"
@@ -39,7 +38,6 @@
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
 #include "components/crash/core/common/crash_key.h"
-#include "components/discardable_memory/common/discardable_shared_memory_heap.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)

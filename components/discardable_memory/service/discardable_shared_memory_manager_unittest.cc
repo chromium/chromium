@@ -4,7 +4,6 @@
 
 #include "components/discardable_memory/service/discardable_shared_memory_manager.h"
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include <array>

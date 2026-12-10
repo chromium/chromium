@@ -6,24 +6,19 @@
 
 #include <stdint.h>
 
-#include <algorithm>
 #include <atomic>
+#include <utility>
 
 #include "base/bits.h"
 #include "base/byte_size.h"
 #include "base/containers/span.h"
-#include "base/feature_list.h"
 #include "base/logging.h"
-#include "base/memory/discardable_memory.h"
 #include "base/memory/page_size.h"
 #include "base/memory/shared_memory_tracker.h"
 #include "base/numerics/safe_math.h"
-#include "base/tracing_buildflags.h"
+#include "base/trace_event/memory_allocator_dump.h"
+#include "base/trace_event/process_memory_dump.h"
 #include "build/build_config.h"
-
-#if PA_BUILDFLAG(USE_PARTITION_ALLOC)
-#include "partition_alloc/page_allocator.h"  // nogncheck
-#endif
 
 #if BUILDFLAG(IS_POSIX)
 // For madvise() which is available on all POSIX compatible systems.
@@ -33,13 +28,13 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <linux/ashmem.h>
 
+#include <algorithm>
+
 #include "base/android/linker/ashmem.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
-
-#include "base/win/windows_version.h"
 #endif
 
 #if BUILDFLAG(IS_FUCHSIA)
@@ -48,9 +43,6 @@
 
 #include "base/fuchsia/fuchsia_logging.h"
 #endif
-
-#include "base/trace_event/memory_allocator_dump.h"
-#include "base/trace_event/process_memory_dump.h"
 
 namespace base {
 namespace {
