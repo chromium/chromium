@@ -7,7 +7,7 @@ package org.chromium.android_webview;
 import android.content.Context;
 import android.net.Uri;
 
-import org.jni_zero.CalledByNative;
+import org.jni_zero.AccessedByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
@@ -45,7 +45,10 @@ public class AwContentsStatics {
 
     private static boolean sRecordFullDocument;
 
+    @AccessedByNative
     private static volatile int sDefaultTrafficStatsTag = TrafficStatsTag.UNSET_TAG;
+
+    @AccessedByNative
     private static volatile int sDefaultTrafficStatsUid = TrafficStatsUid.UNSET_UID;
 
     private static @Nullable SelectionActionMenuClientWrapper sSelectionActionMenuClient;
@@ -60,16 +63,13 @@ public class AwContentsStatics {
     }
 
     /** Clear client cert lookup table. Should only be called from UI thread. */
-    public static void clearClientCertPreferences(Runnable callback) {
+    public static void clearClientCertPreferences(@Nullable Runnable callback) {
         ThreadUtils.assertOnUiThread();
         getClientCertLookupTable().clear();
+        if (callback == null) {
+            callback = CallbackUtils.emptyRunnable();
+        }
         AwContentsStaticsJni.get().clearClientCertPreferences(callback);
-    }
-
-    @CalledByNative
-    private static void clientCertificatesCleared(Runnable callback) {
-        if (callback == null) return;
-        callback.run();
     }
 
     public static String getUnreachableWebDataUrl() {
@@ -95,13 +95,8 @@ public class AwContentsStatics {
         return AwContentsStaticsJni.get().getProductVersion();
     }
 
-    @CalledByNative
-    private static void safeBrowsingAllowlistAssigned(Callback<Boolean> callback, boolean success) {
-        if (callback == null) return;
-        callback.onResult(success);
-    }
-
-    public static void setSafeBrowsingAllowlist(List<String> urls, Callback<Boolean> callback) {
+    public static void setSafeBrowsingAllowlist(
+            List<String> urls, @Nullable Callback<Boolean> callback) {
         String[] urlArray = urls.toArray(new String[urls.size()]);
         if (callback == null) {
             callback = CallbackUtils.emptyCallback();
@@ -197,16 +192,6 @@ public class AwContentsStatics {
         return sSelectionActionMenuClient;
     }
 
-    @CalledByNative
-    static int getDefaultTrafficStatsTag() {
-        return sDefaultTrafficStatsTag;
-    }
-
-    @CalledByNative
-    static int getDefaultTrafficStatsUid() {
-        return sDefaultTrafficStatsUid;
-    }
-
     public static void forceVariationIdsForTesting(
             List<String> variationIds, String commandLineVariationIds) {
         AwContentsStaticsJni.get()
@@ -224,7 +209,7 @@ public class AwContentsStatics {
         @JniType("std::string")
         String getSafeBrowsingPrivacyPolicyUrl();
 
-        void clearClientCertPreferences(Runnable callback);
+        void clearClientCertPreferences(@JniType("base::OnceClosure") Runnable callback);
 
         @JniType("std::string")
         String getUnreachableWebDataUrl();
@@ -233,7 +218,8 @@ public class AwContentsStatics {
         String getProductVersion();
 
         void setSafeBrowsingAllowlist(
-                @JniType("std::vector<std::string>") String[] urls, Callback<Boolean> callback);
+                @JniType("std::vector<std::string>") String[] urls,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void setCheckClearTextPermitted(boolean permitted);
 

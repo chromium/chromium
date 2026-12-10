@@ -6,6 +6,7 @@
 
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "android_webview/browser/aw_browser_process.h"
@@ -14,8 +15,8 @@
 #include "android_webview/browser/aw_contents_io_thread_client.h"
 #include "android_webview/browser/aw_crash_keys.h"
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_allowlist_manager.h"
+#include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -36,39 +37,23 @@
 #include "android_webview/browser_jni_headers/AwContentsStatics_jni.h"
 
 using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using content::BrowserThread;
 
 namespace android_webview {
 
 namespace {
 
-void ClientCertificatesCleared(const JavaRef<jobject>& callback) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  JNIEnv* env = AttachCurrentThread();
-  Java_AwContentsStatics_clientCertificatesCleared(env, callback);
-}
-
 void NotifyClientCertificatesChanged() {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
   net::CertDatabase::GetInstance()->NotifyObserversClientCertStoreChanged();
-}
-
-void SafeBrowsingAllowlistAssigned(const JavaRef<jobject>& callback,
-                                   bool success) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  JNIEnv* env = AttachCurrentThread();
-  Java_AwContentsStatics_safeBrowsingAllowlistAssigned(env, callback, success);
 }
 
 }  // namespace
 
 net::SocketTag GetDefaultSocketTag() {
   JNIEnv* env = AttachCurrentThread();
-  uid_t uid = Java_AwContentsStatics_getDefaultTrafficStatsUid(env);
-  int32_t tag = Java_AwContentsStatics_getDefaultTrafficStatsTag(env);
+  uid_t uid = AwContentsStaticsJni::Get_sDefaultTrafficStatsUid(env);
+  int32_t tag = AwContentsStaticsJni::Get_sDefaultTrafficStatsTag(env);
   return net::SocketTag(uid, tag);
 }
 
@@ -86,13 +71,11 @@ static std::string JNI_AwContentsStatics_GetSafeBrowsingPrivacyPolicyUrl() {
 
 // static
 static void JNI_AwContentsStatics_ClearClientCertPreferences(
-    JNIEnv* env,
-    const JavaRef<jobject>& callback) {
+    base::OnceClosure callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   content::GetIOThreadTaskRunner({})->PostTaskAndReply(
       FROM_HERE, base::BindOnce(&NotifyClientCertificatesChanged),
-      base::BindOnce(&ClientCertificatesCleared,
-                     ScopedJavaGlobalRef<jobject>(env, callback)));
+      std::move(callback));
 }
 
 // static
@@ -107,15 +90,12 @@ static std::string JNI_AwContentsStatics_GetProductVersion() {
 
 // static
 static void JNI_AwContentsStatics_SetSafeBrowsingAllowlist(
-    JNIEnv* env,
     std::vector<std::string> rules,
-    const JavaRef<jobject>& callback) {
+    base::OnceCallback<void(bool)> callback) {
   AwSafeBrowsingAllowlistManager* allowlist_manager =
       AwBrowserProcess::GetInstance()->GetSafeBrowsingAllowlistManager();
-  allowlist_manager->SetAllowlistOnUIThread(
-      std::move(rules),
-      base::BindOnce(&SafeBrowsingAllowlistAssigned,
-                     ScopedJavaGlobalRef<jobject>(env, callback)));
+  allowlist_manager->SetAllowlistOnUIThread(std::move(rules),
+                                            std::move(callback));
 }
 
 // static
