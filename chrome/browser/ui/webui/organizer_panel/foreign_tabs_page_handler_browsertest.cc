@@ -661,9 +661,7 @@ IN_PROC_BROWSER_TEST_F(ForeignTabsPageHandlerCloseMetricsBrowserTest,
   controller->SetOrganizerVisible(true, /*immediate=*/true);
   remote->ShowCrossDeviceSignInPromo();
   remote.FlushForTesting();
-  if (controller->IsOrganizerPanelVisible()) {
-    controller->SetOrganizerVisible(false, /*immediate=*/true);
-  }
+  EXPECT_FALSE(controller->IsOrganizerPanelVisible());
 
   histogram_tester.ExpectUniqueSample(
       "Tabs.Organizer.CloseAction",

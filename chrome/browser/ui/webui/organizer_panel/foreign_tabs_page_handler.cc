@@ -209,6 +209,7 @@ void ForeignTabsPageHandler::ShowCrossDeviceSignInPromo() {
   if (auto* controller = OrganizerPanelController::From(browser)) {
     controller->SetCloseAction(
         OrganizerPanelCloseAction::kOpenCrossDevicePromo);
+    controller->SetOrganizerVisible(false);
   }
   OpenSigninToPhoneQrCodeBubble(browser,
                                 CrossDeviceSigninPromoEntryPoint::kForeignTabs,
