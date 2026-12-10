@@ -5,6 +5,8 @@
 #ifndef UI_OZONE_PLATFORM_FLATLAND_FLATLAND_SURFACE_CANVAS_H_
 #define UI_OZONE_PLATFORM_FLATLAND_FLATLAND_SURFACE_CANVAS_H_
 
+#include <array>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/weak_ptr.h"
@@ -91,7 +93,7 @@ class FlatlandSurfaceCanvas : public SurfaceOzoneCanvas {
 
   FlatlandConnection flatland_;
 
-  Frame frames_[kNumBuffers];
+  std::array<Frame, kNumBuffers> frames_;
 
   // Buffer index in |frames_| for the frame that's currently being rendered.
   size_t current_frame_ = 0;
