@@ -23,8 +23,10 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Tests for {@link AsyncTask}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -237,5 +239,125 @@ public class AsyncTaskThreadTest {
             // expected
         }
         RobolectricUtil.runAllBackgroundAndUi(); // ensure to pass tearDown check
+    }
+
+    @Test
+    public void testCancelAllTasksForTesting_WaitsForRunningTaskToFinish() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean finished = new AtomicBoolean();
+        AsyncTask<Void> task =
+                new BackgroundOnlyAsyncTask<>() {
+                    @Override
+                    protected Void doInBackground() {
+                        started.countDown();
+                        try {
+                            Thread.sleep(Long.MAX_VALUE);
+                        } catch (InterruptedException e) {
+                            // Simulate cleanup work (such as closing try-with-resources) after
+                            // being interrupted.
+                            try {
+                                Thread.sleep(50);
+                            } catch (InterruptedException ignored) {
+                            }
+                        } finally {
+                            finished.set(true);
+                        }
+                        return null;
+                    }
+                };
+        task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+        assertTrue(started.await(3, TimeUnit.SECONDS));
+
+        AsyncTask.cancelAllTasksForTesting();
+
+        assertTrue(task.isCancelled());
+        assertTrue(finished.get());
+    }
+
+    @Test
+    public void testCancelAllTasksForTesting_DoesNotBlockOnPendingTask() {
+        AtomicBoolean ran = new AtomicBoolean();
+        AsyncTask<Void> task =
+                new BackgroundOnlyAsyncTask<>() {
+                    @Override
+                    protected Void doInBackground() {
+                        ran.set(true);
+                        return null;
+                    }
+                };
+        task.executeOnExecutor(RobolectricUtil.getPausedExecutor());
+
+        assertTrue(AsyncTask.cancelAllTasksForTesting(/* timeoutMs= */ 0));
+
+        assertTrue(task.isCancelled());
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertFalse(ran.get());
+    }
+
+    @Test
+    public void testCancelAllTasksForTesting_ReturnsFalseOnTimeout() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
+        AsyncTask<Void> task =
+                new BackgroundOnlyAsyncTask<>() {
+                    @Override
+                    protected Void doInBackground() {
+                        started.countDown();
+                        try {
+                            while (true) {
+                                try {
+                                    release.await();
+                                    break;
+                                } catch (InterruptedException ignored) {
+                                    // Ignore interrupt to exercise the timeout path.
+                                }
+                            }
+                        } finally {
+                            finished.countDown();
+                        }
+                        return null;
+                    }
+                };
+        try {
+            task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+            assertTrue(started.await(3, TimeUnit.SECONDS));
+
+            assertFalse(AsyncTask.cancelAllTasksForTesting(/* timeoutMs= */ 10));
+            assertTrue(task.isCancelled());
+        } finally {
+            release.countDown();
+            assertTrue(finished.await(3, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    public void testCancelAllTasksForTesting_CancelsQueuedOnPostExecute() {
+        AtomicBoolean postExecuted = new AtomicBoolean();
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AsyncTask<Void> task =
+                new AsyncTask<>() {
+                    @Override
+                    protected Void doInBackground() {
+                        return null;
+                    }
+
+                    @Override
+                    protected void onPostExecute(Void result) {
+                        postExecuted.set(true);
+                    }
+
+                    @Override
+                    protected void onCancelled(Void result) {
+                        cancelled.set(true);
+                    }
+                };
+        task.executeOnExecutor(Runnable::run);
+
+        assertTrue(AsyncTask.cancelAllTasksForTesting(/* timeoutMs= */ 0));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertFalse(postExecuted.get());
+        assertTrue(cancelled.get());
     }
 }

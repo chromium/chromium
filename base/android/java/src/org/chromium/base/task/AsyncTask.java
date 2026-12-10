@@ -21,7 +21,6 @@ import org.chromium.build.annotations.Nullable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -46,8 +45,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public abstract class AsyncTask<Result extends @Nullable Object> {
     private static final String TAG = "AsyncTask";
 
-    private static final @Nullable Set<AsyncTask<?>> sActiveTasks =
-            BuildConfig.IS_FOR_TEST ? Collections.synchronizedSet(new HashSet<>()) : null;
+    // Guarded by synchronized (sActiveTasksForTesting).
+    private static final @Nullable Set<AsyncTask<?>> sActiveTasksForTesting =
+            BuildConfig.IS_FOR_TEST ? new HashSet<>() : null;
 
     /**
      * An {@link Executor} that can be used to execute tasks in parallel. We use the lowest task
@@ -77,6 +77,8 @@ public abstract class AsyncTask<Result extends @Nullable Object> {
     private final AtomicBoolean mCancelled = new AtomicBoolean();
     private final AtomicBoolean mTaskInvoked = new AtomicBoolean();
     private final int mIterationIdForTesting = PostTask.sTestIterationForTesting;
+    // Guarded by synchronized (sActiveTasksForTesting).
+    private boolean mIsRunningForTesting;
 
     private static class StealRunnableHandler implements RejectedExecutionHandler {
         @Override
@@ -156,8 +158,12 @@ public abstract class AsyncTask<Result extends @Nullable Object> {
         // We check if this task is of a type which does not require post-execution.
         if (this instanceof BackgroundOnlyAsyncTask) {
             mStatus = Status.FINISHED;
-            if (sActiveTasks != null) {
-                sActiveTasks.remove(this);
+            if (sActiveTasksForTesting != null) {
+                synchronized (sActiveTasksForTesting) {
+                    if (!mIsRunningForTesting) {
+                        sActiveTasksForTesting.remove(this);
+                    }
+                }
             }
         } else if (mIterationIdForTesting == PostTask.sTestIterationForTesting) {
             ThreadUtils.postOnUiThread(
@@ -370,8 +376,11 @@ public abstract class AsyncTask<Result extends @Nullable Object> {
         }
 
         mStatus = Status.RUNNING;
-        if (sActiveTasks != null) {
-            sActiveTasks.add(this);
+        if (sActiveTasksForTesting != null) {
+            synchronized (sActiveTasksForTesting) {
+                sActiveTasksForTesting.add(this);
+                sActiveTasksForTesting.notifyAll();
+            }
         }
 
         onPreExecute();
@@ -491,8 +500,12 @@ public abstract class AsyncTask<Result extends @Nullable Object> {
             onPostExecute(result);
         }
         mStatus = Status.FINISHED;
-        if (sActiveTasks != null) {
-            sActiveTasks.remove(this);
+        if (sActiveTasksForTesting != null) {
+            synchronized (sActiveTasksForTesting) {
+                if (!mIsRunningForTesting) {
+                    sActiveTasksForTesting.remove(this);
+                }
+            }
         }
     }
 
@@ -508,6 +521,11 @@ public abstract class AsyncTask<Result extends @Nullable Object> {
         @Override
         @SuppressWarnings("NoDynamicStringsInTraceEventCheck")
         public void run() {
+            if (sActiveTasksForTesting != null) {
+                synchronized (sActiveTasksForTesting) {
+                    mIsRunningForTesting = true;
+                }
+            }
             try (TraceEvent e =
                     TraceEvent.scoped("AsyncTask.run: " + mFuture.getBlamedClass().getName())) {
                 super.run();
@@ -522,6 +540,16 @@ public abstract class AsyncTask<Result extends @Nullable Object> {
                 // should now be >= COMPLETING. Any future calls to cancel() will not trigger
                 // an interrupt.
                 Thread.interrupted();
+                if (sActiveTasksForTesting != null) {
+                    synchronized (sActiveTasksForTesting) {
+                        mIsRunningForTesting = false;
+                        if (mStatus == Status.FINISHED
+                                || mIterationIdForTesting != PostTask.sTestIterationForTesting) {
+                            sActiveTasksForTesting.remove(AsyncTask.this);
+                        }
+                        sActiveTasksForTesting.notifyAll();
+                    }
+                }
             }
         }
 
@@ -541,14 +569,57 @@ public abstract class AsyncTask<Result extends @Nullable Object> {
     }
 
     public static void cancelAllTasksForTesting() {
-        if (sActiveTasks == null) return;
-        AsyncTask<?>[] tasks;
-        synchronized (sActiveTasks) {
-            tasks = sActiveTasks.toArray(new AsyncTask<?>[0]);
+        cancelAllTasksForTesting(/* timeoutMs= */ 5000); // IN-TEST
+    }
+
+    static boolean cancelAllTasksForTesting(long timeoutMs) {
+        if (sActiveTasksForTesting == null) return true;
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        while (true) {
+            AsyncTask<?>[] tasks;
+            synchronized (sActiveTasksForTesting) {
+                if (sActiveTasksForTesting.isEmpty()) {
+                    return true;
+                }
+                tasks = sActiveTasksForTesting.toArray(new AsyncTask<?>[0]);
+            }
+            for (AsyncTask<?> task : tasks) {
+                task.cancel(/* mayInterruptIfRunning= */ true);
+            }
+            synchronized (sActiveTasksForTesting) {
+                int runningCount = 0;
+                for (AsyncTask<?> task : tasks) {
+                    if (!task.mIsRunningForTesting) {
+                        sActiveTasksForTesting.remove(task);
+                    } else if (sActiveTasksForTesting.contains(task)) {
+                        runningCount++;
+                    }
+                }
+                if (sActiveTasksForTesting.isEmpty()) {
+                    return true;
+                }
+                if (sActiveTasksForTesting.size() > runningCount) {
+                    continue;
+                }
+                long remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0) {
+                    for (AsyncTask<?> task : sActiveTasksForTesting) {
+                        Log.w(
+                                TAG,
+                                "Timed out waiting for cancelled AsyncTask to finish: %s",
+                                task.getClass().getName());
+                    }
+                    sActiveTasksForTesting.clear();
+                    return false;
+                }
+                try {
+                    TimeUnit.NANOSECONDS.timedWait(sActiveTasksForTesting, remainingNanos);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    sActiveTasksForTesting.clear();
+                    return false;
+                }
+            }
         }
-        for (AsyncTask<?> task : tasks) {
-            task.cancel(true);
-        }
-        sActiveTasks.clear();
     }
 }
