@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/ttc/debug/ttc_debug.mojom.h"
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
@@ -182,6 +183,26 @@ TEST_F(TtcDebugPageHandlerTest, UpdatesCarryChangedIssues) {
   ASSERT_EQ(with_issue->changed_issues.size(), 1u);
   EXPECT_EQ(with_issue->changed_issues[0]->id, session->issues()[0].id);
   EXPECT_EQ(with_issue->changed_issues[0]->title, "Session error: boom");
+}
+
+TEST_F(TtcDebugPageHandlerTest, NoSessionAnswersEmpty) {
+  CreateHandler();
+
+  base::test::TestFuture<std::string> json;
+  handler_->ExportSession(json.GetCallback<const std::string&>());
+  EXPECT_EQ(json.Get(), "{}");
+}
+
+// The export is the session's record, as JSON.
+TEST_F(TtcDebugPageHandlerTest, ExportsTheSession) {
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  session->OnError("boom");
+  CreateHandler();
+
+  base::test::TestFuture<std::string> json;
+  handler_->ExportSession(json.GetCallback<const std::string&>());
+  EXPECT_NE(json.Get(), "{}");
+  EXPECT_NE(json.Get().find("boom"), std::string::npos);
 }
 
 // Every field reaches the page, with the record's names for its states.

@@ -11,7 +11,7 @@
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, setFrameCallback, state} from './state.js';
 import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
-import {$, el, formatClock, logError} from './util.js';
+import {$, download, el, formatClock, logError} from './util.js';
 
 // Events too frequent or too detailed for the Events list: the record's
 // frequent events, and actor journal entries.
@@ -123,6 +123,8 @@ function renderHeader() {
   const sessionId = snapshot && session ? snapshot.serverSessionId : '';
   $('session-id').textContent = sessionId ? `server session ${sessionId}` : '';
   $('copy-session-id').hidden = !sessionId;
+  // Without a session there is nothing to export.
+  $<HTMLButtonElement>('export-json').disabled = !session;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +201,15 @@ function main() {
       navigator.clipboard.writeText(state.snapshot.serverSessionId)
           .catch(logError);
     }
+  });
+  $('export-json').addEventListener('click', () => {
+    proxy.handler.exportSession()
+        .then(({json}) => {
+          download(
+              new Blob([json], {type: 'application/json'}),
+              `ttc_session_${Date.now()}.json`);
+        })
+        .catch(logError);
   });
 
   setFrameCallback(frame);

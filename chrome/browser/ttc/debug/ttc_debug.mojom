@@ -160,6 +160,9 @@ interface PageHandler {
   // Asks for the full state of the current (or last) session, so a page opened
   // mid-session can catch up. Answered with Page.OnState().
   RequestState();
+  // JSON with everything except audio, including the transcripts of what the
+  // user and the model said, for attaching to bugs.
+  ExportSession() => (string json);
 };
 
 // Implemented by the browser's chrome://ttc-internals WebUI controller.

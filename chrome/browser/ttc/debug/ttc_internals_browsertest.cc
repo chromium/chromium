@@ -106,10 +106,12 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
       const node = document.getElementById(id);
       return !node.hidden && node.getClientRects().length > 0;
     };
+    // There is nothing to export.
+    const exportDisabled = document.getElementById('export-json').disabled;
     return [document.title, shown('empty-state'), shown('events-empty'),
-            shown('copy-session-id')].join(',');
+            shown('copy-session-id'), exportDisabled].join(',');
   })())"),
-            "TTC internals,true,true,false");
+            "TTC internals,true,true,false,true");
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
 }
 
@@ -129,6 +131,10 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, FollowsNewSessions) {
                             "document.getElementById('copy-session-id').hidden]"
                             ".join()"),
             "true,false");
+  // With a session there is something to export.
+  EXPECT_EQ(content::EvalJs(web_contents(),
+                            "document.getElementById('export-json').disabled"),
+            false);
 
   // Ending it and starting another reaches the page through OnSessionChanged().
   service->EndSession(first);

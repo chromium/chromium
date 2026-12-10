@@ -12,6 +12,7 @@
 
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/json/json_writer.h"
 
 namespace ttc {
 
@@ -176,6 +177,18 @@ void TtcDebugPageHandler::RequestState() {
     state->snapshot = EmptySnapshot();
   }
   page_->OnState(std::move(state));
+}
+
+void TtcDebugPageHandler::ExportSession(ExportSessionCallback callback) {
+  TtcDebugSession* session = GetSession();
+  if (!session) {
+    std::move(callback).Run("{}");
+    return;
+  }
+  std::move(callback).Run(
+      base::WriteJsonWithOptions(session->ToValue(),
+                                 base::JSONWriter::OPTIONS_PRETTY_PRINT)
+          .value_or("{}"));
 }
 
 void TtcDebugPageHandler::OnDebugUpdate(const TtcDebugSession::Update& update) {

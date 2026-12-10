@@ -39,6 +39,7 @@ class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
 
   // ttc_debug::mojom::PageHandler:
   void RequestState() override;
+  void ExportSession(ExportSessionCallback callback) override;
 
  private:
   // Returns the session to serve, or null if there is none.

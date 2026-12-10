@@ -36,6 +36,15 @@ export function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
+export function download(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 // Rejection handler for promises that nothing awaits.
 export function logError(error: unknown) {
   console.error(error);
