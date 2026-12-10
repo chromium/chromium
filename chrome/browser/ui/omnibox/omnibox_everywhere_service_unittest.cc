@@ -202,18 +202,18 @@ TEST_F(OmniboxEverywhereServiceTest, CalculateInPlaceWindowBounds) {
 TEST_F(OmniboxEverywhereServiceTest, ShouldOpenQueryInNewWindow) {
   using ui::mojom::WindowOpenDisposition;
   EXPECT_FALSE(OmniboxEverywhereService::ShouldOpenQueryInNewWindow(
-      WindowOpenDisposition::kCurrentTab));
+      ui::mojom::WindowOpenDisposition::kCurrentTab));
 
   base::test::ScopedFeatureList feature_list(
       omnibox::kOmniboxEverywhereNewWindowForAllQueries);
   EXPECT_TRUE(OmniboxEverywhereService::ShouldOpenQueryInNewWindow(
-      WindowOpenDisposition::kCurrentTab));
+      ui::mojom::WindowOpenDisposition::kCurrentTab));
   EXPECT_TRUE(OmniboxEverywhereService::ShouldOpenQueryInNewWindow(
-      WindowOpenDisposition::kNewWindow));
+      ui::mojom::WindowOpenDisposition::kNewWindow));
   EXPECT_FALSE(OmniboxEverywhereService::ShouldOpenQueryInNewWindow(
-      WindowOpenDisposition::kNewForegroundTab));
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab));
   EXPECT_FALSE(OmniboxEverywhereService::ShouldOpenQueryInNewWindow(
-      WindowOpenDisposition::kNewBackgroundTab));
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab));
 }
 
 TEST_F(OmniboxEverywhereServiceTest,

@@ -102,7 +102,7 @@ IN_PROC_BROWSER_TEST_P(DevToolsTabDiscardTest, DiscardReportsUnloaded) {
   // TabLifecycleUnit does not discard the active tab, so discard a tab in the
   // background.
   ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url, WindowOpenDisposition::kNewBackgroundTab,
+      browser(), url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_EQ(2, tab_strip_model->count());
   content::WebContents* old_contents = tab_strip_model->GetWebContentsAt(1);
@@ -184,7 +184,7 @@ IN_PROC_BROWSER_TEST_P(DevToolsTabDiscardTest,
   TabStripModel* tab_strip_model = browser()->GetTabStripModel();
   const GURL url = embedded_test_server()->GetURL("/title1.html");
   ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url, WindowOpenDisposition::kNewBackgroundTab,
+      browser(), url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_EQ(2, tab_strip_model->count());
   content::WebContents* old_contents = tab_strip_model->GetWebContentsAt(1);
@@ -268,7 +268,7 @@ IN_PROC_BROWSER_TEST_P(DevToolsTabDiscardTest, LoadTargetLoadsWithoutFocusing) {
   TabStripModel* tab_strip_model = browser()->GetTabStripModel();
   const GURL url = embedded_test_server()->GetURL("/title1.html");
   ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url, WindowOpenDisposition::kNewBackgroundTab,
+      browser(), url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_EQ(2, tab_strip_model->count());
   ASSERT_EQ(0, tab_strip_model->active_index());

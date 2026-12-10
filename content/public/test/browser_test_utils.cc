@@ -152,6 +152,7 @@
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/compositor/test/draw_waiter_for_test.h"
 #include "ui/events/base_event_utils.h"
@@ -4424,7 +4425,7 @@ bool PwnMessageHelper::OpenPopup(RenderFrameHost* render_frame_host,
   params->allow_popup =
       true;  // The compromised renderer lies and sets this to true
   params->window_container_type = mojom::WindowContainerType::NORMAL;
-  params->disposition = WindowOpenDisposition::kNewPopup;
+  params->disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
   params->features = blink::mojom::WindowFeatures::New();
   params->referrer = blink::mojom::Referrer::New();
 
@@ -4446,7 +4447,7 @@ void PwnMessageHelper::OpenURL(RenderFrameHost* render_frame_host,
                                const GURL& url) {
   auto params = blink::mojom::OpenURLParams::New();
   params->url = url;
-  params->disposition = WindowOpenDisposition::kCurrentTab;
+  params->disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
   params->should_replace_current_entry = false;
   params->user_gesture = true;
   params->initiator_state_token =

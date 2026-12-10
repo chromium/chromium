@@ -6371,7 +6371,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreFocusModeTest,
   ASSERT_TRUE(tab_strip_model->SupportsTabGroups());
 
   ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GetUrl1(), WindowOpenDisposition::kNewForegroundTab,
+      browser(), GetUrl1(), ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_EQ(2, tab_strip_model->count());
 
@@ -6401,7 +6401,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreFocusModeTest,
   ASSERT_TRUE(tab_strip_model->SupportsTabGroups());
 
   ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GetUrl1(), WindowOpenDisposition::kNewForegroundTab,
+      browser(), GetUrl1(), ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_EQ(2, tab_strip_model->count());
 
@@ -6435,7 +6435,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreFocusModeTest,
   sync_service->SetIsInitializedForTesting(true);
 
   ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GetUrl1(), WindowOpenDisposition::kNewForegroundTab,
+      browser(), GetUrl1(), ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   ASSERT_EQ(2, tab_strip_model->count());
 

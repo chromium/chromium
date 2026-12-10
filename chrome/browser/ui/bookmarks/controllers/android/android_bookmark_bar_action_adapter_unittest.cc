@@ -35,7 +35,8 @@ using testing::Return;
 using testing::Truly;
 using ui::mojom::WindowOpenDisposition;
 
-auto MatchesOpenUrlParams(const GURL& url, WindowOpenDisposition disposition) {
+auto MatchesOpenUrlParams(const GURL& url,
+                          ui::mojom::WindowOpenDisposition disposition) {
   return AllOf(Field(&content::OpenURLParams::url, url),
                Field(&content::OpenURLParams::disposition, disposition),
                Field(&content::OpenURLParams::transition,
@@ -57,11 +58,13 @@ TEST_F(AndroidBookmarkBarActionAdapterTest, OpenBookmarkOpensUrlInBrowser) {
   const bookmarks::BookmarkNode* url = model_->AddURL(
       model_->bookmark_bar_node(), 0, u"A", GURL("https://a.test"));
 
-  EXPECT_CALL(browser_, OpenURL(MatchesOpenUrlParams(
-                                    GURL("https://a.test"),
-                                    WindowOpenDisposition::kNewBackgroundTab),
-                                _));
-  adapter_.OpenBookmark(url, WindowOpenDisposition::kNewBackgroundTab);
+  EXPECT_CALL(browser_,
+              OpenURL(MatchesOpenUrlParams(
+                          GURL("https://a.test"),
+                          ui::mojom::WindowOpenDisposition::kNewBackgroundTab),
+                      _));
+  adapter_.OpenBookmark(url,
+                        ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
 }
 
 TEST_F(AndroidBookmarkBarActionAdapterTest, OpenBookmarkIgnoresAlt) {
@@ -70,17 +73,19 @@ TEST_F(AndroidBookmarkBarActionAdapterTest, OpenBookmarkIgnoresAlt) {
 
   // Alt+click.
   EXPECT_CALL(browser_,
-              OpenURL(MatchesOpenUrlParams(GURL("https://a.test"),
-                                           WindowOpenDisposition::kCurrentTab),
+              OpenURL(MatchesOpenUrlParams(
+                          GURL("https://a.test"),
+                          ui::mojom::WindowOpenDisposition::kCurrentTab),
                       _));
-  adapter_.OpenBookmark(url, WindowOpenDisposition::kSaveToDisk);
+  adapter_.OpenBookmark(url, ui::mojom::WindowOpenDisposition::kSaveToDisk);
 
   // Ctrl+Alt+click.
-  EXPECT_CALL(browser_, OpenURL(MatchesOpenUrlParams(
-                                    GURL("https://a.test"),
-                                    WindowOpenDisposition::kNewBackgroundTab),
-                                _));
-  adapter_.OpenBookmark(url, WindowOpenDisposition::kNewSplitView);
+  EXPECT_CALL(browser_,
+              OpenURL(MatchesOpenUrlParams(
+                          GURL("https://a.test"),
+                          ui::mojom::WindowOpenDisposition::kNewBackgroundTab),
+                      _));
+  adapter_.OpenBookmark(url, ui::mojom::WindowOpenDisposition::kNewSplitView);
 }
 
 TEST_F(AndroidBookmarkBarActionAdapterTest,
@@ -92,8 +97,9 @@ TEST_F(AndroidBookmarkBarActionAdapterTest,
   testing::NiceMock<content::MockNavigationHandle> handle;
   ON_CALL(handle, GetNavigationUIData()).WillByDefault(Return(&ui_data));
   EXPECT_CALL(browser_,
-              OpenURL(MatchesOpenUrlParams(GURL("https://a.test"),
-                                           WindowOpenDisposition::kCurrentTab),
+              OpenURL(MatchesOpenUrlParams(
+                          GURL("https://a.test"),
+                          ui::mojom::WindowOpenDisposition::kCurrentTab),
                       _))
       .WillOnce([&](const content::OpenURLParams&,
                     base::OnceCallback<void(content::NavigationHandle&)>
@@ -101,7 +107,7 @@ TEST_F(AndroidBookmarkBarActionAdapterTest,
         std::move(navigation_handle_callback).Run(handle);
         return nullptr;
       });
-  adapter_.OpenBookmark(url, WindowOpenDisposition::kCurrentTab);
+  adapter_.OpenBookmark(url, ui::mojom::WindowOpenDisposition::kCurrentTab);
 
   EXPECT_EQ(ui_data.bookmark_id(), url->id());
 }
@@ -113,7 +119,7 @@ TEST_F(AndroidBookmarkBarActionAdapterTest,
       model_->bookmark_bar_node(), 0, u"A", GURL("https://a.test"));
   base::HistogramTester histograms;
   EXPECT_CALL(browser_, OpenURL(_, _));
-  adapter_.OpenBookmark(url, WindowOpenDisposition::kCurrentTab);
+  adapter_.OpenBookmark(url, ui::mojom::WindowOpenDisposition::kCurrentTab);
 
   histograms.ExpectTotalCount("Bookmarks.OpenBookmarkTimeInterval2.Normal", 1);
   const base::HistogramBase* histogram =
@@ -139,20 +145,23 @@ TEST_F(AndroidBookmarkBarActionAdapterTest,
   model_->AddURL(folder2, 0, u"C", GURL("https://c.test"));
 
   testing::InSequence seq;
-  EXPECT_CALL(browser_, OpenURL(MatchesOpenUrlParams(
-                                    GURL("https://a.test"),
-                                    WindowOpenDisposition::kNewBackgroundTab),
-                                _));
-  EXPECT_CALL(browser_, OpenURL(MatchesOpenUrlParams(
-                                    GURL("https://b.test"),
-                                    WindowOpenDisposition::kNewBackgroundTab),
-                                _));
-  EXPECT_CALL(browser_, OpenURL(MatchesOpenUrlParams(
-                                    GURL("https://c.test"),
-                                    WindowOpenDisposition::kNewBackgroundTab),
-                                _));
+  EXPECT_CALL(browser_,
+              OpenURL(MatchesOpenUrlParams(
+                          GURL("https://a.test"),
+                          ui::mojom::WindowOpenDisposition::kNewBackgroundTab),
+                      _));
+  EXPECT_CALL(browser_,
+              OpenURL(MatchesOpenUrlParams(
+                          GURL("https://b.test"),
+                          ui::mojom::WindowOpenDisposition::kNewBackgroundTab),
+                      _));
+  EXPECT_CALL(browser_,
+              OpenURL(MatchesOpenUrlParams(
+                          GURL("https://c.test"),
+                          ui::mojom::WindowOpenDisposition::kNewBackgroundTab),
+                      _));
   adapter_.OpenFolderNodes({folder1, folder2},
-                           WindowOpenDisposition::kNewBackgroundTab);
+                           ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
 }
 
 TEST_F(AndroidBookmarkBarActionAdapterTest, CanPasteFromClipboardReturnsFalse) {

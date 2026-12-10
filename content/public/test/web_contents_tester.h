@@ -16,8 +16,8 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom-forward.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/base/page_transition_types.h"
-#include "ui/base/window_open_disposition.h"
 
 class GURL;
 class SkBitmap;
@@ -107,7 +107,7 @@ class WebContentsTester {
 
   // Sets the return value for GetOriginalWindowOpenDisposition().
   virtual void SetOriginalWindowOpenDisposition(
-      WindowOpenDisposition disposition) = 0;
+      ui::mojom::WindowOpenDisposition disposition) = 0;
 
   // Sets the process state for the primary main frame renderer.
   virtual void SetIsCrashed(base::TerminationStatus status, int error_code) = 0;

@@ -13,7 +13,7 @@
 #include "base/supports_user_data.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/media_stream_request.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "url/gurl.h"
 
 namespace blink {
@@ -88,7 +88,7 @@ class GuestPageHolder : public base::SupportsUserData {
 
     // Create a new window with the disposition and URL.
     virtual GuestPageHolder* GuestCreateNewWindow(
-        WindowOpenDisposition disposition,
+        ui::mojom::WindowOpenDisposition disposition,
         const GURL& url,
         const std::string& main_frame_name,
         RenderFrameHost* opener,

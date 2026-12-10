@@ -117,6 +117,7 @@ source_set("browser_tests") {
     "//components/permissions:test_support",
     "//components/subresource_filter/core/browser",
     "//components/tabs:public",
+    "//ui/base/mojom",
     "//ui/events:test_support",
     "//ui/views:test_support",
   ]

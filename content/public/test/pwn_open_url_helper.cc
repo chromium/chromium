@@ -11,13 +11,14 @@
 #include "services/network/public/mojom/source_location.mojom.h"
 #include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-shared.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 
 namespace content {
 
 void PwnOpenURLWithDisposition(RenderFrameHost* render_frame_host,
                                const GURL& url,
-                               WindowOpenDisposition disposition,
+                               ui::mojom::WindowOpenDisposition disposition,
                                bool user_gesture) {
   auto params = blink::mojom::OpenURLParams::New();
   params->url = url;

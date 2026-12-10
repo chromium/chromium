@@ -26,8 +26,8 @@
 #include "ipc/constants.mojom-forward.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-shared.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
-#include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
 
 namespace network {
@@ -44,19 +44,19 @@ class WebContents;
 struct CONTENT_EXPORT OpenURLParams {
   OpenURLParams(const GURL& url,
                 const Referrer& referrer,
-                WindowOpenDisposition disposition,
+                ui::mojom::WindowOpenDisposition disposition,
                 ui::PageTransition transition,
                 bool is_renderer_initiated);
   OpenURLParams(const GURL& url,
                 const Referrer& referrer,
-                WindowOpenDisposition disposition,
+                ui::mojom::WindowOpenDisposition disposition,
                 ui::PageTransition transition,
                 bool is_renderer_initiated,
                 bool started_from_context_menu);
   OpenURLParams(const GURL& url,
                 const Referrer& referrer,
                 FrameTreeNodeId frame_tree_node_id,
-                WindowOpenDisposition disposition,
+                ui::mojom::WindowOpenDisposition disposition,
                 ui::PageTransition transition,
                 bool is_renderer_initiated);
   ~OpenURLParams();
@@ -69,13 +69,14 @@ struct CONTENT_EXPORT OpenURLParams {
 
   // Creates OpenURLParams that 1) preserve all applicable |handle| properties
   // (URL, referrer, initiator, etc.) with OpenURLParams equivalents and 2) fill
-  // in reasonable defaults for other properties (like WindowOpenDisposition).
+  // in reasonable defaults for other properties (like
+  // `ui::mojom::WindowOpenDisposition`).
   static OpenURLParams FromNavigationHandle(NavigationHandle* handle);
 
   // Creates OpenURLParams for a browser-initiated navigation.
   static OpenURLParams CreateBrowserInitiated(
       const GURL& url,
-      WindowOpenDisposition disposition,
+      ui::mojom::WindowOpenDisposition disposition,
       ui::PageTransition transition,
       const Referrer& referrer = Referrer(),
       bool started_from_context_menu = false,
@@ -88,7 +89,7 @@ struct CONTENT_EXPORT OpenURLParams {
   // have a non-null InitiatorNavigationState.
   static OpenURLParams CreateRendererInitiated(
       const GURL& url,
-      WindowOpenDisposition disposition,
+      ui::mojom::WindowOpenDisposition disposition,
       ui::PageTransition transition,
       const Referrer& referrer,
       scoped_refptr<InitiatorNavigationState> initiator_navigation_state,
@@ -158,7 +159,7 @@ struct CONTENT_EXPORT OpenURLParams {
   int source_render_process_id = ChildProcessHost::kInvalidUniqueID;
 
   // The disposition requested by the navigation source.
-  WindowOpenDisposition disposition;
+  ui::mojom::WindowOpenDisposition disposition;
 
   // The transition type of navigation.
   ui::PageTransition transition;

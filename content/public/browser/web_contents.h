@@ -58,6 +58,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/platform/inspect/ax_api_type.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/color/color_provider_key.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/native_ui_types.h"
@@ -1941,8 +1942,9 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   // (e.g. they're hovering over a back button). `disposition` indicates where
   // the navigation is predicted to happen (which could differ from where the
   // navigation actually happens).
-  virtual void BackNavigationLikely(PreloadingPredictor predictor,
-                                    WindowOpenDisposition disposition) = 0;
+  virtual void BackNavigationLikely(
+      PreloadingPredictor predictor,
+      ui::mojom::WindowOpenDisposition disposition) = 0;
 
   // Returns a scope object that needs to be owned by caller in order to
   // disallow custom cursors. Custom cursors whose width or height are larger
@@ -1984,7 +1986,8 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   // a popup, etc.). This value is determined at the point of
   // creation, such as during a navigation that results in a new WebContents
   // (e.g., from a link click with `target="_blank"`, `window.open()`).
-  virtual WindowOpenDisposition GetOriginalWindowOpenDisposition() const = 0;
+  virtual ui::mojom::WindowOpenDisposition GetOriginalWindowOpenDisposition()
+      const = 0;
 
   // Returns true if this WebContents was created for an initial WebUI (see
   // `CreateParams::is_for_initial_webui`). Immutable for the lifetime of the

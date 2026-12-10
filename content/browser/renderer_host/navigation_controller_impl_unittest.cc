@@ -75,6 +75,7 @@
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom.h"
 #include "third_party/blink/public/mojom/frame/remote_frame.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_update_types.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/skia_util.h"
 
 using base::Time;
@@ -4679,7 +4680,7 @@ TEST_F(NavigationControllerTest,
   const GURL kUrl1("http://foo1");
   const int kPrecursorData = 73;
   OpenURLParams open_params(kUrl1, Referrer(),
-                            WindowOpenDisposition::kCurrentTab,
+                            ui::mojom::WindowOpenDisposition::kCurrentTab,
                             ui::PAGE_TRANSITION_TYPED,
                             /*is_renderer_initiated=*/false);
   open_params.navigation_ui_data =

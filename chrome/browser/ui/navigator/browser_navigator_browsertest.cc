@@ -2318,7 +2318,8 @@ IN_PROC_BROWSER_TEST_P(
   // Attempt to open another Document PiP window with `browser()` (a TYPE_NORMAL
   // window) as `params.browser` and `pip_child` as `params.source_contents`.
   NavigateParams second_params = MakeNavigateParams(browser());
-  second_params.disposition = WindowOpenDisposition::kNewPictureInPicture;
+  second_params.disposition =
+      ui::mojom::WindowOpenDisposition::kNewPictureInPicture;
   second_params.source_contents = pip_child;
   second_params.contents_to_insert = WebContents::Create(web_contents_params);
   base::HistogramTester histogram_tester;
@@ -2373,7 +2374,7 @@ IN_PROC_BROWSER_TEST_P(BrowserNavigatorPictureInPictureTest,
   NavigateParams params(
       browser(),
       WebContents::Create(WebContents::CreateParams(browser()->GetProfile())));
-  params.disposition = WindowOpenDisposition::kNewPictureInPicture;
+  params.disposition = ui::mojom::WindowOpenDisposition::kNewPictureInPicture;
   params.source_contents = opener;
   EXPECT_EQ(nullptr, Navigate(&params));
   EXPECT_EQ(nullptr, params.browser);

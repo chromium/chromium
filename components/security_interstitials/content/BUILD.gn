@@ -162,6 +162,7 @@ source_set("unit_tests") {
     "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base/mojom",
   ]
 
   if (is_linux) {

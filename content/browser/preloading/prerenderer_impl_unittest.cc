@@ -33,6 +33,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_web_contents.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace content {
 namespace {
@@ -440,7 +441,7 @@ class StubGuestPageHolderDelegate : public GuestPageHolder::Delegate {
   void GuestUpdateWindowPreferredSize(const gfx::Size& pref_size) override {}
   RenderFrameHost* GetProspectiveOuterDocument() override { return nullptr; }
   GuestPageHolder* GuestCreateNewWindow(
-      WindowOpenDisposition disposition,
+      ui::mojom::WindowOpenDisposition disposition,
       const GURL& url,
       const std::string& main_frame_name,
       RenderFrameHost* opener,

@@ -674,10 +674,11 @@ IN_PROC_BROWSER_TEST_F(
   // committing, flipping GetVisibleEntry() to https:// while the active
   // document remains http://.
   const GURL https_url = https_server.GetURL("/hung");
-  browser()->OpenURL(content::OpenURLParams::CreateBrowserInitiated(
-                         https_url, WindowOpenDisposition::kCurrentTab,
-                         ui::PAGE_TRANSITION_TYPED),
-                     /*navigation_handle_callback=*/{});
+  browser()->OpenURL(
+      content::OpenURLParams::CreateBrowserInitiated(
+          https_url, ui::mojom::WindowOpenDisposition::kCurrentTab,
+          ui::PAGE_TRANSITION_TYPED),
+      /*navigation_handle_callback=*/{});
   hung_response.WaitForRequest();
 
   ASSERT_NE(web_contents()->GetController().GetVisibleEntry(), nullptr);

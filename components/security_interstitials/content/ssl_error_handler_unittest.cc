@@ -50,6 +50,7 @@
 #include "net/test/test_data_directory.h"
 #include "services/network/test/test_shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace {
 
@@ -1577,7 +1578,7 @@ TEST_F(SSLErrorHandlerTest, NavigateToSuggestedURLPreservesInitiatorParams) {
       content::Referrer(
           GURL("https://other.test/page"),
           network::mojom::ReferrerPolicy::kStrictOriginWhenCrossOrigin),
-      WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/true);
   open_url_params.initiator_origin = initiator_origin;
   open_url_params.user_gesture = false;
@@ -1626,8 +1627,9 @@ TEST_F(SSLErrorHandlerTest,
   const GURL suggested_url("https://www.example.com/action");
 
   content::OpenURLParams open_url_params(
-      request_url, content::Referrer(), WindowOpenDisposition::kCurrentTab,
-      ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+      request_url, content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
   open_url_params.initiator_origin =
       url::Origin::Create(GURL("https://example.com"));
   open_url_params.initiator_base_url = GURL("https://example.com/base");

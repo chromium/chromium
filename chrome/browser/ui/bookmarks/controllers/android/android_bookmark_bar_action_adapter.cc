@@ -38,10 +38,10 @@ using ui::mojom::WindowOpenDisposition;
 
 std::vector<GURL> CollectUrlsToOpen(
     const std::vector<const bookmarks::BookmarkNode*>& nodes,
-    WindowOpenDisposition disposition) {
+    ui::mojom::WindowOpenDisposition disposition) {
   std::vector<GURL> urls;
   const auto maybe_add_url = [&](const GURL& url) {
-    if (disposition != WindowOpenDisposition::kCurrentTab &&
+    if (disposition != ui::mojom::WindowOpenDisposition::kCurrentTab &&
         url.SchemeIs(url::kJavaScriptScheme)) {
       return;
     }
@@ -106,12 +106,13 @@ void SetBookmarkId(int64_t bookmark_id, content::NavigationHandle& handle) {
 
 // Android can't save a bookmark to disk or open it in a split view yet. Until
 // it can, open as if Alt weren't held, like the Java bookmark bar does.
-WindowOpenDisposition IgnoreAltDisposition(WindowOpenDisposition disposition) {
+ui::mojom::WindowOpenDisposition IgnoreAltDisposition(
+    ui::mojom::WindowOpenDisposition disposition) {
   switch (disposition) {
-    case WindowOpenDisposition::kSaveToDisk:
-      return WindowOpenDisposition::kCurrentTab;
-    case WindowOpenDisposition::kNewSplitView:
-      return WindowOpenDisposition::kNewBackgroundTab;
+    case ui::mojom::WindowOpenDisposition::kSaveToDisk:
+      return ui::mojom::WindowOpenDisposition::kCurrentTab;
+    case ui::mojom::WindowOpenDisposition::kNewSplitView:
+      return ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
     default:
       return disposition;
   }
@@ -149,8 +150,8 @@ void AndroidBookmarkBarActionAdapter::OpenBookmark(
     contents->GetController().LoadURLWithParams(params);
     return;
   }
-  RecordBookmarkOpened(*node,
-                       disposition == WindowOpenDisposition::kCurrentTab);
+  RecordBookmarkOpened(
+      *node, disposition == ui::mojom::WindowOpenDisposition::kCurrentTab);
   bookmarks::OpenBookmarkUrl(browser_, node->url(), disposition,
                              base::BindOnce(&SetBookmarkId, node->id()));
 }

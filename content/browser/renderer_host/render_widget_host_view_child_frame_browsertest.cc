@@ -49,6 +49,7 @@
 #include "third_party/blink/public/common/page/content_to_visible_time_request.h"
 #include "third_party/blink/public/mojom/manifest/application_context.mojom.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -548,7 +549,7 @@ class MockGuestPageDelegate : public GuestPageHolder::Delegate {
   MOCK_METHOD(RenderFrameHost*, GetProspectiveOuterDocument, (), (override));
   MOCK_METHOD(GuestPageHolder*,
               GuestCreateNewWindow,
-              (WindowOpenDisposition,
+              (ui::mojom::WindowOpenDisposition,
                const GURL&,
                const std::string&,
                RenderFrameHost*,

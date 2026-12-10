@@ -49,6 +49,7 @@
 #include "net/test/embedded_test_server/request_handler_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/views/test/widget_test.h"
@@ -419,7 +420,7 @@ class ContentSettingBubbleViewPopupTest
   views::Widget* OpenPopupPageAndShowBubble() {
     EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
         browser(), https_server_->GetURL("/popup_blocker/popup-many.html"),
-        WindowOpenDisposition::kNewForegroundTab,
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
         ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
     EXPECT_EQ(2, browser()->GetTabStripModel()->count());
 

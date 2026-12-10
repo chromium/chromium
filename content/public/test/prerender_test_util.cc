@@ -30,6 +30,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/common/features.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace content {
 namespace test {
@@ -721,7 +722,7 @@ PrerenderTestHelper::NavigatePrimaryPageAsync(WebContents& web_contents,
   } else {
     web_contents.OpenURL(
         OpenURLParams::CreateBrowserInitiated(
-            url, WindowOpenDisposition::kCurrentTab, transition),
+            url, ui::mojom::WindowOpenDisposition::kCurrentTab, transition),
         /*navigation_handle_callback=*/{});
   }
   return observer;

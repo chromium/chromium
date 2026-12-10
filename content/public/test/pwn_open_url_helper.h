@@ -5,7 +5,7 @@
 #ifndef CONTENT_PUBLIC_TEST_PWN_OPEN_URL_HELPER_H_
 #define CONTENT_PUBLIC_TEST_PWN_OPEN_URL_HELPER_H_
 
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 class GURL;
 
@@ -21,7 +21,7 @@ class RenderFrameHost;
 // same primitive a real compromised renderer has via GetFrameHost()->OpenURL().
 void PwnOpenURLWithDisposition(RenderFrameHost* render_frame_host,
                                const GURL& url,
-                               WindowOpenDisposition disposition,
+                               ui::mojom::WindowOpenDisposition disposition,
                                bool user_gesture);
 
 }  // namespace content

@@ -8,6 +8,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/accessibility/ax_updates_and_events.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 namespace content {
 
@@ -151,11 +152,11 @@ class MockWebContentsObserver : public WebContentsObserver {
               (override));
   MOCK_METHOD(void,
               DidOpenRequestedURL,
-              (WebContents* new_contents,
+              (WebContents * new_contents,
                RenderFrameHost* source_render_frame_host,
                const GURL& url,
                const Referrer& referrer,
-               WindowOpenDisposition disposition,
+               ui::mojom::WindowOpenDisposition disposition,
                ui::PageTransition transition,
                bool started_from_context_menu,
                bool renderer_initiated),

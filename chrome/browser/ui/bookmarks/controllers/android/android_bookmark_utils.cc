@@ -29,7 +29,7 @@ using ui::mojom::WindowOpenDisposition;
 // wait for `Navigate()`'s callback, which runs once it is.
 void OpenBookmarkUrlsInNewWindow(BrowserWindowInterface* browser,
                                  const std::vector<GURL>& urls,
-                                 WindowOpenDisposition disposition) {
+                                 ui::mojom::WindowOpenDisposition disposition) {
   auto params = std::make_unique<NavigateParams>(
       browser, urls.front(), ui::PAGE_TRANSITION_AUTO_BOOKMARK);
   params->disposition = disposition;
@@ -48,8 +48,9 @@ void OpenBookmarkUrlsInNewWindow(BrowserWindowInterface* browser,
                    return;
                  }
                  for (const GURL& url : urls_to_open) {
-                   OpenBookmarkUrl(new_browser, url,
-                                   WindowOpenDisposition::kNewBackgroundTab);
+                   OpenBookmarkUrl(
+                       new_browser, url,
+                       ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
                  }
                },
                std::move(params), browser->GetWeakPtr(),
@@ -61,7 +62,7 @@ void OpenBookmarkUrlsInNewWindow(BrowserWindowInterface* browser,
 void OpenBookmarkUrl(
     BrowserWindowInterface* browser,
     const GURL& url,
-    WindowOpenDisposition disposition,
+    ui::mojom::WindowOpenDisposition disposition,
     base::OnceCallback<void(content::NavigationHandle&)> callback) {
   browser->OpenURL(content::OpenURLParams::CreateBrowserInitiated(
                        url, disposition, ui::PAGE_TRANSITION_AUTO_BOOKMARK),
@@ -70,10 +71,10 @@ void OpenBookmarkUrl(
 
 void OpenBookmarkUrls(BrowserWindowInterface* browser,
                       const std::vector<GURL>& urls,
-                      WindowOpenDisposition disposition) {
+                      ui::mojom::WindowOpenDisposition disposition) {
   const bool opens_in_new_window =
-      disposition == WindowOpenDisposition::kNewWindow ||
-      disposition == WindowOpenDisposition::kOffTheRecord;
+      disposition == ui::mojom::WindowOpenDisposition::kNewWindow ||
+      disposition == ui::mojom::WindowOpenDisposition::kOffTheRecord;
   if (opens_in_new_window && urls.size() > 1) {
     OpenBookmarkUrlsInNewWindow(browser, urls, disposition);
     return;

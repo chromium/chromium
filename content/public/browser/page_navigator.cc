@@ -9,12 +9,13 @@
 #include "services/network/public/cpp/resource_request_body.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace content {
 
 OpenURLParams::OpenURLParams(const GURL& url,
                              const Referrer& referrer,
-                             WindowOpenDisposition disposition,
+                             ui::mojom::WindowOpenDisposition disposition,
                              ui::PageTransition transition,
                              bool is_renderer_initiated)
     : url(url),
@@ -26,7 +27,7 @@ OpenURLParams::OpenURLParams(const GURL& url,
 
 OpenURLParams::OpenURLParams(const GURL& url,
                              const Referrer& referrer,
-                             WindowOpenDisposition disposition,
+                             ui::mojom::WindowOpenDisposition disposition,
                              ui::PageTransition transition,
                              bool is_renderer_initiated,
                              bool started_from_context_menu)
@@ -41,7 +42,7 @@ OpenURLParams::OpenURLParams(const GURL& url,
 OpenURLParams::OpenURLParams(const GURL& url,
                              const Referrer& referrer,
                              FrameTreeNodeId frame_tree_node_id,
-                             WindowOpenDisposition disposition,
+                             ui::mojom::WindowOpenDisposition disposition,
                              ui::PageTransition transition,
                              bool is_renderer_initiated)
     : url(url),
@@ -62,10 +63,11 @@ OpenURLParams& OpenURLParams::operator=(OpenURLParams&& other) noexcept =
 
 // static
 OpenURLParams OpenURLParams::FromNavigationHandle(NavigationHandle* handle) {
-  OpenURLParams params(
-      handle->GetURL(), Referrer(handle->GetReferrer()),
-      handle->GetFrameTreeNodeId(), WindowOpenDisposition::kCurrentTab,
-      handle->GetPageTransition(), handle->IsRendererInitiated());
+  OpenURLParams params(handle->GetURL(), Referrer(handle->GetReferrer()),
+                       handle->GetFrameTreeNodeId(),
+                       ui::mojom::WindowOpenDisposition::kCurrentTab,
+                       handle->GetPageTransition(),
+                       handle->IsRendererInitiated());
 
   params.initiator_origin = handle->GetInitiatorOrigin();
   params.initiator_base_url = handle->GetInitiatorBaseUrl();
@@ -104,7 +106,7 @@ OpenURLParams OpenURLParams::FromNavigationHandle(NavigationHandle* handle) {
 // static
 OpenURLParams OpenURLParams::CreateBrowserInitiated(
     const GURL& url,
-    WindowOpenDisposition disposition,
+    ui::mojom::WindowOpenDisposition disposition,
     ui::PageTransition transition,
     const Referrer& referrer,
     bool started_from_context_menu,
@@ -118,7 +120,7 @@ OpenURLParams OpenURLParams::CreateBrowserInitiated(
 // static
 OpenURLParams OpenURLParams::CreateRendererInitiated(
     const GURL& url,
-    WindowOpenDisposition disposition,
+    ui::mojom::WindowOpenDisposition disposition,
     ui::PageTransition transition,
     const Referrer& referrer,
     scoped_refptr<InitiatorNavigationState> initiator_navigation_state,

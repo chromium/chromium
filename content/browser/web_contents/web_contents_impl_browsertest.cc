@@ -10737,7 +10737,7 @@ class AlwaysOnTopCanCreateWindowBrowserClient
                        const GURL& target_url,
                        const Referrer& referrer,
                        const std::string& frame_name,
-                       WindowOpenDisposition disposition,
+                       ui::mojom::WindowOpenDisposition disposition,
                        const blink::mojom::WindowFeatures& features,
                        bool user_gesture,
                        bool opener_suppressed,

@@ -239,8 +239,9 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
   constexpr int64_t kBookmarkId = 123;
 
   content::OpenURLParams open_url_params(
-      GURL(kUrl3), content::Referrer(), WindowOpenDisposition::kCurrentTab,
-      ui::PAGE_TRANSITION_TYPED, /*is_renderer_initiated=*/false);
+      GURL(kUrl3), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_TYPED,
+      /*is_renderer_initiated=*/false);
   auto upfront_ui_data = std::make_unique<ChromeNavigationUIData>(
       /*navigation_initiator=*/std::nullopt);
   upfront_ui_data->set_bookmark_id(kBookmarkId);
@@ -337,7 +338,7 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
   content::OpenURLParams fallback_open_url_params(
       GURL(kUrl3), content::Referrer(),
       web_contents()->GetPrimaryMainFrame()->GetFrameTreeNodeId(),
-      WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_TYPED,
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_TYPED,
       /*is_renderer_initiated=*/false);
   fallback_open_url_params.navigation_ui_data =
       original_ui_data->MaybeCreateForRedispatchedNavigation();
