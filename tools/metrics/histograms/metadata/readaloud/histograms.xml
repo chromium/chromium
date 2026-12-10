@@ -50,6 +50,41 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ReadAloud.Distillation.Duration" units="ms"
+    expires_after="2027-10-26">
+  <owner>christianjaime@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
+  <summary>
+    Measures the duration (in milliseconds) from when ReadAloudService requests
+    page distillation from WebDistillerService until the distilled article (or
+    an empty result on failure) is received. Not recorded if playback is stopped
+    or the page navigates before distillation finishes.
+  </summary>
+</histogram>
+
+<histogram name="ReadAloud.Distillation.FailureReason"
+    enum="DistillationParseResult" expires_after="2027-10-26">
+  <owner>christianjaime@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
+  <summary>
+    Records the parse failure reason reported by WebDistillerService for a page
+    distillation requested by ReadAloudService. Emitted only for distiller parse
+    failures, so its total count can be lower than the &quot;Failure&quot;
+    bucket of ReadAloud.Distillation.Success.
+  </summary>
+</histogram>
+
+<histogram name="ReadAloud.Distillation.Success" enum="BooleanSuccess"
+    expires_after="2027-10-26">
+  <owner>christianjaime@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
+  <summary>
+    Records whether a page distillation requested by ReadAloudService produced
+    an article with at least one page. Emitted once per distillation when the
+    result is received. Not recorded if distillation is cancelled.
+  </summary>
+</histogram>
+
 <histogram name="ReadAloud.DurationListened" units="ms"
     expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
