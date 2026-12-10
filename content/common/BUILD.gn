@@ -285,11 +285,6 @@ source_set("common") {
   libs = []
   ldflags = []
 
-  allow_circular_includes_from = [
-    ":mojo_bindings",
-    "//content/public/common:interfaces",
-  ]
-
   if (is_posix) {
     sources += [
       "shared_file_util.cc",

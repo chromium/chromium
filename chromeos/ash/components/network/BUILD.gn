@@ -62,7 +62,6 @@ component("network") {
     "//chromeos/ash/components/network/metrics",
     "//chromeos/ash/components/network/onc",
     "//chromeos/ash/components/network/proxy",
-    "//chromeos/services/network_config/public/mojom",
     "//components/device_event_log",
   ]
   sources = [

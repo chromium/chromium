@@ -80,6 +80,30 @@ source_set("extension_features") {
   ]
 }
 
+source_set("event_args") {
+  sources = [ "event_args.h" ]
+  public_deps = [ "//base" ]
+}
+
+source_set("extension_id") {
+  sources = [ "extension_id.h" ]
+}
+
+source_set("messaging_message") {
+  sources = [
+    "api/messaging/message.cc",
+    "api/messaging/message.h",
+  ]
+  public_deps = [
+    ":mojom_shared",
+    "//third_party/blink/public/common",
+  ]
+  deps = [
+    "//base",
+    "//mojo/public/cpp/bindings",
+  ]
+}
+
 mojom("mojom") {
   # We don't want Blink variants of bindings to be generated.
   sources = [
@@ -145,6 +169,7 @@ mojom("mojom") {
       traits_sources =
           [ "//extensions/common/mojom/event_dispatcher_mojom_traits.cc" ]
       traits_public_deps = [
+        ":event_args",
         "//base",
         "//mojo/public/cpp/base",
       ]
@@ -189,8 +214,6 @@ mojom("mojom") {
       ]
       traits_headers =
           [ "//extensions/common/mojom/permission_set_mojom_traits.h" ]
-      traits_sources =
-          [ "//extensions/common/mojom/permission_set_mojom_traits.cc" ]
     },
     {
       types = [
@@ -234,6 +257,7 @@ mojom("mojom") {
       traits_sources =
           [ "//extensions/common/mojom/extension_id_mojom_traits.cc" ]
       traits_public_deps = [
+        ":extension_id",
         "//components/crx_file",
         "//mojo/public/cpp/bindings",
       ]
@@ -263,6 +287,7 @@ mojom("mojom") {
           [ "//extensions/common/mojom/message_port_mojom_traits.h" ]
       traits_sources =
           [ "//extensions/common/mojom/message_port_mojom_traits.cc" ]
+      traits_public_deps = [ ":messaging_message" ]
     },
   ]
   overridden_deps = [
@@ -301,8 +326,6 @@ static_library("common") {
     "api/declarative_net_request/dnr_manifest_handler.h",
     "api/extension_action/action_info.cc",
     "api/extension_action/action_info.h",
-    "api/messaging/message.cc",
-    "api/messaging/message.h",
     "api/messaging/messaging_endpoint.cc",
     "api/messaging/messaging_endpoint.h",
     "api/messaging/messaging_util.cc",
@@ -350,7 +373,6 @@ static_library("common") {
     "dom_action_types.h",
     "error_utils.cc",
     "error_utils.h",
-    "event_args.h",
     "event_filter.cc",
     "event_filter.h",
     "event_matcher.cc",
@@ -359,7 +381,6 @@ static_library("common") {
     "extension.h",
     "extension_api.cc",
     "extension_api.h",
-    "extension_id.h",
     "extension_l10n_util.cc",
     "extension_l10n_util.h",
     "extension_paths.cc",
@@ -508,6 +529,7 @@ static_library("common") {
     "message_bundle.h",
     "mime_handler_availability.cc",
     "mime_handler_availability.h",
+    "mojom/permission_set_mojom_traits.cc",
     "permissions/api_permission.cc",
     "permissions/api_permission.h",
     "permissions/api_permission_set.cc",
@@ -584,17 +606,16 @@ static_library("common") {
 
   public_deps = [
     ":common_constants",
+    ":event_args",
     ":extension_features",
+    ":extension_id",
+    ":messaging_message",
     ":mojom",
     "//components/services/app_service",
     "//content/public/common",
     "//ipc",
     "//skia",
   ]
-
-  # Allows including manifest_handler.h and permissions/permissions_info.h
-  # from mojom/permission_set_mojom_traits.cc.
-  allow_circular_includes_from = [ ":mojom" ]
 
   deps = [
     "//base",
