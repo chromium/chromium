@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/containers/span.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/tracing/trace_event_analyzer.h"
@@ -18,6 +19,7 @@
 #include "third_party/blink/renderer/core/dom/id_target_observer.h"
 #include "third_party/blink/renderer/core/dom/processing_instruction.h"
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
+#include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_document.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
@@ -693,6 +695,7 @@ class HTMLDocumentParserProcessImmediatelyTest : public PageTestBase {
 
   void TearDown() override {
     url_test_helpers::UnregisterAllURLsAndClearMemoryCache();
+    HTMLDocumentParser::ResetCachedFeaturesForTesting();
     PageTestBase::TearDown();
   }
 
@@ -812,6 +815,66 @@ TEST_F(HTMLDocumentParserProcessImmediatelyTest, FirstChunkDelayedChildFrame) {
 
   // Cancel any pending work to make sure that RuntimeFeatures DCHECKs do not
   // fire.
+  static_cast<DocumentParser*>(parser)->StopParsing();
+}
+
+TEST_F(HTMLDocumentParserProcessImmediatelyTest,
+       DefersWhenThreadedPreloadScannerActive) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{features::kProcessHtmlDataImmediately,
+        {{features::kProcessHtmlDataImmediatelyFirstChunk.name, "true"},
+         {features::kProcessHtmlDataImmediatelySubsequentChunks.name, "true"},
+         {features::kProcessHtmlDataImmediatelyMainFrame.name, "true"}}},
+       {features::kThreadedPreloadScanner, {}}},
+      {});
+  HTMLDocumentParser::ResetCachedFeaturesForTesting();
+
+  auto& document = To<HTMLDocument>(GetDocument());
+  HTMLDocumentParser* parser = CreateParser(document);
+  ScopedParserDetacher detacher(parser);
+  const auto kBytes = base::byte_span_from_cstring("<div><div><div>");
+
+  // With `background_scanner_` active on the main frame, both first and
+  // subsequent chunks must defer parsing rather than pumping synchronously.
+  parser->AppendBytes(kBytes);
+  EXPECT_FALSE(parser->DidPumpTokenizerForTesting());
+  test::RunPendingTasks();
+  EXPECT_TRUE(parser->DidPumpTokenizerForTesting());
+  EXPECT_EQ(1u, parser->GetChunkCountForTesting());
+
+  parser->AppendBytes(kBytes);
+  EXPECT_EQ(1u, parser->GetChunkCountForTesting());
+  test::RunPendingTasks();
+  EXPECT_EQ(2u, parser->GetChunkCountForTesting());
+
+  HTMLDocumentParser::FlushPreloadScannerThreadForTesting();
+  static_cast<DocumentParser*>(parser)->StopParsing();
+}
+
+TEST_F(HTMLDocumentParserProcessImmediatelyTest,
+       ChildFrameProcessesImmediatelyWithMainFrameOnlyThreadedPreloadScanner) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{features::kProcessHtmlDataImmediately,
+        {{features::kProcessHtmlDataImmediatelyChildFrame.name, "true"},
+         {features::kProcessHtmlDataImmediatelyFirstChunk.name, "true"}}},
+       {features::kThreadedPreloadScanner, {{"scan-main-frame-only", "true"}}}},
+      {});
+  HTMLDocumentParser::ResetCachedFeaturesForTesting();
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  HTMLDocumentParser* parser =
+      ConfigureWebViewHelperForChildFrameAndCreateParser(web_view_helper);
+  ASSERT_TRUE(parser);
+  ScopedParserDetacher detacher(parser);
+
+  // Child frames do not create `background_scanner_` under the default
+  // `scan-main-frame-only=true` config, so immediate parsing still applies.
+  parser->AppendBytes(base::byte_span_from_cstring("<div><div><div>"));
+  EXPECT_TRUE(parser->DidPumpTokenizerForTesting());
+
+  HTMLDocumentParser::FlushPreloadScannerThreadForTesting();
   static_cast<DocumentParser*>(parser)->StopParsing();
 }
 

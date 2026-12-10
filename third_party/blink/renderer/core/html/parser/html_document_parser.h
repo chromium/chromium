@@ -339,6 +339,12 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
   // Returns true if the data should be processed (tokenizer pumped) now. If
   // this returns false, SchedulePumpTokenizer() should be called. This is
   // called when data is available.
+  //
+  // Contract: always returns true when deferred parsing is disallowed
+  // (`GetMode() != ParserSynchronizationPolicy::kAllowDeferredParsing`) or
+  // completion is required (`ShouldComplete()`). Otherwise, returns false while
+  // `background_scanner_` is active (`kThreadedPreloadScanner`) so synchronous
+  // pumping does not overtake the off-thread preload scanner.
   bool ShouldPumpTokenizerNowForFinishAppend() const;
 
   bool ShouldSkipPreloadScan();
@@ -361,6 +367,8 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
   // A scanner used only for input provided to the insert() method.
   std::unique_ptr<HTMLPreloadScanner> insertion_preload_scanner_;
   SequenceBound<BackgroundHTMLScanner> background_script_scanner_;
+  // Off-thread preload scanner created when `kThreadedPreloadScanner` applies
+  // to this document.
   HTMLPreloadScanner::BackgroundPtr background_scanner_;
   using BackgroundScanFn =
       CrossThreadRepeatingFunction<void(const KURL&, const String&)>;

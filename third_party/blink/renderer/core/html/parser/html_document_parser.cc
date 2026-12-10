@@ -1915,6 +1915,18 @@ bool HTMLDocumentParser::ShouldPumpTokenizerNowForFinishAppend() const {
     return false;
   }
 
+  // Defer immediate parsing while `background_scanner_` is active so the
+  // main-thread parser does not overtake off-thread preload scanning and
+  // trigger duplicate refetches on failed or `no-store` subresources. Return
+  // false rather than `CHECK`ing because both features can be co-enabled.
+  //
+  // TODO(crbug.com/593128791): Re-evaluate interaction with
+  // `kThreadedPreloadScanner` once `kProcessHtmlDataImmediately` impact is
+  // validated.
+  if (background_scanner_) {
+    return false;
+  }
+
   // When a debugger is attached a nested message loop may be created during
   // commit. Processing the data now can lead to unexpected states.
   // TODO(https://crbug.com/1364695): see if this limitation can be removed.
