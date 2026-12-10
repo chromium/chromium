@@ -79,7 +79,6 @@ public class BookmarkToolbarTest {
 
     @Before
     public void setUp() throws Exception {
-
         Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
         mContentView = new LinearLayout(activity);
         mContentView.setBackgroundColor(Color.WHITE);
@@ -92,10 +91,6 @@ public class BookmarkToolbarTest {
                 activity.getLayoutInflater()
                         .inflate(R.layout.bookmark_toolbar, mContentView, true)
                         .findViewById(R.id.bookmark_toolbar);
-        mBookmarkToolbar.setSortMenuIds(BookmarkToolbarMediator.SORT_MENU_IDS);
-    }
-
-    private void initializeNormal() {
         mBookmarkToolbar.initialize(
                 mSelectionDelegate,
                 /* titleResId= */ 0,
@@ -107,7 +102,7 @@ public class BookmarkToolbarTest {
         mBookmarkToolbar.setSortMenuIds(BookmarkToolbarMediator.SORT_MENU_IDS);
         mBookmarkToolbar.setSelectionDelegate(mSelectionDelegate);
         mBookmarkToolbar.setBookmarkUiMode(BookmarkUiMode.FOLDER);
-        mBookmarkToolbar.setIsDialogUi(true);
+        mBookmarkToolbar.setIsDialogUi(/* isDialogUi= */ true);
         mBookmarkToolbar.setNavigateBackRunnable(mNavigateBackRunnable);
     }
 
@@ -166,22 +161,18 @@ public class BookmarkToolbarTest {
 
     @Test
     public void onNavigationBack() {
-        initializeNormal();
         mBookmarkToolbar.onNavigationBack();
         verify(mNavigateBackRunnable).run();
     }
 
     @Test
     public void testOnMenuItemClick_closeMenu() {
-        initializeNormal();
-
         MenuItem menuItem = mBookmarkToolbar.getMenu().findItem(R.id.close_menu_id);
         assertNotNull(menuItem);
     }
 
     @Test
     public void testOnMenuItemClick_closeMenu_goneWhenNotDialogUi() {
-        initializeNormal();
         mBookmarkToolbar.setIsDialogUi(false);
 
         MenuItem menuItem = mBookmarkToolbar.getMenu().findItem(R.id.close_menu_id);
@@ -190,7 +181,6 @@ public class BookmarkToolbarTest {
 
     private void verifySelectionModeMenuItem(
             Callback<Boolean> visibilityFunction, @IdRes int menuId) {
-        initializeNormal();
         when(mSelectionDelegate.isSelectionEnabled()).thenReturn(true);
         mBookmarkToolbar.onSelectionStateChange(Collections.singletonList(BOOKMARK_ID_ONE));
 
@@ -268,8 +258,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testOnDragStateChange() {
-        initializeNormal();
-
         mBookmarkToolbar.setDragEnabled(true);
         assertFalse(
                 mBookmarkToolbar.getMenu().findItem(R.id.selection_mode_edit_menu_id).isEnabled());
@@ -281,14 +269,12 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testSearching_improvedBookmarks() {
-        initializeNormal();
         mBookmarkToolbar.setBookmarkUiMode(BookmarkUiMode.SEARCHING);
         assertFalse(mBookmarkToolbar.isSearching());
     }
 
     @Test
     public void testSortButtonsDisabled_throughSelection() {
-        initializeNormal();
         mBookmarkToolbar.setSortMenuIdsEnabled(false);
         verifyMenuEnabled(
                 BookmarkToolbarMediator.SORT_MENU_IDS, BookmarkToolbarMediator.SORT_MENU_IDS);
@@ -308,20 +294,18 @@ public class BookmarkToolbarTest {
         when(mSelectionDelegate.isSelectionEnabled()).thenReturn(false);
         mBookmarkToolbar.onSelectionStateChange(Collections.emptyList());
 
-        // The filter button visibility should be carried over through a selection event.
+        // The sort menu enabled state should be carried over through a selection event.
         verifyMenuEnabled(
                 BookmarkToolbarMediator.SORT_MENU_IDS, BookmarkToolbarMediator.SORT_MENU_IDS);
     }
 
     @Test
     public void testAccessibilityPaneDescription_beforeSelection() {
-        initializeNormal();
         assertNull(ViewCompat.getAccessibilityPaneTitle(mBookmarkToolbar));
     }
 
     @Test
     public void testAccessibilityPaneDescription_afterSelectOne() {
-        initializeNormal();
         when(mSelectionDelegate.isSelectionEnabled()).thenReturn(true);
         mBookmarkToolbar.onSelectionStateChange(List.of(BOOKMARK_ID_ONE));
         assertEquals(
@@ -333,7 +317,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testAccessibilityPaneDescription_afterSelectTwo() {
-        initializeNormal();
         when(mSelectionDelegate.isSelectionEnabled()).thenReturn(true);
         mBookmarkToolbar.onSelectionStateChange(List.of(BOOKMARK_ID_ONE));
         mBookmarkToolbar.onSelectionStateChange(List.of(BOOKMARK_ID_ONE, BOOKMARK_ID_TWO));
@@ -346,7 +329,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testAccessibilityPaneDescription_afterSelectThenDeselect() {
-        initializeNormal();
         when(mSelectionDelegate.isSelectionEnabled()).thenReturn(true);
         mBookmarkToolbar.onSelectionStateChange(List.of(BOOKMARK_ID_ONE, BOOKMARK_ID_TWO));
         when(mSelectionDelegate.isSelectionEnabled()).thenReturn(false);
@@ -358,7 +340,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testSelection_preservesSelectionBack_noneState() {
-        initializeNormal();
         mBookmarkToolbar.setNavigationButtonState(NavigationButton.NONE);
         mBookmarkToolbar.setChromeIconVisible(true);
         assertNotNull(mBookmarkToolbar.getNavigationIcon());
@@ -387,7 +368,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testSelection_preservesSelectionBack_normalViewBackState() {
-        initializeNormal();
         mBookmarkToolbar.setNavigationButtonState(NavigationButton.NORMAL_VIEW_BACK);
         assertEquals(
                 NavigationButton.NORMAL_VIEW_BACK, mBookmarkToolbar.getNavigationButtonForTests());
@@ -419,7 +399,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testSetCheckedSortMenuId_mutuallyExclusive() {
-        initializeNormal();
         for (@IdRes int targetId : BookmarkToolbar.SORT_MENU_IDS) {
             mBookmarkToolbar.setCheckedSortMenuId(targetId);
             for (@IdRes int sortId : BookmarkToolbar.SORT_MENU_IDS) {
@@ -441,7 +420,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testSetCheckedSortMenuId_nullSortMenuIdsFallback() {
-        initializeNormal();
         // Clear mSortMenuIds to test fallback to SORT_MENU_IDS.
         mBookmarkToolbar.setSortMenuIds(null);
         mBookmarkToolbar.setCheckedSortMenuId(R.id.sort_by_newest);
@@ -454,7 +432,6 @@ public class BookmarkToolbarTest {
 
     @Test
     public void testSetCheckedViewMenuId_mutuallyExclusive() {
-        initializeNormal();
         for (@IdRes int targetId : BookmarkToolbar.VIEW_MENU_IDS) {
             mBookmarkToolbar.setCheckedViewMenuId(targetId);
             for (@IdRes int viewId : BookmarkToolbar.VIEW_MENU_IDS) {
@@ -480,8 +457,6 @@ public class BookmarkToolbarTest {
      */
     @Test
     public void testSelectionMode_OverflowMenuState_RestoredOnReentry() {
-        initializeNormal();
-
         // 1. Enter Selection Mode.
         when(mSelectionDelegate.isSelectionEnabled()).thenReturn(true);
         mBookmarkToolbar.onSelectionStateChange(List.of(BOOKMARK_ID_ONE));

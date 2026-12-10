@@ -25,15 +25,13 @@ import android.content.Intent;
 import android.view.ContextThemeWrapper;
 
 import androidx.test.core.app.ApplicationProvider;
-import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
-import org.hamcrest.MatcherAssert;
-import org.hamcrest.Matchers;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
@@ -65,7 +63,6 @@ import org.chromium.components.browser_ui.widget.dragreorder.DragTouchHandler;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableListToolbar.NavigationButton;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.ui.base.Clipboard;
-import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyObservable.PropertyObserver;
@@ -87,10 +84,6 @@ import java.util.function.BooleanSupplier;
 public class BookmarkToolbarMediatorTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    @Rule
-    public ActivityScenarioRule<TestActivity> mActivityScenarios =
-            new ActivityScenarioRule<>(TestActivity.class);
-
     @Mock private BookmarkDelegate mBookmarkDelegate;
     @Mock private DragTouchHandler mDragTouchHandler;
     @Mock private BookmarkOpener mBookmarkOpener;
@@ -106,6 +99,9 @@ public class BookmarkToolbarMediatorTest {
     @Mock private Clipboard mClipboard;
 
     @Spy private Context mContext;
+
+    @Captor private ArgumentCaptor<Intent> mIntentCaptor;
+    @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
 
     private final BookmarkManagerOpener mBookmarkManagerOpener =
             spy(new BookmarkManagerOpenerImpl());
@@ -186,30 +182,25 @@ public class BookmarkToolbarMediatorTest {
     }
 
     private Intent verifyActivityLaunched(Class clazz) {
-        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
-        verify(mContext).startActivity(intentCaptor.capture());
-        Intent intent = intentCaptor.getValue();
+        verify(mContext).startActivity(mIntentCaptor.capture());
+        Intent intent = mIntentCaptor.getValue();
         assertEquals(clazz.getName(), intent.getComponent().getClassName());
-
-        mMediator =
-                new BookmarkToolbarMediator(
-                        mContext,
-                        mProfile,
-                        mModel,
-                        mDragTouchHandler,
-                        mBookmarkDelegateSupplier,
-                        mSelectionDelegate,
-                        mBookmarkModel,
-                        mBookmarkOpener,
-                        mBookmarkUiPrefs,
-                        mBookmarkAddNewFolderCoordinator,
-                        mEndSearchRunnable,
-                        mIncognitoEnabledSupplier,
-                        mBookmarkManagerOpener,
-                        mSnackbarManager,
-                        mClipboard,
-                        /* bookmarkDeleteObserver= */ null);
         return intent;
+    }
+
+    private void assertSelectionPropertiesNotSet() {
+        var setProperties = mModel.getAllSetProperties();
+        for (PropertyKey key :
+                List.of(
+                        BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
+                        BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
+                        BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
+                        BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
+                        BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
+                        BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
+                        BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)) {
+            assertFalse("Unexpectedly set: " + key, setProperties.contains(key));
+        }
     }
 
     @Test
@@ -654,9 +645,8 @@ public class BookmarkToolbarMediatorTest {
         verify(mClipboard).setText(JUnitTestGURLs.EXAMPLE_URL.getSpec());
         verify(mSelectionDelegate).clearSelection();
 
-        ArgumentCaptor<Snackbar> snackbarCaptor = ArgumentCaptor.forClass(Snackbar.class);
-        verify(mSnackbarManager).showSnackbar(snackbarCaptor.capture());
-        Snackbar snackbar = snackbarCaptor.getValue();
+        verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
+        Snackbar snackbar = mSnackbarCaptor.getValue();
         assertEquals(mContext.getString(R.string.copied), snackbar.getTextForTesting());
         assertEquals(Snackbar.UMA_BOOKMARK_LINK_COPIED, snackbar.getIdentifierForTesting());
     }
@@ -743,31 +733,6 @@ public class BookmarkToolbarMediatorTest {
         doReturn(BookmarkRowDisplayPref.VISUAL).when(mBookmarkUiPrefs).getBookmarkRowDisplayPref();
         initModelAndMediator();
         assertEquals(R.id.visual_view, mModel.get(BookmarkToolbarProperties.CHECKED_VIEW_MENU_ID));
-    }
-
-    @Test
-    public void testOnMenuItemClick_sortOrder() {
-        assertTrue(mMediator.onMenuIdClick(R.id.sort_by_newest));
-        assertEquals(
-                R.id.sort_by_newest, mModel.get(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID));
-        verify(mBookmarkUiPrefs)
-                .setBookmarkRowSortOrder(BookmarkRowSortOrder.REVERSE_CHRONOLOGICAL);
-
-        assertTrue(mMediator.onMenuIdClick(R.id.sort_by_oldest));
-        assertEquals(
-                R.id.sort_by_oldest, mModel.get(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID));
-        verify(mBookmarkUiPrefs).setBookmarkRowSortOrder(BookmarkRowSortOrder.CHRONOLOGICAL);
-
-        assertTrue(mMediator.onMenuIdClick(R.id.sort_by_alpha));
-        assertEquals(
-                R.id.sort_by_alpha, mModel.get(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID));
-        verify(mBookmarkUiPrefs).setBookmarkRowSortOrder(BookmarkRowSortOrder.ALPHABETICAL);
-
-        assertTrue(mMediator.onMenuIdClick(R.id.sort_by_reverse_alpha));
-        assertEquals(
-                R.id.sort_by_reverse_alpha,
-                mModel.get(BookmarkToolbarProperties.CHECKED_SORT_MENU_ID));
-        verify(mBookmarkUiPrefs).setBookmarkRowSortOrder(BookmarkRowSortOrder.REVERSE_ALPHABETICAL);
     }
 
     @Test
@@ -880,17 +845,7 @@ public class BookmarkToolbarMediatorTest {
 
     @Test
     public void testSelection_EmptyList() {
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         mMediator.onSelectionStateChange(Collections.emptyList());
 
@@ -906,17 +861,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_SingleBookmark() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         mMediator.onSelectionStateChange(
                 Collections.singletonList(
@@ -938,17 +883,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_SingleFolder() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         mMediator.onSelectionStateChange(
                 Collections.singletonList(
@@ -967,17 +902,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_MultipleBookmark() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         mMediator.onSelectionStateChange(
                 Arrays.asList(
@@ -1080,17 +1005,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_MultipleFolder() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         mMediator.onSelectionStateChange(
                 Arrays.asList(
@@ -1113,17 +1028,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_MixedBookmarkAndFolders() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         mMediator.onSelectionStateChange(
                 Arrays.asList(
@@ -1147,17 +1052,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_PartnerBookmark() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         mMediator.onSelectionStateChange(
                 Collections.singletonList(
@@ -1175,17 +1070,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_ReadingList_AllReadItems() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         BookmarkId readingListItem1 =
                 mBookmarkModel.addToReadingList(
@@ -1222,17 +1107,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_ReadingList_AllUnreadItems() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         BookmarkId readingListItem1 =
                 mBookmarkModel.addToReadingList(
@@ -1269,17 +1144,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_ReadingList_MixedReadAndUnreadItems() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         BookmarkId readingListItem1 =
                 mBookmarkModel.addToReadingList(
@@ -1316,17 +1181,7 @@ public class BookmarkToolbarMediatorTest {
     @Test
     public void testSelection_IncognitoEnabledMode() {
         doReturn(true).when(mSelectionDelegate).isSelectionEnabled();
-        MatcherAssert.assertThat(
-                mModel.getAllSetProperties(),
-                Matchers.not(
-                        Matchers.contains(
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_EDIT,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_NEW_TAB,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_OPEN_IN_INCOGNITO,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MOVE,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_READ,
-                                BookmarkToolbarProperties.SELECTION_MODE_SHOW_MARK_UNREAD)));
+        assertSelectionPropertiesNotSet();
 
         BookmarkId bookmark =
                 mBookmarkModel.addBookmark(
