@@ -442,13 +442,18 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
         AiPageActions.GLIC_SHORTCUTS_LOCATION_TOGGLE_LEARN_MORE_CLICKED);
   }
 
-  protected onTabAccessToggleLearnMoreClicked_() {
+  protected onTabAccessLearnMoreClick_() {
     this.metricsBrowserProxy_.recordAction(
         AiPageActions.GLIC_SHORTCUTS_TAB_ACCESS_TOGGLE_LEARN_MORE_CLICKED);
   }
 
-  protected onTabAccessLearnMoreClick_() {
-    this.onTabAccessToggleLearnMoreClicked_();
+  protected onDefaultTabAccessSubLabelClick_(e: Event) {
+    if ((e.target as HTMLElement).tagName !== 'A') {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    this.onDefaultTabAccessToggleSubLabelLinkClicked_();
   }
 
   protected onDefaultTabAccessToggleSubLabelLinkClicked_() {
@@ -524,13 +529,11 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
   // i18nAdvanced is needed to allow for translating strings containing HTML.
   // The glicDefaultTabAccessToggleSublabel strings contain <ph> elements which
   // are translated to <a> tags to provide a link in the label.
-  protected getDefaultTabAccessSubLabel_(): string {
-    return this
-        .i18nAdvanced(
-            this.isEnterpriseAccountDataProtected_() ?
-                'glicDefaultTabAccessToggleSublabelDataProtected' :
-                'glicDefaultTabAccessToggleSublabel')
-        .toString();
+  protected getDefaultTabAccessSubLabel_(): TrustedHTML {
+    return this.i18nAdvanced(
+        this.isEnterpriseAccountDataProtected_() ?
+            'glicDefaultTabAccessToggleSublabelDataProtected' :
+            'glicDefaultTabAccessToggleSublabel');
   }
 
   private getDefaultTabAccessLearnMoreUrl_(): string {
@@ -574,19 +577,22 @@ export class SettingsGlicSubpageElement extends SettingsGlicSubpageElementBase {
     this.experimentalTriggeringExpanded_ = e.detail.value;
   }
 
-  protected onExperimentalTriggeringToggleSubLabelLinkClicked_() {
+  protected onExperimentalTriggeringSubLabelClick_(e: Event) {
+    if ((e.target as HTMLElement).tagName !== 'A') {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
     this.metricsBrowserProxy_.recordAction(
         AiPageActions.GLIC_SHORTCUTS_WEB_ACTUATION_TOGGLE_LEARN_MORE_CLICKED);
     OpenWindowProxyImpl.getInstance().openUrl(
         loadTimeData.getString('glicExperimentalTriggeringLearnMoreUrl'));
   }
 
-  protected getExperimentalTriggeringSubLabel_(): string {
-    return this
-        .i18nAdvanced('glicExperimentalTriggeringSublabel', {
-          attrs: ['aria-label', 'aria-description'],
-        })
-        .toString();
+  protected getExperimentalTriggeringSubLabel_(): TrustedHTML {
+    return this.i18nAdvanced('glicExperimentalTriggeringSublabel', {
+      attrs: ['aria-label', 'aria-description'],
+    });
   }
 
   protected isExperimentalTriggeringDisabled_(): boolean {

@@ -22,45 +22,37 @@ export function getHtml(this: SettingsGlicWebActuationSectionElement) {
     </settings-toggle-button>
   ` : html`
     <!-- Policy Enabled -->
-    ${!this.isWebActuationDisabledForEnterprise_ ? html`
-      <settings-toggle-button id="webActuationToggle"
-          pref-key="${WEB_ACTUATION_ENABLED_PREF_KEY}"
-          label="$i18n{glicWebActuationToggle}"
-          sub-label-with-link="${this.getWebActuationSubLabel_()}"
-          @sub-label-link-clicked="${
-              this.onWebActuationToggleSubLabelLinkClicked_}"
-          @settings-boolean-control-change="${
-              this.onWebActuationToggleSettingsBooleanControlChange_}"
-          no-toggle-on-host-click @click="${this.onWebActuationExpandClick_}">
-        <div id="webActuationToggleActions" class="toggle-actions-container"
-            slot="more-actions">
-          <cr-expand-button id="webActuationExpandButton" no-hover
-              ?expanded="${this.webActuationEnabledExpanded_}"
-              @expanded-changed="${this.onWebActuationEnabledExpandedChanged_}"
-              aria-label="$i18n{glicWebActuationToggle}">
-          </cr-expand-button>
-          <div class="separator"></div>
+    <div class="settings-row">
+      <div id="webActuationExpandRow" class="expand-toggle-row flex"
+          @click="${this.onWebActuationExpandClick_}">
+        <div class="expand-toggle-label flex">
+          <div>$i18n{glicWebActuationToggle}</div>
+          <div class="cr-secondary-text"
+              .innerHTML="${this.getWebActuationSubLabel_()}"
+              @click="${this.onWebActuationSubLabelClick_}">
+          </div>
         </div>
-      </settings-toggle-button>
-    ` : html`
-      <settings-toggle-button disabled id="webActuationToggle"
-          pref-key="${WEB_ACTUATION_DISABLED_FOR_ENTERPRISE_PREF_KEY}"
-          label="$i18n{glicWebActuationToggle}"
-          sub-label-with-link="${this.getWebActuationSubLabel_()}"
-          @sub-label-link-clicked="${
-              this.onWebActuationToggleSubLabelLinkClicked_}"
-          no-toggle-on-host-click @click="${this.onWebActuationExpandClick_}">
-        <div id="webActuationToggleActions" class="toggle-actions-container"
-            slot="more-actions">
-          <cr-expand-button id="webActuationExpandButton" no-hover
-              ?expanded="${this.webActuationEnabledExpanded_}"
-              @expanded-changed="${this.onWebActuationEnabledExpandedChanged_}"
-              aria-label="$i18n{glicWebActuationToggle}">
-          </cr-expand-button>
-          <div class="separator"></div>
-        </div>
-      </settings-toggle-button>
-    `}
+        <cr-expand-button id="webActuationExpandButton" no-hover
+            ?expanded="${this.webActuationEnabledExpanded_}"
+            @expanded-changed="${this.onWebActuationEnabledExpandedChanged_}"
+            aria-label="$i18n{glicWebActuationToggle}">
+        </cr-expand-button>
+      </div>
+      <div class="separator"></div>
+      ${!this.isWebActuationDisabledForEnterprise_ ? html`
+        <settings-toggle-button id="webActuationToggle"
+            pref-key="${WEB_ACTUATION_ENABLED_PREF_KEY}"
+            aria-label="$i18n{glicWebActuationToggle}"
+            @settings-boolean-control-change="${
+                this.onWebActuationToggleSettingsBooleanControlChange_}">
+        </settings-toggle-button>
+      ` : html`
+        <settings-toggle-button disabled id="webActuationToggle"
+            pref-key="${WEB_ACTUATION_DISABLED_FOR_ENTERPRISE_PREF_KEY}"
+            aria-label="$i18n{glicWebActuationToggle}">
+        </settings-toggle-button>
+      `}
+    </div>
     <cr-collapse id="webActuationInfoCollapse"
         ?opened="${this.webActuationEnabledExpanded_}">
       <div class="settings-columned-section">

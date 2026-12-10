@@ -151,6 +151,15 @@ export class SettingsGlicWebActuationSectionElement extends
     this.webActuationEnabledExpanded_ = !this.webActuationEnabledExpanded_;
   }
 
+  protected onWebActuationSubLabelClick_(e: Event) {
+    if ((e.target as HTMLElement).tagName !== 'A') {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    this.onWebActuationToggleSubLabelLinkClicked_();
+  }
+
   protected onWebActuationToggleSubLabelLinkClicked_() {
     this.metricsBrowserProxy_.recordAction(
         loadTimeData.getString('webActuationLearnMoreAction'));

@@ -322,43 +322,45 @@ suite('GlicSubpage', function() {
     });
 
     test('TabContextExpand', async () => {
+      const tabAccessExpandRow = $('tabAccessExpandRow')!;
+      const tabAccessExpandButton = $('tabAccessExpandButton')!;
       const tabAccessToggle =
           $<SettingsToggleButtonElement>('tabAccessToggle')!;
       const infoCard = $<CrCollapseElement>('tabAccessInfoCollapse')!;
 
       assertFalse(infoCard.opened);
 
-      // Clicking the host element of the toggle button opens the info card but
-      // does not change the pref.
-      tabAccessToggle.click();
+      // Clicking the expand row opens the info card without changing the pref.
+      tabAccessExpandRow.click();
       await microtasksFinished();
       assertTrue(infoCard.opened);
       assertFalse(
           prefService.getPref<boolean>(PrefName.TAB_CONTEXT_ENABLED).value);
 
-      // Clicking the host element again collapses the info card.
-      tabAccessToggle.click();
+      // Clicking the expand button collapses the info card.
+      tabAccessExpandButton.click();
       await microtasksFinished();
       assertFalse(infoCard.opened);
       assertFalse(
           prefService.getPref<boolean>(PrefName.TAB_CONTEXT_ENABLED).value);
 
-      // Toggling the setting to on opens the info card.
-      tabAccessToggle.$.control.click();
+      // Clicking anywhere on the toggle button host (right of the divider)
+      // toggles the setting to on and opens the info card.
+      tabAccessToggle.click();
       await microtasksFinished();
       assertTrue(
           prefService.getPref<boolean>(PrefName.TAB_CONTEXT_ENABLED).value);
       assertTrue(infoCard.opened);
 
       // Toggling the setting off closes the info card.
-      tabAccessToggle.$.control.click();
+      tabAccessToggle.click();
       await microtasksFinished();
       assertFalse(
           prefService.getPref<boolean>(PrefName.TAB_CONTEXT_ENABLED).value);
       assertFalse(infoCard.opened);
 
       // Toggling the setting to on while the info card is open leaves it open.
-      tabAccessToggle.click();
+      tabAccessExpandButton.click();
       await microtasksFinished();
       assertTrue(infoCard.opened);
       tabAccessToggle.$.control.click();
@@ -369,7 +371,7 @@ suite('GlicSubpage', function() {
 
       // Toggling the setting to off while the info card is closed leaves it
       // closed.
-      tabAccessToggle.click();
+      tabAccessExpandButton.click();
       await microtasksFinished();
       assertFalse(infoCard.opened);
       tabAccessToggle.$.control.click();
@@ -851,6 +853,8 @@ suite('GlicSubpage', function() {
     });
 
     test('DefaultTabContextExpand', async () => {
+      const defaultTabAccessExpandRow = $('defaultTabAccessExpandRow')!;
+      const defaultTabAccessExpandButton = $('defaultTabAccessExpandButton')!;
       const defaultTabAccessToggle =
           $<SettingsToggleButtonElement>('defaultTabAccessToggle')!;
       const infoCard = $<CrCollapseElement>('defaultTabAccessInfoCollapse')!;
@@ -859,25 +863,25 @@ suite('GlicSubpage', function() {
 
       assertFalse(infoCard.opened);
 
-      // Clicking the host element of the toggle button opens the info card but
-      // does not change the pref.
-      defaultTabAccessToggle.click();
+      // Clicking the expand row opens the info card without changing the pref.
+      defaultTabAccessExpandRow.click();
       await microtasksFinished();
       assertTrue(infoCard.opened);
       assertFalse(
           prefService.getPref<boolean>(PrefName.DEFAULT_TAB_CONTEXT_ENABLED)
               .value);
 
-      // Clicking the host element again collapses the info card.
-      defaultTabAccessToggle.click();
+      // Clicking the expand button collapses the info card.
+      defaultTabAccessExpandButton.click();
       await microtasksFinished();
       assertFalse(infoCard.opened);
       assertFalse(
           prefService.getPref<boolean>(PrefName.DEFAULT_TAB_CONTEXT_ENABLED)
               .value);
 
-      // Toggling the setting to on opens the info card.
-      defaultTabAccessToggle.$.control.click();
+      // Clicking anywhere on the toggle button host (right of the divider)
+      // toggles the setting to on and opens the info card.
+      defaultTabAccessToggle.click();
       await microtasksFinished();
       assertTrue(
           prefService.getPref<boolean>(PrefName.DEFAULT_TAB_CONTEXT_ENABLED)
@@ -885,7 +889,7 @@ suite('GlicSubpage', function() {
       assertTrue(infoCard.opened);
 
       // Toggling the setting off closes the info card.
-      defaultTabAccessToggle.$.control.click();
+      defaultTabAccessToggle.click();
       await microtasksFinished();
       assertFalse(
           prefService.getPref<boolean>(PrefName.DEFAULT_TAB_CONTEXT_ENABLED)
@@ -893,7 +897,7 @@ suite('GlicSubpage', function() {
       assertFalse(infoCard.opened);
 
       // Toggling the setting to on while the info card is open leaves it open.
-      defaultTabAccessToggle.click();
+      defaultTabAccessExpandButton.click();
       await microtasksFinished();
       assertTrue(infoCard.opened);
       defaultTabAccessToggle.$.control.click();
@@ -905,7 +909,7 @@ suite('GlicSubpage', function() {
 
       // Toggling the setting to off while the info card is closed leaves it
       // closed.
-      defaultTabAccessToggle.click();
+      defaultTabAccessExpandButton.click();
       await microtasksFinished();
       assertFalse(infoCard.opened);
       defaultTabAccessToggle.$.control.click();
@@ -914,6 +918,26 @@ suite('GlicSubpage', function() {
           prefService.getPref<boolean>(PrefName.DEFAULT_TAB_CONTEXT_ENABLED)
               .value);
       assertFalse(infoCard.opened);
+    });
+
+    test('DefaultTabContextSublabelLinkClick', async () => {
+      const expandRow = $('defaultTabAccessExpandRow')!;
+      const infoCard = $<CrCollapseElement>('defaultTabAccessInfoCollapse')!;
+      prefService.setPrefValue(PrefName.DEFAULT_TAB_CONTEXT_ENABLED, false);
+      await microtasksFinished();
+      assertFalse(infoCard.opened);
+
+      const link = expandRow.querySelector('a');
+      assertTrue(!!link);
+      link.click();
+      await microtasksFinished();
+      assertFalse(infoCard.opened);
+      await verifyUserAction(
+          AiPageActions
+              .GLIC_SHORTCUTS_DEFAULT_TAB_ACCESS_TOGGLE_LEARN_MORE_CLICKED);
+      assertEquals(
+          page.i18n('glicDefaultTabAccessToggleLearnMoreUrl'),
+          await openWindowProxy.whenCalled('openUrl'));
     });
   });
 
@@ -930,9 +954,8 @@ suite('GlicSubpage', function() {
     });
 
     test('WebActuationSublabelAriaAttributes', () => {
-      const webActuationToggle =
-          $<SettingsToggleButtonElement>('webActuationToggle')!;
-      const sublabelLink = webActuationToggle.shadowRoot.querySelector('a');
+      const webActuationExpandRow = $('webActuationExpandRow')!;
+      const sublabelLink = webActuationExpandRow.querySelector('a');
       assertTrue(!!sublabelLink);
       assertTrue(sublabelLink.hasAttribute('aria-label'));
       assertTrue(sublabelLink.hasAttribute('aria-description'));
@@ -952,6 +975,7 @@ suite('GlicSubpage', function() {
     });
 
     test('WebActuationExpand', async () => {
+      const webActuationExpandButton = $('webActuationExpandButton')!;
       const webActuationToggle =
           $<SettingsToggleButtonElement>('webActuationToggle')!;
       const infoCard = $<CrCollapseElement>('webActuationInfoCollapse')!;
@@ -960,21 +984,22 @@ suite('GlicSubpage', function() {
 
       assertFalse(infoCard.opened);
 
-      // Clicking the host element of the toggle button expands the info card
-      // but does not change the pref.
-      webActuationToggle.click();
+      // Clicking the expand button opens the info card without changing the
+      // pref.
+      webActuationExpandButton.click();
       await microtasksFinished();
       assertTrue(infoCard.opened);
       assertFalse(webActuationToggle.checked);
 
-      // Clicking the host element again collapses the info card.
-      webActuationToggle.click();
+      // Clicking the expand button again collapses the info card.
+      webActuationExpandButton.click();
       await microtasksFinished();
       assertFalse(infoCard.opened);
       assertFalse(webActuationToggle.checked);
 
-      // Toggling the setting to on expands the info card.
-      webActuationToggle.$.control.click();
+      // Clicking anywhere on the toggle button host (right of the divider)
+      // toggles the setting to on and expands the info card.
+      webActuationToggle.click();
       await microtasksFinished();
       assertTrue(webActuationToggle.checked);
       assertTrue(infoCard.opened);
@@ -984,7 +1009,7 @@ suite('GlicSubpage', function() {
       glicBrowserProxy.reset();
 
       // Toggling the setting off collapses the info card.
-      webActuationToggle.$.control.click();
+      webActuationToggle.click();
       await microtasksFinished();
       assertFalse(webActuationToggle.checked);
       assertFalse(infoCard.opened);
@@ -994,7 +1019,7 @@ suite('GlicSubpage', function() {
       glicBrowserProxy.reset();
 
       // Toggling the setting to on while the info card is open leaves it open.
-      webActuationToggle.click();
+      webActuationExpandButton.click();
       await microtasksFinished();
       assertTrue(infoCard.opened);
       webActuationToggle.$.control.click();
@@ -1004,7 +1029,7 @@ suite('GlicSubpage', function() {
 
       // Toggling the setting to off while the info card is closed leaves it
       // closed.
-      webActuationToggle.click();
+      webActuationExpandButton.click();
       await microtasksFinished();
       assertFalse(infoCard.opened);
       webActuationToggle.$.control.click();
@@ -1024,6 +1049,49 @@ suite('GlicSubpage', function() {
           $<SettingsToggleButtonElement>('glicExperimentalTriggeringToggle');
       assertTrue(!!toggle);
       assertTrue(isVisible(toggle));
+    });
+
+    test('ExpandAndSublabelLinkClick', async () => {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      loadTimeData.overrideValues({
+        showGlicExperimentalTriggering: true,
+      });
+      await createGlicPage('⌃A', true);
+      webUIListenerCallback('glic-web-actuation-enabled-changed', true);
+      prefService.setPrefValue(
+          'synthetic.settings.glic.experimental_triggering_enabled', false);
+      await microtasksFinished();
+
+      const expandRow = $('experimentalTriggeringExpandRow')!;
+      const expandButton = $('experimentalTriggeringExpandButton')!;
+      const toggle = $<SettingsToggleButtonElement>(
+          'glicExperimentalTriggeringToggle')!;
+      const infoCard =
+          $<CrCollapseElement>('experimentalTriggeringInfoCollapse')!;
+      assertFalse(infoCard.opened);
+
+      const link = expandRow.querySelector('a');
+      assertTrue(!!link);
+      link.click();
+      await microtasksFinished();
+      assertFalse(infoCard.opened);
+      await verifyUserAction(
+          AiPageActions.GLIC_SHORTCUTS_WEB_ACTUATION_TOGGLE_LEARN_MORE_CLICKED);
+      assertEquals(
+          loadTimeData.getString('glicExperimentalTriggeringLearnMoreUrl'),
+          await openWindowProxy.whenCalled('openUrl'));
+
+      expandRow.click();
+      await microtasksFinished();
+      assertTrue(infoCard.opened);
+      expandButton.click();
+      await microtasksFinished();
+      assertFalse(infoCard.opened);
+
+      toggle.click();
+      await microtasksFinished();
+      assertTrue(toggle.checked);
+      assertTrue(infoCard.opened);
     });
 
     test('ToggleHiddenWhenDisabled', async () => {
@@ -1192,13 +1260,12 @@ suite('GlicSubpage', function() {
     });
 
     test('MenuCollapsesWhenDisabledForEnterprise', async () => {
-      const webActuationToggle =
-          $<SettingsToggleButtonElement>('webActuationToggle')!;
+      const webActuationExpandButton = $('webActuationExpandButton')!;
       let infoCard = $<CrCollapseElement>('webActuationInfoCollapse')!;
       webUIListenerCallback('glic-web-actuation-enabled-changed', false);
       await microtasksFinished();
       assertFalse(infoCard.opened);
-      webActuationToggle.click();
+      webActuationExpandButton.click();
       await microtasksFinished();
       assertTrue(infoCard.opened);
 
@@ -1261,11 +1328,10 @@ suite('GlicSubpage', function() {
           page.i18n('glicMicrophoneToggleSublabelDataProtected'),
           microphoneToggle.subLabel);
       assertEquals('', microphoneToggle.learnMoreUrl);
-      const tabAccessToggle =
-          $<SettingsToggleButtonElement>('tabAccessToggle')!;
+      const tabAccessSubLabel = $('tabAccessSubLabel')!;
       assertEquals(
           page.i18n('glicTabAccessToggleSublabelDataProtected'),
-          tabAccessToggle.subLabel);
+          tabAccessSubLabel.textContent.trim());
       const learnMoreLabel =
           $<HTMLAnchorElement>('shortcutTabAccessConsider1LearnMoreLabel')!;
       assertEquals(
@@ -1288,10 +1354,10 @@ suite('GlicSubpage', function() {
       assertEquals(
           page.i18n('glicMicrophoneToggleSublabel'), microphoneToggle.subLabel);
       assertEquals('', microphoneToggle.learnMoreUrl);
-      const tabAccessToggle =
-          $<SettingsToggleButtonElement>('tabAccessToggle')!;
+      const tabAccessSubLabel = $('tabAccessSubLabel')!;
       assertEquals(
-          page.i18n('glicTabAccessToggleSublabel'), tabAccessToggle.subLabel);
+          page.i18n('glicTabAccessToggleSublabel'),
+          tabAccessSubLabel.textContent.trim());
       const learnMoreLabel =
           $<HTMLAnchorElement>('shortcutTabAccessConsider1LearnMoreLabel')!;
       assertEquals(
@@ -1316,10 +1382,10 @@ suite('GlicSubpage', function() {
       assertEquals(
           page.i18n('glicMicrophoneToggleSublabel'), microphoneToggle.subLabel);
       assertEquals('', microphoneToggle.learnMoreUrl);
-      const tabAccessToggle =
-          $<SettingsToggleButtonElement>('tabAccessToggle')!;
+      const tabAccessSubLabel = $('tabAccessSubLabel')!;
       assertEquals(
-          page.i18n('glicTabAccessToggleSublabel'), tabAccessToggle.subLabel);
+          page.i18n('glicTabAccessToggleSublabel'),
+          tabAccessSubLabel.textContent.trim());
       const learnMoreLabel =
           $<HTMLAnchorElement>('shortcutTabAccessConsider1LearnMoreLabel')!;
       assertEquals(

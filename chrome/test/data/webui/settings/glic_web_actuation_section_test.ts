@@ -127,18 +127,23 @@ suite('GlicWebActuationSection', function() {
     await createSection({visible: true});
     assertFalse(element.hidden);
 
+    const expandRow = $('webActuationExpandRow');
+    assertTrue(!!expandRow);
+    const expandButton = $<CrExpandButtonElement>('webActuationExpandButton');
+    assertTrue(!!expandButton);
     const toggle = $<SettingsToggleButtonElement>('webActuationToggle');
     assertTrue(!!toggle);
     assertTrue(isVisible(toggle));
     assertFalse(toggle.disabled);
     assertFalse(toggle.checked);
-    assertTrue(toggle.subLabelWithLink.includes('Custom sublabel'));
+    assertTrue(expandRow.textContent.includes('Custom sublabel'));
 
-    const link = toggle.shadowRoot.querySelector('a');
+    const link = expandRow.querySelector('a');
     assertTrue(!!link);
     assertEquals('Custom aria', link.getAttribute('aria-label'));
     assertEquals('Opens new tab', link.getAttribute('aria-description'));
     link.click();
+    await microtasksFinished();
     assertEquals(
         'Custom.WebActuation.LearnMore',
         await metricsBrowserProxy.whenCalled('recordAction'));
@@ -156,21 +161,20 @@ suite('GlicWebActuationSection', function() {
         element.i18n('webActuationToggleWhenOn2')));
     assertTrue(infoCard.textContent.includes('Custom plain consider 2'));
 
-    // Host row / expand button toggles details without flipping pref.
-    toggle.click();
+    // Expand row and expand button toggle details without flipping pref.
+    expandRow.click();
     await microtasksFinished();
     assertTrue(infoCard.opened);
     assertFalse(toggle.checked);
     assertEquals(0, glicBrowserProxy.getCallCount('setWebActuationEnabled'));
 
-    const expandButton = $<CrExpandButtonElement>('webActuationExpandButton');
-    assertTrue(!!expandButton);
     expandButton.click();
     await microtasksFinished();
     assertFalse(infoCard.opened);
 
-    // Toggling updates proxy, collapse state, and configured user actions.
-    toggle.$.control.click();
+    // Clicking anywhere on the toggle button host (right of the divider)
+    // updates proxy, collapse state, and configured user actions.
+    toggle.click();
     await microtasksFinished();
     assertTrue(toggle.checked);
     assertTrue(infoCard.opened);
@@ -179,7 +183,7 @@ suite('GlicWebActuationSection', function() {
     assertUserAction('Custom.WebActuation.Enabled');
     glicBrowserProxy.resetResolver('setWebActuationEnabled');
 
-    toggle.$.control.click();
+    toggle.click();
     await microtasksFinished();
     assertFalse(toggle.checked);
     assertFalse(infoCard.opened);

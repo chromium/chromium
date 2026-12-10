@@ -28,24 +28,29 @@ export function getHtml(this: SettingsGeicSubpageElement) {
   </div>
   <div class="section">
     <h2 class="cr-title-text">$i18n{glicDataSection}</h2>
-    <settings-toggle-button id="defaultTabAccessToggle"
-        pref-key="glic.default_tab_context_enabled"
-        label="$i18n{glicDefaultTabAccessToggle}"
-        sub-label-with-link="${this.getDefaultTabAccessSubLabel_()}"
-        @sub-label-link-clicked="${
-            this.onDefaultTabAccessToggleSubLabelLinkClicked_}"
-        no-toggle-on-host-click @click="${this.onDefaultTabAccessExpandClick_}">
-      <div id="defaultTabAccessToggleActions" class="toggle-actions-container"
-          slot="more-actions">
+    <div class="settings-row">
+      <div id="defaultTabAccessExpandRow" class="expand-toggle-row flex"
+          @click="${this.onDefaultTabAccessExpandClick_}">
+        <div class="expand-toggle-label flex">
+          <div>$i18n{glicDefaultTabAccessToggle}</div>
+          <div class="cr-secondary-text"
+              .innerHTML="${this.getDefaultTabAccessSubLabel_()}"
+              @click="${this.onDefaultTabAccessSubLabelClick_}">
+          </div>
+        </div>
         <cr-expand-button id="defaultTabAccessExpandButton" no-hover
             ?expanded="${this.defaultTabAccessToggleExpanded_}"
             @expanded-changed="${
                 this.onDefaultTabAccessToggleExpandedChanged_}"
             aria-label="$i18n{glicDefaultTabAccessToggle}">
         </cr-expand-button>
-        <div class="separator"></div>
       </div>
-    </settings-toggle-button>
+      <div class="separator"></div>
+      <settings-toggle-button id="defaultTabAccessToggle"
+          pref-key="glic.default_tab_context_enabled"
+          aria-label="$i18n{glicDefaultTabAccessToggle}">
+      </settings-toggle-button>
+    </div>
     <cr-collapse id="defaultTabAccessInfoCollapse"
         ?opened="${this.defaultTabAccessToggleExpanded_}">
       <div class="settings-columned-section">

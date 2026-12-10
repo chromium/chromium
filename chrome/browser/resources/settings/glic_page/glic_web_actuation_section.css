@@ -6,7 +6,8 @@
  * #type=style-lit
  * #import=../settings_columned_section_lit.css.js
  * #import=../settings_shared_lit.css.js
- * #include=settings-shared-lit settings-columned-section-lit
+ * #import=./glic_shared.css.js
+ * #include=settings-shared-lit settings-columned-section-lit glic-shared
  * #css_wrapper_metadata_end */
 
 :host {
@@ -15,14 +16,4 @@
 
 .section {
   padding: 0 var(--cr-section-padding);
-}
-
-.separator {
-  margin-inline-end: 4px;
-  margin-inline-start: 0;
-}
-
-.toggle-actions-container {
-  align-items: center;
-  display: flex;
 }

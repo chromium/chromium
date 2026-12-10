@@ -780,6 +780,7 @@ build_webui("build") {
     "general_page/general_page_index.css",
     "glic_page/glic_login_permissions_page.css",
     "glic_page/glic_page.css",
+    "glic_page/glic_shared.css",
     "glic_page/glic_subpage.css",
     "glic_page/glic_web_actuation_section.css",
     "home_page/home_page.css",

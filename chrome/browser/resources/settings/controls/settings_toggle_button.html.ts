@@ -49,7 +49,7 @@ export function getHtml(this: SettingsToggleButtonElement) {
   <slot name="more-actions"></slot>
   ${this.hasPrefPolicyIndicator() ? html`
     <cr-policy-pref-indicator .pref="${this.pref}"
-        icon-aria-label="${this.label}">
+        icon-aria-label="${this.getAriaLabel_()}">
     </cr-policy-pref-indicator>
   ` : ''}
   <cr-toggle id="control" ?checked="${this.checked}" @change="${this.onChange_}"

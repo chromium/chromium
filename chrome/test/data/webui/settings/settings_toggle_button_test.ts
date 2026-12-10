@@ -321,6 +321,41 @@ suite('SettingsToggleButton', () => {
         !!testElement.shadowRoot.querySelector('cr-policy-pref-indicator'));
   });
 
+  test(
+      'controlled indicator icon aria-label uses aria-label or label',
+      async () => {
+        prefsBrowserProxy.fakeApi.sendPrefChanges([{
+          key: 'test',
+          type: chrome.settingsPrivate.PrefType.BOOLEAN,
+          value: true,
+          enforcement: chrome.settingsPrivate.Enforcement.ENFORCED,
+          controlledBy: chrome.settingsPrivate.ControlledBy.USER_POLICY,
+        }]);
+        await microtasksFinished();
+
+        const indicator =
+            testElement.shadowRoot.querySelector('cr-policy-pref-indicator');
+        assertTrue(!!indicator);
+        assertEquals('', indicator.iconAriaLabel);
+
+        // Falls back to aria-label when label is omitted.
+        const testAriaLabel = 'test aria label';
+        testElement.setAttribute('aria-label', testAriaLabel);
+        await microtasksFinished();
+        assertEquals(testAriaLabel, indicator.iconAriaLabel);
+
+        // Prefers aria-label over label when both are set.
+        const testLabelText = 'test label text';
+        testElement.setAttribute('label', testLabelText);
+        await microtasksFinished();
+        assertEquals(testAriaLabel, indicator.iconAriaLabel);
+
+        // Uses label when aria-label is cleared.
+        testElement.ariaLabel = '';
+        await microtasksFinished();
+        assertEquals(testLabelText, indicator.iconAriaLabel);
+      });
+
   test('no indicator with no-extension-indicator flag', async () => {
     assertFalse(
         !!testElement.shadowRoot.querySelector('cr-policy-pref-indicator'));

@@ -77,12 +77,16 @@ export class SettingsGeicSubpageElement extends SettingsGeicSubpageElementBase {
   //
   // GEiC is only available to enterprise accounts whose data is protected, so
   // the data-protected variant of the glic string always applies.
-  protected getDefaultTabAccessSubLabel_(): string {
-    return this.i18nAdvanced('glicDefaultTabAccessToggleSublabelDataProtected')
-        .toString();
+  protected getDefaultTabAccessSubLabel_(): TrustedHTML {
+    return this.i18nAdvanced('glicDefaultTabAccessToggleSublabelDataProtected');
   }
 
-  protected onDefaultTabAccessToggleSubLabelLinkClicked_() {
+  protected onDefaultTabAccessSubLabelClick_(e: Event) {
+    if ((e.target as HTMLElement).tagName !== 'A') {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
     OpenWindowProxyImpl.getInstance().openUrl(
         this.i18n('geicDefaultTabAccessToggleLearnMoreUrl'));
   }
