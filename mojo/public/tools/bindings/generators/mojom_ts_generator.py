@@ -510,11 +510,15 @@ class Generator(generator.Generator):
       # interface, remote, and receiver or callback router classes.
       imports = []
       webui_factory = self._FindWebUiFactory()
+      # An imported interface can have the same name as the factory's handler
+      # or router in this module, so compare the kinds. `is` because
+      # `Interface.__eq__()` ignores the module: interfaces with the same name
+      # and methods in two modules compare equal.
       is_handler_for_factory = (
-        webui_factory and webui_factory['handler_name'] == kind.name
+        webui_factory and webui_factory['handler_kind'] is kind
       )
       is_router_for_factory = (
-        webui_factory and webui_factory.get('router_name') == kind.name
+        webui_factory and webui_factory.get('router_kind') is kind
       )
 
       if is_handler_for_factory:
@@ -819,7 +823,7 @@ class Generator(generator.Generator):
         webui_factory = {
           'factory_interface': get_ts_identifier(interface),
           'factory_method': generator.ToCamel(method.name, lower_initial=True),
-          'handler_name': handler_kind.name,
+          'handler_kind': handler_kind,
           'handler_interface': get_ts_identifier(handler_kind, 'Interface'),
           'handler_remote': get_ts_identifier(handler_kind, 'Remote'),
           'handler_receiver': get_ts_identifier(
@@ -831,7 +835,7 @@ class Generator(generator.Generator):
         if router_kind:
           webui_factory.update(
             {
-              'router_name': router_kind.name,
+              'router_kind': router_kind,
               'router_interface': get_ts_identifier(router_kind, 'Interface'),
               'router_remote': get_ts_identifier(router_kind, 'Remote'),
               'router_receiver': get_ts_identifier(

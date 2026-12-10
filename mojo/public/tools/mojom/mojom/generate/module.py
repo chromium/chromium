@@ -1964,10 +1964,9 @@ def MethodNeedsRemoteKind(method, kind_to_check, visited_kinds=None):
         IsPendingRemoteKind(reference_kind)
         or IsPendingAssociatedRemoteKind(reference_kind)
       )
-      # if types are compared directly, it will fail
-      # but the nested reference_kind.kind matches the top level
-      # kind_to_check.
-      and kind_to_check == reference_kind.kind
+      # Compare the nested `reference_kind.kind` with `is`, because
+      # `Interface.__eq__()` ignores the module.
+      and kind_to_check is reference_kind.kind
     )
 
   return _AnyMethodParameterRecursive(
@@ -1983,10 +1982,9 @@ def MethodNeedsReceiverKind(method, kind_to_check, visited_kinds=None):
         IsPendingReceiverKind(reference_kind)
         or IsPendingAssociatedReceiverKind(reference_kind)
       )
-      # if types are compared directly, it will fail
-      # but the nested reference_kind.kind matches the top level
-      # kind_to_check
-      and kind_to_check == reference_kind.kind
+      # Compare the nested `reference_kind.kind` with `is`, because
+      # `Interface.__eq__()` ignores the module.
+      and kind_to_check is reference_kind.kind
     )
 
   return _AnyMethodParameterRecursive(

@@ -123,3 +123,22 @@ class ModuleTest(unittest.TestCase):
     self.assertFalse(mojom.ContainsNativeStructs(regular_struct))
     self.assertTrue(mojom.ContainsNativeStructs(native_struct))
     self.assertTrue(mojom.ContainsNativeStructs(mojom.Array(native_struct)))
+
+  def testMethodNeedsRemoteAndReceiverKindUsesIdentity(self):
+    module_a = mojom.Module('a.mojom', 'a')
+    module_b = mojom.Module('b.mojom', 'b')
+    iface_a = module_a.AddInterface('Page')
+    iface_b = module_b.AddInterface('Page')
+    # Same name and methods, so `iface_a == iface_b`, but distinct interfaces.
+    self.assertEqual(iface_a, iface_b)
+
+    caller = module_b.AddInterface('Caller')
+    remote_method = caller.AddMethod('PassRemote')
+    remote_method.AddParameter('remote', mojom.PendingRemote(iface_a))
+    receiver_method = caller.AddMethod('PassReceiver')
+    receiver_method.AddParameter('receiver', mojom.PendingReceiver(iface_a))
+
+    self.assertTrue(mojom.MethodNeedsRemoteKind(remote_method, iface_a))
+    self.assertFalse(mojom.MethodNeedsRemoteKind(remote_method, iface_b))
+    self.assertTrue(mojom.MethodNeedsReceiverKind(receiver_method, iface_a))
+    self.assertFalse(mojom.MethodNeedsReceiverKind(receiver_method, iface_b))

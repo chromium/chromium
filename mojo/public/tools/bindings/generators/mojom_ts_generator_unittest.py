@@ -5,6 +5,7 @@
 import unittest
 
 from generators import mojom_ts_generator
+from mojom.generate import module as mojom
 
 
 class _MockModule:
@@ -20,6 +21,35 @@ class _MockKind:
   def __init__(self, name, module):
     self.name = name
     self.module = module
+
+
+def _AddInterface(module, name):
+  interface = module.AddInterface(name)
+  interface.name = name
+  return interface
+
+
+def _AddMethod(interface, name, parameter_kinds):
+  method = interface.AddMethod(name)
+  method.name = name
+  for index, kind in enumerate(parameter_kinds):
+    method.AddParameter('param%d' % index, kind)
+  return method
+
+
+# Returns a module in `namespace` with `Page`, `PageHandler` and a
+# `PageHandlerFactory` that creates them.
+def _CreateModuleWithFactory(namespace):
+  module = mojom.Module('%s.mojom' % namespace, mojom_namespace=namespace)
+  module.namespace = namespace
+  page = _AddInterface(module, 'Page')
+  handler = _AddInterface(module, 'PageHandler')
+  _AddMethod(
+    _AddInterface(module, 'PageHandlerFactory'),
+    'CreatePageHandler',
+    [mojom.PendingRemote(page), mojom.PendingReceiver(handler)],
+  )
+  return module, page, handler
 
 
 class MojomTsGeneratorTest(unittest.TestCase):
@@ -222,6 +252,56 @@ class MojomTsGeneratorTest(unittest.TestCase):
     generator = mojom_ts_generator.Generator(legacy_module)
     with self.assertRaisesRegex(AssertionError, 'webui_module_path'):
       generator._GetJsModuleImports()
+
+  def test_imports_for_interface_named_like_factory_handler(self):
+    _, imported_page, imported_handler = _CreateModuleWithFactory('imported')
+    module, _, _ = _CreateModuleWithFactory('importing')
+    # Passes the imported interfaces the other way around than a factory does.
+    _AddMethod(
+      _AddInterface(module, 'Client'),
+      'Bind',
+      [
+        mojom.PendingRemote(imported_handler),
+        mojom.PendingReceiver(imported_page),
+      ],
+    )
+
+    generator = mojom_ts_generator.Generator(module)
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(imported_handler)],
+      ['PageHandlerRemote'],
+    )
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(imported_page)],
+      ['PagePendingReceiver'],
+    )
+
+  def test_imports_for_imported_factory_handler(self):
+    _, imported_page, imported_handler = _CreateModuleWithFactory('imported')
+    module = mojom.Module('importing.mojom', mojom_namespace='importing')
+    module.namespace = 'importing'
+    _AddMethod(
+      _AddInterface(module, 'PageHandlerFactory'),
+      'CreatePageHandler',
+      [
+        mojom.PendingRemote(imported_page),
+        mojom.PendingReceiver(imported_handler),
+      ],
+    )
+
+    generator = mojom_ts_generator.Generator(module)
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(imported_handler)],
+      [
+        'PageHandlerInterface',
+        'PageHandlerRemote',
+        'PageHandlerPendingReceiver',
+      ],
+    )
+    self.assertEqual(
+      [i.name for i in generator._GetImportsForKind(imported_page)],
+      ['PageCallbackRouter', 'PageRemote', 'PagePendingReceiver'],
+    )
 
 
 if __name__ == '__main__':
