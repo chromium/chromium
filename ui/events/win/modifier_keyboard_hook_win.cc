@@ -176,7 +176,9 @@ ModifierKeyboardHookWinImpl::~ModifierKeyboardHookWinImpl() {
 
 bool ModifierKeyboardHookWinImpl::Register() {
   // Only one instance of this class can be registered at a time.
-  CHECK(!instance_, base::NotFatalUntil::M163);
+  // TODO(crbug.com/593455636): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!instance_);
   instance_ = this;
 
   KeyboardHookMonitorImpl::GetInstance()->NotifyHookRegistered();
