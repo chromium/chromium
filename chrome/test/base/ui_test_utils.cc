@@ -356,11 +356,8 @@ NavigateToURLWithDispositionBlockUntilNavigationsComplete(
     // The latter is important because tests might rely on methods like
     // `GetLastActiveBrowserWindowInterfaceWithAnyProfile()` or
     // `ForEachCurrentBrowserWindowInterfaceOrderedByActivation()` to retrieve
-    // the browser window that is most recently active.
-    // It's possible for a browser to be created but not yet active. For
-    // example, when the `kWebUIReloadButtonDeferBrowserViewShow` feature
-    // parameter is true, the new window defers its initial show (and thus
-    // activation) until some initial WebUI has finished loading.
+    // the browser window that is most recently active, and a newly created
+    // browser may not be active immediately upon creation.
     browser = WaitForBrowserNotInSet(initial_browsers);
     WaitForBrowserSetLastActive(browser);
     tab_strip = browser->GetTabStripModel();

@@ -93,7 +93,6 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/waap/initial_web_ui_manager.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
@@ -426,11 +425,6 @@ class SessionRestoreTest : public InProcessBrowserTest {
     } else {
       NavigateParams params(profile, url, ui::PAGE_TRANSITION_LINK);
       Navigate(&params);
-      if (params.browser) {
-        if (auto* manager = InitialWebUIManager::From(params.browser)) {
-          manager->OnWebUIToolbarLoaded();
-        }
-      }
     }
 
     BrowserWindowInterface* new_browser =

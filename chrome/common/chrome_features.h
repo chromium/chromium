@@ -1379,6 +1379,8 @@ extern const base::FeatureParam<bool> kWebUIReloadButtonRestartUnresponsive;
 COMPONENT_EXPORT(CHROME_FEATURES)
 extern const base::FeatureParam<base::TimeDelta>
     kWebUIReloadButtonRestartUnresponsiveRenderersTimeout;
+// TODO(crbug.com/448794588): Unused. Kept temporarily until existing Finch
+// configs stop referencing `WebUIReloadButtonDeferBrowserViewShow`.
 COMPONENT_EXPORT(CHROME_FEATURES)
 extern const base::FeatureParam<bool> kWebUIReloadButtonDeferBrowserViewShow;
 COMPONENT_EXPORT(CHROME_FEATURES)

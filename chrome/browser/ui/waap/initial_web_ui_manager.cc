@@ -9,7 +9,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/waap/initial_webui_profile_service.h"
-#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/chrome_features.h"
@@ -23,8 +22,7 @@ DEFINE_USER_DATA(InitialWebUIManager);
 
 InitialWebUIManager::InitialWebUIManager(BrowserWindowInterface* browser)
     : is_initial_web_ui_pending_(features::IsWebUIToolbarEnabled()),
-      scoped_data_holder_(browser->GetUnownedUserDataHost(), *this),
-      metrics_manager_(InitialWebUIWindowMetricsManager::From(browser)) {
+      scoped_data_holder_(browser->GetUnownedUserDataHost(), *this) {
   if (features::IsWebUIToolbarEnabled() &&
       features::kWebUIReloadButtonPrewarmWebUI.Get()) {
     Profile* profile = browser->GetProfile();
@@ -87,26 +85,6 @@ void InitialWebUIManager::ConfigureToolbarWebContents(
   webui::SetBrowserWindowInterface(web_contents, browser);
 }
 
-bool InitialWebUIManager::ShouldDeferShow() const {
-  return base::FeatureList::IsEnabled(features::kWebUIReloadButton) &&
-         features::kWebUIReloadButtonDeferBrowserViewShow.Get() &&
-         is_initial_web_ui_pending_;
-}
-
-bool InitialWebUIManager::RequestDeferShow(base::OnceClosure unsafe_callback) {
-  if (metrics_manager_) {
-    metrics_manager_->OnBrowserWindowShowRequested(base::TimeTicks::Now());
-  }
-  if (!ShouldDeferShow()) {
-    return false;
-  }
-  is_show_pending_ = true;
-  if (unsafe_callback) {
-    web_ui_ready_callbacks_.AddUnsafe(std::move(unsafe_callback));
-  }
-  return true;
-}
-
 bool InitialWebUIManager::RegisterWebUIReadyCallback(
     base::OnceClosure unsafe_callback) {
   if (is_initial_web_ui_pending_) {
@@ -118,16 +96,11 @@ bool InitialWebUIManager::RegisterWebUIReadyCallback(
   return false;
 }
 
-bool InitialWebUIManager::IsShowPending() const {
-  return is_show_pending_;
-}
-
 bool InitialWebUIManager::IsInitialWebUIPending() const {
   return is_initial_web_ui_pending_;
 }
 
 void InitialWebUIManager::OnWebUIToolbarLoaded() {
   is_initial_web_ui_pending_ = false;
-  is_show_pending_ = false;
   web_ui_ready_callbacks_.Notify();
 }

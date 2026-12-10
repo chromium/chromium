@@ -70,14 +70,8 @@ class TabDragControllerTest : public InteractiveBrowserTest {
 
   bool HasDragStarted(TabStrip* tab_strip) const;
 
-  // Returns true if `tab_strip`'s drag controller is in the state where it has
-  // detached into a new browser and is waiting for that browser's widget to
-  // become visible before entering the window-move loop.
-  bool IsWaitingForWindowToShow(TabStrip* tab_strip) const;
-
   // Returns true if any browser's drag controller is actively dragging a
-  // detached window in a move loop or system DnD session (and has finished
-  // waiting for the window to show).
+  // detached window in a move loop or system DnD session.
   bool IsWindowDragLoopActive() const;
 
   // Returns true if `tab_strip` owns an active drag controller in the

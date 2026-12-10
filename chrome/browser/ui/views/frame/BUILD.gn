@@ -922,7 +922,6 @@ source_set("browser_view") {
     "//chrome/browser/ui/views/translate",
     "//chrome/browser/ui/views/user_education",
     "//chrome/browser/ui/views/web_apps/frame_toolbar:web_app_frame_toolbar_view",
-    "//chrome/browser/ui/waap:manager",
     "//chrome/browser/ui/waap:window_metrics_manager",
     "//chrome/browser/ui/web_applications",
     "//chrome/browser/ui/webui/top_chrome",

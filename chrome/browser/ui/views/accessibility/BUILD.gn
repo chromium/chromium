@@ -64,7 +64,6 @@ source_set("impl") {
     deps += [
       "//chrome/browser/ui:accessibility_util",
       "//chrome/browser/ui:browser_window_header",
-      "//chrome/browser/ui/waap:manager",
     ]
   }
 

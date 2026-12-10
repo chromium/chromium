@@ -592,10 +592,10 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewInteractiveTest,
   ui_test_utils::WaitForViewFocus(new_browser, VIEW_ID_OMNIBOX, true);
   EXPECT_TRUE(ui_test_utils::IsViewFocused(new_browser, VIEW_ID_OMNIBOX));
   EXPECT_TRUE(new_web_view->HasFocus());
-  // Views focus is granted before the new window's toolbar page is
-  // initialized, and `WaitForInitialWebUIToolbar()` only waits while the
-  // window's show is deferred, so the page may still be initializing here.
-  // The request is handed to the WebUI once it is.
+  // Omnibox focus is requested before the new window finishes activating and
+  // initializing its toolbar WebUI, so the focus request remains pending until
+  // both the toolbar page is initialized and `new_web_view` holds Views focus.
+  // Wait for the request to be handed to the WebUI.
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !new_toolbar->HasPendingFocusRequestForTesting(); }));
   EXPECT_TRUE(new_web_view->HasFocus());

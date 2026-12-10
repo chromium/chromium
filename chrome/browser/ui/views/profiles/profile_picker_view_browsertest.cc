@@ -118,7 +118,6 @@
 #include "chrome/browser/ui/webui/signin/profile_picker_ui.h"
 #include "chrome/browser/ui/webui/signin/signin_url_utils.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
@@ -3121,26 +3120,11 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   EXPECT_EQ(new_browser->GetProfile()->GetPath(), other_path);
   WaitForPickerClosed();
 
-  if (base::FeatureList::IsEnabled(features::kWebUIReloadButton) &&
-      features::kWebUIReloadButtonDeferBrowserViewShow.Get()) {
-    // When kWebUIReloadButtonDeferBrowserViewShow is enabled, the browser
-    // window is intentionally hidden initially, which causes
-    // FirstWebContentsFinishReason to be kAbandonNoInitiallyVisibleContent and
-    // prevents FirstWebContentsNonEmptyPaint from being recorded.
-    histogram_tester.ExpectTotalCount(
-        "ProfilePicker.FirstProfileTime.FirstWebContentsNonEmptyPaint", 0);
-    histogram_tester.ExpectUniqueSample(
-        "ProfilePicker.FirstProfileTime.FirstWebContentsFinishReason",
-        metrics::StartupProfilingFinishReason::
-            kAbandonNoInitiallyVisibleContent,
-        1);
-  } else {
-    histogram_tester.ExpectTotalCount(
-        "ProfilePicker.FirstProfileTime.FirstWebContentsNonEmptyPaint", 1);
-    histogram_tester.ExpectUniqueSample(
-        "ProfilePicker.FirstProfileTime.FirstWebContentsFinishReason",
-        metrics::StartupProfilingFinishReason::kDone, 1);
-  }
+  histogram_tester.ExpectTotalCount(
+      "ProfilePicker.FirstProfileTime.FirstWebContentsNonEmptyPaint", 1);
+  histogram_tester.ExpectUniqueSample(
+      "ProfilePicker.FirstProfileTime.FirstWebContentsFinishReason",
+      metrics::StartupProfilingFinishReason::kDone, 1);
 }
 
 namespace {

@@ -46,7 +46,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
-#include "chrome/browser/ui/waap/initial_web_ui_manager.h"
 #include "chrome/browser/ui/waap/initial_webui_metrics_dispatcher.h"
 #include "chrome/browser/ui/waap/initial_webui_profile_service.h"
 #include "chrome/browser/ui/waap/initial_webui_profile_service_factory.h"
@@ -111,6 +110,11 @@
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "base/scoped_observation.h"
+#include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
+#endif
 
 namespace waap {
 namespace {
@@ -669,20 +673,10 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
       1);
 }
 
-class InitialWebUIDeferShowBrowserTest : public InitialWebUIBrowserTestBase {
- public:
-  InitialWebUIDeferShowBrowserTest()
-      : InitialWebUIBrowserTestBase(
-            {{features::kWebUIReloadButton,
-              {{"WebUIReloadButtonDeferBrowserViewShow", "true"}}}}) {}
-};
-
-// Verifies that showing a new browser window via `ShowInactive()` (e.g.
-// background `Target.createTarget` or inactive window navigations) defers
-// showing the window until the WebUI toolbar loads and records
-// `ShowRequestedToFirstPaint3`.
-IN_PROC_BROWSER_TEST_F(InitialWebUIDeferShowBrowserTest,
-                       RecordsShowRequestedToFirstPaintForShowInactive) {
+// Verifies that showing a new browser window via `Show()` notifies
+// `InitialWebUIWindowMetricsManager` and records `ShowRequestedToFirstPaint3`.
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
+                       RecordsShowRequestedToFirstPaintForShow) {
   base::HistogramTester histogram_tester;
 
   BrowserWindowCreateParams params(browser()->GetProfile(),
@@ -691,20 +685,11 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIDeferShowBrowserTest,
       waap::CreateBrowserWindowAndRecordCreationSource(
           std::move(params), waap::NewWindowCreationSource::kNavigation);
 
-  auto* webui_manager = InitialWebUIManager::From(new_browser);
-  ASSERT_TRUE(webui_manager);
-  EXPECT_TRUE(webui_manager->IsInitialWebUIPending());
-
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
   manager->SkipStartupForTesting();
 
-  new_browser->GetWindow()->ShowInactive();
-  EXPECT_TRUE(webui_manager->IsShowPending());
-  EXPECT_FALSE(new_browser->GetWindow()->IsVisible());
-
-  webui_manager->OnWebUIToolbarLoaded();
-  EXPECT_FALSE(webui_manager->IsShowPending());
+  new_browser->GetWindow()->Show();
   EXPECT_TRUE(new_browser->GetWindow()->IsVisible());
 
   base::TimeTicks t1 = base::TimeTicks::Now();
@@ -719,6 +704,136 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIDeferShowBrowserTest,
       "InitialWebUI.NewWindow.Navigation.WithExistingWindow.BrowserWindow."
       "ShowRequestedToFirstPaint3",
       1);
+
+  CloseBrowserSynchronously(new_browser);
+}
+
+// Verifies that showing a new browser window via `ShowInactive()` (e.g.
+// background `Target.createTarget` or inactive window navigations) shows the
+// window and records `ShowRequestedToFirstPaint3`.
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
+                       RecordsShowRequestedToFirstPaintForShowInactive) {
+  base::HistogramTester histogram_tester;
+
+  BrowserWindowCreateParams params(browser()->GetProfile(),
+                                   /*from_user_gesture=*/true);
+  BrowserWindowInterface* new_browser =
+      waap::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), waap::NewWindowCreationSource::kNavigation);
+
+  auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+  ASSERT_TRUE(manager);
+  manager->SkipStartupForTesting();
+
+  new_browser->GetWindow()->ShowInactive();
+  EXPECT_TRUE(new_browser->GetWindow()->IsVisible());
+
+  base::TimeTicks t1 = base::TimeTicks::Now();
+  manager->OnBrowserWindowFirstPresentation(t1);
+  manager->GetMetricsDispatcher().OnFirstPaint(t1 + base::Milliseconds(50));
+
+  histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithExistingWindow.BrowserWindow."
+      "ShowRequestedToFirstPaint3",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.Navigation.WithExistingWindow.BrowserWindow."
+      "ShowRequestedToFirstPaint3",
+      1);
+
+  CloseBrowserSynchronously(new_browser);
+}
+
+// Verifies that activating a browser window via `Activate()` notifies
+// `InitialWebUIWindowMetricsManager` and records `ShowRequestedToFirstPaint3`.
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
+                       RecordsShowRequestedToFirstPaintForActivate) {
+  base::HistogramTester histogram_tester;
+
+  BrowserWindowCreateParams params(browser()->GetProfile(),
+                                   /*from_user_gesture=*/true);
+  BrowserWindowInterface* new_browser =
+      waap::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), waap::NewWindowCreationSource::kNavigation);
+
+  auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+  ASSERT_TRUE(manager);
+  manager->SkipStartupForTesting();
+
+  new_browser->GetWindow()->Activate();
+
+  base::TimeTicks t1 = base::TimeTicks::Now();
+  manager->OnBrowserWindowFirstPresentation(t1);
+  manager->GetMetricsDispatcher().OnFirstPaint(t1 + base::Milliseconds(50));
+
+  histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithExistingWindow.BrowserWindow."
+      "ShowRequestedToFirstPaint3",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.Navigation.WithExistingWindow.BrowserWindow."
+      "ShowRequestedToFirstPaint3",
+      1);
+
+  CloseBrowserSynchronously(new_browser);
+}
+
+// Verifies that closing a shown browser window before its first presentation
+// records `ClosedBeforeFirstPaint` metrics for both new and startup windows.
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
+                       RecordsClosedBeforeFirstPaintForShow) {
+  base::HistogramTester histogram_tester;
+
+  {
+    BrowserWindowCreateParams params(browser()->GetProfile(),
+                                     /*from_user_gesture=*/true);
+    BrowserWindowInterface* new_browser =
+        waap::CreateBrowserWindowAndRecordCreationSource(
+            std::move(params), waap::NewWindowCreationSource::kNavigation);
+
+    auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+    ASSERT_TRUE(manager);
+    manager->SkipStartupForTesting();
+
+    new_browser->GetWindow()->Show();
+    views::Widget* widget = views::Widget::GetWidgetForNativeWindow(
+        new_browser->GetWindow()->GetNativeWindow());
+    ASSERT_TRUE(widget);
+    widget->CloseNow();
+  }
+
+  histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithExistingWindow.BrowserWindow."
+      "ClosedBeforeFirstPaint3",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.Navigation.WithExistingWindow.BrowserWindow."
+      "ClosedBeforeFirstPaint3",
+      1);
+
+  {
+    startup_metric_utils::GetBrowser().ResetSessionForTesting();
+#if BUILDFLAG(IS_CHROMEOS)
+    startup_metric_utils::GetBrowser().RecordWebContentsStartTime(
+        base::TimeTicks::Now());
+#endif
+    InitialWebUIWindowMetricsManager::ResetForTesting();
+
+    BrowserWindowCreateParams startup_params(browser()->GetProfile(),
+                                             /*from_user_gesture=*/true);
+    BrowserWindowInterface* startup_browser =
+        CreateBrowserWindowForTesting(std::move(startup_params));
+    ASSERT_TRUE(startup_browser);
+
+    startup_browser->GetWindow()->Show();
+    views::Widget* startup_widget = views::Widget::GetWidgetForNativeWindow(
+        startup_browser->GetWindow()->GetNativeWindow());
+    ASSERT_TRUE(startup_widget);
+    startup_widget->CloseNow();
+  }
+
+  histogram_tester.ExpectTotalCount(
+      "InitialWebUI.Startup.BrowserWindow.ClosedBeforeFirstPaint", 1);
 }
 
 // Verifies that the WebUI toolbar records the reload button creation exactly
@@ -1167,37 +1282,12 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIMetricsDropBrowserTest,
   }
 }
 
-// TODO(crbug.com/493786816): Add test case for startup metrics verification
-// once flaky behaviors on ChromeOS are fixed.
-// Note: On ChromeOS when run with `WebUIReloadButtonDeferBrowserViewShow=true`,
-// the `UserSessionManager::LaunchBrowser()` function is responsible for
-// triggering startup metrics profiling by calling
-// `metrics::BeginFirstWebContentsProfiling()`. However, it contains an explicit
-// guard that only triggers profiling if the browser window is "active"
-// according to the window manager:
-// ```cpp
-//   aura::Window* active_window = ash::window_util::GetActiveWindow();
-//   bool is_browser_window_active =
-//       active_window && active_window->GetProperty(chromeos::kAppTypeKey) ==
-//                            chromeos::AppType::BROWSER;
-//   if (is_browser_window_active) {
-//     metrics::BeginFirstWebContentsProfiling();
-//   }
-// ```
-// When the deferral feature is enabled, `is_browser_window_active` evaluates to
-// false at this initial trigger point. Hence,
-// `metrics::BeginFirstWebContentsProfiling()` is skipped, and the startup
-// metrics, such as `Startup.FirstWebContents.NonEmptyPaint3`, are never
-// recorded.
-
 class InitialWebUISurfaceSyncBrowserTest : public InitialWebUIBrowserTestBase {
  public:
   InitialWebUISurfaceSyncBrowserTest()
       : InitialWebUIBrowserTestBase(
             {{blink::features::kInitialWebUISurfaceSync, {}},
-             {features::kBypassOutdatedSurfaceActivation, {}},
-             {features::kWebUIReloadButton,
-              {{"WebUIReloadButtonDeferBrowserViewShow", "false"}}}}) {}
+             {features::kBypassOutdatedSurfaceActivation, {}}}) {}
 };
 
 IN_PROC_BROWSER_TEST_F(InitialWebUISurfaceSyncBrowserTest,
@@ -1236,18 +1326,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUISurfaceSyncBrowserTest,
 
 #if BUILDFLAG(IS_WIN)
 
-class InitialWebUIMinimizedWindowBrowserTest
-    : public InitialWebUIBrowserTestBase {
- public:
-  InitialWebUIMinimizedWindowBrowserTest()
-      : InitialWebUIBrowserTestBase(
-            {{features::kWebUIReloadButton,
-              {{"WebUIReloadButtonDeferBrowserViewShow", "true"}}}}) {}
-};
-
 // Tests that the duration metrics are not recorded for windows created as
 // minimized.
-IN_PROC_BROWSER_TEST_F(InitialWebUIMinimizedWindowBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                        InitiallyMinimizedWindowSkipsMetrics) {
   base::HistogramTester histogram_tester;
 
@@ -1281,20 +1362,30 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIMinimizedWindowBrowserTest,
 
   // Verify ShowRequestedToFirstPaint was not recorded.
   histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithExistingWindow.BrowserWindow."
+      "ShowRequestedToFirstPaint3",
+      0);
+  histogram_tester.ExpectTotalCount(
       "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
       "ShowRequestedToFirstPaint3",
       0);
 
   // Verify FirstPaintGap was not recorded.
   histogram_tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithExistingWindow."
+      "BrowserWindowToReloadButton.FirstPaintGap3",
+      0);
+  histogram_tester.ExpectTotalCount(
       "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow."
       "BrowserWindowToReloadButton.FirstPaintGap3",
       0);
+
+  CloseBrowserSynchronously(new_browser);
 }
 
 // Tests that the duration metrics should be skipped for the windows that are
 // restored as minimized.
-IN_PROC_BROWSER_TEST_F(InitialWebUIMinimizedWindowBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                        SessionRestoreMinimizedWindow) {
   Profile* profile = browser()->GetProfile();
 
@@ -1316,6 +1407,30 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIMinimizedWindowBrowserTest,
   CloseBrowserSynchronously(browser());
   InitialWebUIWindowMetricsManager::ResetForTesting();
 
+  // Observe browser creation to verify that SessionRestore creates the window
+  // in the minimized state (so `ShowBrowser()` calls `Show()` while minimized
+  // and latches `should_skip_latency_metrics_`) before activating the sole
+  // restored session window.
+  class MinimizedCreationObserver : public BrowserCollectionObserver {
+   public:
+    MinimizedCreationObserver() {
+      observation_.Observe(GlobalBrowserCollection::GetInstance());
+    }
+    void OnBrowserCreated(BrowserWindowInterface* created_browser) override {
+      observation_.Reset();
+      was_minimized_on_creation_ = created_browser->GetWindow() &&
+                                   created_browser->GetWindow()->IsMinimized();
+    }
+    bool was_minimized_on_creation() const {
+      return was_minimized_on_creation_;
+    }
+
+   private:
+    bool was_minimized_on_creation_ = false;
+    base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
+        observation_{this};
+  } creation_observer;
+
   // Create a new window, which should trigger session restore.
   base::HistogramTester histogram_tester;
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
@@ -1324,12 +1439,13 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIMinimizedWindowBrowserTest,
 
   BrowserWindowInterface* restored_browser = browser_created_observer.Wait();
   ASSERT_TRUE(restored_browser);
+  EXPECT_TRUE(creation_observer.was_minimized_on_creation());
 
-  // Verify the restored window is minimized.
-  EXPECT_TRUE(restored_browser->GetWindow()->IsMinimized());
-
-  // Restore (open) the window.
-  restored_browser->GetWindow()->Restore();
+  // SessionRestore activates the sole restored window after calling `Show()` on
+  // the minimized window, so ensure it is open before simulating paint events.
+  if (restored_browser->GetWindow()->IsMinimized()) {
+    restored_browser->GetWindow()->Restore();
+  }
   EXPECT_FALSE(restored_browser->GetWindow()->IsMinimized());
 
   // Simulate paint events (which now happen after the window is opened).

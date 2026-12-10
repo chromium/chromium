@@ -22,8 +22,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
-#include "base/run_loop.h"
-#include "base/scoped_observation.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
@@ -64,7 +62,6 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "ui/base/base_window.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/dragdrop/os_exchange_data_provider_factory.h"
@@ -113,10 +110,6 @@
 #include "ui/wm/core/window_modality_controller.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(IS_LINUX)
-#include "ui/views/widget/desktop_aura/desktop_drag_drop_client_ozone.h"
-#endif
-
 using content::OpenURLParams;
 using content::WebContents;
 
@@ -141,31 +134,6 @@ bool IsWebUIOmniboxPopupWindow(gfx::NativeWindow window) {
          widget->GetNativeWindowProperty(views::kWidgetIdentifierKey) ==
              omnibox::kOmniboxWebUIPopupWidgetId;
 }
-
-class VisibilityWaiter : public views::WidgetObserver {
- public:
-  explicit VisibilityWaiter(views::Widget* widget) {
-    observation_.Observe(widget);
-  }
-  void Wait() { run_loop_.Run(); }
-
- private:
-  void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override {
-    if (visible) {
-      run_loop_.Quit();
-    }
-  }
-  void OnWidgetDestroying(views::Widget* widget) override {
-    observation_.Reset();
-    run_loop_.Quit();
-  }
-
-  // Required to cooperatively halt the OS drag session while awaiting
-  // WebUI paint without blocking the UI thread.
-  base::RunLoop run_loop_{base::RunLoop::Type::kNestableTasksAllowed};
-  base::ScopedObservation<views::Widget, views::WidgetObserver> observation_{
-      this};
-};
 
 constexpr char kTabDraggingPresentationTimeHistogram[] =
     "Browser.TabDragging.PresentationTime";
@@ -799,12 +767,10 @@ TabDragController::Liveness TabDragController::Drag(
   // asked to exit the nested run loop, but are still in it. We should ignore
   // any events until we actually exit the nested run loop, to avoid potentially
   // starting another one (see https://crbug.com/41493121). Similarly, if we're
-  // kStopped but haven't been destroyed yet, or if we are waiting for the
-  // detached window to show, we should ignore events.
+  // `kStopped` but haven't been destroyed yet, we should ignore events.
   if (current_state_ == DragState::kWaitingToExitRunLoop ||
       current_state_ == DragState::kWaitingToDragTabs ||
-      current_state_ == DragState::kStopped ||
-      current_state_ == DragState::kWaitingForWindowToShow) {
+      current_state_ == DragState::kStopped) {
     return Liveness::kAlive;
   }
 
@@ -1985,34 +1951,6 @@ TabDragController::DetachIntoNewBrowserAndRunMoveLoop(
     return Liveness::kDeleted;
   }
   dragged_widget->SetVisibilityChangedAnimationsEnabled(true);
-
-  // When the WebUIReloadButtonDeferBrowserViewShow param is on,
-  // InitialWebUIManager::RequestDeferShow() holds the detached window's show
-  // until the toolbar WebUI loads, so the window can still be invisible here.
-  // To prevent the mouse drag from racing ahead of the window rendering and
-  // dispatching inputs to the wrong target, we wait for the widget to properly
-  // show itself before starting the nested move loop.
-  if (base::FeatureList::IsEnabled(features::kInitialWebUI)) {
-    if (!dragged_widget->IsVisible()) {
-      current_state_ = DragState::kWaitingForWindowToShow;
-      VisibilityWaiter waiter(dragged_widget);
-
-#if BUILDFLAG(IS_LINUX)
-      // VisibilityWaiter runs a kNestableTasksAllowed loop while the user holds
-      // the pointer button, before the move loop's own suppression scope is
-      // established; suppress data drags for its duration as well.
-      auto suppress_data_drag =
-          views::DesktopDragDropClientOzone::ScopedSuppressForWindowMove();
-#endif
-      // Wait() runs a nested message loop that may process events closing the
-      // window or ending the drag, destroying `this`.
-      waiter.Wait();
-      if (!ref) {
-        return Liveness::kDeleted;
-      }
-      current_state_ = DragState::kDraggingWindow;
-    }
-  }
 
 #if BUILDFLAG(IS_MAC)
   // Set the window origin after making it visible, to avoid child windows (such

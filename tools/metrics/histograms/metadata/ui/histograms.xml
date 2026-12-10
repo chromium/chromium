@@ -745,10 +745,9 @@ chromium-metrics-reviews@google.com.
     browser window to its first paint. {CreationSource} {ExistingWindow}
     {Version}.
 
-    This metric is used to measure the impact of window show deferral. It is
-    recorded only once per window lifecycle. If multiple windows are shown
-    during startup, e.g. due to session restore, the first window is measured in
-    &quot;InitialWebUI.Startup&quot; and not in this histogram.
+    This metric is recorded only once per window lifecycle. If multiple windows
+    are shown during startup, e.g. due to session restore, the first window is
+    measured in &quot;InitialWebUI.Startup&quot; and not in this histogram.
 
     This is only recorded for desktop platforms when the InitialWebUIMetrics is
     enabled.
@@ -973,11 +972,10 @@ chromium-metrics-reviews@google.com.
     browser window during {Scenario} startup to its first
     paint{StartupTemperature}.
 
-    This metric is used to measure the impact of window show deferral. It is
-    recorded only once per browser process. If multiple windows are shown during
-    startup, e.g. due to session restore, only the first window is measured, and
-    all the others are measured in the &quot;InitialWebUI.NewWindow&quot;
-    histogram.
+    This metric is recorded only once per browser process. If multiple windows
+    are shown during startup, e.g. due to session restore, only the first window
+    is measured, and all the others are measured in the
+    &quot;InitialWebUI.NewWindow&quot; histogram.
 
     This is only recorded for desktop platforms when the InitialWebUIMetrics
     feature is enabled.

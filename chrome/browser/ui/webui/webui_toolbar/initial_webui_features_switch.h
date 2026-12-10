@@ -58,7 +58,6 @@ inline constexpr auto kWebiumMetricsMappingParams =
 inline constexpr auto kWebUIReloadButtonParams =
     std::to_array<InitialWebUIFeatureParam>({
         {"WebUIReloadButtonBypassLoaderThrottles", "true"},
-        {"WebUIReloadButtonDeferBrowserViewShow", "false"},
         {"WebUIReloadButtonKeepVisibleUntilPaint", "true"},
         {"WebUIReloadButtonPrewarmWebUI", "true"},
         {"WebUIReloadButtonPrewarmWebUIPreNavigate", "true"},

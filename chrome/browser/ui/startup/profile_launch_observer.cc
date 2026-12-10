@@ -11,7 +11,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/waap/initial_web_ui_manager.h"
 #include "content/public/browser/browser_thread.h"
 #include "ui/base/base_window.h"
 
@@ -117,21 +116,6 @@ void ProfileLaunchObserver::MaybeActivateProfile() {
   for (; i != launched_profiles_.end(); ++i) {
     if (opened_profiles_.find(*i) == opened_profiles_.end()) {
       return;
-    }
-    BrowserWindowInterface* browser =
-        ProfileBrowserCollection::GetForProfile(*i)->GetLastActiveBrowser();
-    // Defer the profile activation if show deferral is active and the initial
-    // WebUI is still pending. Use `RegisterWebUIReadyCallback()` instead of
-    // `RequestDeferShow()` so we do not prematurely record a window-show
-    // request or mark the browser as show-pending before `BrowserView::Show()`.
-    if (browser) {
-      if (InitialWebUIManager* manager = InitialWebUIManager::From(browser);
-          manager && manager->ShouldDeferShow() &&
-          manager->RegisterWebUIReadyCallback(
-              base::BindOnce(&ProfileLaunchObserver::MaybeActivateProfile,
-                             weak_ptr_factory_.GetWeakPtr()))) {
-        return;
-      }
     }
   }
   // Asynchronous post to give a chance to the last window to completely

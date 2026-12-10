@@ -46,7 +46,6 @@ if (!is_android) {
     ]
     deps = [
       ":waap_utils",
-      ":window_metrics_manager",
       "//base",
       "//chrome/app:generated_resources",
       "//chrome/browser/lifetime",

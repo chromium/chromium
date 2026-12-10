@@ -35,6 +35,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -231,7 +232,6 @@
 #include "chrome/browser/ui/views/update_recommended_message_box.h"
 #include "chrome/browser/ui/views/user_education/browser_user_education_service.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
-#include "chrome/browser/ui/waap/initial_web_ui_manager.h"
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_preload_manager.h"
@@ -1425,11 +1425,8 @@ void BrowserView::Show() {
     return;
   }
 
-  if (auto* manager = InitialWebUIManager::From(browser())) {
-    if (manager->RequestDeferShow(base::BindOnce(
-            &BrowserView::Show, weak_ptr_factory_.GetWeakPtr()))) {
-      return;
-    }
+  if (auto* manager = InitialWebUIWindowMetricsManager::From(browser())) {
+    manager->OnBrowserWindowShowRequested(base::TimeTicks::Now());
   }
 
 #if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS)
@@ -1510,11 +1507,8 @@ void BrowserView::ShowInactive() {
     return;
   }
 
-  if (auto* manager = InitialWebUIManager::From(browser())) {
-    if (manager->RequestDeferShow(base::BindOnce(
-            &BrowserView::ShowInactive, weak_ptr_factory_.GetWeakPtr()))) {
-      return;
-    }
+  if (auto* manager = InitialWebUIWindowMetricsManager::From(browser())) {
+    manager->OnBrowserWindowShowRequested(base::TimeTicks::Now());
   }
 
   // An inactive window can be the first window shown too. Such a window is
@@ -1578,11 +1572,8 @@ void BrowserView::Activate() {
     return;
   }
 
-  if (auto* manager = InitialWebUIManager::From(browser())) {
-    if (manager->RequestDeferShow(base::BindOnce(
-            &BrowserView::Activate, weak_ptr_factory_.GetWeakPtr()))) {
-      return;
-    }
+  if (auto* manager = InitialWebUIWindowMetricsManager::From(browser())) {
+    manager->OnBrowserWindowShowRequested(base::TimeTicks::Now());
   }
 
 #if BUILDFLAG(IS_LINUX)

@@ -22624,7 +22624,6 @@
                         "TopChromeWebUIPrerenderingAtStartup": "false",
                         "TopChromeWebUIPrerenderingUnbound": "true",
                         "WebUIReloadButtonBypassLoaderThrottles": "true",
-                        "WebUIReloadButtonDeferBrowserViewShow": "false",
                         "WebUIReloadButtonKeepVisibleUntilPaint": "true",
                         "WebUIReloadButtonPrewarmWebUI": "true",
                         "WebUIReloadButtonPrewarmWebUIPreNavigate": "true",
@@ -22691,7 +22690,6 @@
                     "name": "Enabled_160_20261120",
                     "params": {
                         "WebUIReloadButtonBypassLoaderThrottles": "true",
-                        "WebUIReloadButtonDeferBrowserViewShow": "false",
                         "WebUIReloadButtonKeepVisibleUntilPaint": "true",
                         "WebUIReloadButtonRestartUnresponsive": "true",
                         "WebUIReloadButtonRestartUnresponsiveRenderersTimeout": "5s",

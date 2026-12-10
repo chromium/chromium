@@ -92,7 +92,6 @@
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -179,9 +178,6 @@
 
 #if BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/frame/browser_native_widget_aura_linux.h"
-#include "chrome/common/chrome_features.h"
-#include "ui/base/dragdrop/drag_drop_types.h"
-#include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/linux/linux_ui.h"
 #define DESKTOP_BROWSER_FRAME_AURA BrowserNativeWidgetAuraLinux
 #else
@@ -307,13 +303,8 @@ void WaitForBrowserActivation(BrowserWindowInterface* browser) {
 // `task` usually executes OS events (like `ReleaseInput()`) to
 // end the drag. Because dragging on some platforms blocks in a nested
 // RunLoop (`X11WholeScreenMoveLoop`), it must only execute after that
-// loop has actively started.
-// However, TabDragController may synchronously spin an internal
-// `VisibilityWaiter` RunLoop before `RunMoveLoop()` begins. The first
-// `PostTask` ensures we push a task into that `VisibilityWaiter`
-// loop. The second nested `PostTask` ensures that *after* the
-// visibility loop finishes, we queue the callback into the actual
-// drag loop `RunMoveLoop` so it can successfully terminate the drag.
+// loop has actively started. Posting twice queues `task` onto the nested
+// `RunMoveLoop` once it has spun up so it can terminate the drag cleanly.
 void PostTaskToRunMoveLoop(base::OnceClosure task) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(
@@ -721,14 +712,6 @@ void TabDragControllerTest::HandleGestureEvent(TabStrip* tab_strip,
 bool TabDragControllerTest::HasDragStarted(TabStrip* tab_strip) const {
   return GetTabDragController(tab_strip) &&
          GetTabDragController(tab_strip)->started_drag();
-}
-
-bool TabDragControllerTest::IsWaitingForWindowToShow(
-    TabStrip* tab_strip) const {
-  TabDragController* controller = GetTabDragController(tab_strip);
-  return controller &&
-         controller->current_state_ ==
-             TabDragController::DragState::kWaitingForWindowToShow;
 }
 
 bool TabDragControllerTest::IsWindowDragLoopActive() const {
@@ -3415,13 +3398,6 @@ DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
 // Drags from browser to a separate window and releases mouse.
 IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerInteractiveTest,
                        DetachToOwnWindowFromMaximizedWindow) {
-  // InitialWebUI defers window visibility. If we Maximize() before the window
-  // is visible, the OS may silently cache or drop the request, causing tests to
-  // hang on Wayland. Wait for visibility.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return browser()->GetWindow()->GetNativeWindow()->IsVisible();
-  }));
-
   // Maximize the initial browser window.
   {
     auto waiter = ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser());
@@ -4100,87 +4076,6 @@ INSTANTIATE_TEST_SUITE_P(
         /*input_source=*/::testing::Values("mouse")));
 
 #endif  // BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_LINUX)
-
-// Variant of DetachToBrowserTabDragControllerInteractiveTest that enables
-// InitialWebUI with deferred BrowserView::Show() so that the detached browser
-// is not immediately visible after Show() and TabDragController spins its
-// kWaitingForWindowToShow nested RunLoop before entering the move loop.
-class DetachTabWithDeferredShowDragControllerTest
-    : public DetachToBrowserTabDragControllerInteractiveTest {
- public:
-  DetachTabWithDeferredShowDragControllerTest() {
-    deferred_show_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kInitialWebUI, {}},
-         {features::kWebUIReloadButton,
-          {{features::kWebUIReloadButtonDeferBrowserViewShow.name, "true"}}},
-         {features::kArtificialUIDelay,
-          {{"initial_web_ui_delay_duration", "2s"},
-           {"views_ui_delay_duration", "0ms"}}}},
-        {});
-  }
-
- private:
-  base::test::ScopedFeatureList deferred_show_feature_list_;
-};
-
-// Detaches a tab into a new browser and, while the controller is waiting for
-// the new browser's deferred Show() to complete, attempts to start a data drag
-// from the source browser's window. The data drag must be rejected so that it
-// cannot release the tab drag's pointer capture and take over the gesture.
-IN_PROC_BROWSER_TEST_P(DetachTabWithDeferredShowDragControllerTest,
-                       RejectDataDragWhileWaitingForDetachedWindow) {
-  // The kWaitingForWindowToShow state is only reached on the RunMoveLoop path.
-  if (!test::PlatformSupportsScreenCoordinates()) {
-    GTEST_SKIP() << "RunMoveLoop is not used on this platform.";
-  }
-
-  AddTabsAndResetBrowser(browser(), 1);
-  TabStrip* tab_strip = GetTabStripForBrowser(browser());
-
-  aura::Window* const source_window = browser()->GetWindow()->GetNativeWindow();
-  aura::Window* const source_root = source_window->GetRootWindow();
-
-  RunTestSequence(
-      StartDragStatePollers(), PressTab(tab_strip, 0),
-      MoveToTab(tab_strip, 0, gfx::Vector2d(0, GetDetachY(tab_strip))),
-
-      // The mouse-move that triggered detach has entered the
-      // kWaitingForWindowToShow nested loop.
-      Do([&]() {
-        ASSERT_TRUE(TabDragController::IsActive());
-        ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
-        BrowserWindowInterface* const new_browser =
-            ui_test_utils::GetBrowserNotInSet({browser()});
-        ASSERT_TRUE(new_browser);
-        ASSERT_TRUE(
-            IsWaitingForWindowToShow(GetTabStripForBrowser(new_browser)));
-
-        auto data = std::make_unique<ui::OSExchangeData>();
-        data->SetString(u"test");
-        ui::mojom::DragOperation result =
-            aura::client::GetDragDropClient(source_root)
-                ->StartDragAndDrop(std::move(data), source_root, source_window,
-                                   gfx::Point(), ui::DragDropTypes::DRAG_COPY,
-                                   ui::mojom::DragEventSource::kMouse);
-        EXPECT_EQ(ui::mojom::DragOperation::kNone, result);
-      }),
-
-      // Releases the pointer once the controller has left
-      // kWaitingForWindowToShow and entered the move loop, so the move loop
-      // sees the button-up.
-      WaitForState(kTabDragWindowLoopActiveState, true), ReleaseDrag());
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    TabDragging,
-    DetachTabWithDeferredShowDragControllerTest,
-    ::testing::Combine(
-        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
-        /*input_source=*/::testing::Values("mouse")));
-
-#endif  // BUILDFLAG(IS_LINUX)
 
 // Creates two browsers, then drags a combination of pinned and unpinned tabs
 // from one to the other.
