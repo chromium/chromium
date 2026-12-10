@@ -245,8 +245,4 @@ size_t MemoryFootprintForImage(UIImage* image);
 void ExecuteWhenTransitionsComplete(ProceduralBlock action,
                                     UIViewController* viewController);
 
-// Returns true if `view_controller` has an active UIKit transition (such as a
-// presentation or dismissal). Returns false if `view_controller` is `nil`.
-bool IsViewControllerTransitionInProgress(UIViewController* view_controller);
-
 #endif  // IOS_CHROME_BROWSER_SHARED_UI_UTIL_UIKIT_UI_UTIL_H_
