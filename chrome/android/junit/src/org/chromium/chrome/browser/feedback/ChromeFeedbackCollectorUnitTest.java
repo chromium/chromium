@@ -34,6 +34,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
@@ -58,9 +59,13 @@ import java.util.Map;
 /** Test for {@link ChromeFeedbackCollector}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ChromeFeedbackCollectorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Profile mProfile;
     @Mock private FeedbackPolicyManager mFeedbackPolicyManager;
+    @Mock private IdentityServicesProvider mIdentityServicesProvider;
+    @Mock private IdentityManager mIdentityManager;
 
     private Activity mActivity;
 
@@ -280,19 +285,20 @@ public class ChromeFeedbackCollectorUnitTest {
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).get();
         FeedbackPolicyManager.setInstanceForTesting(mFeedbackPolicyManager);
-        when(mFeedbackPolicyManager.isUserFeedbackAllowed()).thenReturn(true);
+        IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
+    }
 
-        IdentityServicesProvider.setInstanceForTests(mock(IdentityServicesProvider.class));
-        when(IdentityServicesProvider.get().getIdentityManager(any()))
-                .thenReturn(mock(IdentityManager.class));
-        when(IdentityServicesProvider.get().getIdentityManager(any()).getPrimaryAccountInfo())
-                .thenReturn(TestAccounts.ACCOUNT1);
+    private void setUpPrimaryAccount() {
+        when(mIdentityServicesProvider.getIdentityManager(any())).thenReturn(mIdentityManager);
+        when(mIdentityManager.getPrimaryAccountInfo()).thenReturn(TestAccounts.ACCOUNT1);
     }
 
     @Test
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testRecordLatencyHistogram() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -320,6 +326,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testNoMetaData() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -351,6 +359,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testBasicSynchronousData() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -397,8 +407,7 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testNullIdentityService() {
-        IdentityServicesProvider.setInstanceForTests(mock(IdentityServicesProvider.class));
-        when(IdentityServicesProvider.get().getIdentityManager(any())).thenReturn(null);
+        when(mIdentityServicesProvider.getIdentityManager(any())).thenReturn(null);
 
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
@@ -434,6 +443,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testBasicSynchronousDataWithFeedbackContext() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -485,6 +496,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testBasicAsynchronousData() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -524,6 +537,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testBasicMixedData() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -572,6 +587,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testAsynchronousDataTimeout() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -612,6 +629,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testScreenshot() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -649,6 +668,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testScreenshotBypassesTimeout() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -691,6 +712,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testNullScreenshotOverrideStillTriggersCallback() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -726,6 +749,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testScreenshotOverrideStillTriggersCallback() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -764,6 +789,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testScreenshotOverrideWithNoOriginalScreenshot() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -793,6 +820,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testScreenshotOverrideAfterCallback() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
@@ -837,6 +866,8 @@ public class ChromeFeedbackCollectorUnitTest {
     @Feature({"Feedback"})
     @SuppressWarnings("DirectInvocationOnMock")
     public void testOldScreenshotDoesNotOverrideNewOne() {
+        setUpPrimaryAccount();
+
         @SuppressWarnings("unchecked")
         Callback<FeedbackCollector> callback = mock(Callback.class);
 
