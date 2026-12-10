@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/strings/stringprintf.h"
@@ -13,6 +14,7 @@
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
@@ -1420,6 +1422,59 @@ TEST_F(ProxyProvisioningDomainManagerTest,
   ASSERT_NE(nullptr, matches);
   EXPECT_TRUE(matches->empty());
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+TEST_F(ProxyProvisioningDomainManagerTest,
+       EmptyPvdResponseOmittingProxyMatchClearsStaleRoutes) {
+  auto auth_service = CreateAuthService();
+  auto manager = CreateManager(CreateTestPolicyConfig(), auth_service.get());
+
+  // Initial fetch populates routes.
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestUrl, kTestPvdJson));
+  ASSERT_EQ(ProvisioningDomainProxyConfig::State::kValid, manager->state());
+  ASSERT_EQ(3u, manager->fetched_config().routing_rules.size());
+
+  // Follow-up refresh returns HTTP 200 omitting "proxy-match" (e.g. after all
+  // applications are removed from a Secure Gateway). The manager must stay
+  // kValid, clear the previously active routes, and keep proactive refresh
+  // scheduling active.
+  const base::Time expires = base::Time::Now() + base::Days(1);
+  const std::string empty_pvd_json = base::StringPrintf(
+      R"({
+    "identifier": "domain1.example.com",
+    "expires": "%s",
+    "proxies": [
+      {
+        "protocol": "https-connect",
+        "proxy": "proxy1.example.com:443",
+        "identifier": "proxy1"
+      }
+    ]
+  })",
+      net::HttpUtil::TimeFormatHTTP(expires).c_str());
+  manager->ForceRefresh();
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestUrl, empty_pvd_json));
+
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kValid, manager->state());
+  EXPECT_FALSE(manager->last_failure().has_value());
+  EXPECT_EQ(1u, manager->fetched_config().proxy_endpoints.size());
+  EXPECT_TRUE(manager->fetched_config().routing_rules.empty());
+  EXPECT_TRUE(manager->IsExpirationTimerRunningForTesting());
+
+  // Advancing past the expiration delay triggers a proactive refresh, allowing
+  // newly added routes to be picked up again.
+  const base::TimeDelta delay = manager->GetCurrentExpirationDelayForTesting();
+  EXPECT_GT(delay, kMinRefreshDelay);
+  task_environment_.FastForwardBy(delay);
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestUrl, kTestPvdJson));
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kValid, manager->state());
+  EXPECT_EQ(3u, manager->fetched_config().routing_rules.size());
 }
 
 }  // namespace

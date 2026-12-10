@@ -22,6 +22,7 @@
 #include "base/strings/string_tokenizer.h"
 #include "base/strings/string_util.h"
 #include "base/types/expected_macros.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
 #include "components/enterprise/net/core/features.h"
@@ -768,34 +769,67 @@ std::optional<ProvisioningDomainConfig> ParseProxyProvisioningDomainPolicy(
 
 std::optional<ProvisioningDomainProxyConfig> ParseProvisioningDomainConfig(
     const base::DictValue& dict) {
-  const base::ListValue* proxies_list = dict.FindList(kProxiesKey);
-  const base::ListValue* proxy_match_list = dict.FindList(kProxyMatchKey);
-  if (!proxies_list || !proxy_match_list) {
+  const base::ListValue* proxies_list = nullptr;
+  if (const base::Value* proxies_value = dict.Find(kProxiesKey)) {
+    proxies_list = proxies_value->GetIfList();
+    if (!proxies_list) {
+      return std::nullopt;
+    }
+  }
+
+  const base::ListValue* proxy_match_list = nullptr;
+  if (const base::Value* proxy_match_value = dict.Find(kProxyMatchKey)) {
+    proxy_match_list = proxy_match_value->GetIfList();
+    if (!proxy_match_list) {
+      return std::nullopt;
+    }
+  }
+
+  std::optional<std::string_view> identifier;
+  if (const base::Value* identifier_value = dict.Find(kIdentifierKey)) {
+    identifier = identifier_value->GetIfStr();
+    if (!identifier) {
+      return std::nullopt;
+    }
+  }
+
+  base::Time expires_time;
+  if (std::optional<std::string_view> expires_str = dict.FindStr(kExpiresKey)) {
+    std::string expires(*expires_str);
+    base::Time parsed_expires;
+    if (base::Time::FromUTCString(expires.c_str(), &parsed_expires) ||
+        base::Time::FromString(expires.c_str(), &parsed_expires)) {
+      expires_time = parsed_expires;
+    }
+  }
+
+  // Protobuf JSON serialization omits repeated fields ("proxies",
+  // "proxy-match") when empty. Allow omitted arrays as empty lists, but when
+  // both are omitted require both a non-empty "identifier" and a valid
+  // "expires" timestamp so unrelated JSON objects (e.g. `{}`,
+  // `{"identifier": "req-123", "error": "..."}`) cannot clear cached routes.
+  const bool has_identifier = identifier && !identifier->empty();
+  if (!proxies_list && !proxy_match_list &&
+      (!has_identifier || expires_time.is_null())) {
     return std::nullopt;
   }
 
   ProvisioningDomainProxyConfig config_data;
 
   // Parse identifier and expiration time.
-  config_data.pvd_id = dict.FindStr(kIdentifierKey).value_or("");
-
-  if (std::optional<std::string_view> expires_str = dict.FindStr(kExpiresKey)) {
-    base::Time expires_time;
-    std::string expires(*expires_str);
-    if (base::Time::FromUTCString(expires.c_str(), &expires_time) ||
-        base::Time::FromString(expires.c_str(), &expires_time)) {
-      config_data.expires = expires_time;
-    }
-  }
+  config_data.pvd_id = identifier.value_or("");
+  config_data.expires = expires_time;
 
   // Parse proxies.
-  for (const auto& proxy_value : *proxies_list) {
-    if (!proxy_value.is_dict()) {
-      continue;
-    }
-    auto parsed_proxy = ParseProxy(proxy_value.GetDict());
-    if (parsed_proxy.has_value()) {
-      config_data.proxy_endpoints.insert(std::move(*parsed_proxy));
+  if (proxies_list) {
+    for (const auto& proxy_value : *proxies_list) {
+      if (!proxy_value.is_dict()) {
+        continue;
+      }
+      auto parsed_proxy = ParseProxy(proxy_value.GetDict());
+      if (parsed_proxy.has_value()) {
+        config_data.proxy_endpoints.insert(std::move(*parsed_proxy));
+      }
     }
   }
 
@@ -806,6 +840,10 @@ std::optional<ProvisioningDomainProxyConfig> ParseProvisioningDomainConfig(
   // empty `net::ProxyList` (which `net::ConfiguredProxyResolutionService`
   // treats as forcing `DIRECT` instead of falling through to lower-priority
   // rules, PAC scripts, or system proxy settings).
+  if (!proxy_match_list) {
+    return config_data;
+  }
+
   for (const auto& match_value : *proxy_match_list) {
     if (!match_value.is_dict()) {
       continue;

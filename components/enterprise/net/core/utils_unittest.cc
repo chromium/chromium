@@ -844,15 +844,94 @@ TEST(ParseProvisioningDomainConfigTest, HandlesMissingOptionalFields) {
   EXPECT_TRUE(endpoint.extra_headers.empty());
 }
 
-TEST(ParseProvisioningDomainConfigTest, HandlesMalformedJson) {
-  std::optional<ProvisioningDomainProxyConfig> config =
-      ParseProvisioningDomainConfig("{invalid json");
-  EXPECT_FALSE(config.has_value());
+TEST(ParseProvisioningDomainConfigTest, HandlesOmittedProxiesAndProxyMatch) {
+  // Valid 200 OK PvD response with zero applications where protobuf JSON
+  // serialization omits "proxy-match".
+  std::string omitted_proxy_match_json = R"({
+    "identifier": "api.prod.securegateway.goog:443",
+    "expires": "2030-01-01T00:00:00Z",
+    "proxies": [
+      {
+        "protocol": "https-connect",
+        "proxy": "via.prod.securegateway.goog:443",
+        "identifier": "proxy1"
+      }
+    ]
+  })";
+  std::optional<ProvisioningDomainProxyConfig> omitted_match_config =
+      ParseProvisioningDomainConfig(omitted_proxy_match_json);
+  ASSERT_TRUE(omitted_match_config.has_value());
+  EXPECT_EQ("api.prod.securegateway.goog:443", omitted_match_config->pvd_id);
+  EXPECT_EQ(1u, omitted_match_config->proxy_endpoints.size());
+  EXPECT_TRUE(omitted_match_config->routing_rules.empty());
 
-  // Missing required "proxies" key
-  std::optional<ProvisioningDomainProxyConfig> missing_proxies =
-      ParseProvisioningDomainConfig(R"({"proxy-match": []})");
-  EXPECT_FALSE(missing_proxies.has_value());
+  // Valid PvD response where "proxies" is omitted (only DIRECT rules or empty
+  // proxy-match).
+  std::optional<ProvisioningDomainProxyConfig> omitted_proxies_config =
+      ParseProvisioningDomainConfig(R"({
+    "identifier": "example.com",
+    "proxy-match": [
+      {
+        "domains": ["direct.example.com"]
+      }
+    ]
+  })");
+  ASSERT_TRUE(omitted_proxies_config.has_value());
+  EXPECT_TRUE(omitted_proxies_config->proxy_endpoints.empty());
+  ASSERT_EQ(1u, omitted_proxies_config->routing_rules.size());
+  EXPECT_EQ(std::vector<std::string>({"DIRECT"}),
+            omitted_proxies_config->routing_rules[0].proxies);
+
+  // Valid PvD response where both "proxies" and "proxy-match" are omitted.
+  std::optional<ProvisioningDomainProxyConfig> both_omitted_config =
+      ParseProvisioningDomainConfig(R"({
+    "identifier": "api.prod.securegateway.goog:443",
+    "expires": "2030-01-01T00:00:00Z"
+  })");
+  ASSERT_TRUE(both_omitted_config.has_value());
+  EXPECT_EQ("api.prod.securegateway.goog:443", both_omitted_config->pvd_id);
+  EXPECT_TRUE(both_omitted_config->proxy_endpoints.empty());
+  EXPECT_TRUE(both_omitted_config->routing_rules.empty());
+}
+
+TEST(ParseProvisioningDomainConfigTest, HandlesMalformedJson) {
+  EXPECT_FALSE(ParseProvisioningDomainConfig("{invalid json").has_value());
+
+  // Empty or unrelated JSON objects omitting both "proxies" and "proxy-match"
+  // must be rejected unless they carry both a non-empty "identifier" and a
+  // valid "expires" timestamp.
+  EXPECT_FALSE(ParseProvisioningDomainConfig("{}").has_value());
+  EXPECT_FALSE(
+      ParseProvisioningDomainConfig(R"({"identifier": ""})").has_value());
+  EXPECT_FALSE(ParseProvisioningDomainConfig(
+                   R"({"identifier": "", "expires": "2030-01-01T00:00:00Z"})")
+                   .has_value());
+  EXPECT_FALSE(
+      ParseProvisioningDomainConfig(R"({"expires": "2030-01-01T00:00:00Z"})")
+          .has_value());
+  EXPECT_FALSE(
+      ParseProvisioningDomainConfig(R"({"error": "unavailable"})").has_value());
+  EXPECT_FALSE(ParseProvisioningDomainConfig(
+                   R"({"identifier": "req-123", "error": "unavailable"})")
+                   .has_value());
+  EXPECT_FALSE(
+      ParseProvisioningDomainConfig(
+          R"({"identifier": "example.com", "expires": "not-a-timestamp"})")
+          .has_value());
+
+  // Present keys with wrong JSON types must be rejected.
+  EXPECT_FALSE(ParseProvisioningDomainConfig(
+                   R"({"identifier": "example.com", "proxies": "not-a-list"})")
+                   .has_value());
+  EXPECT_FALSE(ParseProvisioningDomainConfig(
+                   R"({"identifier": "example.com", "proxy-match": {}})")
+                   .has_value());
+  EXPECT_FALSE(ParseProvisioningDomainConfig(
+                   R"({"identifier": "example.com", "proxy-match": null})")
+                   .has_value());
+  EXPECT_FALSE(ParseProvisioningDomainConfig(
+                   R"({"identifier": 123, "proxies": [], "proxy-match": []})")
+                   .has_value());
 }
 
 TEST(FindMatchingProxyEndpointTest, FindsFirstMatchingEndpoint) {
