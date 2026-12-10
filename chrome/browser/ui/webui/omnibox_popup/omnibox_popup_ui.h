@@ -15,6 +15,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup_aim.mojom.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_session.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "chrome/common/webui_url_constants.h"
@@ -97,7 +98,7 @@ class OmniboxPopupUI : public TopChromeWebUIController,
                      mojo::PendingReceiver<searchbox::mojom::PageHandlerFactory>
                          pending_page_handler);
   ContextualSearchboxHandler* omnibox_handler() {
-    return omnibox_handler_.get();
+    return window_session_->omnibox_handler();
   }
 
   // omnibox_popup::mojom::PageHandlerFactory:
@@ -109,11 +110,10 @@ class OmniboxPopupUI : public TopChromeWebUIController,
       override;
 
   OmniboxPopupHandler* popup_handler() {
-    return const_cast<OmniboxPopupHandler*>(
-        std::as_const(*this).popup_handler());
+    return window_session_->popup_handler();
   }
   const OmniboxPopupHandler* popup_handler() const {
-    return popup_handler_.get();
+    return std::as_const(*window_session_).popup_handler();
   }
 
   // omnibox_popup_aim::mojom::PageHandlerFactory:
@@ -125,7 +125,7 @@ class OmniboxPopupUI : public TopChromeWebUIController,
       mojo::PendingReceiver<omnibox_popup_aim::mojom::PageHandler> receiver)
       override;
   OmniboxPopupAimHandler* popup_aim_handler() {
-    return popup_aim_handler_.get();
+    return window_session_->popup_aim_handler();
   }
 
   // Binds the plural_string::mojom::PluralStringProvider used by the shared
@@ -143,18 +143,20 @@ class OmniboxPopupUI : public TopChromeWebUIController,
       mojo::PendingRemote<searchbox::mojom::Page> pending_searchbox_page,
       mojo::PendingReceiver<searchbox::mojom::PageHandler>
           pending_searchbox_handler) override;
-  ComposeboxHandler* composebox_handler() { return composebox_handler_.get(); }
+  ComposeboxHandler* composebox_handler() {
+    return window_session_->composebox_handler();
+  }
 
   // Enters AI Mode in the compose box, e.g. for the Omnibox AI Mode button.
   void EnterAimMode();
 
-  // Returns the model behind the compose box. Before `composebox_handler_`
-  // binds, this creates the popup's contextual session and an
+  // Returns the model behind the compose box. Before `composebox_handler()`
+  // exists, this creates the popup's contextual session and an
   // `InputStateModel` on the active tab (the model that handler will use).
   contextual_search::InputStateModel* GetComposeboxInputStateModel();
 
-  // Returns the active ContextualSearchboxHandler (either composebox_handler_
-  // or omnibox_handler_).
+  // Returns the active `ContextualSearchboxHandler`: `composebox_handler()` if
+  // it exists, or else `omnibox_handler()`.
   ContextualSearchboxHandler* GetContextualSearchboxHandler();
 
   // searchbox::mojom::PageHandlerFactory:
@@ -173,15 +175,15 @@ class OmniboxPopupUI : public TopChromeWebUIController,
 
   static constexpr std::string_view GetWebUIName() { return "OmniboxPopup"; }
 
-  // Lazily creates and returns a reference to the owned contextual search
-  // session handle for`omnibox_handler_` and `composebox_handler_`.
+  // Lazily creates the contextual search session that `omnibox_handler()` and
+  // `composebox_handler()` share.
   contextual_search::ContextualSearchSessionHandle*
   GetOrCreateContextualSessionHandle();
 
   void ClearContextualSessionHandle();
 
   bool HasContextualSessionHandleForTesting() const {
-    return !!shared_session_handle_;
+    return window_session_->has_contextual_session_handle_for_testing();
   }
 
   // Attaches the popup in `web_contents` to the window described by
@@ -230,20 +232,15 @@ class OmniboxPopupUI : public TopChromeWebUIController,
   // The profile of the window showing the popup.
   raw_ptr<Profile> profile_;
 
-  // Must outlive `omnibox_handler_` and `composebox_handler_`.
-  std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
-      shared_session_handle_;
-  std::unique_ptr<ContextualSearchboxHandler> omnibox_handler_;
+  // The page's handlers and the contextual session they share.
+  std::unique_ptr<OmniboxPopupWindowSession> window_session_;
 
-  std::unique_ptr<OmniboxPopupHandler> popup_handler_;
   mojo::Receiver<omnibox_popup::mojom::PageHandlerFactory>
       popup_page_factory_receiver_{this};
 
-  std::unique_ptr<OmniboxPopupAimHandler> popup_aim_handler_;
   mojo::Receiver<omnibox_popup_aim::mojom::PageHandlerFactory>
       aim_page_factory_receiver_{this};
 
-  std::unique_ptr<ComposeboxHandler> composebox_handler_;
   mojo::Receiver<composebox::mojom::PageHandlerFactory>
       composebox_page_factory_receiver_{this};
 

@@ -21,6 +21,7 @@ if (!is_android) {
       "omnibox_popup_handler.cc",
       "omnibox_popup_ui.cc",
       "omnibox_popup_web_contents_helper.cc",
+      "omnibox_popup_window_session.cc",
     ]
     public = [
       "full_webui_omnibox_layout_helper.h",
@@ -29,6 +30,7 @@ if (!is_android) {
       "omnibox_popup_ui.h",
       "omnibox_popup_web_contents_helper.h",
       "omnibox_popup_window_context.h",
+      "omnibox_popup_window_session.h",
     ]
     deps = [
       ":dogfood_feedback",
@@ -53,6 +55,7 @@ if (!is_android) {
       "//chrome/browser/ui/webui:favicon_source",
       "//chrome/browser/ui/webui:theme_colors_source_manager",
       "//chrome/browser/ui/webui:webui_util",
+      "//chrome/browser/ui/webui/cr_components/composebox",
       "//chrome/browser/ui/webui/cr_components/searchbox",
       "//chrome/browser/ui/webui/cr_components/searchbox:plural_string_provider",
       "//chrome/browser/ui/webui/metrics_reporter",
