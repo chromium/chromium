@@ -56,7 +56,7 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
           .restoreFocusElement="${this.selectedItem_}"
           .style="${this.getListPaddingStyle_()}"
           @keydown="${this.onKeyDown_}"
-          @viewport-filled="${this.updateSelectedItem_}"
+          @viewport-filled="${this.onViewportFilled_}"
           @fill-height-start="${this.onFillHeightStart_}"
           @fill-height-end="${this.onFillHeightEnd_}">
         </cr-lazy-list>`,
@@ -96,9 +96,15 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
   private firstSelectableIndex_: number = NO_SELECTION;
   private lastSelectableIndex_: number = NO_SELECTION;
   private viewportFillStartTime_: number = 0;
+  private isViewportFilled_: boolean = false;
+  private pendingScrollOnViewportFilled_: boolean = false;
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
+
+    if (changedProperties.has('items')) {
+      this.isViewportFilled_ = this.items.length === 0;
+    }
 
     if (changedProperties.has('items') ||
         changedProperties.has('isSelectable')) {
@@ -166,6 +172,14 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
     const list = this.querySelector<CrLazyListElement<T>>('cr-lazy-list');
     assert(list);
     return list;
+  }
+
+  private onViewportFilled_() {
+    this.isViewportFilled_ = true;
+    this.updateSelectedItem_();
+    if (this.pendingScrollOnViewportFilled_) {
+      this.onSelectedChanged_();
+    }
   }
 
   private updateSelectedItem_() {
@@ -291,6 +305,7 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
    */
   private async onSelectedChanged_() {
     if (this.selected === undefined || this.selected === NO_SELECTION) {
+      this.pendingScrollOnViewportFilled_ = false;
       return;
     }
 
@@ -305,9 +320,19 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
     assert(this.selectedItem_);
 
     if (selectedIndex === this.firstSelectableIndex_) {
+      this.pendingScrollOnViewportFilled_ = false;
       this.scrollTo({top: 0, behavior: this.scrollBehavior});
       return;
     }
+
+    // Defer scrolling until cr-lazy-list has updated its container height;
+    // otherwise scrollIntoView() against a stale or 0px viewport height can
+    // scroll the selected item and items above it out of view.
+    if (!this.isViewportFilled_ || this.offsetHeight === 0) {
+      this.pendingScrollOnViewportFilled_ = true;
+      return;
+    }
+    this.pendingScrollOnViewportFilled_ = false;
 
     if (selectedIndex === this.lastSelectableIndex_) {
       this.selectedItem_.scrollIntoView({behavior: this.scrollBehavior});
@@ -326,6 +351,13 @@ export class SelectableLazyListElement<T = any> extends CrLitElement {
     const nextItemIndex = this.getNextSelectableIndex_(this.selected);
     if (nextItemIndex !== NO_SELECTION) {
       const nextItem = await this.lazyList_().ensureItemRendered(nextItemIndex);
+      if (this.selected !== selectedIndex) {
+        return;
+      }
+      if (!this.isViewportFilled_ || this.offsetHeight === 0) {
+        this.pendingScrollOnViewportFilled_ = true;
+        return;
+      }
       if (nextItem.offsetTop + nextItem.offsetHeight >
           this.scrollTop + this.offsetHeight) {
         nextItem.scrollIntoView(

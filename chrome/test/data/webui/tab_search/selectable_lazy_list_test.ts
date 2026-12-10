@@ -9,7 +9,7 @@ import {assertEquals, assertFalse, assertGT, assertNotEquals, assertTrue} from '
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {generateSampleTabsFromSiteNames, sampleSiteNames} from './tab_search_test_data.js';
-import {assertTabItemAndNeighborsInViewBounds} from './tab_search_test_helper.js';
+import {assertTabItemAndNeighborsInViewBounds, assertTabItemInViewBounds} from './tab_search_test_helper.js';
 
 const SAMPLE_AVAIL_HEIGHT = 336;
 const SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT = 6;
@@ -331,4 +331,70 @@ suite('SelectableLazyListTest', () => {
     assertTrue(isVisible(firstItem));
     assertTrue(isVisible(selectableList.querySelector('cr-lazy-list')));
   });
+
+  test('SelectionBeforeViewportFilledDoesNotScrollOutOfView', async () => {
+    const tabItems = sampleTabItems(sampleSiteNames(15));
+    const listItems = [
+      new TitleItem('Audio & Video'),
+      tabItems[0]!,
+      new TitleItem('Open Tabs'),
+      ...tabItems.slice(1),
+    ];
+    await setupTest(listItems);
+
+    // Clearing items sets cr-lazy-list's container height to 0px.
+    const emptyFilled = eventToPromise('viewport-filled', selectableList);
+    selectableList.items = [];
+    await emptyFilled;
+    await microtasksFinished();
+
+    // Repopulating and selecting a non-first item (index 3) before
+    // viewport-filled finishes updating container height must not scroll the
+    // top items and selected item out of view.
+    const viewportFilled = eventToPromise('viewport-filled', selectableList);
+    selectableList.items = listItems;
+    await selectableList.updateComplete;
+    await selectableList.setSelected(3);
+    await viewportFilled;
+    await microtasksFinished();
+
+    assertEquals(3, selectableList.selected);
+    assertEquals(0, selectableList.scrollTop);
+  });
+
+  test(
+      'DeferredSelectionBelowFoldScrollsIntoViewOnViewportFilled', async () => {
+        const tabItems = sampleTabItems(sampleSiteNames(15));
+        const listItems = [
+          new TitleItem('Audio & Video'),
+          tabItems[0]!,
+          new TitleItem('Open Tabs'),
+          ...tabItems.slice(1),
+        ];
+        await setupTest(listItems);
+
+        // Clearing items sets cr-lazy-list's container height to 0px.
+        const emptyFilled = eventToPromise('viewport-filled', selectableList);
+        selectableList.items = [];
+        await emptyFilled;
+        await microtasksFinished();
+
+        // Selecting an item below the fold before viewport-filled fires must
+        // defer scrolling until viewport-filled updates container height, then
+        // scroll the selected item into view.
+        const targetIndex = listItems.length - 2;
+        const viewportFilled =
+            eventToPromise('viewport-filled', selectableList);
+        selectableList.items = listItems;
+        await selectableList.updateComplete;
+        await selectableList.setSelected(targetIndex);
+        await viewportFilled;
+        await microtasksFinished();
+
+        assertEquals(targetIndex, selectableList.selected);
+        assertGT(selectableList.scrollTop, 0);
+        assertTrue(!!selectableList.selectedItem);
+        assertTabItemInViewBounds(
+            selectableList, selectableList.selectedItem as HTMLElement);
+      });
 });

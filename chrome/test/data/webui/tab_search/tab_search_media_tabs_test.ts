@@ -60,7 +60,10 @@ suite('TabSearchMediaTabsTest', () => {
 
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     document.body.appendChild(tabSearchPage);
-    await eventToPromise('selected-change', tabSearchPage.$.tabsList);
+    await Promise.all([
+      eventToPromise('selected-change', tabSearchPage.$.tabsList),
+      eventToPromise('viewport-filled', tabSearchPage.$.tabsList),
+    ]);
     await microtasksFinished();
   }
 
@@ -230,4 +233,82 @@ suite('TabSearchMediaTabsTest', () => {
     assertEquals(1, queryListTitle().length);
     assertEquals(2, queryRows().length);
   });
+
+  test(
+      'Focused previous tab and Audio & Video section remain visible on open',
+      async () => {
+        const tabs: Tab[] = [
+          createTab({
+            active: true,
+            visible: true,
+            alertStates: [TabAlertState.kAudioPlaying],
+            tabId: 1,
+            title: 'YouTube Video',
+            url: 'https://www.youtube.com/watch?v=1',
+            lastActiveTimeTicks: {internalValue: BigInt(100)},
+          }),
+        ];
+        for (let i = 2; i <= 20; i++) {
+          tabs.push(createTab({
+            active: false,
+            visible: false,
+            tabId: i,
+            title: `Tab ${i}`,
+            url: `https://www.example${i}.com/`,
+            lastActiveTimeTicks: {internalValue: BigInt(100 - i)},
+          }));
+        }
+
+        await setupTest(
+            createProfileData({
+              windows: [{
+                active: true,
+                isHostWindow: true,
+                height: SAMPLE_WINDOW_HEIGHT,
+                tabs,
+              }],
+            }),
+            {mediaTabsEnabled: true});
+        const tabsList = tabSearchPage.$.tabsList;
+        tabsList.scrollBehavior = 'instant';
+
+        assertEquals(3, tabsList.selected);
+        assertEquals(0, tabsList.scrollTop);
+
+        // Hide and re-open Tab Search (simulating closing & reopening bubble,
+        // or preloaded page becoming visible).
+        Object.defineProperty(
+            document, 'visibilityState', {value: 'hidden', writable: true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        await microtasksFinished();
+
+        const viewportFilled = eventToPromise('viewport-filled', tabsList);
+        Object.defineProperty(
+            document, 'visibilityState', {value: 'visible', writable: true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        await viewportFilled;
+        await microtasksFinished();
+
+        // The focused previous tab (index 3) and Audio & Video section at the
+        // top must not be scrolled out of view.
+        assertEquals(3, tabsList.selected);
+        assertEquals(0, tabsList.scrollTop);
+
+        // Filtering down to 1 item shrinks the container height; clearing the
+        // search restores the overflowing list and must also keep scrollTop 0.
+        const searchViewportFilled =
+            eventToPromise('viewport-filled', tabsList);
+        tabSearchPage.setValue('Tab 20');
+        await searchViewportFilled;
+        await microtasksFinished();
+
+        const restoredViewportFilled =
+            eventToPromise('viewport-filled', tabsList);
+        tabSearchPage.setValue('');
+        await restoredViewportFilled;
+        await microtasksFinished();
+
+        assertEquals(3, tabsList.selected);
+        assertEquals(0, tabsList.scrollTop);
+      });
 });
