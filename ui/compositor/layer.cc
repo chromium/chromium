@@ -16,6 +16,7 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
@@ -1672,21 +1673,52 @@ Layer::ScopedDeleteBlocker::ScopedDeleteBlocker(Layer* layer,
   }
 }
 
-// static
-void Layer::ScopedDeleteBlocker::BlockLayer(Layer* layer,
-                                            std::vector<Layer*>& blocked) {
-  CHECK(layer);
-  layer->delete_block_count_++;
-  blocked.push_back(layer);
+Layer::ScopedDeleteBlocker::ScopedDeleteBlocker(base::span<Layer* const> layers,
+                                                Behavior behavior) {
+  if (layers.empty()) {
+    return;
+  }
+  if (behavior == Behavior::kCheck) {
+    auto& blocked = blocked_.emplace<std::vector<Layer*>>();
+    blocked.reserve(layers.size());
+    for (Layer* layer : layers) {
+      CHECK(layer);
+      layer->delete_block_count_++;
+      blocked.push_back(layer);
+    }
+  } else {
+    auto& blocked = blocked_.emplace<std::vector<base::WeakPtr<Layer>>>();
+    blocked.reserve(layers.size());
+    for (Layer* layer : layers) {
+      CHECK(layer);
+      layer->dump_on_delete_count_++;
+      blocked.push_back(layer->weak_ptr_factory_.GetWeakPtr());
+    }
+  }
 }
 
-// static
-void Layer::ScopedDeleteBlocker::BlockLayer(
-    Layer* layer,
-    std::vector<base::WeakPtr<Layer>>& blocked) {
-  CHECK(layer);
-  layer->dump_on_delete_count_++;
-  blocked.push_back(layer->weak_ptr_factory_.GetWeakPtr());
+Layer::ScopedDeleteBlocker::ScopedDeleteBlocker(const Children& layers,
+                                                Behavior behavior) {
+  if (layers.empty()) {
+    return;
+  }
+  if (behavior == Behavior::kCheck) {
+    auto& blocked = blocked_.emplace<std::vector<Layer*>>();
+    blocked.reserve(layers.size());
+    for (Layer* layer : layers) {
+      CHECK(layer);
+      layer->delete_block_count_++;
+      blocked.push_back(layer);
+    }
+  } else {
+    auto& blocked = blocked_.emplace<std::vector<base::WeakPtr<Layer>>>();
+    blocked.reserve(layers.size());
+    for (Layer* layer : layers) {
+      CHECK(layer);
+      layer->dump_on_delete_count_++;
+      blocked.push_back(layer->weak_ptr_factory_.GetWeakPtr());
+    }
+  }
 }
 
 Layer::ScopedDeleteBlocker::~ScopedDeleteBlocker() {

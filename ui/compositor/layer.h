@@ -8,14 +8,13 @@
 #include <stddef.h>
 
 #include <array>
-#include <concepts>
 #include <memory>
-#include <ranges>
 #include <string>
 #include <variant>
 #include <vector>
 
 #include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/sanitized_object.h"
 #include "base/memory/scoped_refptr.h"
@@ -85,6 +84,7 @@ class COMPOSITOR_EXPORT Layer : public LayerAnimationDelegate,
 
  public:
   using ShapeRects = std::vector<gfx::Rect>;
+  using Children = std::vector<raw_ptr<Layer, DanglingUntriaged>>;
 
   // A helper class to ensure that one or more Layers are not deleted during
   // critical operations where re-entrant deletion would be problematic (e.g.,
@@ -113,46 +113,16 @@ class COMPOSITOR_EXPORT Layer : public LayerAnimationDelegate,
 
     explicit ScopedDeleteBlocker(Layer* layer,
                                  Behavior behavior = Behavior::kCheck);
-
-    template <typename Range>
-      requires(std::ranges::input_range<const Range> &&
-               std::convertible_to<std::ranges::range_reference_t<const Range>,
-                                   Layer*>)
-    explicit ScopedDeleteBlocker(const Range& layers,
-                                 Behavior behavior = Behavior::kCheck) {
-      if constexpr (std::ranges::sized_range<const Range>) {
-        if (std::ranges::empty(layers)) {
-          return;
-        }
-      }
-      if (behavior == Behavior::kCheck) {
-        auto& blocked = blocked_.emplace<std::vector<Layer*>>();
-        if constexpr (std::ranges::sized_range<const Range>) {
-          blocked.reserve(std::ranges::size(layers));
-        }
-        for (Layer* layer : layers) {
-          BlockLayer(layer, blocked);
-        }
-      } else {
-        auto& blocked = blocked_.emplace<std::vector<base::WeakPtr<Layer>>>();
-        if constexpr (std::ranges::sized_range<const Range>) {
-          blocked.reserve(std::ranges::size(layers));
-        }
-        for (Layer* layer : layers) {
-          BlockLayer(layer, blocked);
-        }
-      }
-    }
+    explicit ScopedDeleteBlocker(base::span<Layer* const> layers,
+                                 Behavior behavior = Behavior::kCheck);
+    explicit ScopedDeleteBlocker(const Children& layers,
+                                 Behavior behavior = Behavior::kCheck);
 
     ScopedDeleteBlocker(const ScopedDeleteBlocker&) = delete;
     ScopedDeleteBlocker& operator=(const ScopedDeleteBlocker&) = delete;
     ~ScopedDeleteBlocker();
 
    private:
-    static void BlockLayer(Layer* layer, std::vector<Layer*>& blocked);
-    static void BlockLayer(Layer* layer,
-                           std::vector<base::WeakPtr<Layer>>& blocked);
-
     // Stores the blocked layer(s). Raw pointers are used for `kCheck` (safe
     // because deleting a blocked Layer triggers a fatal CHECK before
     // destruction ends), and `WeakPtr` is used for `kDumpWithoutCrashing` so
@@ -262,9 +232,7 @@ class COMPOSITOR_EXPORT Layer : public LayerAnimationDelegate,
   void StackBelow(Layer* child, Layer* other);
 
   // Returns the child Layers.
-  const std::vector<raw_ptr<Layer, DanglingUntriaged>>& children() const {
-    return children_;
-  }
+  const Children& children() const { return children_; }
 
   // The parent.
   const Layer* parent() const { return parent_; }
@@ -767,7 +735,7 @@ class COMPOSITOR_EXPORT Layer : public LayerAnimationDelegate,
   raw_ptr<Layer> parent_ = nullptr;
 
   // This layer's children, in bottom-to-top stacking order.
-  std::vector<raw_ptr<Layer, DanglingUntriaged>> children_;
+  Children children_;
 
   std::vector<std::unique_ptr<internal::LayerMirror>> mirrors_;
 
