@@ -40,8 +40,10 @@
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate_factory.h"
 #include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
 #include "chrome/browser/web_applications/isolated_web_apps/commands/isolated_web_app_apply_update_command.h"
+#include "chrome/browser/web_applications/isolated_web_apps/commands/isolated_web_app_prepare_and_store_update_command.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_trust_checker.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
+#include "chrome/browser/web_applications/isolated_web_apps/iwa_command_scheduler.h"
 #include "chrome/browser/web_applications/isolated_web_apps/policy/isolated_web_app_installer.h"
 #include "chrome/browser/web_applications/isolated_web_apps/policy/isolated_web_app_policy_manager.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/integrity_block_data_matcher.h"
@@ -128,6 +130,69 @@ UpdateChannel GetBetaChannel() {
 
 using UpdateDiscoveryTaskFuture = base::test::TestFuture<
     IsolatedWebAppUpdateCheckAndPrepareTask::CompletionStatus>;
+
+class PendingUpdateObserver : public IsolatedWebAppUpdateManager::Observer {
+ public:
+  explicit PendingUpdateObserver(IsolatedWebAppUpdateManager& manager) {
+    observation_.Observe(&manager);
+  }
+
+  void OnPendingUpdatePrepared(const webapps::AppId& app_id) override {
+    prepared_apps_.push_back(app_id);
+  }
+
+  const std::vector<webapps::AppId>& prepared_apps() const {
+    return prepared_apps_;
+  }
+
+ private:
+  std::vector<webapps::AppId> prepared_apps_;
+  base::ScopedObservation<IsolatedWebAppUpdateManager,
+                          IsolatedWebAppUpdateManager::Observer>
+      observation_{this};
+};
+
+class UpdateCheckTaskResultWaiter
+    : public IsolatedWebAppUpdateManager::Observer {
+ public:
+  UpdateCheckTaskResultWaiter(WebAppProvider& provider,
+                              const webapps::AppId expected_app_id,
+                              base::OnceClosure on_done)
+      : expected_app_id_(expected_app_id), on_done_(std::move(on_done)) {
+    observation_.Observe(&IsolatedWebAppUpdateManager::From(provider));
+  }
+
+  void OnUpdateDiscoveryCompleted(
+      const webapps::AppId& app_id,
+      IsolatedWebAppUpdateCheckAndPrepareTask::CompletionStatus status,
+      std::optional<IwaVersion> discovered_version) override {
+    if (app_id != expected_app_id_) {
+      return;
+    }
+    status_ = status;
+    discovered_version_ = discovered_version;
+    observation_.Reset();
+    std::move(on_done_).Run();
+  }
+
+  IsolatedWebAppUpdateCheckAndPrepareTask::CompletionStatus status() const {
+    return status_.value();
+  }
+
+  std::optional<IwaVersion> discovered_version() const {
+    return discovered_version_;
+  }
+
+ private:
+  const webapps::AppId expected_app_id_;
+  base::OnceClosure on_done_;
+  std::optional<IsolatedWebAppUpdateCheckAndPrepareTask::CompletionStatus>
+      status_;
+  std::optional<IwaVersion> discovered_version_;
+  base::ScopedObservation<IsolatedWebAppUpdateManager,
+                          IsolatedWebAppUpdateManager::Observer>
+      observation_{this};
+};
 
 class IsolatedWebAppUpdateManagerTest : public IsolatedWebAppTest {
  public:
@@ -275,6 +340,21 @@ class IsolatedWebAppUpdateManagerTest : public IsolatedWebAppTest {
         provider().registrar_unsafe().GetAppById(GetAppId(web_bundle_id)));
   }
 
+  void PrepareAndStorePendingUpdate(const IsolatedWebAppUrlInfo& url_info,
+                                    const ScopedBundledIsolatedWebApp& bundle) {
+    base::test::TestFuture<IsolatedWebAppUpdatePrepareAndStoreCommandResult>
+        future;
+    IwaCommandScheduler::From(provider())
+        .PrepareAndStoreIsolatedWebAppUpdate(
+            IsolatedWebAppUpdatePrepareAndStoreCommand::UpdateInfo(
+                IwaSourceProdModeWithFileOp(IwaSourceBundleProdModeWithFileOp(
+                    bundle.path(), IwaSourceBundleProdFileOp::kCopy)),
+                bundle.version()),
+            url_info, /*optional_keep_alive=*/nullptr,
+            /*optional_profile_keep_alive=*/nullptr, future.GetCallback());
+    ASSERT_THAT(future.Take(), ValueIs(_));
+  }
+
   FakeIwaRuntimeDataProvider data_provider_;
   std::optional<base::AutoReset<IwaRuntimeDataProvider*>> resetter_;
 };
@@ -320,7 +400,9 @@ TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
 
   update_bundle->FakeInstallPageState(profile());
 
-  base::test::TestFuture<base::expected<IwaVersion, std::string>> future;
+  base::test::TestFuture<base::expected<
+      IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess, std::string>>
+      future;
   IsolatedWebAppUpdateManager::From(provider())
       .DiscoverApplyAndPrioritizeLocalDevModeUpdate(
           IwaSourceBundleDevModeWithFileOp(update_bundle->path(),
@@ -328,7 +410,10 @@ TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
           url_info, future.GetCallback());
 
   EXPECT_THAT(future.Get(),
-              ValueIs(Eq(*IwaVersion::Create(kUpdateIwaVersion))));
+              ValueIs(Eq(IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess{
+                  .version = *IwaVersion::Create(kUpdateIwaVersion),
+                  .status = IsolatedWebAppUpdateManager::
+                      LocalDevModeUpdateSuccess::Status::kApplied})));
   EXPECT_THAT(provider().registrar_unsafe().GetAppById(url_info.app_id()),
               test::IwaIs(Eq("updated iwa"),
                           test::IsolationDataIs(
@@ -339,6 +424,221 @@ TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
                               /*controlled_frame_partitions=*/_,
                               /*pending_update_info=*/Eq(std::nullopt),
                               /*integrity_block_data=*/_)));
+}
+
+TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
+       LocalDevModeUpdatePendingWhenWindowOpenAndAppliesAfterClose) {
+  web_package::SignedWebBundleId bundle_id =
+      test::GetDefaultEd25519WebBundleId();
+
+  auto initial_bundle =
+      IsolatedWebAppBuilder(ManifestBuilder()
+                                .SetVersion(kInitialIwaVersion)
+                                .SetName("initial iwa"))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+
+  auto update_bundle_v2 =
+      IsolatedWebAppBuilder(ManifestBuilder()
+                                .SetVersion(kUpdateIwaVersion)
+                                .SetName("updated iwa v2"))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+
+  auto update_bundle_v3 =
+      IsolatedWebAppBuilder(
+          ManifestBuilder().SetVersion("3.0.0").SetName("updated iwa v3"))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppUrlInfo url_info,
+                       initial_bundle->InstallWithSource(
+                           profile(), &IsolatedWebAppInstallSource::FromDevUi,
+                           web_app::IwaSourceBundleDevFileOp::kCopy));
+
+  update_bundle_v2->FakeInstallPageState(profile());
+
+  auto& ui_manager = *provider().ui_manager().AsFakeWebAppUiManagerForTesting();
+  ui_manager.SetNumWindowsForApp(url_info.app_id(), 1);
+
+  PendingUpdateObserver observer(IsolatedWebAppUpdateManager::From(provider()));
+
+  // First local update while window is open resolves with
+  // `kPendingWindowClose`.
+  base::test::TestFuture<base::expected<
+      IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess, std::string>>
+      future_v2;
+  IsolatedWebAppUpdateManager::From(provider())
+      .DiscoverApplyAndPrioritizeLocalDevModeUpdate(
+          IwaSourceBundleDevModeWithFileOp(update_bundle_v2->path(),
+                                           IwaSourceBundleDevFileOp::kCopy),
+          url_info, future_v2.GetCallback());
+
+  EXPECT_THAT(
+      future_v2.Get(),
+      ValueIs(Eq(IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess{
+          .version = *IwaVersion::Create(kUpdateIwaVersion),
+          .status = IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess::
+              Status::kPendingWindowClose})));
+  EXPECT_THAT(observer.prepared_apps(), ElementsAre(url_info.app_id()));
+
+  // Installed version is still 1.0.0 with pending update 2.0.0.
+  const WebApp* app =
+      provider().registrar_unsafe().GetAppById(url_info.app_id());
+  ASSERT_TRUE(app);
+  EXPECT_EQ(app->isolation_data()->version(),
+            *IwaVersion::Create(kInitialIwaVersion));
+  ASSERT_TRUE(app->isolation_data()->pending_update_info().has_value());
+  EXPECT_EQ(app->isolation_data()->pending_update_info()->version,
+            *IwaVersion::Create(kUpdateIwaVersion));
+
+  // Second local update while window is STILL open must NOT drop the callback
+  // even though an apply waiter already exists.
+  update_bundle_v3->FakeInstallPageState(profile());
+  base::test::TestFuture<base::expected<
+      IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess, std::string>>
+      future_v3;
+  IsolatedWebAppUpdateManager::From(provider())
+      .DiscoverApplyAndPrioritizeLocalDevModeUpdate(
+          IwaSourceBundleDevModeWithFileOp(update_bundle_v3->path(),
+                                           IwaSourceBundleDevFileOp::kCopy),
+          url_info, future_v3.GetCallback());
+
+  EXPECT_THAT(
+      future_v3.Get(),
+      ValueIs(Eq(IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess{
+          .version = *IwaVersion::Create("3.0.0"),
+          .status = IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess::
+              Status::kPendingWindowClose})));
+  EXPECT_THAT(observer.prepared_apps(),
+              ElementsAre(url_info.app_id(), url_info.app_id()));
+
+  // Closing the window triggers applying the latest pending update (3.0.0).
+  WebAppTestManifestUpdatedObserver manifest_updated_observer(
+      &provider().install_manager());
+  manifest_updated_observer.BeginListening({url_info.app_id()});
+  ui_manager.SetNumWindowsForApp(url_info.app_id(), 0);
+  manifest_updated_observer.Wait();
+
+  EXPECT_THAT(provider().registrar_unsafe().GetAppById(url_info.app_id()),
+              test::IwaIs(Eq("updated iwa v3"),
+                          test::IsolationDataIs(
+                              Property("variant",
+                                       &IsolatedWebAppStorageLocation::variant,
+                                       VariantWith<IwaStorageOwnedBundle>(_)),
+                              Eq(*IwaVersion::Create("3.0.0")),
+                              /*controlled_frame_partitions*/ _,
+                              /*pending_update_info*/ Eq(std::nullopt),
+                              /*integrity_block_data*/ _)));
+}
+
+TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
+       LocalDevModeUpdatePrioritizesAlreadyQueuedApplyTask) {
+  web_package::SignedWebBundleId bundle_id =
+      test::GetDefaultEd25519WebBundleId();
+
+  auto initial_bundle =
+      IsolatedWebAppBuilder(ManifestBuilder()
+                                .SetVersion(kInitialIwaVersion)
+                                .SetName("initial iwa"))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+  auto update_bundle_v2 =
+      IsolatedWebAppBuilder(ManifestBuilder()
+                                .SetVersion(kUpdateIwaVersion)
+                                .SetName("updated iwa v2"))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+  auto update_bundle_v3 =
+      IsolatedWebAppBuilder(
+          ManifestBuilder().SetVersion("3.0.0").SetName("updated iwa v3"))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppUrlInfo url_info,
+                       initial_bundle->InstallWithSource(
+                           profile(), &IsolatedWebAppInstallSource::FromDevUi,
+                           web_app::IwaSourceBundleDevFileOp::kCopy));
+
+  auto other_bundle =
+      IsolatedWebAppBuilder(
+          ManifestBuilder().SetVersion(kInitialIwaVersion).SetName("other iwa"))
+          .BuildBundle();
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppUrlInfo other_url_info,
+                       other_bundle->InstallWithSource(
+                           profile(), &IsolatedWebAppInstallSource::FromDevUi,
+                           web_app::IwaSourceBundleDevFileOp::kCopy));
+
+  auto& update_manager = IsolatedWebAppUpdateManager::From(provider());
+  auto& ui_manager = *provider().ui_manager().AsFakeWebAppUiManagerForTesting();
+  ui_manager.SetNumWindowsForApp(url_info.app_id(), 1);
+
+  // Stage v2 while a window is open so an apply waiter is created.
+  update_bundle_v2->FakeInstallPageState(profile());
+  base::test::TestFuture<base::expected<
+      IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess, std::string>>
+      future_v2;
+  update_manager.DiscoverApplyAndPrioritizeLocalDevModeUpdate(
+      IwaSourceBundleDevModeWithFileOp(update_bundle_v2->path(),
+                                       IwaSourceBundleDevFileOp::kCopy),
+      url_info, future_v2.GetCallback());
+  ASSERT_THAT(
+      future_v2.Get(),
+      ValueIs(Eq(IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess{
+          .version = *IwaVersion::Create(kUpdateIwaVersion),
+          .status = IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess::
+              Status::kPendingWindowClose})));
+
+  // Hold a discovery task for another app on a pending manifest request so the
+  // update manager's task queue stays busy and does not auto-start subsequent
+  // apply tasks.
+  const GURL held_manifest_url("https://example.com/held_manifest.json");
+  base::test::TestFuture<void> held_request_started;
+  url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        if (!held_request_started.IsReady() &&
+            request.url == held_manifest_url) {
+          held_request_started.SetValue();
+        }
+      }));
+  update_manager.DiscoverAndPrepareUpdate(
+      other_url_info, held_manifest_url, UpdateChannel::default_channel(),
+      /*allow_downgrades=*/false, /*pinned_version=*/std::nullopt,
+      /*dev_mode=*/true);
+  ASSERT_TRUE(held_request_started.Wait());
+  url_loader_factory().SetInterceptor(base::NullCallback());
+
+  // Closing the window moves the pending update from a waiter into a queued
+  // (not yet started) apply task.
+  ui_manager.SetNumWindowsForApp(url_info.app_id(), 0);
+  ASSERT_TRUE(update_manager.IsUpdateBeingApplied(url_info.app_id()));
+
+  // Triggering another local dev-mode update while an apply task is already
+  // queued takes the `IsUpdateBeingApplied()` path, prioritizes the queued
+  // apply task, applies v3, and resolves with `kApplied`.
+  update_bundle_v3->FakeInstallPageState(profile());
+  base::test::TestFuture<base::expected<
+      IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess, std::string>>
+      future_v3;
+  update_manager.DiscoverApplyAndPrioritizeLocalDevModeUpdate(
+      IwaSourceBundleDevModeWithFileOp(update_bundle_v3->path(),
+                                       IwaSourceBundleDevFileOp::kCopy),
+      url_info, future_v3.GetCallback());
+
+  EXPECT_THAT(future_v3.Get(),
+              ValueIs(Eq(IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess{
+                  .version = *IwaVersion::Create("3.0.0"),
+                  .status = IsolatedWebAppUpdateManager::
+                      LocalDevModeUpdateSuccess::Status::kApplied})));
+  EXPECT_THAT(provider().registrar_unsafe().GetAppById(url_info.app_id()),
+              test::IwaIs(Eq("updated iwa v3"),
+                          test::IsolationDataIs(
+                              Property("variant",
+                                       &IsolatedWebAppStorageLocation::variant,
+                                       VariantWith<IwaStorageOwnedBundle>(_)),
+                              Eq(*IwaVersion::Create("3.0.0")),
+                              /*controlled_frame_partitions*/ _,
+                              /*pending_update_info*/ Eq(std::nullopt),
+                              /*integrity_block_data*/ _)));
+
+  // Unblock the held manifest request so teardown finishes cleanly.
+  url_loader_factory().AddResponse(held_manifest_url.spec(), "",
+                                   net::HTTP_NOT_FOUND);
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
 }
 
 class IsolatedWebAppUpdateManagerUpdateTest
@@ -713,48 +1013,6 @@ TEST_F(IsolatedWebAppUpdateManagerUpdateMockTimeTest, DiscoverUpdate) {
       profile()->GetPrefs(),
       test_update_server().CreateForceInstallPolicyEntry(GetIwa1WebBundleId()));
 
-  class UpdateCheckTaskResultWaiter
-      : public IsolatedWebAppUpdateManager::Observer {
-   public:
-    UpdateCheckTaskResultWaiter(WebAppProvider& provider,
-                                const webapps::AppId expected_app_id,
-                                base::OnceClosure on_done)
-        : expected_app_id_(expected_app_id), on_done_(std::move(on_done)) {
-      observation_.Observe(&IsolatedWebAppUpdateManager::From(provider));
-    }
-
-    void OnUpdateDiscoveryCompleted(
-        const webapps::AppId& app_id,
-        IsolatedWebAppUpdateCheckAndPrepareTask::CompletionStatus status,
-        std::optional<IwaVersion> discovered_version) override {
-      if (app_id != expected_app_id_) {
-        return;
-      }
-      status_ = status;
-      discovered_version_ = discovered_version;
-      observation_.Reset();
-      std::move(on_done_).Run();
-    }
-
-    IsolatedWebAppUpdateCheckAndPrepareTask::CompletionStatus status() const {
-      return status_.value();
-    }
-
-    std::optional<IwaVersion> discovered_version() const {
-      return discovered_version_;
-    }
-
-   private:
-    const webapps::AppId expected_app_id_;
-    base::OnceClosure on_done_;
-    std::optional<IsolatedWebAppUpdateCheckAndPrepareTask::CompletionStatus>
-        status_;
-    std::optional<IwaVersion> discovered_version_;
-    base::ScopedObservation<IsolatedWebAppUpdateManager,
-                            IsolatedWebAppUpdateManager::Observer>
-        observation_{this};
-  };
-
   base::RunLoop run_loop;
   UpdateCheckTaskResultWaiter waiter(provider(), GetAppId(GetIwa1WebBundleId()),
                                      run_loop.QuitClosure());
@@ -911,6 +1169,221 @@ TEST_F(IsolatedWebAppUpdateManagerUpdateTest,
   AssertInstallationFinish(GetIwa1WebBundleId());
   AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
                               *IwaVersion::Create(kUpdateIwaVersion));
+}
+
+TEST_F(
+    IsolatedWebAppUpdateManagerUpdateTest,
+    EnsurePendingUpdateApplyScheduledCreatesWaiterAndAppliesAfterWindowClose) {
+  InitialIwaBundleForceInstall(CreateIwa1Bundle(kInitialIwaVersion));
+
+  auto url_info =
+      IsolatedWebAppUrlInfo::CreateFromSignedWebBundleId(GetIwa1WebBundleId());
+  fake_ui_manager().SetNumWindowsForApp(url_info.app_id(), 1);
+
+  auto update_bundle = CreateIwa1Bundle(kUpdateIwaVersion);
+  PrepareAndStorePendingUpdate(url_info, *update_bundle);
+
+  ASSERT_THAT(UpdateApplyWaiters(), IsEmpty());
+  ASSERT_THAT(UpdateApplyTasks(), IsEmpty());
+
+  // Scheduling creates an apply waiter and stays idempotent on repeat calls.
+  update_manager().EnsurePendingUpdateApplyScheduled(url_info);
+  update_manager().EnsurePendingUpdateApplyScheduled(url_info);
+
+  EXPECT_THAT(UpdateApplyWaiters(),
+              ElementsAre(DictionaryHasValue("app_id",
+                                             base::Value(url_info.app_id()))));
+  AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
+                              *IwaVersion::Create(kInitialIwaVersion));
+
+  fake_ui_manager().SetNumWindowsForApp(url_info.app_id(), 0);
+  AssertInstallationFinish(GetIwa1WebBundleId());
+  AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
+                              *IwaVersion::Create(kUpdateIwaVersion));
+}
+
+TEST_F(IsolatedWebAppUpdateManagerUpdateTest,
+       EnsurePendingUpdateApplyScheduledPrioritizesQueuedApplyTask) {
+  InitialIwaBundleForceInstall(CreateIwa1Bundle(kInitialIwaVersion));
+  InitialIwaBundleForceInstall(CreateIwa2Bundle(kUpdateIwaVersion));
+
+  auto iwa2_url_info =
+      IsolatedWebAppUrlInfo::CreateFromSignedWebBundleId(GetIwa2WebBundleId());
+  fake_ui_manager().SetNumWindowsForApp(iwa2_url_info.app_id(), 1);
+
+  test_update_server().AddBundle(CreateIwa2Bundle("2.2.0"));
+  ASSERT_TRUE(
+      update_manager().MaybeDiscoverAndPrepareUpdate(iwa2_url_info.app_id()));
+  AssertAppDiscoveryTaskSuccessful(GetIwa2WebBundleId());
+
+  // Hold IWA 1's update bundle download so its discovery task stays running and
+  // blocks subsequent apply tasks from starting automatically.
+  test_update_server().AddBundle(CreateIwa1Bundle("1.1.0"));
+  const GURL iwa1_update_url = test_update_server().GetBundleUrlForIwa(
+      GetIwa1WebBundleId(), *IwaVersion::Create("1.1.0"));
+  url_loader_factory().EraseResponse(iwa1_update_url);
+  base::test::TestFuture<void> started_bundle_request_future;
+  url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        if (!started_bundle_request_future.IsReady() &&
+            request.url == iwa1_update_url) {
+          started_bundle_request_future.SetValue();
+        }
+      }));
+
+  ASSERT_TRUE(update_manager().MaybeDiscoverAndPrepareUpdate(
+      GetAppId(GetIwa1WebBundleId())));
+  ASSERT_TRUE(started_bundle_request_future.Wait());
+  url_loader_factory().SetInterceptor(base::NullCallback());
+
+  // Closing IWA 2's window queues its apply task without starting it because
+  // IWA 1's discovery task is still running.
+  fake_ui_manager().SetNumWindowsForApp(iwa2_url_info.app_id(), 0);
+  ASSERT_THAT(UpdateApplyWaiters(), IsEmpty());
+  ASSERT_THAT(UpdateApplyTasks(),
+              ElementsAre(DictionaryHasValue(
+                  "app_id", base::Value(iwa2_url_info.app_id()))));
+  ASSERT_FALSE(UpdateApplyTasks()[0].GetDict().contains("start_time"));
+  ASSERT_THAT(UpdateApplyLog(), IsEmpty());
+
+  // Prioritizing starts the queued apply task immediately without creating a
+  // duplicate waiter, and a repeat call while already running is a no-op.
+  update_manager().EnsurePendingUpdateApplyScheduled(iwa2_url_info);
+  update_manager().EnsurePendingUpdateApplyScheduled(iwa2_url_info);
+
+  EXPECT_THAT(UpdateApplyWaiters(), IsEmpty());
+  AssertInstallationFinish(GetIwa2WebBundleId());
+  AssertAppInstalledAtVersion(GetIwa2WebBundleId(),
+                              *IwaVersion::Create("2.2.0"));
+  EXPECT_THAT(
+      UpdateApplyLog(),
+      ElementsAre(AllOf(
+          DictionaryHasValue("app_id", base::Value(iwa2_url_info.app_id())),
+          DictionaryHasValue("result", base::Value("Success")))));
+
+  // Unblock IWA 1's held bundle download so teardown finishes cleanly.
+  test_update_server().AddBundle(CreateIwa1Bundle("1.1.0"));
+  AssertInstallationFinish(GetIwa1WebBundleId());
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+  AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
+                              *IwaVersion::Create("1.1.0"));
+}
+
+TEST_F(IsolatedWebAppUpdateManagerUpdateTest,
+       NotifiesObserversWhenManifestUpdatePrepared) {
+  InitialIwaBundleForceInstall(CreateIwa1Bundle(kInitialIwaVersion));
+
+  const webapps::AppId app_id = GetAppId(GetIwa1WebBundleId());
+  fake_ui_manager().SetNumWindowsForApp(app_id, 1);
+
+  PendingUpdateObserver observer(update_manager());
+
+  {
+    UpdateDiscoveryTaskFuture future;
+    UpdateDiscoveryTaskResultWaiter waiter(provider(), app_id,
+                                           future.GetCallback());
+    EXPECT_EQ(update_manager().DiscoverAndPrepareUpdatesNow(), 1ul);
+    EXPECT_THAT(
+        future.Take(),
+        ValueIs(
+            IsolatedWebAppUpdateCheckAndPrepareTask::Success::kNoUpdateFound));
+  }
+  EXPECT_THAT(observer.prepared_apps(), IsEmpty());
+
+  test_update_server().AddBundle(CreateIwa1Bundle(kUpdateIwaVersion));
+  EXPECT_EQ(update_manager().DiscoverAndPrepareUpdatesNow(), 1ul);
+  AssertAppDiscoveryTaskSuccessful(GetIwa1WebBundleId());
+  EXPECT_THAT(observer.prepared_apps(), ElementsAre(app_id));
+
+  test_update_server().AddBundle(CreateIwa1Bundle("3.0.0"));
+  EXPECT_TRUE(update_manager().MaybeDiscoverAndPrepareUpdate(app_id));
+  AssertAppDiscoveryTaskSuccessful(GetIwa1WebBundleId());
+  EXPECT_THAT(observer.prepared_apps(), ElementsAre(app_id, app_id));
+
+  fake_ui_manager().SetNumWindowsForApp(app_id, 0);
+  AssertInstallationFinish(GetIwa1WebBundleId());
+  AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
+                              *IwaVersion::Create("3.0.0"));
+}
+
+TEST_F(IsolatedWebAppUpdateManagerUpdateTest,
+       MaybeDiscoverAndPrepareUpdateSchedulesApplyWhenUpdateAlreadyPending) {
+  InitialIwaBundleForceInstall(CreateIwa1Bundle(kInitialIwaVersion));
+
+  auto url_info =
+      IsolatedWebAppUrlInfo::CreateFromSignedWebBundleId(GetIwa1WebBundleId());
+  fake_ui_manager().SetNumWindowsForApp(url_info.app_id(), 1);
+
+  auto update_bundle = CreateIwa1Bundle(kUpdateIwaVersion);
+  PrepareAndStorePendingUpdate(url_info, *update_bundle);
+  test_update_server().AddBundle(std::move(update_bundle));
+
+  ASSERT_THAT(UpdateApplyWaiters(), IsEmpty());
+  ASSERT_THAT(UpdateApplyTasks(), IsEmpty());
+
+  PendingUpdateObserver observer(update_manager());
+  UpdateDiscoveryTaskFuture future;
+  UpdateDiscoveryTaskResultWaiter waiter(provider(), url_info.app_id(),
+                                         future.GetCallback());
+
+  ASSERT_TRUE(
+      update_manager().MaybeDiscoverAndPrepareUpdate(url_info.app_id()));
+  EXPECT_THAT(future.Take(), ValueIs(IsolatedWebAppUpdateCheckAndPrepareTask::
+                                         Success::kUpdateAlreadyPending));
+
+  EXPECT_THAT(observer.prepared_apps(), IsEmpty());
+  EXPECT_THAT(UpdateApplyWaiters(),
+              ElementsAre(DictionaryHasValue("app_id",
+                                             base::Value(url_info.app_id()))));
+  AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
+                              *IwaVersion::Create(kInitialIwaVersion));
+
+  fake_ui_manager().SetNumWindowsForApp(url_info.app_id(), 0);
+  AssertInstallationFinish(GetIwa1WebBundleId());
+  AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
+                              *IwaVersion::Create(kUpdateIwaVersion));
+}
+
+TEST_F(IsolatedWebAppUpdateManagerUpdateTest,
+       DiscoverUpdateDoesNotScheduleApplyWhenUpdateAlreadyPending) {
+  InitialIwaBundleForceInstall(CreateIwa1Bundle(kInitialIwaVersion));
+
+  auto url_info =
+      IsolatedWebAppUrlInfo::CreateFromSignedWebBundleId(GetIwa1WebBundleId());
+  ASSERT_EQ(fake_ui_manager().GetNumWindowsForApp(url_info.app_id()), 0u);
+
+  auto update_bundle = CreateIwa1Bundle(kUpdateIwaVersion);
+  PrepareAndStorePendingUpdate(url_info, *update_bundle);
+  test_update_server().AddBundle(std::move(update_bundle));
+
+  ASSERT_THAT(UpdateApplyWaiters(), IsEmpty());
+  ASSERT_THAT(UpdateApplyTasks(), IsEmpty());
+
+  base::RunLoop run_loop;
+  UpdateCheckTaskResultWaiter waiter(provider(), url_info.app_id(),
+                                     run_loop.QuitClosure());
+
+  ASSERT_TRUE(update_manager().DiscoverUpdate(url_info.app_id()));
+  run_loop.Run();
+
+  EXPECT_THAT(waiter.status(), ValueIs(IsolatedWebAppUpdateCheckAndPrepareTask::
+                                           Success::kUpdateAlreadyPending));
+  EXPECT_EQ(waiter.discovered_version(),
+            *IwaVersion::Create(kUpdateIwaVersion));
+
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+
+  EXPECT_THAT(UpdateApplyWaiters(), IsEmpty());
+  EXPECT_THAT(UpdateApplyTasks(), IsEmpty());
+  EXPECT_THAT(UpdateApplyLog(), IsEmpty());
+  AssertAppInstalledAtVersion(GetIwa1WebBundleId(),
+                              *IwaVersion::Create(kInitialIwaVersion));
+  EXPECT_TRUE(provider()
+                  .registrar_unsafe()
+                  .GetAppById(url_info.app_id())
+                  ->isolation_data()
+                  ->pending_update_info()
+                  .has_value());
 }
 
 TEST_F(IsolatedWebAppUpdateManagerUpdateMockTimeTest,

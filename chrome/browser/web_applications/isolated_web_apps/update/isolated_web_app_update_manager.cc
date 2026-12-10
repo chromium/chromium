@@ -508,11 +508,18 @@ size_t IsolatedWebAppUpdateManager::DiscoverAndPrepareUpdatesNow() {
   return QueueUpdateDiscoverAndPrepareTasks();
 }
 
+void IsolatedWebAppUpdateManager::EnsurePendingUpdateApplyScheduled(
+    const IsolatedWebAppUrlInfo& url_info) {
+  if (!task_queue_.EnsureQueuedUpdateApplyTaskHasStarted(url_info.app_id())) {
+    CreateUpdateApplyWaiter(url_info);
+  }
+}
+
 void IsolatedWebAppUpdateManager::DiscoverApplyAndPrioritizeLocalDevModeUpdate(
     const IwaSourceDevModeWithFileOp& location,
     const IsolatedWebAppUrlInfo& url_info,
-    base::OnceCallback<void(base::expected<IwaVersion, std::string>)>
-        callback) {
+    base::OnceCallback<void(
+        base::expected<LocalDevModeUpdateSuccess, std::string>)> callback) {
   local_dev_mode_update_discoverer_->DiscoverLocalUpdate(
       location, url_info,
       base::BindOnce(&IsolatedWebAppUpdateManager::OnLocalUpdateDiscovered,
@@ -618,18 +625,20 @@ void IsolatedWebAppUpdateManager::CreateUpdateApplyWaiter(
     const IsolatedWebAppUrlInfo& url_info,
     base::OnceClosure on_update_apply_task_created) {
   const webapps::AppId& app_id = url_info.app_id();
-  if (update_apply_waiters_.contains(app_id)) {
-    return;
+  CHECK(!on_update_apply_task_created ||
+        !update_apply_waiters_.contains(app_id));
+  if (!update_apply_waiters_.contains(app_id)) {
+    auto [it, was_insertion] = update_apply_waiters_.emplace(
+        app_id, std::make_unique<IsolatedWebAppUpdateApplyWaiter>(
+                    url_info, provider_->ui_manager()));
+    CHECK(was_insertion);
+    it->second->Wait(
+        &*profile_,
+        base::BindOnce(
+            &IsolatedWebAppUpdateManager::OnUpdateApplyWaiterFinished,
+            weak_factory_.GetWeakPtr(), url_info,
+            std::move(on_update_apply_task_created)));
   }
-  auto [it, was_insertion] = update_apply_waiters_.emplace(
-      app_id, std::make_unique<IsolatedWebAppUpdateApplyWaiter>(
-                  url_info, provider_->ui_manager()));
-  CHECK(was_insertion);
-  it->second->Wait(
-      &*profile_,
-      base::BindOnce(&IsolatedWebAppUpdateManager::OnUpdateApplyWaiterFinished,
-                     weak_factory_.GetWeakPtr(), url_info,
-                     std::move(on_update_apply_task_created)));
 #if BUILDFLAG(IS_CHROMEOS)
   if (provider_->ui_manager().GetNumWindowsForApp(app_id) > 0 &&
       update_notification_service_) {
@@ -643,15 +652,7 @@ void IsolatedWebAppUpdateManager::OnUpdateDiscoverAndPrepareTaskCompleted(
     IwaUpdateCheckAndPrepareResult status) {
   TrackResultOfUpdateDiscoveryTask(status);
 
-  for (auto& observer : task_observers_) {
-    observer.OnUpdateDiscoveryCompleted(task->url_info().app_id(), status,
-                                        task->discovered_version());
-    if (!task->update_manifest_check_only()) {
-      observer.OnUpdateDiscoverAndPrepareTaskCompleted(
-          task->url_info().app_id(), status);
-    }
-  }
-
+  bool saved_pending_update = false;
   if (status.has_value()) {
     switch (*status) {
       case IwaUpdateCheckAndPrepareSuccess::kUpdateFoundAndSavedInDatabase:
@@ -659,13 +660,35 @@ void IsolatedWebAppUpdateManager::OnUpdateDiscoverAndPrepareTaskCompleted(
           kPinnedVersionUpdateFoundAndSavedInDatabase:
       case IwaUpdateCheckAndPrepareSuccess::
           kDowngradeVersionFoundAndSavedInDatabase:
-        CreateUpdateApplyWaiter(task->url_info());
+        saved_pending_update = true;
         break;
-      case IwaUpdateCheckAndPrepareSuccess::kNoUpdateFound:
       case IwaUpdateCheckAndPrepareSuccess::kUpdateAlreadyPending:
+      case IwaUpdateCheckAndPrepareSuccess::kNoUpdateFound:
       case IwaUpdateCheckAndPrepareSuccess::kUpdateFound:
         break;
     }
+  }
+
+  for (auto& observer : task_observers_) {
+    observer.OnUpdateDiscoveryCompleted(task->url_info().app_id(), status,
+                                        task->discovered_version());
+    if (saved_pending_update) {
+      observer.OnPendingUpdatePrepared(task->url_info().app_id());
+    }
+    if (!task->update_manifest_check_only()) {
+      observer.OnUpdateDiscoverAndPrepareTaskCompleted(
+          task->url_info().app_id(), status);
+    }
+  }
+
+  if (saved_pending_update) {
+    CreateUpdateApplyWaiter(task->url_info());
+  } else if (status.has_value() &&
+             *status ==
+                 IwaUpdateCheckAndPrepareSuccess::kUpdateAlreadyPending &&
+             !task->update_manifest_check_only() &&
+             !IsUpdateBeingApplied(task->url_info().app_id())) {
+    CreateUpdateApplyWaiter(task->url_info());
   }
 
   task_queue_.MaybeStartNextTask();
@@ -695,7 +718,9 @@ void IsolatedWebAppUpdateManager::OnUpdateApplyWaiterFinished(
   task_queue_.Push(std::make_unique<IsolatedWebAppUpdateApplyTask>(
       url_info, std::move(keep_alive), std::move(profile_keep_alive),
       IwaCommandScheduler::From(*provider_), &*profile_));
-  std::move(on_update_apply_task_created).Run();
+  if (on_update_apply_task_created) {
+    std::move(on_update_apply_task_created).Run();
+  }
   task_queue_.MaybeStartNextTask();
 }
 
@@ -738,12 +763,31 @@ void IsolatedWebAppUpdateManager::RemoveObserver(Observer* observer) {
 
 void IsolatedWebAppUpdateManager::OnLocalUpdateDiscovered(
     IsolatedWebAppUrlInfo url_info,
-    base::OnceCallback<void(base::expected<IwaVersion, std::string>)> callback,
+    base::OnceCallback<
+        void(base::expected<LocalDevModeUpdateSuccess, std::string>)> callback,
     base::expected<IwaVersion, std::string> update_discovery_result) {
   ASSIGN_OR_RETURN(auto update_version, update_discovery_result,
                    [&](const auto& error) {
                      std::move(callback).Run(base::unexpected(error));
                    });
+
+  for (auto& observer : task_observers_) {
+    observer.OnPendingUpdatePrepared(url_info.app_id());
+  }
+
+  if (provider_->ui_manager().GetNumWindowsForApp(url_info.app_id()) > 0) {
+    CreateUpdateApplyWaiter(url_info);
+    std::move(callback).Run(LocalDevModeUpdateSuccess{
+        .version = std::move(update_version),
+        .status = LocalDevModeUpdateSuccess::Status::kPendingWindowClose});
+    return;
+  }
+
+  if (IsUpdateBeingApplied(url_info.app_id())) {
+    OnLocalUpdateApplyTaskCreated(url_info, std::move(update_version),
+                                  std::move(callback));
+    return;
+  }
 
   CreateUpdateApplyWaiter(
       url_info, base::BindOnce(
@@ -755,14 +799,19 @@ void IsolatedWebAppUpdateManager::OnLocalUpdateDiscovered(
 void IsolatedWebAppUpdateManager::OnLocalUpdateApplyTaskCreated(
     IsolatedWebAppUrlInfo url_info,
     IwaVersion update_version,
-    base::OnceCallback<void(base::expected<IwaVersion, std::string>)>
-        callback) {
+    base::OnceCallback<void(
+        base::expected<LocalDevModeUpdateSuccess, std::string>)> callback) {
   PrioritizeUpdateAndWait(
       url_info.app_id(),
       base::BindOnce(
           [](IwaVersion version,
              IsolatedWebAppApplyUpdateCommandResult status) {
-            return status.transform([&]() { return version; })
+            return status
+                .transform([&]() {
+                  return LocalDevModeUpdateSuccess{
+                      .version = std::move(version),
+                      .status = LocalDevModeUpdateSuccess::Status::kApplied};
+                })
                 .transform_error([](const auto& err) { return err.message; });
           },
           std::move(update_version))

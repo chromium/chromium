@@ -15,7 +15,6 @@
 #include "base/files/file_error_or.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
-#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -108,6 +107,24 @@ class IsolatedWebAppUpdateManager : public WebAppInstallManagerObserver {
  public:
   DECLARE_USER_DATA(IsolatedWebAppUpdateManager);
 
+  // Result returned by `DiscoverApplyAndPrioritizeLocalDevModeUpdate()` when an
+  // update is successfully staged or applied. `status` is `kApplied` if the
+  // update finished applying immediately (0 open windows), or
+  // `kPendingWindowClose` if it was stored in the database and awaits all app
+  // windows closing.
+  struct LocalDevModeUpdateSuccess {
+    enum class Status {
+      kApplied,
+      kPendingWindowClose,
+    };
+
+    IwaVersion version;
+    Status status = Status::kApplied;
+
+    friend bool operator==(const LocalDevModeUpdateSuccess&,
+                           const LocalDevModeUpdateSuccess&) = default;
+  };
+
   class Observer : public base::CheckedObserver {
    public:
     virtual void OnUpdateDiscoveryCompleted(
@@ -118,6 +135,11 @@ class IsolatedWebAppUpdateManager : public WebAppInstallManagerObserver {
     virtual void OnUpdateDiscoverAndPrepareTaskCompleted(
         const webapps::AppId& app_id,
         IwaUpdateCheckAndPrepareResult status) {}
+
+    // Invoked when a pending update has been prepared and stored in the
+    // database for `app_id` (both via manifest discovery and local dev-mode
+    // updates).
+    virtual void OnPendingUpdatePrepared(const webapps::AppId& app_id) {}
 
     // Will be invoked only if the discovery task finished with
     // `kUpdateFoundAndSavedInDatabase`.
@@ -206,14 +228,21 @@ class IsolatedWebAppUpdateManager : public WebAppInstallManagerObserver {
   // chrome://web-app-internals page. Returns the number of tasks queued.
   size_t DiscoverAndPrepareUpdatesNow();
 
+  // Ensures that a persisted pending update for `url_info.app_id()` has either
+  // a running/queued apply task (prioritizing a queued task) or an active
+  // `IsolatedWebAppUpdateApplyWaiter` waiting for app windows to close.
+  void EnsurePendingUpdateApplyScheduled(const IsolatedWebAppUrlInfo& url_info);
+
   // Tells the update system about a locally available update for a dev-mode app
   // (as opposed to an update discovered through the Update Manifest of a
-  // production app), and prioritizes applying it.
+  // production app), and prioritizes applying it. If the app currently has open
+  // windows, resolves immediately with `Status::kPendingWindowClose` once the
+  // pending update is stored and waits for windows to close before applying.
   void DiscoverApplyAndPrioritizeLocalDevModeUpdate(
       const IwaSourceDevModeWithFileOp& location,
       const IsolatedWebAppUrlInfo& url_info,
-      base::OnceCallback<void(base::expected<IwaVersion, std::string>)>
-          callback);
+      base::OnceCallback<void(
+          base::expected<LocalDevModeUpdateSuccess, std::string>)> callback);
 
   std::optional<base::TimeTicks> GetNextUpdateDiscoveryTimeForTesting() const {
     return next_update_discovery_check_.GetScheduledTime();
@@ -341,7 +370,7 @@ class IsolatedWebAppUpdateManager : public WebAppInstallManagerObserver {
 
   void CreateUpdateApplyWaiter(
       const IsolatedWebAppUrlInfo& url_info,
-      base::OnceClosure on_update_apply_task_created = base::DoNothing());
+      base::OnceClosure on_update_apply_task_created = base::OnceClosure());
 
   void OnUpdateDiscoverAndPrepareTaskCompleted(
       std::unique_ptr<IsolatedWebAppUpdateCheckAndPrepareTask> task,
@@ -359,15 +388,15 @@ class IsolatedWebAppUpdateManager : public WebAppInstallManagerObserver {
 
   void OnLocalUpdateDiscovered(
       IsolatedWebAppUrlInfo url_info,
-      base::OnceCallback<void(base::expected<IwaVersion, std::string>)>
-          callback,
+      base::OnceCallback<void(
+          base::expected<LocalDevModeUpdateSuccess, std::string>)> callback,
       base::expected<IwaVersion, std::string> update_discovery_result);
 
   void OnLocalUpdateApplyTaskCreated(
       IsolatedWebAppUrlInfo url_info,
       IwaVersion update_version,
-      base::OnceCallback<void(base::expected<IwaVersion, std::string>)>
-          callback);
+      base::OnceCallback<void(
+          base::expected<LocalDevModeUpdateSuccess, std::string>)> callback);
 
   raw_ref<Profile> profile_;
   bool automatic_updates_enabled_;

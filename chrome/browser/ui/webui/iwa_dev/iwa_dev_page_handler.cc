@@ -138,12 +138,15 @@ MapToMojomEmptyResult(base::expected<T, std::string> result) {
 
 base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
 MapToMojomUpdateResult(
-    base::expected<web_app::IwaVersion, std::string> result) {
+    base::expected<
+        web_app::IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess,
+        std::string> result) {
   if (!result.has_value()) {
     return base::unexpected(mojo_base::mojom::Error::New(
         mojo_base::mojom::Code::kInvalidArgument, result.error()));
   }
-  return iwa_dev::mojom::UpdateResult::NewUpdatedVersion(result->GetString());
+  return iwa_dev::mojom::UpdateResult::NewUpdatedVersion(
+      result->version.GetString());
 }
 
 iwa_dev::mojom::UpdateManifestPtr MapToMojomUpdateManifest(
