@@ -56,6 +56,7 @@ class FileTransferPortalTest : public testing::Test {
   }
 
   void SetUp() override {
+    FileTransferPortal::ResetAvailabilityCacheForTesting();
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
 
     // Start a separate thread for DBus operations so that the blocking
@@ -80,7 +81,10 @@ class FileTransferPortalTest : public testing::Test {
         .WillRepeatedly(Return(dbus_thread_.task_runner().get()));
   }
 
-  void TearDown() override { dbus_thread_.Stop(); }
+  void TearDown() override {
+    FileTransferPortal::ResetAvailabilityCacheForTesting();
+    dbus_thread_.Stop();
+  }
 
  protected:
   std::string CreateTempFile(std::string_view name) {
@@ -109,24 +113,26 @@ TEST_F(FileTransferPortalTest, IsAvailableFeatureDisabled) {
 
 TEST_F(FileTransferPortalTest, IsAvailable) {
   auto mock_bus_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
-      mock_bus_.get(), "org.freedesktop.DBus",
-      dbus::ObjectPath("/org/freedesktop/DBus"));
+      mock_bus_.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
 
-  EXPECT_CALL(*mock_bus_,
-              GetObjectProxy("org.freedesktop.DBus",
-                             dbus::ObjectPath("/org/freedesktop/DBus")))
+  EXPECT_CALL(*mock_bus_, GetObjectProxy(DBUS_SERVICE_DBUS,
+                                         dbus::ObjectPath(DBUS_PATH_DBUS)))
       .WillRepeatedly(Return(mock_bus_proxy.get()));
 
-  EXPECT_CALL(*mock_bus_proxy, CallMethodWithErrorResponse(_, _, _))
+  EXPECT_CALL(*mock_bus_proxy, CallMethod(_, _, _))
       .WillOnce([&](dbus::MethodCall* method_call, int timeout_ms,
-                    dbus::ObjectProxy::ResponseOrErrorCallback callback) {
-        EXPECT_EQ(method_call->GetInterface(), "org.freedesktop.DBus");
-        EXPECT_EQ(method_call->GetMember(), "GetNameOwner");
+                    dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetInterface(), DBUS_INTERFACE_DBUS);
+        EXPECT_EQ(method_call->GetMember(), "NameHasOwner");
+        dbus::MessageReader reader(method_call);
+        std::string service;
+        EXPECT_TRUE(reader.PopString(&service));
+        EXPECT_EQ(service, kPortalServiceName);
 
         auto response = dbus::Response::CreateEmpty();
         dbus::MessageWriter writer(response.get());
-        writer.AppendString("unique-name");
-        std::move(callback).Run(response.get(), nullptr);
+        writer.AppendBool(true);
+        std::move(callback).Run(response.get());
       });
 
   base::test::TestFuture<bool> future;
@@ -134,6 +140,85 @@ TEST_F(FileTransferPortalTest, IsAvailable) {
   EXPECT_TRUE(future.Get());
 
   // Second call should use cached value and not call CallMethod.
+  base::test::TestFuture<bool> future2;
+  FileTransferPortal::IsAvailable(future2.GetCallback(), mock_bus_.get());
+  EXPECT_TRUE(future2.Get());
+}
+
+TEST_F(FileTransferPortalTest, IsAvailableActivatesService) {
+  auto mock_bus_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      mock_bus_.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
+
+  EXPECT_CALL(*mock_bus_, GetObjectProxy(DBUS_SERVICE_DBUS,
+                                         dbus::ObjectPath(DBUS_PATH_DBUS)))
+      .WillRepeatedly(Return(mock_bus_proxy.get()));
+
+  EXPECT_CALL(*mock_bus_proxy, CallMethod(_, _, _))
+      .WillOnce([&](dbus::MethodCall* method_call, int timeout_ms,
+                    dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), "NameHasOwner");
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendBool(false);
+        std::move(callback).Run(response.get());
+      })
+      .WillOnce([&](dbus::MethodCall* method_call, int timeout_ms,
+                    dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), "ListActivatableNames");
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendArrayOfStrings({kPortalServiceName});
+        std::move(callback).Run(response.get());
+      });
+
+  EXPECT_CALL(*mock_bus_proxy, CallMethodWithErrorResponse(_, _, _))
+      .WillOnce([&](dbus::MethodCall* method_call, int timeout_ms,
+                    dbus::ObjectProxy::ResponseOrErrorCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), "StartServiceByName");
+        dbus::MessageReader reader(method_call);
+        std::string service;
+        EXPECT_TRUE(reader.PopString(&service));
+        EXPECT_EQ(service, kPortalServiceName);
+
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendUint32(DBUS_START_REPLY_SUCCESS);
+        std::move(callback).Run(response.get(), nullptr);
+      });
+
+  base::test::TestFuture<bool> future;
+  FileTransferPortal::IsAvailable(future.GetCallback(), mock_bus_.get());
+  EXPECT_TRUE(future.Get());
+}
+
+TEST_F(FileTransferPortalTest, IsAvailableTransientErrorNotCached) {
+  auto mock_bus_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      mock_bus_.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
+
+  EXPECT_CALL(*mock_bus_, GetObjectProxy(DBUS_SERVICE_DBUS,
+                                         dbus::ObjectPath(DBUS_PATH_DBUS)))
+      .WillRepeatedly(Return(mock_bus_proxy.get()));
+
+  EXPECT_CALL(*mock_bus_proxy, CallMethod(_, _, _))
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), "NameHasOwner");
+        std::move(callback).Run(nullptr);
+      })
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(method_call->GetMember(), "NameHasOwner");
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendBool(true);
+        std::move(callback).Run(response.get());
+      });
+
+  base::test::TestFuture<bool> future1;
+  FileTransferPortal::IsAvailable(future1.GetCallback(), mock_bus_.get());
+  EXPECT_FALSE(future1.Get());
+
+  // Transient D-Bus error must not permanently disable availability.
   base::test::TestFuture<bool> future2;
   FileTransferPortal::IsAvailable(future2.GetCallback(), mock_bus_.get());
   EXPECT_TRUE(future2.Get());

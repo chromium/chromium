@@ -18,6 +18,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/self_deleting.h"
 #include "base/no_destructor.h"
 #include "base/posix/eintr_wrapper.h"
@@ -27,6 +28,7 @@
 #include "base/task/thread_pool.h"
 #include "components/dbus/thread_linux/dbus_thread_linux.h"
 #include "components/dbus/utils/call_method.h"
+#include "components/dbus/utils/check_for_service_and_start.h"
 #include "dbus/bus.h"
 #include "dbus/message.h"
 #include "dbus/object_path.h"
@@ -190,6 +192,16 @@ class FileTransferSession : public base::SelfDeleting {
   bool any_files_added_ = false;
 };
 
+struct AvailabilityState {
+  std::optional<bool> available;
+  std::vector<base::OnceCallback<void(bool)>> pending_callbacks;
+};
+
+AvailabilityState& GetAvailabilityState() {
+  static base::NoDestructor<AvailabilityState> state;
+  return *state;
+}
+
 }  // namespace
 
 // static
@@ -200,46 +212,46 @@ void FileTransferPortal::IsAvailable(base::OnceCallback<void(bool)> callback,
     return;
   }
 
-  if (!bus) {
-    bus = dbus_thread_linux::GetSharedSessionBus().get();
-  }
-
-  if (!bus) {
+  scoped_refptr<dbus::Bus> session_bus =
+      bus ? base::WrapRefCounted(bus)
+          : dbus_thread_linux::GetSharedSessionBus();
+  if (!session_bus) {
     std::move(callback).Run(false);
     return;
   }
 
-  static bool is_available = false;
-  static bool checked = false;
-  static base::NoDestructor<std::vector<base::OnceCallback<void(bool)>>>
-      pending_callbacks;
-
-  if (checked) {
-    std::move(callback).Run(is_available);
+  AvailabilityState& state = GetAvailabilityState();
+  if (state.available.has_value()) {
+    std::move(callback).Run(*state.available);
     return;
   }
 
-  pending_callbacks->push_back(std::move(callback));
-  if (pending_callbacks->size() > 1) {
+  state.pending_callbacks.push_back(std::move(callback));
+  if (state.pending_callbacks.size() > 1) {
     return;
   }
 
-  dbus::ObjectProxy* bus_proxy = bus->GetObjectProxy(
-      "org.freedesktop.DBus", dbus::ObjectPath("/org/freedesktop/DBus"));
-
-  auto on_response =
-      base::BindOnce([](dbus_utils::CallMethodResultSig<"s"> response) {
-        is_available = response.has_value();
-        checked = true;
-        for (auto& cb : *pending_callbacks) {
-          std::move(cb).Run(is_available);
+  dbus_utils::CheckForServiceAndStart(
+      std::move(session_bus), kPortalServiceName,
+      base::BindOnce([](std::optional<bool> service_started) {
+        AvailabilityState& state = GetAvailabilityState();
+        if (service_started.has_value()) {
+          state.available = *service_started;
         }
-        pending_callbacks->clear();
-      });
+        const bool available = service_started.value_or(false);
+        auto callbacks = std::move(state.pending_callbacks);
+        state.pending_callbacks.clear();
+        for (auto& cb : callbacks) {
+          std::move(cb).Run(available);
+        }
+      }));
+}
 
-  dbus_utils::CallMethod<"s", "s">(bus_proxy, "org.freedesktop.DBus",
-                                   "GetNameOwner", std::move(on_response),
-                                   std::string(kPortalServiceName));
+// static
+void FileTransferPortal::ResetAvailabilityCacheForTesting() {
+  AvailabilityState& state = GetAvailabilityState();
+  state.available.reset();
+  state.pending_callbacks.clear();
 }
 
 // static

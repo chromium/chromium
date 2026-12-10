@@ -52,6 +52,9 @@ class COMPONENT_EXPORT(COMPONENTS_DBUS) FileTransferPortal {
   static void RegisterFiles(const std::vector<std::string>& files,
                             base::OnceCallback<void(std::string)> callback,
                             dbus::Bus* bus = nullptr);
+
+  // Resets the cached availability state for unit tests.
+  static void ResetAvailabilityCacheForTesting();
 };
 
 }  // namespace dbus_xdg
