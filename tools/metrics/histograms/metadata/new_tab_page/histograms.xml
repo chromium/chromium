@@ -965,10 +965,12 @@ chromium-metrics-reviews@google.com.
   <owner>hanxi@chromium.org</owner>
   <owner>xinyiji@chromium.org</owner>
   <summary>
-    Record the total number of impressions of the fake search box on the New Tab
-    Page. This logs a baseline impression count for the button in the fake
-    search box. The event is triggered each time the New Tab Page is shown or
-    the button's visibility is updated.The histogram is Android-only.
+    Records a baseline impression count for the buttons in the fake search box
+    on the New Tab Page. Always logs true (Visible) from
+    NewTabPageCoordinator.updatePreviousButtonVisibilityAndRecordMetrics() when
+    mManager.isCurrentPage() is true and the voice search or lens button
+    visibility changes (not on every recordNtpShown()). The histogram is
+    Android-only.
   </summary>
 </histogram>
 
@@ -2786,18 +2788,6 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-desktop-ntp@google.com</owner>
   <summary>
     Records the status of the New Tab page URL when an NTP is opened.
-  </summary>
-</histogram>
-
-<histogram name="NewTabPage.UserClassifier.AverageHoursToUseSuggestions"
-    units="hours" expires_after="2022-01-09">
-  <owner>freedjm@chromium.org</owner>
-  <owner>feed@chromium.org</owner>
-  <summary>
-    Android: The estimated average number of hours between two successive times
-    when the user opens a content suggestion or clicks on the &quot;More&quot;
-    button. Recorded after each time a suggestion or a More button is clicked
-    (and after updating the model used for the estimate).
   </summary>
 </histogram>
 

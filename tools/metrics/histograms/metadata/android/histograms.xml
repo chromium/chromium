@@ -4581,12 +4581,14 @@ chromium-metrics-reviews@google.com.
   <summary>
     Counts impressions of the NTP on Android. It also counts potential
     impressions. A potential impression is a place where it would make sense to
-    open the NTP instead of the current view. E.g. the no-tab view is counted as
-    a potential impression since this view could be replaced with the NTP. For
-    better comparison regular impressions are also counted. The no-tab view
-    counting happens right after the user closed the last tab and the regular
-    impression counting happens at construction time of the NTP (=whenever a new
-    tab is opened).
+    open the NTP instead of the current view, e.g. the no-tab view, since this
+    view could be replaced with the NTP. NTP_IMPRESSION_REGULAR is recorded in
+    NewTabPageManagerImpl.onLoadingComplete() once both the NTP view has been
+    shown and tiles have loaded (not at NTP construction time).
+    NTP_IMPRESSION_POTENTIAL_NO_TAB is recorded in ChromeTabbedActivity
+    (onTabClosePending calling closeIfNoTabsAndHomepageEnabled) when pending
+    closure leaves totalTabCount == 0 without closing the window or finishing
+    Chrome for homepage.
   </summary>
 </histogram>
 

@@ -9868,14 +9868,6 @@ should be able to be added at any place in this file.
   <description>The user tapped on a card in the Feed.</description>
 </action>
 
-<action name="ContentSuggestions.Feed.CardAction.Open.StartSurface">
-  <owner>hanxi@chromium.org</owner>
-  <owner>clank-start@google.com</owner>
-  <description>
-    The user tapped on a card in the Feed on the start surface.
-  </description>
-</action>
-
 <action name="ContentSuggestions.Feed.CardAction.OpenInNewIncognitoTab">
   <owner>harringtond@chromium.org</owner>
   <owner>carlosk@chromium.org</owner>
@@ -15661,6 +15653,34 @@ should be able to be added at any place in this file.
   <description>User pressed the Home button.</description>
 </action>
 
+<action name="HomeInNewBackgroundTab">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when the user opens the homepage in a new background tab
+    via toolbar home navigation (ToolbarTabControllerImpl.openHomepageInNewTab).
+  </description>
+</action>
+
+<action name="HomeInNewForegroundTab">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when the user opens the homepage in a new foreground tab
+    via toolbar home navigation (ToolbarTabControllerImpl.openHomepageInNewTab).
+  </description>
+</action>
+
+<action name="HomeInNewForegroundWindow">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when the user opens the homepage in a new foreground
+    window via toolbar home navigation
+    (ToolbarTabControllerImpl.openHomepageInNewWindow).
+  </description>
+</action>
+
 <action name="HorizontalTabStrip.ScrollButtons.Hidden">
   <owner>dominicaustria@google.com</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
@@ -20539,14 +20559,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="MobileBottomToolbarNewTabButton">
-  <owner>mdjones@chromium.org</owner>
-  <owner>clank-app-team@google.com</owner>
-  <description>
-    The user tapped on the bottom toolbar's new tab button.
-  </description>
-</action>
-
 <action name="MobileBottomToolbarShareButton">
   <owner>mdjones@chromium.org</owner>
   <owner>clank-app-team@google.com</owner>
@@ -22700,14 +22712,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="MobileMenuNewTab.StartSurfaceFinale">
-  <owner>hanxi@chromium.org</owner>
-  <owner>clank-start@google.com</owner>
-  <description>
-    User pressed 'New tab' in the app menu when start surface finale is enabled.
-  </description>
-</action>
-
 <action name="MobileMenuNewTabGroup">
   <owner>mfiaz@google.com</owner>
   <description>
@@ -23185,9 +23189,6 @@ should be able to be added at any place in this file.
   </description>
   <token key="ActionType">
     <variant name="" summary="aggregated"/>
-    <variant name=".NewTabTile"
-        summary="[DEPRECATED] Users tapped the new tab tile in
-                 GridTabSwitcher, causing a new tab to be created."/>
     <variant name=".TabGridDialogFromStrip"
         summary="Users tapped '+' button on the tab group dialog toolbar,
                  causing a new tab to be created in the group. The dialog is
@@ -23196,9 +23197,6 @@ should be able to be added at any place in this file.
         summary="Users tapped '+' button on the tab group dialog toolbar,
                  causing a new tab to be created in the group. The dialog is
                  in tab switcher."/>
-    <variant name=".TabGridSheet"
-        summary="Users tapped '+' button on the tab group bottom sheet
-                 toolbar causes a new tab to be created in the group."/>
     <variant name=".TabStrip"
         summary="Users tapped '+' button on the tab strip, causing a new tab
                  to be created in the group."/>
@@ -23626,14 +23624,6 @@ should be able to be added at any place in this file.
   <description>
     User used the omnibox to go somewhere. The action doesn't have to lead to a
     search page.
-  </description>
-</action>
-
-<action name="MobileOmniboxUse.StartSurface">
-  <owner>hanxi@chromium.org</owner>
-  <owner>clank-start@google.com</owner>
-  <description>
-    User used the omnibox while it is showing on the start surface.
   </description>
 </action>
 
@@ -26274,8 +26264,16 @@ should be able to be added at any place in this file.
 </action>
 
 <action name="MobileToolbarStackViewNewTab">
-  <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
-  <description>Please enter the description of this user action.</description>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when the user taps the New Tab ('+') button on the
+    regular tab switcher pane toolbar, or presses the Hub toolbar close button
+    when no tab is open (HubCoordinator.onToolbarCloseButtonPressed calling
+    TabSwitcherPaneBase.createNewTab, reaching
+    ChromeTabbedActivity.onNewTabButtonClick). Also emitted alongside
+    MobileTopToolbarNewTabButton and MobileNewTabOpened.
+  </description>
 </action>
 
 <action name="MobileToolbarStartMultiTabReorder">
@@ -38674,55 +38672,6 @@ should be able to be added at any place in this file.
   <description>Please enter the description of this user action.</description>
 </action>
 
-<action name="StartSurface.Hidden">
-  <owner>gogerald@chromium.org</owner>
-  <description>The start surface overview is hidden.</description>
-</action>
-
-<action name="StartSurface.Shown">
-  <owner>gogerald@chromium.org</owner>
-  <description>The start surface overview is shown.</description>
-</action>
-
-<action name="StartSurface.ShownFromBackNavigation{ActionType}">
-  <owner>hanxi@chromium.org</owner>
-  <owner>andrewheard@chromium.org</owner>
-  <description>
-    The Start surface is showing due to the user taps the back button.
-    {ActionType}
-  </description>
-  <token key="ActionType">
-    <variant name="" summary="aggregated"/>
-    <variant name=".FromTab"
-        summary="The back navigation is initiated from a Tab."/>
-    <variant name=".FromTabSwitcher"
-        summary="The back navigation is initiated from the Tab switcher."/>
-  </token>
-</action>
-
-<action name="StartSurface.SinglePane.Home">
-  <owner>gogerald@chromium.org</owner>
-  <description>
-    The single-pane home surface is shown (the user taps the home button or on
-    Chrome start).
-  </description>
-</action>
-
-<action name="StartSurface.SinglePane.MoreTabs">
-  <owner>gogerald@chromium.org</owner>
-  <description>
-    The user taps the more tabs button on the single pane start surface.
-  </description>
-</action>
-
-<action name="StartSurface.SinglePane.Tabswitcher">
-  <owner>gogerald@chromium.org</owner>
-  <description>
-    The single-pane tabswitcher surface is shown (the user taps the tabswitcher
-    button or more tabs button).
-  </description>
-</action>
-
 <action name="StatusArea_Accessability_DetailedView">
   <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
   <description>Please enter the description of this user action.</description>
@@ -39541,20 +39490,7 @@ should be able to be added at any place in this file.
   <description>
     User tapped on a suggestions tile while viewing the new tab page. This is
     recorded when 1) user clicks on most visited tiles; 2) long press on most
-    visited tiles to open in a new incognito tab. This is consistent with
-    Suggestions.Tile.Tapped.StartSurface on Start Surface. Android-only.
-  </description>
-</action>
-
-<action name="Suggestions.Tile.Tapped.StartSurface">
-  <owner>hanxi@chromium.org</owner>
-  <owner>xinyiji@chromium.org</owner>
-  <owner>clank-start@google.com</owner>
-  <description>
-    User tapped on a suggestions tile while viewing the start surface. This is
-    recorded when 1) user clicks on most visited tiles; 2) long press on most
-    visited tiles to open in a new incognito tab. This is consistent with
-    Suggestions.Tile.Tapped.NewTabPage on NTP. Android-only.
+    visited tiles to open in a new incognito tab. Android-only.
   </description>
 </action>
 
