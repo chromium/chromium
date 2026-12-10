@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_model_delegate_ios.h"
 
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -14,11 +15,23 @@
 @property(nonatomic, assign) web::WebState* webState;
 @end
 
-@implementation FakeLocationBarModelDelegateWebStateProvider
+@implementation FakeLocationBarModelDelegateWebStateProvider {
+  raw_ptr<web::WebState> _webState;
+}
+
+- (web::WebState*)webState {
+  return _webState.get();
+}
+
+- (void)setWebState:(web::WebState*)webState {
+  _webState = webState;
+}
+
 - (web::WebState*)webStateForLocationBarModelDelegate:
     (const LocationBarModelDelegateIOS*)locationBarModelDelegate {
   return self.webState;
 }
+
 @end
 
 class LocationBarModelDelegateIOSTest : public PlatformTest {

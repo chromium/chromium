@@ -108,8 +108,6 @@ class OmniboxPopupMediatorTest : public PlatformTest {
     std::unique_ptr<image_fetcher::ImageDataFetcher> mock_image_data_fetcher =
         std::make_unique<MockImageDataFetcher>();
 
-    feature_engagement::test::MockTracker tracker;
-
     mockResultConsumer_ = OCMProtocolMock(@protocol(OmniboxPopupConsumer));
 
     omnibox_image_fetcher_ = [[OmniboxImageFetcher alloc]
@@ -117,15 +115,21 @@ class OmniboxPopupMediatorTest : public PlatformTest {
                  imageFetcher:std::move(mock_image_data_fetcher)];
 
     mediator_ =
-        [[OmniboxPopupMediator alloc] initWithTracker:&tracker
+        [[OmniboxPopupMediator alloc] initWithTracker:&mock_tracker_
                                   omniboxImageFetcher:omnibox_image_fetcher_];
     mediator_.consumer = mockResultConsumer_;
+  }
+
+  void TearDown() override {
+    [mediator_ disconnect];
+    PlatformTest::TearDown();
   }
 
   // Message loop for the main test thread.
   base::test::TaskEnvironment environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
+  feature_engagement::test::MockTracker mock_tracker_;
   OmniboxPopupMediator* mediator_;
   OmniboxImageFetcher* omnibox_image_fetcher_;
   id mockResultConsumer_;

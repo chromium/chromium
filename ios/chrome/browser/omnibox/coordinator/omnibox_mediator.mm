@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/omnibox/coordinator/omnibox_mediator.h"
 
 #import "base/apple/foundation_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "components/feature_engagement/public/tracker.h"
@@ -76,6 +77,12 @@ using base::UserMetricsAction;
 
   // The context in which the omnibox is presented.
   OmniboxPresentationContext _presentationContext;
+
+  raw_ptr<TemplateURLService> _templateURLService;
+  raw_ptr<PlaceholderService> _placeholderService;
+  raw_ptr<UrlLoadingBrowserAgent> _URLLoadingBrowserAgent;
+  raw_ptr<FaviconLoader> _faviconLoader;
+  raw_ptr<feature_engagement::Tracker> _tracker;
 }
 
 - (instancetype)initWithIncognito:(BOOL)isIncognito
@@ -102,6 +109,28 @@ using base::UserMetricsAction;
 - (void)setThumbnailImage:(UIImage*)image {
   [self.consumer setThumbnailImage:image];
   [self.omniboxTextController onThumbnailSet:image != nil];
+}
+
+#pragma mark - Getters
+
+- (TemplateURLService*)templateURLService {
+  return _templateURLService.get();
+}
+
+- (PlaceholderService*)placeholderService {
+  return _placeholderService.get();
+}
+
+- (UrlLoadingBrowserAgent*)URLLoadingBrowserAgent {
+  return _URLLoadingBrowserAgent.get();
+}
+
+- (FaviconLoader*)faviconLoader {
+  return _faviconLoader.get();
+}
+
+- (feature_engagement::Tracker*)tracker {
+  return _tracker.get();
 }
 
 #pragma mark - Setters
@@ -142,6 +171,19 @@ using base::UserMetricsAction;
   _placeholderServiceObserver =
       std::make_unique<PlaceholderServiceObserverBridge>(self,
                                                          placeholderService);
+}
+
+- (void)setURLLoadingBrowserAgent:
+    (UrlLoadingBrowserAgent*)URLLoadingBrowserAgent {
+  _URLLoadingBrowserAgent = URLLoadingBrowserAgent;
+}
+
+- (void)setFaviconLoader:(FaviconLoader*)faviconLoader {
+  _faviconLoader = faviconLoader;
+}
+
+- (void)setTracker:(feature_engagement::Tracker*)tracker {
+  _tracker = tracker;
 }
 
 - (void)setSearchEngineSupportsSearchByImage:
@@ -518,6 +560,13 @@ using base::UserMetricsAction;
 
 - (void)disconnect {
   [self endMonitoringClipboard];
+  _searchEngineObserver.reset();
+  _placeholderServiceObserver.reset();
+  _templateURLService = nullptr;
+  _placeholderService = nullptr;
+  _URLLoadingBrowserAgent = nullptr;
+  _faviconLoader = nullptr;
+  _tracker = nullptr;
 }
 
 #pragma mark - Private methods

@@ -7,6 +7,7 @@
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/sys_string_conversions.h"
@@ -218,6 +219,9 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 
   // Cached share icon image with balanced vertical padding.
   UIImage* _cachedPaddedShareImage;
+
+  raw_ptr<PrefService> _profilePrefs;
+  raw_ptr<feature_engagement::Tracker> _tracker;
 }
 
 #pragma mark - public
@@ -396,6 +400,22 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   _helpCommandsHandler = helpCommandsHandler;
 }
 
+- (PrefService*)profilePrefs {
+  return _profilePrefs.get();
+}
+
+- (void)setProfilePrefs:(PrefService*)profilePrefs {
+  _profilePrefs = profilePrefs;
+}
+
+- (feature_engagement::Tracker*)tracker {
+  return _tracker.get();
+}
+
+- (void)setTracker:(feature_engagement::Tracker*)tracker {
+  _tracker = tracker;
+}
+
 #pragma mark - UIViewController
 
 - (void)viewDidLoad {
@@ -437,7 +457,7 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 
   if (IsLensOverlayAllowedByPolicy(_profilePrefs)) {
     _lensOverlayPlaceholderView = [[LensOverlayEntrypointButton alloc]
-        initWithProfilePrefs:_profilePrefs];
+        initWithProfilePrefs:_profilePrefs.get()];
 
     [_lensOverlayPlaceholderView
                addTarget:self

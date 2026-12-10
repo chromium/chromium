@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/omnibox/model/suggestions/autocomplete_result_wrapper.h"
 
+#import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/bookmarks/browser/bookmark_model.h"
@@ -41,6 +42,8 @@
   base::WeakPtr<OmniboxClientIOS> _omniboxClient;
   /// The autocomplete client.
   base::WeakPtr<AutocompleteProviderClient> _autocompleteProviderClient;
+  /// TemplateURLService to observe default search engine change.
+  raw_ptr<TemplateURLService> _templateURLService;
 }
 
 - (instancetype)initWithOmniboxClient:(OmniboxClientIOS*)omniboxClient
@@ -58,6 +61,7 @@
 
 - (void)disconnect {
   _searchEngineObserver.reset();
+  _templateURLService = nullptr;
   _omniboxClient = nullptr;
   _autocompleteProviderClient = nullptr;
 }
@@ -91,11 +95,15 @@
   return groups;
 }
 
+- (TemplateURLService*)templateURLService {
+  return _templateURLService.get();
+}
+
 - (void)setTemplateURLService:(TemplateURLService*)templateURLService {
   _templateURLService = templateURLService;
   if (self.templateURLService) {
-    _searchEngineObserver =
-        std::make_unique<SearchEngineObserverBridge>(self, _templateURLService);
+    _searchEngineObserver = std::make_unique<SearchEngineObserverBridge>(
+        self, _templateURLService.get());
     [self searchEngineChanged];
   } else {
     _searchEngineObserver.reset();

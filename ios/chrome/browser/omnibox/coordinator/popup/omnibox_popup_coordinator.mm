@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/omnibox/coordinator/popup/omnibox_popup_coordinator.h"
 
 #import "base/feature_list.h"
+#import "base/memory/raw_ptr.h"
 #import "components/favicon/core/large_icon_service.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/history/core/browser/top_sites.h"
@@ -77,6 +78,8 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   OmniboxImageFetcher* _omniboxImageFetcher;
   /// The context in which the omnibox is presented.
   OmniboxPresentationContext _presentationContext;
+  /// Owned by OmniboxAutocompleteController.
+  raw_ptr<AutocompleteController> _autocompleteController;
 }
 
 #pragma mark - Public
@@ -182,6 +185,7 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
 
   [self.popupViewController disconnect];
   self.popupViewController = nil;
+  [self.mediator disconnect];
   self.mediator = nil;
   self.autocompleteController = nullptr;
   _omniboxImageFetcher = nil;
@@ -201,6 +205,15 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
 }
 
 #pragma mark - Property accessor
+
+- (AutocompleteController*)autocompleteController {
+  return _autocompleteController.get();
+}
+
+- (void)setAutocompleteController:
+    (AutocompleteController*)autocompleteController {
+  _autocompleteController = autocompleteController;
+}
 
 - (BOOL)hasResults {
   return _omniboxAutocompleteController.hasSuggestions;
@@ -247,7 +260,7 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
       RemoteSuggestionsServiceFactory::GetForProfile(self.profile);
 
   _omniboxDebuggerMediator = [[OmniboxDebuggerMediator alloc]
-      initWithAutocompleteController:_autocompleteController
+      initWithAutocompleteController:_autocompleteController.get()
             remoteSuggestionsService:remoteSuggestionsService];
 
   PopupDebugInfoViewController* viewController =

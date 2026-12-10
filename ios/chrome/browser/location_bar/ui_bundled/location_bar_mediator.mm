@@ -6,6 +6,7 @@
 
 #import "base/check.h"
 #import "base/memory/ptr_util.h"
+#import "base/memory/raw_ptr.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/omnibox/common/omnibox_features.h"
@@ -71,6 +72,9 @@
   raw_ptr<AimEligibilityService> _aimEligibilityService;
   // AIM eligibility subscription.
   base::CallbackListSubscription _aimEligibilitySubscription;
+  raw_ptr<TemplateURLService> _templateURLService;
+  raw_ptr<PlaceholderService> _placeholderService;
+  raw_ptr<WebStateList> _webStateList;
 }
 
 - (instancetype)initWithURLLoadingBrowsingAgent:
@@ -109,6 +113,7 @@
   _aimEligibilityService = nullptr;
   _webStateListObserver = nullptr;
   _searchEngineObserver = nullptr;
+  _templateURLService = nullptr;
   self.placeholderService = nullptr;
 
   _fullscreenUIElements = nil;
@@ -153,6 +158,20 @@
       search_engines::SupportsSearchByImage(self.templateURLService);
   self.searchEngineSupportsLens =
       search_engines::SupportsSearchImageWithLens(self.templateURLService);
+}
+
+#pragma mark - Getters
+
+- (TemplateURLService*)templateURLService {
+  return _templateURLService.get();
+}
+
+- (PlaceholderService*)placeholderService {
+  return _placeholderService.get();
+}
+
+- (WebStateList*)webStateList {
+  return _webStateList.get();
 }
 
 #pragma mark - Setters
@@ -250,7 +269,7 @@
 - (void)didChangeWebStateList:(WebStateList*)webStateList
                        change:(const WebStateListChange&)change
                        status:(const WebStateListStatus&)status {
-  DCHECK_EQ(_webStateList, webStateList);
+  DCHECK_EQ(_webStateList.get(), webStateList);
   if (IsLocationBarPerformanceImprovementsEnabled() && !self.active) {
     return;
   }

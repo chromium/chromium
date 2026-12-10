@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/adaptive_toolbar_mediator.h"
 
 #import "base/memory/ptr_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/strings/sys_string_conversions.h"
@@ -88,6 +89,11 @@ std::optional<tab_groups::LocalTabGroupID> LocalTabGroupID(
   std::unique_ptr<MessagingBackendServiceBridge> _messagingBackendServiceBridge;
   // A set of a shared group ID that has changed and a user has not seen it yet.
   std::set<tab_groups::LocalTabGroupID> _dirtyGroups;
+  raw_ptr<WebStateList> _webStateList;
+  raw_ptr<OverlayPresenter> _webContentAreaOverlayPresenter;
+  raw_ptr<TemplateURLService> _templateURLService;
+  raw_ptr<WebNavigationBrowserAgent> _navigationBrowserAgent;
+  raw_ptr<web::WebState> _webState;
 }
 
 - (instancetype)initWithMessagingService:
@@ -124,6 +130,7 @@ std::optional<tab_groups::LocalTabGroupID> LocalTabGroupID(
 - (void)disconnect {
   self.webContentAreaOverlayPresenter = nullptr;
   self.navigationBrowserAgent = nullptr;
+  self.templateURLService = nullptr;
 
   if (_webStateList) {
     _webStateList->RemoveObserver(_webStateListObserver.get());
@@ -321,6 +328,28 @@ std::optional<tab_groups::LocalTabGroupID> LocalTabGroupID(
   return nil;
 }
 
+#pragma mark - Getters
+
+- (web::WebState*)webState {
+  return _webState.get();
+}
+
+- (WebStateList*)webStateList {
+  return _webStateList.get();
+}
+
+- (OverlayPresenter*)webContentAreaOverlayPresenter {
+  return _webContentAreaOverlayPresenter.get();
+}
+
+- (TemplateURLService*)templateURLService {
+  return _templateURLService.get();
+}
+
+- (WebNavigationBrowserAgent*)navigationBrowserAgent {
+  return _navigationBrowserAgent.get();
+}
+
 #pragma mark - Setters
 
 - (void)setIncognito:(BOOL)incognito {
@@ -404,6 +433,15 @@ std::optional<tab_groups::LocalTabGroupID> LocalTabGroupID(
   }
   _webContentAreaShowingOverlay = webContentAreaShowingOverlay;
   [self updateShareMenuForWebState:self.webState];
+}
+
+- (void)setTemplateURLService:(TemplateURLService*)templateURLService {
+  _templateURLService = templateURLService;
+}
+
+- (void)setNavigationBrowserAgent:
+    (WebNavigationBrowserAgent*)navigationBrowserAgent {
+  _navigationBrowserAgent = navigationBrowserAgent;
 }
 
 #pragma mark - Update helper methods

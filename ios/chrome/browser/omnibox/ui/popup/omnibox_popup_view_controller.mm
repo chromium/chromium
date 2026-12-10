@@ -7,6 +7,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/format_macros.h"
 #import "base/logging.h"
+#import "base/memory/raw_ptr.h"
 #import "components/favicon/core/large_icon_service.h"
 #import "components/omnibox/common/omnibox_features.h"
 #import "ios/chrome/browser/favicon/ui_bundled/favicon_attributes_provider.h"
@@ -137,6 +138,8 @@ const CGFloat kCloseButtonPadding = 16.0f;
   NSLayoutConstraint* _constraintTableToCloseButton;
   // The additional vertical insets for the content of the popup.
   UIEdgeInsets _additionalVerticalContentInset;
+  raw_ptr<favicon::LargeIconService> _largeIconService;
+  raw_ptr<LargeIconCache> _largeIconCache;
 }
 
 - (instancetype)initWithPresentationContext:
@@ -188,6 +191,22 @@ const CGFloat kCloseButtonPadding = 16.0f;
 }
 
 #pragma mark - Getter/Setter
+
+- (favicon::LargeIconService*)largeIconService {
+  return _largeIconService.get();
+}
+
+- (void)setLargeIconService:(favicon::LargeIconService*)largeIconService {
+  _largeIconService = largeIconService;
+}
+
+- (LargeIconCache*)largeIconCache {
+  return _largeIconCache.get();
+}
+
+- (void)setLargeIconCache:(LargeIconCache*)largeIconCache {
+  _largeIconCache = largeIconCache;
+}
 
 - (void)setHighlightedIndexPath:(NSIndexPath*)highlightedIndexPath {
   // Special case for highlight moving inside a carousel-style section.

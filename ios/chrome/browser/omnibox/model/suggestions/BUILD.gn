@@ -49,6 +49,7 @@ source_set("suggestions") {
   deps = [
     ":omnibox_pedal_swift",
     ":swift_dependencies",
+    "//base",
     "//components/bookmarks/browser",
     "//components/omnibox/browser",
     "//components/omnibox/common",

@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/secondary_toolbar_view_controller.h"
 
 #import "base/check.h"
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
@@ -36,7 +37,9 @@
 
 @end
 
-@implementation SecondaryToolbarViewController
+@implementation SecondaryToolbarViewController {
+  raw_ptr<FullscreenController> _fullscreenController;
+}
 
 @dynamic view;
 
@@ -364,6 +367,14 @@
 }
 
 #pragma mark - Properties
+
+- (FullscreenController*)fullscreenController {
+  return _fullscreenController.get();
+}
+
+- (void)setFullscreenController:(FullscreenController*)fullscreenController {
+  _fullscreenController = fullscreenController;
+}
 
 - (void)setLocationBarViewController:
     (UIViewController*)locationBarViewController {

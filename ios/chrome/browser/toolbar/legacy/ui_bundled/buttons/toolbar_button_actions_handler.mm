@@ -23,6 +23,8 @@
 
 @implementation ToolbarButtonActionsHandler {
   raw_ptr<feature_engagement::Tracker> _engagementTracker;
+  raw_ptr<WebNavigationBrowserAgent> _navigationAgent;
+  raw_ptr<TabBasedIPHBrowserAgent> _tabBasedIPHAgent;
 }
 
 - (instancetype)initWithEngagementTracker:
@@ -88,6 +90,24 @@
 
 - (void)cancelOmniboxFocusAction {
   [self.browserCoordinatorHandler hideComposebox];
+}
+
+#pragma mark - Properties
+
+- (WebNavigationBrowserAgent*)navigationAgent {
+  return _navigationAgent.get();
+}
+
+- (void)setNavigationAgent:(WebNavigationBrowserAgent*)navigationAgent {
+  _navigationAgent = navigationAgent;
+}
+
+- (TabBasedIPHBrowserAgent*)tabBasedIPHAgent {
+  return _tabBasedIPHAgent.get();
+}
+
+- (void)setTabBasedIPHAgent:(TabBasedIPHBrowserAgent*)tabBasedIPHAgent {
+  _tabBasedIPHAgent = tabBasedIPHAgent;
 }
 
 @end

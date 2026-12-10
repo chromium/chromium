@@ -6,6 +6,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/ios/ios_util.h"
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_availability.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
 #import "ios/chrome/browser/omnibox/ui/keyboard_assist/omnibox_assistive_keyboard_views.h"
@@ -67,6 +68,7 @@ constexpr CGFloat kShadowOpacity = 0.12;
   std::unique_ptr<SearchEngineObserverBridge> _searchEngineObserver;
   /// The visual effect view applied to the keyboard accessory view.
   UIVisualEffectView* _effectView;
+  raw_ptr<TemplateURLService> _templateURLService;
 }
 
 @synthesize buttonTitles = _buttonTitles;
@@ -305,6 +307,12 @@ constexpr CGFloat kShadowOpacity = 0.12;
         }),
         kLensButtonIPHDelay);
   }
+}
+
+#pragma mark - Getters
+
+- (TemplateURLService*)templateURLService {
+  return _templateURLService.get();
 }
 
 #pragma mark - Setters

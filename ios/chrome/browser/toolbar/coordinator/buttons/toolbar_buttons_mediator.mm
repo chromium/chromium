@@ -104,6 +104,8 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   UIMenu* _newTabMenu;
   // The consumers receiving updates.
   NSHashTable<id<ToolbarButtonsConsumer>>* _activeConsumers;
+  raw_ptr<WebNavigationBrowserAgent> _navigationBrowserAgent;
+  raw_ptr<TabBasedIPHBrowserAgent> _tabBasedIPHAgent;
 }
 
 - (instancetype)initWithIncognito:(BOOL)incognito
@@ -177,6 +179,25 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
     }
   }
   return self;
+}
+
+#pragma mark - Properties
+
+- (WebNavigationBrowserAgent*)navigationBrowserAgent {
+  return _navigationBrowserAgent.get();
+}
+
+- (void)setNavigationBrowserAgent:
+    (WebNavigationBrowserAgent*)navigationBrowserAgent {
+  _navigationBrowserAgent = navigationBrowserAgent;
+}
+
+- (TabBasedIPHBrowserAgent*)tabBasedIPHAgent {
+  return _tabBasedIPHAgent.get();
+}
+
+- (void)setTabBasedIPHAgent:(TabBasedIPHBrowserAgent*)tabBasedIPHAgent {
+  _tabBasedIPHAgent = tabBasedIPHAgent;
 }
 
 #pragma mark - Public

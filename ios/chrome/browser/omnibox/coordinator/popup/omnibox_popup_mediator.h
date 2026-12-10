@@ -104,6 +104,9 @@ class Tracker;
 
 - (instancetype)init NS_UNAVAILABLE;
 
+/// Disconnects the mediator.
+- (void)disconnect;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_OMNIBOX_COORDINATOR_POPUP_OMNIBOX_POPUP_MEDIATOR_H_

@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_steady_view_mediator.h"
 
+#import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/omnibox/browser/location_bar_model.h"
@@ -50,6 +51,10 @@
   std::unique_ptr<web::WebStateObserverBridge> _webStateObserver;
   std::unique_ptr<ActiveWebStateObservationForwarder> _forwarder;
   std::unique_ptr<OverlayPresenterObserverBridge> _overlayObserver;
+  raw_ptr<WebStateList> _webStateList;
+  raw_ptr<OverlayPresenter> _webContentAreaOverlayPresenter;
+  raw_ptr<feature_engagement::Tracker> _tracker;
+  raw_ptr<LocationBarModel> _locationBarModel;
 }
 
 - (instancetype)initWithLocationBarModel:(LocationBarModel*)locationBarModel {
@@ -84,6 +89,26 @@
     _webContentAreaOverlayPresenter = nullptr;
   }
   _overlayObserver = nullptr;
+  _tracker = nullptr;
+  _locationBarModel = nullptr;
+}
+
+#pragma mark - Getters
+
+- (WebStateList*)webStateList {
+  return _webStateList.get();
+}
+
+- (OverlayPresenter*)webContentAreaOverlayPresenter {
+  return _webContentAreaOverlayPresenter.get();
+}
+
+- (feature_engagement::Tracker*)tracker {
+  return _tracker.get();
+}
+
+- (LocationBarModel*)locationBarModel {
+  return _locationBarModel.get();
 }
 
 #pragma mark - Setters
@@ -119,7 +144,7 @@
   if (_webStateList) {
     _webStateList->AddObserver(_webStateListObserver.get());
     _forwarder = std::make_unique<ActiveWebStateObservationForwarder>(
-        _webStateList, _webStateObserver.get());
+        _webStateList.get(), _webStateObserver.get());
   }
 }
 

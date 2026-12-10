@@ -420,6 +420,8 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 
   self.viewController.dispatcher = nil;
   self.viewController.geminiHandler = nil;
+  self.viewController.profilePrefs = nullptr;
+  self.viewController.tracker = nullptr;
   self.viewController = nil;
   [self.mediator disconnect];
   self.mediator.templateURLService = nil;
