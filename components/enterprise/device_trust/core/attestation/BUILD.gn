@@ -31,14 +31,13 @@ source_set("attestation") {
     "//components/enterprise/device_trust/core/attestation/proto:attestation_ca_proto",
     "//components/enterprise/device_trust/core/attestation/proto:google_key_proto",
     "//components/enterprise/device_trust/core/attestation/proto:interface_proto",
+    "//crypto",
     "//third_party/abseil-cpp:absl",
   ]
 
   deps = [
     "//components/enterprise/browser/identifiers",
     "//components/policy/core/common",
-    "//crypto",
-    "//third_party/boringssl",
   ]
 
   if (!is_chromeos) {

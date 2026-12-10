@@ -101,12 +101,13 @@ std::optional<std::string> CreateChallengeResponseString(
 
   FillHMAC(key, key_info);
 
-  bssl::UniquePtr<RSA> rsa(CryptoUtility::GetRSA(wrapping_key_modulus_hex));
+  std::optional<crypto::keypair::PublicKey> rsa =
+      CryptoUtility::GetRSA(wrapping_key_modulus_hex);
   if (!rsa) {
     return std::nullopt;
   }
 
-  if (!CryptoUtility::WrapKeyOAEP(key, rsa.get(), wrapping_key_id,
+  if (!CryptoUtility::WrapKeyOAEP(key, *rsa, wrapping_key_id,
                                   response_pb.mutable_encrypted_key_info())) {
     return std::nullopt;
   }

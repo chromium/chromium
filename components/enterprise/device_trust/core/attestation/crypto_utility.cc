@@ -4,15 +4,18 @@
 
 #include "components/enterprise/device_trust/core/attestation/crypto_utility.h"
 
-#include "base/compiler_specific.h"
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "base/containers/span.h"
 #include "base/logging.h"
-#include "base/strings/string_util.h"
-#include "third_party/boringssl/src/include/openssl/bn.h"
-#include "third_party/boringssl/src/include/openssl/bytestring.h"
-#include "third_party/boringssl/src/include/openssl/evp.h"
-#include "third_party/boringssl/src/include/openssl/mem.h"
-#include "third_party/boringssl/src/include/openssl/rsa.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_view_util.h"
+#include "crypto/encrypt.h"
+#include "crypto/keypair.h"
 
 namespace enterprise_connectors {
 
@@ -20,56 +23,39 @@ namespace CryptoUtility {
 
 namespace {
 
-const unsigned int kWellKnownExponent = 65537;
-
-unsigned char* StringAsOpenSSLBuffer(std::string* s) {
-  return reinterpret_cast<unsigned char*>(std::data(*s));
-}
+constexpr std::array<uint8_t, 3> kWellKnownExponent = {0x01, 0x00, 0x01};
 
 }  // namespace
 
-bssl::UniquePtr<RSA> GetRSA(const std::string& public_key_modulus_hex) {
-  bssl::UniquePtr<RSA> rsa(RSA_new());
-  bssl::UniquePtr<BIGNUM> n(BN_new());
-  bssl::UniquePtr<BIGNUM> e(BN_new());
-  if (!rsa || !e || !n) {
-    LOG(ERROR) << __func__ << ": Failed to allocate RSA or BIGNUMs.";
-    return nullptr;
+std::optional<crypto::keypair::PublicKey> GetRSA(
+    const std::string& public_key_modulus_hex) {
+  std::vector<uint8_t> n_bytes;
+  if (!base::HexStringToBytes(public_key_modulus_hex, &n_bytes)) {
+    LOG(ERROR) << __func__ << ": Failed to decode modulus hex.";
+    return std::nullopt;
   }
-  BIGNUM* pn = n.get();
-  if (!BN_set_word(e.get(), kWellKnownExponent) ||
-      !BN_hex2bn(&pn, public_key_modulus_hex.c_str())) {
-    LOG(ERROR) << __func__ << ": Failed to generate exponent or modulus.";
-    return nullptr;
+  auto key = crypto::keypair::PublicKey::FromRsaPublicKeyComponents(
+      n_bytes, kWellKnownExponent);
+  if (!key) {
+    LOG(ERROR) << __func__ << ": Failed to import RSA public key.";
+    return std::nullopt;
   }
-  if (!RSA_set0_key(rsa.get(), n.release(), e.release(), nullptr)) {
-    LOG(ERROR) << __func__ << ": Failed to set exponent or modulus.";
-    return nullptr;
-  }
-  return rsa;
+  return key;
 }
 
 bool WrapKeyOAEP(base::span<const uint8_t> key,
-                 RSA* wrapping_key,
+                 const crypto::keypair::PublicKey& wrapping_key,
                  const std::string& wrapping_key_id,
                  EncryptedData* output) {
-  std::string encrypted_key;
-
-  if (!wrapping_key) {
-    LOG(ERROR) << "No wrapping_key.";
+  if (!wrapping_key.IsRsa() ||
+      key.size() > crypto::encrypt::GetMaxPlaintextSize(
+                       crypto::encrypt::RSA_OAEP_SHA1, wrapping_key)) {
+    LOG(ERROR) << "Invalid wrapping key or key too large for RSA-OAEP.";
     return false;
   }
-
-  encrypted_key.resize(RSA_size(wrapping_key));
-  unsigned char* encrypted_key_buffer = StringAsOpenSSLBuffer(&encrypted_key);
-  int length = RSA_public_encrypt(key.size(), key.data(), encrypted_key_buffer,
-                                  wrapping_key, RSA_PKCS1_OAEP_PADDING);
-  if (length == -1) {
-    LOG(ERROR) << "RSA_public_encrypt failed.";
-    return false;
-  }
-  encrypted_key.resize(length);
-  output->set_wrapped_key(encrypted_key);
+  std::vector<uint8_t> encrypted_key = crypto::encrypt::Encrypt(
+      crypto::encrypt::RSA_OAEP_SHA1, wrapping_key, key);
+  output->set_wrapped_key(base::as_string_view(encrypted_key));
   output->set_wrapping_key_id(wrapping_key_id);
   return true;
 }

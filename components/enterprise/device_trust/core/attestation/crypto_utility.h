@@ -5,9 +5,12 @@
 #ifndef COMPONENTS_ENTERPRISE_DEVICE_TRUST_CORE_ATTESTATION_CRYPTO_UTILITY_H_
 #define COMPONENTS_ENTERPRISE_DEVICE_TRUST_CORE_ATTESTATION_CRYPTO_UTILITY_H_
 
+#include <optional>
+#include <string>
+
 #include "base/containers/span.h"
 #include "components/enterprise/device_trust/core/attestation/proto/device_trust_attestation_ca.pb.h"
-#include "third_party/boringssl/src/include/openssl/rsa.h"
+#include "crypto/keypair.h"
 
 namespace enterprise_connectors {
 
@@ -17,11 +20,12 @@ namespace CryptoUtility {
 // output.wrapped_key and output.wrapping_key_id fields (other fields are
 // ignored).
 bool WrapKeyOAEP(base::span<const uint8_t> key,
-                 RSA* wrapping_key,
+                 const crypto::keypair::PublicKey& wrapping_key,
                  const std::string& wrapping_key_id,
                  EncryptedData* output);
 
-bssl::UniquePtr<RSA> GetRSA(const std::string& public_key_modulus_hex);
+std::optional<crypto::keypair::PublicKey> GetRSA(
+    const std::string& public_key_modulus_hex);
 
 }  // namespace CryptoUtility
 
