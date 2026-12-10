@@ -1310,13 +1310,6 @@ public final class ProductionSupportedFlagList {
                 NetFeatures.USE_DNS_HTTPS_SVCB_ADDRESS_HINTS,
                 "Enables using address hints (ipv4hint and ipv6hint) in HTTPS DNS records."),
         Flag.baseFeature(
-                BaseFeatures.USE_HIGH_PRIORITY_THREAD_GROUP,
-                "Enables high priority thread groups (presentation and audio "
-                        + "processing thread types)."),
-        Flag.baseFeature(
-                BaseFeatures.USE_HIGH_PRIORITY_THREAD_GROUP,
-                "Enables high-priority (audio and presentation) thread groups in ThreadPool."),
-        Flag.baseFeature(
                 "UseIcu4xNormalizer", "Enables using the ICU4X normalizer instead of ICU4C."),
         Flag.baseFeature(
                 MediaFeatures.USE_MEDIA_FORMAT_CODED_SIZE,

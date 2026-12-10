@@ -115,6 +115,28 @@ ThreadPoolImpl::ThreadPoolImpl(
         tracked_ref_factory_.GetTrackedRef(), monitor_worker_thread_priorities,
         record_lock_contention);
   }
+
+  audio_thread_group_ = std::make_unique<ThreadGroupImpl>(
+      histogram_label.empty()
+          ? std::string()
+          : JoinString(
+                {histogram_label, kAudioPoolEnvironmentParams.name_suffix},
+                "."),
+      kAudioPoolEnvironmentParams.name_suffix,
+      kAudioPoolEnvironmentParams.thread_type_hint, ThreadGroupType::AUDIO,
+      task_tracker_->GetTrackedRef(), tracked_ref_factory_.GetTrackedRef(),
+      monitor_worker_thread_priorities, record_lock_contention);
+  presentation_thread_group_ = std::make_unique<ThreadGroupImpl>(
+      histogram_label.empty()
+          ? std::string()
+          : JoinString({histogram_label,
+                        kPresentationPoolEnvironmentParams.name_suffix},
+                       "."),
+      kPresentationPoolEnvironmentParams.name_suffix,
+      kPresentationPoolEnvironmentParams.thread_type_hint,
+      ThreadGroupType::PRESENTATION, task_tracker_->GetTrackedRef(),
+      tracked_ref_factory_.GetTrackedRef(), monitor_worker_thread_priorities,
+      record_lock_contention);
 }
 
 ThreadPoolImpl::~ThreadPoolImpl() {
@@ -174,34 +196,6 @@ void ThreadPoolImpl::Start(const ThreadPoolInstance::InitParams& init_params,
         ->HandoffTaskSourcesToOtherThreadGroupAtMostThreadType(
             ThreadType::kUtility, utility_thread_group_.get());
   }
-  if (FeatureList::IsEnabled(kUseHighPriorityThreadGroup)) {
-    audio_thread_group_ = std::make_unique<ThreadGroupImpl>(
-        histogram_label_.empty()
-            ? std::string()
-            : JoinString(
-                  {histogram_label_, kAudioPoolEnvironmentParams.name_suffix},
-                  "."),
-        kAudioPoolEnvironmentParams.name_suffix,
-        kAudioPoolEnvironmentParams.thread_type_hint, ThreadGroupType::AUDIO,
-        task_tracker_->GetTrackedRef(), tracked_ref_factory_.GetTrackedRef());
-    presentation_thread_group_ = std::make_unique<ThreadGroupImpl>(
-        histogram_label_.empty()
-            ? std::string()
-            : JoinString({histogram_label_,
-                          kPresentationPoolEnvironmentParams.name_suffix},
-                         "."),
-        kPresentationPoolEnvironmentParams.name_suffix,
-        kPresentationPoolEnvironmentParams.thread_type_hint,
-        ThreadGroupType::PRESENTATION, task_tracker_->GetTrackedRef(),
-        tracked_ref_factory_.GetTrackedRef());
-
-    foreground_thread_group_
-        ->HandoffTaskSourcesToOtherThreadGroupAtLeastThreadType(
-            ThreadType::kAudioProcessing, audio_thread_group_.get());
-    foreground_thread_group_
-        ->HandoffTaskSourcesToOtherThreadGroupAtLeastThreadType(
-            ThreadType::kPresentation, presentation_thread_group_.get());
-  }
 
   UpdateCanRunPolicy(CalculateCanRunPolicy());
 
@@ -249,21 +243,17 @@ void ThreadPoolImpl::Start(const ThreadPoolInstance::InitParams& init_params,
         /*may_block_threshold_for_testing=*/{});
   }
 
-  if (presentation_thread_group_) {
-    presentation_thread_group_.get()->Start(
-        foreground_threads, 0, init_params.suggested_reclaim_time,
-        service_thread_task_runner, worker_thread_observer, worker_environment,
-        g_synchronous_thread_start_for_testing,
-        /*may_block_threshold_for_testing=*/{});
-  }
+  presentation_thread_group_.get()->Start(
+      foreground_threads, 0, init_params.suggested_reclaim_time,
+      service_thread_task_runner, worker_thread_observer, worker_environment,
+      g_synchronous_thread_start_for_testing,
+      /*may_block_threshold_for_testing=*/{});
 
-  if (audio_thread_group_) {
-    audio_thread_group_.get()->Start(
-        audio_threads, 0, init_params.suggested_reclaim_time,
-        service_thread_task_runner, worker_thread_observer, worker_environment,
-        g_synchronous_thread_start_for_testing,
-        /*may_block_threshold_for_testing=*/{});
-  }
+  audio_thread_group_.get()->Start(
+      audio_threads, 0, init_params.suggested_reclaim_time,
+      service_thread_task_runner, worker_thread_observer, worker_environment,
+      g_synchronous_thread_start_for_testing,
+      /*may_block_threshold_for_testing=*/{});
 
   if (background_thread_group_) {
     background_thread_group_.get()->Start(
@@ -294,12 +284,8 @@ void ThreadPoolImpl::BeginRestrictedTasks() {
   if (background_thread_group_) {
     background_thread_group_->SetMaxTasks(1);
   }
-  if (presentation_thread_group_) {
-    presentation_thread_group_->SetMaxTasks(1);
-  }
-  if (audio_thread_group_) {
-    audio_thread_group_->SetMaxTasks(1);
-  }
+  presentation_thread_group_->SetMaxTasks(1);
+  audio_thread_group_->SetMaxTasks(1);
 }
 
 void ThreadPoolImpl::EndRestrictedTasks() {
@@ -310,12 +296,8 @@ void ThreadPoolImpl::EndRestrictedTasks() {
   if (background_thread_group_) {
     background_thread_group_->ResetMaxTasks();
   }
-  if (presentation_thread_group_) {
-    presentation_thread_group_->ResetMaxTasks();
-  }
-  if (audio_thread_group_) {
-    audio_thread_group_->ResetMaxTasks();
-  }
+  presentation_thread_group_->ResetMaxTasks();
+  audio_thread_group_->ResetMaxTasks();
 }
 
 bool ThreadPoolImpl::PostDelayedTask(const Location& from_here,
@@ -440,12 +422,8 @@ void ThreadPoolImpl::Shutdown() {
   if (background_thread_group_) {
     background_thread_group_->OnShutdownStarted();
   }
-  if (presentation_thread_group_) {
-    presentation_thread_group_->OnShutdownStarted();
-  }
-  if (audio_thread_group_) {
-    audio_thread_group_->OnShutdownStarted();
-  }
+  presentation_thread_group_->OnShutdownStarted();
+  audio_thread_group_->OnShutdownStarted();
 
   task_tracker_->CompleteShutdown();
 }
@@ -502,12 +480,8 @@ void ThreadPoolImpl::JoinForTesting() {
   if (background_thread_group_) {
     background_thread_group_->JoinForTesting();
   }
-  if (presentation_thread_group_) {
-    presentation_thread_group_->JoinForTesting();
-  }
-  if (audio_thread_group_) {
-    audio_thread_group_->JoinForTesting();
-  }
+  presentation_thread_group_->JoinForTesting();
+  audio_thread_group_->JoinForTesting();
 #if DCHECK_IS_ON()
   join_for_testing_returned_.Set();
 #endif
@@ -718,11 +692,11 @@ ThreadGroup* ThreadPoolImpl::GetThreadGroup(ThreadType thread_type,
     return utility_thread_group_.get();
   }
 
-  if (thread_type >= ThreadType::kAudioProcessing && audio_thread_group_) {
+  if (thread_type >= ThreadType::kAudioProcessing) {
     return audio_thread_group_.get();
   }
 
-  if (thread_type >= ThreadType::kPresentation && presentation_thread_group_) {
+  if (thread_type >= ThreadType::kPresentation) {
     return presentation_thread_group_.get();
   }
 
@@ -753,12 +727,8 @@ void ThreadPoolImpl::UpdateCanRunPolicy(CanRunPolicy can_run_policy) {
   if (background_thread_group_) {
     background_thread_group_->DidUpdateCanRunPolicy();
   }
-  if (presentation_thread_group_) {
-    presentation_thread_group_->DidUpdateCanRunPolicy();
-  }
-  if (audio_thread_group_) {
-    audio_thread_group_->DidUpdateCanRunPolicy();
-  }
+  presentation_thread_group_->DidUpdateCanRunPolicy();
+  audio_thread_group_->DidUpdateCanRunPolicy();
   single_thread_task_runner_manager_.DidUpdateCanRunPolicy();
 }
 

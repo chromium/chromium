@@ -135,12 +135,6 @@ class BASE_EXPORT ThreadGroup {
   virtual void PushTaskSourceAndWakeUpWorkers(
       RegisteredTaskSourceAndTransaction transaction_with_task_source) = 0;
 
-  // Move all task sources at least `min_thread_type`, from this
-  // ThreadGroup's PriorityQueue to the |destination_thread_group|'s.
-  void HandoffTaskSourcesToOtherThreadGroupAtLeastThreadType(
-      ThreadType min_thread_type,
-      ThreadGroup* destination_thread_group);
-
   // Move all task sources at most `max_thread_type`, from this
   // ThreadGroup's PriorityQueue to the |destination_thread_group|'s.
   void HandoffTaskSourcesToOtherThreadGroupAtMostThreadType(

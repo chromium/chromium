@@ -123,7 +123,6 @@ bool TraitsSupportUtilityThreadType(const TaskTraits& traits,
 // Note: ExecutionMode is verified inside TestTaskFactory.
 void VerifyTaskEnvironment(const TaskTraits& traits,
                            bool use_resource_efficient_group,
-                           bool use_high_priority_group,
                            ThreadType originating_thread_type,
                            bool inherit_by_default) {
   const std::string thread_name(PlatformThread::GetName());
@@ -138,8 +137,7 @@ void VerifyTaskEnvironment(const TaskTraits& traits,
              TraitsSupportUtilityThreadType(traits, originating_thread_type,
                                             inherit_by_default)) {
     expected_thread_type = ThreadType::kUtility;
-  } else if (!is_single_threaded && use_high_priority_group &&
-             traits.inherit_thread_type() &&
+  } else if (!is_single_threaded && traits.inherit_thread_type() &&
              std::min(traits.max_thread_type(), originating_thread_type) >=
                  ThreadType::kPresentation) {
     expected_thread_type =
@@ -189,14 +187,12 @@ void VerifyTaskEnvironment(const TaskTraits& traits,
 
 void VerifyTaskEnvironmentAndSignalEvent(const TaskTraits& traits,
                                          bool use_resource_efficient_group,
-                                         bool use_high_priority_group,
                                          ThreadType originating_thread_type,
                                          TestWaitableEvent* event,
                                          bool inherit_by_default) {
   DCHECK(event);
   VerifyTaskEnvironment(traits, use_resource_efficient_group,
-                        use_high_priority_group, originating_thread_type,
-                        inherit_by_default);
+                        originating_thread_type, inherit_by_default);
   event->Signal();
 }
 
@@ -208,7 +204,7 @@ void VerifyTimeAndTaskEnvironmentAndSignalEvent(
     TestWaitableEvent* event) {
   DCHECK(event);
   EXPECT_LE(expected_time, TimeTicks::Now());
-  VerifyTaskEnvironment(traits, use_resource_efficient_group, false,
+  VerifyTaskEnvironment(traits, use_resource_efficient_group,
                         originating_thread_type,
                         /*inherit_by_default=*/false);
   event->Signal();
@@ -225,7 +221,6 @@ void VerifyOrderAndTaskEnvironmentAndSignalEvent(
     EXPECT_TRUE(expected_previous_event->IsSignaled());
   }
   VerifyTaskEnvironment(traits, use_resource_efficient_group,
-                        /*use_high_priority_group=*/false,
                         originating_thread_type,
                         /*inherit_by_default=*/false);
   event->Signal();
@@ -260,13 +255,11 @@ class ThreadPostingTasks : public SimpleThread {
   ThreadPostingTasks(ThreadPoolImpl* thread_pool,
                      const TaskTraits& traits,
                      bool use_resource_efficient_group,
-                     bool use_high_priority_group,
                      bool inherit_by_default,
                      TaskSourceExecutionMode execution_mode)
       : SimpleThread("ThreadPostingTasks"),
         traits_(traits),
         use_resource_efficient_group_(use_resource_efficient_group),
-        use_high_priority_group_(use_high_priority_group),
         inherit_by_default_(inherit_by_default),
         originating_thread_type_(GetCurrentTaskImportance()),
         factory_(CreateTaskRunnerAndExecutionMode(thread_pool,
@@ -290,14 +283,13 @@ class ThreadPostingTasks : public SimpleThread {
       factory_.PostTask(
           test::TestTaskFactory::PostNestedTask::NO,
           BindOnce(&VerifyTaskEnvironment, traits_,
-                   use_resource_efficient_group_, use_high_priority_group_,
-                   originating_thread_type_, inherit_by_default_));
+                   use_resource_efficient_group_, originating_thread_type_,
+                   inherit_by_default_));
     }
   }
 
   const TaskTraits traits_;
   bool use_resource_efficient_group_;
-  bool use_high_priority_group_;
   bool inherit_by_default_;
   ThreadType originating_thread_type_;
   test::TestTaskFactory factory_;
@@ -375,7 +367,6 @@ class ThreadPoolImplTestBase : public testing::Test {
   ThreadPoolImplTestBase& operator=(const ThreadPoolImplTestBase&) = delete;
 
   virtual bool GetUseResourceEfficientThreadGroup() const = 0;
-  virtual bool GetUseHighPriorityThreadGroup() const = 0;
   virtual bool GetInheritTaskImportanceByDefault() const { return false; }
 
   void set_worker_thread_observer(
@@ -428,12 +419,6 @@ class ThreadPoolImplTestBase : public testing::Test {
       disabled_features.push_back(kUseUtilityThreadGroup);
     }
 
-    if (GetUseHighPriorityThreadGroup()) {
-      enabled_features.push_back(kUseHighPriorityThreadGroup);
-    } else {
-      disabled_features.push_back(kUseHighPriorityThreadGroup);
-    }
-
     if (GetInheritTaskImportanceByDefault()) {
       enabled_features.push_back(kInheritTaskImportanceByDefault);
     } else {
@@ -452,17 +437,13 @@ class ThreadPoolImplTest
     : public ThreadPoolImplTestBase,
       public testing::WithParamInterface<
           std::tuple<bool /* use_resource_efficient_thread_group */,
-                     bool /* use_high_priority_thread_group */,
                      bool /* inherit_task_importance_by_default */>> {
  public:
   bool GetUseResourceEfficientThreadGroup() const override {
     return std::get<0>(GetParam());
   }
-  bool GetUseHighPriorityThreadGroup() const override {
-    return std::get<1>(GetParam());
-  }
   bool GetInheritTaskImportanceByDefault() const override {
-    return std::get<2>(GetParam());
+    return std::get<1>(GetParam());
   }
 };
 
@@ -484,7 +465,6 @@ class ThreadPoolImplTest_CoverAllSchedulingOptions
   bool GetUseResourceEfficientThreadGroup() const override {
     return std::get<0>(GetParam());
   }
-  bool GetUseHighPriorityThreadGroup() const override { return false; }
   TaskTraits GetTraits() const { return std::get<1>(GetParam()).traits; }
   TaskSourceExecutionMode GetExecutionMode() const {
     return std::get<1>(GetParam()).execution_mode;
@@ -502,8 +482,7 @@ TEST_P(ThreadPoolImplTest_CoverAllSchedulingOptions, PostDelayedTaskNoDelay) {
   thread_pool_->PostDelayedTask(
       FROM_HERE, GetTraits(),
       BindOnce(&VerifyTaskEnvironmentAndSignalEvent, GetTraits(),
-               GetUseResourceEfficientThreadGroup(),
-               GetUseHighPriorityThreadGroup(), ThreadType::kDefault,
+               GetUseResourceEfficientThreadGroup(), ThreadType::kDefault,
                Unretained(&task_ran),
                /*inherit_by_default=*/false),
       TimeDelta());
@@ -588,8 +567,7 @@ TEST_P(ThreadPoolImplTest_CoverAllSchedulingOptions, PostTasksViaTaskRunner) {
     factory.PostTask(
         test::TestTaskFactory::PostNestedTask::NO,
         BindOnce(&VerifyTaskEnvironment, GetTraits(),
-                 GetUseResourceEfficientThreadGroup(),
-                 GetUseHighPriorityThreadGroup(), ThreadType::kDefault,
+                 GetUseResourceEfficientThreadGroup(), ThreadType::kDefault,
                  /*inherit_by_default=*/false));
   }
 
@@ -604,8 +582,7 @@ TEST_P(ThreadPoolImplTest_CoverAllSchedulingOptions,
   thread_pool_->PostDelayedTask(
       FROM_HERE, GetTraits(),
       BindOnce(&VerifyTaskEnvironmentAndSignalEvent, GetTraits(),
-               GetUseResourceEfficientThreadGroup(),
-               GetUseHighPriorityThreadGroup(), ThreadType::kDefault,
+               GetUseResourceEfficientThreadGroup(), ThreadType::kDefault,
                Unretained(&task_running),
                /*inherit_by_default=*/false),
       TimeDelta());
@@ -662,8 +639,7 @@ TEST_P(ThreadPoolImplTest_CoverAllSchedulingOptions,
       ->PostTask(FROM_HERE,
                  BindOnce(&VerifyTaskEnvironmentAndSignalEvent, GetTraits(),
                           use_resource_efficient_thread_group,
-                          GetUseHighPriorityThreadGroup(), ThreadType::kDefault,
-                          Unretained(&task_running),
+                          ThreadType::kDefault, Unretained(&task_running),
                           /*inherit_by_default=*/false));
 
   // Wait a little bit to make sure that the task doesn't run before Start().
@@ -882,7 +858,7 @@ TEST_P(ThreadPoolImplTest, MultipleTraitsExecutionModePair) {
   for (const auto& test_params : GetTraitsExecutionModePairs()) {
     threads_posting_tasks.push_back(std::make_unique<ThreadPostingTasks>(
         thread_pool_.get(), test_params.traits,
-        GetUseResourceEfficientThreadGroup(), GetUseHighPriorityThreadGroup(),
+        GetUseResourceEfficientThreadGroup(),
         GetInheritTaskImportanceByDefault(), test_params.execution_mode));
     threads_posting_tasks.back()->Start();
   }
@@ -1241,8 +1217,7 @@ TEST_P(ThreadPoolImplTest, WorkerThreadObserver) {
               CanUseUtilityThreadTypeForWorkerThread()
           ? 1
           : 0;
-  const int kExpectedNumHighPriorityPoolWorkers =
-      GetUseHighPriorityThreadGroup() ? 2 : 0;
+  const int kExpectedNumHighPriorityPoolWorkers = 2;
   const int kExpectedNumBackgroundPoolWorkers =
       CanUseBackgroundThreadTypeForWorkerThread() ? 1 : 0;
   const int kExpectedNumPoolWorkers =
@@ -1767,7 +1742,6 @@ TEST_P(ThreadPoolImplTest, FenceLiftedForFlush) {
 INSTANTIATE_TEST_SUITE_P(All,
                          ThreadPoolImplTest,
                          ::testing::Combine(::testing::Bool(),
-                                            ::testing::Bool(),
                                             ::testing::Bool()));
 
 INSTANTIATE_TEST_SUITE_P(
