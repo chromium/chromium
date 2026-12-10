@@ -158,6 +158,32 @@ class TestSymbolInfosFromStream(unittest.TestCase):
             "Value": 16
           }
         }
+      },
+      {
+        "Symbol": {
+          "Name": {
+            "Name": "v8_Default_embedded_blob_code_",
+            "Value": 2048
+          },
+          "Value": 37994496,
+          "Size": 0,
+          "Binding": {
+            "Name": "Local",
+            "Value": 0
+          },
+          "Type": {
+            "Name": "None",
+            "Value": 0
+          },
+          "Other": {
+            "Value": 2,
+            "Flags": []
+          },
+          "Section": {
+            "Name": ".text",
+            "Value": 16
+          }
+        }
       }
     ]
   }
@@ -168,13 +194,17 @@ class TestSymbolInfosFromStream(unittest.TestCase):
       fp.write(self.SYMBOL_INFO_DUMP.encode('utf8'))
       fp.seek(0)
       symbol_infos = symbol_extractor._SymbolInfosFromStream(fp)
-      self.assertEquals(len(symbol_infos), 3)
+      self.assertEqual(len(symbol_infos), 4)
       first = symbol_extractor.SymbolInfo('first', 0x00C1C05C, 0x2C, '.text')
-      self.assertEquals(first, symbol_infos[0])
+      self.assertEqual(first, symbol_infos[0])
       second = symbol_extractor.SymbolInfo('second', 0x00155, 0x12, '.text')
-      self.assertEquals(second, symbol_infos[1])
+      self.assertEqual(second, symbol_infos[1])
       third = symbol_extractor.SymbolInfo('third', 0x4FBDAB8, 0x50, '.text')
-      self.assertEquals(third, symbol_infos[2])
+      self.assertEqual(third, symbol_infos[2])
+      v8_blob = symbol_extractor.SymbolInfo(
+        'v8_Default_embedded_blob_code_', 0x243C000, 0, '.text'
+      )
+      self.assertEqual(v8_blob, symbol_infos[3])
 
 
 class TestSymbolInfoMappings(unittest.TestCase):

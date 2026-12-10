@@ -284,7 +284,11 @@ class SymbolOffsetProcessor:
       self.GetDumpOffsetToSymbolInfo()
       max_idx = len(self._offset_to_symbol_info)
       for sym in symbols:
-        if sym.size != 0 or sym.offset == start_of_text:
+        if (
+          sym.size != 0
+          or sym.offset == start_of_text
+          or sym.name == symbol_extractor.V8_EMBEDDED_BLOB_CODE_SYMBOL
+        ):
           continue
         self._whitelist.add(sym.name)
         idx = (sym.offset - start_of_text) // 2
@@ -333,7 +337,16 @@ class SymbolOffsetProcessor:
           if other_symbol is None or other_symbol.offset > sym.offset:
             self._offset_to_symbol_info[i] = sym
 
-        if sym.name != symbol_extractor.START_OF_TEXT_SYMBOL and sym.size == 0:
+        # START_OF_TEXT_SYMBOL and V8_EMBEDDED_BLOB_CODE_SYMBOL are size-0
+        # anchors that share an offset with the first symbol in their section.
+        if (
+          sym.name
+          not in (
+            symbol_extractor.START_OF_TEXT_SYMBOL,
+            symbol_extractor.V8_EMBEDDED_BLOB_CODE_SYMBOL,
+          )
+          and sym.size == 0
+        ):
           idx = offset // 2
           assert (
             self._offset_to_symbol_info[idx] is None

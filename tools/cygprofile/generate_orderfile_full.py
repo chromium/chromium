@@ -426,7 +426,10 @@ class OrderfileGenerator:
     logging.info('Process Phased Orderfile')
     assert self._compiler is not None
     ordered_symbols, symbols_size = orderfile_shared.ProcessProfiles(
-      files, self._compiler.lib_chrome_so
+      files,
+      self._compiler.lib_chrome_so,
+      arch=self._options.arch,
+      profile_webview=self._options.profile_webview,
     )
     self._output_data['offsets_kib'] = symbols_size / 1024
     with open(self._GetUnpatchedOrderfileFilename(), 'w') as orderfile:

@@ -85,7 +85,10 @@ class GenerateOrderfileTest(unittest.TestCase):
       None,
     )
     self.mock_process_profiles.assert_called_once_with(
-      ['profile1.prof'], str(self.mock_out_dir / 'lib.unstripped/libchrome.so')
+      ['profile1.prof'],
+      str(self.mock_out_dir / 'lib.unstripped/libchrome.so'),
+      arch='arm64',
+      profile_webview=False,
     )
 
     unpatched_orderfile = (

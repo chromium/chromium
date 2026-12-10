@@ -3,10 +3,105 @@
 # found in the LICENSE file.
 """Shared utilities for orderfile generation."""
 
+import collections
+import re
 from typing import Optional
 import android_profile_tool
 import cluster
 import process_profiles
+import symbol_extractor
+
+_ARM64_OUTLINE_ATOMIC_PREFIX = '__aarch64_'
+# Matches Itanium C++ ABI virtual (non-virtual/virtual offset) and covariant
+# return thunks, capturing the target function's encoding after "_Z".
+_VIRTUAL_THUNK_RE = re.compile(
+  r'^_ZT(?:hn?\d+_|vn?\d+_n?\d+_|c(?:hn?\d+_|vn?\d+_n?\d+_){2})(.+)$'
+)
+
+
+def _ResolveThunkTarget(target, ordered_set, alias_to_ordered):
+  """Resolves a virtual thunk target to an ordered symbol name, if any."""
+  if target in ordered_set:
+    return target
+  if target in alias_to_ordered:
+    return alias_to_ordered[target]
+  # Virtual destructor thunks mangle with D1Ev, while Clang's
+  # -mconstructor-aliases can emit only D2Ev for TU-local classes.
+  base, dot, suffix = target.partition('.')
+  if base.endswith('D1Ev'):
+    d2_target = base[:-4] + 'D2Ev' + dot + suffix
+    if d2_target in ordered_set:
+      return d2_target
+    return alias_to_ordered.get(d2_target)
+  return None
+
+
+def AugmentArm64OrderfileSymbols(ordered_symbols, symbol_infos):
+  """Adds uninstrumented ARM64 hot symbols omitted by cygprofile tracing.
+
+  Compiler-rt outline atomics (__aarch64_*), the V8 embedded builtins assembly
+  section, and compiler-generated C++ virtual thunks do not receive
+  -finstrument-function-entry-bare calls, so they never appear in raw profile
+  dumps. Discover them dynamically from the binary's symbol table and place
+  them in the ordered region (atomics and V8 builtins first; virtual thunks
+  immediately before their already-ordered target methods).
+
+  Args:
+    ordered_symbols: Sequence of clustered symbol names.
+    symbol_infos: Sequence of symbol_extractor.SymbolInfo from the binary.
+
+  Returns:
+    Deduplicated list of ordered symbol names with blind spots included.
+  """
+  available_names = {s.name for s in symbol_infos}
+  ordered_set = set(ordered_symbols)
+
+  # Restrict offset-alias mapping to nonzero-size symbols so size-0 anchors
+  # cannot alias unrelated functions at the same offset.
+  ordered_by_offset = {}
+  for s in symbol_infos:
+    if s.size > 0 and s.name in ordered_set:
+      ordered_by_offset.setdefault(s.offset, s.name)
+  alias_to_ordered = {
+    s.name: ordered_by_offset[s.offset]
+    for s in symbol_infos
+    if s.size > 0 and s.offset in ordered_by_offset
+  }
+
+  thunks_by_target = collections.defaultdict(list)
+  for name in available_names:
+    if name in ordered_set or not name.startswith(('_ZTh', '_ZTv', '_ZTc')):
+      continue
+    match = _VIRTUAL_THUNK_RE.match(name)
+    if match:
+      resolved = _ResolveThunkTarget(
+        '_Z' + match.group(1), ordered_set, alias_to_ordered
+      )
+      if resolved is not None:
+        thunks_by_target[resolved].append(name)
+
+  prefix = sorted(
+    name
+    for name in available_names
+    if name.startswith(_ARM64_OUTLINE_ATOMIC_PREFIX) and name not in ordered_set
+  )
+  if (
+    symbol_extractor.V8_EMBEDDED_BLOB_CODE_SYMBOL in available_names
+    and symbol_extractor.V8_EMBEDDED_BLOB_CODE_SYMBOL not in ordered_set
+  ):
+    prefix.append(symbol_extractor.V8_EMBEDDED_BLOB_CODE_SYMBOL)
+
+  result = list(prefix)
+  seen = set(result)
+  for sym in ordered_symbols:
+    for thunk in sorted(thunks_by_target.get(sym, ())):
+      if thunk not in seen:
+        result.append(thunk)
+        seen.add(thunk)
+    if sym not in seen:
+      result.append(sym)
+      seen.add(sym)
+  return result
 
 
 def ReadNonEmptyStrippedFromFile(file_name):
@@ -32,7 +127,12 @@ def AddDummyFunctions(unpatched_orderfile_path, orderfile_path):
     f.write('dummy_function_end_of_ordered_text\n')
 
 
-def ProcessProfiles(profile_files, lib_chrome_so_path):
+def ProcessProfiles(
+  profile_files,
+  lib_chrome_so_path,
+  arch: str,
+  profile_webview: bool = False,
+):
   """Processes profiles to get an ordered list of symbols."""
   profiles = process_profiles.ProfileManager(profile_files)
   processor = process_profiles.SymbolOffsetProcessor(lib_chrome_so_path)
@@ -43,6 +143,10 @@ def ProcessProfiles(profile_files, lib_chrome_so_path):
     assert not sym.startswith('OUTLINED_FUNCTION_'), (
       'Outlined function found in instrumented function, very likely '
       'something has gone very wrong!'
+    )
+  if arch == 'arm64' and not profile_webview:
+    ordered_symbols = AugmentArm64OrderfileSymbols(
+      ordered_symbols, processor.SymbolInfos()
     )
   symbols_size = processor.SymbolsSize(ordered_symbols)
   return ordered_symbols, symbols_size

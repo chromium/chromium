@@ -13,6 +13,10 @@ import subprocess
 
 
 START_OF_TEXT_SYMBOL = 'linker_script_start_of_text'
+# V8 emits its ~2.2 MiB embedded builtins code blob as a single STT_NOTYPE
+# symbol of size 0 in .text; allowlist it so orderfile generation and
+# check_orderfile.py can order and verify the entire section.
+V8_EMBEDDED_BLOB_CODE_SYMBOL = 'v8_Default_embedded_blob_code_'
 
 _SRC_PATH = os.path.abspath(
   os.path.join(os.path.dirname(__file__), os.pardir, os.pardir)
@@ -84,9 +88,12 @@ def _SymbolInfosFromStream(input_file):
     # Check symbol type for validity and ignore some types.
     symbol_type = symbol['Type']['Name']
     if symbol_type == 'None':
-      # Ignore local goto labels. Unfortunately, v8 builtins (like
-      # 'Builtins_.*') are indistinguishable from labels of size 0 other than
-      # by name.
+      # Ignore local goto labels. V8 emits its embedded builtins section under
+      # a single STT_NOTYPE symbol of size 0, so retain that section anchor.
+      if name == V8_EMBEDDED_BLOB_CODE_SYMBOL and section == '.text':
+        symbol_infos.append(
+          SymbolInfo(name=name, offset=offset, section=section, size=size)
+        )
       continue
     # Skip symbols defined in other native libraries assuming they are not
     # instrumented.

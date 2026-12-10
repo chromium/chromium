@@ -60,6 +60,33 @@ class ProcessProfilesTestCase(unittest.TestCase):
       [symbol_1] * 4 + [symbol_2] * 3, processor.GetDumpOffsetToSymbolInfo()
     )
 
+  def testV8EmbeddedBlobCodeZeroSizeAnchorOverlap(self):
+    v8_anchor = SimpleTestSymbol('v8_Default_embedded_blob_code_', 6, 0)
+    builtin = SimpleTestSymbol('Builtins_First', 6, 8)
+    anchor_first = TestSymbolOffsetProcessor(
+      [self.symbol_0, v8_anchor, builtin]
+    )
+    builtin_first = TestSymbolOffsetProcessor(
+      [self.symbol_0, builtin, v8_anchor]
+    )
+
+    anchor_offsets = anchor_first.GetDumpOffsetToSymbolInfo()
+    builtin_offsets = builtin_first.GetDumpOffsetToSymbolInfo()
+    anchor_whitelist_offsets = (
+      anchor_first.GetDumpOffsetToSymboInfolIncludingWhitelist()
+    )
+    builtin_whitelist_offsets = (
+      builtin_first.GetDumpOffsetToSymboInfolIncludingWhitelist()
+    )
+
+    expected = [None] * 3 + [builtin] * 4
+    self.assertListEqual(expected, anchor_offsets)
+    self.assertListEqual(expected, builtin_offsets)
+    self.assertListEqual(expected, anchor_whitelist_offsets)
+    self.assertListEqual(expected, builtin_whitelist_offsets)
+    self.assertEqual(set(), anchor_first.GetWhitelistSymbols())
+    self.assertEqual(set(), builtin_first.GetWhitelistSymbols())
+
   def testSymbolsBeforeStart(self):
     self.symbol_infos = [
       SimpleTestSymbol(s.name, s.offset + 8, s.size) for s in self.symbol_infos

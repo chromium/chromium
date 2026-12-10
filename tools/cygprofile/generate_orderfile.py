@@ -117,7 +117,12 @@ def GenerateOrderfile(options, device):
       str(options.out_dir),
       webview_installer_path,
     )
-    ordered_symbols, _ = orderfile_shared.ProcessProfiles(files, lib_chrome_so)
+    ordered_symbols, _ = orderfile_shared.ProcessProfiles(
+      files,
+      lib_chrome_so,
+      arch=options.arch,
+      profile_webview=options.profile_webview,
+    )
     with open(_GetUnpatchedOrderfileFilename(options), 'w') as orderfile:
       orderfile.write('\n'.join(ordered_symbols))
   finally:
