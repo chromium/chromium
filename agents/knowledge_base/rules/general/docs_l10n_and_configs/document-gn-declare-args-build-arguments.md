@@ -5,39 +5,41 @@ severity: should_fix
 ---
 
 **Rule.** Precede every build argument declared within `declare_args()` blocks
-in `.gn` and `.gni` files with a descriptive comment explaining what feature,
-behavior, or dependency the flag controls. Write comments as complete sentences,
-as GN tooling (such as `gn args --list`) extracts comments immediately preceding
-each argument to generate public documentation.
+in `.gn` and `.gni` files with a complete-sentence comment explaining what
+feature, behavior, or dependency the flag controls. When an argument accepts a
+fixed set of string values, list every allowed value, its effect, and the
+default, and update the comment when defaults or allowed values change.
 
 **Why.** Variables declared in `declare_args()` blocks define public build
-arguments configurable by developers and build configurations. GN tooling
-(`gn args --list`) automatically parses preceding comments as documentation;
-omitting comments leaves users without context on what the flag controls, its
-default behavior, or when it should be set.
+arguments configurable by developers and bots. `gn args --list` extracts the
+immediately preceding comment as public documentation; missing or stale value
+descriptions lead to misconfigured builds.
 
 ## Examples
 
 Bad:
 
-```cpp
+```gn
 declare_args() {
-  # Anti-pattern: undocumented build arguments in declare_args block
   shim_supports_alloc_token = false
-  enable_custom_allocator_tracking = true
+
+  # "no-lint" disables Android lint.
+  android_static_analysis = "no-lint"
 }
 ```
 
 Good:
 
-```cpp
+```gn
 declare_args() {
-  # Whether the allocator shim supports alloc token or not. If true, malloc()
-  # and operator new() families are injected with an alloc token parameter,
-  # which is used to select the partition in PartitionAlloc.
+  # Whether the allocator shim injects an alloc token parameter to select the
+  # PartitionAlloc partition.
   shim_supports_alloc_token = false
 
-  # Enables custom allocator allocation tracking for performance analysis.
-  enable_custom_allocator_tracking = true
+  # Controls how Android static analysis (lint, Error Prone) runs:
+  # "no-lint" (default): Runs static analysis except Android lint.
+  # "on": Runs all static analysis checks as build steps.
+  # "off": Disables static analysis.
+  android_static_analysis = "no-lint"
 }
 ```

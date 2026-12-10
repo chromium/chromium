@@ -1,0 +1,62 @@
+# Reusable build review rules for directories in chromium/src and local dirmd
+# checkouts (Gerrit's review service only resolves mixins within the same Git
+# repository, not across DEPS subrepositories).
+agentic_review {
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "\"\\s*\\+|\\+\\s*\""
+    rules: "build/knowledge_base/prefer-gn-string-interpolation-over-concatenation.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "\\(\\s*\"[^\"]*(?:-|[A-Z])[^\"]*\"\\s*\\)\\s*\\{"
+    rules: "build/knowledge_base/use-snake-case-for-gn-targets-and-configs.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "\\b(?:declare_args|buildflag_header)\\b|=(?:true|false)\"|\\b[a-z]\\w*\\s*=\\s*(?:true|false)\\b"
+    rules: "build/knowledge_base/avoid-boolean-if-else-in-gn-args-and-buildflags.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "\\bdeclare_args\\b"
+    rules: "build/knowledge_base/consolidate-adjacent-gn-declare-args-blocks.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "\\bdeclare_args\\b|\\b[a-z]\\w*\\s*=\\s*(?:true|false)\\b"
+    rules: "build/knowledge_base/prefix-boolean-gn-build-arguments.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "\\bnot_needed\\("
+    rules: "build/knowledge_base/use-not-needed-to-mark-unused-gn-variables.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "\\btemplate\\s*\\("
+    rules: "build/knowledge_base/document-gn-template-parameters.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni)"
+    content_patterns: "target_name"
+    rules: "build/knowledge_base/use-double-underscore-for-gn-intermediate-targets.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:gn|gni|star)"
+    content_patterns: "\\b(?:inputs|data|data_deps)\\b|indirect_inputs"
+    rules: "build/knowledge_base/comment-non-obvious-build-inputs.md"
+  }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.md"
+    path_expression_exclusion: "(?:.*/)?knowledge_base/.*"
+    content_patterns: "\\]\\(|\\]:\\s*(?:https?:|/|\\.\\.)|cs\\.chromium\\.org|source\\.chromium\\.org"
+    rules: "build/knowledge_base/format-links-in-build-docs.md"
+  }
+  capability_groups {
+    # Scoped to build/ where build/PRESUBMIT.py runs CheckRuff instead of Pylint.
+    path_expression: "build/.*\\.py"
+    content_patterns: "\\bnoqa\\b|\\bpylint\\s*:"
+    rules: "build/knowledge_base/use-ruff-noqa-not-pylint-in-build.md"
+  }
+}

@@ -1,3 +1,7 @@
+mixins: "//agents/knowledge_base/rules/general/docs_l10n_and_configs/COMMON_METADATA"
+mixins: "//agents/knowledge_base/rules/general/java/COMMON_METADATA"
+mixins: "//agents/knowledge_base/rules/general/rust/COMMON_METADATA"
+mixins: "//build/knowledge_base/COMMON_METADATA"
 monorail: {
   component: "Build"
 }

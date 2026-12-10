@@ -165,4 +165,9 @@ agentic_review {
     path_expression: "(?:.*/)?installer/linux/.*"
     rules: "agents/knowledge_base/rules/general/docs_l10n_and_configs/declare-installer-dependencies-when-unbundling-linux-tools.md"
   }
+  capability_groups {
+    path_expression_exclusion: "(?:.*/)?knowledge_base/.*"
+    content_patterns: "TODO:\\s*(?:https?://)?crbug\\.com/\\d+:|\\bcrbug/|g-issues\\.chromium\\.org|issues\\.chromium\\.org/(?:u/\\d+/|issues/\\d)|bugs\\.chromium\\.org/p/chromium|\\bb/\\d|\\bgo/\\w"
+    rules: "agents/knowledge_base/rules/general/docs_l10n_and_configs/use-canonical-bug-reference-format.md"
+  }
 }
