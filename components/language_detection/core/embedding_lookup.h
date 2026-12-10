@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_LANGUAGE_DETECTION_CORE_EMBEDDING_LOOKUP_H_
 #define COMPONENTS_LANGUAGE_DETECTION_CORE_EMBEDDING_LOOKUP_H_
 
-#include "third_party/tflite/src/tensorflow/lite/kernels/register.h"
+#include "third_party/litert/src/tflite/kernels/register.h"
 
 namespace language_detection {
 

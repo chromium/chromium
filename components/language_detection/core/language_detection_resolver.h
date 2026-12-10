@@ -9,8 +9,8 @@
 
 #include "components/language_detection/core/embedding_lookup.h"
 #include "components/language_detection/core/ngram_hash.h"
-#include "third_party/tflite/src/tensorflow/lite/kernels/builtin_op_kernels.h"
-#include "third_party/tflite/src/tensorflow/lite/op_resolver.h"
+#include "third_party/litert/src/tflite/kernels/builtin_op_kernels.h"
+#include "third_party/litert/src/tflite/op_resolver.h"
 
 namespace language_detection {
 

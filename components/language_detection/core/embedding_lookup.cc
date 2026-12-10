@@ -12,8 +12,8 @@
 #include "base/numerics/safe_conversions.h"
 #include "components/language_detection/core/quantization_utils.h"
 #include "third_party/flatbuffers/src/include/flatbuffers/flexbuffers.h"
-#include "third_party/tflite/src/tensorflow/lite/kernels/internal/tensor_ctypes.h"
-#include "third_party/tflite/src/tensorflow/lite/kernels/kernel_util.h"
+#include "third_party/litert/src/tflite/kernels/internal/tensor_ctypes.h"
+#include "third_party/litert/src/tflite/kernels/kernel_util.h"
 
 namespace language_detection {
 
