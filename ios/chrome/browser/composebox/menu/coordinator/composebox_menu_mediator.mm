@@ -88,7 +88,7 @@
 
   ComposeboxAttachmentSelection* selection =
       [[ComposeboxAttachmentSelection alloc]
-          initWithTabSelection:_preselection.tabSelection
+          initWithTabSelection:[self preselectedTabSelection]
                         images:updatedImages
                          files:_preselection.files
                     driveItems:_preselection.driveItems];
@@ -112,7 +112,7 @@
 
   ComposeboxAttachmentSelection* selection =
       [[ComposeboxAttachmentSelection alloc]
-          initWithTabSelection:_preselection.tabSelection
+          initWithTabSelection:[self preselectedTabSelection]
                         images:_preselection.images
                          files:[updatedURLs allObjects]
                     driveItems:_preselection.driveItems];
@@ -131,7 +131,7 @@
 
   ComposeboxAttachmentSelection* selection =
       [[ComposeboxAttachmentSelection alloc]
-          initWithTabSelection:_preselection.tabSelection
+          initWithTabSelection:[self preselectedTabSelection]
                         images:_preselection.images
                          files:_preselection.files
                     driveItems:updatedDriveItems];
@@ -267,6 +267,13 @@
 
 #pragma mark - Private
 
+// Returns the preselected tab selection, or a default-constructed one if
+// `_preselection` is nil. Messaging `nil` for a non-POD C++ struct
+// zero-initializes its `std::set` members, leaving them in an invalid state.
+- (ComposeboxTabSelection)preselectedTabSelection {
+  return _preselection ? _preselection.tabSelection : ComposeboxTabSelection();
+}
+
 // Processes the current tab selection.
 - (void)processCurrentTab {
   if (!_webStateList) {
@@ -283,7 +290,7 @@
 
   web::WebStateID activeWebStateID = activeWebState->GetUniqueIdentifier();
 
-  ComposeboxTabSelection tabSelection = _preselection.tabSelection;
+  ComposeboxTabSelection tabSelection = [self preselectedTabSelection];
   tabSelection.selected_ids.insert(activeWebStateID);
 
   [self processTabSelection:tabSelection];

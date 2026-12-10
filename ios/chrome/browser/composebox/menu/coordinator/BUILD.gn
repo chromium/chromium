@@ -57,3 +57,24 @@ source_set("coordinator") {
     "//third_party/omnibox_proto",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "composebox_menu_mediator_unittest.mm" ]
+  deps = [
+    ":coordinator",
+    "//ios/chrome/browser/composebox/menu/ui",
+    "//ios/chrome/browser/composebox/public:attachment_selection",
+    "//ios/chrome/browser/composebox/public:entrypoint",
+    "//ios/chrome/browser/composebox/public:input_item_source",
+    "//ios/chrome/browser/composebox/shared/coordinator",
+    "//ios/chrome/browser/composebox/ui:state",
+    "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
+    "//ios/web/public",
+    "//ios/web/public/test",
+    "//ios/web/public/test/fakes",
+    "//testing/gtest",
+    "//third_party/omnibox_proto",
+  ]
+}
