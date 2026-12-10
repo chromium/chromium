@@ -62,6 +62,7 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.cc.input.BrowserControlsOffsetTags;
+import org.chromium.cc.input.BrowserControlsSnapHintAction;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ActivityTabProvider;
@@ -2051,6 +2052,185 @@ public class BrowserControlsManagerUnitTest {
                         anyFloat(),
                         anyFloat(),
                         anyFloat());
+    }
+
+    private void notifySnapHint(
+            @BrowserControlsSnapHintAction int action,
+            float slowness,
+            boolean isScrollEndOrInertial) {
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsSnapHintChanged(mTab, action, slowness, isScrollEndOrInertial);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_snapHintHidesControlsAndRenderer() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        // The slowest scroll uses the full duration.
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+
+        ValueAnimator animator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(animator);
+        assertTrue(animator.getInterpolator() instanceof PathInterpolator);
+        assertEquals(
+                mBrowserControlsManager.getControlsAnimationDurationMsForTesting(),
+                animator.getDuration());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ 0.f),
+                        eq(/* targetBottomControlsVisibleHeight= */ 0.f),
+                        eq(animator.getDuration()),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_fastScrollSnapsFaster() {
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 0.f,
+                /* isScrollEndOrInertial= */ false);
+
+        ValueAnimator animator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(animator);
+        assertEquals(75, animator.getDuration());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_snapHintHidesOncePerScroll() {
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        mBrowserControlsManager.getControlsAnimatorForTesting().end();
+
+        // Scrolling back up shows the controls again.
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_SHOW,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        ValueAnimator showAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(showAnimator);
+        showAnimator.end();
+
+        // Scrolling down again in the same scroll does not hide them again...
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+
+        // ...until the user lifts their finger.
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ true);
+        assertNotNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_snapHintDuringAnimationAppliedWhenItEnds() {
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        ValueAnimator hideAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(hideAnimator);
+
+        // Scrolling back up during the hide doesn't interrupt it. The renderer doesn't send the
+        // hint again during this scroll, so it's applied when the hide ends.
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_SHOW,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        assertSame(hideAnimator, mBrowserControlsManager.getControlsAnimatorForTesting());
+
+        hideAnimator.end();
+        ValueAnimator showAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(showAnimator);
+        assertNotEquals(hideAnimator, showAnimator);
+        showAnimator.end();
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+
+        // The hint is only applied once.
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_snapHintDuringStateUpdateAnimationAppliedWhenItEnds() {
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.BOTH,
+                        BrowserControlsState.HIDDEN,
+                        /* animate= */ true);
+        ValueAnimator hideAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(hideAnimator);
+
+        // A hint during an animation that a snap hint didn't start is applied when it ends too.
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_SHOW,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ true);
+        assertSame(hideAnimator, mBrowserControlsManager.getControlsAnimatorForTesting());
+
+        hideAnimator.end();
+        ValueAnimator showAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(showAnimator);
+        showAnimator.end();
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_stateUpdateDropsSnapHintDuringAnimation() {
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        ValueAnimator hideAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(hideAnimator);
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_SHOW,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+
+        // The state update decides where the controls go instead of the waiting hint.
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.BOTH,
+                        BrowserControlsState.HIDDEN,
+                        /* animate= */ true);
+        assertSame(hideAnimator, mBrowserControlsManager.getControlsAnimatorForTesting());
+        hideAnimator.end();
+
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsManager.getTopControlOffset());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testSnapHintDoesNotAnimateWithoutControlsInBrowser() {
+        notifySnapHint(
+                BrowserControlsSnapHintAction.CAN_HIDE,
+                /* slowness= */ 1.f,
+                /* isScrollEndOrInertial= */ false);
+        assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
     }
 
     @Test
