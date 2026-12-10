@@ -24,11 +24,20 @@
 #include "base/sequence_checker.h"
 #include "base/stl_util.h"
 #include "chrome/browser/text_selection/features.h"
+#include "chrome/browser/text_selection/foreign_timezone_detector.h"
 #include "chrome/browser/text_selection/selection_classifier.h"
 #include "chrome/browser/text_selection/selection_span_selector.h"
 #include "ui/gfx/range/range.h"
 
 namespace text_selection {
+
+// static
+std::unique_ptr<CompositeSelectionClassifier>
+CompositeSelectionClassifier::CreateDefault() {
+  std::vector<std::unique_ptr<SelectionDetector>> detectors;
+  detectors.push_back(std::make_unique<ForeignTimezoneDetector>());
+  return std::make_unique<CompositeSelectionClassifier>(std::move(detectors));
+}
 
 CompositeSelectionClassifier::CompositeSelectionClassifier(
     std::vector<std::unique_ptr<SelectionDetector>> detectors)

@@ -26,6 +26,9 @@ namespace text_selection {
 // sequence; pending callbacks are dropped if the classifier is destroyed.
 class CompositeSelectionClassifier : public SelectionClassifier {
  public:
+  // Creates a classifier pre-populated with all default on-device detectors.
+  static std::unique_ptr<CompositeSelectionClassifier> CreateDefault();
+
   explicit CompositeSelectionClassifier(
       std::vector<std::unique_ptr<SelectionDetector>> detectors);
   CompositeSelectionClassifier(const CompositeSelectionClassifier&) = delete;

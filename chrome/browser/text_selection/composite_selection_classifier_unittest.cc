@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/check_op.h"
@@ -20,6 +21,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/test/bind.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/text_selection/features.h"
@@ -754,6 +756,49 @@ TEST(
     EXPECT_EQ(second_detector_records[1].surrounding_text, u"200°C");
     EXPECT_EQ(second_detector_records[1].region_code, "DE");
   }
+}
+
+TEST(CompositeSelectionClassifierTest,
+     CreateDefaultClassifiesAndSnapsForeignTimezones) {
+  base::test::ScopedRestoreDefaultTimezone scoped_tz("America/Los_Angeles");
+  std::unique_ptr<CompositeSelectionClassifier> classifier =
+      CompositeSelectionClassifier::CreateDefault();
+
+  // Clipped highlight ("3:00 PM CE") with a preceding label ("Time: ") snaps
+  // to "3:00 PM CET" and normalizes to UTC (14:00:00Z) end-to-end.
+  const std::u16string text = u"Time: 3:00 PM CET tomorrow";
+  std::optional<ClassifiedSelection> result;
+  classifier->ClassifySelection(
+      text, gfx::Range(0, 16), {SelectionCategory::kForeignTimezone}, "US",
+      base::BindLambdaForTesting(
+          [&](std::optional<ClassifiedSelection> selection) {
+            result = std::move(selection);
+          }));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->category(), SelectionCategory::kForeignTimezone);
+  EXPECT_EQ(result->matched_text, u"3:00 PM CET");
+  const auto* tz_data = std::get_if<ForeignTimezoneData>(&result->payload);
+  ASSERT_NE(tz_data, nullptr);
+  base::Time::Exploded utc_exploded = {};
+  tz_data->utc_time.UTCExplode(&utc_exploded);
+  EXPECT_EQ(utc_exploded.hour, 14);
+  EXPECT_EQ(utc_exploded.minute, 0);
+  EXPECT_EQ(utc_exploded.second, 0);
+  EXPECT_EQ(tz_data->local_day_offset, 0);
+
+  // Ineligible category skips `ForeignTimezoneDetector` and yields
+  // `std::nullopt`.
+  bool ineligible_called = false;
+  std::optional<ClassifiedSelection> ineligible_result;
+  classifier->ClassifySelection(
+      text, gfx::Range(0, 16), {SelectionCategory::kMeasurementUnit}, "US",
+      base::BindLambdaForTesting(
+          [&](std::optional<ClassifiedSelection> selection) {
+            ineligible_called = true;
+            ineligible_result = std::move(selection);
+          }));
+  EXPECT_TRUE(ineligible_called);
+  EXPECT_EQ(ineligible_result, std::nullopt);
 }
 
 }  // namespace
