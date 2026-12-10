@@ -13,6 +13,7 @@
 #include "ash/public/cpp/holding_space/holding_space_section.h"
 #include "ash/style/ash_color_id.h"
 #include "ash/style/style_util.h"
+#include "ash/style/system_decoration.h"
 #include "ash/system/holding_space/holding_space_ash_test_base.h"
 #include "ash/system/holding_space/holding_space_item_chip_view.h"
 #include "ash/system/holding_space/holding_space_item_view.h"
@@ -88,6 +89,7 @@ TEST_F(HoldingSpaceTrayChildBubbleTest, HasExpectedBubbleTreatment) {
   // other child bubbles in the event of overflow.
   auto* layer = child_bubble()->layer();
   ASSERT_TRUE(layer);
+  EXPECT_EQ(layer->type(), ui::LAYER_SOLID_COLOR);
   EXPECT_TRUE(layer->GetMasksToBounds());
 
   // Background.
@@ -97,7 +99,9 @@ TEST_F(HoldingSpaceTrayChildBubbleTest, HasExpectedBubbleTreatment) {
   EXPECT_EQ(layer->background_blur(), StyleUtil::kBackgroundBlurSigma);
 
   // Border.
-  EXPECT_TRUE(child_bubble()->GetBorder());
+  ASSERT_TRUE(child_bubble()->highlight_border_for_test());
+  EXPECT_TRUE(
+      child_bubble()->highlight_border_for_test()->HasHighlightBorder());
 
   // Corner radius.
   EXPECT_TRUE(layer->is_fast_rounded_corner());

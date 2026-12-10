@@ -12,6 +12,7 @@
 #include "ash/public/cpp/holding_space/holding_space_constants.h"
 #include "ash/style/ash_color_id.h"
 #include "ash/style/style_util.h"
+#include "ash/style/system_decoration.h"
 #include "ash/system/holding_space/holding_space_item_views_section.h"
 #include "ash/system/holding_space/holding_space_util.h"
 #include "ash/system/holding_space/holding_space_view_delegate.h"
@@ -23,7 +24,6 @@
 #include "ui/compositor/layer_animation_observer.h"
 #include "ui/compositor/layer_animator.h"
 #include "ui/views/background.h"
-#include "ui/views/highlight_border.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/layout_manager_base.h"
 
@@ -189,7 +189,7 @@ void HoldingSpaceTrayChildBubble::Init() {
       kHoldingSpaceChildBubblePadding, kHoldingSpaceChildBubbleChildSpacing));
 
   // Layer.
-  SetPaintToLayer(ui::LAYER_TEXTURED);
+  SetPaintToLayer(ui::LAYER_SOLID_COLOR);
   layer()->GetAnimator()->set_preemption_strategy(
       ui::LayerAnimator::PreemptionStrategy::IMMEDIATELY_ANIMATE_TO_NEW_TARGET);
   layer()->SetOpacity(0.f);
@@ -200,7 +200,6 @@ void HoldingSpaceTrayChildBubble::Init() {
 
   // Background.
   if (chromeos::features::IsSystemBlurEnabled()) {
-    layer()->SetFillsBoundsOpaquely(false);
     layer()->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
@@ -210,22 +209,21 @@ void HoldingSpaceTrayChildBubble::Init() {
           ? cros_tokens::kCrosSysSystemBaseElevated
           : cros_tokens::kCrosSysSystemBaseElevatedOpaque;
 
-  SetBackground(views::CreateSolidBackground(background_color_id));
-
-  // Border.
-  SetBorder(std::make_unique<views::HighlightBorder>(
-      kBubbleCornerRadius,
-      views::HighlightBorder::Type::kHighlightBorderOnShadow));
-
-  // Corner radius.
-  layer()->SetIsFastRoundedCorner(true);
-  layer()->SetRoundedCornerRadius(gfx::RoundedCornersF{kBubbleCornerRadius});
+  SetBackground(views::CreateLayerBasedRoundedBackground(
+      background_color_id, gfx::RoundedCornersF{kBubbleCornerRadius}));
 
   // Sections.
   for (auto& section : CreateSections()) {
     sections_.push_back(AddChildView(std::move(section)));
     sections_.back()->Init();
   }
+
+  // Border.
+  highlight_border_ = SystemDecoration::CreateForView(
+      this, SystemDecoration::ShadowType::kNone,
+      SystemDecoration::HighlightBorderMode::kHighlightBorder,
+      SystemDecoration::LayerParent::kViewLayer);
+  highlight_border_->SetRoundedCornerRadius(kBubbleCornerRadius);
 }
 
 void HoldingSpaceTrayChildBubble::Reset() {
