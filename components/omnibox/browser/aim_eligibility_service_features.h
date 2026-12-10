@@ -39,6 +39,10 @@ BASE_DECLARE_FEATURE(kAimServerEligibilitySendFullVersionListEnabled);
 // Eligibility Service requests.
 BASE_DECLARE_FEATURE(kAimServerEligibilitySendSearchCapabilitiesHeaderEnabled);
 
+// If enabled, allows non-off-the-record AIM Eligibility Service requests that
+// include credentials to save response cookies.
+BASE_DECLARE_FEATURE(kAimServerEligibilitySaveCookiesEnabled);
+
 // If enabled, uses a custom retry policy for the server request.
 BASE_DECLARE_FEATURE(kAimServerEligibilityCustomRetryPolicyEnabled);
 

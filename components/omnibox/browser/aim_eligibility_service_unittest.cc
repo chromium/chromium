@@ -26,7 +26,10 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/variations/pref_names.h"
 #include "components/variations/scoped_variations_ids_provider.h"
+#include "google_apis/gaia/google_service_auth_error.h"
+#include "net/base/load_flags.h"
 #include "net/base/url_util.h"
+#include "net/cookies/site_for_cookies.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -1078,4 +1081,99 @@ TEST_F(AimEligibilityServiceTest, GetLhsRailConfig) {
       omnibox::LhsRailConfig::ClickAction::CLIENT_ACTION_FOCUS_REALBOX_AIM);
   EXPECT_EQ(actual_config->lhs_items(0).click_action().link().relative_url(),
             "/search?udm=50");
+}
+
+TEST_F(AimEligibilityServiceTest, SaveCookies_RegularProfileDefaultEnabled) {
+  test_url_loader_factory_.pending_requests()->clear();
+  aim_eligibility_service_->StartServerEligibilityRequestForDebugging();
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  const network::ResourceRequest& request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+
+  EXPECT_EQ(request.credentials_mode,
+            network::mojom::CredentialsMode::kInclude);
+  EXPECT_TRUE(request.site_for_cookies.IsEquivalent(
+      net::SiteForCookies::FromUrl(request.url)));
+  EXPECT_EQ(request.load_flags, net::LOAD_NORMAL);
+  EXPECT_TRUE(request.SavesCookies());
+}
+
+TEST_F(AimEligibilityServiceTest, SaveCookies_OffTheRecordDisablesSaving) {
+  AimEligibilityService::Configuration config;
+  config.is_off_the_record = true;
+  CreateService(config);
+
+  test_url_loader_factory_.pending_requests()->clear();
+  aim_eligibility_service_->StartServerEligibilityRequestForDebugging();
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  const network::ResourceRequest& request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+
+  EXPECT_EQ(request.credentials_mode,
+            network::mojom::CredentialsMode::kInclude);
+  EXPECT_EQ(request.load_flags, net::LOAD_DO_NOT_SAVE_COOKIES);
+  EXPECT_FALSE(request.SavesCookies());
+}
+
+TEST_F(AimEligibilityServiceTest, SaveCookies_FeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      omnibox::kAimServerEligibilitySaveCookiesEnabled);
+
+  CreateService();
+
+  test_url_loader_factory_.pending_requests()->clear();
+  aim_eligibility_service_->StartServerEligibilityRequestForDebugging();
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  const network::ResourceRequest& request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+
+  EXPECT_EQ(request.credentials_mode,
+            network::mojom::CredentialsMode::kInclude);
+  EXPECT_EQ(request.load_flags, net::LOAD_DO_NOT_SAVE_COOKIES);
+  EXPECT_FALSE(request.SavesCookies());
+}
+
+TEST_F(AimEligibilityServiceTest, SaveCookies_OAuthModeAndFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      omnibox::kAimEligibilityServiceIdentityImprovements,
+      {{"oauth_enabled", "true"}});
+
+  identity_test_env_.MakePrimaryAccountAvailable("test@gmail.com",
+                                                 signin::ConsentLevel::kSignin);
+  identity_test_env_.SetCookieAccounts({});
+  test_url_loader_factory_.pending_requests()->clear();
+
+  CreateService(AimEligibilityService::Configuration{},
+                identity_test_env_.identity_manager());
+  task_environment_.FastForwardBy(
+      omnibox::kAimEligibilityServiceDebounceDelay.Get());
+
+  // 1. OAuth token issued: credentials omitted and cookies not saved.
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "test_token", base::Time::Max());
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  const network::ResourceRequest& oauth_request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+  EXPECT_EQ(oauth_request.credentials_mode,
+            network::mojom::CredentialsMode::kOmit);
+  EXPECT_EQ(oauth_request.load_flags, net::LOAD_DO_NOT_SAVE_COOKIES);
+  EXPECT_FALSE(oauth_request.SavesCookies());
+
+  // 2. OAuth token fetch fails: falls back to cookie mode and allows saving.
+  test_url_loader_factory_.pending_requests()->clear();
+  aim_eligibility_service_->StartServerEligibilityRequestForDebugging();
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
+      GoogleServiceAuthError::FromServiceUnavailable("unavailable"));
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  const network::ResourceRequest& fallback_request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+  EXPECT_EQ(fallback_request.credentials_mode,
+            network::mojom::CredentialsMode::kInclude);
+  EXPECT_EQ(fallback_request.load_flags, net::LOAD_NORMAL);
+  EXPECT_TRUE(fallback_request.SavesCookies());
 }

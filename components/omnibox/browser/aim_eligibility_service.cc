@@ -628,13 +628,20 @@ void AimEligibilityService::ConfigureRequestCookiesAndCredentials(
     bool use_oauth) const {
   if (use_oauth) {
     request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-  } else {
-    request->credentials_mode = network::mojom::CredentialsMode::kInclude;
-    // Set the SiteForCookies to the request URL's site to avoid cookie
-    // blocking.
-    request->site_for_cookies = net::SiteForCookies::FromUrl(request->url);
+    request->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
+    return;
   }
-  request->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
+
+  request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+  // Set the SiteForCookies to the request URL's site to avoid cookie blocking.
+  request->site_for_cookies = net::SiteForCookies::FromUrl(request->url);
+  if (configuration_.is_off_the_record ||
+      !base::FeatureList::IsEnabled(
+          omnibox::kAimServerEligibilitySaveCookiesEnabled)) {
+    request->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
+  } else {
+    request->load_flags = net::LOAD_NORMAL;
+  }
 }
 
 GaiaId AimEligibilityService::GetActiveAccount() const {
