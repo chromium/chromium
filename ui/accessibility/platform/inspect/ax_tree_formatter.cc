@@ -4,7 +4,9 @@
 
 #include "ui/accessibility/platform/inspect/ax_tree_formatter.h"
 
+#include <optional>
 #include <ostream>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/strings/pattern.h"
@@ -17,7 +19,7 @@ namespace ui {
 // static
 bool AXTreeFormatter::MatchesPropertyFilters(
     const std::vector<AXPropertyFilter>& property_filters,
-    const std::string& text,
+    std::string_view text,
     bool default_result) {
   bool allow = default_result;
   for (const auto& filter : property_filters) {
@@ -56,8 +58,8 @@ bool AXTreeFormatter::MatchesNodeFilters(
     if (filter.property == "*") {
       return true;
     }
-    const std::string* value = dict.FindString(filter.property);
-    if (value && base::MatchPattern(*value, filter.pattern)) {
+    if (std::optional<std::string_view> value = dict.FindStr(filter.property);
+        value && base::MatchPattern(*value, filter.pattern)) {
       return true;
     }
   }

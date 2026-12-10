@@ -5,6 +5,8 @@
 #include "headless/test/headless_browser_test_utils.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
@@ -94,10 +96,10 @@ void WaitForLoadAndGainFocus(HeadlessWebContents* web_contents) {
 // base::DictValue helpers.
 
 std::string DictString(const base::DictValue& dict, std::string_view path) {
-  const std::string* result = dict.FindStringByDottedPath(path);
+  std::optional<std::string_view> result = dict.FindStrByDottedPath(path);
   CHECK(result) << "Missing value for '" << path << "' in:\n"
                 << dict.DebugString();
-  return *result;
+  return std::string(*result);
 }
 
 int DictInt(const base::DictValue& dict, std::string_view path) {

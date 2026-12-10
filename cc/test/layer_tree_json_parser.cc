@@ -8,9 +8,11 @@
 
 #include <array>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/test/values_test_util.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "cc/layers/layer.h"
 #include "cc/layers/nine_patch_layer.h"
@@ -29,9 +31,8 @@ scoped_refptr<Layer> ParseTreeFromValue(const base::Value& val,
     return nullptr;
   const base::DictValue& dict = val.GetDict();
 
-  const std::string* layer_type = dict.FindString("LayerType");
-  if (!layer_type)
-    return nullptr;
+  ASSIGN_OR_RETURN(std::string_view layer_type, dict.FindStr("LayerType"),
+                   nullptr);
 
   const base::ListValue* bounds_list = dict.FindList("Bounds");
   if (!bounds_list)
@@ -57,9 +58,9 @@ scoped_refptr<Layer> ParseTreeFromValue(const base::Value& val,
   }
 
   scoped_refptr<Layer> new_layer;
-  if (*layer_type == "SolidColorLayer") {
+  if (layer_type == "SolidColorLayer") {
     new_layer = SolidColorLayer::Create();
-  } else if (*layer_type == "NinePatchLayer") {
+  } else if (layer_type == "NinePatchLayer") {
     const base::ListValue* aperture_list = dict.FindList("ImageAperture");
     if (!aperture_list)
       return nullptr;
@@ -117,9 +118,9 @@ scoped_refptr<Layer> ParseTreeFromValue(const base::Value& val,
     nine_patch_layer->SetFillCenter(*fill_center);
 
     new_layer = nine_patch_layer;
-  } else if (*layer_type == "TextureLayer") {
+  } else if (layer_type == "TextureLayer") {
     new_layer = TextureLayer::Create(nullptr);
-  } else if (*layer_type == "PictureLayer") {
+  } else if (layer_type == "PictureLayer") {
     new_layer = PictureLayer::Create(content_client);
   } else {  // Type "Layer" or "unknown"
     new_layer = Layer::Create();

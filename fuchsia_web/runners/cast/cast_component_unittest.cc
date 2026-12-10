@@ -34,6 +34,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -389,13 +390,12 @@ TEST_F(CastComponentTest, NonStreamingWaitsForHandshakeAckBeforeSettingOrigin) {
   std::optional<base::DictValue> connect_dict =
       base::JSONReader::ReadDict(handshake.data, base::JSON_PARSE_RFC);
   ASSERT_TRUE(connect_dict.has_value());
-  const std::string* token = connect_dict->FindString("token");
-  ASSERT_TRUE(token);
+  ASSERT_OK_AND_ASSIGN(std::string_view token, connect_dict->FindStr("token"));
 
   base::DictValue ack_payload;
   // Protocol port ID required by NamedMessagePortConnector.
   ack_payload.Set("portId", "cast.master.connected");  // nocheck
-  ack_payload.Set("token", *token);
+  ack_payload.Set("token", token);
   std::optional<std::string> ack_json = base::WriteJson(ack_payload);
   ASSERT_TRUE(ack_json.has_value());
   ASSERT_TRUE(handshake.port->PostMessage(*ack_json));

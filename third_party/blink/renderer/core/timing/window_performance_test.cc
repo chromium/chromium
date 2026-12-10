@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
 #include <type_traits>
 
 #include "base/json/json_reader.h"
@@ -42,6 +43,7 @@
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
 #include "third_party/blink/renderer/core/events/pointer_event.h"
 #include "third_party/blink/renderer/core/execution_context/security_context_init.h"
+#include "third_party/blink/renderer/core/frame/frame.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/performance_monitor.h"
@@ -1622,8 +1624,7 @@ TEST_P(WindowPerformanceTest, PerformanceMarkTraceEvent) {
 
   // The navigationId should be recorded if performance.mark is executed by a
   // document.
-  std::string* navigation_id = arg_dict.FindString("navigationId");
-  ASSERT_TRUE(navigation_id);
+  ASSERT_NE(arg_dict.FindStr("navigationId"), std::nullopt);
 }
 
 TEST_P(WindowPerformanceTest, ElementTimingTraceEvent) {
@@ -1649,26 +1650,18 @@ TEST_P(WindowPerformanceTest, ElementTimingTraceEvent) {
 
   ASSERT_TRUE(events[0]->HasDictArg("data"));
   base::DictValue arg_dict = events[0]->GetKnownArgAsDict("data");
-  std::string* element_type = arg_dict.FindString("elementType");
-  ASSERT_TRUE(element_type);
-  EXPECT_EQ(*element_type, "image-paint");
+  EXPECT_EQ(arg_dict.FindStr("elementType"), "image-paint");
   EXPECT_EQ(arg_dict.FindInt("loadTime").value_or(-1), 1000);
   EXPECT_EQ(arg_dict.FindInt("renderTime").value_or(-1), 2000);
   EXPECT_EQ(arg_dict.FindDouble("rectLeft").value_or(-1), 10);
   EXPECT_EQ(arg_dict.FindDouble("rectTop").value_or(-1), 20);
   EXPECT_EQ(arg_dict.FindDouble("rectWidth").value_or(-1), 30);
   EXPECT_EQ(arg_dict.FindDouble("rectHeight").value_or(-1), 40);
-  std::string* identifier = arg_dict.FindString("identifier");
-  ASSERT_TRUE(identifier);
-  EXPECT_EQ(*identifier, "identifier");
+  EXPECT_EQ(arg_dict.FindStr("identifier"), "identifier");
   EXPECT_EQ(arg_dict.FindInt("naturalWidth").value_or(-1), 200);
   EXPECT_EQ(arg_dict.FindInt("naturalHeight").value_or(-1), 300);
-  std::string* element_id = arg_dict.FindString("elementId");
-  ASSERT_TRUE(element_id);
-  EXPECT_EQ(*element_id, "id");
-  std::string* url = arg_dict.FindString("url");
-  ASSERT_TRUE(url);
-  EXPECT_EQ(*url, "url");
+  EXPECT_EQ(arg_dict.FindStr("elementId"), "id");
+  EXPECT_EQ(arg_dict.FindStr("url"), "url");
   ASSERT_TRUE(arg_dict.FindInt("nodeId").has_value());
 }
 
@@ -1731,11 +1724,8 @@ TEST_P(WindowPerformanceTest, EventTimingTraceEvents) {
   ASSERT_TRUE(pointerdown_begin->HasDictArg("data"));
   base::DictValue arg_dict = pointerdown_begin->GetKnownArgAsDict("data");
   EXPECT_GT(arg_dict.FindInt("interactionId").value_or(-1), 0);
-  std::string* event_name = arg_dict.FindString("type");
-  ASSERT_TRUE(event_name);
-  EXPECT_EQ(*event_name, "pointerdown");
-  std::string* frame_trace_value = arg_dict.FindString("frame");
-  EXPECT_EQ(String(*frame_trace_value), GetFrameIdForTracing(GetFrame()));
+  EXPECT_EQ(arg_dict.FindStr("type"), "pointerdown");
+  EXPECT_EQ(arg_dict.FindStr("frame"), GetFrameIdForTracing(GetFrame()).Utf8());
   EXPECT_EQ(arg_dict.FindInt("nodeId"),
             DOMNodeIds::IdForNode(GetWindow()->document()));
   ASSERT_TRUE(pointerdown_begin->has_other_event());
@@ -1747,11 +1737,8 @@ TEST_P(WindowPerformanceTest, EventTimingTraceEvents) {
   ASSERT_TRUE(pointerup_begin->HasDictArg("data"));
   arg_dict = pointerup_begin->GetKnownArgAsDict("data");
   EXPECT_GT(arg_dict.FindInt("interactionId").value_or(-1), 0);
-  event_name = arg_dict.FindString("type");
-  ASSERT_TRUE(event_name);
-  EXPECT_EQ(*event_name, "pointerup");
-  frame_trace_value = arg_dict.FindString("frame");
-  EXPECT_EQ(String(*frame_trace_value), GetFrameIdForTracing(GetFrame()));
+  EXPECT_EQ(arg_dict.FindStr("type"), "pointerup");
+  EXPECT_EQ(arg_dict.FindStr("frame"), GetFrameIdForTracing(GetFrame()).Utf8());
   EXPECT_EQ(arg_dict.FindInt("nodeId"),
             DOMNodeIds::IdForNode(GetWindow()->document()));
   ASSERT_TRUE(pointerup_begin->has_other_event());
@@ -1762,11 +1749,8 @@ TEST_P(WindowPerformanceTest, EventTimingTraceEvents) {
   ASSERT_TRUE(click_begin->HasDictArg("data"));
   arg_dict = click_begin->GetKnownArgAsDict("data");
   EXPECT_GT(arg_dict.FindInt("interactionId").value_or(-1), 0);
-  event_name = arg_dict.FindString("type");
-  ASSERT_TRUE(event_name);
-  EXPECT_EQ(*event_name, "click");
-  frame_trace_value = arg_dict.FindString("frame");
-  EXPECT_EQ(String(*frame_trace_value), GetFrameIdForTracing(GetFrame()));
+  EXPECT_EQ(arg_dict.FindStr("type"), "click");
+  EXPECT_EQ(arg_dict.FindStr("frame"), GetFrameIdForTracing(GetFrame()).Utf8());
   EXPECT_EQ(arg_dict.FindInt("nodeId"),
             DOMNodeIds::IdForNode(GetWindow()->document()));
   ASSERT_TRUE(click_begin->has_other_event());
@@ -1964,9 +1948,7 @@ TEST_P(WindowPerformanceTest, ContainerTimingTraceEvent) {
 
   ASSERT_TRUE(events[0]->HasDictArg("data"));
   base::DictValue arg_dict = events[0]->GetKnownArgAsDict("data");
-  std::string* element_type = arg_dict.FindString("elementType");
-  ASSERT_TRUE(element_type);
-  EXPECT_EQ(*element_type, "");
+  EXPECT_EQ(arg_dict.FindStr("elementType"), "");
   EXPECT_EQ(arg_dict.FindInt("startTime").value_or(-1), 2000);
   EXPECT_EQ(arg_dict.FindInt("firstRenderTime").value_or(-1), 1000);
   EXPECT_EQ(arg_dict.FindInt("duration").value_or(-1), 0);
@@ -1975,9 +1957,7 @@ TEST_P(WindowPerformanceTest, ContainerTimingTraceEvent) {
   EXPECT_EQ(arg_dict.FindDouble("rectWidth").value_or(-1), 30);
   EXPECT_EQ(arg_dict.FindDouble("rectHeight").value_or(-1), 40);
   EXPECT_EQ(arg_dict.FindDouble("size").value_or(-1), 1200);
-  std::string* identifier = arg_dict.FindString("identifier");
-  ASSERT_TRUE(identifier);
-  EXPECT_EQ(*identifier, "identifier");
+  EXPECT_EQ(arg_dict.FindStr("identifier"), "identifier");
 }
 
 TEST_P(WindowPerformanceTest, ContainerTimingDroppedEntriesCount) {
@@ -2745,18 +2725,10 @@ class WindowPerformanceSimTest : public SimTest {
                                  const char* expected_container_src) {
     EXPECT_EQ(expected_name, entry->name());
     base::DictValue attr = GetFirstAttributionDict(observer_window, entry);
-    const std::string* container_type = attr.FindString("containerType");
-    const std::string* container_id = attr.FindString("containerId");
-    const std::string* container_name = attr.FindString("containerName");
-    const std::string* container_src = attr.FindString("containerSrc");
-    ASSERT_TRUE(container_type);
-    ASSERT_TRUE(container_id);
-    ASSERT_TRUE(container_name);
-    ASSERT_TRUE(container_src);
-    EXPECT_EQ(expected_container_type, *container_type);
-    EXPECT_EQ(expected_container_id, *container_id);
-    EXPECT_EQ(expected_container_name, *container_name);
-    EXPECT_EQ(expected_container_src, *container_src);
+    EXPECT_EQ(expected_container_type, attr.FindStr("containerType"));
+    EXPECT_EQ(expected_container_id, attr.FindStr("containerId"));
+    EXPECT_EQ(expected_container_name, attr.FindStr("containerName"));
+    EXPECT_EQ(expected_container_src, attr.FindStr("containerSrc"));
   }
 };
 

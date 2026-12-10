@@ -7,6 +7,8 @@
 #include <stddef.h>
 
 #include <array>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/base64.h"
@@ -142,25 +144,20 @@ TEST_F(DisplayItemListTest, TraceEmptyVisualRect) {
 
   const base::DictValue* item_dict;
   const base::ListValue* visual_rect;
-  const std::string* name;
 
   item_dict = ((*items)[0]).GetIfDict();
   ASSERT_NE(nullptr, item_dict);
   visual_rect = item_dict->FindList("visual_rect");
   ASSERT_NE(nullptr, visual_rect);
   EXPECT_TRACED_RECT(0, 0, 0, 0, visual_rect);
-  name = item_dict->FindString("name");
-  ASSERT_NE(nullptr, name);
-  EXPECT_EQ("DrawRectOp", *name);
+  EXPECT_EQ("DrawRectOp", item_dict->FindStr("name"));
 
   item_dict = ((*items)[1]).GetIfDict();
   ASSERT_NE(nullptr, item_dict);
   visual_rect = item_dict->FindList("visual_rect");
   ASSERT_NE(nullptr, visual_rect);
   EXPECT_TRACED_RECT(8, 9, 10, 10, visual_rect);
-  name = item_dict->FindString("name");
-  ASSERT_NE(nullptr, name);
-  EXPECT_EQ("DrawRectOp", *name);
+  EXPECT_EQ("DrawRectOp", item_dict->FindStr("name"));
 }
 
 TEST_F(DisplayItemListTest, SingleUnpairedRange) {
@@ -622,12 +619,9 @@ TEST_F(DisplayItemListTest, AsValueWithOps) {
         ASSERT_NE(nullptr, visual_rect);
         EXPECT_TRACED_RECT(2, 3, 8, 9, visual_rect);
 
-        const std::string* name = item_dict.FindString("name");
-        EXPECT_NE(nullptr, name);
-        EXPECT_EQ(expected_names[i], *name);
+        EXPECT_EQ(expected_names[i], item_dict.FindStr("name"));
 
-        EXPECT_EQ(expected_has_skp[i],
-                  item_dict.FindString("skp64") != nullptr);
+        EXPECT_EQ(expected_has_skp[i], item_dict.FindStr("skp64").has_value());
       }
     }
   }
@@ -675,8 +669,8 @@ TEST_F(DisplayItemListTest, AsValueWithNonZeroOffsetHasValidSkp) {
   const base::DictValue* root_dict = root->GetIfDict();
   ASSERT_NE(nullptr, root_dict);
 
-  auto verify_skp64_draws_red = [&](const std::string* b64_skp) {
-    ASSERT_NE(nullptr, b64_skp);
+  auto verify_skp64_draws_red = [&](std::optional<std::string_view> b64_skp) {
+    ASSERT_NE(b64_skp, std::nullopt);
     std::string decoded;
     ASSERT_TRUE(base::Base64Decode(*b64_skp, &decoded));
     sk_sp<SkPicture> picture =
@@ -697,7 +691,7 @@ TEST_F(DisplayItemListTest, AsValueWithNonZeroOffsetHasValidSkp) {
     }
   };
 
-  verify_skp64_draws_red(root_dict->FindString("skp64"));
+  verify_skp64_draws_red(root_dict->FindStr("skp64"));
 
   const base::DictValue* params_dict = root_dict->FindDict("params");
   ASSERT_NE(nullptr, params_dict);
@@ -705,7 +699,7 @@ TEST_F(DisplayItemListTest, AsValueWithNonZeroOffsetHasValidSkp) {
   ASSERT_NE(nullptr, items);
   ASSERT_EQ(1u, items->size());
   ASSERT_TRUE((*items)[0].is_dict());
-  verify_skp64_draws_red((*items)[0].GetDict().FindString("skp64"));
+  verify_skp64_draws_red((*items)[0].GetDict().FindStr("skp64"));
 }
 
 TEST_F(DisplayItemListTest, AsValueWithDrawTextBlobHasValidSkp) {
@@ -734,8 +728,8 @@ TEST_F(DisplayItemListTest, AsValueWithDrawTextBlobHasValidSkp) {
   const base::DictValue* root_dict = root->GetIfDict();
   ASSERT_NE(nullptr, root_dict);
 
-  auto verify_skp64_draws_text = [&](const std::string* b64_skp) {
-    ASSERT_NE(nullptr, b64_skp);
+  auto verify_skp64_draws_text = [&](std::optional<std::string_view> b64_skp) {
+    ASSERT_NE(b64_skp, std::nullopt);
     std::string decoded;
     ASSERT_TRUE(base::Base64Decode(*b64_skp, &decoded));
 
@@ -796,7 +790,7 @@ TEST_F(DisplayItemListTest, AsValueWithDrawTextBlobHasValidSkp) {
     EXPECT_GT(non_transparent_pixels, 0);
   };
 
-  verify_skp64_draws_text(root_dict->FindString("skp64"));
+  verify_skp64_draws_text(root_dict->FindStr("skp64"));
 
   const base::DictValue* params_dict = root_dict->FindDict("params");
   ASSERT_NE(nullptr, params_dict);
@@ -804,7 +798,7 @@ TEST_F(DisplayItemListTest, AsValueWithDrawTextBlobHasValidSkp) {
   ASSERT_NE(nullptr, items);
   ASSERT_EQ(1u, items->size());
   ASSERT_TRUE((*items)[0].is_dict());
-  verify_skp64_draws_text((*items)[0].GetDict().FindString("skp64"));
+  verify_skp64_draws_text((*items)[0].GetDict().FindStr("skp64"));
 }
 
 TEST_F(DisplayItemListTest, SizeEmpty) {

@@ -11,6 +11,7 @@
 #include "base/json/json_writer.h"
 #include "media/base/media_serializers.h"
 #include "media/base/test_helpers.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using ::testing::HasSubstr;
@@ -173,7 +174,7 @@ TEST_F(StatusTest, DifferentModesOfConstruction) {
   ASSERT_EQ(unpacked->size(), 3ul);
   ASSERT_EQ(unpacked->FindInt("DataA"), 7);
   ASSERT_EQ(unpacked->FindInt("DataB"), 3);
-  ASSERT_EQ(*unpacked->FindString("DataC"), "apple pie");
+  ASSERT_EQ(unpacked->FindStr("DataC"), "apple pie");
 
   // Can construct implicitly from a {code, "message", data} for a type with
   // OnCreateFrom in it's traits
@@ -186,7 +187,7 @@ TEST_F(StatusTest, DifferentModesOfConstruction) {
   ASSERT_EQ(unpacked->size(), 3ul);
   ASSERT_EQ(unpacked->FindInt("DataA"), 7);
   ASSERT_EQ(unpacked->FindInt("DataB"), 3);
-  ASSERT_EQ(*unpacked->FindString("DataC"), "apple pie");
+  ASSERT_EQ(unpacked->FindStr("DataC"), "apple pie");
 
   NormalStatus root = NormalStatus::Codes::kFoo;
   PackingStatus derived = {PackingStatus::Codes::kFail, std::move(root)};
@@ -201,7 +202,7 @@ TEST_F(StatusTest, DifferentModesOfConstruction) {
   derived = {PackingStatus::Codes::kFail, "blah", std::move(root)};
   serialized = MediaSerializeForTesting(derived).TakeDict();
   unpacked = serialized.FindDict("cause");
-  ASSERT_EQ(*serialized.FindString("message"), "blah");
+  ASSERT_EQ(serialized.FindStr("message"), "blah");
   ASSERT_NE(unpacked, nullptr);
   ASSERT_EQ(unpacked->size(), 5ul);
   ASSERT_EQ(unpacked->FindInt("code").value_or(0),
@@ -212,7 +213,7 @@ TEST_F(StatusTest, DifferentModesOfConstruction) {
 TEST_F(StatusTest, StaticOKMethodGivesCorrectSerialization) {
   NormalStatus ok = DontFail();
   base::Value actual = MediaSerializeForTesting(ok);
-  ASSERT_EQ(actual.GetString(), "Ok");
+  ASSERT_EQ(actual.GetStr(), "Ok");
 }
 
 TEST_F(StatusTest, SingleLayerError) {
@@ -220,7 +221,7 @@ TEST_F(StatusTest, SingleLayerError) {
   base::Value actual = MediaSerializeForTesting(failed);
   const base::DictValue& actual_dict = actual.GetDict();
   ASSERT_EQ(actual_dict.size(), 5ul);
-  ASSERT_EQ(*actual_dict.FindString("message"), "Message");
+  ASSERT_EQ(actual_dict.FindStr("message"), "Message");
   ASSERT_EQ(actual_dict.FindList("stack")->size(), 1ul);
   ASSERT_EQ(actual_dict.Find("cause"), nullptr);
   ASSERT_EQ(actual_dict.FindDict("data")->size(), 0ul);
@@ -233,8 +234,8 @@ TEST_F(StatusTest, SingleLayerError) {
   int line = stack[0].GetDict().FindInt("line").value_or(-1);
   ASSERT_GT(line, lower_line_limit_);
   ASSERT_LT(line, upper_line_limit_);
-  ASSERT_THAT(*stack[0].GetDict().FindString("file"),
-              HasSubstr("status_unittest.cc"));
+  ASSERT_THAT(stack[0].GetDict().FindStr("file"),
+              testing::Optional(HasSubstr("status_unittest.cc")));
 }
 
 TEST_F(StatusTest, MultipleErrorLayer) {
@@ -242,7 +243,7 @@ TEST_F(StatusTest, MultipleErrorLayer) {
   base::Value actual = MediaSerializeForTesting(failed);
   const base::DictValue& actual_dict = actual.GetDict();
   ASSERT_EQ(actual_dict.size(), 5ul);
-  ASSERT_EQ(*actual_dict.FindString("message"), "Message");
+  ASSERT_EQ(actual_dict.FindStr("message"), "Message");
   ASSERT_EQ(actual_dict.FindList("stack")->size(), 4ul);
   ASSERT_EQ(actual_dict.Find("cause"), nullptr);
   ASSERT_EQ(actual_dict.FindDict("data")->size(), 0ul);
@@ -257,7 +258,7 @@ TEST_F(StatusTest, CanHaveData) {
   base::Value actual = MediaSerializeForTesting(failed);
   const base::DictValue& actual_dict = actual.GetDict();
   ASSERT_EQ(actual_dict.size(), 5ul);
-  ASSERT_EQ(*actual_dict.FindString("message"), "Message");
+  ASSERT_EQ(actual_dict.FindStr("message"), "Message");
   ASSERT_EQ(actual_dict.FindList("stack")->size(), 1ul);
   ASSERT_EQ(actual_dict.Find("cause"), nullptr);
   ASSERT_EQ(actual_dict.FindDict("data")->size(), 1ul);
@@ -266,7 +267,7 @@ TEST_F(StatusTest, CanHaveData) {
   ;
   ASSERT_EQ(stack[0].GetDict().size(), 2ul);  // line and file
 
-  ASSERT_EQ(*actual_dict.FindDict("data")->FindString("example"), "data");
+  ASSERT_EQ(actual_dict.FindDict("data")->FindStr("example"), "data");
 }
 
 TEST_F(StatusTest, CanUseCustomSerializer) {
@@ -275,7 +276,7 @@ TEST_F(StatusTest, CanUseCustomSerializer) {
   base::Value actual = MediaSerializeForTesting(failed);
   const base::DictValue& actual_dict = actual.GetDict();
   ASSERT_EQ(actual_dict.size(), 5ul);
-  ASSERT_EQ(*actual_dict.FindString("message"), "Message");
+  ASSERT_EQ(actual_dict.FindStr("message"), "Message");
   ASSERT_EQ(actual_dict.FindList("stack")->size(), 1ul);
   ASSERT_EQ(actual_dict.Find("cause"), nullptr);
   ASSERT_EQ(actual_dict.FindDict("data")->size(), 1ul);
@@ -284,7 +285,7 @@ TEST_F(StatusTest, CanUseCustomSerializer) {
   ;
   ASSERT_EQ(stack[0].GetDict().size(), 2ul);  // line and file
 
-  ASSERT_EQ(*actual_dict.FindDict("data")->FindString("example"), "F");
+  ASSERT_EQ(actual_dict.FindDict("data")->FindStr("example"), "F");
 }
 
 TEST_F(StatusTest, CausedByHasVector) {
@@ -292,7 +293,7 @@ TEST_F(StatusTest, CausedByHasVector) {
   base::Value actual = MediaSerializeForTesting(causal);
   const base::DictValue& actual_dict = actual.GetDict();
   ASSERT_EQ(actual_dict.size(), 6ul);
-  ASSERT_EQ(*actual_dict.FindString("message"), "Message");
+  ASSERT_EQ(actual_dict.FindStr("message"), "Message");
   ASSERT_EQ(actual_dict.FindList("stack")->size(), 1ul);
   ASSERT_EQ(actual_dict.FindDict("data")->size(), 0ul);
   ASSERT_NE(actual_dict.Find("cause"), nullptr);
@@ -300,7 +301,7 @@ TEST_F(StatusTest, CausedByHasVector) {
   const base::DictValue* nested = actual_dict.FindDict("cause");
   ASSERT_NE(nested, nullptr);
   ASSERT_EQ(nested->size(), 5ul);
-  ASSERT_EQ(*nested->FindString("message"), "Message");
+  ASSERT_EQ(nested->FindStr("message"), "Message");
   ASSERT_EQ(nested->FindList("stack")->size(), 1ul);
   ASSERT_EQ(nested->Find("cause"), nullptr);
   ASSERT_EQ(nested->FindDict("data")->size(), 0ul);
@@ -314,14 +315,14 @@ TEST_F(StatusTest, CausedByCanAssignCopy) {
 
   base::DictValue* original = causal_serialized.GetDict().FindDict("cause");
   ASSERT_EQ(original->size(), 5ul);
-  ASSERT_EQ(*original->FindString("message"), "Message");
+  ASSERT_EQ(original->FindStr("message"), "Message");
   ASSERT_EQ(original->FindList("stack")->size(), 1ul);
   ASSERT_EQ(original->Find("cause"), nullptr);
   ASSERT_EQ(original->FindDict("data")->size(), 0ul);
 
   base::DictValue* copied = copy_causal_serialized.GetDict().FindDict("cause");
   ASSERT_EQ(copied->size(), 5ul);
-  ASSERT_EQ(*copied->FindString("message"), "Message");
+  ASSERT_EQ(copied->FindStr("message"), "Message");
   ASSERT_EQ(copied->FindList("stack")->size(), 1ul);
   ASSERT_EQ(copied->Find("cause"), nullptr);
   ASSERT_EQ(copied->FindDict("data")->size(), 0ul);
@@ -334,14 +335,14 @@ TEST_F(StatusTest, CanCopyEasily) {
   base::Value actual = MediaSerializeForTesting(failed);
   const base::DictValue& actual_dict = actual.GetDict();
   ASSERT_EQ(actual_dict.size(), 5ul);
-  ASSERT_EQ(*actual_dict.FindString("message"), "Message");
+  ASSERT_EQ(actual_dict.FindStr("message"), "Message");
   ASSERT_EQ(actual_dict.FindList("stack")->size(), 1ul);
   ASSERT_EQ(actual_dict.Find("cause"), nullptr);
   ASSERT_EQ(actual_dict.FindDict("data")->size(), 0ul);
 
   actual = MediaSerializeForTesting(withData);
   ASSERT_EQ(actual_dict.size(), 5ul);
-  ASSERT_EQ(*actual_dict.FindString("message"), "Message");
+  ASSERT_EQ(actual_dict.FindStr("message"), "Message");
   ASSERT_EQ(actual_dict.FindList("stack")->size(), 1ul);
   ASSERT_EQ(actual_dict.Find("cause"), nullptr);
   ASSERT_EQ(actual_dict.FindDict("data")->size(), 1ul);

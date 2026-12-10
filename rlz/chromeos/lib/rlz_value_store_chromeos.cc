@@ -24,6 +24,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #include "chromeos/ash/components/dbus/debug_daemon/debug_daemon_client.h"
@@ -235,14 +236,12 @@ std::optional<int64_t> RlzValueStoreChromeOS::ReadPingTime(Product product) {
     return GetSystemTimeAsInt64();
   }
 
-  const std::string* ping_time =
-      rlz_store_.FindStringByDottedPath(GetKeyName(kPingTimeKey, product));
-  if (!ping_time) {
-    return std::nullopt;
-  }
+  ASSIGN_OR_RETURN(
+      std::string_view ping_time,
+      rlz_store_.FindStrByDottedPath(GetKeyName(kPingTimeKey, product)));
 
   int64_t time = 0;
-  if (base::StringToInt64(*ping_time, &time)) {
+  if (base::StringToInt64(ping_time, &time)) {
     return time;
   }
   return std::nullopt;
@@ -278,9 +277,9 @@ bool RlzValueStoreChromeOS::WriteAccessPointRlz(AccessPoint access_point,
 std::string RlzValueStoreChromeOS::ReadAccessPointRlz(
     AccessPoint access_point) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const std::string* rlz_value = rlz_store_.FindStringByDottedPath(
-      GetKeyName(kAccessPointKey, access_point));
-  return rlz_value ? *rlz_value : "";
+  return std::string(
+      rlz_store_.FindStrByDottedPath(GetKeyName(kAccessPointKey, access_point))
+          .value_or(""));
 }
 
 bool RlzValueStoreChromeOS::ClearAccessPointRlz(AccessPoint access_point) {
@@ -297,10 +296,9 @@ bool RlzValueStoreChromeOS::UpdateExistingAccessPointRlz(
     AccessPoint access_point = static_cast<AccessPoint>(i);
     const std::string access_point_key =
         GetKeyName(kAccessPointKey, access_point);
-    const std::string* rlz =
-        rlz_store_.FindStringByDottedPath(access_point_key);
-    if (rlz) {
-      std::string rlz_copy = *rlz;
+    if (std::optional<std::string_view> rlz =
+            rlz_store_.FindStrByDottedPath(access_point_key)) {
+      std::string rlz_copy(*rlz);
       if (ConvertToDynamicRlz(brand, &rlz_copy, access_point)) {
         rlz_store_.SetByDottedPath(access_point_key, rlz_copy);
         updated = true;
@@ -328,7 +326,7 @@ std::vector<std::string> RlzValueStoreChromeOS::ReadProductEvents(
 
   bool remove_caf = false;
   for (const base::Value& item : *events_list) {
-    const std::string* event = item.GetIfString();
+    std::optional<std::string_view> event = item.GetIfStr();
     if (!event)
       continue;
 
@@ -337,7 +335,7 @@ std::vector<std::string> RlzValueStoreChromeOS::ReadProductEvents(
       continue;
     }
 
-    events.push_back(*event);
+    events.emplace_back(*event);
   }
 
   if (remove_caf)
@@ -502,8 +500,8 @@ bool RlzValueStoreChromeOS::ListContainsValue(const std::string& list_name,
 
 bool RlzValueStoreChromeOS::HasAccessPointRlz(AccessPoint access_point) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const std::string* value = rlz_store_.FindStringByDottedPath(
-      GetKeyName(kAccessPointKey, access_point));
+  std::optional<std::string_view> value =
+      rlz_store_.FindStrByDottedPath(GetKeyName(kAccessPointKey, access_point));
   return value && !value->empty();
 }
 

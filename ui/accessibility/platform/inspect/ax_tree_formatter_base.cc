@@ -5,6 +5,7 @@
 #include "ui/accessibility/platform/inspect/ax_tree_formatter_base.h"
 
 #include <algorithm>
+#include <string_view>
 
 #include "base/notimplemented.h"
 #include "base/notreached.h"
@@ -263,7 +264,7 @@ bool AXTreeFormatterBase::HasMatchAllPropertyFilter() const {
   return false;
 }
 
-bool AXTreeFormatterBase::MatchesPropertyFilters(const std::string& text,
+bool AXTreeFormatterBase::MatchesPropertyFilters(std::string_view text,
                                                  bool default_result) const {
   return AXTreeFormatter::MatchesPropertyFilters(property_filters_, text,
                                                  default_result);
@@ -300,7 +301,7 @@ std::string AXTreeFormatterBase::FormatRectangle(
 }
 
 bool AXTreeFormatterBase::WriteAttribute(bool include_by_default,
-                                         const std::string& attr,
+                                         std::string_view attr,
                                          std::string* line) const {
   if (attr.empty())
     return false;

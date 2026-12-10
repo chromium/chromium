@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
 #include "base/test/tracing/trace_event_analyzer.h"
 #include "base/test/tracing/trace_test_utils.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
@@ -58,8 +60,7 @@ TEST_F(WorkerPerformanceTest, Mark) {
 
   // The navigationId is NOT recorded when performance.mark is executed by a
   // worker.
-  std::string* navigation_id = arg_dict.FindString("navigationId");
-  ASSERT_FALSE(navigation_id);
+  ASSERT_EQ(arg_dict.FindStr("navigationId"), std::nullopt);
 }
 
 }  // namespace blink

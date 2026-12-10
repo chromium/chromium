@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/gtest_util.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
@@ -74,7 +76,7 @@ class FakeAutomationV8Router : public AutomationV8Router {
       base::RepeatingCallback<void(int observer_id,
                                    const AXTreeID& tree_id,
                                    int node_id,
-                                   const std::string& change_type)>;
+                                   std::string_view change_type)>;
 
   FakeAutomationV8Router() {
     if (!gin::IsolateHolder::Initialized()) {
@@ -156,17 +158,16 @@ class FakeAutomationV8Router : public AutomationV8Router {
         event_name == "automationInternal.onAccessibilityEvent") {
       const base::DictValue* dict = event_args[0].GetIfDict();
       ASSERT_TRUE(dict);
-      const std::string* event_type_string = dict->FindString("eventType");
-      ASSERT_TRUE(event_type_string);
-      notify_event_.Run(*event_type_string);
+      ASSERT_OK_AND_ASSIGN(std::string_view event_type_string,
+                           dict->FindStr("eventType"));
+      notify_event_.Run(event_type_string);
     }
 
     if (notify_tree_destroyed_ &&
         event_name == "automationInternal.onAccessibilityTreeDestroyed") {
-      const std::string* tree_id_str = event_args[0].GetIfString();
-      ASSERT_TRUE(tree_id_str);
-      AXTreeID tree_id = AXTreeID::FromString(*tree_id_str);
-      notify_tree_destroyed_.Run(tree_id);
+      ASSERT_OK_AND_ASSIGN(std::string_view tree_id_str,
+                           event_args[0].GetIfStr());
+      notify_tree_destroyed_.Run(AXTreeID::FromString(tree_id_str));
     }
 
     if (notify_get_text_location_ &&
@@ -174,9 +175,8 @@ class FakeAutomationV8Router : public AutomationV8Router {
       const base::DictValue* params = event_args[0].GetIfDict();
       ASSERT_TRUE(params);
       AXActionData data;
-      const std::string* tree_id = params->FindString("treeID");
-      ASSERT_TRUE(tree_id);
-      data.target_tree_id = AXTreeID::FromString(*tree_id);
+      ASSERT_OK_AND_ASSIGN(std::string_view tree_id, params->FindStr("treeID"));
+      data.target_tree_id = AXTreeID::FromString(tree_id);
       std::optional<int> node_id = params->FindInt("nodeID");
       ASSERT_TRUE(node_id);
       data.target_node_id = *node_id;
@@ -204,20 +204,20 @@ class FakeAutomationV8Router : public AutomationV8Router {
       ASSERT_EQ(4U, event_args.size());
       std::optional<int> observer_id = event_args[0].GetIfInt();
       ASSERT_TRUE(observer_id);
-      const std::string* tree_id_str = event_args[1].GetIfString();
-      ASSERT_TRUE(tree_id_str);
+      ASSERT_OK_AND_ASSIGN(std::string_view tree_id_str,
+                           event_args[1].GetIfStr());
       std::optional<int> node_id = event_args[2].GetIfInt();
       ASSERT_TRUE(node_id);
-      const std::string* change_type = event_args[3].GetIfString();
-      ASSERT_TRUE(change_type);
-      notify_tree_change_.Run(*observer_id, AXTreeID::FromString(*tree_id_str),
-                              *node_id, *change_type);
+      ASSERT_OK_AND_ASSIGN(std::string_view change_type,
+                           event_args[3].GetIfStr());
+      notify_tree_change_.Run(*observer_id, AXTreeID::FromString(tree_id_str),
+                              *node_id, change_type);
     }
   }
 
   // For tests.
   void AddEventCallback(
-      base::RepeatingCallback<void(const std::string&)> callback) {
+      base::RepeatingCallback<void(std::string_view)> callback) {
     notify_event_ = std::move(callback);
   }
 
@@ -242,7 +242,7 @@ class FakeAutomationV8Router : public AutomationV8Router {
  private:
   std::unique_ptr<gin::IsolateHolder> isolate_holder_;
   std::unique_ptr<gin::ContextHolder> context_holder_;
-  base::RepeatingCallback<void(const std::string&)> notify_event_;
+  base::RepeatingCallback<void(std::string_view)> notify_event_;
   base::RepeatingCallback<void(const AXTreeID&)> notify_tree_destroyed_;
   base::RepeatingCallback<void(const AXActionData&,
                                const std::optional<gfx::Rect>&)>
@@ -316,7 +316,7 @@ class AutomationTreeManagerOwnerTest : public testing::Test {
   }
 
   void AddEventCallback(
-      base::RepeatingCallback<void(const std::string&)> callback) {
+      base::RepeatingCallback<void(std::string_view)> callback) {
     router_->AddEventCallback(std::move(callback));
   }
 
@@ -963,7 +963,7 @@ TEST_F(AutomationTreeManagerOwnerTest, FireEventsWithListeners) {
   // generated event string.
   std::vector<std::string> events;
   AddEventCallback(base::BindLambdaForTesting(
-      [&](const std::string& event) { events.push_back(event); }));
+      [&](std::string_view event) { events.emplace_back(event); }));
 
   std::vector<AXEvent> ax_events;
   SendAccessibilityEvents(updates[0].tree_data.tree_id, updates, gfx::Point(),
@@ -1140,7 +1140,7 @@ TEST_F(AutomationTreeManagerOwnerTest,
   std::vector<int> notified_observers;
   AddTreeChangeCallback(base::BindLambdaForTesting(
       [&](int observer_id, const AXTreeID& dispatched_tree_id, int node_id,
-          const std::string& change_type) {
+          std::string_view change_type) {
         EXPECT_EQ(tree_id, dispatched_tree_id);
         EXPECT_EQ(kButtonNodeId, node_id);
         EXPECT_EQ("nodeChanged", change_type);
@@ -1181,7 +1181,7 @@ TEST_F(AutomationTreeManagerOwnerTest,
   std::vector<int> notified_observers;
   AddTreeChangeCallback(base::BindLambdaForTesting(
       [&](int observer_id, const AXTreeID& dispatched_tree_id, int node_id,
-          const std::string& change_type) {
+          std::string_view change_type) {
         notified_observers.push_back(observer_id);
         if (!allow_reentrant_additions) {
           return;
@@ -1224,7 +1224,7 @@ TEST_F(AutomationTreeManagerOwnerTest,
   std::vector<std::tuple<int, int, std::string>> delivered_events;
   AddTreeChangeCallback(base::BindLambdaForTesting(
       [&](int observer_id, const AXTreeID& dispatched_tree_id, int node_id,
-          const std::string& change_type) {
+          std::string_view change_type) {
         EXPECT_EQ(tree_id, dispatched_tree_id);
         delivered_events.emplace_back(observer_id, node_id, change_type);
         if (observer_id == 1 && !mutated) {

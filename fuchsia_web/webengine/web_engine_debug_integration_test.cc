@@ -123,13 +123,9 @@ TEST_F(WebEngineDebugIntegrationTest, DebugService) {
   EXPECT_EQ(devtools_list.size(), 1u);
 
   const auto& devtools_dict = devtools_list[0].GetDict();
-  const auto* devtools_url = devtools_dict.FindString("url");
-  ASSERT_TRUE(devtools_url);
-  EXPECT_EQ(*devtools_url, url);
+  EXPECT_EQ(devtools_dict.FindStr("url"), url);
 
-  const auto* devtools_title = devtools_dict.FindString("title");
-  ASSERT_TRUE(devtools_title);
-  EXPECT_EQ(*devtools_title, "title 1");
+  EXPECT_EQ(devtools_dict.FindStr("title"), "title 1");
 
   // Unbind the context and wait for the listener to no longer have any active
   // DevTools port.
@@ -151,13 +147,9 @@ TEST_F(WebEngineDebugIntegrationTest, MultipleDebugClients) {
   EXPECT_EQ(devtools_list1.size(), 1u);
 
   const auto& devtools_dict1 = devtools_list1[0].GetDict();
-  const auto* devtools_url1 = devtools_dict1.FindString("url");
-  ASSERT_TRUE(devtools_url1);
-  EXPECT_EQ(*devtools_url1, url1);
+  EXPECT_EQ(devtools_dict1.FindStr("url"), url1);
 
-  const auto* devtools_title1 = devtools_dict1.FindString("title");
-  ASSERT_TRUE(devtools_title1);
-  EXPECT_EQ(*devtools_title1, "title 1");
+  EXPECT_EQ(devtools_dict1.FindStr("title"), "title 1");
 
   // Connect a second Debug interface.
   fuchsia::web::DebugSyncPtr debug2;
@@ -186,13 +178,9 @@ TEST_F(WebEngineDebugIntegrationTest, MultipleDebugClients) {
   EXPECT_EQ(devtools_list2.size(), 1u);
 
   const auto& devtools_dict2 = devtools_list2[0].GetDict();
-  const auto* devtools_url2 = devtools_dict2.FindString("url");
-  ASSERT_TRUE(devtools_url2);
-  EXPECT_EQ(*devtools_url2, url2);
+  EXPECT_EQ(devtools_dict2.FindStr("url"), url2);
 
-  const auto* devtools_title2 = devtools_dict2.FindString("title");
-  ASSERT_TRUE(devtools_title2);
-  EXPECT_EQ(*devtools_title2, "title 2");
+  EXPECT_EQ(devtools_dict2.FindStr("title"), "title 2");
 
   // Unbind the first Context, each listener should still have one open port.
   frame_data1.context.Unbind();
@@ -231,13 +219,9 @@ TEST_F(WebEngineDebugIntegrationTest, DebugAndUserService) {
   EXPECT_EQ(devtools_list.size(), 1u);
 
   const auto& devtools_dict = devtools_list[0].GetDict();
-  const auto* devtools_url = devtools_dict.FindString("url");
-  ASSERT_TRUE(devtools_url);
-  EXPECT_EQ(*devtools_url, url);
+  EXPECT_EQ(devtools_dict.FindStr("url"), url);
 
-  const auto* devtools_title = devtools_dict.FindString("title");
-  ASSERT_TRUE(devtools_title);
-  EXPECT_EQ(*devtools_title, "title 1");
+  EXPECT_EQ(devtools_dict.FindStr("title"), "title 1");
 
   // Unbind the context and wait for the listener to no longer have any active
   // DevTools port.

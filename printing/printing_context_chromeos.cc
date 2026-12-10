@@ -302,7 +302,7 @@ ScopedIppPtr SettingsToIPPOptions(const PrintSettings& settings,
   std::string media_source;
   for (const auto& setting : settings.advanced_settings()) {
     const std::string& key = setting.first;
-    const std::string& value = setting.second.GetString();
+    std::string_view value = setting.second.GetStr();
     if (value.empty()) {
       continue;
     }
@@ -316,7 +316,7 @@ ScopedIppPtr SettingsToIPPOptions(const PrintSettings& settings,
     if (pos == std::string::npos) {
       // Regular value.
       ippAddString(options, IPP_TAG_JOB, IPP_TAG_KEYWORD, key.c_str(), nullptr,
-                   value.c_str());
+                   std::string(value).c_str());
       continue;
     }
     // Store selected enum values.

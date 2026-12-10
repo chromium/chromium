@@ -5,15 +5,19 @@
 #include "media/gpu/test/image.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/json/json_reader.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "crypto/obsolete/md5.h"
 #include "media/base/test_data_util.h"
+#include "media/base/video_types.h"
 #include "media/gpu/macros.h"
 
 namespace media {
@@ -42,7 +46,7 @@ std::optional<base::FilePath> ResolveFilePath(const base::FilePath& file_path) {
 }
 
 // Converts the |pixel_format| string into a VideoPixelFormat.
-VideoPixelFormat ConvertStringtoPixelFormat(const std::string& pixel_format) {
+VideoPixelFormat ConvertStringtoPixelFormat(std::string_view pixel_format) {
   if (pixel_format == "BGRA") {
     return PIXEL_FORMAT_ARGB;
   } else if (pixel_format == "I420") {
@@ -146,14 +150,14 @@ bool Image::LoadMetadata() {
   const base::DictValue& metadata = metadata_result->GetDict();
 
   // Get the pixel format from the json data.
-  const std::string* pixel_format = metadata.FindString("pixel_format");
-  if (!pixel_format) {
-    VLOGF(1) << "Key \"pixel_format\" is not found in " << json_path;
-    return false;
-  }
-  pixel_format_ = ConvertStringtoPixelFormat(*pixel_format);
+  ASSIGN_OR_RETURN(
+      std::string_view pixel_format, metadata.FindStr("pixel_format"), [&] {
+        VLOGF(1) << "Key \"pixel_format\" is not found in " << json_path;
+        return false;
+      });
+  pixel_format_ = ConvertStringtoPixelFormat(pixel_format);
   if (pixel_format_ == PIXEL_FORMAT_UNKNOWN) {
-    VLOGF(1) << *pixel_format << " is not supported";
+    VLOGF(1) << pixel_format << " is not supported";
     return false;
   }
 
@@ -215,12 +219,12 @@ bool Image::LoadMetadata() {
   }
 
   // Get the image checksum from the json data.
-  const std::string* checksum = metadata.FindString("checksum");
-  if (!checksum) {
-    VLOGF(1) << "Key \"checksum\" is not found in " << json_path;
-    return false;
-  }
-  checksum_ = *checksum;
+  ASSIGN_OR_RETURN(
+      std::string_view checksum, metadata.FindStr("checksum"), [&] {
+        VLOGF(1) << "Key \"checksum\" is not found in " << json_path;
+        return false;
+      });
+  checksum_ = checksum;
 
   return true;
 }

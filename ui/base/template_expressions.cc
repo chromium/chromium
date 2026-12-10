@@ -253,9 +253,9 @@ void TemplateReplacementsFromDictionaryValue(
     const base::DictValue& dictionary,
     TemplateReplacements* replacements) {
   for (auto pair : dictionary) {
-    const std::string* value = pair.second.GetIfString();
-    if (value)
-      (*replacements)[pair.first] = pair.second.GetString();
+    if (std::optional<std::string_view> value = pair.second.GetIfStr()) {
+      (*replacements)[pair.first] = *value;
+    }
   }
 }
 

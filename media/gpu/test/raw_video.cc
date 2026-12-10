@@ -6,6 +6,8 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
+#include <string_view>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -461,8 +463,9 @@ bool RawVideo::LoadMetadata(const base::FilePath& json_file_path,
   // The json must have either "profile" or "pixel_format".
   // If it has "profile", then the data file is vp9 webm.
   // If it has "pixel_format", then the data file is I420.
-  const std::string* profile = metadata_dict.FindString("profile");
-  const std::string* pixel_format = metadata_dict.FindString("pixel_format");
+  std::optional<std::string_view> profile = metadata_dict.FindStr("profile");
+  std::optional<std::string_view> pixel_format =
+      metadata_dict.FindStr("pixel_format");
   if (!!profile == !!pixel_format) {
     LOG(ERROR) << "Metadata file must have either profile or pixel_format";
     return false;

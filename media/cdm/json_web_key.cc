@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/base64url.h"
@@ -19,6 +20,7 @@
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "media/base/content_decryption_module.h"
 
@@ -34,7 +36,7 @@ const char kTypeTag[] = "type";
 const char kTemporarySession[] = "temporary";
 const char kPersistentLicenseSession[] = "persistent-license";
 
-static std::string ShortenTo64Characters(const std::string& input) {
+static std::string ShortenTo64Characters(std::string_view input) {
   // Convert |input| into a string with escaped characters replacing any
   // non-ASCII characters. Limiting |input| to the first 65 characters so
   // we don't waste time converting a potentially long string and then
@@ -121,7 +123,7 @@ static bool ConvertJwkToKeyPair(const base::DictValue& jwk,
 
   // Key ID and key are base64url-encoded strings, so decode them.
   std::string raw_key_id;
-  if (!base::Base64UrlDecode(encoded_key_id->GetString(),
+  if (!base::Base64UrlDecode(encoded_key_id->GetStr(),
                              base::Base64UrlDecodePolicy::DISALLOW_PADDING,
                              &raw_key_id) ||
       raw_key_id.empty()) {
@@ -130,7 +132,7 @@ static bool ConvertJwkToKeyPair(const base::DictValue& jwk,
   }
 
   std::string raw_key;
-  if (!base::Base64UrlDecode(encoded_key->GetString(),
+  if (!base::Base64UrlDecode(encoded_key->GetStr(),
                              base::Base64UrlDecodePolicy::DISALLOW_PADDING,
                              &raw_key) ||
       raw_key.empty()) {
@@ -192,11 +194,10 @@ bool ExtractKeysFromJWKSet(const std::string& jwk_set,
     // Not specified, so use the default type.
     *session_type = CdmSessionType::kTemporary;
   } else {
-    if (!value->is_string()) {
+    ASSIGN_OR_RETURN(std::string_view session_type_id, value->GetIfStr(), [] {
       DVLOG(1) << "Invalid '" << kTypeTag << "' value";
       return false;
-    }
-    const std::string session_type_id = value->GetString();
+    });
     if (session_type_id == kTemporarySession) {
       *session_type = CdmSessionType::kTemporary;
     } else if (session_type_id == kPersistentLicenseSession) {
@@ -242,19 +243,19 @@ bool ExtractKeyIdsFromKeyIdsInitData(const std::string& input,
   // success.
   KeyIdList local_key_ids;
   for (size_t i = 0; i < list_val->size(); ++i) {
-    const std::string* encoded_key_id = (*list_val)[i].GetIfString();
-    if (!encoded_key_id) {
-      error_message->assign("'");
-      error_message->append(kKeyIdsTag);
-      error_message->append("'[");
-      error_message->append(base::NumberToString(i));
-      error_message->append("] is not string.");
-      return false;
-    }
+    ASSIGN_OR_RETURN(std::string_view encoded_key_id, (*list_val)[i].GetIfStr(),
+                     [&] {
+                       error_message->assign("'");
+                       error_message->append(kKeyIdsTag);
+                       error_message->append("'[");
+                       error_message->append(base::NumberToString(i));
+                       error_message->append("] is not string.");
+                       return false;
+                     });
 
     // Key ID is a base64url-encoded string, so decode it.
     std::string raw_key_id;
-    if (!base::Base64UrlDecode(*encoded_key_id,
+    if (!base::Base64UrlDecode(encoded_key_id,
                                base::Base64UrlDecodePolicy::DISALLOW_PADDING,
                                &raw_key_id) ||
         raw_key_id.empty()) {
@@ -263,7 +264,7 @@ bool ExtractKeyIdsFromKeyIdsInitData(const std::string& input,
       error_message->append("'[");
       error_message->append(base::NumberToString(i));
       error_message->append("] is not valid base64url encoded. Value: ");
-      error_message->append(ShortenTo64Characters(*encoded_key_id));
+      error_message->append(ShortenTo64Characters(encoded_key_id));
       return false;
     }
 
@@ -378,18 +379,17 @@ bool ExtractFirstKeyIdFromLicenseRequest(const std::vector<uint8_t>& license,
     return false;
   }
 
-  const std::string* encoded_key = (*list_val)[0].GetIfString();
-  if (!encoded_key) {
+  ASSIGN_OR_RETURN(std::string_view encoded_key, (*list_val)[0].GetIfStr(), [] {
     DVLOG(1) << "First entry in '" << kKeyIdsTag << "' not a string";
     return false;
-  }
+  });
 
   std::string decoded_string;
-  if (!base::Base64UrlDecode(*encoded_key,
+  if (!base::Base64UrlDecode(encoded_key,
                              base::Base64UrlDecodePolicy::DISALLOW_PADDING,
                              &decoded_string) ||
       decoded_string.empty()) {
-    DVLOG(1) << "Invalid '" << kKeyIdsTag << "' value: " << *encoded_key;
+    DVLOG(1) << "Invalid '" << kKeyIdsTag << "' value: " << encoded_key;
     return false;
   }
 

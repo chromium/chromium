@@ -4,6 +4,9 @@
 
 #include "ui/accessibility/platform/inspect/ax_inspect_utils.h"
 
+#include <string>
+
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/values.h"
@@ -33,11 +36,11 @@ std::string AXFormatValue(const base::Value& value) {
     // Special handling for constants which are exposed as is, i.e. with no
     // quotation marks.
     std::string const_prefix = kConstValuePrefix;
-    if (value.GetString().starts_with(const_prefix)) {
-      return value.GetString().substr(const_prefix.length());
+    if (value.GetStr().starts_with(const_prefix)) {
+      return std::string(value.GetStr().substr(const_prefix.length()));
     }
     // TODO: escape quotation marks if any to make the output unambiguous.
-    return "'" + value.GetString() + "'";
+    return base::StrCat({"'", value.GetStr(), "'"});
   }
 
   // Integer.

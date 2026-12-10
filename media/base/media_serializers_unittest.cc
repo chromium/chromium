@@ -5,6 +5,7 @@
 #include "media/base/media_serializers.h"
 
 #include <memory>
+#include <string>
 
 #include "base/json/json_writer.h"
 #include "media/base/picture_in_picture_events_info.h"
@@ -14,7 +15,7 @@ namespace media {
 
 std::string ToString(const base::Value& value) {
   if (value.is_string()) {
-    return value.GetString();
+    return std::string(value.GetStr());
   }
   return base::WriteJson(value).value_or("");
 }

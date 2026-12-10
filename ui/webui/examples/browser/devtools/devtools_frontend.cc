@@ -6,13 +6,17 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string_view>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "content/public/browser/devtools_agent_host.h"
@@ -149,9 +153,7 @@ class DevToolsFrontend::AgentHostClient
   }
 
   void HandleMessageFromDevToolsFrontend(base::DictValue message) {
-    const std::string* method = message.FindString("method");
-    if (!method)
-      return;
+    ASSIGN_OR_RETURN(std::string_view method, message.FindStr("method"), [] {});
 
     int request_id = message.FindInt("id").value_or(0);
     base::ListValue* params_value = message.FindList("params");
@@ -162,21 +164,21 @@ class DevToolsFrontend::AgentHostClient
       params = std::move(*params_value);
     }
 
-    if (*method == "dispatchProtocolMessage" && params.size() == 1) {
-      const std::string* protocol_message = params[0].GetIfString();
+    if (method == "dispatchProtocolMessage" && params.size() == 1) {
+      std::optional<std::string_view> protocol_message = params[0].GetIfStr();
       if (!agent_host_ || !protocol_message)
         return;
       agent_host_->DispatchProtocolMessage(
           this, base::as_byte_span(*protocol_message));
-    } else if (*method == "loadCompleted") {
+    } else if (method == "loadCompleted") {
       CallClientFunction("DevToolsAPI", "setUseSoftMenu", base::Value(true));
-    } else if (*method == "loadNetworkResource" && params.size() == 3) {
+    } else if (method == "loadNetworkResource" && params.size() == 3) {
       // TODO(robliao): Add support for this if necessary.
       NOTREACHED();
-    } else if (*method == "getPreferences") {
+    } else if (method == "getPreferences") {
       SendMessageAck(request_id, base::Value(std::move(preferences_)));
       return;
-    } else if (*method == "getHostConfig") {
+    } else if (method == "getHostConfig") {
       base::DictValue response_dict;
 
       // Chrome's DevToolsUIBindings sets feature flag values to this
@@ -189,38 +191,35 @@ class DevToolsFrontend::AgentHostClient
 
       SendMessageAck(request_id, base::Value(std::move(response_dict)));
       return;
-    } else if (*method == "setPreference") {
+    } else if (method == "setPreference") {
       if (params.size() < 2)
         return;
-      const std::string* name = params[0].GetIfString();
+      ASSIGN_OR_RETURN(std::string_view name, params[0].GetIfStr(), [] {});
 
       // We're just setting params[1] as a value anyways, so just make sure it's
       // the type we want, but don't worry about getting it.
-      if (!name || !params[1].is_string())
+      if (!params[1].is_string()) {
         return;
+      }
 
-      preferences_.Set(*name, std::move(params[1]));
-    } else if (*method == "removePreference") {
-      const std::string* name = params[0].GetIfString();
-      if (!name)
-        return;
-      preferences_.Remove(*name);
-    } else if (*method == "requestFileSystems") {
+      preferences_.Set(name, std::move(params[1]));
+    } else if (method == "removePreference") {
+      ASSIGN_OR_RETURN(std::string_view name, params[0].GetIfStr(), [] {});
+      preferences_.Remove(name);
+    } else if (method == "requestFileSystems") {
       CallClientFunction("DevToolsAPI", "fileSystemsLoaded",
                          base::Value(base::Value::Type::LIST));
-    } else if (*method == "reattach") {
+    } else if (method == "reattach") {
       if (!agent_host_)
         return;
       agent_host_->DetachClient(this);
       agent_host_->AttachClient(this);
-    } else if (*method == "registerExtensionsAPI") {
+    } else if (method == "registerExtensionsAPI") {
       if (params.size() < 2)
         return;
-      const std::string* origin = params[0].GetIfString();
-      const std::string* script = params[1].GetIfString();
-      if (!origin || !script)
-        return;
-      extensions_api_[*origin + "/"] = *script;
+      ASSIGN_OR_RETURN(std::string_view origin, params[0].GetIfStr(), [] {});
+      ASSIGN_OR_RETURN(std::string_view script, params[1].GetIfStr(), [] {});
+      extensions_api_[base::StrCat({origin, "/"})] = script;
     } else {
       return;
     }

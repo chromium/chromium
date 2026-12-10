@@ -5,6 +5,7 @@
 #include "fuchsia_web/webengine/browser/web_engine_config.h"
 
 #include <algorithm>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "cc/base/switches.h"
@@ -125,12 +127,12 @@ bool AddCommandLineArgsFromConfig(const base::DictValue& config,
 
     if (arg.first == switches::kEnableFeatures ||
         arg.first == switches::kDisableFeatures) {
-      if (!arg.second.is_string()) {
+      ASSIGN_OR_RETURN(std::string_view arg_value, arg.second.GetIfStr(), [&] {
         LOG(ERROR) << "Config command-line arg must be a string: " << arg.first;
         return false;
-      }
+      });
       // Merge the features.
-      AppendToSwitch(arg.first, arg.second.GetString(), command_line);
+      AppendToSwitch(arg.first, arg_value, command_line);
       continue;
     }
 
@@ -145,7 +147,7 @@ bool AddCommandLineArgsFromConfig(const base::DictValue& config,
     }
 
     if (arg.second.is_string()) {
-      command_line->AppendSwitchNative(arg.first, arg.second.GetString());
+      command_line->AppendSwitchNative(arg.first, arg.second.GetStr());
       continue;
     }
 
@@ -193,8 +195,8 @@ bool UpdateCommandLineFromConfigFile(const base::DictValue& config,
     return false;
   }
 
-  if (const std::string* use_scheduler_roles =
-          config.FindString(switches::kUseSchedulerRoles)) {
+  if (std::optional<std::string_view> use_scheduler_roles =
+          config.FindStr(switches::kUseSchedulerRoles)) {
     command_line->AppendSwitchASCII(switches::kUseSchedulerRoles,
                                     *use_scheduler_roles);
   }

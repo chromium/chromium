@@ -6,10 +6,13 @@
 
 #include <ApplicationServices/ApplicationServices.h>
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/apple/bridging.h"
 #include "base/files/file_path.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/sys_string_conversions.h"
@@ -164,7 +167,7 @@ std::string AXTreeFormatterMac::EvaluateScript(
   std::string contents;
   for (const base::Value& script : scripts) {
     std::string line;
-    WriteAttribute(true, script.GetString(), &line);
+    WriteAttribute(true, script.GetStr(), &line);
     contents += line + "\n";
   }
   return contents;
@@ -287,26 +290,21 @@ base::DictValue AXTreeFormatterMac::PopulateLocalPosition(
 
 std::string AXTreeFormatterMac::ProcessTreeForOutput(
     const base::DictValue& dict) const {
-  const std::string* error_value = dict.FindString("error");
-  if (error_value)
-    return *error_value;
+  if (std::optional<std::string_view> error_value = dict.FindStr("error")) {
+    return std::string(*error_value);
+  }
 
   std::string line;
 
   // AXRole and AXSubrole have own formatting and should be listed upfront.
   std::string role_attr = base::SysNSStringToUTF8(NSAccessibilityRoleAttribute);
-  const std::string* value = dict.FindString(role_attr);
-  if (value) {
+  if (std::optional<std::string_view> value = dict.FindStr(role_attr)) {
     WriteAttribute(true, *value, &line);
   }
   std::string subrole_attr =
       base::SysNSStringToUTF8(NSAccessibilitySubroleAttribute);
-  value = dict.FindString(subrole_attr);
-  if (value) {
-    WriteAttribute(
-        false,
-        base::StringPrintf("%s=%s", subrole_attr.c_str(), value->c_str()),
-        &line);
+  if (std::optional<std::string_view> value = dict.FindStr(subrole_attr)) {
+    WriteAttribute(false, base::StrCat({subrole_attr, "=", *value}), &line);
   }
 
   // Expose all other attributes.

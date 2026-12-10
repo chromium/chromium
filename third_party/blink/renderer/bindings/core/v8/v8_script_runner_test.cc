@@ -845,9 +845,7 @@ TEST_F(V8ScriptRunnerTest, TraceScriptIdAndNestedCallFunctionAttribution) {
             callback_fn->GetScriptStartPosition());
   ASSERT_TRUE(call_event->HasDictArg("data"));
   auto call_data = call_event->GetKnownArgAsDict("data");
-  const std::string* call_fn_name = call_data.FindString("functionName");
-  ASSERT_NE(call_fn_name, nullptr);
-  EXPECT_EQ(*call_fn_name, "myNestedCallback");
+  EXPECT_EQ(call_data.FindStr("functionName"), "myNestedCallback");
 }
 
 template <typename Callback>

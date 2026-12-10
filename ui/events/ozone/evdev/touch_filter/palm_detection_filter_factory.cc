@@ -5,6 +5,9 @@
 #include "ui/events/ozone/evdev/touch_filter/palm_detection_filter_factory.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/command_line.h"
@@ -58,10 +61,10 @@ std::string FetchNeuralPalmRadiusPolynomial(const EventDeviceInfo& devinfo,
           kOzoneNNPalmSwitchName),
       base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   if (ozone_switch_value.has_value() && ozone_switch_value->is_dict()) {
-    std::string* switch_string_value = ozone_switch_value->GetDict().FindString(
-        kOzoneNNPalmRadiusPolynomialProperty);
-    if (switch_string_value != nullptr) {
-      return *switch_string_value;
+    if (std::optional<std::string_view> switch_string_value =
+            ozone_switch_value->GetDict().FindStr(
+                kOzoneNNPalmRadiusPolynomialProperty)) {
+      return std::string(*switch_string_value);
     }
   }
 
@@ -100,10 +103,10 @@ std::string FetchNeuralPalmModelVersion(const EventDeviceInfo& devinfo,
           kOzoneNNPalmSwitchName),
       base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   if (ozone_switch_value.has_value() && ozone_switch_value->is_dict()) {
-    std::string* switch_string_value = ozone_switch_value->GetDict().FindString(
-        kOzoneNNPalmModelVersionProperty);
-    if (switch_string_value != nullptr) {
-      return *switch_string_value;
+    if (std::optional<std::string_view> switch_string_value =
+            ozone_switch_value->GetDict().FindStr(
+                kOzoneNNPalmModelVersionProperty)) {
+      return std::string(*switch_string_value);
     }
   }
 

@@ -5,6 +5,7 @@
 #include "cc/paint/skottie_mru_resource_provider.h"
 
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -48,7 +49,7 @@ base::flat_map</*asset_id*/ std::string, gfx::Size> ParseImageAssetDimensions(
     }
     const base::DictValue& asset_dict = asset.GetDict();
 
-    const std::string* id = asset_dict.FindString(kIdKey);
+    std::optional<std::string_view> id = asset_dict.FindStr(kIdKey);
     std::optional<int> width = asset_dict.FindInt(kWidthKey);
     std::optional<int> height = asset_dict.FindInt(kHeightKey);
     if (id && width && height && *width > 0 && *height > 0 &&

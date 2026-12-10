@@ -17,6 +17,7 @@
 #include "base/containers/to_vector.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -2389,9 +2390,8 @@ class PdfInkModuleStrokeTest : public PdfInkModuleTest {
 
     ON_CALL(client(), PostMessage)
         .WillByDefault([&](const base::DictValue& dict) {
-          const std::string* type = dict.FindString("type");
-          ASSERT_TRUE(type);
-          if (*type != "updateThumbnail") {
+          ASSERT_OK_AND_ASSIGN(std::string_view type, dict.FindStr("type"));
+          if (type != "updateThumbnail") {
             return;
           }
 

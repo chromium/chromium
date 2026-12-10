@@ -5,7 +5,10 @@
 #include "android_webview/browser/enterprise_authentication_app_link_policy_handler.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "components/policy/core/common/policy_pref_names.h"
@@ -50,12 +53,12 @@ bool EnterpriseAuthenticationAppLinkPolicyHandler::CheckPolicySettings(
 
   std::vector<std::string> invalid_policies;
   for (const auto& entry : policy_list) {
-    const std::string* url = entry.GetDict().FindString("url");
+    std::optional<std::string_view> url = entry.GetDict().FindStr("url");
     if (!url) {
       invalid_policies.push_back(
           "Invalid policy: Required key 'url' does not exists");
-    } else if (!ValidatePolicyEntry(url)) {
-      invalid_policies.push_back("Invalid url: " + *url);
+    } else if (!ValidatePolicyEntry(*url)) {
+      invalid_policies.push_back(base::StrCat({"Invalid url: ", *url}));
     }
   }
 
@@ -77,9 +80,10 @@ void EnterpriseAuthenticationAppLinkPolicyHandler::ApplyPolicySettings(
 
   base::ListValue filtered_values;
   for (const auto& entry : value->GetList()) {
-    const std::string* url = entry.GetDict().FindString("url");
-    if (ValidatePolicyEntry(url))
+    if (std::optional<std::string_view> url = entry.GetDict().FindStr("url");
+        url && ValidatePolicyEntry(*url)) {
       filtered_values.Append(*url);
+    }
   }
   if (filtered_values.size() > policy::kMaxUrlFiltersPerPolicy) {
     filtered_values.erase(
@@ -93,8 +97,8 @@ void EnterpriseAuthenticationAppLinkPolicyHandler::ApplyPolicySettings(
 // Validates that policy follows official pattern
 // https://www.chromium.org/administrators/url-blocklist-filter-format
 bool EnterpriseAuthenticationAppLinkPolicyHandler::ValidatePolicyEntry(
-    const std::string* policy) {
-  return policy && url_matcher::util::FilterToComponents(*policy).has_value();
+    std::string_view policy) {
+  return url_matcher::util::FilterToComponents(policy).has_value();
 }
 
 }  // namespace policy

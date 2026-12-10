@@ -4,6 +4,10 @@
 
 #include "printing/print_settings_conversion_chromeos.h"
 
+#include <optional>
+#include <string_view>
+
+#include "base/check_deref.h"
 #include "printing/print_job_constants.h"
 
 namespace printing {
@@ -15,16 +19,16 @@ mojom::IppClientInfo GetClientInfoFromDict(const base::DictValue& dict) {
   mojom::IppClientInfo client_info;
   client_info.client_type = static_cast<mojom::IppClientInfo::ClientType>(
       dict.FindInt(kSettingIppClientType).value());
-  client_info.client_name = *dict.FindString(kSettingIppClientName);
+  client_info.client_name = CHECK_DEREF(dict.FindStr(kSettingIppClientName));
   client_info.client_string_version =
-      *dict.FindString(kSettingIppClientStringVersion);
+      CHECK_DEREF(dict.FindStr(kSettingIppClientStringVersion));
 
-  const std::string* client_patches = dict.FindString(kSettingIppClientPatches);
-  if (client_patches) {
+  if (std::optional<std::string_view> client_patches =
+          dict.FindStr(kSettingIppClientPatches)) {
     client_info.client_patches = *client_patches;
   }
-  const std::string* client_version = dict.FindString(kSettingIppClientVersion);
-  if (client_version) {
+  if (std::optional<std::string_view> client_version =
+          dict.FindStr(kSettingIppClientVersion)) {
     client_info.client_version = *client_version;
   }
   return client_info;

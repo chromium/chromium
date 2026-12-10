@@ -4,8 +4,13 @@
 
 #include "third_party/blink/renderer/core/inspector/invalidation_set_to_selector_map.h"
 
+#include <cstddef>
+#include <string_view>
+
+#include "base/compiler_specific.h"
 #include "base/test/tracing/trace_event_analyzer.h"
 #include "base/test/tracing/trace_test_utils.h"
+#include "base/values.h"
 #include "third_party/blink/public/web/web_css_origin.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_css_style_sheet_init.h"
 #include "third_party/blink/renderer/core/css/css_test_helpers.h"
@@ -90,14 +95,16 @@ TEST_F(InvalidationSetToSelectorMapTest, TrackerLifetime) {
 
 namespace {
 
-const std::string& SelectorAtIndex(const base::ListValue* selector_list,
-                                   size_t index) {
-  return *(*selector_list)[index].GetDict().FindString("selector");
+std::string_view SelectorAtIndex(const base::ListValue* selector_list
+                                     LIFETIME_BOUND,
+                                 size_t index) {
+  return *(*selector_list)[index].GetDict().FindStr("selector");
 }
 
-const std::string& StyleSheetIdAtIndex(const base::ListValue* selector_list,
-                                       size_t index) {
-  return *(*selector_list)[index].GetDict().FindString("style_sheet_id");
+std::string_view StyleSheetIdAtIndex(const base::ListValue* selector_list
+                                         LIFETIME_BOUND,
+                                     size_t index) {
+  return *(*selector_list)[index].GetDict().FindStr("style_sheet_id");
 }
 
 }  // anonymous namespace
@@ -128,8 +135,7 @@ TEST_F(InvalidationSetToSelectorMapTest, ClassMatch) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -169,8 +175,7 @@ TEST_F(InvalidationSetToSelectorMapTest, ClassMatchWithMultipleInvalidations) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -211,8 +216,7 @@ TEST_F(InvalidationSetToSelectorMapTest, ClassMatchWithMultipleStylesheets) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -269,8 +273,7 @@ TEST_F(InvalidationSetToSelectorMapTest, ClassMatchWithCombine) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 2u);
@@ -316,25 +319,23 @@ TEST_F(InvalidationSetToSelectorMapTest, SelfInvalidation) {
       &events);
   ASSERT_EQ(events.size(), 4u);
   EXPECT_EQ(events[0]->name, "ScheduleStyleInvalidationTracking");
-  EXPECT_EQ(*(events[0]->GetKnownArgAsDict("data").FindString(
-                "invalidatedSelectorId")),
-            "class");
-  EXPECT_EQ(*(events[0]->GetKnownArgAsDict("data").FindString("changedClass")),
-            "b");
+  EXPECT_EQ(
+      events[0]->GetKnownArgAsDict("data").FindStr("invalidatedSelectorId"),
+      "class");
+  EXPECT_EQ(events[0]->GetKnownArgAsDict("data").FindStr("changedClass"), "b");
   EXPECT_EQ(events[1]->name, "ScheduleStyleInvalidationTracking");
-  EXPECT_EQ(*(events[1]->GetKnownArgAsDict("data").FindString(
-                "invalidatedSelectorId")),
-            "class");
-  EXPECT_EQ(*(events[1]->GetKnownArgAsDict("data").FindString("changedClass")),
-            "a");
+  EXPECT_EQ(
+      events[1]->GetKnownArgAsDict("data").FindStr("invalidatedSelectorId"),
+      "class");
+  EXPECT_EQ(events[1]->GetKnownArgAsDict("data").FindStr("changedClass"), "a");
   // Because self invalidations are largely handled via the Bloom filter and/or
   // the singleton SelfInvalidationSet, we don't expect selectors. But the
   // preceding schedule events do give us context for what changed.
   EXPECT_EQ(events[2]->name, "StyleInvalidatorInvalidationTracking");
-  EXPECT_EQ(*(events[2]->GetKnownArgAsDict("data").FindString("reason")),
+  EXPECT_EQ(events[2]->GetKnownArgAsDict("data").FindStr("reason"),
             "Invalidation set invalidates self");
   EXPECT_EQ(events[3]->name, "StyleInvalidatorInvalidationTracking");
-  EXPECT_EQ(*(events[3]->GetKnownArgAsDict("data").FindString("reason")),
+  EXPECT_EQ(events[3]->GetKnownArgAsDict("data").FindStr("reason"),
             "Invalidation set invalidates self");
 }
 
@@ -364,9 +365,7 @@ TEST_F(InvalidationSetToSelectorMapTest, SubtreeInvalidation) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr &&
-        *reason == "Invalidation set invalidates subtree") {
+    if (data_dict.FindStr("reason") == "Invalidation set invalidates subtree") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -468,8 +467,7 @@ TEST_F(InvalidationSetToSelectorMapTest, StartTracingLate) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -512,8 +510,7 @@ TEST_F(InvalidationSetToSelectorMapTest, StartTracingLateWithNestedRules) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -551,8 +548,7 @@ TEST_F(InvalidationSetToSelectorMapTest,
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -593,8 +589,7 @@ TEST_F(InvalidationSetToSelectorMapTest,
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -634,8 +629,7 @@ TEST_F(InvalidationSetToSelectorMapTest,
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -703,8 +697,7 @@ TEST_F(InvalidationSetToSelectorMapTest,
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -778,8 +771,7 @@ TEST_F(InvalidationSetToSelectorMapTest, HandleRebuildAfterRuleSetChange) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -817,9 +809,7 @@ TEST_F(InvalidationSetToSelectorMapTest,
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr &&
-        *reason == "Invalidation set invalidates subtree") {
+    if (data_dict.FindStr("reason") == "Invalidation set invalidates subtree") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -867,9 +857,7 @@ TEST_F(InvalidationSetToSelectorMapTest,
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr &&
-        *reason == "Invalidation set invalidates subtree") {
+    if (data_dict.FindStr("reason") == "Invalidation set invalidates subtree") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -1167,8 +1155,7 @@ TEST_F(InvalidationSetToSelectorMapTest, MultipleTreeScopes) {
     for (auto event : invalidation_events) {
       ASSERT_TRUE(event->HasDictArg("data"));
       base::DictValue data_dict = event->GetKnownArgAsDict("data");
-      std::string* reason = data_dict.FindString("reason");
-      if (reason != nullptr && *reason == "Invalidation set matched class") {
+      if (data_dict.FindStr("reason") == "Invalidation set matched class") {
         base::ListValue* selector_list = data_dict.FindList("selectors");
         ASSERT_NE(selector_list, nullptr);
         EXPECT_EQ(selector_list->size(), 1u);
@@ -1247,8 +1234,7 @@ TEST_F(InvalidationSetToSelectorMapTest, AdoptedStylesheets) {
     for (auto event : invalidation_events) {
       ASSERT_TRUE(event->HasDictArg("data"));
       base::DictValue data_dict = event->GetKnownArgAsDict("data");
-      std::string* reason = data_dict.FindString("reason");
-      if (reason != nullptr && *reason == "Invalidation set matched class") {
+      if (data_dict.FindStr("reason") == "Invalidation set matched class") {
         base::ListValue* selector_list = data_dict.FindList("selectors");
         ASSERT_NE(selector_list, nullptr);
         // `selector_list->size()` can be 2 rather than 1 because invalidation
@@ -1303,8 +1289,7 @@ TEST_F(InvalidationSetToSelectorMapTest, HostSelector) {
   for (auto event : invalidation_events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       ASSERT_NE(selector_list, nullptr);
       EXPECT_EQ(selector_list->size(), 1u);
@@ -1353,8 +1338,7 @@ TEST_F(InvalidationSetToSelectorMapTest, PartSelector) {
   for (auto event : invalidation_events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched part") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched part") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       ASSERT_NE(selector_list, nullptr);
       EXPECT_EQ(selector_list->size(), 1u);
@@ -1396,8 +1380,7 @@ TEST_F(InvalidationSetToSelectorMapTest, FocusedSelector) {
   for (auto event : invalidation_events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched focused") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched focused") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       ASSERT_NE(selector_list, nullptr);
       EXPECT_EQ(selector_list->size(), 1u);
@@ -1446,8 +1429,7 @@ TEST_F(InvalidationSetToSelectorMapTest, SlottedSelector) {
   for (auto event : invalidation_events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       ASSERT_NE(selector_list, nullptr);
       EXPECT_EQ(selector_list->size(), 1u);
@@ -1520,8 +1502,7 @@ TEST_F(InvalidationSetToSelectorMapTest, SlottedSelectorNestedSlots) {
   for (auto event : invalidation_events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       ASSERT_NE(selector_list, nullptr);
       EXPECT_EQ(selector_list->size(), 1u);
@@ -1571,8 +1552,7 @@ TEST_F(InvalidationSetToSelectorMapTest, UserStylesheet) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched class") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched class") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         EXPECT_EQ(selector_list->size(), 1u);
@@ -1606,8 +1586,7 @@ TEST_F(InvalidationSetToSelectorMapTest, UserAgentStylesheet) {
   for (auto event : events) {
     ASSERT_TRUE(event->HasDictArg("data"));
     base::DictValue data_dict = event->GetKnownArgAsDict("data");
-    std::string* reason = data_dict.FindString("reason");
-    if (reason != nullptr && *reason == "Invalidation set matched tagName") {
+    if (data_dict.FindStr("reason") == "Invalidation set matched tagName") {
       base::ListValue* selector_list = data_dict.FindList("selectors");
       if (selector_list != nullptr) {
         // Tolerate some variance in what gets returned, to avoid coupling this
@@ -1617,9 +1596,9 @@ TEST_F(InvalidationSetToSelectorMapTest, UserAgentStylesheet) {
           // nullptr represents the UA stylesheet.
           if (StyleSheetIdAtIndex(selector_list, index) ==
               IdentifiersFactory::IdForCSSStyleSheet(nullptr).Utf8()) {
-            const std::string& selector = SelectorAtIndex(selector_list, index);
+            std::string_view selector = SelectorAtIndex(selector_list, index);
             if (selector.starts_with("details") &&
-                (selector.find(" summary") != std::string::npos)) {
+                selector.contains(" summary")) {
               found_event_count++;
               break;
             }

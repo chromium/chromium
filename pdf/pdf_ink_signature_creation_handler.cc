@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/time/time.h"
@@ -95,7 +96,7 @@ bool PdfInkSignatureCreationHandler::OnMessage(const base::DictValue& message) {
        &PdfInkSignatureCreationHandler::HandleStartSignatureStrokeMessage},
   });
 
-  auto it = kMessageHandlers.find(*message.FindString("type"));
+  auto it = kMessageHandlers.find(CHECK_DEREF(message.FindStr("type")));
   if (it == kMessageHandlers.end()) {
     return false;
   }

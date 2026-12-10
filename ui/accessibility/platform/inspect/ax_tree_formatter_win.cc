@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -226,7 +227,7 @@ std::string AXTreeFormatterWin::EvaluateScript(
   std::string contents;
   for (const base::Value& script : scripts) {
     std::string line;
-    WriteAttribute(true, script.GetString(), &line);
+    WriteAttribute(true, script.GetStr(), &line);
     contents += line + "\n";
   }
   return contents;
@@ -502,9 +503,9 @@ bool AXTreeFormatterWin::AddIA2Properties(
 
   LONG ia2_role = 0;
   if (SUCCEEDED(ia2->role(&ia2_role))) {
-    const std::string* legacy_role = dict->FindString("role");
-    if (legacy_role)
+    if (std::optional<std::string_view> legacy_role = dict->FindStr("role")) {
       dict->Set("msaa_legacy_role", *legacy_role);
+    }
     // Overwrite MSAA role which is more limited.
     dict->Set("role", base::WideToUTF8(IAccessible2RoleToString(ia2_role)));
   }
@@ -893,8 +894,7 @@ std::string AXTreeFormatterWin::ProcessTreeForOutput(
   std::string line;
 
   // Always show role, and show it first.
-  const std::string* role_value = dict.FindString("role");
-  if (role_value) {
+  if (std::optional<std::string_view> role_value = dict.FindStr("role")) {
     WriteAttribute(true, *role_value, &line);
   }
 
@@ -907,7 +907,7 @@ std::string AXTreeFormatterWin::ProcessTreeForOutput(
       case base::Value::Type::LIST: {
         for (const auto& entry : value->GetList()) {
           if (entry.is_string())
-            WriteAttribute(false, entry.GetString(), &line);
+            WriteAttribute(false, entry.GetStr(), &line);
         }
         break;
       }

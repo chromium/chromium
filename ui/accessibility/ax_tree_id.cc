@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <iostream>
+#include <string>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/json/values_util.h"
@@ -24,7 +26,7 @@ AXTreeID::AXTreeID(ax::mojom::AXTreeIDType type) : type_(type) {
     token_ = base::UnguessableToken::Create();
 }
 
-AXTreeID::AXTreeID(const std::string& string) {
+AXTreeID::AXTreeID(std::string_view string) {
   if (string.empty()) {
     type_ = ax::mojom::AXTreeIDType::kUnknown;
   } else {
@@ -37,7 +39,7 @@ AXTreeID::AXTreeID(const std::string& string) {
 }
 
 // static
-AXTreeID AXTreeID::FromString(const std::string& string) {
+AXTreeID AXTreeID::FromString(std::string_view string) {
   return AXTreeID(string);
 }
 
@@ -61,7 +63,7 @@ std::string AXTreeID::ToString() const {
     case ax::mojom::AXTreeIDType::kUnknown:
       return "";
     case ax::mojom::AXTreeIDType::kToken:
-      return base::UnguessableTokenToValue(*token_).GetString();
+      return std::string(base::UnguessableTokenToValue(*token_).GetStr());
   }
 }
 

@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
@@ -113,7 +115,8 @@ class HeadlessBrowserNavigatorUADataTest : public HeadlessBrowserTest {
                base::Value(std::move(user_agent_metadata)));
     base::DictValue result = SendCommandSync(
         devtools_client_, "Network.setUserAgentOverride", std::move(params));
-    std::string* err = result.FindStringByDottedPath("error.data");
+    std::optional<std::string_view> err =
+        result.FindStrByDottedPath("error.data");
     CHECK(!err) << "Error invoking Network.setUserAgentOverride: \n" << *err;
   }
 
@@ -307,7 +310,8 @@ class HeadlessBrowserUAHeaderTest : public HeadlessBrowserTest {
                base::Value(std::move(user_agent_metadata)));
     base::DictValue result = SendCommandSync(
         devtools_client_, "Network.setUserAgentOverride", std::move(params));
-    std::string* err = result.FindStringByDottedPath("error.data");
+    std::optional<std::string_view> err =
+        result.FindStrByDottedPath("error.data");
     CHECK(!err) << "Error invoking Network.setUserAgentOverride: \n" << *err;
   }
 
@@ -318,7 +322,8 @@ class HeadlessBrowserUAHeaderTest : public HeadlessBrowserTest {
     params.Set("ignoreCache", true);
     base::DictValue result =
         SendCommandSync(devtools_client_, "Page.reload", std::move(params));
-    std::string* err = result.FindStringByDottedPath("error.data");
+    std::optional<std::string_view> err =
+        result.FindStrByDottedPath("error.data");
     CHECK(!err) << "Error invoking Page.reload: \n" << *err;
     ASSERT_TRUE(WaitForLoad(web_contents_));
   }

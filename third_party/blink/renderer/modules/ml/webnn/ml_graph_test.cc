@@ -9,6 +9,7 @@
 #include <array>
 #include <numeric>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -17,6 +18,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "mojo/public/cpp/base/big_buffer.h"
@@ -2737,7 +2739,7 @@ TEST_F(MLGraphTest, MLGraphDumpTest) {
     ASSERT_TRUE(graphs);
     EXPECT_EQ(graphs->size(), 1u);
     const base::DictValue& graph_json = (*graphs)[0].GetDict();
-    EXPECT_TRUE(graph_json.FindString("id"));
+    EXPECT_NE(graph_json.FindStr("id"), std::nullopt);
     const base::ListValue* nodes = graph_json.FindList("nodes");
     ASSERT_TRUE(nodes);
     EXPECT_EQ(nodes->size(), 7u);  // 2 inputs + 1 add + 2 relu + 2 outputs
@@ -2748,32 +2750,28 @@ TEST_F(MLGraphTest, MLGraphDumpTest) {
     const base::DictValue* json_relu1 = nullptr;
     const base::DictValue* json_add = nullptr;
 
-    std::map<std::string, const base::DictValue*> id_to_node_json;
+    std::map<std::string_view, const base::DictValue*> id_to_node_json;
 
     for (const auto& node_val : *nodes) {
       const base::DictValue& node_json = node_val.GetDict();
-      const std::string* id = node_json.FindString("id");
-      ASSERT_TRUE(id);
-      id_to_node_json[*id] = &node_json;
+      ASSERT_OK_AND_ASSIGN(std::string_view id, node_json.FindStr("id"));
+      id_to_node_json[id] = &node_json;
 
-      const std::string* label = node_json.FindString("label");
-      ASSERT_TRUE(label);
-      if (*label == "Output") {
+      ASSERT_OK_AND_ASSIGN(std::string_view label, node_json.FindStr("label"));
+      if (label == "Output") {
         const base::ListValue* attrs = node_json.FindList("attrs");
         ASSERT_TRUE(attrs);
         for (const auto& attr_val : *attrs) {
           const base::DictValue& attr = attr_val.GetDict();
-          const std::string* key = attr.FindString("key");
-          const std::string* value = attr.FindString("value");
-          ASSERT_TRUE(key);
-          ASSERT_TRUE(value);
-          if (*key == "output_name") {
-            if (*value == "output0") {
+          ASSERT_OK_AND_ASSIGN(std::string_view key, attr.FindStr("key"));
+          ASSERT_OK_AND_ASSIGN(std::string_view value, attr.FindStr("value"));
+          if (key == "output_name") {
+            if (value == "output0") {
               json_output0 = &node_json;
-            } else if (*value == "output1") {
+            } else if (value == "output1") {
               json_output1 = &node_json;
             } else {
-              FAIL() << "Unexpected output name: " << *value;
+              FAIL() << "Unexpected output name: " << value;
             }
           }
         }
@@ -2790,12 +2788,11 @@ TEST_F(MLGraphTest, MLGraphDumpTest) {
       EXPECT_EQ(incoming_edges->size(), 1u);
       const base::DictValue& incoming_edge_json =
           (*incoming_edges)[0].GetDict();
-      const std::string* source_node_id =
-          incoming_edge_json.FindString("sourceNodeId");
-      ASSERT_TRUE(source_node_id);
-      ASSERT_TRUE(id_to_node_json.count(*source_node_id));
-      const base::DictValue* relu_node_json = id_to_node_json[*source_node_id];
-      EXPECT_EQ(*relu_node_json->FindString("label"), "relu");
+      ASSERT_OK_AND_ASSIGN(std::string_view source_node_id,
+                           incoming_edge_json.FindStr("sourceNodeId"));
+      ASSERT_TRUE(id_to_node_json.count(source_node_id));
+      const base::DictValue* relu_node_json = id_to_node_json[source_node_id];
+      EXPECT_EQ(relu_node_json->FindStr("label"), "relu");
       json_relu1 = relu_node_json;
     }
 
@@ -2806,12 +2803,11 @@ TEST_F(MLGraphTest, MLGraphDumpTest) {
       EXPECT_EQ(incoming_edges->size(), 1u);
       const base::DictValue& incoming_edge_json =
           (*incoming_edges)[0].GetDict();
-      const std::string* source_node_id =
-          incoming_edge_json.FindString("sourceNodeId");
-      ASSERT_TRUE(source_node_id);
-      ASSERT_TRUE(id_to_node_json.count(*source_node_id));
-      const base::DictValue* add_node_json = id_to_node_json[*source_node_id];
-      EXPECT_EQ(*add_node_json->FindString("label"), "add");
+      ASSERT_OK_AND_ASSIGN(std::string_view source_node_id,
+                           incoming_edge_json.FindStr("sourceNodeId"));
+      ASSERT_TRUE(id_to_node_json.count(source_node_id));
+      const base::DictValue* add_node_json = id_to_node_json[source_node_id];
+      EXPECT_EQ(add_node_json->FindStr("label"), "add");
       json_add = add_node_json;
     }
 
@@ -2822,12 +2818,11 @@ TEST_F(MLGraphTest, MLGraphDumpTest) {
       EXPECT_EQ(incoming_edges->size(), 1u);
       const base::DictValue& incoming_edge_json =
           (*incoming_edges)[0].GetDict();
-      const std::string* source_node_id =
-          incoming_edge_json.FindString("sourceNodeId");
-      ASSERT_TRUE(source_node_id);
-      ASSERT_TRUE(id_to_node_json.count(*source_node_id));
-      const base::DictValue* add_node_json = id_to_node_json[*source_node_id];
-      EXPECT_EQ(*add_node_json->FindString("label"), "add");
+      ASSERT_OK_AND_ASSIGN(std::string_view source_node_id,
+                           incoming_edge_json.FindStr("sourceNodeId"));
+      ASSERT_TRUE(id_to_node_json.count(source_node_id));
+      const base::DictValue* add_node_json = id_to_node_json[source_node_id];
+      EXPECT_EQ(add_node_json->FindStr("label"), "add");
     }
 
     {
@@ -2838,25 +2833,23 @@ TEST_F(MLGraphTest, MLGraphDumpTest) {
       {
         const base::DictValue& incoming_edge_json =
             (*incoming_edges)[0].GetDict();
-        const std::string* source_node_id =
-            incoming_edge_json.FindString("sourceNodeId");
-        ASSERT_TRUE(source_node_id);
-        ASSERT_TRUE(id_to_node_json.count(*source_node_id));
+        ASSERT_OK_AND_ASSIGN(std::string_view source_node_id,
+                             incoming_edge_json.FindStr("sourceNodeId"));
+        ASSERT_TRUE(id_to_node_json.count(source_node_id));
         const base::DictValue* relu0_node_json =
-            id_to_node_json[*source_node_id];
-        EXPECT_EQ(*relu0_node_json->FindString("label"), "relu");
+            id_to_node_json[source_node_id];
+        EXPECT_EQ(relu0_node_json->FindStr("label"), "relu");
         json_relu0 = relu0_node_json;
       }
       {
         const base::DictValue& incoming_edge_json =
             (*incoming_edges)[1].GetDict();
-        const std::string* source_node_id =
-            incoming_edge_json.FindString("sourceNodeId");
-        ASSERT_TRUE(source_node_id);
-        ASSERT_TRUE(id_to_node_json.count(*source_node_id));
+        ASSERT_OK_AND_ASSIGN(std::string_view source_node_id,
+                             incoming_edge_json.FindStr("sourceNodeId"));
+        ASSERT_TRUE(id_to_node_json.count(source_node_id));
         const base::DictValue* input1_node_json =
-            id_to_node_json[*source_node_id];
-        EXPECT_EQ(*input1_node_json->FindString("label"), "Input");
+            id_to_node_json[source_node_id];
+        EXPECT_EQ(input1_node_json->FindStr("label"), "Input");
       }
     }
 
@@ -2867,13 +2860,11 @@ TEST_F(MLGraphTest, MLGraphDumpTest) {
       EXPECT_EQ(incoming_edges->size(), 1u);
       const base::DictValue& incoming_edge_json =
           (*incoming_edges)[0].GetDict();
-      const std::string* source_node_id =
-          incoming_edge_json.FindString("sourceNodeId");
-      ASSERT_TRUE(source_node_id);
-      ASSERT_TRUE(id_to_node_json.count(*source_node_id));
-      const base::DictValue* input0_node_json =
-          id_to_node_json[*source_node_id];
-      EXPECT_EQ(*input0_node_json->FindString("label"), "Input");
+      ASSERT_OK_AND_ASSIGN(std::string_view source_node_id,
+                           incoming_edge_json.FindStr("sourceNodeId"));
+      ASSERT_TRUE(id_to_node_json.count(source_node_id));
+      const base::DictValue* input0_node_json = id_to_node_json[source_node_id];
+      EXPECT_EQ(input0_node_json->FindStr("label"), "Input");
     }
   }
 }

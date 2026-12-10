@@ -175,7 +175,7 @@ void WebEngineIntegrationTestBase::GrantPermission(
 std::string WebEngineIntegrationTestBase::ExecuteJavaScriptWithStringResult(
     std::string_view script) {
   std::optional<base::Value> value = ExecuteJavaScript(frame_.get(), script);
-  return value ? value->GetString() : std::string();
+  return value ? std::string(value->GetStr()) : std::string();
 }
 
 double WebEngineIntegrationTestBase::ExecuteJavaScriptWithDoubleResult(

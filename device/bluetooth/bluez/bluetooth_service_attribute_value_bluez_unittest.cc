@@ -24,7 +24,7 @@ void CheckUuidValue(const BluetoothServiceAttributeValueBlueZ& value,
                     const std::string& uuid) {
   EXPECT_EQ(Type::UUID, value.type());
   EXPECT_TRUE(value.value().is_string());
-  EXPECT_EQ(uuid, value.value().GetString());
+  EXPECT_EQ(uuid, value.value().GetStr());
 }
 
 void CheckIntValue(const BluetoothServiceAttributeValueBlueZ& value,

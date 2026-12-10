@@ -2525,7 +2525,7 @@ class PdfViewWebPluginSaveTest : public PdfViewWebPluginTest {
     // Ignore non-"saveData" `PdfViewWebPlugin::Client::PostMessage()` calls.
     EXPECT_CALL(*client_ptr_, PostMessage)
         .WillRepeatedly([](const base::DictValue& message) {
-          EXPECT_NE("saveData", *message.FindString("type"));
+          EXPECT_THAT(message.FindStr("type"), Optional(Not(Eq("saveData"))));
         });
   }
 };
@@ -2678,7 +2678,8 @@ class PdfViewWebPluginSaveInBlocksTest : public PdfViewWebPluginTest {
     // calls.
     EXPECT_CALL(*client_ptr_, PostMessage)
         .WillRepeatedly([](const base::DictValue& message) {
-          EXPECT_NE("saveDataBlock", *message.FindString("type"));
+          EXPECT_THAT(message.FindStr("type"),
+                      Optional(Not(Eq("saveDataBlock"))));
         });
   }
 };

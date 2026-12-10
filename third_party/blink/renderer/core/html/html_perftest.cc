@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/core/testing/no_network_url_loader.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
@@ -63,8 +64,7 @@ TEST(HTMLParsePerfTest, Speedometer) {
     base::ElapsedTimer html_timer;
     for (int i = 0; i < html_parse_iterations; ++i) {
       for (const base::Value& html : json->GetList()) {
-        String html_wtf(html.GetString());
-        document.body()->SetInnerHTMLWithoutTrustedTypes(html_wtf);
+        document.body()->SetInnerHTMLWithoutTrustedTypes(String(html.GetStr()));
       }
     }
     base::TimeDelta html_time = html_timer.Elapsed();

@@ -4,6 +4,9 @@
 
 #include "chromecast/renderer/feature_manager_on_associated_interface.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/check.h"
 #include "base/logging.h"
 #include "base/values.h"
@@ -26,9 +29,8 @@ void FeatureManagerOnAssociatedInterface::ConfigureFeaturesInternal() {
     std::string app_id("MissingAppId");
     auto& feature =
         GetFeature(feature::kEnableTrackControlAppRendererFeatureUse);
-    const std::string* app_id_received =
-        feature->config.FindString(feature::kKeyAppId);
-    if (app_id_received) {
+    if (std::optional<std::string_view> app_id_received =
+            feature->config.FindStr(feature::kKeyAppId)) {
       app_id = *app_id_received;
     } else {
       LOG(ERROR) << __func__ << " failed to receive valid app_id";

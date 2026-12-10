@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/component_export.h"
@@ -39,7 +40,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXTreeFormatter {
   // property filters.
   static bool MatchesPropertyFilters(
       const std::vector<AXPropertyFilter>& property_filters,
-      const std::string& text,
+      std::string_view text,
       bool default_result);
 
   // Check if the given dictionary matches any of the supplied AXNodeFilter(s).

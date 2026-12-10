@@ -275,30 +275,15 @@ TEST_F(CastFeaturesTest, GetOverriddenFeaturesForStorage) {
   ASSERT_EQ(true, *bval);
 
   const auto* dval = dict.FindDict("params_key");
-  const std::string* sval = nullptr;
   ASSERT_TRUE(dval);
   ASSERT_EQ(7u, dval->size());
-  sval = dval->FindString("foo_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("foo", *sval);
-  sval = dval->FindString("bar_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("bar", *sval);
-  sval = dval->FindString("doub_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("3.14159", *sval);
-  sval = dval->FindString("long_doub_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("1.234599999999999", *sval);
-  sval = dval->FindString("int_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("4242", *sval);
-  sval = dval->FindString("negint_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("-273", *sval);
-  sval = dval->FindString("bool_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("true", *sval);
+  ASSERT_EQ("foo", dval->FindStr("foo_key"));
+  ASSERT_EQ("bar", dval->FindStr("bar_key"));
+  ASSERT_EQ("3.14159", dval->FindStr("doub_key"));
+  ASSERT_EQ("1.234599999999999", dval->FindStr("long_doub_key"));
+  ASSERT_EQ("4242", dval->FindStr("int_key"));
+  ASSERT_EQ("-273", dval->FindStr("negint_key"));
+  ASSERT_EQ("true", dval->FindStr("bool_key"));
 }
 
 TEST_F(CastFeaturesTest, GetOverriddenFeaturesForStorage_BadParams) {
@@ -321,9 +306,7 @@ TEST_F(CastFeaturesTest, GetOverriddenFeaturesForStorage_BadParams) {
   const auto* dval = dict.FindDict("params_key");
   ASSERT_TRUE(dval);
   ASSERT_EQ(1u, dval->size());
-  const auto* sval = dval->FindString("foo_key");
-  ASSERT_TRUE(sval);
-  ASSERT_EQ("foo", *sval);
+  ASSERT_EQ("foo", dval->FindStr("foo_key"));
 }
 
 }  // namespace chromecast

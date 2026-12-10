@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <string_view>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -18,6 +19,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 
 namespace media::test {
 
@@ -33,7 +35,7 @@ size_t g_test_data_path_length = 0;
 // Converts the string to VideoCodecProfile. This returns std::nullopt if
 // it is not supported by video_decode_accelerator(_perf)_tests.
 std::optional<VideoCodecProfile> ConvertStringtoProfile(
-    const std::string& profile) {
+    std::string_view profile) {
   if (profile == "H264PROFILE_BASELINE") {
     return H264PROFILE_BASELINE;
   } else if (profile == "H264PROFILE_MAIN") {
@@ -89,10 +91,14 @@ bool VideoBitstream::LoadMetadata(const base::FilePath& json_file_path,
   }
   const base::DictValue& metadata_dict = metadata_result->GetDict();
 
-  const std::string* profile = metadata_dict.FindString("profile");
-  auto converted_profile = ConvertStringtoProfile(*profile);
+  ASSIGN_OR_RETURN(
+      std::string_view profile, metadata_dict.FindStr("profile"), [&] {
+        LOG(ERROR) << "Key \"profile\" is not found in " << json_file_path;
+        return false;
+      });
+  auto converted_profile = ConvertStringtoProfile(profile);
   if (!converted_profile) {
-    LOG(ERROR) << *profile << " is not supported";
+    LOG(ERROR) << profile << " is not supported";
     return false;
   }
   metadata.profile = converted_profile.value();
@@ -142,7 +148,7 @@ bool VideoBitstream::LoadMetadata(const base::FilePath& json_file_path,
   const base::ListValue* md5_checksums =
       metadata_dict.FindList("md5_checksums");
   for (const base::Value& checksum : *md5_checksums) {
-    metadata.frame_checksums.push_back(checksum.GetString());
+    metadata.frame_checksums.emplace_back(checksum.GetStr());
   }
 
   return true;

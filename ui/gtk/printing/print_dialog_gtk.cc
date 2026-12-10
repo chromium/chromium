@@ -4,6 +4,8 @@
 
 #include "ui/gtk/printing/print_dialog_gtk.h"
 
+#include <glib.h>
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -12,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/dcheck_is_on.h"
@@ -144,13 +148,12 @@ StickyPrintSettingGtk& GetLastUsedSettings() {
 #if BUILDFLAG(ENABLE_OOP_PRINTING_NO_OOP_BASIC_PRINT_DIALOG)
 ScopedGKeyFile GetGKeyFileFromDict(const base::DictValue& data,
                                    std::string_view key) {
-  const std::string* data_string = data.FindString(key);
-  CHECK(data_string);
+  std::string_view data_string = CHECK_DEREF(data.FindStr(key));
 
   ScopedGKeyFile key_file = ScopedGKeyFile(g_key_file_new());
   GError* error = nullptr;
-  CHECK(g_key_file_load_from_data(key_file.get(), data_string->c_str(),
-                                  data_string->size(), G_KEY_FILE_NONE, &error))
+  CHECK(g_key_file_load_from_data(key_file.get(), data_string.data(),
+                                  data_string.size(), G_KEY_FILE_NONE, &error))
       << error->message;
   return key_file;
 }
@@ -331,7 +334,7 @@ void PrintDialogGtk::UpdateSettings(
     }
     const std::string setting_name = kSettingNamePrefix + pair.first;
     gtk_print_settings_set(gtk_settings_, setting_name.c_str(),
-                           pair.second.GetString().c_str());
+                           std::string(pair.second.GetStr()).c_str());
   }
 
   std::string color_value;
@@ -410,12 +413,11 @@ void PrintDialogGtk::UpdateSettings(
 #if BUILDFLAG(ENABLE_OOP_PRINTING_NO_OOP_BASIC_PRINT_DIALOG)
 void PrintDialogGtk::LoadPrintSettings(const PrintSettings& settings) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const std::string* printer_name =
-      settings.system_print_dialog_data().FindString(
-          printing::kLinuxSystemPrintDialogDataPrinter);
-  CHECK(printer_name);
+  std::string_view printer_name =
+      CHECK_DEREF(settings.system_print_dialog_data().FindStr(
+          printing::kLinuxSystemPrintDialogDataPrinter));
 
-  printer_ = GetPrinterWithName(*printer_name);
+  printer_ = GetPrinterWithName(printer_name);
 
   if (!gtk_settings_) {
     gtk_settings_ = gtk_print_settings_copy(GetLastUsedSettings().settings());

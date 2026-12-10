@@ -4,6 +4,9 @@
 
 #include "ui/native_theme/caption_style.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/json/json_reader.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -28,10 +31,12 @@ std::optional<CaptionStyle> CaptionStyle::FromSpec(const std::string& spec) {
     return std::nullopt;
   }
 
-  if (const std::string* value = value_dict->FindString("text-color")) {
+  if (std::optional<std::string_view> value =
+          value_dict->FindStr("text-color")) {
     style.text_color = *value;
   }
-  if (const std::string* value = value_dict->FindString("background-color")) {
+  if (std::optional<std::string_view> value =
+          value_dict->FindStr("background-color")) {
     style.background_color = *value;
   }
 

@@ -13,6 +13,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/strings/string_util.h"
+#include "base/types/expected_macros.h"
 #include "chromecast/app/cast_main_delegate.h"
 #include "chromecast/base/chromecast_switches.h"
 #include "chromecast/cast_core/child_log_process.h"
@@ -83,10 +85,8 @@ class JSONArgsParser {
 
     for (const auto& val : *argv_list) {
       // All values must be strings.
-      if (!val.is_string()) {
-        return false;
-      }
-      argv_parsed_.push_back(val.GetString());
+      ASSIGN_OR_RETURN(std::string_view arg, val.GetIfStr(), false);
+      argv_parsed_.emplace_back(arg);
     }
 
     // Parsing is successful, so load up |argv_| and return |true|.

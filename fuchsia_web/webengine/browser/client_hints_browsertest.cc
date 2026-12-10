@@ -97,7 +97,7 @@ class ClientHintsTest : public FrameImplTestBaseWithServer {
 
     std::optional<base::Value> value =
         ExecuteJavaScript(frame_for_test_.get(), "document.body.innerText;");
-    return value->GetString();
+    return std::string(value->GetStr());
   }
 
   // Gets the value of |header| returned by WebEngine on a XMLHttpRequest.
@@ -369,5 +369,5 @@ IN_PROC_BROWSER_TEST_F(ClientHintsTest, HintsAreSentFromSandboxedPage) {
 
   std::optional<base::Value> value =
       ExecuteJavaScript(frame_for_test_.get(), "document.body.innerText;");
-  EXPECT_EQ(value->GetString(), k64Bitness);
+  EXPECT_EQ(value->GetStr(), k64Bitness);
 }

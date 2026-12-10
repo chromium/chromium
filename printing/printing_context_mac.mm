@@ -11,6 +11,7 @@
 
 #import <iomanip>
 #import <numeric>
+#include <optional>
 #include <string_view>
 
 #include "base/apple/bridging.h"
@@ -337,21 +338,18 @@ mojom::ResultCode ApplySystemDestination(
   CHECK(destination_type.has_value());
   CHECK(base::IsValueInRangeForNumericType<uint16_t>(*destination_type));
 
-  const std::string* destination_format_str =
-      system_print_dialog_data.FindString(
-          kMacSystemPrintDialogDataDestinationFormat);
-  const std::string* destination_location_str =
-      system_print_dialog_data.FindString(
-          kMacSystemPrintDialogDataDestinationFileUrl);
-
   base::apple::ScopedCFTypeRef<CFStringRef> destination_format;
-  if (destination_format_str) {
+  if (std::optional<std::string_view> destination_format_str =
+          system_print_dialog_data.FindStr(
+              kMacSystemPrintDialogDataDestinationFormat)) {
     destination_format.reset(
         base::SysUTF8ToCFStringRef(*destination_format_str));
   }
 
   base::apple::ScopedCFTypeRef<CFURLRef> destination_location;
-  if (destination_location_str) {
+  if (std::optional<std::string_view> destination_location_str =
+          system_print_dialog_data.FindStr(
+              kMacSystemPrintDialogDataDestinationFileUrl)) {
     destination_location.reset(CFURLCreateWithString(
         kCFAllocatorDefault,
         base::SysUTF8ToCFStringRef(*destination_location_str).get(),

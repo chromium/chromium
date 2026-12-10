@@ -17,13 +17,9 @@ TEST(PrepareReplyMessageTest, BasicReply) {
 
   base::DictValue reply = PrepareReplyMessage(message);
 
-  const std::string* reply_type = reply.FindString("type");
-  ASSERT_TRUE(reply_type);
-  EXPECT_EQ("typeBasicReply", *reply_type);
+  EXPECT_EQ("typeBasicReply", reply.FindStr("type"));
 
-  const std::string* reply_message_id = reply.FindString("messageId");
-  ASSERT_TRUE(reply_message_id);
-  EXPECT_EQ("messageIdBasic", *reply_message_id);
+  EXPECT_EQ("messageIdBasic", reply.FindStr("messageId"));
 }
 
 }  // namespace chrome_pdf

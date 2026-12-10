@@ -6,7 +6,9 @@
 
 #include <iostream>
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/check.h"
@@ -83,9 +85,8 @@ void FeatureManager::ConfigureFeaturesInternal() {
   if (FeatureEnabled(feature::kEnableDevMode)) {
     const base::DictValue& dev_mode_config =
         (features_map_.find(feature::kEnableDevMode)->second)->config;
-    const std::string* dev_mode_origin =
-        dev_mode_config.FindString(feature::kDevModeOrigin);
-    if (dev_mode_origin) {
+    if (std::optional<std::string_view> dev_mode_origin =
+            dev_mode_config.FindStr(feature::kDevModeOrigin)) {
       dev_origin_ = GURL(*dev_mode_origin);
       DCHECK(dev_origin_.is_valid());
     }

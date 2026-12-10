@@ -8,6 +8,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -50,8 +51,8 @@ void OnCustomFormatDataRead(
       custom_format_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   if (json_val.has_value() && json_val->is_dict()) {
     for (const auto it : json_val->GetDict()) {
-      const std::string* custom_format_name = it.second.GetIfString();
-      if (custom_format_name) {
+      if (std::optional<std::string_view> custom_format_name =
+              it.second.GetIfStr()) {
         // Prepend "web " prefix to the custom format.
         std::string web_top_level_mime_type;
         std::string web_mime_sub_type;

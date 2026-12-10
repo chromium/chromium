@@ -5,6 +5,7 @@
 #ifndef UI_ACCESSIBILITY_PLATFORM_INSPECT_AX_TREE_FORMATTER_BASE_H_
 #define UI_ACCESSIBILITY_PLATFORM_INSPECT_AX_TREE_FORMATTER_BASE_H_
 
+#include <string_view>
 #include <vector>
 
 #include "base/component_export.h"
@@ -110,7 +111,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXTreeFormatterBase
   // filters.
   // Returns false if the attribute was filtered out.
   bool WriteAttribute(bool include_by_default,
-                      const std::string& attr,
+                      std::string_view attr,
                       std::string* line) const;
   void AddPropertyFilter(std::vector<AXPropertyFilter>* property_filters,
                          std::string filter,
@@ -127,8 +128,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXTreeFormatterBase
                            bool* found_subtree = nullptr,
                            int* subtree_depth = nullptr) const;
 
-  bool MatchesPropertyFilters(const std::string& text,
-                              bool default_result) const;
+  bool MatchesPropertyFilters(std::string_view text, bool default_result) const;
   bool MatchesNodeFilters(const base::DictValue& dict) const;
 
   // Property filters used when formatting the accessibility tree as text.

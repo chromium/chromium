@@ -6,6 +6,7 @@
 #define HEADLESS_TEST_HEADLESS_PDF_BROWSERTEST_H_
 
 #include <string>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "base/values.h"
@@ -22,7 +23,7 @@ class HeadlessPDFBrowserTestBase : public HeadlessDevTooledBrowserTest {
   virtual base::DictValue GetPrintToPDFParams();
   virtual void OnPDFReady(base::span<const uint8_t> pdf_span,
                           int num_pages) = 0;
-  virtual void OnPDFFailure(int code, const std::string& message);
+  virtual void OnPDFFailure(int code, std::string_view message);
 
  private:
   void OnLoadEventFired(const base::DictValue&);

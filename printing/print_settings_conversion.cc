@@ -19,6 +19,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "printing/buildflags/buildflags.h"
@@ -168,15 +169,13 @@ std::unique_ptr<PrintSettings> PrintSettingsFromJobSettings(
 
   settings->set_display_header_footer(display_header_footer.value());
   if (settings->display_header_footer()) {
-    const std::string* title =
-        job_settings.FindString(kSettingHeaderFooterTitle);
-    const std::string* url = job_settings.FindString(kSettingHeaderFooterURL);
-    if (!title || !url) {
-      return nullptr;
-    }
+    ASSIGN_OR_RETURN(std::string_view title,
+                     job_settings.FindStr(kSettingHeaderFooterTitle), nullptr);
+    ASSIGN_OR_RETURN(std::string_view url,
+                     job_settings.FindStr(kSettingHeaderFooterURL), nullptr);
 
-    settings->set_title(base::UTF8ToUTF16(*title));
-    settings->set_url(base::UTF8ToUTF16(*url));
+    settings->set_title(base::UTF8ToUTF16(title));
+    settings->set_url(base::UTF8ToUTF16(url));
   }
 
   std::optional<bool> backgrounds =
@@ -195,7 +194,8 @@ std::unique_ptr<PrintSettings> PrintSettingsFromJobSettings(
   std::optional<int> color = job_settings.FindInt(kSettingColor);
   std::optional<int> duplex_mode = job_settings.FindInt(kSettingDuplexMode);
   std::optional<bool> landscape = job_settings.FindBool(kSettingLandscape);
-  const std::string* device_name = job_settings.FindString(kSettingDeviceName);
+  std::optional<std::string_view> device_name =
+      job_settings.FindStr(kSettingDeviceName);
   std::optional<int> scale_factor = job_settings.FindInt(kSettingScaleFactor);
   std::optional<bool> rasterize_pdf =
       job_settings.FindBool(kSettingRasterizePdf);
@@ -264,10 +264,10 @@ std::unique_ptr<PrintSettings> PrintSettingsFromJobSettings(
                               *media_size_value);
     }
 
-    const std::string* vendor_id =
-        media_size_value->FindString(kSettingMediaSizeVendorId);
-    if (vendor_id && !vendor_id->empty()) {
-      requested_media.vendor_id = *vendor_id;
+    if (std::string_view vendor_id =
+            media_size_value->FindStr(kSettingMediaSizeVendorId).value_or("");
+        !vendor_id.empty()) {
+      requested_media.vendor_id = vendor_id;
     }
   }
   settings->set_requested_media(requested_media);
@@ -277,9 +277,10 @@ std::unique_ptr<PrintSettings> PrintSettingsFromJobSettings(
     settings->set_borderless(borderless.value());
   }
 
-  const std::string* media_type = job_settings.FindString(kSettingMediaType);
-  if (media_type && !media_type->empty()) {
-    settings->set_media_type(*media_type);
+  if (std::string_view media_type =
+          job_settings.FindStr(kSettingMediaType).value_or("");
+      !media_type.empty()) {
+    settings->set_media_type(media_type);
   }
 
   settings->set_ranges(GetPageRangesFromJobSettings(job_settings));
@@ -311,14 +312,14 @@ std::unique_ptr<PrintSettings> PrintSettingsFromJobSettings(
       job_settings.FindBool(kSettingSendUserInfo).value_or(false);
   settings->set_send_user_info(send_user_info);
   if (send_user_info) {
-    const std::string* username = job_settings.FindString(kSettingUsername);
-    if (username) {
+    if (std::optional<std::string_view> username =
+            job_settings.FindStr(kSettingUsername)) {
       settings->set_username(*username);
     }
   }
 
-  const std::string* pin_value = job_settings.FindString(kSettingPinValue);
-  if (pin_value) {
+  if (std::optional<std::string_view> pin_value =
+          job_settings.FindStr(kSettingPinValue)) {
     settings->set_pin_value(*pin_value);
   }
 

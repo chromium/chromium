@@ -154,7 +154,7 @@ cbor::Value toCbor(const base::Value& json) {
       // http://crrev.com/c/8249404/comment/2632dca4_e363144e/.
       NOTREACHED();
     case base::Value::Type::STRING:
-      return cbor::Value(json.GetString());
+      return cbor::Value(json.GetStr());
     case base::Value::Type::BINARY:
       return cbor::Value(json.GetBlob());
     case base::Value::Type::DICT: {

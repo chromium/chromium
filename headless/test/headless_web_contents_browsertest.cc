@@ -244,9 +244,7 @@ class HeadlessWebContentsRequestStorageQuotaTest
     ASSERT_NE(args, nullptr);
     ASSERT_GT(args->size(), 0ul);
 
-    const base::Value* value = args->front().GetDict().Find("value");
-    ASSERT_NE(value, nullptr);
-    EXPECT_EQ(value->GetString(), "success");
+    EXPECT_EQ(args->front().GetDict().FindStr("value"), "success");
 
     FinishAsynchronousTest();
   }
@@ -492,7 +490,7 @@ class HeadlessWebContentsBeginFrameControlBasicTest
     // one returns without screenshot.
     if (num_begin_frames_ == 1) {
       CHECK_EQ(num_retries_, 0);
-      if (!result.FindStringByDottedPath("result.screenshotData")) {
+      if (!result.FindStrByDottedPath("result.screenshotData")) {
         num_retries_ += 1;
         BeginFrame(true);
         return;
@@ -521,7 +519,8 @@ class HeadlessWebContentsBeginFrameControlBasicTest
       DCHECK_EQ(2, frame_number);
       // Can't guarantee that the second BeginFrame didn't have damage, but it
       // should not have a screenshot.
-      EXPECT_FALSE(result.FindStringByDottedPath("result.screenshotData"));
+      EXPECT_EQ(result.FindStrByDottedPath("result.screenshotData"),
+                std::nullopt);
     }
 
     if (frame_number < 2) {

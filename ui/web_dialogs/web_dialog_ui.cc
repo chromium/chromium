@@ -112,7 +112,7 @@ void WebDialogUI::OnDialogClosed(const base::ListValue& args) {
     std::string json_retval;
     if (!args.empty()) {
       if (args[0].is_string()) {
-        json_retval = args[0].GetString();
+        json_retval = args[0].GetStr();
       } else {
         NOTREACHED() << "Could not read JSON argument";
       }

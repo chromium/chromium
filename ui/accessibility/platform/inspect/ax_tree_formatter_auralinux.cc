@@ -6,7 +6,11 @@
 
 #include <dbus/dbus.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -681,47 +685,42 @@ const char* const ATK_OBJECT_ATTRIBUTES[] = {
 
 std::string AXTreeFormatterAuraLinux::ProcessTreeForOutput(
     const base::DictValue& node) const {
-  const std::string* error_value = node.FindString("error");
-  if (error_value)
-    return *error_value;
+  if (std::optional<std::string_view> error_value = node.FindStr("error")) {
+    return std::string(*error_value);
+  }
 
   std::string line;
-  const std::string* role_value = node.FindString("role");
-  if (role_value && !role_value->empty()) {
-    WriteAttribute(true, base::StringPrintf("[%s]", role_value->c_str()),
-                   &line);
+  if (std::string_view role_value = node.FindStr("role").value_or("");
+      !role_value.empty()) {
+    WriteAttribute(true, base::StrCat({"[", role_value, "]"}), &line);
   }
 
-  const std::string* name_value = node.FindString("name");
-  if (name_value) {
-    WriteAttribute(true, base::StringPrintf("name='%s'", name_value->c_str()),
-                   &line);
+  if (std::optional<std::string_view> name_value = node.FindStr("name")) {
+    WriteAttribute(true, base::StrCat({"name='", *name_value, "'"}), &line);
   }
 
-  const std::string* description_value = node.FindString("description");
-  if (description_value) {
+  if (std::optional<std::string_view> description_value =
+          node.FindStr("description")) {
     WriteAttribute(
-        false,
-        base::StringPrintf("description='%s'", description_value->c_str()),
-        &line);
+        false, base::StrCat({"description='", *description_value, "'"}), &line);
   }
 
   const base::ListValue* states_value = node.FindList("states");
   if (states_value) {
     for (const auto& entry : *states_value) {
-      const std::string* state_value = entry.GetIfString();
-      if (state_value)
+      if (std::optional<std::string_view> state_value = entry.GetIfStr()) {
         WriteAttribute(false, *state_value, &line);
+      }
     }
   }
 
   const base::ListValue* action_names_list = node.FindList("actions");
   if (action_names_list) {
-    std::vector<std::string> action_names;
+    std::vector<std::string_view> action_names;
     for (const auto& entry : *action_names_list) {
-      const std::string* action_name = entry.GetIfString();
-      if (action_name)
+      if (std::optional<std::string_view> action_name = entry.GetIfStr()) {
         action_names.push_back(*action_name);
+      }
     }
     std::string actions_str = base::JoinString(action_names, ", ");
     if (actions_str.size()) {
@@ -734,8 +733,7 @@ std::string AXTreeFormatterAuraLinux::ProcessTreeForOutput(
   const base::ListValue* relations_value = node.FindList("relations");
   if (relations_value) {
     for (const auto& entry : *relations_value) {
-      const std::string* relation_value = entry.GetIfString();
-      if (relation_value) {
+      if (std::optional<std::string_view> relation_value = entry.GetIfStr()) {
         // By default, exclude embedded-by because that should appear on every
         // top-level document object. The other relation types are less common
         // and thus almost always of interest when testing.
@@ -746,60 +744,58 @@ std::string AXTreeFormatterAuraLinux::ProcessTreeForOutput(
   }
 
   for (const char* attribute_name : ATK_OBJECT_ATTRIBUTES) {
-    const std::string* attribute_value =
-        node.FindString(std::string(kObjectAttributePrefix) + attribute_name);
     // ATK object attributes are stored with a prefix, in order to disambiguate
     // from other properties with the same name (e.g. description).
-    if (attribute_value) {
+    if (std::optional<std::string_view> attribute_value = node.FindStr(
+            base::StrCat({kObjectAttributePrefix, attribute_name}))) {
       WriteAttribute(
-          false,
-          base::StringPrintf("%s:%s", attribute_name, attribute_value->c_str()),
-          &line);
+          false, base::StrCat({attribute_name, ":", *attribute_value}), &line);
     }
   }
 
   const base::ListValue* value_info = node.FindList("value");
   if (value_info) {
     for (const auto& entry : *value_info) {
-      const std::string* value_property = entry.GetIfString();
-      if (value_property)
+      if (std::optional<std::string_view> value_property = entry.GetIfStr()) {
         WriteAttribute(true, *value_property, &line);
+      }
     }
   }
 
   const base::ListValue* table_info = node.FindList("table");
   if (table_info) {
     for (const auto& entry : *table_info) {
-      const std::string* table_property = entry.GetIfString();
-      if (table_property)
+      if (std::optional<std::string_view> table_property = entry.GetIfStr()) {
         WriteAttribute(true, *table_property, &line);
+      }
     }
   }
 
   const base::ListValue* cell_info = node.FindList("cell");
   if (cell_info) {
     for (const auto& entry : *cell_info) {
-      const std::string* cell_property = entry.GetIfString();
-      if (cell_property)
+      if (std::optional<std::string_view> cell_property = entry.GetIfStr()) {
         WriteAttribute(true, *cell_property, &line);
+      }
     }
   }
 
   const base::ListValue* text_info = node.FindList("text");
   if (text_info) {
     for (const auto& entry : *text_info) {
-      const std::string* text_property = entry.GetIfString();
-      if (text_property)
+      if (std::optional<std::string_view> text_property = entry.GetIfStr()) {
         WriteAttribute(false, *text_property, &line);
+      }
     }
   }
 
   const base::ListValue* hypertext_info = node.FindList("hypertext");
   if (hypertext_info) {
     for (const auto& entry : *hypertext_info) {
-      const std::string* hypertext_property = entry.GetIfString();
-      if (hypertext_property)
+      if (std::optional<std::string_view> hypertext_property =
+              entry.GetIfStr()) {
         WriteAttribute(false, *hypertext_property, &line);
+      }
     }
   }
 

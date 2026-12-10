@@ -7,6 +7,7 @@
 #include <lib/fpromise/promise.h>
 #include <lib/inspect/cpp/inspector.h>
 
+#include <optional>
 #include <sstream>
 #include <string_view>
 
@@ -31,7 +32,7 @@ std::vector<std::string> GetAllocatorDumpNamesFromConfig() {
   std::vector<std::string> names;
   names.reserve(names_list->size());
   for (auto& name : *names_list) {
-    names.push_back(name.GetString());
+    names.emplace_back(name.GetStr());
   }
   return names;
 }

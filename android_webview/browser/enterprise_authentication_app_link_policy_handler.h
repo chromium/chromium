@@ -5,6 +5,8 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_ENTERPRISE_AUTHENTICATION_APP_LINK_POLICY_HANDLER_H_
 #define ANDROID_WEBVIEW_BROWSER_ENTERPRISE_AUTHENTICATION_APP_LINK_POLICY_HANDLER_H_
 
+#include <string_view>
+
 #include "android_webview/browser/aw_enterprise_authentication_app_link_manager.h"
 #include "components/policy/core/browser/configuration_policy_handler.h"
 #include "components/policy/core/browser/policy_error_map.h"
@@ -35,7 +37,7 @@ class EnterpriseAuthenticationAppLinkPolicyHandler
                            PrefValueMap* prefs) override;
 
  private:
-  bool ValidatePolicyEntry(const std::string* policy);
+  bool ValidatePolicyEntry(std::string_view policy);
   const char* pref_path_;
 };
 

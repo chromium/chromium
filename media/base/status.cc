@@ -5,8 +5,12 @@
 #include "media/base/status.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/json/json_writer.h"
+#include "base/logging.h"
 #include "media/base/media_serializers.h"
 
 namespace media {
@@ -54,12 +58,14 @@ void StatusData::AddLocation(const base::Location& location) {
 }
 
 void StatusData::RenderToLogWriter(logging::LogSeverity severity) const {
-  auto* file = frames.front().GetDict().FindString(StatusConstants::kFileKey);
+  std::optional<std::string_view> file =
+      frames.front().GetDict().FindStr(StatusConstants::kFileKey);
   auto line = frames.front().GetDict().FindInt(StatusConstants::kLineKey);
   DCHECK(file);
   DCHECK(line);
 
-  auto log_writer = logging::LogMessage(file->c_str(), *line, severity);
+  const std::string file_str(*file);
+  auto log_writer = logging::LogMessage(file_str.c_str(), *line, severity);
   log_writer.stream() << group;
 
   if (message.size()) {

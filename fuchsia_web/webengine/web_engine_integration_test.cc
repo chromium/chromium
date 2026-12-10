@@ -278,12 +278,7 @@ TEST_F(WebEngineIntegrationTest, RemoteDebuggingPort) {
   base::ListValue devtools_list =
       GetDevToolsListFromPort(remote_debugging_port);
   EXPECT_EQ(devtools_list.size(), 1u);
-
-  {
-    const auto* devtools_url = devtools_list[0].GetDict().FindString("url");
-    ASSERT_TRUE(devtools_url);
-    EXPECT_EQ(*devtools_url, url);
-  }
+  EXPECT_EQ(devtools_list[0].GetDict().FindStr("url"), url);
 
   // Create a second frame, without remote debugging enabled. The remote
   // debugging service should still report a single Frame is present.
@@ -294,12 +289,7 @@ TEST_F(WebEngineIntegrationTest, RemoteDebuggingPort) {
 
   devtools_list = GetDevToolsListFromPort(remote_debugging_port);
   EXPECT_EQ(devtools_list.size(), 1u);
-
-  {
-    const auto* devtools_url = devtools_list[0].GetDict().FindString("url");
-    ASSERT_TRUE(devtools_url);
-    EXPECT_EQ(*devtools_url, url);
-  }
+  EXPECT_EQ(devtools_list[0].GetDict().FindStr("url"), url);
 
   // Tear down the debuggable Frame. The remote debugging service should have
   // shut down.

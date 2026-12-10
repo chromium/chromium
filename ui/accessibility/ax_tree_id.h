@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/unguessable_token.h"
 #include "ui/accessibility/ax_base_export.h"
@@ -39,7 +40,7 @@ class AX_BASE_EXPORT AXTreeID {
   // can be stored compactly as a string attribute in an AXNodeData, and
   // so that AXTreeIDs can be passed to JavaScript bindings in the
   // automation API.
-  static AXTreeID FromString(const std::string& string);
+  static AXTreeID FromString(std::string_view string);
 
   // Convenience method to unserialize an AXTreeID from an UnguessableToken.
   static AXTreeID FromToken(const base::UnguessableToken& token);
@@ -56,7 +57,7 @@ class AX_BASE_EXPORT AXTreeID {
 
  private:
   explicit AXTreeID(ax::mojom::AXTreeIDType type);
-  explicit AXTreeID(const std::string& string);
+  explicit AXTreeID(std::string_view string);
 
   friend struct mojo::UnionTraits<ax::mojom::AXTreeIDDataView, AXTreeID>;
   friend AX_BASE_EXPORT const AXTreeID& AXTreeIDUnknown();

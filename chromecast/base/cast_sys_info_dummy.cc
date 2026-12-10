@@ -4,10 +4,13 @@
 
 #include "chromecast/base/cast_sys_info_dummy.h"
 
+#include <string_view>
+
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
+#include "base/types/expected_macros.h"
 
 namespace chromecast {
 
@@ -25,12 +28,11 @@ const char kDefaultManufacturer[] = "google";
 std::string GetStringValue(const base::DictValue& sys_info_file,
                            const std::string& key,
                            const std::string& default_val) {
-  const std::string* val = sys_info_file.FindString(key);
-  if (!val) {
+  ASSIGN_OR_RETURN(std::string_view val, sys_info_file.FindStr(key), [&] {
     LOG(WARNING) << "Json key not found: " << key;
     return default_val;
-  }
-  return *val;
+  });
+  return std::string(val);
 }
 }  // namespace
 

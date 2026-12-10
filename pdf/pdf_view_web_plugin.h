@@ -673,8 +673,8 @@ class PdfViewWebPlugin final : public PDFiumEngineClient,
   void HandleViewportMessage(const base::DictValue& message);
 
   void SaveToBuffer(pdf::mojom::SaveRequestType request_type,
-                    const std::string& token);
-  void SaveToFile(const std::string& token);
+                    std::string_view token);
+  void SaveToFile(std::string_view token);
 
   // For a call in `SaveBlockToBuffer()`, ensures `offset` and `block_size` have
   // expected values and returns the effective `block_size`.

@@ -4,7 +4,10 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/v8_initializer.h"
 
+#include <string_view>
+
 #include "base/json/json_reader.h"
+#include "base/types/expected_macros.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -42,11 +45,11 @@ v8::FilterETWSessionByURLResult FilterETWSessionByURLCallback(
 
   for (size_t i = 0; i < filtered_urls->size(); i++) {
     const base::Value& filtered_url = (*filtered_urls)[i];
-    if (!filtered_url.is_string()) {
-      return {false, false};  // Invalid payload
-    }
+    ASSIGN_OR_RETURN(
+        std::string_view filtered_url_str, filtered_url.GetIfStr(),
+        [] { return v8::FilterETWSessionByURLResult{false, false}; });
 
-    const RE2 regex(filtered_url.GetString());
+    const RE2 regex(filtered_url_str);
     if (RE2::FullMatch(url, regex)) {
       return {true, trace_interpreter_frames};
     }

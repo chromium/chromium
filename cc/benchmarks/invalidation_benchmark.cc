@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <limits>
 #include <optional>
-#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/notreached.h"
@@ -34,11 +34,8 @@ InvalidationBenchmark::InvalidationBenchmark(
     base::DictValue settings,
     MicroBenchmark::DoneCallback callback)
     : MicroBenchmark(std::move(callback)) {
-  std::string mode_string = kDefaultInvalidationMode;
-
-  auto* mode_string_from_settings = settings.FindString("mode");
-  if (mode_string_from_settings)
-    mode_string = *mode_string_from_settings;
+  std::string_view mode_string =
+      settings.FindStr("mode").value_or(kDefaultInvalidationMode);
 
   if (mode_string == "fixed_size") {
     mode_ = FIXED_SIZE;

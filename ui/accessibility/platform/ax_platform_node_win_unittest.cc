@@ -11,7 +11,6 @@
 #include <memory>
 
 #include "base/auto_reset.h"
-#include "base/check_deref.h"
 #include "base/compiler_specific.h"
 #include "base/json/json_reader.h"
 #include "base/run_loop.h"
@@ -8362,7 +8361,7 @@ TEST_F(AXPlatformNodeWinTest, BulkFetch) {
   ASSERT_TRUE(result_val);
   const base::DictValue& result = result_val->GetDict();
   ASSERT_TRUE(result.contains("role"));
-  ASSERT_EQ("scrollBar", CHECK_DEREF(result.FindString("role")));
+  ASSERT_EQ("scrollBar", result.FindStr("role"));
 }
 
 TEST_F(AXPlatformNodeWinTest, AsyncHitTest) {

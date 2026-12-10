@@ -4,22 +4,22 @@
 
 #include "pdf/message_util.h"
 
-#include <string>
+#include <string_view>
 
+#include "base/check_deref.h"
+#include "base/strings/strcat.h"
 #include "base/values.h"
 
 namespace chrome_pdf {
 
 base::DictValue PrepareReplyMessage(const base::DictValue& message) {
-  const std::string* original_type = message.FindString("type");
-  CHECK(original_type);
+  std::string_view original_type = CHECK_DEREF(message.FindStr("type"));
 
-  const std::string* message_id = message.FindString("messageId");
-  CHECK(message_id);
+  std::string_view message_id = CHECK_DEREF(message.FindStr("messageId"));
 
   base::DictValue reply;
-  reply.Set("type", *original_type + "Reply");
-  reply.Set("messageId", *message_id);
+  reply.Set("type", base::StrCat({original_type, "Reply"}));
+  reply.Set("messageId", message_id);
   return reply;
 }
 

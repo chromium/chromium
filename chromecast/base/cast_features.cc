@@ -277,7 +277,7 @@ void InitializeFeatureList(const base::DictValue& dcs_features,
         base::FieldTrialParams params;
         for (const auto params_kv : kv.second.GetDict()) {
           if (params_kv.second.is_string()) {
-            params[params_kv.first] = params_kv.second.GetString();
+            params[params_kv.first] = params_kv.second.GetStr();
           } else {
             LOG(ERROR) << "Entry in params dict for \"" << feature_name << "\""
                        << " feature is not a string. Skipping.";
@@ -328,7 +328,7 @@ base::DictValue GetOverriddenFeaturesForStorage(
         } else if (param_val.is_double()) {
           params.Set(param_key, base::NumberToString(param_val.GetDouble()));
         } else if (param_val.is_string()) {
-          params.Set(param_key, param_val.GetString());
+          params.Set(param_key, param_val.GetStr());
         } else {
           LOG(ERROR) << "Entry in params dict for \"" << feature.first << "\""
                      << " is not of a supported type (key: " << param_key

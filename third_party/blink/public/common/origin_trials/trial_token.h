@@ -125,7 +125,7 @@ class BLINK_COMMON_EXPORT TrialToken {
  private:
   TrialToken(const url::Origin& origin,
              bool match_subdomains,
-             const std::string& feature_name,
+             std::string_view feature_name,
              base::Time expiry_time,
              bool is_third_party,
              UsageRestriction usage_restriction);

@@ -5,7 +5,9 @@
 #include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener_linux.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -658,8 +660,8 @@ void GlobalAcceleratorListenerLinux::LoadState() {
     if (!entry) {
       continue;
     }
-    const std::string* description = entry->FindString(kStateDescriptionKey);
-    const std::string* trigger = entry->FindString(kStateTriggerKey);
+    std::optional<std::string_view> description =
+        entry->FindStr(kStateDescriptionKey);
     std::optional<int> state_value = entry->FindInt(kStateStateKey);
     if (!description || !state_value ||
         *state_value < static_cast<int>(OfferState::kNew) ||
@@ -667,8 +669,10 @@ void GlobalAcceleratorListenerLinux::LoadState() {
       continue;
     }
     // The trigger is only needed for declined shortcuts.
-    offered_shortcuts_[id] = {*description, trigger ? *trigger : std::string(),
-                              static_cast<OfferState>(*state_value)};
+    offered_shortcuts_[id] = {
+        std::string(*description),
+        std::string(entry->FindStr(kStateTriggerKey).value_or("")),
+        static_cast<OfferState>(*state_value)};
   }
 }
 

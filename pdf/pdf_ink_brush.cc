@@ -5,6 +5,7 @@
 #include "pdf/pdf_ink_brush.h"
 
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/check_op.h"
@@ -142,7 +143,7 @@ gfx::Rect GetPointInvalidateArea(float brush_diameter,
 
 // static
 std::optional<PdfInkBrush::Type> PdfInkBrush::StringToType(
-    const std::string& brush_type) {
+    std::string_view brush_type) {
   if (brush_type == "highlighter") {
     return Type::kHighlighter;
   }

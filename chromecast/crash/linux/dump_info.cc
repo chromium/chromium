@@ -8,13 +8,17 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/compiler_specific.h"
+#include "base/containers/fixed_flat_map.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 
 namespace chromecast {
@@ -23,49 +27,64 @@ namespace {
 
 const int kNumRequiredParams = 4;
 
-const char kNameKey[] = "name";
-const char kDumpTimeKey[] = "dump_time";
-const char kDumpKey[] = "dump";
-const char kUptimeKey[] = "uptime";
-const char kLogfileKey[] = "logfile";
-const char kAttachmentsKey[] = "attachments";
-const char kSuffixKey[] = "suffix";
-const char kPrevAppNameKey[] = "prev_app_name";
-const char kCurAppNameKey[] = "cur_app_name";
-const char kLastAppNameKey[] = "last_app_name";
-const char kReleaseVersionKey[] = "release_version";
-const char kBuildNumberKey[] = "build_number";
-const char kReasonKey[] = "reason";
-const char kStadiaSessionIdKey[] = "stadia_session_id";
-const char kCrashProductNameKey[] = "crash_product_name";
-const char kExecNameKey[] = "exec_name";
-const char kSignatureKey[] = "signature";
-const char kExtraInfoKey[] = "extra_info";
+constexpr char kNameKey[] = "name";
+constexpr char kDumpTimeKey[] = "dump_time";
+constexpr char kDumpKey[] = "dump";
+constexpr char kUptimeKey[] = "uptime";
+constexpr char kLogfileKey[] = "logfile";
+constexpr char kAttachmentsKey[] = "attachments";
+constexpr char kSuffixKey[] = "suffix";
+constexpr char kPrevAppNameKey[] = "prev_app_name";
+constexpr char kCurAppNameKey[] = "cur_app_name";
+constexpr char kLastAppNameKey[] = "last_app_name";
+constexpr char kReleaseVersionKey[] = "release_version";
+constexpr char kBuildNumberKey[] = "build_number";
+constexpr char kReasonKey[] = "reason";
+constexpr char kStadiaSessionIdKey[] = "stadia_session_id";
+constexpr char kCrashProductNameKey[] = "crash_product_name";
+constexpr char kExecNameKey[] = "exec_name";
+constexpr char kSignatureKey[] = "signature";
+constexpr char kExtraInfoKey[] = "extra_info";
 
 // CastLite specific data
-const char kComments[] = "comments";
-const char kJsEngine[] = "js_engine";
-const char kJsBuildLabel[] = "js_build_label";
-const char kJsExceptionCategory[] = "js_exception_category";
-const char kJsExceptionDetails[] = "js_exception_details";
-const char kJsExceptionSignature[] = "js_exception_signature";
-const char kJsErrorAppKey[] = "js_error_app";
-const char kPreviousLogFileKey[] = "previous_logfile";
-const char kBackgroundAppsKey[] = "background_apps";
-const char kServerUrl[] = "server_url";
+constexpr char kComments[] = "comments";
+constexpr char kJsEngine[] = "js_engine";
+constexpr char kJsBuildLabel[] = "js_build_label";
+constexpr char kJsExceptionCategory[] = "js_exception_category";
+constexpr char kJsExceptionDetails[] = "js_exception_details";
+constexpr char kJsExceptionSignature[] = "js_exception_signature";
+constexpr char kJsErrorAppKey[] = "js_error_app";
+constexpr char kPreviousLogFileKey[] = "previous_logfile";
+constexpr char kBackgroundAppsKey[] = "background_apps";
+constexpr char kServerUrl[] = "server_url";
 
-// Convenience wrapper around base::DictValue::FindString(), for easier use in
-// if statements. If `key` is a string in `dict`, writes it to `out` and returns
-// true. Leaves `out` alone and returns false otherwise.
-bool FindString(const base::DictValue& dict,
-                std::string_view key,
-                std::string& out) {
-  const std::string* value = dict.FindString(key);
-  if (!value)
-    return false;
-  out = *value;
-  return true;
-}
+// Optional string fields of a dump entry and the `MinidumpParams` member each
+// one is stored in.
+constexpr auto kOptionalStringParams =
+    base::MakeFixedFlatMap<std::string_view, std::string MinidumpParams::*>({
+        {kSuffixKey, &MinidumpParams::suffix},
+        {kPrevAppNameKey, &MinidumpParams::previous_app_name},
+        {kCurAppNameKey, &MinidumpParams::current_app_name},
+        {kLastAppNameKey, &MinidumpParams::last_app_name},
+        {kReleaseVersionKey, &MinidumpParams::cast_release_version},
+        {kBuildNumberKey, &MinidumpParams::cast_build_number},
+        {kReasonKey, &MinidumpParams::reason},
+        {kStadiaSessionIdKey, &MinidumpParams::stadia_session_id},
+        {kExecNameKey, &MinidumpParams::exec_name},
+        {kSignatureKey, &MinidumpParams::signature},
+        {kExtraInfoKey, &MinidumpParams::extra_info},
+        {kCrashProductNameKey, &MinidumpParams::crash_product_name},
+        {kComments, &MinidumpParams::comments},
+        {kJsEngine, &MinidumpParams::js_engine},
+        {kJsBuildLabel, &MinidumpParams::js_build_label},
+        {kJsExceptionCategory, &MinidumpParams::js_exception_category},
+        {kJsExceptionDetails, &MinidumpParams::js_exception_details},
+        {kJsExceptionSignature, &MinidumpParams::js_exception_signature},
+        {kJsErrorAppKey, &MinidumpParams::js_error_app},
+        {kPreviousLogFileKey, &MinidumpParams::previous_logfile},
+        {kBackgroundAppsKey, &MinidumpParams::background_apps},
+        {kServerUrl, &MinidumpParams::server_url},
+    });
 
 }  // namespace
 
@@ -147,24 +166,20 @@ bool DumpInfo::ParseEntry(const base::Value* entry) {
 
   // Extract required fields.
   std::string dump_time;
-  if (!FindString(*dict, kDumpTimeKey, dump_time))
-    return false;
+  ASSIGN_OR_RETURN(dump_time, dict->FindStr(kDumpTimeKey), false);
   if (!SetDumpTimeFromString(dump_time))
     return false;
 
-  if (!FindString(*dict, kDumpKey, crashed_process_dump_))
-    return false;
+  ASSIGN_OR_RETURN(crashed_process_dump_, dict->FindStr(kDumpKey), false);
 
   std::string uptime;
-  if (!FindString(*dict, kUptimeKey, uptime))
-    return false;
+  ASSIGN_OR_RETURN(uptime, dict->FindStr(kUptimeKey), false);
   errno = 0;
   params_.process_uptime = UNSAFE_TODO(strtoull(uptime.c_str(), nullptr, 0));
   if (errno != 0)
     return false;
 
-  if (!FindString(*dict, kLogfileKey, logfile_))
-    return false;
+  ASSIGN_OR_RETURN(logfile_, dict->FindStr(kLogfileKey), false);
   size_t num_params = kNumRequiredParams;
 
   // Extract all other optional fields.
@@ -172,67 +187,19 @@ bool DumpInfo::ParseEntry(const base::Value* entry) {
   if (attachments_list) {
     ++num_params;
     for (const auto& attachment : *attachments_list) {
-      attachments_.push_back(attachment.GetString());
+      attachments_.emplace_back(attachment.GetStr());
     }
   }
 
-  std::string unused_process_name;
-  if (FindString(*dict, kNameKey, unused_process_name))
-    ++num_params;
-  if (FindString(*dict, kSuffixKey, params_.suffix))
-    ++num_params;
-  if (FindString(*dict, kPrevAppNameKey, params_.previous_app_name))
-    ++num_params;
-  if (FindString(*dict, kCurAppNameKey, params_.current_app_name))
-    ++num_params;
-  if (FindString(*dict, kLastAppNameKey, params_.last_app_name))
-    ++num_params;
-  if (FindString(*dict, kReleaseVersionKey, params_.cast_release_version))
-    ++num_params;
-  if (FindString(*dict, kBuildNumberKey, params_.cast_build_number))
-    ++num_params;
-  if (FindString(*dict, kReasonKey, params_.reason))
-    ++num_params;
-  if (FindString(*dict, kStadiaSessionIdKey, params_.stadia_session_id))
-    ++num_params;
-  if (FindString(*dict, kExecNameKey, params_.exec_name))
-    ++num_params;
-  if (FindString(*dict, kSignatureKey, params_.signature))
-    ++num_params;
-  if (FindString(*dict, kExtraInfoKey, params_.extra_info))
-    ++num_params;
-  if (FindString(*dict, kCrashProductNameKey, params_.crash_product_name))
-    ++num_params;
-  if (FindString(*dict, kComments, params_.comments)) {
+  // The process name is allowed, but not stored.
+  if (dict->FindStr(kNameKey)) {
     ++num_params;
   }
-  if (FindString(*dict, kJsEngine, params_.js_engine)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kJsBuildLabel, params_.js_build_label)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kJsExceptionCategory, params_.js_exception_category)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kJsExceptionDetails, params_.js_exception_details)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kJsExceptionSignature,
-                 params_.js_exception_signature)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kJsErrorAppKey, params_.js_error_app)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kPreviousLogFileKey, params_.previous_logfile)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kBackgroundAppsKey, params_.background_apps)) {
-    ++num_params;
-  }
-  if (FindString(*dict, kServerUrl, params_.server_url)) {
-    ++num_params;
+  for (const auto& [key, member] : kOptionalStringParams) {
+    if (std::optional<std::string_view> value = dict->FindStr(key)) {
+      params_.*member = *value;
+      ++num_params;
+    }
   }
 
   // Disallow extraneous params

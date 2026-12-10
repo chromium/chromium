@@ -16,6 +16,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "third_party/blink/public/common/origin_trials/origin_trials.h"
 #include "third_party/boringssl/src/include/openssl/curve25519.h"
@@ -200,11 +201,9 @@ std::unique_ptr<TrialToken> TrialToken::Parse(std::string_view token_payload,
   }
 
   // Ensure that the origin is a valid (non-opaque) origin URL.
-  std::string* origin_string = data->FindString("origin");
-  if (!origin_string) {
-    return nullptr;
-  }
-  url::Origin origin = url::Origin::Create(GURL(*origin_string));
+  ASSIGN_OR_RETURN(std::string_view origin_string, data->FindStr("origin"),
+                   nullptr);
+  url::Origin origin = url::Origin::Create(GURL(origin_string));
   if (origin.opaque()) {
     return nullptr;
   }
@@ -220,8 +219,9 @@ std::unique_ptr<TrialToken> TrialToken::Parse(std::string_view token_payload,
   }
 
   // Ensure that the feature name is a valid string.
-  std::string* feature_name = data->FindString("feature");
-  if (!feature_name || feature_name->empty()) {
+  ASSIGN_OR_RETURN(std::string_view feature_name, data->FindStr("feature"),
+                   nullptr);
+  if (feature_name.empty()) {
     return nullptr;
   }
 
@@ -248,8 +248,7 @@ std::unique_ptr<TrialToken> TrialToken::Parse(std::string_view token_payload,
 
     // The |usage| field is optional. If found, ensure its value is either empty
     // or "subset".
-    std::string* usage_value = data->FindString("usage");
-    if (usage_value) {
+    if (std::optional<std::string_view> usage_value = data->FindStr("usage")) {
       if (usage_value->empty()) {
         usage = UsageRestriction::kNone;
       } else if (*usage_value == kUsageSubset) {
@@ -261,7 +260,7 @@ std::unique_ptr<TrialToken> TrialToken::Parse(std::string_view token_payload,
   }
 
   return base::WrapUnique(
-      new TrialToken(origin, is_subdomain, *feature_name,
+      new TrialToken(origin, is_subdomain, feature_name,
                      base::Time::FromSecondsSinceUnixEpoch(expiry_timestamp),
                      is_third_party, usage));
 }
@@ -312,7 +311,7 @@ bool TrialToken::ValidateSignature(std::string_view signature,
 
 TrialToken::TrialToken(const url::Origin& origin,
                        bool match_subdomains,
-                       const std::string& feature_name,
+                       std::string_view feature_name,
                        base::Time expiry_time,
                        bool is_third_party,
                        UsageRestriction usage_restriction)

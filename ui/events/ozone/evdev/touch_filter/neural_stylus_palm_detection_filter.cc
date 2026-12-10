@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <queue>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -592,9 +594,8 @@ bool NeuralStylusPalmDetectionFilter::
     if (!value_dict->contains(kOzoneNNPalmTouchCompatibleProperty)) {
       return false;
     }
-    std::string* touch_string_val =
-        value_dict->FindString(kOzoneNNPalmTouchCompatibleProperty);
-    if (touch_string_val != nullptr) {
+    if (std::optional<std::string_view> touch_string_val =
+            value_dict->FindStr(kOzoneNNPalmTouchCompatibleProperty)) {
       if (*touch_string_val == "false") {
         return false;
       } else if (*touch_string_val == "true") {

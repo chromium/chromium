@@ -34,9 +34,7 @@ TEST(TracedValueTest, FlatDictionary) {
   std::optional<double> double_value = dict.FindDouble("double");
   ASSERT_TRUE(double_value.has_value());
   EXPECT_EQ(0.0, *double_value);
-  const std::string* string_value = dict.FindString("string");
-  ASSERT_NE(nullptr, string_value);
-  EXPECT_EQ("string", *string_value);
+  EXPECT_EQ("string", dict.FindStr("string"));
 }
 
 TEST(TracedValueTest, Hierarchy) {
@@ -72,9 +70,7 @@ TEST(TracedValueTest, Hierarchy) {
   std::optional<bool> b2 = dict.FindBoolByDottedPath("dict1.dict2.b2");
   ASSERT_TRUE(b2.has_value());
   EXPECT_FALSE(*b2);
-  const std::string* s1 = dict.FindStringByDottedPath("dict1.s1");
-  ASSERT_NE(nullptr, s1);
-  EXPECT_EQ("foo", *s1);
+  EXPECT_EQ("foo", dict.FindStrByDottedPath("dict1.s1"));
   std::optional<double> d0 = dict.FindDouble("d0");
   ASSERT_TRUE(d0.has_value());
   EXPECT_EQ(0.0, *d0);
@@ -94,9 +90,7 @@ TEST(TracedValueTest, Hierarchy) {
   std::optional<int> i2 = a1d2.GetDict().FindInt("i2");
   ASSERT_TRUE(i2.has_value());
   EXPECT_EQ(3, *i2);
-  const std::string* s0 = dict.FindString("s0");
-  ASSERT_NE(nullptr, s0);
-  EXPECT_EQ("foo", *s0);
+  EXPECT_EQ("foo", dict.FindStr("s0"));
 }
 
 TEST(TracedValueTest, Escape) {
@@ -110,21 +104,11 @@ TEST(TracedValueTest, Escape) {
   std::optional<base::Value> parsed = ParseTracedValue(std::move(value));
   ASSERT_TRUE(parsed->is_dict());
   const base::DictValue& dict = parsed->GetDict();
-  const std::string* s0 = dict.FindString("s0");
-  ASSERT_NE(nullptr, s0);
-  EXPECT_EQ("value0\\", *s0);
-  const std::string* s1 = dict.FindString("s1");
-  ASSERT_NE(nullptr, s1);
-  EXPECT_EQ("value\n1", *s1);
-  const std::string* s2 = dict.FindString("s2");
-  ASSERT_NE(nullptr, s2);
-  EXPECT_EQ("\"value2\"", *s2);
-  const std::string* s3 = dict.FindString("s3\\");
-  ASSERT_NE(nullptr, s3);
-  EXPECT_EQ("value3", *s3);
-  const std::string* s4 = dict.FindString("\"s4\"");
-  ASSERT_NE(nullptr, s4);
-  EXPECT_EQ("value4", *s4);
+  EXPECT_EQ("value0\\", dict.FindStr("s0"));
+  EXPECT_EQ("value\n1", dict.FindStr("s1"));
+  EXPECT_EQ("\"value2\"", dict.FindStr("s2"));
+  EXPECT_EQ("value3", dict.FindStr("s3\\"));
+  EXPECT_EQ("value4", dict.FindStr("\"s4\""));
 }
 
 TEST(TracedValueTest, NonCopiedNames) {
@@ -155,9 +139,7 @@ TEST(TracedValueTest, NonCopiedNames) {
   std::optional<bool> bool_value = dict.FindBool(bool_str);
   ASSERT_TRUE(bool_value.has_value());
   EXPECT_TRUE(*bool_value);
-  const std::string* string_value = dict.FindString(string_str);
-  ASSERT_NE(nullptr, string_value);
-  EXPECT_EQ("string", *string_value);
+  EXPECT_EQ("string", dict.FindStr(string_str));
   const base::ListValue* a1 = dict.FindList(array_str);
   ASSERT_TRUE(a1);
   ASSERT_FALSE(a1->empty());

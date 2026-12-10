@@ -63,8 +63,7 @@ MATCHER_P2(HasString, key, value, "") {
     return false;
   }
 
-  const std::string* stored_value = v->FindString(key);
-  return stored_value && (*stored_value == value);
+  return v->FindStr(key) == value;
 }
 
 }  // namespace

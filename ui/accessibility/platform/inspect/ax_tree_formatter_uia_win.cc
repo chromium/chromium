@@ -12,12 +12,15 @@
 
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/no_destructor.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -1237,9 +1240,9 @@ std::string AXTreeFormatterUia::ProcessTreeForOutput(
   std::string line;
 
   // Always show control type, and show it first.
-  const std::string* control_type_value =
-      dict.FindStringByDottedPath(GetPropertyName(UIA_ControlTypePropertyId));
-  if (control_type_value) {
+  if (std::optional<std::string_view> control_type_value =
+          dict.FindStrByDottedPath(
+              GetPropertyName(UIA_ControlTypePropertyId))) {
     WriteAttribute(true, *control_type_value, &line);
   }
 
@@ -1307,9 +1310,7 @@ void AXTreeFormatterUia::ProcessValueForOutput(const std::string& name,
                                                std::string& line) const {
   switch (value.type()) {
     case base::Value::Type::STRING: {
-      WriteAttribute(false,
-                     base::StringPrintf("%s='%s'", name.c_str(),
-                                        value.GetString().c_str()),
+      WriteAttribute(false, base::StrCat({name, "='", value.GetStr(), "'"}),
                      &line);
       break;
     }

@@ -2,6 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+#include <string_view>
+
 #include "base/containers/span.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
@@ -30,8 +33,9 @@ class ScriptExecutionCallbackHelper final {
   void Completed(std::optional<base::Value> value, base::TimeTicks start_time) {
     if (!value)
       return;
-    if (std::string* str = value->GetIfString())
+    if (std::optional<std::string_view> str = value->GetIfStr()) {
       result_ = String(*str);
+    }
   }
 
  private:

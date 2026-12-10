@@ -863,7 +863,7 @@ TEST_P(PaintLayerPainterTest, DevtoolsPaintTraceEvents) {
     base::DictValue root_data = events[0]->GetKnownArgAsDict("data");
     EXPECT_EQ(gfx::RectF(800, 600), get_clip(root_data));
     EXPECT_EQ(IdentifiersFactory::FrameId(GetDocument().GetFrame()).Utf8(),
-              *root_data.FindString("frame"));
+              root_data.FindStr("frame"));
     EXPECT_EQ(IdentifiersFactory::IntIdForNode(&GetDocument()),
               root_data.FindInt("nodeId"));
   }
@@ -879,13 +879,13 @@ TEST_P(PaintLayerPainterTest, DevtoolsPaintTraceEvents) {
     ASSERT_EQ(3u, events.size());
     auto root_data = events[0]->GetKnownArgAsDict("data");
     EXPECT_EQ(gfx::RectF(800, 600), get_clip(root_data));
-    EXPECT_EQ(frame_id, *root_data.FindString("frame"));
+    EXPECT_EQ(frame_id, root_data.FindStr("frame"));
     EXPECT_EQ(IdentifiersFactory::IntIdForNode(&GetDocument()),
               root_data.FindInt("nodeId"));
     // Scroller was SetNeedsRepaint on cull rect change.
     auto scroller_data = events[1]->GetKnownArgAsDict("data");
     EXPECT_EQ(gfx::RectF(0, 0, 400, 7400), get_clip(scroller_data));
-    EXPECT_EQ(frame_id, *scroller_data.FindString("frame"));
+    EXPECT_EQ(frame_id, scroller_data.FindStr("frame"));
     EXPECT_EQ(IdentifiersFactory::IntIdForNode(scroller),
               scroller_data.FindInt("nodeId"));
     // `target` was SetNeedsRepaint because its cull rect changed. It is
@@ -893,7 +893,7 @@ TEST_P(PaintLayerPainterTest, DevtoolsPaintTraceEvents) {
     // context (thus not `target`s paint parent).
     auto target_data = events[2]->GetKnownArgAsDict("data");
     EXPECT_EQ(gfx::RectF(0, -5000, 400, 7400), get_clip(target_data));
-    EXPECT_EQ(frame_id, *target_data.FindString("frame"));
+    EXPECT_EQ(frame_id, target_data.FindStr("frame"));
     EXPECT_EQ(IdentifiersFactory::IntIdForNode(target),
               target_data.FindInt("nodeId"));
   }
@@ -909,12 +909,12 @@ TEST_P(PaintLayerPainterTest, DevtoolsPaintTraceEvents) {
     ASSERT_EQ(2u, events.size());
     auto root_data = events[0]->GetKnownArgAsDict("data");
     EXPECT_EQ(gfx::RectF(800, 600), get_clip(root_data));
-    EXPECT_EQ(frame_id, *root_data.FindString("frame"));
+    EXPECT_EQ(frame_id, root_data.FindStr("frame"));
     EXPECT_EQ(IdentifiersFactory::IntIdForNode(&GetDocument()),
               root_data.FindInt("nodeId"));
     auto target_data = events[1]->GetKnownArgAsDict("data");
     EXPECT_EQ(gfx::RectF(0, -5000, 400, 7400), get_clip(target_data));
-    EXPECT_EQ(frame_id, *root_data.FindString("frame"));
+    EXPECT_EQ(frame_id, root_data.FindStr("frame"));
     EXPECT_EQ(IdentifiersFactory::IntIdForNode(target),
               target_data.FindInt("nodeId"));
   }

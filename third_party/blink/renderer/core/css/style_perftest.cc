@@ -36,9 +36,11 @@
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/no_network_url_loader.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/process_heap.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
@@ -107,7 +109,7 @@ static std::unique_ptr<DummyPageHolder> LoadDumpedPage(
   Document& document = page->GetDocument();
   StyleEngine& engine = document.GetStyleEngine();
   document.documentElement()->SetInnerHTMLWithoutTrustedTypes(
-      StripStyleTags(String(*dict.FindString("html"))), ASSERT_NO_EXCEPTION);
+      StripStyleTags(String(*dict.FindStr("html"))), ASSERT_NO_EXCEPTION);
 
   int num_sheets = 0;
   int num_bytes = 0;
@@ -119,16 +121,16 @@ static std::unique_ptr<DummyPageHolder> LoadDumpedPage(
         MakeGarbageCollected<CSSParserContext>(document));
 
     for (int i = 0; i < parse_iterations; ++i) {
-      sheet->ParseString(String(*sheet_dict.FindString("text")),
+      sheet->ParseString(String(*sheet_dict.FindStr("text")),
                          /*allow_import_rules=*/true, defer_property_parsing);
     }
-    if (*sheet_dict.FindString("type") == "user") {
+    if (sheet_dict.FindStr("type") == "user") {
       engine.InjectSheet(g_empty_atom, sheet, WebCssOrigin::kUser);
     } else {
       engine.InjectSheet(g_empty_atom, sheet, WebCssOrigin::kAuthor);
     }
     ++num_sheets;
-    num_bytes += sheet_dict.FindString("text")->size();
+    num_bytes += sheet_dict.FindStr("text")->size();
   }
   parse_time = parse_timer.Elapsed();
 
@@ -147,7 +149,7 @@ static std::unique_ptr<DummyPageHolder> LoadDumpedPage(
     // throwaway StyleSheetContents. Ideally this is no slower than ParseTime.
     base::TimeDelta parse_16bit_time;
     for (const base::Value& sheet_json : *dict.FindList("stylesheets")) {
-      String text(*sheet_json.GetDict().FindString("text"));
+      String text(*sheet_json.GetDict().FindStr("text"));
       text.Ensure16Bit();
       auto* sheet = MakeGarbageCollected<StyleSheetContents>(
           MakeGarbageCollected<CSSParserContext>(document));

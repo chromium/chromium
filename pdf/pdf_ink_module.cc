@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
@@ -131,7 +132,8 @@ InkTextBoxAttributes GetTextBoxAttributesFromDict(const base::DictValue& data) {
   const base::DictValue& text_attributes = *data.FindDict("textAttributes");
   const float css_font_size = text_attributes.FindDouble("size").value();
 
-  const std::string& typeface_str = *text_attributes.FindString("typeface");
+  std::string_view typeface_str =
+      CHECK_DEREF(text_attributes.FindStr("typeface"));
   TextTypeface typeface;
   if (typeface_str == "sans-serif") {
     typeface = TextTypeface::kSansSerif;
@@ -142,7 +144,8 @@ InkTextBoxAttributes GetTextBoxAttributesFromDict(const base::DictValue& data) {
     typeface = TextTypeface::kMonospace;
   }
 
-  const std::string& alignment_str = *text_attributes.FindString("alignment");
+  std::string_view alignment_str =
+      CHECK_DEREF(text_attributes.FindStr("alignment"));
   TextAlignment alignment;
   if (alignment_str == "left") {
     alignment = TextAlignment::kLeft;
@@ -161,7 +164,7 @@ InkTextBoxAttributes GetTextBoxAttributesFromDict(const base::DictValue& data) {
       PageOrientationFromClockwiseRotationSteps(
           data.FindInt("viewportOrientation").value());
 
-  const std::string& text = *data.FindString("text");
+  std::string_view text = CHECK_DEREF(data.FindStr("text"));
   CHECK(!text.empty());
 
   return InkTextBoxAttributes{
@@ -173,7 +176,7 @@ InkTextBoxAttributes GetTextBoxAttributesFromDict(const base::DictValue& data) {
       .orientation = orientation,
       .viewport_orientation = viewport_orientation,
       .styles = GetStylesFromDict(*text_attributes.FindDict("styles")),
-      .text = text,
+      .text = std::string(text),
   };
 }
 
@@ -378,7 +381,7 @@ bool PdfInkModule::OnMessage(const base::DictValue& message) {
           {"setAnnotationMode", &PdfInkModule::HandleSetAnnotationModeMessage},
       });
 
-  auto it = kMessageHandlers.find(*message.FindString("type"));
+  auto it = kMessageHandlers.find(CHECK_DEREF(message.FindStr("type")));
   if (it != kMessageHandlers.end()) {
     MessageHandler handler = it->second;
     (this->*handler)(message);
@@ -1450,9 +1453,9 @@ void PdfInkModule::HandleGetAnnotationBrushMessage(
 
   // Get the brush type from `message` or the current brush type if not
   // provided.
-  const std::string* brush_type_message = message.FindString("brushType");
   std::string brush_type_string;
-  if (brush_type_message) {
+  if (std::optional<std::string_view> brush_type_message =
+          message.FindStr("brushType")) {
     brush_type_string = *brush_type_message;
   } else {
     brush_type_string =
@@ -1491,7 +1494,7 @@ void PdfInkModule::HandleSetAnnotationBrushMessage(
   const base::DictValue* data = message.FindDict("data");
   CHECK(data);
 
-  const std::string& brush_type_string = *data->FindString("type");
+  std::string_view brush_type_string = CHECK_DEREF(data->FindStr("type"));
   if (brush_type_string == "eraser") {
     if (is_drawing_stroke()) {
       DrawingStrokeState& state = drawing_stroke_state();
@@ -1559,16 +1562,15 @@ void PdfInkModule::HandleSetAnnotationBrushMessage(
 
 void PdfInkModule::HandleSetAnnotationModeMessage(
     const base::DictValue& message) {
-  const std::string* mode = message.FindString("mode");
-  CHECK(mode);
-  if (*mode == "off") {
+  std::string_view mode = CHECK_DEREF(message.FindStr("mode"));
+  if (mode == "off") {
     mode_ = InkAnnotationMode::kOff;
-  } else if (*mode == "draw") {
+  } else if (mode == "draw") {
     mode_ = InkAnnotationMode::kDraw;
-  } else if (*mode == "text") {
+  } else if (mode == "text") {
     CHECK(features::kPdfInk2TextAnnotations.Get());
     mode_ = InkAnnotationMode::kText;
-  } else if (*mode == "signature") {
+  } else if (mode == "signature") {
     CHECK(features::kPdfInk2Signatures.Get());
     mode_ = InkAnnotationMode::kSignature;
   } else {
@@ -1595,7 +1597,7 @@ void PdfInkModule::HandleDeleteTextAnnotationMessage(
   const base::DictValue& data = *message.FindDict("data");
   const int frontend_id = data.FindInt("id").value();
   const int page_index = data.FindInt("pageIndex").value();
-  const std::string& source = *data.FindString("source");
+  std::string_view source = CHECK_DEREF(data.FindStr("source"));
   // Figure out if this message is for a user action, or for handling undo/redo.
   // If this is for handling undo/redo, then do not modify `undo_redo_model_`.
   const bool modify_undo_redo_model = source == "user";
@@ -1632,7 +1634,7 @@ void PdfInkModule::HandleFinishTextAnnotationMessage(
   const base::DictValue& data = *message.FindDict("data");
   const int frontend_id = data.FindInt("id").value();
 
-  const std::string& source = *data.FindString("source");
+  std::string_view source = CHECK_DEREF(data.FindStr("source"));
   const bool is_edited = data.FindBool("isEdited").value();
   if (!is_edited) {
     // When there are no edits, just reactivate the active text annotation.
@@ -1696,7 +1698,7 @@ void PdfInkModule::HandleFinishTextAnnotationMessage(
   for (const base::Value& item : typefaces_value) {
     const base::DictValue& item_as_dict = item.GetDict();
     FontId unique_id(item_as_dict.FindInt("uniqueId").value());
-    const std::string font_name = *item_as_dict.FindString("name");
+    const std::string font_name(CHECK_DEREF(item_as_dict.FindStr("name")));
     base::span<const uint8_t> serialized_typeface =
         item_as_dict.FindBlob("serializedTypeface").value();
     client_->AddFont(unique_id, font_name, serialized_typeface);

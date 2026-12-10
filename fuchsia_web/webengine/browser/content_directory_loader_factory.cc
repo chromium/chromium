@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -200,13 +201,15 @@ class ContentDirectoryURLLoader final : public network::mojom::URLLoader {
 
       if (metadata_parsed && metadata_parsed->is_dict()) {
         const auto& dict = metadata_parsed->GetDict();
-        const std::string* parsed_charset = dict.FindString("charset");
-        if (parsed_charset)
+        if (std::optional<std::string_view> parsed_charset =
+                dict.FindStr("charset")) {
           charset = *parsed_charset;
+        }
 
-        const std::string* parsed_mime = dict.FindString("mime");
-        if (parsed_mime)
+        if (std::optional<std::string_view> parsed_mime =
+                dict.FindStr("mime")) {
           mime_type = *parsed_mime;
+        }
       }
     }
 

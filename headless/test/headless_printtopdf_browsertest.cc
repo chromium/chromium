@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base64.h"
@@ -284,7 +285,7 @@ class HeadlessPDFPageRangesBrowserTest
     EXPECT_THAT(num_pages, testing::Eq(expected_page_count()));
   }
 
-  void OnPDFFailure(int code, const std::string& message) override {
+  void OnPDFFailure(int code, std::string_view message) override {
     EXPECT_THAT(-1, testing::Eq(expected_page_count()));
     EXPECT_THAT(
         code, testing::Eq(static_cast<int>(crdtp::DispatchCode::SERVER_ERROR)));
@@ -366,7 +367,7 @@ class HeadlessPDFTinyPageBrowserTest
     EXPECT_GT(num_pages, 0);
   }
 
-  void OnPDFFailure(int code, const std::string& message) override {
+  void OnPDFFailure(int code, std::string_view message) override {
     ADD_FAILURE() << "code=" << code << " message: " << message
                   << " paper size: " << paper_size().ToString();
   }
@@ -407,7 +408,7 @@ class HeadlessPDFOversizeMarginsBrowserTest
     EXPECT_TRUE(false);
   }
 
-  void OnPDFFailure(int code, const std::string& message) override {
+  void OnPDFFailure(int code, std::string_view message) override {
     EXPECT_THAT(
         code,
         testing::Eq(static_cast<int>(crdtp::DispatchCode::INVALID_PARAMS)));

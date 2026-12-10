@@ -118,14 +118,14 @@ TEST_F(PerformanceScrollTimingTest, ToJSON) {
   ASSERT_TRUE(parsed_json->is_dict());
   const auto& json_dict = parsed_json->GetDict();
 
-  EXPECT_EQ("scroll", *json_dict.FindString("name"));
-  EXPECT_EQ("scroll", *json_dict.FindString("entryType"));
+  EXPECT_EQ("scroll", json_dict.FindStr("name"));
+  EXPECT_EQ("scroll", json_dict.FindStr("entryType"));
   EXPECT_EQ(10.0, json_dict.FindDouble("startTime").value());
   EXPECT_EQ(20.0, json_dict.FindDouble("duration").value());
   EXPECT_EQ(15.0, json_dict.FindDouble("firstFrameTime").value());
   EXPECT_EQ(3, json_dict.FindInt("deltaX").value());
   EXPECT_EQ(4, json_dict.FindInt("deltaY").value());
-  EXPECT_EQ("wheel", *json_dict.FindString("scrollSource"));
+  EXPECT_EQ("wheel", json_dict.FindStr("scrollSource"));
   EXPECT_EQ(5.0, json_dict.FindDouble("framesExpected").value());
   EXPECT_EQ(6.0, json_dict.FindDouble("framesProduced").value());
   EXPECT_EQ(7.0, json_dict.FindDouble("checkerboardTime").value());

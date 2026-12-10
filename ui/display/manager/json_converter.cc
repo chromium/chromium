@@ -5,10 +5,13 @@
 #include "ui/display/manager/json_converter.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "ui/display/display_layout.h"
 
@@ -32,10 +35,9 @@ bool AddLegacyValuesFromValue(const base::DictValue& dict,
   std::optional<int> optional_offset = dict.FindInt(kOffsetKey);
   if (optional_offset) {
     DisplayPlacement::Position position;
-    const std::string* position_str = dict.FindString(kPositionKey);
-    if (!position_str)
-      return false;
-    DisplayPlacement::StringToPosition(*position_str, &position);
+    ASSIGN_OR_RETURN(std::string_view position_str, dict.FindStr(kPositionKey),
+                     false);
+    DisplayPlacement::StringToPosition(position_str, &position);
     layout->placement_list.emplace_back(position, *optional_offset);
   }
   return true;
@@ -93,13 +95,11 @@ bool UpdateFromDict(const base::DictValue& dict,
     return true;
   }
 
-  const std::string* field_value = field->GetIfString();
-  if (!field_value)
-    return false;
+  ASSIGN_OR_RETURN(std::string_view field_value, field->GetIfStr(), false);
 
-  return field_value->empty()
+  return field_value.empty()
              ? true
-             : DisplayPlacement::StringToPosition(*field_value, output);
+             : DisplayPlacement::StringToPosition(field_value, output);
 }
 
 // Returns true if
@@ -114,12 +114,9 @@ bool UpdateFromDict(const base::DictValue& dict,
     return true;
   }
 
-  const std::string* field_value = field->GetIfString();
-  if (!field_value)
-    return false;
+  ASSIGN_OR_RETURN(std::string_view field_value, field->GetIfStr(), false);
 
-  return field_value->empty() ? true
-                              : base::StringToInt64(*field_value, output);
+  return field_value.empty() ? true : base::StringToInt64(field_value, output);
 }
 
 // Returns true if

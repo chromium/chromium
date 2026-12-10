@@ -3034,18 +3034,14 @@ TEST_F(LayerTreeImplTest, AsValueIntoRenderSurfaceLayerList) {
   ASSERT_EQ(2u, rsl_list->size());
 
   ASSERT_TRUE((*rsl_list)[0].is_dict());
-  const std::string* id_ref_0 = (*rsl_list)[0].GetDict().FindString("id_ref");
-  ASSERT_NE(nullptr, id_ref_0);
   EXPECT_EQ(base::StringPrintf("0x%" PRIxPTR,
                                reinterpret_cast<uintptr_t>(drawing_child)),
-            *id_ref_0);
+            (*rsl_list)[0].GetDict().FindStr("id_ref"));
 
   ASSERT_TRUE((*rsl_list)[1].is_dict());
-  const std::string* id_ref_1 = (*rsl_list)[1].GetDict().FindString("id_ref");
-  ASSERT_NE(nullptr, id_ref_1);
   EXPECT_EQ(
       base::StringPrintf("0x%" PRIxPTR, reinterpret_cast<uintptr_t>(root)),
-      *id_ref_1);
+      (*rsl_list)[1].GetDict().FindStr("id_ref"));
 }
 
 // PushPropertiesTo copies deferred values to the active tree while keeping the

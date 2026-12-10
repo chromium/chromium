@@ -7,7 +7,6 @@
 #include <stddef.h>
 
 #include <memory>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -99,12 +98,8 @@ class PdfInkSignatureCreationHandlerTest : public testing::Test {
     EXPECT_CALL(client(), PostMessage)
         .WillOnce([expected_type,
                    expected_png_filename](const base::DictValue& message) {
-          const std::string* type = message.FindString("type");
-          ASSERT_TRUE(type);
-          EXPECT_EQ(expected_type, *type);
-          const std::string* message_id = message.FindString("messageId");
-          ASSERT_TRUE(message_id);
-          EXPECT_EQ("foo", *message_id);
+          EXPECT_EQ(expected_type, message.FindStr("type"));
+          EXPECT_EQ("foo", message.FindStr("messageId"));
           const base::ListValue* outlines = message.FindList("outlines");
           ASSERT_TRUE(outlines);
           sk_sp<SkImage> image = RenderSignatureOutlinesToImage(*outlines);

@@ -5,6 +5,7 @@
 #include "pdf/pdfium/pdfium_engine_exports.h"
 
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -140,9 +141,7 @@ base::ListValue ConvertHeaderIDsToTagType(
   base::ListValue tag_list;
   for (const auto& header_id : headers_ids.GetList()) {
     if (header_id.is_string()) {
-      std::u16string header_id_str = base::UTF8ToUTF16(header_id.GetString());
-
-      auto it = id_to_type_map.find(header_id_str);
+      auto it = id_to_type_map.find(base::UTF8ToUTF16(header_id.GetStr()));
       if (it != id_to_type_map.end()) {
         tag_list.Append(base::Value(it->second));
       } else {

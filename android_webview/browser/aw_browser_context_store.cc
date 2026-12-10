@@ -6,7 +6,9 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "android_webview/browser/aw_browser_context.h"
@@ -14,6 +16,7 @@
 #include "android_webview/common/aw_features.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -60,18 +63,17 @@ AwBrowserContextStore::AwBrowserContextStore(PrefService* pref_service)
   base::ListValue& profiles = update.Get();
   for (const auto& profile : profiles) {
     const base::DictValue& profile_dict = profile.GetDict();
-    const std::string* name = profile_dict.FindString(kProfileNameKey);
-    CHECK(name);
-    const std::string* path_string = profile_dict.FindString(kProfilePathKey);
-    CHECK(path_string);
-    CHECK(!path_string->empty());
-    CHECK_NE(*path_string, base::FilePath::kCurrentDirectory);
-    CHECK_NE(*path_string, base::FilePath::kParentDirectory);
-    CHECK_EQ(path_string->find_first_of(base::FilePath::kSeparators),
+    std::string_view name = CHECK_DEREF(profile_dict.FindStr(kProfileNameKey));
+    std::string_view path_string =
+        CHECK_DEREF(profile_dict.FindStr(kProfilePathKey));
+    CHECK(!path_string.empty());
+    CHECK_NE(path_string, base::FilePath::kCurrentDirectory);
+    CHECK_NE(path_string, base::FilePath::kParentDirectory);
+    CHECK_EQ(path_string.find_first_of(base::FilePath::kSeparators),
              std::string::npos);
-    base::FilePath path = base::FilePath(*path_string);
+    base::FilePath path = base::FilePath(path_string);
     const bool name_is_new =
-        contexts_.emplace(std::string(*name), Entry(std::move(path), nullptr))
+        contexts_.emplace(std::string(name), Entry(std::move(path), nullptr))
             .second;
     CHECK(name_is_new);
   }
@@ -187,12 +189,10 @@ AwBrowserContextStore::DeletionResult AwBrowserContextStore::Delete(
   for (auto profile_it = profiles.begin(); profile_it != profiles.end();
        profile_it++) {
     const base::DictValue& dict = profile_it->GetDict();
-    const std::string* cur_name = dict.FindString(kProfileNameKey);
-    CHECK(cur_name);
-    if (*cur_name == name) {
-      const std::string* cur_path = dict.FindString(kProfilePathKey);
-      CHECK(cur_path);
-      CHECK_EQ(*cur_path, entry->path.value());
+    std::string_view cur_name = CHECK_DEREF(dict.FindStr(kProfileNameKey));
+    if (cur_name == name) {
+      std::string_view cur_path = CHECK_DEREF(dict.FindStr(kProfilePathKey));
+      CHECK_EQ(cur_path, entry->path.value());
       // TODO(crbug.com/40268809): Make this async and backgroundable.
       AwBrowserContext::DeleteContext(entry->path);
       profiles.erase(profile_it);

@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "base/base_paths.h"
 #include "base/files/file_util.h"
@@ -341,13 +343,13 @@ class DomTreeExtractionBrowserTest : public HeadlessDevTooledBrowserTest {
 
       // Ports are random.
       if (base::Value* base_url_value = node_dict.Find("baseURL")) {
-        node_dict.Set("baseURL", GURL(base_url_value->GetString())
+        node_dict.Set("baseURL", GURL(base_url_value->GetStr())
                                      .ReplaceComponents(replace_port)
                                      .spec());
       }
 
       if (base::Value* document_url_value = node_dict.Find("documentURL")) {
-        node_dict.Set("documentURL", GURL(document_url_value->GetString())
+        node_dict.Set("documentURL", GURL(document_url_value->GetStr())
                                          .ReplaceComponents(replace_port)
                                          .spec());
       }
@@ -378,8 +380,8 @@ class DomTreeExtractionBrowserTest : public HeadlessDevTooledBrowserTest {
           FixBoundingBox(node_dict);
         }
 
-        if (const std::string* layout_text =
-                layout_tree_node.FindString("layoutText")) {
+        if (std::optional<std::string_view> layout_text =
+                layout_tree_node.FindStr("layoutText")) {
           node_dict.Set("layoutText", *layout_text);
         }
 
@@ -431,8 +433,8 @@ class DomTreeExtractionBrowserTest : public HeadlessDevTooledBrowserTest {
       for (const auto& property : *properties_list) {
         ASSERT_TRUE(property.is_dict());
         const base::DictValue& property_dict = property.GetDict();
-        computed_style_dict.Set(*property_dict.FindString("name"),
-                                *property_dict.FindString("value"));
+        computed_style_dict.Set(*property_dict.FindStr("name"),
+                                *property_dict.FindStr("value"));
       }
       computed_styles->push_back(std::move(computed_style_dict));
     }

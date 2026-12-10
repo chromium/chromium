@@ -131,9 +131,9 @@ TEST_F(PerformanceMarkTest, BuildJSONValue) {
       json_string.Utf8(), base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   EXPECT_TRUE(parsed_json->is_dict());
 
-  EXPECT_EQ(expected_name, parsed_json->GetDict().FindString("name")->c_str());
-  EXPECT_EQ(expected_entry_type,
-            parsed_json->GetDict().FindString("entryType")->c_str());
+  EXPECT_EQ(expected_name.Utf8(), parsed_json->GetDict().FindStr("name"));
+  EXPECT_EQ(expected_entry_type.Utf8(),
+            parsed_json->GetDict().FindStr("entryType"));
   EXPECT_EQ(expected_start_time,
             parsed_json->GetDict().FindDouble("startTime").value());
   EXPECT_EQ(expected_duration,

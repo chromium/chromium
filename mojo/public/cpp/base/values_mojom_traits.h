@@ -116,7 +116,7 @@ struct COMPONENT_EXPORT(MOJO_BASE_SHARED_TRAITS)
 
   static std::string_view string_value(
       const base::Value& value LIFETIME_BOUND) {
-    return value.GetString();
+    return value.GetStr();
   }
 
   static base::span<const uint8_t> binary_value(

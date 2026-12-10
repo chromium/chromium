@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/feature_list.h"
 #include "base/json/json_reader.h"
@@ -47,7 +49,7 @@ bool IsString(const base::Value& v) {
 }
 
 bool IsNonEmptyString(const base::Value& v) {
-  return v.is_string() && !v.GetString().empty();
+  return v.is_string() && !v.GetStr().empty();
 }
 
 bool IsListOf(const base::Value* v, bool (*predicate)(const base::Value&)) {
@@ -60,12 +62,12 @@ bool IsListOf(const base::Value* v, bool (*predicate)(const base::Value&)) {
 
 std::vector<std::string> GetStringOrListOfStrings(const base::Value* v) {
   if (v->is_string()) {
-    return {v->GetString()};
+    return {std::string(v->GetStr())};
   }
 
   std::vector<std::string> ret;
   for (const auto& elem : v->GetList()) {
-    ret.push_back(elem.GetString());
+    ret.emplace_back(elem.GetStr());
   }
   return ret;
 }
@@ -149,7 +151,7 @@ std::optional<std::vector<FilterStep>> ParseJSON(std::string_view json) {
     }
 
     FilterStep step;
-    const std::string& action_str = action->GetString();
+    std::string_view action_str = action->GetStr();
     if (action_str == "allow") {
       step.action = Action::ALLOW;
     } else if (action_str == "block") {
@@ -161,16 +163,16 @@ std::optional<std::vector<FilterStep>> ParseJSON(std::string_view json) {
     }
 
     if (operation) {
-      step.operation = operation->GetString();
+      step.operation = operation->GetStr();
     }
     if (rp_id) {
       step.rp_id = GetStringOrListOfStrings(rp_id);
     }
     if (device) {
-      step.device = device->GetString();
+      step.device = device->GetStr();
     }
     if (id_type) {
-      step.id_type = id_type->GetString();
+      step.id_type = id_type->GetStr();
     }
     if (id) {
       step.id = GetStringOrListOfStrings(id);

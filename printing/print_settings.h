@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -187,9 +188,7 @@ class COMPONENT_EXPORT(PRINTING_SETTINGS) PrintSettings {
   void set_borderless(bool borderless) { borderless_ = borderless; }
   bool borderless() const { return borderless_; }
 
-  void set_media_type(const std::string& media_type) {
-    media_type_ = media_type;
-  }
+  void set_media_type(std::string_view media_type) { media_type_ = media_type; }
   const std::string& media_type() const { return media_type_; }
 
   void set_dpi(int dpi) { dpi_ = gfx::Size(dpi, dpi); }
@@ -311,10 +310,10 @@ class COMPONENT_EXPORT(PRINTING_SETTINGS) PrintSettings {
   }
   bool send_user_info() const { return send_user_info_; }
 
-  void set_username(const std::string& username) { username_ = username; }
+  void set_username(std::string_view username) { username_ = username; }
   const std::string& username() const { return username_; }
 
-  void set_pin_value(const std::string& pin_value) { pin_value_ = pin_value; }
+  void set_pin_value(std::string_view pin_value) { pin_value_ = pin_value; }
   const std::string& pin_value() const { return pin_value_; }
 
   void set_client_infos(std::vector<mojom::IppClientInfo> client_infos) {

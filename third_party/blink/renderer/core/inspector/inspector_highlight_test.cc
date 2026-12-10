@@ -4,6 +4,10 @@
 
 #include "third_party/blink/renderer/core/inspector/inspector_highlight.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/test/values_test_util.h"
 #include "base/values.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -648,12 +652,13 @@ static std::string GetBackgroundColorFromElementInfo(Element* element) {
   base::DictValue parsed_json_actual = ParseJson(json_actual).TakeDict();
   auto* style = parsed_json_actual.FindDict("style");
   EXPECT_TRUE(style);
-  auto* background_color = style->FindString("background-color-css-text");
+  std::optional<std::string_view> background_color =
+      style->FindStr("background-color-css-text");
   if (!background_color) {
-    background_color = style->FindString("background-color");
+    background_color = style->FindStr("background-color");
   }
-  EXPECT_TRUE(background_color);
-  return std::move(*background_color);
+  EXPECT_NE(background_color, std::nullopt);
+  return std::string(background_color.value_or(""));
 }
 
 TEST_F(InspectorHighlightTest, BuildElementInfo_Colors) {

@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "third_party/ink/src/ink/brush/brush.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -44,7 +45,7 @@ class PdfInkBrush {
 
   // Converts `brush_type` to a `Type`, returning `std::nullopt` if `brush_type`
   // does not correspond to any `Type`.
-  static std::optional<Type> StringToType(const std::string& brush_type);
+  static std::optional<Type> StringToType(std::string_view brush_type);
 
   static std::string TypeToString(Type brush_type);
 

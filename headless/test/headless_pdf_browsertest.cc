@@ -5,6 +5,7 @@
 #include "headless/test/headless_pdf_browsertest.h"
 
 #include <optional>
+#include <string_view>
 
 #include "base/base64.h"
 #include "base/functional/bind.h"
@@ -41,8 +42,8 @@ void HeadlessPDFBrowserTestBase::OnLoadEventFired(const base::DictValue&) {
 
 void HeadlessPDFBrowserTestBase::OnPDFCreated(base::DictValue result) {
   std::optional<int> error_code = result.FindIntByDottedPath("error.code");
-  const std::string* error_message =
-      result.FindStringByDottedPath("error.message");
+  std::optional<std::string_view> error_message =
+      result.FindStrByDottedPath("error.message");
   ASSERT_EQ(error_code.has_value(), !!error_message);
   if (error_code || error_message) {
     OnPDFFailure(*error_code, *error_message);
@@ -77,7 +78,7 @@ base::DictValue HeadlessPDFBrowserTestBase::GetPrintToPDFParams() {
 }
 
 void HeadlessPDFBrowserTestBase::OnPDFFailure(int code,
-                                              const std::string& message) {
+                                              std::string_view message) {
   ADD_FAILURE() << "code=" << code << " message: " << message;
 }
 

@@ -123,7 +123,7 @@ class CastFeaturesBrowserTest : public CastBrowserTest {
         GetOverriddenFeaturesForStorage(dcs_features);
     ScopedDictPrefUpdate dict(pref_service(), prefs::kLatestDCSFeatures);
     for (auto [pref_name, pref_value] : pref_features) {
-      dict->Set(pref_name, pref_value.GetString());
+      dict->Set(pref_name, pref_value.GetStr());
     }
     pref_service()->CommitPendingWrite();
   }

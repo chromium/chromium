@@ -44,7 +44,7 @@ std::string GetMessagePortOriginForAppId(const std::string& app_id) {
     if (!app_id_value.is_string()) {
       continue;
     }
-    if (app_id == app_id_value.GetString()) {
+    if (app_id == app_id_value.GetStr()) {
       return kCastStreamingVideoOnlyMessagePortOrigin;
     }
   }

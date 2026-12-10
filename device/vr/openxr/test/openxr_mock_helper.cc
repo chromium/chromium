@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/base_paths.h"
 #include "base/environment.h"
@@ -64,8 +65,8 @@ bool InitializeOpenXrMockTrampoline() {
     if (parsed_dict) {
       const base::DictValue* runtime = parsed_dict->FindDict("runtime");
       if (runtime) {
-        const std::string* path_str = runtime->FindString("library_path");
-        if (path_str) {
+        if (std::optional<std::string_view> path_str =
+                runtime->FindStr("library_path")) {
           library_path = base::FilePath(*path_str);
         }
       }

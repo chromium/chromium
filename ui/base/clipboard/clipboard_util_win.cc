@@ -709,7 +709,7 @@ void ParseBookmarkListData(const std::u16string& str,
       }
 
       const auto& dict = item.GetDict();
-      const std::string* url_str = dict.FindString("url");
+      std::optional<std::string_view> url_str = dict.FindStr("url");
       if (!url_str) {
         continue;
       }
@@ -719,7 +719,7 @@ void ParseBookmarkListData(const std::u16string& str,
       }
 
       std::u16string title;
-      if (const std::string* title_str = dict.FindString("title")) {
+      if (std::optional<std::string_view> title_str = dict.FindStr("title")) {
         title = base::UTF8ToUTF16(*title_str);
       }
 
