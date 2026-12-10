@@ -639,6 +639,8 @@ chromium-metrics-reviews@google.com.
         summary="a DirectShare target on the OS-level Share Sheet"/>
     <variant name=".TabMenu"
         summary="the context menu on a tab (in the tab strip or tab switcher)"/>
+    <variant name=".TabsFromOtherDevicesSidePanel"
+        summary="the Tabs from Other Devices side panel"/>
     <variant name=".ToolbarIcon"
         summary="the icon in the toolbar next to the Omnibox"/>
   </token>

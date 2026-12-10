@@ -40,7 +40,9 @@ enum class ShareEntryPoint {
   kShareSheetDirectShare = 8,
   // Shared from Glic.
   kGlic = 9,
-  kMaxValue = kGlic,
+  // Shared from the Tabs from Other Devices side panel.
+  kTabsFromOtherDevicesSidePanel = 10,
+  kMaxValue = kTabsFromOtherDevicesSidePanel,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/sharing/enums.xml:SendTabToSelfShareEntryPoint)
 

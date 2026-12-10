@@ -130,6 +130,7 @@ bool IsSubmenuEnabledForEntryPoint(ShareEntryPoint entry_point) {
     case ShareEntryPoint::kShareSheet:
     case ShareEntryPoint::kShareSheetDirectShare:
     case ShareEntryPoint::kGlic:
+    case ShareEntryPoint::kTabsFromOtherDevicesSidePanel:
       return false;
   }
   NOTREACHED();
