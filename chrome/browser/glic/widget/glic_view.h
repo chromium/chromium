@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_GLIC_WIDGET_GLIC_VIEW_H_
 #define CHROME_BROWSER_GLIC_WIDGET_GLIC_VIEW_H_
 
-#include <optional>
-
 #include "base/functional/callback.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/widget/glic_loading_placeholder_controller.h"
@@ -89,8 +87,7 @@ class GlicView : public views::WebView,
 
   bool IsPointWithinDraggableRegion(const gfx::Point& point);
 
-  // Try to get the background color from the web UI and use it as this view's
-  // background color. Only call after the client is initialized.
+  // Updates this view's (and, if applicable, its widget's) background color.
   void UpdateBackgroundColor();
 
   void SetBackgroundRoundedCorners(const gfx::RoundedCornersF& radii);
@@ -116,17 +113,12 @@ class GlicView : public views::WebView,
   // Informs web_contents() of this view's contents size.
   void UpdateWebContentsSize();
 
-  void SetDraggableRegion(const SkRegion& region, bool for_webview);
-
-  std::optional<SkColor> GetClientBackgroundColor();
-
   base::WeakPtr<ui::AcceleratorTarget> accelerator_delegate_;
   gfx::RoundedCornersF background_radii_;
   GlicLoadingPlaceholderController loading_placeholder_controller_{this};
 
   // Defines the region of the view from which it can be dragged.
   SkRegion draggable_region_;
-  SkRegion webview_draggable_region_;
 
   ZoomCallback zoom_changed_callback_;
 #if BUILDFLAG(ENABLE_PRINTING) && !BUILDFLAG(IS_ANDROID)

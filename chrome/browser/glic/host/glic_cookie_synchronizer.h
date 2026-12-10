@@ -9,7 +9,6 @@
 #include <string>
 
 #include "base/functional/callback_forward.h"
-#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -85,11 +84,6 @@ class GlicCookieSynchronizer
       signin::IdentityManager* identity_manager) override;
 
  protected:
-  FRIEND_TEST_ALL_PREFIXES(GlicCookieSynchronizerTest,
-                           UnifiedFreUsesGlicPartitionWithBugfixFeature);
-  FRIEND_TEST_ALL_PREFIXES(GlicCookieSynchronizerTest,
-                           StandaloneFreUsesFrePartition);
-
   // Returns storage partition for this authentication request.
   // visible for testing.
   virtual content::StoragePartition* GetStoragePartition();

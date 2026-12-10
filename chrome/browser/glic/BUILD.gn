@@ -984,12 +984,8 @@ source_set("impl") {
     deps += [ "//chrome/browser/ui/webui:theme_source" ]
   }
 
-  if (enable_guest_view) {
-    deps += [ "//components/guest_view/browser" ]
-
-    if (!enable_extensions_core) {
-      deps += [ "//chrome/browser/resources/guest_view_shared:resources" ]
-    }
+  if (enable_guest_view && !enable_extensions_core) {
+    deps += [ "//chrome/browser/resources/guest_view_shared:resources" ]
   }
 
   if (is_mac) {

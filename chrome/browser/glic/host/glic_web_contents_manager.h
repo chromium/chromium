@@ -49,8 +49,7 @@ class GlicWebContentsManager {
   virtual void SetVisibility(content::Visibility visibility) = 0;
 
   // Returns the active WebContents currently presented in the view hierarchy
-  // (e.g. the primary WebUI contents, the guest contents, or the
-  // loading/error overlay).
+  // (e.g. the guest contents or the loading/error overlay).
   //
   // Returns nullptr when no WebContents is currently active for display (i.e.
   // while warming in the background pool, when attached to a host but hidden,
@@ -71,12 +70,10 @@ class GlicWebContentsManager {
   // WebContents.
   virtual content::WebContents* overlay_contents() const = 0;
 
-  // Returns the WebClient (guest) WebContents, or nullptr if none exists (e.g.
-  // before the guest is attached in WebUI mode).
+  // Returns the WebClient (guest) WebContents, or nullptr if none exists.
   virtual content::WebContents* guest_contents() const = 0;
 
-  // What the guest is showing, or `std::nullopt` if this manager does not track
-  // it (the `<webview>` manager).
+  // What the guest is showing, or `std::nullopt` if unavailable.
   virtual std::optional<GuestState> GetGuestState() const;
 
   // Notifies the manager when actuation state changes.

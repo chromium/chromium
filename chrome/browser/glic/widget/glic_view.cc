@@ -47,7 +47,6 @@
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_PRINTING) && !BUILDFLAG(IS_ANDROID)
-#include "components/guest_view/browser/guest_view_base.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/content_accelerators/accelerator_util.h"
@@ -62,7 +61,6 @@ GlicView::GlicView(Profile* profile,
   SetProperty(views::kElementIdentifierKey, kGlicViewElementId);
   SetLayoutManager(std::make_unique<views::FillLayout>());
   SetSize(initial_size);
-  // As there is no WebContents yet, this will apply the default background.
   UpdateBackgroundColor();
   SetAcceleratorHandling(views::WebContentsAcceleratorHandling::kEnabled);
 }
@@ -94,8 +92,7 @@ bool GlicView::HandleKeyboardEvent(content::WebContents* source,
                  event.GetType() == blink::WebInputEvent::Type::kKeyDown)) {
     if (const auto* manager =
             web_modal::WebContentsModalDialogManager::FromWebContents(
-                guest_view::GuestViewBase::GetTopLevelWebContents(
-                    source->GetResponsibleWebContents()));
+                source->GetResponsibleWebContents());
         manager && manager->IsDialogActive() &&
         std::ranges::contains(
             LocalHotkeyManager::GetStaticAccelerators(
@@ -224,14 +221,7 @@ void GlicView::UpdateWebContentsSize() {
 void GlicView::DraggableRegionsChanged(
     const std::vector<blink::mojom::DraggableRegionPtr>& regions,
     content::WebContents* contents) {
-  SkRegion sk_region = gfx::DraggableRegionsToSkRegion(regions);
-
-  // `GlicView::DraggableRegionsChanged()` is called when draggable regions for
-  // either the main-webcontents or guest-webcontents are changed.
-  // guest-webcontents are the webcontents associated to `<webview>` hosting the
-  // glic web app,
-  const bool is_webview_contents = web_contents() != contents;
-  SetDraggableRegion(sk_region, /*for_webview=*/is_webview_contents);
+  draggable_region_ = gfx::DraggableRegionsToSkRegion(regions);
 }
 
 bool GlicView::HandleWindowCreation(
@@ -250,26 +240,18 @@ bool GlicView::IsPointWithinDraggableRegion(const gfx::Point& point) {
   if (loading_placeholder_controller_.is_showing()) {
     return loading_placeholder_controller_.IsPointWithinDraggableRegion(point);
   }
-  // Draggable region of webview takes precedence.
-  return webview_draggable_region_.contains(point.x(), point.y()) ||
-         draggable_region_.contains(point.x(), point.y());
+  return draggable_region_.contains(point.x(), point.y());
 }
 
 void GlicView::UpdateBackgroundColor() {
-  const bool explicit_background =
-      base::FeatureList::IsEnabled(features::kGlicExplicitBackgroundColor);
-
-  std::optional<ui::ColorVariant> background_color;
-  if (!explicit_background) {
-    background_color = GetClientBackgroundColor();
-  }
-
-  SetBackground(views::CreateLayerBasedRoundedBackground(
-      background_color.value_or(kColorGlicBackground), background_radii_));
+  SetBackground(views::CreateLayerBasedRoundedBackground(kColorGlicBackground,
+                                                         background_radii_));
   background()->SetInternalName("GlicView/background");
   SetClipLayerToVisibleBounds(true);
 
-  if (views::Widget* widget = GetWidget(); explicit_background && widget) {
+  if (views::Widget* widget = GetWidget();
+      widget &&
+      base::FeatureList::IsEnabled(features::kGlicExplicitBackgroundColor)) {
     // Set the native widget background color if needed.
     widget->SetBackgroundColor(kColorGlicBackground);
   }
@@ -323,25 +305,6 @@ bool GlicView::AcceleratorPressed(const ui::Accelerator& accelerator) {
   }
 
   return false;
-}
-
-void GlicView::SetDraggableRegion(const SkRegion& region, bool for_webview) {
-  (for_webview ? webview_draggable_region_ : draggable_region_) = region;
-}
-
-std::optional<SkColor> GlicView::GetClientBackgroundColor() {
-  content::WebContents* host = GetWebContents();
-  if (!host) {
-    return std::nullopt;
-  }
-
-  std::vector<content::WebContents*> inner_contents =
-      host->GetInnerWebContents();
-  if (inner_contents.size() != 1ul) {
-    return std::nullopt;
-  }
-
-  return inner_contents[0]->GetBackgroundColor();
 }
 
 BEGIN_METADATA(GlicView)
