@@ -33,6 +33,10 @@
 #include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
 #include "third_party/metrics_proto/user_demographics.pb.h"
 
+#if BUILDFLAG(IS_WIN)
+#include "base/test/test_reg_util_win.h"
+#endif  // BUILDFLAG(IS_WIN)
+
 namespace metrics {
 namespace {
 
@@ -69,6 +73,14 @@ class MetricsServiceUserDemographicsBrowserTest
   }
 
   void SetUp() override {
+#if BUILDFLAG(IS_WIN)
+    // Override HKCU to prevent reading or writing real metrics registry keys.
+    // On Windows, `GoogleUpdateSettings` backs up the UMA client ID in HKCU;
+    // recovering a stale client ID into a fresh user data dir marks
+    // `kMetricsUserDemographicsBirthYearOffset` as unavailable.
+    ASSERT_NO_FATAL_FAILURE(
+        override_manager_.OverrideRegistry(HKEY_CURRENT_USER));
+#endif  // BUILDFLAG(IS_WIN)
     // Consent for metrics and crash reporting for testing.
     ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
         &metrics_consent_);
@@ -93,6 +105,9 @@ class MetricsServiceUserDemographicsBrowserTest
   bool metrics_consent_ = true;
 
   base::test::ScopedFeatureList scoped_feature_list_;
+#if BUILDFLAG(IS_WIN)
+  registry_util::RegistryOverrideManager override_manager_;
+#endif  // BUILDFLAG(IS_WIN)
 };
 
 
