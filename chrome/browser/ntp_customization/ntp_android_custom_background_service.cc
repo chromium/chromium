@@ -6,6 +6,7 @@
 
 #include <climits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -22,6 +23,8 @@
 #include "chrome/browser/ntp_customization/ntp_synced_theme_bridge.h"
 #include "chrome/browser/ntp_customization/ntp_theme_collection_bridge.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/themes/theme_service_utils.h"
+#include "chrome/browser/themes/theme_service_utils_android.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -33,6 +36,7 @@
 #include "components/themes/ntp_custom_background_service_constants.h"
 #include "components/themes/theme_utils.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/mojom/themes.mojom-shared.h"
 #include "ui/webui/buildflags.h"
 
 namespace {
@@ -65,6 +69,19 @@ sync_pb::ThemeAndroidSpecifics GetThemeSpecificsFromPrefs(
     if (daily_refresh_time.has_value()) {
       color_info->set_last_daily_update_timestamp_unix_epoch_millis(
           daily_refresh_time->InMillisecondsSinceUnixEpoch());
+    }
+
+    // Only Android knows the color ID. Other platforms describe this color as
+    // a seed color and a variant.
+    std::optional<std::pair<SkColor, ui::mojom::BrowserColorVariant>> seed =
+        GetSeedForAndroidChromeColorId(*color_id);
+    if (seed.has_value()) {
+      const auto& [seed_color, variant] = *seed;
+      sync_pb::UserColorTheme* user_color_theme =
+          specifics.mutable_user_color_theme();
+      user_color_theme->set_color(seed_color);
+      user_color_theme->set_browser_color_variant(
+          BrowserColorVariantToProtoEnum(variant));
     }
     return specifics;
   }

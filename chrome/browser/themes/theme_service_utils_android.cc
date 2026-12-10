@@ -9,7 +9,9 @@
 #include <cstddef>
 #include <iterator>
 #include <optional>
+#include <utility>
 
+#include "base/check.h"
 #include "chrome/browser/ui/webui/cr_components/theme_color_picker/customize_chrome_colors.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/themes.mojom-shared.h"
@@ -64,4 +66,18 @@ std::optional<int> GetAndroidChromeColorIdForSeed(
       std::distance(kAndroidChromeColorIdToDynamicColorId.begin(),
                     android_chrome_color_id_it) +
       1);
+}
+
+std::optional<std::pair<SkColor, ui::mojom::BrowserColorVariant>>
+GetSeedForAndroidChromeColorId(int android_chrome_color_id) {
+  if (!IsValidAndroidChromeColorId(android_chrome_color_id)) {
+    return std::nullopt;
+  }
+
+  const size_t index = static_cast<size_t>(android_chrome_color_id - 1);
+  int dynamic_color_id = kAndroidChromeColorIdToDynamicColorId[index];
+  auto dynamic_color_it = std::ranges::find(
+      kDynamicCustomizeChromeColors, dynamic_color_id, &DynamicColorInfo::id);
+  CHECK(dynamic_color_it != kDynamicCustomizeChromeColors.end());
+  return std::pair{dynamic_color_it->color, dynamic_color_it->variant};
 }

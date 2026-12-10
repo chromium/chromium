@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_THEMES_THEME_SERVICE_UTILS_ANDROID_H_
 
 #include <optional>
+#include <utility>
 
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/themes.mojom-forward.h"
@@ -20,5 +21,11 @@ bool IsValidAndroidChromeColorId(int android_chrome_color_id);
 std::optional<int> GetAndroidChromeColorIdForSeed(
     SkColor seed_color,
     ui::mojom::BrowserColorVariant variant);
+
+// Returns the seed color and variant of the Customize Chrome preset for an
+// Android Chrome color ID (`@NtpThemeColorId`). Returns `std::nullopt` if the
+// ID isn't one of the 9 Chrome colors.
+std::optional<std::pair<SkColor, ui::mojom::BrowserColorVariant>>
+GetSeedForAndroidChromeColorId(int android_chrome_color_id);
 
 #endif  // CHROME_BROWSER_THEMES_THEME_SERVICE_UTILS_ANDROID_H_

@@ -23,6 +23,7 @@
 #include "components/sync/base/features.h"
 #include "components/sync/model/data_type_store.h"
 #include "components/sync/protocol/theme_android_specifics.pb.h"
+#include "components/sync/protocol/theme_types.pb.h"
 #include "components/sync/test/data_type_store_test_util.h"
 #include "components/themes/ntp_background_service.h"
 #include "components/themes/ntp_custom_background_service_constants.h"
@@ -33,6 +34,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "url/gurl.h"
 
 namespace {
@@ -54,6 +56,8 @@ constexpr char kAndroidThemeStorageKey[] = "current_android_theme";
 constexpr char kTestImageFileName[] = "test.png";
 // Valid theme color IDs (NtpThemeColorId.NTP_COLORS_BLUE and _AQUA).
 constexpr int kTestColorId = 1;
+// Customize Chrome seed color for `kTestColorId` (Blue).
+constexpr SkColor kTestColorSeed = SkColorSetRGB(140, 171, 228);
 constexpr int kOtherColorId = 2;
 // Any non-zero value marks a synced Chrome color or background as refreshed
 // daily.
@@ -1299,6 +1303,10 @@ TEST_F(NtpAndroidCustomBackgroundServiceTest,
   EXPECT_EQ(specifics.chrome_color_info().theme_color_id(), kTestColorId);
   EXPECT_FALSE(specifics.chrome_color_info()
                    .has_last_daily_update_timestamp_unix_epoch_millis());
+  EXPECT_TRUE(specifics.has_user_color_theme());
+  EXPECT_EQ(specifics.user_color_theme().color(), kTestColorSeed);
+  EXPECT_EQ(specifics.user_color_theme().browser_color_variant(),
+            sync_pb::UserColorTheme::TONAL_SPOT);
   EXPECT_FALSE(specifics.has_ntp_background());
 }
 
@@ -1319,6 +1327,10 @@ TEST_F(NtpAndroidCustomBackgroundServiceTest,
   EXPECT_EQ(specifics.chrome_color_info()
                 .last_daily_update_timestamp_unix_epoch_millis(),
             daily_refresh_time->InMillisecondsSinceUnixEpoch());
+  EXPECT_TRUE(specifics.has_user_color_theme());
+  EXPECT_EQ(specifics.user_color_theme().color(), kTestColorSeed);
+  EXPECT_EQ(specifics.user_color_theme().browser_color_variant(),
+            sync_pb::UserColorTheme::TONAL_SPOT);
 
   // Turning daily refresh off drops the timestamp again.
   service->SetChromeColor(kTestColorId, /*daily_refresh_enabled=*/false);
@@ -1330,10 +1342,24 @@ TEST_F(NtpAndroidCustomBackgroundServiceTest,
 }
 
 TEST_F(NtpAndroidCustomBackgroundServiceTest,
+       NotifySyncBridge_UnknownChromeColorId_OmitsSeed) {
+  // Not an Android Chrome color.
+  constexpr int kUnknownColorId = 15;
+  std::unique_ptr<NtpAndroidCustomBackgroundService> service =
+      CreateServiceWithThemeSyncEnabled();
+
+  service->SetChromeColor(kUnknownColorId, /*daily_refresh_enabled=*/false);
+
+  sync_pb::ThemeAndroidSpecifics specifics = ReadSyncedTheme();
+  EXPECT_EQ(specifics.chrome_color_info().theme_color_id(), kUnknownColorId);
+  EXPECT_FALSE(specifics.has_user_color_theme());
+}
+
+TEST_F(NtpAndroidCustomBackgroundServiceTest,
        NotifySyncBridge_SerializesDefaultTheme) {
   auto service = CreateServiceWithThemeSyncEnabled();
 
-  service->SetChromeColor(15, /*daily_refresh_enabled=*/false);
+  service->SetChromeColor(kTestColorId, /*daily_refresh_enabled=*/false);
   service->ResetCustomBackgroundInfo();
 
   std::map<std::string, sync_pb::ThemeAndroidSpecifics> specifics_map =
@@ -1342,6 +1368,7 @@ TEST_F(NtpAndroidCustomBackgroundServiceTest,
   const sync_pb::ThemeAndroidSpecifics& specifics =
       specifics_map[kAndroidThemeStorageKey];
   EXPECT_FALSE(specifics.has_chrome_color_info());
+  EXPECT_FALSE(specifics.has_user_color_theme());
   EXPECT_FALSE(specifics.has_ntp_background());
 }
 

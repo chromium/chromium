@@ -5,6 +5,7 @@
 #include "chrome/browser/themes/theme_service_utils_android.h"
 
 #include <optional>
+#include <utility>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -79,6 +80,20 @@ TEST(ThemeServiceUtilsAndroidTest,
   EXPECT_EQ(GetAndroidChromeColorIdForSeed(SK_ColorRED,
                                            BrowserColorVariant::kTonalSpot),
             std::nullopt);
+}
+
+TEST(ThemeServiceUtilsAndroidTest, GetSeedForAndroidChromeColorId_ChromeColor) {
+  for (const AndroidPreset& preset : kAndroidPresets) {
+    EXPECT_EQ(GetSeedForAndroidChromeColorId(preset.android_chrome_color_id),
+              std::pair(preset.seed_color, preset.variant));
+  }
+}
+
+TEST(ThemeServiceUtilsAndroidTest,
+     GetSeedForAndroidChromeColorId_NotAChromeColor) {
+  EXPECT_EQ(GetSeedForAndroidChromeColorId(-1), std::nullopt);
+  EXPECT_EQ(GetSeedForAndroidChromeColorId(0), std::nullopt);
+  EXPECT_EQ(GetSeedForAndroidChromeColorId(10), std::nullopt);
 }
 
 }  // namespace
