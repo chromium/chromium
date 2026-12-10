@@ -206,9 +206,13 @@ void LogIgnoredRoutingRule(std::string_view pvd_id, std::string_view reason) {
 
 // Normalizes a `domains` entry so bare IPv6 literals ("2001:db8::1") are
 // bracketed ("[2001:db8::1]") before port concatenation or URL host matching,
-// and bracketed IPv6 CIDRs ("[2001:db8::]/32") are unbracketed.
+// bracketed IPv6 CIDRs ("[2001:db8::]/32") are unbracketed, and bare "*."
+// catch-all wildcards (emitted by Secure Gateway) become "*".
 std::string NormalizeDomainPattern(std::string_view raw_domain) {
   std::string normalized = NormalizeBracketedIpv6Cidr(raw_domain);
+  if (normalized == kWildcardSubdomainPrefix) {
+    return "*";
+  }
   net::IPAddress ip_address;
   if (ip_address.AssignFromIPLiteral(normalized) && ip_address.IsIPv6()) {
     return base::StrCat({"[", normalized, "]"});

@@ -1253,6 +1253,77 @@ TEST(ParseRoutingRuleTest, WildcardApexDomainExpansion) {
       rule->destination_matchers.Matches(GURL("https://otherdomain.co/")));
 }
 
+TEST(ParseRoutingRuleTest, NormalizesBareWildcardDotCatchAll) {
+  // Secure Gateway emits "*." for catch-all applications. It must normalize to
+  // "*" rather than expanding to {"*.", ""} and silently failing to match.
+  std::optional<ProvisioningDomainProxyConfig::RoutingRule> rule =
+      ParseRoutingRule(MakeDomainMatchDict({"*."}));
+  ASSERT_TRUE(rule.has_value());
+  EXPECT_THAT(MatcherStrings(rule->destination_matchers),
+              ElementsAre("*", "<-loopback>"));
+  EXPECT_TRUE(rule->destination_matchers.Matches(GURL("https://example.com/")));
+  EXPECT_TRUE(
+      rule->destination_matchers.Matches(GURL("https://sub.example.com/")));
+  EXPECT_TRUE(
+      rule->destination_matchers.Matches(GURL("http://example.com:8080/")));
+  EXPECT_FALSE(rule->destination_matchers.Matches(GURL("http://localhost/")));
+  EXPECT_FALSE(rule->destination_matchers.Matches(GURL("http://127.0.0.1/")));
+
+  // Whitespace-padded "*." also normalizes to "*".
+  std::optional<ProvisioningDomainProxyConfig::RoutingRule> padded_rule =
+      ParseRoutingRule(MakeDomainMatchDict({"  *.  "}));
+  ASSERT_TRUE(padded_rule.has_value());
+  EXPECT_THAT(MatcherStrings(padded_rule->destination_matchers),
+              ElementsAre("*", "<-loopback>"));
+
+  // Port-scoped "*." rule preserves port filtering on non-iOS and strips ports
+  // on iOS.
+  base::DictValue port_scoped_dict = MakeDomainMatchDict({"*."});
+  base::ListValue ports;
+  ports.Append(443);
+  port_scoped_dict.Set("ports", std::move(ports));
+  std::optional<ProvisioningDomainProxyConfig::RoutingRule> port_scoped_rule =
+      ParseRoutingRule(port_scoped_dict);
+  ASSERT_TRUE(port_scoped_rule.has_value());
+  EXPECT_TRUE(port_scoped_rule->destination_matchers.Matches(
+      GURL("https://example.com:443/")));
+  EXPECT_FALSE(port_scoped_rule->destination_matchers.Matches(
+      GURL("https://localhost:443/")));
+  EXPECT_THAT(MatcherStrings(port_scoped_rule->destination_matchers),
+              ElementsAre(BUILDFLAG(IS_IOS) ? "*" : "*:443", "<-loopback>"));
+  EXPECT_EQ(BUILDFLAG(IS_IOS) ? true : false,
+            port_scoped_rule->destination_matchers.Matches(
+                GURL("http://example.com:80/")));
+
+  // End-to-end PvD parsing + endpoint lookup matches arbitrary hostnames.
+  constexpr char kCatchAllPvdJson[] = R"({
+    "identifier": "api.prod.securegateway.goog:443",
+    "proxies": [
+      {
+        "protocol": "https-connect",
+        "proxy": "via.prod.securegateway.goog:443",
+        "identifier": "proxy1"
+      }
+    ],
+    "proxy-match": [
+      {
+        "proxies": ["proxy1"],
+        "domains": ["*."]
+      }
+    ]
+  })";
+  std::optional<ProvisioningDomainProxyConfig> config =
+      ParseProvisioningDomainConfig(kCatchAllPvdJson);
+  ASSERT_TRUE(config.has_value());
+  const net::ProxyChain expected_chain =
+      MakeHttpsProxyChain("via.prod.securegateway.goog:443");
+  const ProvisioningDomainProxyConfig::ProxyEndpoint* endpoint =
+      FindMatchingProxyEndpoint(*config, GURL("https://example.com/"),
+                                expected_chain);
+  ASSERT_NE(nullptr, endpoint);
+  EXPECT_EQ(expected_chain, endpoint->proxy_chain);
+}
+
 // Tests that parsed routing rules never match loopback, link-local, or
 // unspecified IP destinations, even when listed explicitly.
 TEST(ParseRoutingRuleTest, SubtractsImplicitLoopbackAndLinkLocalRules) {
