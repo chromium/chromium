@@ -21,6 +21,22 @@ class TrackBaselineResolver {
 
   explicit TrackBaselineResolver(BaselineType type) : type_(type) {}
 
+  static GridLanesRunningPositions::TrackBaseline Compute(
+      const LogicalBoxFragment& fragment,
+      LayoutUnit block_offset,
+      FontBaseline font_baseline,
+      std::optional<LayoutUnit> natural_baseline) {
+    using TrackBaseline = GridLanesRunningPositions::TrackBaseline;
+    if (natural_baseline) {
+      return {block_offset + *natural_baseline, TrackBaseline::Type::kNatural};
+    }
+    return {block_offset + LogicalBoxFragment::SynthesizedBaseline(
+                               font_baseline,
+                               fragment.GetWritingDirection().IsFlippedLines(),
+                               fragment.BlockSize()),
+            TrackBaseline::Type::kSynthesized};
+  }
+
   void Accumulate(
       const std::optional<GridLanesRunningPositions::TrackBaseline>& baseline) {
     if (!baseline) {
@@ -70,6 +86,9 @@ class StackingBaselineAccumulator : public BaselineAccumulator {
     using TrackBaseline = GridLanesRunningPositions::TrackBaseline;
     const auto& span = item.resolved_position.Span(grid_axis_direction_);
 
+    std::optional<TrackBaseline> first_baseline;
+    std::optional<TrackBaseline> last_baseline;
+
     // Select first and last items even when they have no natural baseline.
     for (wtf_size_t track_idx = span.StartLine(); track_idx < span.EndLine();
          ++track_idx) {
@@ -78,22 +97,22 @@ class StackingBaselineAccumulator : public BaselineAccumulator {
       if (!track_data.first_item_stacking_position ||
           (item_moved_to_earlier_opening &&
            item_stacking_position < *track_data.first_item_stacking_position)) {
-        running_positions_.SetFirstBaseline(
-            track_idx, item_stacking_position,
-            {block_offset + fragment.FirstBaselineOrSynthesize(font_baseline_),
-             fragment.FirstBaseline().has_value()
-                 ? TrackBaseline::Type::kNatural
-                 : TrackBaseline::Type::kSynthesized});
+        if (!first_baseline) {
+          first_baseline = TrackBaselineResolver::Compute(
+              fragment, block_offset, font_baseline_, fragment.FirstBaseline());
+        }
+        running_positions_.SetFirstBaseline(track_idx, item_stacking_position,
+                                            *first_baseline);
       }
 
       if (!track_data.last_item_stacking_position ||
           item_stacking_position >= *track_data.last_item_stacking_position) {
-        running_positions_.SetLastBaseline(
-            track_idx, item_stacking_position,
-            {block_offset + fragment.LastBaselineOrSynthesize(font_baseline_),
-             fragment.LastBaseline().has_value()
-                 ? TrackBaseline::Type::kNatural
-                 : TrackBaseline::Type::kSynthesized});
+        if (!last_baseline) {
+          last_baseline = TrackBaselineResolver::Compute(
+              fragment, block_offset, font_baseline_, fragment.LastBaseline());
+        }
+        running_positions_.SetLastBaseline(track_idx, item_stacking_position,
+                                           *last_baseline);
       }
     }
   }

@@ -1915,12 +1915,10 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
     intrinsic_block_size_ = std::max(item_block_end, intrinsic_block_size_);
 
     const auto font_baseline = Style().GetFontBaseline();
-    const TrackBaseline last_baseline = {
-        item_offset.block_offset +
-            fragment.LastBaselineOrSynthesize(font_baseline),
-        fragment.LastBaseline().has_value()
-            ? TrackBaseline::Type::kNatural
-            : TrackBaseline::Type::kSynthesized};
+    std::optional<TrackBaseline> first_baseline;
+    const TrackBaseline last_baseline =
+        TrackBaselineResolver::Compute(fragment, item_offset.block_offset,
+                                       font_baseline, fragment.LastBaseline());
 
     // Select first and last items even when they have no natural baseline.
     for (wtf_size_t lane_idx = lane_span.StartLine();
@@ -1931,12 +1929,12 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
                    current_column_break_info.column_intrinsic_block_size);
       has_processed_item_in_lane[lane_idx] = true;
       if (!lane_first_baselines[lane_idx]) {
-        lane_first_baselines[lane_idx] = {
-            item_offset.block_offset +
-                fragment.FirstBaselineOrSynthesize(font_baseline),
-            fragment.FirstBaseline().has_value()
-                ? TrackBaseline::Type::kNatural
-                : TrackBaseline::Type::kSynthesized};
+        if (!first_baseline) {
+          first_baseline = TrackBaselineResolver::Compute(
+              fragment, item_offset.block_offset, font_baseline,
+              fragment.FirstBaseline());
+        }
+        lane_first_baselines[lane_idx] = first_baseline;
       }
       lane_last_baselines[lane_idx] = last_baseline;
     }
