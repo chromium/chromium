@@ -3368,7 +3368,7 @@ deps = {
       'packages': [
         {
           'package': 'skia/tools/goldctl/mac-amd64',
-          'version': 'pttaVE0LuU8fY8mWLG2kt6Be2gU2wHy8JtrxSdQ7O2EC',
+          'version': 'WH9U_J33zz4848d7Bcbc90e0susujo8Iz-qT1-NfYmYC',
         },
       ],
       'dep_type': 'cipd',
