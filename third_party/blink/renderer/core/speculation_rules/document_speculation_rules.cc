@@ -1053,82 +1053,53 @@ void DocumentSpeculationRules::AddLinkBasedSpeculationCandidates(
       GCedHeapVector<Member<SpeculationCandidate>>* link_candidates =
           MakeGarbageCollected<GCedHeapVector<Member<SpeculationCandidate>>>();
 
-      const auto push_link_candidates =
-          [&link, &href_url, &link_candidates, &document](
-              mojom::blink::SpeculationAction action,
-              SpeculationRuleSet* rule_set,
-              const HeapVector<Member<SpeculationRule>>& speculation_rules) {
-            for (SpeculationRule* rule : speculation_rules) {
-              if (!rule->predicate()) {
-                continue;
-              }
-
-              if (!rule->predicate()->Matches(*link)) {
-                continue;
-              }
-
-              std::optional<Referrer> referrer =
-                  GetReferrer(rule, *rule_set, document, action, link,
-                              /*opt_url=*/std::nullopt);
-              if (!referrer) {
-                continue;
-              }
-
-              mojom::blink::SpeculationTargetHint target_hint =
-                  mojom::blink::SpeculationTargetHint::kNoHint;
-              if (action == mojom::blink::SpeculationAction::kPrerender ||
-                  action ==
-                      mojom::blink::SpeculationAction::kPrerenderUntilScript) {
-                if (rule->target_browsing_context_name_hint()) {
-                  target_hint =
-                      rule->target_browsing_context_name_hint().value();
-                } else {
-                  // Obtain target hint from the link's target (if specified).
-                  target_hint =
-                      SpeculationRuleSet::SpeculationTargetHintFromString(
-                          link->GetEffectiveTarget());
-                }
-              }
-
-              Vector<String> tags;
-              if (rule->rule_tag()) {
-                tags.push_back(rule->rule_tag());
-              }
-
-              if (rule->ruleset_tag()) {
-                tags.push_back(rule->ruleset_tag());
-              }
-
-              // Put the default value.
-              if (tags.empty()) {
-                tags.push_back(g_null_atom);
-              }
-
-              SpeculationCandidate* candidate =
-                  MakeGarbageCollected<SpeculationCandidate>(
-                      href_url, action, referrer.value(),
-                      rule->requires_anonymous_client_ip_when_cross_origin(),
-                      target_hint, rule->eagerness(),
-                      rule->no_vary_search_hint().Clone(),
-                      rule->injection_type(), std::move(tags), rule_set, link,
-                      rule->form_submission());
-              link_candidates->push_back(std::move(candidate));
-            }
-          };
-
       for (SpeculationRuleSet* rule_set : rule_sets_) {
-        push_link_candidates(mojom::blink::SpeculationAction::kPrefetch,
-                             rule_set, rule_set->prefetch_rules());
+        ForEachRuleList(
+            document, *rule_set,
+            [&link, &href_url, &link_candidates, &document, rule_set](
+                mojom::blink::SpeculationAction action,
+                const HeapVector<Member<SpeculationRule>>& rules) {
+              using mojom::blink::SpeculationAction;
+              for (SpeculationRule* rule : rules) {
+                if (!rule->predicate()) {
+                  continue;
+                }
+                if (!rule->predicate()->Matches(*link)) {
+                  continue;
+                }
 
-        push_link_candidates(mojom::blink::SpeculationAction::kPrerender,
-                             rule_set, rule_set->prerender_rules());
+                std::optional<Referrer> referrer =
+                    GetReferrer(rule, *rule_set, document, action, link,
+                                /*opt_url=*/std::nullopt);
+                if (!referrer) {
+                  continue;
+                }
 
-        if (RuntimeEnabledFeatures::PrerenderUntilScriptEnabled(
-                document.domWindow())) {
-          push_link_candidates(
-              mojom::blink::SpeculationAction::kPrerenderUntilScript, rule_set,
-              rule_set->prerender_until_script_rules());
-        }
+                mojom::blink::SpeculationTargetHint target_hint =
+                    mojom::blink::SpeculationTargetHint::kNoHint;
+                if (action == SpeculationAction::kPrerender ||
+                    action == SpeculationAction::kPrerenderUntilScript) {
+                  if (rule->target_browsing_context_name_hint()) {
+                    target_hint =
+                        rule->target_browsing_context_name_hint().value();
+                  } else {
+                    // Obtain target hint from the link's target (if specified).
+                    target_hint =
+                        SpeculationRuleSet::SpeculationTargetHintFromString(
+                            link->GetEffectiveTarget());
+                  }
+                }
+
+                link_candidates->push_back(
+                    MakeGarbageCollected<SpeculationCandidate>(
+                        href_url, action, referrer.value(),
+                        rule->requires_anonymous_client_ip_when_cross_origin(),
+                        target_hint, rule->eagerness(),
+                        rule->no_vary_search_hint().Clone(),
+                        rule->injection_type(), BuildCandidateTags(*rule),
+                        rule_set, link, rule->form_submission()));
+              }
+            });
       }
 
       if (!link_candidates->empty()) {
