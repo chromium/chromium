@@ -194,7 +194,10 @@ source_set("sync") {
   }
 
   if (is_android) {
-    public_deps += [ "//chrome/browser/ui/android/tab_model" ]
+    public_deps += [
+      "//chrome/browser/ui/android/tab_model",
+      "//skia",
+    ]
     sources += [
       "cross_device_theme_tracker_android.cc",
       "cross_device_theme_tracker_android.h",
@@ -372,16 +375,23 @@ source_set("unit_tests") {
   }
 
   if (is_android) {
-    sources += [ "glue/synced_tab_delegate_android_unittest.cc" ]
+    sources += [
+      "cross_device_theme_tracker_android_unittest.cc",
+      "glue/synced_tab_delegate_android_unittest.cc",
+    ]
     deps += [
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/flags:flags_android",
       "//chrome/browser/tab_group_sync:factories",
+      "//chrome/browser/themes/android:theme_utils",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/android/tab_model:test_support",
       "//components/saved_tab_groups/public",
       "//components/saved_tab_groups/test_support",
+      "//components/sync/protocol",
       "//components/sync_sessions:test_support",
+      "//skia",
+      "//ui/base/mojom",
     ]
   } else {
     sources += [

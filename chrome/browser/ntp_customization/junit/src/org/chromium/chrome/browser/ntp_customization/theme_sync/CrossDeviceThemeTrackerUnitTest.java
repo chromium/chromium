@@ -51,6 +51,9 @@ import java.util.Collections;
 /** Unit tests for {@link CrossDeviceThemeTracker}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class CrossDeviceThemeTrackerUnitTest {
+    private static final String TEST_IMAGE_URL = "https://www.example.com/image.png";
+    private static final String TEST_COLLECTION_ID = "test_collection";
+
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private CrossDeviceThemeTracker.Natives mNatives;
@@ -249,37 +252,50 @@ public class CrossDeviceThemeTrackerUnitTest {
                 /* expectedContentDescription= */ "");
     }
 
+    @Test
+    public void testCreateThemeCollectionData_withUserColor() {
+        Integer expectedColor = 0xFF123456;
+        NtpBackgroundDataThemeCollection data =
+                CrossDeviceThemeTracker.createThemeCollectionData(
+                        PlatformType.DESKTOP,
+                        TEST_IMAGE_URL,
+                        TEST_COLLECTION_ID,
+                        /* isDailyRefresh= */ false,
+                        /* attributionLine1= */ "",
+                        /* attributionLine2= */ "",
+                        /* attributionActionUrl= */ "",
+                        /* hasUserColor= */ true,
+                        expectedColor);
+        assertEquals(expectedColor, data.getPrimaryColor());
+    }
+
     private void testCreateThemeCollectionDataImpl(
             String attributionLine1,
             String attributionLine2,
             String attributionActionUrl,
             String expectedContentDescription) {
-        String testUrl = "https://www.example.com/image.png";
-        String collectionId = "test_collection";
         NtpBackgroundDataThemeCollection data =
                 CrossDeviceThemeTracker.createThemeCollectionData(
-                        mActivity,
                         PlatformType.DESKTOP,
-                        testUrl,
-                        collectionId,
+                        TEST_IMAGE_URL,
+                        TEST_COLLECTION_ID,
                         /* isDailyRefresh= */ false,
                         attributionLine1,
                         attributionLine2,
                         attributionActionUrl,
-                        /* hasChromeColor= */ false,
-                        /* chromeColorId= */ 0,
                         /* hasUserColor= */ false,
                         /* userPrimaryColor= */ 0);
         assertNotNull(data);
         CustomBackgroundInfo bgInfo = data.getCustomBackgroundInfo();
         assertNotNull(bgInfo);
-        assertEquals(testUrl, bgInfo.backgroundUrl.getSpec());
-        assertEquals(collectionId, bgInfo.collectionId);
+        assertEquals(TEST_IMAGE_URL, bgInfo.backgroundUrl.getSpec());
+        assertEquals(TEST_COLLECTION_ID, bgInfo.collectionId);
         assertFalse(bgInfo.isUploadedImage);
         assertFalse(bgInfo.isDailyRefreshEnabled);
         assertEquals(attributionLine1, bgInfo.attributionLine1);
         assertEquals(attributionLine2, bgInfo.attributionLine2);
         assertEquals(attributionActionUrl, bgInfo.attributionActionUrl.getSpec());
         assertEquals(expectedContentDescription, data.getContentDescription());
+        assertNull(data.getPrimaryColor());
     }
 }

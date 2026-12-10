@@ -22,8 +22,6 @@ import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo;
-import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorUtils;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.CustomBackgroundInfo;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataBase;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
@@ -230,7 +228,6 @@ public class CrossDeviceThemeTracker {
     @CalledByNative
     @VisibleForTesting
     static NtpBackgroundDataThemeCollection createThemeCollectionData(
-            Context context,
             @PlatformType int platformType,
             @JniType("std::string") String url,
             @JniType("std::string") String collectionId,
@@ -238,8 +235,6 @@ public class CrossDeviceThemeTracker {
             @JniType("std::string") String attributionLine1,
             @JniType("std::string") String attributionLine2,
             @JniType("std::string") String attributionActionUrl,
-            boolean hasChromeColor,
-            int chromeColorId,
             boolean hasUserColor,
             int userPrimaryColor) {
         GURL gurl = new GURL(url);
@@ -253,23 +248,12 @@ public class CrossDeviceThemeTracker {
                         attributionLine2,
                         new GURL(attributionActionUrl));
 
-        Integer primaryColor = null;
-        if (hasChromeColor) {
-            NtpThemeColorInfo colorInfo =
-                    NtpThemeColorUtils.createNtpThemeColorInfo(context, chromeColorId);
-            if (colorInfo != null && colorInfo.primaryColorResId != 0) {
-                primaryColor = context.getColor(colorInfo.primaryColorResId);
-            }
-        } else if (hasUserColor) {
-            primaryColor = userPrimaryColor;
-        }
-
         return new NtpBackgroundDataThemeCollection(
                 platformType,
                 customBgInfo,
                 /* backgroundImageInfo= */ null,
                 /* bitmap= */ null,
-                primaryColor,
+                hasUserColor ? userPrimaryColor : null,
                 /* fileIdHash= */ null);
     }
 

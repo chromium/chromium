@@ -7,12 +7,18 @@
 
 #include <jni.h>
 
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <variant>
+
 #include "base/android/jni_string.h"
 #include "chrome/browser/ntp_customization/jni_headers/CrossDeviceThemeTracker_shared_jni.h"
 #include "components/sync/protocol/theme_android_specifics.pb.h"
 #include "components/themes/cross_device/cross_device_theme_tracker.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/jni_zero/system_jni/List_shared_jni.h"
+#include "third_party/skia/include/core/SkColor.h"
 
 namespace themes {
 
@@ -55,6 +61,62 @@ class CrossDeviceThemeTrackerAndroid
     : public CrossDeviceThemeTracker<sync_pb::ThemeAndroidSpecifics>,
       public CrossDeviceThemeTracker<sync_pb::ThemeAndroidSpecifics>::Observer {
  public:
+  // Custom background image theme resolved by `ResolveTheme()`, including
+  // attribution metadata and an optional primary color.
+  struct ResolvedThemeCollection {
+    ResolvedThemeCollection();
+    ResolvedThemeCollection(const ResolvedThemeCollection&);
+    ResolvedThemeCollection& operator=(const ResolvedThemeCollection&);
+    ResolvedThemeCollection(ResolvedThemeCollection&&) noexcept;
+    ResolvedThemeCollection& operator=(ResolvedThemeCollection&&);
+    ~ResolvedThemeCollection();
+
+    std::string url;
+    std::string collection_id;
+    bool is_daily_refresh = false;
+    std::string attribution_line_1;
+    std::string attribution_line_2;
+    std::string attribution_action_url;
+    std::optional<SkColor> user_primary_color;
+
+    friend bool operator==(const ResolvedThemeCollection&,
+                           const ResolvedThemeCollection&) = default;
+  };
+
+  // Android Chrome color theme resolved by `ResolveTheme()`.
+  struct ResolvedChromeColor {
+    int32_t color_id = 0;
+    bool is_daily_refresh = false;
+
+    friend bool operator==(const ResolvedChromeColor&,
+                           const ResolvedChromeColor&) = default;
+  };
+
+  // Custom color theme resolved by `ResolveTheme()`, with generated light and
+  // dark primary and background colors.
+  struct ResolvedCustomizedColor {
+    SkColor primary_light = SK_ColorTRANSPARENT;
+    SkColor primary_dark = SK_ColorTRANSPARENT;
+    SkColor background_light = SK_ColorTRANSPARENT;
+    SkColor background_dark = SK_ColorTRANSPARENT;
+
+    friend bool operator==(const ResolvedCustomizedColor&,
+                           const ResolvedCustomizedColor&) = default;
+  };
+
+  // Theme payload returned by `ResolveTheme()`, or `std::monostate` when no
+  // supported theme is present. Callers may rely on this alias remaining a
+  // `std::variant` of these alternatives.
+  using ResolvedTheme = std::variant<std::monostate,
+                                     ResolvedThemeCollection,
+                                     ResolvedChromeColor,
+                                     ResolvedCustomizedColor>;
+
+  // Resolves `specifics` into the theme representation sent to Java, or
+  // `std::monostate` if `specifics` has no supported theme.
+  static ResolvedTheme ResolveTheme(
+      const sync_pb::ThemeAndroidSpecifics& specifics);
+
   CrossDeviceThemeTrackerAndroid();
   ~CrossDeviceThemeTrackerAndroid() override;
 

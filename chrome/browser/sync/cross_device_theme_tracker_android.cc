@@ -4,7 +4,9 @@
 
 #include "chrome/browser/sync/cross_device_theme_tracker_android.h"
 
+#include <cstdint>
 #include <optional>
+#include <variant>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
@@ -13,6 +15,7 @@
 #include "chrome/browser/sync/cross_device_theme_tracker_factory.h"
 #include "chrome/browser/themes/android/theme_utils_android.h"
 #include "components/themes/theme_utils.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/jni_zero/system_jni/List_jni.h"
@@ -22,6 +25,92 @@
 using base::android::AttachCurrentThread;
 
 namespace themes {
+
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection::
+    ResolvedThemeCollection() = default;
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection::
+    ResolvedThemeCollection(const ResolvedThemeCollection&) = default;
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection&
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection::operator=(
+    const ResolvedThemeCollection&) = default;
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection::
+    ResolvedThemeCollection(ResolvedThemeCollection&&) noexcept = default;
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection&
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection::operator=(
+    ResolvedThemeCollection&&) = default;
+CrossDeviceThemeTrackerAndroid::ResolvedThemeCollection::
+    ~ResolvedThemeCollection() = default;
+
+// static
+CrossDeviceThemeTrackerAndroid::ResolvedTheme
+CrossDeviceThemeTrackerAndroid::ResolveTheme(
+    const sync_pb::ThemeAndroidSpecifics& specifics) {
+  // Theme collection (custom background image).
+  if (specifics.has_ntp_background()) {
+    const sync_pb::NtpCustomBackground& bg = specifics.ntp_background();
+    ResolvedThemeCollection collection;
+    collection.url = bg.url();
+    collection.collection_id = bg.collection_id();
+    collection.is_daily_refresh =
+        bg.has_refresh_timestamp_unix_epoch_seconds() &&
+        bg.refresh_timestamp_unix_epoch_seconds() != 0;
+    collection.attribution_line_1 = bg.attribution_line_1();
+    collection.attribution_line_2 = bg.attribution_line_2();
+    collection.attribution_action_url = bg.attribution_action_url();
+
+    if (specifics.has_user_color_theme() &&
+        specifics.user_color_theme().has_color()) {
+      const sync_pb::UserColorTheme& user_color = specifics.user_color_theme();
+      collection.user_primary_color =
+          GenerateAndroidCustomThemeColors(
+              static_cast<SkColor>(user_color.color()),
+              ProtoEnumToBrowserColorVariant(
+                  user_color.browser_color_variant()))
+              .primary_light;
+    }
+    return collection;
+  }
+
+  // Android Chrome color. Skip unknown IDs from newer clients so Java does not
+  // crash. Fall back to `user_color_theme` below if present.
+  if (specifics.has_chrome_color_info()) {
+    const sync_pb::ChromeColorInfo& color_info = specifics.chrome_color_info();
+    const int32_t color_id = color_info.theme_color_id();
+    if (IsValidAndroidChromeColorId(color_id)) {
+      return ResolvedChromeColor{
+          .color_id = color_id,
+          .is_daily_refresh =
+              color_info.has_last_daily_update_timestamp_unix_epoch_millis(),
+      };
+    }
+  }
+
+  // Synced color without a background image (Android preset or custom color).
+  if (specifics.has_user_color_theme() &&
+      specifics.user_color_theme().has_color()) {
+    const sync_pb::UserColorTheme& user_color = specifics.user_color_theme();
+    const SkColor seed_color = static_cast<SkColor>(user_color.color());
+    const ui::mojom::BrowserColorVariant variant =
+        ProtoEnumToBrowserColorVariant(user_color.browser_color_variant());
+    // A preset that is also an Android Chrome color becomes that Chrome color.
+    if (std::optional<int> android_chrome_color_id =
+            GetAndroidChromeColorIdForSeed(seed_color, variant)) {
+      return ResolvedChromeColor{.color_id = *android_chrome_color_id};
+    }
+
+    const AndroidCustomThemeColors custom_colors =
+        GenerateAndroidCustomThemeColors(seed_color, variant);
+    return ResolvedCustomizedColor{
+        .primary_light = custom_colors.primary_light,
+        .primary_dark = custom_colors.primary_dark,
+        .background_light = custom_colors.background_light,
+        .background_dark = custom_colors.background_dark,
+    };
+  }
+
+  // Default theme or no supported fields.
+  return std::monostate{};
+}
 
 CrossDeviceThemeTrackerAndroid::CrossDeviceThemeTrackerAndroid() {
   JNIEnv* env = AttachCurrentThread();
@@ -74,86 +163,34 @@ CrossDeviceThemeTrackerAndroid::CreateJavaTheme(
   int32_t platform_type =
       static_cast<int32_t>(MapToPlatformType(theme_info.data_type));
 
-  const sync_pb::ThemeAndroidSpecifics& specifics = theme_info.theme;
-
-  // TODO(crbug.com/488439751): Handle each theme type with an early return
-  // instead of passing flags across the three sections below.
-  // 1. Extract background data if present.
-  bool has_background = specifics.has_ntp_background();
-  std::string bg_url;
-  std::string bg_collection_id;
-  bool is_bg_daily_refresh = false;
-  std::string bg_attribution_line_1;
-  std::string bg_attribution_line_2;
-  std::string bg_attribution_action_url;
-  if (has_background) {
-    const sync_pb::NtpCustomBackground& bg = specifics.ntp_background();
-    bg_url = bg.url();
-    bg_collection_id = bg.collection_id();
-    is_bg_daily_refresh = bg.has_refresh_timestamp_unix_epoch_seconds() &&
-                          bg.refresh_timestamp_unix_epoch_seconds() != 0;
-    bg_attribution_line_1 = bg.attribution_line_1();
-    bg_attribution_line_2 = bg.attribution_line_2();
-    bg_attribution_action_url = bg.attribution_action_url();
-  }
-
-  // 2. Extract color data if present.
-  // Ignore unknown Chrome color IDs from newer clients so Java doesn't crash,
-  // falling back to `user_color_theme` below when present.
-  bool has_chrome_color = specifics.has_chrome_color_info() &&
-                          IsValidAndroidChromeColorId(
-                              specifics.chrome_color_info().theme_color_id());
-  int32_t chrome_color_id = 0;
-  bool is_color_daily_refresh = false;
-
-  bool has_user_color = false;
-  AndroidCustomThemeColors custom_colors;
-
-  if (has_chrome_color) {
-    const sync_pb::ChromeColorInfo& color_info = specifics.chrome_color_info();
-    chrome_color_id = color_info.theme_color_id();
-    is_color_daily_refresh =
-        color_info.has_last_daily_update_timestamp_unix_epoch_millis();
-  } else if (specifics.has_user_color_theme() &&
-             specifics.user_color_theme().has_color()) {
-    const sync_pb::UserColorTheme& user_color = specifics.user_color_theme();
-    const SkColor seed_color = static_cast<SkColor>(user_color.color());
-    const ui::mojom::BrowserColorVariant variant =
-        ProtoEnumToBrowserColorVariant(user_color.browser_color_variant());
-    // A preset that is also an Android Chrome color becomes that Chrome color.
-    // An Android Chrome color has no background image, so a theme with an image
-    // keeps the color it came with.
-    std::optional<int> android_chrome_color_id =
-        has_background ? std::nullopt
-                       : GetAndroidChromeColorIdForSeed(seed_color, variant);
-    if (android_chrome_color_id.has_value()) {
-      has_chrome_color = true;
-      chrome_color_id = *android_chrome_color_id;
-    } else {
-      has_user_color = true;
-      custom_colors = GenerateAndroidCustomThemeColors(seed_color, variant);
-    }
-  }
-
-  // 3. Send extracted info up to Java.
-  if (has_background) {
-    return CrossDeviceThemeTrackerJni::createThemeCollectionData(
-        env, jcontext, platform_type, bg_url, bg_collection_id,
-        is_bg_daily_refresh, bg_attribution_line_1, bg_attribution_line_2,
-        bg_attribution_action_url, has_chrome_color, chrome_color_id,
-        has_user_color, static_cast<int32_t>(custom_colors.primary_light));
-  } else if (has_chrome_color) {
-    return CrossDeviceThemeTrackerJni::createColorData(
-        env, jcontext, platform_type, chrome_color_id, is_color_daily_refresh);
-  } else if (has_user_color) {
-    return CrossDeviceThemeTrackerJni::createCustomizedColorData(
-        env, jcontext, platform_type,
-        static_cast<int32_t>(custom_colors.primary_light),
-        static_cast<int32_t>(custom_colors.primary_dark),
-        static_cast<int32_t>(custom_colors.background_light),
-        static_cast<int32_t>(custom_colors.background_dark));
-  }
-  return nullptr;
+  return std::visit<jni_zero::ScopedJavaLocalRef<jobject>>(
+      absl::Overload{
+          [](std::monostate) { return nullptr; },
+          [&](const ResolvedThemeCollection& collection) {
+            return CrossDeviceThemeTrackerJni::createThemeCollectionData(
+                env, platform_type, collection.url, collection.collection_id,
+                collection.is_daily_refresh, collection.attribution_line_1,
+                collection.attribution_line_2,
+                collection.attribution_action_url,
+                collection.user_primary_color.has_value(),
+                static_cast<int32_t>(collection.user_primary_color.value_or(
+                    SK_ColorTRANSPARENT)));
+          },
+          [&](const ResolvedChromeColor& color) {
+            return CrossDeviceThemeTrackerJni::createColorData(
+                env, jcontext, platform_type, color.color_id,
+                color.is_daily_refresh);
+          },
+          [&](const ResolvedCustomizedColor& custom) {
+            return CrossDeviceThemeTrackerJni::createCustomizedColorData(
+                env, jcontext, platform_type,
+                static_cast<int32_t>(custom.primary_light),
+                static_cast<int32_t>(custom.primary_dark),
+                static_cast<int32_t>(custom.background_light),
+                static_cast<int32_t>(custom.background_dark));
+          },
+      },
+      ResolveTheme(theme_info.theme));
 }
 
 jni_zero::ScopedJavaLocalRef<jobject>
