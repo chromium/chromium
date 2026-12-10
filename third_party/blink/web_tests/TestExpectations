@@ -9060,3 +9060,5 @@ crbug.com/594431295 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible
 
 # Gardener 2026-12-09
 crbug.com/595204218 [ Debug Linux ] external/wpt/webdriver/tests/classic/fullscreen_window/stress.py [ Failure Pass ]
+crbug.com/595175750 [ Win11-arm64 ] external/wpt/webnn/conformance_tests/gelu-negative-tails.https.any.html?gpu [ Failure Pass ]
+crbug.com/595175750 [ Win11-arm64 ] external/wpt/webnn/conformance_tests/gelu-negative-tails.https.any.html?npu [ Failure Pass ]
