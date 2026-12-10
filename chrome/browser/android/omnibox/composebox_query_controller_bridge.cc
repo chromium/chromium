@@ -299,8 +299,7 @@ std::string ComposeboxQueryControllerBridge::AddFile(
     const jni_zero::JavaRef<jbyteArray>& file_data) {
   std::optional<lens::ImageEncodingOptions> image_options;
   if (file_type.find("image") != std::string::npos) {
-    image_options = lens::ImageEncodingOptions{
-                                               .max_size = 1500000,
+    image_options = lens::ImageEncodingOptions{.max_size = 1500000,
                                                .max_height = 1600,
                                                .max_width = 1600,
                                                .compression_quality = 40};
@@ -468,7 +467,6 @@ void ComposeboxQueryControllerBridge::ContextualizeAndCreateSearchUrl(
   params.enable_smart_tab_selection = false;
   query_contextualizer_->Contextualize(std::move(params));
 }
-
 
 void ComposeboxQueryControllerBridge::GetAimUrlFromInputState(
     GURL url,
@@ -721,8 +719,7 @@ void ComposeboxQueryControllerBridge::StartTabContextUploadFlow(
       base::TimeTicks::Now() - start_time);
 
   std::optional<lens::ImageEncodingOptions> image_options =
-      lens::ImageEncodingOptions{
-                                 .max_size = 1500000,
+      lens::ImageEncodingOptions{.max_size = 1500000,
                                  .max_height = 1600,
                                  .max_width = 1600,
                                  .compression_quality = 40};
@@ -873,6 +870,18 @@ void ComposeboxQueryControllerBridge::UpdateStateFromUrl(const GURL& url) {
 std::vector<int32_t> ComposeboxQueryControllerBridge::GetSelectedTabIds()
     const {
   return {};
+}
+
+// static
+std::unique_ptr<ComposeboxQueryControllerBridge>
+ComposeboxQueryControllerBridge::CreateForTesting(
+    Profile* profile,
+    content::WebContents* web_contents) {
+  CHECK_IS_TEST();
+  JNIEnv* env = base::android::AttachCurrentThread();
+  return std::make_unique<ComposeboxQueryControllerBridge>(
+      Java_ComposeboxQueryControllerBridge_Constructor(env),  // IN-TEST
+      profile, web_contents);
 }
 
 static bool JNI_ComposeboxQueryControllerBridge_IsFuseboxEligibleForProfile(

@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.omnibox.fusebox;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JniPtr;
 import org.jni_zero.JniType;
 import org.jni_zero.JniTypeToken;
@@ -68,6 +69,7 @@ public class ComposeboxQueryControllerBridge {
     private @Nullable JniUniquePtr<NativeComposeboxQueryControllerBridge> mNativeInstance;
     private @Nullable ContextUploadObserver mContextUploadObserver;
 
+    @CalledByNativeForTesting
     private ComposeboxQueryControllerBridge() {}
 
     /**

@@ -119,6 +119,15 @@ class ComposeboxQueryControllerBridge
 
   size_t GetAttachmentCount() const;
 
+  // Returns the session's input state model, or null if not initialized.
+  const contextual_search::InputStateModel* input_state_model() const {
+    return input_state_model_.get();
+  }
+
+  static std::unique_ptr<ComposeboxQueryControllerBridge> CreateForTesting(
+      Profile* profile,
+      content::WebContents* web_contents);
+
   base::WeakPtr<ComposeboxQueryControllerBridge> AsWeakPtr();
 
   // contextual_tasks::ContextualTasksComposeboxHandlerInterface:
