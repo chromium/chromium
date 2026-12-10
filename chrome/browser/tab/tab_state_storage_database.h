@@ -48,8 +48,12 @@ class TabStateStorageDatabase {
     // Returns whether the transaction is valid.
     static bool IsValid(OpenTransaction* transaction);
 
-    // Returns the underlying transaction.
-    sql::Transaction* GetTransaction(base::PassKey<TabStateStorageDatabase>);
+    // Begins the underlying transaction.
+    bool Begin(base::PassKey<TabStateStorageDatabase>);
+
+    // Commits or rolls back the underlying transaction. Must only be called
+    // while the database is open.
+    bool Finish(base::PassKey<TabStateStorageDatabase>);
 
     // Adds a callback to be run after the transaction is successfully
     // committed.
@@ -107,7 +111,9 @@ class TabStateStorageDatabase {
   // This will silently fail if the node does not already exist.
   bool RemoveNode(OpenTransaction* transaction, StorageId id);
 
-  // Creates an open transaction.
+  // Creates an open transaction, or returns nullptr if the database is closed
+  // or starting the transaction fails. Only pass non-null handles to
+  // CloseTransaction().
   OpenTransaction* CreateTransaction();
 
   // Closes the existing transaction.

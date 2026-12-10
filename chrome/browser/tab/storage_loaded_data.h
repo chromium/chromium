@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/functional/callback_forward.h"
+#include "base/gtest_prod_util.h"
 #include "base/observer_list.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/tab/payload.h"
@@ -74,19 +75,30 @@ class StorageLoadedData {
                           std::optional<base::span<const uint8_t>> children,
                           base::PassKey<TabStateStorageDatabase>);
 
+    // Records a loading warning on behalf of the database.
+    void AddWarning(StorageLoadWarningCode code,
+                    std::string message,
+                    base::PassKey<TabStateStorageDatabase>);
+
     std::unique_ptr<StorageLoadedData> Build(
         base::PassKey<TabStateStorageDatabase>,
         TabStateStorageDatabase* database);
 
    private:
+    FRIEND_TEST_ALL_PREFIXES(
+        StorageLoadedDataBuilderTest,
+        ReconcileDivergentNodes_NullTransaction_StillReconcilesInMemory);
+    FRIEND_TEST_ALL_PREFIXES(
+        StorageLoadedDataBuilderTest,
+        ReconcileDivergentNodes_NullDatabase_SkipsReconciliation);
+
     // Returns the set of nodes that are referenced as children but were not
     // loaded.
     absl::flat_hash_set<StorageId> BuildDeletedNodesSet();
 
     // Reconciles the differences between the divergent nodes and canonical
     // nodes in the database.
-    void ReconcileDivergentNodes(base::PassKey<Builder>,
-                                 TabStateStorageDatabase* database);
+    void ReconcileDivergentNodes(TabStateStorageDatabase* database);
 
     // Parses a children proto from a byte span and returns the parsed proto.
     // Returns nullopt on parsing failure. Populates `children_map` with

@@ -24,6 +24,9 @@ TabStateStorageUpdater::~TabStateStorageUpdater() = default;
 
 bool TabStateStorageUpdater::Execute(TabStateStorageDatabase* db) {
   OpenTransaction* transaction = db->CreateTransaction();
+  if (!transaction) {
+    return false;
+  }
 
   for (auto& callback : callbacks_) {
     transaction->AddCallback(std::move(callback));

@@ -32,7 +32,8 @@ enum class StorageLoadWarningCode {
   kUnknownCollectionTypeError = 4,
   kMissingRootNodeWithTabs = 5,
   kOrphanedTabs = 6,
-  kMaxValue = kOrphanedTabs
+  kDatabaseError = 7,
+  kMaxValue = kDatabaseError
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:StorageLoadWarningCode)
 

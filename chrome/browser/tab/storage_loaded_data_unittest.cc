@@ -26,7 +26,6 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace tabs {
-namespace {
 
 class TestRestoreEntityTracker : public RestoreEntityTracker {
  public:
@@ -72,6 +71,8 @@ class TestRestoreEntityTracker : public RestoreEntityTracker {
   absl::flat_hash_map<StorageId, std::vector<StorageId>>
       registered_collections_;
 };
+
+namespace {
 
 std::vector<uint8_t> SerializeChildren(const std::vector<StorageId>& ids) {
   tabs_pb::Children proto;
@@ -831,4 +832,68 @@ TEST_F(StorageLoadedDataTest,
 }
 
 }  // namespace
+
+TEST(StorageLoadedDataBuilderTest,
+     ReconcileDivergentNodes_NullTransaction_StillReconcilesInMemory) {
+  base::test::TaskEnvironment task_environment;
+  base::ScopedTempDir closed_dir;
+  ASSERT_TRUE(closed_dir.CreateUniqueTempDir());
+  TabStateStorageDatabase closed_db(closed_dir.GetPath(),
+                                    /*support_off_the_record_data=*/false);
+  ASSERT_EQ(closed_db.CreateTransaction(), nullptr);
+
+  StorageId root_id = StorageId::Create();
+  StorageId unpinned_id = StorageId::Create();
+  StorageId group_id = StorageId::Create();
+  StorageId tab1_id = StorageId::Create();
+  StorageId tab2_id = StorageId::Create();
+
+  StorageLoadedData::Builder builder(
+      "win0", false, std::make_unique<TestRestoreEntityTracker>());
+  builder.root_storage_id_ = root_id;
+  builder.children_map_[root_id] = {unpinned_id};
+  builder.children_map_[unpinned_id] = {tab1_id, group_id};
+  builder.children_map_[group_id] = {tab2_id};
+  // Divergent entry moves tab2 before tab1 directly under unpinned_id.
+  builder.divergent_children_map_[unpinned_id] = {tab2_id, tab1_id};
+  builder.loaded_tabs_map_[tab1_id].set_tab_id(1);
+  builder.loaded_tabs_map_[tab2_id].set_tab_id(2);
+
+  builder.ReconcileDivergentNodes(&closed_db);
+
+  EXPECT_EQ(builder.children_map_[unpinned_id],
+            (std::vector<StorageId>{tab2_id, tab1_id, group_id}));
+  EXPECT_TRUE(builder.children_map_[group_id].empty());
+  EXPECT_TRUE(builder.context_.warnings().empty());
+}
+
+TEST(StorageLoadedDataBuilderTest,
+     ReconcileDivergentNodes_NullDatabase_SkipsReconciliation) {
+  base::test::TaskEnvironment task_environment;
+  StorageId root_id = StorageId::Create();
+  StorageId unpinned_id = StorageId::Create();
+  StorageId group_id = StorageId::Create();
+  StorageId tab1_id = StorageId::Create();
+  StorageId tab2_id = StorageId::Create();
+
+  StorageLoadedData::Builder builder(
+      "win0", false, std::make_unique<TestRestoreEntityTracker>());
+  builder.root_storage_id_ = root_id;
+  builder.children_map_[root_id] = {unpinned_id};
+  builder.children_map_[unpinned_id] = {tab1_id, group_id};
+  builder.children_map_[group_id] = {tab2_id};
+  builder.divergent_children_map_[unpinned_id] = {tab2_id, tab1_id};
+  builder.loaded_tabs_map_[tab1_id].set_tab_id(1);
+  builder.loaded_tabs_map_[tab2_id].set_tab_id(2);
+
+  builder.ReconcileDivergentNodes(/*database=*/nullptr);
+
+  EXPECT_EQ(builder.children_map_[unpinned_id],
+            (std::vector<StorageId>{tab1_id, group_id}));
+  EXPECT_EQ(builder.children_map_[group_id], (std::vector<StorageId>{tab2_id}));
+  EXPECT_EQ(builder.divergent_children_map_[unpinned_id],
+            (std::vector<StorageId>{tab2_id, tab1_id}));
+  EXPECT_TRUE(builder.context_.warnings().empty());
+}
+
 }  // namespace tabs

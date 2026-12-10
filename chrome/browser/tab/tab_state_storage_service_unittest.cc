@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -44,6 +45,8 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/tabs/public/tab_strip_collection.h"
 #include "components/tabs/public/unpinned_tab_collection.h"
+#include "sql/database.h"
+#include "sql/test/test_helpers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
@@ -1019,6 +1022,69 @@ TEST_F(TabStateStorageServiceTest,
   EXPECT_TRUE(loaded.tracker->HasRegisteredCollection(collection_id));
   EXPECT_EQ(loaded.tracker->GetRegisteredChildren(collection_id),
             std::vector<StorageId>{tab_id});
+}
+
+TEST_F(TabStateStorageServiceTest,
+       FailedOpen_TransactionAndLoadFailGracefully) {
+  base::ScopedTempDir db_dir;
+  ASSERT_TRUE(db_dir.CreateUniqueTempDir());
+  // Create a regular file where the Tabs directory would be so opening fails.
+  ASSERT_TRUE(base::WriteFile(
+      db_dir.GetPath().Append(FILE_PATH_LITERAL("Tabs")), "blocking file"));
+
+  TabStateStorageDatabase db(db_dir.GetPath(),
+                             /*support_off_the_record_data=*/false);
+  EXPECT_FALSE(db.Initialize());
+  EXPECT_EQ(db.CreateTransaction(), nullptr);
+  EXPECT_EQ(db.CountTabsForWindow("test_window", false), 0);
+  db.ClearAllNodes();
+  db.ClearWindow("test_window");
+  EXPECT_FALSE(db.ClearAllWindowsExcept({"test_window"}));
+
+  TabStateStorageUpdaterBuilder updater_builder(*service(), packager());
+  bool callback_invoked = false;
+  updater_builder.AddCallback(base::BindLambdaForTesting(
+      [&callback_invoked]() { callback_invoked = true; }));
+  EXPECT_FALSE(updater_builder.Build()->Execute(&db));
+  EXPECT_FALSE(callback_invoked);
+
+  LoadedWindowNodes loaded = LoadWindowNodes(db, "test_window");
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_TRUE(loaded.data->GetLoadedTabs().empty());
+  ASSERT_EQ(loaded.data->GetLoadingContext().warnings().size(), 1u);
+  EXPECT_EQ(loaded.data->GetLoadingContext().warnings()[0].status,
+            StorageLoadWarningCode::kDatabaseError);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       LoadAllNodes_QueryFailure_EmitsDatabaseError) {
+  base::ScopedTempDir db_dir;
+  ASSERT_TRUE(db_dir.CreateUniqueTempDir());
+  const base::FilePath db_path = db_dir.GetPath()
+                                     .Append(FILE_PATH_LITERAL("Tabs"))
+                                     .Append(FILE_PATH_LITERAL("TabDB"));
+
+  {
+    TabStateStorageDatabase db(db_dir.GetPath(),
+                               /*support_off_the_record_data=*/false);
+    ASSERT_TRUE(db.Initialize());
+    auto* tx = db.CreateTransaction();
+    ASSERT_NE(tx, nullptr);
+    ASSERT_TRUE(db.SaveNode(tx, StorageId::Create(), "test_window", false,
+                            TabStorageType::kTab, {}, {}));
+    ASSERT_TRUE(db.CloseTransaction(tx));
+  }
+  ASSERT_TRUE(sql::test::CorruptIndexRootPage(db_path, "nodes_window_index"));
+
+  TabStateStorageDatabase db(db_dir.GetPath(),
+                             /*support_off_the_record_data=*/false);
+  ASSERT_TRUE(db.Initialize());
+  LoadedWindowNodes loaded = LoadWindowNodes(db, "test_window");
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_TRUE(loaded.data->GetLoadedTabs().empty());
+  ASSERT_EQ(loaded.data->GetLoadingContext().warnings().size(), 1u);
+  EXPECT_EQ(loaded.data->GetLoadingContext().warnings()[0].status,
+            StorageLoadWarningCode::kDatabaseError);
 }
 
 }  // namespace

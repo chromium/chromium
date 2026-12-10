@@ -179,10 +179,16 @@ void StorageLoadedData::Builder::AddDivergentNode(
   }
 }
 
+void StorageLoadedData::Builder::AddWarning(
+    StorageLoadWarningCode code,
+    std::string message,
+    base::PassKey<TabStateStorageDatabase>) {
+  context_.AddWarning(code, std::move(message));
+}
+
 void StorageLoadedData::Builder::ReconcileDivergentNodes(
-    base::PassKey<Builder> builder_passkey,
     TabStateStorageDatabase* database) {
-  if (divergent_children_map_.empty()) {
+  if (divergent_children_map_.empty() || !database) {
     return;
   }
 
@@ -214,7 +220,7 @@ void StorageLoadedData::Builder::ReconcileDivergentNodes(
     }
 
     // The reconciled children vector is now canonical. Save it to the database.
-    if (!transaction->HasFailed() &&
+    if (transaction && !transaction->HasFailed() &&
         !database->SaveNodeChildren(transaction, id,
                                     SerializeChildren(reconciled_children))) {
       transaction->MarkFailed();
@@ -244,7 +250,7 @@ void StorageLoadedData::Builder::ReconcileDivergentNodes(
       continue;
     }
 
-    if (!transaction->HasFailed() &&
+    if (transaction && !transaction->HasFailed() &&
         !database->SaveNodeChildren(transaction, id,
                                     SerializeChildren(filtered_children))) {
       transaction->MarkFailed();
@@ -254,13 +260,15 @@ void StorageLoadedData::Builder::ReconcileDivergentNodes(
 
   // Clear the divergent window from the database now that we have reconciled
   // the divergent data.
-  if (!transaction->HasFailed() &&
-      !database->ClearDivergentNodesForWindow(transaction, window_tag_,
-                                              is_off_the_record_)) {
-    transaction->MarkFailed();
-  }
+  if (transaction) {
+    if (!transaction->HasFailed() &&
+        !database->ClearDivergentNodesForWindow(transaction, window_tag_,
+                                                is_off_the_record_)) {
+      transaction->MarkFailed();
+    }
 
-  database->CloseTransaction(transaction);
+    database->CloseTransaction(transaction);
+  }
 }
 
 absl::flat_hash_set<StorageId>
@@ -302,7 +310,7 @@ std::optional<tabs_pb::Children> StorageLoadedData::Builder::ParseChildren(
 std::unique_ptr<StorageLoadedData> StorageLoadedData::Builder::Build(
     base::PassKey<TabStateStorageDatabase> passkey,
     TabStateStorageDatabase* database) {
-  ReconcileDivergentNodes(base::PassKey<Builder>(), database);
+  ReconcileDivergentNodes(database);
 
   std::vector<tabs_pb::TabState> loaded_tabs;
   loaded_tabs.reserve(loaded_tabs_map_.size());
