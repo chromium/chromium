@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -1152,6 +1153,125 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
   histograms.ExpectBucketCount(
       kResult, CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell,
       1);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       PickUpJourneyEntryPointsCompleteAndQuickBounceExits) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+
+  SurveyStringData captured_psd;
+  base::OnceClosure on_survey_launched;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerPickUpJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .Times(9)
+      .WillRepeatedly([&](auto, base::OnceClosure ok, auto, auto,
+                          const SurveyStringData& psd, auto, auto) {
+        captured_psd = psd;
+        std::move(ok).Run();
+        if (on_survey_launched) {
+          std::move(on_survey_launched).Run();
+        }
+        return HatsService::LaunchError::kNone;
+      });
+
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  auto* delegate = ui::ElementTracker::GetFrameworkDelegate();
+  auto run_journey = [&](ui::CustomElementEventType start_event,
+                         ui::CustomElementEventType end_event) {
+    base::RunLoop run_loop;
+    on_survey_launched = run_loop.QuitClosure();
+    delegate->NotifyCustomEvent(&browser_view, start_event);
+    delegate->NotifyCustomEvent(&browser_view, end_event);
+    run_loop.Run();
+  };
+
+  constexpr char kResult[] = "CriticalUserJourney.PickUpJourney.Result";
+  constexpr char kStepReached[] =
+      "CriticalUserJourney.PickUpJourney.StepReached";
+
+  struct EntryCase {
+    ui::CustomElementEventType event;
+    PickUpJourneySteps step;
+    const char* entry_point;
+  };
+  const EntryCase kCases[] = {
+      {kPickUpEnteredViaBookmarkEventId,
+       PickUpJourneySteps::kEnteredViaBookmark, "bookmark"},
+      {kPickUpEnteredViaHistoryEventId, PickUpJourneySteps::kEnteredViaHistory,
+       "history"},
+      {kPickUpEnteredViaNtpShortcutEventId,
+       PickUpJourneySteps::kEnteredViaNtpShortcut, "new tab shortcut"},
+      {kPickUpEnteredViaOmniboxHistoryEventId,
+       PickUpJourneySteps::kEnteredViaOmniboxHistory, "omnibox history"},
+      {kPickUpEnteredViaReopenClosedTabEventId,
+       PickUpJourneySteps::kEnteredViaReopenClosedTab, "reopen closed tab"},
+      {kPickUpEnteredViaRecentTabsEventId,
+       PickUpJourneySteps::kEnteredViaRecentTabs, "recent tabs"},
+      {kPickUpEnteredViaTabSearchEventId,
+       PickUpJourneySteps::kEnteredViaTabSearch, "tab search"},
+      {kPickUpEnteredViaSavedTabGroupEventId,
+       PickUpJourneySteps::kEnteredViaSavedTabGroup, "saved tab group"},
+  };
+
+  for (const auto& entry : kCases) {
+    SCOPED_TRACE(entry.entry_point);
+    base::HistogramTester histograms;
+    run_journey(entry.event, kPickUpCompletedEventId);
+
+    histograms.ExpectUniqueSample(
+        kResult, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+    histograms.ExpectBucketCount(kStepReached, static_cast<int>(entry.step), 1);
+    histograms.ExpectBucketCount(
+        kStepReached, static_cast<int>(PickUpJourneySteps::kCompleted), 1);
+    histograms.ExpectTotalCount(
+        base::StringPrintf(
+            "CriticalUserJourney.PickUpJourney.Step%dToStep9Duration",
+            static_cast<int>(entry.step)),
+        1);
+    EXPECT_EQ(captured_psd[kCujJourneyNameKey], "PickUpJourney");
+    EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+    EXPECT_EQ(captured_psd[kCujEntryStepKey], entry.entry_point);
+    EXPECT_FALSE(captured_psd[kCujJourneyDurationKey].empty());
+  }
+
+  {
+    base::HistogramTester histograms;
+    run_journey(kPickUpEnteredViaHistoryEventId,
+                kPickUpExitedQuickBounceEventId);
+
+    histograms.ExpectUniqueSample(
+        kResult, CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+    histograms.ExpectBucketCount(
+        kStepReached, static_cast<int>(PickUpJourneySteps::kExitedQuickBounce),
+        1);
+    histograms.ExpectTotalCount(
+        "CriticalUserJourney.PickUpJourney.Step2ToStep10Duration", 1);
+    EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+    EXPECT_EQ(captured_psd[kCujEntryStepKey], "history");
+  }
+}
+
+TEST(CriticalUserJourneyPickUpSurveyConfigTest,
+     RegistersExpectedTriggerIdAndPsdWhenEnabled) {
+  hats::SurveyConfigs default_configs;
+  hats::GetActiveSurveyConfigs(default_configs);
+  EXPECT_FALSE(default_configs.contains(kHatsSurveyTriggerPickUpJourney));
+
+  base::test::ScopedFeatureList feature_list(
+      kHappinessTrackingSurveysForPickUpJourney);
+  hats::SurveyConfigs active_configs;
+  hats::GetActiveSurveyConfigs(active_configs);
+  auto it = active_configs.find(kHatsSurveyTriggerPickUpJourney);
+  ASSERT_NE(it, active_configs.end());
+  EXPECT_EQ(it->second.trigger_id, "tVsCZ2mLS0ugnJ3q1cK0RT87iGKb");
+  EXPECT_TRUE(it->second.product_specific_bits_data_fields.empty());
+  EXPECT_THAT(it->second.product_specific_string_data_fields,
+              testing::ElementsAre(kCujJourneyOutcomeKey, kCujJourneyNameKey,
+                                   kCujEntryStepKey, kCujJourneyDurationKey));
 }
 
 }  // namespace metrics

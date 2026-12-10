@@ -56,6 +56,9 @@ void CriticalUserJourneyRegistry::AddJourneys() {
   HatsParams focus_mode_hats_params;
   focus_mode_hats_params.trigger = metrics::kHatsSurveyTriggerFocusModeJourney;
 
+  HatsParams pick_up_hats_params;
+  pick_up_hats_params.trigger = metrics::kHatsSurveyTriggerPickUpJourney;
+
   // ---------------------------------------------------------------------------
   // Existing Browser Journeys
   // ---------------------------------------------------------------------------
@@ -295,6 +298,41 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                             FocusModeJourneySteps::kExitedEarly)
                          .SetExitBranch(base::Seconds(2))})
           .LaunchHatsSurveyOnCompletion(focus_mode_hats_params)
+          .Build());
+
+  // Pick Up Where I Left Off
+  AddJourney(
+      CriticalUserJourney::Builder(&kPickUpJourney)
+          .AddAnyOf({Branch(kPickUpEnteredViaBookmarkEventId,
+                            PickUpJourneySteps::kEnteredViaBookmark)
+                         .SetHatsEntryPoint("bookmark"),
+                     Branch(kPickUpEnteredViaHistoryEventId,
+                            PickUpJourneySteps::kEnteredViaHistory)
+                         .SetHatsEntryPoint("history"),
+                     Branch(kPickUpEnteredViaNtpShortcutEventId,
+                            PickUpJourneySteps::kEnteredViaNtpShortcut)
+                         .SetHatsEntryPoint("new tab shortcut"),
+                     Branch(kPickUpEnteredViaOmniboxHistoryEventId,
+                            PickUpJourneySteps::kEnteredViaOmniboxHistory)
+                         .SetHatsEntryPoint("omnibox history"),
+                     Branch(kPickUpEnteredViaReopenClosedTabEventId,
+                            PickUpJourneySteps::kEnteredViaReopenClosedTab)
+                         .SetHatsEntryPoint("reopen closed tab"),
+                     Branch(kPickUpEnteredViaRecentTabsEventId,
+                            PickUpJourneySteps::kEnteredViaRecentTabs)
+                         .SetHatsEntryPoint("recent tabs"),
+                     Branch(kPickUpEnteredViaTabSearchEventId,
+                            PickUpJourneySteps::kEnteredViaTabSearch)
+                         .SetHatsEntryPoint("tab search"),
+                     Branch(kPickUpEnteredViaSavedTabGroupEventId,
+                            PickUpJourneySteps::kEnteredViaSavedTabGroup)
+                         .SetHatsEntryPoint("saved tab group")})
+          .AddAnyOf(
+              {Branch(kPickUpCompletedEventId, PickUpJourneySteps::kCompleted),
+               Branch(kPickUpExitedQuickBounceEventId,
+                      PickUpJourneySteps::kExitedQuickBounce)
+                   .SetExitBranch()})
+          .LaunchHatsSurveyOnCompletion(pick_up_hats_params)
           .Build());
 
   // ---------------------------------------------------------------------------

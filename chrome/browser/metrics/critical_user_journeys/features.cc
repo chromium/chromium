@@ -89,4 +89,8 @@ BASE_FEATURE(kHappinessTrackingSurveysForFocusModeJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const char kHatsSurveyTriggerFocusModeJourney[] = "focus-mode-journey";
 
+BASE_FEATURE(kHappinessTrackingSurveysForPickUpJourney,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const char kHatsSurveyTriggerPickUpJourney[] = "pick-up-journey";
+
 }  // namespace metrics

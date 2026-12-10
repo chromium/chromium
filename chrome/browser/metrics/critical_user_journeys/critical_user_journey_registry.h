@@ -152,6 +152,23 @@ enum class FocusModeJourneySteps {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+// LINT.IfChange(PickUpJourneySteps)
+enum class PickUpJourneySteps {
+  kEnteredViaBookmark = 1,
+  kEnteredViaHistory = 2,
+  kEnteredViaNtpShortcut = 3,
+  kEnteredViaOmniboxHistory = 4,
+  kEnteredViaReopenClosedTab = 5,
+  kEnteredViaRecentTabs = 6,
+  kEnteredViaTabSearch = 7,
+  kEnteredViaSavedTabGroup = 8,
+  kCompleted = 9,
+  kExitedQuickBounce = 10,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:PickUpJourneySteps)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 // LINT.IfChange(SettingsAppearanceThemesJourneySteps)
 enum class SettingsAppearanceThemesJourneySteps {
   kAppearanceNavClicked = 1,

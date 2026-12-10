@@ -30,6 +30,7 @@ chromium-metrics-reviews@google.com.
   <variant name="CustomizeChromeJourney" summary="Customize Chrome"/>
   <variant name="FocusModeJourney"
       summary="Tab Group and Non-Group Selection Focus Mode"/>
+  <variant name="PickUpJourney" summary="Pick up where I left off"/>
   <variant name="PinExtensionJourney"/>
   <variant name="PrintPreviewJourney" summary="Print Preview"/>
   <variant name="ReadAnythingJourney" summary="Reading Mode (Read Anything)"/>
@@ -92,6 +93,39 @@ chromium-metrics-reviews@google.com.
   <summary>
     Recorded when a step is {StepAction} in the FocusModeJourney.
   </summary>
+  <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
+</histogram>
+
+<histogram
+    name="CriticalUserJourney.PickUpJourney.Step{FromStep}ToStep{ToStep}Duration"
+    units="ms" expires_after="2027-05-09">
+  <owner>dljames@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Records the time taken by the user to transition from entry step {FromStep}
+    to outcome step {ToStep} in the PickUpJourney.
+  </summary>
+  <token key="FromStep">
+    <variant name="1"/>
+    <variant name="2"/>
+    <variant name="3"/>
+    <variant name="4"/>
+    <variant name="5"/>
+    <variant name="6"/>
+    <variant name="7"/>
+    <variant name="8"/>
+  </token>
+  <token key="ToStep">
+    <variant name="9"/>
+    <variant name="10"/>
+  </token>
+</histogram>
+
+<histogram name="CriticalUserJourney.PickUpJourney.{StepAction}"
+    enum="PickUpJourneySteps" expires_after="2027-05-09">
+  <owner>dljames@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>Recorded when a step is {StepAction} in the PickUpJourney.</summary>
   <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
 </histogram>
 

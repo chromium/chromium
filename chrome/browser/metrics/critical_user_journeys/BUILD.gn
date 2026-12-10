@@ -134,6 +134,7 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/send_tab_to_self",
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:features",
+    "//chrome/browser/ui/tabs:pick_up_cuj_controller",
     "//chrome/browser/ui/tabs:tab_menu",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/toolbar",

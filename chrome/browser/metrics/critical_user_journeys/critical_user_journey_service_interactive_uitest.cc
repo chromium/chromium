@@ -41,6 +41,7 @@
 #include "chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/features.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/split_view_cuj_controller.h"
@@ -1397,6 +1398,43 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
   CloseBrowserSynchronously(incognito_browser);
   histograms.ExpectTotalCount(step_reached, 0);
   histograms.ExpectTotalCount(result, 0);
+}
+
+class PickUpCriticalUserJourneyInteractiveTest : public InteractiveBrowserTest {
+ public:
+  PickUpCriticalUserJourneyInteractiveTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{kCriticalUserJourneyService, {}},
+         {kPickUpJourney, {{kPickUpDwellThreshold.name, "100ms"}}}},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(PickUpCriticalUserJourneyInteractiveTest,
+                       ControllerWiredToServiceCompletesJourney) {
+  base::HistogramTester histograms;
+  PickUpCujController::NotifyRevisit(
+      PickUpCujController::EntryPoint::kBookmark,
+      browser()->GetTabStripModel()->GetActiveWebContents());
+
+  constexpr char kResult[] = "CriticalUserJourney.PickUpJourney.Result";
+  constexpr char kStepReached[] =
+      "CriticalUserJourney.PickUpJourney.StepReached";
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(
+               kResult,
+               CriticalUserJourneySession::JourneyResult::kCompleted) == 1;
+  }));
+  histograms.ExpectUniqueSample(
+      kResult, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectBucketCount(
+      kStepReached, static_cast<int>(PickUpJourneySteps::kEnteredViaBookmark),
+      1);
+  histograms.ExpectBucketCount(
+      kStepReached, static_cast<int>(PickUpJourneySteps::kCompleted), 1);
 }
 
 }  // namespace metrics

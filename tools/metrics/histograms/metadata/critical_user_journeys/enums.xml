@@ -88,6 +88,23 @@ This file defines enums used in Critical User Journey histograms.
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:FocusModeJourneySteps) -->
 
+<!-- LINT.IfChange(PickUpJourneySteps) -->
+
+<enum name="PickUpJourneySteps">
+  <int value="1" label="Entered via bookmark"/>
+  <int value="2" label="Entered via history"/>
+  <int value="3" label="Entered via new tab shortcut"/>
+  <int value="4" label="Entered via omnibox history"/>
+  <int value="5" label="Entered via reopen closed tab"/>
+  <int value="6" label="Entered via recent tabs"/>
+  <int value="7" label="Entered via tab search"/>
+  <int value="8" label="Entered via saved tab group"/>
+  <int value="9" label="Completed sustained dwell"/>
+  <int value="10" label="Exited via quick bounce"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:PickUpJourneySteps) -->
+
 <!-- LINT.IfChange(PinExtensionJourneySteps) -->
 
 <enum name="PinExtensionJourneySteps">
