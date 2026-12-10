@@ -105,6 +105,10 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
   UIView* _unreadIndicatorView;
   // Vertical separator view displayed trailing the badge.
   UIView* _separatorView;
+  // Monotonic counter incremented when a collapse starts or is superseded by
+  // a badge config change, hide, or re-expansion, so stale completion blocks
+  // are dropped.
+  NSUInteger _collapseGeneration;
 }
 
 #pragma mark - Public
@@ -236,6 +240,7 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
     return;
   }
 
+  ++_collapseGeneration;
   _badgeItems = nil;
   _buttonContainer.accessibilityIdentifier = nil;
   _buttonContainer.accessibilityLabel = config.accessibilityLabel;
@@ -580,6 +585,16 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
   return _badgeConfig ? _badgeConfig.badgeType : LocationBarBadgeType::kNone;
 }
 
+// Forwards collapse completion only if no newer badge state transition has
+// superseded `generation`.
+- (void)didCollapseBadgeContainer:(LocationBarBadgeType)badgeType
+                       generation:(NSUInteger)generation {
+  if (generation != _collapseGeneration) {
+    return;
+  }
+  [self didCollapseBadgeContainer:badgeType];
+}
+
 // Refreshes the VoiceOver bounding box and notifies the mutator that the
 // animation to collapse the `badgeType` badge container is complete.
 - (void)didCollapseBadgeContainer:(LocationBarBadgeType)badgeType {
@@ -848,6 +863,9 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
 }
 
 - (void)hideBadge {
+  // Invalidate any in-flight collapse completion before triggering a new
+  // collapse for the outgoing badge.
+  ++_collapseGeneration;
   [self collapseBadgeContainer];
   [self transitionToContextualPanelOpenedState:NO];
 
@@ -888,6 +906,7 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
   // Captured now because `-setBadgeItems:` may swap in a different badge before
   // the collapse animation completes.
   const LocationBarBadgeType collapsingBadgeType = [self displayedBadgeType];
+  const NSUInteger collapseGeneration = ++_collapseGeneration;
   __weak LocationBarBadgeViewController* weakSelf = self;
 
   void (^animateBadgeContainerCollapse)() = ^{
@@ -908,7 +927,8 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
                                UIViewAnimationOptionAllowUserInteraction)
                    animations:animateBadgeContainerCollapse
                    completion:^(BOOL completed) {
-                     [weakSelf didCollapseBadgeContainer:collapsingBadgeType];
+                     [weakSelf didCollapseBadgeContainer:collapsingBadgeType
+                                              generation:collapseGeneration];
                    }];
 
   [_buttonContainer removeGestureRecognizer:_swipeRecognizer];
@@ -922,6 +942,7 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
     return;
   }
 
+  ++_collapseGeneration;
   [_layoutGuideCenter referenceView:_buttonContainer
                           underName:kLocationBarBadgeLargeEntrypointGuide];
 

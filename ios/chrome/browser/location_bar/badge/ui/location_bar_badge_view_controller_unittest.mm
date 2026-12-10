@@ -361,6 +361,53 @@ TEST_F(LocationBarBadgeViewControllerTest,
   EXPECT_EQ(collapsed_badge_type, LocationBarBadgeType::kReaderMode);
 }
 
+// Tests that a collapse completion superseded by a new badge configuration is
+// dropped instead of notifying the mutator.
+TEST_F(LocationBarBadgeViewControllerTest,
+       DropsSupersededCollapseCompletionAfterNewBadgeConfig) {
+  [view_controller_ loadViewIfNeeded];
+  LocationBarBadgeConfiguration* gemini_config =
+      [[LocationBarBadgeConfiguration alloc]
+           initWithBadgeType:LocationBarBadgeType::kGeminiContextualCueChip
+          accessibilityLabel:@"Ask Gemini"
+                  badgeImage:[[UIImage alloc] init]];
+  LocationBarBadgeConfiguration* overflow_config =
+      [[LocationBarBadgeConfiguration alloc]
+           initWithBadgeType:LocationBarBadgeType::kOverflow
+          accessibilityLabel:kOverflowAccessibilityLabel
+                  badgeImage:[[UIImage alloc] init]];
+
+  NSMutableArray<NSNumber*>* collapsed_badge_types = [NSMutableArray array];
+  OCMStub([[mock_mutator_ ignoringNonObjectArgs]
+              handleBadgeContainerCollapse:LocationBarBadgeType::kNone])
+      .andDo(^(NSInvocation* invocation) {
+        LocationBarBadgeType badge_type = LocationBarBadgeType::kNone;
+        [invocation getArgument:&badge_type atIndex:2];
+        [collapsed_badge_types addObject:@(static_cast<int>(badge_type))];
+      });
+
+  [view_controller_ setBadgeConfig:gemini_config];
+  [view_controller_ showBadge];
+  [view_controller_ expandBadgeContainer];
+  [view_controller_ collapseBadgeContainer];
+
+  // Supersede the in-flight Ask Gemini collapse with a new badge config, then
+  // run a fresh expand/collapse cycle so waiting on the second completion also
+  // drains the superseded one.
+  [view_controller_ setBadgeConfig:overflow_config];
+  [view_controller_ expandBadgeContainer];
+  [view_controller_ collapseBadgeContainer];
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return collapsed_badge_types.count > 0;
+      }));
+  ASSERT_EQ(collapsed_badge_types.count, 1u);
+  EXPECT_EQ(static_cast<LocationBarBadgeType>(
+                collapsed_badge_types.firstObject.intValue),
+            LocationBarBadgeType::kOverflow);
+}
+
 // Tests that a same-type update of a visible badge keeps the unified container
 // label color instead of resetting it to the primary text color.
 TEST_F(LocationBarBadgeViewControllerTest,

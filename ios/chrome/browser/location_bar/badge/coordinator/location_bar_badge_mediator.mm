@@ -119,6 +119,8 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
       _activeContextualPanelObservationForwarder;
   // Boolean to track whether the FET promo is being displayed.
   BOOL _isFETPromoShowing;
+  // Whether the current badge is expanded as a chip.
+  BOOL _isChipExpanded;
   // The current badge configuration being displayed or processed.
   LocationBarBadgeConfiguration* _currentBadgeConfig;
 }
@@ -186,6 +188,7 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
 
   _promoStartTimer = nullptr;
   _promoEndTimer = nullptr;
+  _isChipExpanded = NO;
   _currentBadgeConfig = nil;
   _tracker = nullptr;
   _prefService = nullptr;
@@ -248,6 +251,16 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
   if (!navigationContext->IsSameDocument()) {
     _promoStartTimer = nullptr;
     _promoEndTimer = nullptr;
+    _isChipExpanded = NO;
+    if (_currentBadgeConfig &&
+        _currentBadgeConfig.badgeType ==
+            LocationBarBadgeType::kGeminiContextualCueChip) {
+      contextual_cueing::ContextualCueingTabHelper* tabHelper =
+          [self activeContextualCueingTabHelper];
+      if (tabHelper) {
+        tabHelper->RecordCueTimedOut();
+      }
+    }
     [self hideCurrentBadge];
     [self cleanUpGeminiCue];
   }
@@ -435,6 +448,15 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
 }
 
 - (void)handleBadgeContainerCollapse:(LocationBarBadgeType)badgeType {
+  // Ignore delayed collapse completion callbacks from prior tabs or
+  // cross-document navigations so they do not disrupt newly active badge
+  // state.
+  if (!_isChipExpanded || !_currentBadgeConfig ||
+      _currentBadgeConfig.badgeType != badgeType) {
+    return;
+  }
+  _isChipExpanded = NO;
+
   switch (badgeType) {
     case LocationBarBadgeType::kGeminiContextualCueChip: {
       contextual_cueing::ContextualCueingTabHelper* tabHelper =
@@ -449,6 +471,10 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
     }
     default:
       break;
+  }
+
+  if (_currentBadgeConfig.shouldHideBadgeAfterChipCollapse) {
+    _currentBadgeConfig = nil;
   }
 }
 
@@ -582,6 +608,7 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
 
   [self.delegate disableFullscreen];
   [self.consumer expandBadgeContainer];
+  _isChipExpanded = YES;
   [self chipShown:badgeConfig.badgeType];
   [self startEndPromoTimer];
   _promoStartTimer = nullptr;
@@ -656,11 +683,12 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
   _promoEndTimer = nullptr;
 }
 
-// Cancels pending timers, dismisses any showing IPH and removes any active
-// fullscreen disabler.
+// Cancels pending timers, clears expanded-chip state, dismisses any showing
+// IPH, and removes any active fullscreen disabler.
 - (void)resetTimersAndUIStateAnimated:(BOOL)animated {
   _promoStartTimer = nullptr;
   _promoEndTimer = nullptr;
+  _isChipExpanded = NO;
   [self dismissIPHAnimated:animated];
   [self cleanupAndTransitionToDefaultBadgeState];
 }
@@ -1082,7 +1110,10 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
 }
 
 - (void)cancelContextualPanelEntrypointLoudMoment {
-  [self resetTimersAndUIStateAnimated:YES];
+  _promoStartTimer = nullptr;
+  // Leave `_isChipExpanded` set so `-handleBadgeContainerCollapse:` finishes
+  // cleaning up any expanded Ask Gemini cue once the collapse completes.
+  [self cleanupAndTransitionToDefaultBadgeState];
   ContextualPanelTabHelper* contextualPanelTabHelper =
       [self activeContextualPanelTabHelper];
   if (!contextualPanelTabHelper) {

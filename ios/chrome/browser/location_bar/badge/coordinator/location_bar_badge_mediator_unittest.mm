@@ -81,7 +81,8 @@
 
 namespace {
 NSString* const kTestAccessibilityLabel = @"testBadge";
-}
+constexpr base::TimeDelta kChipExpandDelay = base::Seconds(2);
+}  // namespace
 
 // Test fake to allow easier triggering of ContextualPanelTabHelperObserver
 // methods.
@@ -338,17 +339,39 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
                             : nullptr;
   }
 
+  // Returns an Ask Gemini cue chip configuration with chip text.
+  LocationBarBadgeConfiguration* CreateAskGeminiCueConfig() {
+    LocationBarBadgeConfiguration* config = CreateBadgeConfiguration(
+        LocationBarBadgeType::kGeminiContextualCueChip);
+    config.badgeText = kTestAccessibilityLabel;
+    return config;
+  }
+
   // Shows the Ask Gemini cue badge on the active tab and returns its config.
   LocationBarBadgeConfiguration* ShowAskGeminiCue() {
     EXPECT_CALL(*tracker_,
                 ShouldTriggerHelpUI(testing::Ref(
                     feature_engagement::kIPHiOSGeminiContextualCueChip)))
         .WillOnce(testing::Return(true));
-    LocationBarBadgeConfiguration* config = CreateBadgeConfiguration(
-        LocationBarBadgeType::kGeminiContextualCueChip);
-    config.badgeText = kTestAccessibilityLabel;
+    LocationBarBadgeConfiguration* config = CreateAskGeminiCueConfig();
     [mediator_ updateBadgeConfig:config];
     return config;
+  }
+
+  // Fires the promo timer so the active badge expands into a chip.
+  void ExpandActiveChip() {
+    OCMStub([mock_delegate_ canShowChip:[OCMArg any]]).andReturn(YES);
+    task_environment_.FastForwardBy(kChipExpandDelay);
+  }
+
+  // Restores prefs (`ClearConsentPref()` runs during `FastForwardBy()`) and
+  // clears the cooldown timestamp so an unexpanded cue can show on the active
+  // tab.
+  void ResetPrefsAndShowAskGeminiCue() {
+    PrefService* prefs = profile_->GetPrefs();
+    SetUpPrefs(prefs);
+    prefs->ClearPref(prefs::kLastGeminiContextualChipDisplayedTimestamp);
+    ShowAskGeminiCue();
   }
 
   // Expects the Ask Gemini cue Feature Engagement Tracker promo to dismiss.
@@ -588,6 +611,12 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiChipNotShownIfFloatyInvoked) {
 TEST_F(LocationBarBadgeMediatorTest,
        TestGeminiContextualCueChipCollapsedDismissed) {
   const base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList ignore_criteria_feature_list;
+  ignore_criteria_feature_list.InitAndEnableFeature(
+      kAskGeminiChipIgnoreCriteria);
+  [mediator_ updateBadgeConfig:CreateAskGeminiCueConfig()];
+  ExpandActiveChip();
+
   auto* tab_helper = contextual_cueing::ContextualCueingTabHelper::FromWebState(
       web_state_list_->GetActiveWebState());
   ASSERT_TRUE(tab_helper);
@@ -1237,6 +1266,147 @@ TEST_F(LocationBarBadgeMediatorTest,
   EXPECT_FALSE(tab_a_gemini->ShouldPreventContextualPanelEntryPoint());
 }
 
+// Tests that a stale collapse callback after switching tabs does not dismiss
+// the new tab's cue.
+TEST_F(LocationBarBadgeMediatorTest,
+       IgnoresStaleCollapseAfterTabSwitchWithExpandedGeminiCue) {
+  ShowAskGeminiCue();
+  ExpandActiveChip();
+
+  ExpectGeminiCueDismissed();
+  web::FakeWebState* tab_b = InsertAndActivateTab();
+  ResetPrefsAndShowAskGeminiCue();
+  GeminiTabHelper* tab_b_gemini = GeminiTabHelper::FromWebState(tab_b);
+  ASSERT_TRUE(tab_b_gemini);
+  ASSERT_TRUE(tab_b_gemini->ShouldPreventContextualPanelEntryPoint());
+
+  EXPECT_CALL(*tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .Times(0);
+  [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
+                                              kGeminiContextualCueChip];
+
+  EXPECT_TRUE(tab_b_gemini->ShouldPreventContextualPanelEntryPoint());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+}
+
+// Tests that a stale collapse callback after a cross-document navigation does
+// not dismiss the new page's cue.
+TEST_F(LocationBarBadgeMediatorTest,
+       IgnoresStaleCollapseAfterCrossDocumentNavigationWithExpandedGeminiCue) {
+  ShowAskGeminiCue();
+  ExpandActiveChip();
+
+  web::WebState* active_web_state = web_state_list_->GetActiveWebState();
+  ASSERT_TRUE(active_web_state);
+  ExpectGeminiCueDismissed();
+  web::FakeNavigationContext navigation_context;
+  navigation_context.SetIsSameDocument(false);
+  [mediator_ webState:active_web_state didStartNavigation:&navigation_context];
+
+  ResetPrefsAndShowAskGeminiCue();
+  GeminiTabHelper* gemini_tab_helper =
+      GeminiTabHelper::FromWebState(active_web_state);
+  ASSERT_TRUE(gemini_tab_helper);
+  ASSERT_TRUE(gemini_tab_helper->ShouldPreventContextualPanelEntryPoint());
+
+  EXPECT_CALL(*tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .Times(0);
+  [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
+                                              kGeminiContextualCueChip];
+
+  EXPECT_TRUE(gemini_tab_helper->ShouldPreventContextualPanelEntryPoint());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+}
+
+// Tests that cross-document navigation ends an active contextual cueing
+// presentation via `RecordCueTimedOut()` before hiding the badge.
+TEST_F(LocationBarBadgeMediatorTest,
+       DismissesContextualCueingPromoOnCrossDocumentNavigation) {
+  const base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList ignore_criteria_feature_list;
+  ignore_criteria_feature_list.InitAndEnableFeature(
+      kAskGeminiChipIgnoreCriteria);
+  [mediator_ updateBadgeConfig:CreateAskGeminiCueConfig()];
+
+  web::WebState* active_web_state = web_state_list_->GetActiveWebState();
+  ASSERT_TRUE(active_web_state);
+  contextual_cueing::ContextualCueingTabHelper* tab_helper =
+      contextual_cueing::ContextualCueingTabHelper::FromWebState(
+          active_web_state);
+  ASSERT_TRUE(tab_helper);
+  optimization_guide::proto::ContextualCue cue;
+  cue.mutable_gemini_in_chrome_surface()->set_prompt("Summarize this page");
+  tab_helper->SetContextualCueForTesting(std::move(cue));
+
+  EXPECT_CALL(*tracker_,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .WillOnce(testing::Return(true));
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
+
+  ExpectGeminiCueDismissed();
+  web::FakeNavigationContext navigation_context;
+  navigation_context.SetIsSameDocument(false);
+  [mediator_ webState:active_web_state didStartNavigation:&navigation_context];
+
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+}
+
+// Tests that a collapse callback for a mismatched badge type is ignored while
+// an Ask Gemini cue chip is expanded, and that the real collapse still cleans
+// up the cue afterward.
+TEST_F(LocationBarBadgeMediatorTest,
+       IgnoresMismatchedBadgeTypeCollapseWhileChipExpanded) {
+  GeminiTabHelper* gemini_tab_helper = ActiveGeminiTabHelper();
+  ASSERT_TRUE(gemini_tab_helper);
+  ShowAskGeminiCue();
+  ExpandActiveChip();
+  ASSERT_TRUE(gemini_tab_helper->ShouldPreventContextualPanelEntryPoint());
+
+  EXPECT_CALL(*tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .Times(0);
+  [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::kReaderMode];
+  EXPECT_TRUE(gemini_tab_helper->ShouldPreventContextualPanelEntryPoint());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+
+  ExpectGeminiCueDismissed();
+  [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
+                                              kGeminiContextualCueChip];
+  EXPECT_FALSE(gemini_tab_helper->ShouldPreventContextualPanelEntryPoint());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+}
+
+// Tests that canceling a loud moment while an Ask Gemini cue chip is expanded
+// still lets `-handleBadgeContainerCollapse:` finish cue cleanup.
+TEST_F(LocationBarBadgeMediatorTest,
+       CleansUpExpandedGeminiCueWhenLoudMomentCanceled) {
+  GeminiTabHelper* gemini_tab_helper = ActiveGeminiTabHelper();
+  ASSERT_TRUE(gemini_tab_helper);
+  LocationBarBadgeConfiguration* config = ShowAskGeminiCue();
+  config.shouldHideBadgeAfterChipCollapse = YES;
+  ExpandActiveChip();
+  ASSERT_TRUE(gemini_tab_helper->ShouldPreventContextualPanelEntryPoint());
+
+  [mediator_ cancelContextualPanelEntrypointLoudMoment];
+
+  ExpectGeminiCueDismissed();
+  [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
+                                              kGeminiContextualCueChip];
+  EXPECT_FALSE(gemini_tab_helper->ShouldPreventContextualPanelEntryPoint());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+
+  OCMReject([mock_consumer_ hideBadge]);
+  [mediator_ hideBadgeForType:LocationBarBadgeType::kGeminiContextualCueChip];
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
+}
+
 // Test fixture for location bar badge behavior with badge migration disabled.
 class LocationBarBadgeMediatorWithoutMigrationTest
     : public LocationBarBadgeMediatorTest {
@@ -1260,4 +1430,22 @@ TEST_F(LocationBarBadgeMediatorWithoutMigrationTest,
 
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
   EXPECT_FALSE(tab_a_gemini->ShouldPreventContextualPanelEntryPoint());
+}
+
+// Tests that a cue configured to stay visible after chip collapse is still
+// hidden when switching tabs while badge migration is disabled.
+TEST_F(LocationBarBadgeMediatorWithoutMigrationTest,
+       HidesPersistentCollapsedCueWhenSwitchingTabsWithoutMigration) {
+  LocationBarBadgeConfiguration* config = ShowAskGeminiCue();
+  config.shouldHideBadgeAfterChipCollapse = NO;
+  ExpandActiveChip();
+  ExpectGeminiCueDismissed();
+  [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
+                                              kGeminiContextualCueChip];
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+
+  OCMExpect([mock_consumer_ hideBadge]);
+  InsertAndActivateTab();
+
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
