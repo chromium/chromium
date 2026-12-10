@@ -1,0 +1,12 @@
+alexwchen@chromium.org
+birnie@google.com
+bryantchandler@chromium.org
+carlosk@chromium.org
+dewittj@chromium.org
+esalma@google.com
+harringtond@chromium.org
+perrier@chromium.org
+wry@chromium.org
+
+per-file *.mojom=set noparent
+per-file *.mojom=file://ipc/SECURITY_OWNERS

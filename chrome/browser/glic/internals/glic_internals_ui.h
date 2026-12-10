@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_GLIC_HOST_GLIC_INTERNALS_UI_H_
-#define CHROME_BROWSER_GLIC_HOST_GLIC_INTERNALS_UI_H_
+#ifndef CHROME_BROWSER_GLIC_INTERNALS_GLIC_INTERNALS_UI_H_
+#define CHROME_BROWSER_GLIC_INTERNALS_GLIC_INTERNALS_UI_H_
 
 #include <memory>
 
-#include "chrome/browser/glic/host/glic_internals.mojom.h"
+#include "chrome/browser/glic/internals/glic_internals.mojom.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -47,4 +47,4 @@ class GlicInternalsUI : public ui::MojoWebUIController,
 
 }  // namespace glic
 
-#endif  // CHROME_BROWSER_GLIC_HOST_GLIC_INTERNALS_UI_H_
+#endif  // CHROME_BROWSER_GLIC_INTERNALS_GLIC_INTERNALS_UI_H_

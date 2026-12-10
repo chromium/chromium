@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/host/glic_internals_page_handler.h"
+#include "chrome/browser/glic/internals/glic_internals_page_handler.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -483,38 +483,37 @@ void LogGlicInvokeOptions(const GlicInvokeOptions& options,
 
   std::vector<std::string> target_pieces;
 
-  std::visit(absl::Overload{
-                 [&target_pieces](const DefaultSurface& surface) {
-                   if (surface.browser != nullptr) {
-                     target_pieces.push_back(base::StringPrintf(
-                         "    surface: DefaultSurface { browser: %p }",
-                         surface.browser.get()));
-                   }
-                 },
-                 [&target_pieces](const NewTab& new_tab) {
-                   target_pieces.push_back(base::StrCat(
-                       {"    surface: NewTab { window: ",
-                        base::StringPrintf("%p", new_tab.window.get()),
-                        ", open_in_foreground: ",
-                        new_tab.open_in_foreground ? "true" : "false", " }"}));
-                 },
-                 [&target_pieces](const tabs::TabHandle& tab) {
-                   target_pieces.push_back("    surface: TabHandle {}");
-                 },
-                 [&target_pieces](const Floating& floating) {
-                   target_pieces.push_back("    surface: Floating {}");
-                 },
-                 [&target_pieces](const LastActiveOrNew& last_active_or_new) {
-                   target_pieces.push_back(base::StrCat(
-                       {"    surface: LastActiveOrNew { window: ",
-                        base::StringPrintf("%p",
-                                           last_active_or_new.window.get()),
-                        ", open_in_foreground: ",
-                        last_active_or_new.open_in_foreground ? "true"
-                                                              : "false",
-                        " }"}));
-                 }},
-             options.target.surface);
+  std::visit(
+      absl::Overload{
+          [&target_pieces](const DefaultSurface& surface) {
+            if (surface.browser != nullptr) {
+              target_pieces.push_back(base::StringPrintf(
+                  "    surface: DefaultSurface { browser: %p }",
+                  surface.browser.get()));
+            }
+          },
+          [&target_pieces](const NewTab& new_tab) {
+            target_pieces.push_back(base::StrCat(
+                {"    surface: NewTab { window: ",
+                 base::StringPrintf("%p", new_tab.window.get()),
+                 ", open_in_foreground: ",
+                 new_tab.open_in_foreground ? "true" : "false", " }"}));
+          },
+          [&target_pieces](const tabs::TabHandle& tab) {
+            target_pieces.push_back("    surface: TabHandle {}");
+          },
+          [&target_pieces](const Floating& floating) {
+            target_pieces.push_back("    surface: Floating {}");
+          },
+          [&target_pieces](const LastActiveOrNew& last_active_or_new) {
+            target_pieces.push_back(base::StrCat(
+                {"    surface: LastActiveOrNew { window: ",
+                 base::StringPrintf("%p", last_active_or_new.window.get()),
+                 ", open_in_foreground: ",
+                 last_active_or_new.open_in_foreground ? "true" : "false",
+                 " }"}));
+          }},
+      options.target.surface);
 
   std::visit(
       absl::Overload{
@@ -811,8 +810,8 @@ void GlicInternalsPageHandler::GetInternalsDataPayload(
           subscription_eligibility_service->GetAiSubscriptionTier());
   tiered_rollout_info->is_eligible_for_benefit_based_rollout =
       use_subscription_benefits && subscription_eligibility_service &&
-      features::HasAnyEligibleGlicBenefit(
-          subscription_benefits, features::GetGlicEligibleBenefits());
+      features::HasAnyEligibleGlicBenefit(subscription_benefits,
+                                          features::GetGlicEligibleBenefits());
   tiered_rollout_info->is_eligible_overall =
       GlicEnabling::IsEligibleForGlicTieredRollout(profile);
   tiered_rollout_info->glic_rollout_eligibility_pref =

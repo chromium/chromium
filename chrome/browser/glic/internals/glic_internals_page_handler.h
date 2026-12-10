@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_GLIC_HOST_GLIC_INTERNALS_PAGE_HANDLER_H_
-#define CHROME_BROWSER_GLIC_HOST_GLIC_INTERNALS_PAGE_HANDLER_H_
+#ifndef CHROME_BROWSER_GLIC_INTERNALS_GLIC_INTERNALS_PAGE_HANDLER_H_
+#define CHROME_BROWSER_GLIC_INTERNALS_GLIC_INTERNALS_PAGE_HANDLER_H_
 
 #include <optional>
 #include <string>
@@ -11,7 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/glic/host/glic_internals.mojom.h"
+#include "chrome/browser/glic/internals/glic_internals.mojom.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 
 namespace content {
@@ -87,4 +87,4 @@ class GlicInternalsPageHandler : public glic::mojom::InternalsPageHandler {
 };
 
 }  // namespace glic
-#endif  // CHROME_BROWSER_GLIC_HOST_GLIC_INTERNALS_PAGE_HANDLER_H_
+#endif  // CHROME_BROWSER_GLIC_INTERNALS_GLIC_INTERNALS_PAGE_HANDLER_H_

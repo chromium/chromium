@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/host/glic_internals_ui.h"
+#include "chrome/browser/glic/internals/glic_internals_ui.h"
 
 #include <utility>
 
-#include "chrome/browser/glic/host/glic_internals_page_handler.h"
+#include "chrome/browser/glic/internals/glic_internals_page_handler.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/version/version_ui.h"
 #include "chrome/common/channel_info.h"
