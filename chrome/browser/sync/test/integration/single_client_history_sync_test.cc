@@ -8,8 +8,8 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
+#include "build/build_config.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/test/integration/history_helper.h"
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
@@ -21,7 +21,6 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/history/core/browser/history_types.h"
-#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/history_specifics.pb.h"
 #include "components/sync/service/sync_service_impl.h"
@@ -41,6 +40,11 @@
 #include "chrome/browser/metrics/desktop_session_duration/desktop_session_duration_tracker.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#endif
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #endif
 
 using history_helper::CoreTransitionIs;
@@ -1016,6 +1020,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientHistorySyncTest,
       history_helper::GetUrlFromClient(/*index=*/0, url_remote_chain3, &row));
 }
 
+// Revoking sync consent without signing out isn't supported on Android.
+#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientHistorySyncTest,
                        ClearsForeignHistoryOnTurningSyncOffInTwoSteps) {
   ASSERT_TRUE(SetupClients());
@@ -1057,6 +1063,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientHistorySyncTest,
   EXPECT_TRUE(history_helper::GetUrlFromClient(/*index=*/0, url_local, &row));
   EXPECT_FALSE(history_helper::GetUrlFromClient(/*index=*/0, url_remote, &row));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(SingleClientHistorySyncTest,
                        DoesNotDuplicateEntriesWhenTurningSyncOffAndOnAgain) {

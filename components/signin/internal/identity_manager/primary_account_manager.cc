@@ -655,10 +655,12 @@ void PrimaryAccountManager::RemovePrimaryAccountButKeepTokens(
 
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
+#if !BUILDFLAG(IS_ANDROID)
 void PrimaryAccountManager::RevokeSyncConsent(
     signin_metrics::ProfileSignout signout_source_metric) {
   StartSignOut(signout_source_metric, RemoveAccountsOption::kKeepAllAccounts);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool PrimaryAccountManager::IsCallingPrimaryAccountObservers() const {
   return is_calling_primary_account_observers_;
@@ -743,6 +745,7 @@ void PrimaryAccountManager::OnSignoutDecisionReached(
           signin_metrics::SourceForRefreshTokenOperation::
               kPrimaryAccountManager_ClearAccount);
       break;
+#if !BUILDFLAG(IS_ANDROID)
     case RemoveAccountsOption::kKeepAllAccounts:
       if (previous_state.consent_level == signin::ConsentLevel::kSignin) {
         // Nothing to update as the primary account is already at kSignin
@@ -754,6 +757,7 @@ void PrimaryAccountManager::OnSignoutDecisionReached(
                                 /*consented_to_sync=*/false,
                                 scoped_pref_commit);
       break;
+#endif  // !BUILDFLAG(IS_ANDROID)
     case RemoveAccountsOption::kKeepAllAccountsAndClearPrimary:
       SetPrimaryAccountInternal(CoreAccountInfo(), /*consented_to_sync=*/false,
                                 scoped_pref_commit);

@@ -8,6 +8,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "components/signin/public/base/account_consistency_method.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 
@@ -34,8 +35,10 @@ class PrimaryAccountMutatorImpl : public PrimaryAccountMutator {
       ConsentLevel consent_level,
       signin_metrics::AccessPoint access_point,
       base::OnceClosure prefs_committed_callback) override;
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
   void RevokeSyncConsent(signin_metrics::ProfileSignout source_metric) override;
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_CHROMEOS)
   bool ClearPrimaryAccount(
       signin_metrics::ProfileSignout source_metric) override;
   bool RemovePrimaryAccountButKeepTokens(

@@ -10,6 +10,7 @@
 #include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "build/build_config.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/internal/identity_manager/account_tracker_service.h"
 #include "components/signin/internal/identity_manager/primary_account_manager.h"
@@ -105,11 +106,12 @@ PrimaryAccountMutatorImpl::SetPrimaryAccount(
   return PrimaryAccountError::kNoError;
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 // Users cannot revoke the Sync consent on Ash. They can only turn off all Sync
 // data types if they want. Revoking sync consent can lead to breakages in
 // IdentityManager dependencies like `chrome.identity` extension API - that
 // assume that an account will always be available at sync consent level in Ash.
+// Users also cannot revoke sync consent without signing out on Android.
 void PrimaryAccountMutatorImpl::RevokeSyncConsent(
     signin_metrics::ProfileSignout source_metric) {
   CHECK(!primary_account_manager_->IsCallingPrimaryAccountObservers());
@@ -119,7 +121,9 @@ void PrimaryAccountMutatorImpl::RevokeSyncConsent(
   DCHECK(primary_account_manager_->HasPrimaryAccount(ConsentLevel::kSync));
   primary_account_manager_->RevokeSyncConsent(source_metric);
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
+#if !BUILDFLAG(IS_CHROMEOS)
 bool PrimaryAccountMutatorImpl::ClearPrimaryAccount(
     signin_metrics::ProfileSignout source_metric) {
   CHECK(!primary_account_manager_->IsCallingPrimaryAccountObservers());

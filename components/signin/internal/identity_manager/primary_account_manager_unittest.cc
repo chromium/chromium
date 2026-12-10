@@ -586,6 +586,7 @@ TEST_F(PrimaryAccountManagerTest, BatchOfPrimaryAccountChanges) {
 #endif  // BUILDFLAG(IS_IOS)
 #endif
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(PrimaryAccountManagerTest, RevokeSyncConsentAllowedSignoutProhibited) {
   CreatePrimaryAccountManager();
   EXPECT_FALSE(manager_->HasPrimaryAccount(ConsentLevel::kSync));
@@ -646,6 +647,7 @@ TEST_F(PrimaryAccountManagerTest, NoopSignOutDoesNotNotifyObservers) {
   EXPECT_EQ(0, num_successful_signouts_);
   EXPECT_EQ(1, num_unconsented_account_changed_);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(PrimaryAccountManagerTest, SignIn) {
   CreatePrimaryAccountManager();
@@ -951,6 +953,7 @@ TEST_F(PrimaryAccountManagerTest, SetPrimaryAccountInfoWithSyncConsent) {
                       .sync_opt_in = AccessPoint::kSettings});
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(PrimaryAccountManagerTest, RevokeSyncConsent) {
   CreatePrimaryAccountManager();
   CoreAccountId account_id =
@@ -967,6 +970,7 @@ TEST_F(PrimaryAccountManagerTest, RevokeSyncConsent) {
   EXPECT_EQ(account_id,
             manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin).account_id);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(PrimaryAccountManagerTest, ClearPrimaryAccount) {
@@ -1688,6 +1692,7 @@ TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest, KeepsPrefsOnSignin) {
   EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), kTestPrefValue);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
        KeepsPrefsOnRevokeSyncConsent) {
   CreatePrimaryAccountManager();
@@ -1699,6 +1704,7 @@ TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
   ASSERT_TRUE(manager_->HasPrimaryAccount(ConsentLevel::kSignin));
   EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), kTestPrefValue);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
        KeepsPrefsWhenFeatureDisabled) {

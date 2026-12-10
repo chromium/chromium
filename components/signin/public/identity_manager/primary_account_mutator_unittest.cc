@@ -38,7 +38,9 @@ constexpr GaiaId::Literal kUnknownAccountId("{unknown account id}");
 
 // See RunRevokeConsentTest().
 enum class RevokeConsentAction {
+#if !BUILDFLAG(IS_ANDROID)
   kRevokeSyncConsent,
+#endif  // !BUILDFLAG(IS_ANDROID)
   kClearPrimaryAccount,
   kRemovePrimaryAccountButKeepTokens
 };
@@ -219,10 +221,12 @@ void RunRevokeConsentTest(
       identity_manager, primary_account_cleared_callback,
       refresh_token_removed_callback);
   switch (action) {
+#if !BUILDFLAG(IS_ANDROID)
     case RevokeConsentAction::kRevokeSyncConsent:
       primary_account_mutator->RevokeSyncConsent(
           signin_metrics::ProfileSignout::kTest);
       break;
+#endif  // !BUILDFLAG(IS_ANDROID)
     case RevokeConsentAction::kClearPrimaryAccount:
       primary_account_mutator->ClearPrimaryAccount(
           signin_metrics::ProfileSignout::kTest);
@@ -697,12 +701,14 @@ TEST_F(PrimaryAccountMutatorTest, ClearPrimaryAccount) {
                        AuthExpectation::kAuthNormal);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Test that revoking the sync consent does not clear the primary account.
 TEST_F(PrimaryAccountMutatorTest, RevokeSyncConsent) {
   RunRevokeConsentTest(RevokeConsentAction::kRevokeSyncConsent,
                        RemoveAccountExpectation::kKeepAll,
                        AuthExpectation::kAuthNormal);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(PrimaryAccountMutatorTest, ClearPrimaryAccount_SigninOnly) {
   RunClearPrimaryAccountTestForSigninOnly();

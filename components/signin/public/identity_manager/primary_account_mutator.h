@@ -90,14 +90,16 @@ class PrimaryAccountMutator {
       signin_metrics::AccessPoint access_point,
       base::OnceClosure prefs_committed_callback = base::NullCallback()) = 0;
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
   // Revokes sync consent from the primary account: the primary account is left
   // at ConsentLevel::kSignin.
   //
   // Note: This method expects that the user already consented for sync.
   virtual void RevokeSyncConsent(
       signin_metrics::ProfileSignout source_metric) = 0;
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
+#if !BUILDFLAG(IS_CHROMEOS)
   // Clears the primary account, removes all accounts and revokes the sync
   // consent. Returns true if the action was successful and false if there
   // was no primary account set.

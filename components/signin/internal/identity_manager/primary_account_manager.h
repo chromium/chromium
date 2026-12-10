@@ -70,13 +70,15 @@ class PrimaryAccountManager : public ProfileOAuth2TokenServiceObserver {
 
   // Used to remove accounts from the token service and the account tracker.
   enum class RemoveAccountsOption {
+#if !BUILDFLAG(IS_ANDROID)
     // Do not remove accounts.
     kKeepAllAccounts = 0,
+#endif  // !BUILDFLAG(IS_ANDROID)
     // Remove all the accounts.
-    kRemoveAllAccounts,
+    kRemoveAllAccounts = 1,
     // Remove the primary account, but keep the accounts in the
     // `IdentityManager`.
-    kKeepAllAccountsAndClearPrimary,
+    kKeepAllAccountsAndClearPrimary = 2,
   };
 
   // Enum for histogram 'Signin.PAMInitialize.PrimaryAccountInfoState'.
@@ -182,9 +184,11 @@ class PrimaryAccountManager : public ProfileOAuth2TokenServiceObserver {
 
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
+#if !BUILDFLAG(IS_ANDROID)
   // Rovokes the sync consent but leaves the primary account and the rest of
   // the accounts untouched.
   void RevokeSyncConsent(signin_metrics::ProfileSignout signout_source_metric);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Returns true while `OnPrimaryAccountChanged()` notifications are being
   // dispatched to the `SigninClient` and observers. The primary account state

@@ -329,7 +329,7 @@ AccountInfo MakePrimaryAccountAvailable(IdentityManager* identity_manager,
   return primary_account_info;
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 // TODO(crbug.com/40067058): remove this function once `ConsentLevel::kSync` is
 // removed.
 void RevokeSyncConsent(IdentityManager* identity_manager) {
@@ -352,7 +352,7 @@ void RevokeSyncConsent(IdentityManager* identity_manager) {
       signin_metrics::ProfileSignout::kTest);
   run_loop.Run();
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 void ClearPrimaryAccount(IdentityManager* identity_manager) {
 #if BUILDFLAG(IS_CHROMEOS)
