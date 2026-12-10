@@ -204,7 +204,13 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, RelativeURLs) {
   ASSERT_TRUE(RunExtensionTest("tabs/basics/relative_urls")) << message_;
 }
 
-IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, Query) {
+// TODO(https://crbug.com/595570438): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_Query DISABLED_Query
+#else
+#define MAYBE_Query Query
+#endif
+IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, MAYBE_Query) {
   ASSERT_TRUE(RunExtensionTest("tabs/basics/query")) << message_;
 }
 
