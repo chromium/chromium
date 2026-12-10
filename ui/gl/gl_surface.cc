@@ -42,10 +42,6 @@ bool GLSurface::Recreate() {
   return false;
 }
 
-bool GLSurface::SupportsPostSubBuffer() {
-  return false;
-}
-
 bool GLSurface::SupportsAsyncSwap() {
   return false;
 }

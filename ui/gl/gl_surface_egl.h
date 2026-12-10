@@ -96,13 +96,6 @@ class GL_EXPORT NativeViewGLSurfaceEGL : public GLSurfaceEGL,
                               gfx::FrameData data) override;
   gfx::Size GetSize() override;
   EGLSurface GetHandle() override;
-  bool SupportsPostSubBuffer() override;
-  gfx::SwapResult PostSubBuffer(int x,
-                                int y,
-                                int width,
-                                int height,
-                                PresentationCallback callback,
-                                gfx::FrameData data) override;
   bool OnMakeCurrent(GLContext* context) override;
   gfx::VSyncProvider* GetVSyncProvider() override;
   void SetVSyncEnabled(bool enabled) override;
@@ -158,7 +151,6 @@ class GL_EXPORT NativeViewGLSurfaceEGL : public GLSurfaceEGL,
   virtual std::unique_ptr<gfx::VSyncProvider> CreateVsyncProviderInternal();
 
   EGLSurface surface_ = nullptr;
-  bool supports_post_sub_buffer_ = false;
   bool supports_swap_buffer_with_damage_ = false;
   gfx::SurfaceOrigin surface_origin_ = gfx::SurfaceOrigin::kBottomLeft;
 

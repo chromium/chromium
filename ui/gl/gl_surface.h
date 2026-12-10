@@ -97,9 +97,6 @@ class GL_EXPORT GLSurface : public base::RefCounted<GLSurface> {
   // Get the underlying platform specific surface "handle".
   virtual void* GetHandle() = 0;
 
-  // Returns whether or not the surface supports PostSubBuffer.
-  virtual bool SupportsPostSubBuffer();
-
   // Returns whether SwapBuffersAsync() is supported.
   virtual bool SupportsAsyncSwap();
 

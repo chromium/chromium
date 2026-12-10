@@ -107,11 +107,7 @@ SkiaOutputDeviceGL::SkiaOutputDeviceGL(
       supports_async_swap_(gl_surface_->SupportsAsyncSwap()) {
   capabilities_.uses_default_gl_framebuffer = true;
   capabilities_.output_surface_origin = gl_surface_->GetOrigin();
-  capabilities_.supports_post_sub_buffer = gl_surface_->SupportsPostSubBuffer();
-  if (feature_info->workarounds()
-          .disable_post_sub_buffers_for_onscreen_surfaces) {
-    capabilities_.supports_post_sub_buffer = false;
-  }
+  capabilities_.supports_post_sub_buffer = false;
   capabilities_.pending_swap_params.max_pending_swaps =
       gl_surface_->GetBufferCount() - 1;
 
