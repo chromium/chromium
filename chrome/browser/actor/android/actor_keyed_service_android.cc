@@ -14,6 +14,7 @@
 #include "chrome/browser/actor/android/actor_task_android.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -127,8 +128,9 @@ int32_t ActorKeyedServiceAndroid::GetActiveTaskIdOnTab(int32_t tab_id,
     if (!include_paused && !task->IsUnderActorControl()) {
       continue;
     }
-    for (const auto& handle : task->GetTabs()) {
-      if (auto* tab_android = TabAndroid::FromTabHandle(handle)) {
+    for (const auto& actor_surface_handle : task->GetActorSurfaces()) {
+      if (auto* tab_android =
+              TabAndroid::FromTabHandle(actor_surface_handle.GetTabHandle())) {
         if (tab_android->GetAndroidId() == tab_id) {
           return id.value();
         }

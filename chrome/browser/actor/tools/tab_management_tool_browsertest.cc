@@ -161,7 +161,7 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
   ExpectErrorResult(result, mojom::ActionResultCode::kActionTargetCrossProfile);
 
   EXPECT_EQ(incognito_tab_count, incognito_tab_list->GetTabCount());
-  EXPECT_TRUE(actor_task().GetTabs().empty());
+  EXPECT_TRUE(actor_task().GetActorSurfaces().empty());
 
   incognito_browser->GetWindow()->Close();
 }
@@ -197,7 +197,7 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
 // of tabs.
 IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
                        TabManagementTool_RecordActingOnTask) {
-  ASSERT_TRUE(actor_task().GetTabs().empty());
+  ASSERT_TRUE(actor_task().GetActorSurfaces().empty());
 
   // Create a new tab, ensure it's added to the set of acted on tabs.
   {
@@ -207,11 +207,12 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
     actor_task().Act(ToRequestList(action), result.GetCallback());
     ExpectOkResult(result);
 
-    EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
+    EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
 
     // Since the tab was added in the background, the current tab should not
     // have been added.
-    EXPECT_FALSE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+    EXPECT_FALSE(actor_task().GetActorSurfaces().contains(
+        ActorSurfaceHandle::From(active_tab()->GetHandle())));
   }
 
   // Create a second tab, ensure it too is added to the set of acted on tabs.
@@ -222,11 +223,12 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
     actor_task().Act(ToRequestList(action), result.GetCallback());
     ExpectOkResult(result);
 
-    EXPECT_EQ(actor_task().GetTabs().size(), 2ul);
+    EXPECT_EQ(actor_task().GetActorSurfaces().size(), 2ul);
 
     // This time the tab was created in the foreground so the active tab must be
     // in the set.
-    EXPECT_TRUE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+    EXPECT_TRUE(actor_task().GetActorSurfaces().contains(
+        ActorSurfaceHandle::From(active_tab()->GetHandle())));
   }
 }
 
@@ -314,11 +316,12 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
     actor_task().Act(ToRequestList(action), result.GetCallback());
     ExpectOkResult(result);
 
-    EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
+    EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
 
     // Since the tab was added in the background, the current tab should not
     // have been added.
-    EXPECT_FALSE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+    EXPECT_FALSE(actor_task().GetActorSurfaces().contains(
+        ActorSurfaceHandle::From(active_tab()->GetHandle())));
   }
 
   // Create a second tab, ensure it too is added to the set of acted on tabs.
@@ -329,11 +332,12 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
     actor_task().Act(ToRequestList(action), result.GetCallback());
     ExpectOkResult(result);
 
-    EXPECT_EQ(actor_task().GetTabs().size(), 2ul);
+    EXPECT_EQ(actor_task().GetActorSurfaces().size(), 2ul);
 
     // This time the tab was created in the foreground so the active tab must be
     // in the set.
-    EXPECT_TRUE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+    EXPECT_TRUE(actor_task().GetActorSurfaces().contains(
+        ActorSurfaceHandle::From(active_tab()->GetHandle())));
   }
 
   {
@@ -346,7 +350,7 @@ IN_PROC_BROWSER_TEST_F(ActorTabManagementToolBrowserTest,
     ExpectOkResult(result);
 
     // The closed tab should no longer be managed by the actor.
-    EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
+    EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
 
     // Because the active tab was closed, the new active tab should be
     // different.
@@ -412,8 +416,9 @@ IN_PROC_BROWSER_TEST_F(
     ExpectOkResult(act_result);
 
     EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
-    ASSERT_EQ(actor_task().GetTabs().size(), 1u);
-    created_tab_handle = *actor_task().GetTabs().begin();
+    ASSERT_EQ(actor_task().GetActorSurfaces().size(), 1u);
+    created_tab_handle =
+        actor_task().GetActorSurfaces().begin()->GetTabHandle();
     tabs::TabInterface* offscreen_tab = created_tab_handle.Get();
     ASSERT_TRUE(offscreen_tab);
     EXPECT_TRUE(IsAndroidOffscreenTab(offscreen_tab));
@@ -451,8 +456,9 @@ IN_PROC_BROWSER_TEST_F(
     ExpectOkResult(act_result);
 
     EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
-    ASSERT_EQ(actor_task().GetTabs().size(), 1u);
-    tabs::TabInterface* offscreen_tab = actor_task().GetTabs().begin()->Get();
+    ASSERT_EQ(actor_task().GetActorSurfaces().size(), 1u);
+    tabs::TabInterface* offscreen_tab =
+        actor_task().GetActorSurfaces().begin()->GetTabHandle().Get();
     ASSERT_TRUE(offscreen_tab);
     EXPECT_TRUE(IsAndroidOffscreenTab(offscreen_tab));
   }
@@ -479,8 +485,9 @@ IN_PROC_BROWSER_TEST_F(
     actor_task().Act(ToRequestList(action), result_success.GetCallback());
     ExpectOkResult(result_success);
 
-    ASSERT_EQ(actor_task().GetTabs().size(), 1u);
-    tabs::TabInterface* new_tab = actor_task().GetTabs().begin()->Get();
+    ASSERT_EQ(actor_task().GetActorSurfaces().size(), 1u);
+    tabs::TabInterface* new_tab =
+        actor_task().GetActorSurfaces().begin()->GetTabHandle().Get();
     ASSERT_TRUE(new_tab);
     EXPECT_TRUE(IsAndroidOffscreenTab(new_tab));
     EXPECT_EQ(new_tab->GetBrowserWindowInterface(), nullptr);
@@ -556,7 +563,7 @@ IN_PROC_BROWSER_TEST_F(
 
     EXPECT_TRUE(canceller.triggered());
     EXPECT_TRUE(actor_task().IsUnderActorControl());
-    EXPECT_TRUE(actor_task().GetTabs().empty());
+    EXPECT_TRUE(actor_task().GetActorSurfaces().empty());
 
     // Flush the posted offscreen-tab discard before returning to foreground.
     base::RunLoop().RunUntilIdle();

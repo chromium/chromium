@@ -350,12 +350,6 @@ class ActorTask : public base::SupportsUserData {
   // preserved after task completion.
   ActorSurfaceHandle GetLastActuatedActorSurface() const;
 
-  using TabHandleSet = absl::flat_hash_set<tabs::TabHandle>;
-
-  // Tab versions of the above.
-  TabHandleSet GetTabs() const;
-  TabHandleSet GetLastActedTabs() const;
-
   base::WeakPtr<ActorTask> GetWeakPtr();
 
   Profile* GetProfile() const;

@@ -154,7 +154,8 @@ class ActorTaskTest : public testing::Test {
     AddTabToTask(tab, *task_);
     EXPECT_TRUE(
         task_->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
-    EXPECT_TRUE(task_->GetTabs().contains(tab.GetHandle()));
+    EXPECT_TRUE(task_->GetActorSurfaces().contains(
+        ActorSurfaceHandle::From(tab.GetHandle())));
   }
 
   ActorSurfaceRegistry& registry() {
@@ -166,7 +167,8 @@ class ActorTaskTest : public testing::Test {
     task_->RemoveActorSurface(ActorSurfaceHandle::From(tab.GetHandle()));
     EXPECT_FALSE(
         task_->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
-    EXPECT_FALSE(task_->GetTabs().contains(tab.GetHandle()));
+    EXPECT_FALSE(task_->GetActorSurfaces().contains(
+        ActorSurfaceHandle::From(tab.GetHandle())));
   }
 
   void ExpectState(ActorTask::State state,
@@ -702,7 +704,7 @@ TEST_F(ActorTaskTest, TabManagement) {
   tabs::MockTabInterface mock_tab;
 
   // Initial state has no tabs.
-  EXPECT_TRUE(task_->GetTabs().empty());
+  EXPECT_TRUE(task_->GetActorSurfaces().empty());
   EXPECT_FALSE(
       task_->HasActorSurface(ActorSurfaceHandle::From(mock_tab.GetHandle())));
 
@@ -748,7 +750,7 @@ TEST_F(ActorTaskTest, GetLastActuatedActorSurfacePreservedAfterTaskCompleted) {
   ExpectTabRemovedNotification(mock_tab.GetHandle());
   task_->Stop(ActorTask::StoppedReason::kTaskComplete);
 
-  EXPECT_TRUE(task_->GetTabs().empty());
+  EXPECT_TRUE(task_->GetActorSurfaces().empty());
   EXPECT_TRUE(task_->GetLastActedActorSurfaces().empty());
   EXPECT_EQ(task_->GetLastActuatedActorSurface(),
             ActorSurfaceHandle::From(mock_tab.GetHandle()));
@@ -846,7 +848,7 @@ TEST_F(ActorTaskTest, GetLastActuatedActorSurfaceSwitchesBetweenTabs) {
   ExpectTabRemovedNotification(tab_b.GetHandle());
   task_->Stop(ActorTask::StoppedReason::kTaskComplete);
 
-  EXPECT_TRUE(task_->GetTabs().empty());
+  EXPECT_TRUE(task_->GetActorSurfaces().empty());
   EXPECT_EQ(task_->GetLastActuatedActorSurface(),
             ActorSurfaceHandle::From(tab_a.GetHandle()));
 }
@@ -1314,7 +1316,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsNonExistentTab) {
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
   EXPECT_FALSE(
       task_->HasActorSurface(ActorSurfaceHandle::From(non_existent_handle)));
-  EXPECT_FALSE(task_->GetTabs().contains(non_existent_handle));
+  EXPECT_FALSE(task_->GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(non_existent_handle)));
 }
 
 TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTab) {
@@ -1331,7 +1334,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTab) {
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
   EXPECT_FALSE(task_->HasActorSurface(
       ActorSurfaceHandle::From(cross_profile_tab->GetHandle())));
-  EXPECT_FALSE(task_->GetTabs().contains(cross_profile_tab->GetHandle()));
+  EXPECT_FALSE(task_->GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(cross_profile_tab->GetHandle())));
 }
 
 TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTabEvenWithNullContents) {
@@ -1350,7 +1354,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTabEvenWithNullContents) {
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
   EXPECT_FALSE(task_->HasActorSurface(
       ActorSurfaceHandle::From(cross_profile_tab->GetHandle())));
-  EXPECT_FALSE(task_->GetTabs().contains(cross_profile_tab->GetHandle()));
+  EXPECT_FALSE(task_->GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(cross_profile_tab->GetHandle())));
 }
 
 TEST_F(ActorTaskTest, AddActorSurface_RejectsNonExistentSurface) {
@@ -1689,7 +1694,7 @@ TEST_F(ActorTaskTest, AddTab_RejectsTabOwnedByAnotherActiveOrPausedTask) {
             mojom::ActionResultCode::kTabOwnedByAnotherTask);
   EXPECT_FALSE(
       second_task->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
-  EXPECT_TRUE(second_task->GetTabs().empty());
+  EXPECT_TRUE(second_task->GetActorSurfaces().empty());
   EXPECT_EQ(second_task->GetLastActuatedActorSurface().GetTabHandle(),
             tabs::TabHandle::Null());
 
@@ -1920,7 +1925,7 @@ TEST_F(ActorTaskTest, Act_RemovesTabsOnCompletionWhenNotRetainingTabs) {
             mojom::ActionResultCode::kOk);
   EXPECT_FALSE(had_tab_in_callback);
   EXPECT_EQ(non_retaining_task->GetState(), ActorTask::State::kReflecting);
-  EXPECT_TRUE(non_retaining_task->GetTabs().empty());
+  EXPECT_TRUE(non_retaining_task->GetActorSurfaces().empty());
   EXPECT_FALSE(web_contents->IsBeingCaptured());
 
   ExpectTabAddedNotification(tab_handle);
@@ -1958,7 +1963,7 @@ TEST_F(ActorTaskTest, Act_RemovesAddedTabsOnEarlyAddFailureWhenNotRetaining) {
   ASSERT_TRUE(act_future.Wait());
   EXPECT_EQ(act_future.Get()[0].tool_result.deprecated_action_result()->code,
             mojom::ActionResultCode::kTabOwnedByAnotherTask);
-  EXPECT_TRUE(non_retaining_task->GetTabs().empty());
+  EXPECT_TRUE(non_retaining_task->GetActorSurfaces().empty());
   EXPECT_FALSE(web_contents->IsBeingCaptured());
 }
 

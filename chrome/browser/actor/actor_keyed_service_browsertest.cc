@@ -712,7 +712,8 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
   EXPECT_FALSE(
       task->HasActorSurface(ActorSurfaceHandle::From(unissued_handle)));
-  EXPECT_FALSE(task->GetTabs().contains(unissued_handle));
+  EXPECT_FALSE(task->GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(unissued_handle)));
 }
 
 IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,

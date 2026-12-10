@@ -115,21 +115,6 @@ void SetFocusState(content::WebContents* contents,
   }
 }
 
-// Returns the tabs backing `actor_surface_handles`.
-// TODO(b/567721071): Remove once callers of the TabHandle wrappers use the
-// surface API.
-ActorTask::TabHandleSet ToTabHandles(
-    const ActorTask::ActorSurfaceHandleSet& actor_surface_handles) {
-  ActorTask::TabHandleSet tabs;
-  for (ActorSurfaceHandle actor_surface_handle : actor_surface_handles) {
-    if (tabs::TabHandle tab = actor_surface_handle.GetTabHandle();
-        tab != tabs::TabHandle::Null()) {
-      tabs.insert(tab);
-    }
-  }
-  return tabs;
-}
-
 // Drops pre-existing main-frame navigations so they cannot commit ungated once
 // the surface enters actor control or transient observation.
 void StopPendingMainFrameNavigation(content::WebContents* contents) {
@@ -1240,14 +1225,6 @@ ActorTask::ActorSurfaceHandleSet ActorTask::GetLastActedActorSurfaces() const {
 
 ActorSurfaceHandle ActorTask::GetLastActuatedActorSurface() const {
   return last_actuated_tab_;
-}
-
-ActorTask::TabHandleSet ActorTask::GetTabs() const {
-  return ToTabHandles(GetActorSurfaces());
-}
-
-ActorTask::TabHandleSet ActorTask::GetLastActedTabs() const {
-  return ToTabHandles(GetLastActedActorSurfaces());
 }
 
 void ActorTask::DidTabEnterActorControl(

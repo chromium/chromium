@@ -138,7 +138,7 @@ IN_PROC_BROWSER_TEST_F(ActorNavigateToolBrowserTest,
 // of tabs.
 IN_PROC_BROWSER_TEST_F(ActorNavigateToolBrowserTest,
                        NavigateTool_RecordActingOnTask) {
-  ASSERT_TRUE(actor_task().GetTabs().empty());
+  ASSERT_TRUE(actor_task().GetActorSurfaces().empty());
 
   const GURL url_target = embedded_https_test_server().GetURL(
       "example.com", "/actor/blank.html?target");
@@ -151,8 +151,9 @@ IN_PROC_BROWSER_TEST_F(ActorNavigateToolBrowserTest,
 
   EXPECT_EQ(web_contents()->GetURL(), url_target);
 
-  EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
-  EXPECT_TRUE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+  EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
+  EXPECT_TRUE(actor_task().GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
 }
 
 // Returns a NavigateAction to `url` in a new tab.
@@ -190,8 +191,9 @@ IN_PROC_BROWSER_TEST_F(ActorNavigateToolBrowserTest,
   // Opening a new tab for navigation should not steal focus from `source_tab`.
   EXPECT_EQ(tab_list()->GetActiveTab(), source_tab);
 
-  ASSERT_EQ(actor_task().GetTabs().size(), 1ul);
-  tabs::TabInterface* new_tab = actor_task().GetTabs().begin()->Get();
+  ASSERT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
+  tabs::TabInterface* new_tab =
+      actor_task().GetActorSurfaces().begin()->GetTabHandle().Get();
   ASSERT_TRUE(new_tab);
   EXPECT_NE(new_tab, source_tab);
   EXPECT_EQ(new_tab->GetBrowserWindowInterface(),

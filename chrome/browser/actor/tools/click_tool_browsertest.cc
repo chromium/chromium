@@ -832,7 +832,7 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
 // tab to the task's tab set.
 IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
                        ClickTool_RecordActingOnTask) {
-  ASSERT_TRUE(actor_task().GetTabs().empty());
+  ASSERT_TRUE(actor_task().GetActorSurfaces().empty());
 
   // Send a click to the document body.
   std::optional<int> body_id = GetDOMNodeId(*main_frame(), "body");
@@ -844,7 +844,8 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest,
   actor_task().Act(ToRequestList(action), result.GetCallback());
   ExpectOkResult(result);
 
-  EXPECT_TRUE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+  EXPECT_TRUE(actor_task().GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
 }
 
 IN_PROC_BROWSER_TEST_F(ActorClickToolBrowserTest, ClickTool_Delay) {

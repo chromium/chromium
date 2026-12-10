@@ -21,6 +21,7 @@
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/navigation_controller.h"
@@ -993,20 +994,21 @@ IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest,
 // of tabs. Uses reload, since nothing is shared to go back to yet.
 IN_PROC_BROWSER_TEST_F(ActorHistoryToolTaskBoundaryBrowserTest,
                        HistoryTool_RecordActingOnTask) {
-  ASSERT_TRUE(actor_task().GetTabs().empty());
+  ASSERT_TRUE(actor_task().GetActorSurfaces().empty());
 
   const GURL url =
       embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
-  ASSERT_TRUE(actor_task().GetTabs().empty());
+  ASSERT_TRUE(actor_task().GetActorSurfaces().empty());
 
   ActResultFuture result_success;
   std::unique_ptr<ToolRequest> action =
       MakeReloadPageRequest(*active_tab(), /*bypass_cache=*/false);
   actor_task().Act(ToRequestList(action), result_success.GetCallback());
   ExpectOkResult(result_success);
-  EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
-  EXPECT_TRUE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+  EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
+  EXPECT_TRUE(actor_task().GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
 }
 
 // Test that the history tool fails validation if the destination URL is

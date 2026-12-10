@@ -221,7 +221,7 @@ IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest,
   ExpectErrorResult(result, mojom::ActionResultCode::kNewTabCreationFailed);
   EXPECT_FALSE(new_window_observer.created_browser());
   EXPECT_EQ(initial_browser_count, GetAllBrowserWindowInterfaces().size());
-  EXPECT_TRUE(actor_task().GetTabs().empty());
+  EXPECT_TRUE(actor_task().GetActorSurfaces().empty());
 }
 
 // Ensure a created window includes a new tab and that tab is added to the
@@ -238,7 +238,7 @@ IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest,
   EXPECT_EQ(TabListInterface::From(new_window_observer.created_browser())
                 ->GetTabCount(),
             1);
-  EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
+  EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
 }
 
 // Ensure a created window only adds the new window's tab to the acting set if
@@ -272,8 +272,9 @@ IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest,
     ExpectOkResult(result);
   }
 
-  EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
-  EXPECT_EQ(*actor_task().GetTabs().begin(), first_new_window_tab->GetHandle());
+  EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
+  EXPECT_EQ(*actor_task().GetActorSurfaces().begin(),
+            ActorSurfaceHandle::From(first_new_window_tab->GetHandle()));
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -306,7 +307,6 @@ IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest,
 
   EXPECT_THAT(actor_task().GetActorSurfaces(),
               testing::ElementsAre(headless_handle));
-  EXPECT_TRUE(actor_task().GetTabs().empty());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -342,7 +342,7 @@ IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest,
   BrowserWindowInterface* new_window = OpenSecondWindow();
   ASSERT_TRUE(new_window);
 
-  ASSERT_EQ(actor_task().GetTabs().size(), 1ul);
+  ASSERT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
 
   // Close the new window.
   {
@@ -353,7 +353,7 @@ IN_PROC_BROWSER_TEST_F(ActorWindowManagementToolBrowserTest,
     ExpectOkResult(close_result);
   }
 
-  EXPECT_TRUE(actor_task().GetTabs().empty());
+  EXPECT_TRUE(actor_task().GetActorSurfaces().empty());
 }
 
 // Ensure ActivateWindow activates the window with the given ID.

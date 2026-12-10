@@ -401,11 +401,13 @@ IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolAndroidBackgroundBrowserTest,
     ExpectOkResult(first_result);
 
     EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
-    ASSERT_EQ(actor_task().GetTabs().size(), 2u);
+    ASSERT_EQ(actor_task().GetActorSurfaces().size(), 2u);
     EXPECT_TRUE(actor_task().HasActorSurface(
         ActorSurfaceHandle::From(source_tab->GetHandle())));
     tabs::TabHandle first_handle;
-    for (const tabs::TabHandle& handle : actor_task().GetTabs()) {
+    for (const ActorSurfaceHandle& actor_surface_handle :
+         actor_task().GetActorSurfaces()) {
+      const tabs::TabHandle handle = actor_surface_handle.GetTabHandle();
       if (handle != source_tab->GetHandle()) {
         first_handle = handle;
       }
@@ -427,9 +429,11 @@ IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolAndroidBackgroundBrowserTest,
     actor_task().Act(ToRequestList(second_action), second_result.GetCallback());
     ExpectOkResult(second_result);
 
-    ASSERT_EQ(actor_task().GetTabs().size(), 3u);
+    ASSERT_EQ(actor_task().GetActorSurfaces().size(), 3u);
     tabs::TabInterface* second_offscreen_tab = nullptr;
-    for (const tabs::TabHandle& handle : actor_task().GetTabs()) {
+    for (const ActorSurfaceHandle& actor_surface_handle :
+         actor_task().GetActorSurfaces()) {
+      const tabs::TabHandle handle = actor_surface_handle.GetTabHandle();
       if (handle != source_tab->GetHandle() && handle != first_handle) {
         second_offscreen_tab = handle.Get();
       }

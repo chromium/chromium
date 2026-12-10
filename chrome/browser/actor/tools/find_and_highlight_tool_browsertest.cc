@@ -166,7 +166,7 @@ IN_PROC_BROWSER_TEST_F(ActorFindAndHighlightToolBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(ActorFindAndHighlightToolBrowserTest,
                        FindAndHighlight_RecordActingOnTask) {
-  ASSERT_TRUE(actor_task().GetTabs().empty());
+  ASSERT_TRUE(actor_task().GetActorSurfaces().empty());
 
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/simple.html");
@@ -178,8 +178,9 @@ IN_PROC_BROWSER_TEST_F(ActorFindAndHighlightToolBrowserTest,
   actor_task().Act(ToRequestList(request), result.GetCallback());
   ExpectOkResult(result);
 
-  EXPECT_EQ(actor_task().GetTabs().size(), 1ul);
-  EXPECT_TRUE(actor_task().GetTabs().contains(active_tab()->GetHandle()));
+  EXPECT_EQ(actor_task().GetActorSurfaces().size(), 1ul);
+  EXPECT_TRUE(actor_task().GetActorSurfaces().contains(
+      ActorSurfaceHandle::From(active_tab()->GetHandle())));
 }
 
 IN_PROC_BROWSER_TEST_F(ActorFindAndHighlightToolBrowserTest,

@@ -265,8 +265,9 @@ void TabObservationController::PopulateHeadlessWindowObservations(
 #if BUILDFLAG(IS_ANDROID)
 void TabObservationController::PopulateAndroidOffscreenWindowObservations(
     ActorTask* task) {
-  ActorTask::TabHandleSet last_acted_tabs = task->GetLastActedTabs();
-  for (const tabs::TabHandle& handle : last_acted_tabs) {
+  for (const ActorSurfaceHandle& actor_surface_handle :
+       task->GetLastActedActorSurfaces()) {
+    const tabs::TabHandle handle = actor_surface_handle.GetTabHandle();
     tabs::TabInterface* tab = handle.Get();
     if (!tab) {
       continue;

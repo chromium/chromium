@@ -6,6 +6,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/test/browser_test.h"
 
@@ -42,8 +43,9 @@ IN_PROC_BROWSER_TEST_P(GlicActorTabFunctionalBrowserTest, CreateActorTab) {
   // Verify it is bound to the task.
   EXPECT_TRUE(actor_keyed_service()
                   ->GetTask(task_id.value())
-                  ->GetTabs()
-                  .contains(new_tab_handler.value()));
+                  ->GetActorSurfaces()
+                  .contains(::actor::ActorSurfaceHandle::From(
+                      new_tab_handler.value())));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicActorTabFunctionalBrowserTest,
@@ -69,8 +71,10 @@ IN_PROC_BROWSER_TEST_P(GlicActorTabFunctionalBrowserTest,
   EXPECT_FALSE(new_tab_handler.has_value());
 
   // Verify it is bound to the task.
-  EXPECT_TRUE(
-      actor_keyed_service()->GetTask(task_id.value())->GetTabs().empty());
+  EXPECT_TRUE(actor_keyed_service()
+                  ->GetTask(task_id.value())
+                  ->GetActorSurfaces()
+                  .empty());
 }
 
 INSTANTIATE_TEST_SUITE_P(

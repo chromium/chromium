@@ -57,7 +57,9 @@ tabs::TabInterface* ResolveLiveTabForTask(
   }
 
   tabs::TabHandle fallback_handle = tabs::TabHandle::Null();
-  for (const tabs::TabHandle handle : task.GetTabs()) {
+  for (const actor::ActorSurfaceHandle actor_surface_handle :
+       task.GetActorSurfaces()) {
+    const tabs::TabHandle handle = actor_surface_handle.GetTabHandle();
     if (is_live_controlled_tab(handle) &&
         (fallback_handle == tabs::TabHandle::Null() ||
          handle.raw_value() > fallback_handle.raw_value())) {

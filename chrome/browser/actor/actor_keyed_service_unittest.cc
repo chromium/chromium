@@ -381,8 +381,9 @@ TEST_F(ActorKeyedServiceTest, InitialTabAssociationOnCreate) {
   EXPECT_TRUE(task->HasActorSurface(ActorSurfaceHandle::From(tab_handle)));
   EXPECT_TRUE(
       task->IsActingOnActorSurface(ActorSurfaceHandle::From(tab_handle)));
-  EXPECT_EQ(task->GetTabs().size(), 1u);
-  EXPECT_TRUE(task->GetTabs().contains(tab_handle));
+  EXPECT_EQ(task->GetActorSurfaces().size(), 1u);
+  EXPECT_TRUE(
+      task->GetActorSurfaces().contains(ActorSurfaceHandle::From(tab_handle)));
 }
 
 TEST_F(ActorKeyedServiceTest, InitialHeadlessSurfaceAssociationOnCreate) {
