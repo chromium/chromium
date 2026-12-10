@@ -16,15 +16,15 @@ import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.transit.ViewElementMatchesCondition;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 
 /**
- * Facility for {@link ModalDialogView}.
+ * Facility for {@link ModalDialogView} hosted in a {@link ChromeActivity}.
  *
  * <p>Use {@link TabModalDialogFacility} for tab modal dialogs.
  */
-public class ModalDialogFacility extends Facility<Station<ChromeTabbedActivity>> {
+public class ModalDialogFacility extends Facility<Station<? extends ChromeActivity>> {
     public ViewElement<ModalDialogView> dialogElement;
     public ViewElement<TextView> titleElement;
     public ViewElement<View> customViewElement;

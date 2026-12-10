@@ -6,13 +6,12 @@ package org.chromium.chrome.browser.customtabs;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
-import static org.hamcrest.Matchers.is;
+import static org.chromium.base.test.transit.Condition.whetherEquals;
 
 import android.content.Context;
 import android.content.Intent;
 
 import androidx.test.filters.SmallTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -23,9 +22,8 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.library_loader.LibraryLoader;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.util.Batch;
-import org.chromium.base.test.util.Criteria;
-import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -40,12 +38,13 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.CctTransitTestRule;
 import org.chromium.chrome.test.transit.page.CctPageStation;
+import org.chromium.chrome.test.transit.ui.TabModalDialogFacility;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
-import org.chromium.content_public.browser.test.util.UiUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -97,60 +96,42 @@ public class CustomTabModalDialogTest {
     @Test
     @SmallTest
     @DisabledTest(message = "https://crbug.com/41483669")
-    public void testShowAndDismissTabModalDialog() throws InterruptedException {
+    public void testShowAndDismissTabModalDialog() {
         Context context = getInstrumentation().getTargetContext().getApplicationContext();
         Intent intent = CustomTabsIntentTestUtils.createMinimalCustomTabIntent(context, mTestPage);
-        mCustomTabActivityTestRule.startCustomTabActivityWithIntent(intent);
+        CctPageStation page = mCustomTabActivityTestRule.startCustomTabActivityWithIntent(intent);
 
         var visibilityDelegate =
-                mCustomTabActivityTestRule
-                        .getActivity()
+                page.getActivity()
                         .getRootUiCoordinatorForTesting()
                         .getAppBrowserControlsVisibilityDelegate();
 
-        ModalDialogManager dialogManager =
-                mCustomTabActivityTestRule.getActivity().getModalDialogManagerSupplier().get();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    PropertyModel dialog =
-                            new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
-                                    .with(ModalDialogProperties.TITLE, "test")
-                                    .with(
-                                            ModalDialogProperties.POSITIVE_BUTTON_TEXT,
-                                            context.getString(R.string.delete))
-                                    .with(
-                                            ModalDialogProperties.NEGATIVE_BUTTON_TEXT,
-                                            context.getString(R.string.cancel))
-                                    .with(
-                                            ModalDialogProperties.CONTROLLER,
-                                            new ModalDialogProperties.Controller() {
-                                                @Override
-                                                public void onClick(
-                                                        PropertyModel model, int buttonType) {}
+        ModalDialogManager dialogManager = page.getActivity().getModalDialogManagerSupplier().get();
+        TabModalDialogFacility dialogFacility =
+                page.runOnUiThreadTo(
+                                () ->
+                                        dialogManager.showDialog(
+                                                createTestDialog(context), ModalDialogType.TAB))
+                        .enterFacility(newTestDialogFacility(context));
 
-                                                @Override
-                                                public void onDismiss(
-                                                        PropertyModel model, int dismissalCause) {}
-                                            })
-                                    .build();
-
-                    dialogManager.showDialog(dialog, ModalDialogManager.ModalDialogType.TAB);
-                });
-
-        Assert.assertNotNull(visibilityDelegate.get());
         Assert.assertEquals(
                 "Browser Control should be SHOWN when dialog is being displayed.",
                 BrowserControlsState.SHOWN,
-                (int) visibilityDelegate.get());
+                (int) ThreadUtils.runOnUiThreadBlocking(visibilityDelegate::get));
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> dialogManager.dismissAllDialogs(DialogDismissalCause.DISMISSED_BY_NATIVE));
-
-        UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        Assert.assertEquals(
-                "Browser Control State should be BOTH when dialog becomes hidden.",
-                BrowserControlsState.BOTH,
-                (int) visibilityDelegate.get());
+        dialogFacility
+                .runOnUiThreadTo(
+                        () ->
+                                dialogManager.dismissAllDialogs(
+                                        DialogDismissalCause.DISMISSED_BY_NATIVE))
+                .waitForAnd(
+                        SimpleConditions.uiThreadCondition(
+                                "Browser controls state is BOTH",
+                                () ->
+                                        whetherEquals(
+                                                BrowserControlsState.BOTH,
+                                                (int) visibilityDelegate.get())))
+                .exitFacility();
     }
 
     @Test
@@ -159,45 +140,20 @@ public class CustomTabModalDialogTest {
         Context context = getInstrumentation().getTargetContext().getApplicationContext();
         Intent intent = CustomTabsIntentTestUtils.createMinimalCustomTabIntent(context, mTestPage);
         CctPageStation page = mCustomTabActivityTestRule.startCustomTabActivityWithIntent(intent);
-        final Tab tab = page.getTab();
 
-        ModalDialogManager dialogManager =
-                mCustomTabActivityTestRule.getActivity().getModalDialogManagerSupplier().get();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    PropertyModel dialog =
-                            new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
-                                    .with(ModalDialogProperties.TITLE, "test")
-                                    .with(
-                                            ModalDialogProperties.POSITIVE_BUTTON_TEXT,
-                                            context.getString(R.string.delete))
-                                    .with(
-                                            ModalDialogProperties.NEGATIVE_BUTTON_TEXT,
-                                            context.getString(R.string.cancel))
-                                    .with(
-                                            ModalDialogProperties.CONTROLLER,
-                                            new ModalDialogProperties.Controller() {
-                                                @Override
-                                                public void onClick(
-                                                        PropertyModel model, int buttonType) {}
+        ModalDialogManager dialogManager = page.getActivity().getModalDialogManagerSupplier().get();
+        page.runOnUiThreadTo(
+                        () ->
+                                dialogManager.showDialog(
+                                        createTestDialog(context), ModalDialogType.TAB))
+                .enterFacility(newTestDialogFacility(context));
 
-                                                @Override
-                                                public void onDismiss(
-                                                        PropertyModel model, int dismissalCause) {}
-                                            })
-                                    .build();
-
-                    dialogManager.showDialog(dialog, ModalDialogManager.ModalDialogType.TAB);
-                });
-
-        CriteriaHelper.pollUiThread(() -> dialogManager.isShowing());
-
-        page.loadPageProgrammatically(mTestPage2);
+        CctPageStation page2 = page.loadPageProgrammatically(mTestPage2);
+        Tab tab = page2.getTab();
 
         Assert.assertTrue(tab.canGoBack());
         Assert.assertFalse(tab.canGoForward());
-
-        CriteriaHelper.pollUiThread(() -> !dialogManager.isShowing());
+        Assert.assertFalse(ThreadUtils.runOnUiThreadBlocking(dialogManager::isShowing));
     }
 
     @Test
@@ -206,40 +162,17 @@ public class CustomTabModalDialogTest {
         Context context = getInstrumentation().getTargetContext().getApplicationContext();
         Intent intent = CustomTabsIntentTestUtils.createMinimalCustomTabIntent(context, mTestPage);
         CctPageStation page = mCustomTabActivityTestRule.startCustomTabActivityWithIntent(intent);
-        final Tab tab = page.getTab();
 
-        ModalDialogManager dialogManager =
-                mCustomTabActivityTestRule.getActivity().getModalDialogManagerSupplier().get();
+        ModalDialogManager dialogManager = page.getActivity().getModalDialogManagerSupplier().get();
 
-        page.loadPageProgrammatically(mTestPage2);
+        page = page.loadPageProgrammatically(mTestPage2);
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    PropertyModel dialog =
-                            new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
-                                    .with(ModalDialogProperties.TITLE, "test")
-                                    .with(
-                                            ModalDialogProperties.POSITIVE_BUTTON_TEXT,
-                                            context.getString(R.string.delete))
-                                    .with(
-                                            ModalDialogProperties.NEGATIVE_BUTTON_TEXT,
-                                            context.getString(R.string.cancel))
-                                    .with(
-                                            ModalDialogProperties.CONTROLLER,
-                                            new ModalDialogProperties.Controller() {
-                                                @Override
-                                                public void onClick(
-                                                        PropertyModel model, int buttonType) {}
-
-                                                @Override
-                                                public void onDismiss(
-                                                        PropertyModel model, int dismissalCause) {}
-                                            })
-                                    .build();
-
-                    dialogManager.showDialog(dialog, ModalDialogManager.ModalDialogType.TAB);
-                });
-        CriteriaHelper.pollUiThread(() -> dialogManager.isShowing(), "Dialog should be displayed");
+        TabModalDialogFacility dialogFacility =
+                page.runOnUiThreadTo(
+                                () ->
+                                        dialogManager.showDialog(
+                                                createTestDialog(context), ModalDialogType.TAB))
+                        .enterFacility(newTestDialogFacility(context));
 
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -247,26 +180,48 @@ public class CustomTabModalDialogTest {
                         BackPressManager.getHistogramValue(
                                 BackPressHandler.Type.TAB_MODAL_HANDLER));
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mCustomTabActivityTestRule
-                            .getActivity()
-                            .getOnBackPressedDispatcher()
-                            .onBackPressed();
-                });
+        dialogFacility.pressBackToDismiss();
 
+        Tab tab = page.getTab();
         Assert.assertTrue("Should be able to navigate back after navigation", tab.canGoBack());
         Assert.assertFalse("Should be unable to navigate forward", tab.canGoForward());
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    Criteria.checkThat(
-                            "Tab should not be navigated when dialog is dismissed",
-                            ChromeTabUtils.getUrlStringOnUiThread(getActivity().getActivityTab()),
-                            is(mTestPage2));
-                });
+        Assert.assertEquals(
+                "Tab should not be navigated when dialog is dismissed",
+                mTestPage2,
+                ChromeTabUtils.getUrlStringOnUiThread(tab));
 
         histogramWatcher.assertExpected("Dialog should be dismissed by back press");
-        CriteriaHelper.pollUiThread(
-                () -> !dialogManager.isShowing(), "Dialog should be dismissed by back press");
+        Assert.assertFalse(
+                "Dialog should be dismissed by back press",
+                ThreadUtils.runOnUiThreadBlocking(dialogManager::isShowing));
+    }
+
+    private static PropertyModel createTestDialog(Context context) {
+        return new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
+                .with(ModalDialogProperties.TITLE, "test")
+                .with(
+                        ModalDialogProperties.POSITIVE_BUTTON_TEXT,
+                        context.getString(R.string.delete))
+                .with(
+                        ModalDialogProperties.NEGATIVE_BUTTON_TEXT,
+                        context.getString(R.string.cancel))
+                .with(
+                        ModalDialogProperties.CONTROLLER,
+                        new ModalDialogProperties.Controller() {
+                            @Override
+                            public void onClick(PropertyModel model, int buttonType) {}
+
+                            @Override
+                            public void onDismiss(PropertyModel model, int dismissalCause) {}
+                        })
+                .build();
+    }
+
+    private static TabModalDialogFacility newTestDialogFacility(Context context) {
+        TabModalDialogFacility facility = new TabModalDialogFacility();
+        facility.declareTitle("test");
+        facility.declarePositiveButton(context.getString(R.string.delete));
+        facility.declareNegativeButton(context.getString(R.string.cancel));
+        return facility;
     }
 }
