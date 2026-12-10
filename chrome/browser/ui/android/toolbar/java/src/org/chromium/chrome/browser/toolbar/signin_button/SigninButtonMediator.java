@@ -36,7 +36,8 @@ import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
 import org.chromium.chrome.browser.theme.ThemeColorProvider.TintObserver;
 import org.chromium.chrome.browser.toolbar.R;
-import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuContentsCoordinator;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuCoordinator;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuPopupCoordinator;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode;
@@ -102,7 +103,7 @@ final class SigninButtonMediator
     private @Nullable Profile mProfile;
     private @Nullable BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     private @Nullable SigninManager mSigninManager;
-    private @Nullable AccountMenuContentsCoordinator mAccountMenuCoordinator;
+    private @Nullable AccountMenuCoordinator mAccountMenuCoordinator;
 
     // We observe IdentityManager to receive primary account state change notifications.
     private @Nullable IdentityManager mIdentityManager;
@@ -398,14 +399,15 @@ final class SigninButtonMediator
         if (isAccountMenuEnabled()) {
             if (mAccountMenuCoordinator == null) {
                 mAccountMenuCoordinator =
-                        new AccountMenuContentsCoordinator(
+                        new AccountMenuPopupCoordinator(
                                 mContext,
                                 mProfile,
                                 mWindowAndroid,
                                 mSigninCoordinator,
-                                mSigninAndHistorySyncActivityLauncher);
+                                mSigninAndHistorySyncActivityLauncher,
+                                (ListMenuButton) view);
             }
-            mAccountMenuCoordinator.toggleVisibility((ListMenuButton) view);
+            mAccountMenuCoordinator.toggleVisibility();
             return;
         }
 

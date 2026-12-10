@@ -5,50 +5,35 @@
 package org.chromium.chrome.browser.toolbar.account_menu;
 
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.view.LayoutInflater;
-import android.view.View;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.toolbar.MenuBuilderHelper;
 import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ItemType;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
-import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.WindowAndroid;
-import org.chromium.ui.listmenu.ListMenuButton;
 import org.chromium.ui.modelutil.LayoutViewBuilder;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
-import org.chromium.ui.widget.AnchoredPopupWindow;
 
-/** Coordinator for the Account Menu toolbar popup on desktop Android. */
+/** Coordinator owning the content view, adapter, and mediator for the Account Menu. */
 @NullMarked
-public class AccountMenuContentsCoordinator {
-    // Threshold to ignore trailing clicks on the signin button right after being dismissed.
-    private static final long CLICK_TO_DISMISS_THRESHOLD_MS = 200;
-
-    private final Context mContext;
-    private final View mContentView;
+class AccountMenuContentsCoordinator {
+    private final RecyclerView mContentView;
     private final AccountMenuMediator mMediator;
     private final SimpleRecyclerViewAdapter mAdapter;
 
-    private @Nullable AnchoredPopupWindow mPopupWindow;
-    private long mLastDismissTimeMs;
-
     /**
-     * Creates AccountMenuContentsCoordinator object. Throws {@link java.lang.IllegalStateException}
-     * if profile is off the record.
+     * Creates an {@link AccountMenuContentsCoordinator}. Throws {@link
+     * java.lang.IllegalStateException} if profile is off the record.
      *
      * @param context {@link Context} for view management.
      * @param profile {@link Profile} for accessing profile scoped objects. Assumes profile is not
@@ -58,31 +43,32 @@ public class AccountMenuContentsCoordinator {
      *     sign-in flow.
      * @param signinLauncher {@link SigninAndHistorySyncActivityLauncher} for launching Signin
      *     Activity.
+     * @param dismissCallback Callback invoked when an interaction within the menu should dismiss
+     *     it.
      */
-    public AccountMenuContentsCoordinator(
+    AccountMenuContentsCoordinator(
             Context context,
             Profile profile,
             WindowAndroid windowAndroid,
             @Nullable BottomSheetSigninAndHistorySyncCoordinator signinCoordinator,
-            SigninAndHistorySyncActivityLauncher signinLauncher) {
+            SigninAndHistorySyncActivityLauncher signinLauncher,
+            Runnable dismissCallback) {
         if (profile.isOffTheRecord()) {
             throw new IllegalStateException("Profile should not be off the record");
         }
 
-        mContext = context;
         boolean refinementsEnabled =
                 SigninFeatureMap.isEnabled(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS);
         mContentView =
-                LayoutInflater.from(context)
-                        .inflate(
-                                refinementsEnabled
-                                        ? R.layout.account_menu
-                                        : R.layout.account_menu_legacy,
-                                null);
-
-        RecyclerView recyclerView = (RecyclerView) mContentView;
-        recyclerView.setLayoutManager(new LinearLayoutManager(context));
-        recyclerView.setItemAnimator(null);
+                (RecyclerView)
+                        LayoutInflater.from(context)
+                                .inflate(
+                                        refinementsEnabled
+                                                ? R.layout.account_menu
+                                                : R.layout.account_menu_legacy,
+                                        null);
+        mContentView.setLayoutManager(new LinearLayoutManager(context));
+        mContentView.setItemAnimator(null);
 
         ModelList modelList = new ModelList();
         mAdapter = new SimpleRecyclerViewAdapter(modelList);
@@ -122,7 +108,7 @@ public class AccountMenuContentsCoordinator {
                 ItemType.DIVIDER,
                 new LayoutViewBuilder<>(R.layout.account_menu_divider),
                 (model, view, key) -> {});
-        recyclerView.setAdapter(mAdapter);
+        mContentView.setAdapter(mAdapter);
 
         mMediator =
                 new AccountMenuMediator(
@@ -132,69 +118,22 @@ public class AccountMenuContentsCoordinator {
                         modelList,
                         signinCoordinator,
                         signinLauncher,
-                        this::dismiss);
+                        dismissCallback);
     }
 
-    /**
-     * Shows the account menu popup anchored to the provided signin button view, or dismisses it if
-     * it is already showing.
-     */
-    public void toggleVisibility(ListMenuButton anchorView) {
-        if (mPopupWindow != null && mPopupWindow.isShowing()) {
-            dismiss();
-            return;
-        }
-
-        if (TimeUtils.elapsedRealtimeMillis() - mLastDismissTimeMs
-                < CLICK_TO_DISMISS_THRESHOLD_MS) {
-            return;
-        }
-
-        mMediator.updateMenuItems(/* recordShownMetrics= */ true);
-
-        mPopupWindow = createPopupWindow(anchorView);
-        mPopupWindow.show();
-
-        anchorView.setIsPressed(true);
+    /** Returns the root {@link RecyclerView} displaying the account menu items. */
+    RecyclerView getContentView() {
+        return mContentView;
     }
 
-    /** Destroys and cleans up the account menu coordinator. */
-    public void destroy() {
-        dismiss();
+    /** Updates menu items, optionally recording shown metrics. */
+    void updateMenuItems(boolean recordShownMetrics) {
+        mMediator.updateMenuItems(recordShownMetrics);
+    }
+
+    /** Destroys the mediator and adapter owned by this coordinator. */
+    void destroy() {
         mMediator.destroy();
         mAdapter.destroy();
-    }
-
-    private void dismiss() {
-        if (mPopupWindow != null && mPopupWindow.isShowing()) {
-            mPopupWindow.dismiss();
-        }
-    }
-
-    private AnchoredPopupWindow createPopupWindow(ListMenuButton anchorView) {
-        // Ensure mContentView is detached from any previous popup window parent.
-        UiUtils.removeViewFromParent(mContentView);
-
-        int menuWidth = mContext.getResources().getDimensionPixelSize(R.dimen.account_menu_width);
-        return new AnchoredPopupWindow.Builder(
-                        mContext,
-                        anchorView,
-                        new ColorDrawable(Color.TRANSPARENT),
-                        () -> mContentView,
-                        MenuBuilderHelper.getRectProvider(anchorView))
-                .addOnDismissListener(() -> onPopupDismissed(anchorView))
-                .setDesiredContentWidth(menuWidth)
-                .setAnimateFromAnchor(true)
-                .setDismissOnScreenSizeChange(true)
-                .setFocusable(true)
-                .setHorizontalOverlapAnchor(true)
-                .setOutsideTouchable(true)
-                .build();
-    }
-
-    private void onPopupDismissed(ListMenuButton anchorView) {
-        anchorView.setIsPressed(false);
-        mLastDismissTimeMs = TimeUtils.elapsedRealtimeMillis();
-        mPopupWindow = null;
     }
 }
