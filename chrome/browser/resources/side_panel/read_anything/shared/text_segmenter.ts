@@ -2,9 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {AudioBrowserProxy} from './audio_browser_proxy.js';
-import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
-import type {Sentence} from './read_aloud_types.js';
+import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
+import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
+
+// Represents a textual sentence.
+export interface Sentence {
+  text: string;
+  index: number;
+}
 
 // Wrapper class for Intl.Segmenter that manages Intl.Segmenter instances to
 // be used to segment text.

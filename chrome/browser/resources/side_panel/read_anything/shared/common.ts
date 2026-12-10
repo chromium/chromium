@@ -8,7 +8,8 @@ import {isRTL} from '//resources/js/util.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {ContentBrowserProxyImpl} from '../content/content_browser_proxy.js';
 import type {ShowAtConfigPrefs} from '../content/read_anything_types.js';
-import {TextSegmenter} from '../read_aloud/text_segmenter.js';
+
+import {TextSegmenter} from './text_segmenter.js';
 
 export const spinnerDebounceTimeout = 150;
 export const playFromSelectionTimeout = spinnerDebounceTimeout + 25;

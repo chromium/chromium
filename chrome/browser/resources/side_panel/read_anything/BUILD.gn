@@ -91,7 +91,6 @@ build_webui("build") {
     "read_aloud/speech_controller.ts",
     "read_aloud/speech_model.ts",
     "read_aloud/speech_presentation_rules.ts",
-    "read_aloud/text_segmenter.ts",
     "read_aloud/tts_voice_filtering.ts",
     "read_aloud/tts_client.ts",
     "read_aloud/webspeech_tts_client.ts",
@@ -114,6 +113,7 @@ build_webui("build") {
     "shared/keyboard_util.ts",
     "shared/metrics_browser_proxy.ts",
     "shared/read_anything_logger.ts",
+    "shared/text_segmenter.ts",
   ]
   css_files = [
     "app/app.css",

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {NodeStore} from '../content/node_store.js';
+import type {Sentence} from '../shared/text_segmenter.js';
 
 import {ReadAloudNodeStore} from './read_aloud_node_store.js';
 
@@ -139,12 +140,6 @@ export interface Segment {
   node: ReadAloudNode;
   start: number;
   length: number;
-}
-
-// Represents a textual sentence.
-export interface Sentence {
-  text: string;
-  index: number;
 }
 
 // Represents a segmented sentence to be used with read aloud that contains

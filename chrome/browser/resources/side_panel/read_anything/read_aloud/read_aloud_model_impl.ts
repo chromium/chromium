@@ -4,15 +4,16 @@
 
 import {assert} from '//resources/js/assert.js';
 
+import {TextSegmenter} from '../shared/text_segmenter.js';
+import type {Sentence} from '../shared/text_segmenter.js';
 import {getReadingModeTextNodes} from '../shared/tree_traversal.js';
 
 import type {AudioBrowserProxy} from './audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
 import type {ReadAloudModel} from './read_aloud_model.js';
-import type {OffsetByNode, Segment, SegmentedSentence, Sentence} from './read_aloud_types.js';
+import type {OffsetByNode, Segment, SegmentedSentence} from './read_aloud_types.js';
 import {ReadAloudNode} from './read_aloud_types.js';
 import {textEndsWithOpeningPunctuation} from './speech_presentation_rules.js';
-import {TextSegmenter} from './text_segmenter.js';
 
 // The number of sentences, starting with the current sentence, that phrase
 // boundaries are requested for at once. Prefetching is meant to be repeated as
