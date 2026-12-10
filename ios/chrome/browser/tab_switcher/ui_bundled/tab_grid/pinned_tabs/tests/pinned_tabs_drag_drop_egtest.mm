@@ -89,7 +89,7 @@ void DragDropCellInPinnedView(NSString* cell_identifier) {
       [src_element coordinateWithNormalizedOffset:CGVectorMake(0.5, 0.5)];
 
   XCUICoordinate* end_point = nil;
-  if ([ChromeEarlGrey isChromeNextEnabled] && ![ChromeEarlGrey isIPadIdiom]) {
+  if ([ChromeEarlGrey isAppBarLayout]) {
     XCUIElement* dst_element = GetElementMatchingIdentifier(
         app, kAppBarNewTabButtonIdentifier, XCUIElementTypeButton);
     end_point =

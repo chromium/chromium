@@ -812,8 +812,8 @@ TAG_SMOKE_TEST(TabGridTestCase, testCloseAll);
   // Go to the Tab Groups panel.
   [[EarlGrey selectElementWithMatcher:TabGridTabGroupsPanelButton()]
       performAction:grey_tap()];
-  // Ensure the Done button is disabled (or enabled in Chrome Next IA).
-  if ([ChromeEarlGrey isChromeNextEnabled] && ![ChromeEarlGrey isIPadIdiom]) {
+  // Ensure the Done button is disabled (or enabled in the App Bar layout).
+  if ([ChromeEarlGrey isAppBarLayout]) {
     [[EarlGrey selectElementWithMatcher:chrome_test_util::TabGridDoneButton()]
         assertWithMatcher:grey_enabled()];
   } else {
@@ -2432,8 +2432,8 @@ TAG_SMOKE_TEST(TabGridTestCase, testCloseAll);
   [ChromeEarlGrey closeCurrentTab];
   [self verifyVisibleTabsCount:0];
 
-  // Verify the Done button is disabled (or enabled in Chrome Next IA).
-  if ([ChromeEarlGrey isChromeNextEnabled] && ![ChromeEarlGrey isIPadIdiom]) {
+  // Verify the Done button is disabled (or enabled in the App Bar layout).
+  if ([ChromeEarlGrey isAppBarLayout]) {
     [[EarlGrey selectElementWithMatcher:chrome_test_util::TabGridDoneButton()]
         assertWithMatcher:grey_enabled()];
   } else {

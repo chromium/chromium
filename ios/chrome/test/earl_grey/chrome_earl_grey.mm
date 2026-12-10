@@ -1875,6 +1875,11 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
          (![self isNextOldDesignEnabled] || ![self isIPadIdiom]);
 }
 
+- (BOOL)isAppBarLayout {
+  return [self isChromeNextEnabled] && ![self isRegularXRegularSizeClass] &&
+         ![self isDuoFoldedLayout];
+}
+
 - (BOOL)isOverflowMenuNTPRefactorEnabled {
   return [ChromeEarlGreyAppInterface isOverflowMenuNTPRefactorEnabled];
 }

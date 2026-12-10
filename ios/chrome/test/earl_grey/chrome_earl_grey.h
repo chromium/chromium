@@ -1094,6 +1094,12 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration);
 // disabled, while there's no forward history.
 - (BOOL)isForwardButtonHiddenWhenDisabled;
 
+// Returns whether the App Bar hosts the toolbar buttons, including the Tab Grid
+// ones. This is the case with Chrome Next outside Regular x Regular size
+// classes and outside the iPhone Duo folded layout, where the vertical sidebar
+// replaces the App Bar.
+- (BOOL)isAppBarLayout;
+
 // Returns whether overflow menu refactoring on the NTP is enabled.
 - (BOOL)isOverflowMenuNTPRefactorEnabled;
 
