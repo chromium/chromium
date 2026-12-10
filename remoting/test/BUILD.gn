@@ -4,6 +4,22 @@
 
 import("//remoting/remoting_options.gni")
 
+static_library("benchmark_profiler") {
+  testonly = true
+
+  sources = [
+    "benchmark_profiler.cc",
+    "benchmark_profiler.h",
+  ]
+
+  configs += [ "//build/config/compiler:wexit_time_destructors" ]
+
+  public_deps = [
+    "//base",
+    "//remoting/base:perfetto_tracing",
+  ]
+}
+
 static_library("test_support") {
   testonly = true
 
@@ -90,16 +106,19 @@ if (enable_remoting_host) {
     testonly = true
 
     sources = [
+      "benchmark_profiler_unittest.cc",
       "video_pipeline_client_components_unittest.cc",
       "video_pipeline_runner_unittest.cc",
       "video_pipeline_telemetry_unittest.cc",
     ]
 
     deps = [
+      ":benchmark_profiler",
       ":test_support",
       "//base",
       "//base/test:test_support",
       "//remoting/protocol",
+      "//testing/gmock",
       "//testing/gtest",
       "//third_party/webrtc_overrides:webrtc_component",
     ]
