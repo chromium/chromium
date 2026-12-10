@@ -24,6 +24,26 @@ def __filegroups(ctx):
     root = gn_logs_data.get("source_root", "")
     fg = {}
 
+    # Scope :libs to standard linker search directories (plus symlink/RUNPATH
+    # targets such as mit-krb5 and pulseaudio) to avoid uploading runtime
+    # plugins (gconv, perl, gtk, qt, security, dri, spa-0.2, etc.) and systemd
+    # *.socket units.
+    lib_dirs = [
+        "lib",
+        "lib64",
+        "lib/*-linux-gnu*",
+        "usr/lib",
+        "usr/lib/*-linux-gnu*",
+        "usr/lib/*-linux-gnu*/mit-krb5",
+        "usr/lib/*-linux-gnu*/pulseaudio",
+        "usr/lib/gcc/*/*",
+    ]
+    lib_includes = [
+        "%s/%s" % (d, ext)
+        for d in lib_dirs
+        for ext in ["*.so", "*.so.*", "*.o", "*.a"]
+    ]
+
     def __add_sysroot_for_target_cpu(fg, cpu):
         fg.update({
             # for precomputed subtrees
@@ -38,12 +58,7 @@ def __filegroups(ctx):
             },
             path.join(root, "build/linux/debian_bullseye_%s-sysroot" % cpu) + ":libs": {
                 "type": "glob",
-                "includes": ["*.so*", "*.o", "*.a"],
-                "excludes": [
-                    "usr/lib/python*/*/*",
-                    "systemd/*/*",
-                    "usr/libexec/*/*",
-                ],
+                "includes": lib_includes,
             },
         })
         return fg
