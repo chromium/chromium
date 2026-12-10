@@ -20,7 +20,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/icu4c_tag_converter.h"
@@ -83,7 +82,6 @@
 #include "device/fido/fido_authenticator.h"
 #include "device/fido/fido_request_handler_base.h"
 #include "device/fido/pin.h"
-#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
@@ -359,12 +357,7 @@ const gfx::VectorIcon& GetMechanismIcon(
       absl::Overload{
           [ui_presentation](const Mechanism::Credential& credential)
               -> const gfx::VectorIcon& {
-            const bool show_modal_provider_icons =
-                ui_presentation == UIPresentation::kModalImmediate ||
-                (ui_presentation == UIPresentation::kModal &&
-                 base::FeatureList::IsEnabled(
-                     device::kWebAuthnModalProviderIcons));
-            if (show_modal_provider_icons) {
+            if (IsModalRequest(ui_presentation)) {
               if (const gfx::VectorIcon* provider_icon =
                       webauthn_ui_helpers::GetProviderIcon(
                           credential.value())) {

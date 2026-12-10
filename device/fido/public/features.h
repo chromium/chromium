@@ -159,12 +159,6 @@ BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeyEmbeddedRecoveryUrl);
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnEnclaveUseAuthDataFromEnclave);
 
-// Displays provider-specific vector icons (Google Password Manager,
-// Apple Passwords, Windows Hello, etc.) for passkey credentials in modal
-// requests.
-COMPONENT_EXPORT(FIDO_PUBLIC)
-BASE_DECLARE_FEATURE(kWebAuthnModalProviderIcons);
-
 // Fall back to software keys when hardware unexportable keys (TPM / Secure
 // Enclave) are absent or do not support the required signing algorithm.
 COMPONENT_EXPORT(FIDO_PUBLIC)

@@ -32,7 +32,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -62,7 +61,6 @@
 #include "device/fido/cable/v2_constants.h"
 #include "device/fido/discoverable_credential_metadata.h"
 #include "device/fido/fido_request_handler_base.h"
-#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
@@ -3144,8 +3142,6 @@ TEST_F(AuthenticatorRequestDialogControllerTest,
   for (const UIPresentation presentation :
        {UIPresentation::kModal, UIPresentation::kModalImmediate}) {
     SCOPED_TRACE(static_cast<int>(presentation));
-    base::test::ScopedFeatureList feature_list{
-        device::kWebAuthnModalProviderIcons};
 
     auto model =
         base::MakeRefCounted<AuthenticatorRequestDialogModel>(main_rfh());
@@ -3186,40 +3182,5 @@ TEST_F(AuthenticatorRequestDialogControllerTest,
     const auto* legacy_mech = find_mechanism(u"legacy_user");
     ASSERT_TRUE(legacy_mech);
     EXPECT_EQ(&*legacy_mech->icon, &generic_passkey_icon);
-  }
-
-  // When `kWebAuthnModalProviderIcons` is disabled, standard `kModal` should
-  // use the generic passkey icon even for `is_apple_passwords == true`.
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(device::kWebAuthnModalProviderIcons);
-
-    auto model =
-        base::MakeRefCounted<AuthenticatorRequestDialogModel>(main_rfh());
-    AuthenticatorRequestDialogController controller(model.get(), main_rfh());
-    controller.set_allow_icloud_keychain(true);
-    controller.SetUIPresentation(UIPresentation::kModal);
-
-    TransportAvailabilityInfo tai;
-    tai.request_type = device::FidoRequestType::kGetAssertion;
-    tai.has_empty_allow_list = true;
-    tai.available_transports = {AuthenticatorTransport::kInternal};
-    tai.has_icloud_keychain = true;
-    tai.has_icloud_keychain_credential = device::FidoRequestHandlerBase::
-        RecognizedCredential::kHasRecognizedCredential;
-    tai.recognized_credentials = {apple_passwords_cred, third_party_cred};
-
-    UpdateModelBeforeStartFlow(model.get(), tai, /*is_off_the_record=*/false);
-    controller.StartFlow(std::move(tai), {});
-    EXPECT_EQ(model->step(), Step::kMechanismSelection);
-
-    ASSERT_GE(model->mechanisms.size(), 2u);
-    for (const auto& mech : model->mechanisms) {
-      if (std::holds_alternative<
-              AuthenticatorRequestDialogModel::Mechanism::Credential>(
-              mech.type)) {
-        EXPECT_EQ(&*mech.icon, &generic_passkey_icon);
-      }
-    }
   }
 }
