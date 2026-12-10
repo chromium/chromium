@@ -5078,6 +5078,10 @@ crbug.com/814585 [ Linux ] fast/css3-text/css3-text-decoration/text-underline-po
 # Sheriff failures 2018-02-22
 crbug.com/814964 virtual/gpu-rasterization/images/yuv-decode-eligible/color-profile-border-radius.html [ Failure Pass ]
 
+# Gardener 2026-12-10
+crbug.com/595634394 [ Linux ] virtual/gpu-rasterization/images/yuv-decode-eligible/webp-no-color-profile-lossy.html [ Failure Pass ]
+crbug.com/595634394 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible/webp-no-color-profile-lossy.html [ Failure Pass ]
+
 # These pass on bots with proprietary codecs (most CQ bots) while failing on bots without.
 crbug.com/807110 external/wpt/html/semantics/embedded-content/media-elements/mime-types/canPlayType.html [ Failure Pass ]
 crbug.com/727252 [ Release Win ] external/wpt/media-source/mediasource-config-change-mp4-v-bitrate.html [ Pass Timeout ]
