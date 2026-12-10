@@ -109,6 +109,7 @@ SendTabToSelfDeviceCount GetSendTabToSelfDeviceCount(
   }
 }
 
+// LINT.IfChange(SendTabToSelfShareEntryPointSuffix)
 std::string GetEntryPointSuffix(ShareEntryPoint entry_point) {
   switch (entry_point) {
     case ShareEntryPoint::kContentMenu:
@@ -133,6 +134,7 @@ std::string GetEntryPointSuffix(ShareEntryPoint entry_point) {
       return "TabsFromOtherDevicesSidePanel";
   }
 }
+// LINT.ThenChange(/tools/metrics/histograms/metadata/sharing/histograms.xml:SendTabToSelfShareEntryPointSuffix)
 
 }  // namespace
 

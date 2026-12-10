@@ -627,6 +627,8 @@ chromium-metrics-reviews@google.com.
     {ShareEntryPoint}. Recorded when the UI is shown (or signed-out promo or no
     target devices promo is shown).
   </summary>
+<!-- LINT.IfChange(SendTabToSelfShareEntryPointSuffix) -->
+
   <token key="ShareEntryPoint">
     <variant name="" summary="any entry point"/>
     <variant name=".ContentMenu" summary="the context menu on a WebContents"/>
@@ -644,6 +646,8 @@ chromium-metrics-reviews@google.com.
     <variant name=".ToolbarIcon"
         summary="the icon in the toolbar next to the Omnibox"/>
   </token>
+<!-- LINT.ThenChange(/components/send_tab_to_self/metrics_util.cc:SendTabToSelfShareEntryPointSuffix) -->
+
 </histogram>
 
 <histogram name="Sharing.SendTabToSelf.TimeOpenedToActivated" units="ms"
