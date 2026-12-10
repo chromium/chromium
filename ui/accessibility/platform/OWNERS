@@ -12,3 +12,5 @@ per-file *_base*=janewman@microsoft.com
 per-file *test*=kschmi@microsoft.com
 per-file *test*=kbabbitt@microsoft.com
 per-file *test*=janewman@microsoft.com
+
+per-file ax_android_constants.*=pkotwicz@google.com
