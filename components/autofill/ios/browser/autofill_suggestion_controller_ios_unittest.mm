@@ -6,6 +6,7 @@
 
 #import <memory>
 
+#import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/task_environment.h"
 #import "base/time/time.h"
@@ -29,7 +30,18 @@
     autofill::AutofillSuggestionControllerIOS* lastController;
 @end
 
-@implementation FakeSuggestionControllerObserver
+@implementation FakeSuggestionControllerObserver {
+  raw_ptr<autofill::AutofillSuggestionControllerIOS> _lastController;
+}
+
+- (autofill::AutofillSuggestionControllerIOS*)lastController {
+  return _lastController.get();
+}
+
+- (void)setLastController:
+    (autofill::AutofillSuggestionControllerIOS*)lastController {
+  _lastController = lastController;
+}
 
 - (void)suggestionControllerDidChange:
     (autofill::AutofillSuggestionControllerIOS*)controller {
@@ -916,6 +928,10 @@ TEST_F(AutofillSuggestionControllerIOSTest,
   EXPECT_EQ(observer.changeCount, 4);
   EXPECT_EQ(observer.lastController, local_controller.get());
 
+  // Hide before resetting `local_controller` so its destructor does not
+  // re-populate `observer.lastController` via `local_bridge`.
+  local_controller->Hide(SuggestionHidingReason::kUserAborted);
+  observer.lastController = nullptr;
   local_controller.reset();
   local_bridge.reset();
 }
