@@ -451,6 +451,13 @@ class AILanguageModel::PromptState
     if (mode_ == Mode::kAppendAndGenerate) {
       base::UmaHistogramEnumeration("AI.Session.LanguageModel.ThinkingEffort",
                                     thinking_effort_);
+      // `Context::ReserveSpace()` only evicts enough oldest turns to fit the
+      // incoming prompt, not the thinking budget. Once a long session hovers
+      // near its context limit, `available_context_tokens` can stay small and
+      // clamp thinking down (potentially to 0) on subsequent turns.
+      // TODO(crbug.com/546151578): Consider clamping against
+      // `max_output_tokens_` alone (which includes the output buffer) if
+      // steady-state clamping near overflow proves too aggressive.
       const uint32_t thinking_token_budget = ResolveThinkingBudget(
           thinking_effort_,
           std::min(available_context_tokens, max_output_tokens_), model_client);
