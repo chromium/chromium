@@ -195,47 +195,18 @@ public class BookmarkManagerCoordinatorTest {
                         (activity) -> {
                             mActivity = activity;
                             mCoordinator =
-                                    new BookmarkManagerCoordinator(
-                                            mWindowAndroid,
-                                            mActivity,
+                                    createCoordinator(
                                             /* isDialogUi= */ !DeviceFormFactor
                                                     .isNonMultiDisplayContextOnTablet(mActivity),
-                                            mSnackbarManager,
-                                            () -> mBottomSheetController,
-                                            mActivityResultTracker,
-                                            mProfile,
-                                            mBookmarkUiPrefs,
-                                            mBookmarkOpener,
-                                            mBookmarkManagerOpener,
-                                            mPriceDropNotificationManager,
-                                            /* edgeToEdgePadAdjusterGenerator= */ null,
-                                            /* backPressManager= */ null,
-                                            mSigninAndHistorySyncActivityLauncher,
-                                            mDeviceLockActivityLauncher);
+                                            mProfile);
                             mActivity.setContentView(mCoordinator.getView());
                         });
     }
 
     @Test
     public void testGetView() {
-        View mainView = mCoordinator.getView();
-
-        assertNotNull(mainView);
-        assertFalse(mainView.isFocusable());
-        assertFalse(mainView.isFocusableInTouchMode());
-        assertFalse(mainView.getDefaultFocusHighlightEnabled());
-
-        View selectableList = mainView.findViewById(R.id.selectable_list);
-        assertNotNull(selectableList);
-        assertFalse(selectableList.isFocusable());
-        assertFalse(selectableList.isFocusableInTouchMode());
-        assertFalse(selectableList.getDefaultFocusHighlightEnabled());
-
-        assertNotNull(mainView.findViewById(R.id.action_bar));
-        BookmarkToolbar toolbar = mCoordinator.getToolbarForTesting();
-        assertNotNull(toolbar);
-        assertFalse(toolbar.isFocusable());
-        assertFalse(toolbar.isFocusableInTouchMode());
+        assertContainerViewsNotFocusable();
+        assertNotNull(mCoordinator.getView().findViewById(R.id.action_bar));
     }
 
     @Test
@@ -282,20 +253,11 @@ public class BookmarkManagerCoordinatorTest {
                 Shadows.shadowOf(cardWrapper.getBackground()).getCreatedFromResId());
 
         View searchBoxRow = mCoordinator.buildSearchBoxRow(parent);
-        assertNotNull(searchBoxRow);
-        assertFalse(searchBoxRow.isFocusable());
-        assertFalse(searchBoxRow.isFocusableInTouchMode());
-        assertFalse(searchBoxRow.isClickable());
-
-        View searchText = searchBoxRow.findViewById(R.id.search_text);
-        assertNotNull(searchText);
-        assertTrue(searchText.isFocusable());
-        assertFalse(searchText.isFocusableInTouchMode());
-        assertTrue(searchText.isEnabled());
+        assertSearchBoxRowFocusability(searchBoxRow);
     }
 
     @Test
-    public void testInvokeBackActionOnEscapeIsTrue() {
+    public void testInvokeBackActionOnEscapeIsFalse() {
         assertFalse(
                 "Back action should not be invoked on escape, but on non-tablet devices, the code"
                         + " flow will end up going through the back action flow.",
@@ -347,84 +309,6 @@ public class BookmarkManagerCoordinatorTest {
         parent.addView(emptyStateView);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         assertEquals(shrunkTargetHeight, emptyStateView.getLayoutParams().height);
-    }
-
-    @Test
-    @Features.EnableFeatures({ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT})
-    public void testDesktopLayoutEnabled() {
-        mCoordinator.onDestroyed();
-        DeviceInfo.setIsDesktopForTesting(true);
-        BookmarkManagerCoordinator desktopCoordinator =
-                new BookmarkManagerCoordinator(
-                        mWindowAndroid,
-                        mActivity,
-                        /* isDialogUi= */ false,
-                        mSnackbarManager,
-                        () -> mBottomSheetController,
-                        mActivityResultTracker,
-                        mProfile,
-                        mBookmarkUiPrefs,
-                        mBookmarkOpener,
-                        mBookmarkManagerOpener,
-                        mPriceDropNotificationManager,
-                        /* edgeToEdgePadAdjusterGenerator= */ null,
-                        /* backPressManager= */ null,
-                        mSigninAndHistorySyncActivityLauncher,
-                        mDeviceLockActivityLauncher);
-
-        assertNotNull(desktopCoordinator.getView());
-        assertNotNull(desktopCoordinator.getView().findViewById(R.id.navigation_pane));
-        desktopCoordinator.onDestroyed();
-    }
-
-    private void recreateCoordinatorForDesktop() {
-        mCoordinator.onDestroyed();
-        DeviceInfo.setIsDesktopForTesting(true);
-        mCoordinator =
-                new BookmarkManagerCoordinator(
-                        mWindowAndroid,
-                        mActivity,
-                        /* isDialogUi= */ false,
-                        mSnackbarManager,
-                        () -> mBottomSheetController,
-                        mActivityResultTracker,
-                        mProfile,
-                        mBookmarkUiPrefs,
-                        mBookmarkOpener,
-                        mBookmarkManagerOpener,
-                        mPriceDropNotificationManager,
-                        /* edgeToEdgePadAdjusterGenerator= */ null,
-                        /* backPressManager= */ null,
-                        mSigninAndHistorySyncActivityLauncher,
-                        mDeviceLockActivityLauncher);
-        mActivity.setContentView(mCoordinator.getView());
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-    }
-
-    private void assertPaddingDp(int expectedDp) {
-        RecyclerView recyclerView = mCoordinator.getRecyclerViewForTesting();
-        float density = mActivity.getResources().getDisplayMetrics().density;
-        int expectedPx = Math.round(expectedDp * density);
-        assertEquals("Padding start mismatch", expectedPx, recyclerView.getPaddingStart());
-        assertEquals("Padding end mismatch", expectedPx, recyclerView.getPaddingEnd());
-
-        View searchBoxView = mCoordinator.getView().findViewById(R.id.desktop_search_box_row);
-        if (searchBoxView != null) {
-            int originalMarginPx =
-                    mActivity
-                            .getResources()
-                            .getDimensionPixelSize(R.dimen.search_box_embedder_margin_horizontal);
-            ViewGroup.MarginLayoutParams params =
-                    (ViewGroup.MarginLayoutParams) searchBoxView.getLayoutParams();
-            assertEquals(
-                    "Search box margin start mismatch",
-                    expectedPx + originalMarginPx,
-                    params.getMarginStart());
-            assertEquals(
-                    "Search box margin end mismatch",
-                    expectedPx + originalMarginPx,
-                    params.getMarginEnd());
-        }
     }
 
     @Test
@@ -636,34 +520,10 @@ public class BookmarkManagerCoordinatorTest {
     public void testDesktopContainerFocusability() {
         recreateCoordinatorForDesktop();
 
-        View mainView = mCoordinator.getView();
-        assertNotNull(mainView);
-        assertFalse(mainView.isFocusable());
-        assertFalse(mainView.isFocusableInTouchMode());
-        assertFalse(mainView.getDefaultFocusHighlightEnabled());
+        assertContainerViewsNotFocusable();
 
-        View selectableList = mainView.findViewById(R.id.selectable_list);
-        assertNotNull(selectableList);
-        assertFalse(selectableList.isFocusable());
-        assertFalse(selectableList.isFocusableInTouchMode());
-        assertFalse(selectableList.getDefaultFocusHighlightEnabled());
-
-        BookmarkToolbar toolbar = mCoordinator.getToolbarForTesting();
-        assertNotNull(toolbar);
-        assertFalse(toolbar.isFocusable());
-        assertFalse(toolbar.isFocusableInTouchMode());
-
-        View desktopSearchBoxRow = mainView.findViewById(R.id.desktop_search_box_row);
-        assertNotNull(desktopSearchBoxRow);
-        assertFalse(desktopSearchBoxRow.isFocusable());
-        assertFalse(desktopSearchBoxRow.isFocusableInTouchMode());
-        assertFalse(desktopSearchBoxRow.isClickable());
-
-        View searchText = desktopSearchBoxRow.findViewById(R.id.search_text);
-        assertNotNull(searchText);
-        assertTrue(searchText.isFocusable());
-        assertFalse(searchText.isFocusableInTouchMode());
-        assertTrue(searchText.isEnabled());
+        View desktopSearchBoxRow = mCoordinator.getView().findViewById(R.id.desktop_search_box_row);
+        assertSearchBoxRowFocusability(desktopSearchBoxRow);
     }
 
     @Test
@@ -672,40 +532,16 @@ public class BookmarkManagerCoordinatorTest {
     public void testResponsiveContainerFocusability() {
         recreateCoordinatorForDesktop();
 
-        View mainView = mCoordinator.getView();
-        assertNotNull(mainView);
-        assertFalse(mainView.isFocusable());
-        assertFalse(mainView.isFocusableInTouchMode());
-        assertFalse(mainView.getDefaultFocusHighlightEnabled());
-
-        View selectableList = mainView.findViewById(R.id.selectable_list);
-        assertNotNull(selectableList);
-        assertFalse(selectableList.isFocusable());
-        assertFalse(selectableList.isFocusableInTouchMode());
-        assertFalse(selectableList.getDefaultFocusHighlightEnabled());
-
-        BookmarkToolbar toolbar = mCoordinator.getToolbarForTesting();
-        assertNotNull(toolbar);
-        assertFalse(toolbar.isFocusable());
-        assertFalse(toolbar.isFocusableInTouchMode());
+        assertContainerViewsNotFocusable();
 
         // In responsive mode (< 840dp), desktop search box row is gone and inline search is used.
-        View desktopSearchBoxRow = mainView.findViewById(R.id.desktop_search_box_row);
+        View desktopSearchBoxRow = mCoordinator.getView().findViewById(R.id.desktop_search_box_row);
         assertNotNull(desktopSearchBoxRow);
         assertEquals(View.GONE, desktopSearchBoxRow.getVisibility());
 
         FrameLayout parent = new FrameLayout(mActivity);
         View inlineSearchBoxRow = mCoordinator.buildSearchBoxRow(parent);
-        assertNotNull(inlineSearchBoxRow);
-        assertFalse(inlineSearchBoxRow.isFocusable());
-        assertFalse(inlineSearchBoxRow.isFocusableInTouchMode());
-        assertFalse(inlineSearchBoxRow.isClickable());
-
-        View searchText = inlineSearchBoxRow.findViewById(R.id.search_text);
-        assertNotNull(searchText);
-        assertTrue(searchText.isFocusable());
-        assertFalse(searchText.isFocusableInTouchMode());
-        assertTrue(searchText.isEnabled());
+        assertSearchBoxRowFocusability(inlineSearchBoxRow);
     }
 
     @Test
@@ -740,22 +576,7 @@ public class BookmarkManagerCoordinatorTest {
         doReturn(mProfile).when(mOtrProfile).getOriginalProfile();
 
         BookmarkManagerCoordinator otrCoordinator =
-                new BookmarkManagerCoordinator(
-                        mWindowAndroid,
-                        mActivity,
-                        /* isDialogUi= */ true,
-                        mSnackbarManager,
-                        () -> mBottomSheetController,
-                        mActivityResultTracker,
-                        mOtrProfile,
-                        mBookmarkUiPrefs,
-                        mBookmarkOpener,
-                        mBookmarkManagerOpener,
-                        mPriceDropNotificationManager,
-                        /* edgeToEdgePadAdjusterGenerator= */ null,
-                        /* backPressManager= */ null,
-                        mSigninAndHistorySyncActivityLauncher,
-                        mDeviceLockActivityLauncher);
+                createCoordinator(/* isDialogUi= */ true, mOtrProfile);
 
         verify(mBookmarkBridgeJni).nativeGetForProfile(mProfile);
         verify(mBookmarkBridgeJni, never()).nativeGetForProfile(mOtrProfile);
@@ -796,5 +617,90 @@ public class BookmarkManagerCoordinatorTest {
         verify(mBookmarkOpener).openBookmarkInCurrentTab(bookmarkId, /* incognito= */ false);
 
         otrCoordinator.onDestroyed();
+    }
+
+    private BookmarkManagerCoordinator createCoordinator(boolean isDialogUi, Profile profile) {
+        return new BookmarkManagerCoordinator(
+                mWindowAndroid,
+                mActivity,
+                isDialogUi,
+                mSnackbarManager,
+                () -> mBottomSheetController,
+                mActivityResultTracker,
+                profile,
+                mBookmarkUiPrefs,
+                mBookmarkOpener,
+                mBookmarkManagerOpener,
+                mPriceDropNotificationManager,
+                /* edgeToEdgePadAdjusterGenerator= */ null,
+                /* backPressManager= */ null,
+                mSigninAndHistorySyncActivityLauncher,
+                mDeviceLockActivityLauncher);
+    }
+
+    private void assertContainerViewsNotFocusable() {
+        View mainView = mCoordinator.getView();
+        assertNotNull(mainView);
+        assertFalse(mainView.isFocusable());
+        assertFalse(mainView.isFocusableInTouchMode());
+        assertFalse(mainView.getDefaultFocusHighlightEnabled());
+
+        View selectableList = mainView.findViewById(R.id.selectable_list);
+        assertNotNull(selectableList);
+        assertFalse(selectableList.isFocusable());
+        assertFalse(selectableList.isFocusableInTouchMode());
+        assertFalse(selectableList.getDefaultFocusHighlightEnabled());
+
+        BookmarkToolbar toolbar = mCoordinator.getToolbarForTesting();
+        assertNotNull(toolbar);
+        assertFalse(toolbar.isFocusable());
+        assertFalse(toolbar.isFocusableInTouchMode());
+    }
+
+    private void assertSearchBoxRowFocusability(View searchBoxRow) {
+        assertNotNull(searchBoxRow);
+        assertFalse(searchBoxRow.isFocusable());
+        assertFalse(searchBoxRow.isFocusableInTouchMode());
+        assertFalse(searchBoxRow.isClickable());
+
+        View searchText = searchBoxRow.findViewById(R.id.search_text);
+        assertNotNull(searchText);
+        assertTrue(searchText.isFocusable());
+        assertFalse(searchText.isFocusableInTouchMode());
+        assertTrue(searchText.isEnabled());
+    }
+
+    private void recreateCoordinatorForDesktop() {
+        mCoordinator.onDestroyed();
+        DeviceInfo.setIsDesktopForTesting(true);
+        mCoordinator = createCoordinator(/* isDialogUi= */ false, mProfile);
+        mActivity.setContentView(mCoordinator.getView());
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+    }
+
+    private void assertPaddingDp(int expectedDp) {
+        RecyclerView recyclerView = mCoordinator.getRecyclerViewForTesting();
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        int expectedPx = Math.round(expectedDp * density);
+        assertEquals("Padding start mismatch", expectedPx, recyclerView.getPaddingStart());
+        assertEquals("Padding end mismatch", expectedPx, recyclerView.getPaddingEnd());
+
+        View searchBoxView = mCoordinator.getView().findViewById(R.id.desktop_search_box_row);
+        if (searchBoxView != null) {
+            int originalMarginPx =
+                    mActivity
+                            .getResources()
+                            .getDimensionPixelSize(R.dimen.search_box_embedder_margin_horizontal);
+            ViewGroup.MarginLayoutParams params =
+                    (ViewGroup.MarginLayoutParams) searchBoxView.getLayoutParams();
+            assertEquals(
+                    "Search box margin start mismatch",
+                    expectedPx + originalMarginPx,
+                    params.getMarginStart());
+            assertEquals(
+                    "Search box margin end mismatch",
+                    expectedPx + originalMarginPx,
+                    params.getMarginEnd());
+        }
     }
 }

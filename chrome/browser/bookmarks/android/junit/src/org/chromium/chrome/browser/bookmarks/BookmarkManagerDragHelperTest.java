@@ -430,8 +430,8 @@ public class BookmarkManagerDragHelperTest {
         verify(mSelectionDelegate).toggleSelectionForItem(mBookmarkId);
         assertEquals(List.of(true), mRecyclerView.mDisallowInterceptCalls);
 
-        // Detach the view (e.g. search filters out the row) before the finger moves; destroy()
-        // resets disallow-intercept because this helper requested it.
+        // Detach the view (e.g. search filters out the row) before the finger moves;
+        // onViewDetachedFromWindow() resets disallow-intercept because this helper requested it.
         parent.removeView(mRecyclerView);
         assertEquals(List.of(true, false), mRecyclerView.mDisallowInterceptCalls);
 
@@ -609,7 +609,6 @@ public class BookmarkManagerDragHelperTest {
         // Expectation: Pointer icon changes to closed hand (GRABBING) and then to open hand (GRAB)
         // when mouse is up.
 
-        // Item is selected.
         doReturn(false).when(mSelectionDelegate).isItemSelected(mBookmarkId);
 
         // 1. Mouse down.
