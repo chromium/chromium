@@ -7376,10 +7376,6 @@
       status: "stable",
     },
     {
-      name: "SvgScriptElementAsyncAttribute",
-      status: "stable",
-    },
-    {
       // Kill switch for marking fragment-parsed SVG <script> elements
       // "already started" so they stay inert when cloned. crbug.com/538197148
       name: "SvgScriptFragmentAlreadyStarted",
