@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -59,15 +61,23 @@
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/text_constants.h"
+#include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/animation/ink_drop.h"
+#include "ui/views/animation/ink_drop_host.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
+#include "ui/views/controls/button/button.h"
+#include "ui/views/controls/button/image_button.h"
+#include "ui/views/controls/button/image_button_factory.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/box_layout.h"
@@ -102,6 +112,17 @@ constexpr SkColor kChromnientSlateScrim = SkColorSetA(kSlateBaseColor, 165);
 constexpr SkColor kToastBackgroundColor = SkColorSetA(kSlateBaseColor, 220);
 constexpr SkColor kToastForegroundColor = SkColorSetRGB(0xEE, 0xF0, 0xF9);
 constexpr SkColor kToastBorderColor = SkColorSetA(SK_ColorWHITE, 40);
+
+// On macOS, provide extra top clearance to account for the system menu bar
+// and MacBook display notches (which occupy up to ~44pt at the top). On
+// other platforms, y = 0 is clear of system chrome.
+#if BUILDFLAG(IS_MAC)
+constexpr int kOverlayTopMargin = 56;
+#else
+constexpr int kOverlayTopMargin = 28;
+#endif  // BUILDFLAG(IS_MAC)
+constexpr int kToastHeight = 40;
+constexpr int kCloseButtonSize = 36;
 
 constexpr float kSelectionRectStrokeWidth = 2.5f;
 constexpr int kSelectionStrokeOutset = 4;
@@ -327,7 +348,7 @@ class InstructionToastChipView : public views::View {
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override {
     gfx::Size size = views::View::CalculatePreferredSize(available_size);
-    return gfx::Size(size.width(), 40);
+    return gfx::Size(size.width(), kToastHeight);
   }
 
   void OnPaintBackground(gfx::Canvas* canvas) override {
@@ -427,18 +448,60 @@ class TeardropCursorChipView : public views::View {
 BEGIN_METADATA(TeardropCursorChipView)
 END_METADATA
 
+std::unique_ptr<views::ImageButton> CreateCloseButton(
+    views::Button::PressedCallback callback) {
+  constexpr int kIconSize = 20;
+  constexpr int kRadius = kCloseButtonSize / 2;
+  constexpr SkColor kCloseButtonBackgroundColor =
+      SkColorSetA(kSlateBaseColor, 153);
+  auto button = views::CreateVectorImageButton(std::move(callback));
+  button->SetPreferredSize(gfx::Size(kCloseButtonSize, kCloseButtonSize));
+  button->SetImageModel(
+      views::Button::STATE_NORMAL,
+      ui::ImageModel::FromVectorIcon(vector_icons::kCloseIcon, SK_ColorWHITE,
+                                     kIconSize));
+  const std::u16string close_label = l10n_util::GetStringUTF16(IDS_APP_CLOSE);
+  button->GetViewAccessibility().SetName(close_label);
+  button->SetTooltipText(close_label);
+  button->SetRequestFocusOnPress(false);
+  button->SetBackground(
+      views::CreateRoundedRectBackground(kCloseButtonBackgroundColor, kRadius));
+  views::InstallCircleHighlightPathGenerator(button.get());
+  views::InkDrop::Get(button.get())->SetBaseColor(SK_ColorWHITE);
+  views::InkDrop::Get(button.get())->SetLayerRegion(views::LayerRegion::kAbove);
+  button->SetProperty(
+      views::kElementIdentifierKey,
+      OmniboxEverywhereRegionSelectOverlay::kCloseButtonElementId);
+  return button;
+}
+
+// Returns the close button bounds in the host view's coordinate space;
+// `is_mirrored` indicates whether the host mirrors automatically in RTL.
+gfx::Rect CalculateCloseButtonBounds(int container_width, bool is_mirrored) {
+  constexpr int kHorizontalMargin = 26;
+  const bool place_on_left = !is_mirrored && base::i18n::IsRTL();
+  const int max_x = std::max(0, container_width - kCloseButtonSize);
+  const int x = place_on_left ? std::min(kHorizontalMargin, max_x)
+                              : std::max(0, max_x - kHorizontalMargin);
+  const int y = kOverlayTopMargin + (kToastHeight - kCloseButtonSize) / 2;
+  return gfx::Rect(x, y, kCloseButtonSize, kCloseButtonSize);
+}
+
 }  // namespace
 
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(OmniboxEverywhereRegionSelectOverlay,
+                                      kCloseButtonElementId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(OmniboxEverywhereRegionSelectOverlay,
                                       kShareScreenButtonElementId);
 
 // The contents of the overlay widget on a display that has to be shared before
 // a region of it can be selected. There is no screenshot to show, so this dims
 // the desktop and shows a bubble with a button that asks to share the display.
-// Only the button responds to clicks.
+// Only the share and close buttons respond to clicks.
 // TODO(crbug.com/575410002): Replace this placeholder with the design from UX,
 // including keyboard focus traversal to the share button on unshared displays.
-class RegionSelectAccessView : public views::View {
+class RegionSelectAccessView : public views::View,
+                               public views::LayoutDelegate {
   METADATA_HEADER(RegionSelectAccessView, views::View)
 
  public:
@@ -450,29 +513,22 @@ class RegionSelectAccessView : public views::View {
     GetViewAccessibility().SetName(l10n_util::GetStringUTF16(
         IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_ACCESSIBLE_NAME));
     AddAccelerator(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
-
-    // Centers the bubble on the display.
-    auto* layout = SetLayoutManager(std::make_unique<views::BoxLayout>(
-        views::BoxLayout::Orientation::kVertical));
-    layout->set_main_axis_alignment(
-        views::BoxLayout::MainAxisAlignment::kCenter);
-    layout->set_cross_axis_alignment(
-        views::BoxLayout::CrossAxisAlignment::kCenter);
+    SetLayoutManager(std::make_unique<views::DelegatingLayoutManager>(this));
 
     constexpr int kBubbleCornerRadius = 16;
-    auto* bubble = AddChildView(std::make_unique<views::View>());
-    auto* bubble_layout =
-        bubble->SetLayoutManager(std::make_unique<views::BoxLayout>(
+    share_prompt_bubble_ = AddChildView(std::make_unique<views::View>());
+    auto* bubble_layout = share_prompt_bubble_->SetLayoutManager(
+        std::make_unique<views::BoxLayout>(
             views::BoxLayout::Orientation::kVertical, gfx::Insets::VH(16, 24),
             /*between_child_spacing=*/12));
     bubble_layout->set_cross_axis_alignment(
         views::BoxLayout::CrossAxisAlignment::kCenter);
-    bubble->SetBackground(views::CreateRoundedRectBackground(
+    share_prompt_bubble_->SetBackground(views::CreateRoundedRectBackground(
         kToastBackgroundColor, kBubbleCornerRadius));
-    bubble->SetBorder(views::CreateRoundedRectBorder(
+    share_prompt_bubble_->SetBorder(views::CreateRoundedRectBorder(
         /*thickness=*/1, kBubbleCornerRadius, kToastBorderColor));
 
-    auto* label = bubble->AddChildView(
+    auto* label = share_prompt_bubble_->AddChildView(
         std::make_unique<views::Label>(l10n_util::GetStringUTF16(
             IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_MESSAGE)));
     label->SetEnabledColor(kToastForegroundColor);
@@ -481,8 +537,8 @@ class RegionSelectAccessView : public views::View {
     label->SetMultiLine(true);
     label->SetHorizontalAlignment(gfx::ALIGN_CENTER);
 
-    auto* share_button =
-        bubble->AddChildView(std::make_unique<views::MdTextButton>(
+    auto* share_button = share_prompt_bubble_->AddChildView(
+        std::make_unique<views::MdTextButton>(
             base::BindRepeating(&RegionSelectAccessView::OnShareButtonClicked,
                                 base::Unretained(this)),
             l10n_util::GetStringUTF16(
@@ -492,11 +548,43 @@ class RegionSelectAccessView : public views::View {
         OmniboxEverywhereRegionSelectOverlay::kShareScreenButtonElementId);
     share_button->SetStyle(ui::ButtonStyle::kProminent);
     share_button->GetViewAccessibility().SetDescription(*label);
+
+    close_button_ = AddChildView(CreateCloseButton(
+        base::BindRepeating(&RegionSelectAccessView::OnCloseButtonClicked,
+                            base::Unretained(this))));
   }
 
   RegionSelectAccessView(const RegionSelectAccessView&) = delete;
   RegionSelectAccessView& operator=(const RegionSelectAccessView&) = delete;
   ~RegionSelectAccessView() override = default;
+
+  views::ProposedLayout CalculateProposedLayout(
+      const views::SizeBounds& size_bounds) const override {
+    views::ProposedLayout layout;
+    if (!size_bounds.is_fully_bounded()) {
+      return layout;
+    }
+    const gfx::Size host_size(size_bounds.width().value(),
+                              size_bounds.height().value());
+    layout.host_size = host_size;
+    if (share_prompt_bubble_) {
+      const gfx::Size bubble_size =
+          share_prompt_bubble_->GetPreferredSize(size_bounds);
+      const gfx::Rect bubble_bounds(
+          std::max(0, (host_size.width() - bubble_size.width()) / 2),
+          std::max(0, (host_size.height() - bubble_size.height()) / 2),
+          bubble_size.width(), bubble_size.height());
+      layout.child_layouts.emplace_back(share_prompt_bubble_.get(),
+                                        share_prompt_bubble_->GetVisible(),
+                                        bubble_bounds, size_bounds);
+    }
+    if (close_button_) {
+      layout.child_layouts.emplace_back(
+          close_button_.get(), close_button_->GetVisible(),
+          CalculateCloseButtonBounds(host_size.width(), GetMirrored()));
+    }
+    return layout;
+  }
 
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override {
     if (accelerator.key_code() == ui::VKEY_ESCAPE) {
@@ -508,12 +596,19 @@ class RegionSelectAccessView : public views::View {
   }
 
  private:
+  void OnCloseButtonClicked() {
+    // This closes the widget, which destroys `this`.
+    coordinator_->OnDragCancelled();
+  }
+
   void OnShareButtonClicked() {
     // This closes the widget, which destroys `this`.
     coordinator_->OnShareDisplayRequested();
   }
 
   const raw_ref<OmniboxEverywhereRegionSelectOverlay> coordinator_;
+  raw_ptr<views::View> share_prompt_bubble_ = nullptr;
+  raw_ptr<views::ImageButton> close_button_ = nullptr;
 };
 
 BEGIN_METADATA(RegionSelectAccessView)
@@ -548,6 +643,9 @@ class RegionSelectOverlayView : public views::View,
     cursor_chip_ = AddChildView(std::make_unique<TeardropCursorChipView>());
     cursor_chip_->SetVisible(false);
     cursor_chip_->SetProperty(views::kViewIgnoredByLayoutKey, true);
+    close_button_ = AddChildView(CreateCloseButton(
+        base::BindRepeating(&RegionSelectOverlayView::OnCloseButtonClicked,
+                            base::Unretained(this))));
   }
 
   RegionSelectOverlayView(const RegionSelectOverlayView&) = delete;
@@ -584,9 +682,12 @@ class RegionSelectOverlayView : public views::View,
     return gfx::BoundingRect(drag_start_screen_, GetScreenPointForEvent(event));
   }
 
-  void HideToastChip() {
+  void HideOverlayControls() {
     if (toast_chip_) {
       toast_chip_->SetVisible(false);
+    }
+    if (close_button_) {
+      close_button_->SetVisible(false);
     }
   }
 
@@ -632,21 +733,18 @@ class RegionSelectOverlayView : public views::View,
                               size_bounds.height().value());
     layout.host_size = host_size;
     if (toast_chip_) {
-      // On macOS, provide extra top clearance to account for the system menu
-      // bar and MacBook display notches (which occupy up to ~44pt at the top).
-      // On other platforms, y = 0 is clear of system chrome.
-#if BUILDFLAG(IS_MAC)
-      constexpr int kTopMargin = 56;
-#else
-      constexpr int kTopMargin = 28;
-#endif  // BUILDFLAG(IS_MAC)
       const gfx::Size toast_size = toast_chip_->GetPreferredSize();
       const int toast_x =
           std::max(0, (host_size.width() - toast_size.width()) / 2);
       layout.child_layouts.emplace_back(
           toast_chip_.get(), toast_chip_->GetVisible(),
-          gfx::Rect(toast_x, kTopMargin, toast_size.width(),
+          gfx::Rect(toast_x, kOverlayTopMargin, toast_size.width(),
                     toast_size.height()));
+    }
+    if (close_button_) {
+      layout.child_layouts.emplace_back(
+          close_button_.get(), close_button_->GetVisible(),
+          CalculateCloseButtonBounds(host_size.width(), GetMirrored()));
     }
     return layout;
   }
@@ -799,6 +897,11 @@ class RegionSelectOverlayView : public views::View,
   }
 
  private:
+  void OnCloseButtonClicked() {
+    // This closes the widget, which destroys `this`.
+    coordinator_->OnDragCancelled();
+  }
+
   void UpdateCursorChipPosition(const gfx::Point& pos) {
     if (!cursor_chip_) {
       return;
@@ -902,6 +1005,7 @@ class RegionSelectOverlayView : public views::View,
   gfx::ImageSkia image_;
   raw_ptr<InstructionToastChipView> toast_chip_ = nullptr;
   raw_ptr<TeardropCursorChipView> cursor_chip_ = nullptr;
+  raw_ptr<views::ImageButton> close_button_ = nullptr;
   gfx::Point drag_start_screen_;
   gfx::Rect selection_rect_;
   bool is_dragging_ = false;
@@ -1145,10 +1249,6 @@ void OmniboxEverywhereRegionSelectOverlay::CreateAccessWidgets(
   for (const auto& display : displays) {
     std::unique_ptr<views::Widget> widget = CreateWidgetForDisplay(
         display, std::make_unique<RegionSelectAccessView>(*this), context);
-    // The bubble uses hardcoded dark colors, so force dark mode on the widget
-    // to keep `MdTextButton`'s ink-drop and focus ring legible in OS light
-    // mode.
-    widget->SetColorModeOverride(ui::ColorProviderKey::ColorMode::kDark);
     // Only a widget that shows a screenshot is activated, which
     // `CreateWidgets()` does.
     widget->ShowInactive();
@@ -1181,6 +1281,9 @@ OmniboxEverywhereRegionSelectOverlay::CreateWidgetForDisplay(
   }
 
   auto widget = std::make_unique<views::Widget>();
+  // The overlay uses hardcoded dark colors, so force dark mode on the widget
+  // to keep button ink-drops and focus rings legible in OS light mode.
+  widget->SetColorModeOverride(ui::ColorProviderKey::ColorMode::kDark);
   widget->Init(std::move(params));
 #if BUILDFLAG(IS_MAC)
   widget->SetActivationIndependence(true);
@@ -1205,7 +1308,7 @@ void OmniboxEverywhereRegionSelectOverlay::OnDragStarted() {
     if (widget) {
       if (auto* overlay_view = views::AsViewClass<RegionSelectOverlayView>(
               widget->GetContentsView())) {
-        overlay_view->HideToastChip();
+        overlay_view->HideOverlayControls();
       }
     }
   }
