@@ -2129,6 +2129,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
         <ph name="BREAK" />
         <ph name="BREAK" />
         Nastavení můžete spravovat v nabídce karty. Další možnosti zobrazíte v sekci Přizpůsobit Chrome.</translation>
+<translation id="3307355280394823921">Otevřít historii</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Karty zůstanou na tomto zařízení otevřené, ale skupina se trvale smaže.}few{Karty zůstanou na tomto zařízení otevřené, ale skupiny se trvale smažou.}many{Karty zůstanou na tomto zařízení otevřené, ale skupiny se trvale smažou.}other{Karty zůstanou na tomto zařízení otevřené, ale skupiny se trvale smažou.}}</translation>
 <translation id="3309124184713871355">Stavby</translation>
 <translation id="3309330461362844500">ID profilu certifikátu</translation>

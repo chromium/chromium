@@ -2145,6 +2145,7 @@
         <ph name="BREAK" />
         <ph name="BREAK" />
         Voit muuttaa asetuksia korttivalikossa. Lisää vaihtoehtoja löydät Yksilöi Chromea ‑osiosta.</translation>
+<translation id="3307355280394823921">Avaa historia</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Välilehdet pysyvät auki tällä laitteella, mutta ryhmä poistetaan pysyvästi.}other{Välilehdet pysyvät auki tällä laitteella, mutta ryhmät poistetaan pysyvästi.}}</translation>
 <translation id="3309124184713871355">Rakenteet</translation>
 <translation id="3309330461362844500">Varmenneprofiilin tunnus</translation>

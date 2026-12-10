@@ -2144,6 +2144,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
         <ph name="BREAK" />
         <ph name="BREAK" />
         Du kan hantera inställningarna i kortmenyn. Det finns även fler alternativ i Anpassa Chrome.</translation>
+<translation id="3307355280394823921">Öppna historiken</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Flikarna förblir öppna på den här enheten men gruppen raderas permanent.}other{Flikarna förblir öppna på den här enheten men grupperna raderas permanent.}}</translation>
 <translation id="3309124184713871355">Byggnader</translation>
 <translation id="3309330461362844500">Id för certifikatprofil</translation>

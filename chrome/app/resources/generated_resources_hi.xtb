@@ -407,6 +407,7 @@
 <translation id="144518587530125858">थीम के लिए '<ph name="IMAGE_PATH" />' को लोड नहीं कर सका.</translation>
 <translation id="1447895950459090752">टैब पर कर्सर घुमाने पर झलक दिखाने वाला कार्ड</translation>
 <translation id="1450484535522155181">मेहमान प्रोफ़ाइल खोलें</translation>
+<translation id="1450831951450934841">Gemini Enterprise की 'ऑटो ब्राउज़' सुविधा के बारे में ज़्यादा जानें</translation>
 <translation id="1451375123200651445">वेबपेज, एकल फ़ाइल</translation>
 <translation id="1452651021404174820">डिवाइस चुनें</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
@@ -1150,6 +1151,7 @@
 <translation id="2241634353105152135">बस एक बार</translation>
 <translation id="2242687258748107519">फ़ाइल जानकारी</translation>
 <translation id="2243452222143104807">इनऐक्टिव टैब</translation>
+<translation id="2243830411213202683">कोई टास्क करने के दौरान, Gemini Enterprise जिन पेज का कॉन्टेंट और यूआरएल इस्तेमाल करता है उन्हें Google के साथ शेयर किया जाएगा. साथ ही, ऐसा हो सकता है कि सुरक्षा के लिए उनकी समीक्षा की जाए.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">पासवर्ड ऑटोमैटिक तरीके से बदलने की सुविधा</translation>
 <translation id="2246549592927364792">क्या Google से इमेज की जानकारी चाहते हैं?</translation>
@@ -2144,6 +2146,7 @@
         <ph name="BREAK" />
         <ph name="BREAK" />
         इससे जुड़ी सेटिंग को, कार्ड मेन्यू में जाकर मैनेज किया जा सकता है. इसके अलावा, 'Chrome को पसंद के मुताबिक बनाएं' सेक्शन में मौजूद ज़्यादा विकल्प देखे जा सकते हैं.</translation>
+<translation id="3307355280394823921">इतिहास वाला पेज खोलें</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{ये टैब इस डिवाइस में खुले रहेंगे, लेकिन ग्रुप को हमेशा के लिए मिटा दिया जाएगा.}one{ये टैब इस डिवाइस में खुले रहेंगे, लेकिन ग्रुप को हमेशा के लिए मिटा दिया जाएगा.}other{ये टैब इस डिवाइस में खुले रहेंगे, लेकिन ग्रुप हमेशा के लिए मिटा दिए जाएंगे.}}</translation>
 <translation id="3309124184713871355">स्ट्रक्चर</translation>
 <translation id="3309330461362844500">प्रमाणपत्र वाली प्रोफ़ाइल का आईडी</translation>
@@ -3359,6 +3362,7 @@
 <translation id="4610022258080608778">चुनने के लिए इस्तेमाल किए जाने वाले शॉर्टकट में बदलाव करें</translation>
 <translation id="4610493438923139095">डिस्ट्रस्टेड</translation>
 <translation id="4610637590575890427">क्या आपका मतलब <ph name="SITE" /> पर जाने से है ?</translation>
+<translation id="4611391350618233018">Gemini Enterprise आपके टैब में काम करने और आपके बताए गए काम पूरे करने के लिए, 'ऑटो ब्राउज़' सुविधा इस्तेमाल करता है. <ph name="LINK_BEGIN" />ज़्यादा जानें<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">फ़ाइलों को खींचें और यहां छोड़ें</translation>
 <translation id="461613135510474570">वाक्य</translation>
 <translation id="4617001782309103936">बहुत छोटा है</translation>
@@ -3724,6 +3728,7 @@
 <translation id="4994754230098574403">सेट अप किया जा रहा है</translation>
 <translation id="4995676741161760215">एक्सटेंशन चालू किया गया</translation>
 <translation id="4997086284911172121">कोई इंटरनेट कनेक्शन नहीं.</translation>
+<translation id="4999850761179946438">Gemini से इस इमेज के बारे में पूछें</translation>
 <translation id="5001526427543320409">तीसरे पक्ष की कुकी</translation>
 <translation id="5003993274120026347">अगले वाक्य पर जाएं</translation>
 <translation id="5005498671520578047">पासवर्ड कॉपी करें</translation>
@@ -5639,6 +5644,7 @@
 <translation id="7130680050151101667">यह कार्ड न दिखाएं</translation>
 <translation id="7131040479572660648">अपना डेटा <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> और <ph name="WEBSITE_3" /> पर पढ़ें</translation>
 <translation id="713122686776214250">पृ&amp;ष्ठ जोड़ें...</translation>
+<translation id="7133176876277573225">Gemini Enterprise, साइटों पर नेविगेट करने, फ़ॉर्म भरने या आपके दिए गए अन्य काम पूरे करने में आपकी मदद कर सकता है.</translation>
 <translation id="7134227297966612037">इस पेज के बारे में जानकारी पूछें</translation>
 <translation id="7134951043985383439">खतरनाक फ़ाइल डाउनलोड की गई</translation>
 <translation id="7135729336746831607">क्या आप ब्लूटूथ चालू करना चाहते हैं?</translation>
@@ -5813,6 +5819,7 @@
 <translation id="7312040805247765153">ऐप्लिकेशन इंस्टॉल नहीं किया जा सकता</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 इवेंट की तारीख नहीं डाली जा सकी. उसे नहीं दिखाया गया है}one{# इवेंट की तारीख नहीं डाली जा सकी. उसे नहीं दिखाया गया है}other{# इवेंट की तारीख नहीं डाली जा सकी. उन्हें नहीं दिखाया गया है}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise, अपनी हर कार्रवाई के चरण दिखाता है और कोई भी संवेदनशील कार्रवाई करने से पहले आपसे अनुमति लेता है. आपके पास इस कार्रवाई को किसी भी समय रोकने या इसका कंट्रोल लेने का विकल्प होता है.</translation>
 <translation id="7314989823816739632">रोमैंटिक</translation>
 <translation id="7317342082064136423">अपने खाते की पुष्टि करें</translation>
 <translation id="731827437403763009">एआई के इनोवेशन</translation>
@@ -6075,6 +6082,7 @@
 <translation id="7605594153474022051">समन्वयन काम नहीं कर रहा है</translation>
 <translation id="7606802863538485839">इफ़ेक्ट चलाएं</translation>
 <translation id="7607002721634913082">रोका गया</translation>
+<translation id="7611951270190687683">Gemini Enterprise का इस्तेमाल सावधानी से करें. इससे गलतियां हो सकती हैं और अनचाहे नतीजे मिल सकते हैं.</translation>
 <translation id="7612050744024016345">सभी एक्सटेंशन</translation>
 <translation id="7612497353238585898">साइट खुली है</translation>
 <translation id="7612989789287281429">साइन इन किया जा रहा है…</translation>

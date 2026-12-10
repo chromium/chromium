@@ -407,6 +407,7 @@
 <translation id="144518587530125858">テーマの「<ph name="IMAGE_PATH" />」を読み込むことができませんでした。</translation>
 <translation id="1447895950459090752">タブ マウスオーバーのプレビュー カード</translation>
 <translation id="1450484535522155181">ゲスト プロファイルを開く</translation>
+<translation id="1450831951450934841">Gemini Enterprise の自動ブラウジングの詳細</translation>
 <translation id="1451375123200651445">ウェブページ、1 つのファイル</translation>
 <translation id="1452651021404174820">デバイスを選択</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />デバッグログ<ph name="END_LINK" />を送信する（推奨）</translation>
@@ -1139,6 +1140,7 @@
 <translation id="2241634353105152135">一回限り</translation>
 <translation id="2242687258748107519">ファイル情報</translation>
 <translation id="2243452222143104807">アクティブでないタブ</translation>
+<translation id="2243830411213202683">タスクの実行中に Gemini Enterprise が使用するページのコンテンツと URL は、Google と共有され、安全性の確認が行われることがあります。</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">パスワードを自動的に変更する</translation>
 <translation id="2246549592927364792">Google から画像の説明を取得しますか？</translation>
@@ -2128,6 +2130,7 @@
         <ph name="BREAK" />
         <ph name="BREAK" />
         カードメニューから設定を管理することや、[Chrome をカスタマイズ] でその他のオプションを見ることができます。</translation>
+<translation id="3307355280394823921">履歴を開く</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{タブはこのデバイスで引き続き表示されますが、グループは完全に削除されます。}other{タブはこのデバイスで引き続き表示されますが、グループは完全に削除されます。}}</translation>
 <translation id="3309124184713871355">構造物</translation>
 <translation id="3309330461362844500">証明書プロファイル ID</translation>
@@ -3344,6 +3347,7 @@
 <translation id="4610022258080608778">選択ショートカットを編集</translation>
 <translation id="4610493438923139095">信頼不可</translation>
 <translation id="4610637590575890427">もしかして: <ph name="SITE" /></translation>
+<translation id="4611391350618233018">Gemini Enterprise が自動でブラウジングし、タブ上の作業や指示されたタスクを行います。<ph name="LINK_BEGIN" />詳細<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">ここにファイルをドラッグ＆ドロップ</translation>
 <translation id="461613135510474570">文</translation>
 <translation id="4617001782309103936">短すぎます</translation>
@@ -3709,6 +3713,7 @@
 <translation id="4994754230098574403">設定しています</translation>
 <translation id="4995676741161760215">オン、拡張機能が有効</translation>
 <translation id="4997086284911172121">インターネットに接続されていません。</translation>
+<translation id="4999850761179946438">この画像について Gemini に質問</translation>
 <translation id="5001526427543320409">サードパーティ Cookie</translation>
 <translation id="5003993274120026347">次の文</translation>
 <translation id="5005498671520578047">パスワードのコピー</translation>
@@ -5621,6 +5626,7 @@
 <translation id="7130680050151101667">このカードを表示しない</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />、<ph name="WEBSITE_2" />、<ph name="WEBSITE_3" /> でのユーザーデータの読み取り</translation>
 <translation id="713122686776214250">ページを追加(&amp;G)...</translation>
+<translation id="7133176876277573225">Gemini Enterprise がサイトの移動やフォームへの入力など、指示されたタスクをサポートします。</translation>
 <translation id="7134227297966612037">このページについて質問</translation>
 <translation id="7134951043985383439">危険なファイルをダウンロードしました</translation>
 <translation id="7135729336746831607">Bluetooth をオンにしますか？</translation>
@@ -5795,6 +5801,7 @@
 <translation id="7312040805247765153">アプリをインストールできません</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{日付を特定できなかった 1 件のイベントは表示されていません}other{日付を特定できなかった # 件のイベントは表示されていません}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise が行うタスクの手順を表示し、機密情報を含む手順の前にはユーザーに確認します。ユーザーはいつでもタスクを停止したり、手動に切り替えたりできます。</translation>
 <translation id="7314989823816739632">ロマンチック</translation>
 <translation id="7317342082064136423">アカウントを確認</translation>
 <translation id="731827437403763009">AI イノベーション</translation>
@@ -6057,6 +6064,7 @@
 <translation id="7605594153474022051">同期が機能していません</translation>
 <translation id="7606802863538485839">エフェクトを再生</translation>
 <translation id="7607002721634913082">一時停止中</translation>
+<translation id="7611951270190687683">Gemini Enterprise は慎重に使用してください。不正確な情報を表示したり、予期しない結果を招いたりする可能性があります。</translation>
 <translation id="7612050744024016345">すべての拡張機能</translation>
 <translation id="7612497353238585898">アクティブなサイト</translation>
 <translation id="7612989789287281429">ログインしています…</translation>

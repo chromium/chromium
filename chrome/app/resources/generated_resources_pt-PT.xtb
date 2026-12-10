@@ -2131,6 +2131,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
         <ph name="BREAK" />
         <ph name="BREAK" />
         Pode gerir definições no menu do cartão ou ver mais opções em Personalizar o Chrome.</translation>
+<translation id="3307355280394823921">Abrir histórico</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Os separadores vão permanecer abertos neste dispositivo, mas o grupo vai ser eliminado permanentemente.}other{Os separadores vão permanecer abertos neste dispositivo, mas os grupos vão ser eliminados permanentemente.}}</translation>
 <translation id="3309124184713871355">Estruturas</translation>
 <translation id="3309330461362844500">ID do perfil do certificado</translation>

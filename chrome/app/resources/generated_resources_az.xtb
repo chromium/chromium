@@ -2136,6 +2136,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
         <ph name="BREAK" />
         <ph name="BREAK" />
         Kart menyusunda ayarları idarə edə və ya Chrome-u fərdiləşdirin bölməsində digər seçimlərə baxa bilərsiniz.</translation>
+<translation id="3307355280394823921">Tarixçəni açın</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Tablar bu cihazda açıq qalacaq, lakin qrup həmişəlik silinəcək.}other{Tablar bu cihazda açıq qalacaq, lakin qruplar həmişəlik silinəcək.}}</translation>
 <translation id="3309124184713871355">Strukturlar</translation>
 <translation id="3309330461362844500">Sertifikat Profilinin ID'si</translation>

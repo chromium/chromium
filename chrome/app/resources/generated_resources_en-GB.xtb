@@ -2144,6 +2144,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
         <ph name="BREAK" />
         <ph name="BREAK" />
         You can manage settings from the card menu or see more options in Customise Chrome.</translation>
+<translation id="3307355280394823921">Open history</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{The tabs will remain open on this device but the group will be permanently deleted.}other{The tabs will remain open on this device but the groups will be permanently deleted.}}</translation>
 <translation id="3309124184713871355">Structures</translation>
 <translation id="3309330461362844500">Certificate profile ID</translation>

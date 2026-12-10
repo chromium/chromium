@@ -2132,6 +2132,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
         <ph name="BREAK" />
         <ph name="BREAK" />
         Puedes gestionar los ajustes en el menú de la tarjeta o ver más opciones en Personalizar Chrome.</translation>
+<translation id="3307355280394823921">Abrir Historial</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Las pestañas seguirán abiertas en este dispositivo, pero el grupo se eliminará de forma permanente.}other{Las pestañas seguirán abiertas en este dispositivo, pero los grupos se eliminarán de forma permanente.}}</translation>
 <translation id="3309124184713871355">Estructuras</translation>
 <translation id="3309330461362844500">ID de perfil del certificado</translation>

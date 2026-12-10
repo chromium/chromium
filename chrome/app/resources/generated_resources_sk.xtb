@@ -2131,6 +2131,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
         <ph name="BREAK" />
         <ph name="BREAK" />
         Môžete spravovať nastavenia v ponuke karty alebo si zobraziť ďalšie možnosti v sekcii Prispôsobenie Chromu.</translation>
+<translation id="3307355280394823921">Otvorenie histórie</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Karty zostanú v tomto zariadení otvorené, ale skupina bude natrvalo odstránená.}few{Karty zostanú v tomto zariadení otvorené, ale skupiny budú natrvalo odstránené.}many{The tabs will remain open on this device but the groups will be permanently deleted.}other{Karty zostanú v tomto zariadení otvorené, ale skupiny budú natrvalo odstránené.}}</translation>
 <translation id="3309124184713871355">Stavby</translation>
 <translation id="3309330461362844500">Identifikátor profilu certifikátu</translation>

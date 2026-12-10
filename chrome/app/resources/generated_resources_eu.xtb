@@ -2128,6 +2128,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
         <ph name="BREAK" />
         <ph name="BREAK" />
         Ezarpenak kudeatzeko, joan txartelaren menura edo ikusi aukera gehiago Pertsonalizatu Chrome atalean.</translation>
+<translation id="3307355280394823921">Ireki Historia</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Fitxak irekita mantenduko dira gailu honetan, baina taldea betiko ezabatuko da.}other{Fitxak irekita mantenduko dira gailu honetan, baina taldeak betiko ezabatuko dira.}}</translation>
 <translation id="3309124184713871355">Egiturak</translation>
 <translation id="3309330461362844500">Ziurtagiriaren profil-identifikatzailea</translation>

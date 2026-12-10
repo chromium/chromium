@@ -2141,6 +2141,7 @@
         <ph name="BREAK" />
         <ph name="BREAK" />
         你可透過資訊卡選單管理設定，或前往「自訂 Chrome」查看更多選項。</translation>
+<translation id="3307355280394823921">開啟「記錄」</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{系統不會在此裝置上關閉這些分頁，但會永久刪除此群組。}other{系統不會在此裝置上關閉這些分頁，但會永久刪除此群組。}}</translation>
 <translation id="3309124184713871355">結構</translation>
 <translation id="3309330461362844500">憑證設定檔 ID</translation>

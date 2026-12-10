@@ -407,6 +407,7 @@
 <translation id="144518587530125858">තේමාව සඳහා '<ph name="IMAGE_PATH" />' ප්‍රවේශනය කළ නොහැකි විය.</translation>
 <translation id="1447895950459090752">පටිති උඩින් තබා ගැනීමේ පෙරදසුන් කාඩ්පත</translation>
 <translation id="1450484535522155181">අමුත්තන්ගේ පැතිකඩ විවෘත කරන්න</translation>
+<translation id="1450831951450934841">Gemini Enterprise ස්වයංක්‍රීයව පිරික්සීම ගැන තව දැන ගන්න</translation>
 <translation id="1451375123200651445">වෙබ් පිටුව, තනි ගොනුව</translation>
 <translation id="1452651021404174820">උපාංගයක් තෝරා ගන්න</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />නිදොසීම් වාර්තා<ph name="END_LINK" /> යවන්න (නිර්දේශිතයි)</translation>
@@ -1140,6 +1141,7 @@
 <translation id="2241634353105152135">හුදෙක් එක් වරක්</translation>
 <translation id="2242687258748107519">ගොනු තොරතුරු</translation>
 <translation id="2243452222143104807">අක්‍රිය පටිත්ත</translation>
+<translation id="2243830411213202683">කාර්යයක් ඉටු කරන අතරතුර Gemini Enterprise විසින් භාවිත කරනු ලබන පිටු අන්තර්ගතයන් සහ URL, Google වෙත යොමු කෙරෙන අතර ආරක්ෂාව සඳහා ඒවා සමාලෝචනයට ලක් විය හැක.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">මුරපද ස්වයංක්‍රීයව වෙනස් කරන්න</translation>
 <translation id="2246549592927364792">Google වෙතින් රූප විස්තර ලබා ගන්නද?</translation>
@@ -2132,6 +2134,7 @@
         <ph name="BREAK" />
         <ph name="BREAK" />
         ඔබට කාඩ්පත් මෙනුවෙන් සැකසීම් කළමනාකරණය කිරීමට හෝ Chrome අභිරුචිකරණය තුළ තවත් විකල්ප බැලීමට හැක.</translation>
+<translation id="3307355280394823921">ඉතිහාසය විවෘත කරන්න</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{පටිති මෙම උපාංගය මත විවෘතව පවතින නමුත් සමූහය ස්ථිරව මකනු ලැබේ.}one{පටිති මෙම උපාංගය මත විවෘතව පවතින නමුත් සමූහ ස්ථිරව මකනු ලැබේ.}other{පටිති මෙම උපාංගය මත විවෘතව පවතින නමුත් සමූහ ස්ථිරව මකනු ලැබේ.}}</translation>
 <translation id="3309124184713871355">ව්‍යුහ</translation>
 <translation id="3309330461362844500">සහතික පැතිකඩ ID</translation>
@@ -3348,6 +3351,7 @@
 <translation id="4610022258080608778">තේරීම් කෙටිමඟ සංස්කරණය කරන්න</translation>
 <translation id="4610493438923139095">අවිශ්වාසයි</translation>
 <translation id="4610637590575890427"><ph name="SITE" /> වෙත යෑමට ඔබ අදහස් කලාද?</translation>
+<translation id="4611391350618233018">Gemini Enterprise ඔබේ පටිතිවල වැඩ කිරීමට සහ ඔබ එයට දෙන කාර්යයන් සම්පූර්ණ කිරීමට ස්වයංක්‍රීයව පිරික්සීම භාවිත කරයි. <ph name="LINK_BEGIN" />තව දැන ගන්න<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">ගොනු මෙතැනට ඇද දමන්න</translation>
 <translation id="461613135510474570">වාක්‍යය</translation>
 <translation id="4617001782309103936">ඉතා කෙටියි</translation>
@@ -3714,6 +3718,7 @@
 <translation id="4994754230098574403">පිහිටුවමින්...</translation>
 <translation id="4995676741161760215">සක්‍රීයයි, දිගුව සබලයි</translation>
 <translation id="4997086284911172121">අන්තර්ජාල සබැඳුමක් නැත.</translation>
+<translation id="4999850761179946438">මෙම රූපය ගැන Gemini වෙතින් විමසන්න</translation>
 <translation id="5001526427543320409">තෙවන පාර්ශ්ව කුකීස්</translation>
 <translation id="5003993274120026347">ඊළඟ වාක්‍යය</translation>
 <translation id="5005498671520578047">මුරපදය පිටපත් කරන්න</translation>
@@ -5627,6 +5632,7 @@
 <translation id="7130680050151101667">මෙම කාඩ්පත පෙන්වන්න එපා</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, සහ <ph name="WEBSITE_3" /> හි ඔබගේ දත්ත කියවන්න</translation>
 <translation id="713122686776214250">පිටු&amp;ව එක් කරන්න...</translation>
+<translation id="7133176876277573225">Gemini Enterprise ඔබට වෙබ් අඩවි සංචාලනය කිරීමට, පෝරම පිරවීමට, හෝ ඔබ එයට ලබා දෙන වෙනත් කාර්යයන් කිරීමට උදවු කළ හැක.</translation>
 <translation id="7134227297966612037">මෙම පිටුව ගැන විමසන්න</translation>
 <translation id="7134951043985383439">අනතුරුදායක ගොනුව බා ගත්තා</translation>
 <translation id="7135729336746831607">බ්ලූටූත් ක්‍රියාත්මක කරන්නද?</translation>
@@ -5801,6 +5807,7 @@
 <translation id="7312040805247765153">යෙදුම ස්ථාපන කළ නොහැක</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 සිදුවීමක් දින නියම කළ නොහැකි වූ අතර පෙන්වන්නේ නැත}one{සිදුවීම් #කට දින නියම කළ නොහැකි වූ අතර ඒවා පෙන්වන්නේ නැත}other{සිදුවීම් #කට දින නියම කළ නොහැකි වූ අතර ඒවා පෙන්වන්නේ නැත}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise තම පියවර ඔබට පෙන්වන අතර, වඩාත් සංවේදී පියවරක් ගැනීමට පෙර ඒ පිළිබඳව තහවුරු කර ගැනීමට උත්සාහ කරයි. ඔබට ඕනෑම මොහොතක මෙය නැවැත්වීමට හෝ මෙහි පාලනය ඔබ අතට ගැනීමට හැකියාව ඇත.</translation>
 <translation id="7314989823816739632">ප්‍රේමණීය</translation>
 <translation id="7317342082064136423">ඔබේ ගිණුම සත්‍යාපනය කරන්න</translation>
 <translation id="731827437403763009">AI නවෝත්පාදන</translation>
@@ -6063,6 +6070,7 @@
 <translation id="7605594153474022051">සමමුහුර්තය වැඩ නොකරයි</translation>
 <translation id="7606802863538485839">ප්‍රයෝග වාදනය කරන්න</translation>
 <translation id="7607002721634913082">අත්හිටුවන ලදි</translation>
+<translation id="7611951270190687683">Gemini Enterprise ප්‍රවේශමෙන් භාවිතා කරන්න. එයට වැරදි සිදු විය හැකි අතර අනපේක්ෂිත ප්‍රතිඵල ඇති කළ හැක.</translation>
 <translation id="7612050744024016345">සියලු දිගු</translation>
 <translation id="7612497353238585898">සක්‍රිය අඩවිය</translation>
 <translation id="7612989789287281429">ඔබව පුරමින්…</translation>

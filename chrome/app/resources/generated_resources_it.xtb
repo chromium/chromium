@@ -2130,6 +2130,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
         <ph name="BREAK" />
         <ph name="BREAK" />
         Puoi gestire le impostazioni dal menu della scheda o visualizzare altre opzioni in Personalizza Chrome.</translation>
+<translation id="3307355280394823921">Apri la Cronologia</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Le schede rimarranno aperte su questo dispositivo, ma il gruppo verrà eliminato definitivamente.}other{Le schede rimarranno aperte su questo dispositivo, ma i gruppi verranno eliminati definitivamente.}}</translation>
 <translation id="3309124184713871355">Strutture</translation>
 <translation id="3309330461362844500">ID profilo di certificato</translation>

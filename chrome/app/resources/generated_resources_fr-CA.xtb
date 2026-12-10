@@ -2133,6 +2133,7 @@ l‘<ph name="BEGIN_LINK" />
         <ph name="BREAK" />
         <ph name="BREAK" />
         Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'options dans Personnaliser Chrome.</translation>
+<translation id="3307355280394823921">Ouvrir l'historique</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Les onglets resteront ouverts sur cet appareil, mais le groupe sera définitivement supprimé.}one{Les onglets resteront ouverts sur cet appareil, mais le groupe sera définitivement supprimé.}other{Les onglets resteront ouverts sur cet appareil, mais les groupes seront définitivement supprimés.}}</translation>
 <translation id="3309124184713871355">Structures</translation>
 <translation id="3309330461362844500">Identifiant de profil du certificat</translation>

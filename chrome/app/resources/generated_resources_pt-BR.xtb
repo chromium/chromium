@@ -2143,6 +2143,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
         <ph name="BREAK" />
         <ph name="BREAK" />
         É possível gerenciar as configurações no menu do card ou conferir mais opções em "Personalizar o Chrome".</translation>
+<translation id="3307355280394823921">Abrir histórico</translation>
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{As guias vão continuar abertas neste dispositivo, mas o grupo será permanentemente excluído.}one{As guias vão continuar abertas neste dispositivo, mas o grupo será permanentemente excluído.}other{As guias vão continuar abertas neste dispositivo, mas os grupos serão permanentemente excluídos.}}</translation>
 <translation id="3309124184713871355">Estruturas</translation>
 <translation id="3309330461362844500">ID do perfil de certificado</translation>
