@@ -48,7 +48,7 @@ class NotificationUIManagerInteractiveUITest : public InProcessBrowserTest {
     https_server_->ServeFilesFromSourceDirectory(server_root_);
     ASSERT_TRUE(https_server_->Start());
 
-    scoped_feature_list_.InitAndDisableFeature(features::kSystemNotifications);
+    scoped_feature_list_.InitAndDisableFeature(features::kNativeNotifications);
 
     InProcessBrowserTest::SetUp();
   }

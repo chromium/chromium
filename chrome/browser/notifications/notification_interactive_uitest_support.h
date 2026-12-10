@@ -95,12 +95,4 @@ class NotificationsTest : public InProcessBrowserTest {
   base::test::ScopedFeatureList feature_list_;
 };
 
-class NotificationsTestWithPermissionsEmbargo : public NotificationsTest {
- public:
-  NotificationsTestWithPermissionsEmbargo();
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
 #endif  // CHROME_BROWSER_NOTIFICATIONS_NOTIFICATION_INTERACTIVE_UITEST_SUPPORT_H_

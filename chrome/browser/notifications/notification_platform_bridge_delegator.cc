@@ -47,7 +47,7 @@ namespace {
 //
 //   * Mac OS X, Linux, Windows 10 RS4+
 //     Uses system notifications by default, but can fall back to the message
-//     center if features::kSystemNotifications is disabled or initialization
+//     center if features::kNativeNotifications is disabled or initialization
 //     fails. Linux additionally checks if prefs::kAllowSystemNotifications is
 //     disabled and falls back to the message center if so.
 //
@@ -68,8 +68,7 @@ bool SystemNotificationsEnabled(Profile* profile) {
     }
   }
 #endif  // BUILDFLAG(IS_LINUX)
-  return base::FeatureList::IsEnabled(features::kNativeNotifications) &&
-         base::FeatureList::IsEnabled(features::kSystemNotifications);
+  return base::FeatureList::IsEnabled(features::kNativeNotifications);
 #endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 }
 
