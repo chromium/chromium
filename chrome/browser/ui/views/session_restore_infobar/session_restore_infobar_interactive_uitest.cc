@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/infobars/confirm_infobar.h"
 #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
@@ -30,6 +31,7 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar_manager.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
@@ -307,18 +309,20 @@ IN_PROC_BROWSER_TEST_P(SessionRestoreInfobarInteractiveTest,
 
 // Test that the session restore infobar is shown once on a new session and
 // not again when dismissed.
-// TODO(crbug.com/595517817): Re-enable this test.
-IN_PROC_BROWSER_TEST_P(
-    SessionRestoreInfobarInteractiveTest,
-    DISABLED_InfoBarShownOnceOnNewSessionWithContinueSessionDismiss) {
+IN_PROC_BROWSER_TEST_P(SessionRestoreInfobarInteractiveTest,
+                       InfoBarShownOnceOnNewSessionWithContinueSessionDismiss) {
   // The infobar should be shown on the first session.
   CreateInfobar(browser(), false);
   RunTestSequence(WaitForShow(ConfirmInfoBar::kInfoBarElementId),
                   PressButton(ConfirmInfoBar::kDismissButtonElementId),
                   WaitForHide(ConfirmInfoBar::kInfoBarElementId));
 
-  // The infobar should not be shown on the second session.
+  // Trying again in the same session shouldn't show it.
   CreateInfobar(browser(), false);
+  EXPECT_TRUE(infobars::ContentInfoBarManager::FromWebContents(
+                  browser()->GetTabStripModel()->GetActiveWebContents())
+                  ->infobars()
+                  .empty());
   RunTestSequence(EnsureNotPresent(ConfirmInfoBar::kInfoBarElementId));
 }
 

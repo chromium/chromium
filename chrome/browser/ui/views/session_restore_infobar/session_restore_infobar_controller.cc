@@ -44,6 +44,11 @@ void SessionRestoreInfobarController::MaybeShowInfoBar(
   model_ = std::make_unique<SessionRestoreInfobarModel>(profile,
                                                          is_post_crash_launch);
 
+  // Don't show it again in a session where the user already acted on it.
+  if (SessionRestoreInfoBarManager::GetInstance()->action_taken_for_session()) {
+    return;
+  }
+
   if (InfoBarShownMaxTimes(profile.GetPrefs())) {
     return;
   }
