@@ -32,6 +32,7 @@
 #include "components/sync/protocol/nigori_specifics.pb.h"
 #include "components/sync/protocol/os_preference_specifics.pb.h"
 #include "components/sync/protocol/os_priority_preference_specifics.pb.h"
+#include "components/sync/protocol/password_sharing_invitation_specifics.pb.h"
 #include "components/sync/protocol/password_specifics.pb.h"
 #include "components/sync/protocol/preference_specifics.pb.h"
 #include "components/sync/protocol/priority_preference_specifics.pb.h"
@@ -43,6 +44,7 @@
 #include "components/sync/protocol/sync_entity.pb.h"
 #include "components/sync/protocol/theme_specifics.pb.h"
 #include "components/sync/protocol/typed_url_specifics.pb.h"
+#include "components/sync/protocol/wifi_configuration_specifics.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -51,6 +53,7 @@ namespace {
 
 using ::testing::Eq;
 using ::testing::Not;
+using ::testing::Optional;
 using ::testing::Pointee;
 
 // Keep this file in sync with the .proto files in this directory.
@@ -565,6 +568,96 @@ TEST(ProtoValueConversionsTest,
               Pointee(Eq(base::Base64Encode(p256dh_key))));
   EXPECT_THAT(sharing_dict->FindString("sender_id_auth_secret_v2"),
               Pointee(Eq("<16-byte secret>")));
+}
+
+TEST(ProtoValueConversionsTest, DeviceInfoSpecificsToValueRedactsPaaskSecret) {
+  const std::string peer_public_key = "test_peer_public_key";
+  const std::string secret(32, 'k');
+
+  sync_pb::DeviceInfoSpecifics specifics;
+  sync_pb::PhoneAsASecurityKeySpecificFields* paask_fields =
+      specifics.mutable_paask_fields();
+  paask_fields->set_peer_public_key_x962(peer_public_key);
+  paask_fields->set_secret(secret);
+
+  base::DictValue value = DeviceInfoSpecificsToValue(specifics).TakeDict();
+  const base::DictValue* paask_dict = value.FindDict("paask_fields");
+  ASSERT_TRUE(paask_dict);
+  EXPECT_THAT(paask_dict->FindStr("peer_public_key_x962"),
+              Optional(Eq(base::Base64Encode(peer_public_key))));
+  EXPECT_THAT(paask_dict->FindStr("secret"), Optional(Eq("<32-byte secret>")));
+}
+
+TEST(ProtoValueConversionsTest,
+     WifiConfigurationSpecificsToValueRedactsPassphrase) {
+  const std::string hex_ssid = "6E6574776F726B";
+  const std::string passphrase = "super_secret_wifi_password";
+
+  sync_pb::WifiConfigurationSpecifics specifics;
+  specifics.set_hex_ssid(hex_ssid);
+  specifics.set_passphrase(passphrase);
+
+  base::DictValue value =
+      WifiConfigurationSpecificsToValue(specifics).TakeDict();
+  EXPECT_THAT(value.FindStr("hex_ssid"),
+              Optional(Eq(base::Base64Encode(hex_ssid))));
+  EXPECT_THAT(value.FindStr("passphrase"), Optional(Eq("<26-byte secret>")));
+}
+
+TEST(ProtoValueConversionsTest, CookieSpecificsToValueRedactsValue) {
+  sync_pb::CookieSpecifics specifics;
+  specifics.set_name("session_id");
+  specifics.set_value("secret_cookie_token");
+  specifics.set_domain("example.com");
+
+  base::DictValue value = CookieSpecificsToValue(specifics).TakeDict();
+  EXPECT_THAT(value.FindStr("name"), Optional(Eq("session_id")));
+  EXPECT_THAT(value.FindStr("domain"), Optional(Eq("example.com")));
+  EXPECT_THAT(value.FindStr("value"), Optional(Eq("<19-byte secret>")));
+}
+
+TEST(ProtoValueConversionsTest,
+     PasswordSpecificsDataToValueRedactsPasswordAndNotes) {
+  sync_pb::PasswordSpecificsData specifics;
+  specifics.set_username_value("alice");
+  specifics.set_password_value("hunter2");
+  sync_pb::PasswordSpecificsData_Notes_Note* note =
+      specifics.mutable_notes()->add_note();
+  note->set_unique_display_name("recovery");
+  note->set_value("my secret note");
+
+  base::DictValue value = PasswordSpecificsDataToValue(specifics).TakeDict();
+  EXPECT_THAT(value.FindStr("username_value"), Optional(Eq("alice")));
+  EXPECT_THAT(value.FindStr("password_value"), Optional(Eq("<7-byte secret>")));
+
+  const base::ListValue* notes_list = value.FindListByDottedPath("notes.note");
+  ASSERT_TRUE(notes_list);
+  ASSERT_EQ(1u, notes_list->size());
+  const base::DictValue& note_dict = (*notes_list)[0].GetDict();
+  EXPECT_THAT(note_dict.FindStr("unique_display_name"),
+              Optional(Eq("recovery")));
+  EXPECT_THAT(note_dict.FindStr("value"), Optional(Eq("<14-byte secret>")));
+}
+
+TEST(ProtoValueConversionsTest,
+     PasswordSharingInvitationSpecificsToValueRedactsPassword) {
+  sync_pb::OutgoingPasswordSharingInvitationSpecifics specifics;
+  specifics.set_guid("invitation-guid");
+  sync_pb::PasswordSharingInvitationData::PasswordGroupData* group_data =
+      specifics.mutable_client_only_unencrypted_data()
+          ->mutable_password_group_data();
+  group_data->set_username_value("bob");
+  group_data->set_password_value("shared_secret");
+
+  base::DictValue value =
+      OutgoingPasswordSharingInvitationSpecificsToValue(specifics).TakeDict();
+  EXPECT_THAT(value.FindStr("guid"), Optional(Eq("invitation-guid")));
+  const base::DictValue* group_dict = value.FindDictByDottedPath(
+      "client_only_unencrypted_data.password_group_data");
+  ASSERT_TRUE(group_dict);
+  EXPECT_THAT(group_dict->FindStr("username_value"), Optional(Eq("bob")));
+  EXPECT_THAT(group_dict->FindStr("password_value"),
+              Optional(Eq("<13-byte secret>")));
 }
 
 }  // namespace

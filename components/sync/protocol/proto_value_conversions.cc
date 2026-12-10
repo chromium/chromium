@@ -119,12 +119,16 @@ namespace {
 //    VisitProtoFields(visitor, `proto`) and returns visitor's `value_`.
 //    Default implementation is accessible via ToValueDictImpl().
 //
-//    For example let's say you want to clobber a sensitive field:
+//    For example let's say you want to omit a field depending on another
+//    field's value (note: to redact sensitive fields, use VISIT_SECRET in
+//    proto_visitors.h instead):
 //
 //    base::Value ToValue(const sync_pb::GreenProto& proto) const {
 //      base::DictValue value = ToValueDictImpl(proto);
-//      value.Set("secret", "<clobbered>");
-//      return base::Value(value);
+//      if (!proto.include_details()) {
+//        value.Remove("details");
+//      }
+//      return base::Value(std::move(value));
 //    }
 //
 //    ToValue() doesn't have to return a dictionary though. It might
@@ -256,8 +260,6 @@ class ToValueVisitor {
   // AutofillWalletSpecifics
   base::Value ToValue(const sync_pb::AutofillWalletSpecifics& proto) const {
     base::DictValue dict = ToValueDictImpl(proto);
-    // TODO(crbug.com/40252694): consider whether the VISIT_SECRET macro in
-    // proto_visitors.h could replace this.
     if (proto.type() != sync_pb::AutofillWalletSpecifics::POSTAL_ADDRESS) {
       dict.Remove("address");
     }

@@ -4,6 +4,7 @@
 
 #include "components/password_manager/core/browser/sync/password_sync_bridge.h"
 
+#include <map>
 #include <memory>
 #include <random>
 #include <string>
@@ -16,10 +17,13 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/sync/password_proto_utils.h"
 #include "components/password_manager/core/browser/sync/password_store_sync.h"
 #include "components/password_manager/core/common/password_manager_features.h"
@@ -30,6 +34,7 @@
 #include "components/sync/model/metadata_batch.h"
 #include "components/sync/model/sync_metadata_store_change_list.h"
 #include "components/sync/protocol/data_type_state.pb.h"
+#include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/entity_metadata.pb.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "components/sync/protocol/password_specifics.pb.h"
@@ -48,6 +53,7 @@ using testing::AllOf;
 using testing::Eq;
 using testing::Invoke;
 using testing::NotNull;
+using testing::Optional;
 using testing::Return;
 using testing::ReturnRef;
 using testing::UnorderedElementsAre;
@@ -1425,7 +1431,12 @@ TEST_F(PasswordSyncBridgeTest,
   const int kPrimaryKey1 = 1000;
   const int kPrimaryKey2 = 1001;
   StoredCredential form1 = MakeStoredCredential(kSignonRealm1, kPrimaryKey1);
+  form1.password_value = PasswordString(u"hunter2");
+  form1.notes = {PasswordNote(u"recovery", u"my secret note",
+                              base::Time::FromTimeT(100),
+                              /*hide_by_default=*/true)};
   StoredCredential form2 = MakeStoredCredential(kSignonRealm2, kPrimaryKey2);
+  form2.password_value = PasswordString(u"another_pwd");
 
   fake_db()->AddLoginWithPrimaryKey(std::move(form1));
   fake_db()->AddLoginWithPrimaryKey(std::move(form2));
@@ -1433,13 +1444,37 @@ TEST_F(PasswordSyncBridgeTest,
   std::unique_ptr<syncer::DataBatch> batch = bridge()->GetAllDataForDebugging();
 
   ASSERT_THAT(batch, NotNull());
-  EXPECT_TRUE(batch->HasNext());
-  while (batch->HasNext()) {
-    auto [key, data] = batch->Next();
-    EXPECT_EQ("<redacted>", data->specifics.password()
-                                .client_only_encrypted_data()
-                                .password_value());
-  }
+  ASSERT_TRUE(batch->HasNext());
+  auto [key1, data1] = batch->Next();
+  ASSERT_TRUE(batch->HasNext());
+  auto [key2, data2] = batch->Next();
+  EXPECT_FALSE(batch->HasNext());
+
+  std::map<std::string, base::DictValue> dicts_by_key;
+  dicts_by_key.emplace(key1, data1->ToDictionaryValue());
+  dicts_by_key.emplace(key2, data2->ToDictionaryValue());
+  ASSERT_TRUE(dicts_by_key.contains(base::NumberToString(kPrimaryKey1)));
+  ASSERT_TRUE(dicts_by_key.contains(base::NumberToString(kPrimaryKey2)));
+
+  const base::DictValue& dict1 =
+      dicts_by_key.at(base::NumberToString(kPrimaryKey1));
+  EXPECT_THAT(
+      dict1.FindStrByDottedPath(
+          "SPECIFICS.password.client_only_encrypted_data.password_value"),
+      Optional(Eq("<7-byte secret>")));
+  const base::ListValue* notes_list = dict1.FindListByDottedPath(
+      "SPECIFICS.password.client_only_encrypted_data.notes.note");
+  ASSERT_THAT(notes_list, NotNull());
+  ASSERT_EQ(1u, notes_list->size());
+  EXPECT_THAT((*notes_list)[0].GetDict().FindStr("value"),
+              Optional(Eq("<14-byte secret>")));
+
+  const base::DictValue& dict2 =
+      dicts_by_key.at(base::NumberToString(kPrimaryKey2));
+  EXPECT_THAT(
+      dict2.FindStrByDottedPath(
+          "SPECIFICS.password.client_only_encrypted_data.password_value"),
+      Optional(Eq("<11-byte secret>")));
 }
 
 TEST_F(PasswordSyncBridgeTest,
