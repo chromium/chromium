@@ -71,8 +71,9 @@ Execute dependent milestones serially so each builds on a verified parent:
 4. **Escalate Stalls:** If an implementer stalls twice on the same obstacle, try
    a stronger model or take over directly.
 5. **Code Review:** Run `code_reviewer` on the full `HEAD` diff for correctness,
-   Design fit, refactors, and simpler or clearer alternatives. Route fixes to
-   the implementer until approved.
+   Design fit, refactors, and simpler or clearer alternatives. As secondary
+   context, ask it to flag weakened or bypassed existing tests and dropped
+   Design invariants or gotchas. Route fixes to the implementer until approved.
 6. **Update Plan:** Update checkboxes, `Surprises & Discoveries`, and
    `Decision Log` after each milestone.
 
@@ -87,14 +88,14 @@ structural snag. Run `code_reviewer` at the chain tip to inspect `git log` and
 `chromium_design_reviewer`):
 
 1. **Design Fit:** Does the Design hold against code reality, edge cases, memory
-   footprint, and binary size?
+   footprint, binary size, and non-obvious Design invariants and gotchas?
 2. **Simplicity & Alternatives:** Would a simpler or easier-to-understand
    architecture or earlier refactor improve the chain? Flag redundant guards,
    oversized abstractions, and duplicate helpers or test doubles added during
    fixes.
 3. **Testability & Guards:** Does each milestone compile and pass tests across
    platforms, guard synced files (such as via lint blocks or tests), and
-   preserve earlier fixes?
+   preserve earlier fixes and existing test strength?
 4. **Reviewability & Splits:** Can mixed CLs split into smaller mechanical and
    behavioral CLs while staying compilable? Do CL titles and descriptions follow
    project conventions (see the project's dev skill or `AGENTS.md`)?

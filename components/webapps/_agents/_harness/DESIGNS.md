@@ -54,14 +54,25 @@ Ensure your design is objective and addresses the constraints of the system.
 Write prose for human readers in Simplified Technical English (ASD-STE100). If a
 Simplified Technical English skill is available, use it.
 
-**Tailoring for Scale:** This template is comprehensive and covers all
-considerations for a major Chrome feature. For smaller changes, refactors, or
-internal-only restructurings, many sections (e.g., Enterprise, Privacy, UI,
-Finch) may not apply. In such cases, do not delete the sections; instead, keep
-the headings and explicitly mark them as **N/A** (Not Applicable) with a brief,
-one-sentence explanation of why it is not affected (e.g., *"N/A: This is a pure
-refactor with no behavioral or user-visible changes"*). This ensures all
-critical areas have been consciously considered.
+**Tailoring for Scale:** Choose the scale tier that fits the scope of the
+change:
+
+1. **Full Design (default):** Use for major features, cross-cutting or high-risk
+   changes, and anything in between or uncertain. Keep all template sections,
+   and mark inapplicable sections **N/A** with a brief, one-sentence reason (for
+   example, *"N/A: No new UI or user-facing strings; accessibility is
+   unaffected"*) so security, privacy, enterprise, accessibility, and rollout
+   checks stay covered.
+2. **Brief Design** (for small-to-medium refactors or internal changes with no
+   security, privacy, enterprise, UI, or rollout impact): Keep the required
+   frontmatter and only the core sections: `Context and Goals` (with
+   `Non-Goals`), `Proposed Architecture` (with diagram when helpful, and key
+   invariants), `Alternatives Considered`, `Testing Plan`,
+   `Detailed Implementation Breakdown` (contract or behavioral deltas, key
+   files, and non-obvious gotchas), plus `Implementation Retrospective` once
+   implemented. Add a brief, one-line scope note under `Context and Goals`
+   confirming no security, privacy, enterprise, UI, or rollout impact, and
+   include any omitted section that does apply.
 
 ### File Naming and Location
 
@@ -77,10 +88,11 @@ the frontmatter.
 
 ### Required Structure
 
-Your Design document must follow this format and abide by Chromium
-Gitiles-flavored markdown rules (using standard relative links or links from the
-`src/` repository root like `/content/browser/...`, never `file://` URLs or `@/`
-in markdown):
+Full Designs follow the template below, while Brief Designs omit inapplicable
+sections per **Tailoring for Scale** above. All Design documents must abide by
+Chromium Gitiles-flavored markdown rules (using standard relative links or links
+from the `src/` repository root like `/content/browser/...`, never `file://`
+URLs or `@/` in markdown):
 
 ```markdown
 ---

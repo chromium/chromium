@@ -42,9 +42,10 @@ ______________________________________________________________________
      directory, prefixed by creation date (`YYYY-MM-DD-<shortname>-design.md` or
      `-plan.md`) to avoid branch conflicts.
 3. **Draft Proposal:**
-   - Follow the template structure and write prose in Simplified Technical
-     English (ASD-STE100): active voice, at most 25 words per descriptive
-     sentence, at most 20 words per procedural step, and no semicolons.
+   - Follow the template (Full or Brief Design per `DESIGNS.md`) and write prose
+     in Simplified Technical English (ASD-STE100): active voice, at most 25
+     words per descriptive sentence, at most 20 words per procedural step, and
+     no semicolons.
    - For Execution Plans, specify milestone ordering, API or shim boundaries,
      and verification commands instead of exhaustive code dumps.
    - Use standard relative links or `src/`-root links (e.g.
@@ -52,7 +53,9 @@ ______________________________________________________________________
 
 ### Phase 2: Fresh Review Gate
 
-Validate Designs and Plans against the review lenses and report format in
+For high-stakes or cross-team designs, optionally run
+[strategic-stress-test.md](references/strategic-stress-test.md) on demand first
+(only when explicitly requested). Validate Designs and Plans against
 [REVIEWS.md](../../REVIEWS.md):
 
 1. **Spawn a Fresh Reviewer Each Round:** Start a fresh, stateless
@@ -85,12 +88,11 @@ Validate Designs and Plans against the review lenses and report format in
 ### Phase 3: Human Approval & Finalization
 
 1. **Present to Developer (or Proceed in Project Runs):**
-   - Pause for developer feedback and approval when authoring a standalone
-     Design or standalone Execution Plan.
+   - Pause for developer approval when authoring a standalone Design or
+     Execution Plan.
    - Inside an approved-Design [harness-project](../harness-project/SKILL.md)
      run, proceed to milestone execution once a fresh `chromium_design_reviewer`
      pass has no `Blocking` findings (after applying any `Changes requested`),
      or escalate on round cap, churn, or Design flaws.
 2. **Save & Format:**
-   - Save using Phase 1 naming (`designs/YYYY-MM-DD-<shortname>-design.md` or
-     `plans/YYYY-MM-DD-<shortname>-plan.md`) and run `git cl format`.
+   - Save using Phase 1 naming and run `git cl format`.
