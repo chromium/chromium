@@ -287,12 +287,25 @@ public class PdfUtils {
                                     : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
 
                     try {
-                        if (packageManager.getComponentEnabledSetting(pdfComponentName)
-                                != newState) {
-                            packageManager.setComponentEnabledSetting(
-                                    pdfComponentName, newState, PackageManager.DONT_KILL_APP);
+                        int currentState =
+                                packageManager.getComponentEnabledSetting(pdfComponentName);
+                        boolean isCurrentlyEnabled;
+                        if (currentState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+                            isCurrentlyEnabled =
+                                    packageManager.getActivityInfo(
+                                                    pdfComponentName,
+                                                    PackageManager.MATCH_DISABLED_COMPONENTS)
+                                            .enabled;
+                        } else {
+                            isCurrentlyEnabled =
+                                    currentState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
                         }
-                    } catch (IllegalArgumentException e) {
+                        if (isCurrentlyEnabled == isEnabled) {
+                            return;
+                        }
+                        packageManager.setComponentEnabledSetting(
+                                pdfComponentName, newState, PackageManager.DONT_KILL_APP);
+                    } catch (IllegalArgumentException | PackageManager.NameNotFoundException e) {
                         // The component might not be present in some test APKs.
                     }
                 });

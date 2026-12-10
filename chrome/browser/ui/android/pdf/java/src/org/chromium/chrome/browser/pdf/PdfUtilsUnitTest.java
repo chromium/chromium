@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.pdf;
 
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,8 +15,10 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalHistoryUrl;
 
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
@@ -46,6 +50,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.chrome.browser.util.ChromeFileProvider;
@@ -81,6 +86,10 @@ public class PdfUtilsUnitTest {
     private String mPdfPageBlobUrl;
     private UserActionTester mUserActionTester;
 
+    private static final ComponentName PDF_LAUNCHER_COMPONENT =
+            new ComponentName(
+                    "org.chromium.chrome",
+                    "org.chromium.chrome.browser.document.PdfLauncherActivityAlias");
     private static final String DEFAULT_TAB_TITLE = "Loading PDF…";
     private static final String CONTENT_URL = "content://media/external/downloads/1000000022";
     private static final String CONTENT_URL_SPECIAL_CHARACTER =
@@ -1039,5 +1048,104 @@ public class PdfUtilsUnitTest {
         Assert.assertEquals(FILE_PATH, pdfInfo.filepath);
         Assert.assertTrue(pdfInfo.isDownloadSafe);
         Assert.assertEquals(initiatorOrigin, pdfInfo.initiatorOrigin);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.PDF_LAUNCHER_ACTIVITY)
+    @Config(sdk = Build.VERSION_CODES.BAKLAVA)
+    public void testUpdatePdfLauncherActivityEnabled_FlagEnabled() throws Exception {
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ true,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                /* expectedState= */ null);
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ true,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                /* expectedState= */ null);
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ true,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ false,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.PDF_LAUNCHER_ACTIVITY)
+    @Config(sdk = Build.VERSION_CODES.BAKLAVA)
+    public void testUpdatePdfLauncherActivityEnabled_FlagDisabled() throws Exception {
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ true,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ false,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                /* expectedState= */ null);
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ false,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.PDF_LAUNCHER_ACTIVITY)
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testUpdatePdfLauncherActivityEnabled_UnsupportedPlatform() throws Exception {
+        verifyUpdatePdfLauncherActivityEnabled(
+                /* isManifestEnabled= */ true,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.PDF_LAUNCHER_ACTIVITY)
+    @Config(sdk = Build.VERSION_CODES.BAKLAVA)
+    public void testUpdatePdfLauncherActivityEnabled_ComponentMissing() throws Exception {
+        when(mContext.getPackageName()).thenReturn(PDF_LAUNCHER_COMPONENT.getPackageName());
+        when(mContext.getPackageManager()).thenReturn(mPackageManager);
+        when(mPackageManager.getComponentEnabledSetting(PDF_LAUNCHER_COMPONENT))
+                .thenReturn(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
+        when(mPackageManager.getActivityInfo(
+                        PDF_LAUNCHER_COMPONENT, PackageManager.MATCH_DISABLED_COMPONENTS))
+                .thenThrow(new PackageManager.NameNotFoundException());
+
+        PdfUtils.updatePdfLauncherActivityEnabled();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mPackageManager)
+                .getActivityInfo(PDF_LAUNCHER_COMPONENT, PackageManager.MATCH_DISABLED_COMPONENTS);
+        verify(mPackageManager, never()).setComponentEnabledSetting(any(), anyInt(), anyInt());
+    }
+
+    private void verifyUpdatePdfLauncherActivityEnabled(
+            boolean isManifestEnabled, int currentState, @Nullable Integer expectedState)
+            throws Exception {
+        clearInvocations(mPackageManager);
+        when(mContext.getPackageName()).thenReturn(PDF_LAUNCHER_COMPONENT.getPackageName());
+        when(mContext.getPackageManager()).thenReturn(mPackageManager);
+        when(mPackageManager.getComponentEnabledSetting(PDF_LAUNCHER_COMPONENT))
+                .thenReturn(currentState);
+        if (currentState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+            ActivityInfo activityInfo = new ActivityInfo();
+            activityInfo.enabled = isManifestEnabled;
+            when(mPackageManager.getActivityInfo(
+                            PDF_LAUNCHER_COMPONENT, PackageManager.MATCH_DISABLED_COMPONENTS))
+                    .thenReturn(activityInfo);
+        }
+
+        PdfUtils.updatePdfLauncherActivityEnabled();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        if (expectedState == null) {
+            verify(mPackageManager).getComponentEnabledSetting(PDF_LAUNCHER_COMPONENT);
+            verify(mPackageManager, never()).setComponentEnabledSetting(any(), anyInt(), anyInt());
+        } else {
+            verify(mPackageManager)
+                    .setComponentEnabledSetting(
+                            PDF_LAUNCHER_COMPONENT, expectedState, PackageManager.DONT_KILL_APP);
+        }
     }
 }
