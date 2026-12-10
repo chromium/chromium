@@ -25,6 +25,7 @@
 #include "chromeos/ash/components/boca/boca_app_client.h"
 #include "chromeos/ash/components/boca/boca_metrics_util.h"
 #include "chromeos/ash/components/boca/boca_role_util.h"
+#include "chromeos/ash/components/boca/notifications/boca_notification_handler.h"
 #include "chromeos/ash/components/boca/proto/bundle.pb.h"
 #include "chromeos/ash/components/boca/proto/session.pb.h"
 #include "chromeos/ash/components/boca/screen_presenter_factory.h"
@@ -52,6 +53,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
+#include "ui/message_center/message_center.h"
 
 using ::testing::_;
 using ::testing::DoAll;
@@ -2959,6 +2961,253 @@ TEST_F(BocaSessionManagerConsumerTest, FastPollingIsNoOpForConsumer) {
   boca_session_manager()->StartFastPolling(kStudentId);
   task_environment()->FastForwardBy(BocaSessionManager::kFastPollingTimeout);
   histogram_tester.ExpectTotalCount(kBocaSpotlightFastPollingResult, 0);
+}
+
+class BocaSessionManagerNotificationTest : public BocaSessionManagerTest {
+ protected:
+  void SetUp() override {
+    message_center::MessageCenter::Initialize();
+    BocaSessionManagerTest::SetUp();
+  }
+
+  void TearDown() override {
+    BocaSessionManagerTest::TearDown();
+    message_center::MessageCenter::Shutdown();
+  }
+
+  bool HasCaptionNotification() const {
+    return message_center::MessageCenter::Get()->FindVisibleNotificationById(
+               BocaNotificationHandler::kCaptionNotificationId) != nullptr;
+  }
+
+  bool HasSessionNotification() const {
+    return message_center::MessageCenter::Get()->FindVisibleNotificationById(
+               BocaNotificationHandler::kSessionNotificationId) != nullptr;
+  }
+
+  static ::boca::CaptionsConfig CreateCaptionsConfig(bool enabled) {
+    ::boca::CaptionsConfig config;
+    config.set_captions_enabled(enabled);
+    return config;
+  }
+
+  std::unique_ptr<::boca::Session> CreateSessionWithCaptionsEnabled() const {
+    auto session = std::make_unique<::boca::Session>(
+        GetInitialSession(session_start_time_));
+    ::boca::SessionConfig session_config;
+    session_config.mutable_captions_config()->set_captions_enabled(true);
+    (*session->mutable_student_group_configs())[kMainStudentGroupName] =
+        std::move(session_config);
+    return session;
+  }
+};
+
+TEST_F(BocaSessionManagerNotificationTest,
+       ShowCaptionNotificationWhenOnlySessionCaptionsEnabled) {
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/false));
+
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  EXPECT_TRUE(HasSessionNotification());
+  EXPECT_TRUE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       RemoveCaptionNotificationWhenSessionCaptionsDisabled) {
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/false));
+
+  EXPECT_TRUE(HasSessionNotification());
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       KeepCaptionNotificationWhenLocalCaptionsDisabledWhileSessionActive) {
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/false));
+
+  EXPECT_TRUE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       KeepCaptionNotificationWhenLocalCaptionsClosedWhileSessionActive) {
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  boca_session_manager()->NotifyLocalCaptionClosed();
+
+  EXPECT_TRUE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       ShowCaptionNotificationWhenSwitchingFromLocalToSessionCaptionsOnly) {
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  // Mirrors UpdateCaptionConfig({session=true, local=false}): local captions
+  // are dispatched first, followed by producer session caption events.
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/false));
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  EXPECT_TRUE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       RemoveCaptionNotificationOnScreenLock) {
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  session_manager::SessionManager::Get()->SetSessionState(
+      session_manager::SessionState::LOCKED);
+
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       ScreenLockClearsSessionCaptionState) {
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+  session_manager::SessionManager::Get()->SetSessionState(
+      session_manager::SessionState::LOCKED);
+
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/false));
+
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       RemoveCaptionNotificationOnActiveUserChanged) {
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+  const auto account_id =
+      AccountId::FromUserEmailGaiaId(kTestUserEmail2, kTestGaiaId2);
+  LogIn(account_id);
+
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id);
+
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       RemoveCaptionNotificationWhenSessionEnds) {
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  boca_session_manager()->UpdateCurrentSession(nullptr,
+                                               /*dispatch_event=*/true);
+
+  EXPECT_FALSE(HasSessionNotification());
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       SessionEndClearsSessionCaptionState) {
+  boca_session_manager()->NotifySessionCaptionProducerEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+  boca_session_manager()->UpdateCurrentSession(nullptr,
+                                               /*dispatch_event=*/true);
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/false));
+
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       KeepLocalCaptionNotificationWhenSessionStarts) {
+  boca_session_manager()->UpdateCurrentSession(nullptr,
+                                               /*dispatch_event=*/true);
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+  auto session =
+      std::make_unique<::boca::Session>(GetInitialSession(session_start_time_));
+  EXPECT_CALL(*observer(), OnSessionStarted(_, _)).Times(1);
+
+  boca_session_manager()->UpdateCurrentSession(std::move(session),
+                                               /*dispatch_event=*/true);
+
+  EXPECT_TRUE(HasSessionNotification());
+  EXPECT_TRUE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       KeepLocalCaptionNotificationWhenSessionEnds) {
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  boca_session_manager()->UpdateCurrentSession(nullptr,
+                                               /*dispatch_event=*/true);
+
+  EXPECT_FALSE(HasSessionNotification());
+  EXPECT_TRUE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       IgnoreServerSessionCaptionStateForProducerNotification) {
+  auto session = CreateSessionWithCaptionsEnabled();
+
+  boca_session_manager()->UpdateCurrentSession(std::move(session),
+                                               /*dispatch_event=*/true);
+
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerNotificationTest,
+       DisablingLocalCaptionsIgnoresServerSessionCaptionState) {
+  boca_session_manager()->UpdateCurrentSession(
+      CreateSessionWithCaptionsEnabled(), /*dispatch_event=*/true);
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/false));
+
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+class BocaSessionManagerConsumerNotificationTest
+    : public BocaSessionManagerNotificationTest {
+ protected:
+  void SetUp() override {
+    is_producer_ = false;
+    BocaSessionManagerNotificationTest::SetUp();
+  }
+};
+
+TEST_F(BocaSessionManagerConsumerNotificationTest,
+       DoesNotShowCaptionNotificationOnSessionUpdate) {
+  auto session = CreateSessionWithCaptionsEnabled();
+
+  boca_session_manager()->UpdateCurrentSession(std::move(session),
+                                               /*dispatch_event=*/true);
+
+  EXPECT_FALSE(HasSessionNotification());
+  EXPECT_FALSE(HasCaptionNotification());
+}
+
+TEST_F(BocaSessionManagerConsumerNotificationTest,
+       DoesNotShowCaptionNotificationOnLocalCaptions) {
+  boca_session_manager()->NotifyLocalCaptionEvents(
+      CreateCaptionsConfig(/*enabled=*/true));
+
+  EXPECT_FALSE(HasCaptionNotification());
 }
 
 }  // namespace

@@ -403,6 +403,8 @@ void BocaSessionManager::NotifySessionCaptionProducerEvents(
         kMainStudentGroupName, caption_config,
         current_session_->tachyon_group_id());
   }
+  is_session_caption_enabled_ = caption_config.captions_enabled();
+  HandleCaptionNotification();
 }
 
 void BocaSessionManager::NotifyAppReload() {
@@ -711,20 +713,22 @@ void BocaSessionManager::DispatchEvent() {
 void BocaSessionManager::NotifySessionUpdate() {
   if (IsSessionActive(previous_session_.get()) &&
       !IsSessionActive(current_session_.get())) {
+    VLOG(1) << "[Boca] notifying session ended";
+    StartSessionPolling(/*in_session=*/false);
+    is_session_caption_enabled_ = false;
     for (auto& observer : observers_) {
-      VLOG(1) << "[Boca] notifying session ended";
-      StartSessionPolling(/*in_session=*/false);
       observer.OnSessionEnded(previous_session_->session_id());
-      gemini_tab_.reset();
-      if (is_producer_) {
-        notification_handler_.HandleSessionEndedNotification(
-            message_center::MessageCenter::Get());
-      }
+    }
+    gemini_tab_.reset();
+    if (is_producer_) {
+      notification_handler_.HandleSessionEndedNotification(
+          message_center::MessageCenter::Get());
     }
   }
 
   if (!IsSessionActive(previous_session_.get()) &&
       IsSessionActive(current_session_.get())) {
+    VLOG(1) << "[Boca] notifying session started";
     if (ash::features::IsBocaScreenSharingStudentEnabled() &&
         screen_presenter_factory_) {
       student_screen_presenter_ =
@@ -732,15 +736,14 @@ void BocaSessionManager::NotifySessionUpdate() {
               current_session_->session_id(), current_session_->teacher(),
               BocaAppClient::Get()->GetDeviceId());
     }
+    StartSessionPolling(/*in_session=*/true);
     for (auto& observer : observers_) {
-      VLOG(1) << "[Boca] notifying session started";
-      StartSessionPolling(/*in_session=*/true);
       observer.OnSessionStarted(current_session_->session_id(),
                                 current_session_->teacher());
-      if (is_producer_) {
-        notification_handler_.HandleSessionStartedNotification(
-            message_center::MessageCenter::Get());
-      }
+    }
+    if (is_producer_) {
+      notification_handler_.HandleSessionStartedNotification(
+          message_center::MessageCenter::Get());
     }
   }
 
@@ -819,7 +822,6 @@ void BocaSessionManager::NotifySessionCaptionConfigUpdate() {
           current_session_ ? current_session_->tachyon_group_id()
                            : std::string());
     }
-    HandleCaptionNotification();
   } else {
     VLOG(1) << "[Boca] no captions change, will not notify. Captions enabled: "
             << current_session_caption_config.captions_enabled()
@@ -930,9 +932,7 @@ void BocaSessionManager::HandleCaptionNotification() {
   }
   notification_handler_.HandleCaptionNotification(
       message_center::MessageCenter::Get(), is_local_caption_enabled_,
-      GetSessionConfigSafe(current_session_.get())
-          .captions_config()
-          .captions_enabled());
+      is_session_caption_enabled_);
 }
 
 void BocaSessionManager::StartSendingStudentHeartbeatRequests() {
@@ -1009,12 +1009,14 @@ void BocaSessionManager::NotifySodaStatusListeners(SodaStatus status) {
 
 void BocaSessionManager::CloseAllCaptions() {
   is_local_caption_enabled_ = false;
+  is_session_caption_enabled_ = false;
   for (auto& observer : observers_) {
     if (is_producer_) {
       observer.OnSessionCaptionClosed(/*is_error=*/false);
     }
     observer.OnLocalCaptionClosed();
   }
+  HandleCaptionNotification();
 }
 
 void BocaSessionManager::OnTokenUploadResult(

@@ -225,6 +225,38 @@ TEST_F(BocaNotificationHandlerTest, HandleShareEndedShouldRemoveNotification) {
   EXPECT_FALSE(notification);
 }
 
+TEST_F(BocaNotificationHandlerTest,
+       HandleSessionStartShouldNotRemoveCaptionNotification) {
+  handler_.HandleCaptionNotification(&test_message_center_,
+                                     /*is_local_caption_enabled=*/true,
+                                     /*is_session_caption_enabled=*/false);
+  ASSERT_TRUE(test_message_center_.FindVisibleNotificationById(
+      handler_.kCaptionNotificationId));
+
+  handler_.HandleSessionStartedNotification(&test_message_center_);
+  EXPECT_TRUE(test_message_center_.FindVisibleNotificationById(
+      handler_.kSessionNotificationId));
+  EXPECT_TRUE(test_message_center_.FindVisibleNotificationById(
+      handler_.kCaptionNotificationId));
+}
+
+TEST_F(BocaNotificationHandlerTest,
+       HandleSessionCaptionOnlyShouldAddCaptionNotification) {
+  handler_.HandleSessionStartedNotification(&test_message_center_);
+
+  handler_.HandleCaptionNotification(&test_message_center_,
+                                     /*is_local_caption_enabled=*/false,
+                                     /*is_session_caption_enabled=*/true);
+  auto* notification = test_message_center_.FindVisibleNotificationById(
+      handler_.kCaptionNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_BOCA_MICROPHONE_IN_USE_NOTIFICATION_MESSAGE),
+            notification->message());
+  EXPECT_TRUE(test_message_center_.FindVisibleNotificationById(
+      handler_.kSessionNotificationId));
+}
+
 TEST_F(BocaNotificationHandlerTest, HandleShareStartShouldUpdateNotification) {
   handler_.HandleScreenShareStartedNotification(&test_message_center_,
                                                 "receiver1");
@@ -243,6 +275,50 @@ TEST_F(BocaNotificationHandlerTest, HandleShareStartShouldUpdateNotification) {
   // This expectation will fail on vulnerable code because of the early return.
   EXPECT_EQ(u"Class Tools is sharing your screen to receiver2",
             notification->message());
+}
+
+TEST_F(BocaNotificationHandlerTest,
+       ScreenShareNotificationDoesNotInterfereWithCaptionNotification) {
+  EXPECT_STRNE(handler_.kScreenShareNotificationId,
+               handler_.kCaptionNotificationId);
+
+  handler_.HandleCaptionNotification(&test_message_center_,
+                                     /*is_local_caption_enabled=*/false,
+                                     /*is_session_caption_enabled=*/true);
+  handler_.HandleScreenShareStartedNotification(&test_message_center_,
+                                                "receiver1");
+
+  auto* caption_notification = test_message_center_.FindVisibleNotificationById(
+      handler_.kCaptionNotificationId);
+  ASSERT_TRUE(caption_notification);
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_BOCA_MICROPHONE_IN_USE_NOTIFICATION_MESSAGE),
+            caption_notification->message());
+
+  auto* screen_share_notification =
+      test_message_center_.FindVisibleNotificationById(
+          handler_.kScreenShareNotificationId);
+  ASSERT_TRUE(screen_share_notification);
+  EXPECT_EQ(u"Class Tools is sharing your screen to receiver1",
+            screen_share_notification->message());
+
+  // Ending screen share must not remove the caption notification.
+  handler_.HandleScreenShareEndedNotification(&test_message_center_);
+  EXPECT_FALSE(test_message_center_.FindVisibleNotificationById(
+      handler_.kScreenShareNotificationId));
+  EXPECT_TRUE(test_message_center_.FindVisibleNotificationById(
+      handler_.kCaptionNotificationId));
+
+  // Disabling captions must not remove the screen share notification.
+  handler_.HandleScreenShareStartedNotification(&test_message_center_,
+                                                "receiver1");
+  handler_.HandleCaptionNotification(&test_message_center_,
+                                     /*is_local_caption_enabled=*/false,
+                                     /*is_session_caption_enabled=*/false);
+  EXPECT_FALSE(test_message_center_.FindVisibleNotificationById(
+      handler_.kCaptionNotificationId));
+  EXPECT_TRUE(test_message_center_.FindVisibleNotificationById(
+      handler_.kScreenShareNotificationId));
 }
 }  // namespace
 }  // namespace ash::boca

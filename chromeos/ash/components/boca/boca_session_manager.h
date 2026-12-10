@@ -414,6 +414,7 @@ class BocaSessionManager
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<babelorca::SodaInstaller> soda_installer_;
   bool is_local_caption_enabled_ = false;
+  bool is_session_caption_enabled_ = false;
   SessionCaptionInitializer session_caption_initializer_;
   net::BackoffEntry student_heartbeat_retry_backoff_;
   std::unique_ptr<ScreenPresenterFactory> screen_presenter_factory_;

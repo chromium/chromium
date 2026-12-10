@@ -14,7 +14,7 @@ class BocaNotificationHandler {
   inline static constexpr char kSessionNotificationId[] = "class-tools-session";
   inline static constexpr char kCaptionNotificationId[] = "class-tools-caption";
   inline static constexpr char kScreenShareNotificationId[] =
-      "class-tools-caption";
+      "class-tools-screen-share";
 
   // Handle session started notification.
   void HandleSessionStartedNotification(
@@ -36,8 +36,6 @@ class BocaNotificationHandler {
 
  private:
   bool is_local_caption_enabled_ = false;
-  bool is_session_caption_enabled_ = false;
-  bool is_session_started_ = false;
 };
 }  // namespace ash::boca
 

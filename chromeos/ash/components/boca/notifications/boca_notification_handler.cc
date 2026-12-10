@@ -50,12 +50,9 @@ std::unique_ptr<message_center::Notification> CreateBaseNotificationForMessage(
 
 void BocaNotificationHandler::HandleSessionStartedNotification(
     message_center::MessageCenter* message_center) {
-  is_session_started_ = true;
   if (!message_center) {
     return;
   }
-  message_center->RemoveNotification(kCaptionNotificationId,
-                                     /*by_user=*/false);
   if (message_center->FindNotificationById(kSessionNotificationId)) {
     return;
   }
@@ -68,7 +65,6 @@ void BocaNotificationHandler::HandleSessionStartedNotification(
 
 void BocaNotificationHandler::HandleSessionEndedNotification(
     message_center::MessageCenter* message_center) {
-  is_session_started_ = false;
   if (!message_center) {
     return;
   }
@@ -86,7 +82,6 @@ void BocaNotificationHandler::HandleCaptionNotification(
     bool is_local_caption_enabled,
     bool is_session_caption_enabled) {
   is_local_caption_enabled_ = is_local_caption_enabled;
-  is_session_caption_enabled_ = is_session_caption_enabled;
   if (!message_center) {
     return;
   }
