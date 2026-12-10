@@ -44,7 +44,6 @@
 #include "components/permissions/permission_uma_util.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
-#include "components/safety_check/safety_check.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "url/gurl.h"
@@ -58,16 +57,6 @@ namespace {
 namespace permissions_features = ::permissions;
 
 constexpr char kUnknownContentSettingsType[] = "unknown";
-
-// Reflects the maximum number of days between a permissions being revoked and
-// the time when the user regrants the permission through the unused site
-// permission module of Safete Check. The maximum number of days is determined
-// by `kRevocationCleanUpThreshold`.
-constexpr size_t kAllowAgainMetricsExclusiveMaxCount = 31;
-
-// Using a single bucket per day, following the value of
-// `kAllowAgainMetricsExclusiveMaxCount`.
-constexpr size_t kAllowAgainMetricsBuckets = 31;
 
 // Determines the time interval after which sites are considered to be unused
 // and their permissions will be revoked.
@@ -513,15 +502,6 @@ void UnusedSitePermissionsManager::RegrantPermissionsForOrigin(
 
   // Remove origin from revoked permissions list.
   OnPermissionChanged(info.primary_pattern, info.secondary_pattern);
-
-  // Record the days elapsed from auto-revocation to regrant.
-  base::Time revoked_time =
-      info.metadata.expiration() -
-      safety_check::GetUnusedSitePermissionsRevocationCleanUpThreshold();
-  base::UmaHistogramCustomCounts(
-      "Settings.SafetyCheck.UnusedSitePermissionsAllowAgainDays",
-      (clock_->Now() - revoked_time).InDays(), 0,
-      kAllowAgainMetricsExclusiveMaxCount, kAllowAgainMetricsBuckets);
 }
 
 void UnusedSitePermissionsManager::UndoRegrantPermissionsForOrigin(

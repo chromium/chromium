@@ -488,19 +488,6 @@ Regular profiles start at bucket 1. Incognito profiles count towards the origina
   <summary>Resulting state of the safety check Safe Browsing check.</summary>
 </histogram>
 
-<histogram name="Settings.SafetyCheck.UnusedSitePermissionsAllowAgainDays"
-    units="days" expires_after="2025-11-16">
-  <owner>sideyilmaz@chromium.org</owner>
-  <owner>msramek@chromium.org</owner>
-  <summary>
-    The number of days between the revocation of the permissions for an unused
-    site and when the user reverts this revocation through the unused site
-    permissions module of safety check in Chrome settings. Emitted when the user
-    clicks regrants permissions through the permissions review interface in
-    Chrome settings.
-  </summary>
-</histogram>
-
 <histogram name="Settings.SafetyCheck.UnusedSitePermissionsMigrationFail"
     units="type" expires_after="2025-12-14">
   <owner>alimariam@google.com</owner>
