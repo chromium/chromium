@@ -462,6 +462,10 @@ void OmniboxEverywhereHandler::PushFreState() {
           ? service_->fre_controller()->GetCurrentStage()
           : omnibox_everywhere::FreStage::kNone;
   state->stage = FreStageToMojoFreStage(current_stage);
+  state->is_google_dse =
+      (service_ && service_->fre_controller())
+          ? service_->fre_controller()->IsDefaultSearchProviderGoogle()
+          : true;
   if (omnibox_everywhere::prefs::HasOmniboxEverywhereHotkey(local_state)) {
     ui::Accelerator current_accelerator =
         omnibox_everywhere::prefs::GetOmniboxEverywhereHotkey(local_state);

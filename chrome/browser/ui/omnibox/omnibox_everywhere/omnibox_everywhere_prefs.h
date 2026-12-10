@@ -103,6 +103,12 @@ inline constexpr char kFreIntroDismissed[] =
     "omnibox_everywhere.fre_intro_dismissed";
 inline constexpr char kFreIntroImpressionCount[] =
     "omnibox_everywhere.fre_intro_impression_count";
+// Boolean preference specifying whether Stage 1 of the FRE was seen or
+// dismissed while a non-Google default search engine was active. Used to
+// re-show the regular (Google Lens) Stage 1 intro if the user later switches
+// their default search engine to Google.
+inline constexpr char kFreSeenWithNonGoogleDse[] =
+    "omnibox_everywhere.fre_seen_with_non_google_dse";
 
 // Preferences for Stage 2: Shortcut Setup Chin.
 inline constexpr char kFreShortcutSetupDismissed[] =

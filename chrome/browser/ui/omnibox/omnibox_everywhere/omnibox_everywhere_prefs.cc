@@ -93,6 +93,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kFreImpressionCount, 0);
   registry->RegisterBooleanPref(kFreIntroDismissed, false);
   registry->RegisterIntegerPref(kFreIntroImpressionCount, 0);
+  registry->RegisterBooleanPref(kFreSeenWithNonGoogleDse, false);
   registry->RegisterBooleanPref(kFreShortcutSetupDismissed, false);
   registry->RegisterIntegerPref(kFreShortcutSetupImpressionCount, 0);
   registry->RegisterBooleanPref(kFreShortcutReminderDismissed, false);
@@ -304,6 +305,7 @@ void ResetProfilePrefs(Profile* profile) {
       kFreImpressionCount,
       kFreIntroDismissed,
       kFreIntroImpressionCount,
+      kFreSeenWithNonGoogleDse,
       kFreShortcutSetupDismissed,
       kFreShortcutSetupImpressionCount,
       kFreShortcutReminderDismissed,

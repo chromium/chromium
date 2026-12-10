@@ -286,6 +286,11 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
           ? service->fre_controller()->GetCurrentStage()
           : omnibox_everywhere::FreStage::kNone;
   source->AddInteger("initialFreStage", static_cast<int>(current_stage));
+  const bool is_google_dse =
+      (service && service->fre_controller())
+          ? service->fre_controller()->IsDefaultSearchProviderGoogle()
+          : true;
+  source->AddBoolean("initialFreIsGoogleDse", is_google_dse);
 
   base::ListValue initial_tokens;
   if (g_browser_process && g_browser_process->local_state() &&

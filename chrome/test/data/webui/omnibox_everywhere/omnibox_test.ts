@@ -4204,6 +4204,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kNone,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await microtasksFinished();
 
@@ -5008,6 +5009,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kIntroModal,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await microtasksFinished();
 
@@ -5259,6 +5261,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kShortcutSetupChin,
           currentHotkeyTokens: ['Alt', 'Space'],
+          isGoogleDse: true,
         });
         await microtasksFinished();
 
@@ -5284,6 +5287,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kShortcutReminderChin,
           currentHotkeyTokens: ['Alt', 'Space'],
+          isGoogleDse: true,
         });
         await microtasksFinished();
 
@@ -5336,6 +5340,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kIntroModal,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await microtasksFinished();
 
@@ -5364,6 +5369,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kShortcutSetupChin,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await microtasksFinished();
         assertTrue(!!app.shadowRoot.querySelector('#freShortcutSetupChin'));
@@ -5378,6 +5384,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kShortcutReminderChin,
           currentHotkeyTokens: ['Alt', 'Space'],
+          isGoogleDse: true,
         });
         await microtasksFinished();
         assertEquals(2, testProxy.handler.getCallCount('recordFreImpression'));
@@ -5424,6 +5431,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kNone,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await microtasksFinished();
         assertEquals(4, testProxy.handler.getCallCount('recordFreImpression'));
@@ -5574,6 +5582,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kIntroModal,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await testProxy.page.$.flushForTesting();
         await microtasksFinished();
@@ -5604,6 +5613,7 @@ suite('OmniboxEverywhereAppTest', () => {
           testProxy.page.setFreState({
             stage: FreStage.kShortcutSetupChin,
             currentHotkeyTokens: ['Alt', 'Space'],
+            isGoogleDse: true,
           });
           await microtasksFinished();
 
@@ -5765,6 +5775,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kShortcutSetupChin,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await testProxy.page.$.flushForTesting();
         await microtasksFinished();
@@ -5789,6 +5800,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kShortcutReminderChin,
           currentHotkeyTokens: ['Alt', 'Space'],
+          isGoogleDse: true,
         });
         await testProxy.page.$.flushForTesting();
         await microtasksFinished();
@@ -5894,6 +5906,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kIntroModal,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await testProxy.page.$.flushForTesting();
         await microtasksFinished();
@@ -5922,6 +5935,7 @@ suite('OmniboxEverywhereAppTest', () => {
         testProxy.page.setFreState({
           stage: FreStage.kIntroModal,
           currentHotkeyTokens: [],
+          isGoogleDse: true,
         });
         await testProxy.page.$.flushForTesting();
         await microtasksFinished();

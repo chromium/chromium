@@ -9,11 +9,16 @@
 
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/test/task_environment.h"
+#include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace omnibox_everywhere {
@@ -21,14 +26,32 @@ namespace {
 
 class OmniboxEverywhereFreControllerTest : public testing::Test {
  protected:
-  OmniboxEverywhereFreControllerTest() {
+  OmniboxEverywhereFreControllerTest() : template_url_service_util_(&profile_) {
+    template_url_service_util_.VerifyLoad();
+    SetDefaultSearchProvider(/*is_google=*/true);
     prefs::RegisterProfilePrefs(profile_prefs_.registry());
     prefs::RegisterLocalStatePrefs(local_state_.registry());
     fre_controller_ = std::make_unique<OmniboxEverywhereFreController>(
-        &profile_prefs_, &local_state_);
+        &profile_prefs_, template_url_service(), &local_state_);
   }
 
-  base::test::TaskEnvironment task_environment_;
+  TemplateURLService* template_url_service() {
+    return template_url_service_util_.model();
+  }
+
+  void SetDefaultSearchProvider(bool is_google) {
+    TemplateURLData data;
+    data.SetShortName(is_google ? u"Google" : u"Other");
+    data.SetKeyword(is_google ? u"google.com" : u"other.com");
+    data.SetURL(is_google ? "https://www.google.com/search?q={searchTerms}"
+                          : "https://www.other.com/search?q={searchTerms}");
+    template_url_service()->SetUserSelectedDefaultSearchProvider(
+        template_url_service()->Add(std::make_unique<TemplateURL>(data)));
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
+  TestingProfile profile_;
+  TemplateURLServiceFactoryTestUtil template_url_service_util_;
   sync_preferences::TestingPrefServiceSyncable profile_prefs_;
   TestingPrefServiceSimple local_state_;
   std::unique_ptr<OmniboxEverywhereFreController> fre_controller_;
@@ -151,8 +174,10 @@ TEST_F(OmniboxEverywhereFreControllerTest,
 }
 
 TEST_F(OmniboxEverywhereFreControllerTest, NullProfilePrefsSafety) {
-  OmniboxEverywhereFreController null_controller(nullptr, &local_state_);
+  OmniboxEverywhereFreController null_controller(nullptr, nullptr,
+                                                 &local_state_);
   EXPECT_EQ(null_controller.GetCurrentStage(), FreStage::kNone);
+  EXPECT_FALSE(null_controller.IsDefaultSearchProviderGoogle());
   EXPECT_TRUE(null_controller.IsFreDismissed());
   EXPECT_NO_FATAL_FAILURE(
       null_controller.IncrementImpression(FreStage::kIntroModal));
@@ -555,6 +580,106 @@ TEST_F(OmniboxEverywhereFreControllerTest,
 
   fre_controller_->EndSession();
   EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kShortcutSetupChin);
+}
+
+TEST_F(OmniboxEverywhereFreControllerTest,
+       NonGoogleDseSwitchToGoogleResetsIntroAndPreservesHotkey) {
+  SetDefaultSearchProvider(/*is_google=*/false);
+  EXPECT_FALSE(fre_controller_->IsDefaultSearchProviderGoogle());
+
+  // Complete Stage 1 and bind a hotkey on a non-Google DSE, then exhaust Stage
+  // 3 so the overall FRE is dismissed.
+  fre_controller_->IncrementImpression(FreStage::kIntroModal);
+  prefs::SetOmniboxEverywhereHotkey(&local_state_, "Ctrl+Shift+Space");
+  fre_controller_->OnStageDismissed(FreStage::kIntroModal);
+  EXPECT_TRUE(profile_prefs_.GetBoolean(prefs::kFreSeenWithNonGoogleDse));
+  EXPECT_EQ(fre_controller_->GetCurrentStage(),
+            FreStage::kShortcutReminderChin);
+  fre_controller_->OnStageDismissed(FreStage::kShortcutReminderChin);
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kNone);
+  EXPECT_TRUE(fre_controller_->IsFreDismissed());
+
+  // Switching to Google DSE re-shows regular Stage 1 without emitting transient
+  // stages, and preserves hotkey/Stage 2 dismissal.
+  std::vector<FreStage> observed_stages;
+  base::CallbackListSubscription subscription =
+      fre_controller_->RegisterStateChangedCallback(
+          base::BindLambdaForTesting([&]() {
+            observed_stages.push_back(fre_controller_->GetCurrentStage());
+          }));
+
+  SetDefaultSearchProvider(/*is_google=*/true);
+  EXPECT_TRUE(fre_controller_->IsDefaultSearchProviderGoogle());
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kIntroModal);
+  EXPECT_FALSE(fre_controller_->IsFreDismissed());
+  EXPECT_FALSE(profile_prefs_.GetBoolean(prefs::kFreSeenWithNonGoogleDse));
+  ASSERT_EQ(observed_stages.size(), 1u);
+  EXPECT_EQ(observed_stages[0], FreStage::kIntroModal);
+
+  // Dismissing regular Stage 1 does not re-show Stage 2 or Stage 3 because the
+  // hotkey was already configured and Stage 3 was already dismissed.
+  fre_controller_->OnStageDismissed(FreStage::kIntroModal);
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kNone);
+  EXPECT_TRUE(fre_controller_->IsFreDismissed());
+
+  // Switching back to a non-Google DSE after seeing Google Stage 1 does not
+  // re-show FRE.
+  SetDefaultSearchProvider(/*is_google=*/false);
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kNone);
+}
+
+TEST_F(OmniboxEverywhereFreControllerTest,
+       BindingHotkeyDuringFinalIntroImpressionSkipsShortcutSetup) {
+  SetDefaultSearchProvider(/*is_google=*/false);
+
+  // Impression 1 without a hotkey.
+  fre_controller_->IncrementImpression(FreStage::kIntroModal);
+  fre_controller_->EndSession();
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kIntroModal);
+
+  // Impression 2 reaches max intro impressions without a hotkey yet, then the
+  // user binds a hotkey directly inside Stage 1 during that session.
+  fre_controller_->IncrementImpression(FreStage::kIntroModal);
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kIntroModal);
+  prefs::SetOmniboxEverywhereHotkey(&local_state_, "Ctrl+Shift+Space");
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kIntroModal);
+
+  // Ending the session skips Stage 2 and moves directly to Stage 3.
+  fre_controller_->EndSession();
+  EXPECT_EQ(fre_controller_->GetCurrentStage(),
+            FreStage::kShortcutReminderChin);
+}
+
+TEST_F(OmniboxEverywhereFreControllerTest,
+       DseChangeMidIntroSessionNotifiesAndResetsOnSwitchToGoogle) {
+  SetDefaultSearchProvider(/*is_google=*/false);
+  fre_controller_->IncrementImpression(FreStage::kIntroModal);
+  EXPECT_EQ(profile_prefs_.GetInteger(prefs::kFreIntroImpressionCount), 1);
+
+  int notifications = 0;
+  base::CallbackListSubscription subscription =
+      fre_controller_->RegisterStateChangedCallback(
+          base::BindLambdaForTesting([&]() { ++notifications; }));
+
+  // Switching to Google mid-session resets the intro impression count so the
+  // user gets the full regular Stage 1 experience.
+  SetDefaultSearchProvider(/*is_google=*/true);
+  EXPECT_EQ(notifications, 1);
+  EXPECT_EQ(fre_controller_->GetCurrentStage(), FreStage::kIntroModal);
+  EXPECT_EQ(profile_prefs_.GetInteger(prefs::kFreIntroImpressionCount), 0);
+
+  // Switching back to non-Google mid-session notifies so WebUI can swap UI.
+  SetDefaultSearchProvider(/*is_google=*/false);
+  EXPECT_EQ(notifications, 2);
+}
+
+TEST_F(OmniboxEverywhereFreControllerTest, UnregisteredProfilePrefsSafety) {
+  TestingPrefServiceSimple unregistered_profile_prefs;
+  OmniboxEverywhereFreController controller(
+      &unregistered_profile_prefs, template_url_service(), &local_state_);
+  SetDefaultSearchProvider(/*is_google=*/false);
+  SetDefaultSearchProvider(/*is_google=*/true);
+  EXPECT_TRUE(controller.IsDefaultSearchProviderGoogle());
 }
 
 }  // namespace

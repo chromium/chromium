@@ -10,7 +10,10 @@
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_service_observer.h"
 
 class PrefService;
 
@@ -37,15 +40,19 @@ enum class FreStage {
 
 // Encapsulates First Run Experience (FRE) state machine transitions and
 // preference observation for Omnibox Everywhere.
-class OmniboxEverywhereFreController {
+class OmniboxEverywhereFreController : public TemplateURLServiceObserver {
  public:
-  explicit OmniboxEverywhereFreController(PrefService* profile_prefs,
-                                          PrefService* local_state = nullptr);
+  OmniboxEverywhereFreController(PrefService* profile_prefs,
+                                 TemplateURLService* template_url_service,
+                                 PrefService* local_state = nullptr);
   OmniboxEverywhereFreController(const OmniboxEverywhereFreController&) =
       delete;
   OmniboxEverywhereFreController& operator=(
       const OmniboxEverywhereFreController&) = delete;
-  ~OmniboxEverywhereFreController();
+  ~OmniboxEverywhereFreController() override;
+
+  // Returns true if the profile's default search engine is Google.
+  bool IsDefaultSearchProviderGoogle() const;
 
   // Returns the active FRE stage for the profile. While an open-window session
   // has latched a stage via `IncrementImpression()`, returns the latched stage
@@ -82,19 +89,29 @@ class OmniboxEverywhereFreController {
   base::CallbackListSubscription RegisterStateChangedCallback(
       base::RepeatingClosure callback);
 
+  // TemplateURLServiceObserver:
+  void OnTemplateURLServiceChanged() override;
+  void OnTemplateURLServiceShuttingDown() override;
+
  private:
   FreStage ComputeCurrentStage() const;
+  bool MaybeResetIntroForGoogleDse();
   void RecordShortcutSetupImpression();
   void OnProfilePrefChanged();
   void OnLocalStatePrefChanged();
   void NotifyStateChanged();
 
   raw_ptr<PrefService> profile_prefs_ = nullptr;
+  raw_ptr<TemplateURLService> template_url_service_ = nullptr;
   raw_ptr<PrefService> local_state_ = nullptr;
   std::optional<FreStage> latched_stage_;
   bool impression_recorded_for_session_ = false;
+  bool last_is_google_dse_ = false;
+  bool suppress_notifications_ = false;
   PrefChangeRegistrar profile_pref_change_registrar_;
   PrefChangeRegistrar local_state_pref_change_registrar_;
+  base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
+      template_url_service_observation_{this};
   base::RepeatingClosureList state_changed_callbacks_;
 };
 

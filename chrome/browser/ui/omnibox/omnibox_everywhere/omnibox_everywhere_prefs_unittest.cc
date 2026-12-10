@@ -315,6 +315,7 @@ TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs) {
   profile_.GetPrefs()->SetInteger(kFreImpressionCount, 5);
   profile_.GetPrefs()->SetBoolean(kFreIntroDismissed, true);
   profile_.GetPrefs()->SetInteger(kFreIntroImpressionCount, 2);
+  profile_.GetPrefs()->SetBoolean(kFreSeenWithNonGoogleDse, true);
   profile_.GetPrefs()->SetBoolean(kFreShortcutSetupDismissed, true);
   profile_.GetPrefs()->SetInteger(kFreShortcutSetupImpressionCount, 3);
   profile_.GetPrefs()->SetBoolean(kFreShortcutReminderDismissed, true);
@@ -330,6 +331,7 @@ TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs) {
   EXPECT_EQ(0, profile_.GetPrefs()->GetInteger(kFreImpressionCount));
   EXPECT_FALSE(profile_.GetPrefs()->GetBoolean(kFreIntroDismissed));
   EXPECT_EQ(0, profile_.GetPrefs()->GetInteger(kFreIntroImpressionCount));
+  EXPECT_FALSE(profile_.GetPrefs()->GetBoolean(kFreSeenWithNonGoogleDse));
   EXPECT_FALSE(profile_.GetPrefs()->GetBoolean(kFreShortcutSetupDismissed));
   EXPECT_EQ(0,
             profile_.GetPrefs()->GetInteger(kFreShortcutSetupImpressionCount));

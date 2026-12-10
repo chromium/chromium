@@ -756,6 +756,51 @@ TEST_F(OmniboxEverywhereHandlerTest, FreDisabledFeatureFlagEmitsNoneStage) {
   mock_page.FlushForTesting();
 }
 
+TEST_F(OmniboxEverywhereHandlerTest, PushFreStateReflectsDefaultSearchEngine) {
+  testing::NiceMock<MockSearchboxPage> mock_page;
+  searchbox::mojom::FreStatePtr last_state;
+  EXPECT_CALL(mock_page, SetFreState(testing::_))
+      .Times(testing::AtLeast(1))
+      .WillRepeatedly([&](searchbox::mojom::FreStatePtr state) {
+        last_state = std::move(state);
+      });
+
+  mojo::Remote<searchbox::mojom::PageHandler> test_handler_remote;
+  auto handler = CreateHandlerWithPage(mock_page, test_handler_remote);
+  mock_page.FlushForTesting();
+  ASSERT_TRUE(last_state);
+  EXPECT_EQ(last_state->stage, searchbox::mojom::FreStage::kIntroModal);
+  EXPECT_TRUE(last_state->is_google_dse);
+
+  TemplateURLData other_data;
+  other_data.SetShortName(u"Other");
+  other_data.SetKeyword(u"other.com");
+  other_data.SetURL("https://other.com/search?q={searchTerms}");
+  template_url_service()->SetUserSelectedDefaultSearchProvider(
+      template_url_service()->Add(std::make_unique<TemplateURL>(other_data)));
+  mock_page.FlushForTesting();
+  ASSERT_TRUE(last_state);
+  EXPECT_FALSE(last_state->is_google_dse);
+
+  // Dismiss Stage 1 & 2 on non-Google DSE, then switch back to Google to verify
+  // the handler pushes regular Stage 1 with `is_google_dse = true`.
+  handler->DismissFre(searchbox::mojom::FreStage::kIntroModal);
+  handler->DismissFre(searchbox::mojom::FreStage::kShortcutSetupChin);
+  mock_page.FlushForTesting();
+  EXPECT_EQ(last_state->stage, searchbox::mojom::FreStage::kNone);
+
+  TemplateURLData google_data;
+  google_data.SetShortName(u"Google");
+  google_data.SetKeyword(u"google.com");
+  google_data.SetURL("https://www.google.com/search?q={searchTerms}");
+  template_url_service()->SetUserSelectedDefaultSearchProvider(
+      template_url_service()->Add(std::make_unique<TemplateURL>(google_data)));
+  mock_page.FlushForTesting();
+  ASSERT_TRUE(last_state);
+  EXPECT_EQ(last_state->stage, searchbox::mojom::FreStage::kIntroModal);
+  EXPECT_TRUE(last_state->is_google_dse);
+}
+
 TEST_F(OmniboxEverywhereHandlerTest, SessionLifecycleDoesNotCrash) {
   handler_->NotifySessionStarted();
   handler_->NotifySessionAbandoned();

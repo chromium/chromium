@@ -271,6 +271,7 @@ enum FreStage {
 struct FreState {
   FreStage stage;
   array<string> current_hotkey_tokens;
+  bool is_google_dse;
 };
 
 // Branding for the default search engine (DSE), computed in the browser so

@@ -6,12 +6,15 @@
 
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "components/prefs/pref_service.h"
+#include "components/search/search.h"
+#include "components/search_engines/template_url_service.h"
 
 namespace omnibox_everywhere {
 
@@ -31,9 +34,12 @@ PrefService* ResolveLocalState(PrefService* local_state) {
 
 OmniboxEverywhereFreController::OmniboxEverywhereFreController(
     PrefService* profile_prefs,
+    TemplateURLService* template_url_service,
     PrefService* local_state)
     : profile_prefs_(profile_prefs),
-      local_state_(ResolveLocalState(local_state)) {
+      template_url_service_(template_url_service),
+      local_state_(ResolveLocalState(local_state)),
+      last_is_google_dse_(IsDefaultSearchProviderGoogle()) {
   if (profile_prefs_) {
     profile_pref_change_registrar_.Init(profile_prefs_);
     auto callback = base::BindRepeating(
@@ -62,9 +68,19 @@ OmniboxEverywhereFreController::OmniboxEverywhereFreController(
                                            callback);
     local_state_pref_change_registrar_.Add(prefs::kHotkeyEnabled, callback);
   }
+
+  if (template_url_service_) {
+    template_url_service_observation_.Observe(template_url_service_);
+  }
+
+  MaybeResetIntroForGoogleDse();
 }
 
 OmniboxEverywhereFreController::~OmniboxEverywhereFreController() = default;
+
+bool OmniboxEverywhereFreController::IsDefaultSearchProviderGoogle() const {
+  return search::DefaultSearchProviderIsGoogle(template_url_service_);
+}
 
 FreStage OmniboxEverywhereFreController::GetCurrentStage() const {
   if (!profile_prefs_ ||
@@ -148,6 +164,8 @@ void OmniboxEverywhereFreController::IncrementImpression(FreStage stage) {
   switch (current_stage) {
     case FreStage::kIntroModal: {
       impression_recorded_for_session_ = true;
+      profile_prefs_->SetBoolean(prefs::kFreSeenWithNonGoogleDse,
+                                 !IsDefaultSearchProviderGoogle());
       const int next_count =
           profile_prefs_->GetInteger(prefs::kFreIntroImpressionCount) + 1;
       if (next_count >=
@@ -213,26 +231,35 @@ void OmniboxEverywhereFreController::OnStageDismissed(FreStage stage) {
   }
   latched_stage_.reset();
   impression_recorded_for_session_ = false;
-  switch (stage) {
-    case FreStage::kIntroModal:
-      if (prefs::HasOmniboxEverywhereHotkey(local_state_)) {
+  {
+    base::AutoReset<bool> suppress(&suppress_notifications_, true);
+    switch (stage) {
+      case FreStage::kIntroModal:
+        profile_prefs_->SetBoolean(prefs::kFreSeenWithNonGoogleDse,
+                                   !IsDefaultSearchProviderGoogle());
+        if (prefs::HasOmniboxEverywhereHotkey(local_state_)) {
+          profile_prefs_->SetBoolean(prefs::kFreShortcutSetupDismissed, true);
+        }
+        profile_prefs_->SetBoolean(prefs::kFreIntroDismissed, true);
+        if (ComputeCurrentStage() == FreStage::kNone) {
+          profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
+        }
+        break;
+      case FreStage::kShortcutSetupChin:
+        profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
+        profile_prefs_->SetBoolean(prefs::kFreShortcutReminderDismissed, true);
         profile_prefs_->SetBoolean(prefs::kFreShortcutSetupDismissed, true);
-      }
-      profile_prefs_->SetBoolean(prefs::kFreIntroDismissed, true);
-      break;
-    case FreStage::kShortcutSetupChin:
-      profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
-      profile_prefs_->SetBoolean(prefs::kFreShortcutReminderDismissed, true);
-      profile_prefs_->SetBoolean(prefs::kFreShortcutSetupDismissed, true);
-      break;
-    case FreStage::kShortcutReminderChin:
-      profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
-      profile_prefs_->SetBoolean(prefs::kFreShortcutReminderDismissed, true);
-      break;
-    case FreStage::kNone:
-      profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
-      break;
+        break;
+      case FreStage::kShortcutReminderChin:
+        profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
+        profile_prefs_->SetBoolean(prefs::kFreShortcutReminderDismissed, true);
+        break;
+      case FreStage::kNone:
+        profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
+        break;
+    }
   }
+  NotifyStateChanged();
 }
 
 void OmniboxEverywhereFreController::MarkStageCompleted(FreStage stage) {
@@ -264,6 +291,48 @@ OmniboxEverywhereFreController::RegisterStateChangedCallback(
   return state_changed_callbacks_.Add(std::move(callback));
 }
 
+void OmniboxEverywhereFreController::OnTemplateURLServiceChanged() {
+  const bool was_google = last_is_google_dse_;
+  const bool is_google = IsDefaultSearchProviderGoogle();
+  last_is_google_dse_ = is_google;
+  if (MaybeResetIntroForGoogleDse()) {
+    NotifyStateChanged();
+    return;
+  }
+  if (was_google != is_google) {
+    NotifyStateChanged();
+  }
+}
+
+void OmniboxEverywhereFreController::OnTemplateURLServiceShuttingDown() {
+  template_url_service_observation_.Reset();
+  template_url_service_ = nullptr;
+}
+
+bool OmniboxEverywhereFreController::MaybeResetIntroForGoogleDse() {
+  // Profile prefs are only registered on Mac/Win, while
+  // OmniboxEverywhereService can be instantiated on other platforms in tests.
+  if (!profile_prefs_ ||
+      !base::FeatureList::IsEnabled(omnibox::kOmniboxEverywhereFre) ||
+      !profile_prefs_->FindPreference(prefs::kFreSeenWithNonGoogleDse) ||
+      !IsDefaultSearchProviderGoogle() ||
+      !profile_prefs_->GetBoolean(prefs::kFreSeenWithNonGoogleDse)) {
+    return false;
+  }
+
+  // Clear the non-Google flag and reset Stage 1 so the user sees the regular
+  // (Google Lens) intro modal. Existing hotkey / Stage 2 / Stage 3 prefs are
+  // preserved so Stage 2 is still skipped if a hotkey was already bound.
+  base::AutoReset<bool> suppress(&suppress_notifications_, true);
+  latched_stage_.reset();
+  impression_recorded_for_session_ = false;
+  profile_prefs_->SetBoolean(prefs::kFreSeenWithNonGoogleDse, false);
+  profile_prefs_->SetBoolean(prefs::kFreIntroDismissed, false);
+  profile_prefs_->SetInteger(prefs::kFreIntroImpressionCount, 0);
+  profile_prefs_->SetBoolean(prefs::kFreDismissed, false);
+  return true;
+}
+
 void OmniboxEverywhereFreController::OnProfilePrefChanged() {
   if (!latched_stage_.has_value()) {
     NotifyStateChanged();
@@ -277,6 +346,14 @@ void OmniboxEverywhereFreController::OnLocalStatePrefChanged() {
       if (latched_stage_ == FreStage::kShortcutSetupChin &&
           !impression_recorded_for_session_) {
         RecordShortcutSetupImpression();
+      } else if (latched_stage_ == FreStage::kIntroModal &&
+                 profile_prefs_->GetInteger(prefs::kFreIntroImpressionCount) >=
+                     omnibox::kOmniboxEverywhereFreMaxIntroImpressionsParam
+                         .Get()) {
+        profile_prefs_->SetBoolean(prefs::kFreShortcutSetupDismissed, true);
+        if (ComputeCurrentStage() == FreStage::kNone) {
+          profile_prefs_->SetBoolean(prefs::kFreDismissed, true);
+        }
       }
     } else if (latched_stage_ == FreStage::kShortcutReminderChin) {
       // If the hotkey is cleared or disabled while the reminder chin is
@@ -289,6 +366,9 @@ void OmniboxEverywhereFreController::OnLocalStatePrefChanged() {
 }
 
 void OmniboxEverywhereFreController::NotifyStateChanged() {
+  if (suppress_notifications_) {
+    return;
+  }
   state_changed_callbacks_.Notify();
 }
 

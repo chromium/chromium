@@ -134,6 +134,7 @@ source_set("impl") {
     "//components/ntp_tiles",
     "//components/omnibox/common:features",
     "//components/prefs",
+    "//components/search",
     "//components/search_engines",
     "//components/url_formatter",
     "//components/vector_icons",
