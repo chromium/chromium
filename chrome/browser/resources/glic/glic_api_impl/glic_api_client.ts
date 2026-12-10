@@ -10,12 +10,10 @@ import {ContentSettingsType} from '../content_settings_types.mojom-webui.js';
 import {enumFromClient, enumToClient} from '../enum_conversions.js';
 import {                                               //
   ActionFirstSuggestionsHandlerReceiver,               //
-  AssistantTarget as AssistantTargetMojo,              //
   CaptureRegionObserverReceiver,                       //
   PinCandidatesObserverReceiver,                       //
   PromptType as PromptTypeMojo,                        //
   ResponseStopCause as ResponseStopCauseMojo,          //
-  SettingsPageField as SettingsPageFieldMojo,          //
   TabDataHandlerReceiver,                              //
   TabFaviconHandlerReceiver,                           //
   TooltipImpressionType as TooltipImpressionTypeMojo,  //
@@ -43,7 +41,13 @@ import type {                                                          //
              TabFaviconHandlerInterface,                               //
              WebClientInterface,                                       //
 } from '../glic.mojom-webui.js';
-import {CaptureRegionErrorReason, ClientCapabilities, HostCapability, ResponseStopCause} from '../glic_api/glic_api.js';
+import {                     //
+  AssistantTarget,           //
+  CaptureRegionErrorReason,  //
+  ClientCapabilities,        //
+  HostCapability,            //
+  ResponseStopCause,         //
+} from '../glic_api/glic_api.js';
 import type {                                  //
              ActionFirstSuggestions,           //
              ActivateTabOptions,               //
@@ -107,9 +111,11 @@ import {GlicBrowserHostActor} from './actor/actor_client.js';
 import {GlicBrowserHostAnnotation} from './annotation/annotation_client.js';
 import {                                     //
   actionFirstSuggestionsToClient,            //
+  activateTabOptionsFromClient,              //
   actuationLocalityStateToClient,            //
   additionalContextToClient,                 //
   bitmapN32ToRGBAImage,                      //
+  captureRegionParamsFromClientBase,         //
   captureRegionResultToClient,               //
   conversationInfoFromClient,                //
   conversationStatusToMojo,                  //
@@ -121,31 +127,35 @@ import {                                     //
   drivePickerResultToClient,                 //
   fileUploadPolicyStateToClient,             //
   focusedTabDataToClient,                    //
+  geminiEnterpriseSettingsToClient,          //
   getPinCandidatesOptionsFromClient,         //
   idFromClient,                              //
   idToClient,                                //
   imageBytesResultToClient,                  //
   invokeOptionsToClient,                     //
   microphoneStatusToMojo,                    //
-  openPinnedTabPickerOptionsToMojo,          //
+  openPinnedTabPickerOptionsFromClient,      //
+  openSettingsOptionsFromClient,             //
   optionalFromClient,                        //
   pageMetadataToClient,                      //
   panelOpeningDataToClient,                  //
   panelStateToClient,                        //
   pinCandidateToClient,                      //
-  pinTabsOptionsToMojo,                      //
-  replaceProperties,                         //
+  pinTabsOptionsFromClient,                  //
   scriptToolRejectionsFromClient,            //
   sendTabToSelfDeviceToClient,               //
   sendTabToSelfRequestFromClient,            //
+  switchAssistantOptionsFromClient,          //
+  switchAssistantResponseToClient,           //
   tabContextOptionsFromClient,               //
   tabContextToClient,                        //
   tabDataToClient,                           //
   timeDeltaFromClient,                       //
-  unpinTabsOptionsToMojo,                    //
+  unpinTabsOptionsFromClient,                //
   urlFromClient,                             //
-  urlToClient,                               //
+  userProfileInfoToClientBase,               //
   webClientModeToMojo,                       //
+  zeroStateSuggestionsToClient,              //
 } from './conversions.js';
 import {GlicBrowserHostExperimentalTriggering} from './experimental_triggering/experimental_triggering_client.js';
 import {GlicBrowserHostGeic} from './geic/geic_client.js';
@@ -359,7 +369,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
 
     const state = initialState;
     this.geminiEnterpriseSettings.assignAndSignal(
-        state.geminiEnterpriseSettings ?? undefined);
+        geminiEnterpriseSettingsToClient(state.geminiEnterpriseSettings));
     this.zoomLevel.assignAndSignal(state.zoomFactor);
     this.panelState.assignAndSignal(panelStateToClient(state.panelState));
     // Guard against a `NotifyActuationLocalityChanged` push on the `WebClient`
@@ -581,7 +591,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   // TODO(b/570016708): Remove once web client usages are eliminated.
   notifyGeminiEnterpriseSettingsChanged(
       settings: GeminiEnterpriseSettingsMojo|null): void {
-    this.geminiEnterpriseSettings.assignAndSignal(settings || undefined);
+    this.geminiEnterpriseSettings.assignAndSignal(
+        geminiEnterpriseSettingsToClient(settings));
   }
 
   notifyMicrophonePermissionStateChanged(enabled: boolean): void {
@@ -733,11 +744,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
 
   async activateTabWithUrl(exactUrl: string, options: ActivateTabOptions = {}):
       Promise<TabData> {
-    const response =
-        await this.handler.activateTabWithUrl(urlFromClient(exactUrl), {
-          pattern: options.pattern ?? '',
-          fallbackWindowId: idFromClient(options.fallbackWindowId),
-        });
+    const response = await this.handler.activateTabWithUrl(
+        urlFromClient(exactUrl), activateTabOptionsFromClient(options));
     if (!response.tabData) {
       throw new Error('activateTabWithUrl: failed');
     }
@@ -745,10 +753,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   }
 
   openGlicSettingsPage(options?: OpenSettingsOptions): void {
-    this.handler.openGlicSettingsPage({
-      highlightField: enumFromClient(options?.highlightField) ??
-          SettingsPageFieldMojo.kNone,
-    });
+    this.handler.openGlicSettingsPage(
+        openSettingsOptionsFromClient(options ?? {}));
   }
 
   openPasswordManagerSettingsPage?(): void {
@@ -812,7 +818,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
 
   async getSendTabToSelfDevices?(): Promise<SendTabToSelfDevice[]> {
     const {devices} = await this.handler.getSendTabToSelfDevices();
-    return devices.map(sendTabToSelfDeviceToClient);
+    return devices.map(d => sendTabToSelfDeviceToClient(d));
   }
 
   async sendTabToSelf?(request: SendTabToSelfRequest): Promise<void> {
@@ -1062,10 +1068,11 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
     const avatarIcon = profileInfo.avatarIcon ?
         bitmapN32ToRGBAImage(profileInfo.avatarIcon) :
         undefined;
-    return replaceProperties(profileInfo, {
+    return {
+      ...userProfileInfoToClientBase(profileInfo),
       avatarIcon: async () =>
           avatarIcon && Promise.resolve(rgbaImageToBlob(avatarIcon)),
-    });
+    };
   }
 
   private async fetchUserProfileCached(): Promise<UserProfileInfo> {
@@ -1087,7 +1094,8 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
         profileInfo.avatarIcon = null;
 
         let blobPromise: Promise<Blob|undefined>|undefined;
-        return replaceProperties(profileInfo, {
+        return {
+          ...userProfileInfoToClientBase(profileInfo),
           avatarIcon: () => {
             if (blobPromise) {
               return blobPromise;
@@ -1102,7 +1110,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
             blobPromise = Promise.resolve(newBlob);
             return blobPromise;
           },
-        });
+        };
       } catch (e) {
         this.cachedUserProfile = undefined;
         throw e;
@@ -1148,10 +1156,12 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
   // `AssistantTarget` is [Extensible], and rejects them.
   async switchAssistant?
       (options: SwitchAssistantOptions): Promise<SwitchAssistantResponse> {
-    const {response} = await this.handler.switchAssistant({
-      target: enumFromClient(options?.target) ?? AssistantTargetMojo.kUnknown,
-    });
-    return {result: enumToClient(response.result)};
+    const {response} =
+        await this.handler.switchAssistant(switchAssistantOptionsFromClient({
+          ...options,
+          target: options?.target ?? AssistantTarget.UNKNOWN,
+        }));
+    return switchAssistantResponseToClient(response);
   }
 
   setSyntheticExperimentState(trialName: string, groupName: string): void {
@@ -1197,24 +1207,25 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
 
   async pinTabs?(tabIds: string[], options?: PinTabsOptions): Promise<boolean> {
     const {pinnedAll} = await this.handler.pinTabs(
-        tabIds.map((x) => idFromClient(x)), pinTabsOptionsToMojo(options));
+        tabIds.map((x) => idFromClient(x)), pinTabsOptionsFromClient(options));
     return pinnedAll;
   }
 
   async unpinTabs?
       (tabIds: string[], options?: UnpinTabsOptions): Promise<boolean> {
     const {unpinnedAll} = await this.handler.unpinTabs(
-        tabIds.map((x) => idFromClient(x)), unpinTabsOptionsToMojo(options));
+        tabIds.map((x) => idFromClient(x)),
+        unpinTabsOptionsFromClient(options));
     return unpinnedAll;
   }
 
   unpinAllTabs?(options?: UnpinTabsOptions): void {
-    this.handler.unpinAllTabs(unpinTabsOptionsToMojo(options));
+    this.handler.unpinAllTabs(unpinTabsOptionsFromClient(options));
   }
 
   openPinnedTabPicker?(options?: OpenPinnedTabPickerOptions): Promise<void> {
     return this.handler.openPinnedTabPicker(
-        openPinnedTabPickerOptionsToMojo(options));
+        openPinnedTabPickerOptionsFromClient(options));
   }
 
   getPinCandidates?
@@ -1236,11 +1247,7 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
         url: '',
       };
     }
-    return {
-      tabId: idToClient(zeroStateData.tabId),
-      url: urlToClient(zeroStateData.url),
-      suggestions: zeroStateData.suggestions,
-    };
+    return zeroStateSuggestionsToClient(zeroStateData);
   }
 
   maybeRefreshUserStatus?(): void {
@@ -1507,9 +1514,8 @@ export class CaptureRegionObservable extends
       this.handler.captureRegion(
           remote,
           this.params ? {
-            tabId: idFromClient(this.params.tabId),
+            ...captureRegionParamsFromClientBase(this.params),
             options: tabContextOptionsFromClient(this.params.options),
-            captureRegionHandoff: this.params.captureRegionHandoff ?? false,
           } :
                         null);
     } else {

@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {enumFromClient} from '../../enum_conversions.js';
 import {ExperimentalTriggeringClientReceiver, SubscriberObservationType as SubscriberObservationTypeMojo} from '../../glic.mojom-webui.js';
 import type {                                            //
              ExperimentalTriggeringClientInterface,      //
@@ -21,7 +20,7 @@ import type {                                                   //
              Subscriber,                                        //
 } from '../../glic_api/glic_api.js';
 import {Subject} from '../../observable.js';
-import {optionalFromClient, screenshotToClient} from '../conversions.js';
+import {experimentalTriggeringUpdateFromClientBase, optionalFromClient, screenshotToClient} from '../conversions.js';
 import {getGuestLoadTimeData} from '../guest_load_time_data.js';
 
 // How long to wait for the web client to report whether a confirmation
@@ -91,8 +90,7 @@ export class GlicBrowserHostExperimentalTriggering implements
       next: (update: ExperimentalTriggeringUpdate) => {
         handler.onUpdate(
             update ? {
-              type: enumFromClient(update.type),
-              data: update.data,
+              ...experimentalTriggeringUpdateFromClientBase(update),
               metadata: this.enableStructuredYieldMetadata ?
                   optionalFromClient(update.metadata) :
                   null,

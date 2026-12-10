@@ -4,8 +4,8 @@
 
 import {assert} from '//resources/js/assert.js';
 
-import {enumFromClient, enumToClient} from '../../enum_conversions.js';
-import {SkillsClientReceiver, SkillsHandlerRemote, SkillSource as SkillSourceMojo} from '../../glic.mojom-webui.js';
+import {enumFromClient} from '../../enum_conversions.js';
+import {SkillsClientReceiver, SkillsHandlerRemote} from '../../glic.mojom-webui.js';
 import type {                                  //
              Skill as SkillMojo,               //
              SkillPreview as SkillPreviewMojo, //
@@ -24,27 +24,26 @@ import type {                      //
              UpdateSkillRequest,   //
 } from '../../glic_api/glic_api.js';
 import {ObservableValue as ObservableValueImpl} from '../../observable.js';
-import {optionalToClient, timeToClient, urlToClient} from '../conversions.js';
+import {                         //
+  createSkillRequestFromClient,  //
+  skillPreviewToClientBase,      //
+  skillToClientBase,             //
+  updateSkillRequestFromClient,  //
+} from '../conversions.js';
 import {wrapMojoRemote} from '../mojo_remote.js';
 
 export function skillPreviewToClient(
     preview: SkillPreviewMojo, isContextual: boolean): SkillPreview {
   return {
-    ...preview,
-    source: enumToClient(preview.source),
-    curatedBy: optionalToClient(preview.curatedBy),
-    imageUrl: urlToClient(preview.imageUrl),
-    category: optionalToClient(preview.category),
-    creationTime: timeToClient(preview.creationTime),
+    ...skillPreviewToClientBase(preview),
     isContextual,
   };
 }
 
 export function skillToClient(skill: SkillMojo): Skill {
   return {
+    ...skillToClientBase(skill),
     preview: skillPreviewToClient(skill.preview, false),
-    prompt: skill.prompt,
-    sourceSkillId: optionalToClient(skill.sourceSkillId),
   };
 }
 
@@ -52,21 +51,16 @@ class GlicBrowserSkillsImpl implements GlicBrowserSkills {
   constructor(private host: GlicBrowserHostSkills) {}
 
   async createSkill(request: CreateSkillRequest): Promise<void> {
-    const result = await this.host.getSkillsHandler().createSkill({
-      id: request.id ?? '',
-      name: request.name ?? '',
-      icon: request.icon ?? '',
-      prompt: request.prompt,
-      description: request.description ?? '',
-      source: enumFromClient(request.source) ?? SkillSourceMojo.kUnknown,
-    });
+    const result = await this.host.getSkillsHandler().createSkill(
+        createSkillRequestFromClient(request));
     if (!result.modalOpened) {
       throw new Error('createSkill: failed to open dialog');
     }
   }
 
   async updateSkill(request: UpdateSkillRequest): Promise<void> {
-    const result = await this.host.getSkillsHandler().updateSkill(request);
+    const result = await this.host.getSkillsHandler().updateSkill(
+        updateSkillRequestFromClient(request));
     if (!result.modalOpened) {
       throw new Error('updateSkill: failed to open dialog');
     }

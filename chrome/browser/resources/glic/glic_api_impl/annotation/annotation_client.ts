@@ -6,14 +6,10 @@ import {assert} from '//resources/js/assert.js';
 
 import {enumToClient} from '../../enum_conversions.js';
 import {AnnotationHandlerRemote} from '../../glic.mojom-webui.js';
-import type {                                          //
-             ScrollToSelector as ScrollToSelectorMojo, //
-             WebClientHandlerRemote,                   //
-             WebClientInitialState,                    //
-} from '../../glic.mojom-webui.js';
+import type {WebClientHandlerRemote, WebClientInitialState} from '../../glic.mojom-webui.js';
 import type {GlicBrowserHost, ScrollToParams} from '../../glic_api/glic_api.js';
 import {ScrollToErrorReason} from '../../glic_api/glic_api.js';
-import {urlFromClient} from '../conversions.js';
+import {scrollToParamsFromClientBase, scrollToSelectorFromClient, urlFromClient} from '../conversions.js';
 import {ErrorWithReasonImpl} from '../glic_client_common.js';
 import {wrapMojoRemote} from '../mojo_remote.js';
 
@@ -33,59 +29,29 @@ export class GlicBrowserHostAnnotation implements Partial<GlicBrowserHost> {
   }
 
   async scrollTo?(params: ScrollToParams): Promise<void> {
-    function getMojoSelector(): ScrollToSelectorMojo {
-      const {selector} = params;
-      if (selector.exactText !== undefined) {
-        if (selector.exactText.searchRangeStartNodeId !== undefined &&
-            params.documentId === undefined) {
-          throw new ErrorWithReasonImpl(
-              'scrollTo', ScrollToErrorReason.NOT_SUPPORTED,
-              'searchRangeStartNodeId without documentId');
-        }
-        return {
-          exactText: {
-            text: selector.exactText.text,
-            searchRangeStartNodeId:
-                selector.exactText.searchRangeStartNodeId ?? null,
-          },
-        };
-      }
-      if (selector.textFragment !== undefined) {
-        if (selector.textFragment.searchRangeStartNodeId !== undefined &&
-            params.documentId === undefined) {
-          throw new ErrorWithReasonImpl(
-              'scrollTo', ScrollToErrorReason.NOT_SUPPORTED,
-              'searchRangeStartNodeId without documentId');
-        }
-        return {
-          textFragment: {
-            textStart: selector.textFragment.textStart,
-            textEnd: selector.textFragment.textEnd,
-            searchRangeStartNodeId:
-                selector.textFragment.searchRangeStartNodeId ?? null,
-          },
-        };
-      }
-      if (selector.node !== undefined) {
-        if (params.documentId === undefined) {
-          throw new ErrorWithReasonImpl(
-              'scrollTo', ScrollToErrorReason.NOT_SUPPORTED,
-              'nodeId without documentId');
-        }
-        return {
-          node: {
-            nodeId: selector.node.nodeId,
-          },
-        };
-      }
+    const {selector} = params;
+    if ((selector.exactText?.searchRangeStartNodeId !== undefined ||
+         selector.textFragment?.searchRangeStartNodeId !== undefined) &&
+        params.documentId === undefined) {
+      throw new ErrorWithReasonImpl(
+          'scrollTo', ScrollToErrorReason.NOT_SUPPORTED,
+          'searchRangeStartNodeId without documentId');
+    }
+    if (selector.node !== undefined && params.documentId === undefined) {
+      throw new ErrorWithReasonImpl(
+          'scrollTo', ScrollToErrorReason.NOT_SUPPORTED,
+          'nodeId without documentId');
+    }
+    const mojoSelector = scrollToSelectorFromClient(selector);
+    if (!mojoSelector) {
       throw new ErrorWithReasonImpl(
           'scrollTo', ScrollToErrorReason.NOT_SUPPORTED);
     }
 
     const mojoParams = {
+      ...scrollToParamsFromClientBase(params),
       highlight: params.highlight === undefined ? true : params.highlight,
-      selector: getMojoSelector(),
-      documentId: params.documentId ?? null,
+      selector: mojoSelector,
       url: params.url ? urlFromClient(params.url) : null,
     };
     const {errorReason} =

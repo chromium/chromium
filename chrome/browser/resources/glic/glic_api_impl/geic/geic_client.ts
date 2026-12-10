@@ -4,8 +4,8 @@
 
 import {assert} from '//resources/js/assert.js';
 
-import {enumFromClient, enumToClient} from '../../enum_conversions.js';
-import {AuthTabPurpose as AuthTabPurposeMojo, GeminiEnterpriseHandlerRemote} from '../../gemini_enterprise.mojom-webui.js';
+import {enumToClient} from '../../enum_conversions.js';
+import {GeminiEnterpriseHandlerRemote} from '../../gemini_enterprise.mojom-webui.js';
 import type {WebClientHandlerRemote, WebClientInitialState} from '../../glic.mojom-webui.js';
 import type {                            //
              CloseAuthTabOptions,        //
@@ -21,6 +21,18 @@ import type {                            //
              SelectRolloutStageOptions,  //
              SelectRolloutStageResponse, //
 } from '../../glic_api/glic_api.js';
+import {AuthTabPurpose} from '../../glic_api/glic_api.js';
+import {                                //
+  closeAuthTabOptionsFromClient,        //
+  closeAuthTabResponseToClient,         //
+  closeSignInTabOptionsFromClient,      //
+  geicRolloutStagesInfoToClient,        //
+  openAuthTabOptionsFromClient,         //
+  openAuthTabResponseToClient,          //
+  openSignInTabOptionsFromClient,       //
+  selectRolloutStageOptionsFromClient,  //
+  selectRolloutStageResponseToClient,   //
+} from '../conversions.js';
 import {wrapMojoRemote} from '../mojo_remote.js';
 
 export class GlicBrowserHostGeic implements GeicBrowserHost {
@@ -34,18 +46,15 @@ export class GlicBrowserHostGeic implements GeicBrowserHost {
 
   async openSignInTab(options?: OpenSignInTabOptions):
       Promise<OpenSignInTabResult> {
-    const mojoOptions = options ? {
-      signinUrl: options.signinUrl ?? null,
-    } :
-                                  null;
-    const response = await this.getGeicHandler().openSignInTab(mojoOptions);
+    const response = await this.getGeicHandler().openSignInTab(
+        openSignInTabOptionsFromClient(options));
     return enumToClient(response.result);
   }
 
   async closeSignInTab(options?: CloseSignInTabOptions):
       Promise<CloseSignInTabResult> {
-    const response =
-        await this.getGeicHandler().closeSignInTab(options ?? null);
+    const response = await this.getGeicHandler().closeSignInTab(
+        closeSignInTabOptionsFromClient(options));
     return enumToClient(response.result);
   }
 
@@ -56,38 +65,37 @@ export class GlicBrowserHostGeic implements GeicBrowserHost {
   // through as-is; the browser deserializes them to kUnknown because
   // `AuthTabPurpose` is [Extensible], and rejects them.
   async openAuthTab(options: OpenAuthTabOptions): Promise<OpenAuthTabResponse> {
-    const {response} = await this.getGeicHandler().openAuthTab({
-      purpose: enumFromClient(options?.purpose) ?? AuthTabPurposeMojo.kUnknown,
-      url: options?.url ?? null,
-    });
-    return {result: enumToClient(response.result)};
+    const {response} =
+        await this.getGeicHandler().openAuthTab(openAuthTabOptionsFromClient({
+          ...options,
+          purpose: options?.purpose ?? AuthTabPurpose.UNKNOWN,
+        }));
+    return openAuthTabResponseToClient(response);
   }
 
   async closeAuthTab(options: CloseAuthTabOptions):
       Promise<CloseAuthTabResponse> {
-    const {response} = await this.getGeicHandler().closeAuthTab({
-      purpose: enumFromClient(options?.purpose) ?? AuthTabPurposeMojo.kUnknown,
-    });
-    return {result: enumToClient(response.result)};
+    const {response} =
+        await this.getGeicHandler().closeAuthTab(closeAuthTabOptionsFromClient({
+          ...options,
+          purpose: options?.purpose ?? AuthTabPurpose.UNKNOWN,
+        }));
+    return closeAuthTabResponseToClient(response);
   }
 
   async getRolloutStages(): Promise<GeicRolloutStagesInfo> {
     const {info} = await this.getGeicHandler().getRolloutStages();
-    const result: GeicRolloutStagesInfo = {
-      stages: info.stages.map((stage) => ({id: stage.id, label: stage.label})),
-    };
-    if (info.currentStageId !== null) {
-      result.currentStageId = info.currentStageId;
-    }
-    return result;
+    return geicRolloutStagesInfoToClient(info);
   }
 
   async selectRolloutStage(options: SelectRolloutStageOptions):
       Promise<SelectRolloutStageResponse> {
-    const {response} = await this.getGeicHandler().selectRolloutStage({
-      stageId: options?.stageId ?? '',
-    });
-    return {result: enumToClient(response.result)};
+    const {response} = await this.getGeicHandler().selectRolloutStage(
+        selectRolloutStageOptionsFromClient({
+          ...options,
+          stageId: options?.stageId ?? '',
+        }));
+    return selectRolloutStageResponseToClient(response);
   }
 
   private getGeicHandler(): GeminiEnterpriseHandlerRemote {

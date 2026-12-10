@@ -3,138 +3,100 @@
 // found in the LICENSE file.
 
 // Utility functions for converting between mojom types and client API types.
-// Summary of changes:
-// * Window and tab IDs are sent using int32 in mojo, but made opaque
-//   strings for the public API. This allows Chrome to change the ID
-//   representation later.
-// * Optional types in Mojo use null, but optional types in the public API use
-//   undefined.
+// Most struct/union converters are generated at build time into
+// `../struct_conversions.js` by `generate_impl/gen_struct_conversions.ts`.
+// This file re-exports those alongside leaf helpers (`conversion_helpers.ts`),
+// thin wrappers around `*Base` helpers (see `CONVERSION_ERRATA` in
+// `gen_struct_conversions.ts` for removal plans), and the few structurally
+// custom converters.
 
-import {assert} from '//resources/js/assert.js';
-
-import type {PageMetadata as PageMetadataMojo} from '../ai_page_content_metadata.mojom-webui.js';
 import {enumFromClient, enumToClient} from '../enum_conversions.js';
-import type {                                                      //
-             ActionFirstSuggestions as ActionFirstSuggestionsMojo, //
-             ActuationLocalityState as ActuationLocalityStateMojo, //
-             AdditionalContext as AdditionalContextMojo,           //
-             AdditionalContextPart as AdditionalContextPartMojo,   //
-             AnnotatedPageData as AnnotatedPageDataMojo,           //
-             CaptureRegionResult as CaptureRegionResultMojo,       //
-             ConversationInfo as ConversationInfoMojo,             //
-             ConversationStatus as ConversationStatusMojo,         //
-             CounterAbuseVerdict as CounterAbuseVerdictMojo,       //
-             CreateTabOptions as CreateTabOptionsMojo,             //
-             DataTransferActionsBlockedNotice as DataTransferActionsBlockedNoticeMojo, //
-             DriveFileSelection as DriveFileSelectionMojo,                   //
+import type {                                                                //
+             ActuationLocalityState as ActuationLocalityStateMojo,           //
+             AdditionalContext as AdditionalContextMojo,                     //
+             AdditionalContextPart as AdditionalContextPartMojo,             //
+             ConversationInfo as ConversationInfoMojo,                       //
+             ConversationStatus as ConversationStatusMojo,                   //
              DrivePickerOptions as DrivePickerOptionsMojo,                   //
-             DrivePickerResult as DrivePickerResultMojo,                     //
              FileUploadPolicyState as FileUploadPolicyStateMojo,             //
              FocusedTabData as FocusedTabDataMojo,                           //
-             GetPinCandidatesOptions as GetPinCandidatesOptionsMojo,         //
              HostCapability as HostCapabilityMojo,                           //
              ImageBytesResult as ImageBytesResultMojo,                       //
-             ImageInfo as ImageInfoMojo,                                     //
-             InvocationPayload as InvocationPayloadMojo,                     //
              InvokeOptions as InvokeOptionsMojo,                             //
-             OpenPinnedTabPickerOptions as OpenPinnedTabPickerOptionsMojo,   //
              PanelOpeningData as PanelOpeningDataMojo,                       //
-             PanelState as PanelStateMojo,                                   //
-             PdfDocumentData as PdfDocumentDataMojo,                         //
              PinCandidate as PinCandidateMojo,                               //
-             PinTabsOptions as PinTabsOptionsMojo,                           //
-             Screenshot as ScreenshotMojo,                                   //
              ScreenshotCollectionOptions as ScreenshotCollectionOptionsMojo, //
              ScriptToolRejection as ScriptToolRejectionMojo,                 //
              ScriptToolRejectionDocument as ScriptToolRejectionDocumentMojo, //
-             SendTabToSelfDevice as SendTabToSelfDeviceMojo,                 //
              SendTabToSelfRequest as SendTabToSelfRequestMojo,               //
-             SkillsPayload as SkillsPayloadMojo,                             //
              TabContextOptions as TabContextOptionsMojo,                     //
              TabContextResult as TabContextResultMojo,                       //
              TabData as TabDataMojo,                                         //
-             UnpinTabsOptions as UnpinTabsOptionsMojo,                       //
-             WebPageData as WebPageDataMojo,                                 //
-             ZeroStateSuggestionsV2 as ZeroStateSuggestionsV2Mojo,           //
              ZssConfig as ZssConfigMojo,                                     //
 } from '../glic.mojom-webui.js';
 import {                                                             //
   MicrophoneStatus as MicrophoneStatusMojo,                          //
-  PinTrigger as PinTriggerMojo,                                      //
   ScreenshotCompressionQuality as ScreenshotCompressionQualityMojo,  //
   ScreenshotImageFormat as ScreenshotImageFormatMojo,                //
-  UnpinTrigger as UnpinTriggerMojo,                                  //
   WebClientMode as WebClientModeMojo,                                //
 } from '../glic.mojom-webui.js';
 import type {                                                   //
-             ActionFirstSuggestions,                            //
              ActuationLocalityState,                            //
              AdditionalContext,                                 //
              AdditionalContextPart,                             //
-             AnnotatedPageData,                                 //
-             CaptureRegionResult,                               //
              ConversationInfo,                                  //
              ConversationStatus,                                //
-             CounterAbuseVerdict,                               //
-             CreateTabOptions,                                  //
-             DataTransferActionsBlockedNotice,                  //
-             DriveFileSelection,                                //
              DrivePickerOptions,                                //
-             DrivePickerResult,                                 //
              FileUploadPolicyState as FileUploadPolicyStateApi, //
              FocusedTabData,                                    //
-             GetPinCandidatesOptions,                           //
              HostCapability,                                    //
              ImageBytesResult,                                  //
-             ImageInfo,                                         //
-             InvocationPayload,                                 //
              InvokeOptions,                                     //
-             OpenPinnedTabPickerOptions,                        //
-             PageMetadata,                                      //
              PanelOpeningData,                                  //
-             PanelState,                                        //
-             PdfDocumentData,                                   //
              PinCandidate,                                      //
-             PinTabsOptions,                                    //
-             PinTrigger,                                        //
-             Screenshot,                                        //
              ScreenshotCollectionOptions,                       //
              ScriptToolRejection,                               //
-             SendTabToSelfDevice,                               //
              SendTabToSelfRequest,                              //
-             SkillsPayload,                                     //
              TabContextOptions,                                 //
              TabContextResult,                                  //
              TabData,                                           //
-             UnpinTabsOptions,                                  //
-             UnpinTrigger,                                      //
-             WebPageData,                                       //
-             ZeroStateSuggestionsV2,                            //
              ZssConfig,                                         //
 } from '../glic_api/glic_api.js';
 import {                           //
   ActuationLocality,               //
-  ConversationAttentionReason,     //
   DEFAULT_INNER_TEXT_BYTES_LIMIT,  //
   DEFAULT_PDF_SIZE_LIMIT,          //
   MicrophoneStatus,                //
   WebClientMode,                   //
 } from '../glic_api/glic_api.js';
+import {                                      //
+  additionalContextToClientBase,              //
+  annotatedPageDataToClient,                  //
+  capturedRegionToClient,                     //
+  conversationInfoFromClientBase,             //
+  conversationStatusFromClient,               //
+  imageBytesResultToClientBase,               //
+  invokeOptionsToClientBase,                  //
+  panelOpeningDataToClientBase,               //
+  parentConversationMetadataToClient,         //
+  pdfDocumentDataToClient,                    //
+  pendingCapturedRegionToClient,              //
+  screenshotCollectionOptionsFromClientBase,  //
+  screenshotToClient,                         //
+  sendTabToSelfRequestFromClientBase,         //
+  tabContextOptionsFromClientBase,            //
+  tabContextResultToClientBase,               //
+  tabDataToClientBase,                        //
+  webPageDataToClient,                        //
+} from '../struct_conversions.js';
 
 import {                        //
   bitmapN32ToRGBAImage,         //
-  byteStreamToClient,           //
   conversionSettings,           //
   getArrayBufferFromBigBuffer,  //
   idFromClient,                 //
   idToClient,                   //
-  numberToClient,               //
-  optionalFromClient,           //
   optionalToClient,             //
-  originToClient,               //
-  originToClientOpaqueAsNull,   //
-  protoWrapperToClient,         //
-  timeToClient,                 //
   urlFromClient,                //
   urlToClient,                  //
 } from './conversion_helpers.js';
@@ -142,96 +104,19 @@ import type {RgbaImage} from './image_utils.js';
 import {rgbaImageToBlob} from './image_utils.js';
 
 export * from './conversion_helpers.js';
+export * from '../struct_conversions.js';
 
-// Helper function to shallow-copy an object and replace some properties.
-// This will fail to compile if a property is missed.
-export function replaceProperties<O, R>(
-    original: O, replacements: R): Omit<O, keyof R>&R {
-  return Object.assign({}, original, replacements);
-}
-
-export function screenshotToClient(screenshot: ScreenshotMojo|null): Screenshot|
-    undefined {
-  if (!screenshot) {
-    return undefined;
-  }
-  const screenshotArray = new Uint8Array(screenshot.data);
-  const buffer = screenshotArray.buffer;
-  return {
-    widthPixels: screenshot.widthPixels,
-    heightPixels: screenshot.heightPixels,
-    data: buffer,
-    mimeType: screenshot.mimeType,
-    originAnnotations: {},
-    encryptionScheme: enumToClient(screenshot.encryptionScheme),
-  };
-}
-
-export function sendTabToSelfDeviceToClient(device: SendTabToSelfDeviceMojo):
-    SendTabToSelfDevice {
-  return {
-    deviceGuid: device.deviceGuid,
-    deviceName: device.deviceName,
-    formFactor: enumToClient(device.formFactor),
-    lastUpdatedTime: timeToClient(device.lastUpdatedTime),
-  };
-}
+// Thin wrappers around generated `*Base` converters (corresponding entries are
+// listed in `CONVERSION_ERRATA` in `generate_impl/gen_struct_conversions.ts`).
 
 export function sendTabToSelfRequestFromClient(request: SendTabToSelfRequest):
     SendTabToSelfRequestMojo {
   return {
-    targetDeviceGuid: request.targetDeviceGuid,
+    ...sendTabToSelfRequestFromClientBase(request),
     url: request.url !== undefined ?
         (URL.canParse(request.url) ? urlFromClient(request.url) : '') :
         null,
-    title: request.title ?? null,
-    tabId: idFromClient(request.tabId),
   };
-}
-
-export function webPageDataToClient(webPageData: WebPageDataMojo|null):
-    WebPageData|undefined {
-  if (!webPageData) {
-    return undefined;
-  }
-  return {
-    mainDocument: {
-      origin: originToClient(webPageData.mainDocument.origin),
-      innerText: webPageData.mainDocument.innerText,
-      innerTextTruncated: webPageData.mainDocument.innerTextTruncated,
-    },
-  };
-}
-
-export function pdfDocumentDataToClient(
-    pdfDocumentData: PdfDocumentDataMojo|null): PdfDocumentData|undefined {
-  if (!pdfDocumentData) {
-    return undefined;
-  }
-  const pdfData = byteStreamToClient(pdfDocumentData.pdfData);
-  return {
-    origin: originToClient(pdfDocumentData.origin),
-    pdfSizeLimitExceeded: pdfDocumentData.pdfSizeLimitExceeded,
-    pdfData,
-  };
-}
-
-export function annotatedPageDataToClient(
-    annotatedPageData: AnnotatedPageDataMojo|null): AnnotatedPageData|
-    undefined {
-  if (!annotatedPageData) {
-    return undefined;
-  }
-  const annotatedPageContent =
-      protoWrapperToClient(annotatedPageData.annotatedPageContent);
-  let metadata: PageMetadata|undefined = undefined;
-  if (annotatedPageData.metadata) {
-    metadata = {
-      frameMetadata: annotatedPageData.metadata.frameMetadata.map(
-          m => replaceProperties(m, {url: urlToClient(m.url)})),
-    };
-  }
-  return {annotatedPageContent, metadata};
 }
 
 export function tabDataToClient(tabData: TabDataMojo): TabData;
@@ -255,20 +140,8 @@ export function tabDataToClient(tabData: TabDataMojo|null): TabData|undefined {
   }
 
   return {
-    tabId: idToClient(tabData.tabId),
-    windowId: idToClient(tabData.windowId),
-    url: urlToClient(tabData.url),
-    title: optionalToClient(tabData.title),
+    ...tabDataToClientBase(tabData),
     favicon: favicon && getFavicon,
-    faviconUrl: urlToClient(tabData.faviconUrl),
-    documentMimeType: tabData.documentMimeType,
-    isObservable: optionalToClient(tabData.isObservable),
-    isMediaActive: optionalToClient(tabData.isMediaActive),
-    isTabContentCaptured: optionalToClient(tabData.isTabContentCaptured),
-    isActiveInWindow: optionalToClient(tabData.isActiveInWindow),
-    isWindowActive: optionalToClient(tabData.isWindowActive),
-    lightweightPageFeatures:
-        tabData.lightweightPageFeatures?.map(feature => enumToClient(feature)),
   };
 }
 
@@ -279,201 +152,144 @@ export function pinCandidateToClient(candidate: PinCandidateMojo):
   };
 }
 
-export function focusedTabDataToClient(focusedTabData: FocusedTabDataMojo):
-    FocusedTabData {
-  if (focusedTabData.focusedTab) {
-    return {
-      hasFocus: {tabData: tabDataToClient(focusedTabData.focusedTab)},
-    };
-  }
-  if (focusedTabData.noFocusedTabData) {
-    return {
-      hasNoFocus: {
-        tabFocusCandidateData:
-            tabDataToClient(focusedTabData.noFocusedTabData.activeTabData),
-        noFocusReason: focusedTabData.noFocusedTabData.noFocusReason,
-      },
-    };
-  }
-  console.error('Invalid FocusedTabDataMojo');
-  return {};
-}
-
 export function panelOpeningDataToClient(
     panelOpeningData: PanelOpeningDataMojo): PanelOpeningData {
-  const conversationInfo =
-      conversationInfoToClient(panelOpeningData.conversationInfo);
+  const base = panelOpeningDataToClientBase(panelOpeningData);
   return {
-    panelState: panelStateToClient(panelOpeningData.panelState),
-    invocationSource: enumToClient(panelOpeningData.invocationSource),
-    conversationId: conversationInfo?.conversationId || undefined,
-    promptSuggestion: optionalToClient(panelOpeningData.promptSuggestion),
+    ...base,
+    conversationId: base.conversationInfo?.conversationId || undefined,
     autoSend: panelOpeningData.autoSend && !!panelOpeningData.promptSuggestion,
-    recentlyActiveConversations: panelOpeningData.recentlyActiveConversations ?
-        panelOpeningData.recentlyActiveConversations.map(
-            conversationInfoToClient) :
-        undefined,
-    conversationInfo,
-    freOverride: enumToClient(panelOpeningData.freOverride),
-  };
-}
-
-export function conversationInfoToClient(
-    conversationInfo: ConversationInfoMojo): ConversationInfo {
-  return {
-    conversationId: conversationInfo.conversationId,
-    conversationTitle: conversationInfo.conversationTitle,
-    clientData: conversationInfo.clientData ?
-        new TextDecoder().decode(
-            new Uint8Array(conversationInfo.clientData.data)) :
-        undefined,
-    turnId: optionalToClient(conversationInfo.turnId),
   };
 }
 
 export function conversationInfoFromClient(conversationInfo: ConversationInfo):
     ConversationInfoMojo {
   return {
-    conversationId: conversationInfo.conversationId,
-    conversationTitle: conversationInfo.conversationTitle,
+    ...conversationInfoFromClientBase(conversationInfo),
     clientData: conversationInfo.clientData ? {
       data: Array.from(new TextEncoder().encode(conversationInfo.clientData)),
     } :
                                               null,
-    turnId: optionalFromClient(conversationInfo.turnId),
-  };
-}
-
-export function counterAbuseVerdictFromClient(verdict: CounterAbuseVerdict):
-    CounterAbuseVerdictMojo {
-  return {
-    sbVerdictResult: {
-      url: verdict.sbVerdictResult.url,
-      threatType: enumFromClient(verdict.sbVerdictResult.threatType),
-      showInterstitial: verdict.sbVerdictResult.showInterstitial,
-    },
-  };
-}
-
-export function panelStateToClient(panelState: PanelStateMojo): PanelState {
-  return {
-    kind: enumToClient(panelState.kind),
-    windowId: idToClient(panelState.windowId),
-  };
-}
-
-export function pageMetadataToClient(metadata: PageMetadataMojo|null):
-    PageMetadata|null {
-  if (!metadata) {
-    return null;
-  }
-  return {
-    frameMetadata: metadata.frameMetadata.map(
-        m => replaceProperties(m, {url: urlToClient(m.url)})),
   };
 }
 
 export function tabContextToClient(tabContext: TabContextResultMojo):
     TabContextResult {
-  const tabData = tabDataToClient(tabContext.tabData);
-  const webPageData = webPageDataToClient(tabContext.webPageData);
-  const viewportScreenshot = screenshotToClient(tabContext.viewportScreenshot);
-  const screenshotInfo = protoWrapperToClient(tabContext.screenshotInfo);
-  const pdfDocumentData = pdfDocumentDataToClient(tabContext.pdfDocumentData);
-  const annotatedPageData =
-      annotatedPageDataToClient(tabContext.annotatedPageData);
-
   return {
-    tabData,
-    webPageData,
-    viewportScreenshot,
-    screenshotInfo,
-    pdfDocumentData,
-    annotatedPageData,
+    ...tabContextResultToClientBase(tabContext),
+    tabData: tabDataToClient(tabContext.tabData),
+  };
+}
+
+export function screenshotCollectionOptionsFromClient(
+    options: ScreenshotCollectionOptions|
+    undefined): ScreenshotCollectionOptionsMojo {
+  return {
+    ...screenshotCollectionOptionsFromClientBase(options ?? {}),
+    screenshotImageFormat: options?.screenshotImageFormat ?
+        enumFromClient(options.screenshotImageFormat) :
+        ScreenshotImageFormatMojo.kJpeg,
+    screenshotCompressionQuality: options?.screenshotCompressionQuality ?
+        enumFromClient(options.screenshotCompressionQuality) :
+        ScreenshotCompressionQualityMojo.kMedium,
   };
 }
 
 export function tabContextOptionsFromClient(options: TabContextOptions):
     TabContextOptionsMojo {
   return {
-    innerText: options.innerText ?? false,
+    ...tabContextOptionsFromClientBase(options),
     innerTextBytesLimit:
         options.innerTextBytesLimit ?? DEFAULT_INNER_TEXT_BYTES_LIMIT,
     viewportScreenshot: options.viewportScreenshot === true ||
         options.screenshotCollectionOptions !== undefined,
-    pdfData: options.pdfData ?? false,
-    annotatedPageContent: options.annotatedPageContent ?? false,
-    maxMetaTags: options.maxMetaTags ?? 0,
     pdfSizeLimit: options.pdfSizeLimit === undefined ?
         DEFAULT_PDF_SIZE_LIMIT :
         Math.min(Number.MAX_SAFE_INTEGER, options.pdfSizeLimit),
-    annotatedPageContentMode: options.annotatedPageContentMode === undefined ?
-        0 :
-        options.annotatedPageContentMode,
     screenshotCollectionOptions: screenshotCollectionOptionsFromClient(
         options.screenshotCollectionOptions),
   };
 }
 
-// Taken from mojo_type_utils.ts
-export function getPinCandidatesOptionsFromClient(
-    options: GetPinCandidatesOptions): GetPinCandidatesOptionsMojo {
+export function zssConfigToClient(zssConfig: ZssConfigMojo): ZssConfig {
   return {
-    maxCandidates: options.maxCandidates,
-    query: options.query ?? null,
+    additionalContent: zssConfig.additionalContent || undefined,
   };
 }
 
-export function pinTriggerToMojo(trigger: PinTrigger|undefined):
-    PinTriggerMojo {
-  return (trigger ?? PinTriggerMojo.kWebClientUnknown) as PinTriggerMojo;
+export function invokeOptionsToClient(options: InvokeOptionsMojo):
+    InvokeOptions {
+  return {
+    ...invokeOptionsToClientBase(options),
+    context: options.context ? additionalContextToClient(options.context) :
+                               undefined,
+    skillId: options.skillId || undefined,
+    zssConfig: options.zssConfig ? zssConfigToClient(options.zssConfig) :
+                                   undefined,
+  };
 }
 
-export function pinTabsOptionsToMojo(options: PinTabsOptions|undefined):
-    PinTabsOptionsMojo|null {
-  if (!options) {
+export function additionalContextToClient(context: AdditionalContextMojo):
+    AdditionalContext {
+  const parts = context.parts ?
+      context.parts.map(p => additionalContextPartToClient(p)) :
+      [];
+  // Filter out undefined parts if any.
+  const validParts: AdditionalContextPart[] = [];
+  for (const p of parts) {
+    if (p) {
+      validParts.push(p);
+    }
+  }
+
+  return {
+    ...additionalContextToClientBase(context),
+    name: context.name || undefined,
+    frameUrl: context.frameUrl ? urlToClient(context.frameUrl) : undefined,
+    parts: validParts,
+  };
+}
+
+// Fallible BigBuffer conversion cannot be auto-generated.
+export function imageBytesResultToClient(result: ImageBytesResultMojo):
+    ImageBytesResult|null {
+  const buffer = getArrayBufferFromBigBuffer(result.bytes);
+  if (!buffer) {
     return null;
   }
   return {
-    pinTrigger: pinTriggerToMojo(options.pinTrigger),
+    ...imageBytesResultToClientBase(result),
+    bytes: buffer,
   };
 }
 
-export function unpinTriggerToMojo(trigger: UnpinTrigger|undefined):
-    UnpinTriggerMojo {
-  return (trigger ?? UnpinTriggerMojo.kWebClientUnknown) as UnpinTriggerMojo;
-}
-
-export function unpinTabsOptionsToMojo(options: UnpinTabsOptions|undefined):
-    UnpinTabsOptionsMojo|null {
-  if (!options) {
-    return null;
-  }
+export function drivePickerOptionsFromClient(
+    options: DrivePickerOptions|undefined): DrivePickerOptionsMojo {
   return {
-    unpinTrigger: unpinTriggerToMojo(options.unpinTrigger),
+    accountId: options?.accountId ?? '',
   };
 }
 
-export function openPinnedTabPickerOptionsToMojo(
-    options: OpenPinnedTabPickerOptions|
-    undefined): OpenPinnedTabPickerOptionsMojo|null {
-  if (!options) {
-    return null;
+export function conversationStatusToMojo(status: ConversationStatus):
+    ConversationStatusMojo {
+  const converted = conversationStatusFromClient(status);
+  if (converted) {
+    return converted;
   }
-  return {};
+  console.error('Invalid ConversationStatus', status);
+  return {idle: {}};
 }
 
-export function createTabOptionsFromClient(options: CreateTabOptions = {}):
-    CreateTabOptionsMojo {
-  return {
-    openInBackground: options.openInBackground ?? false,
-    windowId: idFromClient(options.windowId),
-  };
-}
+// Legacy enum helper functions.
 
 export function hostCapabilitiesToClient(capabilities: HostCapabilityMojo[]):
     HostCapability[] {
   return capabilities.map(capability => enumToClient(capability));
+}
+
+export function fileUploadPolicyStateToClient(state: FileUploadPolicyStateMojo):
+    FileUploadPolicyStateApi {
+  return enumToClient(state);
 }
 
 export function webClientModeToMojo(mode: WebClientMode|undefined):
@@ -501,126 +317,26 @@ export function microphoneStatusToMojo(status: MicrophoneStatus):
   }
 }
 
-export function captureRegionResultToClient(
-    result: CaptureRegionResultMojo|null): CaptureRegionResult|undefined {
-  if (!result) {
-    return undefined;
-  }
-  const region = result.region.rect ? {rect: result.region.rect} :
-      result.region.polyline        ? {polyline: result.region.polyline} :
-                                      undefined;
-  return {
-    tabId: idToClient(result.tabId),
-    region,
-  };
-}
+// Structurally custom converters (non-generated API types).
 
-export function zeroStateSuggestionsToClient(
-    zeroStateSuggestions: ZeroStateSuggestionsV2Mojo): ZeroStateSuggestionsV2 {
-  return {
-    suggestions: zeroStateSuggestions.suggestions,
-    isPending: zeroStateSuggestions.isPending,
-    invocationSource: enumToClient(zeroStateSuggestions.invocationSource),
-  };
-}
-
-export function zssConfigToClient(zssConfig: ZssConfigMojo): ZssConfig {
-  return {
-    additionalContent: zssConfig.additionalContent || undefined,
-  };
-}
-
-export function skillsPayloadToClient(payload: SkillsPayloadMojo):
-    SkillsPayload {
-  return {
-    skillId: payload.skillId || '',
-    skillName: payload.skillName,
-    skillIcon: payload.skillIcon,
-  };
-}
-
-export function invokeOptionsToClient(options: InvokeOptionsMojo):
-    InvokeOptions {
-  return {
-    invocationSource: enumToClient(options.invocationSource),
-    prompts: options.prompts || undefined,
-    context: options.context ? additionalContextToClient(options.context) :
-                               undefined,
-    autoSubmit: options.autoSubmit,
-    featureMode: enumToClient(options.featureMode),
-    actuationTarget: enumToClient(options.actuationTarget),
-    disableZeroStateSuggestions: options.disableZeroStateSuggestions,
-    skillId: options.skillId || undefined,
-    zssConfig: options.zssConfig ? zssConfigToClient(options.zssConfig) :
-                                   undefined,
-    payload: invocationPayloadToClient(options.payload),
-    actuationTabId: idToClient(options.actuationTabId),
-  };
-}
-
-export function invocationPayloadToClient(payload: InvocationPayloadMojo):
-    InvocationPayload;
-export function invocationPayloadToClient(payload: InvocationPayloadMojo|null):
-    InvocationPayload|undefined;
-export function invocationPayloadToClient(payload: InvocationPayloadMojo|null):
-    InvocationPayload|undefined {
-  if (!payload) {
-    return undefined;
-  }
-  if (payload.universalCart) {
-    const buffer =
-        new Uint8Array(payload.universalCart.serializedMetadata).buffer;
+export function focusedTabDataToClient(focusedTabData: FocusedTabDataMojo):
+    FocusedTabData {
+  if (focusedTabData.focusedTab) {
     return {
-      universalCart: {
-        serializedMetadata: buffer,
+      hasFocus: {tabData: tabDataToClient(focusedTabData.focusedTab)},
+    };
+  }
+  if (focusedTabData.noFocusedTabData) {
+    return {
+      hasNoFocus: {
+        tabFocusCandidateData:
+            tabDataToClient(focusedTabData.noFocusedTabData.activeTabData),
+        noFocusReason: focusedTabData.noFocusedTabData.noFocusReason,
       },
     };
   }
-  if (payload.skillsPayload) {
-    return {
-      skillsPayload: skillsPayloadToClient(payload.skillsPayload),
-    };
-  }
-  if (payload.experimentalTriggering) {
-    const buffer =
-        new Uint8Array(payload.experimentalTriggering.paymentMetadata).buffer;
-    return {
-      experimentalTriggering: {
-        paymentMetadata: buffer,
-      },
-    };
-  }
-  if (payload.captureRegion) {
-    return {
-      captureRegion: {
-        captureRegionHandoff: payload.captureRegion.captureRegionHandoff,
-      },
-    };
-  }
-  throw new Error('Unknown payload type');
-}
-
-export function additionalContextToClient(context: AdditionalContextMojo):
-    AdditionalContext {
-  const parts = context.parts ?
-      context.parts.map(p => additionalContextPartToClient(p)) :
-      [];
-  // Filter out undefined parts if any.
-  const validParts: AdditionalContextPart[] = [];
-  for (const p of parts) {
-    if (p) {
-      validParts.push(p);
-    }
-  }
-
-  return {
-    source: enumToClient(context.source),
-    name: context.name || undefined,
-    tabId: idToClient(context.tabId),
-    origin: context.origin ? originToClient(context.origin) : undefined,
-    frameUrl: context.frameUrl ? urlToClient(context.frameUrl) : undefined,
-    parts: validParts,
-  };
+  console.error('Invalid FocusedTabDataMojo');
+  return {};
 }
 
 export function additionalContextPartToClient(part: AdditionalContextPartMojo):
@@ -642,126 +358,14 @@ export function additionalContextPartToClient(part: AdditionalContextPartMojo):
   } else if (part.tabContext) {
     result.tabContext = tabContextToClient(part.tabContext);
   } else if (part.region) {
-    const regionMojo = part.region;
-    if (regionMojo) {
-      return {
-        region: {
-          rect: regionMojo.rect,
-          polyline: regionMojo.polyline,
-        },
-      };
-    }
+    return {region: capturedRegionToClient(part.region)};
   } else if (part.pendingRegion) {
-    const regionMojo = part.pendingRegion.region;
-    if (regionMojo) {
-      return {
-        pendingRegion: {
-          id: part.pendingRegion.id,
-          region: {
-            rect: regionMojo.rect,
-            polyline: regionMojo.polyline,
-          },
-        },
-      };
-    }
+    return {pendingRegion: pendingCapturedRegionToClient(part.pendingRegion)};
   } else if (part.parentConversationMetadata) {
-    result.parentConversationMetadata = {
-      conversationId:
-          optionalToClient(part.parentConversationMetadata.conversationId),
-      conversationTitle:
-          optionalToClient(part.parentConversationMetadata.conversationTitle),
-    };
+    result.parentConversationMetadata =
+        parentConversationMetadataToClient(part.parentConversationMetadata);
   }
   return result;
-}
-
-export function screenshotCollectionOptionsFromClient(
-    options: ScreenshotCollectionOptions|
-    undefined): ScreenshotCollectionOptionsMojo {
-  return {
-    maxWidth: options?.maxWidth ?? 0,
-    maxHeight: options?.maxHeight ?? 0,
-    screenshotImageFormat: options?.screenshotImageFormat ?
-        enumFromClient(options.screenshotImageFormat) :
-        ScreenshotImageFormatMojo.kJpeg,
-    screenshotCompressionQuality: options?.screenshotCompressionQuality ?
-        enumFromClient(options.screenshotCompressionQuality) :
-        ScreenshotCompressionQualityMojo.kMedium,
-  };
-}
-
-export function imageInfoToClient(info: ImageInfoMojo): ImageInfo {
-  return {
-    caption: optionalToClient(info.caption),
-    sourceOrigin: originToClientOpaqueAsNull(info.sourceOrigin),
-    url: urlToClient(info.url),
-    mimeType: optionalToClient(info.mimeType),
-  };
-}
-
-export function imageBytesResultToClient(result: ImageBytesResultMojo):
-    ImageBytesResult|null {
-  const buffer = getArrayBufferFromBigBuffer(result.bytes);
-  if (!buffer) {
-    return null;
-  }
-  return {
-    bytes: buffer,
-    imageInfo: imageInfoToClient(result.imageInfo),
-  };
-}
-
-export function fileUploadPolicyStateToClient(state: FileUploadPolicyStateMojo):
-    FileUploadPolicyStateApi {
-  return enumToClient(state);
-}
-
-export function dataTransferActionsBlockedNoticeToClient(
-    notice: DataTransferActionsBlockedNoticeMojo):
-    DataTransferActionsBlockedNotice {
-  return {
-    action: enumToClient(notice.action),
-    reason: enumToClient(notice.reason),
-  };
-}
-
-export function driveFileSelectionToClient(selection: DriveFileSelectionMojo):
-    DriveFileSelection {
-  return {
-    id: selection.id,
-    title: selection.title,
-    mimeType: selection.mimeType,
-    sizeBytes: numberToClient(selection.sizeBytes),
-    resourceKey: optionalToClient(selection.resourceKey),
-    videoDurationSec: optionalToClient(selection.videoDurationSec),
-  };
-}
-
-export function drivePickerResultToClient(result: DrivePickerResultMojo):
-    DrivePickerResult {
-  if (result.files !== undefined) {
-    return {files: result.files.map(driveFileSelectionToClient)};
-  }
-  assert(result.errorReason !== undefined);
-  return {errorReason: enumToClient(result.errorReason)};
-}
-
-export function drivePickerOptionsFromClient(
-    options: DrivePickerOptions|undefined): DrivePickerOptionsMojo {
-  return {
-    accountId: options?.accountId ?? '',
-  };
-}
-
-export function actionFirstSuggestionsToClient(
-    suggestions: ActionFirstSuggestionsMojo|null): ActionFirstSuggestions|
-    undefined {
-  if (!suggestions) {
-    return undefined;
-  }
-  return replaceProperties(suggestions, {
-    tabId: idToClient(suggestions.tabId),
-  });
 }
 
 export function actuationLocalityStateToClient(
@@ -838,30 +442,4 @@ export function scriptToolRejectionsFromClient(
     });
   }
   return result;
-}
-
-export function conversationStatusToMojo(status: ConversationStatus):
-    ConversationStatusMojo {
-  if (status.responding !== undefined) {
-    return {responding: {}};
-  }
-  if (status.needsAttention !== undefined) {
-    return {
-      needsAttention: {
-        reason: enumFromClient(
-            status.needsAttention.reason ??
-            ConversationAttentionReason.UNKNOWN),
-      },
-    };
-  }
-  if (status.responseReady !== undefined) {
-    return {responseReady: {}};
-  }
-  if (status.error !== undefined) {
-    return {error: {}};
-  }
-  if (status.idle === undefined) {
-    console.error('Invalid ConversationStatus', status);
-  }
-  return {idle: {}};
 }
