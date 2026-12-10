@@ -2125,9 +2125,11 @@ void RenderText::DrawVisualText(internal::SkiaTextRenderer* renderer,
         base::debug::Alias(&pos_size);
 
         renderer->SetForegroundColor(it->second);
-        const SkPoint* colored_positions =
-            &positions[colored_glyphs.start() - glyphs_range.start()];
-        const uint16_t* glyphs = &run.shape.glyphs[colored_glyphs.start()];
+        base::span<const SkPoint> colored_positions =
+            base::span(positions).subspan(colored_pos, colored_glyphs.length());
+        base::span<const uint16_t> glyphs =
+            base::span(run.shape.glyphs)
+                .subspan(colored_glyphs.start(), colored_glyphs.length());
 
         // A cluster of several graphemes (e.g. the "fi" ligature) may be split
         // between two colors, e.g. when only part of it is selected. Such a
@@ -2155,8 +2157,7 @@ void RenderText::DrawVisualText(internal::SkiaTextRenderer* renderer,
               clip_right ? std::make_optional(span_offset + span.end())
                          : std::nullopt);
         }
-        renderer->DrawPosText(colored_positions, glyphs,
-                              colored_glyphs.length());
+        renderer->DrawPosText(colored_positions, glyphs);
         int start_x = SkScalarRoundToInt(
             positions[colored_glyphs.start() - glyphs_range.start()].x());
         int end_x = SkScalarRoundToInt(

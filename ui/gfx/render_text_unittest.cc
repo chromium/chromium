@@ -21,6 +21,7 @@
 
 #include "base/check.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/format_macros.h"
 #include "base/i18n/base_i18n_switches.h"
 #include "base/i18n/break_iterator.h"
@@ -345,31 +346,22 @@ class TestSkiaTextRenderer : public internal::SkiaTextRenderer {
 
  private:
   // internal::SkiaTextRenderer overrides:
-  void DrawPosText(const SkPoint* pos,
-                   const uint16_t* glyphs,
-                   size_t glyph_count) override {
-    if (glyph_count) {
+  void DrawPosText(base::span<const SkPoint> pos,
+                   base::span<const uint16_t> glyphs) override {
+    ASSERT_EQ(pos.size(), glyphs.size());
+    if (!glyphs.empty()) {
       PointF origin =
           PointF(SkScalarToFloat(pos[0].x()), SkScalarToFloat(pos[0].y()));
-      for (size_t i = 1U; i < glyph_count; ++i) {
-        origin.SetToMin(
-            // SAFETY: No way around this one (https://crbug.com/357905831);
-            // Skia passes in a raw pointer and promises that there are
-            // glyph_count elements there.
-            UNSAFE_BUFFERS(PointF(SkScalarToFloat(pos[i].x()),
-                                  SkScalarToFloat(pos[i].y()))));
+      for (const SkPoint& p : pos.subspan<1>()) {
+        origin.SetToMin(PointF(SkScalarToFloat(p.x()), SkScalarToFloat(p.y())));
       }
-      // SAFETY: No way around this one (https://crbug.com/357905831); Skia
-      // passes in a raw pointer and promises that there are glyph_count
-      // elements there.
-      UNSAFE_BUFFERS(
-          std::vector<uint16_t> run_glyphs(glyphs, glyphs + glyph_count));
+      std::vector<uint16_t> run_glyphs(glyphs.begin(), glyphs.end());
       SkColor color =
           test::RenderTextTestApi::GetRendererPaint(this).getColor();
       text_log_.push_back(TextLog(origin, std::move(run_glyphs), color));
     }
 
-    internal::SkiaTextRenderer::DrawPosText(pos, glyphs, glyph_count);
+    internal::SkiaTextRenderer::DrawPosText(pos, glyphs);
   }
 
   std::vector<TextLog> text_log_;

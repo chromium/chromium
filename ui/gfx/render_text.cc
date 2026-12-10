@@ -369,23 +369,23 @@ void SkiaTextRenderer::SetStrokeWidth(SkScalar stroke_width) {
   flags_.setStrokeWidth(stroke_width);
 }
 
-void SkiaTextRenderer::DrawPosText(const SkPoint* pos,
-                                   const uint16_t* glyphs,
-                                   size_t glyph_count) {
+void SkiaTextRenderer::DrawPosText(base::span<const SkPoint> pos,
+                                   base::span<const uint16_t> glyphs) {
+  CHECK_EQ(pos.size(), glyphs.size());
+
   SkTextBlobBuilder builder;
-  const auto& run_buffer = builder.allocRunPos(font_, glyph_count);
+  const auto& run_buffer =
+      builder.allocRunPos(font_, base::checked_cast<int>(glyphs.size()));
 
-  static_assert(sizeof(*glyphs) == sizeof(*run_buffer.glyphs), "");
-  // SAFETY: `allocRunPos(font_, glyph_count)` allocates storage for exactly
-  // `glyph_count` glyph IDs in `run_buffer.glyphs`.
-  UNSAFE_TODO(base::span(run_buffer.glyphs, glyph_count)
-                  .copy_from(base::span(glyphs, glyph_count)));
+  // SAFETY: `allocRunPos(font_, glyphs.size())` allocates storage for exactly
+  // `glyphs.size()` glyph IDs in `run_buffer.glyphs`.
+  UNSAFE_BUFFERS(base::span(run_buffer.glyphs, glyphs.size()))
+      .copy_from(glyphs);
 
-  static_assert(sizeof(*pos) == sizeof(*run_buffer.points()), "");
-  // SAFETY: `allocRunPos(font_, glyph_count)` allocates storage for exactly
-  // `glyph_count` `SkPoint`s in `run_buffer.pos`, exposed via `points()`.
-  UNSAFE_TODO(base::span(run_buffer.points(), glyph_count)
-                  .copy_from(base::span(pos, glyph_count)));
+  // SAFETY: `allocRunPos(font_, glyphs.size())` allocates storage for exactly
+  // `pos.size()` (equal to `glyphs.size()`) `SkPoint`s in `run_buffer.pos`,
+  // exposed via `points()`.
+  UNSAFE_BUFFERS(base::span(run_buffer.points(), pos.size())).copy_from(pos);
 
   canvas_skia_->drawTextBlob(builder.make(), 0, 0, flags_);
 }

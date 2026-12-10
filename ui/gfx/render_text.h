@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
@@ -87,9 +88,8 @@ class COMPONENT_EXPORT(GFX) SkiaTextRenderer {
   void SetFillStyle(cc::PaintFlags::Style fill_style);
   void SetStrokeWidth(SkScalar stroke_width);
   // TODO(vmpstr): Change this API to mimic SkCanvas::drawTextBlob instead.
-  virtual void DrawPosText(const SkPoint* pos,
-                           const uint16_t* glyphs,
-                           size_t glyph_count);
+  virtual void DrawPosText(base::span<const SkPoint> pos,
+                           base::span<const uint16_t> glyphs);
   // Limits drawing to the horizontal range [`left`, `right`) until the
   // matching Restore(). A missing bound leaves that side unclipped.
   void SaveAndClipHorizontally(std::optional<SkScalar> left,
