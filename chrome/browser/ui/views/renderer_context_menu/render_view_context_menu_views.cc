@@ -607,7 +607,15 @@ void RenderViewContextMenuViews::Show() {
   // Enable recursive tasks on the message loop so we can get updates while
   // the context menu is being displayed.
   base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
+  // Showing the menu can synchronously trigger touch/gesture cancellation or
+  // focus changes that close the owning window and destroy the WebContents (and
+  // therefore `this`). Bail out if `this` was destroyed during `RunMenuAt()`.
+  base::WeakPtr<RenderViewContextMenuViews> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   RunMenuAt(top_level_widget, screen_point, params().source_type);
+  if (!weak_this) {
+    return;
+  }
 
   auto* submenu_view = static_cast<ToolkitDelegateViews*>(toolkit_delegate())
                            ->menu_view()

@@ -12,6 +12,7 @@ source_set("renderer_context_menu") {
   public = [ "render_view_context_menu_views.h" ]
 
   public_deps = [
+    "//base",
     "//chrome/browser/renderer_context_menu",
     "//ui/base/mojom:ui_base_types",
   ]

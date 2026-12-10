@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/tab_contents/chrome_web_contents_view_delegate.h"
 #include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.h"
@@ -32,8 +33,14 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
+#if defined(USE_AURA)
+#include "base/test/bind.h"
+#include "ui/views/widget/any_widget_observer.h"
+#endif
+
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/clipboard/test_support/mock_clipboard_history_controller.h"
+#include "components/session_manager/core/session_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #endif
 
@@ -339,6 +346,80 @@ TEST_F(ChromeWebContentsViewDelegateViewsClipboardTest,
 
   EXPECT_FALSE(first_menu.IsReady());
 }
+
+#if defined(USE_AURA)
+class ChromeWebContentsViewDelegateViewsMenuShowTest
+    : public ChromeViewsTestBase {
+ protected:
+  void SetUp() override {
+    ChromeViewsTestBase::SetUp();
+#if BUILDFLAG(IS_CHROMEOS)
+    // AshTestHelper initializes SessionManager with SessionState::UNKNOWN,
+    // which causes ContextMenuContentTypeFactory to return an empty menu.
+    session_manager::SessionManager::Get()->SetSessionState(
+        session_manager::SessionState::ACTIVE);
+#endif
+    profile_ = std::make_unique<TestingProfile>();
+    web_contents_ = web_contents_factory_.CreateWebContents(profile_.get());
+    widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    web_view_ = widget_->SetContentsView(
+        std::make_unique<views::WebView>(profile_.get()));
+    web_view_->SetWebContents(web_contents_);
+    widget_->Show();
+  }
+
+  void TearDown() override {
+    if (web_contents_) {
+      web_view_->SetWebContents(nullptr);
+      web_contents_factory_.DestroyWebContents(
+          web_contents_.ExtractAsDangling());
+    }
+    web_view_ = nullptr;
+    widget_.reset();
+    profile_.reset();
+    ChromeViewsTestBase::TearDown();
+  }
+
+  std::unique_ptr<TestingProfile> profile_;
+  content::TestWebContentsFactory web_contents_factory_;
+  raw_ptr<content::WebContents> web_contents_ = nullptr;
+  std::unique_ptr<views::Widget> widget_;
+  raw_ptr<views::WebView> web_view_ = nullptr;
+};
+
+// Regression test for crbug.com/591079665: synchronously destroying the
+// WebContents (and owning delegate/menu) while showing the context menu must
+// return cleanly without UAF or CHECK-crashing.
+TEST_F(ChromeWebContentsViewDelegateViewsMenuShowTest,
+       DestroyWebContentsDuringShowContextMenu) {
+  std::unique_ptr<content::WebContentsViewDelegate> delegate_view =
+      CreateWebContentsViewDelegate(web_contents_);
+
+  base::WeakPtr<content::WebContents> weak_contents =
+      web_contents_->GetWeakPtr();
+  bool menu_widget_shown = false;
+  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (widget == widget_.get() || !web_contents_) {
+          return;
+        }
+        menu_widget_shown = true;
+        web_view_->SetWebContents(nullptr);
+        delegate_view.reset();
+        web_contents_factory_.DestroyWebContents(
+            web_contents_.ExtractAsDangling());
+      }));
+
+  content::ContextMenuParams params;
+  params.page_url = GURL("https://example.test/");
+  params.link_url = GURL("https://example.test/");
+  delegate_view->ShowContextMenu(*web_contents_->GetPrimaryMainFrame(), params);
+
+  EXPECT_TRUE(menu_widget_shown);
+  EXPECT_FALSE(weak_contents);
+}
+#endif  // defined(USE_AURA)
 
 }  // namespace
 

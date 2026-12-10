@@ -97,7 +97,6 @@ ChromeWebContentsViewDelegateViews::BuildMenu(
 
 void ChromeWebContentsViewDelegateViews::ShowMenu(
     std::unique_ptr<RenderViewContextMenuBase> menu) {
-  content::WebContentsGuard guard(*web_contents_);
   context_menu_ = std::move(menu);
   if (!context_menu_) {
     return;
@@ -109,9 +108,6 @@ void ChromeWebContentsViewDelegateViews::ShowMenu(
 void ChromeWebContentsViewDelegateViews::ShowContextMenu(
     content::RenderFrameHost& render_frame_host,
     const content::ContextMenuParams& params) {
-  // Prevents callbacks and re-entrancy from destroying the contents (and
-  // therefore this object) underneath the call.
-  content::WebContentsGuard guard(*web_contents_);
   BuildMenuAsync(render_frame_host, params,
                  base::BindOnce(&ChromeWebContentsViewDelegateViews::ShowMenu,
                                 weak_ptr_factory_.GetWeakPtr()));
