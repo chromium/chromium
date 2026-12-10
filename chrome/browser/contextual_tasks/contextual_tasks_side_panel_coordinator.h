@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
@@ -613,6 +614,14 @@ class ContextualTasksSidePanelCoordinator
   base::WeakPtrFactory<ContextualTasksSidePanelCoordinator> weak_ptr_factory_{
       this};
 };
+
+// Returns the name of the grouped entry point bucket used to slice side panel
+// metrics by how the panel was opened. `entry_point` takes precedence, and
+// `entry_source` is the fallback for opens that don't carry a specific
+// `entry_point`.
+std::string_view GetEntryPointMetricVariant(
+    omnibox::ChromeAimEntryPoint entry_point,
+    ContextualTasksPanelController::EntrySource entry_source);
 
 }  // namespace contextual_tasks
 

@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/no_destructor.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -3727,5 +3729,74 @@ void ContextualTasksSidePanelCoordinator::
   }
 }
 #endif
+
+std::string_view GetEntryPointMetricVariant(
+    omnibox::ChromeAimEntryPoint entry_point,
+    ContextualTasksPanelController::EntrySource entry_source) {
+  switch (entry_point) {
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION:
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_COBROWSE_OMNIBOX_TAB_SEARCH:
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_COBROWSE_OMNIBOX_CONTEXTUAL_SUGGESTION:
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_COBROWSE_OMNIBOX_POPUP_BUTTON:
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_OMNIBOX_KEYWORD_ENTRY_POINT:
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_OMNIBOX_EVERYWHERE:
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COMPOSEBOX_EVERYWHERE:
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_SRP_OMNIBOX_COMPOSEBOX_ENTRY_POINT:
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_OTHER_OMNIBOX_COMPOSEBOX_ENTRY_POINT:
+      return "Omnibox";
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_COBROWSE_PINNED_TOOLBAR_BUTTON:
+      return "PermanentToolbarButton";
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON:
+      return "EphemeralToolbarButton";
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT:
+      return "LensOverlay";
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE:
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_APP_MENU_ASK_GOOGLE:
+    case omnibox::ChromeAimEntryPoint::
+        DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP:
+      return "AskGoogle";
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_AIO_LINK:
+      return "AioToCobr";
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_ABA_ONRAMP_IPH:
+      return "AbaOnRamp";
+    case omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_CONTEXTUAL_CUE:
+      return "ContextualCue";
+    default:
+      break;
+  }
+
+  // Opens that don't carry a specific `entry_point` (e.g. the ephemeral toolbar
+  // button, or a link click from full tab AI Mode) are bucketed by the coarser
+  // `entry_source`.
+  using EntrySource = ContextualTasksPanelController::EntrySource;
+  switch (entry_source) {
+    case EntrySource::kLensOverlay:
+      return "LensOverlay";
+    case EntrySource::kAiModeLinkClick:
+      return "AiModeLinkClick";
+    case EntrySource::kAioToCobr:
+      return "AioToCobr";
+    case EntrySource::kAskGoogle:
+      return "AskGoogle";
+    case EntrySource::kEphemeralToolbarButton:
+      return "EphemeralToolbarButton";
+    case EntrySource::kPermanentToolbarButton:
+      return "PermanentToolbarButton";
+    case EntrySource::kAbaOnRamp:
+      return "AbaOnRamp";
+    case EntrySource::kOther:
+      return "Other";
+  }
+  NOTREACHED();
+}
 
 }  // namespace contextual_tasks

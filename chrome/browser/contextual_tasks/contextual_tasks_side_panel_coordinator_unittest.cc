@@ -8415,4 +8415,105 @@ TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+TEST(ContextualTasksSidePanelCoordinatorEntryPointMetricVariantTest,
+     MapsEntryPointToVariant) {
+  using EntrySource = ContextualTasksPanelController::EntrySource;
+  const struct {
+    omnibox::ChromeAimEntryPoint entry_point;
+    std::string_view expected_variant;
+  } kTestCases[] = {
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_TAB_SEARCH,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_COBROWSE_OMNIBOX_CONTEXTUAL_SUGGESTION,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_COBROWSE_OMNIBOX_POPUP_BUTTON,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_OMNIBOX_KEYWORD_ENTRY_POINT,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_OMNIBOX_EVERYWHERE,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COMPOSEBOX_EVERYWHERE,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_SRP_OMNIBOX_COMPOSEBOX_ENTRY_POINT,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_OTHER_OMNIBOX_COMPOSEBOX_ENTRY_POINT,
+       "Omnibox"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_COBROWSE_PINNED_TOOLBAR_BUTTON,
+       "PermanentToolbarButton"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON,
+       "EphemeralToolbarButton"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT,
+       "LensOverlay"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+       "AskGoogle"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_APP_MENU_ASK_GOOGLE,
+       "AskGoogle"},
+      {omnibox::ChromeAimEntryPoint::
+           DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP,
+       "AskGoogle"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_AIO_LINK,
+       "AioToCobr"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_ABA_ONRAMP_IPH,
+       "AbaOnRamp"},
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_CONTEXTUAL_CUE,
+       "ContextualCue"},
+      // NTP entry points have no dedicated variant.
+      {omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_NTP_REALBOX_ENTRY_POINT,
+       "Other"},
+      {omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT, "Other"},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.entry_point);
+    EXPECT_EQ(
+        test_case.expected_variant,
+        GetEntryPointMetricVariant(test_case.entry_point, EntrySource::kOther));
+  }
+}
+
+TEST(ContextualTasksSidePanelCoordinatorEntryPointMetricVariantTest,
+     FallsBackToEntrySource) {
+  using EntrySource = ContextualTasksPanelController::EntrySource;
+  const struct {
+    EntrySource entry_source;
+    std::string_view expected_variant;
+  } kTestCases[] = {
+      {EntrySource::kOther, "Other"},
+      {EntrySource::kLensOverlay, "LensOverlay"},
+      {EntrySource::kAiModeLinkClick, "AiModeLinkClick"},
+      {EntrySource::kAioToCobr, "AioToCobr"},
+      {EntrySource::kAskGoogle, "AskGoogle"},
+      {EntrySource::kEphemeralToolbarButton, "EphemeralToolbarButton"},
+      {EntrySource::kPermanentToolbarButton, "PermanentToolbarButton"},
+      {EntrySource::kAbaOnRamp, "AbaOnRamp"},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(static_cast<int>(test_case.entry_source));
+    EXPECT_EQ(test_case.expected_variant,
+              GetEntryPointMetricVariant(
+                  omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT,
+                  test_case.entry_source));
+  }
+}
+
+TEST(ContextualTasksSidePanelCoordinatorEntryPointMetricVariantTest,
+     EntryPointTakesPrecedenceOverEntrySource) {
+  EXPECT_EQ(
+      "Omnibox",
+      GetEntryPointMetricVariant(
+          omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+          ContextualTasksPanelController::EntrySource::
+              kEphemeralToolbarButton));
+}
+
 }  // namespace contextual_tasks
