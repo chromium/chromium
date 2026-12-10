@@ -205,7 +205,6 @@ external/wpt/navigation-api/navigate-event/defaultPrevented-window-stop-after-di
 external/wpt/navigation-api/navigate-event/signal-abort-window-stop.html
 external/wpt/navigation-timing/prefetch-transfer-size-executor.html
 external/wpt/navigation-timing/secure-connection-start-non-zero.https.html
-external/wpt/network-error-logging/sends-report-on-*
 external/wpt/notifications/cross-origin-nested.tentative.https.sub.html
 external/wpt/notifications/event-onshow.https.html
 external/wpt/notifications/fetch-url-resolve.https.window.html
