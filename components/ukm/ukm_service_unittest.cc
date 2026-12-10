@@ -32,6 +32,7 @@
 #include "components/metrics/metrics_log_uploader.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/metrics/metrics_reporting_choice_service.h"
+#include "components/metrics/metrics_service_observer.h"
 #include "components/metrics/test/test_metrics_provider.h"
 #include "components/metrics/test/test_metrics_service_client.h"
 #include "components/metrics/ukm_demographic_metrics_provider.h"
@@ -373,6 +374,9 @@ TEST_F(UkmServiceTest, EnableDisableSchedule) {
 TEST_F(UkmServiceTest, PersistAndPurge) {
   UkmService service(&prefs_, &client_,
                      std::make_unique<MockDemographicMetricsProvider>());
+  metrics::MetricsServiceObserver logs_observer(
+      metrics::MetricsServiceObserver::MetricsServiceType::UKM);
+  service.AddLogsObserver(&logs_observer);
   TestRecordingHelper recorder(&service);
   EXPECT_EQ(GetPersistedLogCount(), 0);
   service.Initialize();
@@ -389,8 +393,11 @@ TEST_F(UkmServiceTest, PersistAndPurge) {
   TestEvent1(id).Record(&service);
   service.Flush(metrics::MetricsLogsEventManager::CreateReason::kUnknown);
   EXPECT_EQ(GetPersistedLogCount(), 2);
+  EXPECT_EQ(logs_observer.logs_for_testing()->size(), 2U);
   service.Purge();
   EXPECT_EQ(GetPersistedLogCount(), 0);
+  EXPECT_TRUE(logs_observer.logs_for_testing()->empty());
+  service.RemoveLogsObserver(&logs_observer);
 }
 
 TEST_F(UkmServiceTest, Purge) {
@@ -417,6 +424,9 @@ TEST_F(UkmServiceTest, Purge) {
 TEST_F(UkmServiceTest, PurgeExtensionDataFromUnsentLogStore) {
   UkmService service(&prefs_, &client_,
                      std::make_unique<MockDemographicMetricsProvider>());
+  metrics::MetricsServiceObserver logs_observer(
+      metrics::MetricsServiceObserver::MetricsServiceType::UKM);
+  service.AddLogsObserver(&logs_observer);
   auto* unsent_log_store = service.reporting_service_.ukm_log_store();
 
   // Initialize a Report to be saved to the log store.
@@ -463,9 +473,11 @@ TEST_F(UkmServiceTest, PurgeExtensionDataFromUnsentLogStore) {
   unsent_log_store->StoreLog(
       serialized_log, log_metadata,
       metrics::MetricsLogsEventManager::CreateReason::kUnknown);
+  EXPECT_EQ(logs_observer.logs_for_testing()->size(), 1U);
 
   // Do extension purging.
   service.PurgeExtensionsData();
+  EXPECT_TRUE(logs_observer.logs_for_testing()->empty());
 
   // Get the Report in the log store and verify extension-related data have been
   // filtered.
@@ -494,6 +506,7 @@ TEST_F(UkmServiceTest, PurgeExtensionDataFromUnsentLogStore) {
   // filtered out due to being associated with an extension source).
   EXPECT_EQ(1, filtered_report.web_features_size());
   EXPECT_EQ(source_id_1, filtered_report.web_features(0).source_id());
+  service.RemoveLogsObserver(&logs_observer);
 }
 
 TEST_F(UkmServiceTest, PurgeExtensionDataFromUnsentLogStoreWithVersionChange) {
@@ -582,6 +595,9 @@ TEST_F(UkmServiceTest, PurgeExtensionDataFromUnsentLogStoreWithVersionChange) {
 TEST_F(UkmServiceTest, PurgeAppDataFromUnsentLogStore) {
   UkmService service(&prefs_, &client_,
                      std::make_unique<MockDemographicMetricsProvider>());
+  metrics::MetricsServiceObserver logs_observer(
+      metrics::MetricsServiceObserver::MetricsServiceType::UKM);
+  service.AddLogsObserver(&logs_observer);
   auto* unsent_log_store = service.reporting_service_.ukm_log_store();
 
   // Initialize a Report to be saved to the log store.
@@ -641,9 +657,11 @@ TEST_F(UkmServiceTest, PurgeAppDataFromUnsentLogStore) {
   unsent_log_store->StoreLog(
       serialized_log, log_metadata,
       metrics::MetricsLogsEventManager::CreateReason::kUnknown);
+  EXPECT_EQ(logs_observer.logs_for_testing()->size(), 1U);
 
   // Do app data purging.
   service.PurgeAppsData();
+  EXPECT_TRUE(logs_observer.logs_for_testing()->empty());
 
   // Get the Report in the log store and verify app-related data have been
   // filtered.
@@ -662,11 +680,15 @@ TEST_F(UkmServiceTest, PurgeAppDataFromUnsentLogStore) {
   // Only entry_2 from the non-app source is kept.
   EXPECT_EQ(1, filtered_report.entries_size());
   EXPECT_EQ(source_id_1, filtered_report.entries(0).source_id());
+  service.RemoveLogsObserver(&logs_observer);
 }
 
 TEST_F(UkmServiceTest, PurgeMsbbDataFromUnsentLogStore) {
   UkmService service(&prefs_, &client_,
                      std::make_unique<MockDemographicMetricsProvider>());
+  metrics::MetricsServiceObserver logs_observer(
+      metrics::MetricsServiceObserver::MetricsServiceType::UKM);
+  service.AddLogsObserver(&logs_observer);
   auto* unsent_log_store = service.reporting_service_.ukm_log_store();
 
   // Initialize a Report to be saved to the log store.
@@ -733,9 +755,11 @@ TEST_F(UkmServiceTest, PurgeMsbbDataFromUnsentLogStore) {
   unsent_log_store->StoreLog(
       serialized_log, log_metadata,
       metrics::MetricsLogsEventManager::CreateReason::kUnknown);
+  EXPECT_EQ(logs_observer.logs_for_testing()->size(), 1U);
 
   // Purge MSBB data.
   service.PurgeMsbbData();
+  EXPECT_TRUE(logs_observer.logs_for_testing()->empty());
 
   // Get the Report in the log store and verify non-app-related data have been
   // filtered.
@@ -758,6 +782,7 @@ TEST_F(UkmServiceTest, PurgeMsbbDataFromUnsentLogStore) {
   EXPECT_EQ(2, filtered_report.entries_size());
   EXPECT_EQ(source_id_4, filtered_report.entries(0).source_id());
   EXPECT_EQ(source_id_3, filtered_report.entries(1).source_id());
+  service.RemoveLogsObserver(&logs_observer);
 }
 
 TEST_F(UkmServiceTest, PurgeAppDataLogMetadataUpdate) {
@@ -2025,6 +2050,9 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
   TestMetricsServiceClientWithClonedInstallDetector client;
   UkmService service(&prefs_, &client,
                      std::make_unique<MockDemographicMetricsProvider>());
+  metrics::MetricsServiceObserver logs_observer(
+      metrics::MetricsServiceObserver::MetricsServiceType::UKM);
+  service.AddLogsObserver(&logs_observer);
   service.Initialize();
 
   // Store various logs.
@@ -2039,6 +2067,7 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
       metrics::MetricsLogsEventManager::CreateReason::kUnknown);
   EXPECT_TRUE(test_log_store->has_staged_log());
   EXPECT_TRUE(test_log_store->has_unsent_logs());
+  EXPECT_EQ(logs_observer.logs_for_testing()->size(), 2U);
 
   metrics::ClonedInstallDetector* cloned_install_detector =
       client.cloned_install_detector();
@@ -2054,13 +2083,17 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
   // Verify that the logs are still present.
   EXPECT_TRUE(test_log_store->has_staged_log());
   EXPECT_TRUE(test_log_store->has_unsent_logs());
+  EXPECT_EQ(logs_observer.logs_for_testing()->size(), 2U);
 
   // Save a machine id that will cause a clone to be detected.
   prefs_.SetInteger(metrics::prefs::kMetricsMachineId, kTestHashedId + 1);
   cloned_install_detector->SaveMachineIdForTesting(&prefs_, kTestRawId);
-  // Verify that the logs were purged.
+  // Verify that the logs were purged and log observers were notified.
   EXPECT_FALSE(test_log_store->has_staged_log());
   EXPECT_FALSE(test_log_store->has_unsent_logs());
+  EXPECT_TRUE(logs_observer.logs_for_testing()->empty());
+
+  service.RemoveLogsObserver(&logs_observer);
 }
 
 TEST_F(UkmServiceTest, WebDXFeatures) {

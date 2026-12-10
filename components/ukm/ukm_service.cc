@@ -413,13 +413,14 @@ void UkmService::Purge() {
   DVLOG(DebuggingLogLevel::Rare) << "UkmService::Purge";
   reporting_service_.ukm_log_store()->Purge();
   UkmRecorderImpl::Purge();
+  logs_event_manager_.NotifyLogsCleared();
 }
 
 void UkmService::PurgeInMemoryRecordings() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DVLOG(DebuggingLogLevel::Rare) << "UkmService::PurgeInMemoryRecordings";
-  logs_event_manager_.NotifyLogsCleared();
   UkmRecorderImpl::Purge();
+  logs_event_manager_.NotifyLogsCleared();
 }
 
 void UkmService::PurgeExtensionsData() {
@@ -445,6 +446,7 @@ void UkmService::PurgeExtensionsData() {
   // Purge data currently in the recordings intended for the next
   // ukm::Report.
   UkmRecorderImpl::PurgeRecordingsWithUrlScheme(kExtensionScheme);
+  logs_event_manager_.NotifyLogsCleared();
 }
 
 void UkmService::PurgeAppsData() {
@@ -479,6 +481,7 @@ void UkmService::PurgeAppsData() {
   UkmRecorderImpl::PurgeRecordingsWithUrlScheme(kIsolatedAppScheme);
   UkmRecorderImpl::PurgeRecordingsWithSourceIdType(SourceIdType::APP_ID);
   UkmRecorderImpl::PurgeRecordingsWithSourceIdType(SourceIdType::IWA_BUNDLE_ID);
+  logs_event_manager_.NotifyLogsCleared();
 }
 
 void UkmService::PurgeMsbbData() {
@@ -495,6 +498,7 @@ void UkmService::PurgeMsbbData() {
 
   // Purge data currently in the recordings intended for the next ukm::Report.
   UkmRecorderImpl::PurgeRecordingsWithMsbbSources();
+  logs_event_manager_.NotifyLogsCleared();
 }
 
 void UkmService::ResetClientState(ResetReason reason) {
@@ -521,6 +525,7 @@ void UkmService::OnClonedInstallDetected() {
   // this is called after logs were already sent. However, practically speaking,
   // this should not happen, since logs are only sent late into the session.
   reporting_service_.ukm_log_store()->Purge();
+  logs_event_manager_.NotifyLogsCleared();
 }
 
 void UkmService::RegisterMetricsProvider(

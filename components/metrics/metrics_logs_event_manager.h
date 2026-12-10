@@ -145,8 +145,8 @@ class MetricsLogsEventManager {
   // ScopedNotifyLogType.
   void NotifyLogType(std::optional<MetricsLog::LogType> log_type);
 
-  // Notifies observers that in-memory logs should be cleared (e.g., on user
-  // profile switch to prevent cross-user leakage in debug UIs).
+  // Notifies observers that in-memory logs should be cleared (e.g., on purge or
+  // user profile switch to prevent leakage in debug UIs).
   void NotifyLogsCleared();
 
  private:
