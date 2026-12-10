@@ -4,6 +4,8 @@
 
 #include "chromeos/ui/clipboard_history/clipboard_history_submenu_model.h"
 
+#include <utility>
+
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "chromeos/ui/clipboard_history/clipboard_history_types.h"
@@ -29,11 +31,13 @@ constexpr int kMaxDescriptorTextLength = 50;
 std::unique_ptr<ClipboardHistorySubmenuModel>
 ClipboardHistorySubmenuModel::CreateClipboardHistorySubmenuModel(
     ShowSource submenu_type,
-    ShowClipboardHistoryMenuCallback show_menu_callback) {
+    ShowClipboardHistoryMenuCallback show_menu_callback,
+    PasteItemCallback paste_item_callback) {
   CHECK(submenu_type == ShowSource::kRenderViewContextSubmenu ||
         submenu_type == ShowSource::kTextfieldContextSubmenu);
   return base::WrapUnique(new ClipboardHistorySubmenuModel(
-      submenu_type, QueryItemDescriptors(), show_menu_callback));
+      submenu_type, QueryItemDescriptors(), show_menu_callback,
+      std::move(paste_item_callback)));
 }
 
 ClipboardHistorySubmenuModel::~ClipboardHistorySubmenuModel() = default;
@@ -43,7 +47,11 @@ void ClipboardHistorySubmenuModel::ExecuteCommand(int command_id,
   // If `command_id` matches any clipboard data, paste the matched data.
   if (auto iter = item_ids_by_command_ids_.find(command_id);
       iter != item_ids_by_command_ids_.end()) {
-    PasteClipboardItemById(iter->second, event_flags, submenu_type_);
+    if (paste_item_callback_) {
+      paste_item_callback_.Run(iter->second, event_flags);
+    } else {
+      PasteClipboardItemById(iter->second, event_flags, submenu_type_);
+    }
     return;
   }
 
@@ -74,10 +82,12 @@ void ClipboardHistorySubmenuModel::OnMenuWillShow(SimpleMenuModel* model) {
 ClipboardHistorySubmenuModel::ClipboardHistorySubmenuModel(
     ShowSource submenu_type,
     const std::vector<ItemDescriptor>& item_descriptors,
-    ShowClipboardHistoryMenuCallback show_menu_callback)
+    ShowClipboardHistoryMenuCallback show_menu_callback,
+    PasteItemCallback paste_item_callback)
     : ui::SimpleMenuModel(this),
       submenu_type_(submenu_type),
-      show_menu_callback_(show_menu_callback) {
+      show_menu_callback_(show_menu_callback),
+      paste_item_callback_(std::move(paste_item_callback)) {
   for (size_t index = 0; index < item_descriptors.size(); ++index) {
     // Use the first unbounded command ID as the start ID so that the command
     // IDs in the submenu do not conflict with those in the parent menu.

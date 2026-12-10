@@ -111,6 +111,11 @@ class ASH_EXPORT ClipboardHistoryControllerImpl
                 ui::mojom::MenuSourceType source_type,
                 chromeos::clipboard_history::ShowSource show_source,
                 OnMenuClosingCallback callback) override;
+  bool ShowMenu(const gfx::Rect& anchor_rect,
+                ui::mojom::MenuSourceType source_type,
+                chromeos::clipboard_history::ShowSource show_source,
+                OnMenuClosingCallback callback,
+                CanPasteCallback can_paste) override;
   void GetHistoryValues(GetHistoryValuesCallback callback) const override;
 
   // Whether the clipboard history has items.
@@ -177,6 +182,11 @@ class ASH_EXPORT ClipboardHistoryControllerImpl
       const std::string& item_id,
       int event_flags,
       chromeos::clipboard_history::ShowSource paste_source) override;
+  bool PasteClipboardItemById(
+      const std::string& item_id,
+      int event_flags,
+      chromeos::clipboard_history::ShowSource paste_source,
+      CanPasteCallback can_paste) override;
   bool DeleteClipboardItemById(const std::string& item_id) override;
 
   // ClipboardHistory::Observer:
@@ -229,18 +239,21 @@ class ASH_EXPORT ClipboardHistoryControllerImpl
   // any.
   void MaybePostPasteTask(const ClipboardHistoryItem& item,
                           ClipboardHistoryPasteType paste_type,
-                          chromeos::clipboard_history::ShowSource paste_source);
+                          chromeos::clipboard_history::ShowSource paste_source,
+                          CanPasteCallback can_paste);
 
   // Pastes the specified clipboard history item, if `intended_window` matches
   // the active window. `paste_type` indicates the mode of paste execution for
   // metrics tracking as well as whether plain text should be pasted instead of
   // the full, rich-text clipboard data. `paste_source` indicates how the user
-  // triggered the menu from which `item` was selected.
+  // triggered the menu from which `item` was selected. The paste is dropped if
+  // `can_paste` is non-null and returns false.
   void PasteClipboardHistoryItem(
       aura::Window* intended_window,
       ClipboardHistoryItem item,
       ClipboardHistoryPasteType paste_type,
-      chromeos::clipboard_history::ShowSource paste_source);
+      chromeos::clipboard_history::ShowSource paste_source,
+      CanPasteCallback can_paste);
 
   // Delete the menu item being selected and its corresponding data. If no item
   // is selected, do nothing.
@@ -292,6 +305,10 @@ class ASH_EXPORT ClipboardHistoryControllerImpl
   // How the user last caused the `context_menu_` to show.
   chromeos::clipboard_history::ShowSource last_menu_source_ =
       chromeos::clipboard_history::ShowSource::kUnknown;
+
+  // Passed along with pastes from the `context_menu_`, as set by the
+  // `ShowMenu()` call that showed it.
+  CanPasteCallback can_paste_from_menu_;
 
   // Indicates whether the clipboard data has been replaced due to an
   // in-progress clipboard history paste.

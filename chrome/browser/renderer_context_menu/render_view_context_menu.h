@@ -558,6 +558,17 @@ class RenderViewContextMenu
   // Shows the standalone clipboard history menu. `event_flags` describes the
   // event that caused the menu to show.
   void ShowClipboardHistoryMenu(int event_flags);
+
+  // Pastes the clipboard history item specified by `item_id`. `event_flags`
+  // describes the event that caused the paste.
+  void PasteClipboardHistoryItem(const base::UnguessableToken& item_id,
+                                 int event_flags);
+
+  // Returns a check that Ash runs right before it delivers a clipboard history
+  // paste from this menu, so that the paste is dropped unless
+  // CanPasteIntoSourceFrame() still holds and the source frame's view has
+  // focus.
+  base::RepeatingCallback<bool()> CreateCanPasteCallback();
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_ANDROID)

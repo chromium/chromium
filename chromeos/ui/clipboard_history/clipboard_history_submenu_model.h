@@ -32,10 +32,19 @@ class COMPONENT_EXPORT(CHROMEOS_UI_CLIPBOARD_HISTORY)
   using ShowClipboardHistoryMenuCallback =
       base::RepeatingCallback<void(int event_flags)>;
 
+  // The callback that can be run to paste the clipboard history item specified
+  // by `item_id`. `event_flags` describes the event that caused the paste.
+  using PasteItemCallback =
+      base::RepeatingCallback<void(const base::UnguessableToken& item_id,
+                                   int event_flags)>;
+
+  // Items are pasted with `paste_item_callback` if it is non-null, or with
+  // `PasteClipboardItemById()` otherwise.
   static std::unique_ptr<ClipboardHistorySubmenuModel>
   CreateClipboardHistorySubmenuModel(
       ShowSource submenu_type,
-      ShowClipboardHistoryMenuCallback show_menu_callback);
+      ShowClipboardHistoryMenuCallback show_menu_callback,
+      PasteItemCallback paste_item_callback = PasteItemCallback());
 
   ClipboardHistorySubmenuModel(const ClipboardHistorySubmenuModel&) = delete;
   ClipboardHistorySubmenuModel& operator=(const ClipboardHistorySubmenuModel&) =
@@ -52,7 +61,8 @@ class COMPONENT_EXPORT(CHROMEOS_UI_CLIPBOARD_HISTORY)
   ClipboardHistorySubmenuModel(
       ShowSource submenu_type,
       const std::vector<ItemDescriptor>& item_descriptors,
-      ShowClipboardHistoryMenuCallback show_menu_callback);
+      ShowClipboardHistoryMenuCallback show_menu_callback,
+      PasteItemCallback paste_item_callback);
 
   // Indicates the type of submenu where this model is used.
   const ShowSource submenu_type_;
@@ -62,6 +72,9 @@ class COMPONENT_EXPORT(CHROMEOS_UI_CLIPBOARD_HISTORY)
 
   // The callback to show the standalone clipboard history menu.
   const ShowClipboardHistoryMenuCallback show_menu_callback_;
+
+  // The callback to paste an item, if any.
+  const PasteItemCallback paste_item_callback_;
 };
 
 }  // namespace chromeos::clipboard_history

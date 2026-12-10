@@ -3295,6 +3295,8 @@ void RenderViewContextMenu::AppendOtherEditableItems() {
       CreateClipboardHistorySubmenuModel(
           chromeos::clipboard_history::ShowSource::kRenderViewContextSubmenu,
           base::BindRepeating(&RenderViewContextMenu::ShowClipboardHistoryMenu,
+                              base::Unretained(this)),
+          base::BindRepeating(&RenderViewContextMenu::PasteClipboardHistoryItem,
                               base::Unretained(this)));
   menu_model_.AddSubMenuWithStringId(IDC_CONTENT_PASTE_FROM_CLIPBOARD,
                                      IDS_CONTEXT_MENU_PASTE_FROM_CLIPBOARD,
@@ -6329,7 +6331,42 @@ void RenderViewContextMenu::ShowClipboardHistoryMenu(int event_flags) {
 
   ash::ClipboardHistoryController::Get()->ShowMenu(
       gfx::Rect(anchor_point_in_screen, gfx::Size()), source_type,
-      chromeos::clipboard_history::ShowSource::kRenderViewContextMenu);
+      chromeos::clipboard_history::ShowSource::kRenderViewContextMenu,
+      ash::ClipboardHistoryController::OnMenuClosingCallback(),
+      CreateCanPasteCallback());
+}
+
+void RenderViewContextMenu::PasteClipboardHistoryItem(
+    const base::UnguessableToken& item_id,
+    int event_flags) {
+  ash::ClipboardHistoryController::Get()->PasteClipboardItemById(
+      item_id.ToString(), event_flags,
+      chromeos::clipboard_history::ShowSource::kRenderViewContextSubmenu,
+      CreateCanPasteCallback());
+}
+
+base::RepeatingCallback<bool()>
+RenderViewContextMenu::CreateCanPasteCallback() {
+  // With the feature disabled, paste into whichever frame is focused, as
+  // before.
+  if (!base::FeatureList::IsEnabled(
+          kContextMenuPasteRequiresFocusedSourceFrame)) {
+    return base::RepeatingCallback<bool()>();
+  }
+
+  // Ash delivers the paste from a task that it posts after an item is chosen,
+  // possibly after this menu has been destroyed. Ash pastes into whichever view
+  // has focus, so the source frame's view must have focus too.
+  return base::BindRepeating(
+      [](base::WeakPtr<RenderViewContextMenu> menu) {
+        if (!menu || !menu->CanPasteIntoSourceFrame()) {
+          return false;
+        }
+        content::RenderFrameHost* source_frame =
+            menu->source_document_at_menu_open_.AsRenderFrameHostIfValid();
+        return source_frame->GetView() && source_frame->GetView()->HasFocus();
+      },
+      weak_pointer_factory_.GetWeakPtr());
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

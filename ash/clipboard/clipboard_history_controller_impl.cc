@@ -523,6 +523,16 @@ bool ClipboardHistoryControllerImpl::ShowMenu(
     ui::mojom::MenuSourceType source_type,
     chromeos::clipboard_history::ShowSource show_source,
     OnMenuClosingCallback callback) {
+  return ShowMenu(anchor_rect, source_type, show_source, std::move(callback),
+                  CanPasteCallback());
+}
+
+bool ClipboardHistoryControllerImpl::ShowMenu(
+    const gfx::Rect& anchor_rect,
+    ui::mojom::MenuSourceType source_type,
+    chromeos::clipboard_history::ShowSource show_source,
+    OnMenuClosingCallback callback,
+    CanPasteCallback can_paste) {
   if (IsMenuShowing() || !HasAvailableHistoryItems()) {
     return false;
   }
@@ -532,6 +542,7 @@ bool ClipboardHistoryControllerImpl::ShowMenu(
   views::MenuController::CancelAllActive();
 
   last_menu_source_ = show_source;
+  can_paste_from_menu_ = std::move(can_paste);
 
   // `Unretained()` is safe because `this` owns `context_menu_`.
   context_menu_ = ClipboardHistoryMenuModelAdapter::Create(
@@ -733,6 +744,15 @@ bool ClipboardHistoryControllerImpl::PasteClipboardItemById(
     const std::string& item_id,
     int event_flags,
     chromeos::clipboard_history::ShowSource paste_source) {
+  return PasteClipboardItemById(item_id, event_flags, paste_source,
+                                CanPasteCallback());
+}
+
+bool ClipboardHistoryControllerImpl::PasteClipboardItemById(
+    const std::string& item_id,
+    int event_flags,
+    chromeos::clipboard_history::ShowSource paste_source,
+    CanPasteCallback can_paste) {
   const std::list<ClipboardHistoryItem>& history_items = history()->GetItems();
   auto iter_by_id = std::find_if(history_items.cbegin(), history_items.cend(),
                                  [&item_id](const ClipboardHistoryItem& item) {
@@ -746,7 +766,7 @@ bool ClipboardHistoryControllerImpl::PasteClipboardItemById(
                        clipboard_history_util::kFirstItemCommandId);
 
   MaybePostPasteTask(*iter_by_id, CalculatePasteType(paste_source, event_flags),
-                     paste_source);
+                     paste_source, std::move(can_paste));
   return true;
 }
 
@@ -950,13 +970,14 @@ void ClipboardHistoryControllerImpl::PasteClipboardItemByCommandId(
   RecordPasteItemIndex(command_id);
 
   MaybePostPasteTask(context_menu_->GetItemFromCommandId(command_id),
-                     paste_type, last_menu_source_);
+                     paste_type, last_menu_source_, can_paste_from_menu_);
 }
 
 void ClipboardHistoryControllerImpl::MaybePostPasteTask(
     const ClipboardHistoryItem& item,
     ClipboardHistoryPasteType paste_type,
-    chromeos::clipboard_history::ShowSource paste_source) {
+    chromeos::clipboard_history::ShowSource paste_source,
+    CanPasteCallback can_paste) {
   // Deactivate ClipboardImageModelFactory prior to pasting to ensure that any
   // modifications to the clipboard for HTML rendering purposes are reversed.
   // This factory may be nullptr in tests.
@@ -971,7 +992,7 @@ void ClipboardHistoryControllerImpl::MaybePostPasteTask(
         base::BindOnce(
             &ClipboardHistoryControllerImpl::PasteClipboardHistoryItem,
             weak_ptr_factory_.GetWeakPtr(), active_window, item, paste_type,
-            paste_source));
+            paste_source, std::move(can_paste)));
   }
 }
 
@@ -979,15 +1000,19 @@ void ClipboardHistoryControllerImpl::PasteClipboardHistoryItem(
     aura::Window* intended_window,
     ClipboardHistoryItem item,
     ClipboardHistoryPasteType paste_type,
-    chromeos::clipboard_history::ShowSource paste_source) {
+    chromeos::clipboard_history::ShowSource paste_source,
+    CanPasteCallback can_paste) {
   // Return early if any of these conditions occur:
   // 1. The original clipboard data has been replaced by an in-progress
   //    clipboard history paste.
   // 2. The active window has changed.
   // 3. The clipboard history feature is disabled under the current mode.
+  // 4. `can_paste` disallows the paste, e.g. because the frame that the paste
+  //    was meant for lost focus.
   if (clipboard_data_replaced_ || !intended_window ||
       intended_window != window_util::GetActiveWindow() ||
-      !clipboard_history_util::IsEnabledInCurrentMode()) {
+      !clipboard_history_util::IsEnabledInCurrentMode() ||
+      (can_paste && !can_paste.Run())) {
     if (confirmed_operation_callback_for_test_)
       confirmed_operation_callback_for_test_.Run(/*success=*/false);
     return;

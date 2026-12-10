@@ -28,6 +28,9 @@ class ASH_PUBLIC_EXPORT ClipboardHistoryController {
   using GetHistoryValuesCallback =
       base::OnceCallback<void(std::vector<ClipboardHistoryItem>)>;
   using OnMenuClosingCallback = base::OnceCallback<void(bool will_paste_item)>;
+  // Runs right before a clipboard history paste is delivered. The paste is
+  // dropped unless it returns true.
+  using CanPasteCallback = base::RepeatingCallback<bool()>;
 
   class Observer : public base::CheckedObserver {
    public:
@@ -62,7 +65,9 @@ class ASH_PUBLIC_EXPORT ClipboardHistoryController {
   // the position specified by `anchor_rect`. Returns whether the menu was
   // shown. `show_source` indicates how the user opened the menu. As long as the
   // menu is shown, `callback` runs just before the menu closes to indicate
-  // whether a clipboard history paste is imminent.
+  // whether a clipboard history paste is imminent. If `can_paste` is non-null,
+  // a paste from the menu is dropped unless `can_paste` returns true right
+  // before the paste is delivered.
   virtual bool ShowMenu(
       const gfx::Rect& anchor_rect,
       ui::mojom::MenuSourceType source_type,
@@ -71,6 +76,11 @@ class ASH_PUBLIC_EXPORT ClipboardHistoryController {
                         ui::mojom::MenuSourceType source_type,
                         chromeos::clipboard_history::ShowSource show_source,
                         OnMenuClosingCallback callback) = 0;
+  virtual bool ShowMenu(const gfx::Rect& anchor_rect,
+                        ui::mojom::MenuSourceType source_type,
+                        chromeos::clipboard_history::ShowSource show_source,
+                        OnMenuClosingCallback callback,
+                        CanPasteCallback can_paste) = 0;
 
   // Notify the clipboard history that a screenshot notification was created.
   virtual void OnScreenshotNotificationCreated() = 0;
@@ -88,11 +98,18 @@ class ASH_PUBLIC_EXPORT ClipboardHistoryController {
   // history is enabled. Otherwise, returns an empty list.
   virtual std::vector<std::string> GetHistoryItemIds() const = 0;
 
-  // Pastes the clipboard item specified by `item_id` from `paste_source`.
+  // Pastes the clipboard item specified by `item_id` from `paste_source`. If
+  // `can_paste` is non-null, the paste is dropped unless `can_paste` returns
+  // true right before the paste is delivered.
   virtual bool PasteClipboardItemById(
       const std::string& item_id,
       int event_flags,
       chromeos::clipboard_history::ShowSource paste_source) = 0;
+  virtual bool PasteClipboardItemById(
+      const std::string& item_id,
+      int event_flags,
+      chromeos::clipboard_history::ShowSource paste_source,
+      CanPasteCallback can_paste) = 0;
 
   // Deletes the clipboard item specified by the item id.
   virtual bool DeleteClipboardItemById(const std::string& item_id) = 0;

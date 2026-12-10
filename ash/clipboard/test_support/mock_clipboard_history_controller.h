@@ -46,6 +46,14 @@ class MockClipboardHistoryController : public ClipboardHistoryController {
                chromeos::clipboard_history::ShowSource,
                OnMenuClosingCallback),
               (override));
+  MOCK_METHOD(bool,
+              ShowMenu,
+              (const gfx::Rect&,
+               ui::mojom::MenuSourceType,
+               chromeos::clipboard_history::ShowSource,
+               OnMenuClosingCallback,
+               CanPasteCallback),
+              (override));
   MOCK_METHOD(void, OnScreenshotNotificationCreated, (), (override));
   MOCK_METHOD(std::unique_ptr<ScopedClipboardHistoryPause>,
               CreateScopedPause,
@@ -64,6 +72,13 @@ class MockClipboardHistoryController : public ClipboardHistoryController {
               (const std::string&,
                int,
                chromeos::clipboard_history::ShowSource),
+              (override));
+  MOCK_METHOD(bool,
+              PasteClipboardItemById,
+              (const std::string&,
+               int,
+               chromeos::clipboard_history::ShowSource,
+               CanPasteCallback),
               (override));
   MOCK_METHOD(bool, DeleteClipboardItemById, (const std::string&), (override));
 };
