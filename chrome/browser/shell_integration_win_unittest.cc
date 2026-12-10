@@ -22,12 +22,15 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/strings/cstring_view.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -36,6 +39,7 @@
 #include "base/test/test_future.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/test/test_shortcut_win.h"
+#include "base/threading/sequence_bound.h"
 #include "base/time/time.h"
 #include "base/win/registry.h"
 #include "base/win/scoped_com_initializer.h"
@@ -827,8 +831,6 @@ class OpenSystemSettingsHelperRegistryTest : public testing::Test {
     ASSERT_FALSE(chrome_prog_id_.empty());
   }
 
-  void TearDown() override { ResetSystemSettingsMonitorForTesting(); }
-
   void BeginMonitor(base::span<const std::wstring_view> schemes,
                     base::OnceClosure on_finished_callback) {
     BeginSystemSettingsMonitorForTesting(
@@ -929,14 +931,24 @@ class OpenSystemSettingsHelperStateMachineTest : public testing::Test {
     SetEffectiveProgId(L"https", L"MSEdgeHTM");
   }
 
-  void TearDown() override { ResetSystemSettingsMonitorForTesting(); }
+  void TearDown() override {
+    if (!HasFailure()) {
+      EXPECT_TRUE(active_monitor_ids_.empty());
+      EXPECT_TRUE(pending_callbacks_.empty());
+    }
+  }
 
   void BeginMonitor(
       base::OnceClosure on_finished_callback,
       base::span<const std::wstring_view> schemes = kBrowserSchemes) {
-    pending_callbacks_.clear();
+    const int monitor_id = next_monitor_id_++;
+    active_monitor_ids_.insert(monitor_id);
     BeginSystemSettingsMonitorForTesting(
-        schemes, std::move(on_finished_callback),
+        schemes,
+        base::BindOnce(
+            &OpenSystemSettingsHelperStateMachineTest::OnMonitorFinished,
+            base::Unretained(this), monitor_id,
+            std::move(on_finished_callback)),
         base::BindLambdaForTesting(
             [this](std::wstring_view scheme) -> std::optional<std::wstring> {
               ++prog_id_query_count_;
@@ -945,13 +957,14 @@ class OpenSystemSettingsHelperStateMachineTest : public testing::Test {
                                                      : std::nullopt;
             }),
         base::BindLambdaForTesting(
-            [this](std::wstring_view key_path,
-                   base::OnceClosure on_change_callback) {
+            [this, monitor_id](std::wstring_view key_path,
+                               base::OnceClosure on_change_callback) {
               ++arm_counts_[key_path];
               if (!available_keys_.contains(key_path)) {
                 return false;
               }
-              pending_callbacks_[key_path] = std::move(on_change_callback);
+              pending_callbacks_[key_path].push_back(
+                  {monitor_id, std::move(on_change_callback)});
               return true;
             }));
   }
@@ -972,10 +985,15 @@ class OpenSystemSettingsHelperStateMachineTest : public testing::Test {
   void SimulateKeyWrite(std::wstring_view key_path) {
     auto it = pending_callbacks_.find(key_path);
     ASSERT_TRUE(it != pending_callbacks_.end());
-    ASSERT_TRUE(it->second);
-    base::OnceClosure callback = std::move(it->second);
+    std::vector<PendingWatch> watches = std::move(it->second);
     pending_callbacks_.erase(it);
-    std::move(callback).Run();
+    ASSERT_FALSE(watches.empty());
+    for (PendingWatch& watch : watches) {
+      if (active_monitor_ids_.contains(watch.monitor_id)) {
+        ASSERT_TRUE(watch.callback);
+        std::move(watch.callback).Run();
+      }
+    }
   }
 
   void SimulateRootWrite() { SimulateKeyWrite(kUrlAssociationsKeyPath); }
@@ -1002,15 +1020,38 @@ class OpenSystemSettingsHelperStateMachineTest : public testing::Test {
   }
 
  private:
+  struct PendingWatch {
+    int monitor_id;
+    base::OnceClosure callback;
+  };
+
+  void OnMonitorFinished(int monitor_id, base::OnceClosure callback) {
+    active_monitor_ids_.erase(monitor_id);
+    for (auto it = pending_callbacks_.begin();
+         it != pending_callbacks_.end();) {
+      std::erase_if(it->second, [monitor_id](const PendingWatch& watch) {
+        return watch.monitor_id == monitor_id;
+      });
+      if (it->second.empty()) {
+        it = pending_callbacks_.erase(it);
+      } else {
+        ++it;
+      }
+    }
+    std::move(callback).Run();
+  }
+
   registry_util::RegistryOverrideManager registry_override_manager_;
   std::wstring chrome_prog_id_;
   base::test::ScopedFeatureList feature_list_;
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::flat_set<std::wstring> available_keys_;
-  base::flat_map<std::wstring, base::OnceClosure> pending_callbacks_;
+  base::flat_set<int> active_monitor_ids_;
+  base::flat_map<std::wstring, std::vector<PendingWatch>> pending_callbacks_;
   base::flat_map<std::wstring, int> arm_counts_;
   base::flat_map<std::wstring, std::optional<std::wstring>> effective_prog_ids_;
+  int next_monitor_id_ = 0;
   int prog_id_query_count_ = 0;
 };
 
@@ -1191,33 +1232,169 @@ TEST_F(OpenSystemSettingsHelperStateMachineTest,
 }
 
 TEST_F(OpenSystemSettingsHelperStateMachineTest,
-       ReplacesInFlightMonitorAndSupportsReentrantBegin) {
-  base::test::TestFuture<void> first_finished;
-  BeginMonitor(first_finished.GetCallback());
-  // Arm the first monitor's quiet-period timer to ensure replacement cancels
-  // both timers.
-  SimulateRootWrite();
+       SupportsConcurrentMonitorsAndReentrantBegin) {
+  SetEffectiveProgId(L"mailto", L"OldMailApp");
 
-  base::test::TestFuture<void> second_finished;
-  base::test::TestFuture<void> third_finished;
+  base::test::TestFuture<void> browser_finished;
+  BeginMonitor(browser_finished.GetCallback());
+
+  base::test::TestFuture<void> mailto_finished;
+  base::test::TestFuture<void> reentrant_finished;
   BeginMonitor(base::BindLambdaForTesting([&]() {
-    second_finished.SetValue();
-    BeginMonitor(third_finished.GetCallback());
-  }));
+                 mailto_finished.SetValue();
+                 BeginMonitor(reentrant_finished.GetCallback(), kMailtoScheme);
+               }),
+               kMailtoScheme);
 
+  // Changing `mailto` concludes only the `mailto` monitor, which re-entrantly
+  // starts a new monitor while the concurrent browser monitor stays active.
+  WriteSchemeProgId(L"mailto", L"NewMailApp");
+  AdvanceQuietPeriod();
+  EXPECT_TRUE(mailto_finished.IsReady());
+  EXPECT_FALSE(browser_finished.IsReady());
+  EXPECT_FALSE(reentrant_finished.IsReady());
+
+  // Switching `http` and `https` to Chrome concludes the browser monitor
+  // without disturbing the re-entrantly started `mailto` monitor.
   SetEffectiveProgId(L"https", chrome_prog_id());
   WriteSchemeProgId(L"http", chrome_prog_id());
   AdvanceQuietPeriod();
+  EXPECT_TRUE(browser_finished.IsReady());
+  EXPECT_FALSE(reentrant_finished.IsReady());
 
-  EXPECT_FALSE(first_finished.IsReady());
-  EXPECT_TRUE(second_finished.IsReady());
-  EXPECT_FALSE(third_finished.IsReady());
-
-  // The re-entrantly started third monitor stays alive for its 2-minute
-  // fallback while the superseded first monitor never fires.
+  // The re-entrantly started monitor still runs to its 2-minute fallback.
   task_environment().FastForwardBy(base::Minutes(2));
-  EXPECT_FALSE(first_finished.IsReady());
-  EXPECT_TRUE(third_finished.IsReady());
+  EXPECT_TRUE(reentrant_finished.IsReady());
+}
+
+// Sequence-bound harness owning one monitor and its fake registry watch on a
+// dedicated `SequencedTaskRunner`.
+class SequenceMonitorHarness {
+ public:
+  SequenceMonitorHarness(scoped_refptr<base::SequencedTaskRunner> runner,
+                         std::wstring initial_prog_id)
+      : runner_(std::move(runner)), prog_id_(std::move(initial_prog_id)) {}
+
+  SequenceMonitorHarness(const SequenceMonitorHarness&) = delete;
+  SequenceMonitorHarness& operator=(const SequenceMonitorHarness&) = delete;
+  ~SequenceMonitorHarness() = default;
+
+  void Start(std::vector<std::wstring> schemes,
+             base::OnceCallback<void(bool)> on_finished) {
+    const std::vector<std::wstring_view> scheme_views(schemes.begin(),
+                                                      schemes.end());
+    BeginSystemSettingsMonitorForTesting(
+        scheme_views,
+        base::BindOnce(&SequenceMonitorHarness::OnFinished,
+                       base::Unretained(this), std::move(on_finished)),
+        base::BindRepeating(&SequenceMonitorHarness::GetProgId,
+                            base::Unretained(this)),
+        base::BindRepeating(&SequenceMonitorHarness::WatchKey,
+                            base::Unretained(this)));
+  }
+
+  bool TriggerChange(std::wstring new_prog_id) {
+    prog_id_ = std::move(new_prog_id);
+    if (!trigger_watch_) {
+      return false;
+    }
+    std::move(trigger_watch_).Run();
+    return true;
+  }
+
+ private:
+  std::optional<std::wstring> GetProgId(std::wstring_view) const {
+    return prog_id_;
+  }
+
+  bool WatchKey(std::wstring_view, base::OnceClosure on_change) {
+    if (trigger_watch_) {
+      return false;
+    }
+    trigger_watch_ = std::move(on_change);
+    return true;
+  }
+
+  void OnFinished(base::OnceCallback<void(bool)> on_finished) {
+    const bool on_expected_sequence = runner_->RunsTasksInCurrentSequence();
+    // Clear the pending watch on the originating sequence after completion.
+    trigger_watch_.Reset();
+    std::move(on_finished).Run(on_expected_sequence);
+  }
+
+  scoped_refptr<base::SequencedTaskRunner> runner_;
+  std::wstring prog_id_;
+  base::OnceClosure trigger_watch_;
+};
+
+TEST(OpenSystemSettingsHelperCrossSequenceTest,
+     SupportsIndependentMonitorsOnDifferentSequences) {
+  registry_util::RegistryOverrideManager registry_override_manager;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_CURRENT_USER));
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kOpenSystemSettingsWatchUrlAssociations,
+      {{kOpenSystemSettingsQuietPeriod.name, "0ms"}});
+  base::test::TaskEnvironment task_environment;
+
+  const scoped_refptr<base::SequencedTaskRunner> runner_a =
+      base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()});
+  const scoped_refptr<base::SequencedTaskRunner> runner_b =
+      base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()});
+
+  base::SequenceBound<SequenceMonitorHarness> harness_a(
+      runner_a, runner_a, std::wstring(L"OldAppA"));
+  base::SequenceBound<SequenceMonitorHarness> harness_b(
+      runner_b, runner_b, std::wstring(L"OldAppB"));
+
+  base::test::TestFuture<void> started_a;
+  base::test::TestFuture<void> started_b;
+  base::test::TestFuture<bool> finished_a;
+  base::test::TestFuture<bool> finished_b;
+
+  harness_a.AsyncCall(&SequenceMonitorHarness::Start)
+      .WithArgs(std::vector<std::wstring>{L"http", L"https"},
+                finished_a.GetSequenceBoundCallback())
+      .Then(started_a.GetCallback());
+  harness_b.AsyncCall(&SequenceMonitorHarness::Start)
+      .WithArgs(std::vector<std::wstring>{L"mailto"},
+                finished_b.GetSequenceBoundCallback())
+      .Then(started_b.GetCallback());
+
+  ASSERT_TRUE(started_a.Wait());
+  ASSERT_TRUE(started_b.Wait());
+
+  // Both monitors are active simultaneously on different sequences. Triggering
+  // monitor A must conclude A on `runner_a` without affecting monitor B.
+  base::test::TestFuture<bool> triggered_a;
+  harness_a.AsyncCall(&SequenceMonitorHarness::TriggerChange)
+      .WithArgs(std::wstring(L"NewAppA"))
+      .Then(triggered_a.GetCallback());
+  ASSERT_TRUE(triggered_a.Wait());
+  ASSERT_TRUE(triggered_a.Get());
+  ASSERT_TRUE(finished_a.Wait());
+  EXPECT_TRUE(finished_a.Get());
+  task_environment.RunUntilIdle();
+  EXPECT_FALSE(finished_b.IsReady());
+
+  // Monitor B still completes independently on `runner_b`.
+  base::test::TestFuture<bool> triggered_b;
+  harness_b.AsyncCall(&SequenceMonitorHarness::TriggerChange)
+      .WithArgs(std::wstring(L"NewAppB"))
+      .Then(triggered_b.GetCallback());
+  ASSERT_TRUE(triggered_b.Wait());
+  ASSERT_TRUE(triggered_b.Get());
+  ASSERT_TRUE(finished_b.Wait());
+  EXPECT_TRUE(finished_b.Get());
+
+  // Flush `SequenceBound` destruction on `runner_a`/`runner_b` before
+  // `task_environment` tears down.
+  harness_a.SynchronouslyResetForTest();
+  harness_b.SynchronouslyResetForTest();
 }
 
 }  // namespace

@@ -251,6 +251,7 @@ DefaultWebClientState GetDefaultWebClientStateFromShellUtilDefaultState(
 
 Microsoft::WRL::ComPtr<IApplicationAssociationRegistration>
 CreateAssociationRegistration() {
+  base::win::AssertComInitialized();
   Microsoft::WRL::ComPtr<IApplicationAssociationRegistration> registration;
   if (FAILED(::SHCreateAssociationRegistration(IID_PPV_ARGS(&registration)))) {
     return nullptr;
@@ -290,8 +291,8 @@ std::wstring GetExpectedChromeBrowserProgId() {
 }
 
 // Monitors Windows protocol association registry keys for a system settings
-// interaction and invokes `on_finished_callback` at most once, either when the
-// user finishes making a choice or when a 2-minute fallback timer expires.
+// interaction and invokes `on_finished_callback` when either the user finishes
+// making a choice or a 2-minute fallback timer expires.
 //
 // When `kOpenSystemSettingsWatchUrlAssociations` is enabled, watches the
 // `UrlAssociations` root key with a single `base::win::RegKey` (subtree watch),
@@ -305,32 +306,27 @@ std::wstring GetExpectedChromeBrowserProgId() {
 // scheme's `UrlAssociations\<scheme>\UserChoice` key once and concluding once
 // all initialized watchers have fired.
 //
-// Self-owning singleton: at most one instance exists at a time. Starting a new
-// interaction deletes any prior instance and destroys its callback without
-// running it.
+// Each call allocates an independent, self-owning instance bound to its calling
+// sequence. When the interaction concludes, the instance deletes itself before
+// running `on_finished_callback_`.
 class OpenSystemSettingsHelper {
  public:
   OpenSystemSettingsHelper(const OpenSystemSettingsHelper&) = delete;
   OpenSystemSettingsHelper& operator=(const OpenSystemSettingsHelper&) = delete;
 
-  // Begins monitoring `schemes` and runs non-null `on_finished_callback` at
-  // most once when the interaction concludes; cancels any in-flight instance
-  // without running its callback. `schemes` must contain at least one element.
+  // Begins monitoring `schemes` (must be non-empty). `on_finished_callback`
+  // must be non-null and will be run on the calling sequence when the
+  // interaction concludes.
   static void Begin(
       base::span<const std::wstring_view> schemes,
       base::OnceClosure on_finished_callback,
       win::SystemSettingsSchemeProgIdCallback prog_id_callback = {},
       win::SystemSettingsRegistryWatchCallback watch_callback = {}) {
-    CHECK(!schemes.empty());
-    CHECK(on_finished_callback);
-    delete std::exchange(instance_, nullptr);
-    instance_ = new OpenSystemSettingsHelper(
-        schemes, std::move(on_finished_callback), std::move(prog_id_callback),
-        std::move(watch_callback));
+    // Self-deleting when the interaction concludes.
+    new OpenSystemSettingsHelper(schemes, std::move(on_finished_callback),
+                                 std::move(prog_id_callback),
+                                 std::move(watch_callback));
   }
-
-  // Cancels any in-flight instance without running its completion callback.
-  static void Reset() { delete std::exchange(instance_, nullptr); }
 
  private:
   struct SchemeState {
@@ -346,15 +342,22 @@ class OpenSystemSettingsHelper {
       : on_finished_callback_(std::move(on_finished_callback)),
         prog_id_callback_(std::move(prog_id_callback)),
         watch_callback_(std::move(watch_callback)) {
+    CHECK(!schemes.empty());
+    CHECK(on_finished_callback_);
     if (base::FeatureList::IsEnabled(
             win::kOpenSystemSettingsWatchUrlAssociations)) {
       // Arm the watcher before snapshotting initial ProgIds so no write between
       // the query and watch registration is missed.
       if (StartWatchingUrlAssociations()) {
         schemes_.reserve(schemes.size());
+        std::optional<base::ScopedBlockingCall> scoped_blocking_call;
         Microsoft::WRL::ComPtr<IApplicationAssociationRegistration>
-            registration =
-                prog_id_callback_ ? nullptr : CreateAssociationRegistration();
+            registration;
+        if (!prog_id_callback_) {
+          scoped_blocking_call.emplace(FROM_HERE,
+                                       base::BlockingType::MAY_BLOCK);
+          registration = CreateAssociationRegistration();
+        }
         for (const std::wstring_view scheme : schemes) {
           std::wstring owned_scheme(scheme);
           std::optional<std::wstring> initial_prog_id =
@@ -389,8 +392,7 @@ class OpenSystemSettingsHelper {
         L"SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations";
     if (watch_callback_) {
       // `base::Unretained(this)` is safe per the test hook contract:
-      // `watch_callback_` must not invoke the callback after cancellation or
-      // completion.
+      // `watch_callback_` must not invoke the callback after completion.
       return watch_callback_.Run(
           kUrlAssociationsKeyPath,
           base::BindOnce(&OpenSystemSettingsHelper::OnUrlAssociationsChanged,
@@ -445,10 +447,10 @@ class OpenSystemSettingsHelper {
   void OnQuietPeriodElapsed() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-    std::optional<base::ScopedBlockingCall> scoped_blocking_call;
+    base::ScopedBlockingCall scoped_blocking_call(
+        FROM_HERE, base::BlockingType::MAY_BLOCK);
     Microsoft::WRL::ComPtr<IApplicationAssociationRegistration> registration;
     if (!prog_id_callback_) {
-      scoped_blocking_call.emplace(FROM_HERE, base::BlockingType::MAY_BLOCK);
       registration = CreateAssociationRegistration();
       if (!registration) {
         return;
@@ -485,6 +487,7 @@ class OpenSystemSettingsHelper {
   //       is good enough for now.
   void OnRegistryKeyChanged() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CHECK_GT(registry_watcher_count_, 0);
     // Make sure all the registry watchers have fired.
     if (--registry_watcher_count_ == 0) {
       ConcludeInteraction();
@@ -495,14 +498,13 @@ class OpenSystemSettingsHelper {
   // initialization failure.
   void AddRegistryWatcher(const wchar_t* key_path)
       VALID_CONTEXT_REQUIRED(sequence_checker_) {
-    // `base::Unretained(this)` is safe because `this` owns
-    // `registry_watchers_`, and `RegistryWatcher` will not run its callback
-    // after destruction.
-    base::OnceClosure on_change =
-        base::BindOnce(&OpenSystemSettingsHelper::OnRegistryKeyChanged,
-                       base::Unretained(this));
     if (watch_callback_) {
-      if (watch_callback_.Run(key_path, std::move(on_change))) {
+      // `base::Unretained(this)` is safe per the test hook contract:
+      // `watch_callback_` must not invoke the callback after completion.
+      if (watch_callback_.Run(
+              key_path,
+              base::BindOnce(&OpenSystemSettingsHelper::OnRegistryKeyChanged,
+                             base::Unretained(this)))) {
         ++registry_watcher_count_;
       }
       return;
@@ -512,8 +514,13 @@ class OpenSystemSettingsHelper {
                                                        key_path, KEY_NOTIFY);
     if (reg_key->Valid()) {
       std::vector<std::wstring> key_paths = {key_path};
-      auto registry_watcher =
-          std::make_unique<RegistryWatcher>(key_paths, std::move(on_change));
+      // `base::Unretained(this)` is safe because `this` owns
+      // `registry_watchers_`, and `RegistryWatcher` will not run its callback
+      // after destruction.
+      auto registry_watcher = std::make_unique<RegistryWatcher>(
+          key_paths,
+          base::BindOnce(&OpenSystemSettingsHelper::OnRegistryKeyChanged,
+                         base::Unretained(this)));
 
       // Verify that the watcher is watching at least one registry key.
       if (registry_watcher->GetRegistryKeyCount() >= 1u) {
@@ -528,20 +535,14 @@ class OpenSystemSettingsHelper {
     ConcludeInteraction();
   }
 
-  // Ends the monitoring with the system settings. Disposes of this instance
-  // before running `on_finished_callback_` so `ConcludeInteraction()` does not
-  // delete a new instance created re-entrantly by the callback.
+  // Ends the monitoring with the system settings. Deletes `this` before running
+  // `on_finished_callback_` so watchers and timers are torn down before caller
+  // code runs.
   void ConcludeInteraction() VALID_CONTEXT_REQUIRED(sequence_checker_) {
     base::OnceClosure callback = std::move(on_finished_callback_);
-    CHECK_EQ(instance_, this);
-    delete std::exchange(instance_, nullptr);
+    delete this;
     std::move(callback).Run();
   }
-
-  // Used to make sure only one instance is alive at the same time.
-  // TODO(crbug.com/592627117): Synchronize or restrict `instance_` to a single
-  // sequence so competing cross-sequence calls cannot race on destruction.
-  static OpenSystemSettingsHelper* instance_;
 
   // The function to call when the interaction with the system settings is
   // finished.
@@ -574,8 +575,6 @@ class OpenSystemSettingsHelper {
 
   SEQUENCE_CHECKER(sequence_checker_);
 };
-
-OpenSystemSettingsHelper* OpenSystemSettingsHelper::instance_ = nullptr;
 
 // Helper class to determine if Chrome is pinned to the taskbar. Hides the
 // complexity of managing the lifetime of the connection to the ChromeWinUtil
@@ -1129,6 +1128,7 @@ LocalOnlyAppProtocolState GetLocalOnlyAppProtocolState(
 
 void SetAsDefaultBrowserUsingSystemSettings(
     base::OnceClosure on_finished_callback) {
+  base::win::AssertComApartmentType(base::win::ComApartmentType::STA);
   base::FilePath chrome_exe;
   if (!base::PathService::Get(base::FILE_EXE, &chrome_exe)) {
     NOTREACHED() << "Error getting app exe path";
@@ -1144,6 +1144,7 @@ void SetAsDefaultBrowserUsingSystemSettings(
 void SetAsDefaultClientForSchemeUsingSystemSettings(
     const std::string& scheme,
     base::OnceClosure on_finished_callback) {
+  base::win::AssertComApartmentType(base::win::ComApartmentType::STA);
   base::FilePath chrome_exe;
   if (!base::PathService::Get(base::FILE_EXE, &chrome_exe)) {
     NOTREACHED() << "Error getting app exe path";
@@ -1164,10 +1165,6 @@ void BeginSystemSettingsMonitorForTesting(
   OpenSystemSettingsHelper::Begin(schemes, std::move(on_finished_callback),
                                   std::move(prog_id_callback),
                                   std::move(watch_callback));
-}
-
-void ResetSystemSettingsMonitorForTesting() {
-  OpenSystemSettingsHelper::Reset();
 }
 
 std::wstring GetAppUserModelIdForApp(const std::wstring& app_name,
