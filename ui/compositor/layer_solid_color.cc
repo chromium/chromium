@@ -60,6 +60,10 @@ void LayerSolidColor::SetShowReflectedLayerSubtree(
     return;
   }
 
+  // Ban deleting `subtree_reflected_layer` from animation observers triggered
+  // by FinishAnimationsBeforeSwitchToLayer().
+  ScopedDeleteBlocker reflected_blocker(subtree_reflected_layer);
+
   // If `FinishAnimationsBeforeSwitchToLayer` returns false, `this` Layer was
   // destroyed.
   if (!FinishAnimationsBeforeSwitchToLayer()) {

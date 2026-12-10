@@ -3916,4 +3916,26 @@ TEST(LayerDeathTest, ScopedDeleteBlockerDumpWithoutCrashingRange) {
   l2.reset();
 }
 
+TEST(LayerDeathTest, SetShowReflectedLayerSubtreeDeleteReflectedLayer) {
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  auto mirror = std::make_unique<LayerSolidColor>();
+  auto reflected = std::make_unique<LayerTextured>();
+  TestCallbackAnimationObserver observer;
+  observer.SetCallback(
+      base::BindLambdaForTesting([&]() { reflected.reset(); }));
+  LayerAnimator* animator = mirror->GetAnimator();
+  animator->set_disable_timer_for_test(true);
+  auto sequence = std::make_unique<LayerAnimationSequence>(
+      LayerAnimationElement::CreateOpacityElement(0.0f, base::Seconds(1)));
+  sequence->AddObserver(&observer);
+  animator->StartAnimation(sequence.release());
+  ASSERT_TRUE(animator->is_animating());
+
+  EXPECT_CHECK_DEATH_WITH(mirror->SetShowReflectedLayerSubtree(reflected.get()),
+                          "delete_block_count_");
+  animator->RemoveObserver(&observer);
+}
+
 }  // namespace ui
