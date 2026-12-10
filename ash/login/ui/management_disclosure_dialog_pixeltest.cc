@@ -94,6 +94,6 @@ TEST_F(ManagementDisclosureDialogPixeltest, CheckManagementDisclosure) {
                 ->GetText());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "ManagementDisclosureDialogOpen", /*revision_number=*/0, view_));
+      "ManagementDisclosureDialogOpen", /*revision_number=*/1, view_));
 }
 }  // namespace ash

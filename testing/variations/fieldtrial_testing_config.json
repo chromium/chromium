@@ -4211,24 +4211,6 @@
             ]
         }
     ],
-    "BrowserStratus": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "ChromeDarkNeutrals26"
-                    ]
-                }
-            ]
-        }
-    ],
     "BrowserThreadPoolAdjustmentForAndroid": [
         {
             "platforms": [
