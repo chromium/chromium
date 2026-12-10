@@ -315,6 +315,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   // ui::ViewAndroidObserver implementation:
   void OnAttachedToWindow() override;
   void OnDetachedFromWindow() override;
+  void OnContentOffsetXChanged() override;
 
   // ui::GestureProviderClient implementation.
   void OnGestureEvent(const ui::GestureEventData& gesture) override;

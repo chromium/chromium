@@ -112,6 +112,10 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   void NotifyTargetViewMoved();
 
   virtual void SetBounds(const gfx::Rect& bounds_in_screen) = 0;
+  // Re-applies parent view content offsets (e.g. browser controls offsets on
+  // Android) to the platform window's position without resizing the surface or
+  // allocating a new LocalSurfaceId.
+  virtual void UpdateContentOffsets() {}
   virtual viz::FrameSinkId GetFrameSinkId() const = 0;
   virtual viz::LocalSurfaceId GetLocalSurfaceId() const = 0;
 

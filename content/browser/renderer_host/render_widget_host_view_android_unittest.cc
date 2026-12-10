@@ -23,6 +23,7 @@
 #include "content/browser/renderer_host/mock_render_widget_host.h"
 #include "content/browser/renderer_host/mojo_render_input_router_delegate_impl.h"
 #include "content/browser/renderer_host/render_view_host_delegate_view.h"
+#include "content/browser/renderer_host/unbounded_surface_window_android.h"
 #include "content/browser/site_instance_group.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/common/features.h"
@@ -40,6 +41,7 @@
 #include "ui/android/delegated_frame_host_android.h"
 #include "ui/android/test_view_android_delegate.h"
 #include "ui/android/view_android.h"
+#include "ui/android/view_android_observer.h"
 #include "ui/android/window_android.h"
 #include "ui/events/android/motion_event_android_factory.h"
 #include "ui/events/android/motion_event_android_java.h"
@@ -2427,6 +2429,82 @@ TEST(RenderWidgetHostViewAndroidKeyboardLockTest, ShouldCaptureSystemKeys) {
     EXPECT_TRUE(RenderWidgetHostViewAndroid::ShouldCaptureSystemKeys(
         Codes({ui::DomCode::ESCAPE, modifier})));
   }
+}
+
+namespace {
+
+class TestDipScaleViewAndroid : public ui::ViewAndroid {
+ public:
+  explicit TestDipScaleViewAndroid(float dip_scale)
+      : ui::ViewAndroid(LayoutType::kNormal), dip_scale_(dip_scale) {}
+  float GetDipScale() override { return dip_scale_; }
+
+ private:
+  float dip_scale_;
+};
+
+class ContentOffsetXObserver : public ui::ViewAndroidObserver {
+ public:
+  void OnContentOffsetXChanged() override { ++change_count_; }
+  int change_count() const { return change_count_; }
+
+ private:
+  int change_count_ = 0;
+};
+
+}  // namespace
+
+// Verifies that UnboundedSurfaceWindowAndroid adds the top browser controls
+// offset (`ViewAndroid::content_offset()`, in DIPs) and accumulated horizontal
+// content offset (`ViewAndroid::GetTotalContentOffsetX()`, in pixels) when
+// computing the SurfaceControl position relative to the container view, and
+// that changing `content_offset_x` on an ancestor or attaching/detaching a
+// child notifies observers.
+TEST(UnboundedSurfaceWindowAndroidTest,
+     ComputeOriginInParentViewPixelsIncludesBrowserControlsOffset) {
+  ui::ViewAndroid grandparent_view(ui::ViewAndroid::LayoutType::kNormal);
+  ui::ViewAndroid parent_view(ui::ViewAndroid::LayoutType::kNormal);
+  TestDipScaleViewAndroid child_view(/*dip_scale=*/2.0f);
+  grandparent_view.AddChild(&parent_view);
+  parent_view.AddChild(&child_view);
+  ContentOffsetXObserver observer;
+  child_view.AddObserver(&observer);
+
+  EXPECT_EQ(gfx::Point(20, 40),
+            UnboundedSurfaceWindowAndroid::ComputeOriginInParentViewPixels(
+                &child_view, gfx::Point(10, 20), /*dsf=*/2.0f));
+
+  // Simulate 193px top browser controls (96.5 DIP at 2x scale) and horizontal
+  // content offsets across multiple ancestor ViewAndroids.
+  child_view.UpdateFrameInfo(
+      {gfx::SizeF(400.f, 600.f), /*content_offset=*/96.5f});
+  grandparent_view.set_content_offset_x(10.f);
+  EXPECT_EQ(1, observer.change_count());
+  parent_view.set_content_offset_x(14.f);
+  EXPECT_EQ(2, observer.change_count());
+  // Setting the same value again should not re-notify observers.
+  parent_view.set_content_offset_x(14.f);
+  EXPECT_EQ(2, observer.change_count());
+
+  EXPECT_EQ(24.f, child_view.GetTotalContentOffsetX());
+  EXPECT_EQ(gfx::Point(44, 233),
+            UnboundedSurfaceWindowAndroid::ComputeOriginInParentViewPixels(
+                &child_view, gfx::Point(10, 20), /*dsf=*/2.0f));
+
+  // Adding a new child under an ancestor with a non-zero offset notifies its
+  // observers, and detaching it notifies them again.
+  ui::ViewAndroid late_child(ui::ViewAndroid::LayoutType::kNormal);
+  ContentOffsetXObserver late_observer;
+  late_child.AddObserver(&late_observer);
+  parent_view.AddChild(&late_child);
+  EXPECT_EQ(1, late_observer.change_count());
+  EXPECT_EQ(24.f, late_child.GetTotalContentOffsetX());
+  late_child.RemoveFromParent();
+  EXPECT_EQ(2, late_observer.change_count());
+  EXPECT_EQ(0.f, late_child.GetTotalContentOffsetX());
+
+  late_child.RemoveObserver(&late_observer);
+  child_view.RemoveObserver(&observer);
 }
 
 }  // namespace content

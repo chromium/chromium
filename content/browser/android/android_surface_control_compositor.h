@@ -6,9 +6,12 @@
 #define CONTENT_BROWSER_ANDROID_ANDROID_SURFACE_CONTROL_COMPOSITOR_H_
 
 #include <memory>
+#include <vector>
 
 #include "base/android/scoped_java_ref.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/layer_tree.h"
 #include "cc/slim/layer_tree_client.h"
@@ -19,10 +22,19 @@
 #include "gpu/ipc/common/surface_handle.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "services/viz/privileged/mojom/compositing/display_private.mojom.h"
+#include "ui/gfx/display_color_spaces.h"
 #include "ui/gfx/geometry/size.h"
+
+namespace gpu {
+class GpuChannelHost;
+}
 
 namespace ui {
 class WindowAndroid;
+}
+
+namespace viz {
+class CopyOutputRequest;
 }
 
 namespace content {
@@ -48,6 +60,8 @@ class AndroidSurfaceControlCompositor : public viz::HostDisplayClient,
               float device_scale_factor,
               const viz::LocalSurfaceId& local_surface_id);
 
+  void RequestCopyOfOutput(std::unique_ptr<viz::CopyOutputRequest> request);
+
   // viz::mojom::DisplayClient implementation:
   void DidCompleteSwapWithSize(const gfx::Size& pixel_size) override {}
   void OnContextCreationResult(gpu::ContextResult context_result) override {}
@@ -61,16 +75,22 @@ class AndroidSurfaceControlCompositor : public viz::HostDisplayClient,
                            base::TimeTicks activation_time) override {}
 
  private:
-  bool CreateDisplayAndFrameSink(ui::WindowAndroid& window_android,
-                                 const gfx::Size& size_pixels,
-                                 float device_scale_factor);
+  void OnGpuChannelEstablished(
+      gfx::DisplayColorSpaces display_color_spaces,
+      float refresh_rate,
+      std::vector<float> supported_refresh_rates,
+      scoped_refptr<gpu::GpuChannelHost> gpu_channel_host);
 
   const viz::FrameSinkId frame_sink_id_;
 
   bool is_registered_ = false;
   gpu::SurfaceHandle surface_handle_ = gpu::kNullSurfaceHandle;
+  raw_ptr<cc::slim::LayerTreeClient> client_ = nullptr;
+  gfx::Size size_pixels_;
   mojo::AssociatedRemote<viz::mojom::DisplayPrivate> display_private_;
   std::unique_ptr<cc::slim::LayerTree> layer_tree_;
+
+  base::WeakPtrFactory<AndroidSurfaceControlCompositor> weak_factory_{this};
 };
 
 }  // namespace content

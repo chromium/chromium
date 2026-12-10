@@ -10,6 +10,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/platform_thread.h"
 #include "cc/slim/layer.h"
@@ -26,7 +27,9 @@
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/public/android/content_jni_headers/UnboundedSurfacePopupWindow_jni.h"
 #include "content/public/browser/browser_thread.h"
+#include "gpu/config/gpu_finch_features.h"
 #include "services/viz/privileged/mojom/compositing/frame_sink_manager.mojom.h"
+#include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -58,11 +61,9 @@ UnboundedSurfaceWindowAndroid::UnboundedSurfaceWindowAndroid(
 UnboundedSurfaceWindowAndroid::~UnboundedSurfaceWindowAndroid() {
   parent_view_ = nullptr;
   TeardownAndDestroy();
-  if (root_frame_sink_id_.is_valid() && client_frame_sink_id_.is_valid()) {
+  if (client_frame_sink_id_.is_valid()) {
     GetHostFrameSinkManager()->UnregisterFrameSinkHierarchy(
         root_frame_sink_id_, client_frame_sink_id_);
-  }
-  if (client_frame_sink_id_.is_valid()) {
     GetHostFrameSinkManager()->InvalidateFrameSinkId(client_frame_sink_id_,
                                                      this, {});
   }
@@ -81,26 +82,55 @@ gfx::NativeWindow UnboundedSurfaceWindowAndroid::GetNativeWindow() const {
   return window_android_;
 }
 
+// static
+gfx::Point UnboundedSurfaceWindowAndroid::ComputeOriginInParentViewPixels(
+    ui::ViewAndroid* parent_native_view,
+    const gfx::Point& origin_in_dips,
+    float dsf) {
+  gfx::Point origin_pixels = gfx::ScaleToRoundedPoint(origin_in_dips, dsf);
+  if (parent_native_view) {
+    float offset_x_px = parent_native_view->GetTotalContentOffsetX();
+    // `ViewAndroid::content_offset()` is in DIPs (top browser controls offset).
+    float offset_y_px = parent_native_view->content_offset() *
+                        parent_native_view->GetDipScale();
+    origin_pixels.Offset(base::ClampRound(offset_x_px),
+                         base::ClampRound(offset_y_px));
+  }
+  return origin_pixels;
+}
+
+void UnboundedSurfaceWindowAndroid::UpdateContentOffsets() {
+  UpdatePosition();
+}
+
+void UnboundedSurfaceWindowAndroid::UpdatePosition() {
+  if (!IsValid() || !parent_view_) {
+    return;
+  }
+  JNIEnv* env = base::android::AttachCurrentThread();
+  float dsf = parent_view_->GetDeviceScaleFactor();
+  gfx::Point origin_pixels = ComputeOriginInParentViewPixels(
+      parent_view_->GetNativeView(), bounds_in_dips_.origin(), dsf);
+  Java_UnboundedSurfacePopupWindow_resize(env, j_popup_window_,
+                                          origin_pixels.x(), origin_pixels.y());
+}
+
 void UnboundedSurfaceWindowAndroid::SetBounds(const gfx::Rect& bounds_in_dips) {
   if (!IsValid() || !parent_view_) {
     return;
   }
   bool size_changed = bounds_in_dips_.size() != bounds_in_dips.size();
   bounds_in_dips_ = bounds_in_dips;
-  JNIEnv* env = base::android::AttachCurrentThread();
+
+  UpdatePosition();
 
   float dsf = parent_view_->GetDeviceScaleFactor();
-  gfx::Point origin_pixels =
-      gfx::ScaleToRoundedPoint(bounds_in_dips.origin(), dsf);
-  gfx::Size size_pixels = gfx::ScaleToRoundedSize(bounds_in_dips.size(), dsf);
-
-  Java_UnboundedSurfacePopupWindow_resize(env, j_popup_window_,
-                                          origin_pixels.x(), origin_pixels.y());
-
   if (!size_changed && dsf == last_device_scale_factor_) {
     return;
   }
   last_device_scale_factor_ = dsf;
+
+  gfx::Size size_pixels = gfx::ScaleToRoundedSize(bounds_in_dips.size(), dsf);
 
   root_local_surface_id_allocator_.GenerateId();
   client_local_surface_id_allocator_.GenerateId();
@@ -163,7 +193,7 @@ void UnboundedSurfaceWindowAndroid::CopyFromSurface(
     const gfx::Size& dst_size,
     base::TimeDelta timeout,
     base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback) {
-  if (!surface_layer_) {
+  if (!compositor_ || !surface_layer_) {
     std::move(callback).Run(content::CopyFromSurfaceResult());
     return;
   }
@@ -182,10 +212,7 @@ void UnboundedSurfaceWindowAndroid::CopyFromSurface(
   request->set_result_task_runner(
       base::SingleThreadTaskRunner::GetCurrentDefault());
 
-  viz::SurfaceId surface_id(client_frame_sink_id_, GetLocalSurfaceId());
-  GetHostFrameSinkManager()->RequestCopyOfOutput(
-      surface_id, std::move(request), /*capture_exact_surface_id=*/false,
-      timeout);
+  compositor_->RequestCopyOfOutput(std::move(request));
 }
 
 void UnboundedSurfaceWindowAndroid::EnsureSurfaceSynchronizedForWebTest() {
@@ -224,6 +251,9 @@ void UnboundedSurfaceWindowAndroid::TeardownAndDestroy() {
 
 bool UnboundedSurfaceWindowAndroid::InitWindow(
     const gfx::Rect& bounds_in_dips) {
+  if (!features::IsAndroidSurfaceControlEnabled()) {
+    return false;
+  }
   if (!parent_view_ || !parent_view_->GetNativeView()) {
     return false;
   }
@@ -233,21 +263,13 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
     return false;
   }
 
-  root_frame_sink_id_ = AllocateFrameSinkId();
-
-  client_frame_sink_id_ = AllocateFrameSinkId();
-  GetHostFrameSinkManager()->RegisterFrameSinkId(
-      client_frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kYes);
-  GetHostFrameSinkManager()->SetFrameSinkDebugLabel(
-      client_frame_sink_id_, "UnboundedSurfaceWindowClient");
-
   JNIEnv* env = base::android::AttachCurrentThread();
 
   bounds_in_dips_ = bounds_in_dips;
   float dsf = parent_view_->GetDeviceScaleFactor();
   last_device_scale_factor_ = dsf;
-  gfx::Point origin_pixels =
-      gfx::ScaleToRoundedPoint(bounds_in_dips.origin(), dsf);
+  gfx::Point origin_pixels = ComputeOriginInParentViewPixels(
+      parent_view_->GetNativeView(), bounds_in_dips.origin(), dsf);
   gfx::Size size_pixels = gfx::ScaleToRoundedSize(bounds_in_dips.size(), dsf);
 
   base::android::ScopedJavaLocalRef<jobject> java_window =
@@ -274,27 +296,37 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
     return false;
   }
 
-  root_local_surface_id_allocator_.GenerateId();
-  client_local_surface_id_allocator_.GenerateId();
-
   surface_layer_ = cc::slim::SurfaceLayer::Create();
   surface_layer_->SetIsDrawable(true);
   surface_layer_->SetBackgroundColor(SkColors::kTransparent);
   surface_layer_->SetBounds(size_pixels);
-  surface_layer_->SetSurfaceId(
-      viz::SurfaceId(client_frame_sink_id_, GetLocalSurfaceId()),
-      cc::DeadlinePolicy::UseDefaultDeadline());
 
+  root_frame_sink_id_ = AllocateFrameSinkId();
   compositor_ =
       std::make_unique<AndroidSurfaceControlCompositor>(root_frame_sink_id_);
   if (!compositor_->Initialize(*window_android_, j_surface_control, this,
                                surface_layer_, size_pixels, dsf)) {
     return false;
   }
+
+  // Register `client_frame_sink_id_` and the frame sink hierarchy only after
+  // all fallible setup succeeds, so `client_frame_sink_id_.is_valid()` in the
+  // destructor guarantees both need to be cleaned up.
+  client_frame_sink_id_ = AllocateFrameSinkId();
+  GetHostFrameSinkManager()->RegisterFrameSinkId(
+      client_frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kYes);
+  GetHostFrameSinkManager()->SetFrameSinkDebugLabel(
+      client_frame_sink_id_, "UnboundedSurfaceWindowClient");
   GetHostFrameSinkManager()->SetFrameSinkDebugLabel(
       root_frame_sink_id_, "UnboundedSurfaceWindowRoot");
   GetHostFrameSinkManager()->RegisterFrameSinkHierarchy(root_frame_sink_id_,
                                                         client_frame_sink_id_);
+
+  root_local_surface_id_allocator_.GenerateId();
+  client_local_surface_id_allocator_.GenerateId();
+  surface_layer_->SetSurfaceId(
+      viz::SurfaceId(client_frame_sink_id_, GetLocalSurfaceId()),
+      cc::DeadlinePolicy::UseDefaultDeadline());
   compositor_->Resize(
       size_pixels, dsf,
       root_local_surface_id_allocator_.GetCurrentLocalSurfaceId());

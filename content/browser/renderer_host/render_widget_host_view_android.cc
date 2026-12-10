@@ -1009,10 +1009,15 @@ void RenderWidgetHostViewAndroid::OnRenderFrameMetadataChangedBeforeActivation(
   }
 
   // ViewAndroid::content_offset() must be in dip.
+  float previous_content_offset_dip = view_.content_offset();
   float top_content_offset_dip = top_content_offset / dip_scale;
   view_.UpdateFrameInfo({scrollable_viewport_size_dip, top_content_offset_dip});
   bool controls_changed =
       UpdateControls(metadata.browser_controls_metadata, controls);
+  if (unbounded_surface_window_ &&
+      previous_content_offset_dip != top_content_offset_dip) {
+    unbounded_surface_window_->UpdateContentOffsets();
+  }
 
   // TODO(crbug.com/40219248): Remove toSkColor and make all SkColor4f.
   SetContentBackgroundColor(is_transparent
@@ -3443,6 +3448,12 @@ void RenderWidgetHostViewAndroid::OnDetachedFromWindow() {
   }
   if (touch_selection_controller_) {
     touch_selection_controller_->HideAndDestroy();
+  }
+}
+
+void RenderWidgetHostViewAndroid::OnContentOffsetXChanged() {
+  if (unbounded_surface_window_) {
+    unbounded_surface_window_->UpdateContentOffsets();
   }
 }
 
