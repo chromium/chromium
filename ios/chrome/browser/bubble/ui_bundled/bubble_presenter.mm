@@ -835,6 +835,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
         break;
       case AppBarPosition::kBottom:
         arrowDirection = BubbleArrowDirectionDown;
+        alignment = BubbleAlignmentBottomOrTrailing;
         break;
       case AppBarPosition::kNone:
         // No App Bar position means the app is on iPad, where the Assistant
@@ -1002,6 +1003,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
         break;
       case AppBarPosition::kBottom:
         arrowDirection = BubbleArrowDirectionDown;
+        alignment = BubbleAlignmentBottomOrTrailing;
         break;
       case AppBarPosition::kNone:
         // No App Bar position means the app is on iPad, where the Assistant
