@@ -205,6 +205,9 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "extensions/browser/app_window/app_window.h"
+#include "extensions/browser/app_window/app_window_registry.h"
+#include "extensions/browser/app_window/native_app_window.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
@@ -857,7 +860,8 @@ bool IsFrameVisible(views::Widget* widget) {
 }
 
 // Returns true if `widget` is for an app window that may have no frame header.
-bool IsFramelessAppWindowAllowed(views::Widget* widget) {
+bool IsFramelessAppWindowAllowed(views::Widget* widget,
+                                 content::BrowserContext* browser_context) {
   aura::Window* window = widget->GetNativeWindow();
   if (window->GetProperty(chromeos::kWindowStateTypeKey) ==
       chromeos::WindowStateType::kPip) {
@@ -877,6 +881,13 @@ bool IsFramelessAppWindowAllowed(views::Widget* widget) {
       ash::BrowserController::GetInstance()->GetBrowserForWindow(window);
   if (browser && browser->GetType() == ash::BrowserType::kOther) {
     return true;
+  }
+  // Chrome Apps created with `frame: 'none'` use NativeAppWindowFrameView and
+  // have no FrameHeader.
+  if (auto* registry = extensions::AppWindowRegistry::Get(browser_context)) {
+    if (auto* app_window = registry->GetAppWindowForNativeWindow(window)) {
+      return app_window->GetBaseWindow()->IsFrameless();
+    }
   }
   return false;
 }
@@ -4078,13 +4089,14 @@ AutotestPrivateGetAppWindowListFunction::Run() {
       auto* no_frame_header_widget =
           views::Widget::GetWidgetForNativeWindow(window);
       // All widgets for app windows in chromeos should have a frame, except
-      // for PiP windows and bubble frame dialogs, which are frameless. Non app
-      // windows may not have a frame. `frameMode` is 'undefined' if the window
-      // is frameless.
+      // for PiP windows, bubble frame dialogs, and frameless Chrome Apps. Non
+      // app windows may not have a frame. `frameMode` is 'undefined' if the
+      // window is frameless.
       CHECK(!no_frame_header_widget ||
             no_frame_header_widget->GetNativeWindow()->GetType() !=
                 aura::client::WINDOW_TYPE_NORMAL ||
-            IsFramelessAppWindowAllowed(no_frame_header_widget));
+            IsFramelessAppWindowAllowed(no_frame_header_widget,
+                                        browser_context()));
       window_info.frame_mode = api::autotest_private::FrameMode::kNone;
       window_info.is_frame_visible = false;
     }

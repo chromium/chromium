@@ -1592,6 +1592,19 @@ const bubbleFrameDialogTests = [
   },
 ];
 
+const framelessChromeAppTests = [
+  function getAppWindowListWithFramelessChromeApp(appId) {
+    chrome.autotestPrivate.getAppWindowList(
+        chrome.test.callbackPass(function(list) {
+          const appWindow = list.find(window => window.appId === appId);
+          chrome.test.assertTrue(!!appWindow);
+          chrome.test.assertEq('ExtensionApp', appWindow.windowType);
+          chrome.test.assertEq(undefined, appWindow.frameMode);
+          chrome.test.assertFalse(appWindow.isFrameVisible);
+        }));
+  },
+];
+
 const framelessPipWindowTests = [
   function getAppWindowListWithFramelessPipWindow(
       docPipWindowId, pipAutoLayoutEnabled) {
@@ -1784,6 +1797,7 @@ const test_suites = {
   'scrollableShelf': scrollableShelfTests,
   'shelf': shelfTests,
   'bubbleFrameDialog': bubbleFrameDialogTests,
+  'framelessChromeApp': framelessChromeAppTests,
   'framelessPipWindow': framelessPipWindowTests,
   'isFeatureEnabled': isFeatureEnabledTests,
   'holdingSpace': holdingSpaceTests,

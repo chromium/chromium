@@ -27,6 +27,9 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/apps/app_service/app_service_proxy.h"
+#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
+#include "chrome/browser/apps/app_service/chrome_app_deprecation/chrome_app_deprecation.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/search/search_provider.h"
 #include "chrome/browser/ash/app_list/search/test/app_list_search_test_helper.h"
@@ -70,18 +73,22 @@
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/services/app_service/public/cpp/app_launch_params.h"
+#include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/browser/api_test_utils.h"
+#include "extensions/test/extension_test_message_listener.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/viz/privileged/mojom/compositing/features.mojom-features.h"
 #include "ui/aura/window.h"
 #include "ui/base/ime/ash/ime_bridge.h"
 #include "ui/base/ime/ash/mock_ime_engine_handler.h"
 #include "ui/base/ime/ash/text_input_method.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/views/view.h"
@@ -340,6 +347,37 @@ IN_PROC_BROWSER_TEST_P(AutotestPrivateApiTestWithContextType,
             widget->GetNativeWindow()->GetProperty(chromeos::kAppTypeKey));
 
   ASSERT_TRUE(RunAutotestPrivateExtensionTest("bubbleFrameDialog")) << message_;
+}
+
+// Verifies that getAppWindowList works with a frameless Chrome App window
+// (created with frame: 'none'), which uses NativeAppWindowFrameView without a
+// frame header.
+IN_PROC_BROWSER_TEST_P(AutotestPrivateApiTestWithContextType,
+                       GetAppWindowListWithFramelessChromeApp) {
+  ExtensionTestMessageListener launched_listener("launched",
+                                                 ReplyBehavior::kWillReply);
+  ExtensionTestMessageListener loaded_listener("window_loaded");
+
+  const Extension* extension = LoadExtension(
+      test_data_dir_.DirName().AppendASCII("platform_apps/app_window/generic"));
+  ASSERT_TRUE(extension);
+
+  apps::chrome_app_deprecation::ScopedAddAppToAllowlistForTesting allowlist(
+      extension->id());
+  apps::AppServiceProxyFactory::GetForProfile(profile())->LaunchAppWithParams(
+      apps::AppLaunchParams(extension->id(),
+                            apps::LaunchContainer::kLaunchContainerNone,
+                            ui::mojom::WindowOpenDisposition::kNewWindow,
+                            apps::LaunchSource::kFromTest));
+  ASSERT_TRUE(launched_listener.WaitUntilSatisfied());
+  launched_listener.Reply(R"({"frame": "none"})");
+  ASSERT_TRUE(loaded_listener.WaitUntilSatisfied());
+
+  base::ListValue suite_args;
+  suite_args.Append(extension->id());
+  ASSERT_TRUE(RunAutotestPrivateExtensionTest("framelessChromeApp",
+                                              std::move(suite_args)))
+      << message_;
 }
 
 struct FramelessPipParams {
