@@ -5,3 +5,9 @@
 #import "ios/chrome/browser/enterprise/proxy/model/features.h"
 
 BASE_FEATURE(kSecureGatewayPageLoadMetrics, base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kEnterpriseProxyStartupGate, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsEnterpriseProxyStartupGateEnabled() {
+  return base::FeatureList::IsEnabled(kEnterpriseProxyStartupGate);
+}

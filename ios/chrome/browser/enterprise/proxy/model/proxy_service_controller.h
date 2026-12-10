@@ -16,9 +16,11 @@
 #import "base/time/time.h"
 #import "components/enterprise/net/core/enterprise_proxy_service.h"
 #import "components/keyed_service/core/keyed_service.h"
+#import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 #import "ios/web/public/proxy/proxy_config.h"
 #import "ios/web/public/proxy/proxy_configuration_provider.h"
 #import "ios/web/public/web_state_delegate.h"
+#import "net/proxy_resolution/proxy_config.h"
 
 @class NSURLProtectionSpace;
 @class NSURLCredential;
@@ -119,8 +121,14 @@ class ProxyServiceController
       NSURLResponse* failure_response,
       web::WebStateDelegate::ProxyAuthCallback callback);
 
+  // Returns this profile's startup gate, or null if no gate was created (e.g.
+  // no valid policy entry, iOS below 18.1, feature disabled, or after
+  // `Shutdown()`).
+  EnterpriseProxyStartupGate* GetStartupGate();
+
   // KeyedService:
-  // Stops observing `enterprise_proxy_service_` and clears references.
+  // Stops observing `enterprise_proxy_service_`, destroys the startup gate, and
+  // clears references.
   void Shutdown() override;
 
   // EnterpriseProxyService::Observer:
@@ -132,10 +140,32 @@ class ProxyServiceController
   void OnDynamicProxyConfigsStatusChanged() override;
 
  private:
+  // Completeness of the startup rule set handed to
+  // `proxy_configuration_provider_`, when already known by the caller of
+  // `PushRoutingConfig()`.
+  enum class StartupCompleteness {
+    // Unknown: `PushRoutingConfig()` queries `enterprise_proxy_service_`.
+    kQueryService,
+    // At least one Provisioning Domain is pending its initial rules.
+    kIncomplete,
+    // No Provisioning Domain is pending its initial rules.
+    kComplete,
+  };
+
+  // Translates `routing_config` read at `update_time`, records routing metrics
+  // when the rules change, hands the rules to `proxy_configuration_provider_`,
+  // and, until a complete rule set has been applied, tracks its completeness
+  // according to `completeness`.
+  void PushRoutingConfig(
+      const net::ProxyConfig::DynamicRoutingConfig& routing_config,
+      base::TimeTicks update_time,
+      StartupCompleteness completeness = StartupCompleteness::kQueryService);
+
   // Called once the `config_count` native configurations of the
   // `UpdateProxyConfiguration()` call `request_id` are set on the data store.
   // For the latest call by `this`, records the time until changed rules are
-  // set, and `config_count`.
+  // set and `config_count`, and notifies `startup_gate_` once a complete
+  // startup rule set has been applied.
   void OnProxyConfigurationsApplied(
       web::ProxyConfigurationProvider::RequestId request_id,
       size_t config_count);
@@ -164,6 +194,17 @@ class ProxyServiceController
   // ID of the latest `UpdateProxyConfiguration()` call by `this`, null before
   // the first one.
   web::ProxyConfigurationProvider::RequestId last_request_id_;
+
+  // Startup gate created when a PvD refresh is in progress at startup on iOS
+  // 18.1+ and `kEnterpriseProxyStartupGate` is enabled; empty otherwise or
+  // after `Shutdown()`.
+  std::optional<EnterpriseProxyStartupGate> startup_gate_;
+  // True from gate creation until a complete rule set has been applied or
+  // `Shutdown()`.
+  bool waiting_for_rules_ = false;
+  // Whether `last_request_id_` carried a complete startup rule set while
+  // `waiting_for_rules_` is true.
+  bool last_request_complete_ = false;
 
   base::ScopedObservation<enterprise_net::EnterpriseProxyService,
                           enterprise_net::EnterpriseProxyService::Observer>

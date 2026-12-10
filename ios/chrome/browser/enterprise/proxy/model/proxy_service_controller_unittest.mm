@@ -20,7 +20,9 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/task_environment.h"
 #import "base/test/test_future.h"
+#import "base/time/time.h"
 #import "components/enterprise/net/core/enterprise_proxy_error_service.h"
 #import "components/enterprise/net/core/enterprise_proxy_service.h"
 #import "components/enterprise/net/core/features.h"
@@ -29,7 +31,9 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_service_factory_ios.h"
+#import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_tab_helper.h"
+#import "ios/chrome/browser/enterprise/proxy/model/features.h"
 #import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -79,6 +83,14 @@ constexpr char16_t kUsername[] = u"test-user";
 constexpr char16_t kPassword[] = u"test-password";
 constexpr char kProxyAuthChallengeResultHistogram[] =
     "Enterprise.SecureGateway.ProxyAuthChallengeResult";
+constexpr std::string_view kStartupGateOpenReasonHistogram =
+    "Enterprise.SecureGateway.StartupGate.OpenReason";
+constexpr std::string_view kStartupGateTimeToOpenCachedHistogram =
+    "Enterprise.SecureGateway.StartupGate.TimeToOpen.CachedRules";
+constexpr std::string_view kStartupGateTimeToOpenNoCachedHistogram =
+    "Enterprise.SecureGateway.StartupGate.TimeToOpen.NoCachedRules";
+constexpr std::string_view kStartupGateTimeToRulesAppliedNoCachedHistogram =
+    "Enterprise.SecureGateway.StartupGate.TimeToRulesApplied.NoCachedRules";
 
 // Histograms of the routing rules given to WebKit.
 constexpr char kRoutingRuleCountHistogram[] =
@@ -115,7 +127,14 @@ class TestProxyConfigurationProvider : public web::ProxyConfigurationProvider {
                               })));
   }
 
+  // Simulates that the configurations of the call `request_id` are set on the
+  // data store, e.g. for a call superseded by a later one.
+  void SimulateConfigurationApplied(RequestId request_id) {
+    NotifyProxyConfigurationsApplied(request_id, /*config_count=*/0);
+  }
+
   const std::vector<web::ProxyRule>& rules() const { return rules_; }
+  RequestId last_request_id() const { return last_request_id_; }
 
  private:
   std::vector<web::ProxyRule> rules_;
@@ -131,6 +150,24 @@ net::ProxyConfig::DynamicRoutingConfig CreateSampleRoutingConfig(
       net::ProxyServer::SCHEME_HTTP, std::string(kProxyHost), kProxyPort));
   rule.destination_matchers.AddRuleFromString(std::string(destination_pattern));
   config.routing_rules.push_back(std::move(rule));
+  return config;
+}
+
+// Returns an empty routing config while a route refresh is in progress, as at
+// startup without cached rules.
+net::ProxyConfig::DynamicRoutingConfig CreateInProgressEmptyRoutingConfig() {
+  net::ProxyConfig::DynamicRoutingConfig config;
+  config.is_update_in_progress = true;
+  return config;
+}
+
+// Returns the routing config of `CreateSampleRoutingConfig()` while a route
+// refresh is in progress, as at startup with cached rules.
+net::ProxyConfig::DynamicRoutingConfig CreateInProgressRoutingConfig(
+    std::string_view destination_pattern) {
+  net::ProxyConfig::DynamicRoutingConfig config =
+      CreateSampleRoutingConfig(destination_pattern);
+  config.is_update_in_progress = true;
   return config;
 }
 
@@ -256,14 +293,28 @@ bool IsCancellationError(NSError* error) {
          error.code == NSURLErrorCancelled;
 }
 
+// Returns the features that `ProxyServiceControllerTest` enables: dynamic route
+// fetching, enterprise proxy error handling and `extra_enabled_features`.
+std::vector<base::test::FeatureRef> GetEnabledFeatures(
+    const std::vector<base::test::FeatureRef>& extra_enabled_features) {
+  std::vector<base::test::FeatureRef> enabled_features = {
+      enterprise_net::kEnableDynamicRouteFetching,
+      enterprise_net::kEnterpriseProxyErrorHandling};
+  enabled_features.insert(enabled_features.end(),
+                          extra_enabled_features.begin(),
+                          extra_enabled_features.end());
+  return enabled_features;
+}
+
 class ProxyServiceControllerTest : public PlatformTest {
  public:
-  ProxyServiceControllerTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {enterprise_net::kEnableDynamicRouteFetching,
-         enterprise_net::kEnterpriseProxyErrorHandling},
-        {});
-
+  // Enables dynamic route fetching, enterprise proxy error handling and
+  // `extra_enabled_features`, and disables `disabled_features`.
+  explicit ProxyServiceControllerTest(
+      const std::vector<base::test::FeatureRef>& extra_enabled_features = {},
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : scoped_feature_list_(GetEnabledFeatures(extra_enabled_features),
+                             disabled_features) {
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         EnterpriseProxyServiceFactoryIOS::GetInstance(),
@@ -318,7 +369,8 @@ class ProxyServiceControllerTest : public PlatformTest {
   // Declared first so that the feature state is set before any other member
   // inspects it.
   base::test::ScopedFeatureList scoped_feature_list_;
-  web::WebTaskEnvironment task_environment_;
+  web::WebTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<ProfileIOS> personal_profile_ = nullptr;
@@ -1187,6 +1239,369 @@ TEST_F(ProxyServiceControllerTest, ResolvedAfterWebStateDestroyedDropsError) {
   histogram_tester.ExpectUniqueSample(
       kProxyAuthChallengeResultHistogram,
       SecureGatewayProxyAuthChallengeResult::kErrorDropped, 1);
+}
+
+// Fixture for the startup gate tests, which require dynamic proxy routing, and
+// so iOS 18.1+. Each test sets its expectations on `mock_proxy_service_` before
+// creating the controller under test with `CreateController()`. When
+// default-constructed, leaves `kEnterpriseProxyStartupGate` in its default
+// state.
+class ProxyServiceControllerDefaultStartupGateTest
+    : public ProxyServiceControllerTest {
+ public:
+  explicit ProxyServiceControllerDefaultStartupGateTest(
+      const std::vector<base::test::FeatureRef>& extra_enabled_features = {},
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : ProxyServiceControllerTest(extra_enabled_features, disabled_features) {}
+
+ protected:
+  void SetUp() override {
+    ProxyServiceControllerTest::SetUp();
+    if (!@available(iOS 18.1, *)) {
+      GTEST_SKIP() << "Dynamic proxy routing requires iOS 18.1+.";
+    }
+  }
+
+  // Creates the controller under test, observing `mock_proxy_service_` and
+  // handing its rules to `gate_provider_`.
+  ProxyServiceController& CreateController() {
+    return gate_controller_.emplace(&mock_proxy_service_, &gate_error_service_,
+                                    &gate_provider_);
+  }
+
+  NiceMock<enterprise_net::MockEnterpriseProxyService> mock_proxy_service_;
+  enterprise_net::EnterpriseProxyErrorService gate_error_service_{
+      &mock_proxy_service_};
+  TestProxyConfigurationProvider gate_provider_{personal_profile_};
+  // Declared last so that it is destroyed before the objects it observes.
+  std::optional<ProxyServiceController> gate_controller_;
+};
+
+// Fixture for the startup gate tests with `kEnterpriseProxyStartupGate`
+// enabled.
+class ProxyServiceControllerStartupGateTest
+    : public ProxyServiceControllerDefaultStartupGateTest {
+ public:
+  ProxyServiceControllerStartupGateTest()
+      : ProxyServiceControllerDefaultStartupGateTest(
+            /*extra_enabled_features=*/{kEnterpriseProxyStartupGate}) {}
+};
+
+// Fixture for the startup gate tests with `kEnterpriseProxyStartupGate`
+// disabled.
+class ProxyServiceControllerDisabledStartupGateTest
+    : public ProxyServiceControllerDefaultStartupGateTest {
+ public:
+  ProxyServiceControllerDisabledStartupGateTest()
+      : ProxyServiceControllerDefaultStartupGateTest(
+            /*extra_enabled_features=*/{},
+            /*disabled_features=*/{kEnterpriseProxyStartupGate}) {}
+};
+
+// Tests that no startup gate is created when the initial config is not in
+// progress (no valid policy entry).
+TEST_F(ProxyServiceControllerStartupGateTest, NoStartupGateWithoutValidPolicy) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(net::ProxyConfig::DynamicRoutingConfig{}));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules()).Times(0);
+
+  EXPECT_EQ(CreateController().GetStartupGate(), nullptr);
+}
+
+// Tests that `kEnterpriseProxyStartupGate` is disabled by default until the
+// full startup gate chain is enabled.
+TEST_F(ProxyServiceControllerDefaultStartupGateTest,
+       NoStartupGateByDefaultBeforeFeatureEnabled) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(
+          Return(CreateInProgressRoutingConfig(kFirstDestinationPattern)));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules()).Times(0);
+
+  EXPECT_EQ(CreateController().GetStartupGate(), nullptr);
+  ASSERT_EQ(gate_provider_.rules().size(), 1u);
+  EXPECT_EQ(gate_provider_.rules()[0].match_domains,
+            std::vector<std::string>{std::string(kFirstDestinationPattern)});
+}
+
+// Tests that no startup gate is created when `kEnterpriseProxyStartupGate` is
+// disabled, even if a valid policy entry is refreshing at startup, while
+// initial cached rules are still forwarded to the provider.
+TEST_F(ProxyServiceControllerDisabledStartupGateTest,
+       NoStartupGateWhenKillSwitchDisabled) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(
+          Return(CreateInProgressRoutingConfig(kFirstDestinationPattern)));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules()).Times(0);
+
+  EXPECT_EQ(CreateController().GetStartupGate(), nullptr);
+  ASSERT_EQ(gate_provider_.rules().size(), 1u);
+  EXPECT_EQ(gate_provider_.rules()[0].match_domains,
+            std::vector<std::string>{std::string(kFirstDestinationPattern)});
+}
+
+// Tests that when all domains have cached rules at startup, a closed gate is
+// created and opens as soon as the initial push is applied, recording
+// `CachedRules` metrics.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateOpensWhenCachedRulesApplied) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(
+          Return(CreateInProgressRoutingConfig(kFirstDestinationPattern)));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+  EXPECT_FALSE(gate->IsOpen());
+
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_TRUE(gate->IsOpen());
+  histogram_tester.ExpectUniqueSample(
+      kStartupGateOpenReasonHistogram,
+      EnterpriseProxyStartupGate::OpenReason::kRulesApplied, 1);
+  histogram_tester.ExpectTotalCount(kStartupGateTimeToOpenCachedHistogram, 1);
+}
+
+// Tests that without cached rules, the gate stays closed when the empty initial
+// push is applied and opens once the post-fetch push is applied.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateWaitsForFetchWithoutCachedRules) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()))
+      .WillOnce(Return(CreateSampleRoutingConfig(kFirstDestinationPattern)));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true))
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_FALSE(gate->IsOpen());
+
+  mock_proxy_service_.NotifyObservers();
+  EXPECT_FALSE(gate->IsOpen());
+
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_TRUE(gate->IsOpen());
+  histogram_tester.ExpectTotalCount(kStartupGateTimeToOpenNoCachedHistogram, 1);
+}
+
+// Tests that when only a subset of configured PvDs has cached rules at startup,
+// the gate stays closed when the partial initial push is applied, records
+// `NoCachedRules`, and opens once the remaining PvD finishes fetching.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateWaitsWhenOnlySomeDomainsHaveCachedRules) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressRoutingConfig(kFirstDestinationPattern)))
+      .WillOnce(Return(CreateSampleRoutingConfig(kSecondDestinationPattern)));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true))
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_FALSE(gate->IsOpen());
+
+  mock_proxy_service_.NotifyObservers();
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_TRUE(gate->IsOpen());
+  histogram_tester.ExpectTotalCount(kStartupGateTimeToOpenCachedHistogram, 0);
+  histogram_tester.ExpectTotalCount(kStartupGateTimeToOpenNoCachedHistogram, 1);
+}
+
+// Tests that any transient download failure (`kFailedTransient`) on a domain
+// without cached rules keeps the gate closed even if another domain already
+// supplied rules, and a subsequent successful refresh opens it.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateStaysClosedOnTransientFailureAndOpensOnForcedRefresh) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()))
+      .WillOnce(Return(CreateSampleRoutingConfig(kFirstDestinationPattern)))
+      .WillOnce(Return(CreateSampleRoutingConfig(kSecondDestinationPattern)));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true))
+      .WillOnce(Return(true))
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+
+  // One PvD succeeds while another enters `kFailedTransient` with no rules.
+  mock_proxy_service_.NotifyObservers();
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_FALSE(gate->IsOpen());
+
+  // Forced refresh succeeds for all domains and applies rules.
+  mock_proxy_service_.NotifyObservers();
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_TRUE(gate->IsOpen());
+}
+
+// Tests that an empty rule set opens the gate once applied when no domain is
+// pending initial rules anymore, e.g. after a final download failure
+// (`kFailedBlocked`) or after the policy is removed while waiting.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateOpensWhenEmptyConfigBecomesComplete) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()))
+      .WillOnce(Return(net::ProxyConfig::DynamicRoutingConfig{}));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true))
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+
+  mock_proxy_service_.NotifyObservers();
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_TRUE(gate->IsOpen());
+}
+
+// Tests that a complete push superseded by an incomplete push before being
+// applied does not open the gate.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateIgnoresSupersededCompletePush) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressRoutingConfig(kFirstDestinationPattern)))
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(false))
+      .WillOnce(Return(true));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+  const web::ProxyConfigurationProvider::RequestId superseded_id =
+      gate_provider_.last_request_id();
+
+  // Policy entry edited before the first push was applied: new push is empty
+  // and in progress.
+  mock_proxy_service_.NotifyObservers();
+
+  gate_provider_.SimulateConfigurationApplied(superseded_id);
+  EXPECT_FALSE(gate->IsOpen());
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_FALSE(gate->IsOpen());
+}
+
+// Tests that a notification carrying an older request ID does not open the
+// gate.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateIgnoresOlderRequestId) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()))
+      .WillOnce(Return(CreateSampleRoutingConfig(kFirstDestinationPattern)));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true))
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+  const web::ProxyConfigurationProvider::RequestId older_id =
+      gate_provider_.last_request_id();
+
+  mock_proxy_service_.NotifyObservers();
+
+  gate_provider_.SimulateConfigurationApplied(older_id);
+  EXPECT_FALSE(gate->IsOpen());
+
+  gate_provider_.ApplyProxyConfigurations();
+  EXPECT_TRUE(gate->IsOpen());
+}
+
+// Tests that the startup gate opens when its deadline expires.
+TEST_F(ProxyServiceControllerStartupGateTest, StartupGateOpensAtDeadline) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+
+  task_environment_.FastForwardBy(EnterpriseProxyStartupGate::kDeadline);
+  EXPECT_TRUE(gate->IsOpen());
+  histogram_tester.ExpectUniqueSample(
+      kStartupGateOpenReasonHistogram,
+      EnterpriseProxyStartupGate::OpenReason::kDeadline, 1);
+}
+
+// Tests that after a deadline open, the controller keeps tracking until a
+// complete rule set is applied (recording `TimeToRulesApplied`), and stops
+// tracking afterwards.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       StartupGateRecordsLateRulesAfterDeadlineAndStopsTracking) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()))
+      .WillOnce(Return(CreateSampleRoutingConfig(kFirstDestinationPattern)))
+      .WillOnce(Return(net::ProxyConfig::DynamicRoutingConfig{}));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true))
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+
+  task_environment_.FastForwardBy(EnterpriseProxyStartupGate::kDeadline);
+  ASSERT_TRUE(gate->IsOpen());
+
+  task_environment_.FastForwardBy(base::Seconds(4));
+  mock_proxy_service_.NotifyObservers();
+  gate_provider_.ApplyProxyConfigurations();
+
+  histogram_tester.ExpectUniqueTimeSample(
+      kStartupGateTimeToRulesAppliedNoCachedHistogram,
+      EnterpriseProxyStartupGate::kDeadline + base::Seconds(4), 1);
+
+  // Tracking stopped: subsequent pushes do not query
+  // `HasDomainsPendingInitialRules()`.
+  mock_proxy_service_.NotifyObservers();
+  gate_provider_.ApplyProxyConfigurations();
+}
+
+// Tests that `HasDomainsPendingInitialRules()` is queried once on construction
+// and not queried again once a complete rule set has been applied.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       DomainsPendingInitialRulesNotQueriedAfterCompleteRulesApplied) {
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressRoutingConfig(kFirstDestinationPattern)))
+      .WillOnce(Return(net::ProxyConfig::DynamicRoutingConfig{}));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(false));
+
+  EnterpriseProxyStartupGate* gate = CreateController().GetStartupGate();
+  ASSERT_NE(gate, nullptr);
+  gate_provider_.ApplyProxyConfigurations();
+  ASSERT_TRUE(gate->IsOpen());
+
+  mock_proxy_service_.NotifyObservers();
+  gate_provider_.ApplyProxyConfigurations();
+}
+
+// Tests that `Shutdown()` while waiting destroys the startup gate and drops the
+// configuration-applied subscription.
+TEST_F(ProxyServiceControllerStartupGateTest,
+       ShutdownWhileWaitingDestroysStartupGate) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
+      .WillOnce(Return(CreateInProgressEmptyRoutingConfig()));
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(true));
+
+  ProxyServiceController& controller = CreateController();
+  ASSERT_NE(controller.GetStartupGate(), nullptr);
+
+  controller.Shutdown();
+
+  EXPECT_EQ(controller.GetStartupGate(), nullptr);
+  gate_provider_.ApplyProxyConfigurations();
+  task_environment_.FastForwardBy(EnterpriseProxyStartupGate::kDeadline);
+  histogram_tester.ExpectTotalCount(kStartupGateOpenReasonHistogram, 0);
 }
 
 }  // namespace

@@ -4,6 +4,7 @@
 
 #include "components/enterprise/net/core/enterprise_proxy_service.h"
 
+#include <algorithm>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -293,6 +294,17 @@ bool EnterpriseProxyService::IsRefreshInProgress() const {
   return !refreshing_managers_.empty();
 }
 
+bool EnterpriseProxyService::HasDomainsPendingInitialRules() const {
+  return std::ranges::any_of(
+      provisioning_domain_managers_,
+      [](const std::unique_ptr<ProxyProvisioningDomainManager>& manager) {
+        return manager->fetched_config().routing_rules.empty() &&
+               (manager->is_refresh_in_progress() ||
+                manager->state() ==
+                    ProvisioningDomainProxyConfig::State::kFailedTransient);
+      });
+}
+
 std::optional<ProvisioningDomainProxyConfig::ProxyEndpoint>
 EnterpriseProxyService::FindMatchingProxyEndpoint(
     const GURL& destination_url,
@@ -546,6 +558,8 @@ void EnterpriseProxyService::OnProvisioningDomainStateChanged(
   const size_t old_count = refreshing_managers_.size();
   UpdateManagerRefreshStateAndCache(domain_manager);
   const size_t new_count = refreshing_managers_.size();
+  const bool had_domains_pending_initial_rules = std::exchange(
+      has_domains_pending_initial_rules_, HasDomainsPendingInitialRules());
 
   if (old_count == 0 && new_count > 0) {
     VLOG_POLICY(1, ENTERPRISE_PROXY)
@@ -560,6 +574,13 @@ void EnterpriseProxyService::OnProvisioningDomainStateChanged(
         << " active routing rule(s)).";
     EndNetworkPause();
     NotifyDynamicRoutingStatusChanged();
+  } else if (has_domains_pending_initial_rules_ !=
+             had_domains_pending_initial_rules) {
+    // Unlike the dynamic routing overlay observers, `Observer`s also track
+    // whether domains are pending their initial rules, which can change while
+    // other domains still refresh, e.g. when the last domain without cached
+    // rules gets them while a domain with cached rules still refreshes.
+    observers_.Notify(&Observer::OnDynamicProxyConfigsStatusChanged);
   }
 }
 
@@ -703,8 +724,17 @@ void EnterpriseProxyService::RecreateProvisioningDomainManagers(
         << new_routing_config.routing_rules.size()
         << " active routing rule(s)).";
   }
+  const bool had_domains_pending_initial_rules = std::exchange(
+      has_domains_pending_initial_rules_, HasDomainsPendingInitialRules());
   if (new_routing_config != old_routing_config) {
     NotifyDynamicRoutingStatusChanged();
+  } else if (has_domains_pending_initial_rules_ !=
+             had_domains_pending_initial_rules) {
+    // Unlike the dynamic routing overlay observers, `Observer`s also track
+    // whether domains are pending their initial rules, which can change without
+    // changing the routing config, e.g. when the policy is removed while every
+    // domain waits in `kFailedTransient` for a retry.
+    observers_.Notify(&Observer::OnDynamicProxyConfigsStatusChanged);
   }
 }
 

@@ -854,6 +854,162 @@ TEST_F(EnterpriseProxyServiceTest,
   EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
 }
 
+TEST_F(EnterpriseProxyServiceTest,
+       HasDomainsPendingInitialRulesTracksMultiDomainProgress) {
+  CreateService();
+  EXPECT_FALSE(service_->HasDomainsPendingInitialRules());
+
+  // Seed cached rules for `kTestDomain1` only.
+  SetPolicyDomains({kTestDomain1});
+  EXPECT_TRUE(service_->HasDomainsPendingInitialRules());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", kValidPvdJson1));
+  ASSERT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_FALSE(service_->HasDomainsPendingInitialRules());
+
+  // Restart with only `kTestDomain1` (all active domains have cached rules).
+  service_.reset();
+  CreateService();
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_FALSE(service_->HasDomainsPendingInitialRules());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", kValidPvdJson1));
+
+  // Add `kTestDomain2` alongside cached `kTestDomain1` and restart:
+  // `kTestDomain1` restores cached rules, while `kTestDomain2` has no cached
+  // rules.
+  service_.reset();
+  SetPolicyDomains({kTestDomain1, kTestDomain2});
+  CreateService();
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
+  EXPECT_TRUE(service_->HasDomainsPendingInitialRules());
+
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", kValidPvdJson1));
+  EXPECT_TRUE(service_->HasDomainsPendingInitialRules());
+
+  // `kTestDomain2` fails transiently (HTTP 403): `IsRefreshInProgress()`
+  // becomes false, yet `kTestDomain2` still lacks rules in `kFailedTransient`.
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain2.example.com/.well-known/pvd", "", net::HTTP_FORBIDDEN));
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(service_->HasDomainsPendingInitialRules());
+
+  // Manual refresh where `kTestDomain2` hits a permanent/blocking 404 clears
+  // the pending state even though `kTestDomain2` has no rules.
+  service_->ForceRefreshAllConfigs();
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", kValidPvdJson1));
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain2.example.com/.well-known/pvd", "", net::HTTP_NOT_FOUND));
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_FALSE(service_->HasDomainsPendingInitialRules());
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       HasDomainsPendingInitialRulesClearedWhenPolicyRemoved) {
+  CreateService();
+  MockObserver observer;
+  service_->AddObserver(&observer);
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+
+  // Policy removed while the initial fetch is in progress, which changes the
+  // routing config by ending its update, so the overlay observers are notified
+  // too.
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged())
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged())
+      .Times(testing::AnyNumber());
+  SetPolicyDomains({kTestDomain1});
+  ASSERT_TRUE(service_->IsRefreshInProgress());
+  ASSERT_TRUE(service_->HasDomainsPendingInitialRules());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged());
+  SetPolicyDomains({});
+  EXPECT_FALSE(service_->HasDomainsPendingInitialRules());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  // Policy removed while waiting in `kFailedTransient` for a retry, which
+  // leaves the empty routing config unchanged, so only the `Observer`s, which
+  // track the domains pending their initial rules, are notified.
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged())
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged())
+      .Times(testing::AnyNumber());
+  SetPolicyDomains({kTestDomain1});
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", "", net::HTTP_FORBIDDEN));
+  ASSERT_FALSE(service_->IsRefreshInProgress());
+  ASSERT_TRUE(service_->HasDomainsPendingInitialRules());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged()).Times(0);
+  SetPolicyDomains({});
+  EXPECT_FALSE(service_->HasDomainsPendingInitialRules());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  service_->RemoveObserver(&observer);
+}
+
+// Tests that `Observer`s, but not the overlay observers, are notified when the
+// last domain without cached rules gets them while a domain with cached rules
+// still refreshes.
+TEST_F(EnterpriseProxyServiceTest,
+       HasDomainsPendingInitialRulesClearedDuringRefresh) {
+  // Seed cached rules for `kTestDomain1` only.
+  CreateService();
+  SetPolicyDomains({kTestDomain1});
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", kValidPvdJson1));
+  ASSERT_FALSE(service_->IsRefreshInProgress());
+
+  // Restart with `kTestDomain2`, which has no cached rules, alongside cached
+  // `kTestDomain1`.
+  service_.reset();
+  SetPolicyDomains({kTestDomain1, kTestDomain2});
+  CreateService();
+  ASSERT_TRUE(service_->IsRefreshInProgress());
+  ASSERT_TRUE(service_->HasDomainsPendingInitialRules());
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  MockObserver observer;
+  service_->AddObserver(&observer);
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged()).Times(0);
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain2.example.com/.well-known/pvd", kValidPvdJson2));
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_FALSE(service_->HasDomainsPendingInitialRules());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  // The end of the refresh notifies both kinds of observers.
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged());
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", kValidPvdJson1));
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  service_->RemoveObserver(&observer);
+}
+
 TEST_F(EnterpriseProxyServiceTest, NetworkChangeTriggersRefresh) {
   base::HistogramTester histogram_tester;
   CreateService();

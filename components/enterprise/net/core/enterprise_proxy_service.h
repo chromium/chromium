@@ -58,7 +58,8 @@ class EnterpriseProxyService
   class Observer : public base::CheckedObserver {
    public:
     // Called when dynamic proxy route status changes (e.g. refresh starts or
-    // completes, or dynamic routing rules update).
+    // completes, dynamic routing rules update, or
+    // `HasDomainsPendingInitialRules()` changes).
     virtual void OnDynamicProxyConfigsStatusChanged() = 0;
 
     // Called during `Shutdown()` or destruction, used by non-keyed service
@@ -158,6 +159,11 @@ class EnterpriseProxyService
 
   // Returns true if there is at least one background refresh currently running.
   virtual bool IsRefreshInProgress() const;
+
+  // Returns true if any managed Provisioning Domain has no routing rules yet
+  // while a refresh is in progress or while waiting in `kFailedTransient` for a
+  // retry, without copying domain configurations.
+  virtual bool HasDomainsPendingInitialRules() const;
 
   // Looks up the first matching `ProxyEndpoint` across all active Provisioning
   // Domain configs for a given `destination_url` and `proxy_chain`.
@@ -311,6 +317,10 @@ class EnterpriseProxyService
 
   // Set of managers currently executing a background fetch.
   base::flat_set<raw_ptr<ProxyProvisioningDomainManager>> refreshing_managers_;
+
+  // Last value of `HasDomainsPendingInitialRules()`, so that `observers_` are
+  // notified when it changes, even while other domains still refresh.
+  bool has_domains_pending_initial_rules_ = false;
 
   // Timestamp when the current network pause started, if one is active.
   std::optional<base::TimeTicks> network_pause_start_time_;

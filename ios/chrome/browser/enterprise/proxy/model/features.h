@@ -12,4 +12,12 @@
 // configurations on each page load.
 BASE_DECLARE_FEATURE(kSecureGatewayPageLoadMetrics);
 
+// Enables holding main-frame HTTP(S) navigations at profile startup until the
+// initial enterprise proxy rules have been applied to WebKit, or until the
+// startup gate's deadline expires.
+BASE_DECLARE_FEATURE(kEnterpriseProxyStartupGate);
+
+// Returns whether `kEnterpriseProxyStartupGate` is enabled.
+bool IsEnterpriseProxyStartupGateEnabled();
+
 #endif  // IOS_CHROME_BROWSER_ENTERPRISE_PROXY_MODEL_FEATURES_H_

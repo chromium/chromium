@@ -27,6 +27,7 @@ class MockEnterpriseProxyService : public EnterpriseProxyService {
 
   MOCK_METHOD(void, ForceRefreshAllConfigs, (), (override));
   MOCK_METHOD(bool, IsRefreshInProgress, (), (const, override));
+  MOCK_METHOD(bool, HasDomainsPendingInitialRules, (), (const, override));
 };
 
 }  // namespace enterprise_net
