@@ -286,6 +286,16 @@ void ObservableEventListener::Invoke(ExecutionContext* execution_context,
   // is detached.
   DCHECK(script_state_->ContextIsValid());
 
+  // TODO(crbug.com/579285865): Share these script-listener guards and event
+  // wrapping with `JSBasedEventListener::Invoke()` via a common helper.
+  // Don't re-enter V8 if script is forbidden or execution is being terminated
+  // in this isolate (e.g., worker termination or DevTools TerminateExecution,
+  // matching `JSBasedEventListener::Invoke()`).
+  if (ScriptForbiddenScope::IsScriptForbidden() ||
+      script_state_->GetIsolate()->IsExecutionTerminating()) {
+    return;
+  }
+
   // Some events are bound to the `DOMWrapperWorld` they were created in (see
   // `Event::CanBeDispatchedInWorld()`), and must not be surfaced to script in
   // any other world. Ordinary event listeners enforce this in
