@@ -669,6 +669,27 @@ TEST_P(BridgeIceControllerProposalTest, StartPingingAfterSortAndSwitch) {
   env.FastForwardBy(base::Milliseconds(recheck_delay_ms));
 }
 
+TEST_F(BridgeIceControllerTest,
+       UpdatesStateAndStartsPingingWhenControlledBeforeNomination) {
+  NiceMock<MockIceAgent> agent;
+  auto will_move = std::make_unique<NiceMock<MockIceController>>();
+  ON_CALL(*will_move, HasPingableConnection).WillByDefault(Return(true));
+  BridgeIceController controller(env.GetMainThreadTaskRunner(), &agent,
+                                 std::move(will_move));
+
+  // Controlled side with no selected, and hence no nominated, connection.
+  ON_CALL(agent, GetIceRole).WillByDefault(Return(webrtc::ICEROLE_CONTROLLED));
+
+  // Pruning is not permitted yet, but the agent state is still updated and
+  // pinging starts.
+  EXPECT_CALL(agent, PruneConnections).Times(0);
+  EXPECT_CALL(agent, UpdateState);
+  EXPECT_CALL(agent, OnStartedPinging);
+
+  controller.OnImmediateSortAndSwitchRequest(
+      IceSwitchReason::NEW_CONNECTION_FROM_REMOTE_CANDIDATE);
+}
+
 // Tests that verify correct handling of invalid proposals.
 class BridgeIceControllerInvalidProposalTest : public BridgeIceControllerTest {
  protected:

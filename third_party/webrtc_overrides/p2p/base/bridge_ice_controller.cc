@@ -464,6 +464,11 @@ void BridgeIceController::PruneConnections() {
       DoPerformPrune(connections_to_prune);
       UpdateStateOnPrune();
     }
+  } else {
+    // Pruning is not permitted yet, so there is no prune to wait for. Still
+    // update the agent state and maybe start pinging, which
+    // webrtc::WrappingActiveIceController does after every sort.
+    UpdateStateOnPrune();
   }
 }
 
