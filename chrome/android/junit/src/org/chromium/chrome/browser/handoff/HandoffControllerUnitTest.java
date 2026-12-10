@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -44,6 +45,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
@@ -81,7 +83,6 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 
-import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link HandoffController}. */
@@ -93,7 +94,8 @@ import java.util.concurrent.TimeUnit;
 public class HandoffControllerUnitTest {
     private static final String FORM_URL = "https://example.com/form";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private Tab mTab;
@@ -126,19 +128,13 @@ public class HandoffControllerUnitTest {
 
         mActivity = Robolectric.buildActivity(Activity.class).get();
         mCurrentTabSupplier = ObservableSuppliers.createNullable();
-        when(mTabModelSelector.getCurrentTabSupplier()).thenReturn(mCurrentTabSupplier);
-
         mActivityTabProvider = new ActivityTabProvider();
 
-        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
-        when(mTabModelSelector.getModels()).thenReturn(Collections.emptyList());
-        when(mTab.isOffTheRecord()).thenReturn(false);
-        when(mTab.isIncognitoBranded()).thenReturn(false);
-        when(mTab.getUrl()).thenReturn(new GURL("https://example.com"));
-        when(mTab.getContext()).thenReturn(mActivity);
+        lenient().when(mTab.getUrl()).thenReturn(new GURL("https://example.com"));
 
         // By default, standard web URLs are safe.
-        when(mExternalIntentUrlCheckerJni.validateUrl(any()))
+        lenient()
+                .when(mExternalIntentUrlCheckerJni.validateUrl(any()))
                 .thenAnswer(
                         invocation -> {
                             GURL url = invocation.getArgument(0);
@@ -150,6 +146,7 @@ public class HandoffControllerUnitTest {
     }
 
     private void initializeController() {
+        when(mTabModelSelector.getCurrentTabSupplier()).thenReturn(mCurrentTabSupplier);
         mController =
                 new HandoffController(
                         mActivity, mTabModelSelector, mActivityTabProvider, mDelegate);
@@ -198,17 +195,13 @@ public class HandoffControllerUnitTest {
     @Test
     public void testUpdateHandoffState_StandardWebUrl_Enabled() {
         when(mTab.getUrl()).thenReturn(new GURL("https://google.com"));
-        mController =
-                new HandoffController(
-                        mActivity, mTabModelSelector, mActivityTabProvider, mDelegate);
-        ShadowLooper.idleMainLooper();
+        initializeController();
 
         verify(mDelegate, atLeastOnce()).setHandoffEnabled(eq(mActivity), eq(true));
     }
 
     @Test
     public void testUpdateHandoffState_Initialization_Incognito_Disabled() {
-        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(true);
         when(mTab.isIncognitoBranded()).thenReturn(true);
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
@@ -256,10 +249,7 @@ public class HandoffControllerUnitTest {
     @Test
     public void testUpdateHandoffState_UnsafeUrl_Disabled() {
         when(mTab.getUrl()).thenReturn(new GURL("chrome://settings"));
-        mController =
-                new HandoffController(
-                        mActivity, mTabModelSelector, mActivityTabProvider, mDelegate);
-        ShadowLooper.idleMainLooper();
+        initializeController();
 
         verify(mDelegate, atLeastOnce()).setHandoffEnabled(eq(mActivity), eq(false));
     }
@@ -267,10 +257,7 @@ public class HandoffControllerUnitTest {
     @Test
     public void testUpdateHandoffState_SafeInternalUrl_Enabled() {
         when(mTab.getUrl()).thenReturn(new GURL("chrome://dino"));
-        mController =
-                new HandoffController(
-                        mActivity, mTabModelSelector, mActivityTabProvider, mDelegate);
-        ShadowLooper.idleMainLooper();
+        initializeController();
 
         verify(mDelegate, atLeastOnce()).setHandoffEnabled(eq(mActivity), eq(true));
     }
@@ -278,10 +265,7 @@ public class HandoffControllerUnitTest {
     @Test
     public void testUpdateHandoffState_FileUrl_Disabled() {
         when(mTab.getUrl()).thenReturn(new GURL("file:///sdcard/test.html"));
-        mController =
-                new HandoffController(
-                        mActivity, mTabModelSelector, mActivityTabProvider, mDelegate);
-        ShadowLooper.idleMainLooper();
+        initializeController();
 
         verify(mDelegate, atLeastOnce()).setHandoffEnabled(eq(mActivity), eq(false));
     }
@@ -289,10 +273,7 @@ public class HandoffControllerUnitTest {
     @Test
     public void testUpdateHandoffState_ContentUrl_Disabled() {
         when(mTab.getUrl()).thenReturn(new GURL("content://com.example.provider/file"));
-        mController =
-                new HandoffController(
-                        mActivity, mTabModelSelector, mActivityTabProvider, mDelegate);
-        ShadowLooper.idleMainLooper();
+        initializeController();
 
         verify(mDelegate, atLeastOnce()).setHandoffEnabled(eq(mActivity), eq(false));
     }
@@ -304,10 +285,7 @@ public class HandoffControllerUnitTest {
                         new GURL(
                                 "chrome-native://pdf/"
                                     + "link?url=content%3A%2F%2Fcom.example.provider%2Ffile.pdf"));
-        mController =
-                new HandoffController(
-                        mActivity, mTabModelSelector, mActivityTabProvider, mDelegate);
-        ShadowLooper.idleMainLooper();
+        initializeController();
 
         verify(mDelegate, atLeastOnce()).setHandoffEnabled(eq(mActivity), eq(false));
     }
@@ -474,7 +452,8 @@ public class HandoffControllerUnitTest {
     @Test
     public void testUnscrolledTab_SkipsMojoFetch() {
         // 1. Tab is at the top of the page (scrollY = 0).
-        setUpExtractableWebContents();
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mWebContents.isDestroyed()).thenReturn(false);
         when(mRenderCoordinates.getScrollYPixInt()).thenReturn(0);
 
         // 2. Advance past the 300ms debounce window and verify no Mojo IPC was sent to Blink.
@@ -689,7 +668,6 @@ public class HandoffControllerUnitTest {
     @Test
     public void testOnHandoffActivityDataRequested_IncognitoTab_ReturnsNull() {
         initializeController();
-        when(mTab.isOffTheRecord()).thenReturn(true);
         when(mTab.isIncognitoBranded()).thenReturn(true);
 
         assertNull(requestHandoffData());
@@ -717,7 +695,6 @@ public class HandoffControllerUnitTest {
         when(mDelegate.isHandoffEnabled(mActivity)).thenReturn(true);
 
         // Change state to incognito
-        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(true);
         when(mTab.isIncognitoBranded()).thenReturn(true);
 
         // Trigger observer
@@ -782,13 +759,13 @@ public class HandoffControllerUnitTest {
         clearInvocations(mDelegate);
 
         // 2. Toggle incognito (disables handoff)
-        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(true);
+        when(mTab.isIncognitoBranded()).thenReturn(true);
         mCurrentTabSupplier.set(mTab);
         verify(mDelegate, atLeastOnce()).setHandoffEnabled(eq(mActivity), eq(false));
         clearInvocations(mDelegate);
 
         // 3. Toggle back (enables handoff)
-        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
+        when(mTab.isIncognitoBranded()).thenReturn(false);
         when(mDelegate.isHandoffEnabled(mActivity)).thenReturn(false);
         mCurrentTabSupplier.set(null);
         mCurrentTabSupplier.set(mTab);
@@ -822,6 +799,7 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_ValidIntent_FillsAndRemovesExtra() {
+        when(mTab.getContext()).thenReturn(mActivity);
         when(mTab.getWebContents()).thenReturn(mWebContents);
         String url = FORM_URL + "?#sec:~:text=hello%20world";
         Intent intent = createTrustedHandoffIntent(url);
@@ -850,7 +828,7 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_WithoutPageContext_RecordsFalseAndDoesNotFill() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getContext()).thenReturn(mActivity);
         Intent intent = createHandoffIntent(FORM_URL);
         intent.removeExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
 
@@ -867,7 +845,6 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_NonHandoffIntent_DoesNotRecordOrFill() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent intent = createHandoffIntent(FORM_URL);
         intent.removeExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF);
         intent.removeExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
@@ -876,7 +853,7 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_UntrustedIntent_RecordsFalseAndDoesNotFill() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getContext()).thenReturn(mActivity);
         Intent[] untrustedIntents = {
             // 1. Missing EXTRA_HANDOFF_TRUST_TOKEN (e.g. direct launch of ChromeTabbedActivity).
             createHandoffIntent(FORM_URL),
@@ -904,14 +881,13 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_UrlMismatch_DoesNotFillAndRemovesExtra() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getContext()).thenReturn(mActivity);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         assertRestoreSkippedAndExtrasRemoved(mTab, intent, "https://evil.example/phish");
     }
 
     @Test
     public void testMaybeRestoreHandoffState_IncognitoTab_DoesNotFillAndRemovesExtra() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mTab.isOffTheRecord()).thenReturn(true);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
@@ -921,14 +897,14 @@ public class HandoffControllerUnitTest {
     @DisableFeatures(ChromeFeatureList.CROSS_DEVICE_TASK_HANDOFF_PROPAGATE_FORM_FIELDS)
     public void
             testMaybeRestoreHandoffState_PropagateFormFieldsDisabled_DoesNotFillAndRemovesExtra() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getContext()).thenReturn(mActivity);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
     }
 
     @Test
     public void testMaybeRestoreHandoffState_PolicyDisabled_DoesNotFillAndRemovesExtra() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getContext()).thenReturn(mActivity);
         disallowHandoffByPolicy();
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
@@ -936,7 +912,6 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_MissingCreateNewTab_DoesNotFillAndRemovesExtra() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         intent.removeExtra(Browser.EXTRA_CREATE_NEW_TAB);
         assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
@@ -950,7 +925,6 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_NonOpenNewTab_DoesNotFillAndRemovesExtra() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         Intent intent = createTrustedHandoffIntent(FORM_URL);
         intent.putExtra(WebappConstants.REUSE_URL_MATCHING_TAB_ELSE_NEW_TAB, true);
         assertRestoreSkippedAndExtrasRemoved(mTab, intent, FORM_URL);
@@ -958,7 +932,7 @@ public class HandoffControllerUnitTest {
 
     @Test
     public void testMaybeRestoreHandoffState_NonHttpScheme_DoesNotFillAndRemovesExtra() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getContext()).thenReturn(mActivity);
         String fileUrl = "file:///etc/passwd";
         Intent intent = createTrustedHandoffIntent(fileUrl);
         assertRestoreSkippedAndExtrasRemoved(mTab, intent, fileUrl);
