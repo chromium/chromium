@@ -37,6 +37,8 @@
 
 namespace blink {
 
+namespace {
+
 class WebRtcMediaStreamTrackAdapterTest : public ::testing::Test {
  public:
   void SetUp() override {
@@ -132,6 +134,8 @@ class WebRtcMediaStreamTrackAdapterTest : public ::testing::Test {
   scoped_refptr<base::SingleThreadTaskRunner> main_thread_;
   scoped_refptr<blink::WebRtcMediaStreamTrackAdapter> track_adapter_;
 };
+
+}  // namespace
 
 TEST_F(WebRtcMediaStreamTrackAdapterTest, LocalAudioTrack) {
   track_adapter_ =

@@ -33,6 +33,8 @@
 
 namespace blink {
 
+namespace {
+
 using ::testing::NiceMock;
 
 class RTCEncodedAudioUnderlyingSourceTest : public testing::Test {
@@ -46,6 +48,8 @@ class RTCEncodedAudioUnderlyingSourceTest : public testing::Test {
   test::TaskEnvironment task_environment_;
   base::MockOnceClosure disconnect_callback_;
 };
+
+}  // namespace
 
 TEST_F(RTCEncodedAudioUnderlyingSourceTest,
        SourceDataFlowsThroughStreamAndCloses) {

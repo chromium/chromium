@@ -50,6 +50,8 @@ using ::testing::Return;
 
 namespace blink {
 
+namespace {
+
 class WebRtcSetDescriptionObserverForTest
     : public WebRtcSetDescriptionObserver {
  public:
@@ -335,6 +337,8 @@ class WebRtcSetDescriptionObserverHandlerTest
       std::unique_ptr<blink::WebRtcMediaStreamTrackAdapterMap::AdapterRef>>
       local_track_adapters_;
 };
+
+}  // namespace
 
 TEST_P(WebRtcSetDescriptionObserverHandlerTest, OnSuccess) {
   CreateTransceivers();

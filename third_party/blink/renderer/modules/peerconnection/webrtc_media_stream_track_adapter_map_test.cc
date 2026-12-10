@@ -39,6 +39,8 @@
 
 namespace blink {
 
+namespace {
+
 class WebRtcMediaStreamTrackAdapterMapTest : public ::testing::Test {
  public:
   void SetUp() override {
@@ -135,6 +137,8 @@ class WebRtcMediaStreamTrackAdapterMapTest : public ::testing::Test {
   scoped_refptr<base::SingleThreadTaskRunner> main_thread_;
   scoped_refptr<blink::WebRtcMediaStreamTrackAdapterMap> map_;
 };
+
+}  // namespace
 
 TEST_F(WebRtcMediaStreamTrackAdapterMapTest, AddAndRemoveLocalTrackAdapter) {
   MediaStreamComponent* track = CreateLocalTrack("local_track");
@@ -289,6 +293,8 @@ TEST_F(WebRtcMediaStreamTrackAdapterMapTest,
   EXPECT_EQ(nullptr, map_->GetLocalTrackAdapter(track));
 }
 
+namespace {
+
 // Continuously calls GetOrCreateLocalTrackAdapter() on the main thread and
 // GetOrCreateRemoteTrackAdapter() on the signaling thread hoping to hit
 // deadlocks if the operations were to synchronize with the other thread while
@@ -386,6 +392,8 @@ class WebRtcMediaStreamTrackAdapterMapStressTest
 
   size_t remaining_iterations_;
 };
+
+}  // namespace
 
 TEST_F(WebRtcMediaStreamTrackAdapterMapStressTest, StressTest) {
   const size_t kNumStressTestIterations = 1000u;

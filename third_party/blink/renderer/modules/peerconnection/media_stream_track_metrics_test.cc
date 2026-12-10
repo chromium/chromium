@@ -33,6 +33,8 @@ using webrtc::VideoTrackSourceInterface;
 
 namespace blink {
 
+namespace {
+
 // A very simple mock that implements only the id() method.
 class MockAudioTrackInterface : public AudioTrackInterface {
  public:
@@ -121,6 +123,8 @@ class MediaStreamTrackMetricsTest : public testing::Test {
 
   base::Thread signaling_thread_;
 };
+
+}  // namespace
 
 TEST_F(MediaStreamTrackMetricsTest, MakeUniqueId) {
   // The important testable properties of the unique ID are that it

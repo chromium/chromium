@@ -15,6 +15,8 @@
 
 namespace blink {
 
+namespace {
+
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
 
@@ -26,6 +28,8 @@ class WebRtcVideoFrameAdapterTest : public ::testing::Test {
 
   scoped_refptr<gpu::TestSharedImageInterface> test_sii_;
 };
+
+}  // namespace
 
 TEST(ScaledBufferSizeTest, CroppingIsRelative) {
   const WebRtcVideoFrameAdapter::ScaledBufferSize k720p(

@@ -24,6 +24,8 @@
 
 namespace blink {
 
+namespace {
+
 using testing::_;
 using testing::Invoke;
 using testing::Mock;
@@ -100,6 +102,8 @@ void RTCSctpTransportTest::RunUntilIdle() {
     main_thread_->RunPendingTasks();
   }
 }
+
+}  // namespace
 
 TEST_F(RTCSctpTransportTest, CreateFromMocks) {
   V8TestingScope scope;

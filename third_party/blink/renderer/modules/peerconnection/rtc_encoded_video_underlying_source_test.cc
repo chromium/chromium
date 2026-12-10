@@ -32,6 +32,8 @@
 
 namespace blink {
 
+namespace {
+
 using webrtc::MockTransformableVideoFrame;
 
 class RTCEncodedVideoUnderlyingSourceTest : public testing::Test {
@@ -45,6 +47,8 @@ class RTCEncodedVideoUnderlyingSourceTest : public testing::Test {
   test::TaskEnvironment task_environment_;
   base::MockOnceClosure disconnect_callback_;
 };
+
+}  // namespace
 
 TEST_F(RTCEncodedVideoUnderlyingSourceTest,
        SourceDataFlowsThroughStreamAndCloses) {

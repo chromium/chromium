@@ -35,6 +35,8 @@
 
 namespace blink {
 
+namespace {
+
 using ::testing::AllOf;
 using ::testing::Field;
 using ::testing::Mock;
@@ -119,6 +121,8 @@ class MediaStreamVideoWebRtcSinkTest : public ::testing::Test {
 
   blink::MockMediaStreamRegistry registry_;
 };
+
+}  // namespace
 
 TEST_F(MediaStreamVideoWebRtcSinkTest, NoiseReductionDefaultsToNotSet) {
   SetVideoTrack();

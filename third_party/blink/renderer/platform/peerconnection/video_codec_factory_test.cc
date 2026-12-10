@@ -35,6 +35,8 @@ using ::testing::ValuesIn;
 
 namespace blink {
 
+namespace {
+
 class VideoCodecFactoryTestWithSdpFormat
     : public testing::TestWithParam<webrtc::SdpVideoFormat> {
  public:
@@ -84,6 +86,8 @@ class VideoCodecFactoryTestWithSdpFormat
  private:
   base::test::TaskEnvironment task_environment_;
 };
+
+}  // namespace
 
 TEST_P(VideoCodecFactoryTestWithSdpFormat, CreateHardwareEncoder) {
   std::unique_ptr<webrtc::VideoEncoderFactory> encoder_factory =
@@ -140,6 +144,8 @@ INSTANTIATE_TEST_SUITE_P(
         webrtc::SdpVideoFormat("bogus"),
     }));
 
+namespace {
+
 class VideoDecoderFactoryTest : public testing::Test {
  public:
   VideoDecoderFactoryTest() = default;
@@ -148,6 +154,8 @@ class VideoDecoderFactoryTest : public testing::Test {
  protected:
   base::test::TaskEnvironment task_environment_;
 };
+
+}  // namespace
 
 // This test exercises the OpenH264/FFmpeg software decoder path, which is only
 // available when both ENABLE_OPENH264 and ENABLE_FFMPEG_VIDEO_DECODERS are set.

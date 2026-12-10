@@ -37,6 +37,8 @@
 
 namespace blink {
 
+namespace {
+
 class RTCRtpReceiverImplTest : public ::testing::Test {
  public:
   void SetUp() override {
@@ -120,6 +122,8 @@ class RTCRtpReceiverImplTest : public ::testing::Test {
   webrtc::scoped_refptr<MockRtpReceiver> mock_webrtc_receiver_;
   std::unique_ptr<RTCRtpReceiverImpl> receiver_;
 };
+
+}  // namespace
 
 TEST_F(RTCRtpReceiverImplTest, CreateReceiver) {
   scoped_refptr<blink::MockWebRtcAudioTrack> webrtc_track =

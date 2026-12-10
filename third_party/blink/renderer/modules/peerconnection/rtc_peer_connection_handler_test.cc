@@ -147,6 +147,8 @@ using Message = webrtc::DataChannelEventObserverInterface::Message;
 
 namespace blink {
 
+namespace {
+
 // Action SaveArgPointeeMove<k>(pointer) saves the value pointed to by the k-th
 // (0-based) argument of the mock function by moving it to *pointer.
 ACTION_TEMPLATE(SaveArgPointeeMove,
@@ -154,6 +156,8 @@ ACTION_TEMPLATE(SaveArgPointeeMove,
                 AND_1_VALUE_PARAMS(pointer)) {
   *pointer = std::move(*testing::get<k>(args));
 }
+
+}  // namespace
 
 class MockPeerConnectionTracker : public PeerConnectionTracker {
  public:
@@ -253,6 +257,8 @@ class MockPeerConnectionTracker : public PeerConnectionTracker {
                void(RTCPeerConnectionHandler*, const Vector<uint8_t>&));
 };
 
+namespace {
+
 class DummyRTCVoidRequest final : public RTCVoidRequest {
  public:
   ~DummyRTCVoidRequest() override {}
@@ -282,14 +288,6 @@ class DummyRTCSessionDescriptionRequest final
  private:
   bool failed_ = false;
 };
-
-void OnStatsDelivered(std::unique_ptr<RTCStatsReportPlatform>* result,
-                      scoped_refptr<base::SingleThreadTaskRunner> main_thread,
-                      std::unique_ptr<RTCStatsReportPlatform> report) {
-  EXPECT_TRUE(main_thread->BelongsToCurrentThread());
-  EXPECT_TRUE(report);
-  *result = std::move(report);
-}
 
 template <typename T>
 std::vector<T> ToSequence(T value) {
@@ -672,6 +670,8 @@ class RTCPeerConnectionHandlerTest : public SimTest {
            webrtc::scoped_refptr<webrtc::RtpReceiverInterface>>
       receivers_by_track_;
 };
+
+}  // namespace
 
 TEST_F(RTCPeerConnectionHandlerTest, Destruct) {
   EXPECT_CALL(*mock_tracker_.Get(), UnregisterPeerConnection(pc_handler_.get()))
@@ -1080,6 +1080,8 @@ TEST_F(RTCPeerConnectionHandlerTest, OnWebRtcDataChannelLogWrite) {
   pc_handler_->OnWebRtcDataChannelLogWrite({1, 2, 3});
 }
 
+namespace {
+
 class RTCPeerConnectionHandlerDataChannelOnMessageTest
     : public RTCPeerConnectionHandlerTest,
       public ::testing::WithParamInterface<
@@ -1091,6 +1093,8 @@ class RTCPeerConnectionHandlerDataChannelOnMessageTest
   Message::Direction direction_;
   Message::DataType data_type_;
 };
+
+}  // namespace
 
 TEST_P(RTCPeerConnectionHandlerDataChannelOnMessageTest, OnMessage) {
   std::unique_ptr<webrtc::DataChannelEventObserverInterface> observer;

@@ -10,6 +10,8 @@
 
 namespace blink {
 
+namespace {
+
 constexpr char kSrflxCandidateStr[] =
     "candidate:a0+B/3 1 udp 41623807 8.8.8.8 2345 typ srflx raddr "
     "192.168.1.5 rport 12345";
@@ -26,6 +28,8 @@ constexpr char kUrl[] = "bogusurl";
 constexpr char kMid[] = "somemid";
 constexpr char kUsernameFragment[] = "u";
 constexpr int kSdpMLineIndex = 0;
+
+}  // namespace
 
 TEST(RTCIceCandidatePlatformTest, Url) {
   RTCIceCandidatePlatform* candidate =

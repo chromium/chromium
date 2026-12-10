@@ -46,6 +46,8 @@
 
 namespace blink {
 
+namespace {
+
 class RTCRtpTransceiverImplTest : public ::testing::Test {
  public:
   void SetUp() override {
@@ -204,6 +206,8 @@ class RTCRtpTransceiverImplTest : public ::testing::Test {
   scoped_refptr<blink::WebRtcMediaStreamTrackAdapterMap> track_map_;
   webrtc::scoped_refptr<blink::MockPeerConnectionImpl> peer_connection_;
 };
+
+}  // namespace
 
 TEST_F(RTCRtpTransceiverImplTest, InitializeTransceiverState) {
   auto local_track_adapter = CreateLocalTrackAndAdapter("local_track");
