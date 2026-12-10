@@ -3747,21 +3747,6 @@
             ]
         }
     ],
-    "AvoidUnnecessaryBeforeUnloadCheckSyncWebView": [
-        {
-            "platforms": [
-                "android_webview"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "WebViewAvoidUnnecessaryBeforeUnloadCheckSync"
-                    ]
-                }
-            ]
-        }
-    ],
     "BackForwardCacheCCNSIgnoreUnchangedCookies": [
         {
             "platforms": [
@@ -22774,6 +22759,21 @@
                     },
                     "enable_features": [
                         "AndroidThreadPriority"
+                    ]
+                }
+            ]
+        }
+    ],
+    "WebViewAvoidUnnecessaryBeforeUnloadCheckSync": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "WebViewAvoidUnnecessaryBeforeUnloadCheckSync"
                     ]
                 }
             ]
