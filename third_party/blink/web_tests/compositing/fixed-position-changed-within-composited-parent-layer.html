@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <title>Updating fixed positioning inside a composited parent</title>
     <style>
         html { overflow: hidden; }
         body { margin: 0px; }
@@ -21,6 +22,6 @@
 <body style="height:2000px;">
     <!-- You should see 1 green rectangle in the output and no red. -->
     <div style="top: 200px; left: 100px;" class="fixed red"></div>
-    <div class="composited"><div id="fixedDiv" style="top: 500px; left:100px;" class="fixed green"></div></div></div>
+    <div class="composited"><div id="fixedDiv" style="top: 500px; left:100px;" class="fixed green"></div></div>
 </body>
 </html>

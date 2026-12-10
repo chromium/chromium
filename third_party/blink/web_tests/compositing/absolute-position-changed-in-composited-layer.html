@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <title>Updating the absolute position of a composited layer</title>
     <style>
         html { overflow: hidden; }
         div { height: 100px; width: 100px; }
@@ -21,7 +22,7 @@
 <body style="height:2000px;">
     <!-- You should see 1 green rectangle in the output and no red. -->
     <div style="top: 200px; left: 100px;" class="fixed red"></div>
-    <div id="absoluteDiv" style="top: 500px; left:100px;" class="absolute green composited"></div></div>
+    <div id="absoluteDiv" style="top: 500px; left:100px;" class="absolute green composited"></div>
     <script>
         window.scrollTo(0, 500);
     </script>

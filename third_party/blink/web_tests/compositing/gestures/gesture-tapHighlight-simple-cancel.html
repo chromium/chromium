@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html>
 <head>
+<title>Cancelling a tap highlight</title>
 <script src="resources/link-highlight-helper.js"></script>
 <script src="../../resources/run-after-layout-and-paint.js"></script>
 <link rel="stylesheet" href="resources/link-highlight-style.css">
-</style>
 </head>
 <body onload="runTest();" onclick="doNothing();">
 <div style="will-change: transform; position: relative; left: 10px; top: 40px">
@@ -36,7 +36,6 @@ function runTest() {
         debug("This test requires DumpRenderTree.");
     }
 }
-</script>
 </script>
 </body>
 </html>

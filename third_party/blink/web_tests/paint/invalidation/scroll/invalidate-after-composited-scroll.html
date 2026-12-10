@@ -1,4 +1,5 @@
 <!doctype HTML>
+<title>Invalidating a layer after composited element scrolling</title>
 <div id="scroller" style="overflow:auto; will-change: transform; width: 200px; height: 200px; position: absolute; left: 300px; top: 300px;">
     <div>
         <div class="spacer" style="width: 1px; height: 2400px;"></div>
@@ -6,7 +7,6 @@
         <div class="spacer" style="width: 1px; height: 2400px;"></div>
       </div>
     </div>
-</div>
 <script src="../resources/text-based-repaint.js"></script>
 Tests that invalidation of a div after scrolling invalidates just the div and scrollbars, and no other area.
 <script>
