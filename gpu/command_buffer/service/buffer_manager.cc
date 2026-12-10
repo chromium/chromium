@@ -39,7 +39,6 @@ BufferManager::BufferManager(scoped_refptr<MemoryTracker> memory_tracker,
       feature_info_(feature_info),
       max_buffer_size_(kDefaultMaxBufferSize),
       buffer_count_(0),
-      primitive_restart_fixed_index_(0),
       lost_context_(false) {
   // When created from InProcessCommandBuffer, we won't have a |memory_tracker_|
   // so don't register a dump provider.
@@ -682,27 +681,6 @@ Buffer* BufferManager::GetBufferInfoForTarget(
       return state->bound_uniform_buffer.get();
     default:
       NOTREACHED();
-  }
-}
-
-void BufferManager::SetPrimitiveRestartFixedIndexIfNecessary(GLenum type) {
-  GLuint index = 0;
-  switch (type) {
-    case GL_UNSIGNED_BYTE:
-      index = 0xFF;
-      break;
-    case GL_UNSIGNED_SHORT:
-      index = 0xFFFF;
-      break;
-    case GL_UNSIGNED_INT:
-      index = 0xFFFFFFFF;
-      break;
-    default:
-      NOTREACHED();  // should never get here by validation.
-  }
-  if (primitive_restart_fixed_index_ != index) {
-    glPrimitiveRestartIndex(index);
-    primitive_restart_fixed_index_ = index;
   }
 }
 

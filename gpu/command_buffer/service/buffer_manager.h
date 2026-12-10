@@ -296,8 +296,6 @@ class GPU_GLES2_EXPORT BufferManager
     return memory_type_tracker_->GetMemRepresented();
   }
 
-  void SetPrimitiveRestartFixedIndexIfNecessary(GLenum type);
-
   Buffer* GetBufferInfoForTarget(ContextState* state, GLenum target) const;
 
   // base::trace_event::MemoryDumpProvider implementation.
@@ -415,8 +413,6 @@ class GPU_GLES2_EXPORT BufferManager
   // Counts the number of Buffer allocated with 'this' as its manager.
   // Allows to check no Buffer will outlive this.
   unsigned int buffer_count_;
-
-  GLuint primitive_restart_fixed_index_;
 
   bool lost_context_;
 };

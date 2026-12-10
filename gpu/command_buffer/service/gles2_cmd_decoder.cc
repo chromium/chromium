@@ -7197,12 +7197,6 @@ void GLES2DecoderImpl::DoFramebufferRenderbuffer(
 
 void GLES2DecoderImpl::DoDisable(GLenum cap) {
   if (SetCapabilityState(cap, false)) {
-    if (cap == GL_PRIMITIVE_RESTART_FIXED_INDEX &&
-        feature_info_->feature_flags().emulate_primitive_restart_fixed_index) {
-      // Enable and Disable PRIMITIVE_RESTART only before and after
-      // DrawElements* for old desktop GL.
-      return;
-    }
     if (cap == GL_FRAMEBUFFER_SRGB_EXT) {
       // Enable and Disable GL_FRAMEBUFFER_SRGB_EXT is done manually in
       // CheckBoundDrawFramebufferValid.
@@ -7218,12 +7212,6 @@ void GLES2DecoderImpl::DoDisableiOES(GLenum target, GLuint index) {
 
 void GLES2DecoderImpl::DoEnable(GLenum cap) {
   if (SetCapabilityState(cap, true)) {
-    if (cap == GL_PRIMITIVE_RESTART_FIXED_INDEX &&
-        feature_info_->feature_flags().emulate_primitive_restart_fixed_index) {
-      // Enable and Disable PRIMITIVE_RESTART only before and after
-      // DrawElements* for old desktop GL.
-      return;
-    }
     if (cap == GL_FRAMEBUFFER_SRGB_EXT) {
       // Enable and Disable GL_FRAMEBUFFER_SRGB_EXT is done manually in
       // CheckBoundDrawFramebufferValid.
@@ -10119,11 +10107,6 @@ ALWAYS_INLINE error::Error GLES2DecoderImpl::DoMultiDrawElements(
     if (!ValidateAndAdjustDrawBuffers(function_name)) {
       return error::kNoError;
     }
-    if (state_.enable_flags.primitive_restart_fixed_index &&
-        feature_info_->feature_flags().emulate_primitive_restart_fixed_index) {
-      api()->glEnableFn(GL_PRIMITIVE_RESTART);
-      buffer_manager()->SetPrimitiveRestartFixedIndexIfNecessary(type);
-    }
 
     GLint draw_id_location = state_.current_program->draw_id_uniform_location();
     GLint base_vertex_location =
@@ -10160,10 +10143,6 @@ ALWAYS_INLINE error::Error GLES2DecoderImpl::DoMultiDrawElements(
               mode, count, type, indices, primcount, basevertex, baseinstance);
         }
       }
-    }
-    if (state_.enable_flags.primitive_restart_fixed_index &&
-        feature_info_->feature_flags().emulate_primitive_restart_fixed_index) {
-      api()->glDisableFn(GL_PRIMITIVE_RESTART);
     }
     std::move(restore_textures).Invoke();
     // only reset base vertex and base instance shader variable when it's
