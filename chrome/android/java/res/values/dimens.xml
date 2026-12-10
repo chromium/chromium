@@ -139,6 +139,8 @@ found in the LICENSE file.
     <dimen name="fre_illustration_to_content_margin">48dp</dimen>
     <dimen name="fre_subtitle_top_padding">8dp</dimen>
     <dimen name="fre_landscape_margin">55dp</dimen>
+    <dimen name="fre_dialog_max_width">560dp</dimen>
+    <dimen name="fre_dialog_max_height">700dp</dimen>
 
     <!-- Account Signin dimensions -->
     <!-- The Account Signin page appears in the First Run Experience (amongst other places), so uses

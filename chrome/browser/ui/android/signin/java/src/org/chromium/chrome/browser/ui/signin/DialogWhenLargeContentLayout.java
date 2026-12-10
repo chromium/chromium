@@ -12,14 +12,18 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.FrameLayout;
 
 import androidx.annotation.AnyRes;
 import androidx.annotation.ColorInt;
+import androidx.annotation.DimenRes;
+import androidx.annotation.Px;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.ui.base.ViewUtils;
 
 /**
  * Layout that sizes itself with constraints similar to DialogWhenLarge: on large screens and
@@ -32,6 +36,10 @@ public class DialogWhenLargeContentLayout extends FrameLayout {
     private final TypedValue mFixedWidthMinor = new TypedValue();
     private final TypedValue mFixedHeightMajor = new TypedValue();
     private final TypedValue mFixedHeightMinor = new TypedValue();
+    private @DimenRes int mMaxWidthRes;
+    private @DimenRes int mMaxHeightRes;
+    private @Px int mMaxWidthPx;
+    private @Px int mMaxHeightPx;
 
     private static boolean sShouldShowAsDialogForTesting;
 
@@ -91,6 +99,28 @@ public class DialogWhenLargeContentLayout extends FrameLayout {
         ResettersForTesting.register(() -> sShouldShowAsDialogForTesting = false);
     }
 
+    /**
+     * Limits the size of the dialog.
+     *
+     * @param contentView The view that was passed to {@link #wrapInDialogWhenLargeLayout(View,
+     *     int)}.
+     * @param maxWidthRes Dimension resource for the max dialog width. {@link Resources#ID_NULL} or
+     *     a dimension of 0 means no limit.
+     * @param maxHeightRes Dimension resource for the max dialog height. {@link Resources#ID_NULL}
+     *     or a dimension of 0 means no limit.
+     */
+    public static void setMaxSize(
+            View contentView, @DimenRes int maxWidthRes, @DimenRes int maxHeightRes) {
+        ViewParent parent = contentView.getParent();
+        assert parent instanceof DialogWhenLargeContentLayout;
+        DialogWhenLargeContentLayout layout = (DialogWhenLargeContentLayout) parent;
+        if (layout.mMaxWidthRes == maxWidthRes && layout.mMaxHeightRes == maxHeightRes) return;
+        layout.mMaxWidthRes = maxWidthRes;
+        layout.mMaxHeightRes = maxHeightRes;
+        layout.updateConstraints();
+        ViewUtils.requestLayout(layout, "DialogWhenLargeContentLayout.setMaxSize");
+    }
+
     private DialogWhenLargeContentLayout(Context context) {
         super(context);
         updateConstraints();
@@ -128,6 +158,17 @@ public class DialogWhenLargeContentLayout extends FrameLayout {
             safeGetResourceValue(R.dimen.dialog_fixed_height_minor, mFixedHeightMinor);
             safeGetResourceValue(R.dimen.dialog_fixed_height_major, mFixedHeightMajor);
         }
+
+        mMaxWidthPx = getMaxSizePx(mMaxWidthRes);
+        mMaxHeightPx = getMaxSizePx(mMaxHeightRes);
+    }
+
+    private @Px int getMaxSizePx(@DimenRes int res) {
+        if (res == Resources.ID_NULL || !shouldShowAsDialog(getContext())) {
+            return Integer.MAX_VALUE;
+        }
+        int px = getContext().getResources().getDimensionPixelSize(res);
+        return px > 0 ? px : Integer.MAX_VALUE;
     }
 
     @Override
@@ -145,7 +186,7 @@ public class DialogWhenLargeContentLayout extends FrameLayout {
             if (tvw.type != TypedValue.TYPE_NULL) {
                 assert tvw.type == TypedValue.TYPE_FRACTION;
                 int width = (int) tvw.getFraction(metrics.widthPixels, metrics.widthPixels);
-                widthSize = Math.min(width, widthSize);
+                widthSize = Math.min(Math.min(width, mMaxWidthPx), widthSize);
             }
             // This either sets the width calculated from the constraints, or simply
             // takes all of the available space (as if MATCH_PARENT was specified).
@@ -169,7 +210,7 @@ public class DialogWhenLargeContentLayout extends FrameLayout {
                 int referenceHeight = DeviceInfo.isAutomotive() ? heightSize : metrics.heightPixels;
 
                 int height = (int) tvh.getFraction(referenceHeight, referenceHeight);
-                heightSize = Math.min(height, heightSize);
+                heightSize = Math.min(Math.min(height, mMaxHeightPx), heightSize);
             }
             heightMeasureSpec = MeasureSpec.makeMeasureSpec(heightSize, MeasureSpec.EXACTLY);
         }

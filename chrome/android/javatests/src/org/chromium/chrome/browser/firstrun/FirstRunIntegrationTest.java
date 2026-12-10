@@ -26,6 +26,7 @@ import android.app.Instrumentation;
 import android.app.Instrumentation.ActivityMonitor;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -1761,6 +1762,32 @@ public class FirstRunIntegrationTest {
 
         Assert.assertEquals(
                 Color.BLACK, activity.getWindowAndroid().getWindow().getStatusBarColor());
+    }
+
+    @Test
+    @MediumTest
+    @Restriction(DeviceFormFactor.ONLY_TABLET)
+    @Features.EnableFeatures(ChromeFeatureList.SAFETY_FRE_PROMO)
+    public void testDialogMaxSize_Tablet_LimitedForCardBasedArm() {
+        ChromeFeatureList.sSafetyFrePromoArm.setForTesting(SafetyFrePromoArm.PASSWORD_MANAGER);
+        initializePreferences(new FirstRunPagesTestCase());
+
+        FirstRunActivity activity = launchFirstRunActivityAndWaitForNativeInitialization();
+
+        Resources resources = activity.getResources();
+        int maxWidth = resources.getDimensionPixelSize(R.dimen.fre_dialog_max_width);
+        int maxHeight = resources.getDimensionPixelSize(R.dimen.fre_dialog_max_height);
+        Assert.assertTrue(maxWidth > 0);
+        Assert.assertTrue(maxHeight > 0);
+        // The limit is set once native is initialized, and the dialog is then laid out again.
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    View dialog = (View) activity.findViewById(R.id.fre_pager).getParent();
+                    Criteria.checkThat(dialog.getWidth(), Matchers.greaterThan(0));
+                    Criteria.checkThat(dialog.getWidth(), Matchers.lessThanOrEqualTo(maxWidth));
+                    Criteria.checkThat(dialog.getHeight(), Matchers.greaterThan(0));
+                    Criteria.checkThat(dialog.getHeight(), Matchers.lessThanOrEqualTo(maxHeight));
+                });
     }
 
     private void clickButton(final Activity activity, final int id, final String message) {

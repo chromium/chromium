@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.firstrun;
 
+import static androidx.annotation.VisibleForTesting.PRIVATE;
+
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
@@ -22,6 +24,7 @@ import androidx.annotation.CallSuper;
 import androidx.annotation.ColorInt;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.StringRes;
+import androidx.annotation.VisibleForTesting;
 import androidx.viewpager2.widget.ViewPager2;
 
 import org.chromium.base.ActivityState;
@@ -43,6 +46,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsV
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.metrics.UmaUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -419,6 +423,14 @@ public class FirstRunActivity extends FirstRunActivityBase
         }
     }
 
+    /** Limits the size of the dialog on large screens. Only the card-based arms need the limit. */
+    @VisibleForTesting(otherwise = PRIVATE)
+    void maybeLimitDialogSize() {
+        if (!FirstRunUtils.shouldShowSafetyFrePromoCarousel()) return;
+        DialogWhenLargeContentLayout.setMaxSize(
+                mPager, R.dimen.fre_dialog_max_width, R.dimen.fre_dialog_max_height);
+    }
+
     @Override
     protected void onPreCreate() {
         // On tablets, where FRE activity is a dialog, transitions from fullscreen activities
@@ -493,6 +505,9 @@ public class FirstRunActivity extends FirstRunActivityBase
         mContentView =
                 DialogWhenLargeContentLayout.wrapInDialogWhenLargeLayout(
                         mPager, SemanticColorUtils.getColorSurfaceContainerLow(this));
+        if (ChromeBrowserInitializer.getInstance().isFullBrowserInitialized()) {
+            maybeLimitDialogSize();
+        }
         return mContentView;
     }
 
@@ -605,6 +620,11 @@ public class FirstRunActivity extends FirstRunActivityBase
     @Override
     public void finishNativeInitialization() {
         super.finishNativeInitialization();
+        // On cold start, the flag can't be read before native is initialized and cached flags are
+        // updated. The welcome page is usually shown by then, so the dialog may visibly shrink.
+        // TODO(crbug.com/534388538): If the feature launches with a card-based arm, always limit
+        // the dialog size when the content view is created instead, so that it never resizes.
+        maybeLimitDialogSize();
 
         Runnable onTemplateUrlServiceLoaded =
                 () -> {

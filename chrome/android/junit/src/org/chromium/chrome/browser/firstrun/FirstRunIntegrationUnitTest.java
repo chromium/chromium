@@ -11,9 +11,13 @@ import android.app.Application;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.view.View;
+import android.view.View.MeasureSpec;
 
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.test.core.app.ApplicationProvider;
@@ -36,10 +40,13 @@ import org.chromium.base.FeatureOverrides;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
+import org.chromium.chrome.browser.firstrun.FirstRunUtils.SafetyFrePromoArm;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.searchwidget.SearchActivity;
 import org.chromium.chrome.browser.webapps.WebApkIntentDataProviderFactory;
@@ -140,6 +147,15 @@ public final class FirstRunIntegrationUnitTest {
         mActivityControllerList.add(activityController);
         RobolectricUtil.runAllBackgroundAndUi();
         return activity;
+    }
+
+    /** Measures the content view that holds the dialog as if it filled the screen. */
+    private static void measureInFullScreenParent(View dialog) {
+        DisplayMetrics metrics = dialog.getResources().getDisplayMetrics();
+        ((View) dialog.getParent())
+                .measure(
+                        MeasureSpec.makeMeasureSpec(metrics.widthPixels, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(metrics.heightPixels, MeasureSpec.EXACTLY));
     }
 
     @Test
@@ -311,6 +327,70 @@ public final class FirstRunIntegrationUnitTest {
     public void testFirstRunActivityScreenLayoutLarge_Legacy() {
         Activity firstRunActivity = createActivity(FirstRunActivity.class, new Intent());
         Assert.assertEquals(Color.BLACK, firstRunActivity.getWindow().getStatusBarColor());
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-large-land-mdpi")
+    @Features.EnableFeatures(ChromeFeatureList.SAFETY_FRE_PROMO)
+    public void testDialogMaxSize_LargeScreen_LimitedOnlyForCardBasedArm() {
+        FirstRunActivity activity =
+                (FirstRunActivity) createActivity(FirstRunActivity.class, new Intent());
+        View pager = activity.createContentView().findViewById(R.id.fre_pager);
+        View dialog = (View) pager.getParent();
+        Resources resources = activity.getResources();
+        int maxWidth = resources.getDimensionPixelSize(R.dimen.fre_dialog_max_width);
+        int maxHeight = resources.getDimensionPixelSize(R.dimen.fre_dialog_max_height);
+        Assert.assertTrue(maxWidth > 0);
+        Assert.assertTrue(maxHeight > 0);
+
+        // Without the limit, the dialog takes a fraction of the screen that exceeds the max size.
+        ChromeFeatureList.sSafetyFrePromoArm.setForTesting(SafetyFrePromoArm.ANIMATED_ILLUSTRATION);
+        activity.maybeLimitDialogSize();
+        measureInFullScreenParent(dialog);
+        Assert.assertTrue(dialog.getMeasuredWidth() > maxWidth);
+        Assert.assertTrue(dialog.getMeasuredHeight() > maxHeight);
+
+        ChromeFeatureList.sSafetyFrePromoArm.setForTesting(SafetyFrePromoArm.PASSWORD_MANAGER);
+        activity.maybeLimitDialogSize();
+        measureInFullScreenParent(dialog);
+        Assert.assertEquals(maxWidth, dialog.getMeasuredWidth());
+        Assert.assertEquals(maxHeight, dialog.getMeasuredHeight());
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-large-land-mdpi")
+    @Features.DisableFeatures(ChromeFeatureList.SAFETY_FRE_PROMO)
+    public void testDialogMaxSize_LargeScreen_FlagDisabled_NotLimited() {
+        ChromeFeatureList.sSafetyFrePromoArm.setForTesting(SafetyFrePromoArm.PASSWORD_MANAGER);
+        FirstRunActivity activity =
+                (FirstRunActivity) createActivity(FirstRunActivity.class, new Intent());
+        View pager = activity.createContentView().findViewById(R.id.fre_pager);
+        View dialog = (View) pager.getParent();
+        Resources resources = activity.getResources();
+        int maxWidth = resources.getDimensionPixelSize(R.dimen.fre_dialog_max_width);
+        int maxHeight = resources.getDimensionPixelSize(R.dimen.fre_dialog_max_height);
+
+        activity.maybeLimitDialogSize();
+        measureInFullScreenParent(dialog);
+        Assert.assertTrue(dialog.getMeasuredWidth() > maxWidth);
+        Assert.assertTrue(dialog.getMeasuredHeight() > maxHeight);
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-normal-land-mdpi")
+    @Features.EnableFeatures(ChromeFeatureList.SAFETY_FRE_PROMO)
+    public void testDialogMaxSize_NormalScreen_NotLimited() {
+        ChromeFeatureList.sSafetyFrePromoArm.setForTesting(SafetyFrePromoArm.PASSWORD_MANAGER);
+        FirstRunActivity activity =
+                (FirstRunActivity) createActivity(FirstRunActivity.class, new Intent());
+        View pager = activity.createContentView().findViewById(R.id.fre_pager);
+        View dialog = (View) pager.getParent();
+        DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+
+        activity.maybeLimitDialogSize();
+        measureInFullScreenParent(dialog);
+        Assert.assertEquals(metrics.widthPixels, dialog.getMeasuredWidth());
+        Assert.assertEquals(metrics.heightPixels, dialog.getMeasuredHeight());
     }
 
     @Test
