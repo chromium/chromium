@@ -28,7 +28,6 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/data_type_histogram.h"
-#include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_feature_status_for_migrations_recorder.h"
@@ -835,9 +834,8 @@ SyncSetupIncompleteMigrationDecision GetSyncSetupIncompleteMigrationDecision(
     return SyncSetupIncompleteMigrationDecision::kDontMigrateSyncSetupComplete;
   }
 
-  return base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp) &&
-                 base::FeatureList::IsEnabled(
-                     switches::kMigrateOutOfSyncSetupIncompleteState)
+  return base::FeatureList::IsEnabled(
+             switches::kMigrateOutOfSyncSetupIncompleteState)
              ? SyncSetupIncompleteMigrationDecision::kMigrate
              : SyncSetupIncompleteMigrationDecision::kDontMigrateFlagDisabled;
 }

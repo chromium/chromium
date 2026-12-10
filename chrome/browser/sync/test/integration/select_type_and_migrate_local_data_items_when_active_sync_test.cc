@@ -4,6 +4,7 @@
 
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/extensions/sync/account_extension_tracker.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -34,7 +35,6 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/data_type.h"
-#include "components/sync/base/features.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/fake_server_nigori_helper.h"
 #include "components/sync/test/nigori_test_utils.h"
@@ -76,8 +76,7 @@ class SelectTypeAndMigrateLocalDataItemsWhenActiveTest : public SyncTest {
     feature_list_.InitWithFeatures(
         /*enabled_features=*/
         {switches::kSyncEnableBookmarksInTransportMode,
-         autofill::features::kAutofillSupportSplitZipCode,
-         syncer::kUnoPhase2FollowUp},
+         autofill::features::kAutofillSupportSplitZipCode},
         /*disabled_features=*/{});
 
     // Ensure profile creation occurs after flag initialization to guarantee
