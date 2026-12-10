@@ -247,6 +247,11 @@ IN_PROC_BROWSER_TEST_P(ManagedUserProfileNoticeUIWindowPixelTest,
     GTEST_SKIP() << "Skipping test because it fails with InitialWebUI enabled. "
                     "See b/477426026.";
   }
+  if (GetParam().screen_version == ScreenVersion::kRefreshed &&
+      GetParam().pixel_test_param.use_right_to_left_language) {
+    GTEST_SKIP() << "Skipping RtlRefreshed on Windows on M156 due to COM "
+                    "interface leak. See crbug.com/595369650.";
+  }
 #endif
 
   ShowAndVerifyUi();
