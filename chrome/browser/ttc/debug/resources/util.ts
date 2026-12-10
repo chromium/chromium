@@ -11,6 +11,8 @@ type Child = Node|string|null|undefined;
 interface ElementProps {
   className?: string;
   title?: string;
+  // Set as attributes, e.g. 'data-id'.
+  attributes?: Record<string, string>;
 }
 
 // Creates an element with `props` and text or node `children`. Never parses
@@ -24,6 +26,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   }
   if (props.title !== undefined) {
     node.title = props.title;
+  }
+  for (const [name, value] of Object.entries(props.attributes || {})) {
+    node.setAttribute(name, value);
   }
   node.append(...children.filter(
       (child): child is Node|string => child !== null && child !== undefined));

@@ -185,7 +185,18 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
       document.querySelectorAll('.stage').length === 6 &&
       [...document.querySelectorAll('.stage.ok .name')].some(
           name => name.textContent === 'Send') &&
-      document.getElementById('session-id').textContent.includes('srv-dev'))"));
+      document.getElementById('session-id').textContent.includes('srv-dev') &&
+      document.querySelector(
+          '#problems .problem.sev-error[data-key="tool_no_effect:1"]') !==
+          null)"));
+
+  // The counters show what was sent and received.
+  EXPECT_EQ(content::EvalJs(web_contents(), R"(
+      [...document.querySelectorAll('#counters span')]
+          .map(span => span.textContent)
+          .filter(text => /^(Chunks sent|Audio chunks received): /.test(text))
+          .join(', '))"),
+            "Chunks sent: 5, Audio chunks received: 20");
 
   // Ending the session keeps it on the page.
   service->EndSession(session);

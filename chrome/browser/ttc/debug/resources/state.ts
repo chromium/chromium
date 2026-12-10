@@ -8,6 +8,7 @@ import type {Issue, Snapshot, TimelineEvent} from './ttc_debug.mojom-webui.js';
 
 // Lists that need to be rebuilt on the next animation frame.
 interface DirtyLists {
+  problems: boolean;
   events: boolean;
 }
 
@@ -32,12 +33,14 @@ export const state: PageState = {
   events: [],
   issues: new Map(),
   dirty: {
+    problems: true,
     events: true,
   },
 };
 
 export function markAllDirty() {
   state.dirty = {
+    problems: true,
     events: true,
   };
 }

@@ -4,13 +4,13 @@
 
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
- * TTC session. Shows the connection status, pipeline health, counters and the
- * session's events.
+ * TTC session. Shows the connection status, pipeline health, counters, problems
+ * detected in real time and the session's events.
  */
 
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
-import {Health} from './ttc_debug.mojom-webui.js';
+import {Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
 import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
 import {$, download, el, formatClock, logError, num} from './util.js';
 
@@ -19,6 +19,26 @@ const HEALTH: Record<Health, string> = {
   [Health.kOk]: 'ok',
   [Health.kWarning]: 'warning',
   [Health.kError]: 'error',
+};
+// The record's names for severities, used as labels and in class names.
+const SEVERITY_NAME: Record<IssueSeverity, string> = {
+  [IssueSeverity.kInfo]: 'info',
+  [IssueSeverity.kWarning]: 'warning',
+  [IssueSeverity.kError]: 'error',
+};
+const SEVERITY_ICON: Record<IssueSeverity, string> = {
+  [IssueSeverity.kInfo]: '🔵',
+  [IssueSeverity.kWarning]: '🟠',
+  [IssueSeverity.kError]: '🔴',
+};
+const CATEGORY_NAME: Record<IssueCategory, string> = {
+  [IssueCategory.kTool]: 'tool',
+  [IssueCategory.kServer]: 'server',
+  [IssueCategory.kTransport]: 'transport',
+  [IssueCategory.kAudio]: 'audio',
+  [IssueCategory.kPageContext]: 'page context',
+  [IssueCategory.kModel]: 'model',
+  [IssueCategory.kActor]: 'actor',
 };
 // Events too frequent or too detailed for the Events list: the record's
 // frequent events, and actor journal entries.
@@ -33,6 +53,8 @@ const ERROR_KINDS = new Set([
   'items_truncated',
   'audio_cap_reached',
 ]);
+// Shown in place of text that the record left out.
+const TEXT_DROPPED = '(not recorded: the session\'s text limit was reached)';
 // How many of the most recent events the Events list shows.
 const MAX_LISTED_EVENTS = 400;
 // How close to the bottom (in pixels) a list counts as scrolled to the end.
@@ -96,6 +118,9 @@ function onUpdate(
     if (isListedEvent(event, showFrames)) {
       dirty.events = true;
     }
+  }
+  if (changedIssues.length) {
+    dirty.problems = true;
   }
   for (const issue of changedIssues) {
     state.issues.set(issue.id, issue);
@@ -214,6 +239,56 @@ function renderPipeline() {
 }
 
 // ---------------------------------------------------------------------------
+// Problems
+
+function renderProblems() {
+  const showResolved = $<HTMLInputElement>('show-resolved').checked;
+  const all = [...state.issues.values()];
+  const issues =
+      all.filter(issue => showResolved || issue.resolvedMs === null)
+          .sort(
+              (a, b) => (Number(a.resolvedMs !== null) -
+                         Number(b.resolvedMs !== null)) ||
+                  (b.severity - a.severity) || (b.lastMs - a.lastMs));
+  const resolvedCount = all.filter(issue => issue.resolvedMs !== null).length;
+  $('problems-summary').textContent = all.length ?
+      `${all.length - resolvedCount} open, ${resolvedCount} resolved` :
+      '';
+
+  $('problems').replaceChildren(...issues.map(issue => {
+    const when = issue.count > 1 ?
+        `${formatClock(issue.firstMs)}–${formatClock(issue.lastMs)}` :
+        formatClock(issue.firstMs);
+    return el(
+        'div', {
+          className: `problem sev-${SEVERITY_NAME[issue.severity]}` +
+              (issue.resolvedMs !== null ? ' resolved' : ''),
+          attributes: {'data-key': issue.key},
+        },
+        el('div', {className: 'title-row'},
+           el('span', {attributes: {'aria-hidden': 'true'}},
+              SEVERITY_ICON[issue.severity]),
+           el('span', {className: 'visually-hidden'},
+              `${SEVERITY_NAME[issue.severity]}:`),
+           el('span', {className: 'title'}, issue.title),
+           issue.count > 1 ?
+               el('span', {className: 'chip idle'}, `×${issue.count}`) :
+               null,
+           el('span', {className: 'hint'}, when),
+           el('span', {className: 'hint'}, CATEGORY_NAME[issue.category]),
+           issue.turnIndex !== null ?
+               el('span', {className: 'hint'}, `turn ${issue.turnIndex}`) :
+               null,
+           issue.resolvedMs !== null ?
+               el('span', {className: 'chip ok'},
+                  `resolved at ${formatClock(issue.resolvedMs)}`) :
+               null),
+        el('div', {className: 'detail'},
+           issue.detail || (issue.textDropped ? TEXT_DROPPED : '')));
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // Events
 
 // Whether `container` is scrolled to the end, so that it should stay there
@@ -253,6 +328,10 @@ function renderEvents() {
 // Rebuilds the lists whose content changed.
 function renderDirtyLists() {
   const dirty = state.dirty;
+  if (dirty.problems) {
+    dirty.problems = false;
+    renderProblems();
+  }
   if (dirty.events) {
     dirty.events = false;
     renderEvents();
@@ -282,6 +361,7 @@ function main() {
   });
 
   $('show-frames').addEventListener('change', () => renderEvents());
+  $('show-resolved').addEventListener('change', () => renderProblems());
   $('copy-session-id').addEventListener('click', () => {
     if (state.snapshot) {
       navigator.clipboard.writeText(state.snapshot.serverSessionId)

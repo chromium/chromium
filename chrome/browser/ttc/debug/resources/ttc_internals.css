@@ -112,8 +112,23 @@ button:hover {
   flex: 1;
 }
 
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 .mono {
   font-family: 'Roboto Mono', monospace;
+}
+
+.hint {
+  color: var(--idle);
+  font-size: 12px;
 }
 
 .chip {
@@ -285,6 +300,58 @@ button:hover {
 
 .events .error {
   color: var(--err);
+}
+
+/* Problems */
+
+.problems:empty::before {
+  color: var(--ok);
+  content: 'No problems detected.';
+  display: block;
+  padding: 8px 0 4px;
+}
+
+.problem {
+  border-left: 4px solid var(--idle);
+  border-radius: 4px;
+  margin: 6px 0;
+  padding: 6px 10px;
+}
+
+.problem.sev-error {
+  background: var(--err-bg);
+  border-left-color: var(--err);
+}
+
+.problem.sev-warning {
+  background: var(--warn-bg);
+  border-left-color: #f9ab00;
+}
+
+.problem.sev-info {
+  background: #e8f0fe;
+  border-left-color: #1a73e8;
+}
+
+.problem.resolved {
+  background: var(--idle-bg);
+  border-left-color: #bdc1c6;
+  opacity: 0.75;
+}
+
+.problem .title-row {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.problem .title {
+  font-weight: 500;
+}
+
+.problem .detail {
+  margin-top: 2px;
 }
 
 @container page (max-width: 720px) {
