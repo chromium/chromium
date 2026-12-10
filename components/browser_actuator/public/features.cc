@@ -39,6 +39,7 @@ BASE_FEATURE(kBrowserActuatorLocalActuationService,
 BASE_FEATURE(kEnableBrowserActuatorForGlicExperimentalTriggering,
              base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kBrowserActuatorTaskIngress, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kBrowserActuatorFlowLogging, base::FEATURE_DISABLED_BY_DEFAULT);
 
 const base::FeatureParam<std::string> kBrowserActuatorOAuth2ScopeParam{
     &kBrowserActuator, "BrowserActuatorOAuth2Scope",
