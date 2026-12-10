@@ -296,7 +296,7 @@ class CredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
   }
 
   void SetUp() override {
-    web_state_->SetCurrentURL(GURL(kTestUrl));
+    webauthn::SetUpNavigationStateForWebState(web_state_.get(), GURL(kTestUrl));
 
     // Set up the Profile used by the webstate.
     TestProfileIOS::Builder builder;

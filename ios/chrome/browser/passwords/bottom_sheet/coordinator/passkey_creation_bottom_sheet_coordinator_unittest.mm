@@ -105,7 +105,8 @@ class PasskeyCreationBottomSheetCoordinatorTest : public PlatformTest {
         webauthn::PasskeyJavaScriptFeature::GetInstance()
             ->GetSupportedContentWorld(),
         std::move(frames_manager));
-    web_state->SetCurrentURL(GURL("https://example.com"));
+    webauthn::SetUpNavigationStateForWebState(web_state.get(),
+                                              GURL("https://example.com"));
 
     web_state_ = web_state.get();
     browser_->GetWebStateList()->InsertWebState(

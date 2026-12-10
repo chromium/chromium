@@ -12,11 +12,21 @@
 #import "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #import "components/webauthn/ios/passkey_request_params.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
+#import "url/gurl.h"
+
+namespace web {
+class FakeWebState;
+}  // namespace web
 
 namespace webauthn {
 
 inline constexpr char kRpId[] = "example.com";
 inline constexpr char kFakeRequestId[] = "1effd8f52a067c8d3a01762d3c41dfd9";
+
+// Configures `web_state` with a committed HTML navigation item for `url` and a
+// valid SSL status for cryptographic URLs.
+void SetUpNavigationStateForWebState(web::FakeWebState* web_state,
+                                     const GURL& url);
 
 // Converts an std::string_view to a uint8_t vector.
 std::vector<uint8_t> AsByteVector(std::string_view str);

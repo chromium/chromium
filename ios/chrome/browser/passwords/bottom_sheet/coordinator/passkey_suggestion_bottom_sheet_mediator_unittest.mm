@@ -107,6 +107,8 @@ class PasskeySuggestionBottomSheetMediatorTest : public PlatformTest {
     web_state_->SetWebFramesManager(passkey_world, std::move(frames_manager));
     web_state_->SetWebFramesManager(other_world,
                                     std::move(other_frames_manager));
+    webauthn::SetUpNavigationStateForWebState(web_state_,
+                                              GURL("https://example.com"));
 
     web_state_list_->InsertWebState(
         std::move(web_state),

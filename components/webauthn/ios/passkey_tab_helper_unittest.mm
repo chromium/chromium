@@ -45,6 +45,10 @@
 #import "components/webauthn/ios/passkey_java_script_feature.h"
 #import "components/webauthn/ios/passkey_test_util.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/security/security_style.h"
+#import "ios/web/public/security/ssl_status.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -53,6 +57,7 @@
 #import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "net/cert/cert_status_flags.h"
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #import "services/network/test/test_url_loader_factory.h"
 #import "testing/platform_test.h"
@@ -194,6 +199,7 @@ class PasskeyTabHelperTest : public PlatformTest {
     test_password_store_->Init();
     auto client = std::make_unique<FakeIOSPasskeyClient>();
     client_ = client.get();
+    SetUpNavigationStateForWebState(&fake_web_state_, GURL(kOriginURL));
     PasskeyTabHelper::CreateForWebState(&fake_web_state_, passkey_model_.get(),
                                         test_password_store_,
                                         std::move(client));
@@ -253,6 +259,14 @@ class PasskeyTabHelperTest : public PlatformTest {
     passkey_tab_helper()->MaybeShowInterstitialAndRegister(std::move(params));
   }
 
+  void SetCertError(net::CertStatus cert_status) {
+    web::NavigationItem* item =
+        fake_web_state_.GetNavigationManager()->GetVisibleItem();
+    CHECK(item);
+    item->GetSSL().cert_status = cert_status;
+    item->GetSSL().security_style = web::SECURITY_STYLE_AUTHENTICATION_BROKEN;
+  }
+
   bool HasExcludedPasskey(const RegistrationRequestParams& params) {
     return passkey_tab_helper()->HasExcludedPasskey(params);
   }
@@ -272,6 +286,7 @@ class PasskeyTabHelperTest : public PlatformTest {
 
   // Sets up a web frame manager with a web frame.
   void SetUpWebFramesManagerAndWebFrame(const GURL& origin) {
+    SetUpNavigationStateForWebState(&fake_web_state_, origin);
     web::ContentWorld passkey_world =
         PasskeyJavaScriptFeature::GetInstance()->GetSupportedContentWorld();
     auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
@@ -3067,6 +3082,294 @@ TEST_F(PasskeyTabHelperTest, ScriptMessageLogsMediationVariantsCorrectly) {
   histogram_tester.ExpectUniqueSample(
       kWebAuthenticationIOSContentAreaEventConditionalHistogram,
       static_cast<int>(kCreateRequested), 1);
+}
+
+// Tests that a passkey assertion request defers to the renderer when the page
+// has a TLS certificate error.
+TEST_F(PasskeyTabHelperTest, HandleGetRequestedEventDefersOnCertError) {
+  SetUpWebFramesManagerAndWebFrame(GURL(kOriginURL));
+  SetCertError(net::CERT_STATUS_AUTHORITY_INVALID);
+  SetUpIOSPasswordManagerDriver();
+  SetUpChildFrameRegistrarAndRegisterFrame(web::kMainFakeFrameId,
+                                           kMainRemoteFrameId);
+
+  passkey_tab_helper()->HandleGetRequestedEvent(BuildTestAssertionRequestParams(
+      /*allow_credentials=*/{}, device::UserVerificationRequirement::kPreferred,
+      kFakeRequestId, web::kMainFakeFrameId, kMainRemoteFrameId));
+
+  EXPECT_FALSE(client_->DidShowSuggestionBottomSheet());
+  EXPECT_NE(GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+}
+
+// Tests that a passkey registration request defers to the renderer when the
+// page has a TLS certificate error.
+TEST_F(PasskeyTabHelperTest, HandleCreateRequestedEventDefersOnCertError) {
+  SetUpWebFramesManagerAndWebFrame(GURL(kOriginURL));
+  SetCertError(net::CERT_STATUS_AUTHORITY_INVALID);
+  SetUpIOSPasswordManagerDriver();
+
+  passkey_tab_helper()->HandleCreateRequestedEvent(
+      BuildRegistrationRequestParams({}));
+
+  EXPECT_FALSE(client_->DidShowCreationBottomSheet());
+  EXPECT_NE(GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+}
+
+// Tests that `HandleSignalUnknownCredentialEvent` ignores requests when the
+// page has a TLS certificate error.
+TEST_F(PasskeyTabHelperTest,
+       HandleSignalUnknownCredentialEventIgnoresCertError) {
+  SetUpWebFramesManagerAndWebFrame(GURL(kOriginURL));
+  SetCertError(net::CERT_STATUS_AUTHORITY_INVALID);
+
+  sync_pb::WebauthnCredentialSpecifics passkey = GetTestPasskey(kCredentialId);
+  static_cast<TestPasskeyModel*>(passkey_model_.get())
+      ->AddNewPasskeyForTesting(passkey);
+
+  SignalUnknownCredentialParams params{kRpId, AsByteVector(kCredentialId)};
+  passkey_tab_helper()->HandleSignalUnknownCredentialEvent(
+      url::Origin::Create(GURL(kOriginURL)), std::move(params));
+
+  EXPECT_FALSE(GetPasskey(kCredentialId).hidden());
+}
+
+// Tests that `HandleSignalCurrentUserDetailsEvent` ignores requests when the
+// page has a TLS certificate error.
+TEST_F(PasskeyTabHelperTest,
+       HandleSignalCurrentUserDetailsEventIgnoresCertError) {
+  SetUpWebFramesManagerAndWebFrame(GURL(kOriginURL));
+  SetCertError(net::CERT_STATUS_AUTHORITY_INVALID);
+
+  sync_pb::WebauthnCredentialSpecifics passkey = GetTestPasskey(kCredentialId);
+  static_cast<TestPasskeyModel*>(passkey_model_.get())
+      ->AddNewPasskeyForTesting(passkey);
+
+  const std::vector<uint8_t> user_id(passkey.user_id().begin(),
+                                     passkey.user_id().end());
+  SignalCurrentUserDetailsParams params{kRpId, user_id, "newname@example.com",
+                                        "New Display Name"};
+  passkey_tab_helper()->HandleSignalCurrentUserDetailsEvent(
+      url::Origin::Create(GURL(kOriginURL)), std::move(params));
+
+  sync_pb::WebauthnCredentialSpecifics unchanged_passkey =
+      GetPasskey(kCredentialId);
+  EXPECT_NE(unchanged_passkey.user_name(), "newname@example.com");
+  EXPECT_NE(unchanged_passkey.user_display_name(), "New Display Name");
+}
+
+// Tests that `HandleSignalAllAcceptedCredentialsEvent` ignores requests when
+// the page has a TLS certificate error.
+TEST_F(PasskeyTabHelperTest,
+       HandleSignalAllAcceptedCredentialsEventIgnoresCertError) {
+  SetUpWebFramesManagerAndWebFrame(GURL(kOriginURL));
+  SetCertError(net::CERT_STATUS_AUTHORITY_INVALID);
+
+  sync_pb::WebauthnCredentialSpecifics passkey = GetTestPasskey(kCredentialId);
+  static_cast<TestPasskeyModel*>(passkey_model_.get())
+      ->AddNewPasskeyForTesting(passkey);
+
+  const std::vector<uint8_t> user_id(passkey.user_id().begin(),
+                                     passkey.user_id().end());
+  SignalAllAcceptedCredentialsParams params{kRpId, user_id, {}};
+  passkey_tab_helper()->HandleSignalAllAcceptedCredentialsEvent(
+      url::Origin::Create(GURL(kOriginURL)), std::move(params));
+
+  EXPECT_FALSE(GetPasskey(kCredentialId).hidden());
+}
+
+// Tests that a passkey assertion request defers to the renderer when the
+// visible navigation item has `SECURITY_STYLE_UNKNOWN`.
+TEST_F(PasskeyTabHelperTest,
+       HandleGetRequestedEventDefersOnUnknownSecurityStyle) {
+  SetUpWebFramesManagerAndWebFrame(GURL(kOriginURL));
+  SetUpIOSPasswordManagerDriver();
+  SetUpChildFrameRegistrarAndRegisterFrame(web::kMainFakeFrameId,
+                                           kMainRemoteFrameId);
+
+  web::NavigationItem* item =
+      fake_web_state_.GetNavigationManager()->GetVisibleItem();
+  ASSERT_TRUE(item);
+  item->GetSSL().security_style = web::SECURITY_STYLE_UNKNOWN;
+
+  passkey_tab_helper()->HandleGetRequestedEvent(BuildTestAssertionRequestParams(
+      /*allow_credentials=*/{}, device::UserVerificationRequirement::kPreferred,
+      kFakeRequestId, web::kMainFakeFrameId, kMainRemoteFrameId));
+
+  EXPECT_FALSE(client_->DidShowSuggestionBottomSheet());
+  EXPECT_NE(GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+}
+
+// Tests that non-cryptographic `http://localhost` is allowed to make WebAuthn
+// requests.
+TEST_F(PasskeyTabHelperTest, LocalhostHttpAllowed) {
+  const GURL http_localhost_url("http://localhost:8080");
+  SetUpWebFramesManagerAndWebFrame(http_localhost_url);
+  SetUpIOSPasswordManagerDriver();
+  SetUpChildFrameRegistrarAndRegisterFrame(web::kMainFakeFrameId,
+                                           kMainRemoteFrameId);
+
+  IOSPasskeyClient::RequestInfo request_info(
+      web::kMainFakeFrameId, kFakeRequestId,
+      autofill::RemoteFrameToken(
+          *autofill::DeserializeJavaScriptFrameId(kMainRemoteFrameId)));
+  PasskeyRequestParams request_params(
+      std::move(request_info), device::PublicKeyCredentialRpEntity("localhost"),
+      /*challenge=*/{}, device::UserVerificationRequirement::kPreferred,
+      PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
+  passkey_tab_helper()->HandleGetRequestedEvent(AssertionRequestParams(
+      std::move(request_params), /*allow_credentials=*/{}));
+  EXPECT_TRUE(client_->DidShowSuggestionBottomSheet());
+}
+
+// Tests that `https://localhost` is allowed even with a self-signed certificate
+// error.
+TEST_F(PasskeyTabHelperTest, LocalhostHttpsAllowedWithCertError) {
+  const GURL https_localhost_url("https://localhost:8443");
+  SetUpWebFramesManagerAndWebFrame(https_localhost_url);
+  SetCertError(net::CERT_STATUS_AUTHORITY_INVALID);
+  SetUpIOSPasswordManagerDriver();
+  SetUpChildFrameRegistrarAndRegisterFrame(web::kMainFakeFrameId,
+                                           kMainRemoteFrameId);
+
+  IOSPasskeyClient::RequestInfo request_info(
+      web::kMainFakeFrameId, kFakeRequestId,
+      autofill::RemoteFrameToken(
+          *autofill::DeserializeJavaScriptFrameId(kMainRemoteFrameId)));
+  PasskeyRequestParams request_params(
+      std::move(request_info), device::PublicKeyCredentialRpEntity("localhost"),
+      /*challenge=*/{}, device::UserVerificationRequirement::kPreferred,
+      PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
+  passkey_tab_helper()->HandleGetRequestedEvent(AssertionRequestParams(
+      std::move(request_params), /*allow_credentials=*/{}));
+  EXPECT_TRUE(client_->DidShowSuggestionBottomSheet());
+}
+
+// Tests that a localhost iframe embedded in a top-level page with a TLS
+// certificate error defers to the renderer.
+TEST_F(PasskeyTabHelperTest, LocalhostIframeInsideBrokenCertTopLevelDefers) {
+  SetUpNavigationStateForWebState(&fake_web_state_, GURL(kOriginURL));
+  SetCertError(net::CERT_STATUS_AUTHORITY_INVALID);
+  web::ContentWorld passkey_world =
+      PasskeyJavaScriptFeature::GetInstance()->GetSupportedContentWorld();
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+
+  auto main_frame = web::FakeWebFrame::Create(
+      web::kMainFakeFrameId, /*is_main_frame=*/true, GURL(kOriginURL));
+  main_frame->set_browser_state(&fake_browser_state_);
+  frames_manager->AddWebFrame(std::move(main_frame));
+
+  auto sub_frame =
+      web::FakeWebFrame::Create(web::kChildFakeFrameId, /*is_main_frame=*/false,
+                                GURL("http://localhost:8080"));
+  sub_frame->set_browser_state(&fake_browser_state_);
+  web::FakeWebFrame* sub_frame_ptr = sub_frame.get();
+  frames_manager->AddWebFrame(std::move(sub_frame));
+
+  fake_web_state_.SetWebFramesManager(passkey_world, std::move(frames_manager));
+  SetUpIOSPasswordManagerDriver();
+
+  IOSPasskeyClient::RequestInfo request_info(web::kChildFakeFrameId,
+                                             kFakeRequestId);
+  PasskeyRequestParams request_params(
+      std::move(request_info), device::PublicKeyCredentialRpEntity("localhost"),
+      /*challenge=*/{}, device::UserVerificationRequirement::kPreferred,
+      PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
+  passkey_tab_helper()->HandleCreateRequestedEvent(RegistrationRequestParams(
+      std::move(request_params), device::PublicKeyCredentialUserEntity(), {}));
+
+  EXPECT_FALSE(client_->DidShowCreationBottomSheet());
+  EXPECT_NE(sub_frame_ptr->GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+}
+
+// Tests that a localhost iframe embedded in a disallowed top-level IP origin
+// (`http://127.0.0.1`) defers to the renderer.
+TEST_F(PasskeyTabHelperTest, LocalhostIframeInsideDisallowedTopLevelDefers) {
+  const GURL top_level_ip_url("http://127.0.0.1:8080");
+  SetUpNavigationStateForWebState(&fake_web_state_, top_level_ip_url);
+  web::ContentWorld passkey_world =
+      PasskeyJavaScriptFeature::GetInstance()->GetSupportedContentWorld();
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+
+  auto main_frame = web::FakeWebFrame::Create(
+      web::kMainFakeFrameId, /*is_main_frame=*/true, top_level_ip_url);
+  main_frame->set_browser_state(&fake_browser_state_);
+  frames_manager->AddWebFrame(std::move(main_frame));
+
+  auto sub_frame =
+      web::FakeWebFrame::Create(web::kChildFakeFrameId, /*is_main_frame=*/false,
+                                GURL("http://localhost:8080"));
+  sub_frame->set_browser_state(&fake_browser_state_);
+  web::FakeWebFrame* sub_frame_ptr = sub_frame.get();
+  frames_manager->AddWebFrame(std::move(sub_frame));
+
+  fake_web_state_.SetWebFramesManager(passkey_world, std::move(frames_manager));
+  SetUpIOSPasswordManagerDriver();
+
+  IOSPasskeyClient::RequestInfo request_info(web::kChildFakeFrameId,
+                                             kFakeRequestId);
+  PasskeyRequestParams request_params(
+      std::move(request_info), device::PublicKeyCredentialRpEntity("localhost"),
+      /*challenge=*/{}, device::UserVerificationRequirement::kPreferred,
+      PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
+  passkey_tab_helper()->HandleCreateRequestedEvent(RegistrationRequestParams(
+      std::move(request_params), device::PublicKeyCredentialUserEntity(), {}));
+
+  EXPECT_FALSE(client_->DidShowCreationBottomSheet());
+  EXPECT_NE(sub_frame_ptr->GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+}
+
+// Tests that a subframe request defers to the renderer when the main frame has
+// an opaque security origin, even if the WebState's committed URL is valid
+// HTTPS.
+TEST_F(PasskeyTabHelperTest, SubframeInsideOpaqueMainFrameDefers) {
+  SetUpNavigationStateForWebState(&fake_web_state_, GURL(kOriginURL));
+  web::ContentWorld passkey_world =
+      PasskeyJavaScriptFeature::GetInstance()->GetSupportedContentWorld();
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+
+  auto main_frame = web::FakeWebFrame::Create(
+      web::kMainFakeFrameId, /*is_main_frame=*/true, url::Origin());
+  main_frame->set_browser_state(&fake_browser_state_);
+  frames_manager->AddWebFrame(std::move(main_frame));
+
+  auto sub_frame = web::FakeWebFrame::Create(
+      web::kChildFakeFrameId, /*is_main_frame=*/false, GURL(kOriginURL));
+  sub_frame->set_browser_state(&fake_browser_state_);
+  web::FakeWebFrame* sub_frame_ptr = sub_frame.get();
+  frames_manager->AddWebFrame(std::move(sub_frame));
+
+  fake_web_state_.SetWebFramesManager(passkey_world, std::move(frames_manager));
+
+  passkey_tab_helper()->HandleCreateRequestedEvent(
+      BuildRegistrationRequestParams(
+          /*exclude_credentials=*/{},
+          device::UserVerificationRequirement::kPreferred, kFakeRequestId,
+          web::kChildFakeFrameId));
+
+  EXPECT_FALSE(client_->DidShowCreationBottomSheet());
+  EXPECT_NE(sub_frame_ptr->GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+}
+
+// Tests that `HandleSignalUnknownCredentialEvent` ignores requests when no main
+// frame is available, even if the WebState's committed URL is valid HTTPS.
+TEST_F(PasskeyTabHelperTest,
+       HandleSignalUnknownCredentialEventIgnoresMissingMainFrame) {
+  SetUpNavigationStateForWebState(&fake_web_state_, GURL(kOriginURL));
+  SetUpWebFramesManagerWithoutFrame();
+
+  passkey_model_->AddNewPasskeyForTesting(GetTestPasskey(kCredentialId));
+
+  SignalUnknownCredentialParams params{kRpId, AsByteVector(kCredentialId)};
+  passkey_tab_helper()->HandleSignalUnknownCredentialEvent(
+      url::Origin::Create(GURL(kOriginURL)), std::move(params));
+
+  EXPECT_FALSE(GetPasskey(kCredentialId).hidden());
 }
 
 }  // namespace webauthn

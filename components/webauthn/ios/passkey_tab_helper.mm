@@ -23,6 +23,8 @@
 #import "components/password_manager/core/browser/passkey_credential.h"
 #import "components/password_manager/core/browser/password_manager_metrics_util.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
+#import "components/security_state/core/security_state.h"
+#import "components/security_state/ios/security_state_utils.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/webauthn/core/browser/client_data_json.h"
 #import "components/webauthn/core/browser/device_authorization/device_authorization_features.h"
@@ -42,7 +44,9 @@
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/web_state.h"
 #import "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#import "net/base/url_util.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
+#import "url/gurl.h"
 #import "url/origin.h"
 
 namespace webauthn {
@@ -301,18 +305,17 @@ void PasskeyTabHelper::HandleGetRequestedEvent(web::WebFrame* web_frame,
                                                AssertionRequestParams params) {
   const std::string& passkey_request_id = params.RequestId();
   const PasskeyRequestParams::RequestType request_type = params.Type();
-  if (OriginAllowedToMakeWebAuthnRequests(web_frame->GetSecurityOrigin()) !=
-      ValidationStatus::kSuccess) {
+  CHECK(!passkey_request_id.empty());
+  CHECK(web_frame);
+  const url::Origin& origin = web_frame->GetSecurityOrigin();
+  if (!IsSecurityStateAllowedForWebAuthn(origin)) {
     DeferToRendererForFrame(web_frame, passkey_request_id, request_type);
     return;
   }
 
-  CHECK(!passkey_request_id.empty());
-  CHECK(web_frame);
   CHECK(request_type == PasskeyRequestParams::RequestType::kConditionalGet ||
         request_type == PasskeyRequestParams::RequestType::kModal);
 
-  const url::Origin& origin = web_frame->GetSecurityOrigin();
   const std::string& rp_id = params.RpId();
   if (!OriginIsAllowedToClaimRelyingPartyId(rp_id, origin)) {
     base::OnceClosure failure_cb =
@@ -466,8 +469,7 @@ void PasskeyTabHelper::HandleCreateRequestedEvent(
 void PasskeyTabHelper::HandleSignalUnknownCredentialEvent(
     const url::Origin& origin,
     SignalUnknownCredentialParams params) {
-  if (OriginAllowedToMakeWebAuthnRequests(origin) !=
-      ValidationStatus::kSuccess) {
+  if (!IsSecurityStateAllowedForWebAuthn(origin)) {
     return;
   }
 
@@ -494,8 +496,7 @@ void PasskeyTabHelper::HandleSignalUnknownCredential(
 void PasskeyTabHelper::HandleSignalCurrentUserDetailsEvent(
     const url::Origin& origin,
     SignalCurrentUserDetailsParams params) {
-  if (OriginAllowedToMakeWebAuthnRequests(origin) !=
-      ValidationStatus::kSuccess) {
+  if (!IsSecurityStateAllowedForWebAuthn(origin)) {
     return;
   }
 
@@ -523,8 +524,7 @@ void PasskeyTabHelper::HandleSignalCurrentUserDetails(
 void PasskeyTabHelper::HandleSignalAllAcceptedCredentialsEvent(
     const url::Origin& origin,
     SignalAllAcceptedCredentialsParams params) {
-  if (OriginAllowedToMakeWebAuthnRequests(origin) !=
-      ValidationStatus::kSuccess) {
+  if (!IsSecurityStateAllowedForWebAuthn(origin)) {
     return;
   }
 
@@ -554,14 +554,14 @@ void PasskeyTabHelper::HandleCreateRequestedEvent(
     RegistrationRequestParams params) {
   const std::string& passkey_request_id = params.RequestId();
   const PasskeyRequestParams::RequestType request_type = params.Type();
-  if (OriginAllowedToMakeWebAuthnRequests(web_frame->GetSecurityOrigin()) !=
-      ValidationStatus::kSuccess) {
+  CHECK(!passkey_request_id.empty());
+  CHECK(web_frame);
+  const url::Origin& origin = web_frame->GetSecurityOrigin();
+  if (!IsSecurityStateAllowedForWebAuthn(origin)) {
     DeferToRendererForFrame(web_frame, passkey_request_id, request_type);
     return;
   }
 
-  CHECK(!passkey_request_id.empty());
-  CHECK(web_frame);
   CHECK(request_type == PasskeyRequestParams::RequestType::kConditionalCreate ||
         request_type == PasskeyRequestParams::RequestType::kModal);
 
@@ -571,7 +571,6 @@ void PasskeyTabHelper::HandleCreateRequestedEvent(
     return;
   }
 
-  const url::Origin& origin = web_frame->GetSecurityOrigin();
   const std::string& rp_id = params.RpId();
   if (!OriginIsAllowedToClaimRelyingPartyId(rp_id, origin)) {
     base::OnceClosure failure_cb =
@@ -743,6 +742,31 @@ PasskeyTabHelper::PasskeyTabHelper(
   passkey_model_observation_.Observe(&passkey_model_.get());
 }
 
+bool PasskeyTabHelper::IsSecurityStateAllowedForWebAuthn(
+    const url::Origin& origin) const {
+  if (OriginAllowedToMakeWebAuthnRequests(origin) !=
+      ValidationStatus::kSuccess) {
+    return false;
+  }
+  web::WebFrame* main_frame = GetMainWebFrame();
+  if (!main_frame) {
+    return false;
+  }
+  const url::Origin top_origin = main_frame->GetSecurityOrigin();
+  if (OriginAllowedToMakeWebAuthnRequests(top_origin) !=
+      ValidationStatus::kSuccess) {
+    return false;
+  }
+  // Localhost is exempt from SSL certificate validation, but only when both the
+  // caller and top-level origins are localhost.
+  if (net::IsLocalhost(origin.GetURL()) &&
+      net::IsLocalhost(top_origin.GetURL())) {
+    return true;
+  }
+  return security_state::IsSslCertificateValid(
+      security_state::GetSecurityLevelForWebState(web_state_.get()));
+}
+
 void PasskeyTabHelper::SetIOSPasskeyClientCommandsHandler(
     id<IOSPasskeyClientCommands> handler) {
   client_->SetIOSPasskeyClientCommandsHandler(handler);
@@ -750,17 +774,24 @@ void PasskeyTabHelper::SetIOSPasskeyClientCommandsHandler(
 
 PasskeyTabHelper::FrameHierarchy PasskeyTabHelper::GetFrameHierarchy(
     web::WebFrame* web_frame) const {
-  web::WebFramesManager* web_frames_manager =
-      PasskeyJavaScriptFeature::GetInstance()->GetWebFramesManager(
-          web_state_.get());
-  web::WebFrame* main_frame =
-      web_frames_manager ? web_frames_manager->GetMainWebFrame() : nullptr;
+  web::WebFrame* main_frame = GetMainWebFrame();
   url::Origin top_origin =
       main_frame ? main_frame->GetSecurityOrigin() : url::Origin();
   bool is_cross_origin_iframe =
       !web_frame ||
       !web_frame->GetSecurityOrigin().IsSameOriginWith(top_origin);
   return FrameHierarchy{top_origin, is_cross_origin_iframe};
+}
+
+web::WebFrame* PasskeyTabHelper::GetMainWebFrame() const {
+  if (!web_state_) {
+    return nullptr;
+  }
+
+  web::WebFramesManager* web_frames_manager =
+      PasskeyJavaScriptFeature::GetInstance()->GetWebFramesManager(
+          web_state_.get());
+  return web_frames_manager ? web_frames_manager->GetMainWebFrame() : nullptr;
 }
 
 web::WebFrame* PasskeyTabHelper::GetWebFrame(

@@ -98,8 +98,9 @@ class PasskeyTabHelper : public web::WebStateObserver,
   void HandleCreateRequestedEvent(RegistrationRequestParams params);
 
   // Handles PublicKeyCredential.signal* requests. Validates whether the
-  // `origin` is allowed to make requests for `params.rp_id`. If yes, invokes
-  // the corresponding private continuation. Otherwise, returns.
+  // `origin` and connection security state are allowed to make requests for
+  // `params.rp_id`. If yes, invokes the corresponding private continuation.
+  // Otherwise, returns.
   void HandleSignalUnknownCredentialEvent(const url::Origin& origin,
                                           SignalUnknownCredentialParams params);
   void HandleSignalCurrentUserDetailsEvent(
@@ -191,11 +192,17 @@ class PasskeyTabHelper : public web::WebStateObserver,
       scoped_refptr<password_manager::PasswordStoreInterface> password_store,
       std::unique_ptr<IOSPasskeyClient> client);
 
-  // Handles passkey assertion requests. Defers if the rp ID is invalid.
+  // Returns whether `origin` and the current WebState's security state allow
+  // WebAuthn requests.
+  bool IsSecurityStateAllowedForWebAuthn(const url::Origin& origin) const;
+
+  // Handles passkey assertion requests. Defers if the origin, security state,
+  // or RP ID is invalid.
   void HandleGetRequestedEvent(web::WebFrame* web_frame,
                                AssertionRequestParams params);
 
-  // Handles passkey registration requests. Defers if the rp ID is invalid.
+  // Handles passkey registration requests. Defers if the origin, security
+  // state, or RP ID is invalid.
   void HandleCreateRequestedEvent(web::WebFrame* web_frame,
                                   RegistrationRequestParams params);
 
@@ -377,6 +384,9 @@ class PasskeyTabHelper : public web::WebStateObserver,
   // origin and whether the frame is a cross-origin iframe relative to the main
   // frame.
   FrameHierarchy GetFrameHierarchy(web::WebFrame* web_frame) const;
+
+  // Returns the main web frame for `web_state_`. May return null.
+  web::WebFrame* GetMainWebFrame() const;
 
   // Returns a web frame from a web frame id. May return null.
   web::WebFrame* GetWebFrame(const std::string& frame_id) const;

@@ -4,10 +4,41 @@
 
 #import "components/webauthn/ios/passkey_test_util.h"
 
+#import <memory>
+
 #import "base/rand_util.h"
 #import "components/webauthn/ios/passkey_request_params.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/security/security_style.h"
+#import "ios/web/public/security/ssl_status.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
+#import "net/cert/x509_certificate.h"
+#import "net/cert/x509_util.h"
+#import "ui/base/page_transition_types.h"
 
 namespace webauthn {
+
+void SetUpNavigationStateForWebState(web::FakeWebState* web_state,
+                                     const GURL& url) {
+  web_state->SetCurrentURL(url);
+  web_state->SetContentIsHTML(true);
+
+  auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+  navigation_manager->AddItem(url, ui::PAGE_TRANSITION_TYPED);
+  web::NavigationItem* item = navigation_manager->GetItemAtIndex(
+      navigation_manager->GetLastCommittedItemIndex());
+  if (url.SchemeIsCryptographic()) {
+    item->GetSSL().certificate = net::X509Certificate::CreateFromBytes(
+        net::x509_util::CreateUnusableCert("CN=example.com"));
+    item->GetSSL().security_style = web::SECURITY_STYLE_AUTHENTICATED;
+  } else {
+    item->GetSSL().security_style = web::SECURITY_STYLE_UNAUTHENTICATED;
+  }
+  navigation_manager->SetVisibleItem(item);
+  navigation_manager->SetLastCommittedItem(item);
+  web_state->SetNavigationManager(std::move(navigation_manager));
+}
 
 std::vector<uint8_t> AsByteVector(std::string_view str) {
   return std::vector<uint8_t>(str.begin(), str.end());
