@@ -59,6 +59,16 @@ inline constexpr char kBookmarksLastUsedParentFolder[] =
 // unset. Migrated from the Android SharedPreferences key
 // "enhanced_bookmark_last_used_url".
 inline constexpr char kBookmarksLastUsedUrl[] = "bookmarks.last_used_url";
+
+// Integer containing the BookmarkUiPrefs.BookmarkRowSortOrder used to sort
+// bookmark manager rows. Migrated from the Android SharedPreferences key
+// "Chrome.Bookmarks.BookmarkRowSortOrder".
+inline constexpr char kBookmarksRowSortOrder[] = "bookmarks.row_sort_order";
+
+// Integer containing the BookmarkUiPrefs.BookmarkRowDisplayPref (compact or
+// visual) used to display bookmark manager rows. Migrated from the Android
+// SharedPreferences key "Chrome.Bookmarks.BookmarkRowDisplay".
+inline constexpr char kBookmarksRowDisplay[] = "bookmarks.row_display";
 #endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace bookmarks::prefs

@@ -9,7 +9,6 @@ import android.app.Activity;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.back_press.BackPressManager;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -19,6 +18,7 @@ import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLaunche
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -70,7 +70,7 @@ public class BookmarkPage extends BasicNativePage {
 
         mTitle = host.getContext().getString(R.string.bookmarks);
         mBookmarkOpener = bookmarkOpener;
-        mBookmarkUiPrefs = new BookmarkUiPrefs(ChromeSharedPreferences.getInstance());
+        mBookmarkUiPrefs = new BookmarkUiPrefs(UserPrefs.get(profile.getOriginalProfile()));
         mBookmarkManagerCoordinator =
                 new BookmarkManagerCoordinator(
                         windowAndroid,

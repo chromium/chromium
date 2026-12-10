@@ -51,7 +51,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkQueryHandler;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.night_mode.SystemNightModeMonitor;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -61,6 +61,7 @@ import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
 import org.chromium.components.favicon.IconType;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridge.LargeIconCallback;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.url.GURL;
 
@@ -186,11 +187,11 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
 
         @UiThread
         @Initializer
-        public void initialize(final BookmarkId folderId, BookmarkLoaderCallback callback) {
+        public void initialize(
+                Profile profile, final BookmarkId folderId, BookmarkLoaderCallback callback) {
             mCallback = callback;
-            mBookmarkModel =
-                    BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
-            mBookmarkUiPrefs = new BookmarkUiPrefs(ChromeSharedPreferences.getInstance());
+            mBookmarkModel = BookmarkModel.getForProfile(profile);
+            mBookmarkUiPrefs = new BookmarkUiPrefs(UserPrefs.get(profile));
             mQueryHandler =
                     new ImprovedBookmarkQueryHandler(
                             mBookmarkModel,
@@ -251,6 +252,7 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
         private int mIconColor;
 
         // Accessed only on the UI thread
+        private Profile mProfile;
         private BookmarkModel mBookmarkModel;
         private @Nullable BookmarkModelObserver mBookmarkModelObserver;
         private final RoundedIconGenerator mIconGenerator;
@@ -286,9 +288,9 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
                 RecordUserAction.record("BookmarkNavigatorWidgetAdded");
             }
 
-            mBookmarkModel =
-                    BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
-            mLargeIconBridge = new LargeIconBridge(ProfileManager.getLastUsedRegularProfile());
+            mProfile = ProfileManager.getLastUsedRegularProfile();
+            mBookmarkModel = BookmarkModel.getForProfile(mProfile);
+            mLargeIconBridge = new LargeIconBridge(mProfile);
             mBookmarkModelObserver =
                     new BookmarkModelObserver() {
                         @Override
@@ -386,6 +388,7 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
                     TaskTraits.UI_DEFAULT,
                     () ->
                             bookmarkLoader.initialize(
+                                    mProfile,
                                     folderId,
                                     (@Nullable BookmarkItem folder,
                                             @Nullable BookmarkItem parent,

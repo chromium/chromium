@@ -104,9 +104,6 @@ public final class ChromePreferenceKeys {
     public static final String BACKUP_RESTORE_STATUS = "android_restore_status";
     public static final String BACKUP_RESTORE_STATUS_RECORDED = "android_restore_status_recorded";
 
-    public static final String BOOKMARKS_SORT_ORDER = "Chrome.Bookmarks.BookmarkRowSortOrder";
-    public static final String BOOKMARKS_VISUALS_PREF = "Chrome.Bookmarks.BookmarkRowDisplay";
-
     /**
      * Saved {@code BottomBarConfigUtils.DefaultPinState} for AndroidBottomBar experiment users
      * (both their saved default_user_enabled value and whether they saw the onboarding flow).
@@ -934,8 +931,10 @@ public final class ChromePreferenceKeys {
                 APPLICATION_OVERRIDE_LANGUAGE,
                 BACKGROUND_TAB_POOL_LAST_PROFILE_TOKEN,
                 BLUETOOTH_NOTIFICATION_IDS,
-                BOOKMARKS_SORT_ORDER,
-                BOOKMARKS_VISUALS_PREF,
+                // Migrated 12/2026 to bookmarks::prefs::kBookmarksRowSortOrder.
+                "Chrome.Bookmarks.BookmarkRowSortOrder",
+                // Migrated 12/2026 to bookmarks::prefs::kBookmarksRowDisplay.
+                "Chrome.Bookmarks.BookmarkRowDisplay",
                 BOTTOM_BAR_DEFAULT_PIN_STATE,
                 BOTTOM_BAR_ENABLED,
                 // Migrated 12/2026 to prefs::kBottomBarGlicButtonEnabled.

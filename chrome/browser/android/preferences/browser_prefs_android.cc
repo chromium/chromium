@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "build/android_buildflags.h"
 #include "chrome/browser/android/preferences/clipboard_android.h"
 #include "chrome/browser/android/preferences/pref_names.h"
 #include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
@@ -24,6 +25,24 @@
 
 namespace android {
 
+namespace {
+
+// Defaults of BookmarkUiPrefs.java: BookmarkRowSortOrder.MANUAL, and
+// BookmarkRowDisplayPref.COMPACT on desktop Android or VISUAL otherwise.
+// LINT.IfChange(BookmarkUiPrefsDefaults)
+constexpr int kDefaultBookmarkRowSortOrder = 5;
+#if BUILDFLAG(IS_DESKTOP_ANDROID)
+constexpr int kDefaultBookmarkRowDisplay = 0;
+#else
+constexpr int kDefaultBookmarkRowDisplay = 1;
+#endif
+// LINT.ThenChange(
+//     //chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkUiPrefs.java:BookmarkRowDisplayPref,
+//     //chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkUiPrefs.java:BookmarkRowSortOrder,
+// )
+
+}  // namespace
+
 void RegisterPrefs(PrefRegistrySimple* registry) {
   RegisterClipboardAndroidPrefs(registry);
   readaloud::RegisterLocalPrefs(registry);
@@ -37,6 +56,10 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                std::string());
   registry->RegisterStringPref(bookmarks::prefs::kBookmarksLastUsedUrl,
                                std::string());
+  registry->RegisterIntegerPref(bookmarks::prefs::kBookmarksRowDisplay,
+                                kDefaultBookmarkRowDisplay);
+  registry->RegisterIntegerPref(bookmarks::prefs::kBookmarksRowSortOrder,
+                                kDefaultBookmarkRowSortOrder);
   registry->RegisterBooleanPref(glic::prefs::kBottomBarGlicButtonEnabled, true);
   registry->RegisterBooleanPref(
       prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, false);
@@ -83,6 +106,12 @@ base::span<const MigratedPref> GetMigratedPrefs() {
   // conflict. Mark each entry with the date it was added, and remove it after
   // about a year.
   static constexpr MigratedPref kMigratedPrefs[] = {
+      // Added 12/2026.
+      {"Chrome.Bookmarks.BookmarkRowDisplay",
+       bookmarks::prefs::kBookmarksRowDisplay, kInt},
+      // Added 12/2026.
+      {"Chrome.Bookmarks.BookmarkRowSortOrder",
+       bookmarks::prefs::kBookmarksRowSortOrder, kInt},
       // Added 12/2026.
       {"Chrome.BottomBar.GlicButtonEnabled",
        glic::prefs::kBottomBarGlicButtonEnabled, kBoolean},

@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.bookmarks;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.content.Context;
 
@@ -21,13 +22,11 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.build.BuildConfig;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowSortOrder;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.components.prefs.PrefService;
 
 /** Unit tests for {@link BookmarkUiPrefs}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -36,28 +35,20 @@ public class BookmarkUiPrefsUnitTest {
 
     @Mock private BookmarkUiPrefs.Observer mObserver;
 
-    private SharedPreferencesManager mSharedPreferencesManager;
+    private PrefService mPrefService;
     private BookmarkUiPrefs mBookmarkUiPrefs;
 
     @Before
     public void setUp() {
-        mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
-        mBookmarkUiPrefs = new BookmarkUiPrefs(mSharedPreferencesManager);
+        mPrefService = PrefService.createForTesting();
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_DISPLAY, BookmarkRowDisplayPref.VISUAL);
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_SORT_ORDER, BookmarkRowSortOrder.MANUAL);
+        mBookmarkUiPrefs = new BookmarkUiPrefs(mPrefService);
     }
 
     @After
     public void tearDown() {
-        mSharedPreferencesManager.removeKey(ChromePreferenceKeys.BOOKMARKS_VISUALS_PREF);
-    }
-
-    @Test
-    public void initialBookmarkRowDisplayPref() {
-        // Nothing has been written to shared prefs manager.
-        int expectedDefault =
-                BuildConfig.IS_DESKTOP_ANDROID
-                        ? BookmarkRowDisplayPref.COMPACT
-                        : BookmarkRowDisplayPref.VISUAL;
-        Assert.assertEquals(expectedDefault, mBookmarkUiPrefs.getBookmarkRowDisplayPref());
+        mBookmarkUiPrefs.destroy();
     }
 
     @Test
@@ -65,10 +56,33 @@ public class BookmarkUiPrefsUnitTest {
         mBookmarkUiPrefs.setBookmarkRowDisplayPref(BookmarkRowDisplayPref.VISUAL);
         Assert.assertEquals(
                 BookmarkRowDisplayPref.VISUAL, mBookmarkUiPrefs.getBookmarkRowDisplayPref());
+        Assert.assertEquals(
+                BookmarkRowDisplayPref.VISUAL, mPrefService.getInteger(Pref.BOOKMARKS_ROW_DISPLAY));
 
         mBookmarkUiPrefs.setBookmarkRowDisplayPref(BookmarkRowDisplayPref.COMPACT);
         Assert.assertEquals(
                 BookmarkRowDisplayPref.COMPACT, mBookmarkUiPrefs.getBookmarkRowDisplayPref());
+        Assert.assertEquals(
+                BookmarkRowDisplayPref.COMPACT,
+                mPrefService.getInteger(Pref.BOOKMARKS_ROW_DISPLAY));
+    }
+
+    @Test
+    public void observesPrefsOnlyOnceObserverAdded() {
+        mBookmarkUiPrefs.addObserver(mObserver);
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_DISPLAY, BookmarkRowDisplayPref.COMPACT);
+        verify(mObserver).onBookmarkRowDisplayPrefChanged(BookmarkRowDisplayPref.COMPACT);
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_SORT_ORDER, BookmarkRowSortOrder.ALPHABETICAL);
+        verify(mObserver).onBookmarkRowSortOrderChanged(BookmarkRowSortOrder.ALPHABETICAL);
+
+        mBookmarkUiPrefs.destroy();
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_DISPLAY, BookmarkRowDisplayPref.VISUAL);
+        verifyNoMoreInteractions(mObserver);
+    }
+
+    @Test
+    public void destroyWithoutObserver() {
+        mBookmarkUiPrefs.destroy();
     }
 
     @Test
@@ -79,7 +93,7 @@ public class BookmarkUiPrefsUnitTest {
 
         reset(mObserver);
         mBookmarkUiPrefs.removeObserver(mObserver);
-        mBookmarkUiPrefs.setBookmarkRowDisplayPref(BookmarkRowDisplayPref.COMPACT);
+        mBookmarkUiPrefs.setBookmarkRowDisplayPref(BookmarkRowDisplayPref.VISUAL);
         verifyNoInteractions(mObserver);
     }
 
@@ -104,15 +118,11 @@ public class BookmarkUiPrefsUnitTest {
 
     @Test
     public void testRowDisplayPref_changesInBackground() {
-        int expectedDefault =
-                BuildConfig.IS_DESKTOP_ANDROID
-                        ? BookmarkRowDisplayPref.COMPACT
-                        : BookmarkRowDisplayPref.VISUAL;
-        Assert.assertEquals(expectedDefault, mBookmarkUiPrefs.getBookmarkRowDisplayPref());
+        Assert.assertEquals(
+                BookmarkRowDisplayPref.VISUAL, mBookmarkUiPrefs.getBookmarkRowDisplayPref());
 
         mBookmarkUiPrefs.addObserver(mObserver);
-        mSharedPreferencesManager.writeInt(
-                ChromePreferenceKeys.BOOKMARKS_VISUALS_PREF, BookmarkRowDisplayPref.COMPACT);
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_DISPLAY, BookmarkRowDisplayPref.COMPACT);
         verify(mObserver).onBookmarkRowDisplayPrefChanged(BookmarkRowDisplayPref.COMPACT);
     }
 
@@ -122,8 +132,7 @@ public class BookmarkUiPrefsUnitTest {
                 BookmarkRowSortOrder.MANUAL, mBookmarkUiPrefs.getBookmarkRowSortOrder());
 
         mBookmarkUiPrefs.addObserver(mObserver);
-        mSharedPreferencesManager.writeInt(
-                ChromePreferenceKeys.BOOKMARKS_SORT_ORDER, BookmarkRowSortOrder.CHRONOLOGICAL);
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_SORT_ORDER, BookmarkRowSortOrder.CHRONOLOGICAL);
         verify(mObserver).onBookmarkRowSortOrderChanged(BookmarkRowSortOrder.CHRONOLOGICAL);
     }
 
@@ -170,19 +179,13 @@ public class BookmarkUiPrefsUnitTest {
     }
 
     @Test
-    public void testGarbageCollectionDoesNotClearListener() {
+    public void testPrefsAreNotSharedBetweenPrefServices() {
+        BookmarkUiPrefs otherUiPrefs = new BookmarkUiPrefs(PrefService.createForTesting());
+        otherUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.ALPHABETICAL);
+
+        Assert.assertEquals(
+                BookmarkRowSortOrder.ALPHABETICAL, otherUiPrefs.getBookmarkRowSortOrder());
         Assert.assertEquals(
                 BookmarkRowSortOrder.MANUAL, mBookmarkUiPrefs.getBookmarkRowSortOrder());
-
-        mBookmarkUiPrefs.addObserver(mObserver);
-
-        // Force a garbage collection. Prior to the fix, the listener was stored in a WeakHashMap
-        // by SharedPreferences and the reference was stripped by R8, allowing it to be
-        // garbage-collected during active usage. This ensures we don't regress.
-        Runtime.getRuntime().gc();
-
-        mSharedPreferencesManager.writeInt(
-                ChromePreferenceKeys.BOOKMARKS_SORT_ORDER, BookmarkRowSortOrder.CHRONOLOGICAL);
-        verify(mObserver).onBookmarkRowSortOrderChanged(BookmarkRowSortOrder.CHRONOLOGICAL);
     }
 }

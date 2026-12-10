@@ -5,17 +5,15 @@
 package org.chromium.chrome.browser.bookmarks;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.ObserverList;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
-import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.components.prefs.PrefChangeRegistrar;
+import org.chromium.components.prefs.PrefService;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -23,11 +21,6 @@ import java.lang.annotation.RetentionPolicy;
 /** Self-documenting preference class for bookmarks. */
 @NullMarked
 public class BookmarkUiPrefs {
-    private static final @BookmarkRowDisplayPref int INITIAL_BOOKMARK_ROW_DISPLAY_PREF =
-            BookmarkRowDisplayPref.VISUAL;
-    private static final @BookmarkRowSortOrder int INITIAL_BOOKMARK_ROW_SORT_ORDER =
-            BookmarkRowSortOrder.MANUAL;
-
     // These values are persisted to prefs/logs. Entries should not be renumbered and numeric
     // values should never be reused.
     // LINT.IfChange(BookmarkRowDisplayPref)
@@ -43,7 +36,8 @@ public class BookmarkUiPrefs {
         int COUNT = 2;
     }
 
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/bookmarks/enums.xml:MobileBookmarkManagerBookmarkRowDisplayPref)
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/bookmarks/enums.xml:MobileBookmarkManagerBookmarkRowDisplayPref,
+    // //chrome/browser/android/preferences/browser_prefs_android.cc:BookmarkUiPrefsDefaults)
 
     // These values are persisted to prefs/logs. Entries should not be renumbered and numeric
     // values should never be reused.
@@ -69,7 +63,8 @@ public class BookmarkUiPrefs {
         int COUNT = 6;
     }
 
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/bookmarks/enums.xml:MobileBookmarkManagerBookmarkRowSortOrder)
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/bookmarks/enums.xml:MobileBookmarkManagerBookmarkRowSortOrder,
+    // //chrome/browser/android/preferences/browser_prefs_android.cc:BookmarkUiPrefsDefaults)
 
     /** Observer for changes to prefs. */
     public interface Observer {
@@ -80,43 +75,42 @@ public class BookmarkUiPrefs {
         default void onBookmarkRowSortOrderChanged(@BookmarkRowSortOrder int sortOrder) {}
     }
 
-    private final SharedPreferences.OnSharedPreferenceChangeListener mPrefsListener =
-            new SharedPreferences.OnSharedPreferenceChangeListener() {
-                @Override
-                public void onSharedPreferenceChanged(
-                        SharedPreferences sharedPrefs, @Nullable String key) {
-                    if (ChromePreferenceKeys.BOOKMARKS_VISUALS_PREF.equals(key)) {
-                        notifyObserversForDisplayPrefChange(
-                                mPrefsManager.readInt(ChromePreferenceKeys.BOOKMARKS_VISUALS_PREF));
-                    } else if (ChromePreferenceKeys.BOOKMARKS_SORT_ORDER.equals(key)) {
-                        notifyObserversForSortOrderChange(
-                                mPrefsManager.readInt(ChromePreferenceKeys.BOOKMARKS_SORT_ORDER));
-                    }
-                }
-            };
-
-    private final SharedPreferencesManager mPrefsManager;
+    private final PrefService mPrefService;
     private final ObserverList<Observer> mObservers = new ObserverList<>();
+    private @Nullable PrefChangeRegistrar mPrefChangeRegistrar;
 
     /**
-     * @param prefsManager Instance of {@link SharedPreferencesManager} to read/write from prefs.
+     * @param prefService The {@link PrefService} to read/write from, usually {@code
+     *     UserPrefs.get(profile.getOriginalProfile())}.
      */
-    // Suppress to observe SharedPreferences, which is discouraged; use another messaging channel
-    // instead.
-    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
-    public BookmarkUiPrefs(SharedPreferencesManager prefsManager) {
-        mPrefsManager = prefsManager;
-        ContextUtils.getAppSharedPreferences()
-                .registerOnSharedPreferenceChangeListener(mPrefsListener);
+    public BookmarkUiPrefs(PrefService prefService) {
+        mPrefService = prefService;
     }
 
+    /**
+     * Releases the native {@link PrefChangeRegistrar} lazily created by {@link #addObserver}.
+     * Callers that add an observer must call this.
+     */
     public void destroy() {
-        ContextUtils.getAppSharedPreferences()
-                .unregisterOnSharedPreferenceChangeListener(mPrefsListener);
+        if (mPrefChangeRegistrar != null) {
+            mPrefChangeRegistrar.destroy();
+            mPrefChangeRegistrar = null;
+        }
     }
 
-    /** Add the given observer to the list. */
+    /** Add the given observer to the list. Callers must call {@link #destroy()} when done. */
     public void addObserver(Observer observer) {
+        // Observe the prefs only once needed, so that callers which don't observe don't need a
+        // native PrefChangeRegistrar.
+        if (mPrefChangeRegistrar == null) {
+            mPrefChangeRegistrar = mPrefService.createPrefChangeRegistrar();
+            mPrefChangeRegistrar.addObserver(
+                    Pref.BOOKMARKS_ROW_DISPLAY,
+                    () -> notifyObserversForDisplayPrefChange(getBookmarkRowDisplayPref()));
+            mPrefChangeRegistrar.addObserver(
+                    Pref.BOOKMARKS_ROW_SORT_ORDER,
+                    () -> notifyObserversForSortOrderChange(getBookmarkRowSortOrder()));
+        }
         mObservers.addObserver(observer);
     }
 
@@ -127,11 +121,7 @@ public class BookmarkUiPrefs {
 
     /** Returns how the bookmark rows should be displayed, doesn't write anything to prefs. */
     public @BookmarkRowDisplayPref int getBookmarkRowDisplayPref() {
-        int fallback =
-                BuildConfig.IS_DESKTOP_ANDROID
-                        ? BookmarkRowDisplayPref.COMPACT
-                        : INITIAL_BOOKMARK_ROW_DISPLAY_PREF;
-        return mPrefsManager.readInt(ChromePreferenceKeys.BOOKMARKS_VISUALS_PREF, fallback);
+        return mPrefService.getInteger(Pref.BOOKMARKS_ROW_DISPLAY);
     }
 
     /**
@@ -141,23 +131,22 @@ public class BookmarkUiPrefs {
      */
     public void setBookmarkRowDisplayPref(@BookmarkRowDisplayPref int displayPref) {
         BookmarkMetrics.reportBookmarkManagerDisplayPrefChanged(displayPref);
-        mPrefsManager.writeInt(ChromePreferenceKeys.BOOKMARKS_VISUALS_PREF, displayPref);
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_DISPLAY, displayPref);
     }
 
-    void notifyObserversForDisplayPrefChange(@BookmarkRowDisplayPref int displayPref) {
+    private void notifyObserversForDisplayPrefChange(@BookmarkRowDisplayPref int displayPref) {
         for (Observer obs : mObservers) obs.onBookmarkRowDisplayPrefChanged(displayPref);
     }
 
     /** Returns the order bookmark rows are displayed when not showing order in parent. */
     public @BookmarkRowSortOrder int getBookmarkRowSortOrder() {
-        return mPrefsManager.readInt(
-                ChromePreferenceKeys.BOOKMARKS_SORT_ORDER, INITIAL_BOOKMARK_ROW_SORT_ORDER);
+        return mPrefService.getInteger(Pref.BOOKMARKS_ROW_SORT_ORDER);
     }
 
     /** Sets the order to sort bookmark rows. */
     public void setBookmarkRowSortOrder(@BookmarkRowSortOrder int sortOrder) {
         BookmarkMetrics.reportBookmarkManagerSortChanged(sortOrder);
-        mPrefsManager.writeInt(ChromePreferenceKeys.BOOKMARKS_SORT_ORDER, sortOrder);
+        mPrefService.setInteger(Pref.BOOKMARKS_ROW_SORT_ORDER, sortOrder);
     }
 
     /**
@@ -211,7 +200,7 @@ public class BookmarkUiPrefs {
         return context.getString(stringRes);
     }
 
-    void notifyObserversForSortOrderChange(@BookmarkRowSortOrder int sortOrder) {
+    private void notifyObserversForSortOrderChange(@BookmarkRowSortOrder int sortOrder) {
         for (Observer obs : mObservers) obs.onBookmarkRowSortOrderChanged(sortOrder);
     }
 }

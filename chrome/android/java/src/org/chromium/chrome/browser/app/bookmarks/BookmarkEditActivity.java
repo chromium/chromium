@@ -51,7 +51,6 @@ import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRowProperties;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRowProperties.ImageVisibility;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRowViewBinder;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerFactory;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -59,6 +58,7 @@ import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
 import org.chromium.components.image_fetcher.ImageFetcherFactory;
 import org.chromium.components.url_formatter.UrlFormatter;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -211,7 +211,7 @@ public class BookmarkEditActivity extends SnackbarActivity {
                             scrollView, getEdgeToEdgeSupplier());
         }
 
-        mBookmarkUiPrefs = new BookmarkUiPrefs(ChromeSharedPreferences.getInstance());
+        mBookmarkUiPrefs = new BookmarkUiPrefs(UserPrefs.get(profile.getOriginalProfile()));
         mBookmarkUiPrefs.addObserver(mBookmarkUiPrefsObserver);
 
         mBookmarkImageFetcher =

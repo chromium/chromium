@@ -15,7 +15,6 @@ import org.chromium.chrome.browser.hub.LoadHint;
 import org.chromium.chrome.browser.hub.Pane;
 import org.chromium.chrome.browser.hub.PaneBase;
 import org.chromium.chrome.browser.hub.PaneId;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
@@ -26,6 +25,7 @@ import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -114,7 +114,7 @@ public class BookmarkPane extends PaneBase {
             Profile originalProfile =
                     assumeNonNull(mProfileProviderSupplier.get()).getOriginalProfile();
             mBookmarkOpener = mBookmarkOpenerFactory.apply(originalProfile);
-            mBookmarkUiPrefs = new BookmarkUiPrefs(ChromeSharedPreferences.getInstance());
+            mBookmarkUiPrefs = new BookmarkUiPrefs(UserPrefs.get(originalProfile));
             mBookmarkManager =
                     new BookmarkManagerCoordinator(
                             mWindowAndroid,

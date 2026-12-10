@@ -96,7 +96,7 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -335,8 +335,11 @@ public class BookmarkManagerMediatorTest {
                         mExampleUrl, SchemeDisplay.OMIT_HTTP_AND_HTTPS);
 
         mBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
-        UserPrefs.setPrefServiceForTesting(mOriginalProfile, PrefService.createForTesting());
-        mBookmarkUiPrefs = new BookmarkUiPrefs(ChromeSharedPreferences.getInstance());
+        PrefService prefService = PrefService.createForTesting();
+        prefService.setInteger(Pref.BOOKMARKS_ROW_DISPLAY, BookmarkRowDisplayPref.VISUAL);
+        prefService.setInteger(Pref.BOOKMARKS_ROW_SORT_ORDER, BookmarkRowSortOrder.MANUAL);
+        UserPrefs.setPrefServiceForTesting(mOriginalProfile, prefService);
+        mBookmarkUiPrefs = new BookmarkUiPrefs(prefService);
         mDesktopFolderItem =
                 new BookmarkItem(
                         mDesktopFolderId,

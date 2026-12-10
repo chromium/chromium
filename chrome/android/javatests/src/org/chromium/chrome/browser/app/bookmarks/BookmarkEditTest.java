@@ -50,14 +50,15 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModelTest;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRowProperties;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.util.BookmarkTestUtil;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.url.GURL;
@@ -78,6 +79,7 @@ public class BookmarkEditTest {
     private static final String URL_A = "http://a.com/";
     private static final String URL_B = "http://b.com/";
     private static final String FOLDER_A = "FolderA";
+    private static Profile sProfile;
     private static BookmarkModel sBookmarkModel;
     private static BookmarkModelObserver sModelObserver;
     private static BookmarkId sBookmarkId;
@@ -100,14 +102,12 @@ public class BookmarkEditTest {
         NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
         // Desktop-Android builds default to COMPACT rows, which append child counts to folder
         // titles. Force VISUAL rows so the folder row title matches the folder name exactly.
-        // The test runner resets shared prefs between test classes.
-        ChromeSharedPreferences.getInstance()
-                .writeInt(
-                        ChromePreferenceKeys.BOOKMARKS_VISUALS_PREF, BookmarkRowDisplayPref.VISUAL);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    sBookmarkModel =
-                            BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
+                    sProfile = ProfileManager.getLastUsedRegularProfile();
+                    UserPrefs.get(sProfile)
+                            .setInteger(Pref.BOOKMARKS_ROW_DISPLAY, BookmarkRowDisplayPref.VISUAL);
+                    sBookmarkModel = BookmarkModel.getForProfile(sProfile);
                     sBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
                 });
 
@@ -458,8 +458,7 @@ public class BookmarkEditTest {
                             Intent intent = new Intent(context, BookmarkEditActivity.class);
                             intent.putExtra(
                                     BookmarkEditActivity.INTENT_BOOKMARK_ID, bookmarkId.toString());
-                            ProfileTokenUtils.addProfileToIntent(
-                                    ProfileManager.getLastUsedRegularProfile(), intent);
+                            ProfileTokenUtils.addProfileToIntent(sProfile, intent);
                             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             context.startActivity(intent);
                         });
