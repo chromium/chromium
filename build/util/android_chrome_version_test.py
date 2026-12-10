@@ -168,6 +168,12 @@ class _VersionTest(unittest.TestCase):
         arch_chrome_desktop_beta_version_code = output[
             'CHROME_DESKTOP_BETA_VERSION_CODE'
         ]
+        arch_chrome_desktop_other_version_code = output[
+            'CHROME_DESKTOP_OTHER_VERSION_CODE'
+        ]
+        arch_chrome_desktop_other_beta_version_code = output[
+            'CHROME_DESKTOP_OTHER_BETA_VERSION_CODE'
+        ]
 
         self.assertEqual(arch_monochrome_32_version_code, '484400020')
         self.assertEqual(arch_monochrome_32_64_version_code, '484400023')
@@ -188,6 +194,10 @@ class _VersionTest(unittest.TestCase):
         self.assertEqual(arch_trichrome_desktop_64_version_code, '484400065')
         self.assertEqual(arch_chrome_desktop_version_code, '484400075')
         self.assertEqual(arch_chrome_desktop_beta_version_code, '484400085')
+        self.assertEqual(arch_chrome_desktop_other_version_code, '484400055')
+        self.assertEqual(
+            arch_chrome_desktop_other_beta_version_code, '484400065'
+        )
 
     def testGenerateVersionCodesAndroidArchX64(self):
         """Assert it handles different architectures correctly.
@@ -244,6 +254,12 @@ class _VersionTest(unittest.TestCase):
             'TRICHROME_DESKTOP_64_VERSION_CODE'
         ]
         arch_chrome_desktop_version_code = output['CHROME_DESKTOP_VERSION_CODE']
+        arch_chrome_desktop_other_version_code = output[
+            'CHROME_DESKTOP_OTHER_VERSION_CODE'
+        ]
+        arch_chrome_desktop_other_beta_version_code = output[
+            'CHROME_DESKTOP_OTHER_BETA_VERSION_CODE'
+        ]
 
         self.assertEqual(arch_monochrome_32_version_code, '484400021')
         self.assertEqual(arch_monochrome_32_64_version_code, '484400026')
@@ -262,6 +278,10 @@ class _VersionTest(unittest.TestCase):
         self.assertEqual(arch_trichrome_auto_64_32_version_code, '484400057')
         self.assertEqual(arch_trichrome_desktop_64_version_code, '484400068')
         self.assertEqual(arch_chrome_desktop_version_code, '484400078')
+        self.assertEqual(arch_chrome_desktop_other_version_code, '484400058')
+        self.assertEqual(
+            arch_chrome_desktop_other_beta_version_code, '484400068'
+        )
 
     def testGenerateVersionCodesAndroidArchOrderArm(self):
         """Assert it handles different architectures correctly.
@@ -544,6 +564,16 @@ class _VersionGroupedTest(unittest.TestCase):
         self.assertEqual(arch_trichrome_auto_32_version_code, '575000050')
         self.assertEqual(arch_trichrome_auto_32_64_version_code, '575000051')
         self.assertEqual(arch_trichrome_desktop_64_version_code, '575000064')
+        self.assertEqual(output['CHROME_DESKTOP_VERSION_CODE'], '575000074')
+        self.assertEqual(
+            output['CHROME_DESKTOP_BETA_VERSION_CODE'], '575000084'
+        )
+        self.assertEqual(
+            output['CHROME_DESKTOP_OTHER_VERSION_CODE'], '575000054'
+        )
+        self.assertEqual(
+            output['CHROME_DESKTOP_OTHER_BETA_VERSION_CODE'], '575000064'
+        )
 
     def testGenerateVersionCodesAndroidArchX64(self):
         """Assert it handles different architectures correctly.
@@ -620,6 +650,16 @@ class _VersionGroupedTest(unittest.TestCase):
         self.assertEqual(arch_trichrome_auto_64_version_code, '575000059')
         self.assertEqual(arch_trichrome_auto_64_32_version_code, '575000058')
         self.assertEqual(arch_trichrome_desktop_64_version_code, '575000069')
+        self.assertEqual(output['CHROME_DESKTOP_VERSION_CODE'], '575000079')
+        self.assertEqual(
+            output['CHROME_DESKTOP_BETA_VERSION_CODE'], '575000089'
+        )
+        self.assertEqual(
+            output['CHROME_DESKTOP_OTHER_VERSION_CODE'], '575000059'
+        )
+        self.assertEqual(
+            output['CHROME_DESKTOP_OTHER_BETA_VERSION_CODE'], '575000069'
+        )
 
     def testGenerateVersionCodesAndroidArchRiscv64(self):
         """Assert it handles different architectures correctly.
@@ -787,6 +827,27 @@ class _VersionGroupedTest(unittest.TestCase):
             self.assertGreater(
                 output['CHROME_32_64_BETA_VERSION_CODE'],
                 output['CHROME_32_64_VERSION_CODE'],
+            )
+
+    def testGenerateVersionCodesChromeDesktopOtherChannelOrder(self):
+        """Assert Chrome Desktop Other < OpenBeta < Chrome Desktop < OpenBeta."""
+        for arch in ('arm64', 'x64'):
+            output = GenerateVersionCodes(5750, 0, arch=arch)
+            self.assertLess(
+                output['CHROME_HIGH_BETA_VERSION_CODE'],
+                output['CHROME_DESKTOP_OTHER_VERSION_CODE'],
+            )
+            self.assertLess(
+                output['CHROME_DESKTOP_OTHER_VERSION_CODE'],
+                output['CHROME_DESKTOP_OTHER_BETA_VERSION_CODE'],
+            )
+            self.assertLess(
+                output['CHROME_DESKTOP_OTHER_BETA_VERSION_CODE'],
+                output['CHROME_DESKTOP_VERSION_CODE'],
+            )
+            self.assertLess(
+                output['CHROME_DESKTOP_VERSION_CODE'],
+                output['CHROME_DESKTOP_BETA_VERSION_CODE'],
             )
 
 
@@ -1242,6 +1303,51 @@ class _VersionCodeGroupedTest(unittest.TestCase):
         self.assertEqual(package, 'WEBVIEW_DESKTOP')
         self.assertEqual(abi, 'arm_64_high')
         self.assertEqual(is_next_build, False)
+
+    def testChromeDesktopOtherTranslate(self):
+        """Test translating ChromeDesktopOther and OpenBeta codes."""
+        expected = [
+            ('arm64', 'CHROME_DESKTOP_OTHER', '821200054', 'arm_64_high'),
+            (
+                'arm64',
+                'CHROME_DESKTOP_OTHER_BETA',
+                '821200064',
+                'arm_64_high',
+            ),
+            ('x64', 'CHROME_DESKTOP_OTHER', '821200059', 'x86_64'),
+            ('x64', 'CHROME_DESKTOP_OTHER_BETA', '821200069', 'x86_64'),
+        ]
+        for arch, expected_package, expected_code, expected_abi in expected:
+            output = GenerateVersionCodes(8212, 0, arch=arch)
+            version_code = output[expected_package + '_VERSION_CODE']
+            self.assertEqual(version_code, expected_code)
+            build, patch, package, abi, is_next_build = TranslateVersionCode(
+                version_code
+            )
+            self.assertEqual(build, 8212)
+            self.assertEqual(patch, 0)
+            self.assertEqual(package, expected_package)
+            self.assertEqual(abi, expected_abi)
+            self.assertEqual(is_next_build, False)
+
+    def testChromeDesktopOtherTranslatePreservesLegacyTrichrome(self):
+        """Test older builds, non-64-bit ABIs, and WebView stay unchanged."""
+        cases = [
+            ('821100054', 'TRICHROME_AUTO', 'arm_64_high'),
+            ('821100064', 'TRICHROME_DESKTOP', 'arm_64_high'),
+            ('821100059', 'TRICHROME_AUTO', 'x86_64'),
+            ('821100069', 'TRICHROME_DESKTOP', 'x86_64'),
+            ('821200052', 'TRICHROME_AUTO', 'arm_64_32'),
+            ('821200068', 'TRICHROME_DESKTOP', 'x86_64_32'),
+        ]
+        for version_code, expected_package, expected_abi in cases:
+            _, _, package, abi, _ = TranslateVersionCode(version_code)
+            self.assertEqual(package, expected_package)
+            self.assertEqual(abi, expected_abi)
+
+        for version_code in ('821200054', '821200064'):
+            with self.assertRaises(ValueError):
+                TranslateVersionCode(version_code, is_webview=True)
 
 
 if __name__ == '__main__':

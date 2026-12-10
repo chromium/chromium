@@ -65,6 +65,16 @@ _PACKAGE_NAMES = {
     'WEBVIEW_AUTO': 70,
     'WEBVIEW_DESKTOP': 80,
 }
+
+# First build number where obsolete 64-bit Trichrome Auto (5) and Trichrome
+# Desktop (6) version codes are reused for ChromeDesktopOther and
+# ChromeDesktopOtherOpenBeta.
+_CHROME_DESKTOP_OTHER_MIN_BUILD = 8212
+_CHROME_DESKTOP_OTHER_PACKAGE_NAMES = {
+    5: 'CHROME_DESKTOP_OTHER',
+    6: 'CHROME_DESKTOP_OTHER_BETA',
+}
+
 """ "Next" builds get +500 on their patch number.
 
 This ensures that they are considered "newer" than any non-next build of the
@@ -149,6 +159,10 @@ _APKS = {
         ('TRICHROME_64_BETA', 'TRICHROME_BETA', '64'),
         ('CHROME_DESKTOP', 'CHROME_DESKTOP', '64'),
         ('CHROME_DESKTOP_BETA', 'CHROME_DESKTOP_BETA', '64'),
+        # Obsolete Trichrome Auto and Trichrome Desktop version codes reused
+        # for ChromeDesktopOther and ChromeDesktopOtherOpenBeta.
+        ('CHROME_DESKTOP_OTHER', 'TRICHROME_AUTO', '64'),
+        ('CHROME_DESKTOP_OTHER_BETA', 'TRICHROME_DESKTOP', '64'),
         ('WEBVIEW_STABLE', 'WEBVIEW_STABLE', '32_64'),
         ('WEBVIEW_32_STABLE', 'WEBVIEW_STABLE', '32'),
         ('WEBVIEW_32_64_STABLE', 'WEBVIEW_STABLE', '32_64'),
@@ -337,11 +351,20 @@ def TranslateVersionCode(version_code, is_webview=False):
         package_digit -= 5
 
     package_name = None
-    for package, number in _PACKAGE_NAMES.items():
-        if number == package_digit * 10:
-            if is_webview == ('WEBVIEW' in package):
-                package_name = package
-                break
+    if (
+        not is_webview
+        and build_number >= _CHROME_DESKTOP_OTHER_MIN_BUILD
+        # 64-bit arm (4) and x64 (9) in the post-5750 ABI digit mask.
+        and abi_digit in (4, 9)
+        and package_digit in _CHROME_DESKTOP_OTHER_PACKAGE_NAMES
+    ):
+        package_name = _CHROME_DESKTOP_OTHER_PACKAGE_NAMES[package_digit]
+    else:
+        for package, number in _PACKAGE_NAMES.items():
+            if number == package_digit * 10:
+                if is_webview == ('WEBVIEW' in package):
+                    package_name = package
+                    break
     if not package_name:
         raise ValueError(
             f'Unable to match package with package_digit={package_digit} '

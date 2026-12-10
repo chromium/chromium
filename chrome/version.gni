@@ -66,6 +66,8 @@ if (target_os == "android") {
       _version_dictionary_template +=
           "chrome_desktop_version_code = \"@CHROME_DESKTOP_VERSION_CODE@\" "
       _version_dictionary_template += "chrome_desktop_beta_version_code = \"@CHROME_DESKTOP_BETA_VERSION_CODE@\" "
+      _version_dictionary_template += "chrome_desktop_other_version_code = \"@CHROME_DESKTOP_OTHER_VERSION_CODE@\" "
+      _version_dictionary_template += "chrome_desktop_other_beta_version_code = \"@CHROME_DESKTOP_OTHER_BETA_VERSION_CODE@\" "
     }
     _version_dictionary_template +=
         "chrome_32_version_code = \"@CHROME_32_VERSION_CODE@\" "
@@ -163,6 +165,8 @@ if (is_mac) {
                            "chrome_auto_version_code",
                            "chrome_desktop_version_code",
                            "chrome_desktop_beta_version_code",
+                           "chrome_desktop_other_version_code",
+                           "chrome_desktop_other_beta_version_code",
                            "chrome_32_version_code",
                            "chrome_32_64_version_code",
                            "chrome_32_64_beta_version_code",
@@ -220,6 +224,8 @@ if (is_android && current_toolchain == default_toolchain) {
     lines_to_write += [
       "ChromeDesktop: $chrome_desktop_version_code",
       "ChromeDesktopOpenBeta: $chrome_desktop_beta_version_code",
+      "ChromeDesktopOther: $chrome_desktop_other_version_code",
+      "ChromeDesktopOtherOpenBeta: $chrome_desktop_other_beta_version_code",
     ]
   }
 
@@ -300,6 +306,9 @@ if (is_android) {
     }
     if (defined(chrome_32_64_beta_version_code)) {
       chrome_32_64_version_code = chrome_32_64_beta_version_code
+    }
+    if (defined(chrome_desktop_other_beta_version_code)) {
+      chrome_desktop_other_version_code = chrome_desktop_other_beta_version_code
     }
   } else if (defined(chrome_desktop_version_code)) {
     chrome_version_code = chrome_desktop_version_code
