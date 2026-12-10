@@ -5,12 +5,15 @@
 #ifndef SERVICES_NETWORK_URL_LOADER_CONTEXT_H_
 #define SERVICES_NETWORK_URL_LOADER_CONTEXT_H_
 
+#include <string>
+
 #include "base/component_export.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/cpp/orb/orb_api.h"
 #include "services/network/public/mojom/device_bound_sessions.mojom-forward.h"
+#include "services/network/public/mojom/devtools_observer.mojom-forward.h"
 #include "url/gurl.h"
 
 namespace base {
@@ -57,6 +60,15 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoaderContext {
       const = 0;
   virtual orb::PerFactoryState& GetMutableOrbState() = 0;
   virtual bool DataUseUpdatesEnabled() = 0;
+  // Returns true when the browser process enabled DevTools response records
+  // for the process of this context. The value can change during a load.
+  virtual bool DevToolsResponseRecordsEnabled() const = 0;
+  // Sends `record` to the browser-side DevTools response record sink. Does
+  // nothing when the records are not enabled for the process of this context.
+  virtual void SendDevToolsResponseRecord(
+      const std::string& devtools_request_id,
+      const GURL& url,
+      mojom::DevToolsResponseRecordPtr record) = 0;
   virtual scoped_refptr<RefCountedDeviceBoundSessionAccessObserverRemote>
   GetDeviceBoundSessionAccessObserverSharedRemote() const = 0;
 

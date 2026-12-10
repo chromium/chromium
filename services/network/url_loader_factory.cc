@@ -199,6 +199,22 @@ bool URLLoaderFactory::DataUseUpdatesEnabled() {
          context_->network_service()->data_use_updates_enabled();
 }
 
+bool URLLoaderFactory::DevToolsResponseRecordsEnabled() const {
+  return context_->network_service() &&
+         context_->network_service()->DevToolsResponseRecordsEnabled(
+             params_->process_id);
+}
+
+void URLLoaderFactory::SendDevToolsResponseRecord(
+    const std::string& devtools_request_id,
+    const GURL& url,
+    mojom::DevToolsResponseRecordPtr record) {
+  if (context_->network_service()) {
+    context_->network_service()->SendDevToolsResponseRecord(
+        params_->process_id, devtools_request_id, url, std::move(record));
+  }
+}
+
 void URLLoaderFactory::CreateLoaderAndStartWithSyncClient(
     mojo::PendingReceiver<mojom::URLLoader> receiver,
     int32_t request_id,

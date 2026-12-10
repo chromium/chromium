@@ -78,6 +78,7 @@
 #include "net/http/http_response_info.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_transaction_test_util.h"
+#include "net/http/http_version.h"
 #include "net/log/net_log_event_type.h"
 #include "net/log/test_net_log.h"
 #include "net/proxy_resolution/configured_proxy_resolution_service.h"
@@ -2200,6 +2201,151 @@ TEST_F(URLLoaderTest, LocalNetworkAccessRequestWarning) {
   EXPECT_EQ(params.devtools_request_id, "fake-id");
   EXPECT_TRUE(params.is_warning);
   EXPECT_THAT(params.url.spec(), testing::HasSubstr("simple_page.html"));
+}
+
+// With the feature and the gate on, the loader sends one record for the
+// response.
+TEST_F(URLLoaderTest, DevToolsResponseRecordSentForResponse) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDevToolsNetworkEventsInBrowser);
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.ServeFilesFromSourceDirectory(
+      base::FilePath(FILE_PATH_LITERAL("services/test/data")));
+  ASSERT_TRUE(https_server.Start());
+
+  const GURL url = https_server.GetURL("/simple_page.html");
+  ResourceRequest request = CreateResourceRequest("GET", url);
+  request.devtools_request_id = "fake-id";
+  context().set_devtools_response_records_enabled(true);
+
+  EXPECT_EQ(net::OK, LoadRequest(request));
+
+  ASSERT_EQ(1u, context().sent_devtools_response_records().size());
+  const auto& params = context().sent_devtools_response_records()[0];
+  EXPECT_EQ("fake-id", params.devtools_request_id);
+  EXPECT_EQ(url, params.url);
+  ASSERT_TRUE(params.record);
+  ASSERT_TRUE(params.record->ssl_info);
+  ASSERT_TRUE(params.record->ssl_info->cert);
+  EXPECT_TRUE(https_server.GetCertificate()->EqualsExcludingChain(
+      params.record->ssl_info->cert.get()));
+  EXPECT_EQ(https_server.port(), params.record->remote_endpoint.port());
+  EXPECT_EQ(net::HttpVersion(1, 1), params.record->http_version);
+  EXPECT_FALSE(params.record->was_fetched_via_spdy);
+}
+
+// With the feature and the gate on, the loader sends one record for the
+// redirect response and one record for the final response.
+TEST_F(URLLoaderTest, DevToolsResponseRecordSentForRedirect) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDevToolsNetworkEventsInBrowser);
+
+  const GURL final_url = test_server()->GetURL("/echo");
+  const GURL redirect_url =
+      test_server()->GetURL("/server-redirect?" + final_url.spec());
+  ResourceRequest request = CreateResourceRequest("GET", redirect_url);
+  request.devtools_request_id = "fake-id";
+
+  context().mutable_factory_params().process_id = kProcessId;
+  context().mutable_factory_params().is_orb_enabled = false;
+  context().set_devtools_response_records_enabled(true);
+
+  TestURLLoaderClient client;
+  base::RunLoop delete_run_loop;
+  mojo::Remote<mojom::URLLoader> loader;
+  URLLoaderOptions url_loader_options;
+  std::unique_ptr<URLLoader> url_loader = url_loader_options.MakeURLLoader(
+      context(), DeleteLoaderCallback(&delete_run_loop, &url_loader),
+      loader.BindNewPipeAndPassReceiver(), request, client.CreateRemote());
+
+  client.RunUntilRedirectReceived();
+  ASSERT_EQ(1u, context().sent_devtools_response_records().size());
+  EXPECT_EQ("fake-id",
+            context().sent_devtools_response_records()[0].devtools_request_id);
+  EXPECT_EQ(redirect_url, context().sent_devtools_response_records()[0].url);
+
+  loader->FollowRedirect(/*headers_update_params=*/{},
+                         /*new_url=*/std::nullopt);
+  client.RunUntilComplete();
+  EXPECT_EQ(net::OK, client.completion_status().error_code);
+  ASSERT_EQ(2u, context().sent_devtools_response_records().size());
+  EXPECT_EQ("fake-id",
+            context().sent_devtools_response_records()[1].devtools_request_id);
+  EXPECT_EQ(final_url, context().sent_devtools_response_records()[1].url);
+  EXPECT_FALSE(context().sent_devtools_response_records()[1].record->ssl_info);
+
+  delete_run_loop.Run();
+}
+
+// With the gate off, the loader sends no record.
+TEST_F(URLLoaderTest, DevToolsResponseRecordNotSentWhenGateIsOff) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDevToolsNetworkEventsInBrowser);
+
+  ResourceRequest request =
+      CreateResourceRequest("GET", test_server()->GetURL("/simple_page.html"));
+  request.devtools_request_id = "fake-id";
+
+  EXPECT_EQ(net::OK, LoadRequest(request));
+  EXPECT_TRUE(context().sent_devtools_response_records().empty());
+}
+
+// With the feature off, the gate has no effect.
+TEST_F(URLLoaderTest, DevToolsResponseRecordNotSentWhenFeatureIsOff) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kDevToolsNetworkEventsInBrowser);
+
+  ResourceRequest request =
+      CreateResourceRequest("GET", test_server()->GetURL("/simple_page.html"));
+  request.devtools_request_id = "fake-id";
+  context().set_devtools_response_records_enabled(true);
+
+  EXPECT_EQ(net::OK, LoadRequest(request));
+  EXPECT_TRUE(context().sent_devtools_response_records().empty());
+}
+
+// Without a DevTools request id, the loader sends no record.
+TEST_F(URLLoaderTest, DevToolsResponseRecordNotSentWithoutRequestId) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDevToolsNetworkEventsInBrowser);
+
+  ResourceRequest request =
+      CreateResourceRequest("GET", test_server()->GetURL("/simple_page.html"));
+  context().set_devtools_response_records_enabled(true);
+
+  EXPECT_EQ(net::OK, LoadRequest(request));
+  EXPECT_TRUE(context().sent_devtools_response_records().empty());
+}
+
+// PreflightLoader reports a CORS preflight response to the DevToolsObserver
+// directly, so the loader of a CORS preflight sends no record.
+TEST_F(URLLoaderTest, DevToolsResponseRecordNotSentForCorsPreflight) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDevToolsNetworkEventsInBrowser);
+
+  ResourceRequest request =
+      CreateResourceRequest("GET", test_server()->GetURL("/simple_page.html"));
+  request.devtools_request_id = "fake-id";
+
+  context().mutable_factory_params().process_id = kProcessId;
+  context().mutable_factory_params().is_orb_enabled = false;
+  context().set_devtools_response_records_enabled(true);
+
+  TestURLLoaderClient client;
+  base::RunLoop delete_run_loop;
+  mojo::Remote<mojom::URLLoader> loader;
+  URLLoaderOptions url_loader_options;
+  url_loader_options.options = mojom::kURLLoadOptionAsCorsPreflight;
+  std::unique_ptr<URLLoader> url_loader = url_loader_options.MakeURLLoader(
+      context(), DeleteLoaderCallback(&delete_run_loop, &url_loader),
+      loader.BindNewPipeAndPassReceiver(), request, client.CreateRemote());
+
+  client.RunUntilComplete();
+  EXPECT_EQ(net::OK, client.completion_status().error_code);
+  EXPECT_TRUE(client.has_received_response());
+  EXPECT_TRUE(context().sent_devtools_response_records().empty());
+
+  delete_run_loop.Run();
 }
 
 // Bundles together the inputs to a parameterized private network request test.
@@ -8086,6 +8232,49 @@ TEST_F(URLLoaderMockSocketTest, OrbClosesSocketOnReceivingHeaders) {
 
   // Socket should have been destroyed, so it will not be reused.
   EXPECT_FALSE(socket_data_reads_writes.socket());
+}
+
+// ORB blocks a cross-origin no-cors HTML response that has "nosniff" and sends
+// a response with an empty body to the client. With the DevTools feature and
+// the gate on, the loader sends the record for that response too.
+TEST_F(URLLoaderMockSocketTest,
+       DevToolsResponseRecordSentForOrbBlockedResponse) {
+  base::test::ScopedFeatureList feature_list(
+      features::kDevToolsNetworkEventsInBrowser);
+  orb_enabled_ = true;
+  context().set_devtools_response_records_enabled(true);
+
+  const net::MockRead kReads[] = {
+      net::MockRead(net::SYNCHRONOUS, 1,
+                    "HTTP/1.1 200 OK\r\n"
+                    "Connection: keep-alive\r\n"
+                    "Content-Type: text/html\r\n"
+                    "X-Content-Type-Options: nosniff\r\n"
+                    "Content-Length: 23\r\n\r\n"),
+      net::MockRead(net::SYNCHRONOUS, 2, "This should not be read"),
+  };
+
+  net::SequencedSocketData socket_data_connect(kAsyncMockConnect, {}, {});
+  net::SequencedSocketData socket_data_reads_writes(kReads, kOriginTestWrites);
+  socket_factory_.AddSocketDataProvider(&socket_data_connect);
+  socket_factory_.AddSocketDataProvider(&socket_data_reads_writes);
+
+  const GURL url("http://origin.test/");
+  ResourceRequest request = CreateResourceRequest("GET", url);
+  request.mode = mojom::RequestMode::kNoCors;
+  request.request_initiator =
+      url::Origin::Create(GURL("http://other-origin.test/"));
+  request.devtools_request_id = "fake-id";
+
+  std::string body;
+  EXPECT_EQ(net::OK, LoadRequest(request, &body));
+  EXPECT_TRUE(body.empty());
+  ASSERT_TRUE(client()->has_received_response());
+
+  ASSERT_EQ(1u, context().sent_devtools_response_records().size());
+  EXPECT_EQ("fake-id",
+            context().sent_devtools_response_records()[0].devtools_request_id);
+  EXPECT_EQ(url, context().sent_devtools_response_records()[0].url);
 }
 
 TEST_F(URLLoaderMockSocketTest,

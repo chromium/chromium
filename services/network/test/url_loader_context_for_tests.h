@@ -5,9 +5,13 @@
 #ifndef SERVICES_NETWORK_TEST_URL_LOADER_CONTEXT_FOR_TESTS_H_
 #define SERVICES_NETWORK_TEST_URL_LOADER_CONTEXT_FOR_TESTS_H_
 
+#include <string>
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
 #include "services/network/public/cpp/cors/origin_access_list.h"
 #include "services/network/public/cpp/orb/orb_api.h"
+#include "services/network/public/mojom/devtools_observer.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/resource_scheduler/resource_scheduler_client.h"
 #include "services/network/url_loader_context.h"
@@ -43,6 +47,10 @@ class URLLoaderContextForTests : public URLLoaderContext {
     resource_scheduler_client_ = new_value;
   }
 
+  void set_devtools_response_records_enabled(bool new_value) {
+    devtools_response_records_enabled_ = new_value;
+  }
+
   // URLLoaderContext implementation.
   bool ShouldRequireIsolationInfo() const override;
   const cors::OriginAccessList& GetOriginAccessList() const override;
@@ -59,6 +67,28 @@ class URLLoaderContextForTests : public URLLoaderContext {
       const override;
   orb::PerFactoryState& GetMutableOrbState() override;
   bool DataUseUpdatesEnabled() override;
+  struct SentDevToolsResponseRecord {
+    SentDevToolsResponseRecord(std::string devtools_request_id,
+                               GURL url,
+                               mojom::DevToolsResponseRecordPtr record);
+    SentDevToolsResponseRecord(SentDevToolsResponseRecord&&);
+    SentDevToolsResponseRecord& operator=(SentDevToolsResponseRecord&&);
+    ~SentDevToolsResponseRecord();
+
+    std::string devtools_request_id;
+    GURL url;
+    mojom::DevToolsResponseRecordPtr record;
+  };
+
+  bool DevToolsResponseRecordsEnabled() const override;
+  void SendDevToolsResponseRecord(
+      const std::string& devtools_request_id,
+      const GURL& url,
+      mojom::DevToolsResponseRecordPtr record) override;
+  const std::vector<SentDevToolsResponseRecord>&
+  sent_devtools_response_records() const {
+    return sent_devtools_response_records_;
+  }
   scoped_refptr<net::HttpTransactionFactoryHandle>
   GetIsolatedTransactionFactory(
       const base::UnguessableToken& throttling_profile_id,
@@ -72,6 +102,8 @@ class URLLoaderContextForTests : public URLLoaderContext {
   raw_ptr<mojom::NetworkContextClient> network_context_client_ = nullptr;
   raw_ptr<net::URLRequestContext> url_request_context_ = nullptr;
   scoped_refptr<ResourceSchedulerClient> resource_scheduler_client_;
+  bool devtools_response_records_enabled_ = false;
+  std::vector<SentDevToolsResponseRecord> sent_devtools_response_records_;
 };
 
 }  // namespace network

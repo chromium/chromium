@@ -72,7 +72,9 @@
 #include "net/http/http_connection_info.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/http_response_info.h"
 #include "net/http/http_util.h"
+#include "net/http/http_version.h"
 #include "net/http/structured_headers.h"
 #include "net/log/net_log_source_type.h"
 #include "net/log/net_log_util.h"
@@ -355,6 +357,7 @@ URLLoader::URLLoader(
       resource_type_(request.resource_type),
       is_load_timing_enabled_(request.enable_load_timing),
       factory_params_(context.GetFactoryParams()),
+      context_(context),
       coep_reporter_(context.GetCoepReporter()),
       dip_reporter_(context.GetDipReporter()),
       url_loader_header_client_(context.GetUrlLoaderHeaderClient()),
@@ -1088,6 +1091,7 @@ void URLLoader::OnReceivedRedirect(net::URLRequest* url_request,
   }
 
   DCHECK(response);
+  MaybeSendDevToolsResponseRecord();
   url_loader_client_.Get()->OnReceiveRedirect(redirect_info,
                                               std::move(response));
 }
@@ -2165,9 +2169,46 @@ void URLLoader::SendResponseToClient() {
   response_->emitted_extra_info = emitted_devtools_raw_request_;
   should_send_response_to_client_ = false;
   has_sent_response_to_client_ = true;
+  MaybeSendDevToolsResponseRecord();
 
   url_loader_client_.Get()->OnReceiveResponse(
       response_->Clone(), std::move(consumer_handle_), std::nullopt);
+}
+
+void URLLoader::MaybeSendDevToolsResponseRecord() {
+  // PreflightLoader reports a CORS preflight response to the DevToolsObserver
+  // directly. The renderer does not report it, so no report reads a record.
+  if (!devtools_request_id() ||
+      (options_ & mojom::kURLLoadOptionAsCorsPreflight) ||
+      !base::FeatureList::IsEnabled(
+          features::kDevToolsNetworkEventsInBrowser) ||
+      !context_->DevToolsResponseRecordsEnabled()) {
+    return;
+  }
+
+  auto record = mojom::DevToolsResponseRecord::New();
+  // The record does not depend on kURLLoadOptionSendSSLInfoWithResponse. Only
+  // the browser process receives it.
+  const net::SSLInfo& ssl_info = url_request_->ssl_info();
+  if (ssl_info.cert) {
+    record->ssl_info = ssl_info;
+  }
+  const net::HttpResponseInfo& response_info = url_request_->response_info();
+  record->remote_endpoint = response_info.remote_endpoint;
+  record->alpn_negotiated_protocol = response_info.alpn_negotiated_protocol;
+  record->was_fetched_via_spdy = response_info.was_fetched_via_spdy;
+  if (const net::HttpResponseHeaders* headers =
+          url_request_->response_headers()) {
+    record->http_version = headers->GetHttpVersion();
+  }
+  record->alternate_protocol_usage = response_info.alternate_protocol_usage;
+  net::LoadTimingInfo load_timing;
+  url_request_->GetLoadTimingInfo(&load_timing);
+  record->connection_reused = load_timing.socket_reused;
+  record->connection_id = load_timing.socket_log_id;
+
+  context_->SendDevToolsResponseRecord(*devtools_request_id(),
+                                       url_request_->url(), std::move(record));
 }
 
 void URLLoader::CompletePendingWrite(bool success) {
@@ -2576,6 +2617,7 @@ URLLoader::BlockResponseForOrbResult URLLoader::BlockResponseForOrb() {
 
     // Tell the real URLLoaderClient that the response has been completed.
     has_sent_response_to_client_ = true;
+    MaybeSendDevToolsResponseRecord();
     url_loader_client_.Get()->OnReceiveResponse(
         response_->Clone(), std::move(empty_consumer_handle), std::nullopt);
   }

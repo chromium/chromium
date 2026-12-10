@@ -66,6 +66,36 @@ bool URLLoaderContextForTests::DataUseUpdatesEnabled() {
   return false;
 }
 
+URLLoaderContextForTests::SentDevToolsResponseRecord::
+    SentDevToolsResponseRecord(std::string devtools_request_id,
+                               GURL url,
+                               mojom::DevToolsResponseRecordPtr record)
+    : devtools_request_id(std::move(devtools_request_id)),
+      url(std::move(url)),
+      record(std::move(record)) {}
+URLLoaderContextForTests::SentDevToolsResponseRecord::
+    SentDevToolsResponseRecord(SentDevToolsResponseRecord&&) = default;
+URLLoaderContextForTests::SentDevToolsResponseRecord&
+URLLoaderContextForTests::SentDevToolsResponseRecord::operator=(
+    SentDevToolsResponseRecord&&) = default;
+URLLoaderContextForTests::SentDevToolsResponseRecord::
+    ~SentDevToolsResponseRecord() = default;
+
+bool URLLoaderContextForTests::DevToolsResponseRecordsEnabled() const {
+  return devtools_response_records_enabled_;
+}
+
+void URLLoaderContextForTests::SendDevToolsResponseRecord(
+    const std::string& devtools_request_id,
+    const GURL& url,
+    mojom::DevToolsResponseRecordPtr record) {
+  if (!devtools_response_records_enabled_) {
+    return;
+  }
+  sent_devtools_response_records_.emplace_back(devtools_request_id, url,
+                                               std::move(record));
+}
+
 scoped_refptr<net::HttpTransactionFactoryHandle>
 URLLoaderContextForTests::GetIsolatedTransactionFactory(
     const base::UnguessableToken& throttling_profile_id,

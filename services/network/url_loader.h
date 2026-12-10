@@ -403,6 +403,11 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoader
   void DispatchOnRawRequest(
       std::vector<network::mojom::HttpRawHeaderPairPtr> headers);
   void DispatchOnRawResponse();
+  // Sends the connection and security data of the current response to the
+  // browser-side DevTools response record sink. Does nothing when the DevTools
+  // response records are not enabled for this request. Call it immediately
+  // before the response goes to the client.
+  void MaybeSendDevToolsResponseRecord();
   void SendUploadProgress(const net::UploadProgress& progress);
   void OnUploadProgressACK();
   void OnSSLCertificateErrorResponse(const net::SSLInfo& ssl_info,
@@ -503,6 +508,9 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoader
   // URLLoaderFactory is guaranteed to outlive URLLoader, so it is safe to
   // store a raw pointer to mojom::URLLoaderFactoryParams.
   const raw_ref<const mojom::URLLoaderFactoryParams> factory_params_;
+  // The context outlives this loader for the same reason. The loader reads
+  // from it the state that can change during the load.
+  const raw_ref<URLLoaderContext> context_;
   // The following also belong to URLLoaderFactory and outlives this loader.
   const raw_ptr<mojom::CrossOriginEmbedderPolicyReporter> coep_reporter_;
   const raw_ptr<mojom::DocumentIsolationPolicyReporter> dip_reporter_;

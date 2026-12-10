@@ -85,6 +85,11 @@ class URLLoaderFactory : public mojom::URLLoaderFactory,
       const override;
   orb::PerFactoryState& GetMutableOrbState() override;
   bool DataUseUpdatesEnabled() override;
+  bool DevToolsResponseRecordsEnabled() const override;
+  void SendDevToolsResponseRecord(
+      const std::string& devtools_request_id,
+      const GURL& url,
+      mojom::DevToolsResponseRecordPtr record) override;
   scoped_refptr<RefCountedDeviceBoundSessionAccessObserverRemote>
   GetDeviceBoundSessionAccessObserverSharedRemote() const override;
   scoped_refptr<net::HttpTransactionFactoryHandle>
