@@ -36,7 +36,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -309,7 +308,6 @@ public class BookmarkSaveFlowTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    @DisabledTest(message = "crbug.com/393436289")
     public void testBookmarkSaveFlow_WithShoppingListItem_fromHeuristicEntryPoint_saveFailed()
             throws IOException {
         ThreadUtils.runOnUiThreadBlocking(
@@ -357,20 +355,27 @@ public class BookmarkSaveFlowTest {
                         })
                 .when(mShoppingService)
                 .subscribe(any(CommerceSubscription.class), any());
+        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
         onView(withId(R.id.price_tracking_switch)).perform(click());
 
+        // The failed save disables the price tracking row, so wait for that rather than the
+        // unchecked switch, which is already unchecked before the click.
         CriteriaHelper.pollUiThread(
                 () -> {
-                    CompoundButton toggle =
-                            mBookmarkSaveFlowCoordinator
-                                    .getViewForTesting()
-                                    .findViewById(R.id.price_tracking_switch);
-                    return !toggle.isChecked();
+                    View root = mBookmarkSaveFlowCoordinator.getViewForTesting();
+                    CompoundButton toggle = root.findViewById(R.id.price_tracking_switch);
+                    return !toggle.isChecked()
+                            && !root.findViewById(R.id.price_tracking_container).isEnabled();
                 });
 
+        View view =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                mBookmarkSaveFlowCoordinator
+                                        .getViewForTesting()
+                                        .findViewById(R.id.container));
         mRenderTestRule.render(
-                mBookmarkSaveFlowCoordinator.getViewForTesting(),
-                "bookmark_save_flow_shopping_list_item_from_heuristic_save_failed");
+                view, "bookmark_save_flow_shopping_list_item_from_heuristic_save_failed");
     }
 
     @Test
