@@ -5863,7 +5863,7 @@ bool ChromeContentBrowserClient::ShouldRestrictCoreSharingOnRenderer() {
   if (g_browser_process) {
     local_state = g_browser_process->local_state();
   } else {
-    local_state = startup_data_.chrome_feature_list_creator()->local_state();
+    local_state = ChromeFeatureListCreator::GetInstance()->local_state();
   }
 
   const PrefService::Preference* pref =
@@ -6110,8 +6110,8 @@ ChromeContentBrowserClient::CreateTracingDelegate() {
   PrefService* local_state = nullptr;
   if (g_browser_process) {
     local_state = g_browser_process->local_state();
-  } else if (startup_data_.chrome_feature_list_creator()) {
-    local_state = startup_data_.chrome_feature_list_creator()->local_state();
+  } else {
+    local_state = ChromeFeatureListCreator::GetInstance()->local_state();
   }
   return std::make_unique<ChromeTracingDelegate>(CHECK_DEREF(local_state));
 }
@@ -7413,9 +7413,9 @@ void ChromeContentBrowserClient::OnNetworkServiceCreated(
     CHECK(g_browser_process->local_state(), base::NotFatalUntil::M163);
     local_state = g_browser_process->local_state();
   } else {
-    CHECK(startup_data_.chrome_feature_list_creator()->local_state(),
+    CHECK(ChromeFeatureListCreator::GetInstance()->local_state(),
           base::NotFatalUntil::M163);
-    local_state = startup_data_.chrome_feature_list_creator()->local_state();
+    local_state = ChromeFeatureListCreator::GetInstance()->local_state();
   }
 
   SystemNetworkContextManager::OnNetworkServiceCreated(network_service,
@@ -8254,7 +8254,7 @@ bool ChromeContentBrowserClient::ShouldRunOutOfProcessSystemDnsResolution() {
   if (g_browser_process) {
     local_state = g_browser_process->local_state();
   } else {
-    local_state = startup_data_.chrome_feature_list_creator()->local_state();
+    local_state = ChromeFeatureListCreator::GetInstance()->local_state();
   }
   if (local_state && local_state->HasPrefPath(
                          prefs::kOutOfProcessSystemDnsResolutionEnabled)) {

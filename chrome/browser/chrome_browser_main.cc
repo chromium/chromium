@@ -1231,7 +1231,7 @@ int ChromeBrowserMainParts::OnLocalStateLoaded(
   }
 #endif
 
-  if (startup_data_->chrome_feature_list_creator()->actual_locale().empty()) {
+  if (startup_data_->actual_locale().empty()) {
     *failed_to_load_resource_bundle = true;
     return CHROME_RESULT_CODE_MISSING_DATA;
   }
@@ -1261,7 +1261,7 @@ int ChromeBrowserMainParts::ApplyFirstRunPrefs() {
   master_prefs_ = std::make_unique<first_run::MasterPrefs>();
 
   std::unique_ptr<installer::InitialPreferences> installer_initial_prefs =
-      startup_data_->chrome_feature_list_creator()->TakeInitialPrefs();
+      ChromeFeatureListCreator::GetInstance()->TakeInitialPrefs();
   if (!installer_initial_prefs) {
     return content::RESULT_CODE_NORMAL_EXIT;
   }
@@ -1302,7 +1302,7 @@ int ChromeBrowserMainParts::ApplyFirstRunPrefs() {
 int ChromeBrowserMainParts::PreCreateThreadsImpl() {
   TRACE_EVENT0("startup", "ChromeBrowserMainParts::PreCreateThreadsImpl");
 
-  if (startup_data_->chrome_feature_list_creator()->actual_locale().empty()) {
+  if (startup_data_->actual_locale().empty()) {
     ShowMissingLocaleMessageBox();
     return CHROME_RESULT_CODE_MISSING_DATA;
   }

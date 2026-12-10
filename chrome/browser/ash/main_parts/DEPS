@@ -61,7 +61,6 @@ include_rules = [
   "+chrome/browser/metrics",
   "+chrome/browser/net",
   "+chrome/browser/profiles",
-  "+chrome/browser/startup_data.h",
   "+chrome/browser/task_manager",
   "+chrome/browser/tracing",
   "+chrome/browser/ui/ash/assistant",

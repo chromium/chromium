@@ -38,19 +38,21 @@ namespace variations {
 class VariationsIdsProvider;
 }  // namespace variations
 
-// The ChromeFeatureListCreator creates the FeatureList and classes required for
-// setting up field trials, e.g. VariationsService, MetricsServicesManager etc.
-// before the full browser loop starts. The |local_state| is instantiated, and
-// its ownership will be taken by BrowserProcessImpl when the full browser
-// starts. Note: On ChromeOS, this class depends on BrowserPolicyConnectorAsh
-// whose behavior depends on DBusThreadManager being initialized.
+// `ChromeFeatureListCreator` creates the `FeatureList` and the early browser
+// services needed to set up field trials (`VariationsService`,
+// `MetricsServicesManager`, `ChromeBrowserPolicyConnector`, Local State, and
+// `NetworkTimeTracker`) before `BrowserProcessImpl` is created. It remains a
+// process singleton because Android early JNI startup can initialize Local
+// State and `VariationsIdsProvider` before `ContentMain()` creates
+// `StartupData`. `BrowserProcessImpl` takes ownership of these early objects
+// when the full browser starts. Note: On ChromeOS, `CreatePrefService()`
+// expects `ash::DBusThreadManager` to be initialized.
 class ChromeFeatureListCreator : public variations::FeatureListCreatorClient {
  public:
-  // The instance of ChromeFeatureListCreator gets constructed on first access
-  // through this API and is never destroyed. This construction is generally a
-  // no-op until CreateFeatureList() is called.
-  // TODO(b/572685701): Move pre-BrowserProcessImpl ownership to StartupData and
-  // remove this singleton.
+  // Returns the lazily constructed singleton. Creating the instance allocates
+  // an uninitialized `NetworkTimeTracker`; `CreatePrefService()` or
+  // `CreateFeatureList()` populates the remaining pre-`BrowserProcessImpl`
+  // objects.
   static ChromeFeatureListCreator* GetInstance();
 
   ChromeFeatureListCreator(const ChromeFeatureListCreator&) = delete;
@@ -73,9 +75,9 @@ class ChromeFeatureListCreator : public variations::FeatureListCreatorClient {
   // Returns the created instance.
   variations::VariationsIdsProvider* CreateVariationsIdsProvider();
 
-  // Sets the application locale and verifies (via a CHECK) that it matches
-  // what was used when creating field trials.
-  void SetApplicationLocale(const std::string& locale);
+  // Verifies (via a CHECK) that `locale` matches the locale used when creating
+  // field trials.
+  void EnsureLocaleEquals(const std::string& locale);
 
   // Passes ownership of the |local_state_| to the caller.
   std::unique_ptr<PrefService> TakePrefService();
@@ -96,7 +98,6 @@ class ChromeFeatureListCreator : public variations::FeatureListCreatorClient {
 #endif
 
   PrefService* local_state() { return local_state_.get(); }
-  const std::string& actual_locale() { return actual_locale_; }
 
 #if BUILDFLAG(IS_CHROMEOS)
   // Get the FeatureList::Accessor, clearing immediately -- this must only be
@@ -132,10 +133,6 @@ class ChromeFeatureListCreator : public variations::FeatureListCreatorClient {
   // If TakePrefService() is called, the caller will take the ownership
   // of this variable. Stop using this variable afterwards.
   std::unique_ptr<PrefService> local_state_;
-
-  // The locale used by the application. It is set when initializing the
-  // ResouceBundle.
-  std::string actual_locale_;
 
   std::unique_ptr<network_time::NetworkTimeTracker> network_time_tracker_;
 

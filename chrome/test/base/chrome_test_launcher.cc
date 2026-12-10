@@ -272,10 +272,8 @@ std::optional<int> ChromeTestChromeMainDelegate::PostEarlyInitialization(
   if (std::get_if<InvokedInBrowserProcess>(&invoked_in)) {
     // If servicing an `InProcessBrowserTest`, give the test an opportunity to
     // prepopulate Local State with preferences.
-    ChromeFeatureListCreator* chrome_feature_list_creator =
-        chrome_content_browser_client_->startup_data()
-            ->chrome_feature_list_creator();
-    PrefService* const local_state = chrome_feature_list_creator->local_state();
+    PrefService* const local_state =
+        ChromeFeatureListCreator::GetInstance()->local_state();
 #if BUILDFLAG(IS_ANDROID)
     if (auto* test_instance = AndroidBrowserTest::GetCurrent()) {
       test_instance->SetUpLocalStatePrefService(local_state);

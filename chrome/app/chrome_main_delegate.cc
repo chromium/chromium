@@ -8,6 +8,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "base/base_paths.h"
@@ -1038,8 +1039,7 @@ std::optional<int> ChromeMainDelegate::PostEarlyInitialization(
 #endif
 
   ChromeFeatureListCreator* chrome_feature_list_creator =
-      chrome_content_browser_client_->startup_data()
-          ->chrome_feature_list_creator();
+      ChromeFeatureListCreator::GetInstance();
 
   if (DidPerformEarlyInitialization()) {
 #if BUILDFLAG(IS_ANDROID)
@@ -1079,7 +1079,9 @@ std::optional<int> ChromeMainDelegate::PostEarlyInitialization(
   // Initializes the resource bundle and determines the locale.
   std::string actual_locale = LoadLocalState(
       chrome_feature_list_creator, invoked_in_browser->is_running_test);
-  chrome_feature_list_creator->SetApplicationLocale(actual_locale);
+  chrome_feature_list_creator->EnsureLocaleEquals(actual_locale);
+  chrome_content_browser_client_->startup_data()->set_actual_locale(
+      std::move(actual_locale));
 
 #if BUILDFLAG(CHROME_FOR_TESTING)
   // Exit early if Chrome for Testing configuration is specified but cannot be
@@ -1151,13 +1153,10 @@ ChromeMainDelegate::CreateVariationsIdsProvider() {
 #else   // defined(BUILDING_CHROME_RENDERER)
   // At the time this method is called, the global browser instance is not yet
   // created. This means the `NetworkTimeTracker` is still owned by the
-  // 'ChromeFeatureListCreator', which is within the `startup_data` held by the
-  // `ChromeContentBrowserClient`. Once the global browser instance is
-  // created, it will take over ownership of the NetworkTimeTracker.
+  // `ChromeFeatureListCreator` singleton. Once the global browser instance is
+  // created, it will take over ownership of the `NetworkTimeTracker`.
 
-  return chrome_content_browser_client_->startup_data()
-      ->chrome_feature_list_creator()
-      ->CreateVariationsIdsProvider();
+  return ChromeFeatureListCreator::GetInstance()->CreateVariationsIdsProvider();
 #endif  // defined(BUILDING_CHROME_RENDERER)
 }
 

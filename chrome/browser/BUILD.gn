@@ -5042,6 +5042,7 @@ source_set("core_unit_tests") {
     "renderer_preferences_util_unittest.cc",
     "resources_util_unittest.cc",
     "services_unittest.cc",
+    "startup_data_unittest.cc",
   ]
 
   deps = [
@@ -5060,6 +5061,7 @@ source_set("core_unit_tests") {
     ":process_singleton",
     ":renderer_preferences_util",
     ":resources_util",
+    ":startup_data",
     "//base/test:test_support",
     "//chrome/browser/content_settings",
     "//chrome/browser/content_settings:content_settings_factory",

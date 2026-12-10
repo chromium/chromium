@@ -34,7 +34,6 @@ static_library("main_parts") {
     "//chrome/browser:browser_process_platform_part",
     "//chrome/browser:defaults",
     "//chrome/browser:global_features",
-    "//chrome/browser:startup_data",
     "//chrome/browser/ash/accessibility",
     "//chrome/browser/ash/ambient",
     "//chrome/browser/ash/app_mode",

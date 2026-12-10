@@ -6,6 +6,8 @@
 #define CHROME_BROWSER_STARTUP_DATA_H_
 
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
@@ -42,11 +44,11 @@ class PrefServiceSyncable;
 
 class PrefService;
 class ProfileKey;
-class ChromeFeatureListCreator;
 
-// The StartupData owns any pre-created objects in //chrome before the full
-// browser starts, including the ChromeFeatureListCreator and the Profile's
-// PrefService. See doc:
+// `StartupData` owns early browser startup state populated during
+// `ChromeMainDelegate::PostEarlyInitialization()` (such as the application
+// locale), and on Android also owns the pre-created `ProfileKey` and Profile
+// `PrefService` until `ProfileImpl` takes ownership. See doc:
 // https://docs.google.com/document/d/1ybmGWRWXu0aYNxA99IcHFesDAslIaO1KFP6eGdHTJaE/edit#heading=h.7bk05syrcom
 class StartupData {
  public:
@@ -63,6 +65,11 @@ class StartupData {
   // file will be picked up by Chrome next time it is launched in the full
   // browser mode.
   void RecordCoreSystemProfile();
+
+  void set_actual_locale(std::string locale) {
+    actual_locale_ = std::move(locale);
+  }
+  const std::string& actual_locale() const { return actual_locale_; }
 
 #if BUILDFLAG(IS_ANDROID)
   // Starts reading and parsing the startup profile's preference files on a
@@ -131,11 +138,11 @@ class StartupData {
   TakeExtensionsBrowserClient();
 #endif
 
-  // TODO(martinkong): Remove this function and replace its usage with
-  // ChromeFeatureListCreator::GetInstance()
-  ChromeFeatureListCreator* chrome_feature_list_creator();
-
  private:
+  // The locale used by the application, set when initializing the
+  // `ResourceBundle`.
+  std::string actual_locale_;
+
 #if BUILDFLAG(IS_ANDROID)
   void PreProfilePrefServiceInit();
   void CreateServicesInternal();

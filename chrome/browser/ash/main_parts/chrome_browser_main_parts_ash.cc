@@ -202,7 +202,6 @@
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/startup_data.h"
 #include "chrome/browser/task_manager/task_manager_interface.h"
 #include "chrome/browser/tracing/chrome_tracing_delegate.h"
 #include "chrome/browser/ui/ash/assistant/assistant_browser_delegate_impl.h"
@@ -694,7 +693,7 @@ ChromeBrowserMainPartsAsh::ChromeBrowserMainPartsAsh(bool is_integration_test,
                                                      StartupData* startup_data)
     : ChromeBrowserMainPartsLinux(is_integration_test, startup_data),
       feature_list_accessor_(
-          startup_data->chrome_feature_list_creator()
+          ChromeFeatureListCreator::GetInstance()
               ->GetAndClearFeatureListAccessor(
                   base::PassKey<ChromeBrowserMainPartsAsh>())) {}
 

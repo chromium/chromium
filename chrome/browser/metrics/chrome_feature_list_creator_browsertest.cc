@@ -14,6 +14,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/about_flags.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/startup_data.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/variations/variations_ids_provider.h"
 #include "components/webui/flags/feature_entry.h"
@@ -115,6 +116,14 @@ IN_PROC_BROWSER_TEST_F(ChromeFeatureListCreatorBrowserTest,
   EXPECT_THAT(variations::VariationsIdsProvider::GetInstance()
                   ->GetVariationsVectorForWebPropertiesKeys(),
               testing::Contains(kTestVariationId));
+}
+
+IN_PROC_BROWSER_TEST_F(ChromeFeatureListCreatorBrowserTest,
+                       PopulatesStartupDataActualLocale) {
+  ASSERT_NE(g_browser_process->startup_data(), nullptr);
+  EXPECT_FALSE(g_browser_process->startup_data()->actual_locale().empty());
+  EXPECT_EQ(g_browser_process->startup_data()->actual_locale(),
+            g_browser_process->GetApplicationLocale());
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

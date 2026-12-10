@@ -861,6 +861,7 @@ if (!is_android) {
       "//base",
       "//chrome/browser:chrome_browser_main",
       "//chrome/browser:flags",
+      "//chrome/browser:startup_data",
       "//chrome/browser/metrics/structured:test_support",
       "//chrome/browser/sync",
       "//chrome/browser/sync/test/integration:sync_integration_test_support",

@@ -80,12 +80,6 @@ StartupData::StartupData() = default;
 
 StartupData::~StartupData() = default;
 
-// TODO(martinkong): Remove this function and replace its usage with
-// ChromeFeatureListCreator::GetInstance()
-ChromeFeatureListCreator* StartupData::chrome_feature_list_creator() {
-  return ChromeFeatureListCreator::GetInstance();
-}
-
 void StartupData::RecordCoreSystemProfile() {
   metrics::SystemProfileProto system_profile;
   // This is a fallback system profile for UMA, so include the UMA session
@@ -93,8 +87,7 @@ void StartupData::RecordCoreSystemProfile() {
   metrics::MetricsLog::RecordCoreSystemProfile(
       metrics::GetVersionString(),
       metrics::AsProtobufChannel(chrome::GetChannel()),
-      chrome::IsExtendedStableChannel(),
-      chrome_feature_list_creator()->actual_locale(),
+      chrome::IsExtendedStableChannel(), actual_locale_,
       metrics::GetAppPackageName(), &system_profile,
       metrics::MetricsLog::SessionIdentifiers::kInclude);
 
@@ -120,7 +113,7 @@ void StartupData::RecordCoreSystemProfile() {
     // `metrics::EarlyMetricsGuard::IsEarlyMetricsRecordingActive()` in your
     // ProvideSystemProfileMetrics() implementation to safely early-return.
     metrics::EarlyMetricsGuard guard(
-        chrome_feature_list_creator()->local_state());
+        ChromeFeatureListCreator::GetInstance()->local_state());
     base::ScopedDisallowBlocking disallow_blocking;
 
     metrics::DelegatingProvider delegating_provider;
@@ -140,14 +133,14 @@ void StartupData::RecordCoreSystemProfile() {
 
     // Persists low entropy source values.
     register_early_provider(std::make_unique<metrics::EntropyStateProvider>(
-        chrome_feature_list_creator()->local_state()));
+        ChromeFeatureListCreator::GetInstance()->local_state()));
 
     // Register CPUMetricsProvider for hardware details.
     register_early_provider(std::make_unique<metrics::CPUMetricsProvider>());
 
     // Register InstallDateProvider.
     register_early_provider(std::make_unique<metrics::InstallDateProvider>(
-        chrome_feature_list_creator()->local_state(),
+        ChromeFeatureListCreator::GetInstance()->local_state(),
         metrics::InstallDateProvider::Granularity::kHour));
 
     // Register GPUMetricsProvider.
@@ -217,7 +210,8 @@ void StartupData::StartPreloadingProfilePrefs() {
 
 void StartupData::InitProfileKey() {
   // Local State is already loaded here, even in reduced mode.
-  PrefService* local_state = chrome_feature_list_creator()->local_state();
+  PrefService* local_state =
+      ChromeFeatureListCreator::GetInstance()->local_state();
   CHECK(local_state);
   profile_path_ = ResolveStartupProfilePath(*local_state);
   key_ = std::make_unique<ProfileKey>(profile_path_);
@@ -370,8 +364,7 @@ void StartupData::CreateServicesInternal() {
       user_cloud_policy_manager_->core()->store(),
       true /* force_immediate_policy_load*/, nullptr /* user */);
 
-  RegisterProfilePrefs(false /* is_signin_profile */,
-                       chrome_feature_list_creator()->actual_locale(),
+  RegisterProfilePrefs(false /* is_signin_profile */, actual_locale_,
                        pref_registry_.get());
 
   mojo::PendingRemote<prefs::mojom::TrackedPreferenceValidationDelegate>

@@ -53,7 +53,6 @@
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/glic_provider_switch_notice.h"
 #include "chrome/browser/global_features.h"
-#include "chrome/browser/metrics/chrome_feature_list_creator.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -767,8 +766,7 @@ std::string GlicEnablingDelegate::GetLocale() const {
   if (!startup_data) {
     return std::string();
   }
-  return base::ToLowerASCII(
-      startup_data->chrome_feature_list_creator()->actual_locale());
+  return base::ToLowerASCII(startup_data->actual_locale());
 }
 
 GlicEnabling::ProfileEnablement::ProfileEnablement() = default;

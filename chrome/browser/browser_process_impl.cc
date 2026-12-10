@@ -387,14 +387,13 @@ using content::ChildProcessSecurityPolicy;
 
 BrowserProcessImpl::BrowserProcessImpl(StartupData* startup_data)
     : startup_data_(startup_data),
-      browser_policy_connector_(startup_data->chrome_feature_list_creator()
+      browser_policy_connector_(ChromeFeatureListCreator::GetInstance()
                                     ->TakeChromeBrowserPolicyConnector()),
-      local_state_(
-          startup_data->chrome_feature_list_creator()->TakePrefService()),
+      local_state_(ChromeFeatureListCreator::GetInstance()->TakePrefService()),
       active_primary_accounts_metrics_recorder_(
           std::make_unique<signin::ActivePrimaryAccountsMetricsRecorder>(
               *local_state_)),
-      metrics_services_manager_(startup_data->chrome_feature_list_creator()
+      metrics_services_manager_(ChromeFeatureListCreator::GetInstance()
                                     ->TakeMetricsServicesManager()),
 #if BUILDFLAG(IS_ANDROID)
       device_parental_controls_(
@@ -404,8 +403,8 @@ BrowserProcessImpl::BrowserProcessImpl(StartupData* startup_data)
           std::make_unique<supervised_user::DeviceParentalControlsNoOpImpl>()),
 #endif
       platform_part_(std::make_unique<BrowserProcessPlatformPart>()),
-      network_time_tracker_(startup_data->chrome_feature_list_creator()
-                                ->TakeNetworkTimeTracker()),
+      network_time_tracker_(
+          ChromeFeatureListCreator::GetInstance()->TakeNetworkTimeTracker()),
       features_(GlobalFeatures::CreateGlobalFeatures()) {
   CHECK(!g_browser_process);
   g_browser_process = this;
@@ -614,8 +613,7 @@ void BrowserProcessImpl::Init() {
                               base::Unretained(this)));
 
   // Initialize the locale.
-  const std::string& locale =
-      startup_data_->chrome_feature_list_creator()->actual_locale();
+  const std::string& locale = startup_data_->actual_locale();
   CHECK(!locale.empty());
   if (std::optional<base::i18n::LanguageTag> locale_tag =
           base::i18n::GetLanguageTagFromString(locale)) {
@@ -1275,7 +1273,7 @@ const std::string& BrowserProcessImpl::GetApplicationLocale() {
   // TODO(crbug.com/407681800): Replace this with CHECK(features_) once we've
   // confirmed no such code path exists.
   if (!features_) {
-    return startup_data_->chrome_feature_list_creator()->actual_locale();
+    return startup_data_->actual_locale();
   }
 
   CHECK(features_->application_locale_storage());

@@ -49,7 +49,6 @@
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
-#include "chrome/browser/metrics/chrome_feature_list_creator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/startup_data.h"
 #include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
@@ -756,8 +755,7 @@ void GlicInternalsPageHandler::GetInternalsDataPayload(
 
   // Locale and country settings
   if (auto* startup_data = g_browser_process->startup_data()) {
-    debug_info->locale = base::ToLowerASCII(
-        startup_data->chrome_feature_list_creator()->actual_locale());
+    debug_info->locale = base::ToLowerASCII(startup_data->actual_locale());
   }
   debug_info->permanent_country_code =
       base::ToLowerASCII(variations::GetCurrentCountryCode(

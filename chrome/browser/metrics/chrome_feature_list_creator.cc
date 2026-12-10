@@ -88,8 +88,8 @@ ChromeFeatureListCreator::CreateVariationsIdsProvider() {
       network_time_tracker_.get());
 }
 
-void ChromeFeatureListCreator::SetApplicationLocale(const std::string& locale) {
-  actual_locale_ = locale;
+void ChromeFeatureListCreator::EnsureLocaleEquals(const std::string& locale) {
+  CHECK(metrics_services_manager_);
   metrics_services_manager_->GetVariationsService()->EnsureLocaleEquals(locale);
 }
 
