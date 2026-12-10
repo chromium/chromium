@@ -424,9 +424,6 @@ class GpuIntegrationTest(
       # TODO(crbug.com/458424927): Remove this once the feature no longer
       # causes trace_test speed regression on Android devices.
       '--disable-features=AndroidWarmUpSpareRendererWithTimeout',
-      # TODO(crbug.com/452061489): Fix tests that fail when the WebUI
-      # Omnibox is enabled and then remove this.
-      '--disable-features=WebUIOmniboxPopup,WebUIOmniboxAimPopup',
       # TODO(crbug.com/550607402): Remove this once the investigation ends.
       '--disable-dump-without-crashing-on-angle-portability-messages',
     ]
