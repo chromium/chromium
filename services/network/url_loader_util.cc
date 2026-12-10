@@ -843,7 +843,14 @@ mojom::URLResponseHeadPtr BuildResponseHead(
       base::ToVector(url_request.response_info().dns_aliases);
   // [spec]: https://fetch.spec.whatwg.org/#http-network-or-cache-fetch
   // 13. Set response’s request-includes-credentials to includeCredentials.
-  response->request_include_credentials = url_request.allow_credentials();
+  //
+  // TODO(crbug.com/40186884): Remove once `kSplitCacheByIncludeCredentials`
+  // ships. Because credentialed and anonymous requests share HTTP cache
+  // entries, treat a cached credentialed response as credentialed even when the
+  // current request omitted them.
+  response->request_include_credentials =
+      url_request.allow_credentials() ||
+      (response_info.was_cached && response_info.was_fetched_with_credentials);
   response->client_address_space = client_address_space;
   response->response_address_space = response_address_space;
   response->load_with_storage_access = load_with_storage_access;

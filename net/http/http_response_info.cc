@@ -158,6 +158,13 @@ enum {
   // This bit is set if the zstd uncompressed body size is stored, indicating
   // the response body on disk is zstd-compressed.
   RESPONSE_EXTRA_INFO_HAS_ZSTD_UNCOMPRESSED_BODY_SIZE = 1 << 4,
+
+  // Set when the response was fetched without credentials. Stored negated so
+  // cache entries lacking this bit deserialize as credentialed (fail-closed).
+  //
+  // TODO(crbug.com/40186884): Stop reading/writing once
+  // `kSplitCacheByIncludeCredentials` ships (keep 1 << 5 reserved).
+  RESPONSE_EXTRA_INFO_WAS_FETCHED_WITHOUT_CREDENTIALS = 1 << 5,
 };
 
 HttpResponseInfo::HttpResponseInfo() = default;
@@ -413,6 +420,9 @@ bool HttpResponseInfo::InitFromPickle(base::PickleIterator iter,
     zstd_uncompressed_body_size = size;
   }
 
+  was_fetched_with_credentials =
+      (extra_flags & RESPONSE_EXTRA_INFO_WAS_FETCHED_WITHOUT_CREDENTIALS) == 0;
+
   return true;
 }
 
@@ -502,6 +512,10 @@ std::unique_ptr<base::Pickle> HttpResponseInfo::MakePickleImpl(
 
   if (zstd_uncompressed_body_size.has_value()) {
     extra_flags |= RESPONSE_EXTRA_INFO_HAS_ZSTD_UNCOMPRESSED_BODY_SIZE;
+  }
+
+  if (!was_fetched_with_credentials) {
+    extra_flags |= RESPONSE_EXTRA_INFO_WAS_FETCHED_WITHOUT_CREDENTIALS;
   }
 
   extra_flags |= RESPONSE_EXTRA_INFO_HAS_ORIGINAL_RESPONSE_TIME;
