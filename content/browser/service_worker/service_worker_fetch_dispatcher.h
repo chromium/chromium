@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "base/feature.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -31,6 +32,11 @@ namespace content {
 class ServiceWorkerClient;
 class ServiceWorkerContextWrapper;
 class ServiceWorkerVersion;
+
+// Controls whether `navigation_redirect_chain` entries are reduced to their
+// origins before dispatching a main-resource fetch event to a service worker.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(
+    kSanitizeServiceWorkerNavigationRedirectChain);
 
 // A helper class to dispatch fetch event to a service worker.
 class CONTENT_EXPORT ServiceWorkerFetchDispatcher {
@@ -82,7 +88,10 @@ class CONTENT_EXPORT ServiceWorkerFetchDispatcher {
   // Dispatches a fetch event to the |version| given in ctor, and fires
   // |fetch_callback_| (also given in ctor) once a response is received from the
   // service worker. It runs |prepare_callback_| as an intermediate step once
-  // the version is activated and running.
+  // the version is activated and running. When
+  // `kSanitizeServiceWorkerNavigationRedirectChain` is enabled, entries in
+  // `request_->navigation_redirect_chain` are reduced to their origins (or
+  // empty URLs for opaque origins) before dispatch.
   void Run();
 
   bool FetchCallbackIsNull() { return fetch_callback_.is_null(); }

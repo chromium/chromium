@@ -4,35 +4,58 @@
 
 #include "content/browser/service_worker/service_worker_fetch_dispatcher.h"
 
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/synchronization/lock.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/simple_test_tick_clock.h"
+#include "base/test/test_future.h"
+#include "base/thread_annotations.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
+#include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/browser/service_worker/service_worker_version.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/service_worker_context_observer.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "content/shell/browser/shell.h"
+#include "net/base/features.h"
 #include "net/base/load_timing_internal_info.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/ssl/ssl_info.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/load_timing_internal_info.mojom.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_client.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "third_party/blink/public/common/service_worker/service_worker_type_converters.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace content {
 
@@ -356,6 +379,348 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherBrowserTest,
     EXPECT_FALSE(test_client.response_head()->ssl_info.has_value());
     EXPECT_TRUE(test_client.response_head()->request_cookies.empty());
   }
+}
+
+class ServiceWorkerFetchDispatcherRedirectBrowserTest
+    : public ContentBrowserTest {
+ public:
+  ServiceWorkerFetchDispatcherRedirectBrowserTest() {
+    // Disable AutoPreload (enabled by default) so pass-through
+    // `fetch(event.request)` issues a renderer-initiated request observed by
+    // `URLLoaderInterceptor` rather than fusing to a browser race request.
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{kSanitizeServiceWorkerNavigationRedirectChain,
+                              net::features::
+                                  kCookieSameSiteConsidersRedirectChain},
+        /*disabled_features=*/{features::kServiceWorkerAutoPreload});
+  }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ContentBrowserTest::SetUpOnMainThread();
+
+    state_ = base::MakeRefCounted<ObservedState>();
+
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.ServeFilesFromSourceDirectory(GetTestDataFilePath());
+    ASSERT_TRUE(https_server_.InitializeAndListen());
+
+    const GURL hop2_url =
+        https_server_.GetURL("a.test", "/hop2?code=sample_code");
+    const GURL cross_site_landing = https_server_.GetURL(
+        "b.test", "/service_worker/landing?case=cross_site");
+    const GURL same_site_landing = https_server_.GetURL(
+        "b.test", "/service_worker/landing?case=same_site");
+    const GURL same_origin_landing = https_server_.GetURL(
+        "b.test", "/service_worker/landing?case=same_origin");
+
+    https_server_.RegisterRequestHandler(base::BindLambdaForTesting(
+        [state = state_, hop2_location = hop2_url.spec(),
+         cross_site_location = cross_site_landing.spec(),
+         same_site_location = same_site_landing.spec(),
+         same_origin_location = same_origin_landing.spec()](
+            const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          auto make_redirect = [](const std::string& location) {
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_code(net::HTTP_FOUND);
+            response->AddCustomHeader("Location", location);
+            return response;
+          };
+
+          const GURL request_url = request.GetURL();
+          if (request_url.path() == "/setup_cookies") {
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_code(net::HTTP_OK);
+            response->set_content_type("text/html");
+            response->AddCustomHeader(
+                "Set-Cookie",
+                "strict_cookie=1; SameSite=Strict; Secure; Path=/");
+            response->AddCustomHeader(
+                "Set-Cookie", "lax_cookie=1; SameSite=Lax; Secure; Path=/");
+            response->set_content("<!doctype html><title>setup</title>");
+            return response;
+          }
+          if (request_url.path() == "/hop1") {
+            return make_redirect(hop2_location);
+          }
+          if (request_url.path() == "/hop2") {
+            return make_redirect(cross_site_location);
+          }
+          if (request_url.path() == "/same_site_hop") {
+            return make_redirect(same_site_location);
+          }
+          if (request_url.path() == "/same_origin_hop") {
+            return make_redirect(same_origin_location);
+          }
+          if (request_url.path() == "/service_worker/landing") {
+            auto sec_it = request.headers.find("Sec-Fetch-Site");
+            std::string sec_fetch_site = sec_it != request.headers.end()
+                                             ? sec_it->second
+                                             : std::string();
+            auto cookie_it = request.headers.find("Cookie");
+            std::string cookie = cookie_it != request.headers.end()
+                                     ? cookie_it->second
+                                     : std::string();
+            {
+              base::AutoLock auto_lock(state->lock);
+              state->last_sec_fetch_site = std::move(sec_fetch_site);
+              state->last_cookie = std::move(cookie);
+            }
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_code(net::HTTP_OK);
+            response->set_content_type("text/html");
+            response->set_content("<!doctype html><title>landing</title>");
+            return response;
+          }
+          return nullptr;
+        }));
+
+    https_server_handle_ =
+        https_server_.StartAcceptingConnectionsAndReturnHandle();
+    ASSERT_TRUE(https_server_handle_);
+
+    interceptor_ =
+        std::make_unique<URLLoaderInterceptor>(base::BindLambdaForTesting(
+            [state = state_](URLLoaderInterceptor::RequestParams* params) {
+              if (params->url_request.originated_from_service_worker &&
+                  params->url_request.url.path() == "/service_worker/landing") {
+                base::AutoLock auto_lock(state->lock);
+                state->captured_sw_request = true;
+                state->captured_url = params->url_request.url;
+                state->captured_redirect_chain =
+                    params->url_request.navigation_redirect_chain;
+              }
+              return false;
+            }));
+
+    // Register a pass-through service worker controlling /service_worker/ on
+    // b.test.
+    ASSERT_TRUE(NavigateToURL(
+        shell(), https_server_.GetURL(
+                     "b.test", "/service_worker/create_service_worker.html")));
+    ASSERT_EQ("DONE", EvalJs(shell(),
+                             "register('fetch_event_respond_with_fetch.js');"));
+
+    // Start on b.test with both SameSite=Strict and SameSite=Lax cookies set.
+    ASSERT_TRUE(NavigateToURL(
+        shell(), https_server_.GetURL("b.test", "/setup_cookies")));
+  }
+
+  void TearDownOnMainThread() override {
+    interceptor_.reset();
+    https_server_handle_ = {};
+    ContentBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  struct ObservedState : public base::RefCountedThreadSafe<ObservedState> {
+    struct Snapshot {
+      std::string last_sec_fetch_site;
+      std::string last_cookie;
+      GURL captured_url;
+      std::vector<GURL> captured_redirect_chain;
+      bool captured_sw_request = false;
+    };
+
+    Snapshot GetSnapshot() {
+      base::AutoLock auto_lock(lock);
+      Snapshot snapshot;
+      snapshot.last_sec_fetch_site = last_sec_fetch_site;
+      snapshot.last_cookie = last_cookie;
+      snapshot.captured_url = captured_url;
+      snapshot.captured_redirect_chain = captured_redirect_chain;
+      snapshot.captured_sw_request = captured_sw_request;
+      return snapshot;
+    }
+
+    base::Lock lock;
+    std::string last_sec_fetch_site GUARDED_BY(lock);
+    std::string last_cookie GUARDED_BY(lock);
+    GURL captured_url GUARDED_BY(lock);
+    std::vector<GURL> captured_redirect_chain GUARDED_BY(lock);
+    bool captured_sw_request GUARDED_BY(lock) = false;
+
+   private:
+    friend class base::RefCountedThreadSafe<ObservedState>;
+    ~ObservedState() = default;
+  };
+
+  net::EmbeddedTestServer& https_server() { return https_server_; }
+  ObservedState::Snapshot GetObservedState() { return state_->GetSnapshot(); }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  scoped_refptr<ObservedState> state_;
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+  net::test_server::EmbeddedTestServerHandle https_server_handle_;
+  std::unique_ptr<URLLoaderInterceptor> interceptor_;
+};
+
+// Verifies end-to-end that a cross-site multi-hop navigation redirect
+// (b.test -> a.test/hop1 -> a.test/hop2 -> b.test/service_worker/landing)
+// exposes only hop origins to the service worker while preserving the full
+// destination URL, `Sec-Fetch-Site: cross-site`, and SameSite=Strict -> Lax
+// cookie downgrading on pass-through `fetch(event.request)`.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherRedirectBrowserTest,
+                       CrossSiteRedirect) {
+  const GURL start_url =
+      https_server().GetURL("a.test", "/hop1?token=sample_token");
+  const GURL landing_url = https_server().GetURL(
+      "b.test", "/service_worker/landing?case=cross_site");
+
+  ASSERT_TRUE(NavigateToURLFromRenderer(shell(), start_url, landing_url));
+
+  const ObservedState::Snapshot snapshot = GetObservedState();
+  ASSERT_TRUE(snapshot.captured_sw_request);
+  EXPECT_EQ(landing_url, snapshot.captured_url);
+  EXPECT_THAT(
+      snapshot.captured_redirect_chain,
+      testing::ElementsAre(https_server().GetOrigin("a.test").GetURL(),
+                           https_server().GetOrigin("a.test").GetURL(),
+                           https_server().GetOrigin("b.test").GetURL()));
+  EXPECT_EQ("cross-site", snapshot.last_sec_fetch_site);
+  EXPECT_THAT(snapshot.last_cookie, testing::HasSubstr("lax_cookie=1"));
+  EXPECT_THAT(snapshot.last_cookie,
+              testing::Not(testing::HasSubstr("strict_cookie=1")));
+}
+
+// Verifies end-to-end that a same-site cross-origin navigation redirect
+// (b.test -> sub.b.test -> b.test/service_worker/landing) reduces redirect
+// chain entries to origins while preserving `Sec-Fetch-Site: same-site` and
+// both SameSite cookies on pass-through `fetch(event.request)`.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherRedirectBrowserTest,
+                       SameSiteCrossOriginRedirect) {
+  const GURL start_url =
+      https_server().GetURL("sub.b.test", "/same_site_hop?step=1");
+  const GURL landing_url =
+      https_server().GetURL("b.test", "/service_worker/landing?case=same_site");
+
+  ASSERT_TRUE(NavigateToURLFromRenderer(shell(), start_url, landing_url));
+
+  const ObservedState::Snapshot snapshot = GetObservedState();
+  ASSERT_TRUE(snapshot.captured_sw_request);
+  EXPECT_EQ(landing_url, snapshot.captured_url);
+  EXPECT_THAT(
+      snapshot.captured_redirect_chain,
+      testing::ElementsAre(https_server().GetOrigin("sub.b.test").GetURL(),
+                           https_server().GetOrigin("b.test").GetURL()));
+  EXPECT_EQ("same-site", snapshot.last_sec_fetch_site);
+  EXPECT_THAT(snapshot.last_cookie,
+              testing::AllOf(testing::HasSubstr("lax_cookie=1"),
+                             testing::HasSubstr("strict_cookie=1")));
+}
+
+// Verifies end-to-end that a same-origin navigation redirect
+// (b.test -> b.test/same_origin_hop -> b.test/service_worker/landing) reduces
+// redirect chain entries to origins while preserving
+// `Sec-Fetch-Site: same-origin` and both SameSite cookies on pass-through
+// `fetch(event.request)`.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherRedirectBrowserTest,
+                       SameOriginRedirect) {
+  const GURL start_url =
+      https_server().GetURL("b.test", "/same_origin_hop?step=2");
+  const GURL landing_url = https_server().GetURL(
+      "b.test", "/service_worker/landing?case=same_origin");
+
+  ASSERT_TRUE(NavigateToURLFromRenderer(shell(), start_url, landing_url));
+
+  const ObservedState::Snapshot snapshot = GetObservedState();
+  ASSERT_TRUE(snapshot.captured_sw_request);
+  EXPECT_EQ(landing_url, snapshot.captured_url);
+  EXPECT_THAT(
+      snapshot.captured_redirect_chain,
+      testing::ElementsAre(https_server().GetOrigin("b.test").GetURL(),
+                           https_server().GetOrigin("b.test").GetURL()));
+  EXPECT_EQ("same-origin", snapshot.last_sec_fetch_site);
+  EXPECT_THAT(snapshot.last_cookie,
+              testing::AllOf(testing::HasSubstr("lax_cookie=1"),
+                             testing::HasSubstr("strict_cookie=1")));
+}
+
+// Verifies that an opaque-origin hop (reduced to empty `GURL()`) round-trips
+// through `ServiceWorkerFetchDispatcher` and Blink pass-through
+// `fetch(event.request)`, passes `CorsURLLoaderFactory` validation, and
+// preserves `Sec-Fetch-Site: cross-site` and SameSite=Strict -> Lax cookie
+// downgrading.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherRedirectBrowserTest,
+                       OpaqueOriginRedirect) {
+  auto* wrapper = static_cast<ServiceWorkerContextWrapper*>(
+      shell()
+          ->web_contents()
+          ->GetBrowserContext()
+          ->GetDefaultStoragePartition()
+          ->GetServiceWorkerContext());
+  const GURL landing_url =
+      https_server().GetURL("b.test", "/service_worker/landing?case=opaque");
+  base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                         scoped_refptr<ServiceWorkerRegistration>>
+      reg_future;
+  wrapper->FindReadyRegistrationForClientUrl(
+      landing_url,
+      blink::StorageKey::CreateFirstParty(https_server().GetOrigin("b.test")),
+      reg_future.GetCallback());
+  auto [reg_status, registration] = reg_future.Take();
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk, reg_status);
+  ASSERT_TRUE(registration);
+  scoped_refptr<ServiceWorkerVersion> version = registration->active_version();
+  ASSERT_TRUE(version);
+
+  auto request = blink::mojom::FetchAPIRequest::New();
+  request->url = landing_url;
+  request->method = "GET";
+  request->mode = network::mojom::RequestMode::kNavigate;
+  request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+  request->redirect_mode = network::mojom::RedirectMode::kManual;
+  request->destination = network::mojom::RequestDestination::kDocument;
+  request->is_main_resource_load = true;
+  request->request_initiator = https_server().GetOrigin("b.test");
+  request->navigation_redirect_chain = {
+      GURL("data:text/html,sample_data"),
+      landing_url,
+  };
+
+  base::RunLoop fetch_loop;
+  blink::ServiceWorkerStatusCode fetch_status =
+      blink::ServiceWorkerStatusCode::kErrorFailed;
+  ServiceWorkerFetchDispatcher::FetchEventResult fetch_result =
+      ServiceWorkerFetchDispatcher::FetchEventResult::kShouldFallback;
+  ServiceWorkerFetchDispatcher dispatcher(
+      std::move(request), network::mojom::RequestDestination::kDocument,
+      /*client_id=*/std::string(), /*resulting_client_id=*/std::string(),
+      version, base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&](blink::ServiceWorkerStatusCode status,
+              ServiceWorkerFetchDispatcher::FetchEventResult result,
+              blink::mojom::FetchAPIResponsePtr,
+              blink::mojom::ServiceWorkerStreamHandlePtr,
+              blink::mojom::ServiceWorkerFetchEventTimingPtr,
+              blink::mojom::ServiceWorkerFetchHandlerErrorsPtr,
+              scoped_refptr<ServiceWorkerVersion>) {
+            fetch_status = status;
+            fetch_result = result;
+            fetch_loop.Quit();
+          }));
+  dispatcher.Run();
+  fetch_loop.Run();
+
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk, fetch_status);
+  EXPECT_EQ(ServiceWorkerFetchDispatcher::FetchEventResult::kGotResponse,
+            fetch_result);
+
+  const ObservedState::Snapshot snapshot = GetObservedState();
+  ASSERT_TRUE(snapshot.captured_sw_request);
+  EXPECT_EQ(landing_url, snapshot.captured_url);
+  EXPECT_THAT(snapshot.captured_redirect_chain,
+              testing::ElementsAre(
+                  GURL(), https_server().GetOrigin("b.test").GetURL()));
+  EXPECT_EQ("cross-site", snapshot.last_sec_fetch_site);
+  EXPECT_THAT(snapshot.last_cookie, testing::HasSubstr("lax_cookie=1"));
+  EXPECT_THAT(snapshot.last_cookie,
+              testing::Not(testing::HasSubstr("strict_cookie=1")));
 }
 
 }  // namespace content

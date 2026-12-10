@@ -48,8 +48,13 @@
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace content {
+
+BASE_FEATURE(kSanitizeServiceWorkerNavigationRedirectChain,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -97,6 +102,28 @@ void SanitizeResponseHeadForFetchHandler(
   head->load_timing_internal_info.reset();
   head->ssl_info.reset();
   head->request_cookies.clear();
+}
+
+// Reduces each URL in `navigation_redirect_chain` to its origin (or an empty
+// URL for opaque origins) before forwarding the request to a service worker
+// fetch handler. Downstream pass-through `fetch(event.request)` checks (such as
+// `Sec-Fetch-Site` and `SameSite` cookies) only require each hop's origin/site
+// and the chain length, while `net::URLRequest::SetURLChain()` preserves the
+// full `request.url` as the final entry.
+// TODO(crbug.com/594189339): Once
+// `kSanitizeServiceWorkerNavigationRedirectChain` is cleaned up, consider
+// changing `FetchAPIRequest.navigation_redirect_chain` to store origins instead
+// of full URLs and updating the FetchAPIRequest/URLRequest mojom comments.
+void SanitizeNavigationRedirectChainForFetchHandler(
+    std::vector<GURL>& navigation_redirect_chain) {
+  if (navigation_redirect_chain.empty() ||
+      !base::FeatureList::IsEnabled(
+          kSanitizeServiceWorkerNavigationRedirectChain)) {
+    return;
+  }
+  for (GURL& url : navigation_redirect_chain) {
+    url = url::Origin::Create(url).GetURL();
+  }
 }
 
 // DelegatingURLLoaderClient is the URLLoaderClient for the navigation preload
@@ -645,6 +672,8 @@ void ServiceWorkerFetchDispatcher::DispatchFetchEvent() {
   // Dispatch the fetch event.
   auto params = blink::mojom::DispatchFetchEventParams::New();
   params->request = std::move(request_);
+  SanitizeNavigationRedirectChainForFetchHandler(
+      params->request->navigation_redirect_chain);
   params->client_id = client_id_;
   params->resulting_client_id = resulting_client_id_;
   params->preload_url_loader_client_receiver =

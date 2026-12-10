@@ -7,6 +7,7 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/functional/bind.h"
@@ -79,6 +80,7 @@
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration_options.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_running_status_callback.mojom.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace content {
@@ -346,6 +348,12 @@ class FetchEventServiceWorker : public FakeServiceWorker {
 
   void SetResponseTime(base::Time time) { response_time_ = time; }
 
+  const GURL& received_request_url() const { return received_request_url_; }
+
+  const std::vector<GURL>& received_navigation_redirect_chain() const {
+    return received_navigation_redirect_chain_;
+  }
+
   void WaitForTransferInstalledScript() {
     embedded_worker_instance_client_->WaitForTransferInstalledScript();
   }
@@ -361,6 +369,9 @@ class FetchEventServiceWorker : public FakeServiceWorker {
     EXPECT_TRUE(params->request->is_main_resource_load);
 
     has_received_fetch_event_ = true;
+    received_request_url_ = params->request->url;
+    received_navigation_redirect_chain_ =
+        params->request->navigation_redirect_chain;
     if (params->request->body) {
       request_body_ = params->request->body;
     }
@@ -513,6 +524,8 @@ class FetchEventServiceWorker : public FakeServiceWorker {
   base::flat_map<std::string, std::string> headers_;
 
   bool has_received_fetch_event_ = false;
+  GURL received_request_url_;
+  std::vector<GURL> received_navigation_redirect_chain_;
   base::OnceClosure quit_closure_for_fetch_event_;
 
   const raw_ptr<FakeEmbeddedWorkerInstanceClient>
@@ -704,7 +717,10 @@ class ServiceWorkerMainResourceLoaderTest : public testing::Test {
     if (quit_closure_for_fallback_callback_) {
       std::move(quit_closure_for_fallback_callback_).Run();
     }
-    return fake_url_loader_factory_.get();
+    return fallback_url_loader_factory_
+               ? static_cast<network::mojom::URLLoaderFactory*>(
+                     fallback_url_loader_factory_.get())
+               : fake_url_loader_factory_.get();
   }
 
   void DidCacheBatchOperation(base::OnceClosure quit_closure,
@@ -1035,6 +1051,13 @@ class ServiceWorkerMainResourceLoaderTest : public testing::Test {
   }
 
  protected:
+  explicit ServiceWorkerMainResourceLoaderTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : scoped_feature_list_(enabled_features, disabled_features),
+        task_environment_(BrowserTaskEnvironment::IO_MAINLOOP,
+                          base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
   ServiceWorkerClient* service_worker_client() const {
     return service_worker_client_->get();
   }
@@ -1053,8 +1076,12 @@ class ServiceWorkerMainResourceLoaderTest : public testing::Test {
   // Declare these first so that they are released last to avoid DanglingPtr
   // issue if service_worker_client_ is released after them.
   std::unique_ptr<FakeNetworkURLLoaderFactory> fake_url_loader_factory_;
+  scoped_refptr<network::SharedURLLoaderFactory> fallback_url_loader_factory_;
   scoped_refptr<network::SharedURLLoaderFactory> network_loader_factory_;
 
+  // Declared before `task_environment_` so FeatureList/FieldTrialList are
+  // configured before ThreadPool starts and restored after it shuts down.
+  base::test::ScopedFeatureList scoped_feature_list_;
   BrowserTaskEnvironment task_environment_;
   std::unique_ptr<EmbeddedWorkerTestHelper> helper_;
   scoped_refptr<ServiceWorkerRegistration> registration_;
@@ -1535,6 +1562,210 @@ TEST_F(ServiceWorkerMainResourceLoaderTest, Redirect) {
 
   histogram_tester.ExpectUniqueSample(kHistogramMainResourceFetchEvent,
                                       blink::ServiceWorkerStatusCode::kOk, 1);
+}
+
+class ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest
+    : public ServiceWorkerMainResourceLoaderTest {
+ public:
+  ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest()
+      : ServiceWorkerMainResourceLoaderTest(
+            /*enabled_features=*/{
+                kSanitizeServiceWorkerNavigationRedirectChain}) {}
+};
+
+class ServiceWorkerMainResourceLoaderSanitizeRedirectChainDisabledTest
+    : public ServiceWorkerMainResourceLoaderTest {
+ public:
+  ServiceWorkerMainResourceLoaderSanitizeRedirectChainDisabledTest()
+      : ServiceWorkerMainResourceLoaderTest(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{
+                kSanitizeServiceWorkerNavigationRedirectChain}) {}
+};
+
+TEST_F(ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest,
+       SanitizeNavigationRedirectChain) {
+  const GURL kDestinationUrl("https://example.com/landing?item=1#section");
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kDestinationUrl;
+  request->navigation_redirect_chain = {
+      GURL("http://user:pass@other.example:8080/login?token=sample_value#frag"),
+      GURL("https://sub.example.com/step?code=sample_code"),
+      GURL("https://example.com/other/path?state=2"),
+      kDestinationUrl,
+  };
+
+  StartRequest(std::move(request));
+  client_.RunUntilComplete();
+
+  EXPECT_EQ(net::OK, client_.completion_status().error_code);
+  EXPECT_EQ(kDestinationUrl, service_worker_->received_request_url());
+  EXPECT_THAT(service_worker_->received_navigation_redirect_chain(),
+              testing::ElementsAre(GURL("http://other.example:8080/"),
+                                   GURL("https://sub.example.com/"),
+                                   GURL("https://example.com/"),
+                                   GURL("https://example.com/")));
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest,
+       SanitizeNavigationRedirectChainSpecialSchemes) {
+  const GURL kDestinationUrl("https://example.com/page?key=value");
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kDestinationUrl;
+  request->navigation_redirect_chain = {
+      GURL("blob:https://other.example/550e8400-e29b-41d4-a716-446655440000"),
+      GURL("filesystem:https://other.example/temporary/sample.txt"),
+      GURL("file://fileserver/share/doc.html"),
+      GURL("chrome://settings/page?k=v"),
+      GURL("chrome-error://chromewebdata/page"),
+      GURL("data:text/html,sample_data"),
+      GURL("about:blank"),
+      GURL("javascript:void(0)"),
+      GURL("custom-scheme://host/path?q=1"),
+      GURL(),
+      kDestinationUrl,
+  };
+
+  StartRequest(std::move(request));
+  client_.RunUntilComplete();
+
+  EXPECT_EQ(net::OK, client_.completion_status().error_code);
+  EXPECT_EQ(kDestinationUrl, service_worker_->received_request_url());
+  EXPECT_THAT(service_worker_->received_navigation_redirect_chain(),
+              testing::ElementsAre(GURL("https://other.example/"),
+                                   GURL("https://other.example/"),
+                                   GURL("file:///"), GURL("chrome://settings/"),
+                                   GURL(), GURL(), GURL(), GURL(), GURL(),
+                                   GURL(), GURL("https://example.com/")));
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest,
+       SanitizeNavigationRedirectChainSingleEntry) {
+  // Verify a single-entry redirect chain (for example, when the request URL
+  // changed after the initial entry was recorded) is also reduced to origin.
+  const GURL kDestinationUrl("https://example.com/landing?item=2");
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kDestinationUrl;
+  request->navigation_redirect_chain = {
+      GURL("https://other.example/initial?token=sample_token"),
+  };
+
+  StartRequest(std::move(request));
+  client_.RunUntilComplete();
+
+  EXPECT_EQ(net::OK, client_.completion_status().error_code);
+  EXPECT_EQ(kDestinationUrl, service_worker_->received_request_url());
+  EXPECT_THAT(service_worker_->received_navigation_redirect_chain(),
+              testing::ElementsAre(GURL("https://other.example/")));
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest,
+       SanitizeNavigationRedirectChainEmpty) {
+  const GURL kDestinationUrl("https://example.com/empty-chain?item=3");
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kDestinationUrl;
+  request->navigation_redirect_chain.clear();
+
+  StartRequest(std::move(request));
+  client_.RunUntilComplete();
+
+  EXPECT_EQ(net::OK, client_.completion_status().error_code);
+  EXPECT_EQ(kDestinationUrl, service_worker_->received_request_url());
+  EXPECT_THAT(service_worker_->received_navigation_redirect_chain(),
+              testing::IsEmpty());
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderSanitizeRedirectChainDisabledTest,
+       SanitizeNavigationRedirectChainFeatureDisabled) {
+  const GURL kDestinationUrl("https://example.com/landing?item=1#section");
+  const std::vector<GURL> kOriginalChain = {
+      GURL("http://user:pass@other.example:8080/login?token=sample_value#frag"),
+      GURL("https://sub.example.com/step?code=sample_code"),
+      kDestinationUrl,
+  };
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kDestinationUrl;
+  request->navigation_redirect_chain = kOriginalChain;
+
+  StartRequest(std::move(request));
+  client_.RunUntilComplete();
+
+  EXPECT_EQ(net::OK, client_.completion_status().error_code);
+  EXPECT_EQ(kDestinationUrl, service_worker_->received_request_url());
+  EXPECT_EQ(kOriginalChain,
+            service_worker_->received_navigation_redirect_chain());
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest,
+       SanitizeNavigationRedirectChainPreservedOnFallback) {
+  service_worker_->RespondWithFallback();
+
+  const GURL kDestinationUrl("https://example.com/landing?item=1#section");
+  const std::vector<GURL> kOriginalChain = {
+      GURL("https://other.example/hop1?token=sample_value"),
+      kDestinationUrl,
+  };
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kDestinationUrl;
+  request->navigation_redirect_chain = kOriginalChain;
+
+  std::vector<GURL> fallback_redirect_chain;
+  base::RunLoop fallback_run_loop;
+  fallback_url_loader_factory_ =
+      base::MakeRefCounted<network::SingleRequestURLLoaderFactory>(
+          base::BindLambdaForTesting(
+              [&](const network::ResourceRequest& resource_request,
+                  mojo::PendingReceiver<network::mojom::URLLoader>,
+                  mojo::PendingRemote<network::mojom::URLLoaderClient>) {
+                fallback_redirect_chain =
+                    resource_request.navigation_redirect_chain;
+                fallback_run_loop.Quit();
+              }));
+
+  StartRequest(std::move(request));
+  fallback_run_loop.Run();
+
+  EXPECT_THAT(service_worker_->received_navigation_redirect_chain(),
+              testing::ElementsAre(GURL("https://other.example/"),
+                                   GURL("https://example.com/")));
+  EXPECT_EQ(kOriginalChain, fallback_redirect_chain);
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderSanitizeRedirectChainTest,
+       SanitizeNavigationRedirectChainPreservedOnNavigationPreload) {
+  registration_->EnableNavigationPreload(true);
+
+  const GURL kDestinationUrl("https://example.com/landing?item=1#section");
+  const std::vector<GURL> kOriginalChain = {
+      GURL("https://other.example/hop1?token=sample_value"),
+      kDestinationUrl,
+  };
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kDestinationUrl;
+  request->navigation_redirect_chain = kOriginalChain;
+
+  SetUpTestWebContentsAndNavigation(request->url);
+
+  std::vector<GURL> preload_redirect_chain;
+  network_loader_factory_ =
+      base::MakeRefCounted<network::SingleRequestURLLoaderFactory>(
+          base::BindLambdaForTesting(
+              [&](const network::ResourceRequest& resource_request,
+                  mojo::PendingReceiver<network::mojom::URLLoader>,
+                  mojo::PendingRemote<network::mojom::URLLoaderClient>) {
+                preload_redirect_chain =
+                    resource_request.navigation_redirect_chain;
+              }));
+
+  StartRequest(std::move(request));
+  client_.RunUntilComplete();
+
+  EXPECT_EQ(net::OK, client_.completion_status().error_code);
+  EXPECT_TRUE(client_.response_head()->did_service_worker_navigation_preload);
+  EXPECT_THAT(service_worker_->received_navigation_redirect_chain(),
+              testing::ElementsAre(GURL("https://other.example/"),
+                                   GURL("https://example.com/")));
+  EXPECT_EQ(kOriginalChain, preload_redirect_chain);
 }
 
 TEST_F(ServiceWorkerMainResourceLoaderTest, Lifetime) {
