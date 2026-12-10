@@ -670,6 +670,14 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
             boolean prefersNavigationBar,
             boolean prefersStatusBar,
             long displayId) {
+        // Called when the renderer reports a fullscreen state or option change (not a request to
+        // enter fullscreen). Forwarded only so option updates (e.g. navigationUI) take effect
+        // while this tab is already in fullscreen. If the renderer reports that it entered
+        // fullscreen after the browser has already exited, this must not re-enter fullscreen
+        // (crbug.com/1320538). Both checks are needed: in browser immersive mode the window stays
+        // in persistent fullscreen after tab fullscreen ends, and during a move to another
+        // display the tab is fullscreen natively before the window is.
+        if (!isFullscreen() || !isFullscreenForTabOrPending()) return;
         if (mExclusiveAccessManager != null) {
             mExclusiveAccessManager.enterFullscreenModeForTab(
                     renderFrameHost,

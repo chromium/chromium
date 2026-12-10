@@ -851,6 +851,58 @@ public class ActivityTabWebContentsDelegateAndroidUnitTest {
     }
 
     @Test
+    public void testFullscreenStateChangedForTab_windowNotFullscreen_ignored() {
+        // E.g. the renderer reports that it entered fullscreen after the browser has already
+        // exited.
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(false);
+
+        mTabWebContentsDelegateAndroid.fullscreenStateChangedForTab(
+                mRenderFrameHost,
+                /* prefersNavigationBar= */ false,
+                /* prefersStatusBar= */ false,
+                TEST_DISPLAY_ID);
+
+        verify(mExclusiveAccessManager, never()).enterFullscreenModeForTab(any(), any());
+    }
+
+    @Test
+    public void testFullscreenStateChangedForTab_tabNotFullscreen_ignored() {
+        // E.g. browser immersive mode: the window stays fullscreen after tab fullscreen ends.
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mExclusiveAccessManager.isFullscreenForTabOrPending(mWebContents)).thenReturn(false);
+
+        mTabWebContentsDelegateAndroid.fullscreenStateChangedForTab(
+                mRenderFrameHost,
+                /* prefersNavigationBar= */ false,
+                /* prefersStatusBar= */ false,
+                TEST_DISPLAY_ID);
+
+        verify(mExclusiveAccessManager, never()).enterFullscreenModeForTab(any(), any());
+    }
+
+    @Test
+    public void testFullscreenStateChangedForTab_tabFullscreen_forwardsOptions() {
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mExclusiveAccessManager.isFullscreenForTabOrPending(mWebContents)).thenReturn(true);
+
+        mTabWebContentsDelegateAndroid.fullscreenStateChangedForTab(
+                mRenderFrameHost,
+                /* prefersNavigationBar= */ true,
+                /* prefersStatusBar= */ false,
+                TEST_DISPLAY_ID);
+
+        verify(mExclusiveAccessManager)
+                .enterFullscreenModeForTab(
+                        mRenderFrameHost,
+                        new FullscreenOptions(
+                                /* showNavigationBar= */ true,
+                                /* showStatusBar= */ false,
+                                TEST_DISPLAY_ID));
+    }
+
+    @Test
     public void testHandleKeyboardEvent_escapeStopsLoadingWhenRepeatCountZero() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.isLoading()).thenReturn(true);
