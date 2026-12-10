@@ -102,6 +102,7 @@ TEST_F(GlicProviderChangeStateTest, NoticeWhenNoProviderChangeIsPending) {
   EXPECT_EQ(state.pending_provider_change(), GlicProviderChange::kNone);
   EXPECT_EQ(state.provider_switch_notice(), GlicProviderChange::kGeminiToGeic);
   EXPECT_TRUE(state.onboarded_to_latched_provider());
+  EXPECT_TRUE(state.BlocksWebClient());
 }
 
 // The relaunch prompt takes priority over the notice.
@@ -115,6 +116,7 @@ TEST_F(GlicProviderChangeStateTest, PendingProviderChangeSuppressesNotice) {
 
   EXPECT_EQ(state.pending_provider_change(), GlicProviderChange::kGeminiToGeic);
   EXPECT_EQ(state.provider_switch_notice(), GlicProviderChange::kNone);
+  EXPECT_TRUE(state.BlocksWebClient());
 }
 
 // Acknowledging clears the notice without running the changed callbacks, since
@@ -129,6 +131,7 @@ TEST_F(GlicProviderChangeStateTest, AcknowledgeClearsNotice) {
   state.AcknowledgeProviderSwitchNotice();
 
   EXPECT_EQ(state.provider_switch_notice(), GlicProviderChange::kNone);
+  EXPECT_FALSE(state.BlocksWebClient());
   EXPECT_EQ(changes, 0);
 }
 

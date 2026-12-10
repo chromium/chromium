@@ -20,10 +20,8 @@
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
 #include "chrome/browser/glic/glic_enums.h"
-#include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
@@ -330,17 +328,6 @@ void WaitForClientReadyTask::ClientLoadStateChanged(ClientLoadState state) {
   CheckState(state);
 }
 
-bool WaitForClientReadyTask::WaitsBehindProviderSwitchNotice() const {
-  // A client that loaded behind a visible provider switch notice is reloaded
-  // when the user continues from it, so an invocation that needs the client
-  // waits for that reload rather than sending to a client about to go away.
-  // A show-only invocation is done either way.
-  return client_ready_requirement_ == ClientReadyRequirement::kClientRequired &&
-         host_->provider_change_state().provider_switch_notice() !=
-             GlicProviderChange::kNone &&
-         host_->instance().IsShowing();
-}
-
 void WaitForClientReadyTask::CheckState(ClientLoadState state) {
   if (!done_callback_) {
     return;
@@ -348,9 +335,6 @@ void WaitForClientReadyTask::CheckState(ClientLoadState state) {
 
   switch (state) {
     case ClientLoadState::kReady:
-      if (WaitsBehindProviderSwitchNotice()) {
-        break;
-      }
       observation_.Reset();
       std::move(done_callback_).Run();
       break;

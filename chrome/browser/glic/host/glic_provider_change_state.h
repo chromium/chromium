@@ -80,6 +80,14 @@ class GlicProviderChangeState {
   base::CallbackListSubscription AddChangedCallback(
       base::RepeatingClosure callback);
 
+  // Whether to keep the instance's web client from connecting while a provider
+  // change panel is showing. Clearing the panel reloads the guest, which
+  // connects the client then.
+  bool BlocksWebClient() const {
+    return pending_provider_change_ != GlicProviderChange::kNone ||
+           provider_switch_notice_ != GlicProviderChange::kNone;
+  }
+
  private:
   // Clears the notice once it's no longer due.
   void OnKnownProviderChanged();

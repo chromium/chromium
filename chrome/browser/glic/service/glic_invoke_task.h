@@ -256,11 +256,11 @@ enum class ClientReadyRequirement {
   kShowOnly,
   // The invocation needs a ready client. On a user action panel the task keeps
   // waiting for the user to act; if the user never does, the invocation times
-  // out (GlicInvokeHandler reports a sign-in panel as kSignInRequired). A
-  // client that loads behind a provider switch notice is reloaded once the user
-  // continues, so the task waits through that too rather than completing on a
-  // client about to go away. A pending provider change cannot clear without a
-  // relaunch, so it fails fast with `GlicInvokeError::kClientLoadError`.
+  // out (GlicInvokeHandler reports a sign-in panel as kSignInRequired). No
+  // client connects behind a provider switch notice, so the task waits until
+  // the user continues and the client loads. A pending provider change cannot
+  // clear without a relaunch, so it fails fast with
+  // `GlicInvokeError::kClientLoadError`.
   kClientRequired,
 };
 
@@ -281,10 +281,6 @@ class WaitForClientReadyTask : public GlicInvokeTask, public Host::Observer {
 
  private:
   void CheckState(ClientLoadState state);
-  // Whether a ready client is one that loaded behind a visible provider switch
-  // notice, which `ClientReadyRequirement::kClientRequired` waits through: it
-  // is reloaded when the user continues.
-  bool WaitsBehindProviderSwitchNotice() const;
 
   const base::raw_ref<Host> host_;
   const ClientReadyRequirement client_ready_requirement_;

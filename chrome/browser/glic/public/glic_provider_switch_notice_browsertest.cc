@@ -62,6 +62,7 @@
 #include "components/version_info/channel.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_launcher.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -724,9 +725,6 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForOverlayErrorPanel(
       mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini, instance));
-  // The client may or may not have loaded behind the notice by now (see
-  // InvokeWithPromptWaitsForClientLoadedBehindNotice); either way the
-  // invocation waits for the user.
   ASSERT_EQ(instance->host().provider_change_state().provider_switch_notice(),
             GlicProviderChange::kGeicToGemini);
 
@@ -772,25 +770,27 @@ class GlicProviderSwitchNoticeApiBundleBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
-                       PRE_InvokeWithPromptWaitsForClientLoadedBehindNotice) {
+                       PRE_InvokeWithPromptWaitsForGuestLoadedBehindNotice) {
   OnboardToGeic();
 }
 
-// The guest keeps loading behind the notice and its client can become ready
-// there, which clears the host's client load error. That client is reloaded
-// when the user continues, so an invocation that needs the client still waits
-// for the user rather than sending to a client about to go away.
+// The guest keeps loading behind the notice, but its client doesn't connect
+// there, since continuing reloads the guest. So an invocation that needs the
+// client waits for the user and completes with the reloaded client.
 IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
-                       InvokeWithPromptWaitsForClientLoadedBehindNotice) {
+                       InvokeWithPromptWaitsForGuestLoadedBehindNotice) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForOverlayErrorPanel(
       mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini, instance));
-  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_TRUE(
+      content::WaitForLoadStop(GetContentsManager(instance)->guest_contents()));
+  // Give the client time to boot, as it would without the notice.
+  WaitForDuration(base::Milliseconds(100));
+  EXPECT_FALSE(instance->host().IsWebClientConnected());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
   ASSERT_EQ(GetContentsManager(instance)->error_type(),
             mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
-  ASSERT_EQ(instance->host().provider_change_state().provider_switch_notice(),
-            GlicProviderChange::kGeicToGemini);
 
   base::test::TestFuture<void> success_future;
   base::test::TestFuture<GlicInvokeError> error_future;
@@ -801,7 +801,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
   options.on_error = error_future.GetCallback();
   coordinator().Invoke(std::move(options));
 
-  // Still waiting: a ready client behind the notice does not end it.
+  // Still waiting for the user.
   WaitForDuration(base::Milliseconds(100));
   EXPECT_FALSE(success_future.IsReady());
   EXPECT_FALSE(error_future.IsReady());
