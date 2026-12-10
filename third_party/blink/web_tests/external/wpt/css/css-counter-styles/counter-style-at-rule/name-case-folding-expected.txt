@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] @counter-style NKO-Ordinal has name nko-ordinal
+  assert_equals: expected "nko-ordinal" but got "NKO-Ordinal"
+[FAIL] @counter-style Simp-Chinese has name simp-chinese
+  assert_equals: expected "simp-chinese" but got "Simp-Chinese"
+Harness: the test ran to completion.
+

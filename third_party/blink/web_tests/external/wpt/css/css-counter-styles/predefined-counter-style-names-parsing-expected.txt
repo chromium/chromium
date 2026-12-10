@@ -1,0 +1,74 @@
+This is a testharness.js-based test.
+Found 35 FAIL, 0 TIMEOUT, 0 NOTRUN.
+[FAIL] e.style['list-style-type'] = "japanese-informal" should set the property value
+  assert_equals: serialization should be canonical expected "japanese" but got "japanese-informal"
+[FAIL] Property list-style-type value 'japanese-informal'
+  assert_equals: expected "japanese" but got "japanese-informal"
+[FAIL] e.style['list-style'] = "japanese-informal inside" should set the property value
+  assert_equals: serialization should be canonical expected "inside japanese" but got "inside japanese-informal"
+[FAIL] e.style['content'] = "counter(a, japanese-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counter(a, japanese)" but got "counter(a, japanese-informal)"
+[FAIL] e.style['content'] = "counters(a, \\".\\", japanese-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counters(a, \\".\\", japanese)" but got "counters(a, \\".\\", japanese-informal)"
+[FAIL] e.style['list-style-type'] = "korean-hangul-formal" should set the property value
+  assert_equals: serialization should be canonical expected "korean-hangul" but got "korean-hangul-formal"
+[FAIL] Property list-style-type value 'korean-hangul-formal'
+  assert_equals: expected "korean-hangul" but got "korean-hangul-formal"
+[FAIL] e.style['list-style'] = "korean-hangul-formal inside" should set the property value
+  assert_equals: serialization should be canonical expected "inside korean-hangul" but got "inside korean-hangul-formal"
+[FAIL] e.style['content'] = "counter(a, korean-hangul-formal)" should set the property value
+  assert_equals: serialization should be canonical expected "counter(a, korean-hangul)" but got "counter(a, korean-hangul-formal)"
+[FAIL] e.style['content'] = "counters(a, \\".\\", korean-hangul-formal)" should set the property value
+  assert_equals: serialization should be canonical expected "counters(a, \\".\\", korean-hangul)" but got "counters(a, \\".\\", korean-hangul-formal)"
+[FAIL] e.style['list-style-type'] = "korean-hanja-informal" should set the property value
+  assert_equals: serialization should be canonical expected "korean-hanja" but got "korean-hanja-informal"
+[FAIL] Property list-style-type value 'korean-hanja-informal'
+  assert_equals: expected "korean-hanja" but got "korean-hanja-informal"
+[FAIL] e.style['list-style'] = "korean-hanja-informal inside" should set the property value
+  assert_equals: serialization should be canonical expected "inside korean-hanja" but got "inside korean-hanja-informal"
+[FAIL] e.style['content'] = "counter(a, korean-hanja-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counter(a, korean-hanja)" but got "counter(a, korean-hanja-informal)"
+[FAIL] e.style['content'] = "counters(a, \\".\\", korean-hanja-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counters(a, \\".\\", korean-hanja)" but got "counters(a, \\".\\", korean-hanja-informal)"
+[FAIL] e.style['list-style-type'] = "simp-chinese-informal" should set the property value
+  assert_equals: serialization should be canonical expected "simp-chinese" but got "simp-chinese-informal"
+[FAIL] Property list-style-type value 'simp-chinese-informal'
+  assert_equals: expected "simp-chinese" but got "simp-chinese-informal"
+[FAIL] e.style['list-style'] = "simp-chinese-informal inside" should set the property value
+  assert_equals: serialization should be canonical expected "inside simp-chinese" but got "inside simp-chinese-informal"
+[FAIL] e.style['content'] = "counter(a, simp-chinese-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counter(a, simp-chinese)" but got "counter(a, simp-chinese-informal)"
+[FAIL] e.style['content'] = "counters(a, \\".\\", simp-chinese-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counters(a, \\".\\", simp-chinese)" but got "counters(a, \\".\\", simp-chinese-informal)"
+[FAIL] e.style['list-style-type'] = "trad-chinese-informal" should set the property value
+  assert_equals: serialization should be canonical expected "trad-chinese" but got "trad-chinese-informal"
+[FAIL] Property list-style-type value 'trad-chinese-informal'
+  assert_equals: expected "trad-chinese" but got "trad-chinese-informal"
+[FAIL] e.style['list-style'] = "trad-chinese-informal inside" should set the property value
+  assert_equals: serialization should be canonical expected "inside trad-chinese" but got "inside trad-chinese-informal"
+[FAIL] e.style['content'] = "counter(a, trad-chinese-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counter(a, trad-chinese)" but got "counter(a, trad-chinese-informal)"
+[FAIL] e.style['content'] = "counters(a, \\".\\", trad-chinese-informal)" should set the property value
+  assert_equals: serialization should be canonical expected "counters(a, \\".\\", trad-chinese)" but got "counters(a, \\".\\", trad-chinese-informal)"
+[FAIL] e.style['list-style-type'] = "cjk-ideographic" should set the property value
+  assert_equals: serialization should be canonical expected "trad-chinese" but got "cjk-ideographic"
+[FAIL] Property list-style-type value 'cjk-ideographic'
+  assert_equals: expected "trad-chinese" but got "cjk-ideographic"
+[FAIL] e.style['list-style'] = "cjk-ideographic inside" should set the property value
+  assert_equals: serialization should be canonical expected "inside trad-chinese" but got "inside cjk-ideographic"
+[FAIL] e.style['content'] = "counter(a, cjk-ideographic)" should set the property value
+  assert_equals: serialization should be canonical expected "counter(a, trad-chinese)" but got "counter(a, cjk-ideographic)"
+[FAIL] e.style['content'] = "counters(a, \\".\\", cjk-ideographic)" should set the property value
+  assert_equals: serialization should be canonical expected "counters(a, \\".\\", trad-chinese)" but got "counters(a, \\".\\", cjk-ideographic)"
+[FAIL] e.style['list-style-type'] = "Japanese" should set the property value
+  assert_equals: serialization should be canonical expected "japanese" but got "Japanese"
+[FAIL] e.style['list-style-type'] = "NKO-ORDINAL" should set the property value
+  assert_equals: serialization should be canonical expected "nko-ordinal" but got "NKO-ORDINAL"
+[FAIL] e.style['list-style-type'] = "Japanese-Informal" should set the property value
+  assert_equals: serialization should be canonical expected "japanese" but got "japanese-informal"
+[FAIL] e.style['list-style-type'] = "CJK-Ideographic" should set the property value
+  assert_equals: serialization should be canonical expected "trad-chinese" but got "cjk-ideographic"
+[FAIL] e.style['content'] = "counter(a, NONE)" should not set the property value
+  assert_equals: expected "" but got "counter(a, none)"
+Harness: the test ran to completion.
+

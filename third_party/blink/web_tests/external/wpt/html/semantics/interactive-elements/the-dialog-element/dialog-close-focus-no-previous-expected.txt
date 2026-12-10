@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Closing a dialog with no previously focused element should not leave focus inside it.
+  assert_equals: Closing the dialog should not synchronously move focus when there is no previously focused element. expected Element node <input id="input"></input> but got Element node <body><dialog id="dialog">\n  <input id="input">\n</dialog>...
+Harness: the test ran to completion.
+
