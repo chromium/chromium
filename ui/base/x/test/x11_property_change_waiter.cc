@@ -38,6 +38,16 @@ void X11PropertyChangeWaiter::Wait() {
     return;
   }
 
+  // Flush the requests that trigger the awaited change and dispatch events
+  // that are already queued. A synchronous request may have read the awaited
+  // PropertyNotify into the queue, and X11EventWatcherFdWatch (used by
+  // non-GLib builds such as Linux-ChromeOS) only wakes up when the X11 socket
+  // is readable, so the run loop below would otherwise never see it.
+  connection_->DispatchAll();
+  if (!wait_) {
+    return;
+  }
+
   base::RunLoop run_loop;
   quit_closure_ = run_loop.QuitClosure();
   run_loop.Run();
