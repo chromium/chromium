@@ -30,7 +30,7 @@ public abstract class TabGroupOverflowMenuCoordinator extends TabOverflowMenuCoo
      * @param menuLayout The menu layout to use.
      * @param flyoutMenuLayout The menu layout for flyout popups to use.
      * @param onItemClickedCallback A callback for listening to clicks.
-     * @param tabModelSupplier The supplier of the tab model.
+     * @param tabModelSupplier The supplier of the tab model, or null if the menu never reads it.
      * @param multiInstanceManager The {@link MultiInstanceManager}.
      * @param tabGroupSyncService Used to checking if a group is shared or synced.
      * @param collaborationService Used for checking the user is the owner of a group.
@@ -40,7 +40,7 @@ public abstract class TabGroupOverflowMenuCoordinator extends TabOverflowMenuCoo
             @LayoutRes int menuLayout,
             @LayoutRes int flyoutMenuLayout,
             OnItemClickedCallback<Token> onItemClickedCallback,
-            Supplier<TabModel> tabModelSupplier,
+            @Nullable Supplier<TabModel> tabModelSupplier,
             @Nullable MultiInstanceManager multiInstanceManager,
             @Nullable TabGroupSyncService tabGroupSyncService,
             CollaborationService collaborationService,

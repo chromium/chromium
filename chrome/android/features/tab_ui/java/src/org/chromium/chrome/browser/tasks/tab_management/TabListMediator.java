@@ -1838,10 +1838,6 @@ public class TabListMediator implements TabListNotificationHandler {
             mTabListGroupMenuCoordinator =
                     new TabListGroupMenuCoordinator(
                             mOnTabGroupMenuItemClickedCallback,
-                            // Only needed by TabOverflowMenuCoordinator, as this menu never
-                            // reads it. Menu actions use the group's own TabModel in
-                            // onTabGroupMenuItemClicked.
-                            this::getCurrentTabModelChecked,
                             this::isIncognitoBranded,
                             tabGroupSyncService,
                             collaborationService,

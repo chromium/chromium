@@ -432,7 +432,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
 
     @Override
     protected void buildMenuActionItems(ModelList itemList, TabGroupId id) {
-        boolean isIncognito = mTabModelSupplier.get().isIncognitoBranded();
+        boolean isIncognito = getTabModel().isIncognitoBranded();
         @Nullable String collaborationId = getCollaborationIdOrNull(id);
         boolean hasCollaborationData =
                 TabShareUtils.isCollaborationIdValid(collaborationId)
@@ -447,7 +447,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                         .build());
 
         if (ChromeFeatureList.sTabCopyLinks.isEnabled()) {
-            List<Tab> tabs = mTabModelSupplier.get().getTabsInGroup(id);
+            List<Tab> tabs = getTabModel().getTabsInGroup(id);
             itemList.add(TabCopyLinksUtils.createCopyLinksItem(mContext, tabs, isIncognito));
         }
 
@@ -757,7 +757,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
 
     @Override
     protected boolean canItemMoveTowardStart(TabGroupId groupId) {
-        TabModel tabModel = mTabModelSupplier.get();
+        TabModel tabModel = getTabModel();
         Tab firstTab = tabModel.getTabsInGroup(groupId).get(0);
         int idx = tabModel.indexOf(firstTab);
         return idx > tabModel.findFirstNonPinnedTabIndex();
@@ -765,7 +765,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
 
     @Override
     protected boolean canItemMoveTowardEnd(TabGroupId groupId) {
-        TabModel tabModel = mTabModelSupplier.get();
+        TabModel tabModel = getTabModel();
         List<Tab> tabs = tabModel.getTabsInGroup(groupId);
         for (Tab tab : tabs) {
             if (tab.getIsPinned()) return false;
@@ -776,7 +776,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
     }
 
     private @Nullable TabGroupMetadata getTabGroupMetadata(TabGroupId groupId) {
-        TabModel tabModel = mTabModelSupplier.get();
+        TabModel tabModel = getTabModel();
         return TabGroupMetadataExtractor.extractTabGroupMetadata(
                 tabModel,
                 tabModel.getTabsInGroup(groupId),

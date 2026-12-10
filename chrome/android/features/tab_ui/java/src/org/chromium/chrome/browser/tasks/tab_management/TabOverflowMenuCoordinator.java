@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
+import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.multiwindow.UiUtils.getItemTitle;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.IS_IPH_HIGHLIGHTED;
@@ -92,7 +93,6 @@ public abstract class TabOverflowMenuCoordinator<T>
     }
 
     protected final CollaborationService mCollaborationService;
-    protected final Supplier<TabModel> mTabModelSupplier;
     protected final @Nullable MultiInstanceManager mMultiInstanceManager;
     protected final MultiInstanceOrchestrator mMultiInstanceOrchestrator;
     protected @Nullable TabGroupSyncService mTabGroupSyncService;
@@ -101,6 +101,7 @@ public abstract class TabOverflowMenuCoordinator<T>
     private final @LayoutRes int mMenuLayout;
     private final @LayoutRes int mFlyoutMenuLayout;
     private final OnItemClickedCallback<T> mOnItemClickedCallback;
+    private final @Nullable Supplier<TabModel> mTabModelSupplier;
     private final HierarchicalMenuController<TabOverflowMenuHolder<T>> mHierarchicalMenuController;
 
     private boolean mIsIncognito;
@@ -113,7 +114,7 @@ public abstract class TabOverflowMenuCoordinator<T>
      * @param menuLayout The menu layout to use.
      * @param flyoutMenuLayout The menu layout for flyout popups to use.
      * @param onItemClickedCallback A callback for listening to clicks.
-     * @param tabModelSupplier The supplier of the tab model.
+     * @param tabModelSupplier The supplier of the tab model, or null if the menu never reads it.
      * @param multiInstanceManager The {@link MultiInstanceManager}.
      * @param tabGroupSyncService Used to checking if a group is shared or synced.
      * @param collaborationService Used for checking the user is the owner of a group.
@@ -123,7 +124,7 @@ public abstract class TabOverflowMenuCoordinator<T>
             @LayoutRes int menuLayout,
             @LayoutRes int flyoutMenuLayout,
             OnItemClickedCallback<T> onItemClickedCallback,
-            Supplier<TabModel> tabModelSupplier,
+            @Nullable Supplier<TabModel> tabModelSupplier,
             @Nullable MultiInstanceManager multiInstanceManager,
             @Nullable TabGroupSyncService tabGroupSyncService,
             CollaborationService collaborationService,
@@ -293,7 +294,7 @@ public abstract class TabOverflowMenuCoordinator<T>
                 animStyle,
                 horizontalOrientation,
                 activity,
-                /* isIncognito= */ mTabModelSupplier.get().isIncognitoBranded());
+                /* isIncognito= */ getTabModel().isIncognitoBranded());
     }
 
     /**
@@ -437,7 +438,7 @@ public abstract class TabOverflowMenuCoordinator<T>
     protected void onMenuDismissed() {}
 
     protected TabModel getTabModel() {
-        return mTabModelSupplier.get();
+        return assertNonNull(mTabModelSupplier).get();
     }
 
     /** Returns the DP measure {@code dimenRes}, converted to px. */
@@ -607,8 +608,9 @@ public abstract class TabOverflowMenuCoordinator<T>
         }
         List<ListItem> submenuItems = new ArrayList<>();
         if (allowMoveToNewWindow) {
-            Profile profile = mTabModelSupplier.get().getProfile();
-            boolean isIncognitoForced = profile != null && IncognitoUtils.isIncognitoModeForced(profile);
+            Profile profile = getTabModel().getProfile();
+            boolean isIncognitoForced =
+                    profile != null && IncognitoUtils.isIncognitoModeForced(profile);
             submenuItems.add(
                     new ListItemBuilder()
                             .withTitleRes(

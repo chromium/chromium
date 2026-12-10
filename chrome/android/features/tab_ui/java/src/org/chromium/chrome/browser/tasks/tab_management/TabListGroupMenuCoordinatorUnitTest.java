@@ -38,9 +38,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
-import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabOverflowMenuCoordinator.OnItemClickedCallback;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.ServiceStatus;
@@ -69,8 +67,6 @@ public class TabListGroupMenuCoordinatorUnitTest {
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
             new ActivityScenarioRule<>(TestActivity.class);
 
-    @Mock private Profile mProfile;
-    @Mock private TabModel mTabModel;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private CollaborationService mCollaborationService;
     @Mock private ServiceStatus mServiceStatus;
@@ -90,8 +86,6 @@ public class TabListGroupMenuCoordinatorUnitTest {
     public void setUp() {
         mActivityScenarioRule.getScenario().onActivity(this::onActivity);
 
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModel.isIncognitoBranded()).thenReturn(false);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
         TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
         CollaborationServiceFactory.setForTesting(mCollaborationService);
@@ -109,7 +103,6 @@ public class TabListGroupMenuCoordinatorUnitTest {
                 spy(
                         new TabListGroupMenuCoordinator(
                                 mOnItemClickedCallback,
-                                () -> mTabModel,
                                 () -> mIsIncognito,
                                 mTabGroupSyncService,
                                 mCollaborationService,

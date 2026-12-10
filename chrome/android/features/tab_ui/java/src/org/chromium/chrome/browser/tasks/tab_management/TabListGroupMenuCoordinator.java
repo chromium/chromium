@@ -18,7 +18,6 @@ import androidx.annotation.StringRes;
 import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
@@ -30,7 +29,6 @@ import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.widget.ViewRectProvider;
 
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 /**
  * A coordinator for the menu on tab group cards in GTS. It is responsible for creating a list of
@@ -44,7 +42,6 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
 
     /**
      * @param onItemClicked A callback for listening to clicks.
-     * @param tabModelSupplier The supplier of the tab model.
      * @param isIncognitoSupplier Supplies whether the tab list uses the incognito look.
      * @param tabGroupSyncService Used to checking if a group is shared or synced.
      * @param collaborationService Used to fetch collaboration and group data.
@@ -52,7 +49,6 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
      */
     public TabListGroupMenuCoordinator(
             OnItemClickedCallback<Token> onItemClicked,
-            Supplier<TabModel> tabModelSupplier,
             BooleanSupplier isIncognitoSupplier,
             @Nullable TabGroupSyncService tabGroupSyncService,
             CollaborationService collaborationService,
@@ -61,7 +57,7 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
                 R.layout.tab_switcher_action_menu_layout,
                 R.layout.tab_switcher_action_menu_layout,
                 onItemClicked,
-                tabModelSupplier,
+                /* tabModelSupplier= */ null,
                 /* multiInstanceManager= */ null,
                 tabGroupSyncService,
                 collaborationService,

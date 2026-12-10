@@ -105,7 +105,7 @@ public class PinnedTabStripItemContextMenuCoordinator
      * @param tabId The tab id of the interacting tab.
      */
     public void showMenu(RectProvider anchorViewRectProvider, int tabId) {
-        boolean isIncognito = mTabModelSupplier.get().isIncognitoBranded();
+        boolean isIncognito = getTabModel().isIncognitoBranded();
         createAndShowMenu(
                 anchorViewRectProvider,
                 tabId,

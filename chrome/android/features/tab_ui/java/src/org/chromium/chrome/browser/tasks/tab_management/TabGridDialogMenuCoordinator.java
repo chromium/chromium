@@ -79,7 +79,7 @@ public class TabGridDialogMenuCoordinator extends TabGroupOverflowMenuCoordinato
     @VisibleForTesting
     @Override
     public void buildMenuActionItems(ModelList itemList, Token tabGroupId) {
-        boolean isIncognito = mTabModelSupplier.get().isIncognitoBranded();
+        boolean isIncognito = getTabModel().isIncognitoBranded();
         @Nullable String collaborationId = getCollaborationIdOrNull(tabGroupId);
         boolean hasCollaborationData =
                 TabShareUtils.isCollaborationIdValid(collaborationId)
