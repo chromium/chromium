@@ -827,7 +827,12 @@ bool HTMLDocumentParser::PumpTokenizer() {
   base::TimeDelta elapsed_time;
   unsigned tokens_parsed = 0;
   base::TimeDelta time_executing_script;
-  v8::Isolate* isolate = GetDocument()->GetAgent().isolate();
+  Document* document = GetDocument();
+  v8::Isolate* isolate = document->GetAgent().isolate();
+  const bool should_optimize_render_blocking_parsing =
+      RuntimeEnabledFeatures::
+          HTMLParserOptimizeRenderBlockingParsingEnabled() &&
+      document->IsInOutermostMainFrame() && document->IsPageVisible();
   while (true) {
     if (should_process_preloading) {
       FlushPendingPreloads();
@@ -863,22 +868,49 @@ bool HTMLDocumentParser::PumpTokenizer() {
     // parser. This has to happen after creating AtomicHTMLToken as it needs
     // state in the HTMLToken.
     tokenizer_.ClearToken();
+    const bool was_render_blocked_only_on_parsing =
+        should_optimize_render_blocking_parsing &&
+        !document->RenderingHasBegun() &&
+        document->IsRenderBlockedOnlyOnParsing();
     ConstructTreeFromToken(atomic_html_token);
+    // `ConstructTreeFromToken()` can run scripts that detach/stop the parser,
+    // clearing `GetDocument()` and making the checks below unsafe.
+    if (IsStopped()) {
+      break;
+    }
 
     // Late preload for anything deferred due to CSP
     MaybeFetchQueuedPreloads();
 
     if (!should_run_until_completion && !IsPaused()) {
       DCHECK_EQ(task_runner_state_->GetMode(), kAllowDeferredParsing);
-      if (!RuntimeEnabledFeatures::
-              HTMLParserYieldAndDelayOftenForTestingEnabled()) {
+      const bool rendering_has_begun = document->RenderingHasBegun();
+      if (should_optimize_render_blocking_parsing && !rendering_has_begun &&
+          document->IsRenderBlockedOnlyOnParsing()) {
+        // When render-blocked only on document parsing (e.g. <link
+        // rel="expect" blocking="render">), skip the short FCP-oriented budget
+        // so parsing unblocks rendering quickly, while capping each pump to
+        // avoid starving timers, IPCs, or bail-out scripts.
+        elapsed_time = chunk_parsing_timer.Elapsed();
+        should_yield =
+            elapsed_time >=
+            features::kHTMLParserOptimizeRenderBlockingParsingBudget.Get();
+      } else if (RuntimeEnabledFeatures::
+                     HTMLParserYieldAndDelayOftenForTestingEnabled()) {
+        should_yield = budget <= 0;
+      } else {
         elapsed_time = chunk_parsing_timer.Elapsed();
         should_yield = elapsed_time >= timed_budget;
-      } else {
-        should_yield = budget <= 0;
       }
       should_yield |= scheduler_->ShouldYieldForHighPriorityWork();
       should_yield &= task_runner_state_->HaveExitedHeader();
+      if (was_render_blocked_only_on_parsing && rendering_has_begun) {
+        // The last render-blocking element was just parsed and rendering is
+        // now unblocked. Yield so that rendering can occur immediately, even
+        // if `HaveExitedHeader()` has not yet been updated for a newly-inserted
+        // <body>.
+        should_yield = true;
+      }
       // Yield for preloads even if we haven't exited the header, since they
       // should be dispatched as soon as possible.
       if (task_runner_state_->ShouldYieldForPreloads()) {
@@ -934,7 +966,12 @@ bool HTMLDocumentParser::PumpTokenizer() {
 
   // should_run_until_completion implies that we should not yield
   CHECK(!should_run_until_completion || !should_yield);
-  if (should_yield) {
+  // Don't count yields that happen while rendering is still blocked against
+  // `kNumYieldsWithDefaultBudget`, so the short FCP-oriented budget is
+  // preserved once rendering unblocks.
+  if (should_yield && (!should_optimize_render_blocking_parsing ||
+                       document->RenderingHasBegun() ||
+                       !document->IsRenderBlockedOnlyOnParsing())) {
     task_runner_state_->MarkYield();
   }
 

@@ -47,6 +47,10 @@ class CORE_EXPORT RenderBlockingResourceManager final
   bool HasPendingStylesheets() const {
     return pending_stylesheet_owner_nodes_.size();
   }
+  bool IsRenderBlockedOnlyOnDocumentParsing() const {
+    return !HasPendingStylesheets() && pending_scripts_.empty() &&
+           !HasRenderBlockingFonts() && !pending_expect_links_.empty();
+  }
 
   void WillInsertDocumentBody();
 

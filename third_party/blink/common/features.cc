@@ -810,6 +810,11 @@ BASE_FEATURE(kGMSCoreEmoji, base::FEATURE_ENABLED_BY_DEFAULT);
 // so GMS Core can serve the plain 3D system emoji font when available.
 BASE_FEATURE(kGMSCoreEmojiCompatNone, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kHTMLParserOptimizeRenderBlockingParsingBudget,
+                   &kHTMLParserOptimizeRenderBlockingParsing,
+                   base::Milliseconds(50));
+
 BASE_FEATURE_PARAM(std::string,
                    kHTMLParserYieldEventNameForPause,
                    &kHTMLParserYieldByUserTiming,

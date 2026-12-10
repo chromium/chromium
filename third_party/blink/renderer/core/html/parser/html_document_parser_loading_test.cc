@@ -2,18 +2,36 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <utility>
+
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/no_destructor.h"
+#include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/page/page_visibility_state.mojom-blink.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/exported/web_view_impl.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/parser/html_document_parser.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 
 namespace blink {
 
@@ -22,6 +40,85 @@ const Vector<char>& TestImage() {
   static const base::NoDestructor<Vector<char>> test_image(
       *test::ReadFromFile(test::CoreTestDataPath("white-1x1.png")));
   return *test_image;
+}
+
+class CallbackEventListener final : public NativeEventListener {
+ public:
+  explicit CallbackEventListener(base::RepeatingClosure callback)
+      : callback_(std::move(callback)) {}
+  void Invoke(ExecutionContext*, Event*) override { callback_.Run(); }
+
+ private:
+  base::RepeatingClosure callback_;
+};
+
+// Registers a listener on `document` that advances `task_environment`'s mock
+// clock by `delta` when `event_name` is dispatched. If `expect_absent_id` is
+// non-empty, posts a task before `SchedulePumpTokenizer()` runs to verify that
+// element is not yet parsed (confirming the parser yielded) and sets
+// `*out_ran = true`.
+void AddAdvanceClockListener(Document& document,
+                             base::test::TaskEnvironment& task_environment,
+                             const StringView& event_name,
+                             base::TimeDelta delta,
+                             const StringView& expect_present_id = StringView(),
+                             const StringView& expect_absent_id = StringView(),
+                             bool* out_ran = nullptr) {
+  document.addEventListener(
+      AtomicString(event_name),
+      MakeGarbageCollected<CallbackEventListener>(blink::BindRepeating(
+          [](Document* doc, base::test::TaskEnvironment* env,
+             base::TimeDelta step_delta, AtomicString present_id,
+             AtomicString absent_id, bool* out_did_run) {
+            if (!doc) {
+              return;
+            }
+            if (!present_id.IsNull()) {
+              EXPECT_TRUE(doc->getElementById(present_id));
+            }
+            env->AdvanceClock(step_delta);
+            if (!absent_id.IsNull()) {
+              doc->GetTaskRunner(TaskType::kNetworking)
+                  ->PostTask(FROM_HERE,
+                             blink::BindOnce(
+                                 [](Document* doc_ptr, AtomicString id,
+                                    bool* out_ran_flag) {
+                                   if (!doc_ptr) {
+                                     return;
+                                   }
+                                   EXPECT_FALSE(doc_ptr->getElementById(id));
+                                   if (out_ran_flag) {
+                                     *out_ran_flag = true;
+                                   }
+                                 },
+                                 WrapWeakPersistent(doc), absent_id,
+                                 blink::Unretained(out_did_run)));
+            }
+          },
+          WrapWeakPersistent(&document), blink::Unretained(&task_environment),
+          delta,
+          expect_present_id.empty() ? g_null_atom
+                                    : AtomicString(expect_present_id),
+          expect_absent_id.empty() ? g_null_atom
+                                   : AtomicString(expect_absent_id),
+          blink::Unretained(out_ran))));
+}
+
+void AddQuitOnEventListener(Document& document,
+                            const AtomicString& event_name,
+                            base::RunLoop& run_loop) {
+  document.addEventListener(
+      event_name,
+      MakeGarbageCollected<CallbackEventListener>(run_loop.QuitClosure()));
+}
+
+void CompleteAndWaitForDOMContentLoaded(Document& document,
+                                        SimRequest& request) {
+  base::RunLoop finish_run_loop;
+  AddQuitOnEventListener(document, event_type_names::kDOMContentLoaded,
+                         finish_run_loop);
+  request.Complete();
+  finish_run_loop.Run();
 }
 }  // namespace
 
@@ -641,4 +738,312 @@ TEST_F(HTMLDocumentParserYieldByUserTimingTest,
       "Blink.HTMLParsing.IsParserPausingCalledAfterResuming", true, 1);
 }
 
+TEST_P(HTMLDocumentParserLoadingTest,
+       DoesNotYieldWhenRenderBlockedOnlyOnParsing) {
+  if (GetParam() == kForceSynchronousParsing) {
+    GTEST_SKIP() << "Parser yielding is only exercised with deferred parsing.";
+  }
+
+  ScopedHTMLParserYieldAndDelayOftenForTestingForTest yield_often(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+
+  main_resource.Write(R"HTML(
+    <head>
+      <link rel="expect" href="#target" blocking="render">
+    </head>
+    <body>
+      <div id="before1"></div>
+      <div id="before2"></div>
+      <div id="before3"></div>
+      <div id="before4"></div>
+      <div id="target"></div>
+      <div id="after1"></div>
+      <div id="after2"></div>
+    </body>
+  )HTML");
+
+  // With `HTMLParserYieldAndDelayOftenForTesting` enabled, the initial
+  // `SchedulePumpTokenizer()` is delayed by 10ms. Advance 10ms to run the first
+  // pump. Because the document is render-blocked only on parsing #target, the
+  // parser should not yield until #target is parsed, and then should explicitly
+  // yield right after #target is parsed.
+  task_environment().FastForwardBy(base::Milliseconds(10));
+  EXPECT_TRUE(GetElementById("before1"));
+  EXPECT_TRUE(GetElementById("before4"));
+  EXPECT_TRUE(GetElementById("target"));
+  EXPECT_FALSE(GetElementById("after1"));
+
+  // Advancing by 50ms allows the rest of the body (yielding every 2 tokens)
+  // to parse.
+  task_environment().FastForwardBy(base::Milliseconds(50));
+  EXPECT_TRUE(GetElementById("after1"));
+  EXPECT_TRUE(GetElementById("after2"));
+
+  CompleteAndWaitForDOMContentLoaded(GetDocument(), main_resource);
+}
+
+TEST_P(HTMLDocumentParserLoadingTest,
+       StillYieldsWhenRenderBlockedOnStylesheet) {
+  if (GetParam() == kForceSynchronousParsing) {
+    GTEST_SKIP() << "Parser yielding is only exercised with deferred parsing.";
+  }
+
+  ScopedHTMLParserYieldAndDelayOftenForTestingForTest yield_often(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  SimRequest style_resource("https://example.com/style.css", "text/css");
+  LoadURL("https://example.com/test.html");
+
+  main_resource.Write(R"HTML(
+    <head>
+      <link rel="stylesheet" href="style.css">
+      <link rel="expect" href="#target" blocking="render">
+    </head>
+    <body>
+      <div id="before1"></div>
+      <div id="before2"></div>
+      <div id="before3"></div>
+      <div id="before4"></div>
+      <div id="target"></div>
+      <div id="after1"></div>
+    </body>
+  )HTML");
+
+  // Because a stylesheet is also blocking rendering, the parser should still
+  // yield on its token budget (2 tokens) before reaching #target.
+  task_environment().FastForwardBy(base::Milliseconds(10));
+  EXPECT_FALSE(GetElementById("target"));
+
+  // Fast-forward enough for all yielded pumps to complete.
+  task_environment().FastForwardBy(base::Milliseconds(100));
+  EXPECT_TRUE(GetElementById("target"));
+  EXPECT_TRUE(GetElementById("after1"));
+
+  style_resource.Complete();
+  CompleteAndWaitForDOMContentLoaded(GetDocument(), main_resource);
+}
+
+TEST_P(HTMLDocumentParserLoadingTest,
+       YieldsNormallyWhenOptimizeRenderBlockingParsingDisabled) {
+  if (GetParam() == kForceSynchronousParsing) {
+    GTEST_SKIP() << "Parser yielding is only exercised with deferred parsing.";
+  }
+
+  ScopedHTMLParserOptimizeRenderBlockingParsingForTest
+      optimize_render_blocking_parsing(false);
+  ScopedHTMLParserYieldAndDelayOftenForTestingForTest yield_often(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+
+  main_resource.Write(R"HTML(
+    <head>
+      <link rel="expect" href="#target" blocking="render">
+    </head>
+    <body>
+      <div id="before1"></div>
+      <div id="before2"></div>
+      <div id="before3"></div>
+      <div id="before4"></div>
+      <div id="target"></div>
+    </body>
+  )HTML");
+
+  // With the optimization disabled, the parser yields every 2 tokens even
+  // though the document is render-blocked only on parsing.
+  task_environment().FastForwardBy(base::Milliseconds(10));
+  EXPECT_FALSE(GetElementById("target"));
+
+  task_environment().FastForwardBy(base::Milliseconds(100));
+  EXPECT_TRUE(GetElementById("target"));
+
+  CompleteAndWaitForDOMContentLoaded(GetDocument(), main_resource);
+}
+
+TEST_P(HTMLDocumentParserLoadingTest,
+       YieldsWhenUnblockedOnSameTokenThatInsertsBody) {
+  if (GetParam() == kForceSynchronousParsing) {
+    GTEST_SKIP() << "Parser yielding is only exercised with deferred parsing.";
+  }
+
+  ScopedHTMLParserYieldAndDelayOftenForTestingForTest yield_often(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+
+  main_resource.Write(R"HTML(
+    <head>
+      <link rel="expect" href="#target" blocking="render">
+    </head>
+    <hr id="target">
+    <div id="after"></div>
+  )HTML");
+
+  // <hr id="target"> implicitly inserts <body> and unblocks rendering in the
+  // same token, before `HaveExitedHeader()` is updated. The parser should still
+  // explicitly yield right after #target.
+  task_environment().FastForwardBy(base::Milliseconds(10));
+  EXPECT_TRUE(GetElementById("target"));
+  EXPECT_FALSE(GetElementById("after"));
+
+  task_environment().FastForwardBy(base::Milliseconds(50));
+  EXPECT_TRUE(GetElementById("after"));
+
+  CompleteAndWaitForDOMContentLoaded(GetDocument(), main_resource);
+}
+
+TEST_P(HTMLDocumentParserLoadingTest,
+       CapsBudgetWhenRenderBlockedOnlyOnParsing) {
+  if (GetParam() == kForceSynchronousParsing) {
+    GTEST_SKIP() << "Parser yielding is only exercised with deferred parsing.";
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kHTMLParserOptimizeRenderBlockingParsing,
+      {{features::kHTMLParserOptimizeRenderBlockingParsingBudget.name,
+        "50ms"}});
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+
+  bool did_check_yield_at_60ms = false;
+  AddAdvanceClockListener(GetDocument(), task_environment(), "advance20",
+                          base::Milliseconds(20));
+  // #after20ms should be parsed in the same pump because the parsing-blocked
+  // budget is set to 50ms (> 10ms default FCP budget), while advancing 60ms
+  // should hit the 50ms cap and yield before #after60ms.
+  AddAdvanceClockListener(
+      GetDocument(), task_environment(), "advance60", base::Milliseconds(60),
+      /*expect_present_id=*/"after20ms",
+      /*expect_absent_id=*/"after60ms", &did_check_yield_at_60ms);
+  AddAdvanceClockListener(GetDocument(), task_environment(), "advance60_extra",
+                          base::Milliseconds(60));
+
+  bool did_check_post_unblock_yield = false;
+  AddAdvanceClockListener(GetDocument(), task_environment(),
+                          "advance20_after_unblock", base::Milliseconds(20),
+                          /*expect_present_id=*/"target",
+                          /*expect_absent_id=*/"after_unblock",
+                          &did_check_post_unblock_yield);
+
+  base::RunLoop finish_run_loop;
+  AddQuitOnEventListener(GetDocument(), event_type_names::kDOMContentLoaded,
+                         finish_run_loop);
+
+  // Trigger 7 capped yields (> `kNumYieldsWithDefaultBudget`) while blocked on
+  // #target, then unblock on #target and verify the post-unblock short 10ms
+  // budget is still intact.
+  main_resource.Complete(R"HTML(
+    <head>
+      <link rel="expect" href="#target" blocking="render">
+    </head>
+    <body>
+      <script>document.dispatchEvent(new Event('advance20'));</script>
+      <div id="after20ms"></div>
+      <script>document.dispatchEvent(new Event('advance60'));</script>
+      <div id="after60ms"></div>
+      <script>document.dispatchEvent(new Event('advance60_extra'));</script>
+      <script>document.dispatchEvent(new Event('advance60_extra'));</script>
+      <script>document.dispatchEvent(new Event('advance60_extra'));</script>
+      <script>document.dispatchEvent(new Event('advance60_extra'));</script>
+      <script>document.dispatchEvent(new Event('advance60_extra'));</script>
+      <script>document.dispatchEvent(new Event('advance60_extra'));</script>
+      <div id="target"></div>
+      <script>document.dispatchEvent(new Event('advance20_after_unblock'));</script>
+      <div id="after_unblock"></div>
+    </body>
+  )HTML");
+
+  finish_run_loop.Run();
+  EXPECT_TRUE(did_check_yield_at_60ms);
+  EXPECT_TRUE(did_check_post_unblock_yield);
+  EXPECT_TRUE(GetElementById("after60ms"));
+  EXPECT_TRUE(GetElementById("after_unblock"));
+}
+
+TEST_P(HTMLDocumentParserLoadingTest,
+       DoesNotOptimizeRenderBlockingParsingInSubframe) {
+  if (GetParam() == kForceSynchronousParsing) {
+    GTEST_SKIP() << "Parser yielding is only exercised with deferred parsing.";
+  }
+
+  ScopedHTMLParserYieldAndDelayOftenForTestingForTest yield_often(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  SimRequest subframe_resource("https://example.com/subframe.html",
+                               "text/html");
+  LoadURL("https://example.com/test.html");
+
+  main_resource.Complete(R"HTML(
+    <body>
+      <iframe id="frame" src="https://example.com/subframe.html"></iframe>
+    </body>
+  )HTML");
+  task_environment().FastForwardBy(base::Milliseconds(50));
+
+  subframe_resource.Write(R"HTML(
+    <head>
+      <link rel="expect" href="#target" blocking="render">
+    </head>
+    <body>
+      <div id="before1"></div>
+      <div id="before2"></div>
+      <div id="before3"></div>
+      <div id="before4"></div>
+      <div id="target"></div>
+    </body>
+  )HTML");
+
+  // The optimization is gated on `IsInOutermostMainFrame()`, so the subframe
+  // should still yield on its 2-token budget before reaching #target.
+  task_environment().FastForwardBy(base::Milliseconds(10));
+  Document* subframe_doc =
+      To<HTMLIFrameElement>(GetElementById("frame"))->contentDocument();
+  ASSERT_TRUE(subframe_doc);
+  EXPECT_FALSE(subframe_doc->getElementById(AtomicString("target")));
+
+  CompleteAndWaitForDOMContentLoaded(*subframe_doc, subframe_resource);
+  EXPECT_TRUE(subframe_doc->getElementById(AtomicString("target")));
+}
+
+TEST_P(HTMLDocumentParserLoadingTest,
+       DoesNotOptimizeRenderBlockingParsingWhenHidden) {
+  if (GetParam() == kForceSynchronousParsing) {
+    GTEST_SKIP() << "Parser yielding is only exercised with deferred parsing.";
+  }
+
+  ScopedHTMLParserYieldAndDelayOftenForTestingForTest yield_often(true);
+
+  WebView().SetVisibilityState(mojom::blink::PageVisibilityState::kHidden,
+                               /*is_initial_state=*/true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  EXPECT_FALSE(GetDocument().IsPageVisible());
+
+  main_resource.Write(R"HTML(
+    <head>
+      <link rel="expect" href="#target" blocking="render">
+    </head>
+    <body>
+      <div id="before1"></div>
+      <div id="before2"></div>
+      <div id="before3"></div>
+      <div id="before4"></div>
+      <div id="target"></div>
+    </body>
+  )HTML");
+
+  // The optimization is gated on `IsPageVisible()` (which excludes background
+  // tabs and prerendering pages), so the parser should still yield on its
+  // 2-token budget before reaching #target.
+  task_environment().FastForwardBy(base::Milliseconds(10));
+  EXPECT_FALSE(GetElementById("target"));
+
+  CompleteAndWaitForDOMContentLoaded(GetDocument(), main_resource);
+  EXPECT_TRUE(GetElementById("target"));
+}
 }  // namespace blink

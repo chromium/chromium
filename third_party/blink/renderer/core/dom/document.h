@@ -2069,6 +2069,7 @@ class CORE_EXPORT Document : public ContainerNode,
 
   bool HaveRenderBlockingStylesheetsLoaded() const;
   bool HaveRenderBlockingResourcesLoaded() const;
+  bool IsRenderBlockedOnlyOnParsing() const;
 
   // Sets a beforeunload handler for documents which are embedding plugins. This
   // includes PluginDocument as well as an HTMLDocument which embeds a plugin

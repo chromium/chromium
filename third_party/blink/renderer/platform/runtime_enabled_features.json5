@@ -4088,6 +4088,13 @@
       status: "stable",
     },
     {
+      // Feature flag for optimizing HTML parser yielding when the document is
+      // render-blocked only on document parsing (e.g. <link rel="expect">).
+      // https://crbug.com/40278624
+      name: "HTMLParserOptimizeRenderBlockingParsing",
+      status: "experimental",
+    },
+    {
       // Kill switch for marking parser-open elements as parsing children before
       // DOM insertion and updating that state across open-element stack pushes
       // and replacements. https://crbug.com/403162503

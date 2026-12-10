@@ -9342,6 +9342,12 @@ bool Document::HaveRenderBlockingResourcesLoaded() const {
          !render_blocking_resource_manager_->HasRenderBlockingResources();
 }
 
+bool Document::IsRenderBlockedOnlyOnParsing() const {
+  return render_blocking_resource_manager_ &&
+         render_blocking_resource_manager_
+             ->IsRenderBlockedOnlyOnDocumentParsing();
+}
+
 Locale& Document::GetCachedLocale(const AtomicString& locale) {
   AtomicString locale_key = locale;
   if (locale.empty() ||
