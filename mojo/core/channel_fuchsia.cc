@@ -28,7 +28,6 @@
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_runner.h"
-#include "mojo/core/platform_handle_in_transit.h"
 
 namespace mojo {
 namespace core {
@@ -70,14 +69,12 @@ class MessageView {
     offset_ += num_bytes;
   }
 
-  std::vector<PlatformHandleInTransit> TakeHandles() {
-    return std::move(handles_);
-  }
+  std::vector<PlatformHandle> TakeHandles() { return std::move(handles_); }
 
  private:
   Channel::MessagePtr message_;
   size_t offset_;
-  std::vector<PlatformHandleInTransit> handles_;
+  std::vector<PlatformHandle> handles_;
 };
 
 class ChannelFuchsia : public Channel,
@@ -263,8 +260,7 @@ class ChannelFuchsia : public Channel,
   // ZX_CHANNEL_MAX_MSG_HANDLES, the message and handles are chunked across
   // consecutive zx_channel_write() calls.
   bool WriteNoLock(MessageView message_view) {
-    std::vector<PlatformHandleInTransit> outgoing_handles =
-        message_view.TakeHandles();
+    std::vector<PlatformHandle> outgoing_handles = message_view.TakeHandles();
     size_t handles_written = 0;
 
     do {
@@ -272,10 +268,12 @@ class ChannelFuchsia : public Channel,
       uint32_t handles_to_send = static_cast<uint32_t>(std::min(
           outgoing_handles.size() - handles_written, std::size(handles)));
 
+      // zx_channel_write() consumes |handles| whether or not it succeeds, so
+      // release ownership up front to avoid double-closing them.
       for (size_t i = 0; i < handles_to_send; ++i) {
         size_t handle_idx = handles_written + i;
-        DCHECK(outgoing_handles[handle_idx].handle().is_valid());
-        handles[i] = outgoing_handles[handle_idx].handle().GetHandle().get();
+        DCHECK(outgoing_handles[handle_idx].is_valid_handle());
+        handles[i] = outgoing_handles[handle_idx].ReleaseHandle();
       }
 
       uint32_t write_bytes =
@@ -285,11 +283,6 @@ class ChannelFuchsia : public Channel,
 
       zx_status_t result = handle_.write(0, write_data, write_bytes,
                                          handles.data(), handles_to_send);
-      // zx_channel_write() consumes |handles| whether or not it succeeds, so
-      // release() our copies now, to avoid them being double-closed.
-      for (size_t i = 0; i < handles_to_send; ++i) {
-        outgoing_handles[handles_written + i].CompleteTransit();
-      }
       handles_written += handles_to_send;
       message_view.advance_data_offset(write_bytes);
 

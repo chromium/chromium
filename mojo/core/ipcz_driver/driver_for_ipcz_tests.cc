@@ -26,6 +26,10 @@
 #include "mojo/public/cpp/platform/platform_channel_endpoint.h"
 #include "third_party/ipcz/src/test/multinode_test.h"
 
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+#endif
+
 namespace mojo::core::ipcz_driver {
 namespace {
 

@@ -17,11 +17,9 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
-#include "base/process/process.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "mojo/buildflags.h"
-#include "mojo/core/platform_handle_in_transit.h"
 #include "mojo/core/system_impl_export.h"
 #include "mojo/public/cpp/platform/platform_channel_endpoint.h"
 #include "mojo/public/cpp/platform/platform_handle.h"
@@ -196,7 +194,7 @@ class MOJO_SYSTEM_IMPL_EXPORT Channel
     virtual bool has_handles() const = 0;
 
     // Takes ownership of the handles attached to this message.
-    virtual std::vector<PlatformHandleInTransit> TakeHandles() = 0;
+    virtual std::vector<PlatformHandle> TakeHandles() = 0;
 
    protected:
     Message() = default;
@@ -277,14 +275,6 @@ class MOJO_SYSTEM_IMPL_EXPORT Channel
   // may still be invoked until then. The Delegate is notified with
   // OnChannelDestroyed() once the Channel will not call into it again.
   void ShutDown();
-
-  // Sets the process handle of the remote endpoint to which this Channel is
-  // connected. If called at all, must be called only once, and before Start().
-  void set_remote_process(base::Process remote_process) {
-    DCHECK(!remote_process_.IsValid());
-    remote_process_ = std::move(remote_process);
-  }
-  const base::Process& remote_process() const { return remote_process_; }
 
   // Begin processing I/O events. Delegate methods must only be invoked after
   // this call.
@@ -468,9 +458,6 @@ class MOJO_SYSTEM_IMPL_EXPORT Channel
 
   const raw_ptr<Delegate, AcrossTasksDanglingUntriaged> delegate_;
   const std::unique_ptr<ReadBuffer> read_buffer_;
-
-  // Handle to the process on the other end of this Channel, iff known.
-  base::Process remote_process_;
 
   FRIEND_TEST_ALL_PREFIXES(ChannelTest, IpczHeaderCompatibilityTest);
   FRIEND_TEST_ALL_PREFIXES(ChannelTest, TryDispatchMessageWithEnvelope);

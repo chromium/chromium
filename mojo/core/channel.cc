@@ -58,16 +58,17 @@ struct IpczMessage final : public Channel::Message {
   IpczMessage(base::span<const uint8_t> data,
               std::vector<PlatformHandle> handles,
               Channel::Message::MessageType message_type,
-              uint32_t channel_sequence_number) {
+              uint32_t channel_sequence_number)
+      : handles_(std::move(handles)) {
     size_ = sizeof(IpczHeader) + data.size();
     data_ = Channel::AlignedBuffer::Uninit(size_);
 
     IpczHeader& header = *reinterpret_cast<IpczHeader*>(data_.data());
     header.size = sizeof(IpczHeader);
 
-    DCHECK_LE(handles.size(), std::numeric_limits<uint16_t>::max());
+    DCHECK_LE(handles_.size(), std::numeric_limits<uint16_t>::max());
     DCHECK_LE(size_, std::numeric_limits<uint32_t>::max());
-    header.num_handles = static_cast<uint16_t>(handles.size());
+    header.num_handles = static_cast<uint16_t>(handles_.size());
     header.num_bytes = static_cast<uint32_t>(size_);
     header.v2.creation_timeticks_us =
         (base::TimeTicks::Now() - base::TimeTicks()).InMicroseconds();
@@ -76,11 +77,6 @@ struct IpczMessage final : public Channel::Message {
       Message::SetChannelSequenceNumber(header, channel_sequence_number);
     }
     data_.subspan(sizeof(IpczHeader)).copy_prefix_from(base::as_chars(data));
-
-    handles_.reserve(handles.size());
-    for (PlatformHandle& handle : handles) {
-      handles_.emplace_back(std::move(handle));
-    }
   }
 
   // Constructs a message whose contents are exactly `raw_data`, without an
@@ -94,18 +90,14 @@ struct IpczMessage final : public Channel::Message {
 
   // Channel::Message impl:
   base::span<const char> data_span() const override { return data_; }
-
-  // Overridden because ChannelLinux::Write() needs to fallback to ChannelPosix
-  // when a handle is present.
   bool has_handles() const override { return !handles_.empty(); }
-
-  std::vector<PlatformHandleInTransit> TakeHandles() override {
+  std::vector<PlatformHandle> TakeHandles() override {
     return std::move(handles_);
   }
 
  private:
   Channel::AlignedBuffer data_;
-  std::vector<PlatformHandleInTransit> handles_;
+  std::vector<PlatformHandle> handles_;
 };
 
 // A Message with fixed capacity for payload and no support for carrying
@@ -128,12 +120,8 @@ struct TrivialMessage final : public Channel::Message {
   base::span<const char> data_span() const override {
     return base::as_chars(base::span(trivial_data_));
   }
-
-  // Overridden because ChannelLinux::Write() needs to fallback to ChannelPosix
-  // when a handle is present.
   bool has_handles() const override { return false; }
-
-  std::vector<PlatformHandleInTransit> TakeHandles() override;
+  std::vector<PlatformHandle> TakeHandles() override;
 
   // The choice of 248 as message size is to allow using the fullness of size
   // class in PartitionAlloc (256) minus the space that can be reserved for
@@ -330,8 +318,8 @@ Channel::MessagePtr TrivialMessage::TryConstruct(
   return message;
 }
 
-std::vector<PlatformHandleInTransit> TrivialMessage::TakeHandles() {
-  return std::vector<PlatformHandleInTransit>();
+std::vector<PlatformHandle> TrivialMessage::TakeHandles() {
+  return std::vector<PlatformHandle>();
 }
 
 // Helper class for managing a Channel's read buffer allocations. This maintains

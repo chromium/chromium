@@ -81,8 +81,6 @@ source_set("impl_for_embedder") {
     "ipcz_driver/transport.cc",
     "ipcz_driver/validate_enum.h",
     "ipcz_driver/wrapped_platform_handle.cc",
-    "platform_handle_in_transit.cc",
-    "platform_handle_in_transit.h",
     "platform_handle_utils.cc",
     "scoped_ipcz_handle.cc",
   ]

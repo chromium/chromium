@@ -548,7 +548,7 @@ class ChannelMac : public Channel,
     auto* header = buffer.MutableObject<mach_msg_header_t>();
     *header = mach_msg_header_t{};
 
-    std::vector<PlatformHandleInTransit> handles = message->TakeHandles();
+    std::vector<PlatformHandle> handles = message->TakeHandles();
 
     // Compute the total size of the message. If the message data are larger
     // than the allocated receive buffer, the data will be transferred out-of-
@@ -582,7 +582,7 @@ class ChannelMac : public Channel,
       descriptor->pad2 = 0;
       descriptor->type = MACH_MSG_PORT_DESCRIPTOR;
 
-      PlatformHandle handle = handles[i].TakeHandle();
+      PlatformHandle handle = std::move(handles[i]);
 
       switch (handle.type()) {
         case PlatformHandle::Type::kMachSend:

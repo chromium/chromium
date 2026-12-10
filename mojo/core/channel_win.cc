@@ -454,23 +454,9 @@ class ChannelWin : public Channel,
 
   bool WriteNoLock(Channel::Message* message)
       EXCLUSIVE_LOCKS_REQUIRED(write_lock_) {
-    // We can release all the handles immediately now that we're attempting an
-    // actual write to the remote process.
-    //
-    // If the HANDLE values are locally owned, that means we're sending them
-    // to a broker who will duplicate-and-close them. If the broker never
-    // receives that message (and thus we effectively leak these handles),
-    // either it died (and our total dysfunction is imminent) or we died; in
-    // either case the handle leak doesn't matter.
-    //
-    // If the handles have already been transferred and are therefore remotely
-    // owned, the only way they won't eventually be managed by the remote
-    // process is if the remote process dies before receiving this message. At
-    // that point, again, potential handle leaks don't matter.
-    std::vector<PlatformHandleInTransit> handles = message->TakeHandles();
-    for (auto& handle : handles) {
-      handle.CompleteTransit();
-    }
+    // On Windows, the ipcz driver serializes handles as message data, so
+    // messages never carry handles out-of-band (see Transport::Transmit()).
+    DCHECK(!message->has_handles());
 
     DCHECK(handle_.is_valid());
     BOOL ok = WriteFile(handle_.get(), message->data(),
