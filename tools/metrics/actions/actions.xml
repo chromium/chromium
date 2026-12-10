@@ -15340,10 +15340,12 @@ should be able to be added at any place in this file.
 </action>
 
 <action name="GridTabSwitch.UndoCloseTab">
-  <owner>yusufo@chromium.org</owner>
-  <owner>wychen@chromium.org</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
   <description>
-    User undoes the closed tab that was closed from grid tab switcher.
+    Recorded on Android when a user undoes closing a single tab that was closed
+    from the grid tab switcher (note the legacy 'GridTabSwitch.' prefix, unlike
+    'GridTabSwitcher.UndoCloseTabGroup' for tab groups).
   </description>
 </action>
 
@@ -22883,7 +22885,11 @@ should be able to be added at any place in this file.
 <action name="MobileMenuRequestDesktopSite">
   <owner>aurimas@chromium.org</owner>
   <description>
-    User pressed 'Request Desktop Site' in the app menu.
+    Recorded when the user toggles the 'Desktop site' / 'Request Desktop Site'
+    option in the app menu. On Android, this is emitted when toggling in either
+    direction (switching to Desktop site or back to Mobile site). On iOS, this
+    is only emitted when requesting the desktop site (requesting the mobile site
+    records MobileMenuRequestMobileSite).
   </description>
 </action>
 
@@ -23183,9 +23189,10 @@ should be able to be added at any place in this file.
 </action>
 
 <action name="MobileNewTabOpened{ActionType}" not_user_triggered="true">
-  <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
   <description>
-    Please enter the description of this user action. {ActionType}
+    Recorded when a new tab is opened on Android. {ActionType}
   </description>
   <token key="ActionType">
     <variant name="" summary="aggregated"/>
@@ -23198,8 +23205,9 @@ should be able to be added at any place in this file.
                  causing a new tab to be created in the group. The dialog is
                  in tab switcher."/>
     <variant name=".TabStrip"
-        summary="Users tapped '+' button on the tab strip, causing a new tab
-                 to be created in the group."/>
+        summary="Users tapped the '+' button on the Android bottom tab group
+                 strip (distinct from the tablet top tab strip), causing a
+                 new tab to be created in the group."/>
     <variant name=".VerticalTabs"
         summary="Users tapped '+' button on the vertical tabs strip, causing
                  a new tab to be created."/>
@@ -23480,7 +23488,10 @@ should be able to be added at any place in this file.
 <action name="MobileOmniboxDeleteUrl">
   <owner>thildebr@chromium.org</owner>
   <description>
-    The user cleared the contents of the omnibox via the delete button.
+    Recorded on Android when the user taps the delete/clear button in the
+    omnibox. Clears the omnibox text, or when using the desktop experience in AI
+    Mode, clears Fusebox attachments, custom tool, and text (or exits AI Mode if
+    none are present).
   </description>
 </action>
 
@@ -24909,9 +24920,10 @@ should be able to be added at any place in this file.
 </action>
 
 <action name="MobileTabClosed{ActionType}" not_user_triggered="true">
-  <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
   <description>
-    Please enter the description of this user action. {ActionType}
+    Recorded when a tab is closed on mobile (Android and iOS). {ActionType}
   </description>
   <token key="ActionType">
     <variant name="" summary="aggregated"/>
@@ -24922,8 +24934,9 @@ should be able to be added at any place in this file.
         summary="Users tapped 'x' button on the tab in tab group bottom
                  sheet, causing a tab to be closed in the group."/>
     <variant name=".TabStrip"
-        summary="Users tapped the currently selected tab's favicon on the tab
-                 strip, causing a tab to be closed in the group."/>
+        summary="Users tapped the currently selected tab's favicon on the
+                 Android bottom tab group strip (distinct from the tablet top
+                 tab strip), causing a tab to be closed in the group."/>
     <variant name=".VerticalTabs"
         summary="Users tapped 'x' button on the tab in the vertical tab
                  strip, causing a tab to be closed."/>
@@ -25777,7 +25790,8 @@ should be able to be added at any place in this file.
 </action>
 
 <action name="MobileTabSwitched{ActionType}" not_user_triggered="true">
-  <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
   <description>
     User actively switched to a different tab. This does not include tab refocus
     caused by cancelling a tab closure. {ActionType}
@@ -25794,7 +25808,9 @@ should be able to be added at any place in this file.
         summary="Users switched tabs from the tab group in the bottom sheet
                  switcher."/>
     <variant name=".TabStrip"
-        summary="Users switched tabs from the tab strip."/>
+        summary="Users switched tabs from the Android bottom tab group strip
+                 (distinct from MobileTabSwitched.TabletTabStrip on the
+                 tablet top tab strip)."/>
     <variant name=".VerticalTabs"
         summary="Users switched tabs from the vertical tabs strip."/>
     <variant name=".VerticalTabsPinned"
@@ -26618,8 +26634,13 @@ should be able to be added at any place in this file.
 </action>
 
 <action name="MobileToolbarToggleBookmark">
-  <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
-  <description>Please enter the description of this user action.</description>
+  <owner>wylieb@google.com</owner>
+  <owner>pnoland@chromium.org</owner>
+  <description>
+    Recorded on Android tablets when the user taps the bookmark star button in
+    the top toolbar's location bar to add or edit a bookmark for the current
+    tab.
+  </description>
 </action>
 
 <action name="MobileTopToolbarAddToBookmarksButton">
@@ -40091,7 +40112,8 @@ should be able to be added at any place in this file.
   <owner>ckitagawa@chromium.org</owner>
   <owner>clank-tab-dev@google.com</owner>
   <description>
-    The user selected the 'open in new tab' option for the tab context menu.
+    Recorded when the user selects 'Open in new tab' from the web page
+    link/content context menu on Android (not the tab strip context menu).
   </description>
 </action>
 
@@ -40099,8 +40121,8 @@ should be able to be added at any place in this file.
   <owner>ckitagawa@chromium.org</owner>
   <owner>clank-tab-dev@google.com</owner>
   <description>
-    The user selected the 'open in new tab in group' option for the tab context
-    menu.
+    Recorded when the user selects 'Open in new tab in group' from the web page
+    link/content context menu on Android (not the tab strip context menu).
   </description>
 </action>
 
@@ -40791,8 +40813,9 @@ should be able to be added at any place in this file.
   <owner>ckitagawa@chromium.org</owner>
   <owner>clank-tab-dev@google.com</owner>
   <description>
-    Recorded when a user clicks the share option on a tab group item in the tab
-    switcher.
+    Recorded on Android when a user clicks the share or manage sharing option
+    ('Share' for unshared groups, 'Manage' for already-shared groups) on a tab
+    group item menu in the tab switcher.
   </description>
 </action>
 
@@ -41642,8 +41665,9 @@ should be able to be added at any place in this file.
   <owner>wylieb@google.com</owner>
   <owner>clank-tab-dev@google.com</owner>
   <description>
-    Recorded when the close all archived tabs menu item is clicked by a user in
-    the archived tabs dialog.
+    Recorded on Android when the user confirms closing all inactive tabs in the
+    confirmation dialog triggered by the close-all button in the archived tabs
+    dialog (only recorded upon confirmation, not on the initial button click).
   </description>
 </action>
 
@@ -41789,10 +41813,12 @@ should be able to be added at any place in this file.
 </action>
 
 <action name="TabStrip.UndoCloseTab">
-  <owner>yusufo@chromium.org</owner>
-  <owner>wychen@chromium.org</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
   <description>
-    User undoes the closed tab that was closed from tab strip.
+    Recorded on Android when a user undoes closing a single tab from the bottom
+    tab group strip (distinct from TabletTabStrip.UndoCloseTab for the tablet
+    top tab strip).
   </description>
 </action>
 
