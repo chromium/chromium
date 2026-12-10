@@ -2099,6 +2099,11 @@ inline constexpr char kWalletServiceUseSandboxName[] =
 inline constexpr char kWalletServiceUseSandboxDescription[] =
     "Uses the sandbox service for Google Payments API calls.";
 
+inline constexpr char kWebFrameAlternativeJavaScriptEvaluationName[] =
+    "Use different method for evaluating JavaScript in iframes";
+inline constexpr char kWebFrameAlternativeJavaScriptEvaluationDescription[] =
+    "When enabled, switches the method used to evaluate JavaScript in iframes.";
+
 inline constexpr char kWebFrameTreeName[] = "WebFrame Tree Structure";
 inline constexpr char kWebFrameTreeDescription[] =
     "Enables building a tree structure of WebFrames using isolated world "

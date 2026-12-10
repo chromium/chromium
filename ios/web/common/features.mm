@@ -130,6 +130,9 @@ BASE_FEATURE(kNewGeolocationPermissionDelegate,
 
 BASE_FEATURE(kWebPageAlternativeTextZoom, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kWebFrameAlternativeJavaScriptEvaluation,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kIsolatedWorldDisableLegacyBuiltinOverrides,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

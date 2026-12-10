@@ -10100,6 +10100,11 @@
     "expiry_milestone": 152
   },
   {
+    "name": "webframe-alternative-javascript-evaluation",
+    "owners": [ "alexandrasp@google.com", "bling-fundamentals@google.com" ],
+    "expiry_milestone": 166
+  },
+  {
     "name": "webium",
     "owners": [ "robliao@chromium.org", "kerenzhu@chromium.org" ],
     "expiry_milestone": 165

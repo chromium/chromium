@@ -157,6 +157,9 @@ BASE_DECLARE_FEATURE(kNewGeolocationPermissionDelegate);
 // Used to enable a different method of zooming web pages.
 BASE_DECLARE_FEATURE(kWebPageAlternativeTextZoom);
 
+// Used to enable a different method of evaluating JavaScript in iframes.
+BASE_DECLARE_FEATURE(kWebFrameAlternativeJavaScriptEvaluation);
+
 // When enabled on iOS 27+, disables DOM clobbering of built-in properties in
 // `ContentWorld::kIsolatedWorld`.
 BASE_DECLARE_FEATURE(kIsolatedWorldDisableLegacyBuiltinOverrides);

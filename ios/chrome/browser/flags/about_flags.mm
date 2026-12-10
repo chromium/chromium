@@ -1687,6 +1687,12 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      FEATURE_WITH_PARAMS_VALUE_TYPE(web::features::kFullscreenScrollThreshold,
                                     kFullscreenScrollThresholdVariations,
                                     "FullscreenScrollThreshold")},
+    {"webframe-alternative-javascript-evaluation",
+     flag_descriptions::kWebFrameAlternativeJavaScriptEvaluationName,
+     flag_descriptions::kWebFrameAlternativeJavaScriptEvaluationDescription,
+     flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(
+         web::features::kWebFrameAlternativeJavaScriptEvaluation)},
     {"webpage-alternative-text-zoom",
      flag_descriptions::kWebPageAlternativeTextZoomName,
      flag_descriptions::kWebPageAlternativeTextZoomDescription,
