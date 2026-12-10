@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/passwords/move_to_account_store_bubble_view.h"
 
+#include <optional>
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/app/vector_icons/vector_icons.h"
@@ -14,6 +17,7 @@
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/generated_resources.h"
 #include "content/public/browser/navigation_controller.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -24,9 +28,11 @@
 #include "ui/color/color_provider.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/favicon_size.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/canvas_image_source.h"
+#include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
-#include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/bubble/bubble_frame_view.h"
@@ -104,84 +110,80 @@ class ImageWithBadge : public views::ImageView {
   // bottom-left corner.
   explicit ImageWithBadge(const gfx::ImageSkia& main_image);
   explicit ImageWithBadge(const gfx::VectorIcon& main_image);
+  ImageWithBadge(const ImageWithBadge&) = delete;
+  ImageWithBadge& operator=(const ImageWithBadge&) = delete;
   ~ImageWithBadge() override = default;
-
-  // views::ImageView:
-  void OnThemeChanged() override;
 
   void UpdateBadge(const gfx::ImageSkia& badge_image);
 
  private:
-  gfx::ImageSkia GetMainImage() const;
-  gfx::ImageSkia GetBadge() const;
-  void Render();
+  static gfx::ImageSkia RenderImage(const ui::ImageModel& main_image,
+                                    const ui::ImageModel& badge_image,
+                                    const ui::ColorProvider* color_provider);
+  void UpdateImage();
 
-  raw_ptr<const gfx::VectorIcon> main_vector_icon_ = nullptr;
-  std::optional<gfx::ImageSkia> main_image_skia_;
-  std::optional<gfx::ImageSkia> badge_image_skia_;
+  const ui::ImageModel main_image_;
+  ui::ImageModel badge_image_ = ui::ImageModel::FromVectorIcon(
+      features::IsRoundedIconsEnabled() ? kGlobeIcon : kGlobeOldIcon,
+      ui::kColorIcon,
+      gfx::kFaviconSize);
 };
 
 ImageWithBadge::ImageWithBadge(const gfx::ImageSkia& main_image)
-    : main_image_skia_(main_image) {}
+    : main_image_(ui::ImageModel::FromImageSkia(main_image)) {
+  UpdateImage();
+}
 
 ImageWithBadge::ImageWithBadge(const gfx::VectorIcon& main_image)
-    : main_vector_icon_(&main_image) {}
-
-void ImageWithBadge::OnThemeChanged() {
-  ImageView::OnThemeChanged();
-  Render();
+    : main_image_(ui::ImageModel::FromVectorIcon(main_image,
+                                                 ui::kColorIcon,
+                                                 kImageSize)) {
+  UpdateImage();
 }
 
 void ImageWithBadge::UpdateBadge(const gfx::ImageSkia& badge_image) {
-  badge_image_skia_ = badge_image;
-  Render();
+  badge_image_ = ui::ImageModel::FromImageSkia(badge_image);
+  UpdateImage();
 }
 
-gfx::ImageSkia ImageWithBadge::GetMainImage() const {
-  if (main_image_skia_) {
-    return main_image_skia_.value();
+// static
+gfx::ImageSkia ImageWithBadge::RenderImage(
+    const ui::ImageModel& main_image,
+    const ui::ImageModel& badge_image,
+    const ui::ColorProvider* color_provider) {
+  if (!color_provider) {
+    return gfx::ImageSkia();
   }
-  CHECK(main_vector_icon_, base::NotFatalUntil::M162);
-  const SkColor color = GetColorProvider()->GetColor(ui::kColorIcon);
-  return gfx::CreateVectorIcon(*main_vector_icon_, kImageSize, color);
-}
 
-gfx::ImageSkia ImageWithBadge::GetBadge() const {
-  if (badge_image_skia_) {
-    return badge_image_skia_.value();
-  }
-  // If there is no badge set, fallback to the default globe icon.
-  const SkColor color = GetColorProvider()->GetColor(ui::kColorIcon);
-  return gfx::CreateVectorIcon(
-      features::IsRoundedIconsEnabled() ? kGlobeIcon : kGlobeOldIcon,
-      gfx::kFaviconSize, color);
-}
-
-void ImageWithBadge::Render() {
   constexpr int kBadgePadding = 6;
-  const auto* color_provider = GetColorProvider();
-  const SkColor kBackgroundColor =
+  const SkColor background_color =
       color_provider->GetColor(ui::kColorBubbleBackground);
-  const SkColor kBorderColor = color_provider->GetColor(ui::kColorBubbleBorder);
+  const SkColor border_color = color_provider->GetColor(ui::kColorBubbleBorder);
 
   gfx::Image rounded_badge = profiles::GetSizedAvatarIcon(
-      gfx::Image(GetBadge()),
+      gfx::Image(badge_image.Rasterize(color_provider)),
       /*width=*/gfx::kFaviconSize, /*height=*/gfx::kFaviconSize,
       profiles::SHAPE_CIRCLE);
 
   gfx::ImageSkia rounded_badge_with_background_and_border =
       gfx::CanvasImageSource::MakeImageSkia<BackgroundBorderAdderImageSource>(
           *rounded_badge.ToImageSkia(), /*add_background=*/true,
-          kBackgroundColor, kBorderColor, gfx::kFaviconSize + kBadgePadding);
+          background_color, border_color, gfx::kFaviconSize + kBadgePadding);
 
   gfx::ImageSkia main_image_with_border =
       gfx::CanvasImageSource::MakeImageSkia<BackgroundBorderAdderImageSource>(
-          GetMainImage(), /*add_background=*/false,
-          /*background_color=*/std::nullopt, kBorderColor, kImageSize);
+          main_image.Rasterize(color_provider), /*add_background=*/false,
+          /*background_color=*/std::nullopt, border_color, kImageSize);
 
-  gfx::ImageSkia badged_image = gfx::ImageSkiaOperations::CreateIconWithBadge(
+  return gfx::ImageSkiaOperations::CreateIconWithBadge(
       main_image_with_border, rounded_badge_with_background_and_border);
-  SetImage(ui::ImageModel::FromImageSkia(badged_image));
+}
+
+void ImageWithBadge::UpdateImage() {
+  SetImage(ui::ImageModel::FromImageGenerator(
+      base::BindRepeating(&ImageWithBadge::RenderImage, main_image_,
+                          badge_image_),
+      gfx::Size(kImageSize, kImageSize)));
 }
 
 BEGIN_METADATA(ImageWithBadge)
