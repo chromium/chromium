@@ -122,7 +122,7 @@ ResultInterface_Method_ResponseParam_Result::Union_::Union_(
     ResultTestErrorPtr value)
     : failure(std::move(value)) {}
 
-void ResultInterface_Method_ResponseParam_Result::DestroyActive() {
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE void ResultInterface_Method_ResponseParam_Result::DestroyActive() {
   switch (tag_) {
 
     case Tag::kSuccess:
@@ -217,7 +217,7 @@ ResultInterface_SyncMethod_ResponseParam_Result::Union_::Union_(
     ResultTestErrorPtr value)
     : failure(std::move(value)) {}
 
-void ResultInterface_SyncMethod_ResponseParam_Result::DestroyActive() {
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE void ResultInterface_SyncMethod_ResponseParam_Result::DestroyActive() {
   switch (tag_) {
 
     case Tag::kSuccess:
@@ -894,27 +894,24 @@ NOINLINE bool UnionTraits<::golden::ResultInterface_Method_ResponseParam_Result:
   using UnionType = ::golden::ResultInterface_Method_ResponseParam_Result;
   using Tag = UnionType::Tag;
 
-  ::golden::ResultInterface_Method_ResponseParam_ResultPtr result;
   switch (input.tag()) {
     case Tag::kSuccess: {
-      result = UnionType::NewSuccess(input.success());
-      break;
+      *output = UnionType::NewSuccess(input.success());
+      return true;
     }
     case Tag::kFailure: {
       ::golden::ResultTestErrorPtr result_failure{};
       if (!input.ReadFailure(&result_failure))
         return false;
 
-      result = UnionType::NewFailure(
+      *output = UnionType::NewFailure(
           std::move(result_failure));
-      break;
+      return true;
     }
     default:
 
       return false;
   }
-  *output = std::move(result);
-  return true;
 }
 
 // static
@@ -924,27 +921,24 @@ NOINLINE bool UnionTraits<::golden::ResultInterface_SyncMethod_ResponseParam_Res
   using UnionType = ::golden::ResultInterface_SyncMethod_ResponseParam_Result;
   using Tag = UnionType::Tag;
 
-  ::golden::ResultInterface_SyncMethod_ResponseParam_ResultPtr result;
   switch (input.tag()) {
     case Tag::kSuccess: {
-      result = UnionType::NewSuccess(input.success());
-      break;
+      *output = UnionType::NewSuccess(input.success());
+      return true;
     }
     case Tag::kFailure: {
       ::golden::ResultTestErrorPtr result_failure{};
       if (!input.ReadFailure(&result_failure))
         return false;
 
-      result = UnionType::NewFailure(
+      *output = UnionType::NewFailure(
           std::move(result_failure));
-      break;
+      return true;
     }
     default:
 
       return false;
   }
-  *output = std::move(result);
-  return true;
 }
 
 }  // namespace mojo

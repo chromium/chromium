@@ -1,5 +1,5 @@
 {% for constructor in struct|struct_constructors %}
-{{struct.name}}::{{struct.name}}(
+{% if (not (struct|is_trivially_destructible) and struct.fields|length > 1) or struct.fields|length > 4 %}MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE {% endif %}{{struct.name}}::{{struct.name}}(
 {%-  for field in constructor.params  %}
 {%-    set type = field.kind|cpp_wrapper_param_type_new %}
 {%-    set name = field.name %}
@@ -19,7 +19,7 @@ std::move({{name}}_in)
 {% endfor -%}
 {%- if not struct|is_trivially_destructible %}
 
-{{struct.name}}::~{{struct.name}}() = default;
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE {{struct.name}}::~{{struct.name}}() = default;
 {%- endif %}
 
 {%- if struct|is_hashable %}

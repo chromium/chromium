@@ -7,48 +7,46 @@ NOINLINE bool UnionTraits<{{mojom_type}}::DataView, {{mojom_type}}Ptr>::Read(
   using UnionType = {{mojom_type}};
   using Tag = UnionType::Tag;
 
-  {{mojom_type}}Ptr result;
   switch (input.tag()) {
 {%- for field in union.fields %}
     case Tag::k{{field.name|under_to_camel}}: {
 {%-   set name = field.name %}
 {%-   set kind = field.kind %}
-{%-   set serializer_type = kind|unmapped_type_for_serializer %}
 {%-   if kind|is_object_kind %}
       {{kind|cpp_wrapper_type(True)}} result_{{name}}{ {{-field|default_value-}} };
       if (!input.Read{{name|under_to_camel}}(&result_{{name}}))
         return false;
 
-      result = UnionType::New{{field.name|under_to_camel}}(
+      *output = UnionType::New{{field.name|under_to_camel}}(
           std::move(result_{{name}}));
+      return true;
 {%-   elif kind|is_any_handle_kind %}
-      result = UnionType::New{{field.name|under_to_camel}}(
+      *output = UnionType::New{{field.name|under_to_camel}}(
           input.Take{{name|under_to_camel}}());
-
+      return true;
 {%-   elif kind|is_any_interface_kind %}
-      result = UnionType::New{{field.name|under_to_camel}}(
+      *output = UnionType::New{{field.name|under_to_camel}}(
           input.Take{{name|under_to_camel}}<{{kind|cpp_wrapper_type(True)}}>());
-
+      return true;
 {%-   elif kind|is_enum_kind %}
       {{kind|cpp_wrapper_type(True)}} result_{{name}};
       if (!input.Read{{name|under_to_camel}}(&result_{{name}}))
         return false;
 
-      result = UnionType::New{{field.name|under_to_camel}}(result_{{name}});
+      *output = UnionType::New{{field.name|under_to_camel}}(result_{{name}});
+      return true;
 {%-   else %}
-      result = UnionType::New{{field.name|under_to_camel}}(input.{{name}}());
+      *output = UnionType::New{{field.name|under_to_camel}}(input.{{name}}());
+      return true;
 {%-   endif %}
-      break;
     }
 {%- endfor %}
     default:
 {%  if union.extensible %}
-      result = UnionType::New{{union.default_field.name|under_to_camel}}({});
-      break;
+      *output = UnionType::New{{union.default_field.name|under_to_camel}}({});
+      return true;
 {%- else %}
       return false;
 {%- endif %}
   }
-  *output = std::move(result);
-  return true;
 }

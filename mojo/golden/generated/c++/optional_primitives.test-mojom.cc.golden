@@ -27,7 +27,7 @@
 
 
 namespace golden {
-OptionalPrimitives::OptionalPrimitives()
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE OptionalPrimitives::OptionalPrimitives()
     : int(),
       long(),
       uints(),
@@ -37,7 +37,7 @@ OptionalPrimitives::OptionalPrimitives()
       long_with_default(2),
       bool_with_default(true) {}
 
-OptionalPrimitives::OptionalPrimitives(
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE OptionalPrimitives::OptionalPrimitives(
     std::optional<int32_t> int_in,
     std::optional<int64_t> long_in,
     std::vector<std::optional<uint32_t>> uints_in,
@@ -56,7 +56,7 @@ OptionalPrimitives::OptionalPrimitives(
       bool_with_default(std::move(bool_with_default_in)) {}
 
 
-OptionalPrimitives::~OptionalPrimitives() = default;
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE OptionalPrimitives::~OptionalPrimitives() = default;
 
 void OptionalPrimitives::WriteIntoTrace(
     perfetto::TracedValue traced_context) const {

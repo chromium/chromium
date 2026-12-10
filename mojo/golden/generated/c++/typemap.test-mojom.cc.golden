@@ -40,12 +40,12 @@
 
 
 namespace golden {
-Typemapped::Typemapped()
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE Typemapped::Typemapped()
     : field(),
       optional(),
       optional_container() {}
 
-Typemapped::Typemapped(
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE Typemapped::Typemapped(
     uint8_t field_in,
     std::optional<int32_t> optional_in,
     std::vector<std::optional<bool>> optional_container_in)
@@ -54,7 +54,7 @@ Typemapped::Typemapped(
       optional_container(std::move(optional_container_in)) {}
 
 
-Typemapped::~Typemapped() = default;
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE Typemapped::~Typemapped() = default;
 
 void Typemapped::WriteIntoTrace(
     perfetto::TracedValue traced_context) const {

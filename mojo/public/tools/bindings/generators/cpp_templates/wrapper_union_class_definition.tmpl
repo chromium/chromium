@@ -54,7 +54,7 @@ void {{union.name}}::set_{{field.name}}({{field.kind|cpp_wrapper_param_type_new}
     : {{field.name}}(std::move(value)) {}
 {%  endfor %}
 {%- if not union|is_trivially_destructible %}
-void {{union.name}}::DestroyActive() {
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE void {{union.name}}::DestroyActive() {
   switch (tag_) {
 {%  for field in union.fields %}
     case Tag::k{{field.name|under_to_camel}}:

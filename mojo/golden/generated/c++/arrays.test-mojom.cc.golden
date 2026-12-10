@@ -58,7 +58,7 @@ bool ArrayElement::Validate(
     mojo::internal::ValidationContext* validation_context) {
   return Data_::Validate(data, validation_context);
 }
-StructWithArrays::StructWithArrays()
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE StructWithArrays::StructWithArrays()
     : structs(),
       nullable_structs(),
       nullable_elements(),
@@ -70,7 +70,7 @@ StructWithArrays::StructWithArrays()
       strings(),
       nullable_strings() {}
 
-StructWithArrays::StructWithArrays(
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE StructWithArrays::StructWithArrays(
     std::vector<ArrayElementPtr> structs_in,
     std::optional<std::vector<ArrayElementPtr>> nullable_structs_in,
     std::vector<ArrayElementPtr> nullable_elements_in,
@@ -93,7 +93,7 @@ StructWithArrays::StructWithArrays(
       nullable_strings(std::move(nullable_strings_in)) {}
 
 
-StructWithArrays::~StructWithArrays() = default;
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE StructWithArrays::~StructWithArrays() = default;
 
 void StructWithArrays::WriteIntoTrace(
     perfetto::TracedValue traced_context) const {

@@ -28,18 +28,18 @@
 
 
 namespace golden {
-StructInUnion::StructInUnion()
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE StructInUnion::StructInUnion()
     : flag(),
       value() {}
 
-StructInUnion::StructInUnion(
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE StructInUnion::StructInUnion(
     bool flag_in,
     const std::string& value_in)
     : flag(std::move(flag_in)),
       value(std::move(value_in)) {}
 
 
-StructInUnion::~StructInUnion() = default;
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE StructInUnion::~StructInUnion() = default;
 size_t StructInUnion::Hash(size_t seed) const {
   seed = mojo::internal::Hash(seed, this->flag);
   seed = mojo::internal::Hash(seed, this->value);
@@ -198,7 +198,7 @@ BasicUnion::Union_::Union_(
     StructInUnionPtr value)
     : struct_value(std::move(value)) {}
 
-void BasicUnion::DestroyActive() {
+MOJO_NOINLINE_UNLESS_OPTIMIZE_SIZE void BasicUnion::DestroyActive() {
   switch (tag_) {
 
     case Tag::kNumericValue:
@@ -338,43 +338,40 @@ NOINLINE bool UnionTraits<::golden::BasicUnion::DataView, ::golden::BasicUnionPt
   using UnionType = ::golden::BasicUnion;
   using Tag = UnionType::Tag;
 
-  ::golden::BasicUnionPtr result;
   switch (input.tag()) {
     case Tag::kNumericValue: {
-      result = UnionType::NewNumericValue(input.numeric_value());
-      break;
+      *output = UnionType::NewNumericValue(input.numeric_value());
+      return true;
     }
     case Tag::kEnumValue: {
       ::golden::EnumInUnion result_enum_value;
       if (!input.ReadEnumValue(&result_enum_value))
         return false;
 
-      result = UnionType::NewEnumValue(result_enum_value);
-      break;
+      *output = UnionType::NewEnumValue(result_enum_value);
+      return true;
     }
     case Tag::kExtensibleEnumValue: {
       ::golden::ExtensibleEnumInUnion result_extensible_enum_value;
       if (!input.ReadExtensibleEnumValue(&result_extensible_enum_value))
         return false;
 
-      result = UnionType::NewExtensibleEnumValue(result_extensible_enum_value);
-      break;
+      *output = UnionType::NewExtensibleEnumValue(result_extensible_enum_value);
+      return true;
     }
     case Tag::kStructValue: {
       ::golden::StructInUnionPtr result_struct_value{};
       if (!input.ReadStructValue(&result_struct_value))
         return false;
 
-      result = UnionType::NewStructValue(
+      *output = UnionType::NewStructValue(
           std::move(result_struct_value));
-      break;
+      return true;
     }
     default:
 
       return false;
   }
-  *output = std::move(result);
-  return true;
 }
 
 // static
@@ -384,26 +381,23 @@ NOINLINE bool UnionTraits<::golden::TrivialUnion::DataView, ::golden::TrivialUni
   using UnionType = ::golden::TrivialUnion;
   using Tag = UnionType::Tag;
 
-  ::golden::TrivialUnionPtr result;
   switch (input.tag()) {
     case Tag::kNumericValue: {
-      result = UnionType::NewNumericValue(input.numeric_value());
-      break;
+      *output = UnionType::NewNumericValue(input.numeric_value());
+      return true;
     }
     case Tag::kEnumValue: {
       ::golden::EnumInUnion result_enum_value;
       if (!input.ReadEnumValue(&result_enum_value))
         return false;
 
-      result = UnionType::NewEnumValue(result_enum_value);
-      break;
+      *output = UnionType::NewEnumValue(result_enum_value);
+      return true;
     }
     default:
 
       return false;
   }
-  *output = std::move(result);
-  return true;
 }
 
 }  // namespace mojo
