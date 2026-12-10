@@ -23,6 +23,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.display.DisplayAndroid;
 
@@ -145,81 +146,81 @@ public class BrowserControlsUtilsUnitTest {
     }
 
     @Test
-    public void testIsTopToolbarScrolledOffScreen_ZeroMinHeight() {
+    public void testIsToolbarScrolledOffScreen_TopZeroMinHeight() {
         stubTop(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ -56);
-        assertTrue(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ -55);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 0);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         // No top controls.
         stubTop(/* height= */ 0, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 0);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         // A height-shrink animation can move the top controls below their resting position.
         stubTop(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 56);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
     }
 
     @Test
-    public void testIsTopToolbarScrolledOffScreen_NonScrollableStrip() {
+    public void testIsToolbarScrolledOffScreen_TopNonScrollableStrip() {
         stubTop(
                 /* height= */ 80,
                 /* minHeight= */ 24,
                 /* minHeightOffset= */ 24,
                 /* offset= */ -56);
-        assertTrue(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(
                 /* height= */ 80,
                 /* minHeight= */ 24,
                 /* minHeightOffset= */ 24,
                 /* offset= */ -60);
-        assertTrue(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(
                 /* height= */ 80,
                 /* minHeight= */ 24,
                 /* minHeightOffset= */ 24,
                 /* offset= */ -55);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(/* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 24, /* offset= */ 0);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
     }
 
     @Test
-    public void testIsTopToolbarScrolledOffScreen_PinnedToolbar() {
+    public void testIsToolbarScrolledOffScreen_TopPinnedToolbar() {
         stubTop(/* height= */ 80, /* minHeight= */ 80, /* minHeightOffset= */ 80, /* offset= */ 0);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(
                 /* height= */ 80,
                 /* minHeight= */ 100,
                 /* minHeightOffset= */ 100,
                 /* offset= */ 0);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
     }
 
     @Test
-    public void testIsTopToolbarScrolledOffScreen_MinHeightAnimating() {
+    public void testIsToolbarScrolledOffScreen_TopMinHeightAnimating() {
         // The min height grows from 0 to 24 px, and the toolbar moves down with the strip.
         stubTop(
                 /* height= */ 80,
                 /* minHeight= */ 24,
                 /* minHeightOffset= */ 10,
                 /* offset= */ -70);
-        assertTrue(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(
                 /* height= */ 80,
                 /* minHeight= */ 24,
                 /* minHeightOffset= */ 10,
                 /* offset= */ -60);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         // The min height shrinks from 40 to 24 px.
         stubTop(
@@ -227,36 +228,154 @@ public class BrowserControlsUtilsUnitTest {
                 /* minHeight= */ 24,
                 /* minHeightOffset= */ 40,
                 /* offset= */ -56);
-        assertTrue(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         stubTop(
                 /* height= */ 80,
                 /* minHeight= */ 24,
                 /* minHeightOffset= */ 40,
                 /* offset= */ -40);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
 
         // A stale min height offset of 0 px leaves 24 px of the toolbar visible.
         stubTop(/* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 0, /* offset= */ -56);
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
     }
 
     @Test
-    public void testIsTopToolbarScrolledOffScreen_BottomControls() {
+    public void testIsToolbarScrolledOffScreen_BottomZeroMinHeight() {
+        stubBottom(
+                /* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 56);
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        stubBottom(
+                /* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 55);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        stubBottom(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 0);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // No bottom controls.
+        stubBottom(/* height= */ 0, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 0);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // A height-shrink animation can produce a negative bottom offset.
+        stubBottom(
+                /* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ -20);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+    }
+
+    @Test
+    public void testIsToolbarScrolledOffScreen_BottomNonScrollableChin() {
+        // Toolbar (56 px) + NEVER_SCROLL_OFF bottom chin (24 px): hiddenRatio is 0.7 (< 1.0).
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 24, /* offset= */ 56);
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // Over-scrolled past height - visibleMinHeight.
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 24, /* offset= */ 60);
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // 1 px of the toolbar is still visible above the chin.
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 24, /* offset= */ 55);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 24, /* offset= */ 0);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+    }
+
+    @Test
+    public void testIsToolbarScrolledOffScreen_BottomPinnedToolbar() {
+        // NEVER_SCROLL_OFF Read Aloud mini player (72 px) above 56 px toolbar pins all layers.
+        stubBottom(
+                /* height= */ 128,
+                /* minHeight= */ 128,
+                /* minHeightOffset= */ 128,
+                /* offset= */ 0);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // First cc frame of the Read Aloud SHOWING animation: ratio stays 0 (offset == 128) and
+        // minHeightOffset starts at 56, so offset >= height - visibleMinHeight (128 >= 72) would
+        // evaluate true without the height <= minHeight guard.
+        stubBottom(
+                /* height= */ 128,
+                /* minHeight= */ 128,
+                /* minHeightOffset= */ 56,
+                /* offset= */ 128);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // height < minHeight.
+        stubBottom(
+                /* height= */ 80,
+                /* minHeight= */ 100,
+                /* minHeightOffset= */ 100,
+                /* offset= */ 0);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+    }
+
+    @Test
+    public void testIsToolbarScrolledOffScreen_BottomMinHeightAnimating() {
+        // The min height grows from 0 to 24 px, and the toolbar moves up with the chin.
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 10, /* offset= */ 70);
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 10, /* offset= */ 60);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // The min height shrinks from 40 to 24 px.
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 40, /* offset= */ 56);
+        assertTrue(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 40, /* offset= */ 40);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // A stale min height offset of 0 px leaves 24 px of the toolbar visible.
+        stubBottom(
+                /* height= */ 80, /* minHeight= */ 24, /* minHeightOffset= */ 0, /* offset= */ 56);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+    }
+
+    @Test
+    public void testIsToolbarScrolledOffScreen_PositionIsolationAndInvalidPosition() {
+        // BOTTOM position ignores scrolled-off top controls when bottom controls are visible.
         stubTop(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ -56);
-        doReturn(BrowserControlsStateProvider.ControlsPosition.BOTTOM)
-                .when(mStateProvider)
-                .getControlsPosition();
-        assertFalse(BrowserControlsUtils.isTopToolbarScrolledOffScreen(mStateProvider));
+        stubBottom(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 0);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // TOP position ignores scrolled-off bottom controls when top controls are visible.
+        stubBottom(
+                /* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 56);
+        stubTop(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 0);
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
+
+        // Unknown controls position always returns false even if both offsets look scrolled off.
+        stubTop(/* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ -56);
+        stubBottom(
+                /* height= */ 56, /* minHeight= */ 0, /* minHeightOffset= */ 0, /* offset= */ 56);
+        doReturn(ControlsPosition.NUM_ENTRIES).when(mStateProvider).getControlsPosition();
+        assertFalse(BrowserControlsUtils.isToolbarScrolledOffScreen(mStateProvider));
     }
 
     private void stubTop(int height, int minHeight, int minHeightOffset, int offset) {
-        doReturn(BrowserControlsStateProvider.ControlsPosition.TOP)
-                .when(mStateProvider)
-                .getControlsPosition();
+        doReturn(ControlsPosition.TOP).when(mStateProvider).getControlsPosition();
         doReturn(height).when(mStateProvider).getTopControlsHeight();
         doReturn(minHeight).when(mStateProvider).getTopControlsMinHeight();
         doReturn(minHeightOffset).when(mStateProvider).getTopControlsMinHeightOffset();
         doReturn(offset).when(mStateProvider).getTopControlOffset();
+    }
+
+    private void stubBottom(int height, int minHeight, int minHeightOffset, int offset) {
+        doReturn(ControlsPosition.BOTTOM).when(mStateProvider).getControlsPosition();
+        doReturn(height).when(mStateProvider).getBottomControlsHeight();
+        doReturn(minHeight).when(mStateProvider).getBottomControlsMinHeight();
+        doReturn(minHeightOffset).when(mStateProvider).getBottomControlsMinHeightOffset();
+        doReturn(offset).when(mStateProvider).getBottomControlOffset();
     }
 }

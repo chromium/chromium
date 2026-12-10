@@ -105,6 +105,8 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     // compares it with other provider values, so it does not need to match a resource.
     private static final int TOP_CONTROLS_HEIGHT_PX = 56;
     private static final int HIDDEN_TOP_CONTROLS_OFFSET = -TOP_CONTROLS_HEIGHT_PX;
+    private static final int BOTTOM_CONTROLS_HEIGHT_PX = 56;
+    private static final int HIDDEN_BOTTOM_CONTROLS_OFFSET = BOTTOM_CONTROLS_HEIGHT_PX;
     private static final int FALLBACK_SHOW_AFTER_MS = 1500;
     private static final String MINIMIZATION_WITH_FALLBACK_PARAM =
             ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION
@@ -1012,6 +1014,43 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mBrowserControlsStateProvider.getTopControlsMinHeightOffset())
                 .thenReturn(minHeightOffset);
         return createWiredDelegate(JUnitTestGURLs.BLUE_1, topControlsOffset, Function.identity());
+    }
+
+    private TabStateBrowserControlsVisibilityDelegate createWiredBottomControlsDelegate(
+            GURL initialUrl,
+            int height,
+            int minHeight,
+            int minHeightOffset,
+            int bottomControlsOffset) {
+        when(mBrowserControlsStateProvider.getControlsPosition())
+                .thenReturn(ControlsPosition.BOTTOM);
+        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(0);
+        when(mBrowserControlsStateProvider.getBottomControlsHeight()).thenReturn(height);
+        when(mBrowserControlsStateProvider.getBottomControlsMinHeight()).thenReturn(minHeight);
+        when(mBrowserControlsStateProvider.getBottomControlsMinHeightOffset())
+                .thenReturn(minHeightOffset);
+        when(mBrowserControlsStateProvider.getBottomControlOffset())
+                .thenReturn(bottomControlsOffset);
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredDelegate(initialUrl, /* topControlsOffset= */ 0, Function.identity());
+        TabBrowserControlsOffsetHelper.get(mTab)
+                .setOffsets(
+                        /* topControlsOffset= */ 0,
+                        /* contentOffset= */ 0,
+                        /* topControlsMinHeightOffset= */ 0,
+                        bottomControlsOffset,
+                        minHeightOffset);
+        return delegate;
+    }
+
+    private TabStateBrowserControlsVisibilityDelegate createWiredHiddenBottomControlsDelegate(
+            GURL initialUrl) {
+        return createWiredBottomControlsDelegate(
+                initialUrl,
+                BOTTOM_CONTROLS_HEIGHT_PX,
+                /* minHeight= */ 0,
+                /* minHeightOffset= */ 0,
+                HIDDEN_BOTTOM_CONTROLS_OFFSET);
     }
 
     private void hideTab(@TabHidingType int type) {
@@ -2281,12 +2320,168 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
-    public void testSameOriginMinimization_BottomControlsNeverTriggers() {
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testSameOriginMinimization_BottomToolbarScrolledOffKeepsControlsHidden() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
         TabStateBrowserControlsVisibilityDelegate delegate =
-                createWiredHiddenControlsDelegate(JUnitTestGURLs.BLUE_1);
+                createWiredHiddenBottomControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+        verify(mConstraintsHelperJniMock, never())
+                .updateState(any(), anyInt(), anyInt(), anyBoolean(), any());
+
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+        verifyControlsUnlockedPushed();
+
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+        verifyControlsNeverLockedShown();
+    }
+
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testSameOriginMinimization_BottomNonScrollableChinScrolledOffKeepsControlsHidden() {
+        // A 24 px NEVER_SCROLL_OFF bottom chin stays visible (hiddenRatio < 1.0f). The 56 px
+        // bottom toolbar above it is fully scrolled off.
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredBottomControlsDelegate(
+                        JUnitTestGURLs.BLUE_1,
+                        /* height= */ 80,
+                        /* minHeight= */ 24,
+                        /* minHeightOffset= */ 24,
+                        /* bottomControlsOffset= */ 56);
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+        verify(mConstraintsHelperJniMock, never())
+                .updateState(any(), anyInt(), anyInt(), anyBoolean(), any());
+
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+        verifyControlsUnlockedPushed();
+
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+        verifyControlsNeverLockedShown();
+    }
+
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testSameOriginMinimization_BottomPinnedByReadAloudLocksControls() {
+        // Read Aloud mini player (72 px, NEVER_SCROLL_OFF) above the 56 px toolbar pins the entire
+        // bottom stack so height == minHeight.
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredBottomControlsDelegate(
+                        JUnitTestGURLs.BLUE_1,
+                        /* height= */ 128,
+                        /* minHeight= */ 128,
+                        /* minHeightOffset= */ 128,
+                        /* bottomControlsOffset= */ 0);
+
+        assertSameOriginNavigationLocksControls(delegate);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testSameOriginMinimization_BottomToolbarRevealedDuringLoadSnapsAtCommit() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenBottomControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+
+        // User scrolls to partially reveal the bottom toolbar while the load is still in flight.
+        when(mBrowserControlsStateProvider.getBottomControlOffset()).thenReturn(14);
+        TabBrowserControlsOffsetHelper.get(mTab)
+                .setOffsets(
+                        /* topControlsOffset= */ 0,
+                        /* contentOffset= */ 0,
+                        /* topControlsMinHeightOffset= */ 0,
+                        /* bottomControlsOffset= */ 14,
+                        /* bottomControlsMinHeightOffset= */ 0);
+
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        verifyControlsShownWithoutAnimation();
+
+        ShadowSystemClock.advanceBy(3, TimeUnit.SECONDS);
+        ShadowLooper.runUiThreadTasks();
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testSameOriginMinimization_PositionSwitchTopToBottomMidLoadLocksAtCommit() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+
+        // Toolbar moves to the bottom mid-load and is visible there.
         when(mBrowserControlsStateProvider.getControlsPosition())
                 .thenReturn(ControlsPosition.BOTTOM);
+        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(0);
+        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(0);
+        when(mBrowserControlsStateProvider.getBottomControlsHeight())
+                .thenReturn(BOTTOM_CONTROLS_HEIGHT_PX);
+        when(mBrowserControlsStateProvider.getBottomControlOffset()).thenReturn(0);
+
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        verifyControlsShownWithoutAnimation();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testSameOriginMinimization_PositionSwitchBottomToTopMidLoadLocksAtCommit() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenBottomControlsDelegate(sourceUrl);
+
+        NavigationHandle navigation = startNavigation(destinationUrl);
+        assertEquals(BrowserControlsState.BOTH, delegate.calculateVisibilityConstraints());
+
+        // Toolbar moves to the top mid-load and is visible there.
+        when(mBrowserControlsStateProvider.getControlsPosition()).thenReturn(ControlsPosition.TOP);
+        when(mBrowserControlsStateProvider.getBottomControlsHeight()).thenReturn(0);
+        when(mBrowserControlsStateProvider.getBottomControlOffset()).thenReturn(0);
+        when(mBrowserControlsStateProvider.getTopControlsHeight())
+                .thenReturn(TOP_CONTROLS_HEIGHT_PX);
+        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(0);
+
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
+        verifyControlsShownWithoutAnimation();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testSameOriginMinimization_BottomToolbarFlagOffLocksControls() {
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenBottomControlsDelegate(JUnitTestGURLs.BLUE_1);
+        assertSameOriginNavigationLocksControls(delegate);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION + ":arm/minimize_omnibox")
+    public void testSameOriginMinimization_BottomToolbarMinimizeOmniboxArmLocksControls() {
+        TabStateBrowserControlsVisibilityDelegate delegate =
+                createWiredHiddenBottomControlsDelegate(JUnitTestGURLs.BLUE_1);
         assertSameOriginNavigationLocksControls(delegate);
     }
 

@@ -27,6 +27,7 @@ import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BottomOverscrollHandler;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProviderSupplier;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.gesturenav.HistoryNavigationCoordinator;
@@ -345,20 +346,21 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
      * Omnibox instead of reloading.
      *
      * <p>Stays in sync with {@link
-     * TabStateBrowserControlsVisibilityDelegate#canKeepOmniboxHiddenInTab(Tab,
-     * BrowserControlsStateProvider)} so non-eligible tabs keep single-step pull-to-refresh. Relies
-     * on {@code BrowserControlsScrollSnapAnimation} emitting overscroll before the controls finish
-     * revealing so native {@code OverscrollRefresh} suppresses pull-to-refresh and passive glow for
-     * the rest of the first pull.
+     * TabStateBrowserControlsVisibilityDelegate#canKeepOmniboxHiddenInTab(Tab)} so non-eligible
+     * tabs keep single-step pull-to-refresh. Relies on {@code BrowserControlsScrollSnapAnimation}
+     * emitting overscroll before the controls finish revealing so native {@code OverscrollRefresh}
+     * suppresses pull-to-refresh and passive glow for the rest of the first pull.
      */
     private boolean shouldSuppressPullToRefresh() {
         if (!BrowserControlsUtils.shouldSuppressPullToRefreshOnOmniboxReveal()) return false;
+        if (!TabStateBrowserControlsVisibilityDelegate.canKeepOmniboxHiddenInTab(mTab)) {
+            return false;
+        }
         // Not cached: the provider belongs to the activity, and the tab can change windows.
         BrowserControlsStateProvider provider =
                 BrowserControlsStateProviderSupplier.getValueOrNullFrom(mTab.getWindowAndroid());
-        if (provider == null
-                || !TabStateBrowserControlsVisibilityDelegate.canKeepOmniboxHiddenInTab(
-                        mTab, provider)) {
+        // Bottom-toolbar pull-to-refresh suppression is tracked separately (crbug.com/590564291).
+        if (provider == null || provider.getControlsPosition() != ControlsPosition.TOP) {
             return false;
         }
         // Fullscreen video forces HIDDEN so the Omnibox cannot scroll into view; keep single-step

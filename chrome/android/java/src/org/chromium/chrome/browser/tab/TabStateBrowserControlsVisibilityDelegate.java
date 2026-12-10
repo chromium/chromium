@@ -23,7 +23,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
-import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProviderSupplier;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.device.DeviceClassManager;
@@ -315,11 +314,10 @@ public final class TabStateBrowserControlsVisibilityDelegate
      */
     private boolean shouldKeepControlsHiddenOnStart(
             NavigationHandle navigation, int fallbackShowAfterMs) {
-        if (fallbackShowAfterMs <= 0) return false;
+        if (fallbackShowAfterMs <= 0 || !canKeepOmniboxHiddenInTab(mTab)) return false;
         BrowserControlsStateProvider provider = getBrowserControlsStateProvider();
         return provider != null
-                && canKeepOmniboxHiddenInTab(mTab, provider)
-                && BrowserControlsUtils.isTopToolbarScrolledOffScreen(provider)
+                && BrowserControlsUtils.isToolbarScrolledOffScreen(provider)
                 && canHideBrowserControls()
                 && isSameOriginHttpOrHttpsNavigation(navigation)
                 && isEligibleNavigationType(navigation);
@@ -360,10 +358,8 @@ public final class TabStateBrowserControlsVisibilityDelegate
      * hidden across same-origin navigations.
      *
      * @param tab The tab to evaluate.
-     * @param provider The active {@link BrowserControlsStateProvider} for {@code tab}.
      */
-    public static boolean canKeepOmniboxHiddenInTab(
-            Tab tab, BrowserControlsStateProvider provider) {
+    public static boolean canKeepOmniboxHiddenInTab(Tab tab) {
         // A hidden tab reads the controls offset of the foreground tab, and a detached tab retains
         // its previous WindowAndroid without setting isHidden(). Keep the load lock for both.
         if (!tab.isTabInBrowser() || tab.isHidden() || tab.isDetachedFromActivity()) {
@@ -372,9 +368,7 @@ public final class TabStateBrowserControlsVisibilityDelegate
         if (DeviceInfo.isAutomotive() || DeviceInfo.isTV() || DeviceInfo.isXr()) {
             return false;
         }
-        // Only the top toolbar stays hidden across same-origin navigations; a bottom toolbar keeps
-        // the load lock.
-        return provider.getControlsPosition() == ControlsPosition.TOP;
+        return true;
     }
 
     /** Returns whether the initiator origin of a navigation is the origin of its URL. */
@@ -420,8 +414,8 @@ public final class TabStateBrowserControlsVisibilityDelegate
         //   updateWaitingForLoad(true) transitions constraints to SHOWN and sends
         //   (SHOWN, BOTH, true).
         // - SHOWN (another lock already active while controls are not fully visible): the helper
-        //   sends (SHOWN, BOTH, true) to start a slide-in on the new renderer, so cc ignores this
-        //   snap while keeping the lock.
+        //   animates top controls in with (SHOWN, BOTH, true) (so cc ignores this snap), or snaps
+        //   bottom controls directly with (SHOWN, SHOWN, false).
         // - HIDDEN (e.g. composed fullscreen): TabBrowserControlsConstraintsHelper#update drops
         //   this SHOWN snap, while updateWaitingForLoad(true) still records the load lock here.
         if (!mTab.isFrozen() && mTab.getWebContents() != null) {
@@ -445,13 +439,13 @@ public final class TabStateBrowserControlsVisibilityDelegate
      * keep the browser controls hidden.
      */
     private boolean canKeepControlsHiddenOnCommit(NavigationHandle navigation) {
-        // Re-check tab and window eligibility in case the tab moved windows or changed controls
-        // position while the navigation was in flight.
+        // Re-check in case tab state changed while the navigation was in flight.
+        if (!canKeepOmniboxHiddenInTab(mTab)) return false;
+        // Re-check in case the tab moved windows, switched toolbar position, or scrolled mid-load.
         BrowserControlsStateProvider provider = getBrowserControlsStateProvider();
-        if (provider == null || !canKeepOmniboxHiddenInTab(mTab, provider)) return false;
-        // If the user scrolled to partially reveal the controls mid-load, finish showing and lock
-        // them rather than leaving them partially visible on the new document.
-        if (!BrowserControlsUtils.isTopToolbarScrolledOffScreen(provider)) return false;
+        if (provider == null || !BrowserControlsUtils.isToolbarScrolledOffScreen(provider)) {
+            return false;
+        }
         // Error pages must always display the Omnibox even when NavigationHandle#isSameOrigin() is
         // true.
         if (navigation.isErrorPage()) return false;

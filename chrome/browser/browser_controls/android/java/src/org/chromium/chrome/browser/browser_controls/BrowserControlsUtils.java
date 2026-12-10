@@ -12,6 +12,7 @@ import org.chromium.base.TriState;
 import org.chromium.base.TriStateUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
@@ -160,28 +161,39 @@ public class BrowserControlsUtils {
     }
 
     /**
-     * Returns whether the scrollable part of the top controls, which holds the toolbar, is fully
-     * scrolled off screen. A non-scrollable strip above it (the min height, for example the
-     * edge-to-edge top scalp or the status indicator) can still be visible. Returns false for
-     * bottom controls, and when the top controls cannot scroll (height <= min height, for example
-     * when {@code TopControlsLockCoordinator} locks them, or when there are no top controls).
+     * Returns whether the scrollable browser controls holding the toolbar are fully scrolled off
+     * screen. A non-scrollable min-height strip (e.g. top scalp, status indicator, or bottom chin)
+     * can still be visible. Returns false when the toolbar cannot scroll ({@code height <=
+     * minHeight}, e.g. locked top controls or a pinned bottom toolbar).
      */
-    public static boolean isTopToolbarScrolledOffScreen(
-            BrowserControlsStateProvider stateProvider) {
-        if (stateProvider.getControlsPosition()
-                != BrowserControlsStateProvider.ControlsPosition.TOP) {
-            return false;
+    public static boolean isToolbarScrolledOffScreen(BrowserControlsStateProvider stateProvider) {
+        @ControlsPosition int controlsPosition = stateProvider.getControlsPosition();
+        if (controlsPosition == ControlsPosition.TOP) {
+            int minHeight = stateProvider.getTopControlsMinHeight();
+            int height = stateProvider.getTopControlsHeight();
+            if (height <= minHeight) return false;
+            // Scrollable layers rest with their bottom at the bottom of the visible min-height
+            // strip (TopControlsStacker#calculateStackLayersOffsets). Use the smaller of the min
+            // height and its animated offset, so that a partly visible toolbar never counts as off
+            // screen. During height animations, the stacker can clamp layers lower than this, but
+            // cc resets the min-height animation when a scroll begins.
+            int visibleMinHeight =
+                    Math.min(minHeight, stateProvider.getTopControlsMinHeightOffset());
+            return stateProvider.getTopControlOffset() <= visibleMinHeight - height;
         }
-        int minHeight = stateProvider.getTopControlsMinHeight();
-        int height = stateProvider.getTopControlsHeight();
-        if (height <= minHeight) return false;
-        // Scrollable layers rest with their bottom at the bottom of the visible min-height strip
-        // (TopControlsStacker#calculateStackLayersOffsets). Use the smaller of the min height and
-        // its animated offset, so that a partly visible toolbar never counts as off screen.
-        // During height animations, the stacker can clamp layers lower than this, but cc resets
-        // the min-height animation when a scroll begins.
-        int visibleMinHeight = Math.min(minHeight, stateProvider.getTopControlsMinHeightOffset());
-        return stateProvider.getTopControlOffset() <= visibleMinHeight - height;
+        if (controlsPosition == ControlsPosition.BOTTOM) {
+            int minHeight = stateProvider.getBottomControlsMinHeight();
+            int height = stateProvider.getBottomControlsHeight();
+            if (height <= minHeight) return false;
+            // Scrollable layers sit above the visible min-height strip
+            // (BottomControlsStacker#repositionLayers) and scroll off once offset reaches
+            // height - visibleMinHeight. Relies on the BottomControlsStacker.STACK_ORDER invariant
+            // that height > minHeight implies BOTTOM_TOOLBAR is scrollable.
+            int visibleMinHeight =
+                    Math.min(minHeight, stateProvider.getBottomControlsMinHeightOffset());
+            return stateProvider.getBottomControlOffset() >= height - visibleMinHeight;
+        }
+        return false;
     }
 
     /**
