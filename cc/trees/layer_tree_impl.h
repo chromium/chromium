@@ -158,8 +158,10 @@ class CC_EXPORT LayerTreeImpl {
   base::TimeDelta CurrentBeginFrameInterval() const;
   const gfx::Rect ViewportRectForTilePriority() const;
   std::unique_ptr<ScrollbarAnimationController>
-  CreateScrollbarAnimationController(ElementId scroll_element_id,
-                                     float initial_opacity);
+  CreateScrollbarAnimationController(
+      ElementId scroll_element_id,
+      float initial_opacity,
+      LayerTreeSettings::ScrollbarAnimator animator);
   void DidAnimateScrollOffset();
   const RasterCapabilities& raster_caps() const;
   bool RequiresHighResToDraw() const;

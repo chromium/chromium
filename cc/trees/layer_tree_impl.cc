@@ -2289,11 +2289,13 @@ const gfx::Rect LayerTreeImpl::ViewportRectForTilePriority() const {
 }
 
 std::unique_ptr<ScrollbarAnimationController>
-LayerTreeImpl::CreateScrollbarAnimationController(ElementId scroll_element_id,
-                                                  float initial_opacity) {
+LayerTreeImpl::CreateScrollbarAnimationController(
+    ElementId scroll_element_id,
+    float initial_opacity,
+    LayerTreeSettings::ScrollbarAnimator animator) {
   base::TimeDelta fade_delay = settings().scrollbar_fade_delay;
   base::TimeDelta fade_duration = settings().scrollbar_fade_duration;
-  switch (settings().scrollbar_animator) {
+  switch (animator) {
     case LayerTreeSettings::ANDROID_OVERLAY: {
       return ScrollbarAnimationController::
           CreateScrollbarAnimationControllerAndroid(
@@ -2561,9 +2563,10 @@ void LayerTreeImpl::RegisterScrollbar(ScrollbarLayerImplBase* scrollbar_layer) {
                                           scrollbar_layer->orientation());
   }
 
+  const LayerTreeSettings::ScrollbarAnimator animator =
+      scrollbar_layer->GetScrollbarAnimator();
   if (IsActiveTree() && scrollbar_layer->is_overlay_scrollbar() &&
-      scrollbar_layer->GetScrollbarAnimator() !=
-          LayerTreeSettings::NO_ANIMATOR) {
+      animator != LayerTreeSettings::NO_ANIMATOR) {
     // Fluent overlay scrollbars are invisible until the DidRequestShow gets
     // called.
     if (scrollbar_layer->IsFluentOverlayScrollbarEnabled()) {
@@ -2571,7 +2574,7 @@ void LayerTreeImpl::RegisterScrollbar(ScrollbarLayerImplBase* scrollbar_layer) {
           0.f, /*fade_out_animation=*/false);
     }
     host_impl_->RegisterScrollbarAnimationController(
-        scroll_element_id, scrollbar_layer->Opacity());
+        scroll_element_id, scrollbar_layer->Opacity(), animator);
   }
 }
 

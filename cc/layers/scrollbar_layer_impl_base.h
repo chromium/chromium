@@ -98,7 +98,7 @@ class CC_EXPORT ScrollbarLayerImplBase : public LayerImpl {
   virtual float OverlayScrollbarOpacity() const;
 
   bool IsFluentScrollbarEnabled() const;
-  bool IsFluentOverlayScrollbarEnabled() const;
+  virtual bool IsFluentOverlayScrollbarEnabled() const;
   float GetIdleThicknessScale() const;
 
  protected:

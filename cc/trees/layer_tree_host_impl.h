@@ -470,8 +470,10 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
 
   size_t SourceAnimationFrameNumberForTesting() const;
 
-  void RegisterScrollbarAnimationController(ElementId scroll_element_id,
-                                            float initial_opacity);
+  void RegisterScrollbarAnimationController(
+      ElementId scroll_element_id,
+      float initial_opacity,
+      LayerTreeSettings::ScrollbarAnimator animator);
   void DidRegisterScrollbarLayer(ElementId scroll_element_id,
                                  ScrollbarOrientation orientation);
   void DidUnregisterScrollbarLayer(ElementId scroll_element_id,

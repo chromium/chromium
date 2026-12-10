@@ -5426,14 +5426,15 @@ void LayerTreeHostImpl::ActivateAnimations() {
 
 void LayerTreeHostImpl::RegisterScrollbarAnimationController(
     ElementId scroll_element_id,
-    float scrollbar_opacity) {
+    float scrollbar_opacity,
+    LayerTreeSettings::ScrollbarAnimator animator) {
   if (ScrollbarAnimationControllerForElementId(scroll_element_id)) {
     return;
   }
 
   scrollbar_animation_controllers_[scroll_element_id] =
-      active_tree_->CreateScrollbarAnimationController(scroll_element_id,
-                                                       scrollbar_opacity);
+      active_tree_->CreateScrollbarAnimationController(
+          scroll_element_id, scrollbar_opacity, animator);
   // There mustn't be a scrollbar for this element id that has been flashed.
   if (settings().scrollbar_flash_once_visible_on_viewport) {
     CHECK(flashed_scrollbars_.find(scroll_element_id) ==

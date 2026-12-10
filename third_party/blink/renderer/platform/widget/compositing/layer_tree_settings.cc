@@ -61,7 +61,8 @@ void InitializeScrollbarFadeAndDelay(cc::LayerTreeSettings& settings) {
   settings.scrollbar_fade_delay = base::Milliseconds(300);
   settings.scrollbar_fade_duration = base::Milliseconds(300);
 
-  if (ShouldUseDesktopOverlayScrollbars()) {
+  if (ShouldUseDesktopOverlayScrollbars() ||
+      ui::IsFluentOverlayScrollbarEnabled()) {
     settings.idle_thickness_scale = ui::kOverlayScrollbarIdleThicknessScale;
     settings.scrollbar_fade_delay = ui::GetOverlayScrollbarFadeDelay();
     settings.scrollbar_fade_duration = ui::GetOverlayScrollbarFadeDuration();
@@ -470,20 +471,23 @@ cc::LayerTreeSettings GenerateLayerTreeSettings(
     // Early damage check works in combination with synchronous compositor.
     settings.enable_early_damage_check =
         cmd.HasSwitch(::switches::kCheckDamageEarly);
+  } else if (settings.enable_fluent_overlay_scrollbar) {
+    // Fluent overlay scrollbars use PaintedScrollbarLayerImpl, whose
+    // GetScrollbarAnimator() selects AURA_OVERLAY directly. Keep the fallback
+    // ANDROID_OVERLAY so SolidColorScrollbarLayerImpl (used by VisualViewport,
+    // DevTools mobile emulation, and mock overlay scrollbars) is not animated
+    // as a Fluent/Aura overlay scrollbar.
+    settings.scrollbar_animator = cc::LayerTreeSettings::ANDROID_OVERLAY;
+    settings.scrollbar_thinning_duration = base::Milliseconds(100);
   } else if (ShouldUseDesktopOverlayScrollbars()) {
     settings.scrollbar_animator = cc::LayerTreeSettings::AURA_OVERLAY;
-    settings.scrollbar_thinning_duration =
-        settings.enable_fluent_overlay_scrollbar
-            ? base::Milliseconds(100)
-            // TODO(crbug.com/40487528): This value is still undetermined.
-            : base::Milliseconds(200);
-    if (!settings.enable_fluent_overlay_scrollbar) {
-      // Set scrollbar flash behavior based on feature flags
-      settings.scrollbar_flash_once_after_scroll_update = true;
-      settings.scrollbar_flash_once_visible_on_viewport = true;
-      settings.scrollbar_flash_when_mouse_enter = base::FeatureList::IsEnabled(
-          ::features::kOverlayScrollbarFlashWhenMouseEnter);
-    }
+    // TODO(crbug.com/40487528): This value is still undetermined.
+    settings.scrollbar_thinning_duration = base::Milliseconds(200);
+    // Set scrollbar flash behavior based on feature flags
+    settings.scrollbar_flash_once_after_scroll_update = true;
+    settings.scrollbar_flash_once_visible_on_viewport = true;
+    settings.scrollbar_flash_when_mouse_enter = base::FeatureList::IsEnabled(
+        ::features::kOverlayScrollbarFlashWhenMouseEnter);
   } else {
     settings.scrollbar_animator = cc::LayerTreeSettings::ANDROID_OVERLAY;
   }

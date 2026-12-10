@@ -341,9 +341,7 @@ bool ScrollbarLayerImplBase::IsFluentScrollbarEnabled() const {
 }
 
 bool ScrollbarLayerImplBase::IsFluentOverlayScrollbarEnabled() const {
-  // A page may force classic scrollbars regardless of the tree-wide setting.
-  return is_overlay_scrollbar() &&
-         layer_tree_impl()->settings().enable_fluent_overlay_scrollbar;
+  return false;
 }
 
 int32_t ScrollbarLayerImplBase::ThumbLength() const {

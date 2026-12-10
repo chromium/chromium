@@ -7,15 +7,24 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/test/scoped_feature_list.h"
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
 #include "base/byte_size.h"
-#include "base/functional/callback_helpers.h"
 #include "base/test/scoped_amount_of_physical_memory_override.h"
-#include "base/test/scoped_feature_list.h"
 #include "cc/base/features.h"
 #include "cc/tiles/image_decode_cache_utils.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
+#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#include "base/time/time.h"
+#include "ui/native_theme/features/native_theme_features.h"
+#include "ui/native_theme/native_theme.h"
+#include "ui/native_theme/overlay_scrollbar_constants.h"
 #endif
 
 namespace blink {
@@ -43,6 +52,40 @@ TEST(LayerTreeSettings, LargeScreensUseMoreMemory) {
   EXPECT_EQ(gpu::MemoryAllocation::CUTOFF_ALLOW_NICE_TO_HAVE,
             policy.priority_cutoff_when_visible);
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+TEST(LayerTreeSettings, FluentOverlayScrollbarSettings) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(::features::kOverlayScrollbar);
+
+  ui::NativeTheme* native_theme = ui::NativeTheme::GetInstanceForWeb();
+  const bool original_use_overlay = native_theme->use_overlay_scrollbar();
+  base::ScopedClosureRunner restore_overlay(
+      base::BindOnce(&ui::NativeTheme::set_use_overlay_scrollbar,
+                     base::Unretained(native_theme), original_use_overlay));
+
+  for (bool use_overlay : {false, true}) {
+    SCOPED_TRACE(use_overlay);
+    native_theme->set_use_overlay_scrollbar(use_overlay);
+
+    const cc::LayerTreeSettings settings = GenerateLayerTreeSettings(
+        /*is_threaded=*/true, /*is_for_embedded_frame=*/false,
+        /*is_for_scalable_page=*/true, gfx::Size(800, 600), 1.f);
+
+    EXPECT_TRUE(settings.enable_fluent_overlay_scrollbar);
+    EXPECT_EQ(cc::LayerTreeSettings::ANDROID_OVERLAY,
+              settings.scrollbar_animator);
+    EXPECT_EQ(ui::GetOverlayScrollbarFadeDelay(),
+              settings.scrollbar_fade_delay);
+    EXPECT_EQ(ui::GetOverlayScrollbarFadeDuration(),
+              settings.scrollbar_fade_duration);
+    EXPECT_EQ(base::Milliseconds(100), settings.scrollbar_thinning_duration);
+    EXPECT_FALSE(settings.scrollbar_flash_once_after_scroll_update);
+    EXPECT_FALSE(settings.scrollbar_flash_once_visible_on_viewport);
+    EXPECT_FALSE(settings.scrollbar_flash_when_mouse_enter);
+  }
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
 #else
 namespace {
 

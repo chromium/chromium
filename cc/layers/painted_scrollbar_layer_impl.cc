@@ -515,4 +515,10 @@ PaintedScrollbarLayerImpl::GetScrollbarAnimator() const {
                                            : LayerTreeSettings::NO_ANIMATOR;
 }
 
+bool PaintedScrollbarLayerImpl::IsFluentOverlayScrollbarEnabled() const {
+  // A page may force classic scrollbars regardless of the tree-wide setting.
+  return is_overlay_scrollbar() &&
+         layer_tree_impl()->settings().enable_fluent_overlay_scrollbar;
+}
+
 }  // namespace cc

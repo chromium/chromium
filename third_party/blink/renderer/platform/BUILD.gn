@@ -2627,6 +2627,8 @@ source_set("blink_platform_unittests_sources") {
     "//ui/gfx:test_support",
     "//ui/gfx/geometry",
     "//ui/gfx/mojom:test_interfaces_blink",
+    "//ui/native_theme",
+    "//ui/native_theme/features",
     "//url",
     "//url:url_test_support",
     "//url/mojom:test_url_mojom_gurl_blink",

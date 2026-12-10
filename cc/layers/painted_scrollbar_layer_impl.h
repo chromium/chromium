@@ -114,6 +114,7 @@ class CC_EXPORT PaintedScrollbarLayerImpl : public ScrollbarLayerImplBase {
   int32_t ThumbThickness() const override;
 
   LayerTreeSettings::ScrollbarAnimator GetScrollbarAnimator() const override;
+  bool IsFluentOverlayScrollbarEnabled() const override;
 
  protected:
   PaintedScrollbarLayerImpl(LayerTreeImpl* tree_impl,
