@@ -872,10 +872,7 @@ BOOL _credentialExtensionWasUsed = NO;
   if (enabled) {
     metrics::MetricsService* metrics =
         GetApplicationContext()->GetMetricsService();
-    DCHECK(metrics);
-    if (!metrics) {
-      return;
-    }
+    CHECK(metrics);
     // When a user opts in to the metrics reporting service, the previously
     // collected data should be cleared to ensure that nothing is reported
     // before a user opts in and all reported data is accurate.
