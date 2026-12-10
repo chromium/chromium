@@ -1407,7 +1407,7 @@ void AutocompleteResult::ClearMatches() {
   matches_.clear();
   suggestion_groups_map_.clear();
   smart_compose_inline_hint_.clear();
-  has_contextual_chips_ = false;
+  show_popup_without_matches_ = false;
 #if BUILDFLAG(IS_ANDROID)
   DestroyJavaObject();
 #endif
@@ -1417,7 +1417,7 @@ void AutocompleteResult::SwapMatchesWith(AutocompleteResult* other) {
   matches_.swap(other->matches_);
   suggestion_groups_map_.swap(other->suggestion_groups_map_);
   smart_compose_inline_hint_.swap(other->smart_compose_inline_hint_);
-  std::swap(has_contextual_chips_, other->has_contextual_chips_);
+  std::swap(show_popup_without_matches_, other->show_popup_without_matches_);
   std::swap(sequence_id_, other->sequence_id_);
   std::swap(result_ready_time_, other->result_ready_time_);
 
@@ -1434,7 +1434,7 @@ void AutocompleteResult::CopyMatchesFrom(const AutocompleteResult& other) {
   matches_ = other.matches_;
   suggestion_groups_map_ = other.suggestion_groups_map_;
   smart_compose_inline_hint_ = other.smart_compose_inline_hint_;
-  has_contextual_chips_ = other.has_contextual_chips();
+  show_popup_without_matches_ = other.show_popup_without_matches();
   result_ready_time_ = other.result_ready_time_;
 
 #if BUILDFLAG(IS_ANDROID)

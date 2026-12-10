@@ -826,11 +826,11 @@ void AutocompleteController::Stop(AutocompleteStopReason stop_reason) {
   UpdateResult(UpdateType::kStop);
   CancelNotifyChangedRequest();
 
-  const bool non_empty_result =
-      !published_result_.empty() || published_result_.has_contextual_chips();
+  const bool popup_may_be_open = !published_result_.empty() ||
+                                 published_result_.show_popup_without_matches();
   if (stop_reason == AutocompleteStopReason::kClobbered) {
     internal_result_.Reset();
-    if (non_empty_result) {
+    if (popup_may_be_open) {
       // Pass `notify_default_match` as false to clear only the popup and not
       // the edit. Passing true would, e.g., discard the selected suggestion
       // when closing the omnibox.
@@ -1682,7 +1682,7 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
   // TODO (crbug.com/555355466): Refactor or remove this logic when we remove
   // OB simplification code paths.
   const auto* client = autocomplete_provider_client();
-  internal_result_.set_has_contextual_chips(
+  internal_result_.set_show_popup_without_matches(
       client->IsOmniboxNextAimPopupEnabled() &&
       (client->IsLensEnabled() || client->IsAskGShowChipEnabled() ||
        can_show_contextual_suggestions));

@@ -62,13 +62,16 @@ void OmniboxPopupViewWebUI::UpdatePopupAppearance() {
   // a bug where the popup will be visible if the user types something and
   // backspaces when chips are enabled but no chips are actually shown due to
   // the Typescript logic.
-  const bool has_contextual_chips =
-      controller()->autocomplete_controller()->result().has_contextual_chips();
+  const bool show_popup_without_matches = controller()
+                                              ->autocomplete_controller()
+                                              ->result()
+                                              .show_popup_without_matches();
   const bool contextual_chips_feature_enabled =
       omnibox::IsAimPopupEnabled(location_bar_->GetProfile()) &&
       omnibox::kAskGShowChip.Get();
   const bool has_results_or_chips =
-      has_results || (contextual_chips_feature_enabled && has_contextual_chips);
+      has_results ||
+      (contextual_chips_feature_enabled && show_popup_without_matches);
   const bool should_be_visible =
       controller()->popup_state_manager()->popup_state() !=
           OmniboxPopupState::kAim &&

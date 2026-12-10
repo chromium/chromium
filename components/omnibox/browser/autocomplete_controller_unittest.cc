@@ -2418,7 +2418,7 @@ TEST_F(AutocompleteControllerTest,
               testing::ElementsAre("cross_device", "zps_contextual"));
 }
 
-TEST_F(AutocompleteControllerTest, UpdateResult_HasContextualChips) {
+TEST_F(AutocompleteControllerTest, UpdateResult_ShowPopupWithoutMatches) {
   AutocompleteInput zps_input(u"", 0u, metrics::OmniboxEventProto::OTHER,
                               TestSchemeClassifier());
   zps_input.set_current_url(GURL("https://google.com"));
@@ -2431,28 +2431,29 @@ TEST_F(AutocompleteControllerTest, UpdateResult_HasContextualChips) {
   EXPECT_CALL(*provider_client(), IsLensEnabled())
       .WillRepeatedly(testing::Return(false));
 
-  // When neither Lens nor AskG is enabled and page is paywalled, has_contextual_chips is false.
+  // When neither Lens nor AskG is enabled and page is paywalled,
+  // show_popup_without_matches is false.
   EXPECT_CALL(*provider_client(), IsAskGShowChipEnabled())
       .WillRepeatedly(testing::Return(false));
   controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
                                        zps_input);
-  EXPECT_FALSE(controller_.result().has_contextual_chips());
+  EXPECT_FALSE(controller_.result().show_popup_without_matches());
 
-  // When IsAskGShowChipEnabled is true, has_contextual_chips is true.
+  // When IsAskGShowChipEnabled is true, show_popup_without_matches is true.
   EXPECT_CALL(*provider_client(), IsAskGShowChipEnabled())
       .WillRepeatedly(testing::Return(true));
   controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
                                        zps_input);
-  EXPECT_TRUE(controller_.result().has_contextual_chips());
+  EXPECT_TRUE(controller_.result().show_popup_without_matches());
 
-  // When IsLensEnabled is true, has_contextual_chips is true.
+  // When IsLensEnabled is true, show_popup_without_matches is true.
   EXPECT_CALL(*provider_client(), IsAskGShowChipEnabled())
       .WillRepeatedly(testing::Return(false));
   EXPECT_CALL(*provider_client(), IsLensEnabled())
       .WillRepeatedly(testing::Return(true));
   controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
                                        zps_input);
-  EXPECT_TRUE(controller_.result().has_contextual_chips());
+  EXPECT_TRUE(controller_.result().show_popup_without_matches());
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 

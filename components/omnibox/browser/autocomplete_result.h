@@ -218,9 +218,9 @@ class AutocompleteResult {
     smart_compose_inline_hint_ = smart_compose_inline_hint;
   }
 
-  // Sets if there are contextual chips available to show.
-  void set_has_contextual_chips(bool has_contextual_chips) {
-    has_contextual_chips_ = has_contextual_chips;
+  // Sets whether the popup may show without matches, e.g. for contextual chips.
+  void set_show_popup_without_matches(bool show_popup_without_matches) {
+    show_popup_without_matches_ = show_popup_without_matches;
   }
 
   // Sets |has_tab_match| in matches whose URL matches an open tab's URL.
@@ -282,7 +282,9 @@ class AutocompleteResult {
     return smart_compose_inline_hint_;
   }
 
-  bool has_contextual_chips() const { return has_contextual_chips_; }
+  bool show_popup_without_matches() const {
+    return show_popup_without_matches_;
+  }
 
   const SessionData& session() const { return session_; }
 
@@ -572,9 +574,10 @@ class AutocompleteResult {
   // The smart compose completion, if any.
   std::string smart_compose_inline_hint_;
 
-  // Whether or not the result can show the contextual chips (e.g. "Ask about
-  // this page")
-  bool has_contextual_chips_ = false;
+  // Whether the popup may show without matches, for content other than matches
+  // (e.g. contextual chips like "Ask about this page"). `ClearMatches()` resets
+  // it, so the popup closes when the result is cleared.
+  bool show_popup_without_matches_ = false;
 
   // The map of suggestion group IDs to suggestion group information for the
   // current result set. Cleared along with `matches_` on `ClearMatches()` or
