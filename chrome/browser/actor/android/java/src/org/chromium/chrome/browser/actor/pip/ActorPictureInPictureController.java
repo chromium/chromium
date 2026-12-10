@@ -69,7 +69,6 @@ public class ActorPictureInPictureController
                 PictureInPictureDelegate.OnPictureInPictureEventListener {
 
     private static final String TAG = "ActorPiPController";
-    private static final int REQUEST_CODE_PAUSE_RESUME = 101;
     private static final long PIP_EXIT_DELAY_MS = TimeUnit.MINUTES.toMillis(1);
 
     private final ComponentActivity mActivity;
@@ -328,10 +327,14 @@ public class ActorPictureInPictureController
 
         Intent intent = createIntentForPauseResumeAction(taskId, actionName);
 
+        // Use taskId as the requestCode alongside the profile-scoped intent identifier so
+        // pre-registering PictureInPictureParams on another Activity does not reuse a shared
+        // PendingIntent and overwrite another Activity's live or pre-registered PiP RemoteAction
+        // extras under FLAG_UPDATE_CURRENT.
         PendingIntent pendingIntent =
                 PendingIntent.getBroadcast(
                         mActivity,
-                        REQUEST_CODE_PAUSE_RESUME,
+                        taskId,
                         intent,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
