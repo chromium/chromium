@@ -28,6 +28,7 @@ class SequencedTaskRunner;
 
 namespace tracing {
 class StartupTracingController;
+class TracingSamplerProfiler;
 }
 
 // A lightweight iOS-specific tracing manager for developer profiling.
@@ -43,6 +44,11 @@ class IOSTracingController : public tracing::BackgroundTracingManager {
 
   IOSTracingController(const IOSTracingController&) = delete;
   IOSTracingController& operator=(const IOSTracingController&) = delete;
+
+  // Tears down resources that must be destroyed before ThreadPool shutdown
+  // (such as the main-thread stack sampling profiler). Leaves the singleton
+  // instance valid for the remainder of process teardown.
+  void Shutdown();
 
   // Creates a standard Perfetto TraceConfig tailored for local developer
   // debugging (e.g., Flamegraphs, System Metrics, standard Track Events)
@@ -88,6 +94,9 @@ class IOSTracingController : public tracing::BackgroundTracingManager {
 
   std::unique_ptr<tracing::StartupTracingController>
       startup_tracing_controller_;
+  // Main-thread stack sampling profiler; created in Initialize() and reset in
+  // Shutdown() before ThreadPool teardown.
+  std::unique_ptr<tracing::TracingSamplerProfiler> tracing_sampler_profiler_;
 
   base::TimeTicks latest_incognito_launched_;
   base::CallbackListSubscription incognito_tracker_subscription_;

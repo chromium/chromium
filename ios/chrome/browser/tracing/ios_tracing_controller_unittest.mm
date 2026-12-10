@@ -32,6 +32,7 @@
 #import "services/tracing/public/cpp/background_tracing/tracing_scenario.h"
 #import "services/tracing/public/cpp/perfetto/perfetto_config.h"
 #import "services/tracing/public/cpp/perfetto/perfetto_data_source_names.h"
+#import "services/tracing/public/cpp/stack_sampling/tracing_sampler_profiler.h"
 #import "services/tracing/public/cpp/startup_tracing_controller.h"
 #import "services/tracing/public/cpp/trace_startup_config.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -77,6 +78,11 @@ class IOSTracingControllerTest : public PlatformTest {
                           base::TimeTicks scenario_start_time) {
     return instance.IsRecordingAllowed(/*is_local_scenario=*/false,
                                        scenario_start_time);
+  }
+
+  tracing::TracingSamplerProfiler* GetTracingSamplerProfiler(
+      IOSTracingController& instance) {
+    return instance.tracing_sampler_profiler_.get();
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -603,4 +609,39 @@ TEST_F(IOSTracingControllerTest, PrivacyFilteredTracePreservesProcessType) {
     }
   }
   EXPECT_TRUE(found_browser_process_type);
+}
+
+// Tests that developer traces capture main-thread CPU stack samples.
+TEST_F(IOSTracingControllerTest, DeveloperTraceRecordsCpuSamples) {
+  auto& instance = IOSTracingController::GetInstance();
+  auto* sampler_profiler = GetTracingSamplerProfiler(instance);
+  ASSERT_NE(sampler_profiler, nullptr);
+
+  // Wait for the background sampling thread to record at least one sample
+  // before flushing and stopping the session.
+  base::RunLoop sample_run_loop;
+  sampler_profiler->SetSampleCallbackForTesting(sample_run_loop.QuitClosure());
+
+  perfetto::TraceConfig config = instance.CreateDeveloperTraceConfig();
+  auto tracing_session =
+      perfetto::Tracing::NewTrace(perfetto::kInProcessBackend);
+  tracing_session->Setup(config);
+  tracing_session->StartBlocking();
+  sample_run_loop.Run();
+  ASSERT_TRUE(tracing_session->FlushBlocking());
+  tracing_session->StopBlocking();
+
+  std::vector<char> trace_data = tracing_session->ReadTraceBlocking();
+  ASSERT_FALSE(trace_data.empty());
+
+  base::test::TestTraceProcessorImpl ttp;
+  ASSERT_TRUE(ttp.ParseTrace(trace_data).ok());
+
+  auto sample_result =
+      ttp.ExecuteQuery("SELECT count(*) FROM cpu_profile_stack_sample");
+  ASSERT_TRUE(sample_result.ok()) << sample_result.error();
+  ASSERT_EQ(sample_result.result().size(), 2u);
+  int sample_count = 0;
+  ASSERT_TRUE(base::StringToInt(sample_result.result()[1][0], &sample_count));
+  EXPECT_GE(sample_count, 1);
 }

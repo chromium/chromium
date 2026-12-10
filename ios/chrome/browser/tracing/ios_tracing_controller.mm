@@ -27,6 +27,7 @@
 #import "services/tracing/public/cpp/perfetto/custom_event_recorder.h"
 #import "services/tracing/public/cpp/perfetto/perfetto_config.h"
 #import "services/tracing/public/cpp/perfetto/track_name_recorder.h"
+#import "services/tracing/public/cpp/stack_sampling/tracing_sampler_profiler.h"
 #import "services/tracing/public/cpp/startup_tracing_controller.h"
 #import "services/tracing/public/cpp/trace_startup_config.h"
 #import "third_party/metrics_proto/system_profile.pb.h"
@@ -74,7 +75,13 @@ IOSTracingController::IOSTracingController(
 }
 
 IOSTracingController::~IOSTracingController() {
+  Shutdown();
   g_instance = nullptr;
+}
+
+void IOSTracingController::Shutdown() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  tracing_sampler_profiler_.reset();
 }
 
 void IOSTracingController::Initialize() {
@@ -95,6 +102,8 @@ void IOSTracingController::Initialize() {
   tracing::RegisterCommonPerfettoDataSources(/*enable_consumer=*/true);
   tracing::TrackNameRecorder::GetInstance()->StartRecording();
   AddMetadataGeneratorFunction();
+  tracing_sampler_profiler_ =
+      tracing::TracingSamplerProfiler::CreateOnMainThread();
 
   // Start the shared startup tracing controller. It will check if
   // TraceStartupConfig is enabled via command line internally.

@@ -43,6 +43,10 @@ void IOSTracingControllerForTesting::Init(
 IOSTracingControllerForTesting::~IOSTracingControllerForTesting() {
   startup_tracing_controller()->ShutdownAndWaitForStopIfNeeded();
   DisableScenarios();
+  // Shut down before flushing ThreadPool and resetting Perfetto below (rather
+  // than waiting for ~IOSTracingController()) so TracingProfileBuilder's
+  // DeleteSoon task is flushed and the profiler stops before ResetForTesting().
+  Shutdown();
   field_scenarios_.clear();
   trace_database_.reset();
   trace_report_to_upload_.reset();

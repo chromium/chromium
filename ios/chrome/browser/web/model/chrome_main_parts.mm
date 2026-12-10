@@ -383,6 +383,16 @@ void IOSChromeMainParts::PreMainMessageLoopRun() {
 }
 
 void IOSChromeMainParts::PostMainMessageLoopRun() {
+#if !BUILDFLAG(USE_BLINK)
+  // IOSTracingController is a NoDestructor singleton (Blink builds use the
+  // content layer for Perfetto tracing instead). Shut down its stack sampling
+  // profiler here while ThreadPool is still alive, before WebMainLoop tears
+  // down ThreadPool, so TracingProfileBuilder can clean up its trace writer.
+  if (IOSTracingController::HasInstance()) {
+    IOSTracingController::GetInstance().Shutdown();
+  }
+#endif
+
   TranslateServiceIOS::Shutdown();
 
   segmentation_platform::UkmDatabaseClientHolder::GetClientInstance(nullptr)
