@@ -23,6 +23,7 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/agents/agent_install_dialog.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/chrome_typography.h"
 #include "chrome/browser/ui/views/extensions/expandable_site_list_view.h"
@@ -153,6 +154,12 @@ void ShowExtensionInstallDialogImpl(
   }
 
   gfx::NativeWindow parent_window = show_params->GetParentWindow();
+  if (agents::ShouldShowAgentInstallDialog(*prompt)) {
+    agents::ShowAgentInstallDialog(parent_window, std::move(done_callback),
+                                   std::move(prompt));
+    return;
+  }
+
   auto dialog = std::make_unique<ExtensionInstallDialogView>(
       std::move(show_params), std::move(done_callback), std::move(prompt));
   constrained_window::CreateBrowserModalDialogViews(std::move(dialog),

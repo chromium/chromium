@@ -8,6 +8,8 @@ source_set("agents") {
   sources = [
     "agent_flyout_bubble_controller.cc",
     "agent_flyout_bubble_controller.h",
+    "agent_install_dialog.cc",
+    "agent_install_dialog.h",
     "agent_toolbar_button.cc",
     "agent_toolbar_button.h",
     "agent_toolbar_buttons_container.cc",
@@ -18,40 +20,56 @@ source_set("agents") {
     "//base",
     "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/views/toolbar:toolbar_button",
+    "//extensions/browser",
     "//extensions/common",
     "//ui/base",
     "//ui/base/metadata",
+    "//ui/gfx",
     "//ui/views",
   ]
 
   deps = [
+    "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",
+    "//chrome/app/theme:theme_resources",
     "//chrome/browser/agents",
     "//chrome/browser/agents:window_controller",
     "//chrome/browser/ui:layout_constants",
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/webui/agents_flyout",
     "//chrome/common",
+    "//chrome/common:chrome_features",
+    "//chrome/common/extensions",
+    "//components/constrained_window",
     "//content/public/common",
     "//net",
     "//skia",
-    "//ui/gfx",
+    "//ui/color:color_headers",
     "//url",
   ]
 }
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "agent_toolbar_buttons_container_unittest.cc" ]
+  sources = [
+    "agent_install_dialog_unittest.cc",
+    "agent_toolbar_buttons_container_unittest.cc",
+  ]
   deps = [
     ":agents",
+    "//base/test:test_support",
+    "//base/version_info",
     "//chrome/browser/agents",
     "//chrome/browser/agents:window_controller",
     "//chrome/browser/ui:layout_constants",
     "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/side_panel:test_support",
+    "//chrome/common:chrome_features",
     "//chrome/test:test_support",
+    "//chrome/test/views",
     "//content/public/browser",
+    "//extensions/browser",
+    "//extensions/common",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
@@ -68,11 +86,16 @@ source_set("unit_tests") {
 source_set("browser_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  sources = [ "agent_flyout_bubble_controller_browsertest.cc" ]
+  sources = [
+    "agent_flyout_bubble_controller_browsertest.cc",
+    "agent_install_dialog_browsertest.cc",
+  ]
   deps = [
     ":agents",
     "//base/test:test_support",
+    "//base/version_info",
     "//chrome/browser/agents",
+    "//chrome/browser/extensions",
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/views/bubble",
@@ -80,10 +103,12 @@ source_set("browser_tests") {
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
+    "//chrome/test/base:chrome_test_utils",
     "//components/sessions",
     "//components/tabs:public",
     "//content/public/browser",
     "//content/test:test_support",
+    "//extensions/browser",
     "//extensions/common",
     "//net",
     "//testing/gtest",

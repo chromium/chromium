@@ -8895,6 +8895,19 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_FLYOUT_STATUS_FAILED" desc="Placeholder accessible label for a conversation in the agents flyout that stopped because of an error." translateable="false">
           Failed
         </message>
+        <!-- TODO(crbug.com/593046030): Make these strings translatable once final copy is ready. -->
+        <message name="IDS_AGENTS_INSTALL_DIALOG_SUBTITLE" desc="Placeholder subtitle of the custom install dialog shown when installing an agent extension." translateable="false">
+          The best of <ph name="AGENT_NAME">$1<ex>Example Agent</ex></ph>, right in your browser.
+        </message>
+        <message name="IDS_AGENTS_INSTALL_DIALOG_BODY" desc="Placeholder body text in the custom install dialog shown when installing an agent extension." translateable="false">
+          You can manage or remove this agent at any time.
+        </message>
+        <message name="IDS_AGENTS_INSTALL_DIALOG_INSTALL" desc="Placeholder label of the button that installs the agent extension." translateable="false">
+          Install
+        </message>
+        <message name="IDS_AGENTS_INSTALL_DIALOG_CANCEL" desc="Placeholder label of the button that cancels installing the agent extension." translateable="false">
+          Cancel
+        </message>
       </if>
 
       <!-- Bookmarks strings -->

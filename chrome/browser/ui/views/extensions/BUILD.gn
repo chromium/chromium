@@ -799,6 +799,7 @@ source_set("extension_install_dialog_view_impl") {
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/views:layout_provider",
+    "//chrome/browser/ui/views/agents",
     "//components/constrained_window",
     "//components/web_modal",
     "//content/public/browser",

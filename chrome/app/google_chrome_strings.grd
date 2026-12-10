@@ -3557,6 +3557,14 @@ If this page isn’t working as expected, try allowing optimization.
       <message name="IDS_ON_DEVICE_AI_UPDATED_BUBBLE_BODY" desc="Body text of the bubble shown when Chrome updates an on-device AI model.">
         A new, more compact version of on-device AI is ready to use for tasks like summaries, proofreading, and more
       </message>
+
+      <!-- Agent install dialog strings -->
+      <!-- TODO(crbug.com/593046030): Make this string translatable once final copy is ready. -->
+      <if expr="not is_android">
+        <message name="IDS_AGENTS_INSTALL_DIALOG_TITLE" desc="Placeholder title of the custom install dialog shown when installing an agent extension." translateable="false">
+          Add <ph name="AGENT_NAME">$1<ex>Example Agent</ex></ph> to Chrome
+        </message>
+      </if>
     </messages>
   </release>
 </grit>
