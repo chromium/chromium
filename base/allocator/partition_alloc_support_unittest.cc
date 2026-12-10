@@ -20,6 +20,7 @@
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/debug/alias.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/sanitized_object.h"
@@ -40,6 +41,7 @@
 #include "partition_alloc/address_pool_manager.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/dangling_raw_ptr_checks.h"
+#include "partition_alloc/in_slot_metadata.h"
 #include "partition_alloc/page_allocator.h"
 #include "partition_alloc/partition_alloc_base/cpu.h"
 #include "partition_alloc/partition_alloc_constants.h"
@@ -480,6 +482,74 @@ TEST(PartitionAllocSupportTest, GetBrpConfiguration) {
   EXPECT_FALSE(config.suppress_corruption_detected_crash);
 }
 #endif
+
+#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+class HighBrpRefCountDumpTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    current_instance_ = this;
+    dump_count_ = 0;
+    old_detected_fn_ =
+        partition_alloc::GetHighBrpRefCountDetectedFnForTesting();
+    partition_alloc::SetHighBrpRefCountDetectedFn(nullptr);
+    debug::ResetDumpWithoutCrashingThrottlingForTesting();
+    debug::SetDumpWithoutCrashingFunction(&OnDumpWithoutCrashing);
+  }
+
+  void TearDown() override {
+    partition_alloc::SetHighBrpRefCountDetectedFn(old_detected_fn_);
+    debug::SetDumpWithoutCrashingFunction(nullptr);
+    debug::ResetDumpWithoutCrashingThrottlingForTesting();
+    current_instance_ = nullptr;
+  }
+
+  int dump_count() const { return dump_count_; }
+
+ private:
+  static void OnDumpWithoutCrashing() {
+    ASSERT_NE(current_instance_, nullptr);
+    ++current_instance_->dump_count_;
+    // Reset DumpWithoutCrashing location throttling so subsequent test cases
+    // are not affected by 24h location throttling.
+    debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  }
+
+  inline static constinit HighBrpRefCountDumpTest* current_instance_ = nullptr;
+  partition_alloc::HighBrpRefCountDetectedFn* old_detected_fn_ = nullptr;
+  int dump_count_ = 0;
+};
+
+TEST_F(HighBrpRefCountDumpTest, InstallsDumpCallbackWhenEnabled) {
+  ConfigureHighBrpRefCountDumpForTesting(/*enable_brp=*/true);
+
+  partition_alloc::HighBrpRefCountDetectedFn* fn =
+      partition_alloc::GetHighBrpRefCountDetectedFnForTesting();
+  ASSERT_NE(fn, nullptr);
+  fn();
+  EXPECT_EQ(dump_count(), 1);
+}
+
+TEST_F(HighBrpRefCountDumpTest, DisabledWhenBrpDisabled) {
+  ConfigureHighBrpRefCountDumpForTesting(/*enable_brp=*/true);
+  ASSERT_NE(partition_alloc::GetHighBrpRefCountDetectedFnForTesting(), nullptr);
+
+  ConfigureHighBrpRefCountDumpForTesting(/*enable_brp=*/false);
+  EXPECT_EQ(partition_alloc::GetHighBrpRefCountDetectedFnForTesting(), nullptr);
+}
+
+TEST_F(HighBrpRefCountDumpTest, KillSwitchDisablesDump) {
+  // Arm the hook first so this verifies disabling the kill switch disarms a
+  // previously installed callback rather than merely leaving it unset.
+  ConfigureHighBrpRefCountDumpForTesting(/*enable_brp=*/true);
+  ASSERT_NE(partition_alloc::GetHighBrpRefCountDetectedFnForTesting(), nullptr);
+
+  test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kPartitionAllocDumpOnHighBrpRefCount);
+  ConfigureHighBrpRefCountDumpForTesting(/*enable_brp=*/true);
+  EXPECT_EQ(partition_alloc::GetHighBrpRefCountDetectedFnForTesting(), nullptr);
+}
+#endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
 
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS) && BUILDFLAG(IS_POSIX)
 class PartitionAllocMemoryPressureTest : public testing::Test {

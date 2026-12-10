@@ -5,12 +5,15 @@
 #include "partition_alloc/in_slot_metadata.h"
 
 #include <atomic>
+#include <cstdint>
 
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/debug_data_on_stack.h"
 #include "partition_alloc/internal/partition_root_internal.h"
 #include "partition_alloc/internal/thread_cache_internal.h"
+#include "partition_alloc/partition_alloc_base/compiler_specific.h"
+#include "partition_alloc/partition_alloc_base/debug/alias.h"
 #include "partition_alloc/partition_alloc_base/logging.h"
 #include "partition_alloc/partition_bucket.h"
 #include "partition_alloc/partition_freelist_entry.h"
@@ -18,6 +21,23 @@
 #include "partition_alloc/slot_start.h"
 
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+
+namespace partition_alloc {
+
+namespace {
+constinit std::atomic<HighBrpRefCountDetectedFn*>
+    high_brp_ref_count_detected_fn{nullptr};
+}  // namespace
+
+void SetHighBrpRefCountDetectedFn(HighBrpRefCountDetectedFn* fn) {
+  high_brp_ref_count_detected_fn.store(fn, std::memory_order_release);
+}
+
+HighBrpRefCountDetectedFn* GetHighBrpRefCountDetectedFnForTesting() {
+  return high_brp_ref_count_detected_fn.load(std::memory_order_acquire);
+}
+
+}  // namespace partition_alloc
 
 namespace partition_alloc::internal {
 
@@ -65,6 +85,18 @@ PA_NOINLINE void InSlotMetadata::UpdateMaxRefCountSlow(uint32_t ref_count) {
                                              std::memory_order_relaxed,
                                              std::memory_order_relaxed)) {
       break;
+    }
+  }
+
+  if (ref_count >= kHighRefCountThreshold &&
+      high_brp_ref_count_detected_fn.load(std::memory_order_relaxed))
+      [[unlikely]] {
+    if (auto* hook = high_brp_ref_count_detected_fn.exchange(
+            nullptr, std::memory_order_acq_rel)) {
+      hook();
+      // Prevent tail-calling `hook` so `UpdateMaxRefCountSlow` remains in crash
+      // stack traces.
+      partition_alloc::internal::base::debug::Alias(&hook);
     }
   }
 }

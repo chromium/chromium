@@ -56,6 +56,12 @@ BASE_EXPORT std::map<std::string, std::string> ProposeSyntheticFinchTrials();
 BASE_EXPORT void InstallDanglingRawPtrChecks();
 BASE_EXPORT void InstallUnretainedDanglingRawPtrChecks();
 
+// Configures the one-shot `DumpWithoutCrashing()` hook for when a BackupRefPtr
+// slot's refcount reaches `InSlotMetadata::kHighRefCountThreshold`. Exposed
+// only for unit tests; production code calls this from
+// `PartitionAllocSupport::ReconfigureAfterFeatureListInit()`.
+BASE_EXPORT void ConfigureHighBrpRefCountDumpForTesting(bool enable_brp);
+
 // Sets a process-wide callback returning whether a dangling raw_ptr release on
 // the current thread should be skipped without reporting. Called on every
 // dangling release from any thread, so it must be thread-safe and return false

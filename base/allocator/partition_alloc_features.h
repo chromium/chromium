@@ -211,6 +211,11 @@ BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocUsePriorityInheritanceLocks);
 
 BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocMemoryPressureMonitor);
 
+// TODO(crbug.com/572999423): Remove once high BRP refcounts are investigated.
+// Kill switch for capturing a one-shot DumpWithoutCrashing() report when a
+// BackupRefPtr slot's refcount reaches a high threshold.
+BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocDumpOnHighBrpRefCount);
+
 }  // namespace base::features
 
 #endif  // BASE_ALLOCATOR_PARTITION_ALLOC_FEATURES_H_

@@ -917,6 +917,33 @@ void InstallUnretainedDanglingRawPtrChecks() {
   }
 }
 
+namespace {
+
+#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+void HighBrpRefCountDetectedDumpWithoutCrashing() {
+  PA_NO_CODE_FOLDING();
+  // TODO(crbug.com/572999423): Remove once high BRP refcounts are investigated.
+  SCOPED_CRASH_KEY_BOOL("PartitionAlloc", "high_brp_ref_count", true);
+  debug::DumpWithoutCrashing();
+}
+#endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+
+void ConfigureHighBrpRefCountDump([[maybe_unused]] bool enable_brp) {
+#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+  const bool enable =
+      enable_brp &&
+      FeatureList::IsEnabled(features::kPartitionAllocDumpOnHighBrpRefCount);
+  partition_alloc::SetHighBrpRefCountDetectedFn(
+      enable ? &HighBrpRefCountDetectedDumpWithoutCrashing : nullptr);
+#endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+}
+
+}  // namespace
+
+void ConfigureHighBrpRefCountDumpForTesting(bool enable_brp) {
+  ConfigureHighBrpRefCountDump(enable_brp);
+}
+
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 namespace {
 bool IsSchedulerLoopQuarantineConfigured() {
@@ -1229,6 +1256,7 @@ void PartitionAllocSupport::ReconfigureAfterFeatureListInit(
     partition_alloc::internal::SuppressCorruptionDetectedCrash();
   }
 #endif  // PA_BUILDFLAG(IS_IOS) && PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+  ConfigureHighBrpRefCountDump(brp_config.enable_brp);
 
   // Configure ASAN hooks to report the `MiraclePtr status`. This is enabled
   // only if BackupRefPtr is normally enabled in the current process for the

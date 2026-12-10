@@ -390,4 +390,6 @@ BASE_FEATURE(kPartitionAllocUsePriorityInheritanceLocks,
 
 BASE_FEATURE(kPartitionAllocMemoryPressureMonitor, FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kPartitionAllocDumpOnHighBrpRefCount, FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace base::features

@@ -5971,6 +5971,314 @@ TEST_P(PartitionAllocTest, MaxRefCount) {
   allocator.root()->Free(ptr);
 }
 
+namespace {
+
+struct ScopedHighRefCountCallbackCleanup {
+  ScopedHighRefCountCallbackCleanup() {
+    SetHighBrpRefCountDetectedFn(nullptr);
+    InSlotMetadata::ResetMaxRefCountForTesting();
+  }
+  ~ScopedHighRefCountCallbackCleanup() {
+    SetHighBrpRefCountDetectedFn(nullptr);
+    InSlotMetadata::ResetMaxRefCountForTesting();
+  }
+};
+
+constexpr InSlotMetadata::CountType PreThresholdPtrCount(uint32_t threshold) {
+  return static_cast<InSlotMetadata::CountType>(threshold - 1) *
+         InSlotMetadata::kPtrInc;
+}
+
+}  // namespace
+
+TEST_P(PartitionAllocTest, HighRefCountCallbackDisabledByNullptr) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  ScopedHighRefCountCallbackCleanup cleanup;
+  static int call_count = 0;
+  call_count = 0;
+  auto callback = []() { ++call_count; };
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  auto* in_slot_metadata =
+      allocator.root()->InSlotMetadataPointerFromObjectForTesting(ptr);
+
+  constexpr auto kPreThreshold =
+      PreThresholdPtrCount(InSlotMetadata::kHighRefCountThreshold);
+
+  // Disabled initially via nullptr.
+  SetHighBrpRefCountDetectedFn(nullptr);
+  SetRefCountForTesting(in_slot_metadata, kPreThreshold);
+  in_slot_metadata->Acquire();
+  EXPECT_EQ(call_count, 0);
+
+  // Passing nullptr disarms a previously armed callback.
+  SetHighBrpRefCountDetectedFn(callback);
+  SetHighBrpRefCountDetectedFn(nullptr);
+  SetRefCountForTesting(in_slot_metadata, kPreThreshold);
+  in_slot_metadata->Acquire();
+  EXPECT_EQ(call_count, 0);
+
+  SetRefCountForTesting(in_slot_metadata, 0);
+  allocator.root()->Free(ptr);
+}
+
+TEST_P(PartitionAllocTest, HighRefCountCallbackFiresOnceAtThreshold) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  ScopedHighRefCountCallbackCleanup cleanup;
+  static int call_count = 0;
+  call_count = 0;
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  auto* in_slot_metadata =
+      allocator.root()->InSlotMetadataPointerFromObjectForTesting(ptr);
+
+  constexpr uint32_t kThreshold = InSlotMetadata::kHighRefCountThreshold;
+  SetHighBrpRefCountDetectedFn([]() { ++call_count; });
+
+  // Tracked powers of 2 below `kHighRefCountThreshold` do not fire.
+  SetRefCountForTesting(in_slot_metadata, PreThresholdPtrCount(kThreshold / 2));
+  in_slot_metadata->Acquire();
+  EXPECT_EQ(call_count, 0);
+
+  // Reaching `kHighRefCountThreshold` fires once.
+  SetRefCountForTesting(in_slot_metadata, PreThresholdPtrCount(kThreshold));
+  in_slot_metadata->Acquire();
+  EXPECT_EQ(call_count, 1);
+
+  // Reaching the next power of 2 does not fire a second time (one-shot).
+  SetRefCountForTesting(in_slot_metadata, PreThresholdPtrCount(kThreshold * 2));
+  in_slot_metadata->Acquire();
+  EXPECT_EQ(call_count, 1);
+
+  SetRefCountForTesting(in_slot_metadata, 0);
+  allocator.root()->Free(ptr);
+}
+
+TEST_P(PartitionAllocTest, HighRefCountCallbackUnprotectedPtr) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  ScopedHighRefCountCallbackCleanup cleanup;
+  static int call_count = 0;
+  call_count = 0;
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  auto* in_slot_metadata =
+      allocator.root()->InSlotMetadataPointerFromObjectForTesting(ptr);
+
+  constexpr uint32_t kThreshold = InSlotMetadata::kHighRefCountThreshold;
+  SetHighBrpRefCountDetectedFn([]() { ++call_count; });
+
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+  SetUnprotectedRefCountForTesting(
+      in_slot_metadata, static_cast<InSlotMetadata::CountType>(kThreshold - 1) *
+                            InSlotMetadata::kUnprotectedPtrInc);
+  in_slot_metadata->AcquireFromUnprotectedPtr();
+  EXPECT_EQ(call_count, 1);
+  SetUnprotectedRefCountForTesting(in_slot_metadata, 0);
+#else
+  SetRefCountForTesting(in_slot_metadata, PreThresholdPtrCount(kThreshold));
+  in_slot_metadata->AcquireFromUnprotectedPtr();
+  EXPECT_EQ(call_count, 1);
+  SetRefCountForTesting(in_slot_metadata, 0);
+#endif  // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+
+  allocator.root()->Free(ptr);
+}
+
+TEST_P(PartitionAllocTest, HighRefCountCallbackReentrant) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  ScopedHighRefCountCallbackCleanup cleanup;
+  static int call_count = 0;
+  static InSlotMetadata* reentrant_metadata = nullptr;
+  call_count = 0;
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  auto* in_slot_metadata =
+      allocator.root()->InSlotMetadataPointerFromObjectForTesting(ptr);
+  reentrant_metadata = in_slot_metadata;
+
+  constexpr uint32_t kThreshold = InSlotMetadata::kHighRefCountThreshold;
+  SetHighBrpRefCountDetectedFn([]() {
+    ++call_count;
+    if (call_count == 1) {
+      PartitionAllocTest::SetRefCountForTesting(
+          reentrant_metadata,
+          PreThresholdPtrCount(InSlotMetadata::kHighRefCountThreshold * 2));
+      reentrant_metadata->Acquire();
+      SetHighBrpRefCountDetectedFn(nullptr);
+    }
+  });
+
+  SetRefCountForTesting(in_slot_metadata, PreThresholdPtrCount(kThreshold));
+  in_slot_metadata->Acquire();
+  EXPECT_EQ(call_count, 1);
+
+  reentrant_metadata = nullptr;
+  SetRefCountForTesting(in_slot_metadata, 0);
+  allocator.root()->Free(ptr);
+}
+
+TEST_P(PartitionAllocTest, HighRefCountCallbackMaxTrackedPowerOf2) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  ScopedHighRefCountCallbackCleanup cleanup;
+  static int call_count = 0;
+  call_count = 0;
+
+  void* ptr =
+      allocator.root()->Alloc(64 - ExtraAllocSize(allocator), type_name);
+  ASSERT_TRUE(ptr);
+  auto* in_slot_metadata =
+      allocator.root()->InSlotMetadataPointerFromObjectForTesting(ptr);
+
+  constexpr uint32_t kMaxTrackedPowerOf2 = static_cast<uint32_t>(
+      std::bit_floor(InSlotMetadata::kMaxPtrCount >>
+                     std::countr_zero(InSlotMetadata::kPtrCountMask)));
+  SetHighBrpRefCountDetectedFn([]() { ++call_count; });
+  SetRefCountForTesting(in_slot_metadata,
+                        PreThresholdPtrCount(kMaxTrackedPowerOf2));
+  in_slot_metadata->Acquire();
+  EXPECT_EQ(call_count, 1);
+
+  SetRefCountForTesting(in_slot_metadata, 0);
+  allocator.root()->Free(ptr);
+}
+
+TEST_P(PartitionAllocTest, HighRefCountCallbackConcurrent) {
+  if (!UseBRPPool()) {
+    return;
+  }
+
+  ScopedHighRefCountCallbackCleanup cleanup;
+  static std::atomic<int> call_count{0};
+  auto callback = []() { call_count.fetch_add(1, std::memory_order_relaxed); };
+
+  constexpr auto kPreThreshold =
+      PreThresholdPtrCount(InSlotMetadata::kHighRefCountThreshold);
+  constexpr size_t kNumThreads = 4;
+  constexpr int kNumRounds = 16;
+
+  const size_t alloc_size = 64 - ExtraAllocSize(allocator);
+  std::array<void*, kNumThreads> ptrs{};
+  std::array<InSlotMetadata*, kNumThreads> metadatas{};
+  for (size_t i = 0; i < kNumThreads; ++i) {
+    ptrs[i] = allocator.root()->Alloc(alloc_size, type_name);
+    ASSERT_TRUE(ptrs[i]);
+    metadatas[i] =
+        allocator.root()->InSlotMetadataPointerFromObjectForTesting(ptrs[i]);
+  }
+
+  struct HighRefCountWorker : public base::PlatformThreadForTesting::Delegate {
+    HighRefCountWorker(InSlotMetadata* metadata,
+                       std::atomic<int>& current_round,
+                       std::atomic<size_t>& done_count,
+                       std::atomic<bool>& abort,
+                       int num_rounds)
+        : metadata_(metadata),
+          current_round_(current_round),
+          done_count_(done_count),
+          abort_(abort),
+          num_rounds_(num_rounds) {}
+
+    void ThreadMain() override {
+      for (int round = 0; round < num_rounds_; ++round) {
+        while (current_round_.load(std::memory_order_acquire) < round) {
+          if (abort_.load(std::memory_order_acquire)) {
+            return;
+          }
+          base::PlatformThreadForTesting::YieldCurrentThread();
+        }
+        metadata_->Acquire();
+        done_count_.fetch_add(1, std::memory_order_release);
+      }
+    }
+
+    InSlotMetadata* const metadata_;
+    std::atomic<int>& current_round_;
+    std::atomic<size_t>& done_count_;
+    std::atomic<bool>& abort_;
+    const int num_rounds_;
+  };
+
+  std::atomic<int> current_round{-1};
+  std::atomic<size_t> done_count{0};
+  std::atomic<bool> abort{false};
+
+  std::vector<std::unique_ptr<HighRefCountWorker>> workers;
+  workers.reserve(kNumThreads);
+  for (size_t i = 0; i < kNumThreads; ++i) {
+    workers.push_back(std::make_unique<HighRefCountWorker>(
+        metadatas[i], current_round, done_count, abort, kNumRounds));
+  }
+
+  std::array<base::PlatformThreadHandle, kNumThreads> handles{};
+  size_t created_threads = 0;
+  for (size_t i = 0; i < kNumThreads; ++i) {
+    if (!base::PlatformThreadForTesting::Create(0, workers[i].get(),
+                                                &handles[i])) {
+      break;
+    }
+    ++created_threads;
+  }
+
+  if (created_threads < kNumThreads) {
+    abort.store(true, std::memory_order_release);
+    for (size_t i = 0; i < created_threads; ++i) {
+      base::PlatformThreadForTesting::Join(handles[i]);
+    }
+    for (size_t i = 0; i < kNumThreads; ++i) {
+      SetRefCountForTesting(metadatas[i], 0);
+      allocator.root()->Free(ptrs[i]);
+    }
+    FAIL() << "Failed to create worker threads";
+  }
+
+  for (int round = 0; round < kNumRounds; ++round) {
+    call_count.store(0, std::memory_order_relaxed);
+    done_count.store(0, std::memory_order_relaxed);
+    for (size_t i = 0; i < kNumThreads; ++i) {
+      SetRefCountForTesting(metadatas[i], kPreThreshold);
+    }
+    SetHighBrpRefCountDetectedFn(callback);
+    current_round.store(round, std::memory_order_release);
+
+    while (done_count.load(std::memory_order_acquire) < kNumThreads) {
+      base::PlatformThreadForTesting::YieldCurrentThread();
+    }
+
+    EXPECT_EQ(call_count.load(std::memory_order_relaxed), 1);
+  }
+
+  for (auto& handle : handles) {
+    base::PlatformThreadForTesting::Join(handle);
+  }
+  for (size_t i = 0; i < kNumThreads; ++i) {
+    SetRefCountForTesting(metadatas[i], 0);
+    allocator.root()->Free(ptrs[i]);
+  }
+}
+
 void PartitionAllocTest::RunRefCountReallocSubtest(size_t orig_size,
                                                    size_t new_size) {
   void* ptr1 = allocator.root()->Alloc(orig_size, type_name);

@@ -401,6 +401,11 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) InSlotMetadata {
   // start to the function, and it may use that for debugging purpose.
   static void SetCorruptionDetectedFn(void (*fn)(uintptr_t));
 
+  // TODO(crbug.com/572999423): Remove after investigating high BRP refcounts.
+  static constexpr uint32_t kHighRefCountThreshold = 1u << 22;
+  static_assert(std::has_single_bit(kHighRefCountThreshold) &&
+                kHighRefCountThreshold >= kMinTrackedRefCount);
+
   // `memory_order_relaxed` is sufficient because `max_ref_count_` is a
   // standalone metric counter and no other memory accesses are synchronized
   // through it.
@@ -702,5 +707,28 @@ void SuppressCorruptionDetectedCrash();
 #endif  // PA_BUILDFLAG(IS_IOS)
 
 }  // namespace partition_alloc::internal
+
+namespace partition_alloc {
+
+#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+// TODO(crbug.com/572999423): Remove after investigating high BRP refcounts.
+// Callback invoked at most once per process when a slot's BRP refcount reaches
+// a tracked power of 2 at or above 2^22. Passing `nullptr` disables the
+// callback.
+//
+// `fn` may be invoked from arbitrary `raw_ptr` acquisition sites on any thread.
+// PartitionAlloc's internal locks are not held when `fn` runs, and the callback
+// is atomically cleared before invoking `fn` (so re-entrant `raw_ptr`
+// acquisitions will not recurse), though arbitrary caller locks may be held.
+using HighBrpRefCountDetectedFn = void();
+
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+void SetHighBrpRefCountDetectedFn(HighBrpRefCountDetectedFn* fn);
+
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+HighBrpRefCountDetectedFn* GetHighBrpRefCountDetectedFnForTesting();
+#endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+
+}  // namespace partition_alloc
 
 #endif  // PARTITION_ALLOC_IN_SLOT_METADATA_H_
