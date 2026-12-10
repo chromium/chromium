@@ -67,6 +67,7 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
     private final GlifStrokeDrawable mGlifBorderDrawable;
     private @Nullable View mGlifForegroundTarget;
     private final Handler mHandler;
+    private final Runnable mRecalculateMarginsRunnable = this::updateLayoutAndBackground;
 
     // Variables needed for animating the location bar and toolbar buttons hiding/showing.
     private final @Px int mToolbarButtonsWidth;
@@ -307,12 +308,8 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         int screenWidthDp = getResources().getConfiguration().screenWidthDp;
         boolean widthChangedSinceLastLayout = screenWidthDp != mScreenWidthDp;
         if (widthChangedSinceLastLayout) {
-            // Our fusebox-specific margins become wrong when the window width changes, since they
-            // depend on the window width. When we detect that the window width changes, recalculate
-            // margins for the current state + new width using a post(), whose delay allows the full
-            // layout pass to finish.
             mScreenWidthDp = screenWidthDp;
-            mHandler.post(() -> onFuseboxStateChanged(mFuseboxState));
+            postFuseboxMarginRecalculation();
         }
 
         if (mStartGlifOnNextLayout) {
@@ -629,6 +626,23 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         updateLayoutAndBackground();
     }
 
+    private boolean isFuseboxActive() {
+        return mFuseboxState == FuseboxState.COMPACT || mFuseboxState == FuseboxState.EXPANDED;
+    }
+
+    private boolean shouldExpandLayout() {
+        boolean isPopoverMode = mLayoutMode == FuseboxLayoutMode.SUGGESTIONS_POPOVER;
+        boolean isToolbarFuseboxActive = !isPopoverMode && isFuseboxActive();
+        return !mShowFocusRing && (mIsReparentedToPopover || isToolbarFuseboxActive);
+    }
+
+    private void postFuseboxMarginRecalculation() {
+        // Our fusebox-specific margins become wrong when the window width changes, since they
+        // depend on the window width. Recalculate margins for the current state + new width using a
+        // post(), whose delay allows the full layout pass to finish.
+        mHandler.post(mRecalculateMarginsRunnable);
+    }
+
     @Override
     /* package */ void setReparentedToPopover(boolean isReparented) {
         mIsReparentedToPopover = isReparented;
@@ -729,13 +743,8 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         Resources resources = getResources();
         LinearLayout.LayoutParams parentParams =
                 (LinearLayout.LayoutParams) mHolder.getLayoutParams();
-        boolean isPopoverMode = mLayoutMode == FuseboxLayoutMode.SUGGESTIONS_POPOVER;
-        boolean isFuseboxActive =
-                (mFuseboxState == FuseboxState.COMPACT || mFuseboxState == FuseboxState.EXPANDED);
-        boolean isToolbarFuseboxActive = !isPopoverMode && isFuseboxActive;
-        boolean shouldExpandLayout =
-                !mShowFocusRing && (mIsReparentedToPopover || isToolbarFuseboxActive);
-        if (shouldExpandLayout) {
+        if (shouldExpandLayout()) {
+            boolean isPopoverMode = mLayoutMode == FuseboxLayoutMode.SUGGESTIONS_POPOVER;
             parentParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
             int expansionPx = isPopoverMode ? 0 : mLocationBarTabletFuseboxPopupInset;
             int additionalWidth =
@@ -788,7 +797,7 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
 
         // Put the focused foreground back into its starting state before swapping it out;
         // without this, it may still display the GLIF animation when we refocus.
-        if (!isFuseboxActive) {
+        if (!isFuseboxActive()) {
             mIsGlifActive = false;
             updateForegroundAndGlifAnimation();
         }
@@ -946,11 +955,9 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
 
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) getLayoutParams();
 
-        boolean isToolbarFuseboxActive =
-                (mFuseboxState == FuseboxState.COMPACT || mFuseboxState == FuseboxState.EXPANDED);
         // Standby focus ring suppresses popup expansion and bottom insets when there are no
         // suggestions.
-        boolean isExpanded = !mShowFocusRing && (mIsReparentedToPopover || isToolbarFuseboxActive);
+        boolean isExpanded = shouldExpandLayout();
 
         boolean suggestionsListScrolledDown =
                 mSuggestionsListScrollOffset > mLocationBarTabletFuseboxPopupInset;

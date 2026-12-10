@@ -1335,10 +1335,7 @@ public class LocationBarTabletUnitTest {
 
     private void setupContainerAndMeasure(int containerWidth, int prefocusWidth, int leftPosition) {
         mContainerView = new View(mActivity);
-        mContainerView.measure(
-                MeasureSpec.makeMeasureSpec(containerWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY));
-        mContainerView.layout(0, 0, containerWidth, 100);
+        resizeContainer(containerWidth);
 
         mLocationBarTablet.setHolderAndContainer(mHolderView, mContainerView);
         measureHolder(prefocusWidth);
@@ -1346,6 +1343,13 @@ public class LocationBarTabletUnitTest {
         mLocationBarTablet.setOutlineProvider(mOutlineProvider);
 
         mHolderView.setLeft(leftPosition);
+    }
+
+    private void resizeContainer(int containerWidth) {
+        mContainerView.measure(
+                MeasureSpec.makeMeasureSpec(containerWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY));
+        mContainerView.layout(0, 0, containerWidth, 100);
     }
 
     // Measuring mHolderView (FrameLayout) automatically measures child mLocationBarTablet.
