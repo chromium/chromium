@@ -22,7 +22,6 @@
 #include "device/fido/cable/pairing.h"
 #include "device/fido/cable/v2_handshake.h"
 #include "device/fido/public/features.h"
-#include "third_party/boringssl/src/include/openssl/aes.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "device/bluetooth/bluetooth_low_energy_scan_filter.h"

@@ -8,20 +8,20 @@
 #include <utility>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/i18n/char_iterator.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "crypto/hash.h"
+#include "crypto/hmac.h"
 #include "crypto/kdf.h"
 #include "crypto/kex.h"
 #include "crypto/keypair.h"
 #include "crypto/random.h"
+#include "crypto/secure_util.h"
 #include "third_party/boringssl/src/include/openssl/aes.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
-#include "third_party/boringssl/src/include/openssl/hmac.h"
-#include "third_party/boringssl/src/include/openssl/mem.h"
-#include "third_party/boringssl/src/include/openssl/sha.h"
 
 namespace device {
 namespace pin {
@@ -93,13 +93,8 @@ class ProtocolV1 : public Protocol {
     static_assert(kSharedKeySize == 32u, "");
     DCHECK_EQ(key.size() % AES_BLOCK_SIZE, 0u);
 
-    std::vector<uint8_t> pin_auth(SHA256_DIGEST_LENGTH);
-    unsigned hmac_bytes;
-    CHECK(HMAC(EVP_sha256(), key.data(), key.size(), data.data(), data.size(),
-               pin_auth.data(), &hmac_bytes));
-    DCHECK_EQ(pin_auth.size(), static_cast<size_t>(hmac_bytes));
-    pin_auth.resize(kSignatureSize);
-    return pin_auth;
+    const auto hmac = crypto::hmac::SignSha256(key, data);
+    return base::ToVector(base::span(hmac).first<kSignatureSize>());
   }
 
   bool Verify(base::span<const uint8_t> key,
@@ -110,8 +105,7 @@ class ProtocolV1 : public Protocol {
     }
     const std::vector<uint8_t> computed_signature = Authenticate(key, data);
     CHECK_EQ(computed_signature.size(), kSignatureSize);
-    return CRYPTO_memcmp(signature.data(), computed_signature.data(),
-                         kSignatureSize) == 0;
+    return crypto::SecureMemEqual(signature, computed_signature);
   }
 
   std::vector<uint8_t> CalculateSharedKey(
@@ -130,7 +124,7 @@ class ProtocolV2 : public ProtocolV1 {
   static constexpr size_t kHMACKeyLength = 32;
   static constexpr size_t kSharedKeyLength = kAESKeyLength + kHMACKeyLength;
   static constexpr size_t kPINUVAuthTokenLength = 32;
-  static constexpr size_t kSignatureSize = SHA256_DIGEST_LENGTH;
+  static constexpr size_t kSignatureSize = crypto::hash::kSha256Size;
 
   // GetHMACSubKey returns the HMAC-key portion of the shared secret.
   static base::span<const uint8_t, kHMACKeyLength> GetHMACSubKey(
@@ -203,12 +197,7 @@ class ProtocolV2 : public ProtocolV1 {
              ? GetHMACSubKey(*key.to_fixed_extent<kSharedKeyLength>())
              : *key.to_fixed_extent<kPINUVAuthTokenLength>());
 
-    std::vector<uint8_t> pin_auth(SHA256_DIGEST_LENGTH);
-    unsigned hmac_bytes;
-    CHECK(HMAC(EVP_sha256(), hmac_key.data(), hmac_key.size(), data.data(),
-               data.size(), pin_auth.data(), &hmac_bytes));
-    DCHECK_EQ(pin_auth.size(), static_cast<size_t>(hmac_bytes));
-    return pin_auth;
+    return base::ToVector(crypto::hmac::SignSha256(hmac_key, data));
   }
 
   bool Verify(base::span<const uint8_t> key,
@@ -219,8 +208,7 @@ class ProtocolV2 : public ProtocolV1 {
     }
     const std::vector<uint8_t> computed_signature = Authenticate(key, data);
     CHECK_EQ(computed_signature.size(), kSignatureSize);
-    return CRYPTO_memcmp(signature.data(), computed_signature.data(),
-                         kSignatureSize) == 0;
+    return crypto::SecureMemEqual(signature, computed_signature);
   }
 
   std::vector<uint8_t> CalculateSharedKey(

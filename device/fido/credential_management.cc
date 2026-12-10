@@ -11,8 +11,6 @@
 #include "components/cbor/writer.h"
 #include "device/fido/pin.h"
 #include "device/fido/public/fido_constants.h"
-#include "third_party/boringssl/src/include/openssl/hmac.h"
-#include "third_party/boringssl/src/include/openssl/sha.h"
 
 namespace device {
 

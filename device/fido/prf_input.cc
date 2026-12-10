@@ -6,12 +6,13 @@
 
 #include <array>
 
+#include "base/containers/extend.h"
+#include "base/containers/span.h"
 #include "base/containers/to_array.h"
 #include "components/cbor/values.h"
+#include "crypto/hash.h"
+#include "crypto/hmac.h"
 #include "device/fido/public/fido_constants.h"
-#include "third_party/boringssl/src/include/openssl/digest.h"
-#include "third_party/boringssl/src/include/openssl/hmac.h"
-#include "third_party/boringssl/src/include/openssl/sha.h"
 
 namespace device {
 
@@ -31,14 +32,13 @@ bool CBORToPRFValue(const cbor::Value& v, std::array<uint8_t, 32>* out) {
 std::array<uint8_t, 32> HashPRFValue(base::span<const uint8_t> value) {
   constexpr char kPrefix[] = "WebAuthn PRF";
 
-  SHA256_CTX ctx;
-  SHA256_Init(&ctx);
+  crypto::hash::Hasher hasher(crypto::hash::kSha256);
   // This deliberately includes the terminating NUL.
-  SHA256_Update(&ctx, kPrefix, sizeof(kPrefix));
-  SHA256_Update(&ctx, value.data(), value.size());
+  hasher.Update(base::byte_span_with_nul_from_cstring(kPrefix));
+  hasher.Update(value);
 
   std::array<uint8_t, 32> digest;
-  SHA256_Final(digest.data(), &ctx);
+  hasher.Finish(digest);
   return digest;
 }
 }  // namespace
@@ -110,21 +110,10 @@ std::vector<uint8_t> PRFInput::EvaluateHMAC(
     base::span<const uint8_t> hmac_key,
     const std::array<uint8_t, 32>& hmac_salt1,
     const std::optional<std::array<uint8_t, 32>>& hmac_salt2) {
-  uint8_t hmac_result[SHA256_DIGEST_LENGTH];
-  unsigned hmac_out_length;
-  HMAC(EVP_sha256(), hmac_key.data(), hmac_key.size(), hmac_salt1.data(),
-       hmac_salt1.size(), hmac_result, &hmac_out_length);
-  CHECK_EQ(hmac_out_length, sizeof(hmac_result));
-
   std::vector<uint8_t> outputs;
-  outputs.insert(outputs.end(), std::begin(hmac_result), std::end(hmac_result));
-
+  base::Extend(outputs, crypto::hmac::SignSha256(hmac_key, hmac_salt1));
   if (hmac_salt2) {
-    HMAC(EVP_sha256(), hmac_key.data(), hmac_key.size(), hmac_salt2->data(),
-         hmac_salt2->size(), hmac_result, &hmac_out_length);
-    CHECK_EQ(hmac_out_length, sizeof(hmac_result));
-    outputs.insert(outputs.end(), std::begin(hmac_result),
-                   std::end(hmac_result));
+    base::Extend(outputs, crypto::hmac::SignSha256(hmac_key, *hmac_salt2));
   }
   return outputs;
 }

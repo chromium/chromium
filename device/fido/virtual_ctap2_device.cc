@@ -28,6 +28,8 @@
 #include "crypto/cose.h"
 #include "crypto/hash.h"
 #include "crypto/keypair.h"
+#include "crypto/random.h"
+#include "crypto/secure_util.h"
 #include "crypto/sign.h"
 #include "device/fido/authenticator_get_assertion_response.h"
 #include "device/fido/authenticator_make_credential_response.h"
@@ -46,11 +48,6 @@
 #include "device/fido/public_key.h"
 #include "device/fido/virtual_u2f_device.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
-#include "third_party/boringssl/src/include/openssl/aes.h"
-#include "third_party/boringssl/src/include/openssl/evp.h"
-#include "third_party/boringssl/src/include/openssl/mem.h"
-#include "third_party/boringssl/src/include/openssl/rand.h"
-#include "third_party/boringssl/src/include/openssl/sha.h"
 
 namespace device {
 
@@ -247,7 +244,7 @@ CtapDeviceResponseCode ConfirmPresentedPIN(
     VirtualCtap2Device::State* state,
     const std::vector<uint8_t>& shared_key,
     const std::vector<uint8_t>& encrypted_pin_hash) {
-  constexpr size_t kPinHashSize = AES_BLOCK_SIZE;
+  constexpr size_t kPinHashSize = 16;
   if (encrypted_pin_hash.empty() ||
       encrypted_pin_hash.size() % kPinHashSize != 0u) {
     return CtapDeviceResponseCode::kCtap2ErrPinInvalid;
@@ -266,13 +263,12 @@ CtapDeviceResponseCode ConfirmPresentedPIN(
   std::vector<uint8_t> pin_hash = pin::ProtocolVersion(pin_protocol)
                                       .Decrypt(shared_key, encrypted_pin_hash);
 
-  uint8_t calculated_pin_hash[SHA256_DIGEST_LENGTH];
-  SHA256(reinterpret_cast<const uint8_t*>(state->pin.data()), state->pin.size(),
-         calculated_pin_hash);
-  static_assert(sizeof(calculated_pin_hash) >= kPinHashSize, "");
+  const auto calculated_pin_hash = crypto::hash::Sha256(state->pin);
+  static_assert(calculated_pin_hash.size() >= kPinHashSize);
 
   if (state->pin.empty() || pin_hash.size() != kPinHashSize ||
-      CRYPTO_memcmp(pin_hash.data(), calculated_pin_hash, kPinHashSize) != 0) {
+      !crypto::SecureMemEqual(
+          pin_hash, base::span(calculated_pin_hash).first<kPinHashSize>())) {
     if (state->pin_retries == 0) {
       return CtapDeviceResponseCode::kCtap2ErrPinBlocked;
     }
@@ -518,7 +514,7 @@ std::vector<uint8_t> GenerateAndEncryptToken(
     PINUVAuthProtocol pin_protocol,
     base::span<const uint8_t> shared_key,
     base::span<uint8_t, 32> pin_token) {
-  RAND_bytes(pin_token.data(), pin_token.size());
+  crypto::RandBytes(pin_token);
   return pin::ProtocolVersion(pin_protocol).Encrypt(shared_key, pin_token);
 }
 
@@ -1275,8 +1271,8 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
       new_hmac_key->first.fill(config_.make_credential_hmac_key_byte->first);
       new_hmac_key->second.fill(config_.make_credential_hmac_key_byte->second);
     } else {
-      RAND_bytes(new_hmac_key->first.data(), new_hmac_key->first.size());
-      RAND_bytes(new_hmac_key->second.data(), new_hmac_key->second.size());
+      crypto::RandBytes(new_hmac_key->first);
+      crypto::RandBytes(new_hmac_key->second);
     }
 
     if (request.hmac_secret_mc && config_.hmac_secret_mc_support) {
@@ -1496,8 +1492,7 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
 
   if (request.large_blob_key) {
     registration.large_blob_key.emplace();
-    RAND_bytes(registration.large_blob_key->data(),
-               registration.large_blob_key->size());
+    crypto::RandBytes(*registration.large_blob_key);
   }
 
   std::optional<CmtgKeyResponse> cmtg_key_response;
