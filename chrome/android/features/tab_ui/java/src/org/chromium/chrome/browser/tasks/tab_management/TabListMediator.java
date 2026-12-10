@@ -1042,6 +1042,18 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     /**
+     * Returns the TabModel that holds what the card {@code model} shows: the tab group's TabModel
+     * for a group header card, else the tab's. Returns null if none holds it.
+     */
+    @Nullable TabModel getTabModelForCard(PropertyModel model) {
+        if (TabProperties.isTabGroupHeader(model)) {
+            Token tabGroupHeaderId = assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID));
+            return getTabModelForTabGroupId(TabGroupId.fromRawToken(tabGroupHeaderId));
+        }
+        return getTabModelForTabId(TabProperties.getTabId(model));
+    }
+
+    /**
      * Returns the tabs in the tab group with {@code tabGroupId}, or an empty list if there are
      * none. Looks in every TabModel the {@link TabListDataProvider} observes, or in the current
      * TabModel without a provider.

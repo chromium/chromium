@@ -478,7 +478,8 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
 
         // Delegate reordering directly to NestedTabReorderUtils to update the TabModel and UI.
         boolean toPrevious = action == R.id.move_tab_up;
-        TabModel tabModel = mMediator.getCurrentTabModelChecked();
+        TabModel tabModel = mMediator.getTabModelForCard(model);
+        if (tabModel == null) return false;
         if (NestedTabReorderUtils.reorderItemInDirection(
                 tabModel, mModelList, currentPosition, toPrevious)) {
             RecordUserAction.record("TabGrid.AccessibilityDelegate.Reordered");

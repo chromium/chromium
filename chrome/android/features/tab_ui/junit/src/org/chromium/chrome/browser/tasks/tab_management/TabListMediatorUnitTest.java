@@ -8541,6 +8541,37 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void testDataProvider_GetTabModelForCard_GroupHeader_UsesGroupModel() {
+        setUpProviderMediator(TabListLayoutType.NESTED, /* supportsModifierMultiSelect= */ false);
+        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(mIncognitoTabModel);
+        PropertyModel headerModel =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(CARD_TYPE, TAB_GROUP)
+                        .with(TabProperties.TAB_ID, TAB1_ID)
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
+                        .build();
+
+        assertEquals(mIncognitoTabModel, mMediator.getTabModelForCard(headerModel));
+        verify(mTabListDataProvider, never()).getTabModelForTabId(anyInt());
+    }
+
+    @Test
+    public void testDataProvider_GetTabModelForCard_Tab_UsesTabModel() {
+        setUpProviderMediator(TabListLayoutType.NESTED, /* supportsModifierMultiSelect= */ false);
+        when(mTabListDataProvider.getTabModelForTabId(TAB3_ID)).thenReturn(mIncognitoTabModel);
+        PropertyModel tabModel =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(CARD_TYPE, TAB)
+                        .with(TabProperties.TAB_ID, TAB3_ID)
+                        .with(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID)
+                        .build();
+
+        assertEquals(mIncognitoTabModel, mMediator.getTabModelForCard(tabModel));
+        verify(mTabListDataProvider, never()).getTabModelForTabGroupId(any());
+    }
+
+    @Test
     public void testDataProvider_OnDataReset_IgnoresEmptyGroup() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
         mMediator.resetWithListOfTabs(

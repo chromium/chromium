@@ -48,6 +48,7 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver.DidRemoveTabGroupReason;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabUngrouper;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -74,6 +75,7 @@ public class NestedLayoutDelegateUnitTest {
     @Mock private Tab mTab2;
     @Mock private Tab mTab3;
     @Mock private TabModel mTabModel;
+    @Mock private TabUngrouper mTabUngrouper;
 
     private TabListModel mModelList;
     private NestedLayoutDelegate mDelegate;
@@ -1064,6 +1066,7 @@ public class NestedLayoutDelegateUnitTest {
         setupTabsInModel(mTab1, mTab2);
         addTabToModelList(TAB1_ID, null);
         PropertyModel tab2Model = addTabToModelList(TAB2_ID, null);
+        when(mMediator.getTabModelForCard(tab2Model)).thenReturn(mTabModel);
 
         View view = new View(ApplicationProvider.getApplicationContext());
         var userActionTester = new UserActionTester();
@@ -1097,6 +1100,7 @@ public class NestedLayoutDelegateUnitTest {
         setupTabsInModel(mTab1, mTab2);
         addPinnedTabToModelList(TAB1_ID);
         PropertyModel pinned2Model = addPinnedTabToModelList(TAB2_ID);
+        when(mMediator.getTabModelForCard(pinned2Model)).thenReturn(mTabModel);
 
         View view = new View(ApplicationProvider.getApplicationContext());
         var userActionTester = new UserActionTester();
@@ -1115,6 +1119,7 @@ public class NestedLayoutDelegateUnitTest {
                 .thenReturn(List.of(mTab1));
         PropertyModel groupHeaderModel = addGroupHeaderToModelList(TAB1_ID);
         addTabToModelList(TAB2_ID, null);
+        when(mMediator.getTabModelForCard(groupHeaderModel)).thenReturn(mTabModel);
 
         View view = new View(ApplicationProvider.getApplicationContext());
         var userActionTester = new UserActionTester();
@@ -1124,6 +1129,36 @@ public class NestedLayoutDelegateUnitTest {
         verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(TAB_GROUP_ID), 1);
         assertTrue(
                 userActionTester.getActions().contains("TabGrid.AccessibilityDelegate.Reordered"));
+    }
+
+    @Test
+    public void testPerformAccessibilityAction_MoveLastChildTabDown_UngroupsTab() {
+        when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
+        setupTabsInModel(mTab1, mTab2);
+        addGroupHeaderToModelList(TAB1_ID);
+        PropertyModel childModel = addTabToModelList(TAB2_ID, TAB_GROUP_ID);
+        when(mMediator.getTabModelForCard(childModel)).thenReturn(mTabModel);
+
+        View view = new View(ApplicationProvider.getApplicationContext());
+        assertTrue(
+                mDelegate.performAccessibilityAction(
+                        view, R.id.move_tab_down, /* args= */ null, childModel));
+        verify(mTabUngrouper)
+                .ungroupTabs(List.of(mTab2), /* trailing= */ true, /* allowDialog= */ false);
+    }
+
+    @Test
+    public void testPerformAccessibilityAction_NoTabModelForTab_DoesNotMove() {
+        setupTabsInModel(mTab1, mTab2);
+        addTabToModelList(TAB1_ID, null);
+        PropertyModel tab2Model = addTabToModelList(TAB2_ID, null);
+        when(mMediator.getTabModelForCard(tab2Model)).thenReturn(null);
+
+        View view = new View(ApplicationProvider.getApplicationContext());
+        assertFalse(
+                mDelegate.performAccessibilityAction(
+                        view, R.id.move_tab_up, /* args= */ null, tab2Model));
+        verify(mTabModel, never()).moveTab(anyInt(), anyInt());
     }
 
     @Test
