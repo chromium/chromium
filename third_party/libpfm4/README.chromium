@@ -1,8 +1,8 @@
 Name: libpfm4
 Short Name: libpfm4
 URL: https://sourceforge.net/p/perfmon2/libpfm4/ci/master/tree/
-Date: 2026-10-13
-Revision: 186a658c3e1e49b0ee3da414a7db8ba971a00cb5
+Date: 2026-11-09
+Revision: 61a897b0d571638244cea6e180258fe0d08e681a
 Version: N/A
 Update Mechanism: Autoroll
 License: MIT
