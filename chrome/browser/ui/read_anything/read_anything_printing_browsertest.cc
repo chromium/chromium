@@ -81,6 +81,14 @@
 #include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/view.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/test/metrics/histogram_tester.h"
+#include "chrome/browser/ash/policy/dlp/dlp_content_restriction_set.h"
+#include "chrome/browser/ash/policy/dlp/dlp_rules_manager.h"
+#include "chrome/browser/ash/policy/dlp/test/dlp_content_manager_test_helper.h"
+#include "components/enterprise/data_controls/core/browser/dlp_histogram_helper.h"
+#endif
+
 namespace {
 
 // Returns the name of the PDF accessibility node for a line of `text`.
@@ -776,6 +784,40 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
   EXPECT_EQ(0, job_watcher.created_count());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS)
+// A ChromeOS DLP print restriction on the tab's page blocks an IRM print.
+IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
+                       DlpPrintRestrictionBlocksIrmPrint) {
+  NavigateToArticle();
+  content::WebContents* tab_contents = GetActiveTab()->GetContents();
+  policy::DlpContentRestrictionSet restrictions;
+  restrictions.SetRestriction(policy::DlpContentRestriction::kPrint,
+                              policy::DlpRulesManager::Level::kBlock,
+                              tab_contents->GetLastCommittedURL());
+  policy::DlpContentManagerTestHelper dlp_helper;
+  dlp_helper.ChangeConfidentiality(tab_contents, restrictions);
+
+  content::WebContents* irm_contents = OpenIRM();
+  ASSERT_TRUE(irm_contents);
+  WaitForDistillation(irm_contents);
+  ASSERT_EQ(irm_contents, printing::GetWebContentsToPrint(GetActiveTab()));
+
+  auto* print_view_manager = UseTestPrintViewManager(irm_contents);
+
+  base::HistogramTester histogram_tester;
+  chrome::ExecuteCommand(browser(), IDC_PRINT);
+  // Returns once IRM's print request is allowed or rejected.
+  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
+
+  EXPECT_FALSE(printing::PrintPreviewDialogController::GetInstance()
+                   ->GetPrintPreviewForContents(irm_contents));
+  histogram_tester.ExpectUniqueSample(
+      data_controls::GetDlpHistogramPrefix() +
+          data_controls::dlp::kPrintingBlockedUMA,
+      true, 1);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // On Mac, Cmd+P goes through the main menu, not the browser's shortcuts.
 #if !BUILDFLAG(IS_MAC)

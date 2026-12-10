@@ -299,6 +299,15 @@ if (enable_printing) {
         "//chrome/test:test_support",
         "//components/printing/common",
       ]
+      if (is_chromeos) {
+        deps += [
+          "//base/test:test_support",
+          "//chrome/browser/ash/policy/dlp",
+          "//chrome/browser/ash/policy/dlp/dialogs:test_support",
+          "//chrome/browser/ash/policy/dlp/test:test_support",
+          "//url",
+        ]
+      }
     } else {
       sources += [ "print_view_manager_basic_unittest.cc" ]
       deps += [

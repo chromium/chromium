@@ -49,6 +49,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/policy/dlp/dlp_content_manager.h"
+#include "chrome/browser/printing/print_attribution.h"
 #endif
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
@@ -308,10 +309,21 @@ void PrintViewManager::RejectPrintPreviewRequestIfRestricted(
     content::GlobalRenderFrameHostId rfh_id,
     base::OnceCallback<void(bool should_proceed)> callback) {
 #if BUILDFLAG(IS_CHROMEOS)
+  content::WebContents* attribution_contents =
+      GetPrintAttributionContents(*web_contents());
+  if (!attribution_contents) {
+    std::move(callback).Run(/*should_proceed=*/false);
+    return;
+  }
+  // The frame passed must be one of `attribution_contents`'s frames.
+  content::GlobalRenderFrameHostId attribution_rfh_id =
+      attribution_contents == web_contents()
+          ? rfh_id
+          : attribution_contents->GetPrimaryMainFrame()->GetGlobalId();
   // Don't print DLP restricted content on Chrome OS, and use `callback`
   // directly since scanning isn't an option.
   policy::DlpContentManager::Get()->CheckPrintingRestriction(
-      web_contents(), rfh_id, std::move(callback));
+      attribution_contents, attribution_rfh_id, std::move(callback));
 #else
   std::move(callback).Run(/*should_proceed=*/true);
 #endif

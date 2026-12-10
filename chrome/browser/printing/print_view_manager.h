@@ -16,6 +16,10 @@
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "printing/buildflags/buildflags.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/gtest_prod_util.h"
+#endif
+
 namespace content {
 class RenderFrameHost;
 class RenderProcessHost;
@@ -101,6 +105,10 @@ class PrintViewManager : public PrintViewManagerBase,
 
  private:
   friend class content::WebContentsUserData<PrintViewManager>;
+#if BUILDFLAG(IS_CHROMEOS)
+  FRIEND_TEST_ALL_PREFIXES(PrintViewManagerTest,
+                           RejectPrintPreviewRequestChecksAttributedTabDlp);
+#endif
 
   enum PrintPreviewState {
     NOT_PREVIEWING,

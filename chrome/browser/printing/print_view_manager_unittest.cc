@@ -31,6 +31,25 @@
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/memory/weak_ptr.h"
+#include "base/test/test_future.h"
+#include "chrome/browser/ash/policy/dlp/dialogs/mock_dlp_warn_notifier.h"
+#include "chrome/browser/ash/policy/dlp/dlp_content_manager.h"
+#include "chrome/browser/ash/policy/dlp/dlp_content_observer.h"
+#include "chrome/browser/ash/policy/dlp/dlp_content_restriction_set.h"
+#include "chrome/browser/ash/policy/dlp/dlp_rules_manager.h"
+#include "chrome/browser/ash/policy/dlp/test/mock_dlp_content_manager.h"
+#include "chrome/browser/printing/print_attribution.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "url/gurl.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 #if BUILDFLAG(IS_WIN)
 #include "base/auto_reset.h"
 #include "base/values.h"
@@ -283,6 +302,14 @@ class TestPrintViewManagerForSystemDialogPrint : public PrintViewManager {
   }
 };
 
+#if BUILDFLAG(IS_CHROMEOS)
+class TestDlpContentManager : public policy::MockDlpContentManager {
+ public:
+  using policy::DlpContentManager::SetWarnNotifierForTesting;
+  using policy::DlpContentManager::UpdateConfidentiality;
+};
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 }  // namespace
 
 #if BUILDFLAG(IS_WIN)
@@ -423,6 +450,68 @@ TEST_F(PrintViewManagerTest, PrintForSystemDialog) {
 
   print_view_manager->PrintPreviewDone();
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(PrintViewManagerTest, RejectPrintPreviewRequestChecksAttributedTabDlp) {
+  std::unique_ptr<content::WebContents> tab_contents = CreateTestWebContents();
+  TestDlpContentManager dlp_manager;
+  policy::ScopedDlpContentObserverForTesting scoped_dlp_observer(&dlp_manager);
+  auto warn_notifier =
+      std::make_unique<policy::MockDlpWarnNotifier>(/*should_proceed=*/false);
+  auto* warn_notifier_ptr = warn_notifier.get();
+  dlp_manager.SetWarnNotifierForTesting(std::move(warn_notifier));
+
+  policy::DlpContentRestrictionSet print_warn;
+  print_warn.SetRestriction(policy::DlpContentRestriction::kPrint,
+                            policy::DlpRulesManager::Level::kWarn,
+                            GURL("https://example.com"));
+
+  PrintViewManager print_view_manager(web_contents());
+  auto is_print_allowed = [&]() -> bool {
+    base::test::TestFuture<bool> should_proceed;
+    print_view_manager.RejectPrintPreviewRequestIfRestricted(
+        web_contents()->GetPrimaryMainFrame()->GetGlobalId(),
+        should_proceed.GetCallback());
+    return should_proceed.Take();
+  };
+
+  // Unassociated `WebContents` checks its own DLP restrictions.
+  dlp_manager.UpdateConfidentiality(web_contents(), print_warn);
+  EXPECT_CALL(*warn_notifier_ptr, ShowDlpWarningDialog);
+  EXPECT_FALSE(is_print_allowed());
+  testing::Mock::VerifyAndClearExpectations(warn_notifier_ptr);
+
+  // Associating `web_contents()` with an unrestricted tab switches DLP checks
+  // strictly to `tab_contents` (ignoring restrictions on `web_contents()`).
+  tabs::MockTabInterface mock_tab;
+  base::WeakPtrFactory<tabs::TabInterface> weak_factory(&mock_tab);
+  ON_CALL(mock_tab, GetWeakPtr()).WillByDefault([&]() {
+    return weak_factory.GetWeakPtr();
+  });
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(tab_contents.get()));
+  SetPrintAttributionTab(*web_contents(), mock_tab);
+
+  EXPECT_CALL(*warn_notifier_ptr, ShowDlpWarningDialog).Times(0);
+  EXPECT_TRUE(is_print_allowed());
+  testing::Mock::VerifyAndClearExpectations(warn_notifier_ptr);
+
+  // Restrictions on `tab_contents` apply even when `web_contents()` itself is
+  // unrestricted.
+  dlp_manager.UpdateConfidentiality(web_contents(),
+                                    policy::DlpContentRestrictionSet());
+  dlp_manager.UpdateConfidentiality(tab_contents.get(), print_warn);
+  EXPECT_CALL(*warn_notifier_ptr, ShowDlpWarningDialog);
+  EXPECT_FALSE(is_print_allowed());
+  testing::Mock::VerifyAndClearExpectations(warn_notifier_ptr);
+
+  // Once the attributed tab is gone, the request fails closed without invoking
+  // DLP.
+  weak_factory.InvalidateWeakPtrs();
+  EXPECT_CALL(*warn_notifier_ptr, ShowDlpWarningDialog).Times(0);
+  EXPECT_FALSE(is_print_allowed());
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_WIN)
 // Verifies that `StartPdfToPostScriptConversion` is called with the correct
