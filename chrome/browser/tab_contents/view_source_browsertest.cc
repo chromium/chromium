@@ -4,7 +4,7 @@
 
 #include "base/command_line.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -782,8 +782,10 @@ class ViewSourcePrerenderTest : public ViewSourceTest {
     return prerender_test_helper_;
   }
 
-  content::WebContents* target() const { return target_; }
-  void set_target(content::WebContents* target) { target_ = target; }
+  content::WebContents* target() const { return target_.get(); }
+  void set_target(content::WebContents* target) {
+    target_ = target ? target->GetWeakPtr() : nullptr;
+  }
 
   void SetUp() override {
     prerender_test_helper().RegisterServerRequestMonitor(
@@ -797,7 +799,7 @@ class ViewSourcePrerenderTest : public ViewSourceTest {
                           base::Unretained(this))};
 
   // The WebContents which is expected to request prerendering.
-  raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> target_ = nullptr;
+  base::WeakPtr<content::WebContents> target_;
 };
 
 // A frame in a prerendered page should be able to have its source viewed, like

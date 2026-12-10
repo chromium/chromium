@@ -107,7 +107,9 @@ class SendTabToSelfDevicePickerBubbleViewTest : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
-    bubble_->GetWidget()->CloseNow();
+    views::Widget* widget = bubble_->GetWidget();
+    bubble_ = nullptr;
+    widget->CloseNow();
     anchor_widget_.reset();
     ChromeViewsTestBase::TearDown();
   }
@@ -116,7 +118,7 @@ class SendTabToSelfDevicePickerBubbleViewTest : public ChromeViewsTestBase {
   content::RenderViewHostTestEnabler test_render_host_factories_;
   std::unique_ptr<content::WebContents> web_contents_;
   std::unique_ptr<views::Widget> anchor_widget_;
-  raw_ptr<SendTabToSelfDevicePickerBubbleView, DanglingUntriaged> bubble_;
+  raw_ptr<SendTabToSelfDevicePickerBubbleView> bubble_;
   // Owned by WebContents.
   raw_ptr<SendTabToSelfBubbleControllerMock> controller_;
 };

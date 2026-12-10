@@ -34,8 +34,8 @@ class ManagedTabStripService {
   }
 
   ~ManagedTabStripService() {
-    service_.reset();
     event_bridge_ = nullptr;
+    service_.reset();
   }
 
   TabStripService* service() const { return service_.get(); }
@@ -46,9 +46,8 @@ class ManagedTabStripService {
 
  private:
   std::unique_ptr<testing::ToyTabStrip> tab_strip_;
-  raw_ptr<testing::ToyTabStripEventBridge, DisableDanglingPtrDetection>
-      event_bridge_;
   std::unique_ptr<TabStripServiceImpl> service_;
+  raw_ptr<testing::ToyTabStripEventBridge> event_bridge_;
 };
 
 class TestBatchedObserver {

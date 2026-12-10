@@ -196,6 +196,7 @@ source_set("unit_tests") {
   deps = [
     ":service",
     "adapters",
+    "aggregation:unit_tests",
     "events:unit_tests",
     "observation:unit_tests",
     "testing",

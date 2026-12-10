@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/values.h"
@@ -146,7 +146,7 @@ class TabGroupsApiBrowserTest : public ExtensionBrowserTest {
     auto* tab_list = TabListInterface::From(browser_window_interface());
     tabs::TabInterface* initial_tab = tab_list->GetTab(0);
     ASSERT_TRUE(initial_tab);
-    web_contents_.push_back(initial_tab->GetContents());
+    web_contents_.push_back(initial_tab->GetContents()->GetWeakPtr());
 
     // Add several tabs to the browser and get their web contents.
     constexpr int kNumTabs = 5;
@@ -155,7 +155,7 @@ class TabGroupsApiBrowserTest : public ExtensionBrowserTest {
           NavigateToURLInNewTab(GURL("about:blank"));
       content::WebContents* contents =
           content::WebContents::FromRenderFrameHost(render_frame_host);
-      web_contents_.push_back(contents);
+      web_contents_.push_back(contents->GetWeakPtr());
     }
 
     // Wait for the TabGroupSyncService to properly initialize before making any
@@ -178,7 +178,9 @@ class TabGroupsApiBrowserTest : public ExtensionBrowserTest {
     ExtensionBrowserTest::TearDownOnMainThread();
   }
 
-  content::WebContents* web_contents(int index) { return web_contents_[index]; }
+  content::WebContents* web_contents(int index) {
+    return web_contents_[index].get();
+  }
 
   // Returns whether tab groups are supported by the test's main window.
   // Used as a utility function to reduce line wrapping.
@@ -201,7 +203,7 @@ class TabGroupsApiBrowserTest : public ExtensionBrowserTest {
 
  private:
   // The original web contentses in order.
-  std::vector<raw_ptr<content::WebContents, DanglingUntriaged>> web_contents_;
+  std::vector<base::WeakPtr<content::WebContents>> web_contents_;
 };
 
 // TODO(crbug.com/405219902): Port to desktop Android.
