@@ -9,13 +9,12 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/address_translator.h"
-#include "components/zucchini/algorithm.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler_elf.h"
 #include "components/zucchini/image_utils.h"
@@ -29,7 +28,7 @@ namespace {
 
 template <class Elf_Shdr>
 SectionDimensionsElf MakeSectionDimensions(const BufferRegion& region,
-                                           offset_t entry_size) {
+                                           size_t entry_size) {
   using sh_offset_t = decltype(Elf_Shdr::sh_offset);
   using sh_size_t = decltype(Elf_Shdr::sh_size);
   using sh_entsize_t = decltype(Elf_Shdr::sh_entsize);
@@ -58,6 +57,7 @@ class FakeImageWithReloc {
   struct RelocSpec {
     offset_t start;
     std::vector<uint8_t> data;
+    size_t entry_size = sizeof(typename ElfIntelTraits::Elf_Rel);
   };
 
   FakeImageWithReloc(size_t image_size,
@@ -74,7 +74,7 @@ class FakeImageWithReloc {
                         image_data_.begin() + reloc_region.lo());
       section_dimensions_.emplace_back(
           MakeSectionDimensions<typename ElfIntelTraits::Elf_Shdr>(
-              reloc_region, ElfIntelTraits::kVAWidth));
+              reloc_region, reloc_spec.entry_size));
       reloc_regions_.push_back(reloc_region);
     }
   }
@@ -103,8 +103,8 @@ class FakeImageWithReloc {
   }
 
   std::unique_ptr<RelocWriterElf> MakeRelocWriter() {
-    return std::move(std::make_unique<RelocWriterElf>(
-        mutable_image_, ElfIntelTraits::kBitness, translator_));
+    return std::make_unique<RelocWriterElf>(
+        mutable_image_, ElfIntelTraits::kBitness, translator_);
   }
 
   std::vector<uint8_t> GetRawRelocData(int reloc_index) {
@@ -300,9 +300,11 @@ TEST(RelocElfTest, ReadSubRange32) {
   constexpr rva_t kBaseRva = 0x40000;
 
   constexpr offset_t kRelocStart0 = 0x600;
+  // Bytes in [0x604, 0x60C) form a valid `R_386_RELATIVE` entry to catch 4-byte
+  // misaligned entry stepping.
   std::vector<uint8_t> reloc_data0 = ParseHexString(
-      "C0 10 04 00 08 00 00 00 "   // R_386_RELATIVE at 0x600 -> 0x10C0.
-      "F8 10 04 00 08 AB CD EF "   // R_386_RELATIVE at 0x608 -> 0x10F8.
+      "C0 10 04 00 08 00 04 00 "   // R_386_RELATIVE at 0x600 -> 0x10C0.
+      "08 10 04 00 08 AB CD EF "   // R_386_RELATIVE at 0x608 -> 0x1008.
       "00 10 04 00 00 AB CD EF "   // R_386_NONE at 0x610.
       "00 10 04 00 07 AB CD EF");  // R_386_JMP_SLOT at 0x618.
 
@@ -321,19 +323,91 @@ TEST(RelocElfTest, ReadSubRange32) {
   // Exact first entry.
   EXPECT_EQ(std::vector<Reference>({{0x600, 0x10C0}}),
             fake_image.ExtractRelocReferencesInRange(0x600, 0x608));
+  // `lo` truncates 0x600 (excluded); `hi` ends before 0x608.
+  EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x601, 0x608).empty());
   // `lo` truncates 0x600 (excluded); `hi` truncates 0x608 (included).
-  EXPECT_EQ(std::vector<Reference>({{0x608, 0x10F8}}),
+  EXPECT_EQ(std::vector<Reference>({{0x608, 0x1008}}),
             fake_image.ExtractRelocReferencesInRange(0x601, 0x609));
   // Gap between the two sections.
   EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x620, 0x640).empty());
   // Spans across the gap into the middle of the second section's first entry.
-  EXPECT_EQ(std::vector<Reference>({{0x608, 0x10F8}, {0x640, 0x20BC}}),
+  EXPECT_EQ(std::vector<Reference>({{0x608, 0x1008}, {0x640, 0x20BC}}),
             fake_image.ExtractRelocReferencesInRange(0x608, 0x641));
   // Last entry of the second section.
   EXPECT_EQ(std::vector<Reference>({{0x648, 0x20A0}}),
             fake_image.ExtractRelocReferencesInRange(0x648, 0x650));
   // Strictly past the last section.
   EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x650, 0x700).empty());
+}
+
+TEST(RelocElfTest, ReadSubRange64) {
+  constexpr size_t kImageSize = 0x3000;
+  constexpr rva_t kBaseRva = 0;
+
+  constexpr offset_t kRelocStart0 = 0x600;
+  // Bytes in [0x608, 0x618) form a valid `R_X86_64_RELATIVE` entry to catch
+  // 8-byte misaligned entry stepping.
+  std::vector<uint8_t> reloc_data0 = ParseHexString(
+      "C0 10 00 00 00 00 00 00 08 00 00 00 00 00 00 00 "   // 0x600 -> 0x10C0.
+      "08 00 00 00 00 00 00 00 08 00 00 00 AB CD EF 01 "   // 0x610 -> 0x0008.
+      "00 10 00 00 00 00 00 00 00 00 00 00 AB CD EF 01");  // 0x620: NONE.
+
+  // Leave a gap [0x630, 0x650) between the two relocation sections.
+  constexpr offset_t kRelocStart1 = 0x650;
+  std::vector<uint8_t> reloc_data1 = ParseHexString(
+      "BC 20 00 00 00 00 00 00 08 00 00 00 00 00 00 00 "   // 0x650 -> 0x20BC.
+      "A0 20 00 00 00 00 00 00 08 00 00 00 AB CD EF 01");  // 0x660 -> 0x20A0.
+
+  FakeImageWithReloc<Elf64IntelTraits> fake_image(
+      kImageSize, kBaseRva,
+      {{kRelocStart0, reloc_data0}, {kRelocStart1, reloc_data1}});
+
+  // Exact first entry.
+  EXPECT_EQ(std::vector<Reference>({{0x600, 0x10C0}}),
+            fake_image.ExtractRelocReferencesInRange(0x600, 0x610));
+  // `lo` truncates 0x600 (excluded); `hi` ends before 0x610.
+  EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x601, 0x610).empty());
+  // `lo` truncates 0x600 (excluded); `hi` truncates 0x610 (included).
+  EXPECT_EQ(std::vector<Reference>({{0x610, 0x0008}}),
+            fake_image.ExtractRelocReferencesInRange(0x601, 0x611));
+  // Spans across the gap into the middle of the second section's first entry.
+  EXPECT_EQ(std::vector<Reference>({{0x610, 0x0008}, {0x650, 0x20BC}}),
+            fake_image.ExtractRelocReferencesInRange(0x610, 0x651));
+  // Last entry of the second section.
+  EXPECT_EQ(std::vector<Reference>({{0x660, 0x20A0}}),
+            fake_image.ExtractRelocReferencesInRange(0x660, 0x670));
+}
+
+TEST(RelocElfTest, ReadRela64) {
+  constexpr size_t kImageSize = 0x3000;
+  constexpr rva_t kBaseRva = 0;
+
+  constexpr offset_t kRelocStart = 0x600;
+  // Each `Elf64_Rela` entry is 24 bytes (`r_offset`, `r_info`, `r_addend`).
+  // Bytes in [0x610, 0x620) form a valid `R_X86_64_RELATIVE` entry to catch
+  // 16-byte (`Elf64_Rel`) stepping.
+  std::vector<uint8_t> rela_data = ParseHexString(
+      "C0 10 00 00 00 00 00 00 08 00 00 00 00 00 00 00 "  // 0x600 -> 0x10C0.
+      "08 20 00 00 00 00 00 00 "
+      "08 00 00 00 00 00 00 00 08 00 00 00 AB CD EF 01 "  // 0x618 -> 0x0008.
+      "11 22 33 44 55 66 77 88 "
+      "40 12 00 00 00 00 00 00 00 00 00 00 AB CD EF 01 "  // 0x630: NONE.
+      "00 00 00 00 00 00 00 00 "
+      "80 20 00 00 00 00 00 00 08 00 00 00 00 00 00 00 "  // 0x648 -> 0x2080.
+      "00 00 00 00 00 00 00 00");
+
+  FakeImageWithReloc<Elf64IntelTraits> fake_image(
+      kImageSize, kBaseRva,
+      {{kRelocStart, rela_data, sizeof(Elf64IntelTraits::Elf_Rela)}});
+
+  EXPECT_EQ(std::vector<Reference>(
+                {{0x600, 0x10C0}, {0x618, 0x0008}, {0x648, 0x2080}}),
+            fake_image.ExtractRelocReferences());
+  // `lo` truncates 0x600 (excluded); `hi` ends before 0x618.
+  EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x601, 0x618).empty());
+  // `lo` truncates 0x600 (excluded); `hi` truncates 0x618 (included).
+  EXPECT_EQ(std::vector<Reference>({{0x618, 0x0008}}),
+            fake_image.ExtractRelocReferencesInRange(0x601, 0x619));
 }
 
 TEST(RelocElfTest, Limit32) {
