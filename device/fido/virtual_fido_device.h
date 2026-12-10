@@ -177,7 +177,8 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
     using ResidentCredentialEntry = std::pair<CredentialId, RegistrationData>;
     using ResidentRegistrationsKey = std::pair<RpIdHash, UserId>;
     using ResidentRegistrationsMap =
-        std::map<ResidentRegistrationsKey, ResidentCredentialEntry>;
+        std::map<ResidentRegistrationsKey,
+                 std::vector<ResidentCredentialEntry>>;
     using SimulatePressCallback =
         base::RepeatingCallback<bool(VirtualFidoDevice*)>;
 

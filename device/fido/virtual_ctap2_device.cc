@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -1449,9 +1450,12 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
     auto it = mutable_state()->resident_registrations.find(
         {rp_id_hash, request.user.id});
     if (it != mutable_state()->resident_registrations.end()) {
-      std::vector<uint8_t> cred_id = std::move(it->second.first);
+      std::vector<State::ResidentCredentialEntry> evicted =
+          std::move(it->second);
       mutable_state()->resident_registrations.erase(it);
-      mutable_state()->NotifyCredentialDeleted(cred_id);
+      for (const auto& entry : evicted) {
+        mutable_state()->NotifyCredentialDeleted(entry.first);
+      }
     }
 
     if (remaining_resident_credentials() == 0) {
@@ -1593,11 +1597,13 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
   // that way. Thus this code mirrors that to better reflect reality.
   if (!request_map.contains(cbor::Value(3))) {
     DCHECK(config_.resident_key_support);
-    for (auto& [key, entry] : mutable_state()->resident_registrations) {
+    for (auto& [key, entries] : mutable_state()->resident_registrations) {
       if (key.first == rp_id_hash) {
-        CHECK(entry.second.is_resident);
-        CHECK(!entry.second.is_u2f);
-        found_registrations.emplace_back(entry.first, &entry.second);
+        for (auto& entry : entries) {
+          CHECK(entry.second.is_resident);
+          CHECK(!entry.second.is_u2f);
+          found_registrations.emplace_back(entry.first, &entry.second);
+        }
       }
     }
   }
@@ -2824,13 +2830,15 @@ CtapDeviceResponseCode VirtualCtap2Device::OnLargeBlobs(
 void VirtualCtap2Device::InitPendingRPs() {
   request_state_.Reset();
   absl::flat_hash_set<std::string> rp_ids;
-  for (const auto& [key, entry] : mutable_state()->resident_registrations) {
-    CHECK(entry.second.is_resident);
-    CHECK(!entry.second.is_u2f);
-    CHECK(entry.second.user);
-    CHECK(entry.second.rp);
-    if (rp_ids.insert(entry.second.rp->id).second) {
-      request_state_.pending_rps.push_back(*entry.second.rp);
+  for (const auto& [key, entries] : mutable_state()->resident_registrations) {
+    for (const auto& entry : entries) {
+      CHECK(entry.second.is_resident);
+      CHECK(!entry.second.is_u2f);
+      CHECK(entry.second.user);
+      CHECK(entry.second.rp);
+      if (rp_ids.insert(entry.second.rp->id).second) {
+        request_state_.pending_rps.push_back(*entry.second.rp);
+      }
     }
   }
 }
@@ -2839,34 +2847,37 @@ void VirtualCtap2Device::InitPendingRegistrations(
     base::span<const uint8_t> rp_id_hash) {
   DCHECK_EQ(rp_id_hash.size(), kRpIdHashLength);
   request_state_.Reset();
-  for (const auto& [key, entry] : mutable_state()->resident_registrations) {
-    if (!std::ranges::equal(rp_id_hash, entry.second.application_parameter)) {
+  for (const auto& [key, entries] : mutable_state()->resident_registrations) {
+    if (!std::ranges::equal(rp_id_hash, key.first)) {
       continue;
     }
-    CHECK(entry.second.is_resident);
-    CHECK(!entry.second.is_u2f && entry.second.user && entry.second.rp);
-    cbor::Value::MapValue response_map;
-    response_map.emplace(
-        static_cast<int>(CredentialManagementResponseKey::kUser),
-        *UserEntityAsCBOR(*entry.second.user,
-                          /* user_verification= */ true,
-                          config_.allow_invalid_utf8_in_credential_entities));
-    response_map.emplace(
-        static_cast<int>(CredentialManagementResponseKey::kCredentialID),
-        AsCBOR(PublicKeyCredentialDescriptor(CredentialType::kPublicKey,
-                                             entry.first)));
-    if (entry.second.large_blob_key) {
+    for (const auto& entry : entries) {
+      CHECK(entry.second.is_resident);
+      CHECK(!entry.second.is_u2f && entry.second.user && entry.second.rp);
+      cbor::Value::MapValue response_map;
       response_map.emplace(
-          static_cast<int>(CredentialManagementResponseKey::kLargeBlobKey),
-          cbor::Value(cbor::Value(*entry.second.large_blob_key)));
-    }
+          static_cast<int>(CredentialManagementResponseKey::kUser),
+          *UserEntityAsCBOR(*entry.second.user,
+                            /* user_verification= */ true,
+                            config_.allow_invalid_utf8_in_credential_entities));
+      response_map.emplace(
+          static_cast<int>(CredentialManagementResponseKey::kCredentialID),
+          AsCBOR(PublicKeyCredentialDescriptor(CredentialType::kPublicKey,
+                                               entry.first)));
+      if (entry.second.large_blob_key) {
+        response_map.emplace(
+            static_cast<int>(CredentialManagementResponseKey::kLargeBlobKey),
+            cbor::Value(cbor::Value(*entry.second.large_blob_key)));
+      }
 
-    std::optional<cbor::Value> cose_key = cbor::Reader::Read(
-        entry.second.private_key->GetPublicKey()->cose_key_bytes);
-    response_map.emplace(
-        static_cast<int>(CredentialManagementResponseKey::kPublicKey),
-        cose_key->GetMap());
-    request_state_.pending_registrations.emplace_back(std::move(response_map));
+      std::optional<cbor::Value> cose_key = cbor::Reader::Read(
+          entry.second.private_key->GetPublicKey()->cose_key_bytes);
+      response_map.emplace(
+          static_cast<int>(CredentialManagementResponseKey::kPublicKey),
+          cose_key->GetMap());
+      request_state_.pending_registrations.emplace_back(
+          std::move(response_map));
+    }
   }
 }
 

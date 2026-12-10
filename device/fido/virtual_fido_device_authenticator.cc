@@ -35,13 +35,15 @@ void VirtualFidoDeviceAuthenticator::GetPlatformCredentialInfoForRequest(
       crypto::hash::Sha256(request.rp_id);
   if (request.allow_list.empty()) {
     // Discoverable credentials are found if the allow-list is empty.
-    for (const auto& [key, entry] :
+    for (const auto& [key, entries] :
          virtual_device->mutable_state()->resident_registrations) {
       if (rp_id_hash == key.first) {
-        credentials.emplace_back(
-            AuthenticatorType::kOther, request.rp_id, entry.first,
-            entry.second.user.value_or(PublicKeyCredentialUserEntity()),
-            std::nullopt);
+        for (const auto& entry : entries) {
+          credentials.emplace_back(
+              AuthenticatorType::kOther, request.rp_id, entry.first,
+              entry.second.user.value_or(PublicKeyCredentialUserEntity()),
+              std::nullopt);
+        }
       }
     }
   } else {

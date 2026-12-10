@@ -277,9 +277,11 @@ VirtualFidoDevice::RegistrationData* VirtualFidoDevice::State::FindRegistration(
   if (non_res_it != non_resident_registrations.end()) {
     return &non_res_it->second;
   }
-  for (auto& [key, entry] : resident_registrations) {
-    if (std::ranges::equal(entry.first, credential_id)) {
-      return &entry.second;
+  for (auto& [key, entries] : resident_registrations) {
+    for (auto& entry : entries) {
+      if (std::ranges::equal(entry.first, credential_id)) {
+        return &entry.second;
+      }
     }
   }
   return nullptr;
@@ -294,8 +296,16 @@ bool VirtualFidoDevice::State::EraseRegistration(
   }
   for (auto it = resident_registrations.begin();
        it != resident_registrations.end(); ++it) {
-    if (std::ranges::equal(it->second.first, credential_id)) {
-      resident_registrations.erase(it);
+    auto& entries = it->second;
+    auto entry_it = std::ranges::find_if(
+        entries, [&credential_id](const ResidentCredentialEntry& entry) {
+          return std::ranges::equal(entry.first, credential_id);
+        });
+    if (entry_it != entries.end()) {
+      entries.erase(entry_it);
+      if (entries.empty()) {
+        resident_registrations.erase(it);
+      }
       return true;
     }
   }
@@ -314,8 +324,10 @@ VirtualFidoDevice::State::GetAllRegistrations() {
   for (auto& [cred_id, registration] : non_resident_registrations) {
     result.emplace_back(cred_id, &registration);
   }
-  for (auto& [key, entry] : resident_registrations) {
-    result.emplace_back(entry.first, &entry.second);
+  for (auto& [key, entries] : resident_registrations) {
+    for (auto& entry : entries) {
+      result.emplace_back(entry.first, &entry.second);
+    }
   }
   return result;
 }
@@ -325,7 +337,11 @@ size_t VirtualFidoDevice::State::NumRegistrations() const {
 }
 
 size_t VirtualFidoDevice::State::NumResidentRegistrations() const {
-  return resident_registrations.size();
+  size_t count = 0;
+  for (const auto& [key, entries] : resident_registrations) {
+    count += entries.size();
+  }
+  return count;
 }
 
 bool VirtualFidoDevice::State::InjectRegistration(
@@ -338,11 +354,12 @@ bool VirtualFidoDevice::State::InjectRegistration(
     CHECK(registration.user.has_value());
     ResidentRegistrationsKey key{registration.application_parameter,
                                  registration.user->id};
-    return resident_registrations
-        .emplace(std::move(key),
-                 ResidentCredentialEntry(base::ToVector(credential_id),
-                                         std::move(registration)))
-        .second;
+    if (resident_registrations.contains(key)) {
+      return false;
+    }
+    resident_registrations[std::move(key)].emplace_back(
+        base::ToVector(credential_id), std::move(registration));
+    return true;
   }
   return non_resident_registrations
       .emplace(base::ToVector(credential_id), std::move(registration))
@@ -384,11 +401,9 @@ bool VirtualFidoDevice::State::InjectResidentKey(
   registration.backup_eligible = default_backup_eligibility;
   registration.backup_state = default_backup_state;
 
-  return resident_registrations
-      .emplace(std::move(key),
-               ResidentCredentialEntry(base::ToVector(credential_id),
-                                       std::move(registration)))
-      .second;
+  resident_registrations[std::move(key)].emplace_back(
+      base::ToVector(credential_id), std::move(registration));
+  return true;
 }
 
 bool VirtualFidoDevice::State::InjectResidentKey(
@@ -593,13 +608,11 @@ void VirtualFidoDevice::StoreNewKey(
     CHECK(registration_data.user.has_value());
     State::ResidentRegistrationsKey key{registration_data.application_parameter,
                                         registration_data.user->id};
-    auto result = mutable_state()->resident_registrations.emplace(
-        std::move(key),
-        State::ResidentCredentialEntry(base::ToVector(key_handle),
-                                       std::move(registration_data)));
-    CHECK(result.second);
+    auto& entries = mutable_state()->resident_registrations[std::move(key)];
+    entries.emplace_back(base::ToVector(key_handle),
+                         std::move(registration_data));
     mutable_state()->NotifyCredentialCreated(
-        std::make_pair(key_handle, &result.first->second.second));
+        std::make_pair(key_handle, &entries.back().second));
   } else {
     auto result = mutable_state()->non_resident_registrations.emplace(
         base::ToVector(key_handle), std::move(registration_data));
