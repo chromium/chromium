@@ -1,4 +1,6 @@
 include_rules = [
+  "-content/public/android",
+  # keep-sorted start
   "+components/browser_ui/settings/android/java",
   "+components/browser_ui/settings/android/widget/java",
   "+components/browser_ui/site_settings/android/java",
@@ -14,7 +16,6 @@ include_rules = [
   "+components/url_formatter/android/java",
   "+components/user_prefs/android/java",
   "+components/web_distiller/core/android/java",
-  "-content/public/android",
   "+content/public/android/java/src/org/chromium/content_public",
   "+content/public/browser",
   "+device/vr/buildflags/buildflags.h",
@@ -23,4 +24,5 @@ include_rules = [
   "+services/network/public/cpp/features.h",
   "+ui/android",
   "+ui/base/l10n/l10n_util.h",
+  # keep-sorted end
 ]
