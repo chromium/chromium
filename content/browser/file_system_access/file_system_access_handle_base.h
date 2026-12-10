@@ -250,6 +250,25 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
       std::vector<scoped_refptr<FileSystemAccessLockManager::LockHandle>> locks,
       base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)>
           callback);
+  // Invoked with whether the source entry at `url()` is a directory, whose
+  // entries move along with it, while holding exclusive move `locks`.
+  void DidCheckIsDirectoryForMove(
+      storage::FileSystemURL destination_url,
+      bool has_overwrite_permission,
+      bool has_transient_user_activation,
+      std::vector<scoped_refptr<FileSystemAccessLockManager::LockHandle>> locks,
+      base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
+      base::File::Error result);
+  // Invoked with whether every entry under a moved directory is allowed at its
+  // destination path. `allowed` is true when no descendant check applies, and
+  // false when the entries cannot be listed.
+  void DidVerifyMoveDescendants(
+      storage::FileSystemURL destination_url,
+      bool has_overwrite_permission,
+      bool has_transient_user_activation,
+      std::vector<scoped_refptr<FileSystemAccessLockManager::LockHandle>> locks,
+      base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
+      bool allowed);
   // Only called if the move operation is not allowed to overwrite the target.
   void ConfirmMoveWillNotOverwriteDestination(
       const storage::FileSystemURL& destination_url,

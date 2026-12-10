@@ -319,7 +319,9 @@ class ChromeFileSystemAccessPermissionContextBrowserTest
   ChromeFileSystemAccessPermissionContextBrowserTest() {
     scoped_feature_list_.InitWithFeatures(
         {features::kFileSystemAccessPersistentPermissions,
-         features::kFileSystemAccessMoveWithOverwrite},
+         features::kFileSystemAccessMoveWithOverwrite,
+         // Exposes `move()` on directory handles.
+         blink::features::kFileSystemAccessAPIExperimental},
         {});
   }
   ~ChromeFileSystemAccessPermissionContextBrowserTest() override = default;
@@ -783,6 +785,66 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
             ChromeFileSystemAccessPermissionContext::HandleType::kFile);
   EXPECT_FALSE(base::PathExists(git_hooks_dir.AppendASCII("post-commit")));
   EXPECT_TRUE(base::PathExists(test_dir.AppendASCII("probe.txt")));
+}
+
+// Verifies that moving a directory checks each descendant's destination path
+// against the blocklist. `.git/refs/<name>` is allowlisted so the destination
+// kSave check passes, while a nested `.git` inside `nested.d` is rejected as a
+// descendant. (The trunk `.git/objects` sub-case is omitted on M156 because
+// `DidGetMoveLocks` still passes `HandleType::kFile`, which blocks
+// `.git/objects` at the kSave check and opens a modal dialog before reaching
+// the descendant check.)
+IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
+                       GitDirectoryMoveChecksDescendants) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  const base::FilePath test_dir = temp_dir().GetPath().AppendASCII("test");
+  const base::FilePath refs_dir =
+      test_dir.AppendASCII("repo").AppendASCII(".git").AppendASCII("refs");
+  ASSERT_TRUE(base::CreateDirectory(refs_dir));
+
+  const base::FilePath nested_git_dir =
+      test_dir.AppendASCII("nested.d").AppendASCII(".git");
+  ASSERT_TRUE(base::CreateDirectory(nested_git_dir));
+  const base::FilePath nested_config = nested_git_dir.AppendASCII("config");
+  ASSERT_TRUE(base::WriteFile(nested_config, "[core]\n"));
+
+  const base::FilePath heads_dir = test_dir.AppendASCII("heads.d");
+  ASSERT_TRUE(base::CreateDirectory(heads_dir));
+  ASSERT_TRUE(base::WriteFile(heads_dir.AppendASCII("main"), "ref\n"));
+
+  const GURL url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  base::ScopedClosureRunner reset_dialog_factory(
+      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
+  ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
+
+  auto move_into_refs = [&](std::string_view dir_name) {
+    const std::string script = content::JsReplace(
+        R"((async () => {
+          try {
+            const repo = await self.dirHandle.getDirectoryHandle('repo');
+            const git = await repo.getDirectoryHandle('.git');
+            const refs = await git.getDirectoryHandle('refs');
+            const src = await self.dirHandle.getDirectoryHandle($1);
+            await src.move(refs);
+            return 'ALLOWED';
+          } catch (e) {
+            return 'BLOCKED: ' + e.name;
+          }
+        })())",
+        dir_name);
+    return content::EvalJs(GetWebContents(), script).ExtractString();
+  };
+
+  EXPECT_EQ(move_into_refs("nested.d"), "BLOCKED: TypeError");
+  EXPECT_TRUE(base::PathExists(nested_config));
+  EXPECT_FALSE(base::PathExists(refs_dir.AppendASCII("nested.d")));
+
+  EXPECT_EQ(move_into_refs("heads.d"), "ALLOWED");
+  EXPECT_TRUE(
+      base::PathExists(refs_dir.AppendASCII("heads.d").AppendASCII("main")));
 }
 
 // Tests that renaming a file to a destination with a pre-existing permission
