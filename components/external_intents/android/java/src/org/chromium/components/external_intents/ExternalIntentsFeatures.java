@@ -29,6 +29,7 @@ public class ExternalIntentsFeatures {
     public static final String EXTERNAL_INTENT_FILTER_NAME = "ExternalIntentFilter";
     public static final String MAKE_REDIRECTS_RENDERER_INITIATED_NAME =
             "MakeRedirectsRendererInitiated";
+    public static final String BLOCK_SLOW_SUBFRAME_REDIRECTS_NAME = "BlockSlowSubframeRedirects";
 
     public static final ExternalIntentsFeature EXTERNAL_NAVIGATION_DEBUG_LOGS =
             new ExternalIntentsFeature(0, EXTERNAL_NAVIGATION_DEBUG_LOGS_NAME);
@@ -44,6 +45,9 @@ public class ExternalIntentsFeatures {
 
     public static final ExternalIntentsFeature MAKE_REDIRECTS_RENDERER_INITIATED =
             new ExternalIntentsFeature(4, MAKE_REDIRECTS_RENDERER_INITIATED_NAME);
+
+    public static final ExternalIntentsFeature BLOCK_SLOW_SUBFRAME_REDIRECTS =
+            new ExternalIntentsFeature(5, BLOCK_SLOW_SUBFRAME_REDIRECTS_NAME);
 
     public static class ExternalIntentsFeature extends Features {
         private final int mOrdinal;

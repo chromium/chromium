@@ -9,6 +9,7 @@
 
 namespace external_intents {
 
+BASE_DECLARE_FEATURE(kBlockSlowSubframeRedirects);
 BASE_DECLARE_FEATURE(kExternalIntentFilter);
 BASE_DECLARE_FEATURE(kExternalNavigationDebugLogs);
 BASE_DECLARE_FEATURE(kDontClobberTabsWithChromeAppId);

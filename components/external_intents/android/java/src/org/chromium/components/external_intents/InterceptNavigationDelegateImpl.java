@@ -6,6 +6,7 @@ package org.chromium.components.external_intents;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Pair;
 
@@ -398,7 +399,8 @@ public class InterceptNavigationDelegateImpl extends InterceptNavigationDelegate
             GURL escapedUrl,
             @PageTransition int transition,
             boolean hasUserGesture,
-            Origin initiatorOrigin) {
+            Origin initiatorOrigin,
+            long lastInteractionMillis) {
         // Only external protocol navigations are intercepted for iframe navigations.  Since
         // we do not see all previous navigations for the iframe, we can not build a complete
         // redirect handler for each iframe.  Nor can we use the top level redirect handler as
@@ -420,6 +422,13 @@ public class InterceptNavigationDelegateImpl extends InterceptNavigationDelegate
                 getLastCommittedEntryIndex(),
                 isInitialNavigation(),
                 isRendererInitiated);
+
+        // If we don't have a user gesture, we can't know when the navigation started (and it'll be
+        // blocked anyways).
+        if (hasUserGesture && ExternalIntentsFeatures.BLOCK_SLOW_SUBFRAME_REDIRECTS.isEnabled()) {
+            redirectHandler.updateNavigationStartTime(
+                    SystemClock.elapsedRealtime() - lastInteractionMillis);
+        }
 
         OverrideUrlLoadingResult result =
                 shouldOverrideUrlLoading(

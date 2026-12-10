@@ -87,6 +87,7 @@ public abstract class InterceptNavigationDelegate {
      * @param transition The {@link PageTransition} for the Navigation
      * @param hasUserGesture Whether the navigation is associated with a user gesture.
      * @param initiatorOrigin The Origin that initiated this navigation, if any.
+     * @param lastInteractionMillis How long ago the last user interaction was with the frame.
      * @return Tri-state: An empty URL indicating an async action is pending, a URL to redirect the
      *     subframe to, or null if no action is to be taken.
      */
@@ -95,7 +96,8 @@ public abstract class InterceptNavigationDelegate {
             GURL escapedUrl,
             @PageTransition int transition,
             boolean hasUserGesture,
-            Origin initiatorOrigin) {
+            Origin initiatorOrigin,
+            long lastInteractionMillis) {
         return null;
     }
 

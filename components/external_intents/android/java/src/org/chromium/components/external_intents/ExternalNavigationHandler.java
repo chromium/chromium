@@ -2040,8 +2040,10 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
                         params, resolvingInfos, isExternalProtocol, shouldReturnAsResult);
 
         // Short-circuit expensive queryIntentActivities calls below since we won't prompt anyways
-        // for protocols the browser can handle.
-        if (navigationChainResult == NavigationChainResult.REQUIRES_PROMPT && !isExternalProtocol) {
+        // for protocols the browser can handle. Subframes should also not trigger the prompt or it
+        // might appear as though the main frame was requesting the navigation.
+        if (navigationChainResult == NavigationChainResult.REQUIRES_PROMPT
+                && (!isExternalProtocol || !params.isMainFrame())) {
             return OverrideUrlLoadingResult.forNoOverride();
         }
 

@@ -28,7 +28,6 @@ import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PatternMatcher;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.Pair;
@@ -53,7 +52,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
@@ -287,8 +285,6 @@ public class UrlOverridingTest {
     }
 
     @Mock private RedirectHandler mRedirectHandler;
-
-    @Spy private RedirectHandler mSpyRedirectHandler;
 
     private static class TestTabObserver implements TabObserver {
         private final CallbackHelper mFinishCallback;
@@ -1034,19 +1030,8 @@ public class UrlOverridingTest {
     public void testNavigationFromXHRCallbackAndLostActivationLongTimeout() throws Exception {
         WebPageStation ctaPage = mTabbedActivityTestRule.startOnBlankPage();
 
-        final Tab tab = mTabbedActivityTestRule.getActivityTab();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> RedirectHandlerTabHelper.swapHandlerForTesting(tab, mSpyRedirectHandler));
-        // This is a little fragile to code changes, but better than waiting 15 real seconds.
-        Mockito.doReturn(SystemClock.elapsedRealtime()) // Initial Navigation create
-                .doReturn(SystemClock.elapsedRealtime()) // Initial Navigation shouldOverride
-                .doReturn(SystemClock.elapsedRealtime()) // XHR Navigation create
-                .doReturn(
-                        SystemClock.elapsedRealtime()
-                                + RedirectHandler.NAVIGATION_CHAIN_TIMEOUT_MILLIS
-                                + 1) // xhr callback
-                .when(mSpyRedirectHandler)
-                .currentRealtime();
+        // Ensure the chain times out before the gesture is lost.
+        RedirectHandler.setNavigationChainTimeoutForTesting(100);
 
         OverrideUrlLoadingResult result =
                 loadUrlAndWaitForIntentUrl(
@@ -1424,13 +1409,15 @@ public class UrlOverridingTest {
                                         GURL escapedUrl,
                                         @PageTransition int transition,
                                         boolean hasUserGesture,
-                                        Origin initiatorOrigin) {
+                                        Origin initiatorOrigin,
+                                        long lastInteractionMillis) {
                                     GURL target =
                                             super.handleSubframeExternalProtocol(
                                                     escapedUrl,
                                                     transition,
                                                     hasUserGesture,
-                                                    initiatorOrigin);
+                                                    initiatorOrigin,
+                                                    lastInteractionMillis);
                                     Assert.assertEquals(fallbackUrl, target.getSpec());
                                     subframeExternalProtocol.notifyCalled();
                                     // We can't actually load the play store URL in tests.
@@ -2038,37 +2025,15 @@ public class UrlOverridingTest {
         mCustomTabActivityRule.startCustomTabActivityWithIntent(intent);
 
         final Tab tab = mCustomTabActivityRule.getActivityTab();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> RedirectHandlerTabHelper.swapHandlerForTesting(tab, mSpyRedirectHandler));
+
+        mTestContext.setResolveToTrustedCaller(true);
+        // Guarantee it always times out.
+        RedirectHandler.setNavigationChainTimeoutForTesting(1);
 
         mCustomTabActivityRule.loadUrl(
                 mTestServer.getURL(NAVIGATION_FROM_XHR_CALLBACK_AND_SHORT_TIMEOUT_PAGE));
 
-        // This is a little fragile to code changes, but better than waiting 15 real seconds.
-        Mockito.doReturn(SystemClock.elapsedRealtime()) // XHR Navigation create
-                .doReturn(SystemClock.elapsedRealtime()) // XHR callback navigation create
-                .doReturn(
-                        SystemClock.elapsedRealtime()
-                                + RedirectHandler.NAVIGATION_CHAIN_TIMEOUT_MILLIS
-                                + 1) // xhr callback
-                .doReturn(SystemClock.elapsedRealtime()) // XHR Navigation create
-                .doReturn(SystemClock.elapsedRealtime()) // XHR callback navigation create
-                .doReturn(
-                        SystemClock.elapsedRealtime()
-                                + RedirectHandler.NAVIGATION_CHAIN_TIMEOUT_MILLIS
-                                + 1) // xhr callback
-                .when(mSpyRedirectHandler)
-                .currentRealtime();
-
         TouchCommon.singleClickView(tab.getView());
-        // Wait for blocked Message to show.
-        CriteriaHelper.pollInstrumentationThread(
-                () -> getCurrentExternalNavigationMessage() != null);
-        Assert.assertEquals(0, mActivityMonitor.getHits());
-
-        mTestContext.setResolveToTrustedCaller(true);
-        TouchCommon.singleClickView(tab.getView());
-
         CriteriaHelper.pollUiThread(
                 () -> {
                     Criteria.checkThat(mActivityMonitor.getHits(), Matchers.is(1));
@@ -3157,5 +3122,27 @@ public class UrlOverridingTest {
                 InstrumentationRegistry.getInstrumentation().removeMonitor(monitor[0]);
             }
         }
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(ExternalIntentsFeatures.BLOCK_SLOW_SUBFRAME_REDIRECTS_NAME)
+    public void testSubframeRedirectTimesOut() throws Exception {
+        WebPageStation ctaPage = mTabbedActivityTestRule.startOnBlankPage();
+
+        // Ensure the chain times out before the redirect.
+        RedirectHandler.setNavigationChainTimeoutForTesting(1);
+
+        String subframeUrl =
+                mTestServer.getURL(
+                        "/server-redirect?intent%3A%2F%2Ftest%2F%23Intent%"
+                                + "3Bscheme%3Dexternalappscheme%3Bend");
+        String originalUrl =
+                getSubframeNavigationUrl(subframeUrl, NavigationType.SELF, SandboxType.NONE);
+
+        TestParams params = new TestParams(originalUrl, true, false);
+        params.willLoadSubframe = true;
+        params.expectedFinalUrl = null;
+        loadUrlAndWaitForIntentUrl(params, ctaPage);
     }
 }

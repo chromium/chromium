@@ -221,7 +221,8 @@ public class OverlayPanelContent {
                 GURL escapedUrl,
                 @PageTransition int transition,
                 boolean hasUserGesture,
-                Origin initiatorOrigin) {
+                Origin initiatorOrigin,
+                long lastInteractionMillis) {
             if (mExternalNavHandler == null) return null;
             mContentDelegate.shouldInterceptNavigation(
                     mExternalNavHandler,

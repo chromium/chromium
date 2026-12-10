@@ -139,13 +139,15 @@ public class InterceptNavigationDelegateTest {
                                         GURL escapedUrl,
                                         @PageTransition int transition,
                                         boolean hasUserGesture,
-                                        Origin initiatorOrigin) {
+                                        Origin initiatorOrigin,
+                                        long lastInteractionMillis) {
                                     mSubframeExternalProtocolCalled.notifyCalled();
                                     return super.handleSubframeExternalProtocol(
                                             escapedUrl,
                                             transition,
                                             hasUserGesture,
-                                            initiatorOrigin);
+                                            initiatorOrigin,
+                                            lastInteractionMillis);
                                 }
                             };
                     client.initializeWithDelegate(delegate);

@@ -142,8 +142,13 @@ void InterceptNavigationDelegate::Associate(
     WebContents* web_contents,
     std::unique_ptr<InterceptNavigationDelegate> delegate) {
   if (!delegate) {
+    InterceptNavigationDelegate* last_delegate = Get(web_contents);
+    if (last_delegate) {
+      last_delegate->set_web_contents(nullptr);
+    }
     web_contents->RemoveUserData(kInterceptNavigationDelegateUserDataKey);
   } else {
+    delegate->set_web_contents(web_contents);
     web_contents->SetUserData(kInterceptNavigationDelegateUserDataKey,
                               std::move(delegate));
   }
@@ -310,6 +315,8 @@ void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
     return;
   }
 
+  CHECK(web_contents_);
+
   // We don't support checking for subframes and main frames in parallel. Try to
   // finish the main frame check.
   if (should_ignore_result_callback_) {
@@ -334,11 +341,16 @@ void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
     return;
   }
 
+  int64_t last_interaction_millis =
+      (base::TimeTicks::Now() - web_contents_->GetLastInteractionTimeTicks())
+          .InMilliseconds();
+
   ScopedJavaLocalRef<jobject> j_gurl =
       Java_InterceptNavigationDelegate_handleSubframeExternalProtocol(
           env, jdelegate, url::GURLAndroid::FromNativeGURL(env, escaped_url),
           page_transition, has_user_gesture,
-          initiating_origin ? initiating_origin->ToJavaObject(env) : nullptr);
+          initiating_origin ? initiating_origin->ToJavaObject(env) : nullptr,
+          last_interaction_millis);
   if (j_gurl.is_null()) {
     return;
   }

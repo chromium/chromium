@@ -13,10 +13,9 @@ import android.os.SystemClock;
 import android.provider.Browser;
 import android.text.TextUtils;
 
-import androidx.annotation.VisibleForTesting;
-
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -45,6 +44,8 @@ public class RedirectHandler {
     // touching the screen reset the navigation chain), so this timeout is very generous and should
     // allow for redirect chains.
     public static final long NAVIGATION_CHAIN_TIMEOUT_MILLIS = 15000;
+
+    private static long sNavigationChainTimeoutForTesting;
 
     private static class IntentState {
         final Intent mInitialIntent;
@@ -92,12 +93,12 @@ public class RedirectHandler {
         }
     }
 
-    private class NavigationChainState {
+    private static class NavigationChainState {
         final boolean mHasUserStartedNonInitialNavigation;
         boolean mIsOnFirstLoadInChain = true;
         boolean mShouldNotOverrideUrlLoadingOnCurrentNavigationChain;
         // TODO(crbug.com/40815393): Plumb through the user activation time from blink.
-        final long mNavigationChainStartTime = currentRealtime();
+        long mNavigationChainStartTime = SystemClock.elapsedRealtime();
         boolean mUsedBackOrForward;
         boolean mPerformedHiddenCrossFrameNavigation;
         final InitialNavigationState mInitialNavigationState;
@@ -350,14 +351,16 @@ public class RedirectHandler {
     }
 
     /**
-     * @return whether the navigation chain has expired, meaning
-     * {@link #NAVIGATION_CHAIN_TIMEOUT_MILLIS} milliseconds passed since a navigation initiated by
-     * the user was started.
+     * @return whether the navigation chain has expired, meaning {@link
+     *     #NAVIGATION_CHAIN_TIMEOUT_MILLIS} milliseconds passed since a navigation initiated by the
+     *     user was started.
      */
     public boolean isNavigationChainExpired() {
         assumeNonNull(mNavigationChainState);
-        return currentRealtime() - mNavigationChainState.mNavigationChainStartTime
-                > NAVIGATION_CHAIN_TIMEOUT_MILLIS;
+        long timeout = NAVIGATION_CHAIN_TIMEOUT_MILLIS;
+        if (sNavigationChainTimeoutForTesting != 0) timeout = sNavigationChainTimeoutForTesting;
+        return SystemClock.elapsedRealtime() - mNavigationChainState.mNavigationChainStartTime
+                > timeout;
     }
 
     public boolean navigationChainUsedBackOrForward() {
@@ -388,9 +391,19 @@ public class RedirectHandler {
         return mNavigationChainState.mPerformedHiddenCrossFrameNavigation;
     }
 
-    // Facilitates simulated waiting in tests.
-    @VisibleForTesting
-    public long currentRealtime() {
-        return SystemClock.elapsedRealtime();
+    // We cannot currently maintain a Redirect Chain through subframe redirects.
+    // Instead we use the last time the frame received user interaction as the
+    // start time of the navigation.
+    public void updateNavigationStartTime(long navigationStartTime) {
+        assumeNonNull(mNavigationChainState);
+        mNavigationChainState.mNavigationChainStartTime = navigationStartTime;
+    }
+
+    public static void setNavigationChainTimeoutForTesting(long timeout) {
+        sNavigationChainTimeoutForTesting = timeout;
+        ResettersForTesting.register(
+                () -> {
+                    sNavigationChainTimeoutForTesting = 0;
+                });
     }
 }

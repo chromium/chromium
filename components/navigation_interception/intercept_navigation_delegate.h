@@ -128,6 +128,9 @@ class InterceptNavigationDelegate : public base::SupportsUserData::Data {
       mojo::PendingRemote<network::mojom::URLLoaderClient> pending_client);
 
   void MaybeHandleSubframeAction();
+  void set_web_contents(content::WebContents* web_contents) {
+    web_contents_ = web_contents;
+  }
 
   bool escape_external_handler_value_ = false;
 
@@ -137,6 +140,8 @@ class InterceptNavigationDelegate : public base::SupportsUserData::Data {
   std::unique_ptr<GURL> subframe_redirect_url_;
 
   InterceptNavigationThrottle::ResultCallback should_ignore_result_callback_;
+
+  raw_ptr<content::WebContents> web_contents_;
 
   base::WeakPtrFactory<InterceptNavigationDelegate> weak_ptr_factory_{this};
 };

@@ -20,7 +20,6 @@ import org.chromium.ui.base.PageTransition;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /** Unittests for tab redirect handler. */
@@ -295,14 +294,9 @@ public class RedirectHandlerTest {
     @Test
     @Feature({"IntentHandling"})
     public void testNavigationChainExpired() {
-        AtomicLong currentTime = new AtomicLong(0);
-        RedirectHandler handler =
-                new RedirectHandler() {
-                    @Override
-                    public long currentRealtime() {
-                        return currentTime.get();
-                    }
-                };
+        // Ensure timeout is in the past.
+        RedirectHandler.setNavigationChainTimeoutForTesting(-100);
+        RedirectHandler handler = new RedirectHandler();
         handler.updateNewUrlLoading(
                 PageTransition.LINK,
                 /* isRedirect= */ false,
@@ -310,7 +304,6 @@ public class RedirectHandlerTest {
                 0,
                 /* isInitialNavigation= */ true,
                 /* isRendererInitiated= */ true);
-        currentTime.set(RedirectHandler.NAVIGATION_CHAIN_TIMEOUT_MILLIS + 1);
         Assert.assertTrue(handler.isNavigationChainExpired());
     }
 
