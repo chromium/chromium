@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <algorithm>
 #include <memory>
 
 #include "media/base/audio_buffer.h"
@@ -739,6 +740,30 @@ TEST_F(AudioDiscardHelperDelayedEndDiscardTest, ClearedOnReset) {
   auto buffer = ProcessNext();
   ASSERT_TRUE(buffer);
   EXPECT_EQ(kFrames, buffer->frame_count());
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest,
+       CarryoverWithLargeEndDiscardKeepsMax) {
+  constexpr int kEndDiscardExcess = 60;
+  constexpr int kEndDiscard = kDecoderDelay + kEndDiscardExcess;
+  constexpr int kSmallCarryover = 100;
+  constexpr int kLargeCarryover = kDecoderDelay + 40;
+
+  for (int carryover : {kSmallCarryover, kLargeCarryover}) {
+    SCOPED_TRACE(carryover);
+    Prime();
+    auto buffer_a =
+        ProcessNext(kFrames, FrontDiscardWithCarryover(carryover), kEndDiscard);
+    ASSERT_TRUE(buffer_a);
+    EXPECT_EQ(kDecoderDelay - kEndDiscardExcess, buffer_a->frame_count());
+
+    auto buffer_b = ProcessNext();
+    ASSERT_TRUE(buffer_b);
+    const int expected_discard = std::max(carryover, kDecoderDelay);
+    EXPECT_EQ(kFrames - expected_discard, buffer_b->frame_count());
+    EXPECT_FLOAT_EQ(expected_discard * kDataStep,
+                    ExtractDecodedData(*buffer_b, 0));
+  }
 }
 
 }  // namespace media

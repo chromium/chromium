@@ -227,10 +227,11 @@ bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
       }
 
       // If the discard is >= the decoder delay, trim everything we can off the
-      // end of this buffer and the rest from the start of the next.
+      // end of this buffer and the rest from the start of the next. The front
+      // discard above may already have scheduled a carry over into the next
+      // buffer; both refer to the same leading frames, so keep the larger.
       if (end_frames_to_discard >= decoder_delay_) {
-        DCHECK(!discard_frames_);
-        discard_frames_ = decoder_delay_;
+        discard_frames_ = std::max(discard_frames_, decoder_delay_);
         end_frames_to_discard -= decoder_delay_;
       } else {
         DCHECK(!delayed_end_discard_);
