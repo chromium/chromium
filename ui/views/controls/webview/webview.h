@@ -216,9 +216,6 @@ class WEBVIEW_EXPORT WebView : public View,
   void set_allow_accelerators_deprecated(bool allow_accelerators) {
     allow_accelerators_deprecated_ = allow_accelerators;
   }
-  bool allow_accelerators_deprecated() const {
-    return allow_accelerators_deprecated_;
-  }
 
   // When `lock = true` changes in web contents will not reset the override.
   // Default is false.

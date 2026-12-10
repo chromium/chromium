@@ -100,7 +100,6 @@ class VIEWS_EXPORT MenuDelegate {
   virtual bool SupportsCommand(int id) const;
   virtual bool IsCommandEnabled(int id) const;
   virtual bool IsCommandVisible(int id) const;
-  virtual bool GetContextualLabel(int id, std::u16string* out) const;
   virtual void ExecuteCommand(int id) {}
 
   // If nested menus are showing (nested menus occur when a menu shows a context

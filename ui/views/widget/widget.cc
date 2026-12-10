@@ -3290,9 +3290,6 @@ void Widget::HandleWidgetDestroying() {
   }
   ClearFocusManagerFromWidget();
   observers_.Notify(&WidgetObserver::OnWidgetDestroying, this);
-  if (non_client_view_) {
-    non_client_view_->WindowClosing();
-  }
   if (widget_delegate_) {
     widget_delegate_->WindowClosing();
   }

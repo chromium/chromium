@@ -63,12 +63,6 @@ bool ViewsDelegate::GetSavedWindowPlacement(
   return false;
 }
 
-void ViewsDelegate::NotifyMenuItemFocused(const std::u16string& menu_name,
-                                          const std::u16string& menu_item_name,
-                                          int item_index,
-                                          int item_count,
-                                          bool has_submenu) {}
-
 ViewsDelegate::ProcessMenuAcceleratorResult
 ViewsDelegate::ProcessAcceleratorWhileMenuShowing(
     const ui::Accelerator& accelerator) {
@@ -88,9 +82,6 @@ HICON ViewsDelegate::GetSmallWindowIcon() const {
   return nullptr;
 }
 
-bool ViewsDelegate::IsWindowInMetro(gfx::NativeWindow window) const {
-  return false;
-}
 #elif BUILDFLAG(ENABLE_DESKTOP_AURA) && \
     (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
 gfx::ImageSkia* ViewsDelegate::GetDefaultWindowIcon() const {

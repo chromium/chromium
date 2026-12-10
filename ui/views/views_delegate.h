@@ -17,7 +17,6 @@
 
 #include "base/functional/callback.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
-#include "ui/gfx/native_ui_types.h"
 #include "ui/views/buildflags.h"
 #include "ui/views/views_export.h"
 #include "ui/views/widget/widget.h"
@@ -111,14 +110,6 @@ class VIEWS_EXPORT ViewsDelegate {
       gfx::Rect* bounds,
       ui::mojom::WindowShowState* show_state) const;
 
-  // For accessibility, notify the delegate that a menu item was focused
-  // so that alternate feedback (speech / magnified text) can be provided.
-  virtual void NotifyMenuItemFocused(const std::u16string& menu_name,
-                                     const std::u16string& menu_item_name,
-                                     int item_index,
-                                     int item_count,
-                                     bool has_submenu);
-
   // If |accelerator| can be processed while a menu is showing, it will be
   // processed now and LEAVE_MENU_OPEN is returned. Otherwise, |accelerator|
   // will be reposted for processing later after the menu closes and CLOSE_MENU
@@ -135,9 +126,6 @@ class VIEWS_EXPORT ViewsDelegate {
   virtual HICON GetDefaultWindowIcon() const;
   // Retrieves the small window icon to use for windows if none is specified.
   virtual HICON GetSmallWindowIcon() const;
-  // Returns true if the window passed in is in the Windows 8 metro
-  // environment.
-  virtual bool IsWindowInMetro(gfx::NativeWindow window) const;
 #elif BUILDFLAG(ENABLE_DESKTOP_AURA) && \
     (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
   virtual gfx::ImageSkia* GetDefaultWindowIcon() const;

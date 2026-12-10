@@ -78,9 +78,6 @@ class VIEWS_EXPORT NonClientView : public View, public ViewTargeterDelegate {
   // Returned value signals whether the ClientView can be closed.
   CloseRequestResult OnWindowCloseRequested();
 
-  // Called by the containing Window when it is closed.
-  void WindowClosing();
-
   // Replaces the frame view with a new one. Used when switching window theme
   // or frame style.
   void UpdateFrame();

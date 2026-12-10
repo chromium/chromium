@@ -437,7 +437,7 @@ void View::PropagateWillClearFocusManager() {
       child->PropagateWillClearFocusManager();
     }
   }
-  WillClearFocusManager();
+  UnregisterAccelerators(true);
 }
 
 // Size and disposition --------------------------------------------------------
@@ -2509,10 +2509,6 @@ void View::OnVisibleBoundsChanged() {}
 void View::ViewHierarchyChanged(const ViewHierarchyChangedDetails& details) {}
 
 void View::VisibilityChanged(View* starting_from, bool is_visible) {}
-
-void View::WillClearFocusManager() {
-  UnregisterAccelerators(true);
-}
 
 void View::NativeViewHierarchyChanged() {
   RegisterPendingAccelerators();

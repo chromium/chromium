@@ -32,8 +32,6 @@ CloseRequestResult ClientView::OnWindowCloseRequested() {
   return CloseRequestResult::kCanClose;
 }
 
-void ClientView::WidgetClosing() {}
-
 int ClientView::NonClientHitTest(const gfx::Point& point) {
   return bounds().Contains(point) ? HTCLIENT : HTNOWHERE;
 }

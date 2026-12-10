@@ -83,7 +83,7 @@ class VIEWS_EXPORT FrameView : public View, public ViewTargeterDelegate {
 #if BUILDFLAG(IS_WIN)
   // Returns the point in screen physical coordinates at which the system menu
   // should be opened.
-  virtual gfx::Point GetSystemMenuScreenPixelLocation() const;
+  gfx::Point GetSystemMenuScreenPixelLocation() const;
 #endif
 
   // This function must ask the ClientView to do a hittest.  We don't do this in

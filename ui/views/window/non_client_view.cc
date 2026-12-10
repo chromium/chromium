@@ -82,10 +82,6 @@ CloseRequestResult NonClientView::OnWindowCloseRequested() {
   return client_view_->OnWindowCloseRequested();
 }
 
-void NonClientView::WindowClosing() {
-  client_view_->WidgetClosing();
-}
-
 void NonClientView::UpdateFrame() {
   Widget* widget = GetWidget();
   SetFrameView(widget->CreateFrameView());

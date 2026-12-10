@@ -65,10 +65,6 @@ bool MenuDelegate::IsCommandVisible(int id) const {
   return true;
 }
 
-bool MenuDelegate::GetContextualLabel(int id, std::u16string* out) const {
-  return false;
-}
-
 bool MenuDelegate::ShouldCloseAllMenusOnExecute(int id) {
   return true;
 }

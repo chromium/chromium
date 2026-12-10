@@ -41,9 +41,6 @@ class VIEWS_EXPORT ClientView : public View {
   // DEPRECATED. Don't use this. See Widget::MakeCloseSynchronous().
   virtual CloseRequestResult OnWindowCloseRequested();
 
-  // Notification that the widget is closing.
-  virtual void WidgetClosing();
-
   // Tests to see if the specified point (in view coordinates) is within the
   // bounds of this view. If so, it returns HTCLIENT in this default
   // implementation. If it is outside the bounds of this view, this must return

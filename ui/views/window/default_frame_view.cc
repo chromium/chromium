@@ -35,7 +35,6 @@
 #include "ui/views/window/client_view.h"
 #include "ui/views/window/frame_background.h"
 #include "ui/views/window/window_button_order_provider.h"
-#include "ui/views/window/window_resources.h"
 #include "ui/views/window/window_shape.h"
 
 #if BUILDFLAG(IS_WIN)
