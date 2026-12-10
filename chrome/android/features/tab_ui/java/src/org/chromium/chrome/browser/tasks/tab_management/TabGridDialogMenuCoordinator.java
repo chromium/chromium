@@ -12,6 +12,7 @@ import android.view.View;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Token;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -66,11 +67,13 @@ public class TabGridDialogMenuCoordinator extends TabGroupOverflowMenuCoordinato
      * @return The on click listener.
      */
     public View.OnClickListener getOnClickListener() {
-        return view ->
-                createAndShowMenu(
-                        view,
-                        assumeNonNull(mTabGroupIdSupplier.get()),
-                        (Activity) view.getContext());
+        return view -> {
+            createAndShowMenu(
+                    view, assumeNonNull(mTabGroupIdSupplier.get()), (Activity) view.getContext());
+            if (isMenuShowing()) {
+                RecordUserAction.record("TabGridDialogMenu.Shown");
+            }
+        };
     }
 
     @VisibleForTesting

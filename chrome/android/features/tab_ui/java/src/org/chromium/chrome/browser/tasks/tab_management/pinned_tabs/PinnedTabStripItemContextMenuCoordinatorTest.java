@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tasks.tab_management.pinned_tabs;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.graphics.Rect;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
@@ -27,6 +29,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.TabBookmarker;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
@@ -50,6 +53,7 @@ import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.widget.RectProvider;
 import org.chromium.url.GURL;
 
 import java.util.List;
@@ -124,6 +128,20 @@ public class PinnedTabStripItemContextMenuCoordinatorTest {
         when(mTabModel.getTabById(anyInt())).thenReturn(mTab);
         when(mTab.getId()).thenReturn(TAB_ID);
         when(mBookmarkModel.hasBookmarkIdForTab(any())).thenReturn(false);
+    }
+
+    @Test
+    public void testShowMenu() {
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            mCoordinator.showMenu(new RectProvider(new Rect(0, 0, 100, 100)), TAB_ID);
+            assertTrue(mCoordinator.isMenuShowing());
+            assertEquals(
+                    1, userActionTester.getActionCount("TabSwitcher.PinnedTabs.ContextMenu.Shown"));
+        } finally {
+            mCoordinator.dismiss();
+            userActionTester.tearDown();
+        }
     }
 
     @Test

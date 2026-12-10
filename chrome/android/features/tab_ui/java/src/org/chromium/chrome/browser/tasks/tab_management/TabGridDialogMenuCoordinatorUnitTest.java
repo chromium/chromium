@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tasks.tab_management;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.spy;
@@ -28,6 +29,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
@@ -233,6 +235,19 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         assertListMenuItemsAre(mModelListCaptor.getValue(), menuIds);
 
         mMenuCoordinator.dismiss();
+    }
+
+    @Test
+    public void testGetOnClickListener_RecordsShownUserAction() {
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            mMenuCoordinator.getOnClickListener().onClick(mView);
+            assertTrue(mMenuCoordinator.isMenuShowing());
+            assertEquals(1, userActionTester.getActionCount("TabGridDialogMenu.Shown"));
+        } finally {
+            mMenuCoordinator.dismiss();
+            userActionTester.tearDown();
+        }
     }
 
     private void assertListMenuItemsAre(ModelList modelList, List<Integer> menuIds) {

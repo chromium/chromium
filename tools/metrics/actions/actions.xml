@@ -40491,6 +40491,12 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="TabGridDialogMenu.Shown">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>Recorded when the tab grid dialog menu is shown.</description>
+</action>
+
 <action name="TabGridDialog{ActionType}">
   <owner>yusufo@chromium.org</owner>
   <owner>wychen@chromium.org</owner>
@@ -41984,6 +41990,7 @@ should be able to be added at any place in this file.
     <variant name=".MoveToGroup"
         summary="Recorded when the 'move to group' option in the context menu
                  is selected."/>
+    <variant name=".Shown" summary="Recorded when the context menu is shown."/>
     <variant name=".UnpinTab"
         summary="Recorded when the 'Unpin Tab' option in the context menu is
                  selected."/>

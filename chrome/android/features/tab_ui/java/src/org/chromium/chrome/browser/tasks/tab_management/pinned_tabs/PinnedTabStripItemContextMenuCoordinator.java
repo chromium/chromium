@@ -115,6 +115,9 @@ public class PinnedTabStripItemContextMenuCoordinator
                 HorizontalOrientation.LAYOUT_DIRECTION,
                 mActivity,
                 isIncognito);
+        if (isMenuShowing()) {
+            recordUserActionWithPrefix("Shown");
+        }
     }
 
     @Override
