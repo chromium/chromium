@@ -19,11 +19,9 @@ _SRC_DIR = os.path.abspath(
 sys.path.insert(0, os.path.join(_SRC_DIR, 'testing'))
 sys.path.insert(0, os.path.join(_SRC_DIR, 'build', 'util'))
 
-# pylint: disable=wrong-import-position
 from lib.results import result_sink  # noqa: E402
 from lib.results import result_types  # noqa: E402
 import test_env  # noqa: E402
-# pylint: enable=wrong-import-position
 
 _SUITE_NAME = 'zucchini_dex_integration_test'
 
@@ -239,7 +237,7 @@ def main():
 
         try:
             _upload_to_result_sink(summary, returncode)
-        except Exception:  # pylint: disable=broad-except
+        except Exception:
             logging.exception('Failed to upload results to ResultSink')
 
         return returncode
