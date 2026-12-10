@@ -224,6 +224,8 @@ export class SettingsSearchPageElement extends SettingsSearchPageElementBase {
   protected onMoreEnginesClick_() {
     this.showSearchEngineListDialog_ = false;
     this.showMoreEnginesDialog_ = true;
+    chrome.metricsPrivate.recordUserAction(
+        'ChooseDefaultSearchEngine.MoreOptions');
   }
 
   protected onMoreEnginesBackClick_() {

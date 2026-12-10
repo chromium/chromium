@@ -513,7 +513,8 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Waffle) {
 
   auto locations = {ChoiceMadeLocation::kChoiceScreen,
                     ChoiceMadeLocation::kSearchSettings,
-                    ChoiceMadeLocation::kSearchEngineSettings};
+                    ChoiceMadeLocation::kSearchEngineSettings,
+                    ChoiceMadeLocation::kSearchSettingsMoreEngines};
   int expected_v1_records = 0;
   int expected_v2_records = 0;
   for (const ChoiceMadeLocation& choice_location : locations) {
@@ -528,6 +529,7 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Waffle) {
 
       case ChoiceMadeLocation::kSearchSettings:
       case ChoiceMadeLocation::kSearchEngineSettings:
+      case ChoiceMadeLocation::kSearchSettingsMoreEngines:
         // For other locations, the choice should be recorded only in the legacy
         // histogram.
         expected_v1_records += 1;
@@ -538,6 +540,13 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Waffle) {
 
     search_engine_choice_service().RecordChoiceMade(choice_location,
                                                     &template_url_service());
+    histogram_tester_.ExpectBucketCount(
+        search_engines::kSearchEngineChoiceMadeLocationHistogram,
+        choice_location, 1);
+    histogram_tester_.ExpectBucketCount(
+        base::StrCat({search_engines::kSearchEngineChoiceMadeLocationHistogram,
+                      ".Profile1"}),
+        choice_location, 1);
     ExpectHistogramsSampleCount(
         histogram_tester_,
         search_engines::
@@ -551,6 +560,13 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Waffle) {
     WipeSearchEngineChoicePrefs(*pref_service(),
                                 SearchEngineChoiceWipeReason::kCommandLineFlag);
   }
+  histogram_tester_.ExpectTotalCount(
+      search_engines::kSearchEngineChoiceMadeLocationHistogram,
+      locations.size());
+  histogram_tester_.ExpectTotalCount(
+      base::StrCat({search_engines::kSearchEngineChoiceMadeLocationHistogram,
+                    ".Profile1"}),
+      locations.size());
 }
 
 #if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID)
@@ -569,7 +585,8 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Taiyaki) {
 
   auto locations = {ChoiceMadeLocation::kChoiceScreen,
                     ChoiceMadeLocation::kSearchSettings,
-                    ChoiceMadeLocation::kSearchEngineSettings};
+                    ChoiceMadeLocation::kSearchEngineSettings,
+                    ChoiceMadeLocation::kSearchSettingsMoreEngines};
   for (const ChoiceMadeLocation& choice_location : locations) {
     base::HistogramTester scoped_histogram_tester;
     int expected_v1_records = 0;
@@ -587,6 +604,7 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Taiyaki) {
 
       case ChoiceMadeLocation::kSearchSettings:
       case ChoiceMadeLocation::kSearchEngineSettings:
+      case ChoiceMadeLocation::kSearchSettingsMoreEngines:
         // For other locations, the choice should not be recorded.
         break;
       case ChoiceMadeLocation::kOther:
@@ -595,6 +613,9 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Taiyaki) {
 
     search_engine_choice_service().RecordChoiceMade(choice_location,
                                                     &template_url_service());
+    scoped_histogram_tester.ExpectUniqueSample(
+        search_engines::kSearchEngineChoiceMadeLocationHistogram,
+        choice_location, 1);
     scoped_histogram_tester.ExpectBucketCount(
         search_engines::
             kSearchEngineChoiceScreenDefaultSearchEngineTypeHistogram,

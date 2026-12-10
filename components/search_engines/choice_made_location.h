@@ -13,9 +13,12 @@ namespace search_engines {
 // looking into adding some new entry here, as there are some requirements that
 // non-`kOther` entries must meet.
 //
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
 // A Java counterpart will be generated for this enum.
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.search_engines
-// LINT.IfChange
+// LINT.IfChange(ChoiceMadeLocation)
 enum class ChoiceMadeLocation {
   // Some unspecified source, not matching some requirements that the full
   // search engine choice surfaces are compatible with. Might be used for
@@ -35,8 +38,12 @@ enum class ChoiceMadeLocation {
   // recording, but allows repeated signals from the OS to be dropped silently
   // without triggering assertion failures or creating duplicate records.
   kDeviceChoiceImport = 4,
+  // `chrome://settings/search` "More search engines" dialog
+  kSearchSettingsMoreEngines = 5,
+  kMaxValue = kSearchSettingsMoreEngines,
 };
-// LINT.ThenChange(/chrome/browser/resources/settings/search_page/search_engines_browser_proxy.ts)
+// LINT.ThenChange(//chrome/browser/resources/settings/search_page/search_engines_browser_proxy.ts:ChoiceMadeLocation,
+// //tools/metrics/histograms/metadata/search/enums.xml:ChoiceMadeLocation)
 
 }  // namespace search_engines
 

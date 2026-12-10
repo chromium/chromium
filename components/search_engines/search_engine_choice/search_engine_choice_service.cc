@@ -832,6 +832,9 @@ void SearchEngineChoiceService::RecordChoiceMade(
     TemplateURLService* template_url_service) {
   CHECK_NE(choice_location, ChoiceMadeLocation::kOther);
 
+  profile_metrics_service_->UmaHistogramEnumeration(
+      kSearchEngineChoiceMadeLocationHistogram, choice_location);
+
   auto is_in_choice_screen_region =
       regional_capabilities_service_->IsInSearchEngineChoiceScreenRegion();
 
@@ -880,7 +883,8 @@ void SearchEngineChoiceService::RecordChoiceMade(
   }
 
   if ((choice_location == ChoiceMadeLocation::kSearchSettings ||
-       choice_location == ChoiceMadeLocation::kSearchEngineSettings) &&
+       choice_location == ChoiceMadeLocation::kSearchEngineSettings ||
+       choice_location == ChoiceMadeLocation::kSearchSettingsMoreEngines) &&
       !regional_capabilities_service_
            ->ShouldRecordSearchEngineChoicesMadeFromSettings()) {
     regional_capabilities::RecordProgramSpecificExclusion(

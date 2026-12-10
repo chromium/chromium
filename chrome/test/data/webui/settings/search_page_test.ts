@@ -336,6 +336,7 @@ suite('SearchPageTests', function() {
       'More options replaces the list dialog with the more engines dialog',
       async function() {
         browserProxy.setSaveGuestChoice(true);
+        assertEquals(0, metrics.count('ChooseDefaultSearchEngine.MoreOptions'));
         const moreEnginesDialog = await openMoreEnginesDialog(
             async (listDialog: SettingsSearchEngineListDialogElement) => {
               // Uncheck the guest choice checkbox of the list dialog.
@@ -347,6 +348,8 @@ suite('SearchPageTests', function() {
               checkbox.click();
               await microtasksFinished();
             });
+
+        assertEquals(1, metrics.count('ChooseDefaultSearchEngine.MoreOptions'));
 
         // The dialogs are not stacked.
         assertFalse(!!page.shadowRoot.querySelector(

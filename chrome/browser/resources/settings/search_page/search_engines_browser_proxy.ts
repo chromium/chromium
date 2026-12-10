@@ -109,6 +109,7 @@ export enum SearchEnginesInteractions {
  * Must be kept in sync with the ChoiceMadeLocation enum in
  * //components/search_engines/choice_made_location.h
  */
+// LINT.IfChange(ChoiceMadeLocation)
 export enum ChoiceMadeLocation {
   // Some unspecified source, not matching some requirements that the full
   // search engine choice surfaces are compatible with. Might be used for
@@ -127,7 +128,10 @@ export enum ChoiceMadeLocation {
   // recording, but allows repeated signals from the OS to be dropped silently
   // without triggering assertion failures or creating duplicate records.
   DEVICE_CHOICE_IMPORT = 4,
+  // `chrome://settings/search` "More search engines" dialog
+  SEARCH_SETTINGS_MORE_ENGINES = 5,
 }
+// LINT.ThenChange(//components/search_engines/choice_made_location.h:ChoiceMadeLocation)
 
 export interface SearchEnginesBrowserProxy {
   setDefaultSearchEngine(

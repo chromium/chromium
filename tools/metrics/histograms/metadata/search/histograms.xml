@@ -488,6 +488,19 @@ https://chromium.googlesource.com/chromium/src/tools/+/HEAD/metrics/histograms/R
   </summary>
 </histogram>
 
+<histogram name="Search.ChoiceMadeLocation{Profile}" enum="ChoiceMadeLocation"
+    expires_after="2027-06-08">
+  <owner>tju@google.com</owner>
+  <owner>chrome-regionalcapabilities@google.com</owner>
+  <summary>
+    Records the surface from which the default search engine choice was made.
+    Recorded when the choice is completed and persisted.
+
+    {Profile}
+  </summary>
+  <token key="Profile" variants="ProfileIndex"/>
+</histogram>
+
 <histogram name="Search.ChoicePrefsCheck.PendingChoiceScreenDisplayStateStatus"
     enum="PendingChoiceScreenDisplayStateStatus" expires_after="2027-06-06">
   <owner>dgn@chromium.org</owner>

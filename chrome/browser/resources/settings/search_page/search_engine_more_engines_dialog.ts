@@ -183,7 +183,7 @@ export class SettingsSearchEngineMoreEnginesDialogElement extends
     assert(searchEngine);
 
     this.browserProxy_.setDefaultSearchEngine(
-        searchEngine.id, ChoiceMadeLocation.SEARCH_SETTINGS,
+        searchEngine.id, ChoiceMadeLocation.SEARCH_SETTINGS_MORE_ENGINES,
         this.saveGuestChoice);
 
     this.fire('search-engine-changed', {searchEngine});

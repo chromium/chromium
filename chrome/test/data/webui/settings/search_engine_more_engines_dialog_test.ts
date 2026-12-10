@@ -167,7 +167,8 @@ suite('SearchEngineMoreEnginesDialog', function() {
     const [id, choiceMadeLocation, saveGuestChoice] =
         await browserProxy.whenCalled('setDefaultSearchEngine');
     assertEquals('prepop:58', id);
-    assertEquals(ChoiceMadeLocation.SEARCH_SETTINGS, choiceMadeLocation);
+    assertEquals(
+        ChoiceMadeLocation.SEARCH_SETTINGS_MORE_ENGINES, choiceMadeLocation);
     assertEquals(null, saveGuestChoice);
     assertEquals(
         'prepop:58', (await searchEngineChanged).detail.searchEngine.id);

@@ -168,8 +168,8 @@ class SearchEnginesHandlerTest : public testing::Test {
                                   base::Value save_guest_choice) {
     base::ListValue args;
     args.Append(engine_id);
-    args.Append(
-        static_cast<int>(search_engines::ChoiceMadeLocation::kSearchSettings));
+    args.Append(static_cast<int>(
+        search_engines::ChoiceMadeLocation::kSearchSettingsMoreEngines));
     args.Append(std::move(save_guest_choice));
     web_ui()->HandleReceivedMessage("setDefaultSearchEngine", args);
   }
@@ -224,6 +224,9 @@ TEST_F(SearchEnginesHandlerTest,
   histogram_tester().ExpectUniqueSample(
       search_engines::kSearchEngineChoiceScreenDefaultSearchEngineTypeHistogram,
       SearchEngineType::SEARCH_ENGINE_BING, 1);
+  histogram_tester().ExpectUniqueSample(
+      search_engines::kSearchEngineChoiceMadeLocationHistogram,
+      search_engines::ChoiceMadeLocation::kSearchEngineSettings, 1);
 
   base::ListValue second_call_args;
   // Search engine model id.
@@ -236,6 +239,33 @@ TEST_F(SearchEnginesHandlerTest,
   histogram_tester().ExpectUniqueSample(
       search_engines::kSearchEngineChoiceScreenDefaultSearchEngineTypeHistogram,
       SearchEngineType::SEARCH_ENGINE_BING, 1);
+  histogram_tester().ExpectUniqueSample(
+      search_engines::kSearchEngineChoiceMadeLocationHistogram,
+      search_engines::ChoiceMadeLocation::kSearchEngineSettings, 1);
+}
+
+TEST_F(SearchEnginesHandlerTest,
+       SettingTheDefaultSearchEngineFromMoreEnginesRecordsHistogram) {
+  ConfigureTestWithRegularProfile();
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+
+  base::ListValue args;
+  // Search engine model id.
+  args.Append(bing_id());
+  args.Append(static_cast<int>(
+      search_engines::ChoiceMadeLocation::kSearchSettingsMoreEngines));
+  args.Append(base::Value());  // saveGuestChoice
+  web_ui()->HandleReceivedMessage("setDefaultSearchEngine", args);
+
+  EXPECT_EQ(template_url_service->GetDefaultSearchProvider()->prepopulate_id(),
+            TemplateURLPrepopulateData::bing.id);
+  histogram_tester().ExpectUniqueSample(
+      search_engines::kSearchEngineChoiceScreenDefaultSearchEngineTypeHistogram,
+      SearchEngineType::SEARCH_ENGINE_BING, 1);
+  histogram_tester().ExpectUniqueSample(
+      search_engines::kSearchEngineChoiceMadeLocationHistogram,
+      search_engines::ChoiceMadeLocation::kSearchSettingsMoreEngines, 1);
 }
 
 TEST_F(SearchEnginesHandlerTest,
@@ -855,6 +885,9 @@ TEST_F(SearchEnginesHandlerWithMoreEnginesTest,
             version_info::GetVersionNumber());
   EXPECT_EQ(user_action_tester.GetActionCount("Options_SearchEngineSetDefault"),
             1);
+  histogram_tester().ExpectUniqueSample(
+      search_engines::kSearchEngineChoiceMadeLocationHistogram,
+      search_engines::ChoiceMadeLocation::kSearchSettingsMoreEngines, 1);
 }
 
 TEST_F(SearchEnginesHandlerTest,

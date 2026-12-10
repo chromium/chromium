@@ -621,7 +621,9 @@ void SearchEnginesHandler::HandleSetDefaultSearchEngine(
   CHECK(choice_made_location ==
             search_engines::ChoiceMadeLocation::kSearchSettings ||
         choice_made_location ==
-            search_engines::ChoiceMadeLocation::kSearchEngineSettings);
+            search_engines::ChoiceMadeLocation::kSearchEngineSettings ||
+        choice_made_location ==
+            search_engines::ChoiceMadeLocation::kSearchSettingsMoreEngines);
 
   CHECK(args[2].is_none() || args[2].is_bool());
   std::optional<bool> save_guest_choice = args[2].GetIfBool();
@@ -633,7 +635,7 @@ void SearchEnginesHandler::HandleSetDefaultSearchEngine(
                  switches::kSearchSettingsWithMoreEngines)) {
     if (engine_id.starts_with(kPrepopulatedEngineIdPrefix)) {
       CHECK_EQ(choice_made_location,
-               search_engines::ChoiceMadeLocation::kSearchSettings);
+               search_engines::ChoiceMadeLocation::kSearchSettingsMoreEngines);
       SetDefaultSearchEngine(ParsePrepopulatedId(engine_id),
                              choice_made_location, save_guest_choice);
     } else {

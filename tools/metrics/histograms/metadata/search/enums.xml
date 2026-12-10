@@ -140,6 +140,19 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/lens/lens_metrics.h:CameraResult) -->
 
+<!-- LINT.IfChange(ChoiceMadeLocation) -->
+
+<enum name="ChoiceMadeLocation">
+  <int value="0" label="Other"/>
+  <int value="1" label="Search Settings"/>
+  <int value="2" label="Search Engine Settings"/>
+  <int value="3" label="Choice Screen"/>
+  <int value="4" label="Device Choice Import"/>
+  <int value="5" label="Search Settings More Engines"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/search_engines/choice_made_location.h:ChoiceMadeLocation) -->
+
 <!-- LINT.IfChange(ClickInfo) -->
 
 <enum name="ClickInfo">

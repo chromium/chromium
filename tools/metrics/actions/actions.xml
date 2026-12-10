@@ -8126,6 +8126,17 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="ChooseDefaultSearchEngine.MoreOptions">
+  <owner>tju@google.com</owner>
+  <owner>dgn@chromium.org</owner>
+  <owner>chrome-regionalcapabilities@google.com</owner>
+  <description>
+    Action indicating that the user clicked on the &quot;More options&quot;
+    button in the default search engine picker dialog in search settings to view
+    the &quot;More search engines&quot; dialog.
+  </description>
+</action>
+
 <action name="ChromeGeneratedCustomTab.StartedInitially">
   <owner>tedchoc@chromium.org</owner>
   <description>
