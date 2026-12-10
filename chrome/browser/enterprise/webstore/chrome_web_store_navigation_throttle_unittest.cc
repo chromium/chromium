@@ -202,4 +202,78 @@ TEST_F(ChromeWebStoreNavigationThrottleTest,
             NavigationThrottle::PROCEED);
 }
 
+// Navigating and redirecting to HTTP Chrome Web Store URL, do not set headers.
+TEST_F(ChromeWebStoreNavigationThrottleTest, HttpSchemeDoNotSetHeaders) {
+  content::MockNavigationHandle test_handle(
+      GURL("http://chromewebstore.google.com/"), main_rfh());
+  content::MockNavigationThrottleRegistry test_registry(
+      &test_handle,
+      content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+  raw_ptr<content::NavigationThrottle> throttle = CreateThrottle(test_registry);
+
+  EXPECT_CALL(test_handle, SetRequestHeader(_, _)).Times(0);
+  EXPECT_STREQ(throttle->GetNameForLogging(),
+               "ChromeWebStoreNavigationThrottle");
+  EXPECT_EQ(throttle->WillStartRequest().action(), NavigationThrottle::PROCEED);
+
+  test_handle.set_url(GURL("http://chromewebstore.google.com/detail/ext"));
+
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kBrowserDmTokenHeader));
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kDeviceIdHeader));
+  EXPECT_CALL(test_handle, SetRequestHeader(_, _)).Times(0);
+  EXPECT_EQ(throttle->WillRedirectRequest().action(),
+            NavigationThrottle::PROCEED);
+}
+
+// Redirecting from HTTPS Chrome Web Store to HTTP Chrome Web Store, remove and
+// do not re-set headers.
+TEST_F(ChromeWebStoreNavigationThrottleTest,
+       RedirectFromHttpsToHttpDoNotSetHeaders) {
+  content::MockNavigationHandle test_handle(GURL(kChromeWebStoreUrl),
+                                            main_rfh());
+  content::MockNavigationThrottleRegistry test_registry(
+      &test_handle,
+      content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+  raw_ptr<content::NavigationThrottle> throttle = CreateThrottle(test_registry);
+
+  EXPECT_CALL(test_handle, SetRequestHeader(kBrowserDmTokenHeader, "dm_token"));
+  EXPECT_CALL(test_handle, SetRequestHeader(kDeviceIdHeader, "client_id"));
+  EXPECT_STREQ(throttle->GetNameForLogging(),
+               "ChromeWebStoreNavigationThrottle");
+  EXPECT_EQ(throttle->WillStartRequest().action(), NavigationThrottle::PROCEED);
+
+  test_handle.set_url(GURL("http://chromewebstore.google.com/"));
+
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kBrowserDmTokenHeader));
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kDeviceIdHeader));
+  EXPECT_CALL(test_handle, SetRequestHeader(_, _)).Times(0);
+  EXPECT_EQ(throttle->WillRedirectRequest().action(),
+            NavigationThrottle::PROCEED);
+}
+
+// Navigating to a subdomain or redirecting to a non-default port, do not set
+// headers.
+TEST_F(ChromeWebStoreNavigationThrottleTest,
+       SubdomainOrNonDefaultPortDoNotSetHeaders) {
+  content::MockNavigationHandle test_handle(
+      GURL("https://sub.chromewebstore.google.com/"), main_rfh());
+  content::MockNavigationThrottleRegistry test_registry(
+      &test_handle,
+      content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+  raw_ptr<content::NavigationThrottle> throttle = CreateThrottle(test_registry);
+
+  EXPECT_CALL(test_handle, SetRequestHeader(_, _)).Times(0);
+  EXPECT_STREQ(throttle->GetNameForLogging(),
+               "ChromeWebStoreNavigationThrottle");
+  EXPECT_EQ(throttle->WillStartRequest().action(), NavigationThrottle::PROCEED);
+
+  test_handle.set_url(GURL("https://chromewebstore.google.com:8443/"));
+
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kBrowserDmTokenHeader));
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kDeviceIdHeader));
+  EXPECT_CALL(test_handle, SetRequestHeader(_, _)).Times(0);
+  EXPECT_EQ(throttle->WillRedirectRequest().action(),
+            NavigationThrottle::PROCEED);
+}
+
 }  // namespace enterprise_webstore

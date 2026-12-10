@@ -11,6 +11,9 @@
 #include "content/public/browser/web_contents.h"
 #include "extensions/common/extension_urls.h"
 #include "net/http/http_request_headers.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace enterprise_webstore {
 
@@ -37,8 +40,9 @@ ChromeWebStoreNavigationThrottle::WillRedirectRequest() {
 
 content::NavigationThrottle::ThrottleCheckResult
 ChromeWebStoreNavigationThrottle::MaybeAppendHeaders() {
-  if (!navigation_handle()->GetURL().DomainIs(
-          extension_urls::GetNewWebstoreLaunchURL().GetHost())) {
+  const GURL& url = navigation_handle()->GetURL();
+  if (!url.SchemeIs(url::kHttpsScheme) ||
+      !url::IsSameOriginWith(url, extension_urls::GetNewWebstoreLaunchURL())) {
     return content::NavigationThrottle::PROCEED;
   }
 
