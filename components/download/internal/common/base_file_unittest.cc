@@ -72,6 +72,20 @@ bool IsParentDirectory(const base::FilePath& dir, const base::FilePath& path) {
 #endif  // BUILDFLAG(IS_WIN)
 }
 
+#if BUILDFLAG(IS_POSIX)
+void VerifyFileContentAndPermissions(const base::FilePath& path,
+                                     std::string_view expected_data,
+                                     int expected_mode) {
+  std::string actual_data;
+  ASSERT_TRUE(base::ReadFileToString(path, &actual_data));
+  EXPECT_EQ(expected_data, actual_data);
+
+  int mode = 0;
+  ASSERT_TRUE(base::GetPosixFilePermissions(path, &mode));
+  EXPECT_EQ(expected_mode, mode);
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
 }  // namespace
 
 class BaseFileTest : public testing::Test {
@@ -370,6 +384,67 @@ TEST_F(BaseFileTest, RenameWhileInProgress) {
 
   ExpectHashValue(kHashOfTestData1To3, base_file_->Finish());
 }
+
+#if BUILDFLAG(IS_POSIX)
+// Test that `BaseFile::Rename()` fails if the intermediate file path was
+// replaced with a symbolic link before reopening, and does not modify the
+// target's contents or permissions.
+TEST_F(BaseFileTest, RenameFailsIfReplacedWithSymbolicLink) {
+  ASSERT_TRUE(InitializeFile());
+  base::FilePath initial_path(base_file_->full_path());
+  EXPECT_TRUE(base::PathExists(initial_path));
+  EXPECT_TRUE(base_file_->in_progress());
+
+  base::FilePath existing_target =
+      temp_dir_.GetPath().AppendASCII("existing_file");
+  constexpr std::string_view kOriginalData = "original data\n";
+  ASSERT_TRUE(base::WriteFile(existing_target, kOriginalData));
+  ASSERT_TRUE(base::SetPosixFilePermissions(existing_target, 0600));
+
+  // Replace initial file path with a symbolic link pointing to
+  // `existing_target`.
+  ASSERT_TRUE(base::DeleteFile(initial_path));
+  ASSERT_TRUE(base::CreateSymbolicLink(existing_target, initial_path));
+
+  base::FilePath new_path(
+      temp_dir_.GetPath().AppendASCII("renamed_file.crdownload"));
+  set_expected_error(DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
+            base_file_->Rename(new_path));
+  EXPECT_FALSE(base::PathExists(new_path));
+
+  // Writing to the file should fail because it was not opened.
+  expect_in_progress_ = false;
+  EXPECT_FALSE(AppendDataToFile("sample data\n"));
+
+  // The existing target file must remain unchanged in both content and mode.
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyFileContentAndPermissions(existing_target, kOriginalData, 0600));
+}
+
+// Test that `BaseFile::Rename()` over an existing destination symbolic link
+// replaces the symlink itself and leaves the symlink target untouched.
+TEST_F(BaseFileTest, RenameToSymbolicLinkReplacesSymlinkNotTarget) {
+  ASSERT_TRUE(InitializeFile());
+  ASSERT_TRUE(AppendDataToFile(kTestData1));
+
+  base::FilePath existing_target =
+      temp_dir_.GetPath().AppendASCII("existing_target");
+  constexpr std::string_view kOriginalData = "original data\n";
+  ASSERT_TRUE(base::WriteFile(existing_target, kOriginalData));
+  ASSERT_TRUE(base::SetPosixFilePermissions(existing_target, 0600));
+
+  base::FilePath symlink_dest =
+      temp_dir_.GetPath().AppendASCII("symlink_dest.crdownload");
+  ASSERT_TRUE(base::CreateSymbolicLink(existing_target, symlink_dest));
+
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE, base_file_->Rename(symlink_dest));
+  EXPECT_FALSE(base::IsLink(symlink_dest));
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyFileContentAndPermissions(existing_target, kOriginalData, 0600));
+  ExpectHashValue(kHashOfTestData1, base_file_->Finish());
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 #if BUILDFLAG(IS_FUCHSIA)
 // TODO(crbug.com/40221266): Re-enable when RenameWithError works on Fuchsia.
