@@ -4,7 +4,9 @@
 
 #include "chrome/browser/glic/common/observable_value.h"
 
+#include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -42,9 +44,8 @@ TEST(ObservableValueTest, SetNotifiesOnChange) {
   ObservableValue<int> obs(10);
   std::vector<int> observed;
 
-  base::CallbackListSubscription sub =
-      obs.AddObserver(base::BindLambdaForTesting(
-          [&](const int& val) { observed.push_back(val); }));
+  base::CallbackListSubscription sub = obs.AddObserver(
+      base::BindLambdaForTesting([&](int val) { observed.push_back(val); }));
 
   // Value change should notify.
   obs.Set(20);
@@ -65,8 +66,8 @@ TEST(ObservableValueTest, NotifyForcesNotification) {
   ObservableValue<int> obs(10);
   int call_count = 0;
 
-  base::CallbackListSubscription sub = obs.AddObserver(
-      base::BindLambdaForTesting([&](const int&) { ++call_count; }));
+  base::CallbackListSubscription sub =
+      obs.AddObserver(base::BindLambdaForTesting([&](int) { ++call_count; }));
 
   obs.Notify();
   EXPECT_EQ(1, call_count);
@@ -76,9 +77,8 @@ TEST(ObservableValueTest, AddObserverAndNotify) {
   ObservableValue<int> obs(10);
   std::vector<int> observed;
 
-  base::CallbackListSubscription sub =
-      obs.AddObserverAndNotify(base::BindLambdaForTesting(
-          [&](const int& val) { observed.push_back(val); }));
+  base::CallbackListSubscription sub = obs.AddObserverAndNotify(
+      base::BindLambdaForTesting([&](int val) { observed.push_back(val); }));
 
   // Should have been notified immediately with initial value.
   EXPECT_THAT(observed, testing::ElementsAre(10));
@@ -115,8 +115,8 @@ TEST(ObservableValueTest, SubscriptionLifecycle) {
   int call_count = 0;
 
   {
-    base::CallbackListSubscription sub = obs.AddObserver(
-        base::BindLambdaForTesting([&](const int&) { ++call_count; }));
+    base::CallbackListSubscription sub =
+        obs.AddObserver(base::BindLambdaForTesting([&](int) { ++call_count; }));
     EXPECT_TRUE(obs.HasObservers());
     obs.Set(20);
     EXPECT_EQ(1, call_count);
@@ -151,7 +151,7 @@ TEST(ObservableValueTest, ObservableValueView) {
 
   int call_count = 0;
   base::CallbackListSubscription sub = view.AddObserver(
-      base::BindLambdaForTesting([&](const int& val) { ++call_count; }));
+      base::BindLambdaForTesting([&](int val) { ++call_count; }));
 
   obs.Set(20);
   EXPECT_EQ(1, call_count);
@@ -160,7 +160,7 @@ TEST(ObservableValueTest, ObservableValueView) {
 
 class TestReceiver {
  public:
-  void OnValueChanged(const int& val) { values_.push_back(val); }
+  void OnValueChanged(int val) { values_.push_back(val); }
   void OnNotify() { ++notify_count_; }
 
   const std::vector<int>& values() const { return values_; }
@@ -173,7 +173,7 @@ class TestReceiver {
 
 class ConstTestReceiver {
  public:
-  void OnValueChanged(const int& value) const { values_.push_back(value); }
+  void OnValueChanged(int value) const { values_.push_back(value); }
   void OnNotify() const { ++notify_count_; }
 
   const std::vector<int>& values() const { return values_; }
@@ -192,6 +192,27 @@ TEST(ObservableValueTest, AddObserverMemberFunctionWithArg) {
 
   obs.Set(20);
   EXPECT_THAT(receiver.values(), testing::ElementsAre(20));
+}
+
+TEST(ObservableValueTest, ParamTypeUsesValueForScalarsAndConstRefOtherwise) {
+  enum class SampleEnum { kA, kB };
+  static_assert(std::is_same_v<ObservableValueView<bool>::ParamType, bool>);
+  static_assert(std::is_same_v<ObservableValueView<int>::ParamType, int>);
+  static_assert(
+      std::is_same_v<ObservableValueView<SampleEnum>::ParamType, SampleEnum>);
+  static_assert(std::is_same_v<ObservableValueView<int*>::ParamType, int*>);
+  static_assert(std::is_same_v<ObservableValueView<std::string>::ParamType,
+                               const std::string&>);
+  static_assert(
+      std::is_same_v<ObservableValueView<std::optional<int>>::ParamType,
+                     const std::optional<int>&>);
+
+  ObservableValue<std::string> str_obs("a");
+  std::string seen;
+  base::CallbackListSubscription sub = str_obs.AddObserver(
+      base::BindLambdaForTesting([&](const std::string& s) { seen = s; }));
+  str_obs.Set("b");
+  EXPECT_EQ("b", seen);
 }
 
 TEST(ObservableValueTest, AddObserverMemberFunctionNoArg) {

@@ -26,8 +26,9 @@ template <typename T>
 class ObservableValueView {
  public:
   using ValueType = T;
-  using Callback = base::RepeatingCallback<void(const T&)>;
-  using CallbackList = base::RepeatingCallbackList<void(const T&)>;
+  using ParamType = std::conditional_t<std::is_scalar_v<T>, T, const T&>;
+  using Callback = base::RepeatingCallback<void(ParamType)>;
+  using CallbackList = base::RepeatingCallbackList<void(ParamType)>;
 
   ObservableValueView(const ObservableValueView&) = delete;
   ObservableValueView& operator=(const ObservableValueView&) = delete;
@@ -69,7 +70,7 @@ class ObservableValueView {
 
   // Registers a parameterless closure to be called whenever the value changes.
   base::CallbackListSubscription AddObserver(base::RepeatingClosure closure) {
-    return callback_list_.Add(base::IgnoreArgs<const T&>(std::move(closure)));
+    return callback_list_.Add(base::IgnoreArgs<ParamType>(std::move(closure)));
   }
 
   // Registers a parameterless closure and immediately invokes it.
@@ -82,7 +83,7 @@ class ObservableValueView {
   template <typename Receiver>
   [[nodiscard]] base::CallbackListSubscription AddObserver(
       Receiver* receiver,
-      void (Receiver::*method)(const T&)) {
+      void (Receiver::*method)(ParamType)) {
     return AddObserver(base::BindRepeating(method, base::Unretained(receiver)));
   }
 
@@ -96,7 +97,7 @@ class ObservableValueView {
   template <typename Receiver>
   [[nodiscard]] base::CallbackListSubscription AddObserver(
       const Receiver* receiver,
-      void (Receiver::*method)(const T&) const) {
+      void (Receiver::*method)(ParamType) const) {
     return AddObserver(base::BindRepeating(method, base::Unretained(receiver)));
   }
 
@@ -110,7 +111,7 @@ class ObservableValueView {
   template <typename Receiver>
   [[nodiscard]] base::CallbackListSubscription AddObserverAndNotify(
       Receiver* receiver,
-      void (Receiver::*method)(const T&)) {
+      void (Receiver::*method)(ParamType)) {
     return AddObserverAndNotify(
         base::BindRepeating(method, base::Unretained(receiver)));
   }
@@ -126,7 +127,7 @@ class ObservableValueView {
   template <typename Receiver>
   [[nodiscard]] base::CallbackListSubscription AddObserverAndNotify(
       const Receiver* receiver,
-      void (Receiver::*method)(const T&) const) {
+      void (Receiver::*method)(ParamType) const) {
     return AddObserverAndNotify(
         base::BindRepeating(method, base::Unretained(receiver)));
   }
@@ -144,7 +145,7 @@ class ObservableValueView {
 
   // Note: The initial notification fires before the returned ObservedValue<T>
   // finishes construction, so callbacks that read the ObservedValue<T> member
-  // on `receiver` (rather than taking `const T&`) should use `Observe()` and
+  // on `receiver` (rather than taking `ParamType`) should use `Observe()` and
   // invoke their update method after the member is initialized.
   template <typename Receiver, typename Method>
   [[nodiscard]] ObservedValue<T> ObserveAndNotify(Receiver* receiver,
