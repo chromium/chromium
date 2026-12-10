@@ -11,11 +11,11 @@ This document provides essential instructions and best practices for developing 
 - WPTs (Web Platform Tests)
     - This is the most common and strongly preferred test type for web platform features. Whenever you need to write a new test for web-exposed behavior (including DOM, CSS, layout, rendering, JS APIs, or crash regressions), write a WPT instead of a unit test or web test.
     - These tests are located in `third_party/blink/web_tests/external/wpt`.
-    - To run them, you should use: `third_party/blink/tools/run_wpt_tests.py -t Default {testname}` where {testname} is something like `external/wpt/shadow-dom/some-test-name.html`. Do not include the leading `third_party/blink/web_tests/` part of the test path when running tests like this, but *do* include the `external/wpt/`.
+    - To run them, you should use: `third_party/blink/tools/run_wpt_tests.py -t Default --no-show-results {testname}` where {testname} is something like `external/wpt/shadow-dom/some-test-name.html`. Do not include the leading `third_party/blink/web_tests/` part of the test path when running tests like this, but *do* include the `external/wpt/`.
 - Web tests, a.k.a Layout tests
     - These are very similar to WPTs, in usage and structure, but they are separate internal Chromium-only tests.
     - When writing new tests, do not use these. Use WPTs instead, which are strongly preferred.
-    - To run a web test, you should use: `third_party/blink/tools/run_web_tests.py -t Default {testname}` where {testname} is something like `fast/frames/some-test-name.html`. Do not include the leading `third_party/blink/web_tests/` part of the test path when running tests like this.
+    - To run a web test, you should use: `third_party/blink/tools/run_web_tests.py -t Default --no-show-results {testname}` where {testname} is something like `fast/frames/some-test-name.html`. Do not include the leading `third_party/blink/web_tests/` part of the test path when running tests like this.
 - Common things for WPTs and Web Tests
     - To build the tests, you should use: `autoninja -C out/Default blink_tests`.
     - The WPT manifest is rebuilt automatically on each test run. Once you have completed a run that rebuilt the manifest, you can pass `--no-manifest-update` on subsequent runs to skip the rebuild — as long as no test files have been added, removed, renamed, or had their metadata headers changed since the last rebuild. When in doubt, omit the flag and let the manifest rebuild. If a test that should exist is not found or produces unexpected results, the manifest may be stale — retry without `--no-manifest-update` to rebuild it.
