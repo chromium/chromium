@@ -233,12 +233,8 @@ void AppMenuFooterButton::SetUseRowStyle(bool use_row_style) {
   } else {
     label_->SetTextStyle(views::style::STYLE_BODY_4_EMPHASIS);
 
-    const int corner_radius =
-        provider->GetCornerRadiusMetric(kActionAppMenuFooterButtonCornerRadius);
-    views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets(),
-                                                  corner_radius);
-    SetBackground(views::CreateRoundedRectBackground(ui::kColorMenuBackground,
-                                                     corner_radius));
+    views::InstallPillHighlightPathGenerator(this);
+    SetBackground(views::CreatePillBackground(ui::kColorMenuBackground));
 
     gfx::Insets button_insets =
         provider->GetInsetsMetric(INSETS_ACTION_APP_MENU_FOOTER_BUTTON);

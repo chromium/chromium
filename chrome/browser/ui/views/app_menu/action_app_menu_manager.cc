@@ -92,7 +92,6 @@
 #include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -710,8 +709,6 @@ void ActionAppMenuManager::AddYourChromeActions(actions::ActionItem* root) {
                  kColorAppMenuYourChromeBackground,
                  kColorAppMenuYourChromeForeground)
       .AddSection(DisplayType::kSection, [this](AppMenuBuilder& section) {
-        section.AddHeader(IDS_APP_MENU_YOUR_CHROME_HEADER);
-
         Profile* profile = browser_window_interface_->GetProfile();
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -971,7 +968,7 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
                       .AddAction(kActionFullscreen);
                 },
                 {.display_type = DisplayType::kCustom,
-                 .item_height = AppMenuActionItem::ItemHeight::kExpanded})
+                 .item_height = AppMenuActionItem::ItemHeight::kExtraLarge})
             .AddDivider(ui::MenuSeparatorType::SPACING_SEPARATOR)
             .AddAction(kActionPrint);
 
@@ -1470,7 +1467,7 @@ void ActionAppMenuManager::AddWebAppActions(actions::ActionItem* root) {
                       .AddAction(kActionFullscreen);
                 },
                 {.display_type = DisplayType::kCustom,
-                 .item_height = AppMenuActionItem::ItemHeight::kExpanded})
+                 .item_height = AppMenuActionItem::ItemHeight::kExtraLarge})
             .AddDivider(ui::MenuSeparatorType::SPACING_SEPARATOR)
             .AddAction(kActionPrint)
             .AddSubmenu(

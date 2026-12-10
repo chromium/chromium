@@ -572,18 +572,18 @@ TEST_F(ActionAppMenuTest, PopulatesSectionCardsWithStyling) {
   EXPECT_EQ(more_tools_item->GetMenuItemBackground()->bottom_padding,
             card_padding);
 
-  // Standard items (32dp row height): (32 - 16) / 2 = 8dp.
+  // Standard items (30dp row height): (30 - 16) / 2 = 7dp.
 #if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_EQ(profile_item->GetTopMargin(), 12);
 #endif
-  // Standard items (32dp row height): (32 - 16) / 2 = 8dp.
-  EXPECT_EQ(password_item->GetTopMargin(), 8);
-  EXPECT_EQ(print_item->GetTopMargin(), 8);
-  EXPECT_EQ(downloads_item->GetTopMargin(), 8);
-  EXPECT_EQ(clear_browsing_item->GetTopMargin(), 8);
+  // Standard items (30dp row height): (30 - 16) / 2 = 7dp.
+  EXPECT_EQ(password_item->GetTopMargin(), 7);
+  EXPECT_EQ(print_item->GetTopMargin(), 7);
+  EXPECT_EQ(downloads_item->GetTopMargin(), 7);
+  EXPECT_EQ(clear_browsing_item->GetTopMargin(), 7);
 
-  // Expanded items (Zoom item, 48dp row height): (48 - 16) / 2 = 16dp.
-  EXPECT_EQ(zoom_item->GetTopMargin(), 16);
+  // Extra-large items (Zoom item, 44dp row height): (44 - 16) / 2 = 14dp.
+  EXPECT_EQ(zoom_item->GetTopMargin(), 14);
 
   // Check hover selection color matching subtle state.
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -1317,7 +1317,7 @@ TEST_F(ActionAppMenuTest, InflatesTopBlockRowButtonsIncognito) {
                 l10n_util::GetStringUTF16(IDS_NEW_INCOGNITO_WINDOW)));
 
   // Verify the multiline label causes the button to expand beyond baseline
-  // height (56dp), and stretches the block row to match.
+  // height (52dp), and stretches the block row to match.
   const int base_height = ChromeLayoutProvider::Get()->GetDistanceMetric(
       DISTANCE_ACTION_APP_MENU_BLOCK_ENTRY_HEIGHT);
   EXPECT_GT(incognito_button->GetPreferredSize({}).height(), base_height);
@@ -2749,7 +2749,7 @@ TEST_F(ActionAppMenuWithSearchTest, SearchBarEnabledWithFeatureFlag) {
   EXPECT_EQ(
       *search_field_margins,
       provider->GetInsetsMetric(INSETS_ACTION_APP_MENU_SEARCH_BAR_MARGIN));
-  EXPECT_EQ(*search_field_margins, gfx::Insets::TLBR(2, 12, 10, 12));
+  EXPECT_EQ(*search_field_margins, gfx::Insets::TLBR(0, 12, 6, 12));
   EXPECT_EQ(search_field->height(), 28);
 
   // The separator below the search field spans the full width of the menu,
@@ -2775,10 +2775,10 @@ TEST_F(ActionAppMenuWithSearchTest, SearchBarEnabledWithFeatureFlag) {
   EXPECT_EQ(search_field->width(), menu_width - search_field_margins->width());
   EXPECT_EQ(separator->y() - search_field->bounds().bottom(),
             search_field_margins->bottom());
-  EXPECT_EQ(separator->y(), 40);
+  EXPECT_EQ(separator->y(), 34);
 
   // The block section item follows the search bar and has 0dp top margin. Its
-  // block view adds a top margin so that it sits 16dp below the separator.
+  // block view adds a top margin so that it sits 10dp below the separator.
   views::MenuItemView* block_item = root->GetSubmenu()->GetMenuItemAt(1);
   ASSERT_NE(block_item, nullptr);
   EXPECT_EQ(block_item->GetInsets(), gfx::Insets());
@@ -2797,10 +2797,10 @@ TEST_F(ActionAppMenuWithSearchTest, SearchBarEnabledWithFeatureFlag) {
       provider->GetDistanceMetric(
           DISTANCE_ACTION_APP_MENU_SEARCH_BLOCK_MARGIN));
   EXPECT_EQ(*block_margins, expected_block_margins);
-  EXPECT_EQ(*block_margins, gfx::Insets::TLBR(8, 12, 8, 12));
+  EXPECT_EQ(*block_margins, gfx::Insets::TLBR(2, 12, 8, 12));
   EXPECT_EQ(block_view->GetBoundsInScreen().y() -
                 separator->GetBoundsInScreen().bottom(),
-            16);
+            10);
 
   // Check initial empty state.
   views::View* icon = GetSearchIcon(search_bar);
@@ -3642,7 +3642,7 @@ TEST_F(ActionAppMenuWithSearchTest, ClearButtonRestoresNormalMenu) {
   ASSERT_TRUE(block_view);
   EXPECT_EQ(block_view->GetBoundsInScreen().y() -
                 separator->GetBoundsInScreen().bottom(),
-            16);
+            10);
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
@@ -4027,7 +4027,7 @@ TEST_F(ActionAppMenuWithSearchTest,
   ASSERT_TRUE(block_view);
   EXPECT_EQ(block_view->GetBoundsInScreen().y() -
                 separator->GetBoundsInScreen().bottom(),
-            16);
+            10);
 
   // The same notification row stays above the search bar while the results
   // are shown.
@@ -4099,12 +4099,11 @@ TEST_F(ActionAppMenuWithSearchTest, FlatHeadersKeepDefaultMargin) {
   EXPECT_EQ(flat_titles[1]->GetTopMargin(), header_margin);
 
   // Restoring the normal menu (the results were injected directly, so call the
-  // delegate method) brings back the card header spacing.
+  // delegate method) brings back the normal root header.
   menu.RestoreMenu();
   std::vector<views::MenuItemView*> card_titles = root_titles();
-  ASSERT_GE(card_titles.size(), 2u);
+  ASSERT_EQ(card_titles.size(), 1u);
   EXPECT_EQ(card_titles[0]->GetTopMargin(), header_margin);
-  EXPECT_EQ(card_titles[1]->GetTopMargin(), header_margin * 2);
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
@@ -4498,7 +4497,7 @@ TEST_F(ActionAppMenuTest, PopupAndComponentLayoutInsets) {
   EXPECT_EQ(top_container->GetInsideBorderInsets(),
             provider->GetInsetsMetric(INSETS_ACTION_APP_MENU_FOOTER_MARGIN));
   EXPECT_EQ(top_container->GetInsideBorderInsets(),
-            gfx::Insets::TLBR(8, 12, 8, 12));
+            gfx::Insets::TLBR(4, 12, 6, 12));
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
@@ -4567,9 +4566,9 @@ TEST_F(ActionAppMenuTest, HeaderAndMenuItemBorderLayout) {
       root_titles.push_back(item);
     }
   }
-  ASSERT_GE(root_titles.size(), 2u);
+  ASSERT_EQ(root_titles.size(), 1u);
 
-  // First header ("Your Chrome"):
+  // Section header ("Tools and actions"):
   // - Starts flush with the card (12dp horizontal insets, content start 12)
   // - Standard top margin (8dp).
   EXPECT_EQ(root_titles[0]->GetParentMenuItem(), root);
@@ -4582,20 +4581,6 @@ TEST_F(ActionAppMenuTest, HeaderAndMenuItemBorderLayout) {
   EXPECT_EQ(root_titles[0]->GetViewAccessibility().GetRoleDescription(),
             l10n_util::GetStringUTF16(IDS_AX_ROLE_HEADING));
   EXPECT_TRUE(root_titles[0]->GetViewAccessibility().GetIsEnabled());
-
-  // Second header ("Tools and actions"):
-  // - Starts flush with the card (12dp horizontal insets, content start 12)
-  // - Doubled top margin (16dp).
-  EXPECT_EQ(root_titles[1]->GetParentMenuItem(), root);
-  ASSERT_TRUE(root_titles[1]->GetBorder());
-  EXPECT_EQ(root_titles[1]->GetInsets(),
-            provider->GetInsetsMetric(INSETS_ACTION_APP_MENU_HEADER));
-  EXPECT_EQ(root_titles[1]->GetInsets(), gfx::Insets::VH(0, 12));
-  EXPECT_EQ(root_titles[1]->GetContentStart(), 12);
-  EXPECT_EQ(root_titles[1]->GetTopMargin(), 16);
-  EXPECT_EQ(root_titles[1]->GetViewAccessibility().GetRoleDescription(),
-            l10n_util::GetStringUTF16(IDS_AX_ROLE_HEADING));
-  EXPECT_TRUE(root_titles[1]->GetViewAccessibility().GetIsEnabled());
 
   // 4. Headers in submenus (not under root).
   views::MenuItemView* tab_groups_item =
@@ -4664,36 +4649,36 @@ TEST_F(ActionAppMenuTest, BlockSectionAndMenuHostWidth) {
 
   // 3. Verify AppMenuBlockView preferred width (298dp = 3 * 94dp + 2 *
   // 8dp) and laid-out width (322dp - 24dp margins = 298dp), and baseline
-  // height of 56dp.
+  // height of 52dp.
   ASSERT_EQ(block_item->children().size(), 1u);
   auto* block_view =
       views::AsViewClass<AppMenuBlockView>(block_item->children()[0]);
   ASSERT_TRUE(block_view);
   EXPECT_EQ(block_view->GetPreferredSize({}).width(), 298);
   EXPECT_EQ(block_view->width(), 298);
-  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 56);
-  EXPECT_EQ(block_view->height(), 56);
+  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 52);
+  EXPECT_EQ(block_view->height(), 52);
 
   // 4. Verify each of the 3 block buttons has preferred width and laid-out
-  // width of 94dp, and preferred and laid-out height of 56dp.
+  // width of 94dp, and preferred and laid-out height of 52dp.
   ASSERT_EQ(block_view->children().size(), 3u);
   for (views::View* child : block_view->children()) {
     auto* button = views::AsViewClass<AppMenuBlockButton>(child);
     ASSERT_TRUE(button);
     EXPECT_EQ(button->GetPreferredSize({}).width(), 94);
     EXPECT_EQ(button->width(), 94);
-    EXPECT_EQ(button->GetPreferredSize({}).height(), 56);
-    EXPECT_EQ(button->height(), 56);
+    EXPECT_EQ(button->GetPreferredSize({}).height(), 52);
+    EXPECT_EQ(button->height(), 52);
   }
 
   // 5. Verify AppMenuBlockView uses the flexed button width when calculating
-  // height for a wider menu, so text that only wraps at 94dp stays 56dp tall.
+  // height for a wider menu, so text that only wraps at 94dp stays 52dp tall.
   views::AsViewClass<AppMenuBlockButton>(block_view->children()[0])
       ->SetText(u"New window extra");
   EXPECT_GT(block_view->GetPreferredSize(views::SizeBounds(298, {})).height(),
-            56);
+            52);
   EXPECT_EQ(block_view->GetPreferredSize(views::SizeBounds(406, {})).height(),
-            56);
+            52);
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
@@ -4859,24 +4844,24 @@ TEST_F(ActionAppMenuTest, UpgradeNotificationRowStyling) {
                                DISTANCE_ACTION_APP_MENU_NOTIFICATION_MARGIN));
   EXPECT_EQ(*block_margins, expected_margins);
 
-  // Verify block view preferred height and laid out height is 56dp (consistent
+  // Verify block view preferred height and laid out height is 52dp (consistent
   // with no notification).
-  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 56);
-  EXPECT_EQ(block_view->height(), 56);
+  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 52);
+  EXPECT_EQ(block_view->height(), 52);
 
   // Verify the 12px notification margin is applied outside the block view /
   // button border.
   EXPECT_EQ(block_view->y(), provider->GetDistanceMetric(
                                  DISTANCE_ACTION_APP_MENU_NOTIFICATION_MARGIN));
 
-  // Verify each button has height of 56dp (does not increase height when menu
+  // Verify each button has height of 52dp (does not increase height when menu
   // expands or when notification is shown).
   ASSERT_EQ(block_view->children().size(), 3u);
   for (views::View* child : block_view->children()) {
     auto* button = views::AsViewClass<AppMenuBlockButton>(child);
     ASSERT_TRUE(button);
-    EXPECT_EQ(button->GetPreferredSize({}).height(), 56);
-    EXPECT_EQ(button->height(), 56);
+    EXPECT_EQ(button->GetPreferredSize({}).height(), 52);
+    EXPECT_EQ(button->height(), 52);
   }
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
@@ -4986,9 +4971,9 @@ TEST_F(ActionAppMenuTest, MenuItemVerticalMarginExpandedHeight) {
        provider->GetDistanceMetric(
            DISTANCE_ACTION_APP_MENU_NOTIFICATION_ICON_SIZE)) /
       2;
-  const int expected_expanded_margin =
+  const int expected_extra_large_margin =
       (provider->GetDistanceMetric(
-           DISTANCE_ACTION_APP_MENU_EXPANDED_ITEM_HEIGHT) -
+           DISTANCE_ACTION_APP_MENU_EXTRA_LARGE_ITEM_HEIGHT) -
        provider->GetDistanceMetric(
            DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE)) /
       2;
@@ -5001,8 +4986,8 @@ TEST_F(ActionAppMenuTest, MenuItemVerticalMarginExpandedHeight) {
 
   views::MenuItemView* zoom_item = root->GetMenuItemByID(kActionZoomSubmenu);
   ASSERT_TRUE(zoom_item);
-  EXPECT_EQ(zoom_item->GetTopMargin(), expected_expanded_margin);
-  EXPECT_EQ(zoom_item->GetBottomMargin(), expected_expanded_margin);
+  EXPECT_EQ(zoom_item->GetTopMargin(), expected_extra_large_margin);
+  EXPECT_EQ(zoom_item->GetBottomMargin(), expected_extra_large_margin);
 
   views::MenuItemView* print_item = root->GetMenuItemByID(kActionPrint);
   ASSERT_TRUE(print_item);
@@ -5063,24 +5048,24 @@ TEST_F(ActionAppMenuTest, DefaultBrowserNotificationRowStyling) {
                                DISTANCE_ACTION_APP_MENU_NOTIFICATION_MARGIN));
   EXPECT_EQ(*block_margins, expected_margins);
 
-  // Verify block view preferred height and laid out height is 56dp (consistent
+  // Verify block view preferred height and laid out height is 52dp (consistent
   // with no notification).
-  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 56);
-  EXPECT_EQ(block_view->height(), 56);
+  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 52);
+  EXPECT_EQ(block_view->height(), 52);
 
   // Verify the 12px notification margin is applied outside the block view /
   // button border.
   EXPECT_EQ(block_view->y(), provider->GetDistanceMetric(
                                  DISTANCE_ACTION_APP_MENU_NOTIFICATION_MARGIN));
 
-  // Verify each button has height of 56dp (does not increase height when menu
+  // Verify each button has height of 52dp (does not increase height when menu
   // expands or when notification is shown).
   ASSERT_EQ(block_view->children().size(), 3u);
   for (views::View* child : block_view->children()) {
     auto* button = views::AsViewClass<AppMenuBlockButton>(child);
     ASSERT_TRUE(button);
-    EXPECT_EQ(button->GetPreferredSize({}).height(), 56);
-    EXPECT_EQ(button->height(), 56);
+    EXPECT_EQ(button->GetPreferredSize({}).height(), 52);
+    EXPECT_EQ(button->height(), 52);
   }
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
@@ -5344,24 +5329,24 @@ TEST_F(ActionAppMenuTest, GlobalErrorNotificationRowStyling) {
                                DISTANCE_ACTION_APP_MENU_NOTIFICATION_MARGIN));
   EXPECT_EQ(*block_margins, expected_margins);
 
-  // Verify block view preferred height and laid out height is 56dp (consistent
+  // Verify block view preferred height and laid out height is 52dp (consistent
   // with no notification).
-  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 56);
-  EXPECT_EQ(block_view->height(), 56);
+  EXPECT_EQ(block_view->GetPreferredSize({}).height(), 52);
+  EXPECT_EQ(block_view->height(), 52);
 
   // Verify the 12px notification margin is applied outside the block view /
   // button border.
   EXPECT_EQ(block_view->y(), provider->GetDistanceMetric(
                                  DISTANCE_ACTION_APP_MENU_NOTIFICATION_MARGIN));
 
-  // Verify each button has height of 56dp (does not increase height when menu
+  // Verify each button has height of 52dp (does not increase height when menu
   // expands or when notification is shown).
   ASSERT_EQ(block_view->children().size(), 3u);
   for (views::View* child : block_view->children()) {
     auto* button = views::AsViewClass<AppMenuBlockButton>(child);
     ASSERT_TRUE(button);
-    EXPECT_EQ(button->GetPreferredSize({}).height(), 56);
-    EXPECT_EQ(button->height(), 56);
+    EXPECT_EQ(button->GetPreferredSize({}).height(), 52);
+    EXPECT_EQ(button->height(), 52);
   }
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);

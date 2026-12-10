@@ -244,9 +244,9 @@ TEST_F(ActionAppMenuManagerTest, MAYBE_ProfileSubmenu) {
   ASSERT_NE(your_chrome_section, nullptr);
 
   const auto& section_children = your_chrome_section->GetChildren().children();
-  ASSERT_GE(section_children.size(), 3u);
-  actions::BaseAction* profile_submenu = section_children[1].get();
-  actions::BaseAction* item_after_profile = section_children[2].get();
+  ASSERT_GE(section_children.size(), 2u);
+  actions::BaseAction* profile_submenu = section_children[0].get();
+  actions::BaseAction* item_after_profile = section_children[1].get();
 
   EXPECT_EQ(profile_submenu->GetActionItem()->GetActionId(),
             kActionProfileSubmenu);
@@ -804,7 +804,7 @@ TEST_F(ActionAppMenuManagerTest, NotificationHeaderGlobalError) {
       ui::kColorAppMenuUpgradeRowBackground);
 }
 
-TEST_F(ActionAppMenuManagerTest, ZoomSubmenuHasExpandedHeightProperty) {
+TEST_F(ActionAppMenuManagerTest, ZoomSubmenuHasExtraLargeHeightProperty) {
   ActionAppMenuManager menu_manager(&mock_window_interface_,
                                     &mock_drag_and_drop_host_);
   menu_manager.CreateMenuHierarchy();
@@ -814,7 +814,7 @@ TEST_F(ActionAppMenuManagerTest, ZoomSubmenuHasExpandedHeightProperty) {
   actions::BaseAction* zoom_action = FindBaseAction(root, kActionZoomSubmenu);
   ASSERT_NE(zoom_action, nullptr);
   EXPECT_EQ(zoom_action->GetProperty(AppMenuActionItem::kItemHeightKey),
-            AppMenuActionItem::ItemHeight::kExpanded);
+            AppMenuActionItem::ItemHeight::kExtraLarge);
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)

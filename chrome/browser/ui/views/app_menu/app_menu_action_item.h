@@ -53,6 +53,7 @@ class AppMenuActionItem {
     kCompact,
     kMedium,
     kLarge,
+    kExtraLarge,
     kExpanded,
   };
 
