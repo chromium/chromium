@@ -1,0 +1,82 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("options") {
+  sources = [ "pasteboard_write_options.h" ]
+  deps = [ "//base" ]
+}
+
+source_set("writer") {
+  visibility = [
+    ":*",
+    "//ios/chrome/browser/enterprise/data_controls/model:*",
+  ]
+  sources = [
+    "pasteboard_writer.h",
+    "pasteboard_writer.mm",
+  ]
+  deps = [
+    ":options",
+    "//base",
+    "//components/open_from_clipboard:open_from_clipboard_impl",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
+source_set("pasteboard") {
+  sources = [
+    "pasteboard_service.h",
+    "pasteboard_service.mm",
+  ]
+  deps = [
+    ":options",
+    ":writer",
+    "//base",
+    "//components/keyed_service/core",
+    "//net",
+    "//url",
+  ]
+  frameworks = [
+    "Foundation.framework",
+    "UniformTypeIdentifiers.framework",
+  ]
+}
+
+source_set("factory") {
+  sources = [
+    "pasteboard_service_factory.h",
+    "pasteboard_service_factory.mm",
+  ]
+  deps = [
+    ":pasteboard",
+    "//ios/chrome/browser/shared/model/profile",
+    "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "pasteboard_service_factory_unittest.mm",
+    "pasteboard_service_unittest.mm",
+    "pasteboard_writer_unittest.mm",
+  ]
+  deps = [
+    ":factory",
+    ":options",
+    ":pasteboard",
+    ":writer",
+    "//base",
+    "//base/test:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/web/public/test",
+    "//net",
+    "//testing/gtest",
+    "//url",
+  ]
+  frameworks = [
+    "UIKit.framework",
+    "UniformTypeIdentifiers.framework",
+  ]
+}

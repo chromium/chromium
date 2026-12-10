@@ -249,6 +249,7 @@ source_set("keyed_service_factories") {
     "//ios/chrome/browser/sessions/model:session_restoration_service_factory",
     "//ios/chrome/browser/share_kit/model:factory",
     "//ios/chrome/browser/shared/model/browser",
+    "//ios/chrome/browser/shared/model/pasteboard:factory",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/sharing_message/model",
     "//ios/chrome/browser/sharing_message/model:sharing_message_bridge_factory",
