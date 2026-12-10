@@ -166,6 +166,20 @@ SubframeLoadingDisabler::DisabledSubtreeRoots() {
   return *nodes;
 }
 
+// static
+bool SubframeLoadingDisabler::IsSubtreeDisabled(const Node& root) {
+  const SubtreeRootSet& disabled_roots = DisabledSubtreeRoots();
+  if (disabled_roots.empty()) {
+    return false;
+  }
+  for (const Node* node = &root; node; node = node->ParentOrShadowHostNode()) {
+    if (disabled_roots.Contains(node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 HTMLFrameOwnerElement::HTMLFrameOwnerElement(const QualifiedName& tag_name,
                                              Document& document)
     : HTMLElement(tag_name, document),

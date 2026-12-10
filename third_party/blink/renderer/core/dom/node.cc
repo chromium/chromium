@@ -45,6 +45,7 @@
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/attr.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
+#include "third_party/blink/renderer/core/dom/child_frame_disconnector.h"
 #include "third_party/blink/renderer/core/dom/child_list_mutation_scope.h"
 #include "third_party/blink/renderer/core/dom/child_node_list.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -754,45 +755,63 @@ Node* Node::insertBefore(Node* new_child, Node* ref_child) {
   return insertBefore(new_child, ref_child, ASSERT_NO_EXCEPTION);
 }
 
-void Node::moveBefore(Node* new_child,
-                      Node* ref_child,
-                      ExceptionState& exception_state) {
-  DCHECK(new_child);
-  Document& document = GetDocument();
-  CHECK(!document.StatePreservingAtomicMoveInProgress());
+namespace {
 
-  // Only perform a state-preserving atomic move if the new parent and the child
-  // are ALREADY connected, and its document is the same as `this`'s. If the
-  // child is NOT connected to this document, then script could run during the
-  // node's initial post-insertion steps (i.e.,
-  // `Node::DidNotifySubtreeInsertionsToDocument()`), and no script is permitted
-  // to run during atomic moves.
+bool ValidateMovePreconditions(ContainerNode& parent,
+                               Node& new_child,
+                               Node* ref_child,
+                               ExceptionState& exception_state) {
+  // Only perform a state-preserving atomic move if the new parent and the
+  // child are ALREADY connected, and its document is the same as `parent`'s.
+  // If the child is NOT connected to this document, then script could run
+  // during the node's initial post-insertion steps (i.e.,
+  // `Node::DidNotifySubtreeInsertionsToDocument()`), and no script is
+  // permitted to run during atomic moves.
   const bool perform_state_preserving_atomic_move =
       // "If any of the following conditions are true"
       // " - parent is connected and node is not connected; or"
       // " - parent is not connected and node is connected,"
       // "then..."
-      isConnected() == new_child->isConnected() &&
+      parent.isConnected() == new_child.isConnected() &&
       // "If parent’s shadow-including root is not the same as node’s
       // shadow-including root, then..."
-      ShadowIncludingRoot() == new_child->ShadowIncludingRoot() &&
+      parent.ShadowIncludingRoot() == new_child.ShadowIncludingRoot() &&
       // "If node is not an Element or a CharacterData node, then ..."
-      (new_child->IsElementNode() || new_child->IsCharacterDataNode());
+      (new_child.IsElementNode() || new_child.IsCharacterDataNode());
   // These three conditions below are caught by `EnsurePreInsertionValidity()`
-  // that gets invoked in `insertBefore()`:
+  // below:
   //
   // "If parent is not a Document, DocumentFragment, or Element node, then...
   // "If node is a host-including inclusive ancestor of parent, then...
   // "If child is non-null and its parent is not parent, then..."
 
-  // ...throw a "HierarchyRequestError" DOMException."
+  // ...throw a "HierarchyRequestError" `DOMException`.
   if (!perform_state_preserving_atomic_move) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kHierarchyRequestError,
         "State-preserving atomic move cannot be performed on nodes "
         "participating in an invalid hierarchy.");
-    return;
+    return false;
   }
+
+  // Validate pre-insertion constraints before entering `ScriptForbiddenScope`,
+  // because throwing a `DOMException` constructs a V8 exception object.
+  if (!parent.EnsurePreInsertionValidity(
+          &new_child, /*new_children=*/nullptr, ref_child,
+          /*old_child=*/nullptr, exception_state)) {
+    CHECK(exception_state.HadException());
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+void Node::moveBefore(Node* new_child,
+                      Node* ref_child,
+                      ExceptionState& exception_state) {
+  DCHECK(new_child);
+  CHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
 
   auto* this_node = DynamicTo<ContainerNode>(this);
   if (!this_node) {
@@ -802,14 +821,45 @@ void Node::moveBefore(Node* new_child,
     return;
   }
 
-  // Validate pre-insertion constraints before entering `ScriptForbiddenScope`,
-  // because throwing a `DOMException` constructs a V8 exception object.
-  if (!this_node->EnsurePreInsertionValidity(
-          new_child, /*new_children=*/nullptr, ref_child, /*old_child=*/nullptr,
-          exception_state)) {
+  if (!ValidateMovePreconditions(*this_node, *new_child, ref_child,
+                                 exception_state)) {
     CHECK(exception_state.HadException());
     return;
   }
+
+  // If `this` is inside a `SubframeLoadingDisabler` subtree (for example,
+  // `ChildFrameDisconnector` is actively detaching an ancestor and has already
+  // collected its frame owners), moving a live frame into `this` would leave a
+  // disconnected subtree with a live `ContentFrame()`. Disconnect any
+  // subframes in `new_child` before entering `ScriptForbiddenScope` / atomic
+  // move, then re-validate in case synchronous handlers mutated the DOM.
+  while (new_child->ConnectedSubframeCount() > 0 &&
+         SubframeLoadingDisabler::IsSubtreeDisabled(*this)) {
+    const unsigned prev_subframe_count = new_child->ConnectedSubframeCount();
+    Document* prev_document = &GetDocument();
+    const uint64_t prev_dom_version = prev_document->DomTreeVersion();
+    ChildFrameDisconnector(
+        *new_child, ChildFrameDisconnector::DisconnectReason::kDisconnectSelf)
+        .Disconnect();
+    if (!ValidateMovePreconditions(*this_node, *new_child, ref_child,
+                                   exception_state)) {
+      CHECK(exception_state.HadException());
+      return;
+    }
+    // Guard against an overcounted `ConnectedSubframeCount()` causing an
+    // infinite loop if `Disconnect()` made no progress and script did not
+    // mutate the DOM.
+    CHECK(new_child->ConnectedSubframeCount() < prev_subframe_count ||
+          &GetDocument() != prev_document ||
+          GetDocument().DomTreeVersion() != prev_dom_version);
+  }
+  CHECK(isConnected() || new_child->ConnectedSubframeCount() == 0);
+
+  // Re-fetch `GetDocument()` after `ChildFrameDisconnector::Disconnect()`,
+  // since synchronous event handlers could have adopted both nodes into another
+  // document.
+  Document& document = GetDocument();
+  CHECK(!document.StatePreservingAtomicMoveInProgress());
 
   ContainerNode* old_parent = new_child->parentNode();
   auto* moved_element = DynamicTo<Element>(new_child);
