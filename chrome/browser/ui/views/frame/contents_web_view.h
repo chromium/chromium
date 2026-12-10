@@ -20,6 +20,7 @@ class StatusBubbleViews;
 class WebContentsCloseHandler;
 
 namespace ui {
+class ColorProviderSource;
 class LayerTreeOwner;
 }  // namespace ui
 
@@ -73,6 +74,10 @@ class ContentsWebView : public views::WebView,
   // WebContentsCloseHandlerDelegate overrides:
   void CloneWebContentsLayer() override;
   void DestroyClonedLayer() override;
+
+ protected:
+  // views::WebView overrides:
+  ui::ColorProviderSource* GetColorProviderSourceForWebContents() override;
 
  private:
   void UpdateBackgroundColor();

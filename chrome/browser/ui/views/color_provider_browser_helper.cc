@@ -16,21 +16,30 @@ void ColorProviderBrowserHelper::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
-  if (change.type() != TabStripModelChange::kInserted) {
-    return;
-  }
-  for (const auto& contents : change.GetInsert()->contents) {
-    CHECK(tab_strip_model->ContainsIndex(contents.index));
-    contents.contents->SetColorProviderSource(color_provider_source_);
+  if (change.type() == TabStripModelChange::kInserted) {
+    for (const auto& contents : change.GetInsert()->contents) {
+      CHECK(tab_strip_model->ContainsIndex(contents.index));
+      contents.contents->SetColorProviderSource(
+          &web_contents_color_provider_source_.get());
+    }
+  } else if (change.type() == TabStripModelChange::kReplaced) {
+    if (content::WebContents* new_contents =
+            change.GetReplace()->new_contents) {
+      new_contents->SetColorProviderSource(
+          &web_contents_color_provider_source_.get());
+    }
   }
 }
 
 ColorProviderBrowserHelper::ColorProviderBrowserHelper(
     TabStripModel* tab_strip_model,
     ui::ColorProviderSource* color_provider_source,
+    ui::ColorProviderSource* web_contents_color_provider_source,
     BrowserWindowInterface* browser)
-    : tab_strip_model_(tab_strip_model),
-      color_provider_source_(color_provider_source),
+    : color_provider_source_(color_provider_source),
+      web_contents_color_provider_source_(
+          raw_ref<ui::ColorProviderSource>::from_ptr(
+              web_contents_color_provider_source)),
       scoped_data_holder_(browser->GetUnownedUserDataHost(), *this) {
   CHECK(tab_strip_model);
   CHECK(color_provider_source);

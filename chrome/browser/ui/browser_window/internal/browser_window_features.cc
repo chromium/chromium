@@ -134,6 +134,7 @@
 #include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 #include "chrome/browser/ui/views/extensions/extension_keybinding_registry_views.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/frame/contents_border_controller.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/find_bar_owner_views.h"
@@ -761,7 +762,10 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
   if (browser_view) {
     color_provider_browser_helper_ =
         std::make_unique<ColorProviderBrowserHelper>(
-            browser->GetTabStripModel(), browser_view->GetWidget(), browser);
+            browser->GetTabStripModel(), browser_view->GetWidget(),
+            &browser_view->browser_widget()
+                 ->GetWebContentsColorProviderSource(),
+            browser);
   }
 
   if (browser_view) {

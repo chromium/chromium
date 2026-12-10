@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_VIEWS_COLOR_PROVIDER_BROWSER_HELPER_H_
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
@@ -23,9 +24,15 @@ class ColorProviderBrowserHelper : public TabStripModelObserver {
  public:
   DECLARE_USER_DATA(ColorProviderBrowserHelper);
 
-  ColorProviderBrowserHelper(TabStripModel* tab_strip_model,
-                             ui::ColorProviderSource* color_provider_source,
-                             BrowserWindowInterface* browser);
+  // `tab_strip_model`, `color_provider_source`,
+  // `web_contents_color_provider_source`, and `browser` must be non-null.
+  // `color_provider_source`, `web_contents_color_provider_source`, and
+  // `browser` must outlive `this`.
+  ColorProviderBrowserHelper(
+      TabStripModel* tab_strip_model,
+      ui::ColorProviderSource* color_provider_source,
+      ui::ColorProviderSource* web_contents_color_provider_source,
+      BrowserWindowInterface* browser);
   ColorProviderBrowserHelper(const ColorProviderBrowserHelper&) = delete;
   ColorProviderBrowserHelper& operator=(const ColorProviderBrowserHelper&) =
       delete;
@@ -48,8 +55,10 @@ class ColorProviderBrowserHelper : public TabStripModelObserver {
   }
 
  private:
-  const raw_ptr<TabStripModel> tab_strip_model_;
+  // Browser chrome Widget ColorProviderSource (used by dialogs/bubbles); tab
+  // WebContents observe `web_contents_color_provider_source_` instead.
   const raw_ptr<ui::ColorProviderSource> color_provider_source_;
+  const raw_ref<ui::ColorProviderSource> web_contents_color_provider_source_;
   ui::ScopedUnownedUserData<ColorProviderBrowserHelper> scoped_data_holder_;
 };
 

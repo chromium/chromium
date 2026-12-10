@@ -8,9 +8,10 @@
 #include "base/containers/map_util.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
@@ -124,38 +125,19 @@ const ui::ThemeProvider* GetThemeProviderDeprecated(
     return g_theme_provider_for_testing;
   }
 
-  auto* browser_window =
-      BrowserWindow::FindBrowserWindowWithWebContents(web_contents);
-
-  if (browser_window) {
-    return browser_window->GetThemeProvider();
+  if (!web_contents) {
+    return nullptr;
   }
 
-  // Fallback 1: get the theme provider from the profile's associated browser.
-  // This is used in newly created tabs, e.g. NewTabPageUI, where theming is
-  // required before the WebContents is attached to a browser window.
-  // TODO(crbug.com/40823135): Remove this fallback by associating the
-  // WebContents during navigation.
+  // Return the profile's base ThemeProvider rather than BrowserWidget's so
+  // per-window chrome overrides (e.g., Tab Group Focus Mode) do not suppress
+  // custom theme assets on the New Tab Page.
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  BrowserWindowInterface* browser =
-      ProfileBrowserCollection::GetForProfile(profile)->GetLastActiveBrowser();
-  if (browser) {
-    return BrowserWindow::FromBrowser(browser)->GetThemeProvider();
+  if (!profile || !ThemeServiceFactory::GetForProfile(profile)) {
+    return nullptr;
   }
-
-  // Fallback 2: get the theme provider from the last created browser.
-  // This is used in ChromeOS, where under multi-signin a browser window can
-  // be sent to another profile.
-  // TODO(crbug.com/40823135): Remove this fallback by associating the
-  // WebContents during navigation.
-  const BrowserWindowInterface* const browser_window_interface =
-      GetLastActiveBrowserWindowInterfaceWithAnyProfile();
-
-  return browser_window_interface
-             ? BrowserWindow::FromBrowser(browser_window_interface)
-                   ->GetThemeProvider()
-             : nullptr;
+  return &ThemeService::GetThemeProviderForProfile(profile);
 }
 
 void SetThemeProviderForTestingDeprecated(

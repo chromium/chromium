@@ -1397,6 +1397,7 @@ source_set("contents_web_view") {
     "//ui/views/controls/webview",
   ]
   deps = [
+    ":browser_widget",
     ":multi_contents_background_view",
     ":safe_invoke",
     ":web_contents_close_handler",
@@ -1408,6 +1409,7 @@ source_set("contents_web_view") {
     "//content/public/browser",
     "//skia:skia_core_public_headers",
     "//third_party/blink/public/common:headers",
+    "//ui/color",
     "//ui/color:color_headers",
     "//ui/compositor",
     "//ui/views",
@@ -3440,7 +3442,9 @@ source_set("browser_widget") {
     "//build:buildflag_header_h",
     "//content/public/browser",
     "//ui/base",
+    "//ui/base/metadata",
     "//ui/base/mojom:ui_base_types",
+    "//ui/color",
     "//ui/views",
   ]
 }

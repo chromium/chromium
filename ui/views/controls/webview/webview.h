@@ -38,6 +38,10 @@ class BrowserContext;
 class WebContents;
 }  // namespace content
 
+namespace ui {
+class ColorProviderSource;
+}  // namespace ui
+
 namespace views {
 
 class WidgetAXManager;
@@ -254,6 +258,10 @@ class WEBVIEW_EXPORT WebView : public View,
   // ratio) is enabled or disabled.
   virtual void OnLetterboxingChanged() {}
   bool is_letterboxing() const { return is_letterboxing_; }
+
+  // Returns the ColorProviderSource to bind to the hosted WebContents.
+  // Defaults to the hosting Widget.
+  virtual ui::ColorProviderSource* GetColorProviderSourceForWebContents();
 
   // View:
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;

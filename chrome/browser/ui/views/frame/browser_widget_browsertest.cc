@@ -13,6 +13,7 @@
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/profiles/profile.h"
@@ -21,6 +22,8 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/chrome_views_delegate.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
@@ -35,6 +38,8 @@
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/invalidate_type.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -48,17 +53,30 @@
 #include "ui/color/color_provider_manager.h"
 #include "ui/color/color_recipe.h"
 #include "ui/compositor/canvas_painter.h"
+#include "ui/compositor/layer_solid_color.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/views_delegate.h"
 
 namespace {
 
 constexpr SkColor kToolbarImageColor = SK_ColorGREEN;
+
+class ColorProviderChangeCounter : public content::WebContentsObserver {
+ public:
+  explicit ColorProviderChangeCounter(content::WebContents* contents)
+      : content::WebContentsObserver(contents) {}
+  void OnColorProviderChanged() override { ++count_; }
+  int count() const { return count_; }
+
+ private:
+  int count_ = 0;
+};
 
 class MockCustomThemeSupplier : public CustomThemeSupplier {
  public:
@@ -642,6 +660,161 @@ IN_PROC_BROWSER_TEST_F(BrowserWidgetColorProviderTest,
   GetBrowserWidget(browser())->SetUserColorOverride(std::nullopt);
   EXPECT_TRUE(GetBrowserWidget(browser())->GetThemeProvider()->HasCustomImage(
       IDR_THEME_TOOLBAR));
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserWidgetColorProviderTest,
+                       UserColorOverrideDoesNotAffectWebContents) {
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  views::WebView* contents_web_view =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->GetActiveContentsWebView();
+  const SkColor initial_primary =
+      contents->GetColorProvider().GetColor(ui::kColorSysPrimary);
+  const SkColor initial_ntp_bg =
+      contents->GetColorProvider().GetColor(kColorNewTabPageBackground);
+  const SkColor4f initial_layer_bg =
+      contents_web_view->layer()->AsSolidColor()->GetTargetColor();
+  EXPECT_EQ(SkColor4f::FromColor(contents->GetColorProvider().GetColor(
+                kColorWebContentsBackground)),
+            initial_layer_bg);
+  ColorProviderChangeCounter counter(contents);
+
+  auto wait_for_widget_theme_change = [&](auto&& trigger) {
+    base::RunLoop run_loop;
+    MockThemeObserver observer(GetBrowserWidget(browser()));
+    EXPECT_CALL(observer, OnWidgetThemeChanged(GetBrowserWidget(browser())))
+        .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
+    std::forward<decltype(trigger)>(trigger)();
+    run_loop.Run();
+  };
+
+  // Applying, changing, and clearing user_color_override on a cold-started
+  // window overrides BrowserWidget chrome without notifying or altering tab
+  // WebContents' ColorProvider. Wait for each Widget theme change so async
+  // ScheduleThemeChanged() notifications are exercised.
+  wait_for_widget_theme_change(
+      [&] { GetBrowserWidget(browser())->SetUserColorOverride(SK_ColorBLUE); });
+  EXPECT_EQ(SK_ColorBLUE, GetColorProviderKey(browser()).user_color);
+  EXPECT_NE(GetBrowserWidget(browser())->GetColorProvider()->GetColor(
+                ui::kColorSysPrimary),
+            contents->GetColorProvider().GetColor(ui::kColorSysPrimary));
+  EXPECT_EQ(0, counter.count());
+  EXPECT_EQ(initial_primary,
+            contents->GetColorProvider().GetColor(ui::kColorSysPrimary));
+  EXPECT_EQ(initial_layer_bg,
+            contents_web_view->layer()->AsSolidColor()->GetTargetColor());
+
+  wait_for_widget_theme_change(
+      [&] { GetBrowserWidget(browser())->SetUserColorOverride(SK_ColorRED); });
+  EXPECT_EQ(0, counter.count());
+  EXPECT_EQ(initial_primary,
+            contents->GetColorProvider().GetColor(ui::kColorSysPrimary));
+  EXPECT_EQ(initial_layer_bg,
+            contents_web_view->layer()->AsSolidColor()->GetTargetColor());
+
+  wait_for_widget_theme_change(
+      [&] { GetBrowserWidget(browser())->SetUserColorOverride(std::nullopt); });
+  EXPECT_EQ(0, counter.count());
+  EXPECT_EQ(initial_primary,
+            contents->GetColorProvider().GetColor(ui::kColorSysPrimary));
+  EXPECT_EQ(initial_layer_bg,
+            contents_web_view->layer()->AsSolidColor()->GetTargetColor());
+
+  // Re-apply user_color_override and verify that NativeTheme updates,
+  // ColorModeOverride changes, and profile theme changes still propagate to
+  // WebContents while user_color_override is active.
+  wait_for_widget_theme_change(
+      [&] { GetBrowserWidget(browser())->SetUserColorOverride(SK_ColorBLUE); });
+  EXPECT_EQ(0, counter.count());
+
+  int count_before = counter.count();
+  GetBrowserWidget(browser())->GetNativeTheme()->NotifyOnNativeThemeUpdated();
+  EXPECT_GT(counter.count(), count_before);
+
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+  SetFollowDevice(profile(), true);
+  os_settings_provider().SetAccentColor(SK_ColorGREEN);
+  const SkColor green_primary =
+      contents->GetColorProvider().GetColor(ui::kColorSysPrimary);
+  count_before = counter.count();
+  os_settings_provider().SetAccentColor(SK_ColorMAGENTA);
+  EXPECT_GT(counter.count(), count_before);
+  EXPECT_NE(green_primary,
+            contents->GetColorProvider().GetColor(ui::kColorSysPrimary));
+  SetFollowDevice(profile(), false);
+#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+
+  count_before = counter.count();
+  wait_for_widget_theme_change([&] {
+    GetBrowserWidget(browser())->SetColorModeOverride(
+        ui::ColorProviderKey::ColorMode::kDark);
+  });
+  EXPECT_GT(counter.count(), count_before);
+  wait_for_widget_theme_change(
+      [&] { GetBrowserWidget(browser())->SetColorModeOverride(std::nullopt); });
+
+  // Replacing an inactive tab's WebContents while `user_color_override` is
+  // active does not run ContentsWebView::SetWebContents(), so
+  // ColorProviderBrowserHelper's kReplaced branch must bind it to
+  // WebContentsColorProviderSource (neither BrowserWidget nor default).
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  auto inactive_tab = content::WebContents::Create(
+      content::WebContents::CreateParams(profile()));
+  content::WebContents* inactive_contents = inactive_tab.get();
+  tab_strip_model->AppendWebContents(std::move(inactive_tab),
+                                     /*foreground=*/false);
+  ASSERT_EQ(contents, tab_strip_model->GetActiveWebContents());
+
+  auto replacement_tab = content::WebContents::Create(
+      content::WebContents::CreateParams(profile()));
+  content::WebContents* replaced_contents = replacement_tab.get();
+  tab_strip_model->DiscardWebContents(inactive_contents,
+                                      std::move(replacement_tab));
+  ASSERT_EQ(contents, tab_strip_model->GetActiveWebContents());
+  EXPECT_EQ(initial_primary, replaced_contents->GetColorProvider().GetColor(
+                                 ui::kColorSysPrimary));
+  EXPECT_NE(
+      GetBrowserWidget(browser())->GetColorProvider()->GetColor(
+          ui::kColorSysPrimary),
+      replaced_contents->GetColorProvider().GetColor(ui::kColorSysPrimary));
+
+  ThemeService* theme_service = ThemeServiceFactory::GetForProfile(profile());
+  count_before = counter.count();
+  theme_service->BuildAutogeneratedThemeFromColor(SkColorSetRGB(10, 200, 30));
+  EXPECT_GT(counter.count(), count_before);
+  const SkColor autogen_ntp_bg =
+      contents->GetColorProvider().GetColor(kColorNewTabPageBackground);
+  EXPECT_NE(initial_ntp_bg, autogen_ntp_bg);
+  EXPECT_EQ(autogen_ntp_bg, replaced_contents->GetColorProvider().GetColor(
+                                kColorNewTabPageBackground));
+  const SkColor4f expected_layer_bg = SkColor4f::FromColor(
+      contents->GetColorProvider().GetColor(kColorWebContentsBackground));
+  EXPECT_NE(initial_layer_bg, expected_layer_bg);
+  EXPECT_EQ(expected_layer_bg,
+            contents_web_view->layer()->AsSolidColor()->GetTargetColor());
+}
+
+class BrowserWidgetColorProviderWithoutThemeOptimizationTest
+    : public BrowserWidgetColorProviderTest {
+ public:
+  BrowserWidgetColorProviderWithoutThemeOptimizationTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kThemeChangeOptimization);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserWidgetColorProviderWithoutThemeOptimizationTest,
+                       NativeThemeUpdatePropagatesToWebContents) {
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ColorProviderChangeCounter counter(contents);
+
+  GetBrowserWidget(browser())->GetNativeTheme()->NotifyOnNativeThemeUpdated();
+  EXPECT_GT(counter.count(), 0);
 }
 
 // Regression test for https://crbug.com/503507695: the toolbar's straight

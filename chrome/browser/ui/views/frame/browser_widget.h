@@ -9,12 +9,17 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "build/build_config.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/base/ui_base_types.h"
+#include "ui/color/color_provider_key.h"
+#include "ui/color/color_provider_source.h"
+#include "ui/color/color_provider_source_observer.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/widget/widget.h"
@@ -58,6 +63,8 @@ enum class TabDragKind {
 // This is a virtual interface that allows system specific browser widgets.
 class BrowserWidget : public views::Widget,
                       public views::ContextMenuController {
+  METADATA_HEADER(BrowserWidget, views::Widget)
+
  public:
   explicit BrowserWidget(BrowserView* browser_view);
 
@@ -121,6 +128,11 @@ class BrowserWidget : public views::Widget,
   void OnNativeWidgetWorkspaceChanged() override;
   void OnNativeWidgetDestroyed() override;
 
+  // Returns a ColorProviderSource for tab WebContents hosted in this browser
+  // window. Excludes per-window `user_color_override` (e.g., Tab Group Focus
+  // Mode) so page content such as the New Tab Page retains the user's theme.
+  ui::ColorProviderSource& GetWebContentsColorProviderSource();
+
   // views::ContextMenuController:
   void ShowContextMenuForViewImpl(
       views::View* source,
@@ -170,7 +182,45 @@ class BrowserWidget : public views::Widget,
   ui::ColorProviderKey GetColorProviderKey() const override;
 
  private:
+  class WebContentsColorProviderSource
+      : public ui::ColorProviderSource,
+        public ui::ColorProviderSourceObserver {
+   public:
+    // `browser_widget` must be non-null and outlive `this`.
+    explicit WebContentsColorProviderSource(BrowserWidget* browser_widget);
+    WebContentsColorProviderSource(const WebContentsColorProviderSource&) =
+        delete;
+    WebContentsColorProviderSource& operator=(
+        const WebContentsColorProviderSource&) = delete;
+    ~WebContentsColorProviderSource() override;
+
+    void StartObserving();
+    void ResetLastColorProviderKey();
+    bool HasPendingKeyChange() const;
+
+    // ui::ColorProviderSource:
+    const ui::ColorProvider* GetColorProvider() const override;
+    ui::RendererColorMap GetRendererColorMap(
+        ui::ColorProviderKey::ColorMode color_mode,
+        ui::ColorProviderKey::ForcedColors forced_colors) const override;
+
+    // ui::ColorProviderSourceObserver:
+    void OnColorProviderChanged() override;
+
+   protected:
+    // ui::ColorProviderSource:
+    ui::ColorProviderKey GetColorProviderKey() const override;
+
+   private:
+    const raw_ref<BrowserWidget> browser_widget_;
+    std::optional<ui::ColorProviderKey> last_color_provider_key_;
+  };
+
   const ui::ThemeProvider* GetBaseThemeProvider() const;
+  ui::ColorProviderKey::ThemeInitializerSupplier* GetCustomTheme(
+      bool include_user_color_override) const;
+  ui::ColorProviderKey GetColorProviderKey(
+      bool include_user_color_override) const;
 
   void OnTouchUiChanged();
 
@@ -234,6 +284,11 @@ class BrowserWidget : public views::Widget,
   bool tiled_ = false;
   ui::WindowManagerCapabilities wm_capabilities_;
 #endif
+
+  // Must remain declared last so it unsubscribes from `BrowserWidget` and
+  // notifies remaining `WebContents` before `browser_view_`,
+  // `browser_native_widget_`, and base `views::Widget` are destroyed.
+  WebContentsColorProviderSource web_contents_color_provider_source_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_BROWSER_WIDGET_H_
