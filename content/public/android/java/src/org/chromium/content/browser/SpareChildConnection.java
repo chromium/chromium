@@ -7,6 +7,7 @@ package org.chromium.content.browser;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.format.DateUtils;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
@@ -90,7 +91,9 @@ public class SpareChildConnection {
 
     @VisibleForTesting
     static final String TIME_FROM_CONSUMED_TO_DEATH_HISTOGRAM =
-            "Android.SpareChildConnection.TimeFromConsumedToDeath";
+            "Android.SpareChildConnection.TimeFromConsumedToDeath2";
+
+    private static final long MAX_TIME_FROM_CONSUMED_TO_DEATH_MS = DateUtils.MINUTE_IN_MILLIS * 3;
 
     // The allocator used to create the connection.
     private final ChildConnectionAllocator mConnectionAllocator;
@@ -293,9 +296,11 @@ public class SpareChildConnection {
             recordLifecycleEvent(LifecycleEvent.CONSUMED_DIED_WHILE_LAUNCHING);
             return;
         }
+        long timeFromConsumedMs = SystemClock.elapsedRealtime() - mConsumedTimeMs;
+        // Only record early deaths to avoid saturating the max bucket.
+        if (timeFromConsumedMs >= MAX_TIME_FROM_CONSUMED_TO_DEATH_MS) return;
         RecordHistogram.recordMediumTimesHistogram(
-                TIME_FROM_CONSUMED_TO_DEATH_HISTOGRAM,
-                SystemClock.elapsedRealtime() - mConsumedTimeMs);
+                TIME_FROM_CONSUMED_TO_DEATH_HISTOGRAM, timeFromConsumedMs);
     }
 
     private void recordAliveWhenRequested(boolean alive) {
