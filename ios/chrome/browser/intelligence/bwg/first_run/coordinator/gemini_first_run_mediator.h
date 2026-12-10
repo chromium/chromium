@@ -18,11 +18,6 @@
 class AuthenticationService;
 class GeminiService;
 class PrefService;
-class WebStateList;
-
-namespace signin {
-class IdentityManager;
-}  // namespace signin
 
 namespace variations {
 class VariationsService;
@@ -44,11 +39,9 @@ class VariationsService;
 @property(nonatomic, readonly) BOOL useStrictLegalConsent;
 
 - (instancetype)initWithPrefService:(PrefService*)prefService
-                       webStateList:(WebStateList*)webStateList
                  baseViewController:(UIViewController*)baseViewController
                       geminiService:(GeminiService*)geminiService
               authenticationService:(AuthenticationService*)authService
-                    identityManager:(signin::IdentityManager*)identityManager
                             tracker:(feature_engagement::Tracker*)tracker
                   variationsService:
                       (variations::VariationsService*)variationsService
@@ -59,9 +52,6 @@ class VariationsService;
 // Returns the consent configuration for the given First Run type.
 - (GeminiConsentConfiguration*)consentConfigurationForFirstRunType:
     (GeminiFirstRunType)firstRunType;
-
-// Returns whether to show the promo for the given First Run type.
-- (BOOL)shouldShowPromoForFirstRunType:(GeminiFirstRunType)firstRunType;
 
 // Returns whether to show the branding header for the given First Run type.
 - (BOOL)shouldShowBrandingHeaderForFirstRunType:

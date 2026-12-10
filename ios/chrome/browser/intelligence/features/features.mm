@@ -966,14 +966,6 @@ BWGPromoConsentVariations BWGPromoConsentVariationsParam() {
   return BWGPromoConsentVariations::kDisabled;
 }
 
-bool ShouldForceBWGPromo() {
-  if (!IsPageActionMenuEnabled()) {
-    return false;
-  }
-  return BWGPromoConsentVariationsParam() ==
-         BWGPromoConsentVariations::kForceFRE;
-}
-
 bool ShouldForceGeminiLiveFRE() {
   return BWGPromoConsentVariationsParam() ==
          BWGPromoConsentVariations::kForceLiveFRE;
@@ -1008,12 +1000,6 @@ bool ShouldOpenGeminiQuizzesInNewTab() {
   return IsGeminiQuizzesEnabled() &&
          base::GetFieldTrialParamByFeatureAsBool(
              kGeminiQuizzes, kGeminiQuizzesOpenInNewTabParam, false);
-}
-
-BASE_FEATURE(kGeminiFRERefactor, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsGeminiFRERefactorEnabled() {
-  return base::FeatureList::IsEnabled(kGeminiFRERefactor);
 }
 
 BASE_FEATURE(kGeminiCoordinatorTeardownFix, base::FEATURE_ENABLED_BY_DEFAULT);

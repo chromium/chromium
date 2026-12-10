@@ -35,7 +35,7 @@ UIStackView* FindWrapperStackView(UIView* view) {
 @synthesize stepDelegate;
 
 - (GeminiFirstRunStepIdentifier)stepIdentifier {
-  return GeminiFirstRunStepIdentifier::kPromo;
+  return GeminiFirstRunStepIdentifier::kLightweight;
 }
 
 - (ButtonStackConfiguration*)buttonStackConfiguration {
@@ -97,7 +97,7 @@ class GeminiFirstRunPageViewControllerTest : public PlatformTest {
   NSMutableArray<FakeStepViewController*>* steps_ = nil;
 };
 
-// Tests initialization with two steps (e.g., promo shown followed by consent).
+// Tests initialization with two steps.
 TEST_F(GeminiFirstRunPageViewControllerTest, TwoStepInitialization) {
   CreateController(2);
 
@@ -105,7 +105,7 @@ TEST_F(GeminiFirstRunPageViewControllerTest, TwoStepInitialization) {
   EXPECT_TRUE(steps_[1].view.accessibilityElementsHidden);
 }
 
-// Tests initialization with a single step (e.g., post-promo nonconsent flow).
+// Tests initialization with a single step.
 TEST_F(GeminiFirstRunPageViewControllerTest, SingleStepInitialization) {
   CreateController(1);
 

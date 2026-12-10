@@ -202,7 +202,7 @@ TEST_F(GeminiFirstRunCoordinatorTest, ExternalAppStoreEventIPHWasTriggered) {
 
 // Tests that starting the coordinator with kLive starts the Live FRE, showing
 // only the consent step.
-TEST_F(GeminiFirstRunCoordinatorTest, TestLiveFirstRunStarts_RefactorEnabled) {
+TEST_F(GeminiFirstRunCoordinatorTest, TestLiveFirstRunStarts) {
   base_view_controller_ = [[UIViewController alloc] init];
   scoped_window_ = std::make_unique<ScopedKeyWindow>();
   [scoped_window_->Get() setRootViewController:base_view_controller_];
@@ -232,8 +232,7 @@ TEST_F(GeminiFirstRunCoordinatorTest, TestLiveFirstRunStarts_RefactorEnabled) {
 
 // Tests that starting the coordinator with default NewUser configuration
 // creates a GeminiLightweightViewController step.
-TEST_F(GeminiFirstRunCoordinatorTest,
-       TestLightweightFirstRunStarts_RefactorEnabled) {
+TEST_F(GeminiFirstRunCoordinatorTest, TestLightweightFirstRunStarts) {
   StartCoordinatorWithEntryPoint(gemini::EntryPoint::AIHub);
 
   GeminiFirstRunPageViewController* pageVC =

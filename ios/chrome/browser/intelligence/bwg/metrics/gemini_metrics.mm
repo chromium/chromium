@@ -107,8 +107,6 @@ const char kInputPlateAttachmentOptionHistogram[] =
 
 const char kFirstRunEntryPointHistogram[] = "IOS.Gemini.FRE.EntryPoint";
 
-const char kFirstRunPromoActionHistogram[] = "IOS.Gemini.FRE.PromoAction";
-
 const char kFirstRunConsentActionHistogram[] = "IOS.Gemini.FRE.ConsentAction";
 
 const char kGeminiLiveFREOutcomeHistogram[] = "IOS.Gemini.Live.FREOutcome";
@@ -294,20 +292,6 @@ const char kContextualCueInteractionShoppingHistogram[] =
 
 const char kContextualCueShownLatencyHistogram[] =
     "IOS.ContextualCueing.CueShownLatency";
-
-void RecordFirstRunPromoAction(IOSGeminiFirstRunAction action) {
-  switch (action) {
-    case IOSGeminiFirstRunAction::kAccept:
-      RecordFirstRunPromoAccept();
-      break;
-    case IOSGeminiFirstRunAction::kDismiss:
-      RecordFirstRunPromoDismiss();
-      break;
-    default:
-      break;
-  }
-  base::UmaHistogramEnumeration(kFirstRunPromoActionHistogram, action);
-}
 
 void RecordFirstRunConsentAction(IOSGeminiFirstRunAction action) {
   switch (action) {
@@ -526,14 +510,6 @@ void RecordGeminiResponseReceived(bool generated_image_included) {
   base::RecordAction(base::UserMetricsAction("MobileGeminiResponseReceived"));
   base::UmaHistogramBoolean(kResponseGeneratedImageIncluded,
                             generated_image_included);
-}
-
-void RecordFirstRunPromoAccept() {
-  base::RecordAction(base::UserMetricsAction("MobileGeminiFREPromoAccept"));
-}
-
-void RecordFirstRunPromoDismiss() {
-  base::RecordAction(base::UserMetricsAction("MobileGeminiFREPromoCancel"));
 }
 
 void RecordFirstRunConsentAccept() {

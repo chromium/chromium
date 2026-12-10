@@ -393,9 +393,6 @@ extern const char kIOSGeminiContextualCueChipUsed[];
 // Event fired when the Gemini Image Remix IPH is triggered.
 extern const char kIOSGeminiImageRemixIPHTrigger[];
 
-// Event fired when the Gemini Promo is completed for the first time on iOS.
-extern const char kIOSGeminiPromoFirstCompletion[];
-
 // Event fired when the user first became eligible for Ask Gemini.
 extern const char kIOSGeminiEligiblity[];
 

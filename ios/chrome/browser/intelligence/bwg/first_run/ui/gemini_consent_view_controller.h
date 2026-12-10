@@ -8,21 +8,13 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
-#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_view_controller_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_step.h"
-#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_view_controller_protocol.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 
-@protocol GeminiConsentMutator;
+@protocol GeminiFirstRunMutator;
 
 // Gemini consent View Controller (VC).
-@interface GeminiConsentViewController
-    : UIViewController <GeminiFirstRunViewControllerProtocol,
-                        GeminiFirstRunStep>
-
-// Returns the button stack configuration for `configuration`.
-+ (ButtonStackConfiguration*)buttonStackConfigurationForConfiguration:
-    (GeminiConsentConfiguration*)configuration;
+@interface GeminiConsentViewController : UIViewController <GeminiFirstRunStep>
 
 // Initializer with the layout configuration.
 - (instancetype)initWithConfiguration:(GeminiConsentConfiguration*)configuration
@@ -34,10 +26,7 @@
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
 // The mutator for this view controller to communicate to the mediator.
-@property(nonatomic, weak) id<GeminiConsentMutator> mutator;
-
-// The delegate to handle height changes and accordion toggles.
-@property(nonatomic, weak) id<GeminiConsentViewControllerDelegate> delegate;
+@property(nonatomic, weak) id<GeminiFirstRunMutator> mutator;
 
 // The step delegate for the parent PageViewController.
 @property(nonatomic, weak) id<GeminiFirstRunStepDelegate> stepDelegate;

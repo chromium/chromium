@@ -158,10 +158,7 @@ enum class GenAiDefaultSettingsPolicy {
 enum class FirstRunState {
   // Initial state, when the flow was never started by the user.
   kPending = 0,
-  // The First Run flow was shown to the user but they did not proceed til the
-  // end and
-  // give their explicit consent to Gemini usage.
-  kStarted = 1,
+  // kStarted = 1, // Deprecated, no longer used.
   // The user completed the First Run flow and gave their consent to Gemini
   // usage.
   kCompleted = 2,

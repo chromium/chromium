@@ -26,7 +26,7 @@ class GeminiConsentViewControllerTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    mock_mutator_ = OCMProtocolMock(@protocol(GeminiConsentMutator));
+    mock_mutator_ = OCMProtocolMock(@protocol(GeminiFirstRunMutator));
     histogram_tester_ = std::make_unique<base::HistogramTester>();
   }
 

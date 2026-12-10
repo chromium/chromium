@@ -1196,7 +1196,7 @@ chromium-metrics-reviews@google.com.
 <enum name="IOSGeminiFirstRunState">
   <summary>Current user state for the Gemini First Run.</summary>
   <int value="0" label="Pending"/>
-  <int value="1" label="Started"/>
+  <int value="1" label="(Obsolete) Started"/>
   <int value="2" label="Completed"/>
 </enum>
 

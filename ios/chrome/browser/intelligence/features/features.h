@@ -478,9 +478,6 @@ extern const char kBWGPromoConsentParams[];
 // Returns the variation of the BWG Promo Consent flow.
 BWGPromoConsentVariations BWGPromoConsentVariationsParam();
 
-// Returns YES if the promo should be forced.
-bool ShouldForceBWGPromo();
-
 // Returns YES if the Gemini Live FRE should be forced.
 bool ShouldForceGeminiLiveFRE();
 
@@ -515,12 +512,6 @@ inline constexpr char kGeminiQuizzesOpenInNewTabParam[] =
 // Returns true if quizzes should open in a new tab instead of the Gemini web
 // modal.
 bool ShouldOpenGeminiQuizzesInNewTab();
-
-// Feature flag to enable the Gemini FRE UI refactoring.
-BASE_DECLARE_FEATURE(kGeminiFRERefactor);
-
-// Helper function to check if `kGeminiFRERefactor` is enabled.
-bool IsGeminiFRERefactorEnabled();
 
 // Feature flag to control the Gemini coordinator teardown crash fix.
 BASE_DECLARE_FEATURE(kGeminiCoordinatorTeardownFix);

@@ -76,9 +76,6 @@ extern const char kEntryPointDisabledByQuotaHistogram[];
 // UMA histogram key for IOS.Gemini.FRE.EntryPoint.
 extern const char kFirstRunEntryPointHistogram[];
 
-// UMA histogram key for IOS.Gemini.FRE.PromoAction.
-extern const char kFirstRunPromoActionHistogram[];
-
 // UMA histogram key for IOS.Gemini.FRE.ConsentAction.
 extern const char kFirstRunConsentActionHistogram[];
 
@@ -109,8 +106,7 @@ extern const char kFloatyDismissedStateHistogram[];
 // UMA histogram key for IOS.Gemini.PageAvailability.
 extern const char kGeminiPageAvailabilityHistogram[];
 
-// Enum for the IOS.Gemini.FirstRun.PromoAction and
-// IOS.Gemini.FirstRun.ConsentAction histograms.
+// Enum for the IOS.Gemini.FRE.ConsentAction histogram.
 // LINT.IfChange(IOSGeminiFirstRunAction)
 enum class IOSGeminiFirstRunAction {
   kAccept = 0,
@@ -119,9 +115,6 @@ enum class IOSGeminiFirstRunAction {
   kMaxValue = kLinkClick,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSGeminiFirstRunAction)
-
-// Records the user action on the FRE Promo.
-void RecordFirstRunPromoAction(IOSGeminiFirstRunAction action);
 
 // Records the user action on the FRE Consent Screen.
 void RecordFirstRunConsentAction(IOSGeminiFirstRunAction action);
@@ -577,14 +570,6 @@ void RecordPromptSubmissionMethod(IOSGeminiFirstPromptSubmissionMethod method);
 // Records that the user received a response from Gemini with a boolean
 // indicating whether a generated image was included in the response.
 void RecordGeminiResponseReceived(bool generated_image_included);
-
-// Records that the user tapped the "Get Started" button on the Gemini FRE promo
-// screen.
-void RecordFirstRunPromoAccept();
-
-// Records that the user tapped the "Cancel" button on the Gemini FRE promo
-// screen.
-void RecordFirstRunPromoDismiss();
 
 // Records that the user accepted the Gemini FRE consent.
 void RecordFirstRunConsentAccept();

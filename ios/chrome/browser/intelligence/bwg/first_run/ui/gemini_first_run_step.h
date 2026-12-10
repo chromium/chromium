@@ -12,7 +12,6 @@
 
 // Identifiers for each individual step in the onboarding flow.
 enum class GeminiFirstRunStepIdentifier {
-  kPromo,
   kConsent,
   kLightweight,
 };

@@ -859,10 +859,6 @@ inline constexpr char kIOSBWGPreciseLocationSetting[] =
 inline constexpr char kIOSBWGPageContentSetting[] =
     "ios.bwg.page.content.setting";
 
-// An integer specifying how many times the BWG Promo was shown.
-inline constexpr char kIOSBWGPromoImpressionCount[] =
-    "ios.bwg.promo_impressions";
-
 // A boolean specifying whether the Gemini Live intro sequence has been played.
 inline constexpr char kIOSGeminiLiveIntroPlayed[] =
     "ios.gemini.live_intro_played";

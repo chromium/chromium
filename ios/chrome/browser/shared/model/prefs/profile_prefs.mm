@@ -234,6 +234,10 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kInt64,
         .name = "default_search_provider.choice_invalidation_timestamp",
     },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "ios.bwg.promo_impressions",
+    },
 });
 
 }  // namespace

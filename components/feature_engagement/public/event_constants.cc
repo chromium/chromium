@@ -200,8 +200,6 @@ const char kIOSGeminiContextualCueChipTriggered[] =
     "ios_gemini_contextual_cue_chip_triggered";
 const char kIOSGeminiContextualCueChipUsed[] =
     "ios_gemini_contextual_cue_chip_used";
-const char kIOSGeminiPromoFirstCompletion[] =
-    "ios_gemini_promo_first_completion";
 const char kIOSGeminiEligiblity[] = "ios_gemini_eligiblity";
 const char kIOSIPHReaderModeOptionsUsed[] = "ios_iph_reader_mode_options_used";
 const char kIOSIPHReaderModeOptionsTriggered[] =

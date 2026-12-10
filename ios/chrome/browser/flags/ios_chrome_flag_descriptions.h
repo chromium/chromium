@@ -988,10 +988,6 @@ inline constexpr char kGeminiExperimentalGuidedOnboardingDescription[] =
     "Enables the experimental Gemini guided onboarding. Meant for "
     "experiments only.";
 
-inline constexpr char kGeminiFRERefactorName[] = "Gemini FRE Refactor";
-inline constexpr char kGeminiFRERefactorDescription[] =
-    "Enables the refactored Gemini First Run Experience UI.";
-
 inline constexpr char kGeminiHostExperimentIDsName[] =
     "Gemini Host Experiment IDs";
 inline constexpr char kGeminiHostExperimentIDsDescription[] =

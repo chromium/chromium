@@ -17,9 +17,7 @@
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_page_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_step.h"
-#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_wrapper_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_lightweight_view_controller.h"
-#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_promo_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
@@ -36,7 +34,6 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
-#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/web_state.h"
@@ -48,7 +45,7 @@
 @end
 
 @implementation GeminiFirstRunCoordinator {
-  // Mediator for handling all logic related to Gemini first run promo.
+  // Mediator for handling Gemini First Run Experience logic.
   GeminiFirstRunMediator* _mediator;
 
   // View controller for the First Run Experience UI.
@@ -124,12 +121,10 @@
 
   _mediator = [[GeminiFirstRunMediator alloc]
         initWithPrefService:_prefService
-               webStateList:self.browser->GetWebStateList()
          baseViewController:self.baseViewController
               geminiService:GeminiServiceFactory::GetForProfile(self.profile)
       authenticationService:AuthenticationServiceFactory::GetForProfile(
                                 self.profile)
-            identityManager:IdentityManagerFactory::GetForProfile(self.profile)
                     tracker:_tracker
           variationsService:GetApplicationContext()->GetVariationsService()
                  entryPoint:_entryPoint
@@ -144,13 +139,8 @@
 
   GeminiConsentConfiguration* consentConfig =
       [_mediator consentConfigurationForFirstRunType:_firstRunType];
-  if (IsGeminiFRERefactorEnabled()) {
-    _viewController = [self
-        createRefactoredViewControllerWithConsentConfiguration:consentConfig];
-  } else {
-    _viewController =
-        [self createLegacyViewControllerWithConsentConfiguration:consentConfig];
-  }
+  _viewController =
+      [self createPageViewControllerWithConsentConfiguration:consentConfig];
   _viewController.sheetPresentationController.delegate = self;
 
   if (_firstRunType == GeminiFirstRunType::kLive) {
@@ -272,8 +262,8 @@
 
 #pragma mark - Private
 
-// Creates the refactored page view controller for the First Run Experience UI.
-- (UIViewController*)createRefactoredViewControllerWithConsentConfiguration:
+// Creates the page view controller for the First Run Experience UI.
+- (UIViewController*)createPageViewControllerWithConsentConfiguration:
     (GeminiConsentConfiguration*)consentConfig {
   std::vector<GeminiFirstRunStepIdentifier> stepTypes =
       [_mediator stepsForFirstRunType:_firstRunType];
@@ -291,29 +281,11 @@
       showBrandingHeader:showBrandingHeader];
 }
 
-// Creates the legacy wrapper view controller for the First Run Experience UI.
-- (UIViewController*)createLegacyViewControllerWithConsentConfiguration:
-    (GeminiConsentConfiguration*)consentConfig {
-  BOOL showPromo = [_mediator shouldShowPromoForFirstRunType:_firstRunType];
-  GeminiFirstRunWrapperViewController* wrapperVC =
-      [[GeminiFirstRunWrapperViewController alloc] initWithPromo:showPromo
-                                                    firstRunType:_firstRunType
-                                            consentConfiguration:consentConfig];
-  wrapperVC.mutator = _mediator;
-  return wrapperVC;
-}
-
 // Creates the corresponding step view controller for `stepType`.
 - (UIViewController<GeminiFirstRunStep>*)
     viewControllerForStepType:(GeminiFirstRunStepIdentifier)stepType
          consentConfiguration:(GeminiConsentConfiguration*)consentConfig {
   switch (stepType) {
-    case GeminiFirstRunStepIdentifier::kPromo: {
-      GeminiPromoViewController* promoVC =
-          [[GeminiPromoViewController alloc] init];
-      promoVC.mutator = _mediator;
-      return promoVC;
-    }
     case GeminiFirstRunStepIdentifier::kConsent: {
       GeminiConsentViewController* consentVC =
           [[GeminiConsentViewController alloc]

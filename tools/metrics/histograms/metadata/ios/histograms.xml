@@ -3664,15 +3664,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="IOS.Gemini.FRE.PromoAction" enum="IOSGeminiFirstRunAction"
-    expires_after="2027-04-11">
-  <owner>sebsg@chromium.org</owner>
-  <owner>bling-alchemy@google.com</owner>
-  <summary>
-    Records the user's selection on the Gemini FRE promo screen.
-  </summary>
-</histogram>
-
 <histogram name="IOS.Gemini.FRE.State" enum="IOSGeminiFirstRunState"
     expires_after="2027-04-04">
   <owner>fbeauchamp@google.com</owner>

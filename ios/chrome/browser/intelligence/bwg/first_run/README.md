@@ -14,4 +14,4 @@ flows on Chrome for iOS.
 - **`ui/`**: Contains the view controllers, views, protocols, EarlGrey
   integration tests (`gemini_first_run_egtest.mm`,
   `gemini_app_store_promo_egtest.mm`), and Lottie animation resources
-  (`resources/FRE_*.json`) for the promo, lightweight, and consent screens.
+  (`resources/FRE_*.json`) for the lightweight and consent screens.

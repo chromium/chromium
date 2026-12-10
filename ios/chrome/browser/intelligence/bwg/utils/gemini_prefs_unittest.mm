@@ -113,38 +113,18 @@ TEST_F(GeminiPrefsTest, DidUserConsentToGeminiActor) {
   EXPECT_FALSE(gemini::DidUserConsentToGeminiActor(prefs));
 }
 
-// Tests that `CurrentFirstRunState` returns `kPending` when neither the promo
-// has been seen nor consent has been given.
+// Tests that `CurrentFirstRunState` returns `kPending` when consent has not
+// been given.
 TEST_F(GeminiPrefsTest, CurrentFirstRunState_Pending) {
   PrefService* prefs = profile_->GetPrefs();
   EXPECT_EQ(gemini::CurrentFirstRunState(prefs),
             gemini::FirstRunState::kPending);
 }
 
-// Tests that `CurrentFirstRunState` returns `kStarted` when the promo has been
-// seen but consent has not been given.
-TEST_F(GeminiPrefsTest, CurrentFirstRunState_Started) {
-  PrefService* prefs = profile_->GetPrefs();
-  prefs->SetInteger(prefs::kIOSBWGPromoImpressionCount, 1);
-  EXPECT_EQ(gemini::CurrentFirstRunState(prefs),
-            gemini::FirstRunState::kStarted);
-}
-
-// Tests that `CurrentFirstRunState` returns `kCompleted` when both the promo
-// has been seen and consent has been given.
-TEST_F(GeminiPrefsTest, CurrentFirstRunState_CompletedWithPromo) {
-  PrefService* prefs = profile_->GetPrefs();
-  prefs->SetInteger(prefs::kIOSBWGPromoImpressionCount, 1);
-  gemini::UpdateUserConsentPrefs(/*consent=*/true, prefs);
-  EXPECT_EQ(gemini::CurrentFirstRunState(prefs),
-            gemini::FirstRunState::kCompleted);
-}
-
 // Tests that `CurrentFirstRunState` returns `kCompleted` when consent has been
-// given even if the promo was not shown (e.g. converged FRE).
-TEST_F(GeminiPrefsTest, CurrentFirstRunState_CompletedWithoutPromo) {
+// given.
+TEST_F(GeminiPrefsTest, CurrentFirstRunState_Completed) {
   PrefService* prefs = profile_->GetPrefs();
-  ASSERT_FALSE(gemini::DidUserSeeGeminiPromo(prefs));
   gemini::UpdateUserConsentPrefs(/*consent=*/true, prefs);
   EXPECT_EQ(gemini::CurrentFirstRunState(prefs),
             gemini::FirstRunState::kCompleted);

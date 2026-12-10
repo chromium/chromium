@@ -40,15 +40,6 @@ id<GREYMatcher> LightweightFRETitle() {
                     grey_sufficientlyVisible(), nil);
 }
 
-// Matcher for the main title header in the Gemini promo or FRE.
-id<GREYMatcher> GeminiPromoMainTitle() {
-  id<GREYMatcher> legacyOrRefactoredTitle =
-      grey_allOf(grey_accessibilityLabel(
-                     l10n_util::GetNSString(IDS_IOS_BWG_PROMO_MAIN_TITLE)),
-                 grey_accessibilityTrait(UIAccessibilityTraitHeader), nil);
-  return grey_anyOf(legacyOrRefactoredTitle, LightweightFRETitle(), nil);
-}
-
 // Helper to retrieve the XCUIApplication instance.
 XCUIApplication* GetApplication() {
   static XCUIApplication* app = [[XCUIApplication alloc] init];
@@ -143,7 +134,7 @@ void SimulateGeminiPromoURLOpening() {
   [SigninEarlGrey verifySignedInWithFakeIdentity:fakeIdentity];
 
   [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:GeminiPromoMainTitle()];
+      waitForSufficientlyVisibleElementWithMatcher:LightweightFRETitle()];
 
   [ChromeEarlGrey waitForPageToFinishLoading];
 
@@ -209,7 +200,7 @@ void SimulateGeminiPromoURLOpening() {
   [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
   SimulateGeminiPromoURLOpening();
   [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:GeminiPromoMainTitle()];
+      waitForSufficientlyVisibleElementWithMatcher:LightweightFRETitle()];
 
   [ChromeEarlGrey waitForPageToFinishLoading];
 

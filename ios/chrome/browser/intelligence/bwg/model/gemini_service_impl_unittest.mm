@@ -341,18 +341,12 @@ TEST_F(GeminiServiceImplTest, LogUserConsentState_LogsWhenEligible) {
                                        gemini::FirstRunState::kPending, 1);
 
   // Changing state and checking eligibility again should log the new state.
-  pref_service_->SetInteger(prefs::kIOSBWGPromoImpressionCount, 1);
-  EXPECT_TRUE(gemini_service_->IsProfileEligibleForGemini());
-
-  histogram_tester_.ExpectBucketCount(kGeminiFirstRunStateHistogram,
-                                      gemini::FirstRunState::kStarted, 1);
-
   pref_service_->SetBoolean(prefs::kIOSBwgConsent, true);
   EXPECT_TRUE(gemini_service_->IsProfileEligibleForGemini());
 
   histogram_tester_.ExpectBucketCount(kGeminiFirstRunStateHistogram,
                                       gemini::FirstRunState::kCompleted, 1);
-  histogram_tester_.ExpectTotalCount(kGeminiFirstRunStateHistogram, 3);
+  histogram_tester_.ExpectTotalCount(kGeminiFirstRunStateHistogram, 2);
 }
 
 // Tests that when the user is signed out, the workspace policy check is not
