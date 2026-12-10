@@ -90,6 +90,23 @@ source_set("read_anything") {
   }
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "mock_read_anything_untrusted_page.cc",
+    "mock_read_anything_untrusted_page.h",
+  ]
+  public_deps = [
+    "//base",
+    "//chrome/common/read_anything:mojo_bindings",
+    "//mojo/public/cpp/bindings",
+    "//skia",
+    "//testing/gmock",
+    "//ui/accessibility",
+    "//url",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -131,6 +148,7 @@ source_set("browser_tests") {
   sources = [ "read_anything_untrusted_page_handler_browsertest.cc" ]
   deps = [
     ":read_anything",
+    ":test_support",
     "//chrome/browser/feedback:feedback_enum",
     "//chrome/browser/pdf:pdf_extension_test_utils",
     "//chrome/browser/readaloud",
@@ -161,7 +179,6 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//extensions/browser/mime_handler",
     "//mojo/public/cpp/test_support:test_utils",
-    "//services/metrics/public/cpp:metrics_cpp",
     "//testing/gmock",
     "//testing/gtest",
   ]

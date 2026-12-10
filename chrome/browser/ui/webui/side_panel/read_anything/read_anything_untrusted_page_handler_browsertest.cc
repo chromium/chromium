@@ -61,6 +61,7 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/translate/translate_bubble_controller.h"
 #include "chrome/browser/ui/webui/feedback/feedback_dialog.h"
+#include "chrome/browser/ui/webui/side_panel/read_anything/mock_read_anything_untrusted_page.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
@@ -100,7 +101,6 @@
 #include "net/base/filename_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "pdf/buildflags.h"
-#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -145,91 +145,6 @@ std::string GetHtmlId(const ui::AXNodeData& node) {
 std::string GetLinkRoleKey(const ui::AXNodeData& node) {
   return node.role == ax::mojom::Role::kLink ? "link" : "";
 }
-
-class MockPage : public read_anything::mojom::UntrustedPage {
- public:
-  MockPage() = default;
-  ~MockPage() override = default;
-
-  mojo::PendingRemote<read_anything::mojom::UntrustedPage> BindAndGetRemote() {
-    receiver_.reset();
-    return receiver_.BindNewPipeAndPassRemote();
-  }
-
-  MOCK_METHOD3(AccessibilityEventReceived,
-               void(const ui::AXTreeID& tree_id,
-                    const std::vector<ui::AXTreeUpdate>& updates,
-                    const std::vector<ui::AXEvent>& events));
-  MOCK_METHOD(void,
-              OnSettingsRestoredFromPrefs,
-              (read_anything::mojom::LineSpacing line_spacing,
-               read_anything::mojom::LetterSpacing letter_spacing,
-               const std::string& font,
-               double font_size,
-               bool links_enabled,
-               bool images_enabled,
-               read_anything::mojom::Colors color,
-               double speech_rate,
-               base::DictValue voices,
-               base::ListValue languages_enabled_in_pref,
-               read_anything::mojom::HighlightGranularity granularity,
-               read_anything::mojom::LineFocus last_non_disabled_line_focus,
-               bool line_focus_enabled));
-  MOCK_METHOD(void,
-              OnImageDataDownloaded,
-              (const ui::AXTreeID&, int, const SkBitmap&));
-  MOCK_METHOD3(OnActiveAXTreeIDChanged,
-               void(const ui::AXTreeID& tree_id,
-                    ukm::SourceId ukm_source_id,
-                    bool is_pdf));
-  MOCK_METHOD(void, OnAXTreeDestroyed, (const ui::AXTreeID&));
-  MOCK_METHOD(void, SetLanguageCode, (const std::string&));
-  MOCK_METHOD(void, SetDefaultLanguageCode, (const std::string&));
-  MOCK_METHOD(void, ScreenAIServiceReady, ());
-  MOCK_METHOD(void,
-              OnReadingModeHidden,
-              (bool tab_active,
-               read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner));
-  MOCK_METHOD(void, OnTabWillDetach, ());
-  MOCK_METHOD(void, OnTabMuteStateChange, (bool muted));
-  MOCK_METHOD(void,
-              OnGetVoicePackInfo,
-              (read_anything::mojom::VoicePackInfoPtr voice_pack_info));
-  MOCK_METHOD(void, OnPinStatusReceived, (bool pin_state), (override));
-
-#if BUILDFLAG(IS_CHROMEOS)
-  MOCK_METHOD(void, OnDeviceLocked, ());
-#else
-  MOCK_METHOD(void, OnTtsEngineInstalled, ());
-#endif
-  MOCK_METHOD(void,
-              UpdateContent,
-              (const std::string& title, const std::string& content));
-  MOCK_METHOD(void,
-              OnReadabilityDistillationStateChanged,
-              (read_anything::mojom::ReadAnythingDistillationState state),
-              (override));
-  MOCK_METHOD(void,
-              OnMainFrameSameDocumentNavigation,
-              (const GURL& url),
-              (override));
-  MOCK_METHOD(void,
-              OnReadingModeShown,
-              (read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-               read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner));
-  MOCK_METHOD(void,
-              OnPresentationTransitioned,
-              (read_anything::mojom::ReadAnythingOpenTrigger open_trigger,
-               read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner),
-              (override));
-  MOCK_METHOD(void,
-              OnTranslationStateChanged,
-              (bool is_translated),
-              (override));
-  MOCK_METHOD(void, OnTranslationFailed, (), (override));
-
-  mojo::Receiver<read_anything::mojom::UntrustedPage> receiver_{this};
-};
 
 #if BUILDFLAG(IS_CHROMEOS)
 class MockChromeOsExtensionWrapper : public ChromeOsExtensionWrapper {
@@ -757,7 +672,7 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
 #if BUILDFLAG(IS_CHROMEOS)
   raw_ptr<MockChromeOsExtensionWrapper> extension_wrapper_ptr_ = nullptr;
 #endif
-  testing::NiceMock<MockPage> page_;
+  testing::NiceMock<MockReadAnythingUntrustedPage> page_;
   FakeTtsEngineDelegate engine_delegate_;
   mojo::Remote<read_anything::mojom::UntrustedPageHandler> handler_remote_;
   std::unique_ptr<ReadAnythingUntrustedPageHandler> handler_;
