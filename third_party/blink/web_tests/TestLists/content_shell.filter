@@ -55,8 +55,6 @@ external/wpt/css/css-fonts/fallback-url-to-local.html
 external/wpt/css/css-fonts/font-display/font-display-change.html
 external/wpt/css/css-fonts/font-display/font-display-preload.html
 external/wpt/css/css-fonts/system-ui-mixed.html
-external/wpt/css/css-layout-api/fallback-intrinsic-sizes/constructor-error.https.html
-external/wpt/css/css-layout-api/fallback-layout/constructor-error.https.html
 external/wpt/css/cssom-view/range-bounding-client-rect-with-display-contents.html
 external/wpt/css/css-overflow/line-clamp/block-ellipsis-bidi-002.html
 external/wpt/css/css-pseudo/first-letter-001.html
