@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
@@ -25,8 +26,10 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/common/drop_data.h"
+#include "extensions/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/clipboard/clipboard_url_info.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/compositor/layer_tree_owner.h"
@@ -35,6 +38,8 @@
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/views/view_class_properties.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -936,6 +941,94 @@ TEST_F(MultiContentsViewDropTargetControllerTest, DragDelegateMethods) {
                           MultiContentsDropTargetView::DragType::kLink);
   DropLink(DropSide::START);
   EXPECT_FALSE(drop_target_view().GetVisible());
+}
+
+TEST_F(MultiContentsViewDropTargetControllerTest,
+       CanDrop_RejectsDisallowedAndTaintedUrls) {
+  const url::Origin web_origin =
+      url::Origin::Create(GURL("https://example.com"));
+
+  // Untainted URLs allow HTTP(S), explicit file://, extensions, and
+  // navigational chrome:// links, while renderer-tainted drags only allow
+  // HTTP(S).
+  static constexpr struct {
+    const char* url;
+    bool renderer_tainted;
+    bool expected;
+  } kCases[] = {
+      {"https://www.google.com", true, true},
+      {"file:///tmp/bookmark.html", false, true},
+      {"file:///tmp/bookmark.html", true, false},
+      {"chrome://settings/", false, true},
+      {"chrome://settings/", true, false},
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+      {"chrome-extension://abcdefghijklmnop/page.html", false, true},
+      {"chrome-extension://abcdefghijklmnop/page.html", true, false},
+#endif
+      {"chrome://restart/", false, false},
+      {"chrome://quit/", false, false},
+      {"filesystem:https://example.com/temporary/a.html", false, false},
+      {"javascript:alert(1)", false, false},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(testing::Message()
+                 << test_case.url << " tainted=" << test_case.renderer_tainted);
+    ui::OSExchangeData data;
+    data.SetURL(GURL(test_case.url), u"Link");
+    if (test_case.renderer_tainted) {
+      data.MarkRendererTaintedFromOrigin(web_origin);
+    }
+    EXPECT_EQ(test_case.expected, controller().CanDrop(data));
+  }
+
+  // OS file drops should not synthesize droppable URLs.
+  ui::OSExchangeData filename_data;
+  filename_data.SetFilename(
+      base::FilePath(FILE_PATH_LITERAL("/tmp/test.html")));
+  EXPECT_FALSE(controller().CanDrop(filename_data));
+}
+
+TEST_F(MultiContentsViewDropTargetControllerTest,
+       OnWebContentsDragUpdate_FiltersDisallowedAndTaintedUrls) {
+  // Exceed the nudge limit so link drags check the drop timer directly.
+  prefs()->SetInteger(prefs::kSplitViewDragAndDropNudgeShownCount,
+                      MultiContentsViewDropTargetController::kNudgeShownLimit);
+
+  static constexpr struct {
+    const char* url;
+    bool did_originate_from_renderer;
+    bool expected_timer_running;
+  } kCases[] = {
+      {"chrome://settings/", false, true},
+      {"chrome://settings/", true, false},
+      {"https://www.google.com", true, true},
+      {"filesystem:https://example.com/temporary/a.html", false, false},
+      {"", false, false},
+  };
+
+  const gfx::Point drag_point =
+      DragPointForDropTargetShow(DropSide::START, false);
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(testing::Message() << test_case.url << " tainted="
+                                    << test_case.did_originate_from_renderer);
+    content::DropData drop_data;
+    drop_data.url_infos = {ui::ClipboardUrlInfo(GURL(test_case.url), u"")};
+    drop_data.did_originate_from_renderer =
+        test_case.did_originate_from_renderer;
+    controller().OnWebContentsDragUpdate(drop_data, drag_point, false);
+    EXPECT_EQ(test_case.expected_timer_running,
+              controller().IsDropTimerRunningForTesting());
+    controller().ResetDropTarget();
+  }
+
+  // Invalid or disallowed leading entries fall through to a later valid URL.
+  content::DropData multi_url_data;
+  multi_url_data.url_infos = {
+      ui::ClipboardUrlInfo(GURL("javascript:alert(1)"), u""),
+      ui::ClipboardUrlInfo(GURL("https://www.google.com"), u"Google")};
+  controller().OnWebContentsDragUpdate(multi_url_data, drag_point, false);
+  EXPECT_TRUE(controller().IsDropTimerRunningForTesting());
 }
 
 TEST_F(MultiContentsViewDropTargetControllerTest,

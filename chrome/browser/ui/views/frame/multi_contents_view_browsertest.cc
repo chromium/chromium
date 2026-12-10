@@ -51,7 +51,6 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_observer.h"
-#include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -269,32 +268,32 @@ IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,
-                       HandleDropTargetViewLinkDrop_BlockJavascriptUrl) {
-  ui::OSExchangeData data;
-  const GURL kDropUrl("javascript:alert(1)");
-  data.SetURL(kDropUrl, u"javascript");
-  gfx::PointF point = {10, 10};
-  ui::DropTargetEvent event(data, point, point, ui::DragDropTypes::DRAG_LINK);
+                       HandleDropTargetViewLinkDrop_RejectsDisallowedDrops) {
+  ui::OSExchangeData javascript_data;
+  javascript_data.SetURL(GURL("javascript:alert(1)"), u"javascript");
+  ui::OSExchangeData filename_data;
+  filename_data.SetFilename(
+      base::FilePath(FILE_PATH_LITERAL("/tmp/test.html")));
 
-  drop_target_view()->Show(MultiContentsDropTargetView::DropSide::START,
-                           MultiContentsDropTargetView::DropTargetState::kFull,
-                           MultiContentsDropTargetView::DragType::kLink);
-  auto drop_cb = drop_target_view()->GetDropCallback(event);
-  EXPECT_FALSE(multi_contents_view()->IsInSplitView());
+  const gfx::PointF point = {10, 10};
+  for (const ui::OSExchangeData* data : {&javascript_data, &filename_data}) {
+    ui::DropTargetEvent event(*data, point, point,
+                              ui::DragDropTypes::DRAG_LINK);
+    EXPECT_FALSE(drop_target_view()->CanDrop(*data));
 
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  std::move(drop_cb).Run(event, output_drag_op,
-                         /*drag_image_layer_owner=*/nullptr);
+    drop_target_view()->Show(
+        MultiContentsDropTargetView::DropSide::START,
+        MultiContentsDropTargetView::DropTargetState::kFull,
+        MultiContentsDropTargetView::DragType::kLink);
+    auto drop_cb = drop_target_view()->GetDropCallback(event);
+    ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
+    std::move(drop_cb).Run(event, output_drag_op,
+                           /*drag_image_layer_owner=*/nullptr);
 
-  EXPECT_TRUE(multi_contents_view()->IsInSplitView());
-
-  // After the drop, a new tab should be created in the split view.
-  // The original tab is at index 0, the new tab from the drop is at index 1.
-  ASSERT_EQ(2, browser()->GetTabStripModel()->count());
-  EXPECT_EQ(GURL(content::kBlockedURL),
-            browser()->GetTabStripModel()->GetWebContentsAt(0)->GetURL());
-  EXPECT_EQ(GURL(url::kAboutBlankURL),
-            browser()->GetTabStripModel()->GetWebContentsAt(1)->GetURL());
+    EXPECT_EQ(ui::mojom::DragOperation::kNone, output_drag_op);
+    EXPECT_FALSE(multi_contents_view()->IsInSplitView());
+    EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(

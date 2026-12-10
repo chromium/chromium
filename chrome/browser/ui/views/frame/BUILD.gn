@@ -1458,6 +1458,7 @@ source_set("multi_contents_view_drop_target_controller") {
     "//components/prefs",
     "//ui/base/interaction",
     "//ui/views",
+    "//url",
   ]
   deps = [
     "//base:i18n",
@@ -1466,10 +1467,15 @@ source_set("multi_contents_view_drop_target_controller") {
     "//chrome/browser/ui/views/tabs/dragging",
     "//chrome/common:constants",
     "//content/public/common",
+    "//extensions/buildflags",
     "//ui/base",
+    "//ui/base/clipboard:clipboard_types",
     "//ui/base/dragdrop:types",
     "//ui/compositor",
   ]
+  if (enable_extensions_core) {
+    deps += [ "//extensions/common:common_constants" ]
+  }
 }
 
 source_set("multi_contents_view_delegate") {
@@ -1492,7 +1498,6 @@ source_set("multi_contents_view_delegate") {
     "//components/split_tabs",
     "//components/tabs:public",
     "//content/public/browser",
-    "//content/public/common",
     "//ui/base",
     "//url",
   ]
@@ -2202,6 +2207,8 @@ source_set("unit_tests") {
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/tab_groups",
+    "//extensions/buildflags",
+    "//ui/base/clipboard:clipboard_types",
     "//ui/gfx:test_support",
     "//ui/views",
     "//ui/views:test_support",

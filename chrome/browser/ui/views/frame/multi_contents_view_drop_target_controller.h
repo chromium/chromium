@@ -17,6 +17,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/views/view.h"
+#include "url/gurl.h"
 
 namespace content {
 struct DropData;
@@ -114,6 +115,10 @@ class MultiContentsViewDropTargetController final
       TabStripModel* tab_strip_model,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override;
+
+  // Returns the first droppable URL from `data`, or std::nullopt if no
+  // valid, allowed URL is present.
+  static std::optional<GURL> GetDroppableUrl(const ui::OSExchangeData& data);
 
   bool IsDropTimerRunningForTesting();
 

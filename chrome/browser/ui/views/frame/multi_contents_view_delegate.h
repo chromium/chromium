@@ -45,9 +45,8 @@ class MultiContentsViewDelegateImpl : public MultiContentsViewDelegate {
   // Must already be in a split.
   void ReverseWebContents() override;
 
-  // Creates a new tab for the first valid URL in `urls` and creates a split
-  // with it and the active tab. Returns true if a split view was created or
-  // false otherwise.
+  // Opens the first droppable URL from `event` in a split with the active tab,
+  // returning true if a split view was created or false otherwise.
   bool HandleLinkDrop(MultiContentsDropTargetView::DropSide side,
                       const ui::DropTargetEvent& event) override;
 

@@ -9,6 +9,7 @@
 
 #include "base/callback_list.h"
 #include "base/check_deref.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ref.h"
@@ -18,12 +19,21 @@
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/common/webui_url_constants.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/common/drop_data.h"
+#include "content/public/common/url_constants.h"
+#include "extensions/buildflags/buildflags.h"
+#include "ui/base/clipboard/clipboard_url_info.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/compositor/layer_tree_owner.h"
 #include "ui/views/view_class_properties.h"
+#include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "extensions/common/constants.h"
+#endif
 
 namespace {
 static constexpr base::TimeDelta kHideDropTargetDelay = base::Milliseconds(100);
@@ -33,6 +43,51 @@ static constexpr base::TimeDelta kShowNudgeDelay = base::Milliseconds(1000);
 bool IsPointEligibleForDrag(gfx::Point point_in_view,
                             const raw_ref<views::View> view) {
   return view->GetLocalBounds().Contains(gfx::Rect(point_in_view, gfx::Size()));
+}
+
+// Returns whether `url` is allowed to initiate a Split View drop navigation.
+// Renderer-tainted drags are restricted to HTTP(S). Untainted drags
+// additionally allow explicit file:// bookmarks and safe internal/extension
+// links while excluding privileged/special schemes (such as javascript:, data:,
+// blob:, filesystem:, devtools:, isolated-app:, chrome-untrusted:, and
+// chrome://restart or chrome://quit) that would bypass navigation blocks or
+// trigger non-navigational actions.
+bool IsUrlAllowedForDrop(const GURL& url, bool is_renderer_tainted) {
+  if (!url.is_valid()) {
+    return false;
+  }
+  if (url.SchemeIsHTTPOrHTTPS()) {
+    return true;
+  }
+  if (is_renderer_tainted) {
+    return false;
+  }
+  if (url.SchemeIsFile()) {
+    return true;
+  }
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (url.SchemeIs(extensions::kExtensionScheme)) {
+    return true;
+  }
+#endif
+  if (url.SchemeIs(content::kChromeUIScheme)) {
+    return url.host() != chrome::kChromeUIRestartHost &&
+           url.host() != chrome::kChromeUIQuitHost;
+  }
+  return false;
+}
+
+// Returns the first URL in `url_infos` allowed for a Split View drop, or
+// std::nullopt if none qualify.
+std::optional<GURL> FindDroppableUrl(
+    base::span<const ui::ClipboardUrlInfo> url_infos,
+    bool is_renderer_tainted) {
+  for (const auto& url_info : url_infos) {
+    if (IsUrlAllowedForDrop(url_info.url, is_renderer_tainted)) {
+      return url_info.url;
+    }
+  }
+  return std::nullopt;
 }
 
 }  // namespace
@@ -155,13 +210,17 @@ bool MultiContentsViewDropTargetController::GetDropFormats(
   return true;
 }
 
+// static
+std::optional<GURL> MultiContentsViewDropTargetController::GetDroppableUrl(
+    const ui::OSExchangeData& data) {
+  // Keep Split View link-only; do not synthesize URLs from OS file drops.
+  auto urls = data.GetURLs(ui::FilenameToURLPolicy::DO_NOT_CONVERT_FILENAMES);
+  return FindDroppableUrl(urls, data.IsRendererTainted());
+}
+
 bool MultiContentsViewDropTargetController::CanDrop(
     const ui::OSExchangeData& data) {
-  if (!data.HasURL(ui::FilenameToURLPolicy::CONVERT_FILENAMES)) {
-    return false;
-  }
-  auto urls = data.GetURLs(ui::FilenameToURLPolicy::CONVERT_FILENAMES);
-  return !urls.empty();
+  return GetDroppableUrl(data).has_value();
 }
 
 void MultiContentsViewDropTargetController::OnDragEntered(
@@ -284,7 +343,8 @@ void MultiContentsViewDropTargetController::OnWebContentsDragUpdate(
     ResetDropTargetTimers();
     return;
   }
-  if (data.url_infos.empty() || !data.url_infos.front().url.IsStandard() ||
+  if (!FindDroppableUrl(data.url_infos, data.did_originate_from_renderer)
+           .has_value() ||
       is_in_split_view) {
     ResetDropTargetTimers();
     return;
