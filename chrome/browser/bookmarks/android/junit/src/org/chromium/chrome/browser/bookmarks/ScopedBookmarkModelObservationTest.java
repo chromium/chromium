@@ -45,33 +45,24 @@ public class ScopedBookmarkModelObservationTest {
     @Mock private BookmarkItem mUnobservedFolder;
     @Mock private BookmarkId mUnobservedFolderId;
     @Mock private BookmarkItem mUnobservedItem;
-    @Mock private BookmarkId mUnobservedItemId;
 
     private List<BookmarkItem> mFolderItems;
     private ScopedBookmarkModelObservation mObservation;
     private int mObservationId;
     private BookmarkModelObserver mUnderlyingObserver;
-    private List<BookmarkItem> mUnobservedFolderItems;
 
     @Before
     public void setUp() {
-        BookmarkModel.setInstanceForTesting(mModel);
         mFolderItems = List.of(mItem);
-        mUnobservedFolderItems = List.of(mUnobservedItem);
 
         when(mFolder.getId()).thenReturn(mFolderId);
         when(mItem.getId()).thenReturn(mItemId);
         when(mItem.getParentId()).thenReturn(mFolderId);
         when(mModel.getBookmarkById(mFolderId)).thenReturn(mFolder);
         when(mModel.getBookmarkById(mItemId)).thenReturn(mItem);
-        when(mModel.getBookmarkById(mUnobservedFolderId)).thenReturn(mUnobservedFolder);
-        when(mModel.getBookmarkById(mUnobservedItemId)).thenReturn(mUnobservedItem);
         when(mModel.getChildIds(mFolderId)).thenAnswer((i) -> getIds(mFolderItems));
-        when(mModel.getChildIds(mUnobservedFolderId))
-                .thenAnswer((i) -> getIds(mUnobservedFolderItems));
         when(mModel.isBookmarkModelLoaded()).thenReturn(true);
         when(mUnobservedFolder.getId()).thenReturn(mUnobservedFolderId);
-        when(mUnobservedItem.getId()).thenReturn(mUnobservedItemId);
         when(mUnobservedItem.getParentId()).thenReturn(mUnobservedFolderId);
 
         // Cache/release the underlying observer since most tests wish to interact with it.

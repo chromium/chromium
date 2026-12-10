@@ -138,11 +138,9 @@ public class BookmarkImageFetcherTest {
                             mActivity = activity;
 
                             // Setup BookmarkModel.
-                            doReturn(true).when(mBookmarkModel).doesBookmarkExist(any());
                             doReturn(Arrays.asList(mBookmarkId1, mBookmarkId2))
                                     .when(mBookmarkModel)
                                     .getChildIds(mFolderId);
-                            doReturn(mFolderItem).when(mBookmarkModel).getBookmarkById(mFolderId);
                             doReturn(mAccountBookmark1)
                                     .when(mBookmarkModel)
                                     .getBookmarkById(mBookmarkId1);
@@ -232,14 +230,9 @@ public class BookmarkImageFetcherTest {
     @Test
     public void testFetchImageForBookmarkWithFaviconFallback_withShoppingSpecifics() {
         String metaImageUrl = "https://shoppingmeta.com/";
-        PowerBookmarkMeta meta =
-                PowerBookmarkMeta.newBuilder()
-                        .setShoppingSpecifics(
-                                ShoppingSpecifics.newBuilder().setProductClusterId(1234L).build())
-                        .setLeadImage(Image.newBuilder().setUrl(metaImageUrl).build())
-                        .build();
-
-        doReturn(meta).when(mBookmarkModel).getPowerBookmarkMeta(mBookmarkId1);
+        doReturn(createShoppingMeta(metaImageUrl))
+                .when(mBookmarkModel)
+                .getPowerBookmarkMeta(mBookmarkId1);
         mBookmarkImageFetcher.fetchImageForBookmarkWithFaviconFallback(
                 mAccountBookmark1, 100, mDrawableCallback);
 
