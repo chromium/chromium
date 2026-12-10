@@ -15,7 +15,6 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "printing/buildflags/buildflags.h"
 #include "third_party/skia/include/core/SkRegion.h"
-#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -42,8 +41,6 @@ class GlicView : public views::WebView,
   GlicView(const GlicView&) = delete;
   GlicView& operator=(const GlicView&) = delete;
   ~GlicView() override;
-
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kWebViewElementIdForTesting);
 
   using ZoomCallback = base::RepeatingCallback<void(bool /*zoom_in*/)>;
   void SetZoomChangedCallback(ZoomCallback callback) {

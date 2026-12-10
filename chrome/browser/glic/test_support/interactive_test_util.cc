@@ -54,22 +54,6 @@ WaitingStateObserver::WaitingStateObserver() {
 
 WaitingStateObserver::~WaitingStateObserver() = default;
 
-WebUiStateObserver::WebUiStateObserver(Host* host) : host_(host) {
-  observation_.Observe(host);
-}
-
-WebUiStateObserver::~WebUiStateObserver() {
-  observation_.Reset();
-}
-
-mojom::WebUiState WebUiStateObserver::GetStateObserverInitialState() const {
-  return host_->GetPrimaryWebUiState();
-}
-
-void WebUiStateObserver::WebUiStateChanged(mojom::WebUiState state) {
-  OnStateObserverStateChanged(state);
-}
-
 }  // namespace internal
 
 }  // namespace glic::test

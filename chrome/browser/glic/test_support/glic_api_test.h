@@ -166,32 +166,6 @@ struct ExecuteTestOptions {
   std::string_view should_fail_with_error;
 };
 
-// Observes the state of the WebUI hosted in the glic window.
-class WebUIStateListener : public Host::Observer {
- public:
-  explicit WebUIStateListener(Host* host);
-
-  ~WebUIStateListener() override;
-
-  void WebUiStateChanged(mojom::WebUiState state) override;
-
-  // Returns if `state` has been seen. Consumes all observed states up to the
-  // point where this state is seen.
-  void WaitForWebUiState(mojom::WebUiState state);
-
-  // Returns true if `state` has been seen. Should not be used in combination
-  // with `WaitForWebUiState`.
-  bool SawState(mojom::WebUiState state) const {
-    return std::ranges::contains(states_, state);
-  }
-
- private:
-  bool HasState(mojom::WebUiState state);
-
-  base::WeakPtr<Host> host_;
-  std::deque<mojom::WebUiState> states_;
-};
-
 template <typename T>
 class GlicApiBrowserTestMixin : public T {
  private:

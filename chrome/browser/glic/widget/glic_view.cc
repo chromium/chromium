@@ -32,7 +32,6 @@
 #include "content/public/common/drop_data.h"
 #include "printing/buildflags/buildflags.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
-#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/color/color_variant.h"
@@ -55,8 +54,6 @@
 #endif  // BUILDFLAG(ENABLE_PRINTING) && !BUILDFLAG(IS_ANDROID)
 
 namespace glic {
-
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(GlicView, kWebViewElementIdForTesting);
 
 GlicView::GlicView(Profile* profile,
                    const gfx::Size& initial_size,

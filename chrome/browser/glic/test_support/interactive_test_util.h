@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_GLIC_TEST_SUPPORT_INTERACTIVE_TEST_UTIL_H_
 #define CHROME_BROWSER_GLIC_TEST_SUPPORT_INTERACTIVE_TEST_UTIL_H_
 
-#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation_traits.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
@@ -88,24 +87,6 @@ class WaitingStateObserver : public ui::test::StateObserver<bool> {
 };
 
 DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(WaitingStateObserver, kDelayState);
-
-class WebUiStateObserver : public ui::test::StateObserver<mojom::WebUiState>,
-                           public Host::Observer {
- public:
-  explicit WebUiStateObserver(Host* host);
-
-  ~WebUiStateObserver() override;
-
-  mojom::WebUiState GetStateObserverInitialState() const override;
-
-  void WebUiStateChanged(mojom::WebUiState state) override;
-
- private:
-  base::ScopedObservation<Host, Host::Observer> observation_{this};
-  raw_ptr<Host> host_;
-};
-
-DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(WebUiStateObserver, kWebUiState);
 
 }  // namespace internal
 
