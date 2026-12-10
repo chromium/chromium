@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <memory>
 
+#include "base/not_fatal_until.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/types/expected.h"
@@ -363,6 +365,39 @@ TEST_F(HttpPasswordStoreMigratorTest,
       "PasswordManager.HttpPasswordMigrationMode2", 0);
 }
 
+TEST_F(HttpPasswordStoreMigratorTest, SkipsNonHttpUrlFormsDuringMigration) {
+  PasswordForm http_form = CreateTestForm();
+  PasswordForm expected_https_form = http_form;
+  expected_https_form.url = GURL(kTestHttpsURL);
+  expected_https_form.signon_realm =
+      expected_https_form.url.DeprecatedGetOriginAsURL().spec();
+
+  PasswordForm mismatched_form = CreateTestForm();
+  mismatched_form.url = GURL(kTestHttpsURL);
+
+  PasswordForm invalid_http_form = CreateTestForm();
+  invalid_http_form.url = GURL("http://");
+
+  EXPECT_CALL(store(), GetLogins);
+  EXPECT_CALL(mock_network_context(), IsHSTSActiveForHost(kTestHost, _, _))
+      .WillOnce(testing::WithArg<2>([](auto cb) { std::move(cb).Run(true); }));
+  EXPECT_CALL(store(), GetSmartBubbleStatsStore)
+      .WillOnce(Return(&smart_bubble_stats_store()));
+  HttpPasswordStoreMigrator migrator(url::Origin::Create(GURL(kTestHttpsURL)),
+                                     &store(), &mock_network_context(),
+                                     &consumer());
+
+  // `store()` is a `StrictMock`, so any `AddLogin` or `RemoveLogin` call for
+  // the mismatched or invalid forms fails the test.
+  EXPECT_CALL(store(), AddLogin(EqStoredCredential(expected_https_form), _));
+  EXPECT_CALL(store(), RemoveLogin(_, EqStoredCredential(http_form)));
+  EXPECT_CALL(consumer(),
+              ProcessMigratedForms(ElementsAre(expected_https_form)));
+  migrator.OnGetPasswordStoreResultsOrErrorFrom(
+      nullptr,
+      FromPasswordForms({mismatched_form, invalid_http_form, http_form}));
+}
+
 TEST(HttpPasswordStoreMigrator, MigrateHttpFormToHttpsTestSignonRealm) {
   const auto kOrigins = std::to_array<GURL>(
       {GURL("http://example.org/"), GURL("http://example.org/path/")});
@@ -413,6 +448,57 @@ TEST(HttpPasswordStoreMigrator, MigrateHttpFormToHttpsTestSkipZeroClick) {
   http_form.type = PasswordForm::Type::kReceivedViaSharing;
   EXPECT_TRUE(HttpPasswordStoreMigrator::MigrateHttpFormToHttps(http_form)
                   .skip_zero_click);
+}
+
+TEST(HttpPasswordStoreMigratorDeathTest, ConstructorCheckFailsForOpaqueOrigin) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto store =
+      base::MakeRefCounted<testing::StrictMock<MockPasswordStoreInterface>>();
+  testing::NiceMock<MockNetworkContext> network_context;
+  MockConsumer consumer;
+  EXPECT_CHECK_DEATH_WITH(
+      HttpPasswordStoreMigrator(url::Origin(), store.get(), &network_context,
+                                &consumer),
+      "opaque", base::NotFatalUntil::M163);
+}
+
+TEST(HttpPasswordStoreMigratorDeathTest,
+     ConstructorCheckFailsForNonHttpsOrigin) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto store =
+      base::MakeRefCounted<testing::StrictMock<MockPasswordStoreInterface>>();
+  testing::NiceMock<MockNetworkContext> network_context;
+  MockConsumer consumer;
+  EXPECT_CHECK_DEATH_WITH(
+      HttpPasswordStoreMigrator(url::Origin::Create(GURL(kTestHttpURL)),
+                                store.get(), &network_context, &consumer),
+      "kHttpsScheme", base::NotFatalUntil::M163);
+}
+
+TEST(HttpPasswordStoreMigratorDeathTest,
+     MigrateHttpFormToHttpsCheckFailsForHttpsForm) {
+  PasswordForm https_form = CreateTestForm();
+  https_form.url = GURL(kTestHttpsURL);
+  EXPECT_CHECK_DEATH_WITH(
+      HttpPasswordStoreMigrator::MigrateHttpFormToHttps(https_form),
+      "kHttpScheme", base::NotFatalUntil::M163);
+}
+
+TEST(HttpPasswordStoreMigratorDeathTest,
+     MigrateHttpFormToHttpsCheckFailsForEmptyUrl) {
+  PasswordForm empty_form;
+  EXPECT_CHECK_DEATH_WITH(
+      HttpPasswordStoreMigrator::MigrateHttpFormToHttps(empty_form), "is_valid",
+      base::NotFatalUntil::M163);
+}
+
+TEST(HttpPasswordStoreMigratorDeathTest,
+     MigrateHttpFormToHttpsCheckFailsForInvalidHttpUrl) {
+  PasswordForm invalid_http_form = CreateTestForm();
+  invalid_http_form.url = GURL("http://");
+  EXPECT_CHECK_DEATH_WITH(
+      HttpPasswordStoreMigrator::MigrateHttpFormToHttps(invalid_http_form),
+      "is_valid", base::NotFatalUntil::M163);
 }
 
 }  // namespace password_manager

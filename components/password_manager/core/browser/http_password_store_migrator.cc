@@ -8,9 +8,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/strcat.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
@@ -44,8 +47,8 @@ HttpPasswordStoreMigrator::HttpPasswordStoreMigrator(
     Consumer* consumer)
     : store_(store), consumer_(consumer) {
   DCHECK(store_);
-  DCHECK(!https_origin.opaque());
-  DCHECK_EQ(https_origin.scheme(), url::kHttpsScheme) << https_origin;
+  CHECK(!https_origin.opaque(), base::NotFatalUntil::M163);
+  CHECK_EQ(https_origin.scheme(), url::kHttpsScheme, base::NotFatalUntil::M163);
 
   GURL::Replacements rep;
   rep.SetSchemeStr(url::kHttpScheme);
@@ -65,7 +68,8 @@ HttpPasswordStoreMigrator::~HttpPasswordStoreMigrator() = default;
 
 PasswordForm HttpPasswordStoreMigrator::MigrateHttpFormToHttps(
     const PasswordForm& http_form) {
-  DCHECK(http_form.url.SchemeIs(url::kHttpScheme));
+  CHECK(http_form.url.is_valid() && http_form.url.SchemeIs(url::kHttpScheme),
+        base::NotFatalUntil::M163);
 
   PasswordForm https_form = http_form;
   GURL::Replacements rep;
@@ -128,13 +132,16 @@ void HttpPasswordStoreMigrator::OnHSTSQueryResult(HSTSResult is_hsts) {
 }
 
 void HttpPasswordStoreMigrator::ProcessPasswordStoreResults() {
-  // Only migrate exact-match credentials. `GetLogins()` also returns HTTP
+  // Only migrate exact-match HTTP credentials. `GetLogins()` also returns HTTP
   // "Never save" (`blocked_by_user`) entries, which should not carry over to
-  // HTTPS or be counted as migrated passwords.
+  // HTTPS or be counted as migrated passwords. Exact matching compares
+  // `signon_realm`, which can disagree with `url` for persisted or synced
+  // entries, so skip entries whose URL is invalid or not HTTP.
   std::erase_if(results_, [](const PasswordForm& form) {
     return form.blocked_by_user ||
            password_manager_util::GetMatchType(form) !=
-               password_manager_util::GetLoginMatchType::kExact;
+               password_manager_util::GetLoginMatchType::kExact ||
+           !form.url.is_valid() || !form.url.SchemeIs(url::kHttpScheme);
   });
 
   // Add the new credentials to the password store. The HTTP forms are
