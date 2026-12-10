@@ -21,7 +21,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.util.AdvancedProtectionTestRule;
@@ -80,7 +79,7 @@ public class HttpsFirstModeSettingsFragmentTest {
     private int getHttpsFirstModeState() {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    return new HttpsFirstModeBridge(ProfileManager.getLastUsedRegularProfile())
+                    return new HttpsFirstModeBridge(mHttpsFirstModeSettingsFragment.getProfile())
                             .getCurrentSetting();
                 });
     }
@@ -88,7 +87,7 @@ public class HttpsFirstModeSettingsFragmentTest {
     private boolean isSettingManaged() {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    return new HttpsFirstModeBridge(ProfileManager.getLastUsedRegularProfile())
+                    return new HttpsFirstModeBridge(mHttpsFirstModeSettingsFragment.getProfile())
                             .isManaged();
                 });
     }
