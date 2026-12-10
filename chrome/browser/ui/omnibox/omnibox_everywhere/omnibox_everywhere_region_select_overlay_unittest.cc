@@ -709,14 +709,20 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   ASSERT_TRUE(cursor_chip);
 
   // Toast chip is visible and positioned at the top of the display.
+  views::Widget* widget = overlay->GetActiveWidgetForTesting();
   EXPECT_TRUE(toast_chip->GetVisible());
   EXPECT_GT(toast_chip->width(), 0);
   EXPECT_EQ(toast_chip->y(), kExpectedTopMargin);
   EXPECT_EQ(
       toast_chip->x(),
-      (overlay->GetActiveWidgetForTesting()->GetWindowBoundsInScreen().width() -
-       toast_chip->width()) /
-          2);
+      (widget->GetWindowBoundsInScreen().width() - toast_chip->width()) / 2);
+
+  // Resizing the widget re-centers the toast chip via the layout manager.
+  widget->SetSize(gfx::Size(600, 600));
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(toast_chip->x(), (600 - toast_chip->width()) / 2);
+  widget->SetSize(gfx::Size(800, 600));
+  widget->LayoutRootViewIfNecessary();
 
   // Cursor chip is initially hidden before mouse enters.
   EXPECT_FALSE(cursor_chip->GetVisible());
@@ -731,6 +737,10 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   EXPECT_EQ(cursor_chip->height(), 56);
   EXPECT_EQ(cursor_chip->x(), 98);
   EXPECT_EQ(cursor_chip->y(), 98);
+  EXPECT_FALSE(widget->GetRootView()->needs_layout());
+  widget->GetRootView()->InvalidateLayout();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(cursor_chip->bounds(), gfx::Rect(98, 98, 56, 56));
 
   // Moving mouse near bottom-right edge keeps constant offset and clips at
   // edge.
@@ -740,6 +750,11 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
   EXPECT_TRUE(cursor_chip->GetVisible());
   EXPECT_EQ(cursor_chip->x(), 778);
   EXPECT_EQ(cursor_chip->y(), 578);
+
+  // Relayout does not snap the cursor chip back to cached bounds.
+  widget->GetRootView()->InvalidateLayout();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(cursor_chip->bounds(), gfx::Rect(778, 578, 56, 56));
 
   // Mouse leaving hides the cursor chip.
   ui::MouseEvent exit_event(ui::EventType::kMouseExited, gfx::Point(),
