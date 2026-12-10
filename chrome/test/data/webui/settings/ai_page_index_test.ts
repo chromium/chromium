@@ -5,7 +5,6 @@
 import 'chrome://settings/settings.js';
 import 'chrome://settings/lazy_load.js';
 
-import {AgentsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 // <if expr="_google_chrome">
 import {OnDeviceAiBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 // </if>
@@ -14,7 +13,6 @@ import {AiSettingsSection, loadTimeData, PrefService, resetRouterForTesting, Rou
 import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {TestAgentsBrowserProxy} from './test_agents_browser_proxy.js';
 // <if expr="_google_chrome">
 import {TestOnDeviceAiBrowserProxy} from './test_on_device_ai_browser_proxy.js';
 // </if>
@@ -40,7 +38,6 @@ suite('AiPageIndex', function() {
   }
 
   setup(function() {
-    AgentsBrowserProxyImpl.setInstance(new TestAgentsBrowserProxy());
     // <if expr="_google_chrome">
     OnDeviceAiBrowserProxyImpl.setInstance(new TestOnDeviceAiBrowserProxy());
     // </if>

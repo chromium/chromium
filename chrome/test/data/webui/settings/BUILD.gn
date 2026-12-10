@@ -198,7 +198,6 @@ build_webui_tests("build") {
     "sync_test_util.ts",
     "tab_discard_exception_dialog_test.ts",
     "test_about_page_browser_proxy.ts",
-    "test_agents_browser_proxy.ts",
     "test_appearance_browser_proxy.ts",
     "test_batch_upload_promo_browser_proxy.ts",
     "test_clear_browsing_data_browser_proxy.ts",

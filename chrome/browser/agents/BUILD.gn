@@ -6,6 +6,15 @@ import("//extensions/buildflags/buildflags.gni")
 
 assert(enable_extensions_core)
 
+source_set("prefs") {
+  sources = [
+    "agent_prefs.cc",
+    "agent_prefs.h",
+  ]
+
+  deps = [ "//components/pref_registry" ]
+}
+
 source_set("agents") {
   public = [
     "agent.h",
