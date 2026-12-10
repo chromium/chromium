@@ -4,13 +4,20 @@
 
 #include "ipcz/node_link.h"
 
+#include <cstdint>
+#include <optional>
+#include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/containers/span.h"
 #include "ipcz/driver_memory.h"
+#include "ipcz/driver_transport.h"
 #include "ipcz/features.h"
 #include "ipcz/ipcz.h"
 #include "ipcz/link_side.h"
 #include "ipcz/link_type.h"
+#include "ipcz/message.h"
 #include "ipcz/node_link_memory.h"
 #include "ipcz/node_messages.h"
 #include "ipcz/parcel.h"
@@ -18,8 +25,10 @@
 #include "ipcz/router.h"
 #include "ipcz/sublink_id.h"
 #include "reference_drivers/sync_reference_driver.h"
+#include "test/test_transport_listener.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/base/macros.h"
+#include "third_party/abseil-cpp/absl/types/span.h"
 #include "util/ref_counted.h"
 
 namespace ipcz {
@@ -31,17 +40,11 @@ const IpczDriver& GetDriver() {
 
 std::pair<Ref<NodeLink>, Ref<NodeLink>> LinkNodesWithoutActivation(
     Ref<Node> broker,
-    Ref<Node> non_broker) {
-  IpczDriverHandle handle0, handle1;
-  EXPECT_EQ(IPCZ_RESULT_OK,
-            GetDriver().CreateTransports(
-                IPCZ_INVALID_DRIVER_HANDLE, IPCZ_INVALID_DRIVER_HANDLE,
-                IPCZ_NO_FLAGS, nullptr, &handle0, &handle1));
-
-  auto transport0 =
-      MakeRefCounted<DriverTransport>(DriverObject(GetDriver(), handle0));
-  auto transport1 =
-      MakeRefCounted<DriverTransport>(DriverObject(GetDriver(), handle1));
+    Ref<Node> non_broker,
+    std::optional<DriverTransport::Pair> transports = std::nullopt) {
+  auto [transport0, transport1] =
+      transports ? std::move(*transports)
+                 : DriverTransport::CreatePair(GetDriver());
 
   DriverMemoryWithMapping buffer = NodeLinkMemory::AllocateMemory(GetDriver());
   ABSL_ASSERT(buffer.mapping.is_valid());
@@ -49,20 +52,23 @@ std::pair<Ref<NodeLink>, Ref<NodeLink>> LinkNodesWithoutActivation(
   const NodeName non_broker_name = broker->GenerateRandomName();
   auto link0 = NodeLink::CreateInactive(
       broker, LinkSide::kA, broker->GetAssignedName(), non_broker_name,
-      Node::Type::kNormal, 0, non_broker->features(), transport0,
+      Node::Type::kNormal, 0, non_broker->features(), std::move(transport0),
       NodeLinkMemory::Create(broker, LinkSide::kA, non_broker->features(),
                              std::move(buffer.mapping)));
   auto link1 = NodeLink::CreateInactive(
       non_broker, LinkSide::kB, non_broker_name, broker->GetAssignedName(),
-      Node::Type::kNormal, 0, broker->features(), transport1,
+      Node::Type::kNormal, 0, broker->features(), std::move(transport1),
       NodeLinkMemory::Create(non_broker, LinkSide::kB, broker->features(),
                              buffer.memory.Map()));
   return {link0, link1};
 }
 
-std::pair<Ref<NodeLink>, Ref<NodeLink>> LinkNodes(Ref<Node> broker,
-                                                  Ref<Node> non_broker) {
-  auto [link0, link1] = LinkNodesWithoutActivation(broker, non_broker);
+std::pair<Ref<NodeLink>, Ref<NodeLink>> LinkNodes(
+    Ref<Node> broker,
+    Ref<Node> non_broker,
+    std::optional<DriverTransport::Pair> transports = std::nullopt) {
+  auto [link0, link1] =
+      LinkNodesWithoutActivation(broker, non_broker, std::move(transports));
   link0->Activate();
   link1->Activate();
   return {link0, link1};
@@ -281,6 +287,215 @@ TEST_F(NodeLinkTest, AcceptEarlyParcel) {
 
   link0->Deactivate();
   link1->Deactivate();
+}
+
+// Transmits raw message `data` and `handles` to the other end of `transport`.
+void Forward(const DriverTransport& transport,
+             absl::Span<const uint8_t> data,
+             absl::Span<const IpczDriverHandle> handles = {}) {
+  EXPECT_EQ(IPCZ_RESULT_OK,
+            GetDriver().Transmit(transport.driver_object().handle(), data,
+                                 handles, IPCZ_NO_FLAGS, nullptr));
+}
+
+absl::Span<const uint8_t> AsBytes(std::string_view message) {
+  return absl::MakeSpan(reinterpret_cast<const uint8_t*>(message.data()),
+                        message.size());
+}
+
+void ExpectNextMessage(Router& router, std::string_view expected) {
+  char received_data[100] = {};
+  size_t received_data_size = sizeof(received_data);
+  ASSERT_EQ(IPCZ_RESULT_OK, router.Get(0, received_data, &received_data_size,
+                                       nullptr, nullptr, nullptr));
+  EXPECT_EQ(expected, std::string_view(received_data, received_data_size));
+}
+
+// Relays raw transport messages between two endpoints, holding back any
+// message with `held_message_id` sent from endpoint 0 to endpoint 1 (at most
+// one is expected before `ReleaseHeldMessage()`).
+class MessageHoldingRelay {
+ public:
+  explicit MessageHoldingRelay(uint8_t held_message_id)
+      : held_message_id_(held_message_id) {
+    auto [endpoint0, relay0] = DriverTransport::CreatePair(GetDriver());
+    auto [relay1, endpoint1] = DriverTransport::CreatePair(GetDriver());
+    endpoints_ = {std::move(endpoint0), std::move(endpoint1)};
+    relay0_ = std::move(relay0);
+    relay1_ = std::move(relay1);
+    from_endpoint0_.emplace(relay0_);
+    from_endpoint0_->OnRawMessage(
+        [this](const DriverTransport::RawMessage& message) {
+          if (message.data.size() >= sizeof(internal::MessageHeader)) {
+            internal::MessageHeader header;
+            base::byte_span_from_ref(header).copy_from(
+                base::span(message.data).first<sizeof(header)>());
+            if (header.message_id == held_message_id_) {
+              EXPECT_FALSE(held_message_);
+              EXPECT_TRUE(message.handles.empty());
+              held_message_.emplace(message.data.begin(), message.data.end());
+              return true;
+            }
+          }
+          Forward(*relay1_, message.data, message.handles);
+          return true;
+        });
+    from_endpoint1_.emplace(relay1_);
+    from_endpoint1_->OnRawMessage(
+        [this](const DriverTransport::RawMessage& message) {
+          Forward(*relay0_, message.data, message.handles);
+          return true;
+        });
+  }
+
+  MessageHoldingRelay(const MessageHoldingRelay&) = delete;
+  MessageHoldingRelay& operator=(const MessageHoldingRelay&) = delete;
+
+  DriverTransport::Pair TakeEndpoints() { return std::move(endpoints_); }
+
+  bool has_held_message() const { return held_message_.has_value(); }
+
+  void ReleaseHeldMessage() {
+    ASSERT_TRUE(held_message_);
+    std::vector<uint8_t> message = std::move(*held_message_);
+    held_message_.reset();
+    Forward(*relay1_, message);
+  }
+
+ private:
+  const uint8_t held_message_id_;
+  DriverTransport::Pair endpoints_;
+  Ref<DriverTransport> relay0_;
+  Ref<DriverTransport> relay1_;
+  std::optional<std::vector<uint8_t>> held_message_;
+  // Declared last so both listeners stop before the fields their callbacks use
+  // are destroyed.
+  std::optional<test::TestTransportListener> from_endpoint0_;
+  std::optional<test::TestTransportListener> from_endpoint1_;
+};
+
+// A parcel sent over a new bypass link normally arrives after the
+// BypassPeerWithLink message which introduces that link. If it arrives first,
+// it is held as an early parcel, and the router must take it once it accepts
+// the link.
+TEST_F(NodeLinkTest, AcceptEarlyParcelOnBypassLink) {
+  Ref<Node> node0 = MakeRefCounted<Node>(Node::Type::kBroker, GetDriver());
+  Ref<Node> node1 = MakeRefCounted<Node>(Node::Type::kNormal, GetDriver());
+
+  MessageHoldingRelay relay(msg::BypassPeerWithLink::kId);
+  auto [link0, link1] = LinkNodes(node0, node1, relay.TakeEndpoints());
+  auto [router0, router1] = AttachRouters(link0, link1);
+
+  // Merging router0 with one router of a local pair makes node0 bypass both,
+  // with a new link from the other router of the pair straight to router1.
+  auto [local_router, merged_router] = Router::CreatePair();
+  EXPECT_EQ(IPCZ_RESULT_OK, merged_router->MergeRoute(router0));
+  EXPECT_TRUE(relay.has_held_message());
+
+  // These parcels go over the new link, which node1 has yet to hear of.
+  EXPECT_EQ(IPCZ_RESULT_OK, local_router->Put(AsBytes("early1"), {}));
+  EXPECT_EQ(IPCZ_RESULT_OK, local_router->Put(AsBytes("early2"), {}));
+  // EarlyParcelCountForTesting() counts sublinks with queued early parcels.
+  EXPECT_EQ(1u, link1->EarlyParcelCountForTesting());
+
+  IpczPortalStatus status = {.size = sizeof(status)};
+  router1->QueryStatus(status);
+  EXPECT_EQ(0u, status.num_local_parcels);
+
+  relay.ReleaseHeldMessage();
+  EXPECT_EQ(0u, link1->EarlyParcelCountForTesting());
+
+  EXPECT_EQ(IPCZ_RESULT_OK, local_router->Put(AsBytes("after"), {}));
+
+  ExpectNextMessage(*router1, "early1");
+  ExpectNextMessage(*router1, "early2");
+  ExpectNextMessage(*router1, "after");
+
+  local_router->CloseRoute();
+  EXPECT_TRUE(router1->IsPeerClosed());
+  EXPECT_TRUE(router1->IsRouteDead());
+  router1->CloseRoute();
+  link0->Deactivate();
+  link1->Deactivate();
+}
+
+// Same as AcceptEarlyParcelOnBypassLink, but for a 3-node bypass where the
+// bypass link lives on a direct NodeLink distinct from the decaying proxy link.
+TEST_F(NodeLinkTest, AcceptEarlyParcelOnRemoteBypassLink) {
+  Ref<Node> broker = MakeRefCounted<Node>(Node::Type::kBroker, GetDriver());
+  Ref<Node> node1 = MakeRefCounted<Node>(Node::Type::kNormal, GetDriver());
+  Ref<Node> node2 = MakeRefCounted<Node>(Node::Type::kNormal, GetDriver());
+
+  auto [broker_to_1, link1_to_broker] = LinkNodes(broker, node1);
+  auto [broker_to_2, link2_to_broker] = LinkNodes(broker, node2);
+
+  const NodeName broker_name = broker->GetAssignedName();
+  const NodeName node1_name = broker_to_1->remote_node_name();
+  const NodeName node2_name = broker_to_2->remote_node_name();
+  broker->AddConnection(node1_name, {.link = broker_to_1});
+  broker->AddConnection(node2_name, {.link = broker_to_2});
+  node1->AddConnection(broker_name,
+                       {.link = link1_to_broker, .broker = link1_to_broker});
+  node2->AddConnection(broker_name,
+                       {.link = link2_to_broker, .broker = link2_to_broker});
+
+  // Establish a direct NodeLink between node2 and node1 through a relay that
+  // holds back node2's AcceptBypassLink message.
+  MessageHoldingRelay relay(msg::AcceptBypassLink::kId);
+  auto [transport2, transport1] = relay.TakeEndpoints();
+  DriverMemoryWithMapping buffer = NodeLinkMemory::AllocateMemory(GetDriver());
+  ABSL_ASSERT(buffer.mapping.is_valid());
+  auto link2_to_1 = NodeLink::CreateInactive(
+      node2, LinkSide::kA, node2_name, node1_name, Node::Type::kNormal, 0,
+      node1->features(), std::move(transport2),
+      NodeLinkMemory::Create(node2, LinkSide::kA, node1->features(),
+                             std::move(buffer.mapping)));
+  auto link1_to_2 = NodeLink::CreateInactive(
+      node1, LinkSide::kB, node1_name, node2_name, Node::Type::kNormal, 0,
+      node2->features(), std::move(transport1),
+      NodeLinkMemory::Create(node1, LinkSide::kB, node2->features(),
+                             buffer.memory.Map()));
+  node2->AddConnection(node1_name,
+                       {.link = link2_to_1, .broker = link2_to_broker});
+  node1->AddConnection(node2_name,
+                       {.link = link1_to_2, .broker = link1_to_broker});
+  link2_to_1->Activate();
+  link1_to_2->Activate();
+
+  auto [broker_router1, router1] = AttachRouters(broker_to_1, link1_to_broker);
+  auto [broker_router2, router2] = AttachRouters(broker_to_2, link2_to_broker);
+
+  // Merging on the broker tells router2 to bypass the broker by opening a new
+  // sublink directly to node1 over link2_to_1.
+  EXPECT_EQ(IPCZ_RESULT_OK, broker_router1->MergeRoute(broker_router2));
+  EXPECT_TRUE(relay.has_held_message());
+
+  // Parcels sent by router2 arrive on link1_to_2 before AcceptBypassLink.
+  EXPECT_EQ(IPCZ_RESULT_OK, router2->Put(AsBytes("early1"), {}));
+  EXPECT_EQ(IPCZ_RESULT_OK, router2->Put(AsBytes("early2"), {}));
+  EXPECT_EQ(1u, link1_to_2->EarlyParcelCountForTesting());
+  EXPECT_EQ(0u, link1_to_broker->EarlyParcelCountForTesting());
+
+  IpczPortalStatus status = {.size = sizeof(status)};
+  router1->QueryStatus(status);
+  EXPECT_EQ(0u, status.num_local_parcels);
+
+  relay.ReleaseHeldMessage();
+  EXPECT_EQ(0u, link1_to_2->EarlyParcelCountForTesting());
+
+  EXPECT_EQ(IPCZ_RESULT_OK, router2->Put(AsBytes("after"), {}));
+
+  ExpectNextMessage(*router1, "early1");
+  ExpectNextMessage(*router1, "early2");
+  ExpectNextMessage(*router1, "after");
+
+  router2->CloseRoute();
+  EXPECT_TRUE(router1->IsPeerClosed());
+  EXPECT_TRUE(router1->IsRouteDead());
+  router1->CloseRoute();
+  broker->Close();
+  node1->Close();
+  node2->Close();
 }
 
 TEST_F(NodeLinkTest, RejectParcelForClosedRouter) {

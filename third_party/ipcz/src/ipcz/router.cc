@@ -1226,6 +1226,9 @@ bool Router::AcceptBypassLink(
     new_link->ProxyWillStop(length_to_proxy_from_us);
   }
 
+  // Parcels may have arrived over `new_sublink` before this link existed.
+  new_node_link.AcceptEarlyParcelsForSublink(new_sublink);
+
   Flush();
   return true;
 }
