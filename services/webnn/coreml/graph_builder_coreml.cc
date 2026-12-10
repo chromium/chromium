@@ -3407,6 +3407,14 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForExpand(
   CHECK(context_properties_.data_type_limits.expand_input.data_types.Has(
       MILDataTypeToOperandType(input_operand_info.mil_data_type)));
 
+  // CoreML's tile operator requires input rank >= 1. Emit an identity when the
+  // input and output shapes already match, which handles 0D-to-0D expansion
+  // and avoids a redundant tile op.
+  if (output_operand_info.dimensions == input_operand_info.dimensions) {
+    return AddUnaryOperation(kOpIdentityTypeName, operation.input_operand_id,
+                             operation.output_operand_id, block);
+  }
+
   OperandId reshaped_input = operation.input_operand_id;
   size_t input_rank = input_operand_info.dimensions.size();
   size_t output_rank = output_operand_info.dimensions.size();
@@ -5778,6 +5786,13 @@ GraphBuilderCoreml::AddOperationForTile(
   const OperandInfo& input_operand_info = GetOperandInfo(input_operand_id);
   CHECK(context_properties_.data_type_limits.tile_input.data_types.Has(
       MILDataTypeToOperandType(input_operand_info.mil_data_type)));
+
+  // CoreML's tile operator requires input rank >= 1. For 0D scalar inputs,
+  // repetitions is empty and the operation is an identity.
+  if (repetitions.empty()) {
+    return AddUnaryOperation(kOpIdentityTypeName, input_operand_id,
+                             output_operand_id, block);
+  }
 
   CoreML::Specification::MILSpec::Operation* op = &block.emplace_back();
   op->set_type(kOpTileTypeName);
