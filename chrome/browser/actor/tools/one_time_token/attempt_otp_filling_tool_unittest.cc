@@ -306,6 +306,7 @@ class AttemptOtpFillingToolTest : public testing::Test {
   autofill::ActorLoginContext CreateValidLoginContext() {
     return autofill::ActorLoginContext(
         web_contents_->GetPrimaryMainFrame()->GetLastCommittedOrigin(),
+        web_contents_->GetPrimaryMainFrame()->GetLastCommittedOrigin(),
         /*should_use_strong_matching=*/false,
         {{web_contents_->GetPrimaryMainFrame()->GetFrameTreeNodeId(), 1}});
   }

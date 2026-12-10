@@ -17,13 +17,6 @@ namespace autofill {
 // the same login flow.
 struct ActorLoginContext {
   ActorLoginContext();
-  // Sets `login_form_origin` to `origin`.
-  // TODO(crbug.com/585388010): Remove this constructor and pass
-  // `login_form_origin` explicitly in tests.
-  ActorLoginContext(
-      url::Origin origin,
-      bool should_use_strong_matching,
-      base::flat_map<content::FrameTreeNodeId, int> navigations_per_frame);
   ActorLoginContext(
       url::Origin origin,
       url::Origin login_form_origin,

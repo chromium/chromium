@@ -188,6 +188,7 @@ TEST_F(ActorLoginFlowVerifierTest,
 TEST_F(ActorLoginFlowVerifierTest,
        FrameNotInContext_ReturnsFrameNotInLoginContext) {
   autofill::ActorLoginContext context(main_rfh()->GetLastCommittedOrigin(),
+                                      main_rfh()->GetLastCommittedOrigin(),
                                       /*should_use_strong_matching=*/false,
                                       /*navigations_per_frame=*/{});
   url::Origin context_origin = context.origin;
@@ -210,6 +211,7 @@ TEST_F(ActorLoginFlowVerifierTest,
        TooManyNavigations_ReturnsAllFramesHaveTooManyNavigations) {
   autofill::ActorLoginContext context(
       main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 2}});
   url::Origin context_origin = context.origin;
@@ -231,6 +233,7 @@ TEST_F(ActorLoginFlowVerifierTest,
 TEST_F(ActorLoginFlowVerifierTest, SameOrigin_ReturnsExactMatchAllowed) {
   autofill::ActorLoginContext context(
       main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
@@ -250,6 +253,7 @@ TEST_F(ActorLoginFlowVerifierTest, SameOrigin_ReturnsExactMatchAllowed) {
 
 TEST_F(ActorLoginFlowVerifierTest, OtpFrameOriginMismatch_ReturnsNoMatch) {
   autofill::ActorLoginContext context(
+      main_rfh()->GetLastCommittedOrigin(),
       main_rfh()->GetLastCommittedOrigin(),
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
@@ -279,6 +283,7 @@ TEST_F(ActorLoginFlowVerifierTest,
   fake_affiliation_service_.AddAffiliationGroup(group);
   autofill::ActorLoginContext context(
       url::Origin::Create(GURL("https://affiliated.com")),
+      url::Origin::Create(GURL("https://affiliated.com")),
       /*should_use_strong_matching=*/true,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
@@ -301,6 +306,7 @@ TEST_F(ActorLoginFlowVerifierTest,
        PslMatch_WeakMatchingAllowed_ReturnsPslMatchAllowed) {
   autofill::ActorLoginContext context(
       url::Origin::Create(GURL("https://b.example.com")),
+      url::Origin::Create(GURL("https://b.example.com")),
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
@@ -322,6 +328,7 @@ TEST_F(ActorLoginFlowVerifierTest,
 TEST_F(ActorLoginFlowVerifierTest,
        PslMatch_StrongMatchingRequired_ReturnsPslMatchDisallowed) {
   autofill::ActorLoginContext context(
+      url::Origin::Create(GURL("https://b.example.com")),
       url::Origin::Create(GURL("https://b.example.com")),
       /*should_use_strong_matching=*/true,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
@@ -352,6 +359,7 @@ TEST_F(ActorLoginFlowVerifierTest,
   fake_affiliation_service_.AddGroupedFacets(group);
   autofill::ActorLoginContext context(
       main_rfh()->GetLastCommittedOrigin(),
+      main_rfh()->GetLastCommittedOrigin(),
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
   url::Origin context_origin = context.origin;
@@ -374,6 +382,7 @@ TEST_F(ActorLoginFlowVerifierTest,
 TEST_F(ActorLoginFlowVerifierTest,
        MainFramePslMatch_ReturnsMainFrameOriginMismatch) {
   autofill::ActorLoginContext context(
+      url::Origin::Create(GURL("https://b.example.com")),
       url::Origin::Create(GURL("https://b.example.com")),
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
@@ -403,6 +412,7 @@ TEST_F(ActorLoginFlowVerifierTest,
       affiliations::FacetURI::FromCanonicalSpec("https://grouped.com"));
   fake_affiliation_service_.AddGroupedFacets(group);
   autofill::ActorLoginContext context(
+      url::Origin::Create(GURL("https://grouped.com")),
       url::Origin::Create(GURL("https://grouped.com")),
       /*should_use_strong_matching=*/false,
       /*navigations_per_frame=*/{{main_rfh()->GetFrameTreeNodeId(), 1}});
