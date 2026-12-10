@@ -34,7 +34,7 @@ import org.chromium.ui.widget.AnchoredPopupWindow;
 
 /** Coordinator for the Account Menu toolbar popup on desktop Android. */
 @NullMarked
-public class AccountMenuCoordinator {
+public class AccountMenuContentsCoordinator {
     // Threshold to ignore trailing clicks on the signin button right after being dismissed.
     private static final long CLICK_TO_DISMISS_THRESHOLD_MS = 200;
 
@@ -47,8 +47,8 @@ public class AccountMenuCoordinator {
     private long mLastDismissTimeMs;
 
     /**
-     * Creates AccountMenuCoordinator object. Throws {@link java.lang.IllegalStateException} if
-     * profile is off the record.
+     * Creates AccountMenuContentsCoordinator object. Throws {@link java.lang.IllegalStateException}
+     * if profile is off the record.
      *
      * @param context {@link Context} for view management.
      * @param profile {@link Profile} for accessing profile scoped objects. Assumes profile is not
@@ -59,7 +59,7 @@ public class AccountMenuCoordinator {
      * @param signinLauncher {@link SigninAndHistorySyncActivityLauncher} for launching Signin
      *     Activity.
      */
-    public AccountMenuCoordinator(
+    public AccountMenuContentsCoordinator(
             Context context,
             Profile profile,
             WindowAndroid windowAndroid,
