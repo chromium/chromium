@@ -1832,7 +1832,6 @@ void ServiceWorkerVersion::OnReportConsoleMessage(
 
 void ServiceWorkerVersion::OnStartSent(blink::ServiceWorkerStatusCode status) {
   if (status != blink::ServiceWorkerStatusCode::kOk) {
-    scoped_refptr<ServiceWorkerVersion> protect(this);
     FinishStartWorker(DeduceStartWorkerFailureReason(status));
   }
 }
@@ -2826,6 +2825,14 @@ void ServiceWorkerVersion::StartWorkerAfterNetworkRestrictions(
     bool is_browser_startup_complete,
     StatusCallback callback,
     scoped_refptr<ServiceWorkerRegistration> protect) {
+  if (!context_) {
+    RecordStartWorkerResult(purpose, prestart_status, kInvalidTraceId,
+                            is_browser_startup_complete,
+                            blink::ServiceWorkerStatusCode::kErrorAbort);
+    RunSoon(base::BindOnce(std::move(callback),
+                           blink::ServiceWorkerStatusCode::kErrorAbort));
+    return;
+  }
   if (is_redundant()) {
     RecordStartWorkerResult(purpose, prestart_status, kInvalidTraceId,
                             is_browser_startup_complete,
@@ -2959,6 +2966,12 @@ void ServiceWorkerVersion::StartWorkerInternal() {
     FinishStartWorker(blink::ServiceWorkerStatusCode::kErrorAbort);
     return;
   }
+
+  // Retain a strong reference to `this` for the duration of
+  // StartWorkerInternal(), as `embedded_worker_->Start()` notifies OnStarting()
+  // observers before continuing initialization on `embedded_worker_` (which is
+  // owned by `this`).
+  scoped_refptr<ServiceWorkerVersion> protect(this);
 
   StartTimeoutTimer();
 
@@ -3579,6 +3592,12 @@ void ServiceWorkerVersion::OnStoppedInternal(
 
 void ServiceWorkerVersion::FinishStartWorker(
     blink::ServiceWorkerStatusCode status) {
+  // Retain a strong reference to `this` while invoking start and warm-up
+  // callbacks, because a callback may release the final external reference
+  // before `warm_up_callbacks_` and `is_running_start_callbacks_` are updated.
+  CHECK(!in_dtor_);
+  scoped_refptr<ServiceWorkerVersion> protect(this);
+
   is_running_start_callbacks_ = true;
   std::vector<StatusCallback> callbacks;
   callbacks.swap(start_callbacks_);

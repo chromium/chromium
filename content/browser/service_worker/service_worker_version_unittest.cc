@@ -21,6 +21,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -282,6 +283,29 @@ class ServiceWorkerVersionTest
 
   void NotifyScriptEvaluationStart(ServiceWorkerVersion* version) {
     version->OnScriptEvaluationStart();
+  }
+
+  void NotifyStartSent(ServiceWorkerVersion* version,
+                       blink::ServiceWorkerStatusCode status) {
+    version->OnStartSent(status);
+  }
+
+  void SetEnforcedConnectionAllowlist() {
+    PolicyContainerPolicies policies;
+    policies.connection_allowlists.enforced.emplace();
+    version_->SetPolicyContainerHost(
+        base::MakeRefCounted<PolicyContainerHost>(std::move(policies)));
+  }
+
+  mojo::PendingReceiver<network::mojom::NetworkContext>
+  BindUnservicedNetworkContext() {
+    mojo::PendingRemote<network::mojom::NetworkContext> network_context;
+    mojo::PendingReceiver<network::mojom::NetworkContext> receiver =
+        network_context.InitWithNewPipeAndPassReceiver();
+    helper_->context_wrapper()
+        ->storage_partition()
+        ->SetNetworkContextForTesting(std::move(network_context));
+    return receiver;
   }
 
   bool RequestTermination(ServiceWorkerVersion* version) {
@@ -3962,6 +3986,214 @@ TEST_P(
   run_loop.Run();
   ASSERT_TRUE(status.has_value());
   EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk, status.value());
+}
+
+// Verifies that StartWorkerAfterNetworkRestrictions() aborts queued requests
+// when the context is shut down while network restrictions registration is in
+// flight and a callback releases the final external reference.
+TEST_P(ServiceWorkerVersionTest,
+       StartWorker_ContextDestroyedWhileRegisteringNetworkRestrictions) {
+  SetEnforcedConnectionAllowlist();
+  mojo::PendingReceiver<network::mojom::NetworkContext> receiver =
+      BindUnservicedNetworkContext();
+
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+  std::optional<blink::ServiceWorkerStatusCode> status1;
+  std::optional<blink::ServiceWorkerStatusCode> status2;
+  base::RunLoop run_loop1;
+  base::RunLoop run_loop2;
+
+  scoped_refptr<ServiceWorkerVersion> held_version = std::move(version_);
+  held_version->StartWorker(
+      ServiceWorkerMetrics::EventType::UNKNOWN,
+      base::BindLambdaForTesting([&](blink::ServiceWorkerStatusCode status) {
+        status1 = status;
+        held_version.reset();
+        EXPECT_FALSE(weak_version);
+        run_loop1.Quit();
+      }));
+  held_version->StartWorker(
+      ServiceWorkerMetrics::EventType::UNKNOWN,
+      ReceiveServiceWorkerStatus(&status2, run_loop2.QuitClosure()));
+  EXPECT_EQ(blink::EmbeddedWorkerStatus::kStopped,
+            held_version->running_status());
+
+  registration_.reset();
+  ASSERT_TRUE(weak_version);
+  ASSERT_TRUE(held_version->HasOneRef());
+
+  helper_->ShutdownContext();
+  ASSERT_TRUE(weak_version);
+  ASSERT_FALSE(held_version->context());
+
+  receiver.reset();
+  run_loop1.Run();
+  run_loop2.Run();
+
+  ASSERT_TRUE(status1.has_value());
+  ASSERT_TRUE(status2.has_value());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kErrorAbort, status1.value());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kErrorAbort, status2.value());
+  EXPECT_FALSE(weak_version);
+}
+
+// Verifies that multiple WARM_UP requests awaiting network restrictions
+// registration abort when the context is shut down prior to completion, without
+// setting `pause_initializing_global_scope_` on the stopped worker.
+TEST_P(ServiceWorkerVersionTest,
+       StartWorker_WarmUpContextDestroyedWhileRegisteringNetworkRestrictions) {
+  SetEnforcedConnectionAllowlist();
+  mojo::PendingReceiver<network::mojom::NetworkContext> receiver =
+      BindUnservicedNetworkContext();
+
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+  std::optional<blink::ServiceWorkerStatusCode> status1;
+  std::optional<blink::ServiceWorkerStatusCode> status2;
+  base::RunLoop run_loop1;
+  base::RunLoop run_loop2;
+
+  scoped_refptr<ServiceWorkerVersion> held_version = std::move(version_);
+  held_version->StartWorker(
+      ServiceWorkerMetrics::EventType::WARM_UP,
+      ReceiveServiceWorkerStatus(&status1, run_loop1.QuitClosure()));
+  held_version->StartWorker(
+      ServiceWorkerMetrics::EventType::WARM_UP,
+      base::BindLambdaForTesting([&](blink::ServiceWorkerStatusCode status) {
+        status2 = status;
+        EXPECT_FALSE(
+            held_version->embedded_worker()->pause_initializing_global_scope());
+        held_version.reset();
+        run_loop2.Quit();
+      }));
+  EXPECT_EQ(blink::EmbeddedWorkerStatus::kStopped,
+            held_version->running_status());
+
+  registration_.reset();
+  ASSERT_TRUE(weak_version);
+  ASSERT_TRUE(held_version->HasOneRef());
+
+  helper_->ShutdownContext();
+  ASSERT_TRUE(weak_version);
+  ASSERT_FALSE(held_version->context());
+
+  receiver.reset();
+  run_loop1.Run();
+  run_loop2.Run();
+
+  ASSERT_TRUE(status1.has_value());
+  ASSERT_TRUE(status2.has_value());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kErrorAbort, status1.value());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kErrorAbort, status2.value());
+  EXPECT_FALSE(weak_version);
+}
+
+// Verifies that FinishStartWorker() preserves the lifetime of `this` across
+// `start_callbacks_` and `warm_up_callbacks_` when invoked without an outer
+// strong reference (for example, via OnStartSent()) and a start callback
+// releases the final external reference.
+TEST_P(ServiceWorkerVersionTest,
+       FinishStartWorker_VersionDestroyedDuringStartCallback) {
+  auto* client = helper_->AddNewPendingInstanceClient<
+      DelayedFakeEmbeddedWorkerInstanceClient>(helper_.get());
+
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+  scoped_refptr<ServiceWorkerVersion> held_version = std::move(version_);
+  std::optional<blink::ServiceWorkerStatusCode> warm_up_status;
+  std::optional<blink::ServiceWorkerStatusCode> start_status;
+
+  held_version->StartWorker(
+      ServiceWorkerMetrics::EventType::WARM_UP,
+      base::BindLambdaForTesting([&](blink::ServiceWorkerStatusCode status) {
+        warm_up_status = status;
+        EXPECT_TRUE(weak_version);
+      }));
+  // Stop the startup timeout timer prior to running a RunLoop under MOCK_TIME
+  // to prevent OnTimeoutTimer() from aborting startup.
+  StopTimeoutTimer(held_version.get());
+  client->RunUntilStartWorker();
+  ASSERT_EQ(blink::EmbeddedWorkerStatus::kStarting,
+            held_version->running_status());
+
+  held_version->StartWorker(
+      ServiceWorkerMetrics::EventType::UNKNOWN,
+      base::BindLambdaForTesting([&](blink::ServiceWorkerStatusCode status) {
+        start_status = status;
+        held_version.reset();
+        EXPECT_TRUE(weak_version);
+      }));
+  ASSERT_FALSE(
+      held_version->embedded_worker()->pause_initializing_global_scope());
+
+  // Release remaining references such that `held_version` holds the sole
+  // reference to the version when OnStartSent() invokes FinishStartWorker().
+  ResetWorkerHost(held_version.get());
+  registration_.reset();
+  ASSERT_TRUE(weak_version);
+  ASSERT_TRUE(held_version->HasOneRef());
+
+  NotifyStartSent(held_version.get(),
+                  blink::ServiceWorkerStatusCode::kErrorStartWorkerFailed);
+
+  ASSERT_TRUE(start_status.has_value());
+  ASSERT_TRUE(warm_up_status.has_value());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kErrorStartWorkerFailed,
+            start_status.value());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kErrorStartWorkerFailed,
+            warm_up_status.value());
+  EXPECT_FALSE(weak_version);
+}
+
+// Verifies that StartWorkerInternal() preserves the lifetime of the version
+// (and its owned `embedded_worker_`) across EmbeddedWorkerInstance::Start()
+// when an OnRunningStateChanged observer releases the final external reference
+// during OnStarting().
+TEST_P(ServiceWorkerVersionTest, StartWorker_VersionDestroyedDuringOnStarting) {
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+  scoped_refptr<ServiceWorkerVersion> held_version = std::move(version_);
+  ASSERT_TRUE(held_version->HasOneRef());
+
+  class DropVersionOnStartingObserver : public ServiceWorkerVersion::Observer {
+   public:
+    DropVersionOnStartingObserver(ServiceWorkerVersion* version,
+                                  base::OnceClosure on_starting)
+        : on_starting_(std::move(on_starting)) {
+      observation_.Observe(version);
+    }
+    ~DropVersionOnStartingObserver() override = default;
+
+    void OnRunningStateChanged(ServiceWorkerVersion* version) override {
+      if (version->running_status() == blink::EmbeddedWorkerStatus::kStarting) {
+        observed_starting_ = true;
+        observation_.Reset();
+        std::move(on_starting_).Run();
+      }
+    }
+
+    bool observed_starting() const { return observed_starting_; }
+
+   private:
+    base::OnceClosure on_starting_;
+    bool observed_starting_ = false;
+    base::ScopedObservation<ServiceWorkerVersion,
+                            ServiceWorkerVersion::Observer>
+        observation_{this};
+  };
+
+  DropVersionOnStartingObserver observer(held_version.get(),
+                                         base::BindLambdaForTesting([&]() {
+                                           held_version.reset();
+                                           EXPECT_TRUE(weak_version);
+                                         }));
+
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(held_version.get()));
+  EXPECT_TRUE(observer.observed_starting());
+  ASSERT_TRUE(weak_version);
+
+  // Stopping the worker destroys `worker_host_` and its self-references,
+  // permitting the version to be deallocated.
+  StopServiceWorker(weak_version.get());
+  EXPECT_FALSE(weak_version);
 }
 
 // Verifies that NavigateClient() keeps the version alive across
