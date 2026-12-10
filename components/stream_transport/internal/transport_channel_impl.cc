@@ -187,9 +187,10 @@ void TransportChannelImpl::OnSessionRemoved(std::string_view) {
 void TransportChannelImpl::ReconnectStream() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (stream_client_) {
-    if (stream_client_->IsConnected()) {
-      stream_client_->Disconnect();
-    }
+    // Unconditionally disconnect before connecting: `IsConnected()` is false
+    // while a previous attempt is in flight or waiting on reconnect backoff,
+    // and `Connect()` is a no-op until that attempt is torn down.
+    stream_client_->Disconnect();
     downstream_connection_state_ = DownstreamConnectionState::kConnecting;
     stream_client_->Connect();
   }

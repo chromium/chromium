@@ -90,7 +90,6 @@ class FakeMessageStreamClient : public MessageStreamClient {
   void Disconnect() override {
     is_connected_ = false;
     disconnect_count_++;
-    disconnected_called_ = true;
   }
   bool IsConnected() const override { return is_connected_; }
   void AddObserver(Observer* observer) override { observer_ = observer; }
@@ -109,14 +108,11 @@ class FakeMessageStreamClient : public MessageStreamClient {
     observer_->OnStreamMessage(message);
   }
 
-  bool disconnected_called() const { return disconnected_called_; }
-
   base::WeakPtr<FakeMessageStreamClient> GetWeakPtr() {
     return weak_factory_.GetWeakPtr();
   }
 
  private:
-  bool disconnected_called_ = false;
   raw_ptr<Observer> observer_ = nullptr;
   bool is_connected_ = false;
   int connect_count_ = 0;
@@ -305,7 +301,7 @@ TEST_F(TransportChannelImplTest, AdvanceIsMonotonicAndIgnoresNonPositive) {
   fake_client_->Dispatch(SerializedDownstream("s1", 0));   // Late wake retry.
   fake_client_->Dispatch(SerializedDownstream("s1", -1));  // Invalid.
   fake_client_->Dispatch(SerializedDownstream("s1", 4));   // Gap (3 missing).
-  EXPECT_EQ(fake_client_->disconnect_count(), 0);
+  EXPECT_EQ(fake_client_->disconnect_count(), 1);
 
   body = ResumeBody();
   ASSERT_EQ(body.sessions_size(), 1);
@@ -361,8 +357,24 @@ TEST_F(TransportChannelImplTest,
   GetSessionRegistryImpl()->CreateSession("s1",
                                           InitIngressSource::kUnspecified);
 
-  EXPECT_EQ(fake_client_->disconnect_count(), 0);
+  EXPECT_EQ(fake_client_->disconnect_count(), 1);
   EXPECT_EQ(fake_client_->connect_count(), 1);
+}
+
+TEST_F(TransportChannelImplTest,
+       DisconnectsBeforeConnectingWhenNewSessionRegisteredWhileConnecting) {
+  GetSessionRegistryImpl()->CreateSession("s1",
+                                          InitIngressSource::kUnspecified);
+  // Simulate an in-flight connection attempt where HTTP response headers have
+  // not yet arrived (`IsConnected()` is false).
+  fake_client_->set_connected(false);
+
+  GetSessionRegistryImpl()->CreateSession("s2",
+                                          InitIngressSource::kUnspecified);
+
+  EXPECT_EQ(fake_client_->disconnect_count(), 2);
+  EXPECT_EQ(fake_client_->connect_count(), 2);
+  EXPECT_TRUE(fake_client_->IsConnected());
 }
 
 struct TestPayload {
@@ -515,7 +527,6 @@ TEST_F(TransportChannelImplTest, ControlCommandCloseSessionDestroysSession) {
 TEST_F(TransportChannelImplTest, ControlCommandCloseChannelDisconnectsStream) {
   GetSessionRegistryImpl()->CreateSession("s1",
                                           InitIngressSource::kUnspecified);
-  EXPECT_FALSE(fake_client_->disconnected_called());
 
   browser_actuator::ControlCommand command;
   command.mutable_close_channel();
@@ -526,7 +537,8 @@ TEST_F(TransportChannelImplTest, ControlCommandCloseChannelDisconnectsStream) {
         command.SerializeAsString()}}));
 
   // The CloseChannel command triggers Disconnect on the stream client.
-  EXPECT_TRUE(fake_client_->disconnected_called());
+  EXPECT_EQ(fake_client_->disconnect_count(), 2);
+  EXPECT_FALSE(fake_client_->IsConnected());
 }
 
 TEST_F(TransportChannelImplTest, PassesSequenceNumberToSession) {
@@ -1098,7 +1110,7 @@ TEST_F(TransportChannelImplTest,
                                           InitIngressSource::kUnspecified);
   fake_client_->Dispatch(SerializedDownstream("s1", 1));
   EXPECT_EQ(fake_client_->connect_count(), 1);
-  EXPECT_EQ(fake_client_->disconnect_count(), 0);
+  EXPECT_EQ(fake_client_->disconnect_count(), 1);
   ASSERT_EQ(observer.received_downstream.size(), 1u);
   EXPECT_EQ(observer.received_downstream_status[0],
             DownstreamDeliveryStatus::kSuccess);
@@ -1110,7 +1122,7 @@ TEST_F(TransportChannelImplTest,
         SerializedDownstream("s1", static_cast<int64_t>(i + 3)));
   }
   EXPECT_EQ(fake_client_->connect_count(), 1);
-  EXPECT_EQ(fake_client_->disconnect_count(), 0);
+  EXPECT_EQ(fake_client_->disconnect_count(), 1);
   {
     browser_actuator::WatchSessionsRequest body = ResumeBody();
     ASSERT_EQ(body.sessions_size(), 1);
@@ -1126,7 +1138,7 @@ TEST_F(TransportChannelImplTest,
   const int64_t overflow_seq = static_cast<int64_t>(
       DownstreamMessageSequencer::kDefaultMaxBufferedMessages + 3);
   fake_client_->Dispatch(SerializedDownstream("s1", overflow_seq));
-  EXPECT_EQ(fake_client_->disconnect_count(), 1);
+  EXPECT_EQ(fake_client_->disconnect_count(), 2);
   EXPECT_EQ(fake_client_->connect_count(), 2);
   {
     browser_actuator::WatchSessionsRequest body = ResumeBody();
@@ -1341,14 +1353,14 @@ TEST_F(TransportChannelImplTest,
                                           InitIngressSource::kUnspecified);
   fake_client_->Dispatch(SerializedDownstream("s1", 1));
   EXPECT_EQ(fake_client_->connect_count(), 1);
-  EXPECT_EQ(fake_client_->disconnect_count(), 0);
+  EXPECT_EQ(fake_client_->disconnect_count(), 1);
 
   TransportSession* session = channel_->GetSessionRegistry()->GetSession("s1");
   ASSERT_NE(session, nullptr);
   session->Close();
 
   EXPECT_EQ(channel_->GetSessionRegistry()->GetSession("s1"), nullptr);
-  EXPECT_EQ(fake_client_->disconnect_count(), 1);
+  EXPECT_EQ(fake_client_->disconnect_count(), 2);
   EXPECT_EQ(fake_client_->connect_count(), 1);
   EXPECT_EQ(channel_->downstream_connection_state(),
             DownstreamConnectionState::kDisconnected);
@@ -1379,7 +1391,7 @@ TEST_F(TransportChannelImplTest,
 
   EXPECT_EQ(channel_->GetSessionRegistry()->GetSession("s1"), nullptr);
   EXPECT_EQ(fake_client_->connect_count(), 1);
-  EXPECT_EQ(fake_client_->disconnect_count(), 1);
+  EXPECT_EQ(fake_client_->disconnect_count(), 2);
 }
 
 TEST_F(TransportChannelImplTest,
@@ -1391,14 +1403,14 @@ TEST_F(TransportChannelImplTest,
   fake_client_->Dispatch(SerializedDownstream("s1", 1));
   fake_client_->Dispatch(SerializedDownstream("s2", 1));
   EXPECT_EQ(fake_client_->connect_count(), 2);
-  EXPECT_EQ(fake_client_->disconnect_count(), 1);
+  EXPECT_EQ(fake_client_->disconnect_count(), 2);
 
   TransportSession* s1 = channel_->GetSessionRegistry()->GetSession("s1");
   ASSERT_NE(s1, nullptr);
   s1->Close();
 
   // Because "s2" is still active, the stream reconnects watching only "s2".
-  EXPECT_EQ(fake_client_->disconnect_count(), 2);
+  EXPECT_EQ(fake_client_->disconnect_count(), 3);
   EXPECT_EQ(fake_client_->connect_count(), 3);
   browser_actuator::WatchSessionsRequest body = ResumeBody();
   ASSERT_EQ(body.sessions_size(), 1);
@@ -1409,7 +1421,7 @@ TEST_F(TransportChannelImplTest,
   TransportSession* s2 = channel_->GetSessionRegistry()->GetSession("s2");
   ASSERT_NE(s2, nullptr);
   s2->Close();
-  EXPECT_EQ(fake_client_->disconnect_count(), 3);
+  EXPECT_EQ(fake_client_->disconnect_count(), 4);
   EXPECT_EQ(fake_client_->connect_count(), 3);
   EXPECT_EQ(channel_->downstream_connection_state(),
             DownstreamConnectionState::kDisconnected);

@@ -204,8 +204,8 @@ class TransportChannelImpl : public TransportChannel,
   // Closes the underlying stream connection.
   void Disconnect();
 
-  // Disconnects (if connected) and reconnects the underlying stream so a
-  // fresh WatchSessionsRequest is sent with current session resume positions.
+  // Disconnects any active or pending stream attempt and reconnects so a fresh
+  // WatchSessionsRequest is sent with current session resume positions.
   void ReconnectStream();
 
   // Sends an upstream `ControlCommand::CloseSession` for `session_id` and

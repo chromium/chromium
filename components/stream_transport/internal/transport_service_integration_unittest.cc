@@ -976,5 +976,89 @@ TEST_F(TransportServiceIntegrationTest,
   EXPECT_EQ(snapshots[0].total_upstream_messages, 50u);
 }
 
+TEST_F(TransportServiceIntegrationTest,
+       NewSessionWhileWatchSessionsIsConnectingReplacesInFlightRequest) {
+  FakeProtoStreamServer stream_server(&test_url_loader_factory_,
+                                      GURL(kTestWatchSessionsEndpoint));
+
+  ASSERT_NE(
+      service_->CreateSession("session-1", InitIngressSource::kUnspecified),
+      nullptr);
+
+  // Wait until the first WatchSessions HTTP request is in flight without
+  // sending response headers yet (`IsConnected()` is still false).
+  ASSERT_TRUE(WaitFor([&]() {
+    return test_url_loader_factory_.pending_requests()->size() == 1u;
+  }));
+
+  // Registering a second session while the first stream attempt is still
+  // connecting must tear down the stale attempt and issue a new WatchSessions
+  // request watching both sessions.
+  ASSERT_NE(
+      service_->CreateSession("session-2", InitIngressSource::kUnspecified),
+      nullptr);
+
+  std::vector<network::TestURLLoaderFactory::PendingRequest>* pending_requests =
+      test_url_loader_factory_.pending_requests();
+  ASSERT_TRUE(WaitFor([&]() {
+    return pending_requests->size() == 2u &&
+           !pending_requests->front().client.is_connected();
+  }));
+
+  // Drop the cancelled first pending request so `FakeProtoStreamServer`
+  // accepts the replacement request.
+  pending_requests->erase(pending_requests->begin());
+
+  stream_server.WaitForConnection();
+  EXPECT_THAT(
+      stream_server.last_watch_request().sessions(),
+      testing::UnorderedElementsAre(
+          testing::Property(
+              &browser_actuator::WatchSessionsRequest::Session::session_id,
+              "session-1"),
+          testing::Property(
+              &browser_actuator::WatchSessionsRequest::Session::session_id,
+              "session-2")));
+}
+
+TEST_F(TransportServiceIntegrationTest,
+       NewSessionDuringReconnectBackoffReconnectsImmediately) {
+  FakeProtoStreamServer stream_server(&test_url_loader_factory_,
+                                      GURL(kTestWatchSessionsEndpoint));
+
+  ASSERT_NE(
+      service_->CreateSession("session-1", InitIngressSource::kUnspecified),
+      nullptr);
+  stream_server.WaitForConnection();
+  EXPECT_EQ(stream_server.connection_count(), 1);
+
+  // Abort the stream so `ProtoStreamClient` enters reconnect backoff
+  // (`IsConnected()` is false while the 3s reconnect timer is pending).
+  stream_server.AbortWithNetworkError(net::ERR_CONNECTION_RESET);
+  ASSERT_TRUE(WaitFor([&]() {
+    return channel_impl()->downstream_connection_state() ==
+           DownstreamConnectionState::kDisconnected;
+  }));
+
+  // Registering a new session must cancel the backoff timer and reconnect
+  // immediately without waiting for the 3s delay.
+  const base::TimeTicks reconnect_start = base::TimeTicks::Now();
+  ASSERT_NE(
+      service_->CreateSession("session-2", InitIngressSource::kUnspecified),
+      nullptr);
+  stream_server.WaitForConnection();
+  EXPECT_EQ(base::TimeTicks::Now(), reconnect_start);
+  EXPECT_EQ(stream_server.connection_count(), 2);
+  EXPECT_THAT(
+      stream_server.last_watch_request().sessions(),
+      testing::UnorderedElementsAre(
+          testing::Property(
+              &browser_actuator::WatchSessionsRequest::Session::session_id,
+              "session-1"),
+          testing::Property(
+              &browser_actuator::WatchSessionsRequest::Session::session_id,
+              "session-2")));
+}
+
 }  // namespace
 }  // namespace stream_transport
