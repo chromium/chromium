@@ -362,16 +362,24 @@ class HlsRenditionImplUnittest : public testing::Test {
                           base::Unretained(this));
   }
 
-  ManifestDemuxer::DelayCallback BindCheckStateAndUpdateClock(
-      base::TimeDelta& time) {
-    EXPECT_CALL(*this, CheckStateComplete(_))
-        .WillOnce([&time, this](base::TimeDelta delay) {
-          delay += base::Seconds(0.1);
-          time += delay;
-          task_environment_.FastForwardBy(delay);
-        });
-    return base::BindOnce(&HlsRenditionImplUnittest::CheckStateComplete,
-                          base::Unretained(this));
+  void CheckStateAndExpectDelay(HlsRenditionImpl* rendition,
+                                base::TimeDelta media_time,
+                                double playback_rate,
+                                base::TimeDelta expected_delay) {
+    base::test::TestFuture<base::TimeDelta> delay_future;
+    rendition->CheckState(media_time, playback_rate,
+                          delay_future.GetCallback());
+    EXPECT_EQ(delay_future.Get(), expected_delay);
+  }
+
+  void CheckStateAndUpdateClock(HlsRenditionImpl* rendition,
+                                base::TimeDelta& time,
+                                double playback_rate) {
+    base::test::TestFuture<base::TimeDelta> delay_future;
+    rendition->CheckState(time, playback_rate, delay_future.GetCallback());
+    base::TimeDelta delay = delay_future.Get() + base::Seconds(0.1);
+    time += delay;
+    task_environment_.FastForwardBy(delay);
   }
 
   ManifestDemuxer::DelayCallback BindCheck0Sec() {
@@ -509,10 +517,8 @@ TEST_F(HlsRenditionImplUnittest, TestCheckStateFromNoData) {
   ASSERT_NE(rendition, nullptr);
 
   SupplyAndExpectJunkData(base::Seconds(0), base::Seconds(0), base::Seconds(1));
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(0)));
-
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestCheckStateWithLargeBufferCached) {
@@ -521,19 +527,16 @@ TEST_F(HlsRenditionImplUnittest, TestCheckStateWithLargeBufferCached) {
 
   // Prime the download speed cache.
   SupplyAndExpectJunkData(base::Seconds(0), base::Seconds(0), base::Seconds(1));
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(0));
 
   // This time respond with a large range of loaded data.
   // Time until underflow is going to be 12 seconds here - the fetch time
   // average is zero, since this is a unittest, and we subtract 5 seconds flag
   // giving a delay of 7 seconds.
   RespondWithRange(base::Seconds(0), base::Seconds(12));
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(7)));
-
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(7));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestCheckStateWithTooLateBuffer) {
@@ -541,10 +544,11 @@ TEST_F(HlsRenditionImplUnittest, TestCheckStateWithTooLateBuffer) {
   ASSERT_NE(rendition, nullptr);
 
   RespondWithRange(base::Seconds(10), base::Seconds(12));
-  EXPECT_CALL(*mock_hrh_, Quit(_));
+  base::RunLoop quit_loop;
+  EXPECT_CALL(*mock_hrh_, Quit(_))
+      .WillOnce(base::test::RunOnceClosure(quit_loop.QuitClosure()));
   rendition->CheckState(base::Seconds(0), 1.0, BindCheckStateNoExpect());
-
-  task_environment_.RunUntilIdle();
+  quit_loop.Run();
 }
 
 TEST_F(HlsRenditionImplUnittest, TestStop) {
@@ -564,9 +568,11 @@ TEST_F(HlsRenditionImplUnittest, TestNonRealTimePlaybackRate) {
   ASSERT_EQ(rendition->GetDuration(), std::nullopt);
 
   // Any rate not 0.0 or 1.0 should error.
-  EXPECT_CALL(*mock_hrh_, Quit(_));
+  base::RunLoop quit_loop;
+  EXPECT_CALL(*mock_hrh_, Quit(_))
+      .WillOnce(base::test::RunOnceClosure(quit_loop.QuitClosure()));
   rendition->CheckState(base::Seconds(0), 2.0, BindCheckStateNoExpect());
-  task_environment_.RunUntilIdle();
+  quit_loop.Run();
 }
 
 TEST_F(HlsRenditionImplUnittest, TestCreateRenditionPaused) {
@@ -587,9 +593,8 @@ TEST_F(HlsRenditionImplUnittest, TestCreateRenditionPaused) {
               AppendAndParseData(_, _, _, base::as_byte_span(tscontent)))
       .WillOnce(Return(true));
   // CheckState should in this case respond with a delay of zero seconds.
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestPausedRenditionHasSomeData) {
@@ -612,9 +617,8 @@ TEST_F(HlsRenditionImplUnittest, TestPausedRenditionHasSomeData) {
               AppendAndParseData(_, _, _, base::as_byte_span(tscontent)))
       .WillOnce(Return(true));
   // CheckState should in this case respond with a delay of zero seconds.
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestPausedRenditionHasEnoughBufferedData) {
@@ -635,9 +639,8 @@ TEST_F(HlsRenditionImplUnittest, TestPausedRenditionHasEnoughBufferedData) {
   // to do. Then there will be an attempt to fetch a new manifest, which won't
   // have any work to do either, instead just posting the delay_cb back.
   // CheckState should in this case respond with a delay of 12 - 10 / 2 seconds.
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(7)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(7));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestRenditionHasEnoughDataFetchNewManifest) {
@@ -665,9 +668,8 @@ TEST_F(HlsRenditionImplUnittest, TestRenditionHasEnoughDataFetchNewManifest) {
       });
 
   // CheckState should in this case respond with a delay of 12 - 10/2 seconds.
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(7)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(7));
 }
 
 TEST_F(HlsRenditionImplUnittest,
@@ -686,9 +688,8 @@ TEST_F(HlsRenditionImplUnittest,
   // We expect CheckState to return 7s, which is the segment delay,
   // even though we cannot fetch a manifest update yet (which would require
   // waiting longer).
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(7)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(7));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestRenditionHasEnoughDataDeleteOldContent) {
@@ -724,10 +725,8 @@ TEST_F(HlsRenditionImplUnittest, TestRenditionHasEnoughDataDeleteOldContent) {
       });
 
   // CheckState should in this case respond with a delay of 17 - 10 / 2 seconds.
-  rendition->CheckState(base::Seconds(25), 0.0,
-                        BindCheckState(base::Seconds(12)));
-
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(25), 0.0,
+                           base::Seconds(12));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestStopLive) {
@@ -762,9 +761,8 @@ TEST_F(HlsRenditionImplUnittest, TestPauseAndUnpause) {
   RequireAppend(base::as_byte_span(tscontent));
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   // After the init process finishes, lets pretend there are 32 seconds of data
   // in the buffer. A user presses play after 9 second of the video being
@@ -774,28 +772,27 @@ TEST_F(HlsRenditionImplUnittest, TestPauseAndUnpause) {
   EXPECT_CALL(*mock_mdeh_, RequestSeek(base::Seconds(9)));
   task_environment_.FastForwardBy(base::Seconds(9));
 
-  rendition->CheckState(base::Seconds(0), 1.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           kNoTimestamp);
 
   // After the pipeline does it's seeking shenanigans, another check state
   // event will be called at 9 seconds, rate 1.0. Because there are 23 seconds
   // now left in the buffer, the response will be a requested pause of 18
   // seconds.
   RespondWithRange(base::Seconds(0), base::Seconds(32));
-  rendition->CheckState(base::Seconds(9), 1.0,
-                        BindCheckState(base::Seconds(18)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(9), 1.0,
+                           base::Seconds(18));
 
   // At 10 seconds the user will pause again, which will trigger another
   // state check. This will update the pause timestamp to 9 seconds, and because
   // we aren't in the initialization step, will return kNoTimestamp. Any other
   // state checks with a rate of 0 should also return no timestamp.
-  rendition->CheckState(base::Seconds(10), 0.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
-  rendition->CheckState(base::Seconds(10), 0.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
-  rendition->CheckState(base::Seconds(10), 0.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 0.0,
+                           kNoTimestamp);
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 0.0,
+                           kNoTimestamp);
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 0.0,
+                           kNoTimestamp);
 
   // Now the user waits for 190 seconds. Media time hasn't moved, so a seek
   // will be required. The segment queue will be reset, the parser state will
@@ -828,8 +825,8 @@ TEST_F(HlsRenditionImplUnittest, TestPauseAndUnpause) {
                         base::Seconds(190), base::Seconds(202));
   EXPECT_CALL(*mock_mdeh_, RequestSeek(base::Seconds(190)));
   task_environment_.FastForwardBy(base::Seconds(190));
-  rendition->CheckState(base::Seconds(10), 1.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 1.0,
+                           kNoTimestamp);
 
   // this time, the ranges are only 2 seconds past media time, so more data is
   // requested again, this time for the next segment. Lets pretend that next
@@ -840,9 +837,8 @@ TEST_F(HlsRenditionImplUnittest, TestPauseAndUnpause) {
   newcontent = "blah";
   RespondToUrl("http://example.com/playlist_4500Kb_14551357.ts", "blah");
   RequireAppend(base::as_byte_span(newcontent));
-  rendition->CheckState(base::Seconds(200), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(200), 1.0,
+                           base::Seconds(0));
 
   // Now, finally, we've satisfied the buffer, so we can clear old segments,
   // and the loop can pause for (22 - 10/2) or 17 seconds.
@@ -850,9 +846,8 @@ TEST_F(HlsRenditionImplUnittest, TestPauseAndUnpause) {
 
   RespondWithRange(base::Seconds(0), base::Seconds(222));
   EXPECT_CALL(*mock_mdeh_, Remove(_, base::Seconds(0), base::Seconds(180)));
-  rendition->CheckState(base::Seconds(200), 1.0,
-                        BindCheckState(base::Seconds(17)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(200), 1.0,
+                           base::Seconds(17));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestDiscontinuity) {
@@ -864,22 +859,22 @@ TEST_F(HlsRenditionImplUnittest, TestDiscontinuity) {
                         base::Seconds(2));
   RespondToUrl("https://example.com/bip00.ts", content);
   RequireAppend(base::as_byte_span(content));
-  rendition->CheckState(base::Seconds(0), 0.0, BindCheck0Sec());
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
   RespondToUrl("https://example.com/bip01.ts", content);
   RequireAppend(base::as_byte_span(content));
-  rendition->CheckState(base::Seconds(0), 0.0, BindCheck0Sec());
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
   RespondToUrl("https://example.com/bip02.ts", content);
   RequireAppend(base::as_byte_span(content));
-  rendition->CheckState(base::Seconds(0), 0.0, BindCheck0Sec());
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
@@ -888,22 +883,22 @@ TEST_F(HlsRenditionImplUnittest, TestDiscontinuity) {
   EXPECT_CALL(*mock_mdeh_, ResetParserState("test", kInfiniteDuration, _));
 
   RequireAppend(base::as_byte_span(content));
-  rendition->CheckState(base::Seconds(0), 0.0, BindCheck0Sec());
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
   RespondToUrl("https://example.com/data01.ts", content);
   RequireAppend(base::as_byte_span(content));
-  rendition->CheckState(base::Seconds(0), 0.0, BindCheck0Sec());
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
   RespondToUrl("https://example.com/data02.ts", content);
   RequireAppend(base::as_byte_span(content));
-  rendition->CheckState(base::Seconds(0), 0.0, BindCheck0Sec());
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestAES128Content) {
@@ -950,9 +945,8 @@ TEST_F(HlsRenditionImplUnittest, TestAES128Content) {
   // Ranges will be checked again, and we claim that it was data from 0-2.
   // Because our time (0) is within the range 0-2, CheckState will request a 0
   // second delay.
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   /* START CHECK 2 */
 
@@ -962,9 +956,8 @@ TEST_F(HlsRenditionImplUnittest, TestAES128Content) {
                         base::Seconds(4));
   RespondToUrl("https://example.com/media_1.ts", ciphertext);
   RequireAppend(base::as_byte_span(cleartext));
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   /* START CHECK 3 */
 
@@ -994,9 +987,8 @@ TEST_F(HlsRenditionImplUnittest, TestAES128Content) {
           key));
 
   RequireAppend(base::as_byte_span(cleartext));
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   /* START CHECK 4 */
 
@@ -1014,9 +1006,8 @@ TEST_F(HlsRenditionImplUnittest, TestAES128Content) {
                         base::Seconds(4));
   RespondToUrl("https://example.com/media_3.ts", ciphertext2);
   RequireAppend(base::as_byte_span(cleartext));
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   /* START CHECK 5 */
 
@@ -1046,9 +1037,8 @@ TEST_F(HlsRenditionImplUnittest, TestAES128Content) {
           },
           key));
   RequireAppend(base::as_byte_span(cleartext));
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   /* START CHECK 6 */
 
@@ -1057,9 +1047,8 @@ TEST_F(HlsRenditionImplUnittest, TestAES128Content) {
                         base::Seconds(4));
   RespondToUrl("https://example.com/mediax_5.ts", ciphertext3);
   RequireAppend(base::as_byte_span(cleartext));
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestCanPlayWhenThereIsAGap) {
@@ -1202,9 +1191,8 @@ TEST_F(HlsRenditionImplUnittest, SeekWithBadContentCausesError) {
   RequireAppend(base::as_byte_span(tscontent));
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
-  rendition->CheckState(base::Seconds(0), 0.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 0.0,
+                           base::Seconds(0));
 
   // After the init process finishes, lets pretend there are 32 seconds of data
   // in the buffer. A user presses play after 9 second of the video being
@@ -1214,28 +1202,27 @@ TEST_F(HlsRenditionImplUnittest, SeekWithBadContentCausesError) {
   EXPECT_CALL(*mock_mdeh_, RequestSeek(base::Seconds(9)));
   task_environment_.FastForwardBy(base::Seconds(9));
 
-  rendition->CheckState(base::Seconds(0), 1.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           kNoTimestamp);
 
   // After the pipeline does it's seeking shenanigans, another check state
   // event will be called at 9 seconds, rate 1.0. Because there are 23 seconds
   // now left in the buffer, the response will be a requested pause of 18
   // seconds.
   RespondWithRange(base::Seconds(0), base::Seconds(32));
-  rendition->CheckState(base::Seconds(9), 1.0,
-                        BindCheckState(base::Seconds(18)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(9), 1.0,
+                           base::Seconds(18));
 
   // At 10 seconds the user will pause again, which will trigger another
   // state check. This will update the pause timestamp to 9 seconds, and because
   // we aren't in the initialization step, will return kNoTimestamp. Any other
   // state checks with a rate of 0 should also return no timestamp.
-  rendition->CheckState(base::Seconds(10), 0.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
-  rendition->CheckState(base::Seconds(10), 0.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
-  rendition->CheckState(base::Seconds(10), 0.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 0.0,
+                           kNoTimestamp);
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 0.0,
+                           kNoTimestamp);
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 0.0,
+                           kNoTimestamp);
 
   {
     // ResetParserState() flushes the parser, which may emit frames into the
@@ -1263,8 +1250,8 @@ TEST_F(HlsRenditionImplUnittest, SeekWithBadContentCausesError) {
   RespondWithRange(base::Seconds(0), base::Seconds(0));
   EXPECT_CALL(*mock_hrh_, Quit(_));
   task_environment_.FastForwardBy(base::Seconds(190));
-  rendition->CheckState(base::Seconds(10), 1.0, BindCheckState(kNoTimestamp));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(10), 1.0,
+                           kNoTimestamp);
 }
 
 TEST_F(HlsRenditionImplUnittest, TestGapSegmentIsSkipped) {
@@ -1276,9 +1263,8 @@ TEST_F(HlsRenditionImplUnittest, TestGapSegmentIsSkipped) {
   RequireAppend(base::as_byte_span(content0));
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(0));
 
   // The buffer is now [0, 2), which is less than the ideal 10s.
   // The next CheckState should try to fill the buffer.
@@ -1300,9 +1286,8 @@ TEST_F(HlsRenditionImplUnittest, TestGapSegmentIsSkipped) {
   EXPECT_CALL(*mock_mdeh_, GetBufferedRanges("test"))
       .WillOnce(Return(after_0))
       .WillOnce(Return(after_2));
-  rendition->CheckState(base::Seconds(1), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(1), 1.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestManifestUpdateWaitWithEmptyQueue) {
@@ -1318,9 +1303,8 @@ TEST_F(HlsRenditionImplUnittest, TestManifestUpdateWaitWithEmptyQueue) {
   // After fetch, we say ranges are [0, 2).
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(0));
 
   // Now QueueSize is 0. Exhausted is true.
   // Clear ranges to trigger the "Consider re-requesting" branch in CheckState.
@@ -1330,16 +1314,14 @@ TEST_F(HlsRenditionImplUnittest, TestManifestUpdateWaitWithEmptyQueue) {
   // Since last manifest update was at T=0, and target duration is 2s,
   // it should return a delay of 2s and NOT fetch.
   EXPECT_CALL(*mock_hrh_, UpdateRenditionManifestUri(_, _, _)).Times(0);
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(2)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(2));
 
   // Advance time by 1s.
   task_environment_.FastForwardBy(base::Seconds(1));
   // Remaining wait is 1s.
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(1)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(1));
 
   // Advance time by another 1.1s. Total 2.1s since last update.
   task_environment_.FastForwardBy(base::Milliseconds(1100));
@@ -1349,9 +1331,8 @@ TEST_F(HlsRenditionImplUnittest, TestManifestUpdateWaitWithEmptyQueue) {
         std::move(cb).Run(OkStatus());
       });
   // Since delay was 0, and update_duration is ~0, it returns 0.
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest,
@@ -1367,9 +1348,8 @@ TEST_F(HlsRenditionImplUnittest,
   // After fetch, ranges are [0, 2), which is less than the ideal 10s buffer.
   RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                         base::Seconds(2));
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(0));
 
   // Now QueueSize is 0, so segments_->Exhausted() is true.
   // Ranges are still [0, 2). Since buffer_duration (2s) < ideal_buffer_duration
@@ -1383,9 +1363,8 @@ TEST_F(HlsRenditionImplUnittest,
   // unconditionally fetching, it should respect the target duration delay (2s)
   // and NOT fetch a new manifest immediately.
   EXPECT_CALL(*mock_hrh_, UpdateRenditionManifestUri(_, _, _)).Times(0);
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(2)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(2));
 
   // Advance time by 2.1s (past the 2s target duration).
   task_environment_.FastForwardBy(base::Milliseconds(2100));
@@ -1395,9 +1374,8 @@ TEST_F(HlsRenditionImplUnittest,
       .WillOnce([](std::string role, GURL uri, HlsDemuxerStatusCallback cb) {
         std::move(cb).Run(OkStatus());
       });
-  rendition->CheckState(base::Seconds(0), 1.0,
-                        BindCheckState(base::Seconds(0)));
-  task_environment_.RunUntilIdle();
+  CheckStateAndExpectDelay(rendition.get(), base::Seconds(0), 1.0,
+                           base::Seconds(0));
 }
 
 TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptation) {
@@ -1413,8 +1391,7 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptation) {
     RequireAppend(base::as_byte_span(segment));
     RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                           base::Seconds(10));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
-    task_environment_.RunUntilIdle();
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(0.1));
   }
   {
@@ -1423,12 +1400,12 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptation) {
     RequireAppend(base::as_byte_span(segment));
     RespondWithRangeTwice(base::Seconds(0), base::Seconds(10), base::Seconds(0),
                           base::Seconds(20));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(0.2));
   }
   {
     RespondWithRange(base::Seconds(0), base::Seconds(20));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(15.1));
   }
   {
@@ -1437,7 +1414,7 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptation) {
     RequireAppend(base::as_byte_span(segment));
     RespondWithRangeTwice(base::Seconds(0), base::Seconds(20), base::Seconds(0),
                           base::Seconds(30));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(15.2));
   }
   {
@@ -1454,14 +1431,14 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptation) {
         });
     // Before update, duration is nullopt.
     ASSERT_EQ(rendition->GetDuration(), std::nullopt);
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(25.1));
     ASSERT_EQ(rendition->GetDuration(), base::Seconds(130));
   }
   {
     RespondWithRange(base::Seconds(0), base::Seconds(30));
     EXPECT_CALL(*mock_hrh_, SetEndOfStream(true));
-    rendition->CheckState(clock, 1.0, BindCheckState(kNoTimestamp));
+    CheckStateAndExpectDelay(rendition.get(), clock, 1.0, kNoTimestamp);
     ASSERT_EQ(clock, base::Seconds(25.1));
   }
 }
@@ -1479,8 +1456,7 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptationWithExhaustedQueue) {
     RequireAppend(base::as_byte_span(segment));
     RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
                           base::Seconds(10));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
-    task_environment_.RunUntilIdle();
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(0.1));
   }
   {
@@ -1489,12 +1465,12 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptationWithExhaustedQueue) {
     RequireAppend(base::as_byte_span(segment));
     RespondWithRangeTwice(base::Seconds(0), base::Seconds(10), base::Seconds(0),
                           base::Seconds(20));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(0.2));
   }
   {
     RespondWithRange(base::Seconds(0), base::Seconds(20));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(15.1));
   }
   {
@@ -1503,7 +1479,7 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptationWithExhaustedQueue) {
     RequireAppend(base::as_byte_span(segment));
     RespondWithRangeTwice(base::Seconds(0), base::Seconds(20), base::Seconds(0),
                           base::Seconds(30));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(15.2));
   }
   {
@@ -1520,7 +1496,7 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptationWithExhaustedQueue) {
         });
     // Before update, duration is nullopt.
     ASSERT_EQ(rendition->GetDuration(), std::nullopt);
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(25.1));
     ASSERT_EQ(rendition->GetDuration(), base::Seconds(140));
   }
@@ -1530,13 +1506,13 @@ TEST_F(HlsRenditionImplUnittest, TestLiveToVodAdaptationWithExhaustedQueue) {
     RequireAppend(base::as_byte_span(segment));
     RespondWithRangeTwice(base::Seconds(0), base::Seconds(30), base::Seconds(0),
                           base::Seconds(40));
-    rendition->CheckState(clock, 1.0, BindCheckStateAndUpdateClock(clock));
+    CheckStateAndUpdateClock(rendition.get(), clock, 1.0);
     ASSERT_EQ(clock, base::Seconds(25.2));
   }
   {
     RespondWithRange(base::Seconds(0), base::Seconds(40));
     EXPECT_CALL(*mock_hrh_, SetEndOfStream(true));
-    rendition->CheckState(clock, 1.0, BindCheckState(kNoTimestamp));
+    CheckStateAndExpectDelay(rendition.get(), clock, 1.0, kNoTimestamp);
     ASSERT_EQ(clock, base::Seconds(25.2));
   }
 }

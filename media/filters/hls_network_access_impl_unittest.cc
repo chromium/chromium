@@ -4,7 +4,11 @@
 
 #include "media/filters/hls_network_access_impl.h"
 
+#include <optional>
+
+#include "base/barrier_closure.h"
 #include "base/compiler_specific.h"
+#include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -21,6 +25,16 @@ enum class InitMode {
   kAbsent,
 };
 
+class TestDataSourceFactory : public MockDataSourceFactory {
+ public:
+  explicit TestDataSourceFactory(base::OnceClosure on_destroy)
+      : on_destroy_(std::move(on_destroy)) {}
+  ~TestDataSourceFactory() override { std::move(on_destroy_).Run(); }
+
+ private:
+  base::OnceClosure on_destroy_;
+};
+
 }  // namespace
 
 using testing::_;
@@ -32,7 +46,9 @@ class HlsNetworkAccessImplUnittest : public testing::Test {
   HlsNetworkAccessImplUnittest() { RecreateImpl(); }
 
   void RecreateImpl() {
-    auto factory = std::make_unique<MockDataSourceFactory>();
+    factory_destroyed_.emplace();
+    auto factory = std::make_unique<TestDataSourceFactory>(
+        factory_destroyed_->GetCallback());
     factory_ = factory.get();
     base::SequenceBound<HlsDataSourceProviderImpl> dsp(
         task_environment_.GetMainThreadTaskRunner(), std::move(factory));
@@ -42,7 +58,7 @@ class HlsNetworkAccessImplUnittest : public testing::Test {
   void TearDown() override {
     factory_ = nullptr;
     network_access_.reset();
-    task_environment_.RunUntilIdle();
+    ASSERT_TRUE(factory_destroyed_->Wait());
   }
 
   std::optional<hls::types::ByteRange> ByteRangeFromTuple(
@@ -84,6 +100,7 @@ class HlsNetworkAccessImplUnittest : public testing::Test {
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<HlsNetworkAccessImpl> network_access_;
   raw_ptr<MockDataSourceFactory> factory_;
+  std::optional<base::test::TestFuture<void>> factory_destroyed_;
 };
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadSmallManifest) {
@@ -92,17 +109,16 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadSmallManifest) {
   factory_->AddReadExpectation(0, 16384, 800);
   factory_->AddReadExpectation(800, 16384, 0);
 
-  network_access_->ReadManifest(
-      GURL("https://example.com"),
-      base::BindOnce([](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 800lu);
-        ASSERT_EQ(stream->buffer_size(), 800lu);
-        ASSERT_EQ(stream->max_read_position(), std::nullopt);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadManifest(GURL("https://example.com"),
+                                future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 800lu);
+  ASSERT_EQ(stream->buffer_size(), 800lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadLargeManifest) {
@@ -111,17 +127,16 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadLargeManifest) {
   factory_->AddReadExpectation(16384, 16384, 3616);
   factory_->AddReadExpectation(20000, 16384, 0);
 
-  network_access_->ReadManifest(
-      GURL("https://example.com"),
-      base::BindOnce([](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 20000lu);
-        ASSERT_EQ(stream->buffer_size(), 20000lu);
-        ASSERT_EQ(stream->max_read_position(), std::nullopt);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadManifest(GURL("https://example.com"),
+                                future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 20000lu);
+  ASSERT_EQ(stream->buffer_size(), 20000lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadSimpleSegment) {
@@ -131,17 +146,17 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadSimpleSegment) {
   factory_->AddReadExpectation(0, 16384, 1000);
   factory_->AddReadExpectation(1000, 16384, 0);
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce([&](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 1000lu);
-        ASSERT_EQ(stream->buffer_size(), 1000lu);
-        ASSERT_EQ(stream->max_read_position(), std::nullopt);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 1000lu);
+  ASSERT_EQ(stream->buffer_size(), 1000lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadLargerSegment) {
@@ -153,17 +168,17 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadLargerSegment) {
   factory_->AddReadExpectation(49152, 16384, 1);
   factory_->AddReadExpectation(49153, 16384, 0);
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce([](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 49153lu);
-        ASSERT_EQ(stream->buffer_size(), 49153lu);
-        ASSERT_EQ(stream->max_read_position(), std::nullopt);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 49153lu);
+  ASSERT_EQ(stream->buffer_size(), 49153lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadSegmentWithInit) {
@@ -179,17 +194,17 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadSegmentWithInit) {
   factory_->AddReadExpectation(media_uri, 0, 16384, 1000);
   factory_->AddReadExpectation(media_uri, 1000, 16384, 0);
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce([](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 1000lu);
-        ASSERT_EQ(stream->buffer_size(), 2000lu);
-        ASSERT_EQ(stream->max_read_position(), std::nullopt);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 1000lu);
+  ASSERT_EQ(stream->buffer_size(), 2000lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadLongerInitSegment) {
@@ -206,17 +221,17 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadLongerInitSegment) {
   factory_->AddReadExpectation(media_uri, 0, 16384, 1000);
   factory_->AddReadExpectation(media_uri, 1000, 16384, 0);
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce([](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 1000lu);
-        ASSERT_EQ(stream->buffer_size(), 17484lu);
-        ASSERT_EQ(stream->max_read_position(), std::nullopt);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 1000lu);
+  ASSERT_EQ(stream->buffer_size(), 17484lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithSmallRange) {
@@ -224,17 +239,17 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithSmallRange) {
   // the whole stream is short, so only two reads.
   factory_->AddReadExpectation(100, 100, 100);
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce([&](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 200lu);
-        ASSERT_EQ(stream->buffer_size(), 100lu);
-        ASSERT_EQ(stream->max_read_position(), 200lu);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 200lu);
+  ASSERT_EQ(stream->buffer_size(), 100lu);
+  ASSERT_EQ(stream->max_read_position(), 200lu);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithLargeRange) {
@@ -248,17 +263,17 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithLargeRange) {
   factory_->AddReadExpectation(82020, 16384, 16384);
   factory_->AddReadExpectation(98404, 1696, 1696);
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce([&](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 100100lu);
-        ASSERT_EQ(stream->buffer_size(), 100000lu);
-        ASSERT_EQ(stream->max_read_position(), 100100lu);
-        ASSERT_FALSE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 100100lu);
+  ASSERT_EQ(stream->buffer_size(), 100000lu);
+  ASSERT_EQ(stream->max_read_position(), 100100lu);
+  ASSERT_FALSE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadNoChunk) {
@@ -288,17 +303,17 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadNoChunk) {
             .WillRepeatedly(testing::Return(false));
       });
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/true, /*include_init_segment=*/true,
-      base::BindOnce([&](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-        auto stream = std::move(result).value();
-        ASSERT_EQ(stream->read_position(), 500lu);
-        ASSERT_EQ(stream->buffer_size(), 16484lu);
-        ASSERT_EQ(stream->max_read_position(), std::nullopt);
-        ASSERT_TRUE(stream->CanReadMore());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/true,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 500lu);
+  ASSERT_EQ(stream->buffer_size(), 16484lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_TRUE(stream->CanReadMore());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithKey) {
@@ -330,22 +345,19 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithKey) {
 
   ASSERT_NE(segment->GetEncryptionData(), nullptr);
   ASSERT_TRUE(segment->GetEncryptionData()->NeedsKeyFetch());
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce(
-          [&](scoped_refptr<hls::MediaSegment> segment,
-              HlsDataSourceProvider::ReadResult result) {
-            ASSERT_TRUE(result.has_value());
-            auto stream = std::move(result).value();
-            ASSERT_EQ(stream->read_position(), 1000lu);
-            ASSERT_EQ(stream->buffer_size(), 1000lu);
-            ASSERT_EQ(stream->max_read_position(), std::nullopt);
-            ASSERT_FALSE(stream->CanReadMore());
-            ASSERT_NE(segment->GetEncryptionData(), nullptr);
-            ASSERT_FALSE(segment->GetEncryptionData()->NeedsKeyFetch());
-          },
-          segment));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_TRUE(result.has_value());
+  auto stream = std::move(result).value();
+  ASSERT_EQ(stream->read_position(), 1000lu);
+  ASSERT_EQ(stream->buffer_size(), 1000lu);
+  ASSERT_EQ(stream->max_read_position(), std::nullopt);
+  ASSERT_FALSE(stream->CanReadMore());
+  ASSERT_NE(segment->GetEncryptionData(), nullptr);
+  ASSERT_FALSE(segment->GetEncryptionData()->NeedsKeyFetch());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithCORSKey) {
@@ -377,19 +389,15 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithCORSKey) {
 
   ASSERT_NE(segment->GetEncryptionData(), nullptr);
   ASSERT_TRUE(segment->GetEncryptionData()->NeedsKeyFetch());
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce(
-          [&](scoped_refptr<hls::MediaSegment> segment,
-              HlsDataSourceProvider::ReadResult result) {
-            // The key was hosted on example.net while the manifest is hosted
-            // on example.com. The example.net request did not provide a
-            // Access-Control-Allow-Origin header in it's request, so the use
-            // of the key is blocked, and the segment cannot be decrypted.
-            ASSERT_FALSE(result.has_value());
-          },
-          segment));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  // The key was hosted on example.net while the manifest is hosted on
+  // example.com. The example.net request did not provide an
+  // Access-Control-Allow-Origin header in its request, so the use of the key is
+  // blocked, and the segment cannot be decrypted.
+  ASSERT_FALSE(future.Take().has_value());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, SegmentWithRedirectedManifest) {
@@ -432,18 +440,13 @@ TEST_F(HlsNetworkAccessImplUnittest, SegmentWithRedirectedManifest) {
   ASSERT_NE(segment->GetEncryptionData(), nullptr);
   ASSERT_TRUE(segment->GetEncryptionData()->NeedsKeyFetch());
 
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce(
-          [&](scoped_refptr<hls::MediaSegment> segment,
-              HlsDataSourceProvider::ReadResult result) {
-            // The media data was not hosted on the same origin as the
-            // manifest, and had origin tainting. This is unacceptable for
-            // security reasons.
-            ASSERT_FALSE(result.has_value());
-          },
-          segment));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  // The media data was not hosted on the same origin as the manifest, and had
+  // origin tainting. This is unacceptable for security reasons.
+  ASSERT_FALSE(future.Take().has_value());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithRedirectionKey) {
@@ -478,19 +481,15 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentWithRedirectionKey) {
 
   ASSERT_NE(segment->GetEncryptionData(), nullptr);
   ASSERT_TRUE(segment->GetEncryptionData()->NeedsKeyFetch());
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce(
-          [&](scoped_refptr<hls::MediaSegment> segment,
-              HlsDataSourceProvider::ReadResult result) {
-            // The key was hosted on example.com but performed a redirect. After
-            // redirection, the request did not present an
-            // Access-Control-Allow-Origin header, so the use of the key is
-            // blocked, and the segment cannot be decrypted.
-            ASSERT_FALSE(result.has_value());
-          },
-          segment));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  // The key was hosted on example.com but performed a redirect. After
+  // redirection, the request did not present an Access-Control-Allow-Origin
+  // header, so the use of the key is blocked, and the segment cannot be
+  // decrypted.
+  ASSERT_FALSE(future.Take().has_value());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadManifestAllowsGzip) {
@@ -502,12 +501,10 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadManifestAllowsGzip) {
                                DataSource::EncodingMode::kAllowGzip))
       .Times(1);
 
-  network_access_->ReadManifest(
-      GURL("https://example.com/manifest.m3u8"),
-      base::BindOnce([](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadManifest(GURL("https://example.com/manifest.m3u8"),
+                                future.GetCallback());
+  ASSERT_TRUE(future.Take().has_value());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestReadKeyDisallowsGzip) {
@@ -542,12 +539,11 @@ TEST_F(HlsNetworkAccessImplUnittest, TestReadKeyDisallowsGzip) {
 
   ASSERT_NE(segment->GetEncryptionData(), nullptr);
   ASSERT_TRUE(segment->GetEncryptionData()->NeedsKeyFetch());
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/false, /*include_init_segment=*/true,
-      base::BindOnce([](HlsDataSourceProvider::ReadResult result) {
-        ASSERT_TRUE(result.has_value());
-      }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  ASSERT_TRUE(future.Take().has_value());
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadInitConnectionFailure) {
@@ -574,19 +570,14 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadInitConnectionFailure) {
             .WillRepeatedly(testing::Return(false));
       });
 
-  bool callback_called = false;
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/true, /*include_init_segment=*/true,
-      base::BindOnce(
-          [](bool* cb_called, HlsDataSourceProvider::ReadResult result) {
-            *cb_called = true;
-            EXPECT_FALSE(result.has_value());
-            EXPECT_EQ(std::move(result).error().code(),
-                      HlsDemuxerStatus::Codes::kNetworkReadStopped);
-          },
-          &callback_called));
-  task_environment_.RunUntilIdle();
-  EXPECT_TRUE(callback_called);
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/true,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadMediaReadFailure) {
@@ -616,19 +607,14 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadMediaReadFailure) {
             .WillRepeatedly(testing::Return(false));
       });
 
-  bool callback_called = false;
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/true, /*include_init_segment=*/true,
-      base::BindOnce(
-          [](bool* cb_called, HlsDataSourceProvider::ReadResult result) {
-            *cb_called = true;
-            EXPECT_FALSE(result.has_value());
-            EXPECT_EQ(std::move(result).error().code(),
-                      HlsDemuxerStatus::Codes::kNetworkReadError);
-          },
-          &callback_called));
-  task_environment_.RunUntilIdle();
-  EXPECT_TRUE(callback_called);
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/true,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadError);
 }
 
 TEST_F(HlsNetworkAccessImplUnittest,
@@ -659,19 +645,14 @@ TEST_F(HlsNetworkAccessImplUnittest,
             .WillRepeatedly(testing::Return(false));
       });
 
-  bool callback_called = false;
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/true, /*include_init_segment=*/true,
-      base::BindOnce(
-          [](bool* cb_called, HlsDataSourceProvider::ReadResult result) {
-            *cb_called = true;
-            EXPECT_FALSE(result.has_value());
-            EXPECT_EQ(std::move(result).error().code(),
-                      HlsDemuxerStatus::Codes::kNetworkReadError);
-          },
-          &callback_called));
-  task_environment_.RunUntilIdle();
-  EXPECT_TRUE(callback_called);
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/true,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadError);
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadKeyFailure) {
@@ -702,19 +683,14 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadKeyFailure) {
             .WillRepeatedly(testing::Return(false));
       });
 
-  bool callback_called = false;
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/true, /*include_init_segment=*/true,
-      base::BindOnce(
-          [](bool* cb_called, HlsDataSourceProvider::ReadResult result) {
-            *cb_called = true;
-            EXPECT_FALSE(result.has_value());
-            EXPECT_EQ(std::move(result).error().code(),
-                      HlsDemuxerStatus::Codes::kNetworkReadError);
-          },
-          &callback_called));
-  task_environment_.RunUntilIdle();
-  EXPECT_TRUE(callback_called);
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/true,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadError);
 }
 
 TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadKeyFailureLater) {
@@ -726,6 +702,9 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadKeyFailureLater) {
   const GURL key_uri("https://example.com/enc.key");
 
   DataSource::ReadCB key_read_cb;
+  base::RunLoop reads_started;
+  base::RepeatingClosure read_barrier =
+      base::BarrierClosure(3, reads_started.QuitClosure());
 
   // Key segment Setup. It will capture the ReadCB and NOT run it immediately.
   EXPECT_CALL(*factory_, Setup(_, key_uri, _, _))
@@ -734,6 +713,7 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadKeyFailureLater) {
         EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
             .WillOnce([&](int64_t, base::span<uint8_t>, DataSource::ReadCB cb) {
               key_read_cb = std::move(cb);
+              read_barrier.Run();
             });
         EXPECT_CALL(*mock, WouldTaintOrigin())
             .WillRepeatedly(testing::Return(false));
@@ -741,52 +721,53 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadKeyFailureLater) {
 
   // Init segment Setup. Succeeds synchronously.
   EXPECT_CALL(*factory_, Setup(_, init_uri, _, _))
-      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
         MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
         EXPECT_CALL(*mock, Read(100, SpanSizeEq(100), _))
-            .WillOnce(base::test::RunOnceCallback<2>(100));
+            .WillOnce([&](int64_t, base::span<uint8_t>, DataSource::ReadCB cb) {
+              std::move(cb).Run(100);
+              read_barrier.Run();
+            });
         EXPECT_CALL(*mock, WouldTaintOrigin())
             .WillRepeatedly(testing::Return(false));
       });
 
   // Media segment Setup. Succeeds synchronously.
   EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
-      .WillOnce([](MockDataSource* mock, const GURL& uri, ...) {
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
         MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
         EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
-            .WillOnce(base::test::RunOnceCallback<2>(500));
+            .WillOnce([&](int64_t, base::span<uint8_t>, DataSource::ReadCB cb) {
+              std::move(cb).Run(500);
+              read_barrier.Run();
+            });
         EXPECT_CALL(*mock, WouldTaintOrigin())
             .WillRepeatedly(testing::Return(false));
       });
 
-  bool callback_called = false;
-  network_access_->ReadMediaSegment(
-      *segment, /*read_chunked=*/true, /*include_init_segment=*/true,
-      base::BindOnce(
-          [](bool* cb_called, HlsDataSourceProvider::ReadResult result) {
-            *cb_called = true;
-            EXPECT_FALSE(result.has_value());
-            EXPECT_EQ(std::move(result).error().code(),
-                      HlsDemuxerStatus::Codes::kNetworkReadError);
-          },
-          &callback_called));
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/true,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
 
-  // Run until idle. This will run Key Setup (capturing callback),
-  // and run Init and Media Setup and their reads to completion.
-  task_environment_.RunUntilIdle();
+  // Wait for Key Setup (capturing callback) and Init/Media reads to run, then
+  // flush the posted Init/Media completion callbacks on the main task runner.
+  reads_started.Run();
+  base::RunLoop pending_callbacks;
+  task_environment_.GetMainThreadTaskRunner()->PostTask(
+      FROM_HERE, pending_callbacks.QuitClosure());
+  pending_callbacks.Run();
 
   // The overall callback should NOT have run yet because Key is still pending.
-  EXPECT_FALSE(callback_called);
+  EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(key_read_cb);
 
-  // Now fail the key read.
+  // Now fail the key read and wait for the overall callback.
   std::move(key_read_cb).Run(DataSource::kReadError);
-
-  // Run until idle again to process the key failure and trigger overall
-  // callback.
-  task_environment_.RunUntilIdle();
-
-  EXPECT_TRUE(callback_called);
+  auto result = future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadError);
 }
 
 TEST_F(HlsNetworkAccessImplUnittest,

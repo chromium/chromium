@@ -9,12 +9,15 @@
 #include <string_view>
 #include <vector>
 
+#include "base/barrier_closure.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_view_util.h"
+#include "base/task/bind_post_task.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "crypto/aes_cbc.h"
 #include "crypto/random.h"
 #include "media/base/mock_media_log.h"
@@ -244,9 +247,14 @@ std::tuple<std::string, std::array<uint8_t, kKeySize>> Encrypt(
 class FakeHlsDataSourceProvider : public HlsDataSourceProvider {
  private:
   raw_ptr<HlsDataSourceProvider> mock_;
+  base::OnceClosure on_destroy_;
 
  public:
-  FakeHlsDataSourceProvider(HlsDataSourceProvider* mock) : mock_(mock) {}
+  FakeHlsDataSourceProvider(HlsDataSourceProvider* mock,
+                            base::OnceClosure on_destroy)
+      : mock_(mock), on_destroy_(std::move(on_destroy)) {}
+
+  ~FakeHlsDataSourceProvider() override { std::move(on_destroy_).Run(); }
 
   void ReadFromUrl(UrlDataSegment segment,
                    HlsDataSourceProvider::ReadCb callback) override {
@@ -272,26 +280,20 @@ class CallbackEnforcer {
       const base::Location& from = base::Location::Current())
       : expected_(std::move(expected)), created_(from) {}
 
-  base::OnceCallback<void(T)> GetCallback() {
-    return base::BindOnce(
-        [](size_t line, bool* writeback, T expected, T actual) {
-          *writeback = true;
-          ASSERT_EQ(actual, expected)
-              << "Callback at line:" << line << " called with wrong parameter";
-        },
-        created_.line_number(), &was_called_, expected_);
-  }
+  base::OnceCallback<void(T)> GetCallback() { return future_.GetCallback(); }
 
   // This method is move only, so it must be std::moved.
-  void AssertAndReset(base::test::TaskEnvironment& env) && {
-    env.RunUntilIdle();
-    ASSERT_TRUE(was_called_)
+  void AssertAndReset() && {
+    ASSERT_TRUE(future_.Wait())
         << "Callback at line:" << created_.line_number() << " never called";
+    ASSERT_EQ(future_.Take(), expected_)
+        << "Callback at line:" << created_.line_number()
+        << " called with wrong parameter";
   }
 
  private:
   T expected_;
-  bool was_called_ = false;
+  base::test::TestFuture<T> future_;
   base::Location created_;
 };
 
@@ -303,6 +305,7 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::unique_ptr<HlsManifestDemuxerEngine> engine_;
+  base::test::TestFuture<void> dsp_destroyed_;
 
   base::OnceClosure pending_url_fetch_;
 
@@ -319,30 +322,39 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
   template <typename T>
   void BindUrlToDataSource(std::string url,
                            std::string value,
-                           bool taint_origin = false) {
+                           bool taint_origin = false,
+                           base::OnceClosure on_read = base::DoNothing()) {
     EXPECT_CALL(*mock_dsp_, ReadFromUrl(SegmentMatches(url, std::nullopt), _))
         .Times(1)
-        .WillOnce(RunOnceCallback<1>(T::CreateStream(
-            value, hls::SecurityMetadata::CreateForTesting(url, taint_origin),
-            GURL(url))));
+        .WillOnce([url = std::move(url), value = std::move(value), taint_origin,
+                   on_read = std::move(on_read)](
+                      HlsDataSourceProvider::UrlDataSegment,
+                      HlsDataSourceProvider::ReadCb cb) mutable {
+          std::move(cb).Run(T::CreateStream(
+              value, hls::SecurityMetadata::CreateForTesting(url, taint_origin),
+              GURL(url)));
+          std::move(on_read).Run();
+        });
   }
 
   template <typename T>
   void BindUrlAssignmentThunk(std::string url,
                               std::string value,
-                              bool taint_origin = false) {
+                              bool taint_origin = false,
+                              base::OnceClosure on_fetch = base::DoNothing()) {
     EXPECT_CALL(*mock_dsp_, ReadFromUrl(SegmentMatches(url, std::nullopt), _))
         .Times(1)
         .WillOnce([this, url = std::move(url), value = std::move(value),
-                   taint_origin = taint_origin](
+                   taint_origin = taint_origin, on_fetch = std::move(on_fetch)](
                       HlsDataSourceProvider::UrlDataSegment,
-                      HlsDataSourceProvider::ReadCb cb) {
+                      HlsDataSourceProvider::ReadCb cb) mutable {
           pending_url_fetch_ = base::BindOnce(
               std::move(cb),
               T::CreateStream(
                   std::move(value),
                   hls::SecurityMetadata::CreateForTesting(url, taint_origin),
                   GURL(url)));
+          std::move(on_fetch).Run();
         });
   }
 
@@ -368,7 +380,6 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
     EXPECT_CALL(*this, TrackChangedState(MediaTrack::Type::kVideo, "1.2 Mbps",
                                          MediaTrack::State::kActive));
     InitializeEngine();
-    task_environment_.RunUntilIdle();
 
     auto rendition = std::make_unique<StrictMock<MockHlsRendition>>(
         GURL("http://example.com/low.m3u8"));
@@ -376,18 +387,19 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
     auto* rendition_ptr = rendition.get();
     engine_->AddRenditionForTesting("primary", std::move(rendition));
     EXPECT_CALL(*rendition_ptr, Stop());
-    task_environment_.RunUntilIdle();
 
     return rendition_ptr;
   }
 
   base::OnceClosure StartAndCaptureSeek(MockHlsRendition* rendition_ptr) {
     base::OnceClosure continue_seek;
+    base::RunLoop abort_called;
     EXPECT_CALL(*this, SeekFinished()).Times(0);
     EXPECT_CALL(*rendition_ptr, Seek(_)).Times(0);
     EXPECT_CALL(*mock_dsp_, AbortPendingReads(_))
-        .WillOnce([&continue_seek](base::OnceClosure cb) {
+        .WillOnce([&continue_seek, &abort_called](base::OnceClosure cb) {
           continue_seek = std::move(cb);
+          abort_called.Quit();
         });
 
     engine_->Seek(
@@ -399,7 +411,7 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
             },
             base::BindOnce(&HlsManifestDemuxerEngineTest::SeekFinished,
                            base::Unretained(this))));
-    task_environment_.RunUntilIdle();
+    abort_called.Run();
     CHECK(continue_seek);
     return base::BindOnce(
         [](MockHlsRendition* rendition_ptr, base::OnceClosure cb) {
@@ -413,17 +425,20 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
   base::OnceClosure StartAndCaptureTimeUpdate(MockHlsRendition* rendition_ptr,
                                               base::TimeDelta timestamp) {
     ManifestDemuxer::DelayCallback finish_time_update;
+    base::RunLoop check_state_called;
     EXPECT_CALL(*rendition_ptr, CheckState(_, _, _))
-        .WillOnce([&finish_time_update](base::TimeDelta, double,
-                                        ManifestDemuxer::DelayCallback cb) {
-          finish_time_update = std::move(cb);
-        });
+        .WillOnce(
+            [&finish_time_update, &check_state_called](
+                base::TimeDelta, double, ManifestDemuxer::DelayCallback cb) {
+              finish_time_update = std::move(cb);
+              check_state_called.Quit();
+            });
     engine_->OnTimeUpdate(
         base::Seconds(0), 0.0,
         base::BindOnce([](base::TimeDelta timestamp,
                           base::TimeDelta r) { ASSERT_EQ(r, timestamp); },
                        timestamp));
-    task_environment_.RunUntilIdle();
+    check_state_called.Run();
     CHECK(finish_time_update);
     return base::BindOnce(std::move(finish_time_update), timestamp);
   }
@@ -434,18 +449,20 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
       std::string value,
       size_t netspeed) {
     base::OnceClosure continue_adaptation;
+    base::RunLoop read_started;
     EXPECT_CALL(*mock_dsp_, ReadFromUrl(SegmentMatches(url, std::nullopt), _))
         .Times(1)
-        .WillOnce([&continue_adaptation, value, url](
+        .WillOnce([&continue_adaptation, &read_started, value, url](
                       HlsDataSourceProvider::UrlDataSegment,
                       HlsDataSourceProvider::ReadCb cb) {
           auto stream = StringHlsDataSourceStreamFactory::CreateStream(
               value, hls::SecurityMetadata::CreateForTesting(url), GURL(url));
           continue_adaptation =
               base::BindOnce(std::move(cb), std::move(stream));
+          read_started.Quit();
         });
     engine_->UpdateNetworkSpeed(netspeed);
-    task_environment_.RunUntilIdle();
+    read_started.Run();
     CHECK(continue_adaptation);
     return base::BindOnce(
         [](MockHlsRendition* rendition_ptr, base::OnceClosure cb, GURL uri) {
@@ -486,7 +503,8 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
     EXPECT_CALL(*mock_dsp_, ReadFromExistingStream(_, _)).Times(0);
 
     base::SequenceBound<FakeHlsDataSourceProvider> dsp(
-        task_environment_.GetMainThreadTaskRunner(), mock_dsp_.get());
+        task_environment_.GetMainThreadTaskRunner(), mock_dsp_.get(),
+        dsp_destroyed_.GetCallback());
 
     GURL url = GURL("http://media.example.com/manifest.m3u8");
     engine_ = std::make_unique<HlsManifestDemuxerEngine>(
@@ -502,10 +520,9 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
   }
 
   void InitializeEngine() {
-    engine_->Initialize(
-        mock_mdeh_.get(),
-        base::BindOnce(&HlsManifestDemuxerEngineTest::InitComplete,
-                       base::Unretained(this)));
+    base::test::TestFuture<HlsDemuxerStatus> init_status;
+    engine_->Initialize(mock_mdeh_.get(), init_status.GetCallback());
+    InitComplete(init_status.Take());
   }
 
   void AddTrack(const MediaTrack& track) {
@@ -522,7 +539,7 @@ class HlsManifestDemuxerEngineTest : public testing::Test {
 
   ~HlsManifestDemuxerEngineTest() override {
     engine_->Stop();
-    base::RunLoop().RunUntilIdle();
+    EXPECT_TRUE(dsp_destroyed_.Wait());
   }
 };
 
@@ -531,7 +548,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestInitFailure) {
       "http://media.example.com/manifest.m3u8", kInvalidMediaPlaylist);
   EXPECT_CALL(*this, InitFailure(_));
   InitializeEngine();
-  task_environment_.RunUntilIdle();
   ASSERT_TRUE(engine_->IsSeekable());
 }
 
@@ -546,7 +562,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestSimpleConfigAddsOnePrimaryRole) {
   BindMediaContentForInit();
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
   ASSERT_TRUE(engine_->IsSeekable());
 }
 
@@ -560,7 +575,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestSimpleLiveConfigAddsOnePrimaryRole) {
   BindMediaContentForInit();
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
   ASSERT_FALSE(engine_->IsSeekable());
 }
 
@@ -575,7 +589,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestLivePlaybackManifestUpdates) {
 
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 
   // Assume that anything appended is valid, because we actually have no valid
   // media for this test.
@@ -615,14 +628,14 @@ TEST_F(HlsManifestDemuxerEngineTest, TestLivePlaybackManifestUpdates) {
   // append happens, we should ask for a delay of 0.
   CallbackEnforcer<base::TimeDelta> first(base::Seconds(0));
   engine_->OnTimeUpdate(base::Seconds(0), 1.0, first.GetCallback());
-  std::move(first).AssertAndReset(task_environment_);
+  std::move(first).AssertAndReset();
 
   // Make another request. This time, we have some data, but it's less than the
   // ideal buffer size, so it will make another request to append data. Again
   // because there was an append, we ask for a delay of 0.
   CallbackEnforcer<base::TimeDelta> second(base::Seconds(0));
   engine_->OnTimeUpdate(base::Seconds(0), 1.0, second.GetCallback());
-  std::move(second).AssertAndReset(task_environment_);
+  std::move(second).AssertAndReset();
 
   // Lets pretend time ticked forward 1 second while we were making that network
   // request for segment 2, and now the range is {0-18}. we calculate that we
@@ -630,7 +643,7 @@ TEST_F(HlsManifestDemuxerEngineTest, TestLivePlaybackManifestUpdates) {
   CallbackEnforcer<base::TimeDelta> third(base::Seconds(12));
   task_environment_.FastForwardBy(base::Seconds(1));
   engine_->OnTimeUpdate(base::Seconds(1), 1.0, third.GetCallback());
-  std::move(third).AssertAndReset(task_environment_);
+  std::move(third).AssertAndReset();
 
   // Lets fast forward those 12 seconds and make another request. This will
   // leave a remaining buffer of 5 seconds, which will trigger another segment
@@ -638,7 +651,7 @@ TEST_F(HlsManifestDemuxerEngineTest, TestLivePlaybackManifestUpdates) {
   CallbackEnforcer<base::TimeDelta> fourth(base::Seconds(0));
   task_environment_.FastForwardBy(base::Seconds(12));
   engine_->OnTimeUpdate(base::Seconds(13), 1.0, fourth.GetCallback());
-  std::move(fourth).AssertAndReset(task_environment_);
+  std::move(fourth).AssertAndReset();
 
   // This time, The buffer is large enough - 27 seconds is the end while the
   // media time is only 13 seconds, but we've popped 3/4 segments from the
@@ -652,7 +665,7 @@ TEST_F(HlsManifestDemuxerEngineTest, TestLivePlaybackManifestUpdates) {
       kSecondRequestLiveMediaPlaylist);
   CallbackEnforcer<base::TimeDelta> fifth(base::Seconds(9));
   engine_->OnTimeUpdate(base::Seconds(13), 1.0, fifth.GetCallback());
-  std::move(fifth).AssertAndReset(task_environment_);
+  std::move(fifth).AssertAndReset();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantPlaylistNoAlternates) {
@@ -673,7 +686,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantPlaylistNoAlternates) {
                                        MediaTrack::State::kActive));
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantPlaylistWithAlternates) {
@@ -712,7 +724,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantPlaylistWithAlternates) {
 
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantPlaylistWithNoUrlAlts) {
@@ -743,7 +754,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantPlaylistWithNoUrlAlts) {
 
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestAudioOnlyPlaylistWithMissingUri) {
@@ -765,7 +775,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestAudioOnlyPlaylistWithMissingUri) {
 
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantWithNoSupportedCodecs) {
@@ -776,7 +785,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestMultivariantWithNoSupportedCodecs) {
 
   EXPECT_CALL(*this, InitFailure(_));
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestAsyncSeek) {
@@ -784,28 +792,22 @@ TEST_F(HlsManifestDemuxerEngineTest, TestAsyncSeek) {
   EXPECT_CALL(*rendition, GetDuration()).WillOnce(Return(base::Seconds(30)));
   auto* rendition_ptr = rendition.get();
   engine_->AddRenditionForTesting("primary", std::move(rendition));
-  // Set up rendition state and run, expecting no other callbacks.
-  task_environment_.RunUntilIdle();
 
   // When seeking, indicate that we do not need to load more buffers.
   EXPECT_CALL(*rendition_ptr, StartWaitingForSeek());
   engine_->StartWaitingForSeek();
-  task_environment_.RunUntilIdle();
 
   EXPECT_CALL(*rendition_ptr, Seek(_))
       .WillOnce(Return(ManifestDemuxer::SeekState::kIsReady));
   EXPECT_CALL(*mock_dsp_, AbortPendingReads(_)).WillOnce(RunOnceClosure<0>());
-  engine_->Seek(base::Seconds(10),
-                base::BindOnce([](ManifestDemuxer::SeekResponse resp) {
-                  ASSERT_TRUE(resp.has_value());
-                  ASSERT_EQ(std::move(resp).value(),
-                            ManifestDemuxer::SeekState::kIsReady);
-                }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<ManifestDemuxer::SeekResponse> seek_resp;
+  engine_->Seek(base::Seconds(10), seek_resp.GetCallback());
+  auto resp = seek_resp.Take();
+  ASSERT_TRUE(resp.has_value());
+  ASSERT_EQ(std::move(resp).value(), ManifestDemuxer::SeekState::kIsReady);
 
   // Destruction should call stop.
   EXPECT_CALL(*rendition_ptr, Stop());
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestMultiRenditionCheckState) {
@@ -877,20 +879,18 @@ TEST_F(HlsManifestDemuxerEngineTest, SeekAfterErrorFails) {
       "http://media.example.com/manifest.m3u8", kInvalidMediaPlaylist);
   EXPECT_CALL(*this, InitFailure(_));
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 
   // When one of the renditions surfaces an error, ManifestDemuxer will request
   // that the engine stop. Mimic that here.
   engine_->Stop();
-  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(dsp_destroyed_.Wait());
 
   // Now if we try to seek, the response should be an instant aborted error.
-  engine_->Seek(base::Seconds(10),
-                base::BindOnce([](ManifestDemuxer::SeekResponse resp) {
-                  ASSERT_FALSE(resp.has_value());
-                  ASSERT_EQ(std::move(resp).error(), PIPELINE_ERROR_ABORT);
-                }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<ManifestDemuxer::SeekResponse> seek_resp;
+  engine_->Seek(base::Seconds(10), seek_resp.GetCallback());
+  auto resp = seek_resp.Take();
+  ASSERT_FALSE(resp.has_value());
+  ASSERT_EQ(std::move(resp).error(), PIPELINE_ERROR_ABORT);
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestSeekDuringAdaptation) {
@@ -909,32 +909,22 @@ TEST_F(HlsManifestDemuxerEngineTest, TestSeekDuringAdaptation) {
       45600001);
 
   // Start a seek. It should wait while the adaptation is pending.
-  EXPECT_CALL(*this, SeekFinished()).Times(0);
   EXPECT_CALL(*rendition_ptr, Seek(_)).Times(0);
   EXPECT_CALL(*mock_dsp_, AbortPendingReads(_)).Times(0);
-  engine_->Seek(
-      base::Seconds(10),
-      base::BindOnce(
-          [](base::OnceClosure cb, ManifestDemuxer::SeekResponse resp) {
-            ASSERT_TRUE(resp.has_value());
-            std::move(cb).Run();
-          },
-          base::BindOnce(&HlsManifestDemuxerEngineTest::SeekFinished,
-                         base::Unretained(this))));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<ManifestDemuxer::SeekResponse> seek_resp;
+  engine_->Seek(base::Seconds(10), seek_resp.GetCallback());
+  EXPECT_FALSE(seek_resp.IsReady());
 
   // Set up final expectations for seek.
-  EXPECT_CALL(*this, SeekFinished());
   EXPECT_CALL(*rendition_ptr, Seek(_))
       .WillOnce(Return(ManifestDemuxer::SeekState::kIsReady));
   EXPECT_CALL(*mock_dsp_, AbortPendingReads(_)).WillOnce(RunOnceClosure<0>());
 
   // Finish the adaptation, seek should complete.
   std::move(continue_adaptation).Run();
-  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(seek_resp.Take().has_value());
   EXPECT_EQ(rendition_ptr->MediaPlaylistUri(),
             GURL("http://example.com/hi.m3u8"));
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestSeekDuringTimeUpdate) {
@@ -945,31 +935,22 @@ TEST_F(HlsManifestDemuxerEngineTest, TestSeekDuringTimeUpdate) {
       StartAndCaptureTimeUpdate(rendition_ptr, base::Seconds(10));
 
   // Start a seek. It should wait while the update is pending.
-  EXPECT_CALL(*this, SeekFinished()).Times(0);
   EXPECT_CALL(*rendition_ptr, Seek(_)).Times(0);
   EXPECT_CALL(*mock_dsp_, AbortPendingReads(_)).Times(0);
-  engine_->Seek(
-      base::Seconds(10),
-      base::BindOnce(
-          [](base::OnceClosure cb, ManifestDemuxer::SeekResponse resp) {
-            ASSERT_TRUE(resp.has_value());
-            std::move(cb).Run();
-          },
-          base::BindOnce(&HlsManifestDemuxerEngineTest::SeekFinished,
-                         base::Unretained(this))));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<ManifestDemuxer::SeekResponse> seek_resp;
+  engine_->Seek(base::Seconds(10), seek_resp.GetCallback());
+  EXPECT_FALSE(seek_resp.IsReady());
 
   // Set up final expectations for seek.
-  EXPECT_CALL(*this, SeekFinished());
   EXPECT_CALL(*rendition_ptr, Seek(_))
       .WillOnce(Return(ManifestDemuxer::SeekState::kIsReady));
   EXPECT_CALL(*mock_dsp_, AbortPendingReads(_)).WillOnce(RunOnceClosure<0>());
 
   // Finish the update, seek should complete.
   std::move(continue_update).Run();
+  ASSERT_TRUE(seek_resp.Take().has_value());
   EXPECT_EQ(rendition_ptr->MediaPlaylistUri(),
             GURL("http://example.com/low.m3u8"));
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestAdaptDuringTimeUpdate) {
@@ -987,13 +968,14 @@ TEST_F(HlsManifestDemuxerEngineTest, TestAdaptDuringTimeUpdate) {
   // Start an adaptation. It should wait while the update is pending.
   ExpectNoNetworkRequests();
   engine_->UpdateNetworkSpeed(45600001);
-  task_environment_.RunUntilIdle();
 
-  // When the update finishes, the adaptation requests the low quality stream.
+  // When the update finishes, the adaptation requests the high quality stream.
+  base::RunLoop fetch_started;
   BindUrlAssignmentThunk<StringHlsDataSourceStreamFactory>(
-      "http://example.com/hi.m3u8", kSimpleMediaPlaylist);
+      "http://example.com/hi.m3u8", kSimpleMediaPlaylist,
+      /*taint_origin=*/false, fetch_started.QuitClosure());
   std::move(continue_update).Run();
-  task_environment_.RunUntilIdle();
+  fetch_started.Run();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestAdaptDuringSeek) {
@@ -1010,14 +992,15 @@ TEST_F(HlsManifestDemuxerEngineTest, TestAdaptDuringSeek) {
   // Start an adaptation. It should wait while the seek is pending.
   ExpectNoNetworkRequests();
   engine_->UpdateNetworkSpeed(45600001);
-  task_environment_.RunUntilIdle();
 
   // When the seek finishes, the adaptation requests the high quality stream.
+  base::RunLoop fetch_started;
   BindUrlAssignmentThunk<StringHlsDataSourceStreamFactory>(
-      "http://example.com/hi.m3u8", kSimpleMediaPlaylist);
+      "http://example.com/hi.m3u8", kSimpleMediaPlaylist,
+      /*taint_origin=*/false, fetch_started.QuitClosure());
   EXPECT_CALL(*this, SeekFinished());
   std::move(continue_seek).Run();
-  task_environment_.RunUntilIdle();
+  fetch_started.Run();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestTimeUpdateDuringAdaptation) {
@@ -1035,11 +1018,9 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTimeUpdateDuringAdaptation) {
 
   // Start the time update
   EXPECT_CALL(*rendition_ptr, CheckState(_, _, _)).Times(0);
-  engine_->OnTimeUpdate(base::Seconds(0), 0.0,
-                        base::BindOnce([](base::TimeDelta r) {
-                          ASSERT_EQ(r, base::Seconds(10));
-                        }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<base::TimeDelta> time_update_delay;
+  engine_->OnTimeUpdate(base::Seconds(0), 0.0, time_update_delay.GetCallback());
+  EXPECT_FALSE(time_update_delay.IsReady());
 
   // Set expectations for update finishing.
   EXPECT_CALL(*rendition_ptr, CheckState(_, _, _))
@@ -1047,7 +1028,7 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTimeUpdateDuringAdaptation) {
 
   // Finish adaptation.
   std::move(continue_adaptation).Run();
-  task_environment_.RunUntilIdle();
+  ASSERT_EQ(time_update_delay.Get(), base::Seconds(10));
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestTimeUpdateDuringSeek) {
@@ -1058,11 +1039,9 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTimeUpdateDuringSeek) {
 
   // Start the time update
   EXPECT_CALL(*rendition_ptr, CheckState(_, _, _)).Times(0);
-  engine_->OnTimeUpdate(base::Seconds(0), 0.0,
-                        base::BindOnce([](base::TimeDelta r) {
-                          ASSERT_EQ(r, base::Seconds(10));
-                        }));
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<base::TimeDelta> time_update_delay;
+  engine_->OnTimeUpdate(base::Seconds(0), 0.0, time_update_delay.GetCallback());
+  EXPECT_FALSE(time_update_delay.IsReady());
 
   // Set expectations for update finishing.
   EXPECT_CALL(*rendition_ptr, CheckState(_, _, _))
@@ -1071,7 +1050,7 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTimeUpdateDuringSeek) {
   // Finish seek.
   EXPECT_CALL(*this, SeekFinished());
   std::move(continue_seek).Run();
-  task_environment_.RunUntilIdle();
+  ASSERT_EQ(time_update_delay.Get(), base::Seconds(10));
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestEndOfStreamAfterAllFetched) {
@@ -1138,22 +1117,22 @@ TEST_F(HlsManifestDemuxerEngineTest, TestEndOfStreamAfterAllFetched) {
   // Setup with a mock codec detector - this will set all the roles, duration,
   // modes, and also make a request for the manifest and the first segment.
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 
   // For the first state check, there should be empty ranges, which triggers
   // `HlsVodRendition::FetchNext`, which should request the data from first.ts
   // add its content, and then return.
-  engine_->OnTimeUpdate(base::Seconds(0), 1.0, base::DoNothing());
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<base::TimeDelta> first_update;
+  engine_->OnTimeUpdate(base::Seconds(0), 1.0, first_update.GetCallback());
+  ASSERT_TRUE(first_update.Wait());
 
   // For the second state check, there are no more segments, no pending segment,
   // and there are loaded ranges, so HlsVodRendition will report an EndOfStream.
-  engine_->OnTimeUpdate(base::Seconds(6), 1.0, base::DoNothing());
-  task_environment_.RunUntilIdle();
+  base::test::TestFuture<base::TimeDelta> second_update;
+  engine_->OnTimeUpdate(base::Seconds(6), 1.0, second_update.GetCallback());
+  ASSERT_TRUE(second_update.Wait());
 
   // Expectations on teardown.
   ASSERT_TRUE(engine_->IsSeekable());
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestEndOfStreamPropagatesOnce) {
@@ -1166,7 +1145,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestEndOfStreamPropagatesOnce) {
       "http://media.example.com/manifest.m3u8", kInvalidMediaPlaylist);
   EXPECT_CALL(*this, InitFailure(_));
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 
   // Start with one rendition, to demonstrate that when it ends/starts, that
   // event always bubbles up.
@@ -1200,8 +1178,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestEndOfStreamPropagatesOnce) {
   // the host already knows the stream is unended.
   EXPECT_CALL(*mock_mdeh_, UnsetEndOfStream()).Times(0);
   engine_->SetEndOfStream(false);
-
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestOriginTainting) {
@@ -1223,7 +1199,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestOriginTainting) {
                                        MediaTrack::State::kActive));
   EXPECT_CALL(*this, InitSuccess());
   InitializeEngine();
-  task_environment_.RunUntilIdle();
   ASSERT_TRUE(engine_->WouldTaintOrigin());
 }
 
@@ -1245,7 +1220,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestInitialSegmentEncrypted) {
   BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
       "http://media.example.com/13979.js", ciphertext);
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 }
 
 TEST_F(HlsManifestDemuxerEngineTest, TestTrackChangeUpdatesSelectableOptions) {
@@ -1277,7 +1251,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTrackChangeUpdatesSelectableOptions) {
 
     EXPECT_CALL(*this, InitSuccess());
     InitializeEngine();
-    task_environment_.RunUntilIdle();
     testing::Mock::VerifyAndClear(this);
   }
 
@@ -1296,13 +1269,18 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTrackChangeUpdatesSelectableOptions) {
     EXPECT_CALL(*this, TrackChangedState(MediaTrack::Type::kVideo, "Stream: 2",
                                          MediaTrack::State::kActive));
 
+    base::RunLoop adaptation_done;
+    auto on_url_read = base::BarrierClosure(
+        2, base::BindPostTaskToCurrentDefault(adaptation_done.QuitClosure()));
     BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
-        "http://media.example.com/2.m3u8", kSimpleMediaPlaylist);
+        "http://media.example.com/2.m3u8", kSimpleMediaPlaylist,
+        /*taint_origin=*/false, on_url_read);
     BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
-        "http://media.example.com/2-fr.m3u8", kSimpleMediaPlaylist);
+        "http://media.example.com/2-fr.m3u8", kSimpleMediaPlaylist,
+        /*taint_origin=*/false, on_url_read);
 
     engine_->SelectVideoTrack(MediaTrack::Id("Stream: 2"));
-    task_environment_.RunUntilIdle();
+    adaptation_done.Run();
     testing::Mock::VerifyAndClear(this);
   }
 
@@ -1314,10 +1292,13 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTrackChangeUpdatesSelectableOptions) {
     // No tracklist changes occur, since this was just a rendition change.
     EXPECT_CALL(*this, TrackNameRemoved(_, _)).Times(0);
     EXPECT_CALL(*this, TrackNameAdded(_, _)).Times(0);
+    base::RunLoop adaptation_done;
     BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
-        "http://media.example.com/2-en.m3u8", kSimpleMediaPlaylist);
+        "http://media.example.com/2-en.m3u8", kSimpleMediaPlaylist,
+        /*taint_origin=*/false,
+        base::BindPostTaskToCurrentDefault(adaptation_done.QuitClosure()));
     engine_->SelectAudioTrack(MediaTrack::Id("p2-en"));
-    task_environment_.RunUntilIdle();
+    adaptation_done.Run();
     testing::Mock::VerifyAndClear(this);
   }
 
@@ -1334,12 +1315,17 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTrackChangeUpdatesSelectableOptions) {
                                          MediaTrack::State::kActive));
     EXPECT_CALL(*this, TrackChangedState(MediaTrack::Type::kAudio, "p1-en",
                                          MediaTrack::State::kActive));
+    base::RunLoop adaptation_done;
+    auto on_url_read = base::BarrierClosure(
+        2, base::BindPostTaskToCurrentDefault(adaptation_done.QuitClosure()));
     BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
-        "http://media.example.com/1-en.m3u8", kSimpleMediaPlaylist);
+        "http://media.example.com/1-en.m3u8", kSimpleMediaPlaylist,
+        /*taint_origin=*/false, on_url_read);
     BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
-        "http://media.example.com/1.m3u8", kSimpleMediaPlaylist);
+        "http://media.example.com/1.m3u8", kSimpleMediaPlaylist,
+        /*taint_origin=*/false, on_url_read);
     engine_->SelectVideoTrack(MediaTrack::Id("Stream: 1"));
-    task_environment_.RunUntilIdle();
+    adaptation_done.Run();
     testing::Mock::VerifyAndClear(this);
   }
 
@@ -1351,10 +1337,13 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTrackChangeUpdatesSelectableOptions) {
     // No tracklist changes occur, since this was just a rendition change.
     EXPECT_CALL(*this, TrackNameRemoved(_, _)).Times(0);
     EXPECT_CALL(*this, TrackNameAdded(_, _)).Times(0);
+    base::RunLoop adaptation_done;
     BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
-        "http://media.example.com/crowd-es.m3u8", kSimpleMediaPlaylist);
+        "http://media.example.com/crowd-es.m3u8", kSimpleMediaPlaylist,
+        /*taint_origin=*/false,
+        base::BindPostTaskToCurrentDefault(adaptation_done.QuitClosure()));
     engine_->SelectAudioTrack(MediaTrack::Id("crowd-es"));
-    task_environment_.RunUntilIdle();
+    adaptation_done.Run();
     testing::Mock::VerifyAndClear(this);
   }
 
@@ -1370,10 +1359,13 @@ TEST_F(HlsManifestDemuxerEngineTest, TestTrackChangeUpdatesSelectableOptions) {
                                          MediaTrack::State::kActive));
     EXPECT_CALL(*this, TrackChangedState(MediaTrack::Type::kAudio, "crowd-es",
                                          MediaTrack::State::kActive));
+    base::RunLoop adaptation_done;
     BindUrlToDataSource<StringHlsDataSourceStreamFactory>(
-        "http://media.example.com/2.m3u8", kSimpleMediaPlaylist);
+        "http://media.example.com/2.m3u8", kSimpleMediaPlaylist,
+        /*taint_origin=*/false,
+        base::BindPostTaskToCurrentDefault(adaptation_done.QuitClosure()));
     engine_->SelectVideoTrack(MediaTrack::Id("Stream: 2"));
-    task_environment_.RunUntilIdle();
+    adaptation_done.Run();
     testing::Mock::VerifyAndClear(this);
   }
 }
@@ -1404,7 +1396,6 @@ TEST_F(HlsManifestDemuxerEngineTest, TestPersistentTainting) {
   EXPECT_CALL(*this, InitSuccess());
 
   InitializeEngine();
-  task_environment_.RunUntilIdle();
 
   // The engine should persistently report that it would taint the origin even
   // though the latest data source did not taint the origin.
