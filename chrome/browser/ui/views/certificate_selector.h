@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "net/ssl/client_cert_identity.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -35,7 +36,8 @@ class TableModel;
 // The currently selected certificate can be obtained using |GetSelectedCert()|.
 // The explanatory text shown to the user must be provided to |InitWithText()|.
 class CertificateSelector : public views::DialogDelegateView,
-                            public views::TableViewObserver {
+                            public views::TableViewObserver,
+                            public content::WebContentsObserver {
   METADATA_HEADER(CertificateSelector, views::DialogDelegateView)
 
  public:
@@ -76,6 +78,9 @@ class CertificateSelector : public views::DialogDelegateView,
   void OnSelectionChanged() override;
   void OnDoubleClick() override;
 
+  // content::WebContentsObserver:
+  void WebContentsDestroyed() override;
+
  protected:
   // The dimensions of the certificate selector table view, in pixels.
   static const int kTableViewWidth;
@@ -101,9 +106,6 @@ class CertificateSelector : public views::DialogDelegateView,
   // certificate.
   bool show_provider_column_ = false;
   std::unique_ptr<CertificateTableModel> model_;
-
-  const raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged>
-      web_contents_;
 
   raw_ptr<views::TableView, DanglingUntriaged> table_ = nullptr;
   raw_ptr<views::LabelButton, DanglingUntriaged> view_cert_button_ = nullptr;

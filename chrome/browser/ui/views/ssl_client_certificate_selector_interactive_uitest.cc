@@ -8,6 +8,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ssl/ssl_client_auth_requestor_mock.h"
@@ -19,8 +20,10 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/browser/client_certificate_delegate.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_utils.h"
 #include "net/base/request_priority.h"
 #include "net/cert/x509_certificate.h"
 #include "net/http/http_transaction_factory.h"
@@ -33,6 +36,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/widget/widget.h"
 
 using ::testing::Mock;
 using ::testing::StrictMock;
@@ -268,6 +272,65 @@ IN_PROC_BROWSER_TEST_F(SSLClientCertificateSelectorTest, CloseTab) {
   auth_requestor_->WaitForCompletion();
 
   Mock::VerifyAndClear(auth_requestor_.get());
+}
+
+class SSLClientCertificateSelectorInnerWebContentsTest
+    : public InProcessBrowserTest {
+ public:
+  SSLClientCertificateSelectorInnerWebContentsTest() {
+    scoped_feature_list_.InitAndDisableFeature(features::kGuestViewMPArch);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(SSLClientCertificateSelectorInnerWebContentsTest,
+                       ClosesWhenInnerWebContentsDestroyed) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL("data:text/html,<iframe src='about:blank'></iframe>")));
+  content::WebContents* outer_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(outer_contents);
+
+  content::RenderFrameHost* child_rfh =
+      content::ChildFrameAt(outer_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child_rfh);
+  content::WebContents* inner_contents =
+      content::CreateAndAttachInnerContents(child_rfh);
+  ASSERT_TRUE(inner_contents);
+
+  auto cert_request_info = base::MakeRefCounted<net::SSLCertRequestInfo>();
+  cert_request_info->host_and_port = net::HostPortPair("foo", 123);
+  scoped_refptr<StrictMock<SSLClientAuthRequestorMock>> auth_requestor =
+      new StrictMock<SSLClientAuthRequestorMock>(cert_request_info);
+
+  scoped_refptr<net::X509Certificate> cert =
+      net::ImportCertFromFile(net::GetTestCertsDirectory(), "client_1.pem");
+  ASSERT_TRUE(cert);
+  auto* selector = new SSLClientCertificateSelector(
+      inner_contents, auth_requestor->cert_request_info_,
+      net::FakeClientCertIdentityListFromCertificateList({cert}),
+      auth_requestor->CreateDelegate());
+  selector->Init();
+  selector->Show();
+
+  views::Widget* widget = selector->GetWidget();
+  ASSERT_TRUE(widget);
+  content::WebContentsDestroyedWatcher inner_destroyed_watcher(inner_contents);
+  views::test::WidgetDestroyedWaiter widget_destroyed_waiter(widget);
+
+  EXPECT_CALL(*auth_requestor, CancelCertificateSelection());
+  ASSERT_TRUE(content::ExecJs(outer_contents,
+                              "document.querySelector('iframe').remove();"));
+
+  inner_destroyed_watcher.Wait();
+  widget_destroyed_waiter.Wait();
+  auth_requestor->WaitForCompletion();
+  Mock::VerifyAndClear(auth_requestor.get());
+  EXPECT_NE(
+      TabStripModel::kNoTab,
+      browser()->GetTabStripModel()->GetIndexOfWebContents(outer_contents));
 }
 
 IN_PROC_BROWSER_TEST_F(SSLClientCertificateSelectorMultiTabTest, EscapeTest) {

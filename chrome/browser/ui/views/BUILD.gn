@@ -1115,6 +1115,7 @@ source_set("certificate_selector") {
   sources = [ "certificate_selector.cc" ]
   public_deps = [
     "//base",
+    "//content/public/browser",
     "//net",
     "//ui/base/mojom:ui_base_types",
     "//ui/views",
@@ -1130,7 +1131,6 @@ source_set("certificate_selector") {
     "//components/constrained_window",
     "//components/strings:components_strings",
     "//components/web_modal",
-    "//content/public/browser",
     "//extensions/browser",
     "//ui/base",
     "//ui/base/metadata",
