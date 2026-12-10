@@ -4,11 +4,16 @@
 
 #include "media/mojo/clients/mojo_renderer.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -16,7 +21,9 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/unguessable_token.h"
 #include "media/base/cdm_config.h"
 #include "media/base/cdm_context.h"
 #include "media/base/media_switches.h"
@@ -28,10 +35,14 @@
 #include "media/gfx/video_overlay_factory.h"
 #include "media/mojo/common/media_type_converters.h"
 #include "media/mojo/mojom/content_decryption_module.mojom.h"
+#include "media/mojo/mojom/demuxer_stream.mojom.h"
 #include "media/mojo/mojom/renderer.mojom.h"
 #include "media/mojo/services/mojo_cdm_service.h"
 #include "media/mojo/services/mojo_cdm_service_context.h"
 #include "media/mojo/services/mojo_renderer_service.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -58,6 +69,66 @@ const int64_t kStartPlayingTimeInMs = 100;
 ACTION_P2(GetMediaTime, start_time, elapsed_timer) {
   return start_time + elapsed_timer->Elapsed();
 }
+
+class FakeMojomRenderer : public mojom::Renderer {
+ public:
+  explicit FakeMojomRenderer(mojo::PendingReceiver<mojom::Renderer> receiver,
+                             bool hold_flush = false)
+      : hold_flush_(hold_flush), receiver_(this, std::move(receiver)) {}
+
+  ~FakeMojomRenderer() override = default;
+
+  void Initialize(
+      mojo::PendingAssociatedRemote<mojom::RendererClient> client,
+      std::optional<std::vector<mojo::PendingRemote<mojom::DemuxerStream>>>
+          streams,
+      InitializeCallback callback) override {
+    client_.Bind(std::move(client));
+    if (streams.has_value()) {
+      streams_ = std::move(*streams);
+    }
+    std::move(callback).Run(true);
+  }
+
+  void Flush(FlushCallback callback) override {
+    if (hold_flush_) {
+      flush_cb_ = std::move(callback);
+      return;
+    }
+    std::move(callback).Run();
+  }
+
+  void StartPlayingFrom(base::TimeDelta time) override {
+    ++start_playing_from_count_;
+  }
+
+  void SetPlaybackRate(double playback_rate) override {}
+  void SetVolume(float volume) override {}
+  void SetCdm(const std::optional<base::UnguessableToken>& cdm_id,
+              SetCdmCallback callback) override {
+    std::move(callback).Run(false);
+  }
+  void SetLatencyHint(std::optional<base::TimeDelta> latency_hint) override {}
+
+  void CloseStream(size_t index) { streams_[index].reset(); }
+
+  void CompleteFlush() {
+    ASSERT_TRUE(flush_cb_);
+    std::move(flush_cb_).Run();
+  }
+
+  bool has_pending_flush() const { return !flush_cb_.is_null(); }
+  int start_playing_from_count() const { return start_playing_from_count_; }
+
+ private:
+  bool hold_flush_ = false;
+  int start_playing_from_count_ = 0;
+  mojo::AssociatedRemote<mojom::RendererClient> client_;
+  std::vector<mojo::PendingRemote<mojom::DemuxerStream>> streams_;
+  FlushCallback flush_cb_;
+  // Declared after `flush_cb_` so the pipe is closed before dropping it.
+  mojo::Receiver<mojom::Renderer> receiver_;
+};
 }  // namespace
 
 class MojoRendererTest : public ::testing::Test {
@@ -123,7 +194,7 @@ class MojoRendererTest : public ::testing::Test {
     video_stream_->set_video_decoder_config(
         is_encrypted ? TestVideoConfig::NormalEncrypted()
                      : TestVideoConfig::Normal());
-    streams_.push_back(audio_stream_.get());
+    streams_.push_back(video_stream_.get());
     EXPECT_CALL(demuxer_, GetAllStreams()).WillRepeatedly(Return(streams_));
   }
 
@@ -760,6 +831,149 @@ TEST_F(MojoRendererTest, OnTracksChanged) {
                      &track_change_completed));
   base::RunLoop().RunUntilIdle();
   EXPECT_TRUE(track_change_completed);
+}
+
+TEST_F(MojoRendererTest, OnTracksChanged_AfterDemuxerStreamConnectionError) {
+  CreateAudioStream();
+  CreateVideoStream();
+
+  mojo::PendingRemote<mojom::Renderer> remote;
+  FakeMojomRenderer fake_renderer(remote.InitWithNewPipeAndPassReceiver());
+  auto renderer = std::make_unique<MojoRenderer>(
+      task_environment_.GetMainThreadTaskRunner(), nullptr, nullptr,
+      std::move(remote));
+
+  EXPECT_CALL(*this, OnInitialized(HasStatusCode(PIPELINE_OK)));
+  renderer->Initialize(
+      &demuxer_, &renderer_client_,
+      base::BindOnce(&MojoRendererTest::OnInitialized, base::Unretained(this)));
+  base::RunLoop().RunUntilIdle();
+
+  fake_renderer.CloseStream(0);
+  base::RunLoop().RunUntilIdle();
+
+  std::unique_ptr<StrictMock<MockDemuxerStream>> audio_stream_2 =
+      CreateStream(DemuxerStream::AUDIO);
+  audio_stream_2->set_audio_decoder_config(TestAudioConfig::Normal());
+  bool track_change_completed = false;
+  renderer->OnTracksChanged(
+      DemuxerStream::AUDIO, audio_stream_2.get(),
+      base::BindOnce([](bool* completed) { *completed = true; },
+                     &track_change_completed));
+  EXPECT_TRUE(track_change_completed);
+
+  std::unique_ptr<StrictMock<MockDemuxerStream>> video_stream_2 =
+      CreateStream(DemuxerStream::VIDEO);
+  video_stream_2->set_video_decoder_config(TestVideoConfig::Normal());
+  EXPECT_CALL(*video_stream_2, ManagesTrackSwitchesInternally())
+      .WillOnce(Return(false));
+
+  track_change_completed = false;
+  renderer->OnTracksChanged(
+      DemuxerStream::VIDEO, video_stream_2.get(),
+      base::BindOnce([](bool* completed) { *completed = true; },
+                     &track_change_completed));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(track_change_completed);
+  EXPECT_EQ(fake_renderer.start_playing_from_count(), 1);
+
+  renderer.reset();
+  base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(MojoRendererTest,
+       OnFlushedForTrackChange_AfterDemuxerStreamConnectionError) {
+  CreateAudioStream();
+
+  mojo::PendingRemote<mojom::Renderer> remote;
+  FakeMojomRenderer fake_renderer(remote.InitWithNewPipeAndPassReceiver(),
+                                  /*hold_flush=*/true);
+  auto renderer = std::make_unique<MojoRenderer>(
+      task_environment_.GetMainThreadTaskRunner(), nullptr, nullptr,
+      std::move(remote));
+
+  EXPECT_CALL(*this, OnInitialized(HasStatusCode(PIPELINE_OK)));
+  renderer->Initialize(
+      &demuxer_, &renderer_client_,
+      base::BindOnce(&MojoRendererTest::OnInitialized, base::Unretained(this)));
+  base::RunLoop().RunUntilIdle();
+
+  std::unique_ptr<StrictMock<MockDemuxerStream>> audio_stream_2 =
+      CreateStream(DemuxerStream::AUDIO);
+  audio_stream_2->set_audio_decoder_config(TestAudioConfig::Normal());
+  EXPECT_CALL(*audio_stream_2, ManagesTrackSwitchesInternally())
+      .WillOnce(Return(false));
+
+  bool track_change_completed = false;
+  renderer->OnTracksChanged(
+      DemuxerStream::AUDIO, audio_stream_2.get(),
+      base::BindOnce([](bool* completed) { *completed = true; },
+                     &track_change_completed));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_TRUE(fake_renderer.has_pending_flush());
+  EXPECT_FALSE(track_change_completed);
+
+  fake_renderer.CloseStream(0);
+  base::RunLoop().RunUntilIdle();
+
+  fake_renderer.CompleteFlush();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(track_change_completed);
+
+  renderer.reset();
+  base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(MojoRendererTest, Destroy_PendingTrackChange) {
+  Initialize();
+  Play();
+
+  std::unique_ptr<StrictMock<MockDemuxerStream>> audio_stream_2 =
+      CreateStream(DemuxerStream::AUDIO);
+  audio_stream_2->set_audio_decoder_config(TestAudioConfig::Normal());
+  EXPECT_CALL(*audio_stream_2, ManagesTrackSwitchesInternally())
+      .WillOnce(Return(false));
+
+  base::OnceClosure flush_cb;
+  EXPECT_CALL(*mock_renderer_, OnFlush(_)).WillOnce([&](base::OnceClosure& cb) {
+    flush_cb = std::move(cb);
+  });
+
+  bool track_change_completed = false;
+  mojo_renderer_->OnTracksChanged(
+      DemuxerStream::AUDIO, audio_stream_2.get(),
+      base::BindOnce([](bool* completed) { *completed = true; },
+                     &track_change_completed));
+  base::RunLoop().RunUntilIdle();
+
+  ASSERT_TRUE(flush_cb);
+  EXPECT_FALSE(track_change_completed);
+
+  Destroy();
+  EXPECT_TRUE(track_change_completed);
+}
+
+TEST_F(MojoRendererTest, OnTracksChanged_AfterErrorAndDestroy) {
+  Initialize();
+  Play();
+
+  EXPECT_CALL(renderer_client_, OnError(HasStatusCode(PIPELINE_ERROR_DECODE)))
+      .Times(1);
+  remote_renderer_client_->OnError(PIPELINE_ERROR_DECODE);
+  base::RunLoop().RunUntilIdle();
+
+  std::unique_ptr<StrictMock<MockDemuxerStream>> audio_stream_2 =
+      CreateStream(DemuxerStream::AUDIO);
+  audio_stream_2->set_audio_decoder_config(TestAudioConfig::Normal());
+
+  bool track_change_completed = false;
+  mojo_renderer_->OnTracksChanged(
+      DemuxerStream::AUDIO, audio_stream_2.get(),
+      base::BindOnce([](bool* completed) { *completed = true; },
+                     &track_change_completed));
+  EXPECT_TRUE(track_change_completed);
+
+  Destroy();
 }
 
 }  // namespace media

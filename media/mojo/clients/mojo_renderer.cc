@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -157,6 +158,7 @@ void MojoRenderer::Flush(base::OnceClosure flush_cb) {
   DCHECK(remote_renderer_.is_bound());
   DCHECK(flush_cb);
   DCHECK(!flush_cb_);
+  CHECK(!track_change_cb_);
 
   if (encountered_error_) {
     task_runner_->PostTask(FROM_HERE, std::move(flush_cb));
@@ -229,9 +231,14 @@ void MojoRenderer::OnTracksChanged(DemuxerStream::Type track_type,
            << ", enabled_track=" << enabled_track;
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
 
+  if (encountered_error_ || !remote_renderer_.is_bound()) {
+    std::move(change_completed_cb).Run();
+    return;
+  }
+
   MojoDemuxerStreamImpl* target_mojo_stream = nullptr;
   for (const auto& mojo_stream : streams_) {
-    if (mojo_stream->type() == track_type) {
+    if (mojo_stream && mojo_stream->type() == track_type) {
       target_mojo_stream = mojo_stream.get();
       break;
     }
@@ -250,11 +257,24 @@ void MojoRenderer::OnTracksChanged(DemuxerStream::Type track_type,
     return;
   }
 
+  CHECK(!flush_cb_);
+  CHECK(!track_change_cb_);
+
   target_mojo_stream->PrepareForTrackChange();
-  Flush(base::BindOnce(&MojoRenderer::OnFlushedForTrackChange,
-                       base::Unretained(this), track_type,
-                       base::Unretained(enabled_track), GetMediaTime(),
-                       std::move(change_completed_cb)));
+  {
+    base::AutoLock auto_lock(lock_);
+    if (media_time_interpolator_.interpolating()) {
+      media_time_interpolator_.StopInterpolating();
+    }
+  }
+
+  track_change_cb_ = std::move(change_completed_cb);
+  // Using base::Unretained(this) is safe because `this` owns
+  // `remote_renderer_`, and the callback won't be dispatched if
+  // `remote_renderer_` is destroyed.
+  remote_renderer_->Flush(base::BindOnce(
+      &MojoRenderer::OnFlushedForTrackChange, base::Unretained(this),
+      track_type, base::Unretained(enabled_track), GetMediaTime()));
 }
 
 RendererType MojoRenderer::GetRendererType() {
@@ -416,21 +436,25 @@ void MojoRenderer::OnFlushed() {
   std::move(flush_cb_).Run();
 }
 
-void MojoRenderer::OnFlushedForTrackChange(
-    DemuxerStream::Type track_type,
-    DemuxerStream* enabled_track,
-    base::TimeDelta time,
-    base::OnceClosure change_completed_cb) {
-  for (const auto& mojo_stream : streams_) {
-    if (mojo_stream->type() == track_type) {
-      mojo_stream->SetStream(enabled_track);
-      break;
+void MojoRenderer::OnFlushedForTrackChange(DemuxerStream::Type track_type,
+                                           DemuxerStream* enabled_track,
+                                           base::TimeDelta time) {
+  DVLOG(1) << __func__;
+  CHECK(task_runner_->RunsTasksInCurrentSequence());
+  CHECK(track_change_cb_);
+
+  if (!encountered_error_) {
+    for (const auto& mojo_stream : streams_) {
+      if (mojo_stream && mojo_stream->type() == track_type) {
+        mojo_stream->SetStream(enabled_track);
+        break;
+      }
+    }
+    if (remote_renderer_.is_bound()) {
+      StartPlayingFrom(time);
     }
   }
-  if (!encountered_error_ && remote_renderer_.is_bound()) {
-    StartPlayingFrom(time);
-  }
-  std::move(change_completed_cb).Run();
+  std::move(track_change_cb_).Run();
 }
 
 void MojoRenderer::OnCdmAttached(bool success) {
@@ -450,6 +474,10 @@ void MojoRenderer::CancelPendingCallbacks() {
 
   if (flush_cb_)
     std::move(flush_cb_).Run();
+
+  if (track_change_cb_) {
+    std::move(track_change_cb_).Run();
+  }
 
   if (cdm_attached_cb_)
     std::move(cdm_attached_cb_).Run(false);

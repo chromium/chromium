@@ -104,8 +104,7 @@ class MojoRenderer : public Renderer, public mojom::RendererClient {
   void OnFlushed();
   void OnFlushedForTrackChange(DemuxerStream::Type track_type,
                                DemuxerStream* enabled_track,
-                               base::TimeDelta time,
-                               base::OnceClosure change_completed_cb);
+                               base::TimeDelta time);
   void OnCdmAttached(bool success);
 
   void CancelPendingCallbacks();
@@ -156,6 +155,7 @@ class MojoRenderer : public Renderer, public mojom::RendererClient {
 
   PipelineStatusCallback init_cb_;
   base::OnceClosure flush_cb_;
+  base::OnceClosure track_change_cb_;
   CdmAttachedCB cdm_attached_cb_;
 
   float volume_ = 1.0f;
