@@ -31,6 +31,7 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.EnsuresNonNullIf;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.omnibox.FulfillmentMode;
 import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider;
 import org.chromium.chrome.browser.omnibox.OmniboxUrlUtils;
@@ -59,10 +60,8 @@ import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteInput.DisplayState;
 import org.chromium.components.omnibox.AutocompleteInput.SiteSearchData;
-import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.PageClassificationUtils;
-import org.chromium.components.omnibox.ToolModeUtils;
 import org.chromium.components.permissions.PermissionDialogController;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -138,8 +137,8 @@ public class StatusMediator
             this::onFuseboxStateChanged;
     private final Callback<@Nullable GURL> mOnPreviewMatchUrlChanged =
             this::onPreviewMatchUrlChanged;
-    private final Callback<@AutocompleteRequestType Integer> mOnAutocompleteRequestTypeChanged =
-            this::onAutocompleteRequestTypeChanged;
+    private final Callback<@FulfillmentMode Integer> mOnFulfillmentModeChanged =
+            this::onFulfillmentModeChanged;
     private final Callback<@DisplayState Integer> mOnDisplayStateChanged =
             this::onDisplayStateChanged;
     private final Callback<@AutocompleteState Integer> mOnAutocompleteStateChanged =
@@ -402,8 +401,10 @@ public class StatusMediator
 
         if (mInputSessionState != null) {
             setSiteSearchDataSupplier(null);
+            mInputSessionState
+                    .getFulfillmentModeSupplier()
+                    .removeObserver(mOnFulfillmentModeChanged);
             AutocompleteInput input = mInputSessionState.getAutocompleteInput();
-            input.getRequestTypeSupplier().removeObserver(mOnAutocompleteRequestTypeChanged);
             input.getPreviewMatchUrlSupplier().removeObserver(mOnPreviewMatchUrlChanged);
             input.getDisplayStateSupplier().removeObserver(mOnDisplayStateChanged);
             input.getAutocompleteStateSupplier().removeObserver(mOnAutocompleteStateChanged);
@@ -414,7 +415,9 @@ public class StatusMediator
         if (mInputSessionState != null) {
             AutocompleteInput input = mInputSessionState.getAutocompleteInput();
             setSiteSearchDataSupplier(input.getSiteSearchDataSupplier());
-            input.getRequestTypeSupplier().addSyncObserver(mOnAutocompleteRequestTypeChanged);
+            mInputSessionState
+                    .getFulfillmentModeSupplier()
+                    .addSyncObserver(mOnFulfillmentModeChanged);
             input.getPreviewMatchUrlSupplier().addSyncObserverAndCall(mOnPreviewMatchUrlChanged);
             input.getDisplayStateSupplier().addSyncObserver(mOnDisplayStateChanged);
             input.getAutocompleteStateSupplier().addSyncObserver(mOnAutocompleteStateChanged);
@@ -713,12 +716,9 @@ public class StatusMediator
             return StatusIconType.HUB_OR_TAB_SEARCH;
         }
 
-        @AutocompleteRequestType int requestType = AutocompleteRequestType.SEARCH;
         @DisplayState int displayState = DisplayState.WEBSITE;
         if (isInInputSession()) {
-            AutocompleteInput autocompleteInput = mInputSessionState.getAutocompleteInput();
-            requestType = autocompleteInput.getRequestType();
-            displayState = autocompleteInput.getDisplayState();
+            displayState = mInputSessionState.getAutocompleteInput().getDisplayState();
         }
         boolean shouldShowFavicon =
                 displayState == DisplayState.SUGGESTIONS
@@ -729,9 +729,7 @@ public class StatusMediator
             return StatusIconType.PREVIEW_GLOBE;
         } else if (shouldShowFavicon && mPreviewMatchFavicon != null) {
             return StatusIconType.PREVIEW_FAVICON;
-        } else if (OmniboxCapabilities.isDesktopPlatform()
-                && isInInputSession()
-                && ToolModeUtils.isAimRequest(requestType)) {
+        } else if (OmniboxCapabilities.isDesktopPlatform() && willFulfillInAim()) {
             return StatusIconType.AIM_SPARK;
         }
 
@@ -771,8 +769,14 @@ public class StatusMediator
         updateLocationBarIcon(IconTransitionType.CROSSFADE);
     }
 
-    private void onAutocompleteRequestTypeChanged(@AutocompleteRequestType int type) {
+    private void onFulfillmentModeChanged(@FulfillmentMode int mode) {
         updateLocationBarIcon(IconTransitionType.CROSSFADE);
+    }
+
+    /** Returns whether the active input session will be fulfilled in AI Mode. */
+    private boolean willFulfillInAim() {
+        return isInInputSession()
+                && mInputSessionState.getFulfillmentModeSupplier().get() == FulfillmentMode.AIM;
     }
 
     private void onDisplayStateChanged(@DisplayState int state) {

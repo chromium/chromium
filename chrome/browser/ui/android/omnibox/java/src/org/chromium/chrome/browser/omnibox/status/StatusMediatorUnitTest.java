@@ -53,6 +53,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.omnibox.FulfillmentMode;
 import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider;
 import org.chromium.chrome.browser.omnibox.NewTabPageDelegate;
@@ -149,6 +150,8 @@ public final class StatusMediatorUnitTest {
             ObservableSuppliers.createNonNull(FuseboxState.DISABLED);
     private final SettableNonNullObservableSupplier<Integer> mFuseboxLayoutModeSupplier =
             ObservableSuppliers.createNonNull(FuseboxLayoutMode.TOOLBAR);
+    private final SettableNonNullObservableSupplier<@FulfillmentMode Integer>
+            mFulfillmentModeSupplier = ObservableSuppliers.createNonNull(FulfillmentMode.SRP);
 
     @Before
     public void setUp() {
@@ -177,6 +180,10 @@ public final class StatusMediatorUnitTest {
 
         mAutocompleteInput = new AutocompleteInput();
         lenient().doReturn(mAutocompleteInput).when(mFuseboxSessionState).getAutocompleteInput();
+        lenient()
+                .doReturn(mFulfillmentModeSupplier)
+                .when(mFuseboxSessionState)
+                .getFulfillmentModeSupplier();
 
         mModel =
                 new PropertyModel.Builder(StatusProperties.ALL_KEYS)
@@ -954,6 +961,7 @@ public final class StatusMediatorUnitTest {
         mMediator.beginInput(mFuseboxSessionState);
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         mAutocompleteInput.setRequestType(AutocompleteRequestType.AI_MODE);
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
 
         mMediator.updateLocationBarIcon(IconTransitionType.CROSSFADE);
 
@@ -1287,7 +1295,7 @@ public final class StatusMediatorUnitTest {
         mMediator.beginInput(mFuseboxSessionState);
 
         assertTrue(mAutocompleteInput.getSiteSearchDataSupplier().hasObservers());
-        assertTrue(mAutocompleteInput.getRequestTypeSupplier().hasObservers());
+        assertTrue(mFulfillmentModeSupplier.hasObservers());
         assertTrue(mAutocompleteInput.getPreviewMatchUrlSupplier().hasObservers());
         assertTrue(mAutocompleteInput.getDisplayStateSupplier().hasObservers());
         assertTrue(mAutocompleteInput.getAutocompleteStateSupplier().hasObservers());
@@ -1295,7 +1303,7 @@ public final class StatusMediatorUnitTest {
         mMediator.destroy();
 
         assertFalse(mAutocompleteInput.getSiteSearchDataSupplier().hasObservers());
-        assertFalse(mAutocompleteInput.getRequestTypeSupplier().hasObservers());
+        assertFalse(mFulfillmentModeSupplier.hasObservers());
         assertFalse(mAutocompleteInput.getPreviewMatchUrlSupplier().hasObservers());
         assertFalse(mAutocompleteInput.getDisplayStateSupplier().hasObservers());
         assertFalse(mAutocompleteInput.getAutocompleteStateSupplier().hasObservers());
@@ -1438,6 +1446,63 @@ public final class StatusMediatorUnitTest {
         verify(mNavigationController, atMostOnce()).getPendingEntry();
     }
 
+    @Test
+    public void aimSpark_desktop_srpFulfillment_ignoresAimRequestType() {
+        // An AI Mode request type alone used to show the spark.
+        mAutocompleteInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        beginDesktopInput(FulfillmentMode.SRP);
+
+        assertEquals(
+                StatusIconType.SEARCH_ENGINE,
+                mMediator.getStatusIconTypeSupplier().get().intValue());
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+    }
+
+    @Test
+    public void aimSpark_desktop_aimFulfillment_showsSpark() {
+        beginDesktopInput(FulfillmentMode.AIM);
+
+        assertEquals(
+                StatusIconType.AIM_SPARK, mMediator.getStatusIconTypeSupplier().get().intValue());
+        assertEquals(R.drawable.search_spark_black_24dp, getModelIconID());
+    }
+
+    @Test
+    public void aimSpark_notDesktop_aimFulfillment_showsSearchEngineIcon() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
+        mMediator.beginInput(mFuseboxSessionState);
+
+        assertEquals(
+                StatusIconType.SEARCH_ENGINE,
+                mMediator.getStatusIconTypeSupplier().get().intValue());
+    }
+
+    @Test
+    public void aimSpark_desktop_fulfillmentModeFlipsMidSession_crossfadesIcon() {
+        beginDesktopInput(FulfillmentMode.SRP);
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
+        StatusIconResource icon = mModel.get(StatusProperties.STATUS_ICON_RESOURCE);
+        assertEquals(R.drawable.search_spark_black_24dp, icon.getIconRes());
+        assertEquals(IconTransitionType.CROSSFADE, icon.getTransitionType());
+
+        mFulfillmentModeSupplier.set(FulfillmentMode.SRP);
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+    }
+
+    @Test
+    public void aimSpark_desktop_endInput_unregistersFulfillmentModeObserver() {
+        beginDesktopInput(FulfillmentMode.AIM);
+        assertTrue(mFulfillmentModeSupplier.hasObservers());
+
+        mMediator.endInput();
+
+        assertFalse(mFulfillmentModeSupplier.hasObservers());
+        assertEquals(StatusIconType.NONE, mMediator.getStatusIconTypeSupplier().get().intValue());
+    }
+
     private void setDisplayState(@DisplayState int state) {
         mAutocompleteInput.setDisplayState(state);
         mMediator.beginInput(mFuseboxSessionState);
@@ -1445,5 +1510,11 @@ public final class StatusMediatorUnitTest {
 
     private String getIconIdentifierForTesting() {
         return mModel.get(StatusProperties.STATUS_ICON_RESOURCE).getIconIdentifierForTesting();
+    }
+
+    private void beginDesktopInput(@FulfillmentMode int fulfillmentMode) {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        mFulfillmentModeSupplier.set(fulfillmentMode);
+        mMediator.beginInput(mFuseboxSessionState);
     }
 }
