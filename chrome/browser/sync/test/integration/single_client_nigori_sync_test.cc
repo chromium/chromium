@@ -3,8 +3,11 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/command_line.h"
@@ -45,6 +48,9 @@
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
@@ -58,12 +64,14 @@
 #include "components/sync/nigori/cryptographer_impl.h"
 #include "components/sync/protocol/nigori_local_data.pb.h"
 #include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_service_crypto.h"
 #include "components/sync/service/sync_user_settings.h"
 #include "components/sync/service/trusted_vault_synthetic_field_trial.h"
 #include "components/sync/test/fake_server_nigori_helper.h"
 #include "components/sync/test/nigori_test_utils.h"
 #include "components/trusted_vault/command_line_switches.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/standalone_trusted_vault_client.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
@@ -115,7 +123,11 @@ using syncer::KeyParamsForTesting;
 using syncer::KeystoreKeyParamsForTesting;
 using syncer::Pbkdf2PassphraseKeyParamsForTesting;
 using syncer::TrustedVaultKeyParamsForTesting;
+using testing::Contains;
+using testing::ElementsAre;
 using testing::Eq;
+using testing::Field;
+using testing::Ne;
 using testing::NotNull;
 using testing::SizeIs;
 
@@ -1325,6 +1337,21 @@ class SingleClientNigoriWithWebApiTest : public SingleClientNigoriSyncTest {
         ->GetTrustedVaultClient(trusted_vault::SecurityDomainId::kChromeSync);
   }
 
+  [[nodiscard]] bool SetTrustedVaultPassphraseEligibilityCapability(
+      bool eligible) {
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(GetProfile(0));
+    AccountInfo account_info = identity_manager->FindExtendedAccountInfo(
+        GetSyncService(0)->GetAccountInfo());
+    if (account_info.IsEmpty()) {
+      return false;
+    }
+    AccountCapabilitiesTestMutator(&account_info)
+        .set_is_trusted_vault_passphrase_eligible(eligible);
+    signin::UpdateAccountInfoForAccount(identity_manager, account_info);
+    return true;
+  }
+
  protected:
   // Arbitrary encryption key that the Gaia retrieval page returns via
   // Javascript API if the retrieval page is visited.
@@ -2191,6 +2218,139 @@ IN_PROC_BROWSER_TEST_P(SingleClientNigoriWithWebApiTest,
                   GetSecurityDomainsServer())
                   .Wait());
   EXPECT_FALSE(GetSecurityDomainsServer()->ReceivedInvalidRequest());
+}
+
+IN_PROC_BROWSER_TEST_P(
+    SingleClientNigoriWithWebApiTest,
+    ShouldSilentlyEnrollInTrustedVaultAndReencryptPasswords) {
+  std::unique_ptr<trusted_vault::SecureBoxKeyPair> gaia_password_key_pair =
+      trusted_vault::SecureBoxKeyPair::GenerateRandom();
+  const std::vector<uint8_t> gaia_password_public_key =
+      gaia_password_key_pair->public_key().ExportToBytes();
+  GetSecurityDomainsServer()->SetGaiaPasswordKeyPair(
+      std::move(gaia_password_key_pair));
+
+  ASSERT_TRUE(SetupSync());
+  ASSERT_TRUE(
+      SetTrustedVaultPassphraseEligibilityCapability(/*eligible=*/true));
+
+  ASSERT_THAT(GetSyncService(0)->GetUserSettings()->GetPassphraseType(),
+              Eq(syncer::PassphraseType::kKeystorePassphrase));
+  ASSERT_TRUE(FakeSecurityDomainsServerMemberStatusChecker(
+                  /*expected_member_count=*/1,
+                  /*expected_trusted_vault_key=*/
+                  trusted_vault::GetConstantTrustedVaultKey(),
+                  GetSecurityDomainsServer())
+                  .Wait());
+  // `FakeSecurityDomainsServerMemberStatusChecker` unblocks once the server
+  // handles registration; wait for the client to finish processing the response
+  // and persisting the pre-enrollment constant key locally.
+  base::test::TestFuture<void> idle_future;
+  static_cast<trusted_vault::StandaloneTrustedVaultClient*>(
+      GetSyncTrustedVaultClient())
+      ->WaitForIdleForTesting(idle_future.GetCallback());
+  ASSERT_TRUE(idle_future.Wait());
+
+  // Save a keystore-encrypted password before silent enrollment.
+  const KeyParamsForTesting keystore_key_params =
+      KeystoreKeyParamsForTesting(GetFakeServer()->GetKeystoreKeys().back());
+  const password_manager::PasswordForm password_form1 =
+      passwords_helper::CreateTestPasswordForm(1, GetPasswordStoreType());
+  GetPasswordStore()->AddLogin(
+      password_manager::FromPasswordForm(password_form1));
+  ASSERT_TRUE(
+      ServerPasswordsEqualityChecker(GetFakeServer(), {password_form1},
+                                     keystore_key_params.password,
+                                     keystore_key_params.derivation_params)
+          .Wait());
+
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<bool> can_enroll_future;
+  GetSyncService(0)->GetUserSettings()->IsTrustedVaultEnrollmentPossible(
+      can_enroll_future.GetCallback());
+  EXPECT_TRUE(can_enroll_future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      syncer::SyncTrustedVaultCanEnrollOutcome::kEligible, 1);
+
+  base::test::TestFuture<bool> enroll_future;
+  GetSyncService(0)->GetUserSettings()->EnrollInTrustedVault(
+      enroll_future.GetCallback());
+  const bool enrolled = enroll_future.Get();
+  histogram_tester.ExpectUniqueSample(
+      "Sync.TrustedVaultEnrollOutcome",
+      syncer::SyncTrustedVaultEnrollOutcome::kSuccess, 1);
+  ASSERT_TRUE(enrolled);
+
+  EXPECT_THAT(GetSyncService(0)->GetUserSettings()->GetPassphraseType(),
+              Eq(syncer::PassphraseType::kTrustedVaultPassphrase));
+  EXPECT_FALSE(GetSyncService(0)
+                   ->GetUserSettings()
+                   ->IsTrustedVaultKeyRequiredForPreferredDataTypes());
+  EXPECT_FALSE(GetSyncService(0)
+                   ->GetUserSettings()
+                   ->IsTrustedVaultRecoverabilityDegraded());
+
+  sync_pb::NigoriSpecifics specifics;
+  ASSERT_TRUE(GetServerNigori(GetFakeServer(), &specifics));
+  EXPECT_EQ(specifics.passphrase_type(),
+            sync_pb::NigoriSpecifics::TRUSTED_VAULT_PASSPHRASE);
+  EXPECT_EQ(specifics.trusted_vault_debug_info().key_version(),
+            GetSecurityDomainsServer()->GetCurrentEpoch());
+  EXPECT_GT(specifics.trusted_vault_debug_info().migration_time(), 0);
+
+  const std::vector<std::vector<uint8_t>> all_trusted_vault_keys =
+      GetSecurityDomainsServer()->GetAllTrustedVaultKeys();
+  ASSERT_THAT(all_trusted_vault_keys,
+              ElementsAre(trusted_vault::GetConstantTrustedVaultKey(),
+                          Ne(trusted_vault::GetConstantTrustedVaultKey())));
+  const std::vector<uint8_t>& rotated_key = all_trusted_vault_keys.back();
+
+  const std::vector<trusted_vault::FakeSecurityDomainsServer::Member> members =
+      GetSecurityDomainsServer()->GetMembers();
+  EXPECT_THAT(members,
+              Contains(trusted_vault::FakeSecurityDomainsServer::Member{
+                  .public_key = gaia_password_public_key,
+                  .member_type = trusted_vault_pb::SecurityDomainMember::
+                      MEMBER_TYPE_GAIA_PASSWORD}));
+  EXPECT_THAT(
+      members,
+      Contains(
+          Field(&trusted_vault::FakeSecurityDomainsServer::Member::member_type,
+                trusted_vault_pb::SecurityDomainMember::
+                    MEMBER_TYPE_PHYSICAL_DEVICE)));
+  EXPECT_TRUE(GetSecurityDomainsServer()->AllMembersHaveKey(rotated_key));
+  EXPECT_FALSE(GetSecurityDomainsServer()->ReceivedInvalidRequest());
+
+  // The pre-existing password on `FakeServer` must be re-encrypted with the
+  // rotated Trusted Vault key, and newly saved passwords must also commit
+  // encrypted with `rotated_key`.
+  const KeyParamsForTesting rotated_key_params =
+      TrustedVaultKeyParamsForTesting(rotated_key);
+  EXPECT_TRUE(
+      ServerPasswordsEqualityChecker(GetFakeServer(), {password_form1},
+                                     rotated_key_params.password,
+                                     rotated_key_params.derivation_params)
+          .Wait());
+
+  const password_manager::PasswordForm password_form2 =
+      passwords_helper::CreateTestPasswordForm(2, GetPasswordStoreType());
+  GetPasswordStore()->AddLogin(
+      password_manager::FromPasswordForm(password_form2));
+  EXPECT_TRUE(ServerPasswordsEqualityChecker(
+                  GetFakeServer(), {password_form1, password_form2},
+                  rotated_key_params.password,
+                  rotated_key_params.derivation_params)
+                  .Wait());
+
+  base::test::TestFuture<bool> post_enroll_can_enroll_future;
+  GetSyncService(0)->GetUserSettings()->IsTrustedVaultEnrollmentPossible(
+      post_enroll_can_enroll_future.GetCallback());
+  EXPECT_FALSE(post_enroll_can_enroll_future.Get());
+  histogram_tester.ExpectBucketCount(
+      "Sync.TrustedVaultCanEnrollOutcome",
+      syncer::SyncTrustedVaultCanEnrollOutcome::kAlreadyTrustedVaultPassphrase,
+      1);
 }
 
 // If device was successfully registered with constant key, it should silently
