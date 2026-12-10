@@ -624,10 +624,9 @@ export class ModulesElement extends ModulesElementBase {
   }
 
   private getModuleWrapperFromEvent_(e: Event): ModuleWrapperElement {
-    const wrapper =
-        e.composedPath().find(
-            el => el instanceof HTMLElement &&
-                el.tagName === 'NTP-MODULE-WRAPPER') as ModuleWrapperElement |
+    const wrapper = e.composedPath().find(el => {
+      return el instanceof HTMLElement && el.tagName === 'NTP-MODULE-WRAPPER';
+    }) as ModuleWrapperElement |
         undefined;
     assert(wrapper);
     return wrapper;
@@ -708,14 +707,15 @@ export class ModulesElement extends ModulesElementBase {
     const ordered =
         this.moduleInstances_
             .filter(instance => orderIndex.has(instance.descriptor.id))
-            .sort(
-                (a, b) => orderIndex.get(a.descriptor.id)! -
-                    orderIndex.get(b.descriptor.id)!);
+            .sort((a, b) => {
+              return orderIndex.get(a.descriptor.id)! -
+                  orderIndex.get(b.descriptor.id)!;
+            });
     let orderedIndex = 0;
-    this.moduleInstances_ = this.moduleInstances_.map(
-        instance => orderIndex.has(instance.descriptor.id) ?
-            ordered[orderedIndex++]! :
-            instance);
+    this.moduleInstances_ = this.moduleInstances_.map(instance => {
+      return orderIndex.has(instance.descriptor.id) ? ordered[orderedIndex++]! :
+                                                      instance;
+    });
     const movedIndex = e.detail.moduleIds.indexOf(e.detail.movedModuleId);
     if (movedIndex !== -1) {
       const insertBeforeModuleId = e.detail.moduleIds[movedIndex + 1] ?? null;

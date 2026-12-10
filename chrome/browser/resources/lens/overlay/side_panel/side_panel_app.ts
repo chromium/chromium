@@ -105,8 +105,10 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
       enableLensAimSuggestionsGradientBackground: {
         reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean(
-            'enableLensAimSuggestionsGradientBackground'),
+        value: () => {
+          return loadTimeData.getBoolean(
+              'enableLensAimSuggestionsGradientBackground');
+        },
       },
       enableCsbMotionTweaks: {
         reflectToAttribute: true,

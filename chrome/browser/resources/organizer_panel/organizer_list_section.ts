@@ -152,8 +152,11 @@ export class OrganizerListSectionElement extends CrLitElement implements
                 // Map non-matchable parts to empty strings instead of filtering
                 // them out so highlight range indices stay aligned with
                 // `item.description`.
-                getter: item => item.description?.map(
-                    d => (d.matchable ?? true) ? d.text : ''),
+                getter:
+                    item => {
+                      return item.description?.map(
+                          d => (d.matchable ?? true) ? d.text : '');
+                    },
                 weight: 1,
               },
               {

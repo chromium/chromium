@@ -2084,9 +2084,10 @@ export class AppElement extends AppElementBase {
         Array
             .from(this.shadowRoot.querySelectorAll<HTMLElement>(
                 FOCUS_MODE_CONTENT_SELECTOR))
-            .filter(
-                el => !el.hidden &&
-                    getComputedStyle(el).transitionProperty !== 'none');
+            .filter(el => {
+              return !el.hidden &&
+                  getComputedStyle(el).transitionProperty !== 'none';
+            });
     for (const el of elements) {
       el.style.transition = 'none';
       el.style.translate = `0 -${scrollOffset}px`;

@@ -223,10 +223,10 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
 
     this.addEventListener(
         'composebox-submit', () => this.onComposeboxSubmit_());
-    this.addEventListener(
-        'voice-permission-prompt-changed',
-        e => this.onVoicePermissionPromptChanged_(
-            e as CustomEvent<VoicePermissionPromptState>));
+    this.addEventListener('voice-permission-prompt-changed', e => {
+      this.onVoicePermissionPromptChanged_(
+          e as CustomEvent<VoicePermissionPromptState>);
+    });
   }
 
   override connectedCallback() {
@@ -650,9 +650,10 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
 
   private hasGridSuggestionsGroup_(): boolean {
     return this.richImageSuggestionsEnabled &&
-        (this.result?.matches.some(
-             match => this.result?.suggestionGroupsMap[match.suggestionGroupId]
-                          ?.renderType === RenderType.kGrid) ??
+        (this.result?.matches.some(match => {
+             return this.result?.suggestionGroupsMap[match.suggestionGroupId]
+                        ?.renderType === RenderType.kGrid;
+           }) ??
          false);
   }
 

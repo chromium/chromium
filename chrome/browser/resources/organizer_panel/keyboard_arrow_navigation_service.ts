@@ -98,9 +98,10 @@ export class KeyArrowNavigationService {
 
     // Do not navigate on arrow keys if focus is within an open dialog (e.g.
     // an opened action menu).
-    if (path.some(
-            el => (el as HTMLElement).tagName === 'DIALOG' ||
-                (el as HTMLElement).tagName === 'CR-ACTION-MENU')) {
+    if (path.some(el => {
+          return (el as HTMLElement).tagName === 'DIALOG' ||
+              (el as HTMLElement).tagName === 'CR-ACTION-MENU';
+        })) {
       return;
     }
 

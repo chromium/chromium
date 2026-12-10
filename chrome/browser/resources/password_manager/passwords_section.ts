@@ -201,11 +201,14 @@ export class PasswordsSectionElement extends PasswordsSectionElementBase {
     // * group name includes term,
     // * any credential's username within a group includes a term,
     // * any credential within a group includes a term in a domain.
-    return group => group.name.toLowerCase().includes(term) ||
-        group.entries.some(
-            credential => credential.username.toLowerCase().includes(term) ||
+    return group => {
+      return group.name.toLowerCase().includes(term) ||
+          group.entries.some(credential => {
+            return credential.username.toLowerCase().includes(term) ||
                 credential.affiliatedDomains?.some(
-                    domain => domain.name.toLowerCase().includes(term)));
+                    domain => domain.name.toLowerCase().includes(term));
+          });
+    };
   }
 
   private async announceSearchResults_() {

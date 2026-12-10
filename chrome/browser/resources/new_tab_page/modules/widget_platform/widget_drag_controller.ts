@@ -318,9 +318,11 @@ export function findBestOrder(
     order: string[], dragKey: string, cols: number, gx: number, gy: number,
     spans: Map<string, WidgetSpan>, rowHeight: number, columnWidth: number,
     isRtl: boolean, gapWidth: number): string[]|null {
-  const distanceFor = (candidate: string[]) => simulateSlotDistance(
-      candidate, dragKey, cols, gx, gy, spans, rowHeight, columnWidth, isRtl,
-      gapWidth);
+  const distanceFor = (candidate: string[]) => {
+    return simulateSlotDistance(
+        candidate, dragKey, cols, gx, gy, spans, rowHeight, columnWidth, isRtl,
+        gapWidth);
+  };
 
   const others = order.filter(key => key !== dragKey);
   let best: string[]|null = null;

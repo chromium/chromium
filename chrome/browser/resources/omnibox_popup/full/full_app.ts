@@ -58,10 +58,11 @@ export class OmniboxFullAppElement extends CrLitElement {
     // case, so clicks on the transparent shadow margin, the focus ring, or the
     // searchbox padding don't blur the input.
     this.eventTracker_.add(document, 'mousedown', (e: MouseEvent) => {
-      const hitsFocusable = e.composedPath().some(
-          el => el instanceof HTMLElement &&
-              (el.tabIndex >= 0 || el.hasAttribute('tabindex') ||
-               el.isContentEditable));
+      const hitsFocusable = e.composedPath().some(el => {
+        return el instanceof HTMLElement &&
+            (el.tabIndex >= 0 || el.hasAttribute('tabindex') ||
+             el.isContentEditable);
+      });
       if (!hitsFocusable) {
         e.preventDefault();
       }

@@ -52,10 +52,12 @@ export class LanguageBrowserProxyImpl implements LanguageBrowserProxy {
   getClientLanguageList(): Promise<Language[]> {
     return chrome.languageSettingsPrivate.getLanguageList().then(
         (clientLanguageList: chrome.languageSettingsPrivate.Language[]) => {
-          return clientLanguageList.map(lang => ({
-                                          languageCode: lang.code,
-                                          name: lang.displayName,
-                                        }));
+          return clientLanguageList.map(lang => {
+            return {
+              languageCode: lang.code,
+              name: lang.displayName,
+            };
+          });
         });
   }
 

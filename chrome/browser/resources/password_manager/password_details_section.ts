@@ -127,10 +127,12 @@ export class PasswordDetailsSectionElement extends
     let selectedGroup = groups.find(group => group.name === groupName);
     if (!selectedGroup) {
       // Check if any password in a group has matching domain.
-      selectedGroup = groups.find(
-          group => group.entries.some(
-              entry => entry.affiliatedDomains?.some(
-                  domain => domain.name === groupName)));
+      selectedGroup = groups.find(group => {
+        return group.entries.some(entry => {
+          return entry.affiliatedDomains?.some(
+              domain => domain.name === groupName);
+        });
+      });
     }
     if (!selectedGroup) {
       this.navigateBack_();

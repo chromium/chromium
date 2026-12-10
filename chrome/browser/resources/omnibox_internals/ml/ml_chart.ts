@@ -235,14 +235,18 @@ export class MlChartElement extends CustomElement {
                     position: new Vector(mlRequest.x, mlRequest.score),
                     label: [
                       ...chartSignalNames.map(
-                          (signalName2, k): TextLine => ({
-                            text: `${signalName2}: ${
-                                Number(mlRequest.modifiedSignals[signalName2]!)
-                                    .toLocaleString('en-US')}`,
-                            color: colors[k % colors.length]!,
-                            fontSize: 12,
-                            bold: signalName2 === signalName,
-                          })),
+                          (signalName2, k):
+                              TextLine => {
+                                return {
+                                  text: `${signalName2}: ${
+                                      Number(mlRequest
+                                                 .modifiedSignals[signalName2]!)
+                                          .toLocaleString('en-US')}`,
+                                  color: colors[k % colors.length]!,
+                                  fontSize: 12,
+                                  bold: signalName2 === signalName,
+                                };
+                              }),
                       {
                         text: `Score: ${mlRequest.score.toFixed(3)}`,
                         color: this.primaryColor,
@@ -305,14 +309,17 @@ export class MlChartElement extends CustomElement {
     let closestPlot: Plot|null = null;
     let closestPoint: PlotPoint|null = null;
     if (mouse) {
-      this.plots.forEach(plot => plot.points.forEach(point => {
-        const distance = this.xy(point.position).subtract(mouse).magnitudeSqr();
-        if (distance < closestDistance) {
-          closestDistance = distance;
-          closestPlot = plot;
-          closestPoint = point;
-        }
-      }));
+      this.plots.forEach(plot => {
+        plot.points.forEach(point => {
+          const distance =
+              this.xy(point.position).subtract(mouse).magnitudeSqr();
+          if (distance < closestDistance) {
+            closestDistance = distance;
+            closestPlot = plot;
+            closestPoint = point;
+          }
+        });
+      });
     }
     // Typescript weirdness.
     if (closestPlot) {
@@ -369,15 +376,17 @@ export class MlChartElement extends CustomElement {
         this.primaryColor, 12, false, 'center', 'middle');
 
     // Draw the plots.
-    this.plots.forEach(plot => plot.points.forEach((point, i, points) => {
-      if (i) {
-        const prev = points[i - 1]!;
-        this.drawLine(
-            this.xy(prev.position),
-            this.wh(point.position.subtract(prev.position)),
-            plot === closestPlot ? 3 : 1, plot.color);
-      }
-    }));
+    this.plots.forEach(plot => {
+      plot.points.forEach((point, i, points) => {
+        if (i) {
+          const prev = points[i - 1]!;
+          this.drawLine(
+              this.xy(prev.position),
+              this.wh(point.position.subtract(prev.position)),
+              plot === closestPlot ? 3 : 1, plot.color);
+        }
+      });
+    });
 
     // Draw the original signal.
     const centerPosition = this.plots.flatMap(plot => plot.points)
@@ -389,12 +398,14 @@ export class MlChartElement extends CustomElement {
 
     // Draw the legend.
     this.drawMultilineText(
-        this.plots.map(plot => ({
-                         text: plot.label,
-                         color: plot.color,
-                         fontSize: 12,
-                         bold: plot === closestPlot,
-                       })),
+        this.plots.map(plot => {
+          return {
+            text: plot.label,
+            color: plot.color,
+            fontSize: 12,
+            bold: plot === closestPlot,
+          };
+        }),
         this.canvasSize.setY(0), this.clearColor, this.clearColor, 'right');
 
     // Draw the tooltip if the mouse is hovering near a plot.

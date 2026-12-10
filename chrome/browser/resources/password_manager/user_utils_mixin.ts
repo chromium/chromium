@@ -98,8 +98,9 @@ export const UserUtilMixin = dedupingMixin(
           // Create listener functions.
           this.setIsAccountStorageActiveListener_ = (active) =>
               this.isAccountStoreUser = active;
-          const syncInfoChanged = (syncInfo: SyncInfo) => this.syncInfo_ =
-              syncInfo;
+          const syncInfoChanged = (syncInfo: SyncInfo) => {
+            this.syncInfo_ = syncInfo;
+          };
           this.setPasswordManagerActionableErrorListener_ = (error) =>
               this.actionableError = toMojoActionableError(error);
           const accountInfoChanged = (accountInfo: AccountInfo) =>

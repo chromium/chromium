@@ -232,10 +232,11 @@ export class OmniboxPopupAppElement extends SearchboxSelectionMixin
   protected onDropdownDomChange_() {
     const metricsReporter = MetricsReporterImpl.getInstance();
     metricsReporter.measure('ResultChanged')
-        .then(
-            duration => metricsReporter.umaReportTime(
-                loadTimeData.getString('resultChangedToPaintMetricName'),
-                duration))
+        .then(duration => {
+          metricsReporter.umaReportTime(
+              loadTimeData.getString('resultChangedToPaintMetricName'),
+              duration);
+        })
         .then(() => metricsReporter.clearMark('ResultChanged'))
         // Ignore silently if mark 'ResultChanged' is missing.
         .catch(() => {});

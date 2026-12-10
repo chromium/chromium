@@ -42,18 +42,19 @@ export class ForeignTabsDelegate implements
 
     this.shouldHide_ = tabs.length === 0 && !canShowCrossDeviceSignInPromo;
 
-    return tabs.map(
-        tab => ({
-          id: `${tab.sessionTag}#${tab.sessionTabId}`,
-          title: [tab.title],
-          description: [
-            {text: tab.lastActiveElapsedText, matchable: false},
-            {text: tab.deviceName},
-          ],
-          extraSearchTerms: tab.url ? [getHostnameOrUrl(tab.url)] : undefined,
-          prefixIcon: getTabPrefixIcon(tab.url),
-          data: tab,
-        }));
+    return tabs.map(tab => {
+      return {
+        id: `${tab.sessionTag}#${tab.sessionTabId}`,
+        title: [tab.title],
+        description: [
+          {text: tab.lastActiveElapsedText, matchable: false},
+          {text: tab.deviceName},
+        ],
+        extraSearchTerms: tab.url ? [getHostnameOrUrl(tab.url)] : undefined,
+        prefixIcon: getTabPrefixIcon(tab.url),
+        data: tab,
+      };
+    });
   }
 
   getZeroState(): TemplateResult {

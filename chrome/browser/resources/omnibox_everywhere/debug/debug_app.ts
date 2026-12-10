@@ -114,13 +114,16 @@ export class OmniboxEverywhereDebugAppElement extends CrLitElement {
 
   protected computeInvocationSourceOptions(): InvocationSourceOption[] {
     return Object.keys(InvocationSource)
-        .filter(
-            key => isNaN(Number(key)) && key !== 'MIN_VALUE' &&
-                key !== 'MAX_VALUE')
-        .map(key => ({
-               name: key,
-               value: InvocationSource[key as keyof typeof InvocationSource],
-             }));
+        .filter(key => {
+          return isNaN(Number(key)) && key !== 'MIN_VALUE' &&
+              key !== 'MAX_VALUE';
+        })
+        .map(key => {
+          return {
+            name: key,
+            value: InvocationSource[key as keyof typeof InvocationSource],
+          };
+        });
   }
 
   protected isSource(source: InvocationSource): boolean {

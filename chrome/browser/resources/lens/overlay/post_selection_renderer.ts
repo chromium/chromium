@@ -414,9 +414,10 @@ export class PostSelectionRendererElement extends
 
     // If the pointer is over the active region's controls (close button,
     // corners), don't switch focus.
-    if (elements.some(
-            el => this.isCloseButton(el) ||
-                el.classList.contains('corner-hit-box'))) {
+    if (elements.some(el => {
+          return this.isCloseButton(el) ||
+              el.classList.contains('corner-hit-box');
+        })) {
       return false;
     }
 
@@ -424,9 +425,10 @@ export class PostSelectionRendererElement extends
     // their corresponding region ID and normalized area.
     const smallestRegion =
         elements
-            .filter(
-                el => el.classList.contains('static-region') ||
-                    el.id === 'postSelection')
+            .filter(el => {
+              return el.classList.contains('static-region') ||
+                  el.id === 'postSelection';
+            })
             .map(el => {
               const id = el.id === 'postSelection' ? this.activeRegionId :
                                                      el.dataset['id'];

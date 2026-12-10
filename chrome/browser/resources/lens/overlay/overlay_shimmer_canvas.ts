@@ -365,9 +365,9 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
-    this.listenerIds.forEach(
-        id => assert(
-            SelectionOverlayBaseHandler.getInstance().removeListener(id)));
+    this.listenerIds.forEach(id => {
+      assert(SelectionOverlayBaseHandler.getInstance().removeListener(id));
+    });
     this.listenerIds = [];
 
     // Stop updating the sparkles if they are currently updating.
@@ -868,11 +868,12 @@ export class OverlayShimmerCanvasElement extends PolymerElement {
   }
 
   private createShimmerAnimation() {
-    this.shimmerAnimation = this.circles.map(
-        item => ({
-          startKeyframe: this.createStartKeyframeFromCircle(item),
-          endKeyframe: this.createEndKeyframeFromCircle(item),
-        }));
+    this.shimmerAnimation = this.circles.map(item => {
+      return {
+        startKeyframe: this.createStartKeyframeFromCircle(item),
+        endKeyframe: this.createEndKeyframeFromCircle(item),
+      };
+    });
   }
 
   private setWiggleFrequency(circle: ShimmerCircle) {

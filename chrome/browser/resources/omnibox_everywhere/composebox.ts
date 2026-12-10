@@ -457,11 +457,11 @@ export class OmniboxEverywhereComposeboxElement extends
           });
     }
     installContextMenuToggleCloseListeners(
-        this.shadowRoot, () => this.omniboxEverywhereUnboundedEnabled,
-        () => this.getContextEntrypointElement() as
-                ContextualEntrypointAndMenuElement |
-            null,
-        () => this.isContextMenuOpen, () => this.closeContextMenu_());
+        this.shadowRoot, () => this.omniboxEverywhereUnboundedEnabled, () => {
+          return this.getContextEntrypointElement() as
+              ContextualEntrypointAndMenuElement |
+              null;
+        }, () => this.isContextMenuOpen, () => this.closeContextMenu_());
   }
 
   override getActiveElement(): Element|null {

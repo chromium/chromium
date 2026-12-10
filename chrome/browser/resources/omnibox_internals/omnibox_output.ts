@@ -326,10 +326,11 @@ class OutputMatch extends HTMLTableRowElement {
 
   constructor(match: AutocompleteMatch) {
     super();
-    this.addEventListener(
-        'click',
-        () => !document.getSelection()?.toString() &&
-            this.classList.toggle('expanded'));
+    this.addEventListener('click', () => {
+      if (!document.getSelection()?.toString()) {
+        this.classList.toggle('expanded');
+      }
+    });
 
     COLUMNS.forEach(column => {
       const property = column.create(match);
@@ -509,10 +510,11 @@ class OutputAnswerProperty extends FlexWrappingOutputProperty {
       classes: ACMatchClassification[]) {
     clearChildren(container);
     OutputAnswerProperty.classify(string, classes)
-        .forEach(
-            ({string, style}) => createEl(
-                'span', container, OutputAnswerProperty.styleToClasses(style),
-                string));
+        .forEach(({string, style}) => {
+          createEl(
+              'span', container, OutputAnswerProperty.styleToClasses(style),
+              string);
+        });
   }
 
   private static classify(string: string, classes: ACMatchClassification[]):
@@ -701,21 +703,27 @@ const COLUMNS: Column[] = [
       'Contents & Description & Answer\nURL classifications are styled ' +
           'blue.\nMATCH classifications are styled bold.\nDIM ' +
           'classifications are styled with a gray background.',
-      match => new OutputAnswerProperty(
-          match.contents, match.description, match.answer, match.contentsClass,
-          match.descriptionClass)),
+      match => {
+        return new OutputAnswerProperty(
+            match.contents, match.description, match.answer,
+            match.contentsClass, match.descriptionClass);
+      }),
   new Column(
       ['sw'], '', 'swap-contents-and-description', false,
       'Swap Contents and Description',
-      match => new OutputBooleanProperty(
-          match.swapContentsAndDescription, 'Swap Contents and Description')),
+      match => {
+        return new OutputBooleanProperty(
+            match.swapContentsAndDescription, 'Swap Contents and Description');
+      }),
   new Column(
       ['df'], '', 'allowed-to-be-default-match', true,
       'Can be Default\nA green checkmark indicates that the result can be ' +
           'the default match (i.e., can be the match that pressing enter ' +
           'in the omnibox navigates to).',
-      match => new OutputBooleanProperty(
-          match.allowedToBeDefaultMatch, 'Can be Default')),
+      match => {
+        return new OutputBooleanProperty(
+            match.allowedToBeDefaultMatch, 'Can be Default');
+      }),
   new Column(
       ['bk'], '', 'starred', false,
       'Bookmarked\nA green checkmark indicates that the result has been ' +
@@ -730,9 +738,11 @@ const COLUMNS: Column[] = [
       ['URL', 'Stripped URL'], '', 'destination-url', true,
       'URL & Stripped URL\nThe URL for the result. / The stripped URL for ' +
           'the result.',
-      match => new OutputUrlProperty(
-          match.destinationUrl, match.isSearchType,
-          match.strippedDestinationUrl)),
+      match => {
+        return new OutputUrlProperty(
+            match.destinationUrl, match.isSearchType,
+            match.strippedDestinationUrl);
+      }),
   new Column(
       ['AQS Type & Subtypes'], '', 'aqs-type-subtypes', false,
       'The type and subtypes reported in the Assisted Query Stats (AQS) url ' +
@@ -743,8 +753,10 @@ const COLUMNS: Column[] = [
       'Fill & Inline\nThe text shown in the omnibox when the result is ' +
           'selected. / The text shown in the omnibox as a blue highlight ' +
           'selection following the cursor, if this match is shown inline.',
-      match => new OutputOverlappingPairProperty(
-          match.fillIntoEdit, match.inlineAutocompletion)),
+      match => {
+        return new OutputOverlappingPairProperty(
+            match.fillIntoEdit, match.inlineAutocompletion);
+      }),
   new Column(
       ['dl'], '', 'deletable', false,
       'Deletable\nA green checkmark indicates that the result can be ' +

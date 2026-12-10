@@ -306,11 +306,12 @@ export class CheckupDetailsSectionElement extends
       if (this.insecurityType_ !== requestedType) {
         return;
       }
-      this.credentialsWithReusedPassword_ = credentialsWithReusedPassword.sort(
-          (lhs, rhs) =>
-              (lhs.credentials.length === rhs.credentials.length ?
-                   0 :
-                   (lhs.credentials.length > rhs.credentials.length ? -1 : 1)));
+      this.credentialsWithReusedPassword_ =
+          credentialsWithReusedPassword.sort((lhs, rhs) => {
+            return lhs.credentials.length === rhs.credentials.length ?
+                0 :
+                (lhs.credentials.length > rhs.credentials.length ? -1 : 1);
+          });
       return;
     }
 

@@ -147,9 +147,10 @@ export class RecentTabsDelegate implements
         new Set(this.tabGroups_.map(group => tokenToString(group.id)));
     const splitViewIds =
         new Set(this.splitViews_.map(split => tokenToString(split.id)));
-    const filteredTabs = this.tabs_.filter(
-        tab => (!tab.groupId || !groupIds.has(tokenToString(tab.groupId))) &&
-            (!tab.splitId || !splitViewIds.has(tokenToString(tab.splitId))));
+    const filteredTabs = this.tabs_.filter(tab => {
+      return (!tab.groupId || !groupIds.has(tokenToString(tab.groupId))) &&
+          (!tab.splitId || !splitViewIds.has(tokenToString(tab.splitId)));
+    });
 
     const allItems: RecentlyClosedItem[] =
         [...filteredTabs, ...this.tabGroups_, ...this.splitViews_];

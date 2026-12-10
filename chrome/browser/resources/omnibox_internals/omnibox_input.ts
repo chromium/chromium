@@ -193,12 +193,13 @@ export class OmniboxInput extends OmniboxElement {
     this.elements.processBatch.addEventListener(
         'drop', this.onProcessBatchDropped.bind(this));
 
-    this.$all<HTMLElement>('.button').forEach(
-        el => el.addEventListener('keypress', (e: KeyboardEvent) => {
-          if (e.key === ' ' || e.key === 'Enter') {
-            el.click();
-          }
-        }));
+    this.$all<HTMLElement>('.button').forEach(el => {
+      el.addEventListener('keypress', (e: KeyboardEvent) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          el.click();
+        }
+      });
+    });
   }
 
   /**

@@ -277,10 +277,11 @@ export class ManagementUiElement extends ManagementUiElementBase {
 
   private onProfileReportingInfoReceived_(
       reportingInfo: BrowserReportingResponse[]) {
-    this.profileReportingInfo_ =
-        reportingInfo.map((info) => ({
-                            messageIds: [info.messageId],
-                          }));
+    this.profileReportingInfo_ = reportingInfo.map((info) => {
+      return {
+        messageIds: [info.messageId],
+      };
+    });
   }
   // </if>
 

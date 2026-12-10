@@ -555,14 +555,15 @@ function toMojoImportResults(results: chrome.passwordsPrivate.ImportResults):
   return {
     status: toMojoImportResultsStatus(results.status),
     numberImported: results.numberImported,
-    displayedEntries: results.displayedEntries.map(
-        entry => ({
-          status: toMojoImportEntryStatus(entry.status),
-          url: entry.url,
-          username: entry.username,
-          password: entry.password,
-          id: entry.id,
-        })),
+    displayedEntries: results.displayedEntries.map(entry => {
+      return {
+        status: toMojoImportEntryStatus(entry.status),
+        url: entry.url,
+        username: entry.username,
+        password: entry.password,
+        id: entry.id,
+      };
+    }),
     fileName: results.fileName || '',
   };
 }

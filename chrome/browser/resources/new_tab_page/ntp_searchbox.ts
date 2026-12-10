@@ -717,13 +717,14 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
 
     const {response} = await this.pageHandler().onDriveUploadClicked();
 
-    const driveUploads: DriveUpload[] =
-        response.files.map(file => ({
-                             token: file.token,
-                             mimeType: file.mimeType,
-                             fileName: file.fileName,
-                             iconUrl: file.iconUrl ?? null,
-                           }));
+    const driveUploads: DriveUpload[] = response.files.map(file => {
+      return {
+        token: file.token,
+        mimeType: file.mimeType,
+        fileName: file.fileName,
+        iconUrl: file.iconUrl ?? null,
+      };
+    });
 
     recordContextualElementClickedMetric(
         this.composeboxSource, 'ClassicPopup', ContextType.DRIVE);

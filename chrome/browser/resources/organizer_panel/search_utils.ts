@@ -33,17 +33,18 @@ export async function search<T>(
 
   const sharedOptions: SharedSearchOptions<T> = {
     ...options,
-    keys: options.keys.map(
-        key => ({
-          name: key.name,
-          // A newline character is used instead of a space because the search
-          // input is single-line and cannot contain newlines, preventing search
-          // queries from accidentally matching across part boundaries (e.g.,
-          // matching the end of one title and the start of another in a split
-          // view).
-          getter: (item: T) => key.getter(item)?.join('\n'),
-          weight: key.weight,
-        })),
+    keys: options.keys.map(key => {
+      return {
+        name: key.name,
+        // A newline character is used instead of a space because the search
+        // input is single-line and cannot contain newlines, preventing search
+        // queries from accidentally matching across part boundaries (e.g.,
+        // matching the end of one title and the start of another in a split
+        // view).
+        getter: (item: T) => key.getter(item)?.join('\n'),
+        weight: key.weight,
+      };
+    }),
   };
 
   const results = await sharedSearch(input, records, sharedOptions);

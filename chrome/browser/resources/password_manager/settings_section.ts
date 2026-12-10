@@ -178,8 +178,9 @@ export class SettingsSectionElement extends SettingsSectionElementBase {
               });
           if (this.isActorLoginPermissionsEnabled_) {
             PasswordManagerImpl.getInstance().getActorLoginPermissions().then(
-                actorLoginPermissions => this.actorLoginPermissions_ =
-                    actorLoginPermissions);
+                actorLoginPermissions => {
+                  this.actorLoginPermissions_ = actorLoginPermissions;
+                });
           }
         };
     PasswordManagerImpl.getInstance().getSavedPasswordList().then(
@@ -430,8 +431,10 @@ export class SettingsSectionElement extends SettingsSectionElementBase {
 
   private updateIsPasswordManagerPinAvailable_() {
     PasswordManagerImpl.getInstance().isPasswordManagerPinAvailable().then(
-        available => this.isPasswordManagerPinAvailable_ =
-            available && (this.isSyncingPasswords || this.isAccountStoreUser));
+        available => {
+          this.isPasswordManagerPinAvailable_ =
+              available && (this.isSyncingPasswords || this.isAccountStoreUser);
+        });
   }
 
   protected onChangePasswordManagerPinRowClick_() {
@@ -441,8 +444,10 @@ export class SettingsSectionElement extends SettingsSectionElementBase {
 
   private updateIsCloudAuthenticatorConnected_() {
     PasswordManagerImpl.getInstance().isConnectedToCloudAuthenticator().then(
-        connected => this.isConnectedToCloudAuthenticator_ =
-            connected && (this.isSyncingPasswords || this.isAccountStoreUser));
+        connected => {
+          this.isConnectedToCloudAuthenticator_ =
+              connected && (this.isSyncingPasswords || this.isAccountStoreUser);
+        });
   }
 
   private updateTrustedVaultBannerState_(

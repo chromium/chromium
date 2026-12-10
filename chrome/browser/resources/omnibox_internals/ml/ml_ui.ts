@@ -42,24 +42,25 @@ export class MlUiElement extends CustomElement {
 
     this.getRequiredElement('#ml-ml-url-scoring-disabled-warning').hidden =
         loadTimeData.getBoolean('isMlUrlScoringEnabled');
-    [mlCalculator, mlTable].forEach(
-        el => el.addEventListener('copied', ({detail}) => {
-          detail.then(() => 'Copied!')
-              .catch(e => {
-                console.error('Failed to copy to clipboard:', e);
-                return 'Failed to copy :(';
-              })
-              .then(text => {
-                const notification =
-                    this.getRequiredElement('#copied-notification');
-                notification.textContent = text;
-                notification.classList.remove('fade-out');
-                // Querying `offsetHeight` forces a page reflow; otherwise,
-                // the classList changes above and below would be deduped.
-                notification.offsetHeight;
-                notification.classList.add('fade-out');
-              });
-        }));
+    [mlCalculator, mlTable].forEach(el => {
+      el.addEventListener('copied', ({detail}) => {
+        detail.then(() => 'Copied!')
+            .catch(e => {
+              console.error('Failed to copy to clipboard:', e);
+              return 'Failed to copy :(';
+            })
+            .then(text => {
+              const notification =
+                  this.getRequiredElement('#copied-notification');
+              notification.textContent = text;
+              notification.classList.remove('fade-out');
+              // Querying `offsetHeight` forces a page reflow; otherwise,
+              // the classList changes above and below would be deduped.
+              notification.offsetHeight;
+              notification.classList.add('fade-out');
+            });
+      });
+    });
     mlCalculator.addEventListener(
         'updated', () => mlChart.signals = mlCalculator.signals);
     mlTable.addEventListener(

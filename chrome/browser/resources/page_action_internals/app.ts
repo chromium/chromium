@@ -140,11 +140,12 @@ export class PageActionInternalsAppElement extends CrLitElement {
   private showAnchoredMessage() {
     let expandableContent = null;
     if (this.hasDrawer) {
-      const items: ExpandableItem[] =
-          this.drawerItems.map(text => ({
-                                 text,
-                                 iconType: this.drawerIcon,
-                               }));
+      const items: ExpandableItem[] = this.drawerItems.map(text => {
+        return {
+          text,
+          iconType: this.drawerIcon,
+        };
+      });
       expandableContent = {
         heading: this.drawerHeading,
         items,

@@ -94,9 +94,10 @@ export class MlCalculatorElement extends CustomElement {
 
   set signals(signals: Signals) {
     // Signals can be numbers, booleans, or null.
-    Object.values(signals).forEach(
-        (signal, i) => this.signalInputs[i]!.value =
-            signal === null ? '' : String(Number(signal)));
+    Object.values(signals).forEach((signal, i) => {
+      this.signalInputs[i]!.value =
+          signal === null ? '' : String(Number(signal));
+    });
     this.update();
   }
 

@@ -136,9 +136,11 @@ export class WidgetPlatformElement extends CrLitElement {
     getColumnWidth: () => GRID_NARROW_COLUMN_WIDTH,
     getGapWidth: () => GRID_GAP_WIDTH,
     getCardSpans: (cols: number) => this.getCardSpans_(cols),
-    getRowHeight: () =>
-        parseFloat(getComputedStyle(this.$.grid).gridAutoRows) ||
-        GRID_ROW_HEIGHT,
+    getRowHeight:
+        () => {
+          return parseFloat(getComputedStyle(this.$.grid).gridAutoRows) ||
+              GRID_ROW_HEIGHT;
+        },
     getUpdateComplete: () => this.updateComplete,
     onDragStateChanged: (state: DragState) => this.onDragStateChanged_(state),
     onOrderCommitted: (order: string[], movedKey: string) =>
@@ -275,11 +277,15 @@ export class WidgetPlatformElement extends CrLitElement {
 
   /** Returns the effective, clamped span of every visible card. */
   private getCardSpans_(cols: number): Map<string, WidgetSpan> {
-    return new Map(this.visibleEntries_.map(
-        ({key, instance}) => [key, {
+    return new Map(this.visibleEntries_.map(({key, instance}) => {
+      return [
+        key,
+        {
           colSpan: clampWidgetColSpan(instance.colSpan ?? 1, cols),
           rowSpan: clampWidgetRowSpan(instance.rowSpan ?? 1),
-        }]));
+        },
+      ];
+    }));
   }
 
   private getActiveOrder_(): string[] {

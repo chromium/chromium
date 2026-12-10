@@ -401,11 +401,11 @@ function validateImportData(importData: OmniboxExport): boolean {
     return false;
   }
 
-  if (!importData.responsesHistory.every(
-      responses => responses.every(
-          ({combinedResults, resultsByProvider}) =>
-              Array.isArray(combinedResults) &&
-              Array.isArray(resultsByProvider)))) {
+  if (!importData.responsesHistory.every(responses => {
+    return responses.every(({combinedResults, resultsByProvider}) => {
+      return Array.isArray(combinedResults) && Array.isArray(resultsByProvider);
+    });
+      })) {
     console.error(
         INVALID_MESSAGE +
         'responsesHistory items\' items missing combinedResults and ' +
