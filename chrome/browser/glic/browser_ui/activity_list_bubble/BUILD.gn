@@ -135,7 +135,7 @@ if (!is_android) {
       "//chrome/browser/actor",
       "//chrome/browser/actor/ui",
       "//chrome/browser/actor/ui:actor_ui_interactive_base",
-      "//chrome/browser/glic:interactive_ui_tests",
+      "//chrome/browser/glic/actor:interactive_ui_test_support",
       "//chrome/browser/glic/browser_ui",
       "//chrome/browser/glic/test_support",
       "//chrome/browser/ui:browser_element_identifiers",

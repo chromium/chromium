@@ -14,8 +14,8 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h"
 #include "chrome/browser/glic/actor/glic_actor_test_util.h"
-#include "chrome/browser/glic/host/glic_actor_interactive_uitest_common.h"
 #include "chrome/browser/glic/test_support/interactive_glic_test.h"
 #include "chrome/browser/glic/test_support/interactive_test_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -71,8 +71,6 @@ void SetFormFillingAction(
     request->set_section_label(*section_label);
   }
 }
-
-
 
 content::EvalJsResult EvalJsAt(content::WebContents* contents,
                                std::string_view query_selector,

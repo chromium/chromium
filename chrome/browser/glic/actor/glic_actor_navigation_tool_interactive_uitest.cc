@@ -5,7 +5,7 @@
 // TODO(crbug.com/537846713): Migrate this test suite to GlicBrowserTest.
 
 #include "chrome/browser/actor/actor_test_util.h"
-#include "chrome/browser/glic/host/glic_actor_interactive_uitest_common.h"
+#include "chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h"
 #include "content/public/test/browser_test.h"
 
 namespace glic::test {

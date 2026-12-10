@@ -6,7 +6,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/actor/ui/actor_task_unload_handler.h"
 #include "chrome/browser/download/download_test_file_activity_observer.h"
-#include "chrome/browser/glic/host/glic_actor_interactive_uitest_common.h"
+#include "chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/common/pref_names.h"

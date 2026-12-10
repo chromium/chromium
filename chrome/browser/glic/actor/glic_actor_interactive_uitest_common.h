@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_GLIC_HOST_GLIC_ACTOR_INTERACTIVE_UITEST_COMMON_H_
-#define CHROME_BROWSER_GLIC_HOST_GLIC_ACTOR_INTERACTIVE_UITEST_COMMON_H_
+#ifndef CHROME_BROWSER_GLIC_ACTOR_GLIC_ACTOR_INTERACTIVE_UITEST_COMMON_H_
+#define CHROME_BROWSER_GLIC_ACTOR_GLIC_ACTOR_INTERACTIVE_UITEST_COMMON_H_
 
 #include <memory>
 #include <optional>
@@ -295,4 +295,4 @@ class GlicActorUiTest : public test::InteractiveGlicTest {
 
 }  // namespace glic::test
 
-#endif  // CHROME_BROWSER_GLIC_HOST_GLIC_ACTOR_INTERACTIVE_UITEST_COMMON_H_
+#endif  // CHROME_BROWSER_GLIC_ACTOR_GLIC_ACTOR_INTERACTIVE_UITEST_COMMON_H_

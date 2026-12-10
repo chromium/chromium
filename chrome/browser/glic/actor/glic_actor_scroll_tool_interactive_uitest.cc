@@ -6,7 +6,7 @@
 
 #include "base/feature_list.h"
 #include "chrome/browser/actor/actor_test_util.h"
-#include "chrome/browser/glic/host/glic_actor_interactive_uitest_common.h"
+#include "chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h"
 #include "chrome/browser/ui/zoom/chrome_zoom_level_prefs.h"
 #include "chrome/common/actor/actor_constants.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"

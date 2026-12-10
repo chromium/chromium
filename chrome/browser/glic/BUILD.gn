@@ -1495,8 +1495,8 @@ source_set("browser_tests") {
 
     if (enterprise_cloud_content_analysis) {
       sources += [
+        "host/context/glic_pdf_content_analysis_browsertest.cc",
         "host/glic_drag_and_drop_policy_browsertest.cc",
-        "host/glic_pdf_content_analysis_browsertest.cc",
       ]
     }
     deps += [
@@ -1650,25 +1650,6 @@ if (!is_android) {
       "glic_selection_observer_interactive_uitest.cc",
       "glic_settings_util_interactive_uitest.cc",
       "glic_user_status_interactive_uitest.cc",
-      "host/glic_actor_attempt_form_filling_interactive_ui_test.cc",
-      "host/glic_actor_autofill_interactive_uitest.cc",
-      "host/glic_actor_click_tool_interactive_uitest.cc",
-      "host/glic_actor_drag_and_release_tool_interactive_uitest.cc",
-      "host/glic_actor_general_interactive_uitest.cc",
-      "host/glic_actor_interactive_uitest_common.cc",
-      "host/glic_actor_interactive_uitest_common.h",
-      "host/glic_actor_media_control_tool_interactive_uitest.cc",
-      "host/glic_actor_mouse_move_tool_interactive_uitest.cc",
-      "host/glic_actor_navigation_tool_interactive_uitest.cc",
-      "host/glic_actor_popup_interactive_uitest.cc",
-      "host/glic_actor_script_tool_interactive_uitest.cc",
-      "host/glic_actor_scroll_to_tool_interactive_uitest.cc",
-      "host/glic_actor_scroll_tool_interactive_uitest.cc",
-      "host/glic_actor_select_tool_interactive_uitest.cc",
-      "host/glic_actor_task_management_interactive_uitest.cc",
-      "host/glic_actor_toctou_interactive_uitest.cc",
-      "host/glic_actor_type_tool_interactive_uitest.cc",
-      "host/glic_actor_window_management_tool_interactive_uitest.cc",
       "host/glic_annotation_manager_interactive_uitest.cc",
       "host/glic_ui_interactive_uitest.cc",
       "service/metrics/glic_instance_metrics_interactive_uitest.cc",
@@ -1697,7 +1678,7 @@ if (!is_android) {
       "//chrome/browser/download:test_support",
       "//chrome/browser/enterprise/connectors/test:test_support",
       "//chrome/browser/glic:mojo_bindings",
-      "//chrome/browser/glic/actor:test_support",
+      "//chrome/browser/glic/actor:interactive_ui_tests",
       "//chrome/browser/glic/browser_ui:interactive_ui_tests",
       "//chrome/browser/glic/public:features",
       "//chrome/browser/glic/selection:interactive_ui_tests",
