@@ -146,10 +146,6 @@ void BindGlicWebClientHandler(
 // main WebUI.
 bool IsProcessHostForGlic(content::RenderProcessHost* process_host);
 
-// Returns the guest web contents if `web_contents` is the glic guest.
-content::WebContents* GetGlicGuestWebContents(
-    content::WebContents* web_contents);
-
 // Returns true if the media request ID belongs to any Glic instance.
 bool IsMediaRequestFromGlic(content::BrowserContext* browser_context,
                             const std::string& request_id);

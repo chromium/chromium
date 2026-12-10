@@ -420,7 +420,7 @@
   // inactive, aligning with the expected behavior of native chrome dialogs.
   // TODO(crbug.com/399119513): Migrate glic and `ActorOverlayUI` to
   // `ChromeRenderWidgetHostViewMacDelegateOptions`.
-  if (glic::GetGlicGuestWebContents(webContents) != nullptr) {
+  if (glic::IsGlicGuest(webContents)) {
     return AcceptMouseEvents::kWhenInActiveApp;
   }
 

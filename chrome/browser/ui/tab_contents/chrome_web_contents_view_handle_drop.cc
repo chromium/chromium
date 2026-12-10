@@ -248,30 +248,24 @@ void HandleOnPerformingDrop(
     content::WebContentsViewDelegate::DropCompletionCallback callback) {
   CHECK(callback);
 
-  content::WebContents* scan_target =
-      glic::GetGlicGuestWebContents(web_contents);
-  if (scan_target) {
+  if (glic::IsGlicGuest(web_contents) && glic::IsChromeWebDrag(drop_data)) {
     // For Glic-specific web sourced drag and drop operations, we bypass the
     // standard Enterprise Cloud Content Analysis scanning (Safe Browsing/deep
     // scanning) here. This is intended because we will run DLP scanning for
     // the payload as part of the Glic invocation, and if that fails the user
     // won't see the content anyway.
-    if (glic::IsChromeWebDrag(drop_data)) {
-      glic::StartDragAndDropInvoke(web_contents, drop_data);
-      // Do not forward the DOM drop to the guest renderer (`std::nullopt`
-      // triggers `DragTargetDragLeave` to dismiss the guest drop-target
-      // overlay). The dropped content is delivered asynchronously via Glic
-      // Invoke only after DLP policy checks succeed.
-      std::move(callback).Run(std::nullopt);
-      return;
-    }
-  } else {
-    scan_target = web_contents;
+    glic::StartDragAndDropInvoke(web_contents, drop_data);
+    // Do not forward the DOM drop to the guest renderer (`std::nullopt`
+    // triggers `DragTargetDragLeave` to dismiss the guest drop-target
+    // overlay). The dropped content is delivered asynchronously via Glic
+    // Invoke only after DLP policy checks succeed.
+    std::move(callback).Run(std::nullopt);
+    return;
   }
 
   absl::Cleanup cleanup = [&] {
-    if (scan_target->GetDelegate()) {
-      scan_target->GetDelegate()->HandleDragEnded();
+    if (web_contents->GetDelegate()) {
+      web_contents->GetDelegate()->HandleDragEnded();
     }
     std::move(callback).Run(std::move(drop_data));
   };
@@ -280,7 +274,7 @@ void HandleOnPerformingDrop(
     BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   enterprise_connectors::ContentAnalysisDelegate::Data data;
   Profile* profile =
-      Profile::FromBrowserContext(scan_target->GetBrowserContext());
+      Profile::FromBrowserContext(web_contents->GetBrowserContext());
   auto connector =
       drop_data.filenames.empty() && drop_data.file_system_files.empty()
           ? enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY
@@ -294,12 +288,12 @@ void HandleOnPerformingDrop(
       !base::FeatureList::IsEnabled(
           enterprise_connectors::kEnableFileAttachedEnterpriseScanOnClank) ||
       !enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
-          profile, scan_target->GetLastCommittedURL(), &data, connector)) {
+          profile, web_contents->GetLastCommittedURL(), &data, connector)) {
     return;
   }
 #else
   if (!enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
-          profile, scan_target->GetLastCommittedURL(), &data, connector)) {
+          profile, web_contents->GetLastCommittedURL(), &data, connector)) {
     // If the enterprise policy is not enabled, make sure that the renderer
     // never forces a default action.
     drop_data.document_is_handling_drag = true;
@@ -353,7 +347,7 @@ void HandleOnPerformingDrop(
 #if BUILDFLAG(IS_CHROMEOS)
   for (size_t i = 0; i < drop_data.file_system_files.size(); ++i) {
     base::FilePath resolved_path = MaybeSubstituteFuseboxFilePath(
-        profile, scan_target, drop_data.file_system_files[i].url);
+        profile, web_contents, drop_data.file_system_files[i].url);
     if (!resolved_path.empty()) {
       virtual_file_to_scan_file_index[i] = paths_to_scan.size();
       paths_to_scan.push_back(resolved_path);
@@ -368,7 +362,7 @@ void HandleOnPerformingDrop(
   // TODO(alshawwa): consider a refactor here. Non-const `drop_data` is copied
   // to the `HandleDropScanData` ctor and then inspected later.
   auto* handle_drop_scan_data = new HandleDropScanData(
-      scan_target, drop_data, std::move(data), std::move(scan_callback),
+      web_contents, drop_data, std::move(data), std::move(scan_callback),
       std::move(virtual_file_to_scan_file_index));
   if (paths_to_scan.empty()) {
     handle_drop_scan_data->ScanData(/*files_scan_data=*/nullptr);

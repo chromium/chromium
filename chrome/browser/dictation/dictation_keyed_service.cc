@@ -75,11 +75,8 @@ content::WebContents* GetWebContentsForHotkey(
               focus_manager->GetFocusedView())) {
         if (content::WebContents* const web_contents =
                 web_view->web_contents()) {
-          if (content::WebContents* const guest_contents =
-                  glic::GetGlicGuestWebContents(web_contents)) {
-            return guest_contents;
-          }
-          if (webui::GetTabInterface(web_contents) == active_tab) {
+          if (glic::IsGlicGuest(web_contents) ||
+              webui::GetTabInterface(web_contents) == active_tab) {
             return web_contents;
           }
         }

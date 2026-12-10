@@ -11,7 +11,6 @@
 #include "base/command_line.h"
 #include "base/test/test_support_android.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
@@ -73,7 +72,7 @@ class GlicTestEnvironmentAndroid {
       return nullptr;
     }
 
-    return GetGlicGuestWebContents(instance->host().active_web_contents());
+    return instance->host().web_client_contents();
   }
 
   void Destroy() {

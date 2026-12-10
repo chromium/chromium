@@ -842,17 +842,6 @@ bool IsProcessHostForGlic(content::RenderProcessHost* process_host) {
          GlicProcessUserData::FromProcessHost(process_host) != nullptr;
 }
 
-content::WebContents* GetGlicGuestWebContents(
-    content::WebContents* web_contents) {
-  if (!web_contents) {
-    return nullptr;
-  }
-  if (IsGlicGuest(web_contents)) {
-    return web_contents;
-  }
-  return nullptr;
-}
-
 #if BUILDFLAG(IS_ANDROID)
 void ConfigureGlicDragAndDropForWebContents(
     content::WebContents* web_contents) {
