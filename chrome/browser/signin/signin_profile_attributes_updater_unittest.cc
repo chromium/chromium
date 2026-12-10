@@ -291,12 +291,14 @@ TEST_F(SigninProfileAttributesUpdaterTest,
             SigninPrefs::AccountSwitchingTag::kSwitchedBack);
 
   // Switching to an untagged third account resets the cached tag to `kNone`.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("other@example.com",
                                                  signin::ConsentLevel::kSignin);
   EXPECT_EQ(entry->GetAccountSwitchingTag(),
             SigninPrefs::AccountSwitchingTag::kNone);
 
   // Live clearing of tags in `SigninPrefs` immediately resets the cached tag.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("original@example.com",
                                                  signin::ConsentLevel::kSignin);
   EXPECT_EQ(entry->GetAccountSwitchingTag(),
@@ -328,6 +330,7 @@ TEST_F(SigninProfileAttributesUpdaterTest,
           .MakePrimaryAccountAvailable("original@example.com",
                                        signin::ConsentLevel::kSignin)
           .GetGaiaId();
+  identity_test_env_.ClearPrimaryAccount();
   const GaiaId target_gaia_id =
       identity_test_env_
           .MakePrimaryAccountAvailable("target@example.com",
@@ -340,6 +343,7 @@ TEST_F(SigninProfileAttributesUpdaterTest,
             SigninPrefs::AccountSwitchingTag::kSwitchedTo);
 
   // Switching back to the original account updates the tag to `kSwitchedBack`.
+  identity_test_env_.ClearPrimaryAccount();
   identity_test_env_.MakePrimaryAccountAvailable("original@example.com",
                                                  signin::ConsentLevel::kSignin);
   signin::OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(),
@@ -348,6 +352,7 @@ TEST_F(SigninProfileAttributesUpdaterTest,
             SigninPrefs::AccountSwitchingTag::kSwitchedBack);
 
   // Switching to an unrelated third account clears all tags.
+  identity_test_env_.ClearPrimaryAccount();
   const GaiaId other_gaia_id =
       identity_test_env_
           .MakePrimaryAccountAvailable("other@example.com",

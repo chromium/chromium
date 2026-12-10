@@ -883,8 +883,7 @@ TEST_F(GlicEnablingProfileEligibilityTest, WasPreviouslyNotAllowedTest) {
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-TEST_F(GlicEnablingProfileEligibilityTest,
-       ClearsClientDataStorageOnSignOutAndPrimaryAccountSwitch) {
+TEST_F(GlicEnablingProfileEligibilityTest, ClearsClientDataStorageOnSignOut) {
   auto* identity_test_env = identity_test_env_adaptor_->identity_test_env();
   AccountInfo account_info = identity_test_env->MakePrimaryAccountAvailable(
       "user1@example.com", signin::ConsentLevel::kSignin);
@@ -912,8 +911,7 @@ TEST_F(GlicEnablingProfileEligibilityTest,
   EXPECT_FALSE(
       profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
 
-  // Signing in from signed-out does not clear data, whereas switching directly
-  // between primary accounts does.
+  // Signing in from signed-out does not clear data.
   glic_service->client_data_storage().SetItem("key2", "val2");
   glic_service->client_data_storage().Flush();
   ASSERT_FALSE(glic_service->client_data_storage().GetAll().empty());
@@ -922,12 +920,6 @@ TEST_F(GlicEnablingProfileEligibilityTest,
                                                  signin::ConsentLevel::kSignin);
   EXPECT_TRUE(glic_service->client_data_storage().Contains("key2"));
   EXPECT_TRUE(
-      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
-
-  identity_test_env->MakePrimaryAccountAvailable("user2@example.com",
-                                                 signin::ConsentLevel::kSignin);
-  EXPECT_TRUE(glic_service->client_data_storage().GetAll().empty());
-  EXPECT_FALSE(
       profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)

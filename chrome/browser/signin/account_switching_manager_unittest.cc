@@ -1305,8 +1305,7 @@ TEST_F(AccountSwitchingManagerTest,
   ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
   ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
 
-  identity_test_env()->SetPrimaryAccount(secondary_account_.GetEmail(),
-                                         ConsentLevel::kSignin);
+  SwitchPrimaryAccountInProfile(secondary_account_);
   EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
                 .GetAccountSwitchingSwitchBackWindowStartTime(
                     primary_account_.GetGaiaId(), third_account_.GetGaiaId()),

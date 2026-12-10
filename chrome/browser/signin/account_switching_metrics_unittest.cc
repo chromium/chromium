@@ -37,11 +37,13 @@ constexpr char kSessionDuration[] = "Profile.SessionDuration.AccountSwitching";
 
 class AccountSwitchingMetricsTest : public testing::Test {
  protected:
-  // Makes `email` the primary account and returns its Gaia ID. Notifies the
-  // tags like `GAIAInfoUpdateService`, which is not created in this test.
+  // Makes `email` the primary account (signing out any existing primary account
+  // first) and returns its Gaia ID. Notifies the tags like
+  // `GAIAInfoUpdateService`, which is not created in this test.
   GaiaId SignIn(
       std::string_view email,
       std::optional<signin_metrics::AccessPoint> access_point = std::nullopt) {
+    SignOut();
     const GaiaId gaia_id =
         adaptor_.identity_test_env()
             ->MakePrimaryAccountAvailable(email, ConsentLevel::kSignin)
