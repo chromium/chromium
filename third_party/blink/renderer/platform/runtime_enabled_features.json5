@@ -5768,10 +5768,6 @@
       base_feature: "none",
     },
     {
-      name: "PreserveHtmlEquivalentTagsInTypingStyle",
-      status: "stable",
-    },
-    {
       // When enabled, a range selection whose endpoint has no visible position
       // but is itself editable keeps its raw position during selection
       // canonicalization instead of collapsing to a caret. This keeps

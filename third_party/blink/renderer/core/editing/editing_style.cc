@@ -76,7 +76,6 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/disallow_new_wrapper.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
 
 namespace blink {
@@ -1935,11 +1934,6 @@ void StyleChange::MaybeApplyOriginalSubOrSupTag(
 void StyleChange::MaybeApplyOriginalHtmlEquivalentTags(
     const EditingStyle& style,
     MutableCSSPropertyValueSet* mutable_style) {
-  if (!RuntimeEnabledFeatures::
-          PreserveHtmlEquivalentTagsInTypingStyleEnabled()) {
-    return;
-  }
-
   // Preserve original <sub>/<sup> tags even when CSS styling is requested;
   // otherwise vertical-align and font-size would be serialized as CSS.
   MaybeApplyOriginalSubOrSupTag(style, mutable_style);

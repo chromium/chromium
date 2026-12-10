@@ -492,14 +492,11 @@ void DeleteSelectionCommand::SaveTypingStyleState() {
   // to save the typing style at the start of the selection, nor is there a
   // reason to compute the style at the start of the selection after deletion
   // (see the early return in calculateTypingStyleAfterDelete).
-  const bool preserve_html_equivalent_tags =
-      RuntimeEnabledFeatures::PreserveHtmlEquivalentTagsInTypingStyleEnabled();
   if (upstream_start_.AnchorNode() == downstream_end_.AnchorNode() &&
       upstream_start_.AnchorNode()->IsTextNode()) {
     // Still save the typing style when the deleted text is inside an HTML
     // equivalent tag that should be preserved for later insertion.
-    if (!preserve_html_equivalent_tags ||
-        !HasHtmlEquivalentTagToPreserve(selection_to_delete_.Start())) {
+    if (!HasHtmlEquivalentTagToPreserve(selection_to_delete_.Start())) {
       return;
     }
   }
@@ -513,13 +510,11 @@ void DeleteSelectionCommand::SaveTypingStyleState() {
   typing_style_->RemoveStyleAddedByElement(
       EnclosingAnchorElement(selection_to_delete_.Start()));
 
-  if (preserve_html_equivalent_tags) {
-    // Record which HTML equivalent tags produced the styling, so we can
-    // preserve them (e.g. <strong> vs <b>, <sub>) when re-applying the typing
-    // style later.
-    RecordHtmlEquivalentTagsForTypingStyle(typing_style_,
-                                           selection_to_delete_.Start());
-  }
+  // Record which HTML equivalent tags produced the styling, so we can
+  // preserve them (e.g. <strong> vs <b>, <sub>) when re-applying the typing
+  // style later.
+  RecordHtmlEquivalentTagsForTypingStyle(typing_style_,
+                                         selection_to_delete_.Start());
 
   // If we're deleting into a Mail blockquote, save the style at end() instead
   // of start(). We'll use this later in computeTypingStyleAfterDelete if we end
