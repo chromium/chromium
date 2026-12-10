@@ -183,6 +183,7 @@ public class FuseboxPopupUnitTest {
     public void testSetPopupState_Hidden() {
         mFuseboxPopup.setPopupState(PopupState.HIDDEN);
         verify(mDynamicRectProvider).setPopupState(PopupState.HIDDEN);
+        verify(mDynamicRectProvider).stopObserving(any());
         verify(mPopupWindow).dismiss();
     }
 
@@ -203,7 +204,7 @@ public class FuseboxPopupUnitTest {
         // Desired width is updated synchronously on first show before the show task runs.
         verify(mPopupWindow)
                 .updateDesiredContentSize(
-                        /* width= */ 250, /* height= */ 0, /* updateLayout= */ true);
+                        /* width= */ 250, /* height= */ 0, /* updateLayout= */ false);
         verify(mPopupWindow, never()).show();
 
         RobolectricUtil.runAllBackgroundAndUi();
@@ -617,6 +618,21 @@ public class FuseboxPopupUnitTest {
 
         verify(mPopupWindow, atLeastOnce())
                 .updateDesiredContentSize(any(Integer.class), eq(0), eq(true));
+    }
+
+    @Test
+    public void testSetPopupState_reRegistersObserverAndUpdatesWidthOnReshow() {
+        doReturn(400).when(mDynamicRectProvider).getPopupWidth(eq(PopupState.BOTTOM), any());
+        mFuseboxPopup.setPopupState(PopupState.BOTTOM);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mFuseboxPopup.setPopupState(PopupState.HIDDEN);
+
+        clearInvocations(mDynamicRectProvider, mPopupWindow);
+        doReturn(600).when(mDynamicRectProvider).getPopupWidth(eq(PopupState.BOTTOM), any());
+        mFuseboxPopup.setPopupState(PopupState.BOTTOM);
+
+        verify(mDynamicRectProvider).startObserving(any());
+        verify(mPopupWindow).updateDesiredContentSize(600, 0, false);
     }
 
     @Test

@@ -173,7 +173,6 @@ class FuseboxPopup {
         mPopupWindow.setClippingEnabled(false);
         mPopupWindow.addOnDismissListener(this::restoreBackgroundAccessibility);
         mDynamicRectProvider = dynamicRectProvider;
-        mDynamicRectProvider.startObserving(mDynamicRectObserver);
         mInsetObserver = windowAndroid.getInsetObserver();
         if (mInsetObserver != null) {
             mInsetObserver.addObserver(mWindowInsetObserver);
@@ -399,17 +398,24 @@ class FuseboxPopup {
         mDynamicRectProvider.setPopupState(state);
 
         if (state == PopupState.HIDDEN) {
+            mDynamicRectProvider.stopObserving(mDynamicRectObserver);
             dismiss();
             return;
         }
 
-        updateLayout();
+        // Observe while visible (unregistered on HIDDEN and on AnchoredPopupWindow dismiss) so
+        // bounds refresh and rotation updates reach updateLayout().
+        mDynamicRectProvider.startObserving(mDynamicRectObserver);
+
+        // Refresh insets and desired width before showing so bounds changes (e.g. rotation or split
+        // screen) while hidden are reflected.
+        updateInsets();
+        updateDesiredWidth();
         if (mIsFirstShow) {
             mIsFirstShow = false;
             // Defer showing the popup window by one main-looper tick when transitioning from
             // HIDDEN on the very first show so that pending PropertyModel view-binder callbacks
             // (e.g., model selection buttons) finish populating content views into mViewGroup.
-            updateDesiredWidth();
             PostTask.postTask(TaskTraits.UI_DEFAULT, this::show);
         } else {
             show();
@@ -558,7 +564,8 @@ class FuseboxPopup {
 
     private void updateDesiredWidth() {
         int width = mDynamicRectProvider.getPopupWidth(mCurrentState, mViewGroup.getResources());
-        mPopupWindow.updateDesiredContentSize(width, /* height= */ 0, /* updateLayout= */ true);
+        mPopupWindow.updateDesiredContentSize(
+                width, /* height= */ 0, /* updateLayout= */ isShowing());
     }
 
     private static @IdRes int getAddCurrentTabId(@CurrentTabPlacement int placement) {
