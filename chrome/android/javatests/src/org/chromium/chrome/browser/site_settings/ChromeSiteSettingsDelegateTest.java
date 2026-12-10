@@ -33,7 +33,6 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -103,7 +102,7 @@ public class ChromeSiteSettingsDelegateTest {
                     mSiteSettingsDelegate =
                             new ChromeSiteSettingsDelegate(
                                     mActivityTestRule.getActivity(),
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                 });
 
         // Hold the Bitmap in an array because it gets assigned to in a closure, and all captured
@@ -215,7 +214,8 @@ public class ChromeSiteSettingsDelegateTest {
         CallbackHelper helper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    BrowsingDataBridge.getForProfile(
+                                    mActivityTestRule.getProfile(/* incognito= */ false))
                             .clearBrowsingData(
                                     helper::notifyCalled, new int[] {dataType}, timePeriod);
                 });
@@ -233,7 +233,7 @@ public class ChromeSiteSettingsDelegateTest {
                     mSiteSettingsDelegate =
                             new ChromeSiteSettingsDelegate(
                                     mActivityTestRule.getActivity(),
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     mSiteSettingsDelegate.getBrowsingDataModel(
                             model -> {
                                 mBrowsingDataModelsForCleanup.add(model);

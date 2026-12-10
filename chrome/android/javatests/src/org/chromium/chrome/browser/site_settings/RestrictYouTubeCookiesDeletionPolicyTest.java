@@ -29,7 +29,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -95,7 +94,7 @@ public class RestrictYouTubeCookiesDeletionPolicyTest {
             boolean expectedManaged, boolean expectedDeletionDisabled) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
                     PrefService prefs = UserPrefs.get(profile);
                     Assert.assertEquals(
                             expectedManaged,

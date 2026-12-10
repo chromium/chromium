@@ -33,7 +33,6 @@ import org.chromium.chrome.browser.ChromeBaseAppCompatActivity;
 import org.chromium.chrome.browser.download.settings.DownloadSettings;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -85,7 +84,7 @@ public class DownloadSettingsTest {
         CriteriaHelper.pollUiThread(
                 () ->
                         DownloadDialogBridge.isLocationDialogManaged(
-                                ProfileManager.getLastUsedRegularProfile()));
+                                mActivityTestRule.getProfile(/* incognito= */ false)));
     }
 
     private void verifyLocationPromptPolicy(boolean promptForDownload) {
@@ -93,7 +92,7 @@ public class DownloadSettingsTest {
                 () -> {
                     Assert.assertTrue(
                             DownloadDialogBridge.isLocationDialogManaged(
-                                    ProfileManager.getLastUsedRegularProfile()));
+                                    mActivityTestRule.getProfile(/* incognito= */ false)));
                     Assert.assertTrue(
                             getPrefService().isManagedPreference(Pref.PROMPT_FOR_DOWNLOAD));
                     DownloadSettings downloadSettings = mSettingsActivityTestRule.getFragment();
@@ -109,7 +108,7 @@ public class DownloadSettingsTest {
     }
 
     PrefService getPrefService() {
-        return UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+        return UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false));
     }
 
     @Test
