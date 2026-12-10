@@ -250,6 +250,10 @@ class MEDIA_EXPORT WebMClusterParser : public WebMParserClient {
   // duration. Useful to prevent log spam.
   int num_duration_errors_ = 0;
 
+  // Tracks the number of MEDIA_LOGs made for ignored negative DiscardPadding
+  // values. Useful to prevent log spam.
+  int num_discard_padding_warnings_ = 0;
+
   double timecode_multiplier_;  // Multiplier used to convert timecodes into
                                 // microseconds.
   std::set<int64_t> ignored_tracks_;

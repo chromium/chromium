@@ -4,6 +4,7 @@
 
 #include "media/formats/webm/webm_cluster_parser.h"
 
+#include <array>
 #include <bit>
 #include <memory>
 #include <utility>
@@ -32,6 +33,9 @@ enum {
   // Limits the number of MEDIA_LOG() calls warning the user that buffer
   // durations have been estimated.
   kMaxDurationEstimateLogs = 10,
+  // Limits the number of MEDIA_LOG() calls warning about ignored negative
+  // DiscardPadding values.
+  kMaxDiscardPaddingWarningLogs = 10,
 };
 
 WebMClusterParser::WebMClusterParser(int64_t timecode_scale_ns,
@@ -385,9 +389,13 @@ bool WebMClusterParser::OnBinary(int id, base::span<const uint8_t> data) {
       }
       discard_padding_set_ = true;
 
-      // Read in the big-endian integer. There may be less than 8 bytes, so we
-      // place them at the back of the array, in the LSB positions.
-      uint8_t bytes[8u] = {};
+      // Read in the big-endian signed integer. There may be less than 8 bytes,
+      // so we place them at the back of the array, in the LSB positions, and
+      // sign-extend into the rest.
+      constexpr uint8_t kSignBit = 0x80;
+      const bool is_negative = data.front() & kSignBit;
+      std::array<uint8_t, 8u> bytes;
+      bytes.fill(is_negative ? 0xFF : 0x00);
       base::span(bytes).last(data.size()).copy_from(data);
       discard_padding_ = base::I64FromBigEndian(bytes);
       return true;
@@ -553,11 +561,18 @@ bool WebMClusterParser::OnBlock(bool is_simple_block,
     buffer->set_duration(track->default_duration());
   }
 
-  // TODO(wolenetz): Is this correct for negative |discard_padding|? See
-  // https://crbug.com/969195.
-  if (discard_padding != 0) {
+  // Positive DiscardPadding trims the end of the block. Negative values
+  // (padding at the start of the block) are rare and aren't honored by
+  // Firefox or Safari, so ignore them instead of passing a negative end
+  // discard along. See https://crbug.com/969195.
+  if (discard_padding > 0) {
     buffer->set_discard_padding(std::make_pair(
         base::TimeDelta(), base::Microseconds(discard_padding / 1000)));
+  } else if (discard_padding < 0) {
+    LIMITED_MEDIA_LOG(DEBUG, media_log_, num_discard_padding_warnings_,
+                      kMaxDiscardPaddingWarningLogs)
+        << "Ignoring negative DiscardPadding (" << discard_padding
+        << "ns) on track " << track_num;
   }
 
   return track->AddBuffer(std::move(buffer));

@@ -981,6 +981,20 @@ TEST_F(PipelineIntegrationTest, BasicPlaybackVorbisMidStreamDiscardPadding) {
   EXPECT_AUDIO_HASH("0.13,0.42,0.39,0.07,-0.32,-0.50,");
 }
 
+// Makes sure negative DiscardPadding is ignored in MSE, so the output matches
+// the unpadded stream.
+TEST_F(PipelineIntegrationTest, MSE_BasicPlaybackVorbisNegativeDiscardPadding) {
+  TestMediaSource source("vorbis-midstream-discard-padding.webm",
+                         kAppendWholeFile);
+  ASSERT_EQ(PIPELINE_OK,
+            StartPipelineWithMediaSource(&source, kHashed, nullptr));
+  source.EndOfStream();
+
+  Play();
+  ASSERT_TRUE(WaitUntilOnEnded());
+  EXPECT_AUDIO_HASH("0.13,0.42,0.39,0.07,-0.32,-0.50,");
+}
+
 base::TimeDelta TimestampMs(int milliseconds) {
   return base::Milliseconds(milliseconds);
 }

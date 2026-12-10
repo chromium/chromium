@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,8 +20,10 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_span.h"
+#include "base/numerics/byte_conversions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/time/time.h"
 #include "media/base/audio_decoder_config.h"
 #include "media/base/decrypt_config.h"
 #include "media/base/mock_media_log.h"
@@ -162,6 +166,29 @@ std::unique_ptr<Cluster> CreateEncryptedCluster(int bytes_to_write) {
                     base::span(kEncryptedFrame)
                         .first(base::checked_cast<size_t>(bytes_to_write)));
   return cb.Finish();
+}
+
+// Creates a single-block Cluster with raw `discard_padding` payload bytes.
+std::unique_ptr<Cluster> CreateClusterWithDiscardPadding(
+    base::span<const uint8_t> discard_padding) {
+  static constexpr uint8_t kDefaultBlockData[] = {0x00};
+  ClusterBuilder cb;
+  cb.SetClusterTimecode(0);
+  cb.AddBlockGroup(kAudioTrackNum, /*timecode=*/0,
+                   WebMClusterParser::kDefaultAudioBufferDurationInMs,
+                   /*flags=*/0, /*is_key_frame=*/true, kDefaultBlockData,
+                   discard_padding);
+  return cb.Finish();
+}
+
+// Creates a single-block Cluster with `discard_padding_ns` encoded as a
+// `byte_width`-byte signed big-endian integer.
+std::unique_ptr<Cluster> CreateClusterWithDiscardPadding(
+    int64_t discard_padding_ns,
+    size_t byte_width) {
+  const auto big_endian = base::I64ToBigEndian(discard_padding_ns);
+  return CreateClusterWithDiscardPadding(
+      base::span(big_endian).last(byte_width));
 }
 
 bool VerifyBuffers(const StreamParser::BufferQueueMap& buffer_queue_map,
@@ -1061,6 +1088,85 @@ TEST_F(WebMClusterParserTest, DontReadEncodedDurationWhenEncrypted) {
 
   // Will verify that duration of buffer matches that of BlockDuration.
   ASSERT_TRUE(VerifyBuffers(parser_, kBlockInfo));
+}
+
+// Makes sure positive DiscardPadding values across 1-8 byte encodings are
+// forwarded as end discards, and sub-microsecond values truncate to none.
+TEST_F(WebMClusterParserTest, ParsePositiveDiscardPadding) {
+  struct TestCase {
+    int64_t value_ns;
+    size_t byte_width;
+    std::optional<base::TimeDelta> expected_end_discard;
+  };
+  constexpr TestCase kCases[] = {
+      {0, 1, std::nullopt},
+      {127, 1, std::nullopt},  // Sub-microsecond value truncates to 0us.
+      {32'767, 2, base::Microseconds(32)},
+      {10'666'667, 4, base::Microseconds(10'666)},
+      {20'000'000, 8, base::Milliseconds(20)},
+  };
+
+  for (const auto& [value_ns, byte_width, expected_end_discard] : kCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "value_ns=" << value_ns << " width=" << byte_width);
+    parser_.reset(CreateDefaultParser());
+    const auto cluster = CreateClusterWithDiscardPadding(value_ns, byte_width);
+    EXPECT_EQ(cluster->bytes_used(), parser_->Parse(cluster->AsSpan()));
+
+    StreamParser::BufferQueueMap buffers;
+    parser_->GetBuffers(&buffers);
+    ASSERT_EQ(1u, buffers[kAudioTrackNum].size());
+
+    std::optional<DecoderBuffer::DiscardPadding> expected_padding;
+    if (expected_end_discard.has_value()) {
+      expected_padding =
+          std::make_pair(base::TimeDelta(), *expected_end_discard);
+    }
+    EXPECT_EQ(expected_padding, buffers[kAudioTrackNum][0]->discard_padding());
+  }
+}
+
+// Makes sure negative DiscardPadding values across 1-8 byte encodings are
+// sign-extended, ignored, and logged.
+TEST_F(WebMClusterParserTest, IgnoreNegativeDiscardPadding) {
+  struct TestCase {
+    int64_t value_ns;
+    size_t byte_width;
+  };
+  constexpr TestCase kCases[] = {
+      {-1, 1},          {-128, 1},
+      {-20'833, 2},     {-21'354'167, 4},
+      {-21'354'167, 8}, {std::numeric_limits<int64_t>::min(), 8},
+  };
+
+  for (const auto& [value_ns, byte_width] : kCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "value_ns=" << value_ns << " width=" << byte_width);
+    parser_.reset(CreateDefaultParser());
+    EXPECT_MEDIA_LOG(HasSubstr(
+        "Ignoring negative DiscardPadding (" + base::NumberToString(value_ns) +
+        "ns) on track " + base::NumberToString(kAudioTrackNum)));
+
+    const auto cluster = CreateClusterWithDiscardPadding(value_ns, byte_width);
+    EXPECT_EQ(cluster->bytes_used(), parser_->Parse(cluster->AsSpan()));
+
+    StreamParser::BufferQueueMap buffers;
+    parser_->GetBuffers(&buffers);
+    ASSERT_EQ(1u, buffers[kAudioTrackNum].size());
+    EXPECT_EQ(std::nullopt, buffers[kAudioTrackNum][0]->discard_padding());
+    ASSERT_TRUE(Mock::VerifyAndClearExpectations(&media_log_));
+  }
+}
+
+// Makes sure empty and >8-byte DiscardPadding payloads fail to parse.
+TEST_F(WebMClusterParserTest, RejectInvalidDiscardPaddingSize) {
+  for (const size_t invalid_size : {0u, 9u}) {
+    SCOPED_TRACE(testing::Message() << "invalid_size=" << invalid_size);
+    parser_.reset(CreateDefaultParser());
+    const auto cluster =
+        CreateClusterWithDiscardPadding(std::vector<uint8_t>(invalid_size));
+    EXPECT_LT(parser_->Parse(cluster->AsSpan()), 0);
+  }
 }
 
 }  // namespace media

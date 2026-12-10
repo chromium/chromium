@@ -176,6 +176,7 @@ constexpr auto kFileToMimeTypeMap = base::MakeFixedFlatMap<std::string_view,
     {"sfx-opus_frag.mp4", kMp4OpusAudio},
     {"sfx.adts", kAacAdtsAudio},
     {"sfx.mp3", kMp3Audio},
+    {"vorbis-midstream-discard-padding.webm", kWebMVorbisAudio},
 });
 
 // Key used to encrypt test files.

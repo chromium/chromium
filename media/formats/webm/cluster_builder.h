@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
@@ -54,12 +55,14 @@ class ClusterBuilder {
                       int64_t timecode,
                       int flags,
                       base::span<const uint8_t> data);
-  void AddBlockGroup(int track_num,
-                     int64_t timecode,
-                     int duration,
-                     int flags,
-                     bool is_key_frame,
-                     base::span<const uint8_t> data);
+  void AddBlockGroup(
+      int track_num,
+      int64_t timecode,
+      int duration,
+      int flags,
+      bool is_key_frame,
+      base::span<const uint8_t> data,
+      std::optional<base::span<const uint8_t>> discard_padding = std::nullopt);
   void AddBlockGroupWithoutBlockDuration(int track_num,
                                          int64_t timecode,
                                          int flags,
@@ -70,13 +73,15 @@ class ClusterBuilder {
   std::unique_ptr<Cluster> FinishWithUnknownSize();
 
  private:
-  void AddBlockGroupInternal(int track_num,
-                             int64_t timecode,
-                             bool include_block_duration,
-                             int duration,
-                             int flags,
-                             bool is_key_frame,
-                             base::span<const uint8_t> data);
+  void AddBlockGroupInternal(
+      int track_num,
+      int64_t timecode,
+      bool include_block_duration,
+      int duration,
+      int flags,
+      bool is_key_frame,
+      base::span<const uint8_t> data,
+      std::optional<base::span<const uint8_t>> discard_padding);
   void Reset();
   void ExtendBuffer(size_t bytes_needed);
   void UpdateUInt64(size_t offset, int64_t value);

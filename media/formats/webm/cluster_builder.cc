@@ -49,6 +49,11 @@ static const uint8_t kBlockGroupReferenceBlock[] = {
     0x81, 0x00,  // ReferenceBlock (size=1, value=0)
 };
 
+static const uint8_t kBlockGroupDiscardPaddingHeader[] = {
+    0x75,
+    0xA2,  // DiscardPadding ID
+};
+
 enum {
   kClusterSizeOffset = 4,
   kClusterTimecodeOffset = 14,
@@ -101,14 +106,16 @@ void ClusterBuilder::AddSimpleBlock(int track_num,
   bytes_used_ += bytes_needed;
 }
 
-void ClusterBuilder::AddBlockGroup(int track_num,
-                                   int64_t timecode,
-                                   int duration,
-                                   int flags,
-                                   bool is_key_frame,
-                                   base::span<const uint8_t> data) {
+void ClusterBuilder::AddBlockGroup(
+    int track_num,
+    int64_t timecode,
+    int duration,
+    int flags,
+    bool is_key_frame,
+    base::span<const uint8_t> data,
+    std::optional<base::span<const uint8_t>> discard_padding) {
   AddBlockGroupInternal(track_num, timecode, true, duration, flags,
-                        is_key_frame, data);
+                        is_key_frame, data, discard_padding);
 }
 
 void ClusterBuilder::AddBlockGroupWithoutBlockDuration(
@@ -118,16 +125,21 @@ void ClusterBuilder::AddBlockGroupWithoutBlockDuration(
     bool is_key_frame,
     base::span<const uint8_t> data) {
   AddBlockGroupInternal(track_num, timecode, false, 0, flags, is_key_frame,
-                        data);
+                        data, std::nullopt);
 }
 
-void ClusterBuilder::AddBlockGroupInternal(int track_num,
-                                           int64_t timecode,
-                                           bool include_block_duration,
-                                           int duration,
-                                           int flags,
-                                           bool is_key_frame,
-                                           base::span<const uint8_t> data) {
+void ClusterBuilder::AddBlockGroupInternal(
+    int track_num,
+    int64_t timecode,
+    bool include_block_duration,
+    int duration,
+    int flags,
+    bool is_key_frame,
+    base::span<const uint8_t> data,
+    std::optional<base::span<const uint8_t>> discard_padding) {
+  constexpr uint8_t kVint1ByteFlag = 0x80;
+  constexpr size_t kMaxVint1ByteSize = 126u;
+
   const size_t block_size = data.size() + 4u;
   size_t bytes_needed = block_size;
   if (include_block_duration) {
@@ -137,6 +149,11 @@ void ClusterBuilder::AddBlockGroupInternal(int track_num,
   }
   if (!is_key_frame) {
     bytes_needed += sizeof(kBlockGroupReferenceBlock);
+  }
+  if (discard_padding.has_value()) {
+    CHECK_LE(discard_padding->size(), kMaxVint1ByteSize);
+    bytes_needed +=
+        sizeof(kBlockGroupDiscardPaddingHeader) + 1u + discard_padding->size();
   }
 
   const size_t block_group_size = bytes_needed - 9u;
@@ -170,6 +187,12 @@ void ClusterBuilder::AddBlockGroupInternal(int track_num,
 
   if (!is_key_frame) {
     CHECK(writer.Write(kBlockGroupReferenceBlock));
+  }
+  if (discard_padding.has_value()) {
+    CHECK(writer.Write(kBlockGroupDiscardPaddingHeader));
+    CHECK(writer.Write(
+        static_cast<uint8_t>(kVint1ByteFlag | discard_padding->size())));
+    CHECK(writer.Write(*discard_padding));
   }
   CHECK_EQ(writer.remaining(), 0u);
 
