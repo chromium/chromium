@@ -8,7 +8,7 @@
 from __future__ import print_function
 
 import argparse
-
+import gc
 import hashlib
 import importlib
 import json
@@ -663,6 +663,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+  # Disabling GC prevents collecting cycles, but this is a short-lived process
+  # so the cost is acceptable and avoids cyclic GC traversal overhead.
+  gc.disable()
   ret = main()
   # Exit without running GC, which can save multiple seconds due to the large
   # number of object created. But flush is necessary as os._exit doesn't do

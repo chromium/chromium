@@ -12,6 +12,7 @@ generate usable language bindings.
 
 import argparse
 import errno
+import gc
 import json
 import logging
 import multiprocessing
@@ -564,6 +565,9 @@ already present in the provided output root.""",
 
 
 if __name__ == '__main__':
+  # Disabling GC prevents collecting cycles, but this is a short-lived process
+  # so the cost is acceptable and avoids cyclic GC traversal overhead.
+  gc.disable()
   Run(sys.argv[1:])
   # Exit without running GC, which can save multiple seconds due to the large
   # number of object created. But flush is necessary as os._exit doesn't do
