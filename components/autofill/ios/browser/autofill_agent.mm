@@ -624,14 +624,12 @@ bool HasGuid(const Suggestion::Payload& payload) {
                     withValue:(const std::u16string)value
                    actionType:(FieldActionType)actionType
                       inFrame:(web::WebFrame*)frame {
-  CHECK(actionType == FieldActionType::kReplaceAll ||
-        actionType == FieldActionType::kReplaceSelectionForAtMemory)
+  CHECK(actionType == FieldActionType::kReplaceAll)
       << "Unexpected action type: " << std::to_underlying(actionType);
   base::DictValue data;
   data.Set("renderer_id", static_cast<int>(field.value()));
   data.Set("value", value);
-  data.Set("should_insert_at_cursor",
-           actionType == FieldActionType::kReplaceSelectionForAtMemory);
+  data.Set("should_insert_at_cursor", false);
 
   const auto callback =
       [](__weak AutofillAgent* agent, SuggestionHandledCompletion completion,

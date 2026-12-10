@@ -22,7 +22,6 @@
 #import "components/autofill/core/browser/data_quality/addresses/address_import_requirement_util.h"
 #import "components/autofill/core/browser/field_types.h"
 #import "components/autofill/core/browser/suggestions/suggestion.h"
-#import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/autofill/ios/browser/personal_data_manager_observer_bridge.h"
 #import "components/strings/grit/components_strings.h"
@@ -199,12 +198,10 @@ base::UserMetricsAction ActionForFieldType(
                    fieldType:(ManualFillAddressFieldType)fieldType {
   CHECK(address);
   base::RecordAction(ActionForFieldType(fieldType));
-  [self.contentInjector
-      userDidPickContent:ValueForFieldType(address, fieldType)
-           passwordField:NO
-           requiresHTTPS:NO
-         jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+  [self.contentInjector userDidPickContent:ValueForFieldType(address, fieldType)
+                             passwordField:NO
+                             requiresHTTPS:NO
+                           jumpToNextField:YES];
 }
 
 - (void)didTapAutofillFormButtonForAddress:(ManualFillAddress*)address

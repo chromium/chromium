@@ -13,7 +13,6 @@
 #import "base/metrics/user_metrics.h"
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
-#import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "components/autofill/ios/form_util/form_activity_observer_bridge.h"
@@ -698,12 +697,10 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   base::RecordAction(
       base::UserMetricsAction("ManualFallback_Password_SelectUsername"));
   [self.delegate manualFillCredentialsMediatorWillInjectContent:self];
-  [self.contentInjector
-      userDidPickContent:credential.username
-           passwordField:NO
-           requiresHTTPS:NO
-         jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+  [self.contentInjector userDidPickContent:credential.username
+                             passwordField:NO
+                             requiresHTTPS:NO
+                           jumpToNextField:YES];
 }
 
 - (void)didTapPasswordChipForCredential:(ManualFillCredential*)credential {
@@ -717,12 +714,10 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
           ? "ManualFallback_Password_SelectBackupPassword"
           : "ManualFallback_Password_SelectPassword"));
   [self.delegate manualFillCredentialsMediatorWillInjectContent:self];
-  [self.contentInjector
-      userDidPickContent:credential.password
-           passwordField:YES
-           requiresHTTPS:YES
-         jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+  [self.contentInjector userDidPickContent:credential.password
+                             passwordField:YES
+                             requiresHTTPS:YES
+                           jumpToNextField:YES];
 }
 
 - (void)didTapAutofillFormButtonForCredential:(ManualFillCredential*)credential

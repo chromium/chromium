@@ -13,7 +13,6 @@
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/field_types.h"
 #import "components/autofill/core/browser/suggestions/suggestion.h"
-#import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/autofill/manual_fill/model/manual_fill_address.h"
@@ -86,12 +85,10 @@ class ManualFillAddressMediatorTest : public PlatformTest {
                              std::string_view expected_action) {
     SCOPED_TRACE(expected_action);
     base::UserActionTester user_action_tester;
-    OCMExpect([content_injector()
-        userDidPickContent:expected_value
-             passwordField:NO
-             requiresHTTPS:NO
-           jumpToNextField:YES
-                actionType:autofill::mojom::FieldActionType::kReplaceAll]);
+    OCMExpect([content_injector() userDidPickContent:expected_value
+                                       passwordField:NO
+                                       requiresHTTPS:NO
+                                     jumpToNextField:YES]);
 
     [mediator() didTapChipForAddress:address fieldType:field_type];
 

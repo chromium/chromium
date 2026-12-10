@@ -1458,7 +1458,6 @@ void AutofillAgent::ApplyFieldAction(
         }
         break;
       case mojom::FieldActionType::kReplaceSelection:
-      case mojom::FieldActionType::kReplaceSelectionForAtMemory:
       case mojom::FieldActionType::kSelectAll:
         if (!form_util::IsTextAreaElementOrTextInput(form_control)) {
           return;
@@ -1480,10 +1479,6 @@ void AutofillAgent::ApplyFieldAction(
             NOTIMPLEMENTED()
                 << "Previewing replacement of selection is not implemented";
             break;
-          case mojom::FieldActionType::kReplaceSelectionForAtMemory:
-            NOTIMPLEMENTED()
-                << "Previewing for AtMemory is not implemented: b/540805115";
-            break;
           case mojom::FieldActionType::kSelectAll:
             NOTIMPLEMENTED() << "Previewing select all is not implemented";
             break;
@@ -1502,8 +1497,6 @@ void AutofillAgent::ApplyFieldAction(
                                    /*smart_replace=*/true);
             break;
           }
-          case mojom::FieldActionType::kReplaceSelectionForAtMemory:
-            break;
           case mojom::FieldActionType::kSelectAll:
             DCHECK(value.empty());
             form_control.SelectText(/*select_all=*/true);
@@ -1547,8 +1540,6 @@ void AutofillAgent::ApplyFieldAction(
           content_editable.PasteText(WebString::FromUtf16(value),
                                      /*replace_all=*/false,
                                      /*smart_replace=*/true);
-          break;
-        case mojom::FieldActionType::kReplaceSelectionForAtMemory:
           break;
         case mojom::FieldActionType::kSelectAll:
           DCHECK(value.empty());

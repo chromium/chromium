@@ -179,8 +179,7 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
 - (void)userDidPickContent:(NSString*)content
              passwordField:(BOOL)passwordField
              requiresHTTPS:(BOOL)requiresHTTPS
-           jumpToNextField:(BOOL)jumpToNextField
-                actionType:(autofill::mojom::FieldActionType)actionType {
+           jumpToNextField:(BOOL)jumpToNextField {
   if (passwordField) {
     UmaHistogramEnumeration("IOS.Reauth.Password.ManualFallback",
                             ReauthenticationEvent::kAttempt);
@@ -197,8 +196,7 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
     if (!passwordField) {
       [self fillLastSelectedFieldWithString:content
                                     context:context
-                            jumpToNextField:jumpToNextField
-                                 actionType:actionType];
+                            jumpToNextField:jumpToNextField];
       return;
     }
 
@@ -211,8 +209,7 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
                                   ReauthenticationEvent::kSuccess);
           [weakSelf fillLastSelectedFieldWithString:content
                                             context:context
-                                    jumpToNextField:jumpToNextField
-                                         actionType:actionType];
+                                    jumpToNextField:jumpToNextField];
         } else {
           UmaHistogramEnumeration("IOS.Reauth.Password.ManualFallback",
                                   ReauthenticationEvent::kFailure);
@@ -228,8 +225,7 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
                               ReauthenticationEvent::kMissingPasscode);
       [self fillLastSelectedFieldWithString:content
                                     context:context
-                            jumpToNextField:jumpToNextField
-                                 actionType:actionType];
+                            jumpToNextField:jumpToNextField];
     }
   }
 }
@@ -366,9 +362,7 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
 // next field.
 - (void)fillLastSelectedFieldWithString:(NSString*)string
                                 context:(const AutofillTargetContext&)context
-                        jumpToNextField:(BOOL)jumpToNextField
-                             actionType:
-                                 (autofill::mojom::FieldActionType)actionType {
+                        jumpToNextField:(BOOL)jumpToNextField {
   if (!_webStateList) {
     return;
   }
@@ -388,9 +382,7 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
   base::DictValue data;
   data.Set("renderer_id", static_cast<int>(context.field_id.value()));
   data.Set("value", base::SysNSStringToUTF16(string));
-  data.Set("should_insert_at_cursor",
-           actionType ==
-               autofill::mojom::FieldActionType::kReplaceSelectionForAtMemory);
+  data.Set("should_insert_at_cursor", false);
   __weak __typeof(self) weakSelf = self;
   NSString* frameID = base::SysUTF8ToNSString(context.frame_id);
   autofill::AutofillJavaScriptFeature::GetInstance()->FillActiveFormField(

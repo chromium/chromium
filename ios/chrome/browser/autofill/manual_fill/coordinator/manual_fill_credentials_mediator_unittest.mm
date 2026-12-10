@@ -11,7 +11,6 @@
 #import "base/test/run_until.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
 #import "components/autofill/core/common/autofill_test_util.h"
-#import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/password_manager/core/browser/fake_form_fetcher.h"
 #import "components/password_manager/core/browser/password_manager_test_utils.h"
@@ -193,12 +192,10 @@ class ManualFillCredentialsMediatorTest : public PlatformTest {
         .andReturn(YES);
     OCMExpect(
         [delegate() manualFillCredentialsMediatorWillInjectContent:mediator()]);
-    OCMExpect([content_injector()
-        userDidPickContent:expected_password
-             passwordField:YES
-             requiresHTTPS:YES
-           jumpToNextField:YES
-                actionType:autofill::mojom::FieldActionType::kReplaceAll]);
+    OCMExpect([content_injector() userDidPickContent:expected_password
+                                       passwordField:YES
+                                       requiresHTTPS:YES
+                                     jumpToNextField:YES]);
 
     [mediator() didTapPasswordChipForCredential:credential];
 
@@ -330,12 +327,10 @@ TEST_F(ManualFillCredentialsMediatorTest, DidTapUsernameChipInjectsUsername) {
 
   OCMExpect(
       [delegate() manualFillCredentialsMediatorWillInjectContent:mediator()]);
-  OCMExpect([content_injector()
-      userDidPickContent:kTestUsername
-           passwordField:NO
-           requiresHTTPS:NO
-         jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll]);
+  OCMExpect([content_injector() userDidPickContent:kTestUsername
+                                     passwordField:NO
+                                     requiresHTTPS:NO
+                                   jumpToNextField:YES]);
 
   [mediator() didTapUsernameChipForCredential:credential];
 

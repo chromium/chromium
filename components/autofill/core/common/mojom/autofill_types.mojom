@@ -538,10 +538,6 @@ enum FieldActionType {
   // Replace only the currently selected text. This may use smart replace, which
   // may insert spaces around the value.
   kReplaceSelection,
-  // Replaces the text that was selected at the time AtMemory was triggered
-  // according to AutofillAgent's bookkeeping. This may use smart replace, which
-  // may insert spaces around the value.
-  kReplaceSelectionForAtMemory,
   // Selects all the text within this field.
   kSelectAll,
 };
