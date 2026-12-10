@@ -210,18 +210,19 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
             // shift down slightly. This gives better behavior on small screens.
             mFloatingViewRectProvider = createToolbarViewRectProvider(mParent);
         }
-        mBottomSheetRectProvider = new BottomSheetRectProvider(mActivity, mParent);
+        View rootView = mParent.getRootView();
+        mBottomSheetRectProvider = new BottomSheetRectProvider(rootView);
 
         DynamicRectProvider dynamicRectProvider =
                 new DynamicRectProvider(
                         this::resolveFloatingRectProvider, mBottomSheetRectProvider);
         mViewportRectProvider =
-                new ViewportRectProvider(mActivity, mWindowAndroid.getInsetObserver(), mParent);
+                new ViewportRectProvider(rootView, mWindowAndroid.getInsetObserver());
 
         var popupWindowBuilder =
                 new AnchoredPopupWindow.Builder(
                                 mActivity,
-                                mParent.getRootView(),
+                                rootView,
                                 mResourceProvider.getPopupBackgroundDrawable(),
                                 () -> popupView,
                                 dynamicRectProvider)
