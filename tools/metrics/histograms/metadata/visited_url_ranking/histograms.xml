@@ -236,35 +236,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram
-    name="VisitedURLRanking.Fetch.History.Filter.ZeroDurationVisits.InOutPercentage"
-    units="%" expires_after="2025-08-22">
-  <owner>romanarora@chromium.org</owner>
-  <owner>chrome-desktop-ntp@google.com</owner>
-  <summary>
-    Records the percentage of history annotated visits that have a visit
-    duration greater than zero milliseconds and that will be leveratged to
-    produce history aggregate data. Logged every time the History URL visit data
-    fetcher executes and the associated features and params are enabled.
-  </summary>
-</histogram>
-
-<histogram name="VisitedURLRanking.Fetch.{Fetcher}.Success"
-    enum="BooleanSuccess" expires_after="2025-08-22">
-  <owner>romanarora@chromium.org</owner>
-  <owner>chrome-desktop-ntp@google.com</owner>
-  <summary>
-    Records the success or failure of a given data fetcher's execution. Logged
-    every time the Visited URL Ranking Service's Fetch API is invoked and data
-    fetchers executed.
-  </summary>
-  <token key="Fetcher">
-    <variant name="History" summary="History"/>
-    <variant name="Session" summary="Session"/>
-    <variant name="TabModel" summary="Tab Model"/>
-  </token>
-</histogram>
-
 <histogram name="VisitedURLRanking.Rank.NumVisits" units="counts"
     expires_after="2025-08-22">
   <owner>romanarora@chromium.org</owner>

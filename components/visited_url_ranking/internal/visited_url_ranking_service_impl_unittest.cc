@@ -275,8 +275,6 @@ TEST_F(VisitedURLRankingServiceImplTest, FetchURLVisitAggregates) {
   histogram_tester.ExpectUniqueSample(
       "VisitedURLRanking.Request.Step.Fetch.Status",
       static_cast<int>(VisitedURLRankingRequestStepStatus::kSuccess), 1);
-  histogram_tester.ExpectUniqueSample("VisitedURLRanking.Fetch.Session.Success",
-                                      static_cast<int>(Fetcher::kSession), 1);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, FetchWhenHistoryIsNotAvailable) {

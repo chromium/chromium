@@ -18,7 +18,6 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
-#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/task_environment.h"
@@ -304,7 +303,6 @@ TEST_F(HistoryURLVisitDataFetcherTest,
       {{features::kVisitedURLRankingHistoryFetcherDiscardZeroDurationVisits
             .name,
         "true"}});
-  base::HistogramTester histogram_tester;
 
   const float kSampleVisibilityScore = 0.75f;
   std::vector<history::AnnotatedVisit> annotated_visits;
@@ -326,11 +324,6 @@ TEST_F(HistoryURLVisitDataFetcherTest,
                       .visibility_score,
                   kSampleVisibilityScore);
   EXPECT_EQ(history->visit_count, 2u);
-
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.Fetch.History.Filter.ZeroDurationVisits."
-      "InOutPercentage",
-      100, 1);
 }
 
 TEST_F(HistoryURLVisitDataFetcherTest,
@@ -341,7 +334,6 @@ TEST_F(HistoryURLVisitDataFetcherTest,
       {{features::kVisitedURLRankingHistoryFetcherDiscardZeroDurationVisits
             .name,
         "true"}});
-  base::HistogramTester histogram_tester;
 
   std::vector<history::AnnotatedVisit> annotated_visits;
   annotated_visits.emplace_back(
@@ -374,11 +366,6 @@ TEST_F(HistoryURLVisitDataFetcherTest,
   auto result = FetchAndGetResult(GetSampleFetchOptions());
   EXPECT_EQ(result.status, FetchResult::Status::kSuccess);
   EXPECT_EQ(result.data.size(), 1u);
-
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.Fetch.History.Filter.ZeroDurationVisits."
-      "InOutPercentage",
-      25, 1);
 }
 
 TEST_F(HistoryURLVisitDataFetcherTest,

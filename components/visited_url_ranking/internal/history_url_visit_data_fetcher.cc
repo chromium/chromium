@@ -12,8 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/metrics/histogram_functions.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
@@ -153,18 +151,10 @@ void HistoryURLVisitDataFetcher::OnGotAnnotatedVisits(
   if (!annotated_visits.empty()) {
     if (features::kVisitedURLRankingHistoryFetcherDiscardZeroDurationVisits
             .Get()) {
-      const size_t original_visit_count = annotated_visits.size();
       std::erase_if(annotated_visits,
                     [](const history::AnnotatedVisit& annotated_visit) {
                       return annotated_visit.visit_row.visit_duration.is_zero();
                     });
-      base::UmaHistogramCustomCounts(
-          "VisitedURLRanking.Fetch.History.Filter.ZeroDurationVisits."
-          "InOutPercentage",
-          base::ClampRound((static_cast<float>(annotated_visits.size()) /
-                            original_visit_count) *
-                           100),
-          1, 100, 100);
     }
 
     for (auto res : result_sources) {

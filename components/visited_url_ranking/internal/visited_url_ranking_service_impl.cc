@@ -107,17 +107,6 @@ const char* URLVisitAggregatesTransformTypeName(
   }
 }
 
-const char* URLVisitAggregatesFetcherName(Fetcher fetcher) {
-  switch (fetcher) {
-    case Fetcher::kTabModel:
-      return "TabModel";
-    case Fetcher::kSession:
-      return "Session";
-    case Fetcher::kHistory:
-      return "History";
-  }
-}
-
 // Combines `URLVisitVariant` data obtained from various fetchers into
 // `URLVisitAggregate` objects. Leverages the `URLMergeKey` in order to
 // reconcile what data belongs to the same aggregate object.
@@ -132,10 +121,6 @@ ComputeURLVisitAggregates(
         result.status == FetchResult::Status::kSuccess
             ? VisitedURLRankingRequestStepStatus::kSuccess
             : VisitedURLRankingRequestStepStatus::kFailed);
-    base::UmaHistogramBoolean(
-        base::StringPrintf("VisitedURLRanking.Fetch.%s.Success",
-                           URLVisitAggregatesFetcherName(result_pair.first)),
-        result.status == FetchResult::Status::kSuccess);
 
     if (result.status != FetchResult::Status::kSuccess) {
       continue;
