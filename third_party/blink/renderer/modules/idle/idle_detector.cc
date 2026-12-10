@@ -13,7 +13,6 @@
 #include "third_party/blink/public/mojom/idle/idle_manager.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_idle_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_screen_idle_state.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_user_idle_state.h"
@@ -214,10 +213,8 @@ void IdleDetector::OnMonitorDisconnected() {
   if (resolver_ && (resolver_script_state = resolver_->GetScriptState()) &&
       IsInParallelAlgorithmRunnable(resolver_->GetExecutionContext(),
                                     resolver_script_state)) {
-    ScriptState::Scope script_state_scope(resolver_->GetScriptState());
-    resolver_->Reject(V8ThrowDOMException::CreateOrDie(
-        resolver_->GetScriptState()->GetIsolate(),
-        DOMExceptionCode::kNotSupportedError, "Idle detection not available."));
+    resolver_->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                      "Idle detection not available.");
   }
   Clear();
 }
@@ -241,10 +238,8 @@ void IdleDetector::OnAddMonitor(ScriptPromiseResolver<IDLUndefined>* resolver,
 
   switch (error) {
     case IdleManagerError::kPermissionDisabled:
-      resolver_->Reject(
-          V8ThrowDOMException::CreateOrDie(resolver_script_state->GetIsolate(),
-                                           DOMExceptionCode::kNotAllowedError,
-                                           "Idle detection permission denied"));
+      resolver_->RejectWithDOMException(DOMExceptionCode::kNotAllowedError,
+                                        "Idle detection permission denied");
       resolver_ = nullptr;
       break;
     case IdleManagerError::kSuccess:

@@ -13,7 +13,6 @@
 #include "third_party/blink/public/platform/modules/remoteplayback/remote_playback_source.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_remote_playback_availability_callback.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_remote_playback_state.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -380,15 +379,11 @@ void RemotePlayback::StateChanged(
     // means that establishing connection with remote playback device failed.
     // Changing state to anything else means the state change intended by
     // prompt() succeeded.
-    ScriptState::Scope script_state_scope(
-        prompt_promise_resolver_->GetScriptState());
-
     if (state_ != mojom::blink::PresentationConnectionState::CONNECTED &&
         state == mojom::blink::PresentationConnectionState::CLOSED) {
-      prompt_promise_resolver_->Reject(V8ThrowDOMException::CreateOrDie(
-          prompt_promise_resolver_->GetScriptState()->GetIsolate(),
+      prompt_promise_resolver_->RejectWithDOMException(
           DOMExceptionCode::kAbortError,
-          "Failed to connect to the remote device."));
+          "Failed to connect to the remote device.");
     } else {
       prompt_promise_resolver_->Resolve();
     }
@@ -431,12 +426,8 @@ void RemotePlayback::PromptCancelled() {
     return;
   }
 
-  ScriptState::Scope script_state_scope(
-      prompt_promise_resolver_->GetScriptState());
-
-  prompt_promise_resolver_->Reject(V8ThrowDOMException::CreateOrDie(
-      prompt_promise_resolver_->GetScriptState()->GetIsolate(),
-      DOMExceptionCode::kNotAllowedError, "The prompt was dismissed."));
+  prompt_promise_resolver_->RejectWithDOMException(
+      DOMExceptionCode::kNotAllowedError, "The prompt was dismissed.");
   prompt_promise_resolver_ = nullptr;
 }
 
@@ -540,10 +531,13 @@ bool RemotePlayback::RemotePlaybackAvailable() const {
 
 void RemotePlayback::RemotePlaybackDisabled() {
   if (prompt_promise_resolver_) {
-    prompt_promise_resolver_->Reject(V8ThrowDOMException::CreateOrDie(
-        prompt_promise_resolver_->GetScriptState()->GetIsolate(),
-        DOMExceptionCode::kInvalidStateError,
-        "disableRemotePlayback attribute is present."));
+    if (IsInParallelAlgorithmRunnable(
+            prompt_promise_resolver_->GetExecutionContext(),
+            prompt_promise_resolver_->GetScriptState())) {
+      prompt_promise_resolver_->RejectWithDOMException(
+          DOMExceptionCode::kInvalidStateError,
+          "disableRemotePlayback attribute is present.");
+    }
     prompt_promise_resolver_ = nullptr;
   }
 

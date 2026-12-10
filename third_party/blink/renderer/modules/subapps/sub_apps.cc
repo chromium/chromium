@@ -10,7 +10,6 @@
 #include "base/types/expected.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_sub_apps_add_response.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_sub_apps_list_result.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_sub_apps_remove_response.h"
@@ -24,7 +23,6 @@
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
-#include "v8-isolate.h"
 
 namespace blink {
 
@@ -81,40 +79,43 @@ DOMException* MojoRemoveResultTypeToDOMException(
   }
 }
 
-v8::Local<v8::Value> MojoResultCodeToDOMException(
-    SubAppsServiceResultCode result,
-    v8::Isolate* isolate) {
+void RejectWithResultCode(ScriptPromiseResolverBase* resolver,
+                          SubAppsServiceResultCode result) {
   switch (result) {
     case SubAppsServiceResultCode::kWrongContext:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNotSupportedError,
+      resolver->RejectWithDOMException(
+          DOMExceptionCode::kNotSupportedError,
           "The API was called in a wrong context. Possibly, the current app "
           "or its parent app was removed.");
+      break;
 
     case SubAppsServiceResultCode::kUserDeclined:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNotAllowedError,
+      resolver->RejectWithDOMException(
+          DOMExceptionCode::kNotAllowedError,
           "The user declined the installation prompt.");
+      break;
 
     case SubAppsServiceResultCode::kTotalLimitExceeded:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kQuotaExceededError,
+      resolver->RejectWithDOMException(
+          DOMExceptionCode::kQuotaExceededError,
           "The limit for sub app installs per parent app is exceeded");
+      break;
 
     case SubAppsServiceResultCode::kPerPromptLimitExceeded:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kQuotaExceededError,
+      resolver->RejectWithDOMException(
+          DOMExceptionCode::kQuotaExceededError,
           "The limit for sub app installs per single prompt is exceeded");
+      break;
 
     case SubAppsServiceResultCode::kWebAppsNotUserInstallable:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNotSupportedError,
-          "Web apps are not user installable");
+      resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                       "Web apps are not user installable");
+      break;
 
     case SubAppsServiceResultCode::kGenericError:
-      return V8ThrowDOMException::CreateOrDie(isolate,
-                                              DOMExceptionCode::kOperationError,
-                                              "Generic error has occurred");
+      resolver->RejectWithDOMException(DOMExceptionCode::kOperationError,
+                                       "Generic error has occurred");
+      break;
   }
 }
 
@@ -216,8 +217,7 @@ ScriptPromise<SubAppsAddResponse> SubApps::add(
                       base::expected<Vector<SubAppsServiceAddResultPtr>,
                                      SubAppsServiceResultCode> result) {
             if (!result.has_value()) {
-              resolver->Reject(MojoResultCodeToDOMException(
-                  result.error(), resolver->GetScriptState()->GetIsolate()));
+              RejectWithResultCode(resolver, result.error());
               return;
             }
 
@@ -263,8 +263,7 @@ ScriptPromise<IDLRecord<IDLUSVString, SubAppsListResult>> SubApps::list(
         if (result.has_value()) {
           resolver->Resolve(ListResultsFromMojo(std::move(result.value())));
         } else {
-          resolver->Reject(MojoResultCodeToDOMException(
-              result.error(), resolver->GetScriptState()->GetIsolate()));
+          RejectWithResultCode(resolver, result.error());
         }
       })));
 
@@ -299,8 +298,7 @@ ScriptPromise<SubAppsRemoveResponse> SubApps::remove(
                       base::expected<Vector<SubAppsServiceRemoveResultPtr>,
                                      SubAppsServiceResultCode> result) {
             if (!result.has_value()) {
-              resolver->Reject(MojoResultCodeToDOMException(
-                  result.error(), resolver->GetScriptState()->GetIsolate()));
+              RejectWithResultCode(resolver, result.error());
               return;
             }
 

@@ -4,18 +4,37 @@
 
 #include "third_party/blink/renderer/modules/presentation/presentation_connection_callbacks.h"
 
+#include "third_party/blink/public/mojom/presentation/presentation.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/modules/presentation/presentation_connection.h"
-#include "third_party/blink/renderer/modules/presentation/presentation_error.h"
 #include "third_party/blink/renderer/modules/presentation/presentation_request.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "third_party/blink/renderer/modules/presentation/presentation_metrics.h"
 #endif
 
 namespace blink {
+
+namespace {
+
+DOMExceptionCode PresentationErrorTypeToDOMExceptionCode(
+    mojom::blink::PresentationErrorType error_type) {
+  switch (error_type) {
+    case mojom::blink::PresentationErrorType::NO_AVAILABLE_SCREENS:
+    case mojom::blink::PresentationErrorType::NO_PRESENTATION_FOUND:
+      return DOMExceptionCode::kNotFoundError;
+    case mojom::blink::PresentationErrorType::PRESENTATION_REQUEST_CANCELLED:
+      return DOMExceptionCode::kNotAllowedError;
+    case mojom::blink::PresentationErrorType::PREVIOUS_START_IN_PROGRESS:
+      return DOMExceptionCode::kOperationError;
+    case mojom::blink::PresentationErrorType::UNKNOWN:
+      return DOMExceptionCode::kUnknownError;
+  }
+}
+
+}  // namespace
 
 PresentationConnectionCallbacks::PresentationConnectionCallbacks(
     ScriptPromiseResolver<PresentationConnection>* resolver,
@@ -97,8 +116,8 @@ void PresentationConnectionCallbacks::OnError(
   }
 #endif
 
-  resolver_->Reject(CreatePresentationError(
-      resolver_->GetScriptState()->GetIsolate(), error));
+  resolver_->RejectWithDOMException(
+      PresentationErrorTypeToDOMExceptionCode(error.error_type), error.message);
   connection_ = nullptr;
 }
 

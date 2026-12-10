@@ -44,7 +44,6 @@
 #include "third_party/blink/public/platform/web_content_settings_client.h"
 #include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_binding_for_modules.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_idb_database_info.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
@@ -215,11 +214,8 @@ ScriptPromise<IDLSequence<IDBDatabaseInfo>> IDBFactory::GetDatabaseInfo(
 void IDBFactory::GetDatabaseInfoImpl(
     ScriptPromiseResolver<IDLSequence<IDBDatabaseInfo>>* resolver) {
   if (!allowed_.value()) {
-    ScriptState* script_state = resolver->GetScriptState();
-    ScriptState::Scope scope(script_state);
-    resolver->Reject(V8ThrowDOMException::CreateOrDie(
-        script_state->GetIsolate(), DOMExceptionCode::kUnknownError,
-        kPermissionDeniedErrorMessage));
+    resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
+                                     kPermissionDeniedErrorMessage);
     return;
   }
 

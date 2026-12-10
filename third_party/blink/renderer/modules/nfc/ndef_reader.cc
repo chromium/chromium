@@ -10,7 +10,6 @@
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_ndef_make_read_only_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_ndef_scan_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_ndef_write_options.h"
@@ -37,38 +36,23 @@ using mojom::blink::PermissionService;
 
 namespace {
 
-v8::Local<v8::Value> NDEFErrorTypeToDOMException(
-    v8::Isolate* isolate,
-    device::mojom::blink::NDEFErrorType error_type,
-    const String& error_message) {
+DOMExceptionCode NDEFErrorTypeToDOMExceptionCode(
+    device::mojom::blink::NDEFErrorType error_type) {
   switch (error_type) {
     case device::mojom::blink::NDEFErrorType::NOT_ALLOWED:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNotAllowedError, error_message);
+      return DOMExceptionCode::kNotAllowedError;
     case device::mojom::blink::NDEFErrorType::NOT_SUPPORTED:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNotSupportedError, error_message);
+      return DOMExceptionCode::kNotSupportedError;
     case device::mojom::blink::NDEFErrorType::NOT_READABLE:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNotReadableError, error_message);
+      return DOMExceptionCode::kNotReadableError;
     case device::mojom::blink::NDEFErrorType::INVALID_MESSAGE:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kSyntaxError, error_message);
+      return DOMExceptionCode::kSyntaxError;
     case device::mojom::blink::NDEFErrorType::OPERATION_CANCELLED:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kAbortError, error_message);
+      return DOMExceptionCode::kAbortError;
     case device::mojom::blink::NDEFErrorType::IO_ERROR:
-      return V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNetworkError, error_message);
+      return DOMExceptionCode::kNetworkError;
   }
   NOTREACHED();
-}
-
-v8::Local<v8::Value> NDEFErrorPtrToDOMException(
-    v8::Isolate* isolate,
-    device::mojom::blink::NDEFErrorPtr error) {
-  return NDEFErrorTypeToDOMException(isolate, error->error_type,
-                                     error->error_message);
 }
 
 constexpr char kNotSupportedOrPermissionDenied[] =
@@ -244,11 +228,10 @@ void NDEFReader::ReadOnRequestCompleted(
     return;
   }
 
-  ScriptState::Scope script_state_scope(script_state);
-
   if (error) {
-    scan_resolver_->Reject(NDEFErrorPtrToDOMException(
-        script_state->GetIsolate(), std::move(error)));
+    scan_resolver_->RejectWithDOMException(
+        NDEFErrorTypeToDOMExceptionCode(error->error_type),
+        error->error_message);
   } else {
     scan_resolver_->Resolve();
   }
@@ -416,8 +399,9 @@ void NDEFReader::WriteOnRequestCompleted(
   } else if (signal && signal->aborted()) {
     resolver->Reject(signal->reason(script_state));
   } else {
-    resolver->Reject(NDEFErrorPtrToDOMException(script_state->GetIsolate(),
-                                                std::move(error)));
+    resolver->RejectWithDOMException(
+        NDEFErrorTypeToDOMExceptionCode(error->error_type),
+        error->error_message);
   }
 }
 
@@ -527,8 +511,9 @@ void NDEFReader::MakeReadOnlyOnRequestCompleted(
   } else if (signal && signal->aborted()) {
     resolver->Reject(signal->reason(script_state));
   } else {
-    resolver->Reject(NDEFErrorPtrToDOMException(script_state->GetIsolate(),
-                                                std::move(error)));
+    resolver->RejectWithDOMException(
+        NDEFErrorTypeToDOMExceptionCode(error->error_type),
+        error->error_message);
   }
 }
 
@@ -578,12 +563,8 @@ void NDEFReader::ReadOnMojoConnectionError() {
     return;
   }
 
-  ScriptState::Scope script_state_scope(script_state);
-
-  scan_resolver_->Reject(NDEFErrorTypeToDOMException(
-      script_state->GetIsolate(),
-      device::mojom::blink::NDEFErrorType::NOT_SUPPORTED,
-      kNotSupportedOrPermissionDenied));
+  scan_resolver_->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                         kNotSupportedOrPermissionDenied);
   scan_resolver_.Clear();
 }
 
@@ -605,12 +586,8 @@ void NDEFReader::WriteOnMojoConnectionError() {
       continue;
     }
 
-    ScriptState::Scope script_state_scope(script_state);
-
-    resolver->Reject(NDEFErrorTypeToDOMException(
-        script_state->GetIsolate(),
-        device::mojom::blink::NDEFErrorType::NOT_SUPPORTED,
-        kNotSupportedOrPermissionDenied));
+    resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                     kNotSupportedOrPermissionDenied);
   }
 }
 
@@ -633,12 +610,8 @@ void NDEFReader::MakeReadOnlyOnMojoConnectionError() {
       continue;
     }
 
-    ScriptState::Scope script_state_scope(script_state);
-
-    resolver->Reject(NDEFErrorTypeToDOMException(
-        script_state->GetIsolate(),
-        device::mojom::blink::NDEFErrorType::NOT_SUPPORTED,
-        kNotSupportedOrPermissionDenied));
+    resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                     kNotSupportedOrPermissionDenied);
   }
 }
 

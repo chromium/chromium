@@ -39,7 +39,6 @@
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_object_builder.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_crypto_key.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_crypto_key_pair.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_encapsulated_bits.h"
@@ -54,22 +53,9 @@
 #include "third_party/blink/renderer/modules/crypto/crypto_key.h"
 #include "third_party/blink/renderer/modules/crypto/normalize_algorithm.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
-#include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
 namespace blink {
-
-static void RejectWithTypeError(const String& error_details,
-                                ScriptPromiseResolverBase* resolver) {
-  // Duplicate some of the checks done by ScriptPromiseResolverBase.
-  if (!resolver->GetExecutionContext() ||
-      resolver->GetExecutionContext()->IsContextDestroyed())
-    return;
-
-  ScriptState::Scope scope(resolver->GetScriptState());
-  v8::Isolate* isolate = resolver->GetScriptState()->GetIsolate();
-  resolver->Reject(V8ThrowException::CreateTypeError(isolate, error_details));
-}
 
 ExceptionCode WebCryptoErrorToExceptionCode(WebCryptoErrorType error_type) {
   switch (error_type) {
@@ -112,18 +98,16 @@ void CryptoResultImpl::CompleteWithError(WebCryptoErrorType error_type,
                                      resolver_script_state)) {
     return;
   }
-  ScriptState::Scope script_state_scope(resolver_script_state);
 
   ExceptionCode exception_code = WebCryptoErrorToExceptionCode(error_type);
 
   // Handle TypeError separately, as it cannot be created using
   // DOMException.
   if (exception_code == ToExceptionCode(ESErrorType::kTypeError)) {
-    RejectWithTypeError(error_details, resolver_);
+    resolver_->RejectWithTypeError(error_details);
   } else if (IsDOMExceptionCode(exception_code)) {
-    resolver_->Reject(V8ThrowDOMException::CreateOrDie(
-        resolver_script_state->GetIsolate(),
-        static_cast<DOMExceptionCode>(exception_code), error_details));
+    resolver_->RejectWithDOMException(
+        static_cast<DOMExceptionCode>(exception_code), error_details);
   } else {
     NOTREACHED();
   }

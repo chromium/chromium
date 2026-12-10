@@ -24,8 +24,10 @@ promise_test(test => {
     .then(() => sync_manager.register('sync'))
     .then(() => assert_unreached('sync.register() must not succeed when permission is denied'),
           error => {
-        assert_equals(error.name, 'NotAllowedError');
-        assert_equals(error.message, 'Permission denied.');
+          assert_equals(error.name, 'NotAllowedError');
+          assert_equals(
+              error.message,
+              'Failed to execute \'register\' on \'SyncManager\': Permission denied.');
     });
   }, 'Registering a sync should reject the promise if permission is denied');
 </script>

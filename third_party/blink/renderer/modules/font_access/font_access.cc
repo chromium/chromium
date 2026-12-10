@@ -14,7 +14,6 @@
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_query_options.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
@@ -130,9 +129,8 @@ void FontAccess::DidGetEnumerationResponse(
   base::ReadOnlySharedMemoryMapping mapping = region.Map();
   if (mapping.size() > INT_MAX) {
     // Cannot deserialize without overflow.
-    resolver->Reject(V8ThrowDOMException::CreateOrDie(
-        resolver->GetScriptState()->GetIsolate(), DOMExceptionCode::kDataError,
-        "Font data exceeds memory limit."));
+    resolver->RejectWithDOMException(DOMExceptionCode::kDataError,
+                                     "Font data exceeds memory limit.");
     return;
   }
 
@@ -179,26 +177,21 @@ bool FontAccess::RejectPromiseIfNecessary(const FontEnumerationStatus& status,
     case FontEnumerationStatus::kPermissionDenied:
       break;
     case FontEnumerationStatus::kUnimplemented:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kNotSupportedError,
-          "Not yet supported on this platform."));
+      resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                       "Not yet supported on this platform.");
       return true;
     case FontEnumerationStatus::kNeedsUserActivation:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kSecurityError, "User activation is required."));
+      resolver->RejectWithSecurityError("User activation is required.",
+                                        /*unsanitized_message=*/String());
       return true;
     case FontEnumerationStatus::kNotVisible:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kSecurityError, "Page needs to be visible."));
+      resolver->RejectWithSecurityError("Page needs to be visible.",
+                                        /*unsanitized_message=*/String());
       return true;
     case FontEnumerationStatus::kUnexpectedError:
     default:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kUnknownError, "An unexpected error occured."));
+      resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
+                                       "An unexpected error occured.");
       return true;
   }
   return false;

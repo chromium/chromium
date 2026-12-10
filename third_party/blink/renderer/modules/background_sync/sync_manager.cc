@@ -9,7 +9,6 @@
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/modules/service_worker/service_worker_registration.h"
@@ -140,27 +139,23 @@ void SyncManager::RegisterCallback(
     case mojom::blink::BackgroundSyncError::NOT_FOUND:
       NOTREACHED();
     case mojom::blink::BackgroundSyncError::STORAGE:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kUnknownError, "Background Sync is disabled."));
+      resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
+                                       "Background Sync is disabled.");
       break;
     case mojom::blink::BackgroundSyncError::NOT_ALLOWED:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
+      resolver->RejectWithDOMException(
           DOMExceptionCode::kInvalidAccessError,
           "Attempted to register a sync event without a "
-          "window or registration tag too long."));
+          "window or registration tag too long.");
       break;
     case mojom::blink::BackgroundSyncError::PERMISSION_DENIED:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kNotAllowedError, "Permission denied."));
+      resolver->RejectWithDOMException(DOMExceptionCode::kNotAllowedError,
+                                       "Permission denied.");
       break;
     case mojom::blink::BackgroundSyncError::NO_SERVICE_WORKER:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
+      resolver->RejectWithDOMException(
           DOMExceptionCode::kInvalidStateError,
-          "Registration failed - no active Service Worker"));
+          "Registration failed - no active Service Worker");
       break;
   }
 }
@@ -188,14 +183,12 @@ void SyncManager::GetRegistrationsCallback(
       // BackgroundSyncManager::GetRegistrations
       NOTREACHED();
     case mojom::blink::BackgroundSyncError::STORAGE:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kUnknownError, "Background Sync is disabled."));
+      resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
+                                       "Background Sync is disabled.");
       break;
     case mojom::blink::BackgroundSyncError::NO_SERVICE_WORKER:
-      resolver->Reject(V8ThrowDOMException::CreateOrDie(
-          resolver->GetScriptState()->GetIsolate(),
-          DOMExceptionCode::kUnknownError, "No service worker is active."));
+      resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
+                                       "No service worker is active.");
       break;
   }
 }

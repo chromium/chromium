@@ -139,33 +139,33 @@ void SerialPortUnderlyingSink::SignalError(SerialSendError error) {
   data_pipe_.reset();
   abort_handle_.Clear();
 
-  ScriptState* script_state = pending_operation_
-                                  ? pending_operation_->GetScriptState()
-                                  : script_state_.Get();
-  ScriptState::Scope script_state_scope(script_state_);
-
-  v8::Isolate* isolate = script_state->GetIsolate();
-  v8::Local<v8::Value> exception;
+  DOMExceptionCode code;
+  const char* message;
   switch (error) {
     case SerialSendError::NONE:
       NOTREACHED();
     case SerialSendError::DISCONNECTED:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNetworkError,
-          "The device has been lost.");
+      code = DOMExceptionCode::kNetworkError;
+      message = "The device has been lost.";
       break;
     case SerialSendError::SYSTEM_ERROR:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kUnknownError,
-          "An unknown system error has occurred.");
+      code = DOMExceptionCode::kUnknownError;
+      message = "An unknown system error has occurred.";
       break;
   }
 
   if (pending_operation_) {
-    pending_operation_->Reject(exception);
+    if (IsInParallelAlgorithmRunnable(pending_operation_->GetExecutionContext(),
+                                      pending_operation_->GetScriptState())) {
+      pending_operation_->RejectWithDOMException(code, message);
+    }
     pending_operation_ = nullptr;
   } else {
-    controller_->error(script_state_, ScriptValue(isolate, exception));
+    ScriptState::Scope script_state_scope(script_state_);
+    v8::Isolate* isolate = script_state_->GetIsolate();
+    controller_->error(script_state_,
+                       ScriptValue(isolate, V8ThrowDOMException::CreateOrDie(
+                                                isolate, code, message)));
   }
 
   serial_port_->UnderlyingSinkClosed();

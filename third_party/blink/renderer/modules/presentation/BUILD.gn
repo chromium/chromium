@@ -25,8 +25,6 @@ blink_modules_sources("presentation") {
     "presentation_connection_list.h",
     "presentation_controller.cc",
     "presentation_controller.h",
-    "presentation_error.cc",
-    "presentation_error.h",
     "presentation_receiver.cc",
     "presentation_receiver.h",
     "presentation_request.cc",

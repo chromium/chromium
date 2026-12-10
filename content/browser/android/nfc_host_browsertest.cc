@@ -53,7 +53,8 @@ IN_PROC_BROWSER_TEST_F(NFCHostBrowserTest, OpaqueOriginCannotUseNFC) {
     ndef.write("Hello");
   )"),
       EvalJsResult::ErrorIs(testing::HasSubstr(
-          "NotSupportedError: Web NFC is unavailable or permission denied.")));
+          "NotSupportedError: Failed to execute 'write' on 'NDEFReader': Web "
+          "NFC is unavailable or permission denied.")));
   EXPECT_FALSE(scoped_nfc_overrider.IsConnected());
 }
 

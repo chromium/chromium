@@ -7,7 +7,6 @@
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -196,10 +195,8 @@ void WakeLock::DidReceivePermissionResponse(
   // 8.2.2. Abort these steps.
   // Note: Treat ASK permission (default in headless_shell) as DENIED.
   if (status->status != mojom::blink::PermissionStatus::GRANTED) {
-    resolver->Reject(V8ThrowDOMException::CreateOrDie(
-        resolver->GetScriptState()->GetIsolate(),
-        DOMExceptionCode::kNotAllowedError,
-        "Wake Lock permission request denied"));
+    resolver->RejectWithDOMException(DOMExceptionCode::kNotAllowedError,
+                                     "Wake Lock permission request denied");
     return;
   }
   // 8.3. Queue a global task on the screen wake lock task source given
@@ -210,10 +207,8 @@ void WakeLock::DidReceivePermissionResponse(
     //        then:
     // 8.3.1.1. Reject promise with a "NotAllowedError" DOMException.
     // 8.3.1.2. Abort these steps.
-    resolver->Reject(V8ThrowDOMException::CreateOrDie(
-        resolver->GetScriptState()->GetIsolate(),
-        DOMExceptionCode::kNotAllowedError,
-        "The requesting page is not visible"));
+    resolver->RejectWithDOMException(DOMExceptionCode::kNotAllowedError,
+                                     "The requesting page is not visible");
     return;
   }
   // Steps 8.3.2 to 8.3.5 are described in AcquireWakeLock() and related
