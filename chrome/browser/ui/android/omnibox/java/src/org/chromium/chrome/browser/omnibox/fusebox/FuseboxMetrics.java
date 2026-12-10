@@ -145,6 +145,12 @@ public class FuseboxMetrics {
     static final String TOOL_BUTTON_SHOWN_HISTOGRAM = "Omnibox.MobileFusebox.ToolButtonShown";
 
     @VisibleForTesting
+    static final String TOOL_AT_NAVIGATION_HISTOGRAM = "Omnibox.MobileFusebox.ToolAtNavigation";
+
+    @VisibleForTesting
+    static final String TOOL_AT_ABANDON_HISTOGRAM = "Omnibox.MobileFusebox.ToolAtAbandon";
+
+    @VisibleForTesting
     static final String MODEL_BUTTON_SHOWN_HISTOGRAM = "Omnibox.MobileFusebox.ModelButtonShown";
 
     // LINT.IfChange(ToolMode)
@@ -603,6 +609,7 @@ public class FuseboxMetrics {
             boolean userDidNavigate,
             @PageClassification int pageClassification,
             @AutocompleteRequestType int autocompleteRequestType,
+            @ToolMode int toolMode,
             @ModelMode int modelMode,
             @Nullable FuseboxAttachmentModelList modelList) {
         if (!mSessionStarted) return;
@@ -648,6 +655,8 @@ public class FuseboxMetrics {
                 userDidNavigate
                         ? "Omnibox.MobileFusebox.AutocompleteRequestTypeAtNavigation"
                         : "Omnibox.MobileFusebox.AutocompleteRequestTypeAtAbandon";
+        String toolHistogram =
+                userDidNavigate ? TOOL_AT_NAVIGATION_HISTOGRAM : TOOL_AT_ABANDON_HISTOGRAM;
         String modelHistogram =
                 userDidNavigate
                         ? "Omnibox.MobileFusebox.ModelAtNavigation"
@@ -658,6 +667,8 @@ public class FuseboxMetrics {
                 AutocompleteRequestType.COUNT,
                 pageClassification);
         if (ToolModeUtils.isAimRequest(autocompleteRequestType)) {
+            recordEnumeratedHistogramWithSurface(
+                    toolHistogram, toolMode, TOOL_MODE_HISTOGRAM_BOUND, pageClassification);
             recordEnumeratedHistogramWithSurface(
                     modelHistogram, modelMode, MODEL_MODE_HISTOGRAM_BOUND, pageClassification);
         }

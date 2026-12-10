@@ -526,6 +526,7 @@ public class FuseboxCoordinator implements TemplateUrlServiceObserver {
                 userDidNavigate,
                 mInput.getRawPageClassification(),
                 mInput.getRequestType(),
+                mInput.getToolMode(),
                 mInput.getModelMode(),
                 mModelList);
         if (userDidNavigate && mMediator != null) {

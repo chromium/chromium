@@ -447,6 +447,7 @@ public class FuseboxMetricsUnitTest {
                         .expectIntRecord(
                                 "Omnibox.MobileFusebox.AutocompleteRequestTypeAtNavigation.Other",
                                 AutocompleteRequestType.SEARCH)
+                        .expectNoRecords(FuseboxMetrics.TOOL_AT_NAVIGATION_HISTOGRAM)
                         .expectNoRecords(
                                 FuseboxMetrics.TAB_ATTACHMENT_COUNT_AT_SUBMISSION_HISTOGRAM)
                         // No attachment button usage/shown metrics should be recorded.
@@ -456,6 +457,7 @@ public class FuseboxMetricsUnitTest {
                 true,
                 PageClassification.OTHER,
                 AutocompleteRequestType.SEARCH,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 /* modelList= */ null);
 
@@ -469,7 +471,8 @@ public class FuseboxMetricsUnitTest {
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectBooleanRecord(
-                                FuseboxMetrics.ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_HISTOGRAM,
+                                FuseboxMetrics
+                                        .ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_HISTOGRAM,
                                 false)
                         .expectBooleanRecord(
                                 FuseboxMetrics.ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_HISTOGRAM
@@ -486,6 +489,12 @@ public class FuseboxMetricsUnitTest {
                                         + ".ShortcutsWidget",
                                 AutocompleteRequestType.AI_MODE)
                         .expectIntRecord(
+                                FuseboxMetrics.TOOL_AT_NAVIGATION_HISTOGRAM,
+                                ToolMode.TOOL_MODE_CANVAS)
+                        .expectIntRecord(
+                                FuseboxMetrics.TOOL_AT_NAVIGATION_HISTOGRAM + ".ShortcutsWidget",
+                                ToolMode.TOOL_MODE_CANVAS)
+                        .expectIntRecord(
                                 "Omnibox.MobileFusebox.ModelAtNavigation",
                                 ModelMode.MODEL_MODE_GEMINI_REGULAR)
                         .expectIntRecord(
@@ -497,6 +506,7 @@ public class FuseboxMetricsUnitTest {
                 true,
                 PageClassification.ANDROID_SHORTCUTS_WIDGET,
                 AutocompleteRequestType.AI_MODE,
+                ToolMode.TOOL_MODE_CANVAS,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 /* modelList= */ null);
 
@@ -570,6 +580,12 @@ public class FuseboxMetricsUnitTest {
                                 "Omnibox.MobileFusebox.AutocompleteRequestTypeAtAbandon.SRP",
                                 AutocompleteRequestType.AI_MODE)
                         .expectIntRecord(
+                                FuseboxMetrics.TOOL_AT_ABANDON_HISTOGRAM,
+                                ToolMode.TOOL_MODE_UNSPECIFIED)
+                        .expectIntRecord(
+                                FuseboxMetrics.TOOL_AT_ABANDON_HISTOGRAM + ".SRP",
+                                ToolMode.TOOL_MODE_UNSPECIFIED)
+                        .expectIntRecord(
                                 "Omnibox.MobileFusebox.ModelAtAbandon",
                                 ModelMode.MODEL_MODE_GEMINI_PRO)
                         .build();
@@ -596,6 +612,7 @@ public class FuseboxMetricsUnitTest {
                 false,
                 PageClassification.SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT,
                 AutocompleteRequestType.AI_MODE,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_PRO,
                 /* modelList= */ null);
 
@@ -699,6 +716,7 @@ public class FuseboxMetricsUnitTest {
                 true,
                 PageClassification.OTHER,
                 AutocompleteRequestType.SEARCH,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 /* modelList= */ null);
         watcher.assertExpected();
@@ -723,6 +741,7 @@ public class FuseboxMetricsUnitTest {
                 true,
                 PageClassification.OTHER,
                 AutocompleteRequestType.SEARCH,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 /* modelList= */ null);
         watcher.assertExpected();
@@ -745,6 +764,7 @@ public class FuseboxMetricsUnitTest {
                 true,
                 PageClassification.OTHER,
                 AutocompleteRequestType.SEARCH,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 /* modelList= */ null);
         watcher.assertExpected();
@@ -768,6 +788,7 @@ public class FuseboxMetricsUnitTest {
                 true,
                 PageClassification.OTHER,
                 AutocompleteRequestType.SEARCH,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 /* modelList= */ null);
         watcher.assertExpected();
@@ -891,6 +912,7 @@ public class FuseboxMetricsUnitTest {
                 true,
                 PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS,
                 AutocompleteRequestType.SEARCH,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 mModelList);
         watcher.assertExpected();
@@ -907,6 +929,7 @@ public class FuseboxMetricsUnitTest {
                 /* userDidNavigate= */ true,
                 PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS,
                 AutocompleteRequestType.AI_MODE,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 mModelList);
 
@@ -924,6 +947,7 @@ public class FuseboxMetricsUnitTest {
                 /* userDidNavigate= */ true,
                 PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS,
                 AutocompleteRequestType.AI_MODE,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 mModelList);
 
@@ -939,6 +963,7 @@ public class FuseboxMetricsUnitTest {
                 /* userDidNavigate= */ false,
                 PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS,
                 AutocompleteRequestType.AI_MODE,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 mModelList);
 
@@ -1027,6 +1052,7 @@ public class FuseboxMetricsUnitTest {
                 /* userDidNavigate= */ false,
                 PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS,
                 AutocompleteRequestType.SEARCH,
+                ToolMode.TOOL_MODE_UNSPECIFIED,
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 /* modelList= */ null);
     }

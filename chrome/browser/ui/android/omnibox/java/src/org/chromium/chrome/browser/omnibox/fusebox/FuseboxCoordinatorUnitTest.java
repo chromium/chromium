@@ -434,7 +434,8 @@ public class FuseboxCoordinatorUnitTest {
 
         mCoordinator.notifyOmniboxSessionEnded(true);
 
-        verify(mMetrics).notifyOmniboxSessionEnded(eq(true), anyInt(), anyInt(), anyInt(), any());
+        verify(mMetrics)
+                .notifyOmniboxSessionEnded(eq(true), anyInt(), anyInt(), anyInt(), anyInt(), any());
         verify(mMediator).onUserNavigated();
 
         mCoordinator.endInput();
@@ -443,7 +444,9 @@ public class FuseboxCoordinatorUnitTest {
         mCoordinator.beginInput(mSession);
         mCoordinator.notifyOmniboxSessionEnded(false);
 
-        verify(mMetrics).notifyOmniboxSessionEnded(eq(false), anyInt(), anyInt(), anyInt(), any());
+        verify(mMetrics)
+                .notifyOmniboxSessionEnded(
+                        eq(false), anyInt(), anyInt(), anyInt(), anyInt(), any());
         verify(mMediator, never()).onUserNavigated();
     }
 

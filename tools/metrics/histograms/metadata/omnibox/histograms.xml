@@ -3488,6 +3488,38 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
+<histogram name="Omnibox.MobileFusebox.ToolAtAbandon{Surface}"
+    enum="OmniboxToolMode" expires_after="2027-05-23">
+  <owner>skym@chromium.org</owner>
+  <owner>jkoblinsky@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the active tool mode (including 'Unspecified' for plain AI Mode)
+    when an AI Omnibox session is abandoned without navigating, sliced by
+    {Surface}. Emitted to both the aggregate histogram and the surface-specific
+    slice. Not recorded when the session is not an AI Mode request (e.g.
+    standard Search) or when the session turns into a navigation. The histogram
+    is Android-only.
+  </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
+</histogram>
+
+<histogram name="Omnibox.MobileFusebox.ToolAtNavigation{Surface}"
+    enum="OmniboxToolMode" expires_after="2027-05-23">
+  <owner>skym@chromium.org</owner>
+  <owner>jkoblinsky@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the active tool mode (including 'Unspecified' for plain AI Mode)
+    when an AI Omnibox session turns into a navigation, sliced by {Surface}.
+    Emitted to both the aggregate histogram and the surface-specific slice. Not
+    recorded when the session is not an AI Mode request (e.g. standard Search)
+    or when the session is abandoned without navigating. The histogram is
+    Android-only.
+  </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
+</histogram>
+
 <histogram name="Omnibox.MobileFusebox.ToolButtonSelected{Surface}"
     enum="OmniboxToolMode" expires_after="2027-05-23">
   <owner>skym@chromium.org</owner>
