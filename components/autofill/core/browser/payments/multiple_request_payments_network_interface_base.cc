@@ -356,7 +356,16 @@ void MultipleRequestPaymentsNetworkInterfaceBase::RequestOperation::
 void MultipleRequestPaymentsNetworkInterfaceBase::RequestOperation::
     ReportOperationResult(PaymentsRpcResult result) {
   CHECK(request_);
+  // The delegate may synchronously destroy the `payments_network_interface_`
+  // that owns `this` (e.g. the Android server card editor destroys the
+  // AutofillPaymentMethodsDelegate, which owns the network interface, from
+  // within the virtual card enrollment response callback). Do not touch `this`
+  // afterwards in that case.
+  base::WeakPtr<RequestOperation> weak_this = weak_ptr_factory_.GetWeakPtr();
   request_->RespondToDelegate(result);
+  if (!weak_this) {
+    return;
+  }
   payments_network_interface_->OnRequestFinished(request_operation_id_);
 }
 

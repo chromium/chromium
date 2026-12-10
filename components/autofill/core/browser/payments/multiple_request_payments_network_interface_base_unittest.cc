@@ -5,7 +5,12 @@
 #include "components/autofill/core/browser/payments/multiple_request_payments_network_interface_base.h"
 
 #include <memory>
+#include <string>
+#include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/values.h"
 #include "components/autofill/core/browser/payments/payments_network_interface_base.h"
 #include "components/autofill/core/browser/payments/payments_network_interface_test_base.h"
 #include "components/autofill/core/browser/payments/payments_requests/payments_request.h"
@@ -38,6 +43,33 @@ class MockPaymentsRequest : public PaymentsRequest {
               (PaymentsAutofillClient::PaymentsRpcResult),
               (override));
 };
+
+namespace {
+
+// A request whose `RespondToDelegate()` runs an arbitrary closure and then
+// returns without touching `this`, like production requests that hand the
+// result to a delegate callback (e.g. UpdateVirtualCardEnrollmentRequest).
+class ClosureRunningPaymentsRequest : public PaymentsRequest {
+ public:
+  explicit ClosureRunningPaymentsRequest(base::OnceClosure on_respond)
+      : on_respond_(std::move(on_respond)) {}
+  ~ClosureRunningPaymentsRequest() override = default;
+
+  std::string GetRequestUrlPath() override { return "path"; }
+  std::string GetRequestContentType() override { return "application/json"; }
+  std::string GetRequestContent() override { return "{}"; }
+  void ParseResponse(const base::DictValue& response) override {}
+  bool IsResponseComplete() override { return true; }
+  void RespondToDelegate(
+      PaymentsAutofillClient::PaymentsRpcResult result) override {
+    std::move(on_respond_).Run();
+  }
+
+ private:
+  base::OnceClosure on_respond_;
+};
+
+}  // namespace
 
 // Tests to make sure multiple requests at one time are supported.
 class MultipleRequestsTest : public PaymentsNetworkInterfaceTestBase,
@@ -263,6 +295,28 @@ TEST_F(MultipleRequestsTest, RequestCanceled) {
   // Simulate response for second request is received.
   ReturnResponseForOperation(id2, net::HTTP_OK, "{}");
   EXPECT_EQ(operations_size(), 0U);
+}
+
+// Tests that the delegate may destroy the network interface synchronously from
+// within `PaymentsRequest::RespondToDelegate()`. This happens in production
+// when the Android server card editor's virtual card enrollment response
+// callback destroys the AutofillPaymentMethodsDelegate, which owns both the
+// VirtualCardEnrollmentManager and the network interface.
+// Regression test for crbug.com/594668788.
+TEST_F(MultipleRequestsTest, DelegateDestroysNetworkInterfaceInResponse) {
+  RequestId id = payments_network_interface_base_->IssueRequest(
+      std::make_unique<ClosureRunningPaymentsRequest>(base::BindOnce(
+          [](std::unique_ptr<MultipleRequestPaymentsNetworkInterfaceBase>*
+                 payments_network_interface_base) {
+            payments_network_interface_base->reset();
+          },
+          &payments_network_interface_base_)));
+  IssueOAuthToken();
+  EXPECT_EQ(operations_size(), 1U);
+
+  // Must not use the destroyed interface or its operation after responding.
+  ReturnResponseForOperation(id, net::HTTP_OK, "{}");
+  EXPECT_FALSE(payments_network_interface_base_);
 }
 
 }  // namespace autofill::payments
