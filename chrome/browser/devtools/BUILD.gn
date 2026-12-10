@@ -236,6 +236,8 @@ static_library("devtools") {
       "protocol/ads_handler.h",
       "protocol/autofill_handler.cc",
       "protocol/autofill_handler.h",
+      "protocol/autofill_profile_builder.cc",
+      "protocol/autofill_profile_builder.h",
       "url_constants.cc",
       "url_constants.h",
       "visual_logging.cc",
@@ -659,7 +661,9 @@ source_set("unit_tests") {
       "devtools_settings_unittest.cc",
       "devtools_ui_bindings_unittest.cc",
       "gca_service_handler_unittest.cc",
+      "protocol/autofill_profile_builder_unittest.cc",
     ]
+    deps += [ "//components/autofill/core/browser" ]
 
     if (!is_android) {
       sources += [
