@@ -32,6 +32,8 @@ class UserSecuritySignalsService : public SecuritySignalsService,
  public:
   class Delegate {
    public:
+    virtual ~Delegate() = default;
+
     // Invoked when `trigger` happens, and will only be invoked if the current
     // policy values dictate that this trigger is meaningful.
     virtual void OnReportEventTriggered(SecurityReportTrigger trigger) = 0;
@@ -88,6 +90,10 @@ class UserSecuritySignalsService : public SecuritySignalsService,
   // Will notify observers that a report needs to be generated and uploaded due
   // to `trigger`.
   void TriggerReport(SecurityReportTrigger trigger);
+
+  // Notifies `delegate_` that a report needs to be generated and uploaded due
+  // to `trigger`.
+  void NotifyReportEventTriggered(SecurityReportTrigger trigger);
 
   // Start the observation of the policy service.
   void StartPolicyObservation();

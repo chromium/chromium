@@ -183,8 +183,14 @@ void UserSecuritySignalsService::TriggerReport(SecurityReportTrigger trigger) {
                                 trigger);
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&Delegate::OnReportEventTriggered,
-                                base::Unretained(delegate_), trigger));
+      FROM_HERE,
+      base::BindOnce(&UserSecuritySignalsService::NotifyReportEventTriggered,
+                     weak_factory_.GetWeakPtr(), trigger));
+}
+
+void UserSecuritySignalsService::NotifyReportEventTriggered(
+    SecurityReportTrigger trigger) {
+  delegate_->OnReportEventTriggered(trigger);
 }
 
 void UserSecuritySignalsService::StartPolicyObservation() {

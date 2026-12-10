@@ -42,7 +42,7 @@ class MockUserSecuritySignalsServiceDelegate
     : public UserSecuritySignalsService::Delegate {
  public:
   MockUserSecuritySignalsServiceDelegate() = default;
-  ~MockUserSecuritySignalsServiceDelegate() = default;
+  ~MockUserSecuritySignalsServiceDelegate() override = default;
 
   MOCK_METHOD(void,
               OnReportEventTriggered,
@@ -650,6 +650,31 @@ TEST_F(UserSecuritySignalsServiceTest,
                                       SecurityReportTrigger::kCookieChange, 1);
   histogram_tester_.ExpectBucketCount(kReportTriggerMetricName,
                                       SecurityReportTrigger::kTimer, 1);
+}
+
+TEST_F(UserSecuritySignalsServiceTest,
+       DestroyedBeforePostedTriggerTaskRuns_DoesNotNotifyDelegate) {
+  auto delegate = std::make_unique<
+      testing::StrictMock<MockUserSecuritySignalsServiceDelegate>>();
+  EXPECT_CALL(*delegate, OnReportEventTriggered(_)).Times(0);
+  EXPECT_CALL(policy_service_, AddObserver).Times(1);
+  EXPECT_CALL(policy_service_, RemoveObserver).Times(1);
+
+  auto service = std::make_unique<UserSecuritySignalsService>(
+      &testing_prefs_, delegate.get(), &policy_service_);
+  service->Start();
+
+  // Enabling the policy posts a trigger task to the current sequence.
+  SetEnabledPolicy(true);
+  histogram_tester_.ExpectUniqueSample(kReportTriggerMetricName,
+                                       SecurityReportTrigger::kTimer, 1);
+
+  // Destroy the service and its delegate before the posted task executes,
+  // mirroring `ReportScheduler` teardown during a blocked or aborted sign-in.
+  service.reset();
+  delegate.reset();
+
+  task_environment_.RunUntilIdle();
 }
 
 }  // namespace enterprise_reporting
