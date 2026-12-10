@@ -416,9 +416,13 @@ export class SettingsContactInfoPageElement extends
         focusWithoutInk(this.$.addAddress);
       } else {
         const lastIndex = this.addresses.length - 1;
-        if (this.activeAddress!.guid === this.addresses[lastIndex].guid) {
-          focusWithoutInk(this.$.addressList.querySelectorAll<HTMLElement>(
-              '.address-menu')[lastIndex - 1]);
+        const lastAddress = this.addresses[lastIndex];
+        assert(lastAddress);
+        if (this.activeAddress!.guid === lastAddress.guid) {
+          const toFocus = this.$.addressList.querySelectorAll<HTMLElement>(
+              '.address-menu')[lastIndex - 1];
+          assert(toFocus);
+          focusWithoutInk(toFocus);
         }
       }
 

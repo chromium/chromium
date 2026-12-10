@@ -127,7 +127,9 @@ export class SettingsSliderElement extends SettingsSliderElementBase {
   }
 
   private getTickValueAtIndex_(index: number): number {
-    return this.getTickValue_(this.ticks[index]);
+    const tick = this.ticks[index];
+    assert(tick !== undefined);
+    return this.getTickValue_(tick);
   }
 
   protected onCrSliderValueChanged_() {

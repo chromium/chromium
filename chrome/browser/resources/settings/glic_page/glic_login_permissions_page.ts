@@ -92,7 +92,9 @@ export class SettingsGlicLoginPermissionsPageElement extends
   protected onRemoveActorLoginPermissionClick_(e: Event) {
     const target = e.currentTarget as HTMLElement;
     const index = Number(target.dataset['index']);
-    this.selectedPermissionToRemove_ = this.actorLoginPermissions_[index];
+    const permission = this.actorLoginPermissions_[index];
+    assert(permission);
+    this.selectedPermissionToRemove_ = permission;
   }
 
   protected async onRemoveDialogClose_() {

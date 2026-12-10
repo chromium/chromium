@@ -20,6 +20,7 @@ import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_
 import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -109,7 +110,10 @@ export class SettingsImportDataDialogElement extends
       }
 
       this.browserProfiles_ = data;
-      this.selected_ = this.browserProfiles_[0];
+      const firstProfile = this.browserProfiles_[0];
+      if (firstProfile) {
+        this.selected_ = firstProfile;
+      }
 
       // Show the dialog only after the browser profiles data is populated
       // to avoid UI flicker.
@@ -172,7 +176,9 @@ export class SettingsImportDataDialogElement extends
   }
 
   protected onBrowserProfileSelectionChange_() {
-    this.selected_ = this.browserProfiles_[this.$.browserSelect.selectedIndex];
+    const selected = this.browserProfiles_[this.$.browserSelect.selectedIndex];
+    assert(selected);
+    this.selected_ = selected;
   }
 
   protected onActionButtonClick_() {

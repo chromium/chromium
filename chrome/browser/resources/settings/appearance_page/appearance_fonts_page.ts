@@ -137,7 +137,7 @@ export class SettingsAppearanceFontsPageElement extends
    * Get the minimum font size, accounting for unset prefs.
    */
   protected getMinimumFontSize_(): number {
-    return this.minimumFontSizePref_?.value || MINIMUM_FONT_SIZE_RANGE[0];
+    return this.minimumFontSizePref_?.value || MINIMUM_FONT_SIZE_RANGE[0] || 0;
   }
 
   protected getMinimumSizeHidden_(): boolean {

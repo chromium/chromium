@@ -684,9 +684,10 @@ export class SettingsSyncAccountControlElement extends
 
   protected onSyncButtonClick_() {
     assert(this.shownAccount_);
-    assert(this.storedAccounts_.length > 0);
+    const firstAccount = this.storedAccounts_[0];
+    assert(firstAccount);
     const isDefaultPromoAccount =
-        (this.shownAccount_.email === this.storedAccounts_[0].email);
+        (this.shownAccount_.email === firstAccount.email);
 
     this.syncBrowserProxy_.startSyncingWithEmail(
         this.shownAccount_.email, isDefaultPromoAccount);
@@ -724,7 +725,9 @@ export class SettingsSyncAccountControlElement extends
   protected onAccountClick_(e: Event) {
     const target = e.currentTarget as HTMLElement;
     const index = Number(target.dataset['index']);
-    this.shownAccount_ = this.storedAccounts_[index];
+    const account = this.storedAccounts_[index];
+    assert(account);
+    this.shownAccount_ = account;
     this.shadowRoot.querySelector('cr-action-menu')!.close();
   }
   // </if>
@@ -735,16 +738,14 @@ export class SettingsSyncAccountControlElement extends
     }
 
     if (this.isSyncing_()) {
-      for (let i = 0; i < this.storedAccounts_.length; i++) {
-        if (this.storedAccounts_[i].email ===
-            this.syncStatus.signedInUsername) {
-          this.shownAccount_ = this.storedAccounts_[i];
+      for (const account of this.storedAccounts_) {
+        if (account.email === this.syncStatus.signedInUsername) {
+          this.shownAccount_ = account;
           return;
         }
       }
     } else {
-      const firstStoredAccount =
-          (this.storedAccounts_.length > 0) ? this.storedAccounts_[0] : null;
+      const firstStoredAccount = this.storedAccounts_[0] || null;
 
       // <if expr="not is_chromeos">
       // Sign-in impressions should be recorded in the following cases:

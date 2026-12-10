@@ -213,7 +213,8 @@ export class SettingsLanguagesPageElement extends
     }
 
     const compareLanguage = this.enabledLanguages_[n];
-    return this.detailLanguage_.language === compareLanguage.language;
+    return !!compareLanguage &&
+        this.detailLanguage_.language === compareLanguage.language;
   }
 
   /**

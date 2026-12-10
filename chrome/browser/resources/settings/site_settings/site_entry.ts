@@ -158,7 +158,8 @@ export class SiteEntryElement extends SiteEntryElementBase {
       return false;
     }
     if (this.siteGroup.origins.length > 1 ||
-        this.siteGroup.numCookies > this.siteGroup.origins[0].numCookies ||
+        (this.siteGroup.origins[0] !== undefined &&
+         this.siteGroup.numCookies > this.siteGroup.origins[0].numCookies) ||
         this.siteGroup.origins.some(o => o.isPartitioned)) {
       return true;
     }
@@ -171,7 +172,7 @@ export class SiteEntryElement extends SiteEntryElementBase {
    * @return The scheme if non-HTTPS, or empty string if HTTPS.
    */
   protected getSiteGroupScheme_(): string {
-    if (!this.siteGroup || this.isGrouped_()) {
+    if (!this.siteGroup || this.isGrouped_() || !this.siteGroup.origins[0]) {
       return '';
     }
     return this.getOriginScheme_(this.siteGroup.origins[0]);
@@ -203,9 +204,10 @@ export class SiteEntryElement extends SiteEntryElementBase {
     }
     const origins = this.siteGroup.origins;
     assert(origins);
-    assert(origins.length >= 1);
+    const firstOrigin = origins[0];
+    assert(firstOrigin);
     if (origins.length === 1) {
-      return origins[0].origin;
+      return firstOrigin.origin;
     }
     // If we can find a origin with format "www.etld+1", use the favicon of this
     // origin. Otherwise find the origin with largest storage, and use the
@@ -225,7 +227,7 @@ export class SiteEntryElement extends SiteEntryElementBase {
               max :
               originInfo);
     };
-    return origins.reduce(getMaxStorage, origins[0]).origin;
+    return origins.reduce(getMaxStorage, firstOrigin).origin;
   }
 
   /**
@@ -288,6 +290,7 @@ export class SiteEntryElement extends SiteEntryElementBase {
     assert(this.siteGroup);
     // Individual origins don't expand - just go straight to Site Details.
     if (!this.isGrouped_()) {
+      assert(this.siteGroup.origins[0]);
       this.navigateToSiteDetails_(this.siteGroup.origins[0].origin);
       this.browserProxy.recordAction(AllSitesAction2.ENTER_SITE_DETAILS);
       chrome.metricsPrivate.recordUserAction('AllSites_EnterSiteDetails');
@@ -413,10 +416,11 @@ export class SiteEntryElement extends SiteEntryElementBase {
    * Get extension id description string for an extension |siteGroup|.
    */
   protected getExtensionIdDescription_(): string {
-    if (!this.siteGroup || !this.siteGroup.origins.length) {
+    const firstOrigin = this.siteGroup?.origins[0];
+    if (!firstOrigin) {
       return '';
     }
-    const id = this.originRepresentation(this.siteGroup.origins[0].origin);
+    const id = this.originRepresentation(firstOrigin.origin);
     return loadTimeData.getStringF('siteSettingsExtensionIdDescription', id);
   }
 

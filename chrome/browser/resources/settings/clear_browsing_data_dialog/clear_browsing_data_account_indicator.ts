@@ -94,7 +94,7 @@ export class SettingsClearBrowsingDataAccountIndicatorElement extends
       return;
     }
 
-    this.shownAccount_ = (accounts.length > 0) ? accounts[0] : null;
+    this.shownAccount_ = accounts[0] || null;
   }
 
   private handleSyncStatus_(syncStatus: SyncStatus) {

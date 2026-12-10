@@ -244,6 +244,7 @@ export class SettingsSpellCheckPageElement extends
   protected shouldHideSpellCheckLanguages_(): boolean {
     if (this.spellCheckLanguages_.length === 1) {
       const singleLanguage = this.spellCheckLanguages_[0];
+      assert(singleLanguage);
       return !singleLanguage.isManaged &&
           singleLanguage.downloadDictionaryFailureCount === 0;
     }
@@ -279,12 +280,13 @@ export class SettingsSpellCheckPageElement extends
     // `browser.enable_spellchecking` as the toggle for the 1 language as
     // well.
     if (this.spellCheckLanguages_.length === 1) {
+      const singleLanguage = this.spellCheckLanguages_[0];
+      assert(singleLanguage);
       // Need to call getLanguageHelperInstance() instead of
       // this.languageHelper_ here, because Polymer observers fire before
       // connectedCallback sometimes.
       getLanguageHelperInstance().toggleSpellCheck(
-          this.spellCheckLanguages_[0].language.code,
-          this.enableSpellcheckingPref_.value);
+          singleLanguage.language.code, this.enableSpellcheckingPref_.value);
     }
   }
 

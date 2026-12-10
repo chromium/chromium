@@ -135,12 +135,13 @@ export class SettingsAddressEditDialogElement extends
             const countryField =
                 this.addressFields_.get(FieldType.ADDRESS_HOME_COUNTRY);
             if (!countryField) {
-              assert(countryList.length > 0);
+              const firstCountry = countryList[0];
+              assert(firstCountry);
               // If the address is completely empty, the dialog is creating a
               // new address. The first address in the country list is what we
               // suspect the user's country is.
               this.addressFields_.set(
-                  FieldType.ADDRESS_HOME_COUNTRY, countryList[0].countryCode);
+                  FieldType.ADDRESS_HOME_COUNTRY, firstCountry.countryCode);
             }
             this.countryCode_ =
                 this.addressFields_.get(FieldType.ADDRESS_HOME_COUNTRY) || '';
@@ -181,7 +182,7 @@ export class SettingsAddressEditDialogElement extends
    */
   private async updateAddressComponents_(): Promise<void> {
     // Default to the last country used if no country code is provided.
-    const countryCode = this.countryCode_ || this.countries_[0].countryCode;
+    const countryCode = this.countryCode_ || this.countries_[0]?.countryCode;
     const format = await this.countryDetailManager_.getAddressFormat(
         countryCode as string);
     this.address.languageCode = format.languageCode;
@@ -246,7 +247,9 @@ export class SettingsAddressEditDialogElement extends
    * The component is addressed by row/col to leverage notifications.
    */
   private notifyComponentValidity_(row: number, col: number): void {
-    this.components_[row][col].makeValidatable();
+    const component = this.components_[row]?.[col];
+    assert(component);
+    component.makeValidatable();
     this.requestUpdate();
     this.updateCanSave_();
   }
@@ -291,7 +294,7 @@ export class SettingsAddressEditDialogElement extends
     const target = e.currentTarget as HTMLElement;
     const row = Number(target.dataset['row']);
     const column = Number(target.dataset['column']);
-    const component = this.components_[row][column];
+    const component = this.components_[row]?.[column];
     assert(component);
     component.value = e.detail.value;
   }

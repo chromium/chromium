@@ -286,8 +286,9 @@ export class SettingsSecureDnsElement extends SettingsSecureDnsElementBase {
     let privacyPolicy = '';
 
     const index = this.resolverOptions_.findIndex(r => r.value === template);
-    if (index !== -1) {
-      privacyPolicy = this.resolverOptions_[index].policy;
+    const resolver = this.resolverOptions_[index];
+    if (resolver) {
+      privacyPolicy = resolver.policy;
     }
 
     switch (mode) {
@@ -360,7 +361,7 @@ export class SettingsSecureDnsElement extends SettingsSecureDnsElementBase {
    * resolver is a built-in one.
    */
   private builtInResolver_(): ResolverOption|undefined {
-    if (this.$.resolverSelect.selectedOptions[0].dataset['resolverType'] ===
+    if (this.$.resolverSelect.selectedOptions[0]?.dataset['resolverType'] ===
         SecureDnsResolverType.BUILT_IN) {
       const index = Number.parseInt(this.$.resolverSelect.value);
       return this.resolverOptions_[index];

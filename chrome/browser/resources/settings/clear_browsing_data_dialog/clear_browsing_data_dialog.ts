@@ -319,6 +319,7 @@ export class SettingsClearBrowsingDataDialogElement extends
             .indexOf(prefName);
     if (expandedListIndex !== -1) {
       const item = this.expandedBrowsingDataTypeOptionsList_[expandedListIndex];
+      assert(item);
       this.expandedBrowsingDataTypeOptionsList_ =
           this.expandedBrowsingDataTypeOptionsList_.toSpliced(
               expandedListIndex, 1, {...item, subLabel: text});
@@ -332,6 +333,7 @@ export class SettingsClearBrowsingDataDialogElement extends
             .indexOf(prefName);
     assert(moreListIndex !== -1);
     const moreItem = this.moreBrowsingDataTypeOptionsList_[moreListIndex];
+    assert(moreItem);
     this.moreBrowsingDataTypeOptionsList_ =
         this.moreBrowsingDataTypeOptionsList_.toSpliced(
             moreListIndex, 1, {...moreItem, subLabel: text});

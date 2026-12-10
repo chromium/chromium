@@ -140,6 +140,7 @@ export class SettingsSecurityKeysBioEnrollDialogElement extends
         'security-keys-bio-enroll-status',
         (response: SampleResponse) => this.onEnrollmentSample_(response));
     this.browserProxy_.startBioEnroll().then(([minPinLength]) => {
+      assert(minPinLength !== undefined);
       this.minPinLength_ = minPinLength;
       this.dialogPage_ = BioEnrollDialogPage.PIN_PROMPT;
     });
@@ -410,6 +411,7 @@ export class SettingsSecurityKeysBioEnrollDialogElement extends
     const target = e.currentTarget as HTMLElement;
     const index = Number(target.dataset['index']);
     const enrollment = this.enrollments_[index];
+    assert(enrollment);
     this.deleteInProgress_ = true;
     this.browserProxy_.deleteEnrollment(enrollment.id).then(enrollments => {
       this.deleteInProgress_ = false;

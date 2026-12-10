@@ -20,6 +20,7 @@ import {PrefService} from '/shared/settings/prefs2/pref_service.js';
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -151,6 +152,7 @@ export class SettingsInlineCueMenuPageElement extends
     const target = e.currentTarget as HTMLElement;
     const index = Number(target.dataset['index']);
     const site = this.sites_[index];
+    assert(site);
     this.browserProxy_.resetCategoryPermissionForPattern(
         site.origin, site.embeddingOrigin, ContentSettingsTypes.INLINE_CUE_MENU,
         site.incognito);

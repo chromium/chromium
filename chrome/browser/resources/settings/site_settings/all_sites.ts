@@ -429,6 +429,7 @@ export class AllSitesElement extends AllSitesElementBase {
   protected onConfirmRemoveSiteClick_(e: Event) {
     const {index, actionScope, origin, isPartitioned} = this.actionMenuModel_!;
     const siteGroupToUpdate = this.filteredList_[index];
+    assert(siteGroupToUpdate);
 
     const updatedSiteGroup: SiteGroup = {
       ...siteGroupToUpdate,
@@ -585,7 +586,9 @@ export class AllSitesElement extends AllSitesElementBase {
     if (originScoped) {
       displayOrigin = this.actionMenuModel_.origin;
     } else if (singleOriginSite) {
-      displayOrigin = this.actionMenuModel_.item.origins[0].origin;
+      const firstOrigin = this.actionMenuModel_.item.origins[0];
+      assert(firstOrigin);
+      displayOrigin = firstOrigin.origin;
     } else {
       displayOrigin = this.actionMenuModel_.item.displayName;
     }
@@ -688,6 +691,7 @@ export class AllSitesElement extends AllSitesElementBase {
    */
   private clearDataForSiteGroupIndex_(index: number) {
     const siteGroupToUpdate = this.filteredList_[index];
+    assert(siteGroupToUpdate);
     const updatedSiteGroup: SiteGroup = {
       ...siteGroupToUpdate,
       numCookies: 0,
@@ -697,8 +701,8 @@ export class AllSitesElement extends AllSitesElementBase {
     this.browserProxy.clearSiteGroupDataAndCookies(
         siteGroupToUpdate.groupingKey);
 
-    for (let i = 0; i < siteGroupToUpdate.origins.length; ++i) {
-      const updatedOrigin = {...siteGroupToUpdate.origins[i]};
+    for (const origin of siteGroupToUpdate.origins) {
+      const updatedOrigin = {...origin};
       if (updatedOrigin.hasPermissionSettings) {
         updatedOrigin.numCookies = 0;
         updatedOrigin.usage = 0;

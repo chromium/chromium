@@ -195,14 +195,16 @@ export class SettingsSearchEngineEditDialogElement extends
     assert(loadTimeData.getBoolean('searchSettingsUpdate'));
 
     if (this.model) {
-      const engineStillExists = [
-        'activeSiteShortcuts',
-        'inactiveSiteShortcuts',
-        'activeFeatureShortcuts',
-        'inactiveFeatureShortcuts',
-      ].some(type => {
-        return categorizedTemplateUrls[type].some(e => e.id === this.model!.id);
-      });
+      const engineStillExists = ([
+                                  'activeSiteShortcuts',
+                                  'inactiveSiteShortcuts',
+                                  'activeFeatureShortcuts',
+                                  'inactiveFeatureShortcuts',
+                                ] as const)
+                                    .some(type => {
+                                      return categorizedTemplateUrls[type].some(
+                                          e => e.id === this.model!.id);
+                                    });
       if (!engineStillExists) {
         this.cancel_();
         return;
@@ -219,9 +221,10 @@ export class SettingsSearchEngineEditDialogElement extends
 
     if (this.model) {
       const engineWasRemoved =
-          ['defaults', 'actives', 'others', 'extensions'].every(
-              engineType => searchEnginesInfo[engineType].every(
-                  e => e.id !== this.model!.id));
+          (['defaults', 'actives', 'others', 'extensions'] as const)
+              .every(
+                  engineType => searchEnginesInfo[engineType].every(
+                      e => e.id !== this.model!.id));
       if (engineWasRemoved) {
         this.cancel_();
         return;

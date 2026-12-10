@@ -17,7 +17,7 @@ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import {AnchorAlignment} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -203,6 +203,7 @@ export class SettingsClearBrowsingDataTimePickerElement extends
     // keep one slot for potentially the selected TimePeriod.
     for (let i = 0; i < this.maxChipsShown_ - 1; i++) {
       const timePeriod = this.allTimePeriodList_[i];
+      assert(timePeriod !== undefined);
       selectedTimePeriodAdded ||= (timePeriod === this.selectedTimePeriod_);
       expandedOptionsList.push(
           {value: timePeriod, label: getTimePeriodString(timePeriod)});
@@ -213,6 +214,7 @@ export class SettingsClearBrowsingDataTimePickerElement extends
     // maxChipsShown_ quota, otherwise add the selected time period.
     if (selectedTimePeriodAdded) {
       const timePeriod = this.allTimePeriodList_[this.maxChipsShown_ - 1];
+      assert(timePeriod !== undefined);
       expandedOptionsList.push({
         value: timePeriod,
         label: getTimePeriodString(timePeriod),

@@ -190,11 +190,12 @@ export class SettingsAccountCardElement extends SettingsAccountCardElementBase {
     // The user might not have any GAIA accounts (e.g. guest mode or Active
     // Directory). In these cases the profile row is hidden, so there's nothing
     // to do.
-    if (accounts.length === 0) {
+    const account = accounts[0];
+    if (!account) {
       return;
     }
-    this.profileName_ = accounts[0].fullName;
-    this.profileIconUrl_ = accounts[0].pic;
+    this.profileName_ = account.fullName;
+    this.profileIconUrl_ = account.pic;
   }
 
   protected onProfileClick_() {
@@ -237,12 +238,13 @@ export class SettingsAccountCardElement extends SettingsAccountCardElementBase {
     // The user might not have any GAIA accounts (e.g. signed out). In this case
     // the link row to the account settings page does not exist, so there's
     // nothing to do.
-    if (accounts.length === 0) {
+    const account = accounts[0];
+    if (!account) {
       return;
     }
-    this.primaryAccountName_ = accounts[0].fullName!;
-    this.primaryAccountEmail_ = accounts[0].email;
-    this.primaryAccountIconUrl_ = accounts[0].avatarImage!;
+    this.primaryAccountName_ = account.fullName!;
+    this.primaryAccountEmail_ = account.email;
+    this.primaryAccountIconUrl_ = account.avatarImage!;
   }
 
   protected getAccountRowSubtitle_(): string {

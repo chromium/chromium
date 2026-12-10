@@ -29,7 +29,7 @@ const kTranslateToChromeCode: Map<string, string> = new Map([
  * example, converts 'en-GB' to 'en'.
  */
 export function getBaseLanguage(languageCode: string): string {
-  return languageCode.split('-')[0];
+  return languageCode.split('-')[0] || '';
 }
 
 /**

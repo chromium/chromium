@@ -202,9 +202,11 @@ export class SettingsSafetyHubModuleElement extends
     // Remove the item that corresponds to |origin|. If no origin is specified,
     // remove all items.
     let removedAll = (origin === null);
-    for (let i = 0; i < this.sites.length; ++i) {
-      if (origin === null || origin === this.sites[i].origin) {
-        items[i].classList.add('hiding');
+    for (const [i, site] of this.sites.entries()) {
+      const item = items[i];
+      assert(item);
+      if (origin === null || origin === site.origin) {
+        item.classList.add('hiding');
         if (origin) {
           // If this is the last site being removed, the visuals should be
           // the same as if all sites were removed.
@@ -247,9 +249,11 @@ export class SettingsSafetyHubModuleElement extends
     }
 
     let wasEmpty = true;
-    for (let i = 0; i < items.length; ++i) {
-      if (origins.includes(this.sites[i].origin)) {
-        items[i].classList.add('showing');
+    for (const [i, site] of this.sites.entries()) {
+      const item = items[i];
+      assert(item);
+      if (origins.includes(site.origin)) {
+        item.classList.add('showing');
       } else {
         // If at least one item doesn't need showing, there was at least
         // one already rendered item.

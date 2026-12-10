@@ -563,26 +563,28 @@ export class SettingsCreditCardEditDialogV2Element extends
   private async updateAccounts_() {
     const accounts =
         await AccountManagerBrowserProxyImpl.getInstance().getAccounts();
-    if (accounts.length === 0) {
+    const account = accounts[0];
+    if (!account) {
       this.primaryAccountEmail_ = '';
       return;
     }
-    this.primaryAccountName_ = accounts[0].fullName;
-    this.primaryAccountEmail_ = accounts[0].email;
-    this.primaryAccountIconUrl_ = accounts[0].pic;
+    this.primaryAccountName_ = account.fullName;
+    this.primaryAccountEmail_ = account.email;
+    this.primaryAccountIconUrl_ = account.pic;
   }
   // </if>
 
   // <if expr="not is_chromeos">
   private handleStoredAccounts_(accounts: StoredAccount[]) {
-    if (accounts.length === 0) {
+    const account = accounts[0];
+    if (!account) {
       this.primaryAccountEmail_ = '';
       return;
     }
-    this.primaryAccountName_ = accounts[0].fullName || this.primaryAccountName_;
-    this.primaryAccountEmail_ = accounts[0].email;
+    this.primaryAccountName_ = account.fullName || this.primaryAccountName_;
+    this.primaryAccountEmail_ = account.email;
     this.primaryAccountIconUrl_ =
-        accounts[0].avatarImage || this.primaryAccountIconUrl_;
+        account.avatarImage || this.primaryAccountIconUrl_;
   }
   // </if>
 

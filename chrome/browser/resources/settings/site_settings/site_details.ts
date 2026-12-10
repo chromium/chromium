@@ -276,7 +276,9 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
           exceptionList.forEach((exception, i) => {
             // |exceptionList| should be in the same order as
             // |categoryList|.
-            const element = permissionsMap.get(categoryList[i]);
+            const category = categoryList[i];
+            assert(category);
+            const element = permissionsMap.get(category);
             if (element) {
               element.site = exception;
             }
@@ -284,8 +286,9 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
 
           // The displayName won't change, so just use the first
           // exception.
-          assert(exceptionList.length > 0);
-          this.pageTitle_ = exceptionList[0].displayName;
+          const firstException = exceptionList[0];
+          assert(firstException);
+          this.pageTitle_ = firstException.displayName;
         });
   }
 

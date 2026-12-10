@@ -304,8 +304,8 @@ export class LanguageHelperImpl extends EventTarget implements LanguageHelper {
 
     // Recreate the enabled language set before updating languages.enabled.
     this.enabledLanguageSet_.clear();
-    for (let i = 0; i < enabledLanguageStates.length; i++) {
-      this.enabledLanguageSet_.add(enabledLanguageStates[i].language.code);
+    for (const state of enabledLanguageStates) {
+      this.enabledLanguageSet_.add(state.language.code);
     }
 
     this.languages.enabled = enabledLanguageStates;
@@ -526,8 +526,7 @@ export class LanguageHelperImpl extends EventTarget implements LanguageHelper {
    */
   private createModel_(args: ModelArgs) {
     // Populate the hash map of supported languages.
-    for (let i = 0; i < args.supportedLanguages.length; i++) {
-      const language = args.supportedLanguages[i];
+    for (const language of args.supportedLanguages) {
       language.supportsUI = !!language.supportsUI;
       language.supportsTranslate = !!language.supportsTranslate;
       language.supportsSpellcheck = !!language.supportsSpellcheck;
@@ -546,8 +545,8 @@ export class LanguageHelperImpl extends EventTarget implements LanguageHelper {
     const enabledLanguageStates = this.getEnabledLanguageStates_(
         args.translateTarget, prospectiveUILanguage);
     // Populate the hash set of enabled languages.
-    for (let l = 0; l < enabledLanguageStates.length; l++) {
-      this.enabledLanguageSet_.add(enabledLanguageStates[l].language.code);
+    for (const state of enabledLanguageStates) {
+      this.enabledLanguageSet_.add(state.language.code);
     }
 
     const {on: spellCheckOnLanguages, off: spellCheckOffLanguages} =
@@ -609,8 +608,7 @@ export class LanguageHelperImpl extends EventTarget implements LanguageHelper {
 
     const enabledLanguageStates: LanguageState[] = [];
 
-    for (let i = 0; i < enabledLanguageCodes.length; i++) {
-      const code = enabledLanguageCodes[i];
+    for (const code of enabledLanguageCodes) {
       const language = this.supportedLanguageMap_.get(code);
       // Skip unsupported languages.
       if (!language) {

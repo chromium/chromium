@@ -223,10 +223,14 @@ export class SettingsSafetyHubUnusedSitePermissionsModuleElement extends
         return this.i18n(
             'safetyHubUnusedSitePermissionsRemovedThreePermissionsLabel',
             ...permissionsI18n);
-      default:
+      default: {
+        const [first, second] = permissionsI18n;
+        assert(first !== undefined);
+        assert(second !== undefined);
         return this.i18n(
             'safetyHubUnusedSitePermissionsRemovedFourOrMorePermissionsLabel',
-            permissionsI18n[0], permissionsI18n[1], permissionsI18n.length - 2);
+            first, second, permissionsI18n.length - 2);
+      }
     }
   }
 

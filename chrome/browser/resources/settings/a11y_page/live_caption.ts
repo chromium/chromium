@@ -337,9 +337,10 @@ export class SettingsLiveCaptionElement extends SettingsLiveCaptionElementBase {
     if (!this.installedLanguagePacks_.some(
             languagePack =>
                 languagePack.code === this.liveCaptionLanguagePref_!.value)) {
+      const firstPack = this.installedLanguagePacks_[0];
+      assert(firstPack);
       PrefService.getInstance().setPrefValue(
-          'accessibility.captions.live_caption_language',
-          this.installedLanguagePacks_[0].code);
+          'accessibility.captions.live_caption_language', firstPack.code);
     }
   }
 
@@ -416,8 +417,7 @@ export class SettingsLiveCaptionElement extends SettingsLiveCaptionElementBase {
       return;
     }
 
-    for (let i = 0; i < this.installedLanguagePacks_.length; i++) {
-      const language = this.installedLanguagePacks_[i];
+    for (const language of this.installedLanguagePacks_) {
       if (language.code === languageCode) {
         language.downloadProgress = sodaDownloadProgress;
         this.requestUpdate();

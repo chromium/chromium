@@ -337,7 +337,9 @@ export class SearchRequest {
   addTextObserver(textNode: Node) {
     const originalParentNode = textNode.parentNode as Node;
     const observer = new MutationObserver(mutations => {
-      const oldValue = mutations[0].oldValue!.trim();
+      const firstMutation = mutations[0];
+      assert(firstMutation);
+      const oldValue = firstMutation.oldValue!.trim();
       const newValue = textNode.nodeValue!.trim();
       if (oldValue !== newValue) {
         observer.disconnect();
@@ -397,11 +399,12 @@ export class SearchRequest {
 // combined result only makes sense when the results are coming from
 // SearchRequest instances that were issued for a single user query.
 export function combineSearchResults(results: SearchResult[]): SearchResult {
-  assert(results.length > 0);
+  const firstResult = results[0];
+  assert(firstResult);
   return {
     canceled: results.some(r => r.canceled),
     matchCount: results.reduce((soFar, r) => soFar + r.matchCount, 0),
-    wasClearSearch: results[0].wasClearSearch,
+    wasClearSearch: firstResult.wasClearSearch,
   };
 }
 

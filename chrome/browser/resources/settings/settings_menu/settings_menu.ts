@@ -132,9 +132,9 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
   override currentRouteChanged(newRoute: Route) {
     // Focus the initially selected path.
     const anchors = this.shadowRoot.querySelectorAll('a');
-    for (let i = 0; i < anchors.length; ++i) {
+    for (const anchor of anchors) {
       // Purposefully grabbing the 'href' attribute and not the property.
-      const pathname = anchors[i].getAttribute('href')!;
+      const pathname = anchor.getAttribute('href')!;
       const anchorRoute = Router.getInstance().getRouteForPath(pathname);
       if (anchorRoute && anchorRoute.contains(newRoute)) {
         this.setSelectedPath_(pathname);

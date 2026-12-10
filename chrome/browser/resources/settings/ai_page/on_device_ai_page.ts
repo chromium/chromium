@@ -174,8 +174,8 @@ export class SettingsOnDeviceAiPageElement extends
     // browser has deleted it.
     const deletedIndex =
         this.matchingCapabilities_.findIndex(item => item.id === e.detail);
-    assert(deletedIndex !== -1);
     const capability = this.matchingCapabilities_[deletedIndex];
+    assert(capability);
     const deletedEntry = e.currentTarget as HTMLElement;
     const capabilities =
         await this.onDeviceAiBrowserProxy_.deleteOnDeviceAiCapability(e.detail);
@@ -190,10 +190,11 @@ export class SettingsOnDeviceAiPageElement extends
       if (!deletedEntry.isConnected) {
         const entries = this.shadowRoot.querySelectorAll<HTMLElement>(
             'settings-on-device-ai-page-entry');
-        focusWithoutInk(
-            entries.length > 0 ?
-                entries[Math.min(deletedIndex, entries.length - 1)] :
-                this.$.onDeviceAiToggle);
+        const nextEntry = entries.length > 0 ?
+            entries[Math.min(deletedIndex, entries.length - 1)] :
+            this.$.onDeviceAiToggle;
+        assert(nextEntry);
+        focusWithoutInk(nextEntry);
       }
     }
   }

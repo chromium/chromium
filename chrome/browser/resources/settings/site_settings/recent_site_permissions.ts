@@ -221,8 +221,10 @@ export class SettingsRecentSitePermissionsElement extends
       return this.i18n(`recentPermission${setting}TwoItems`, ...typeStrings);
     }
 
+    const firstTypeString = typeStrings[0];
+    assert(firstTypeString !== undefined);
     return this.i18n(
-        `recentPermission${setting}MoreThanTwoItems`, typeStrings[0],
+        `recentPermission${setting}MoreThanTwoItems`, firstTypeString,
         exceptions.length - 1);
   }
 
