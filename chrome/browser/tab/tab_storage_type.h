@@ -31,7 +31,8 @@ enum class StorageLoadWarningCode {
   kTreeTooDeepError = 3,
   kUnknownCollectionTypeError = 4,
   kMissingRootNodeWithTabs = 5,
-  kMaxValue = kMissingRootNodeWithTabs
+  kOrphanedTabs = 6,
+  kMaxValue = kOrphanedTabs
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:StorageLoadWarningCode)
 

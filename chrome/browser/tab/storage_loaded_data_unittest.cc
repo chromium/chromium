@@ -794,5 +794,41 @@ TEST_F(StorageLoadedDataTest,
   EXPECT_EQ(2u, win1_tracker_ptr->registered_collection_count());
 }
 
+TEST_F(StorageLoadedDataTest,
+       OrphanedTabs_RootExistsIntermediateCollectionMissing_DrainsTabs) {
+  StorageId root_id = StorageId::Create();
+  StorageId missing_unpinned_id = StorageId::Create();
+  StorageId tab1_id = StorageId::Create();
+  StorageId tab2_id = StorageId::Create();
+
+  auto* tx = db()->CreateTransaction();
+  db()->SaveNode(tx, root_id, "win0", false, TabStorageType::kTabStrip,
+                 SerializeTabStripState(tab1_id),
+                 SerializeChildren({missing_unpinned_id}));
+  db()->SaveNode(tx, tab1_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(101), /*children=*/{});
+  db()->SaveNode(tx, tab2_id, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(102), /*children=*/{});
+  ASSERT_TRUE(db()->CloseTransaction(tx));
+
+  auto builder = std::make_unique<StorageLoadedData::Builder>(
+      "win0", false, std::make_unique<TestRestoreEntityTracker>());
+  std::unique_ptr<StorageLoadedData> data =
+      db()->LoadAllNodes("win0", false, std::move(builder));
+
+  ASSERT_NE(data, nullptr);
+  ASSERT_EQ(data->GetLoadedTabs().size(), 2u);
+  int id_sum =
+      data->GetLoadedTabs()[0].tab_id() + data->GetLoadedTabs()[1].tab_id();
+  EXPECT_EQ(id_sum, 203);
+  EXPECT_NE(data->GetLoadedTabs()[0].tab_id(),
+            data->GetLoadedTabs()[1].tab_id());
+  ASSERT_EQ(data->GetLoadingContext().warnings().size(), 1u);
+  EXPECT_EQ(data->GetLoadingContext().warnings()[0].status,
+            StorageLoadWarningCode::kOrphanedTabs);
+  ASSERT_TRUE(data->GetActiveTabIndex().has_value());
+  EXPECT_EQ(data->GetLoadedTabs()[*data->GetActiveTabIndex()].tab_id(), 101);
+}
+
 }  // namespace
 }  // namespace tabs

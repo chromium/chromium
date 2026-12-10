@@ -451,6 +451,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Tree too deep error"/>
   <int value="4" label="Unknown collection type error"/>
   <int value="5" label="Missing root node with tabs error"/>
+  <int value="6" label="Orphaned tabs"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/tab/tab_storage_type.h:StorageLoadWarningCode) -->
