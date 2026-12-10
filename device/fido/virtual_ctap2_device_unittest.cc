@@ -564,7 +564,7 @@ TEST_F(VirtualCtap2DeviceTest, CmtgKeySimulateFailure) {
   auto parsed_response = ReadCTAPMakeCredentialResponse(
       FidoTransportProtocol::kUsbHumanInterfaceDevice, DecodeCBOR(*response));
   ASSERT_TRUE(parsed_response);
-  EXPECT_FALSE(parsed_response->cmtg_key);
+  EXPECT_FALSE(parsed_response->cmtg_keys);
 }
 
 TEST_F(VirtualCtap2DeviceTest, CmtgKeyIndexOutOfBounds) {
@@ -618,7 +618,7 @@ TEST_F(VirtualCtap2DeviceTest, CmtgKeyIndexOutOfBounds) {
   ASSERT_TRUE(parsed_get_response);
   // It falls back silently to index 0, so the request succeeds with the first
   // key.
-  EXPECT_TRUE(parsed_get_response->cmtg_key);
+  EXPECT_TRUE(parsed_get_response->cmtg_keys);
 }
 
 TEST_F(VirtualCtap2DeviceTest, GetAssertionNoSignatureCounter) {

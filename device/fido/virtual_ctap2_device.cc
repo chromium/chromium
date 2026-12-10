@@ -151,13 +151,16 @@ CmtgKeyResponse MakeCmtgKeyResponse(
   return CmtgKeyResponse(std::move(cmtg_cose_bytes), std::move(cmtg_sig));
 }
 
+// Adds the `cmtgKeys` authenticator extension output for `cmtg_key` to
+// `extensions_map`. The output is an array of COSE-encoded public keys; the
+// virtual authenticator always returns exactly one.
 void AttachCmtgKeyToAuthenticatorDataExtensions(
     const VirtualFidoDevice::PrivateKey& cmtg_key,
     cbor::Value::MapValue& extensions_map) {
-  std::vector<uint8_t> cmtg_cose_bytes =
-      cmtg_key.GetPublicKey()->cose_key_bytes;
-  extensions_map.emplace(cbor::Value(device::kExtensionCmtgKey),
-                         cbor::Value(std::move(cmtg_cose_bytes)));
+  cbor::Value::ArrayValue cmtg_public_keys;
+  cmtg_public_keys.emplace_back(cmtg_key.GetPublicKey()->cose_key_bytes);
+  extensions_map.emplace(cbor::Value(device::kExtensionCmtgKeys),
+                         cbor::Value(std::move(cmtg_public_keys)));
 }
 
 std::vector<uint8_t> ConstructSignatureBuffer(
@@ -177,7 +180,7 @@ std::vector<uint8_t> ConstructMakeCredentialResponse(
     std::optional<LargeBlobSupportType> large_blob_type,
     bool prf_enabled,
     std::optional<std::vector<uint8_t>> prf_results,
-    std::optional<CmtgKeyResponse> cmtg_key) {
+    std::optional<std::vector<CmtgKeyResponse>> cmtg_keys) {
   std::unique_ptr<OpaqueAttestationStatement> attestation_statement;
   if (!signature.empty()) {
     cbor::Value::MapValue attestation_map;
@@ -206,7 +209,7 @@ std::vector<uint8_t> ConstructMakeCredentialResponse(
   make_credential_response.large_blob_type = large_blob_type;
   make_credential_response.prf_enabled = prf_enabled;
   make_credential_response.prf_results = std::move(prf_results);
-  make_credential_response.cmtg_key = std::move(cmtg_key);
+  make_credential_response.cmtg_keys = std::move(cmtg_keys);
   return AsCTAPStyleCBORBytes(make_credential_response);
 }
 
@@ -498,10 +501,10 @@ std::vector<uint8_t> EncodeGetAssertionResponse(
     unsigned_extension_outputs.emplace(kExtensionLargeBlob,
                                        std::move(large_blob_ext));
   }
-  if (response.cmtg_key) {
+  if (response.cmtg_keys) {
     unsigned_extension_outputs.emplace(
-        cbor::Value(device::kExtensionCmtgKey),
-        cbor::Value(response.cmtg_key->signature));
+        cbor::Value(device::kExtensionCmtgKeys),
+        CmtgSignaturesAsCbor(*response.cmtg_keys));
   }
   if (!unsigned_extension_outputs.empty()) {
     response_map.emplace(8, cbor::Value(std::move(unsigned_extension_outputs)));
@@ -709,7 +712,7 @@ VirtualCtap2Device::VirtualCtap2Device(scoped_refptr<State> state,
   }
 
   if (config.cmtg_key_support) {
-    extensions.emplace_back(device::kExtensionCmtgKey);
+    extensions.emplace_back(device::kExtensionCmtgKeys);
   }
 
   if (!extensions.empty()) {
@@ -1495,9 +1498,10 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
     crypto::RandBytes(*registration.large_blob_key);
   }
 
-  std::optional<CmtgKeyResponse> cmtg_key_response;
+  std::optional<std::vector<CmtgKeyResponse>> cmtg_key_responses;
   if (cmtg_key) {
-    cmtg_key_response = MakeCmtgKeyResponse(*cmtg_key, sign_buffer);
+    cmtg_key_responses.emplace();
+    cmtg_key_responses->push_back(MakeCmtgKeyResponse(*cmtg_key, sign_buffer));
     registration.cmtg_keys.emplace_back(std::move(cmtg_key));
   }
 
@@ -1506,7 +1510,7 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
   *response = ConstructMakeCredentialResponse(
       std::move(attestation_cert), sig, std::move(authenticator_data),
       enterprise_attestation_requested, supports_large_blob, prf_enabled,
-      std::move(prf_results), std::move(cmtg_key_response));
+      std::move(prf_results), std::move(cmtg_key_responses));
   return CtapDeviceResponseCode::kSuccess;
 }
 
@@ -1771,8 +1775,9 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
         FidoTransportProtocol::kUsbHumanInterfaceDevice);
 
     if (selected_cmtg_key) {
-      assertion.cmtg_key =
-          MakeCmtgKeyResponse(*selected_cmtg_key, signature_buffer);
+      assertion.cmtg_keys.emplace();
+      assertion.cmtg_keys->push_back(
+          MakeCmtgKeyResponse(*selected_cmtg_key, signature_buffer));
     }
 
     bool include_credential;

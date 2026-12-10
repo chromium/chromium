@@ -22,6 +22,7 @@
 #include "components/device_event_log/device_event_log.h"
 #include "crypto/hash.h"
 #include "device/fido/authenticator_get_assertion_response.h"
+#include "device/fido/cmtg_key_response.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/discoverable_credential_metadata.h"
 #include "device/fido/fido_authenticator.h"
@@ -90,8 +91,8 @@ bool ValidateResponseExtensions(
       if (!request.get_cred_blob || !it.second.is_bytestring()) {
         return false;
       }
-    } else if (ext_name == kExtensionCmtgKey) {
-      if (!request.cmtg_key || !it.second.is_bytestring()) {
+    } else if (ext_name == kExtensionCmtgKeys) {
+      if (!request.cmtg_key || !IsValidCmtgKeysExtensionOutput(it.second)) {
         return false;
       }
     } else {

@@ -529,10 +529,11 @@ TEST_F(EnclaveProtocolUtilsTest, ParseGetAssertionResponse_Success) {
             std::vector<uint8_t>({'a', 'b'}));
   EXPECT_EQ(assertion_response.credential->id, std::vector<uint8_t>({0, 1, 2}));
 
-  ASSERT_TRUE(assertion_response.cmtg_key.has_value());
-  EXPECT_THAT(assertion_response.cmtg_key->key,
+  ASSERT_TRUE(assertion_response.cmtg_keys.has_value());
+  ASSERT_EQ(assertion_response.cmtg_keys->size(), 1u);
+  EXPECT_THAT((*assertion_response.cmtg_keys)[0].key,
               testing::ElementsAre(1, 2, 3, 4));
-  EXPECT_THAT(assertion_response.cmtg_key->signature,
+  EXPECT_THAT((*assertion_response.cmtg_keys)[0].signature,
               testing::ElementsAre(5, 6, 7, 8));
   ASSERT_TRUE(assertion_response.updated_encrypted_passkey.has_value());
   EXPECT_THAT(*assertion_response.updated_encrypted_passkey,
@@ -601,10 +602,11 @@ TEST_F(EnclaveProtocolUtilsTest, ParseMakeCredentialResponse_Success) {
   EXPECT_FALSE(register_response.attestation_object.authenticator_data()
                    .obtained_user_verification());
 
-  ASSERT_TRUE(register_response.cmtg_key.has_value());
-  EXPECT_THAT(register_response.cmtg_key->key,
+  ASSERT_TRUE(register_response.cmtg_keys.has_value());
+  ASSERT_EQ(register_response.cmtg_keys->size(), 1u);
+  EXPECT_THAT((*register_response.cmtg_keys)[0].key,
               testing::ElementsAre(1, 2, 3, 4));
-  EXPECT_THAT(register_response.cmtg_key->signature,
+  EXPECT_THAT((*register_response.cmtg_keys)[0].signature,
               testing::ElementsAre(5, 6, 7, 8));
 }
 

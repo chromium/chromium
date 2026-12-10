@@ -21,6 +21,7 @@
 #include "components/cbor/diagnostic_writer.h"
 #include "components/device_event_log/device_event_log.h"
 #include "crypto/hash.h"
+#include "device/fido/cmtg_key_response.h"
 #include "device/fido/fido_authenticator.h"
 #include "device/fido/fido_discovery_factory.h"
 #include "device/fido/filter.h"
@@ -308,8 +309,8 @@ bool ValidateResponseExtensions(
       if (!request.min_pin_length_requested || !it.second.is_unsigned()) {
         return false;
       }
-    } else if (ext_name == kExtensionCmtgKey) {
-      if (!request.cmtg_key || !it.second.is_bytestring()) {
+    } else if (ext_name == kExtensionCmtgKeys) {
+      if (!request.cmtg_key || !IsValidCmtgKeysExtensionOutput(it.second)) {
         return false;
       }
     } else {

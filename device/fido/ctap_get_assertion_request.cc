@@ -141,7 +141,7 @@ std::optional<CtapGetAssertionRequest> CtapGetAssertionRequest::Parse(
           return std::nullopt;
         }
         request.get_cred_blob = true;
-      } else if (extension_id == kExtensionCmtgKey) {
+      } else if (extension_id == kExtensionCmtgKeys) {
         if (!extension.second.is_bool() || !extension.second.GetBool()) {
           return std::nullopt;
         }
@@ -370,7 +370,7 @@ AsCTAPRequestValuePair(const CtapGetAssertionRequest& request) {
   }
 
   if (request.cmtg_key) {
-    extensions.emplace(kExtensionCmtgKey, true);
+    extensions.emplace(kExtensionCmtgKeys, true);
   }
 
   if (!extensions.empty()) {

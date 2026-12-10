@@ -126,10 +126,10 @@ std::vector<uint8_t> AsCTAPStyleCBORBytes(
     unsigned_extension_outputs.emplace(kExtensionLargeBlob,
                                        std::move(large_blob_ext));
   }
-  if (response.cmtg_key) {
+  if (response.cmtg_keys) {
     unsigned_extension_outputs.emplace(
-        cbor::Value(device::kExtensionCmtgKey),
-        cbor::Value(response.cmtg_key->signature));
+        cbor::Value(device::kExtensionCmtgKeys),
+        CmtgSignaturesAsCbor(*response.cmtg_keys));
   }
   if (!unsigned_extension_outputs.empty()) {
     map.emplace(6, std::move(unsigned_extension_outputs));

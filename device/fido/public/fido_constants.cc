@@ -235,7 +235,7 @@ const char kExtensionPRFEvalByCredential[] = "evalByCredential";
 const char kExtensionPRFFirst[] = "first";
 const char kExtensionPRFResults[] = "results";
 const char kExtensionPRFSecond[] = "second";
-const char kExtensionCmtgKey[] = "cmtgKeys";
+const char kExtensionCmtgKeys[] = "cmtgKeys";
 
 const char kExtensionLargeBlobBlob[] = "blob";
 const char kExtensionLargeBlobOriginalSize[] = "originalSize";

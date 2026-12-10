@@ -177,7 +177,7 @@ std::optional<CtapMakeCredentialRequest> CtapMakeCredentialRequest::Parse(
         if (!request.hmac_secret_mc) {
           return std::nullopt;
         }
-      } else if (extension_name == kExtensionCmtgKey) {
+      } else if (extension_name == kExtensionCmtgKeys) {
         if (!extension.second.is_bool()) {
           return std::nullopt;
         }
@@ -363,7 +363,7 @@ AsCTAPRequestValuePair(const CtapMakeCredentialRequest& request) {
   }
 
   if (request.cmtg_key) {
-    extensions.emplace(kExtensionCmtgKey, true);
+    extensions.emplace(kExtensionCmtgKeys, true);
   }
 
   if (request.cred_protect) {

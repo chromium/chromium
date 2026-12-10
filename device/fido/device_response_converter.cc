@@ -38,23 +38,21 @@ namespace {
 
 constexpr size_t kResponseCodeLength = 1;
 
-std::optional<CmtgKeyResponse> ParseCmtgKeyResponse(
-    const cbor::Value& signature_value,
+// Parses the `cmtgKeys` extension outputs. `signatures_value` is the unsigned
+// extension output and `auth_extensions` the extensions map of the
+// authenticator data, which holds the matching public keys.
+std::optional<std::vector<CmtgKeyResponse>> ParseCmtgKeyResponsesFromOutputs(
+    const cbor::Value& signatures_value,
     const std::optional<cbor::Value>& auth_extensions) {
-  if (!signature_value.is_bytestring()) {
-    return std::nullopt;
-  }
   if (!auth_extensions || !auth_extensions->is_map()) {
     return std::nullopt;
   }
   const auto& ext_map = auth_extensions->GetMap();
-  const auto public_key_it = ext_map.find(cbor::Value(kExtensionCmtgKey));
-  if (public_key_it == ext_map.end() ||
-      !public_key_it->second.is_bytestring()) {
+  const auto public_keys_it = ext_map.find(cbor::Value(kExtensionCmtgKeys));
+  if (public_keys_it == ext_map.end()) {
     return std::nullopt;
   }
-  return CmtgKeyResponse(public_key_it->second.GetBytestring(),
-                         signature_value.GetBytestring());
+  return ParseCmtgKeyResponses(public_keys_it->second, signatures_value);
 }
 
 ProtocolVersion ConvertStringToProtocolVersion(std::string_view version) {
@@ -219,11 +217,11 @@ ReadCTAPMakeCredentialResponse(FidoTransportProtocol transport_used,
             response.large_blob_type = LargeBlobSupportType::kExtension;
           }
         }
-      } else if (extension_name == device::kExtensionCmtgKey) {
-        response.cmtg_key = ParseCmtgKeyResponse(
+      } else if (extension_name == device::kExtensionCmtgKeys) {
+        response.cmtg_keys = ParseCmtgKeyResponsesFromOutputs(
             map_it.second,
             response.attestation_object.authenticator_data().extensions());
-        if (!response.cmtg_key) {
+        if (!response.cmtg_keys) {
           return std::nullopt;
         }
       }
@@ -367,10 +365,10 @@ std::optional<AuthenticatorGetAssertionResponse> ReadCTAPGetAssertionResponse(
           // No other pattern of members is allowed.
           return std::nullopt;
         }
-      } else if (extension_name == kExtensionCmtgKey) {
-        response.cmtg_key = ParseCmtgKeyResponse(
+      } else if (extension_name == kExtensionCmtgKeys) {
+        response.cmtg_keys = ParseCmtgKeyResponsesFromOutputs(
             map_it.second, response.authenticator_data.extensions());
-        if (!response.cmtg_key) {
+        if (!response.cmtg_keys) {
           return std::nullopt;
         }
       }
@@ -494,7 +492,7 @@ std::optional<AuthenticatorGetInfoResponse> ReadCTAPGetInfoResponse(
         options.large_blob_type = LargeBlobSupportType::kExtension;
       } else if (extension_str == kExtensionLargeBlobKey) {
         large_blob_key_extension_seen = true;
-      } else if (extension_str == kExtensionCmtgKey) {
+      } else if (extension_str == kExtensionCmtgKeys) {
         options.supports_cmtg_key = true;
       }
       extensions.push_back(extension_str);

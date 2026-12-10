@@ -394,7 +394,8 @@ ParseGetAssertionResponse(cbor::Value response_value,
     const std::vector<uint8_t>* sig =
         cborFindBytestring(*cmtg_map, kResponseCmtgSignature);
     if (key && sig) {
-      response->cmtg_key.emplace(*key, *sig);
+      response->cmtg_keys.emplace();
+      response->cmtg_keys->emplace_back(*key, *sig);
     }
   }
 
@@ -573,7 +574,8 @@ ParseMakeCredentialResponse(cbor::Value response_value,
     const std::vector<uint8_t>* sig =
         cborFindBytestring(*cmtg_map, kResponseCmtgSignature);
     if (key && sig) {
-      response.cmtg_key.emplace(*key, *sig);
+      response.cmtg_keys.emplace();
+      response.cmtg_keys->emplace_back(*key, *sig);
     }
   }
 

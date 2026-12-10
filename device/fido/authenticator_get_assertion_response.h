@@ -94,8 +94,8 @@ class COMPONENT_EXPORT(DEVICE_FIDO) AuthenticatorGetAssertionResponse {
   // the Windows WebAuthn API.
   std::optional<FidoTransportProtocol> transport_used;
 
-  // Contains the CMTG public key and signature if requested and supported.
-  std::optional<CmtgKeyResponse> cmtg_key;
+  // Contains the CMTG public keys and signatures if requested and supported.
+  std::optional<std::vector<CmtgKeyResponse>> cmtg_keys;
 };
 
 }  // namespace device
