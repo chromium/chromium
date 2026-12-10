@@ -147,6 +147,13 @@ class CC_EXPORT BrowserControlsOffsetManagerInterface {
   // owns the controls position.
   virtual void SetAnimation(const BrowserControlsAnimationParams& params) = 0;
 
+  // Places the top controls at `visible_height` (in physical pixels) right
+  // away, as dictated by the embedder for the frame that is about to be drawn,
+  // and returns the scroll delta needed to counter-scroll the viewport. The
+  // bottom controls stay where they are. Only valid with the synchronous
+  // compositor.
+  virtual gfx::Vector2dF SetTopControlsVisibleHeight(int visible_height) = 0;
+
   virtual void ScrollBegin() = 0;
   // Scrolls the browser controls by the given `pending_delta` and returns the
   // remaining scroll delta that was not applied. `is_inertial` indicates

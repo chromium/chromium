@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/notreached.h"
 #include "base/time/time.h"
 #include "cc/input/browser_controls_animation.h"
 #include "cc/input/browser_controls_animation_params.h"
@@ -171,6 +172,11 @@ void BrowserControlsOffsetManagerCib::SetAnimation(
   if (HasAnimation()) {
     client().DidChangeBrowserControlsPosition();
   }
+}
+
+gfx::Vector2dF BrowserControlsOffsetManagerCib::SetTopControlsVisibleHeight(
+    int visible_height) {
+  NOTREACHED() << "Only valid with synchronous compositor";
 }
 
 void BrowserControlsOffsetManagerCib::ScrollBegin() {

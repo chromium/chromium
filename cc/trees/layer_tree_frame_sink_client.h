@@ -87,6 +87,10 @@ class CC_EXPORT LayerTreeFrameSinkClient {
       const gfx::Rect& viewport_rect,
       const gfx::Transform& transform) = 0;
 
+  // For SynchronousCompositor (WebView) to set how much of the embedder's top
+  // controls is visible, in physical pixels, in the `OnDraw()` that follows.
+  virtual void SetTopControlsVisibleHeight(int height) {}
+
   // Notification that the compositor frame transition directive has been
   // processed.
   virtual void OnCompositorFrameTransitionDirectiveProcessed(

@@ -2586,6 +2586,379 @@ TEST_P(LayerTreeHostImplControlsInBrowserTest,
 
 INSTANTIATE_CLIENT_MODE_TREE_TEST_P(LayerTreeHostImplControlsInBrowserTest);
 
+// Tests browser controls with the synchronous compositor (Android WebView).
+class LayerTreeHostImplSynchronousBrowserControlsTest
+    : public LayerTreeHostImplBrowserControlsTest {
+ public:
+  bool CreateHostImpl(
+      const LayerTreeSettings& settings,
+      std::unique_ptr<LayerTreeFrameSink> layer_tree_frame_sink) override {
+    LayerTreeSettings sync_settings = settings;
+    sync_settings.using_synchronous_renderer_compositor = true;
+    return LayerTreeHostImplBrowserControlsTest::CreateHostImpl(
+        sync_settings, std::move(layer_tree_frame_sink));
+  }
+
+  void SetUp() override {
+    LayerTreeHostImplBrowserControlsTest::SetUp();
+    SetupBrowserControlsAndScrollLayerWithVirtualViewport(
+        gfx::Size(100, 100), gfx::Size(100, 100), gfx::Size(100, 400));
+    LayerImpl* outer_scroll = OuterViewportScrollLayer();
+    outer_scroll->layer_tree_impl()
+        ->property_trees()
+        ->scroll_tree_mutable()
+        .UpdateScrollOffsetBaseForTesting(outer_scroll->element_id(),
+                                          gfx::PointF(0, 200));
+    did_request_next_frame_ = false;
+  }
+
+ protected:
+  // Draws synchronously, as Android WebView does. `height` is how much of the
+  // top controls is visible in that draw, if the draw says.
+  void DrawSynchronously(std::optional<int> height) {
+    if (height) {
+      host_impl_->SetTopControlsVisibleHeight(*height);
+    }
+    host_impl_->OnDraw(gfx::Transform(), gfx::Rect(100, 100),
+                       /*resourceless_software_draw=*/false,
+                       /*skip_draw=*/false);
+  }
+};
+
+// The first height that a synchronous draw brings says where the controls
+// already are. A page that starts out scrolled, at a fragment for example,
+// stays where it is.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       FirstTopControlsHeightOfSynchronousDrawDoesNotScroll) {
+  ASSERT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  ASSERT_EQ(200, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+  TestInputHandlerClient scroll_watcher;
+  GetInputHandler().BindToClient(&scroll_watcher);
+  const gfx::PointF initial_max_scroll =
+      host_impl_->active_tree()->TotalMaxScrollOffset();
+
+  did_request_commit_ = false;
+  DrawSynchronously(0);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(200, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+  // Even without a counter-scroll, the synchronous input handler sees the
+  // updated max scroll offset on that draw, and the main thread is notified.
+  EXPECT_EQ(gfx::PointF(initial_max_scroll.x(),
+                        initial_max_scroll.y() - top_controls_height_),
+            scroll_watcher.max_scroll_offset());
+  EXPECT_TRUE(did_request_commit_);
+
+  // From then on a new height moves the controls, and the page with them.
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+  EXPECT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(200 + top_controls_height_,
+            CurrentScrollOffset(OuterViewportScrollLayer()).y());
+
+  // Tear down the LayerTreeHostImpl before the InputHandlerClient.
+  host_impl_->ReleaseLayerTreeFrameSink();
+  host_impl_ = nullptr;
+}
+
+// A later height takes effect in the draw that brings it, with the
+// counter-scroll.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawCounterScrolls) {
+  ASSERT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  ASSERT_EQ(200, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+  TestInputHandlerClient scroll_watcher;
+  GetInputHandler().BindToClient(&scroll_watcher);
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+
+  DrawSynchronously(0);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(200 - top_controls_height_,
+            CurrentScrollOffset(OuterViewportScrollLayer()).y());
+  EXPECT_FALSE(host_impl_->browser_controls_manager()->HasAnimation());
+  // The synchronous input handler is told where the page ended up.
+  EXPECT_EQ(gfx::PointF(0, 200 - top_controls_height_),
+            scroll_watcher.last_set_scroll_offset());
+
+  // Half of the controls shown.
+  DrawSynchronously(static_cast<int>(top_controls_height_ / 2));
+  EXPECT_EQ(0.5f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(175, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+  EXPECT_EQ(gfx::PointF(0, 175), scroll_watcher.last_set_scroll_offset());
+
+  // A draw that brings no height leaves the controls where they are.
+  DrawSynchronously(std::nullopt);
+  EXPECT_EQ(0.5f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(175, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+
+  // Tear down the LayerTreeHostImpl before the InputHandlerClient.
+  host_impl_->ReleaseLayerTreeFrameSink();
+  host_impl_ = nullptr;
+}
+
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawAtPageTopDoesNotScroll) {
+  LayerImpl* outer_scroll = OuterViewportScrollLayer();
+  outer_scroll->layer_tree_impl()
+      ->property_trees()
+      ->scroll_tree_mutable()
+      .UpdateScrollOffsetBaseForTesting(outer_scroll->element_id(),
+                                        gfx::PointF());
+  // The first height never scrolls. Place the controls once, so that the next
+  // height gets as far as the counter-scroll.
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+
+  did_request_commit_ = false;
+  DrawSynchronously(0);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(0, CurrentScrollOffset(outer_scroll).y());
+  EXPECT_FALSE(host_impl_->browser_controls_manager()->HasAnimation());
+  // The main thread still has to hear about the new height.
+  EXPECT_TRUE(did_request_commit_);
+
+  // The same height again changes nothing.
+  did_request_commit_ = false;
+  DrawSynchronously(0);
+  EXPECT_FALSE(did_request_commit_);
+
+  // Re-showing the controls at `y == 0` yields a positive delta and must also
+  // skip counter-scrolling while still requesting a commit.
+  did_request_commit_ = false;
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+  EXPECT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(0, CurrentScrollOffset(outer_scroll).y());
+  EXPECT_TRUE(did_request_commit_);
+}
+
+// Top controls that come back after there were none are placed like new ones:
+// their first height does not scroll.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       FirstTopControlsHeightAfterControlsReturnDoesNotScroll) {
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {0, 0, 0, 0, false, true});
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {top_controls_height_, 0, 0, 0, false, true});
+  ASSERT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  ASSERT_EQ(200, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+
+  DrawSynchronously(0);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(200, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+
+  // From then on a new height moves the controls, and the page with them.
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+  EXPECT_EQ(200 + top_controls_height_,
+            CurrentScrollOffset(OuterViewportScrollLayer()).y());
+}
+
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawIsClamped) {
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+
+  DrawSynchronously(-10);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(200 - top_controls_height_,
+            CurrentScrollOffset(OuterViewportScrollLayer()).y());
+
+  DrawSynchronously(static_cast<int>(2 * top_controls_height_));
+  EXPECT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(200, CurrentScrollOffset(OuterViewportScrollLayer()).y());
+}
+
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawKeepsBottomControls) {
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {top_controls_height_, 0, 20, 0, false, true});
+  host_impl_->active_tree()->SetCurrentBrowserControlsShownRatio(1.0f, 0.5f);
+
+  DrawSynchronously(0);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(0.5f, host_impl_->active_tree()->CurrentBottomControlsShownRatio());
+}
+
+// Hiding top controls near the bottom of the page must not double-scroll when
+// `UpdateViewportContainerSizes()` already clamped the scroll offset up.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawNearPageBottomDoesNotDoubleScroll) {
+  ASSERT_GT(top_controls_height_, 20.0f);
+  TestInputHandlerClient scroll_watcher;
+  GetInputHandler().BindToClient(&scroll_watcher);
+  LayerImpl* outer_scroll = OuterViewportScrollLayer();
+  const float max_scroll_y =
+      host_impl_->active_tree()->TotalMaxScrollOffset().y();
+
+  // At the exact bottom, viewport clamping absorbs the entire negative delta.
+  outer_scroll->layer_tree_impl()
+      ->property_trees()
+      ->scroll_tree_mutable()
+      .UpdateScrollOffsetBaseForTesting(outer_scroll->element_id(),
+                                        gfx::PointF(0.0f, max_scroll_y));
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+
+  did_request_commit_ = false;
+  DrawSynchronously(0);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(max_scroll_y - top_controls_height_,
+            CurrentScrollOffset(outer_scroll).y());
+  EXPECT_EQ(gfx::PointF(0.0f, max_scroll_y - top_controls_height_),
+            scroll_watcher.last_set_scroll_offset());
+  EXPECT_TRUE(did_request_commit_);
+
+  // Partially near the bottom, clamping absorbs part of the delta and
+  // counter-scroll applies only the remainder.
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+  outer_scroll->layer_tree_impl()
+      ->property_trees()
+      ->scroll_tree_mutable()
+      .UpdateScrollOffsetBaseForTesting(
+          outer_scroll->element_id(), gfx::PointF(0.0f, max_scroll_y - 20.0f));
+  DrawSynchronously(0);
+  EXPECT_EQ(0.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(max_scroll_y - 20.0f - top_controls_height_,
+            CurrentScrollOffset(outer_scroll).y());
+
+  host_impl_->ReleaseLayerTreeFrameSink();
+  host_impl_ = nullptr;
+}
+
+// A counter-scroll without a shown-ratio change (for example after
+// `TopControlsHeight()` shrinks while controls stay fully shown) still requests
+// a redraw so the upcoming `OnDraw()` is not skipped.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawRequestsRedrawAfterHeightResize) {
+  ASSERT_GT(top_controls_height_, 20.0f);
+  const float smaller_height = top_controls_height_ - 20.0f;
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {smaller_height, 0, 0, 0, false, true});
+  ASSERT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+
+  did_request_redraw_ = false;
+  did_request_commit_ = false;
+  host_impl_->SetTopControlsVisibleHeight(static_cast<int>(smaller_height));
+  EXPECT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(200.0f - 20.0f,
+            CurrentScrollOffset(OuterViewportScrollLayer()).y());
+  EXPECT_TRUE(did_request_redraw_);
+  EXPECT_TRUE(did_request_commit_);
+}
+
+// At the bottom of the page the viewport that grows with shorter controls has
+// already moved the page when the new height arrives. The next draw must not
+// move it a second time.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawAfterShorterControlsAtPageBottom) {
+  ASSERT_GT(top_controls_height_, 20.0f);
+  const float smaller_height = top_controls_height_ - 20.0f;
+  // Blink's size does not include the controls here, so cc resizes the viewport
+  // itself when their height changes.
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {top_controls_height_, 0, 0, 0, false, false});
+  LayerImpl* outer_scroll = OuterViewportScrollLayer();
+  const float max_scroll_y =
+      host_impl_->active_tree()->TotalMaxScrollOffset().y();
+  outer_scroll->layer_tree_impl()
+      ->property_trees()
+      ->scroll_tree_mutable()
+      .UpdateScrollOffsetBaseForTesting(outer_scroll->element_id(),
+                                        gfx::PointF(0.0f, max_scroll_y));
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+  ASSERT_EQ(max_scroll_y, CurrentScrollOffset(outer_scroll).y());
+
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {smaller_height, 0, 0, 0, false, false});
+  ASSERT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  ASSERT_EQ(max_scroll_y - 20.0f, CurrentScrollOffset(outer_scroll).y());
+
+  DrawSynchronously(static_cast<int>(smaller_height));
+  EXPECT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(max_scroll_y - 20.0f, CurrentScrollOffset(outer_scroll).y());
+}
+
+// The same for controls that were only partly shown and are still taller than
+// the new height.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawAfterShorterPartlyShownControls) {
+  ASSERT_GT(top_controls_height_, 20.0f);
+  const float smaller_height = top_controls_height_ - 20.0f;
+  const int visible_height = static_cast<int>(top_controls_height_ - 10.0f);
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {top_controls_height_, 0, 0, 0, false, false});
+  LayerImpl* outer_scroll = OuterViewportScrollLayer();
+  outer_scroll->layer_tree_impl()
+      ->property_trees()
+      ->scroll_tree_mutable()
+      .UpdateScrollOffsetBaseForTesting(
+          outer_scroll->element_id(),
+          gfx::PointF(0.0f,
+                      host_impl_->active_tree()->TotalMaxScrollOffset().y()));
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+  DrawSynchronously(visible_height);
+  ASSERT_EQ(host_impl_->active_tree()->TotalMaxScrollOffset().y(),
+            CurrentScrollOffset(outer_scroll).y());
+
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {smaller_height, 0, 0, 0, false, false});
+  ASSERT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  const float scroll_y_after_resize = CurrentScrollOffset(outer_scroll).y();
+
+  DrawSynchronously(visible_height);
+  EXPECT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(scroll_y_after_resize, CurrentScrollOffset(outer_scroll).y());
+}
+
+// The same when the new height arrives with a tree activation, which brings
+// the scroll offset that the main thread has clamped for the taller viewport.
+TEST_P(LayerTreeHostImplSynchronousBrowserControlsTest,
+       TopControlsHeightOfSynchronousDrawAfterShorterControlsAreActivated) {
+  // This test needs both a pending tree and an active tree.
+  if (CommitsToActiveTree()) {
+    GTEST_SKIP();
+  }
+  ASSERT_GT(top_controls_height_, 20.0f);
+  const float smaller_height = top_controls_height_ - 20.0f;
+  host_impl_->active_tree()->SetBrowserControlsParams(
+      {top_controls_height_, 0, 0, 0, false, false});
+  LayerImpl* outer_scroll = OuterViewportScrollLayer();
+  const ElementId outer_scroll_id = outer_scroll->element_id();
+  const float max_scroll_y =
+      host_impl_->active_tree()->TotalMaxScrollOffset().y();
+  outer_scroll->layer_tree_impl()
+      ->property_trees()
+      ->scroll_tree_mutable()
+      .UpdateScrollOffsetBaseForTesting(outer_scroll_id,
+                                        gfx::PointF(0.0f, max_scroll_y));
+  DrawSynchronously(static_cast<int>(top_controls_height_));
+  ASSERT_EQ(max_scroll_y, CurrentScrollOffset(outer_scroll).y());
+
+  CreatePendingTree();
+  SetupBrowserControlsAndScrollLayerWithVirtualViewport(
+      host_impl_->pending_tree(), gfx::Size(100, 100), gfx::Size(100, 100),
+      gfx::Size(100, 400));
+  host_impl_->pending_tree()->SetBrowserControlsParams(
+      {smaller_height, 0, 0, 0, false, false});
+  host_impl_->pending_tree()
+      ->property_trees()
+      ->scroll_tree_mutable()
+      .UpdateScrollOffsetBaseForTesting(
+          outer_scroll_id, gfx::PointF(0.0f, max_scroll_y - 20.0f));
+  UpdateDrawProperties(host_impl_->pending_tree());
+  host_impl_->ActivateSyncTree();
+  outer_scroll = OuterViewportScrollLayer();
+  ASSERT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  ASSERT_EQ(max_scroll_y - 20.0f,
+            host_impl_->active_tree()->TotalMaxScrollOffset().y());
+  ASSERT_EQ(max_scroll_y - 20.0f, CurrentScrollOffset(outer_scroll).y());
+
+  DrawSynchronously(static_cast<int>(smaller_height));
+  EXPECT_EQ(1.0f, host_impl_->active_tree()->CurrentTopControlsShownRatio());
+  EXPECT_EQ(max_scroll_y - 20.0f, CurrentScrollOffset(outer_scroll).y());
+}
+
+INSTANTIATE_CLIENT_MODE_TREE_TEST_P(
+    LayerTreeHostImplSynchronousBrowserControlsTest);
+
 // TODO(crbug.com/458776836): Review memory limit related cc_unittests for
 // TreesInViz Service mode
 TEST_P(LayerTreeHostImplWithImplicitLimitsTest, ImplicitMemoryLimits) {

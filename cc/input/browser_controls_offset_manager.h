@@ -51,6 +51,7 @@ class CC_EXPORT BrowserControlsOffsetManager
   bool HasAnimation() override;
   void OnBrowserControlsParamsChanged(bool animate_changes) override;
   void SetAnimation(const BrowserControlsAnimationParams& params) override;
+  gfx::Vector2dF SetTopControlsVisibleHeight(int visible_height) override;
   void ScrollBegin() override;
   gfx::Vector2dF ScrollBy(const gfx::Vector2dF& pending_delta,
                           bool is_inertial) override;

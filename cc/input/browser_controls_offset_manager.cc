@@ -441,6 +441,11 @@ void BrowserControlsOffsetManager::SetAnimation(
   NOTREACHED() << "Only valid when the browser owns the controls position";
 }
 
+gfx::Vector2dF BrowserControlsOffsetManager::SetTopControlsVisibleHeight(
+    int visible_height) {
+  NOTREACHED() << "Only valid with synchronous compositor";
+}
+
 void BrowserControlsOffsetManager::ScrollBegin() {
   if (pinch_gesture_active_)
     return;

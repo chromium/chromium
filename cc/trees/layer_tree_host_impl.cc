@@ -61,6 +61,7 @@
 #include "cc/input/browser_controls_offset_manager.h"
 #include "cc/input/browser_controls_offset_manager_cib.h"
 #include "cc/input/browser_controls_offset_manager_interface.h"
+#include "cc/input/browser_controls_offset_manager_synchronous.h"
 #include "cc/input/browser_controls_offset_tag_modifications.h"
 #include "cc/input/browser_controls_snap_hint.h"
 #include "cc/input/page_scale_animation.h"
@@ -854,8 +855,11 @@ LayerTreeHostImpl::LayerTreeHostImpl(
   // Browser UI trees (ui::Compositor) have no browser controls, and the Android
   // browser compositor does not use LayerTreeHostImpl, so this only selects the
   // manager for the renderer compositor and its Viz display tree.
-  if (!settings.is_layer_tree_for_ui &&
-      base::FeatureList::IsEnabled(features::kControlsInBrowser)) {
+  if (settings.using_synchronous_renderer_compositor) {
+    browser_controls_offset_manager_ =
+        std::make_unique<BrowserControlsOffsetManagerSynchronous>(this);
+  } else if (!settings.is_layer_tree_for_ui &&
+             base::FeatureList::IsEnabled(features::kControlsInBrowser)) {
     browser_controls_offset_manager_ =
         std::make_unique<BrowserControlsOffsetManagerCib>(this);
   } else {
@@ -5314,6 +5318,11 @@ bool LayerTreeHostImpl::AnimateBrowserControls(base::TimeTicks time) {
     SetNeedsOneBeginImplFrame();
   }
 
+  return CounterScrollForBrowserControls(scroll_delta);
+}
+
+bool LayerTreeHostImpl::CounterScrollForBrowserControls(
+    const gfx::Vector2dF& scroll_delta) {
   if (active_tree_->TotalScrollOffset().y() == 0.f ||
       OnlyExpandTopControlsAtPageTop()) {
     return false;
@@ -5339,7 +5348,47 @@ bool LayerTreeHostImpl::AnimateBrowserControls(base::TimeTicks time) {
 
   SetNeedsCommit();
   RenewTreePriority();
+  // Tell the synchronous input handler where the page ended up.
+  if (input_delegate_) {
+    input_delegate_->RootLayerStateMayHaveChanged();
+  }
   return true;
+}
+
+void LayerTreeHostImpl::SetTopControlsVisibleHeight(int height) {
+  const float old_shown_ratio = active_tree_->CurrentTopControlsShownRatio();
+  const gfx::PointF old_scroll_offset = active_tree_->TotalScrollOffset();
+  gfx::Vector2dF scroll_delta =
+      browser_controls_offset_manager_->SetTopControlsVisibleHeight(height);
+  if (scroll_delta.y() < 0.0f) {
+    // Updating the shown ratio calls `UpdateViewportContainerSizes()`, which
+    // may already have clamped the scroll offset up when the viewport grew
+    // near the page bottom. Subtract that physical-pixel clamp so
+    // `CounterScrollForBrowserControls()` does not apply it a second time.
+    const float clamped_physical_delta_y =
+        (active_tree_->TotalScrollOffset().y() - old_scroll_offset.y()) *
+        active_tree_->page_scale_factor_for_scroll();
+    if (clamped_physical_delta_y < 0.0f) {
+      scroll_delta.set_y(
+          std::min(0.0f, scroll_delta.y() - clamped_physical_delta_y));
+    }
+  }
+  if (CounterScrollForBrowserControls(scroll_delta)) {
+    SetNeedsRedraw(/*animation_only=*/false, /*skip_if_inside_draw=*/false);
+    return;
+  }
+
+  // The main thread reads the shown ratio too, and a ratio change without a
+  // counter-scroll still updates viewport container sizes (and thus
+  // `TotalMaxScrollOffset()` / clamped scroll offset). A counter-scroll
+  // notifies `input_delegate_` and requests a commit above; handle the
+  // non-counter-scroll case here.
+  if (active_tree_->CurrentTopControlsShownRatio() != old_shown_ratio) {
+    if (input_delegate_) {
+      input_delegate_->RootLayerStateMayHaveChanged();
+    }
+    SetNeedsCommit();
+  }
 }
 
 bool LayerTreeHostImpl::AnimateScrollbars(base::TimeTicks monotonic_time) {

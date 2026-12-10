@@ -535,6 +535,7 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
   void SetExternalTilePriorityConstraints(
       const gfx::Rect& viewport_rect,
       const gfx::Transform& transform) override;
+  void SetTopControlsVisibleHeight(int height) override;
   std::optional<viz::HitTestRegionList> BuildHitTestData() override;
   void DidLoseLayerTreeFrameSink() override;
   void DidReceiveCompositorFrameAck() override;
@@ -992,6 +993,9 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
   bool AnimatePageScale(base::TimeTicks monotonic_time);
   bool AnimateScrollbars(base::TimeTicks monotonic_time);
   bool AnimateBrowserControls(base::TimeTicks monotonic_time);
+  // Scrolls the viewport by `scroll_delta` so that the page stays where it is
+  // on screen while the top controls move. Returns true if it scrolled.
+  bool CounterScrollForBrowserControls(const gfx::Vector2dF& scroll_delta);
 
   void UpdateTileManagerMemoryPolicy(const ManagedMemoryPolicy& policy);
 
