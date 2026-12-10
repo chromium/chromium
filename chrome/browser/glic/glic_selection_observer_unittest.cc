@@ -22,7 +22,9 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/selection/quick_answers_tool.h"
@@ -152,9 +154,10 @@ class TestGlicSelectionObserver : public GlicSelectionObserver {
  protected:
   bool IsTextSelectionSharingEnabled() const override { return true; }
 
-  // Mirrors production: the inline cue is controlled by the feature.
+  // Mirrors production: the inline cue is controlled by the provider spec.
   bool IsInlineCueEnabled() const override {
-    return base::FeatureList::IsEnabled(features::kGlicSelectionPrompt);
+    return GetGlicProviderSpec(/*profile=*/nullptr)
+        .SupportsFeature(GlicFeature::kSelectionInlineCue);
   }
 
   void ShowSelectionAffordance(const std::u16string& selected_text) override {
@@ -1072,7 +1075,8 @@ TEST_F(GlicSelectionObserverTest, UpdateSelectionStateNoWidgetInPopup) {
 TEST_F(GlicSelectionObserverTest,
        UpdateSelectionStatePanelShowingWithoutSelectionPrompt) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kGlicSelectionPrompt);
+  feature_list.InitWithFeatures(
+      {}, {features::kGlicSelectionPrompt, features::kSmartSelectionInlineCue});
 
   auto* observer = GetObserver();
   ASSERT_TRUE(observer);
@@ -1526,11 +1530,12 @@ class GlicSelectionObserverQuickAnswersTest : public GlicSelectionObserverTest {
       quick_answers_feature_list_.InitWithFeatures(
           {features::kGlicSelectionPrompt,
            features::kQuickAnswersSelectionSuggestions},
-          {});
+          {features::kSmartSelectionInlineCue});
     } else {
       quick_answers_feature_list_.InitWithFeatures(
           {features::kGlicSelectionPrompt},
-          {features::kQuickAnswersSelectionSuggestions});
+          {features::kQuickAnswersSelectionSuggestions,
+           features::kSmartSelectionInlineCue});
     }
   }
 
@@ -1954,6 +1959,36 @@ TEST_F(GlicSelectionObserverQuickAnswersTest,
   EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
 
   observer_.reset();
+}
+
+TEST_F(GlicSelectionObserverQuickAnswersTest,
+       SmartSelectionInlineCueIgnoresQuickAnswersIneligibility) {
+  base::test::ScopedFeatureList smart_selection_feature_list;
+  smart_selection_feature_list.InitWithFeatures(
+      {features::kSmartSelectionInlineCue}, {features::kGlicSelectionPrompt});
+
+  auto* observer = GetObserver();
+  ASSERT_TRUE(observer);
+  observer->set_call_base_update_selection_state(true);
+
+  const GURL url("https://example.com/msbb-off");
+  EXPECT_CALL(
+      *mock_optimization_guide(),
+      CanApplyOptimization(
+          url, optimization_guide::proto::OptimizationType::QUICK_ANSWERS,
+          An<optimization_guide::OptimizationGuideDecisionCallback>()))
+      .WillOnce(RunOnceCallback<2>(
+          optimization_guide::OptimizationGuideDecision::kUnknown,
+          optimization_guide::OptimizationMetadata()));
+
+  NavigateAndCommit(url);
+  ASSERT_FALSE(QuickAnswersTool::From(mock_tab())->IsEligible());
+
+  observer->OnTextSelectionChanged(nullptr, u"Selected Text");
+
+  EXPECT_TRUE(observer->show_selection_affordance_called());
+  ASSERT_TRUE(observer->last_affordance_text().has_value());
+  EXPECT_EQ(u"Selected Text", *observer->last_affordance_text());
 }
 
 }  // namespace glic

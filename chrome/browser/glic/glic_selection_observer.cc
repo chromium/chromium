@@ -435,7 +435,8 @@ void GlicSelectionObserver::UpdateSelectionState(
   bool panel_showing = sender && sender->IsPanelShowing();
   bool show_widget =
       is_pending_selection && IsInlineCueEnabled() &&
-      IsQuickAnswersEligible() &&
+      (base::FeatureList::IsEnabled(features::kSmartSelectionInlineCue) ||
+       IsQuickAnswersEligible()) &&
       // Only normal browser windows show the widget, not popups or app windows.
       bwi->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
       !IsAnyBrowserLockedFullscreen();
