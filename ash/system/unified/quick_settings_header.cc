@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "ash/ash_element_identifiers.h"
+#include "ash/constants/ash_features.h"
 #include "ash/constants/quick_settings_catalogs.h"
 #include "ash/login/ui/lock_screen.h"
 #include "ash/public/cpp/ash_view_ids.h"

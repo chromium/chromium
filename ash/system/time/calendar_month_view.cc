@@ -4,6 +4,7 @@
 
 #include "ash/system/time/calendar_month_view.h"
 
+#include "ash/constants/ash_features.h"
 #include "ash/public/cpp/ash_typography.h"
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"

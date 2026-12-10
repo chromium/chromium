@@ -15,6 +15,14 @@ GEN_INCLUDE([
  */
 ChromeVoxMV2BackgroundTest = class extends ChromeVoxE2ETest {
   /** @override */
+  testGenCppIncludes() {
+    super.testGenCppIncludes();
+    GEN(`
+#include "ash/constants/ash_features.h"
+    `);
+  }
+
+  /** @override */
   async setUpDeferred() {
     await super.setUpDeferred();
 

@@ -4,6 +4,7 @@
 
 #include "ash/wallpaper/views/wallpaper_view.h"
 
+#include "ash/constants/ash_features.h"
 #include "ash/public/cpp/shell_window_ids.h"
 #include "ash/public/cpp/window_animation_types.h"
 #include "ash/root_window_controller.h"

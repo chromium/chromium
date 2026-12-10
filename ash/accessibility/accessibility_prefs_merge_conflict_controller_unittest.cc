@@ -5,6 +5,7 @@
 #include "ash/accessibility/accessibility_prefs_merge_conflict_controller.h"
 
 #include "ash/accessibility/accessibility_controller.h"
+#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/shell.h"
 #include "ash/system/model/system_tray_model.h"
