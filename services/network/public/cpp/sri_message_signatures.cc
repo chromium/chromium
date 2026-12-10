@@ -9,11 +9,14 @@
 
 #include "base/base64.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/types/optional_util.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
 #include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_util.h"
@@ -21,7 +24,6 @@
 #include "net/url_request/url_request.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/resource_request.h"
-#include "third_party/boringssl/src/include/openssl/curve25519.h"
 #include "url/gurl.h"
 
 namespace network {
@@ -32,8 +34,8 @@ using ComponentParameter = mojom::SRIMessageSignatureComponentParameter;
 using ComponentParameterPtr = mojom::SRIMessageSignatureComponentParameterPtr;
 using ParameterType = mojom::SRIMessageSignatureComponentParameter::Type;
 
-const size_t kEd25519KeyLength = 32;
-const size_t kEd25519SigLength = 64;
+constexpr size_t kEd25519KeyLength = 32;
+constexpr size_t kEd25519SigLength = 64;
 constexpr std::string_view kAcceptSignature = "accept-signature";
 
 constexpr auto kDerivedComponents = std::to_array<std::string_view>({
@@ -881,10 +883,11 @@ bool ValidateSRIMessageSignaturesOverHeadersImpl(
     }
 
     // Verify the key and the signature over the signature base:
-    if (!ED25519_verify(reinterpret_cast<const uint8_t*>(signature_base.data()),
-                        signature_base.size(),
-                        message_signature->signature.data(),
-                        public_key.data())) {
+    const auto key = crypto::keypair::PublicKey::FromEd25519PublicKey(
+        *base::span(public_key).to_fixed_extent<kEd25519KeyLength>());
+    if (!crypto::sign::Verify(crypto::sign::ED25519, key,
+                              base::as_byte_span(signature_base),
+                              message_signature->signature)) {
       auto issue = mojom::SRIMessageSignatureIssue::New();
       issue->error =
           mojom::SRIMessageSignatureError::kValidationFailedSignatureMismatch;

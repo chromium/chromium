@@ -263,6 +263,7 @@ component("cpp") {
     "//components/os_crypt/common",
     "//components/prefs",
     "//components/url_pattern",
+    "//crypto",
     "//ipc",
     "//net",
     "//services/proxy_resolver/public/mojom",
