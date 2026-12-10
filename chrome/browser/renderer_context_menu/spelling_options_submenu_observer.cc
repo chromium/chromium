@@ -54,7 +54,9 @@ void SpellingOptionsSubMenuObserver::InitMenu(
   content::BrowserContext* browser_context = proxy_->GetBrowserContext();
   CHECK(browser_context, base::NotFatalUntil::M163);
   SpellcheckService::GetDictionaries(browser_context, &dictionaries_);
-  CHECK(dictionaries_.size() < kMaxLanguages, base::NotFatalUntil::M163);
+  // TODO(crbug.com/595315284): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(dictionaries_.size() < kMaxLanguages);
   const std::string app_locale = g_browser_process->GetApplicationLocale();
 
   if (dictionaries_.size() > 1) {
