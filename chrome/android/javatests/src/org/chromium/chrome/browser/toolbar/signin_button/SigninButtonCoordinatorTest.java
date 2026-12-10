@@ -46,7 +46,6 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.sync.FakeSyncServiceImpl;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
@@ -102,7 +101,7 @@ public class SigninButtonCoordinatorTest {
                         mActivityTestRule.getActivity().onTopResumedActivityChanged(true);
                     }
                     PrefService prefService =
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                            UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false));
                     prefService.clearPref(Pref.SIGNIN_ALLOWED);
                     IncognitoTabHostUtils.closeAllIncognitoTabs();
                     if (mActivityTestRule.getActivity() != null) {
@@ -705,7 +704,7 @@ public class SigninButtonCoordinatorTest {
     private void setSigninAllowed(boolean allowed) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setBoolean(Pref.SIGNIN_ALLOWED, allowed);
                 });
     }

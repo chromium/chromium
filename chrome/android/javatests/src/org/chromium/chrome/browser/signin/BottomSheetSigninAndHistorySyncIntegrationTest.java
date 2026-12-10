@@ -87,7 +87,6 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils.State;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
@@ -196,7 +195,8 @@ public class BottomSheetSigninAndHistorySyncIntegrationTest {
                     // the end of native initialization.
                     ChromeBrowserInitializer.getInstance().handleSynchronousStartup();
                     FirstRunStatus.setFirstRunFlowComplete(true);
-                    mPrefService = UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                    mPrefService =
+                            UserPrefs.get(mBaseActivityTestRule.getProfile(/* incognito= */ false));
                 });
         HistorySyncHelper.setInstanceForTesting(mHistorySyncHelperMock);
         // Simulate the real HistorySyncHelper's interaction with SyncService to ensure

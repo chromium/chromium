@@ -57,7 +57,6 @@ import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
@@ -144,7 +143,7 @@ public class MismatchNotificationControllerTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     CustomTabActivity activity = mActivityTestRule.getActivity();
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
                     mMismatchNotificationChecker =
                             new MismatchNotificationChecker(
                                     activity,
