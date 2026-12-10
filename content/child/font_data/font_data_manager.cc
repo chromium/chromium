@@ -32,9 +32,6 @@
 #include "third_party/skia/src/ports/SkTypeface_win_dw.h"  // nogncheck
 #endif
 #if !BUILDFLAG(IS_WIN)
-#if BUILDFLAG(ENABLE_FREETYPE)
-#include "third_party/skia/include/ports/SkFontMgr_empty.h"
-#endif
 #include "third_party/skia/include/ports/SkTypeface_fontations.h"
 #endif
 
@@ -93,9 +90,6 @@ FontDataManager::FontDataManager()
     : typeface_cache_(kTypefaceCacheSize),
       resolved_typeface_cache_(kTypefaceCacheSize),
       unmatched_families_(kUnmatchedFamilyCacheSize),
-#if !BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_FREETYPE)
-      custom_fnt_mgr_(SkFontMgr_New_Custom_Empty()),
-#endif
       main_task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()) {
 }
 
@@ -299,18 +293,6 @@ sk_sp<SkTypeface> FontDataManager::onMakeFromStreamArgs(
 #if BUILDFLAG(IS_WIN)
   return DWriteFontTypeface::MakeFromStream(std::move(stream), args);
 #else
-  // Experiment will test the performance of different SkTypefaces.
-  // 'custom_fnt_mgr_' is a wrapper to create an SkFreeType typeface.
-  // Chromium currently always sets ENABLE_FREETYPE, but nonetheless allow
-  // falling back to fontations if the param is set to freetype but freetype
-  // isn't enabled.
-#if BUILDFLAG(ENABLE_FREETYPE)
-  if (features::kFontDataServiceTypefaceType.Get() ==
-      features::FontDataServiceTypefaceType::kFreetype) {
-    return custom_fnt_mgr_->makeFromStream(std::move(stream), args);
-  }
-#endif
-
   return SkTypeface_Make_Fontations(std::move(stream), args);
 #endif
 }

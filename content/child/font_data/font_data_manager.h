@@ -26,7 +26,6 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/blink/public/platform/web_font_prewarmer.h"
-#include "third_party/freetype_buildflags.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
 #include "third_party/skia/include/core/SkFontStyle.h"
 #include "third_party/skia/include/core/SkStream.h"
@@ -228,12 +227,6 @@ class CONTENT_EXPORT FontDataManager : public SkFontMgr,
   // onCountFamilies or onGetFamilyName.
   mutable std::vector<std::string> family_names_ GUARDED_BY(family_names_lock_);
 
-  // FreeType font manager used on non-Windows platforms (e.g. Linux/ChromeOS)
-  // when the FreeType backend is selected. Windows exclusively uses DirectWrite
-  // typefaces (via DWriteFontTypeface).
-#if !BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_FREETYPE)
-  sk_sp<SkFontMgr> custom_fnt_mgr_;
-#endif
   scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
   scoped_refptr<base::SequencedTaskRunner> prewarm_task_runner_;
   mutable base::SequenceLocalStorageSlot<
