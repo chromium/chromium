@@ -1782,7 +1782,7 @@ deps = {
   },
 
   'src/chrome/test/data/autofill/captured_sites/artifacts': {
-    'url': Var('chrome_git') + '/chrome/test/captured_sites/autofill.git' + '@' + '2a9fb59b5ff65eb3ce98946af93cf96b838bf04b',
+    'url': Var('chrome_git') + '/chrome/test/captured_sites/autofill.git' + '@' + 'aa4eecb3a02666087e8e0b84b30decdc905bd66b',
     'condition': 'checkout_chromium_autofill_test_dependencies',
   },
 
