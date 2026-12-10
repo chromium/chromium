@@ -4,18 +4,17 @@
 
 #include "services/network/device_bound_session_manager.h"
 
-#include <algorithm>
-
 #include "base/barrier_callback.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/callback_helpers.h"
-#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/device_bound_sessions/session_params.h"
 #include "net/device_bound_sessions/session_service.h"
 #include "services/network/cookie_manager.h"
+#include "services/network/data_remover_util.h"
 #include "services/network/public/cpp/device_bound_sessions_mojom_traits.h"
 #include "services/network/public/mojom/clear_data_filter.mojom.h"
+#include "url/gurl.h"
 
 namespace network {
 
@@ -67,27 +66,16 @@ void DeviceBoundSessionManager::DeleteAllSessions(
   base::RepeatingCallback<bool(const url::Origin&, const net::SchemefulSite&)>
       origin_and_site_matcher;
   if (filter) {
+    // Match like every other consumer of `ClearDataFilter`, so that `domains`
+    // entries without a registrable domain (localhost, IP literals,
+    // single-label hosts) match sessions on that host. A hand-rolled matcher
+    // used to miss those, see https://crbug.com/568870767.
     origin_and_site_matcher = base::BindRepeating(
-        // TODO(crbug.com/384437667): Consolidate ClearDataFilter matching logic
-        [](const mojom::ClearDataFilter& filter, const url::Origin& origin,
-           const net::SchemefulSite& site) {
-          bool is_match = std::ranges::contains(filter.origins, origin);
-          if (!is_match && !filter.domains.empty()) {
-            const std::string etld1_for_origin =
-                net::registry_controlled_domains::GetDomainAndRegistry(
-                    site.GetURL(), net::registry_controlled_domains::
-                                       INCLUDE_PRIVATE_REGISTRIES);
-            is_match = std::ranges::contains(filter.domains, etld1_for_origin);
-          }
-
-          switch (filter.type) {
-            case mojom::ClearDataFilter::Type::KEEP_MATCHES:
-              return !is_match;
-            case mojom::ClearDataFilter::Type::DELETE_MATCHES:
-              return is_match;
-          }
+        [](const base::RepeatingCallback<bool(const GURL&)>& url_matcher,
+           const url::Origin& origin, const net::SchemefulSite& site) {
+          return url_matcher.Run(origin.GetURL());
         },
-        *filter);
+        BindDoesUrlMatchFilter(filter->type, filter->origins, filter->domains));
   }
 
   service_->DeleteAllSessions(reason, created_after_time, created_before_time,

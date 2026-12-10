@@ -26,6 +26,7 @@
 #include "net/url_request/url_request_context_builder.h"
 #include "net/url_request/url_request_test_util.h"
 #include "services/network/cookie_manager.h"
+#include "services/network/public/mojom/clear_data_filter.mojom.h"
 #include "services/network/session_cleanup_cookie_store.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -790,6 +791,93 @@ TEST_F(DeviceBoundSessionManagerTest, PrewarmSessionsForUrl_FreshCookies) {
   ASSERT_TRUE(prewarm_future.Get<1>().has_value());
   EXPECT_NEAR((*prewarm_future.Get<1>() - base::Time::Now()).InSecondsF(),
               380.0, 2.0);
+}
+
+// `ClearDataFilter::domains` may hold hosts that have no registrable domain,
+// such as localhost and IP literals. They must match sessions on that host, as
+// they do for cookies.
+TEST_F(DeviceBoundSessionManagerTest, DeleteAllSessionsMatchesHostsByDomain) {
+  const std::vector<uint8_t> wrapped_key = GetWrappedKey();
+  net::CookieOptions cookie_options;
+  cookie_options.set_include_httponly();
+  cookie_options.set_same_site_cookie_context(
+      net::CookieOptions::SameSiteCookieContext::MakeInclusive());
+
+  // Registers a session named `session_id` for the origin of `url_string`.
+  auto create_session = [&](std::string_view url_string,
+                            std::string_view session_id) {
+    const GURL url(url_string);
+    net::CookieInclusionStatus status;
+    auto cookie = net::CanonicalCookie::Create(
+        url, "test_cookie=value", base::Time::Now(), std::nullopt,
+        /*cookie_partition_key=*/std::nullopt, net::CookieSourceType::kHTTP,
+        &status);
+    ASSERT_TRUE(cookie);
+    base::test::TestFuture<
+        const std::vector<net::device_bound_sessions::SessionError::ErrorType>&,
+        std::vector<net::CookieInclusionStatus>>
+        create_future;
+    manager().CreateBoundSessions(
+        {{
+            .session_id = std::string(session_id),
+            .fetcher_url = url,
+            .refresh_url = "/refresh",
+            .scope = {.include_site = false,
+                      .origin = url::Origin::Create(url).Serialize()},
+            .credentials = {{.name = "test_cookie",
+                             .attributes = "SameSite=Strict"}},
+        }},
+        wrapped_key, {*cookie}, cookie_options, create_future.GetCallback());
+    ASSERT_THAT(
+        create_future.Get<0>(),
+        ElementsAre(
+            net::device_bound_sessions::SessionError::ErrorType::kSuccess))
+        << url_string;
+  };
+  create_session("https://localhost:8443", "localhost");
+  create_session("https://127.0.0.1", "ipv4");
+  create_session("https://[::1]", "ipv6");
+  create_session("https://www.example.com", "example");
+  create_session("https://other.test", "other");
+
+  auto delete_all_sessions = [&](mojom::ClearDataFilter::Type type,
+                                 std::vector<std::string> domains,
+                                 std::vector<url::Origin> origins) {
+    auto filter = mojom::ClearDataFilter::New();
+    filter->type = type;
+    filter->domains = std::move(domains);
+    filter->origins = std::move(origins);
+    base::test::TestFuture<void> future;
+    manager().DeleteAllSessions(
+        net::device_bound_sessions::DeletionReason::kStoragePartitionCleared,
+        /*created_after_time=*/std::nullopt,
+        /*created_before_time=*/std::nullopt, std::move(filter),
+        future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+  };
+  auto session_ids = [&] {
+    base::test::TestFuture<const std::vector<SessionKey>&> future;
+    manager().GetAllSessions(future.GetCallback());
+    std::vector<std::string> ids;
+    for (const SessionKey& key : future.Get()) {
+      ids.push_back(key.id.value());
+    }
+    return ids;
+  };
+  ASSERT_THAT(session_ids(), UnorderedElementsAre("localhost", "ipv4", "ipv6",
+                                                  "example", "other"));
+
+  // Keeping the hosts without a registrable domain deletes only "other".
+  delete_all_sessions(mojom::ClearDataFilter::Type::KEEP_MATCHES,
+                      {"localhost", "127.0.0.1", "[::1]", "example.com"}, {});
+  EXPECT_THAT(session_ids(),
+              UnorderedElementsAre("localhost", "ipv4", "ipv6", "example"));
+
+  // Deleting by domain and by origin leaves only "example".
+  delete_all_sessions(mojom::ClearDataFilter::Type::DELETE_MATCHES,
+                      {"localhost", "[::1]"},
+                      {url::Origin::Create(GURL("https://127.0.0.1"))});
+  EXPECT_THAT(session_ids(), UnorderedElementsAre("example"));
 }
 
 }  // namespace
