@@ -788,6 +788,55 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
   EXPECT_EQ(loaded_attestation_key->Algorithm(), attestation_key->Algorithm());
 }
 
+// The software provider has no P-384 attestation keys, so `CertifySlowly`
+// above never certifies a P-384 signing key. This covers the P-384 TPMT_PUBLIC
+// with a P-256 attestation key.
+TEST(SoftwareUnexportableKeyProviderTest, CertifiesP384SigningKey) {
+  std::unique_ptr<UnexportableKeyProvider> provider =
+      GetSoftwareUnsecureUnexportableKeyProvider();
+  std::unique_ptr<UnexportableAttestationKey> attestation_key =
+      provider->GenerateAttestationKeySlowly({sign::ECDSA_SHA256});
+  ASSERT_TRUE(attestation_key);
+  std::unique_ptr<UnexportableSigningKey> signing_key =
+      provider->GenerateSigningKeySlowly({sign::ECDSA_SHA384});
+  ASSERT_TRUE(signing_key);
+
+  const std::vector<uint8_t> challenge = {1, 2, 3, 4};
+  ASSERT_OK_AND_ASSIGN(AttestationStatement statement,
+                       attestation_key->CertifySlowly(*signing_key, challenge));
+  EXPECT_OK(tpm::VerifySignature(attestation_key->GetSubjectPublicKeyInfo(),
+                                 statement.statement, statement.signature));
+
+  base::SpanReader reader(base::span(statement.subject_key));
+  EXPECT_EQ(reader.ReadEnumBigEndian<tpm::TpmAlgPublic>(), tpm::TPM_ALG_ECC);
+
+  // nameAlg (2 bytes), objectAttributes (4), empty authPolicy (2), symmetric
+  // (2) and scheme (2).
+  ASSERT_TRUE(reader.Skip(12u));
+
+  EXPECT_EQ(reader.ReadEnumBigEndian<tpm::TpmEccCurve>(),
+            tpm::TPM_ECC_NIST_P384);
+
+  // kdf: TPMT_KDF_SCHEME
+  EXPECT_EQ(reader.ReadEnumBigEndian<tpm::TpmAlgSigScheme>(),
+            tpm::TPM_ALG_NULL);
+
+  // unique: TPMS_ECC_POINT (x and y each TPM2B_ECC_PARAMETER)
+  ASSERT_OK_AND_ASSIGN(base::span<const uint8_t> x, ReadTpm2b(reader));
+  ASSERT_OK_AND_ASSIGN(base::span<const uint8_t> y, ReadTpm2b(reader));
+  EXPECT_EQ(reader.remaining(), 0u);
+
+  ASSERT_OK_AND_ASSIGN(auto public_key,
+                       keypair::PublicKey::FromSubjectPublicKeyInfo(
+                           signing_key->GetSubjectPublicKeyInfo()));
+  std::vector<uint8_t> ec_point = public_key.ToUncompressedX962Point();
+  base::SpanReader<const uint8_t> ec_point_reader(ec_point);
+  EXPECT_EQ(ec_point_reader.ReadU8BigEndian(), POINT_CONVERSION_UNCOMPRESSED);
+  EXPECT_EQ(x, ec_point_reader.Read(48u));
+  EXPECT_EQ(y, ec_point_reader.Read(48u));
+  EXPECT_EQ(ec_point_reader.remaining(), 0u);
+}
+
 #if BUILDFLAG(IS_WIN)
 // With the kill switch disabled, Windows returns a TPM provider even on
 // machines without a TPM.

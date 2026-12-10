@@ -101,14 +101,15 @@ std::vector<uint8_t> CreateTpm2bAttestationStatement(
 std::vector<uint8_t> CreateTpmtPublic(const keypair::PublicKey& public_key) {
   static constexpr uint32_t kObjectAttributes = 0x00040072;
 
-  if (public_key.IsEcP256()) {
+  if (public_key.IsEcP256() || public_key.IsEcP384()) {
+    const size_t field_size = public_key.IsEcP256() ? 32u : 48u;
     std::vector<uint8_t> ec_point = public_key.ToUncompressedX962Point();
-    CHECK_EQ(ec_point.size(), 65u);
-    auto [x, y] = base::span(ec_point).subspan<1, 64>().split_at<32>();
+    CHECK_EQ(ec_point.size(), 1u + 2u * field_size);
+    auto [x, y] = base::span(ec_point).subspan(1u).split_at(field_size);
 
-    constexpr size_t kEccTpmtPublicSize =
-        2 + 2 + 4 + 2 + 2 + 2 + 2 + 2 + (2 + 32) + (2 + 32);
-    std::vector<uint8_t> tpmt_public(kEccTpmtPublicSize);
+    const size_t ecc_tpmt_public_size =
+        2 + 2 + 4 + 2 + 2 + 2 + 2 + 2 + 2 * (2 + field_size);
+    std::vector<uint8_t> tpmt_public(ecc_tpmt_public_size);
     base::SpanWriter<uint8_t> writer(tpmt_public);
     writer.WriteEnumBigEndian(tpm::TPM_ALG_ECC);
     writer.WriteEnumBigEndian(tpm::TPM_ALG_SHA256);
@@ -118,7 +119,8 @@ std::vector<uint8_t> CreateTpmtPublic(const keypair::PublicKey& public_key) {
     // TPMS_ECC_PARMS
     writer.WriteEnumBigEndian(tpm::TPM_ALG_NULL);  // symmetric
     writer.WriteEnumBigEndian(tpm::TPM_ALG_NULL);  // scheme
-    writer.WriteEnumBigEndian(tpm::TPM_ECC_NIST_P256);
+    writer.WriteEnumBigEndian(public_key.IsEcP256() ? tpm::TPM_ECC_NIST_P256
+                                                    : tpm::TPM_ECC_NIST_P384);
     writer.WriteEnumBigEndian(tpm::TPM_ALG_NULL);  // kdf
 
     // TPMS_ECC_POINT (unique)
@@ -220,11 +222,16 @@ class SoftwareKeyImpl : public BaseInterface {
   }
 
   std::vector<uint8_t> GetWrappedKey() const override {
+    // TODO(crbug.com/595160219): Wrap every key type as PrivateKeyInfo, which
+    // also encodes the key type. Unwrapping has to keep accepting the
+    // algorithm-specific formats, since wrapped keys are persisted.
     switch (GetSignatureKind()) {
       case sign::RSA_PKCS1_SHA256:
         return key_.ToRSAPrivateKey();
       case sign::ECDSA_SHA256:
         return key_.ToEcP256PrivateKey();
+      case sign::ECDSA_SHA384:
+        return key_.ToPrivateKeyInfo();
       case sign::RSA_PKCS1_SHA1:
       case sign::RSA_PKCS1_SHA384:
       case sign::RSA_PKCS1_SHA512:
@@ -232,7 +239,6 @@ class SoftwareKeyImpl : public BaseInterface {
       case sign::RSA_PSS_SHA384:
       case sign::RSA_PSS_SHA512:
       case sign::ECDSA_SHA1:
-      case sign::ECDSA_SHA384:
       case sign::ECDSA_SHA512:
       case sign::ED25519:
       case sign::MLDSA_44:
@@ -266,6 +272,9 @@ class SoftwareKeyImpl : public BaseInterface {
     }
     if (key_.IsEcP256()) {
       return sign::ECDSA_SHA256;
+    }
+    if (key_.IsEcP384()) {
+      return sign::ECDSA_SHA384;
     }
     NOTREACHED();
   }
@@ -353,6 +362,7 @@ class SoftwareProvider : public UnexportableKeyProvider {
     for (auto algo : acceptable_algorithms) {
       switch (algo) {
         case sign::ECDSA_SHA256:
+        case sign::ECDSA_SHA384:
         case sign::RSA_PKCS1_SHA256:
           return algo;
         case sign::RSA_PKCS1_SHA1:
@@ -362,7 +372,6 @@ class SoftwareProvider : public UnexportableKeyProvider {
         case sign::RSA_PSS_SHA384:
         case sign::RSA_PSS_SHA512:
         case sign::ECDSA_SHA1:
-        case sign::ECDSA_SHA384:
         case sign::ECDSA_SHA512:
         case sign::ED25519:
         case sign::MLDSA_44:
@@ -388,6 +397,11 @@ class SoftwareProvider : public UnexportableKeyProvider {
               crypto::keypair::PrivateKey::GenerateEcP256());
         }
 
+        case sign::ECDSA_SHA384: {
+          return std::make_unique<SoftwareSigningKey>(
+              crypto::keypair::PrivateKey::GenerateEcP384());
+        }
+
         case sign::RSA_PKCS1_SHA256: {
           return std::make_unique<SoftwareSigningKey>(
               crypto::keypair::PrivateKey::GenerateRsa2048());
@@ -399,7 +413,6 @@ class SoftwareProvider : public UnexportableKeyProvider {
         case sign::RSA_PSS_SHA384:
         case sign::RSA_PSS_SHA512:
         case sign::ECDSA_SHA1:
-        case sign::ECDSA_SHA384:
         case sign::ECDSA_SHA512:
         case sign::ED25519:
         case sign::MLDSA_44:
@@ -421,6 +434,12 @@ class SoftwareProvider : public UnexportableKeyProvider {
 
     if (auto key =
             crypto::keypair::PrivateKey::FromRSAPrivateKey(wrapped_key)) {
+      return std::make_unique<SoftwareSigningKey>(std::move(*key));
+    }
+
+    // P-384 keys are wrapped as PKCS#8 PrivateKeyInfo.
+    if (auto key = crypto::keypair::PrivateKey::FromPrivateKeyInfo(wrapped_key);
+        key && key->IsEcP384()) {
       return std::make_unique<SoftwareSigningKey>(std::move(*key));
     }
 
