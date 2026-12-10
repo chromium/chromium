@@ -39,6 +39,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -76,7 +77,8 @@ public class FindToolbarTabletUnitTest {
     private static final int HTS_TOOLBAR_BOTTOM_PX = 96;
     private static final int VT_TOOLBAR_BOTTOM_PX = 56;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private SideUiStateProvider mSideUiStateProvider;
     @Mock private TabModelSelector mTabModelSelector;
@@ -114,14 +116,8 @@ public class FindToolbarTabletUnitTest {
         layoutParams.setMarginEnd(mBaseMarginEndPx);
         mFindToolbarTablet.setLayoutParams(layoutParams);
 
-        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
-        when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mTab.isNativePage()).thenReturn(false);
         mFindToolbarTablet.setTabModelSelector(mTabModelSelector);
         mFindToolbarTablet.setWindowAndroid(mWindowAndroid);
-
-        SideUiSpecs emptySpecs = createSideUiSpecs(0, HeightType.NOT_APPLICABLE);
-        when(mSideUiStateProvider.getCurrentSideUiSpecs()).thenReturn(emptySpecs);
     }
 
     @After
@@ -213,6 +209,7 @@ public class FindToolbarTabletUnitTest {
 
     @Test
     public void testTopMargin_withHorizontalTabStrip() {
+        setUpCurrentTab();
         mAnchorView.layout(0, 0, 0, HTS_TOOLBAR_BOTTOM_PX);
         mFindToolbarTablet.setAnchorView(mAnchorView);
         mFindToolbarTablet.setVisibility(View.GONE);
@@ -224,6 +221,7 @@ public class FindToolbarTabletUnitTest {
 
     @Test
     public void testTopMargin_withVerticalTabs() {
+        setUpCurrentTab();
         mAnchorView.layout(0, 0, 0, VT_TOOLBAR_BOTTOM_PX);
         mFindToolbarTablet.setAnchorView(mAnchorView);
         mFindToolbarTablet.setVisibility(View.GONE);
@@ -235,6 +233,7 @@ public class FindToolbarTabletUnitTest {
 
     @Test
     public void testTopMarginAndSideUi_withVerticalTabs() {
+        setUpCurrentTab();
         // Vertical Tabs suppresses HTS (height = 56px) and opens on LEFT anchor side in LTR.
         mAnchorView.layout(0, 0, 0, VT_TOOLBAR_BOTTOM_PX);
         mFindToolbarTablet.setAnchorView(mAnchorView);
@@ -256,6 +255,7 @@ public class FindToolbarTabletUnitTest {
 
     @Test
     public void testTopMargin_nullAnchorView() {
+        setUpCurrentTab();
         mFindToolbarTablet.setAnchorView(null);
         mFindToolbarTablet.setVisibility(View.GONE);
         mFindToolbarTablet.handleActivate();
@@ -297,6 +297,9 @@ public class FindToolbarTabletUnitTest {
 
     @Test
     public void testSetSideUiStateProvider_attachesAndDetachesObserver() {
+        when(mSideUiStateProvider.getCurrentSideUiSpecs())
+                .thenReturn(createSideUiSpecs(0, HeightType.NOT_APPLICABLE));
+
         mFindToolbarTablet.setSideUiStateProvider(mSideUiStateProvider);
         verify(mSideUiStateProvider).addObserver(mFindToolbarTablet);
 
@@ -307,6 +310,7 @@ public class FindToolbarTabletUnitTest {
     @Test
     @EnableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
     public void testFindNext() {
+        setUpCurrentTab();
         FindInPageBridgeJni.setInstanceForTesting(mFindInPageBridgeJni);
         when(mFindInPageBridgeJni.init(any(), any()))
                 .thenAnswer(inv -> JniUniquePtr.createForTesting(1L));
@@ -391,6 +395,12 @@ public class FindToolbarTabletUnitTest {
         verify(mKeyboardDelegate).showKeyboard(mFindToolbarTablet.mFindQuery);
         verify(mFindInPageBridgeJni, never())
                 .startFinding(any(), anyString(), anyBoolean(), anyBoolean());
+    }
+
+    private void setUpCurrentTab() {
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.isNativePage()).thenReturn(false);
     }
 
     private SideUiSpecs createSideUiSpecs(int rightWidth, @HeightType int rightHeightType) {
