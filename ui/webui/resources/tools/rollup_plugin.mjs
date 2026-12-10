@@ -40,59 +40,127 @@ function combinePaths(origin, source) {
 }
 
 /**
- * @param {string} source Requested resource
- * @param {string} origin The origin of the request
- * @param {string} urlPrefix The URL prefix to check |source| for.
- * @param {string} urlSrcPath The path that corresponds to the URL prefix.
- * @param {!Array<string>} excludes List of paths that should be excluded from
- *     bundling.
- * @param {boolean} isCss Whether the file is a CSS file.
- * @return {string} The path to |source|. If |source| does not map to
- *     |urlSrcPath|, returns an empty string. If |source| maps to a location
- *     in |urlSrcPath| but is listed in |excludes|, returns the URL
- *     corresponding to |source|. Otherwise, returns the full path for |source|.
+ * Returns true if an `external_paths` entry (`specifier|filePath`) maps an
+ * exact file path rather than a directory/URL prefix.
+ * @param {string} specifier
+ * @param {string} filePath
+ * @return {boolean}
  */
-function getPathForUrl(source, origin, urlPrefix, urlSrcPath, excludes, isCss) {
+function isExactFilePath(specifier, filePath) {
+  if (specifier.endsWith('/') || normalizeSlashes(filePath).endsWith('/')) {
+    return false;
+  }
+  // Extract pathname for URLs so dots in hostnames (e.g.
+  // 'chrome://webui-toolbar.top-chrome') are not treated as file extensions.
+  let urlPath = specifier;
+  if (specifier.includes('://')) {
+    urlPath = new URL(specifier).pathname;
+  } else if (specifier.startsWith('//')) {
+    const slashIndex = specifier.indexOf('/', 2);
+    urlPath = slashIndex === -1 ? '' : specifier.slice(slashIndex);
+  }
+  return path.extname(urlPath) !== '' && path.extname(filePath) !== '';
+}
+
+/**
+ * @typedef {{
+ *   urlPrefix: string,
+ *   schemeRelativeUrl: string,
+ *   urlSrcPath: string,
+ * }} PrefixEntry
+ */
+
+/**
+ * @typedef {{
+ *   resolvedPath: (string|null),
+ *   normalizedPath: string,
+ *   getExternal: function(): {id: string, external: string},
+ * }} ResolvedModule
+ */
+
+/**
+ * If |specifier| starts with |entry|'s URL prefix or scheme-relative
+ * equivalent, returns the relative path after the prefix; otherwise returns an
+ * empty string.
+ * @param {string} specifier
+ * @param {!PrefixEntry} entry
+ * @return {string}
+ */
+function matchUrlPrefix(specifier, entry) {
+  if (specifier.startsWith(entry.urlPrefix)) {
+    return specifier.slice(entry.urlPrefix.length);
+  }
+  if (specifier.startsWith(entry.schemeRelativeUrl)) {
+    return specifier.slice(entry.schemeRelativeUrl.length);
+  }
+  return '';
+}
+
+/**
+ * Resolves an `excludes` entry to a canonical normalized absolute file path
+ * when it maps to a known external path or a root-relative path, or returns
+ * null if it cannot be resolved (e.g. an unmapped URL).
+ * @param {string} exclude Entry from `excludes`.
+ * @param {string} rootPath Normalized absolute input root path.
+ * @param {!Map<string, string>} exactPaths Map of exact specifiers/URLs to
+ *     resolved absolute file paths.
+ * @param {!Map<string, !PrefixEntry>} prefixPaths Map of URL/bare prefixes to
+ *     precomputed entry metadata.
+ * @return {string|null}
+ */
+function resolveExcludePath(exclude, rootPath, exactPaths, prefixPaths) {
+  if (exactPaths.has(exclude)) {
+    return normalizeSlashes(exactPaths.get(exclude));
+  }
+  for (const entry of prefixPaths.values()) {
+    const pathFromUrl = matchUrlPrefix(exclude, entry);
+    if (pathFromUrl) {
+      return joinPaths(entry.urlSrcPath, pathFromUrl);
+    }
+  }
+  if (!exclude.includes('://') && !exclude.startsWith('/')) {
+    return joinPaths(rootPath, exclude);
+  }
+  return null;
+}
+
+/**
+ * Attempts to resolve |source| against a single prefix mapping |entry|,
+ * handling both prefixed imports and relative imports originating from a file
+ * under |entry.urlSrcPath|.
+ * @param {string} source Requested resource.
+ * @param {string} origin The normalized origin of the request.
+ * @param {!PrefixEntry} entry Precomputed URL/bare prefix mapping entry.
+ * @param {string} rootPath The normalized absolute input root path.
+ * @return {?ResolvedModule} The resolved module metadata for |source|, or null
+ *     if |source| does not map to |entry|.
+ */
+function getPathForPrefix(source, origin, entry, rootPath) {
+  const {urlPrefix, urlSrcPath} = entry;
+  const isExternalOrigin = !!origin && !origin.startsWith(rootPath + '/') &&
+      origin.startsWith(urlSrcPath + '/');
   assert.ok(
-      !(source.startsWith('/') && !source.startsWith('//') && !!origin &&
-        origin.startsWith(normalizeSlashes(urlSrcPath))),
+      !(source.startsWith('/') && !source.startsWith('//') && isExternalOrigin),
       `Root-relative import '${source}' in external path '${origin}' ` +
       `is not allowed.`);
 
-  if (source === urlPrefix) {
-    // Handle case where 'urlPrefix` matches the entire `source` URL and
-    // therefore is not just a prefix, but a complete URL.
-    assert.ok(!excludes.includes(source),
-        'Excluding non-prefix external paths not supprted yet.');
-    return urlSrcPath;
-  }
-
-  let schemeRelativeUrl = urlPrefix;
-  if (urlPrefix.includes('://')) {
-    const url = new URL(urlPrefix);
-    schemeRelativeUrl = '//' + url.host + url.pathname;
-  }
-  let pathFromUrl = '';
-  if (source.startsWith(urlPrefix)) {
-    pathFromUrl = source.slice(urlPrefix.length);
-  } else if (source.startsWith(schemeRelativeUrl)) {
-    pathFromUrl = source.slice(schemeRelativeUrl.length);
-  } else if (
-      !source.includes('://') && !source.startsWith('//') && !!origin &&
-      origin.startsWith(urlSrcPath)) {
+  let pathFromUrl = matchUrlPrefix(source, entry);
+  if (!pathFromUrl &&
+      (source.startsWith('./') || source.startsWith('../')) &&
+      isExternalOrigin) {
     // Relative import from a file that lives in urlSrcPath.
     pathFromUrl = combinePaths(relativePath(urlSrcPath, origin), source);
   }
   if (!pathFromUrl) {
-    return '';
+    return null;
   }
 
-  if (isCss ||
-      excludes.includes(urlPrefix + pathFromUrl) ||
-      excludes.includes(schemeRelativeUrl + pathFromUrl)) {
-    return urlPrefix + pathFromUrl;
-  }
-  return joinPaths(urlSrcPath, pathFromUrl);
+  const resolvedPath = path.join(urlSrcPath, pathFromUrl);
+  return {
+    resolvedPath,
+    normalizedPath: normalizeSlashes(resolvedPath),
+    getExternal: () => ({id: urlPrefix + pathFromUrl, external: 'absolute'}),
+  };
 }
 
 /**
@@ -111,22 +179,55 @@ function getPathForUrl(source, origin, urlPrefix, urlSrcPath, excludes, isCss) {
  */
 export default function plugin(
     rootPath, bundlePath, hostUrl, excludes, externalPaths) {
-  const urlsToPaths = new Map();
-  const bareModulePaths = new Map();
+  // Exact full-file mappings (e.g. from external_paths_manifests or exact
+  // file URLs like 'chrome://resources/mojo/mojo/public/js/bindings.js') to
+  // their resolved absolute file paths. Stored separately from `prefixPaths`
+  // and checked first so exact mappings always take precedence over prefix
+  // paths (such as '<self_repo_dir>/'), with O(1) lookup and conflict
+  // detection.
+  const exactPaths = new Map();
+  // Prefix mappings (e.g. 'chrome://resources/', 'ui/webui/resources/',
+  // '<self_repo_dir>/') to precomputed entry metadata.
+  const prefixPaths = new Map();
   for (const externalPath of externalPaths) {
     const [url, filePath] = externalPath.split('|', 2);
-    if (isBareModuleSpecifier(url)) {
-      const normalizedPath = normalizeSlashes(filePath);
-      if (bareModulePaths.has(url)) {
+    // Resolve all paths to absolute paths so `exactPaths`, `prefixPaths`,
+    // and Rollup's built-in './' resolver produce identical module IDs (both
+    // on Windows and when relative/absolute paths are mixed across flags and
+    // manifests).
+    const resolvedPath = path.resolve(filePath);
+    if (isExactFilePath(url, filePath)) {
+      if (exactPaths.has(url)) {
         assert.strictEqual(
-            bareModulePaths.get(url), normalizedPath,
+            exactPaths.get(url), resolvedPath,
             `Conflicting external_paths entries for '${url}': ` +
-                `'${bareModulePaths.get(url)}' vs '${normalizedPath}'.`);
+                `'${exactPaths.get(url)}' vs '${resolvedPath}'.`);
       } else {
-        bareModulePaths.set(url, normalizedPath);
+        exactPaths.set(url, resolvedPath);
       }
     } else {
-      urlsToPaths.set(url, filePath);
+      const urlPrefix = url.endsWith('/') ? url : url + '/';
+      let schemeRelativeUrl = urlPrefix;
+      if (urlPrefix.includes('://')) {
+        const parsedUrl = new URL(urlPrefix);
+        schemeRelativeUrl = '//' + parsedUrl.host + parsedUrl.pathname;
+      }
+      if (!prefixPaths.has(urlPrefix)) {
+        prefixPaths.set(urlPrefix, {
+          urlPrefix,
+          schemeRelativeUrl,
+          urlSrcPath: normalizeSlashes(resolvedPath),
+        });
+      }
+    }
+  }
+
+  const excludedPaths = new Set();
+  for (const exclude of excludes) {
+    const resolvedExclude =
+        resolveExcludePath(exclude, rootPath, exactPaths, prefixPaths);
+    if (resolvedExclude) {
+      excludedPaths.add(resolvedExclude);
     }
   }
 
@@ -150,51 +251,72 @@ export default function plugin(
         origin = normalizeSlashes(origin);
       }
 
-      if (bareModulePaths.has(source)) {
-        assert.ok(
-            !excludes.includes(source),
-            `Excluding bare module '${source}' is not supported.`);
-        return bareModulePaths.get(source);
-      }
-
-      for (const [url, path] of urlsToPaths) {
-        const resultPath =
-            getPathForUrl(source, origin, url, path, excludes, isCss);
-        if (resultPath.includes('://') || resultPath.startsWith('//')) {
-          return {id: resultPath, external: 'absolute'};
-        } else if (resultPath) {
-          return resultPath;
+      // Phase 1: Resolve |source| to a canonical disk path and external ID.
+      let resolved = null;
+      if (exactPaths.has(source)) {
+        const mappedPath = exactPaths.get(source);
+        resolved = {
+          resolvedPath: mappedPath,
+          normalizedPath: normalizeSlashes(mappedPath),
+          getExternal: () => ({id: source, external: 'absolute'}),
+        };
+      } else {
+        for (const entry of prefixPaths.values()) {
+          resolved = getPathForPrefix(source, origin, entry, rootPath);
+          if (resolved) {
+            break;
+          }
         }
       }
 
-      // Check if the URL is an external path that isn't mapped.
-      if (source.includes('://') || source.startsWith('//')) {
-        if (isCss || excludes.includes(source)) {
-          return {id: source, external: 'absolute'};
-        } else {
+      if (!resolved) {
+        // Unmapped URL or bare module specifier: has no disk path, so it must
+        // be explicitly excluded (or CSS) to remain external.
+        if (source.includes('://') || source.startsWith('//') ||
+            (!!origin && isBareModuleSpecifier(source))) {
+          if (isCss || excludes.includes(source)) {
+            return {id: source, external: 'absolute'};
+          }
           this.error(`Invalid absolute path: ${source} is not in |excludes| ` +
               `or |external_paths|`);
         }
-      }
 
-      // Not in the URL path map -> should be in the root directory.
-      // Check if it should be excluded from the bundle. Check for an absolute
-      // path before combining with the origin path.
-      const fullSourcePath =
-          (source.startsWith('/') && !source.startsWith(rootPath)) ?
-          joinPaths(rootPath, source) :
-          combinePaths(origin, source);
-      if (fullSourcePath.startsWith(rootPath)) {
-        const pathFromRoot = relativePath(rootPath, fullSourcePath);
-        if (isCss || excludes.includes(pathFromRoot)) {
-          const url = new URL(pathFromRoot, hostUrl);
-          return source.startsWith('/') ?
-              {id: url.href, external: 'absolute'} :
-              {id: outputToRoot + pathFromRoot, external: 'relative'};
+        // Unmapped leading-'/' exclude (e.g. ChromeVox with host='_ignored_'):
+        // keep verbatim instead of rewriting with hostUrl.
+        if (source.startsWith('/') && !source.startsWith(rootPath + '/') &&
+            excludes.includes(source)) {
+          return {id: source, external: 'absolute'};
+        }
+
+        // Not in external_paths -> check if it resolves inside the root
+        // directory. Check for a root-relative path before combining with
+        // origin.
+        const fullSourcePath =
+            (source.startsWith('/') && !source.startsWith(rootPath + '/')) ?
+            joinPaths(rootPath, source) :
+            combinePaths(origin, source);
+        if (fullSourcePath.startsWith(rootPath + '/')) {
+          const pathFromRoot = relativePath(rootPath, fullSourcePath);
+          resolved = {
+            resolvedPath: null,
+            normalizedPath: fullSourcePath,
+            getExternal: () => source.startsWith('/') ?
+                {id: new URL(pathFromRoot, hostUrl).href,
+                 external: 'absolute'} :
+                {id: outputToRoot + pathFromRoot, external: 'relative'},
+          };
         }
       }
 
-      return null;
+      if (!resolved) {
+        return null;
+      }
+
+      // Phase 2: Single unified exclusion check using the canonical path.
+      if (isCss || excludedPaths.has(resolved.normalizedPath)) {
+        return resolved.getExternal();
+      }
+      return resolved.resolvedPath;
     },
 
     load(id) {

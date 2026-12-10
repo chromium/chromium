@@ -417,6 +417,242 @@ class BundleJsTest(unittest.TestCase):
       )
     self.assertIn('Conflicting external_paths entries', str(context.exception))
 
+  def _write_file(self, path, content):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+      f.write(content)
+
+  def _run_bundle_with_dir(
+    self, input_dir, out_dir, in_file, extra_args=None, host='fake-host'
+  ):
+    bundle_js.main(
+      [
+        '--depfile',
+        os.path.join(out_dir, 'depfile.d'),
+        '--target_name',
+        'dummy_target_name',
+        '--input',
+        input_dir,
+        '--out_folder',
+        out_dir,
+        '--host',
+        host,
+        '--js_module_in_files',
+        in_file,
+      ]
+      + (extra_args or [])
+    )
+
+  # Tests exact full-file external_paths (both from --external_paths_manifests
+  # and --external_paths), cross-alias deduplication and exclusion, exact-over-
+  # prefix precedence, and verbatim unmapped bare / leading-'/' excludes.
+  def testBundleExactPathsAndExcludes(self):
+    resources_path = os.path.relpath(
+      os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'resources'), _CWD
+    ).replace('\\', '/')
+    custom_dir_foo = os.path.abspath(
+      os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'external', 'foo')
+    )
+    custom_dir_baz = os.path.abspath(
+      os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'external', 'baz')
+    )
+    excluded_exact_path = os.path.join(self._out_folder, 'excluded_exact.js')
+    self._write_file(
+      excluded_exact_path, "console.log('should not be bundled');\n"
+    )
+    manifest_path = os.path.join(self._out_folder, 'external_manifest.json')
+    self._write_file(
+      manifest_path,
+      json.dumps(
+        {
+          'entries': [
+            {
+              'base_dir': resources_path,
+              'import_path_prefix': 'shared',
+              'files': ['foo_resource.js', 'bar_resource.js'],
+            }
+          ]
+        }
+      ),
+    )
+
+    self._write_file(
+      os.path.join(self._out_folder, 'exact_entry.js'),
+      # Deduplicated across manifest bare specifier and //resources/ URL:
+      "import 'shared/foo_resource.js';\n"
+      "import '//resources/foo_resource.js';\n"
+      # Cross-alias excluded via manifest bare specifier:
+      "import 'shared/bar_resource.js';\n"
+      "import '//resources/bar_resource.js';\n"
+      # Exact URLs listed after their prefix (one bundled, one excluded):
+      "import 'some-fake-scheme://foo/baz.js';\n"
+      "import 'some-fake-scheme://foo/excluded_exact.js';\n"
+      # Verbatim unmapped bare specifier and leading-'/' excludes:
+      "import 'third_party/d3/d3.min.js';\n"
+      "import '/unmapped/sre_browser.js';\n",
+    )
+    self._run_bundle_with_dir(
+      self._out_folder,
+      self._out_folder,
+      'exact_entry.js',
+      [
+        '--external_paths_manifests',
+        manifest_path,
+        '--external_paths',
+        '//resources|%s' % resources_path,
+        # List prefix before exact file URLs to verify exact-path precedence.
+        'some-fake-scheme://foo|%s' % custom_dir_foo,
+        'some-fake-scheme://foo/baz.js|%s'
+        % os.path.join(custom_dir_baz, 'baz.js'),
+        'some-fake-scheme://foo/excluded_exact.js|%s' % excluded_exact_path,
+        '--exclude',
+        'shared/bar_resource.js',
+        'some-fake-scheme://foo/excluded_exact.js',
+        'third_party/d3/d3.min.js',
+        '/unmapped/sre_browser.js',
+      ],
+    )
+    output_js = self._read_out_file('exact_entry.rollup.js')
+    self.assertEqual(1, output_js.count('Hello from resources/foo_resource.js'))
+    self.assertIn('Hello from external/baz/baz.js', output_js)
+    self.assertIn("import 'shared/bar_resource.js';", output_js)
+    self.assertIn("import '//resources/bar_resource.js';", output_js)
+    self.assertNotIn('Hello from resources/bar_resource.js', output_js)
+    self.assertIn(
+      "import 'some-fake-scheme://foo/excluded_exact.js';", output_js
+    )
+    self.assertNotIn('should not be bundled', output_js)
+    self.assertIn("import 'third_party/d3/d3.min.js';", output_js)
+    self.assertIn("import '/unmapped/sre_browser.js';", output_js)
+    self.assertNotIn('chrome://fake-host/unmapped/sre_browser.js', output_js)
+
+  # Tests that an unmapped bare module specifier fails bundling when not listed
+  # in --exclude.
+  def testBundleUnmappedBareSpecifierFails(self):
+    self._write_file(
+      os.path.join(self._out_folder, 'bare_entry.js'),
+      "import 'third_party/d3/d3.min.js';\n",
+    )
+    with self.assertRaises(RuntimeError) as context:
+      self._run_bundle_with_dir(
+        self._out_folder, self._out_folder, 'bare_entry.js'
+      )
+    self.assertIn(
+      'Invalid absolute path: third_party/d3/d3.min.js is not in |excludes|',
+      str(context.exception),
+    )
+
+  # Tests prefix external_paths edge cases in a single bundle:
+  # - Prefix pointing to |input| itself (with dots in hostname & dir name) does
+  #   not misclassify |input| as an external origin or an exact file path, and
+  #   matches root-relative --exclude entries.
+  # - Slashless prefix pointing to an ancestor of |input| (with a later
+  #   duplicate entry to verify first-wins ordering) allows root-relative
+  #   imports inside |input|, bundles './' and bare imports from external
+  #   siblings, and normalizes trailing '/' for excluded './' imports.
+  def testBundleExternalPathPrefixesAndOrigins(self):
+    resources_path = os.path.relpath(
+      os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'resources'), _CWD
+    ).replace('\\', '/')
+    ancestor = os.path.join(self._out_folder, 'ancestor')
+    dotted_root = os.path.join(ancestor, 'dir.top-chrome')
+    common_dir = os.path.join(ancestor, 'common')
+    other_dir = os.path.join(self._out_folder, 'other')
+    out_dir = os.path.join(self._out_folder, 'bundled')
+    os.makedirs(out_dir)
+
+    self._write_file(
+      os.path.join(dotted_root, 'root_dep.js'), "console.log('root_dep');\n"
+    )
+    self._write_file(
+      os.path.join(common_dir, 'helper_dep.js'),
+      "export const HELPER_VAL = 'helper_dep';\n",
+    )
+    self._write_file(
+      os.path.join(common_dir, 'excluded_dep.js'),
+      "console.log('should not be bundled');\n",
+    )
+    # Also import a bare specifier from this external file to ensure
+    # getPathForPrefix() only treats './' and '../' as relative to origin.
+    self._write_file(
+      os.path.join(common_dir, 'helper.js'),
+      "import {HELPER_VAL} from './helper_dep.js';\n"
+      "import './excluded_dep.js';\n"
+      "import 'ui/webui/resources/foo_resource.js';\n"
+      'console.log(HELPER_VAL);\n',
+    )
+    self._write_file(
+      os.path.join(other_dir, 'common', 'helper.js'),
+      "console.log('from other');\n",
+    )
+    self._write_file(
+      os.path.join(dotted_root, 'main.js'),
+      "import '/strings.m.js';\n"
+      "import 'chrome://fake-host.top-chrome/root_dep.js';\n"
+      "import 'chrome://fake-host.top-chrome/excluded_root_dep.js';\n"
+      "import '/shared/bar_resource.js';\n"
+      "import 'chrome://ancestor-host/common/helper.js';\n",
+    )
+    self._run_bundle_with_dir(
+      dotted_root,
+      out_dir,
+      'main.js',
+      [
+        '--exclude',
+        'excluded_root_dep.js',
+        'chrome://ancestor-host/common/excluded_dep.js',
+        '--external_paths',
+        'chrome://fake-host.top-chrome|%s' % dotted_root,
+        'chrome://ancestor-host|%s' % ancestor,
+        # Duplicate trailing-'/' entry listed later must not override the first.
+        'chrome://ancestor-host/|%s/' % other_dir,
+        '/shared|%s' % resources_path,
+        'ui/webui/resources/|%s/' % resources_path,
+      ],
+      host='fake-host.top-chrome',
+    )
+    output_js = self._read_out_file(os.path.join('bundled', 'main.rollup.js'))
+    self.assertIn(
+      "import 'chrome://fake-host.top-chrome/strings.m.js';", output_js
+    )
+    self.assertIn(
+      "import 'chrome://fake-host.top-chrome/excluded_root_dep.js';", output_js
+    )
+    self.assertIn(
+      "import 'chrome://ancestor-host/common/excluded_dep.js';", output_js
+    )
+    self.assertIn("console.log('root_dep');", output_js)
+    self.assertIn("const HELPER_VAL = 'helper_dep';", output_js)
+    self.assertIn('Hello from resources/foo_resource.js', output_js)
+    self.assertIn('Hello from resources/bar_resource.js', output_js)
+    self.assertNotIn('should not be bundled', output_js)
+    self.assertNotIn('from other', output_js)
+
+  # Tests that a root-relative import inside an external sibling under an
+  # ancestor external_path (outside |input|) is still rejected.
+  def testBundleRootRelativeInAncestorExternalPathFails(self):
+    ancestor = os.path.join(self._out_folder, 'ancestor')
+    sub_root = os.path.join(ancestor, 'foreground', 'js')
+    out_dir = os.path.join(self._out_folder, 'bundled')
+    os.makedirs(out_dir)
+    self._write_file(
+      os.path.join(ancestor, 'common', 'bad.js'), "import '/strings.m.js';\n"
+    )
+    self._write_file(
+      os.path.join(sub_root, 'main_bad.js'),
+      "import 'chrome://fake-host/common/bad.js';\n",
+    )
+    with self.assertRaises(RuntimeError) as context:
+      self._run_bundle_with_dir(
+        sub_root,
+        out_dir,
+        'main_bad.js',
+        ['--external_paths', 'chrome://fake-host/|%s/' % ancestor],
+      )
+    self.assertIn(
+      "Root-relative import '/strings.m.js'", str(context.exception)
+    )
+
 
 if __name__ == '__main__':
   unittest.main()
