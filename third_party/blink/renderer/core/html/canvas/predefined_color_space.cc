@@ -149,8 +149,7 @@ void ParseCanvasToneMapping(const CanvasToneMapping* tone_mapping,
       case V8CanvasToneMappingMode::Enum::kStandard:
         break;
       case V8CanvasToneMappingMode::Enum::kExtended:
-        hdr_metadata.SetExtendedRangeWithHeadroom(
-            std::log2(gfx::HDRMetadata::kDefaultHdrHeadroom));
+        hdr_metadata.SetExtendedRangeWithHeadroom(6.f);
         break;
     }
   }

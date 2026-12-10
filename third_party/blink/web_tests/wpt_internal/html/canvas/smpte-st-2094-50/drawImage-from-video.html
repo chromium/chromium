@@ -14,7 +14,7 @@
     [1.00, 2.00, 3.00, 4.00],
   ];
   const numTargetHdrHeadrooms = 2;
-  const targetHdrHeadrooms = [0, 2];
+  const targetLinearHdrHeadrooms = [1, 4];
   const willReadFrequentlyValues = [true, false];
   const width = 1280;
   const height = numTargetHdrHeadrooms;
@@ -78,7 +78,7 @@
         ctx.fillStyle = "blue";
         ctx.fillRect(0, 0, width, height);
         for (let hi = 0; hi < numTargetHdrHeadrooms; ++hi) {
-          ctx.globalHDRHeadroom = targetHdrHeadrooms[hi];
+          ctx.globalLinearHDRHeadroom = targetLinearHdrHeadrooms[hi];
           ctx.drawImage(video, 0, hi);
         }
 
@@ -94,7 +94,7 @@
                 data.data[4*(x + width*y)],
                 expected[hi][xi],
                 epsilon,
-                `At headroom ${targetHdrHeadrooms[hi]}, pixel ${xi}, ` +
+                `At linear headroom ${targetLinearHdrHeadrooms[hi]}, pixel ${xi}, ` +
                     `willReadFrequently ${willReadFrequently}`);
           }
         }

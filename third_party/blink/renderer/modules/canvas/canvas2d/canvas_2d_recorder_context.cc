@@ -1297,15 +1297,19 @@ void Canvas2DRecorderContext::setGlobalAlpha(double alpha) {
   state.SetGlobalAlpha(alpha);
 }
 
-double Canvas2DRecorderContext::globalHDRHeadroom() const {
-  return GetState().GlobalHDRHeadroom();
+double Canvas2DRecorderContext::globalLinearHDRHeadroom() const {
+  return GetState().GlobalLinearHDRHeadroom();
 }
 
-void Canvas2DRecorderContext::setGlobalHDRHeadroom(double h) {
-  if (h < 0.f || std::isnan(h)) {
+void Canvas2DRecorderContext::setGlobalLinearHDRHeadroom(double h) {
+  if (h < 1.0 || std::isnan(h)) {
     return;
   }
-  GetState().SetGlobalHDRHeadroom(h);
+  CanvasRenderingContext2DState& state = GetState();
+  if (state.GlobalLinearHDRHeadroom() == h) {
+    return;
+  }
+  state.SetGlobalLinearHDRHeadroom(h);
 }
 
 String Canvas2DRecorderContext::globalCompositeOperation() const {

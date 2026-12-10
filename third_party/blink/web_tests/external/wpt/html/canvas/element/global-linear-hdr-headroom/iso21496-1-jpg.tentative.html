@@ -1,13 +1,16 @@
 <!DOCTYPE HTML>
+<title>Canvas 2D globalLinearHDRHeadroom tone mapping for ISO 21496-1 gain map JPEGs</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/11597">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script>
-// Render serveral equivalent ISO 21496-1 gainmap images with various values for
-// globalHdrHeadroom.
-// The test images used by this test have an SDR representation (at headroom 0)
-// with pixel values in sRGB of:
+// Render several equivalent ISO 21496-1 gainmap images with various values for
+// globalLinearHDRHeadroom.
+// The test images used by this test have an SDR representation (at linear
+// headroom 1) with pixel values in sRGB of:
 //     #C08040, #8040C0, #40C080, #FFFFFF
-// They have an HDR representation (at headroom 1) with pixel values in sRGB of
+// They have an HDR representation (at linear headroom 2) with pixel values in
+// sRGB of
 //     #40C080, #C08040,  #8040C0 color(srgb 0x17F/0xFF, 0x17F/0xFF, 0x17F/0xFF)
 // The test images vary in:
 //  * Some have SDR as the base image (encoded as sRGB) and some have HDR as the
@@ -52,33 +55,30 @@ for (const test of tests) {
     filename = test.filename;
     const canvas = new OffscreenCanvas(64, 64);
     const ctx = canvas.getContext('2d', {colorType:'float16'});
-    if (ctx.globalHDRHeadroom === undefined) {
-      return;
-    }
 
-    // All test images evaluate to these sRGB values at headroom 0
+    // All test images evaluate to these sRGB values at linear headroom 1
     const sdrExpected = [
       [ 0xC0/0xFF,  0x80/0xFF,  0x40/0xFF],
       [ 0x80/0xFF,  0x40/0xFF,  0xC0/0xFF],
       [ 0x40/0xFF,  0xC0/0xFF,  0x80/0xFF],
       [ 0xFF/0xFF,  0xFF/0xFF,  0xFF/0xFF]];
 
-    // All test images evaluate to these sRGB values at headroom 1
+    // All test images evaluate to these sRGB values at linear headroom 2
     const hdrExpected = [
       [ 0x40/0xFF,  0xC0/0xFF,  0x80/0xFF],
       [ 0xC0/0xFF,  0x80/0xFF,  0x40/0xFF],
       [ 0x80/0xFF,  0x40/0xFF,  0xC0/0xFF],
       [0x17F/0xFF, 0x17F/0xFF, 0x17F/0xFF]];
 
-    const globalHDRHeadroomValues = [
-      0, 1, Infinity, 0.75,
-    ]
+    const globalLinearHDRHeadroomValues = [
+      1, 2, Infinity, Math.pow(2, 0.75),
+    ];
     const expectedPixelValues = [
       sdrExpected, hdrExpected, hdrExpected, null,
     ];
 
-    // The interpolated values at HDR headroom 0.75 depend on the gain
-    // application color space primaries.
+    // The interpolated values at linear HDR headroom 2**0.75 (log2 headroom
+    // 0.75) depend on the gain application color space primaries.
     if (test.workingSpace === 'srgb') {
       expectedPixelValues[3] = [
           [ 0.335045, 0.681192, 0.424504, ],
@@ -99,15 +99,15 @@ for (const test of tests) {
     image.src = 'resources/' + filename;
     await new Promise(resolve => image.onload = resolve);
     for (let x = 0; x < 4; ++x) {
-      ctx.globalHDRHeadroom = globalHDRHeadroomValues[x];
+      ctx.globalLinearHDRHeadroom = globalLinearHDRHeadroomValues[x];
       ctx.drawImage(image, 16*x, 0);
     }
 
     // Read back a pixel in each solid color region.
     for (let x = 0; x < 4; ++x) {
       for (let y = 0; y < 4; ++y) {
-        const name = 'globalHDRHeadroom: ' + globalHDRHeadroomValues[x] + ', ' +
-                     'y:' + y;
+        const name = 'globalLinearHDRHeadroom: ' +
+                     globalLinearHDRHeadroomValues[x] + ', y:' + y;
         const data = ctx.getImageData(
             8 + 16*x, 8 + 16*y, 1, 1,
             {colorSpace:'srgb', pixelFormat:'rgba-float16'});

@@ -24,7 +24,7 @@ promise_test(async () => {
       '2d', {colorSpace:'rec2100-pq', colorType:'float16'});
 
   // Disable all tone mapping, so we can inspect the raw PQ values.
-  ctx.globalHDRHeadroom = Infinity;
+  ctx.globalLinearHDRHeadroom = Infinity;
   ctx.drawImage(img, 0, 0);
 
   // Read back using float16 to ensure maximum precision.
