@@ -1095,6 +1095,52 @@ IN_PROC_BROWSER_TEST_F(WorkerTest, DedicatedWorkerBlockedForPdfProcess) {
   )"));
 }
 
+// Verifies that a data: subframe inside a PDF subframe (which shares the PDF
+// renderer process even when its SiteInstance has IsPdf() == false) cannot bind
+// blink.mojom.DedicatedWorkerHostFactory.
+IN_PROC_BROWSER_TEST_F(WorkerTest,
+                       DedicatedWorkerBlockedForDataSubframeInPdfProcess) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), ssl_server()->GetURL("a.test", "/page_with_iframe.html")));
+
+  FrameTreeNode* root = static_cast<WebContentsImpl*>(shell()->web_contents())
+                            ->GetPrimaryFrameTree()
+                            .root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  NavigationController::LoadURLParams params(
+      ssl_server()->GetURL("a.test", "/title1.html"));
+  params.frame_tree_node_id = child->frame_tree_node_id();
+  params.is_pdf = true;
+  TestNavigationObserver nav_observer(shell()->web_contents());
+  shell()->web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  RenderFrameHostImpl* pdf_frame = child->current_frame_host();
+  ASSERT_TRUE(pdf_frame->GetSiteInstance()->IsPdf());
+  ASSERT_TRUE(pdf_frame->GetProcess()->IsPdf());
+
+  TestNavigationObserver data_nav_observer(shell()->web_contents());
+  ASSERT_TRUE(ExecJs(pdf_frame, R"(
+      const f = document.createElement('iframe');
+      f.src = 'data:text/html,<body></body>';
+      document.body.appendChild(f);
+  )"));
+  data_nav_observer.Wait();
+
+  ASSERT_EQ(1u, child->child_count());
+  RenderFrameHostImpl* data_frame = child->child_at(0)->current_frame_host();
+  ASSERT_EQ(pdf_frame->GetProcess(), data_frame->GetProcess());
+  ASSERT_TRUE(data_frame->GetProcess()->IsPdf());
+  ASSERT_FALSE(data_frame->GetSiteInstance()->IsPdf());
+
+  RenderProcessHostBadIpcMessageWaiter kill_waiter(data_frame->GetProcess());
+  ExecuteScriptAsync(data_frame, "new Worker('data:text/javascript,');");
+  EXPECT_EQ(bad_message::RFH_DEDICATED_WORKER_HOST_FACTORY_PDF_PROCESS_BLOCKED,
+            kill_waiter.Wait());
+}
+
 class WorkerPrerenderBrowserTest : public WorkerTest {
  public:
   WorkerPrerenderBrowserTest()

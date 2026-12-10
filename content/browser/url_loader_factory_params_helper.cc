@@ -135,6 +135,15 @@ network::mojom::URLLoaderFactoryParamsPtr CreateParams(
       process->GetBrowserContext(), origin, is_for_isolated_world,
       is_for_service_worker, params.get());
 
+  // PDF renderer processes must never perform Private State Token operations,
+  // regardless of how the factory was created (e.g., frames or workers).
+  if (process->IsPdf()) {
+    params->trust_token_issuance_policy =
+        network::mojom::TrustTokenOperationPolicyVerdict::kForbid;
+    params->trust_token_redemption_policy =
+        network::mojom::TrustTokenOperationPolicyVerdict::kForbid;
+  }
+
   if (is_for_isolated_world && !params->ignore_isolated_world_origin) {
     params->isolated_world_origin_lock = origin;
   }

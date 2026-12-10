@@ -18,6 +18,7 @@
 #include "base/test/bind.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/network_service_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
@@ -26,11 +27,13 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/public/test/url_loader_monitor.h"
 #include "content/shell/browser/shell.h"
+#include "content/shell/browser/shell_content_browser_client.h"
 #include "net/dns/mock_host_resolver.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/trust_token_http_headers.h"
 #include "services/network/public/cpp/trust_token_parameterization.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/network/test/trust_token_request_handler.h"
 #include "services/network/test/trust_token_test_server_handler_registration.h"
@@ -1079,6 +1082,214 @@ IN_PROC_BROWSER_TEST_F(TrustTokenBrowsertest,
                    R"(document.hasPrivateToken('https://issuer.example')
                               .catch(error => error.name);)"));
 
+  EXPECT_EQ(0, access_count_);
+}
+
+// Verifies that a PDF subframe inside an HTTPS top-level document cannot bind
+// network.mojom.TrustTokenQueryAnswerer via document.hasPrivateToken.
+IN_PROC_BROWSER_TEST_F(TrustTokenBrowsertest,
+                       HasTrustTokenBlockedForPdfProcess) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), server_.GetURL("a.test", "/page_with_iframe.html")));
+
+  FrameTreeNode* root = static_cast<WebContentsImpl*>(shell()->web_contents())
+                            ->GetPrimaryFrameTree()
+                            .root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  NavigationController::LoadURLParams params(
+      server_.GetURL("a.test", "/title1.html"));
+  params.frame_tree_node_id = child->frame_tree_node_id();
+  params.is_pdf = true;
+  TestNavigationObserver nav_observer(shell()->web_contents());
+  shell()->web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  RenderFrameHostImpl* pdf_frame = child->current_frame_host();
+  ASSERT_TRUE(pdf_frame->GetSiteInstance()->IsPdf());
+  ASSERT_TRUE(pdf_frame->GetProcess()->IsPdf());
+
+  RenderProcessHostBadMojoMessageWaiter kill_waiter(pdf_frame->GetProcess());
+
+  ExecuteScriptAsync(pdf_frame,
+                     "document.hasPrivateToken('https://issuer.example');");
+
+  EXPECT_EQ(
+      "Received bad user message: PDF renderers may not bind "
+      "network.mojom.TrustTokenQueryAnswerer.",
+      kill_waiter.Wait());
+}
+
+// Verifies that a data: subframe created inside a PDF subframe (which shares
+// the PDF renderer process even when its SiteInstance has IsPdf() == false)
+// cannot bind network.mojom.TrustTokenQueryAnswerer.
+IN_PROC_BROWSER_TEST_F(TrustTokenBrowsertest,
+                       HasTrustTokenBlockedForDataSubframeInPdfProcess) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), server_.GetURL("a.test", "/page_with_iframe.html")));
+
+  FrameTreeNode* root = static_cast<WebContentsImpl*>(shell()->web_contents())
+                            ->GetPrimaryFrameTree()
+                            .root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  NavigationController::LoadURLParams params(
+      server_.GetURL("a.test", "/title1.html"));
+  params.frame_tree_node_id = child->frame_tree_node_id();
+  params.is_pdf = true;
+  TestNavigationObserver nav_observer(shell()->web_contents());
+  shell()->web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  RenderFrameHostImpl* pdf_frame = child->current_frame_host();
+  ASSERT_TRUE(pdf_frame->GetSiteInstance()->IsPdf());
+  ASSERT_TRUE(pdf_frame->GetProcess()->IsPdf());
+
+  TestNavigationObserver data_nav_observer(shell()->web_contents());
+  ASSERT_TRUE(ExecJs(pdf_frame, R"(
+      const f = document.createElement('iframe');
+      f.src = 'data:text/html,<body></body>';
+      document.body.appendChild(f);
+  )"));
+  data_nav_observer.Wait();
+
+  ASSERT_EQ(1u, child->child_count());
+  RenderFrameHostImpl* data_frame = child->child_at(0)->current_frame_host();
+  ASSERT_EQ(pdf_frame->GetProcess(), data_frame->GetProcess());
+  ASSERT_TRUE(data_frame->GetProcess()->IsPdf());
+  ASSERT_FALSE(data_frame->GetSiteInstance()->IsPdf());
+
+  RenderProcessHostBadMojoMessageWaiter kill_waiter(data_frame->GetProcess());
+
+  ExecuteScriptAsync(data_frame,
+                     "document.hasPrivateToken('https://issuer.example');");
+
+  EXPECT_EQ(
+      "Received bad user message: PDF renderers may not bind "
+      "network.mojom.TrustTokenQueryAnswerer.",
+      kill_waiter.Wait());
+}
+
+// Verifies that a PDF subframe inside an HTTPS top-level document cannot
+// perform Private State Token fetch operations via its subresource
+// URLLoaderFactory.
+IN_PROC_BROWSER_TEST_F(TrustTokenBrowsertest,
+                       FetchTrustTokenBlockedForPdfProcess) {
+  ProvideRequestHandlerKeyCommitmentsToNetworkService({"a.test"});
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(), server_.GetURL("a.test", "/page_with_iframe.html")));
+
+  FrameTreeNode* root = static_cast<WebContentsImpl*>(shell()->web_contents())
+                            ->GetPrimaryFrameTree()
+                            .root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  NavigationController::LoadURLParams params(
+      server_.GetURL("a.test", "/title1.html"));
+  params.frame_tree_node_id = child->frame_tree_node_id();
+  params.is_pdf = true;
+
+  bool observed_pdf_factory_params = false;
+  ShellContentBrowserClient::Get()->set_url_loader_factory_params_callback(
+      base::BindLambdaForTesting(
+          [&](const network::mojom::URLLoaderFactoryParams* factory_params,
+              const url::Origin& origin, bool is_for_isolated_world,
+              bool is_for_service_worker) {
+            if (origin.GetTupleOrPrecursorTupleIfOpaque().host() == "a.test") {
+              ASSERT_TRUE(factory_params);
+              EXPECT_EQ(
+                  network::mojom::TrustTokenOperationPolicyVerdict::kForbid,
+                  factory_params->trust_token_issuance_policy);
+              EXPECT_EQ(
+                  network::mojom::TrustTokenOperationPolicyVerdict::kForbid,
+                  factory_params->trust_token_redemption_policy);
+              observed_pdf_factory_params = true;
+            }
+          }));
+
+  TestNavigationObserver nav_observer(shell()->web_contents());
+  shell()->web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+  ShellContentBrowserClient::Get()->set_url_loader_factory_params_callback({});
+
+  RenderFrameHostImpl* pdf_frame = child->current_frame_host();
+  ASSERT_TRUE(pdf_frame->GetSiteInstance()->IsPdf());
+  ASSERT_TRUE(pdf_frame->GetProcess()->IsPdf());
+  EXPECT_TRUE(observed_pdf_factory_params);
+
+  std::string command =
+      R"(fetch($1, {privateToken: {version: 1, operation: 'token-request'}})
+             .then(() => 'Success')
+             .catch(error => error.name);)";
+  if (IsInProcessNetworkService()) {
+    RenderProcessHostBadMojoMessageWaiter kill_waiter(pdf_frame->GetProcess());
+    ExecuteScriptAsync(pdf_frame,
+                       JsReplace(command, server_.GetURL("a.test", "/issue")));
+    EXPECT_EQ(
+        "Received bad user message: TrustTokenParamsIntegrity: "
+        "RequestFromContextLackingPermission",
+        kill_waiter.Wait());
+  } else {
+    // CorsURLLoaderFactory reports a bad Mojo message when
+    // trust_token_issuance_policy is kForbid, which terminates the Network
+    // Service in DCHECK builds.
+    IgnoreNetworkServiceCrashes();
+    EXPECT_EQ("TypeError",
+              EvalJs(pdf_frame,
+                     JsReplace(command, server_.GetURL("a.test", "/issue"))));
+  }
+  EXPECT_EQ(0, access_count_);
+}
+
+// Verifies that a PDF subframe inside an HTTPS top-level document cannot
+// initiate a subframe navigation with Private State Token parameters.
+IN_PROC_BROWSER_TEST_F(TrustTokenBrowsertest,
+                       IframeNavigationTrustTokenBlockedForPdfProcess) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), server_.GetURL("a.test", "/page_with_iframe.html")));
+
+  FrameTreeNode* root = static_cast<WebContentsImpl*>(shell()->web_contents())
+                            ->GetPrimaryFrameTree()
+                            .root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  NavigationController::LoadURLParams params(
+      server_.GetURL("a.test", "/title1.html"));
+  params.frame_tree_node_id = child->frame_tree_node_id();
+  params.is_pdf = true;
+  TestNavigationObserver nav_observer(shell()->web_contents());
+  shell()->web_contents()->GetController().LoadURLWithParams(params);
+  nav_observer.Wait();
+
+  RenderFrameHostImpl* pdf_frame = child->current_frame_host();
+  ASSERT_TRUE(pdf_frame->GetSiteInstance()->IsPdf());
+  ASSERT_TRUE(pdf_frame->GetProcess()->IsPdf());
+
+  RenderProcessHostBadMojoMessageWaiter kill_waiter(pdf_frame->GetProcess());
+
+  std::string trust_token = JsReplace(
+      R"({"version": 1, "operation": "send-redemption-record",
+        "issuers": [$1]})",
+      IssuanceOriginFromHost("a.test"));
+  ExecuteScriptAsync(
+      pdf_frame,
+      JsReplace(R"(
+          const f = document.createElement('iframe');
+          f.privateToken = $1;
+          f.src = $2;
+          document.body.appendChild(f);
+      )",
+                trust_token, server_.GetURL("a.test", "/title1.html")));
+
+  EXPECT_EQ(
+      "Received bad user message: RFHI: Private State Token params in PDF "
+      "renderer nav",
+      kill_waiter.Wait());
   EXPECT_EQ(0, access_count_);
 }
 

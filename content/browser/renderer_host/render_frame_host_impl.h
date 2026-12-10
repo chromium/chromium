@@ -2101,14 +2101,16 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   // Requires the following preconditions, reporting a bad message otherwise.
   //
-  // 1. This frame's top-frame origin must be potentially trustworthy and
+  // 1. This frame must not be hosted in a PDF renderer process.
+  //
+  // 2. This frame's top-frame origin must be potentially trustworthy and
   // have scheme HTTP or HTTPS. (See network::SuitableTrustTokenOrigin's class
   // comment for the rationale.)
   //
-  // 2. Private State Tokens must be enabled
+  // 3. Private State Tokens must be enabled
   // (network::features::kPrivateStateTokens).
   //
-  // 3. This frame's origin must be potentially trustworthy.
+  // 4. This frame's origin must be potentially trustworthy.
   void BindTrustTokenQueryAnswerer(
       mojo::PendingReceiver<network::mojom::TrustTokenQueryAnswerer> receiver);
 

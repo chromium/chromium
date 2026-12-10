@@ -797,8 +797,9 @@ void StartDownload(
 network::mojom::TrustTokenOperationPolicyVerdict
 DetermineWhetherToForbidTrustTokenOperation(
     const network::PermissionsPolicy* permissions_policy,
-    network::mojom::TrustTokenOperationType operation) {
-  if (!permissions_policy) {
+    network::mojom::TrustTokenOperationType operation,
+    bool is_pdf) {
+  if (is_pdf || !permissions_policy) {
     return network::mojom::TrustTokenOperationPolicyVerdict::kForbid;
   }
 
@@ -835,6 +836,9 @@ network::mojom::TrustTokenOperationPolicyVerdict
 DetermineAfterCommitWhetherToForbidTrustTokenOperation(
     RenderFrameHostImpl& impl,
     const network::mojom::TrustTokenOperationType& operation) {
+  if (impl.GetSiteInstance()->IsPdf() || impl.GetProcess()->IsPdf()) {
+    return network::mojom::TrustTokenOperationPolicyVerdict::kForbid;
+  }
   switch (operation) {
     case network::mojom::TrustTokenOperationType::kRedemption:
     case network::mojom::TrustTokenOperationType::kSigning:
@@ -2219,14 +2223,18 @@ class RenderFrameHostImpl::SubresourceLoaderFactoriesConfig {
           navigation_request.ComputePermissionsPolicyForCommit(result.origin());
       permissions_policy = pending_permissions_policy.get();
     }
+    const bool is_pdf =
+        navigation_request.IsPdf() ||
+        navigation_request.GetRenderFrameHost()->GetSiteInstance()->IsPdf() ||
+        navigation_request.GetRenderFrameHost()->GetProcess()->IsPdf();
     result.trust_token_redemption_policy_ =
         DetermineWhetherToForbidTrustTokenOperation(
             permissions_policy,
-            network::mojom::TrustTokenOperationType::kRedemption);
+            network::mojom::TrustTokenOperationType::kRedemption, is_pdf);
     result.trust_token_issuance_policy_ =
         DetermineWhetherToForbidTrustTokenOperation(
             permissions_policy,
-            network::mojom::TrustTokenOperationType::kIssuance);
+            network::mojom::TrustTokenOperationType::kIssuance, is_pdf);
 
     // Determine if the frame's sandboxing policy contains the
     // `allow-same-site-none-cookies` value and a CookieSettingOverride should
@@ -12160,6 +12168,12 @@ void RenderFrameHostImpl::BeginNavigation(
       return;
     }
     RenderFrameHostImpl* parent = GetParent();
+    if (GetSiteInstance()->IsPdf() || GetProcess()->IsPdf() ||
+        parent->GetSiteInstance()->IsPdf() || parent->GetProcess()->IsPdf()) {
+      mojo::ReportBadMessage(
+          "RFHI: Private State Token params in PDF renderer nav");
+      return;
+    }
     bool is_right_operation_policy_enabled = false;
     const network::mojom::TrustTokenOperationType& operation =
         begin_params->trust_token_params->operation;
@@ -15793,7 +15807,7 @@ void RenderFrameHostImpl::CreateCodeCacheHost(
 
 void RenderFrameHostImpl::CreateDedicatedWorkerHostFactory(
     mojo::PendingReceiver<blink::mojom::DedicatedWorkerHostFactory> receiver) {
-  if (GetSiteInstance()->IsPdf()) {
+  if (GetSiteInstance()->IsPdf() || GetProcess()->IsPdf()) {
     bad_message::ReceivedBadMessage(
         GetProcess(),
         bad_message::RFH_DEDICATED_WORKER_HOST_FACTORY_PDF_PROCESS_BLOCKED);
@@ -16046,6 +16060,18 @@ void RenderFrameHostImpl::BindRestrictedDeviceBoundSessionManager(
 
 void RenderFrameHostImpl::BindTrustTokenQueryAnswerer(
     mojo::PendingReceiver<network::mojom::TrustTokenQueryAnswerer> receiver) {
+  // Do not allow PDF renderers to access Private State Tokens, since they
+  // should never need to access origin-scoped data (see
+  // ChildProcessSecurityPolicyImpl::IsAccessAllowedForPdfProcess). Note that
+  // sandboxed frames with opaque origins are legitimately allowed to query
+  // Private State Tokens keyed by the top-frame origin, so
+  // CanAccessDataForOrigin() cannot be used here.
+  if (GetSiteInstance()->IsPdf() || GetProcess()->IsPdf()) {
+    mojo::ReportBadMessage(
+        "PDF renderers may not bind network.mojom.TrustTokenQueryAnswerer.");
+    return;
+  }
+
   auto top_frame_origin = ComputeTopFrameOrigin(GetLastCommittedOrigin());
 
   // A check at the callsite in the renderer ensures a correctly functioning
@@ -16065,7 +16091,7 @@ void RenderFrameHostImpl::BindTrustTokenQueryAnswerer(
   // bind request "is coming from a secure context"---but there's currently no
   // direct way to perform such a check in the browser.
   GetProcess()->GetStoragePartition()->CreateTrustTokenQueryAnswerer(
-      std::move(receiver), ComputeTopFrameOrigin(GetLastCommittedOrigin()));
+      std::move(receiver), top_frame_origin);
 }
 
 void RenderFrameHostImpl::GetAudioContextManager(

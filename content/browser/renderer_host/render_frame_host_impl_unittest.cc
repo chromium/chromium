@@ -66,6 +66,7 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/mojom/cors.mojom.h"
 #include "services/network/public/mojom/cors_origin_pattern.mojom.h"
+#include "services/network/public/mojom/trust_tokens.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -2399,6 +2400,45 @@ TEST_F(RenderFrameHostImplTest, NotificationServiceBlockedForPdf) {
   pdf_rfh->CreateNotificationService(service.BindNewPipeAndPassReceiver());
 
   EXPECT_EQ("PDF renderers may not bind blink.mojom.NotificationService",
+            bad_message_observer.WaitForBadMessage());
+}
+
+TEST_F(RenderFrameHostImplTest, TrustTokenQueryAnswererBlockedForPdf) {
+  const GURL kUrl("https://foo.com/document.pdf");
+  mojo::FakeMessageDispatchContext fake_dispatch_context;
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  // Verify that a standard non-PDF frame with a potentially trustworthy HTTPS
+  // origin can bind TrustTokenQueryAnswerer without reporting a bad message.
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(), kUrl);
+  ASSERT_FALSE(main_test_rfh()->GetSiteInstance()->IsPdf());
+  mojo::Remote<network::mojom::TrustTokenQueryAnswerer> allowed_answerer;
+  main_test_rfh()->BindTrustTokenQueryAnswerer(
+      allowed_answerer.BindNewPipeAndPassReceiver());
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+
+  // Verify that a frame in a PDF SiteInstance is blocked from binding
+  // TrustTokenQueryAnswerer. Construct the PDF SiteInstance directly rather
+  // than navigating with LoadURLParams::is_pdf + CreateFromPendingInFrame,
+  // because on Android NavigationRequest::NeedsUrlLoader() returns false for
+  // PDF navigations, moving the request immediately to the speculative RFH.
+  UrlInfo url_info(UrlInfoInit(kUrl).WithEmbedderIsolationInfo(
+      EmbedderIsolationInfo::CreateForPdf()));
+  scoped_refptr<SiteInstanceImpl> pdf_instance =
+      SiteInstanceImpl::CreateForUrlInfo(GetBrowserContext(), url_info,
+                                         /*is_guest=*/false,
+                                         /*is_fenced=*/false,
+                                         /*is_fixed_storage_partition=*/false);
+  std::unique_ptr<TestWebContents> pdf_web_contents =
+      TestWebContents::Create(GetBrowserContext(), pdf_instance);
+  TestRenderFrameHost* pdf_rfh = pdf_web_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(pdf_rfh->GetSiteInstance()->IsPdf());
+
+  mojo::Remote<network::mojom::TrustTokenQueryAnswerer> blocked_answerer;
+  pdf_rfh->BindTrustTokenQueryAnswerer(
+      blocked_answerer.BindNewPipeAndPassReceiver());
+
+  EXPECT_EQ("PDF renderers may not bind network.mojom.TrustTokenQueryAnswerer.",
             bad_message_observer.WaitForBadMessage());
 }
 

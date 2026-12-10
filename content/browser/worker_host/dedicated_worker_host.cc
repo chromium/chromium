@@ -909,19 +909,23 @@ DedicatedWorkerHost::CreateNetworkFactoryForSubresources(
   // Use the creator's origin for `factory_params` to allow the worker to
   // perform fetches that use the "Outside Settings" origin as the initiator
   // (e.g., static imports in module workers).
+  const bool is_pdf = ancestor_render_frame_host->GetSiteInstance()->IsPdf() ||
+                      ancestor_render_frame_host->GetProcess()->IsPdf() ||
+                      worker_process_host_->IsPdf();
   network::mojom::URLLoaderFactoryParamsPtr factory_params =
       URLLoaderFactoryParamsHelper::CreateForFrame(
           ancestor_render_frame_host, creator_origin_, isolation_info_,
           worker_client_security_state_->Clone(), std::move(coep_reporter),
           std::move(dip_reporter), worker_process_host_,
-          ancestor_render_frame_host->IsFeatureEnabled(
-              network::mojom::PermissionsPolicyFeature::
-                  kPrivateStateTokenIssuance)
+          !is_pdf && ancestor_render_frame_host->IsFeatureEnabled(
+                         network::mojom::PermissionsPolicyFeature::
+                             kPrivateStateTokenIssuance)
               ? network::mojom::TrustTokenOperationPolicyVerdict::
                     kPotentiallyPermit
               : network::mojom::TrustTokenOperationPolicyVerdict::kForbid,
-          ancestor_render_frame_host->IsFeatureEnabled(
-              network::mojom::PermissionsPolicyFeature::kTrustTokenRedemption)
+          !is_pdf && ancestor_render_frame_host->IsFeatureEnabled(
+                         network::mojom::PermissionsPolicyFeature::
+                             kTrustTokenRedemption)
               ? network::mojom::TrustTokenOperationPolicyVerdict::
                     kPotentiallyPermit
               : network::mojom::TrustTokenOperationPolicyVerdict::kForbid,
