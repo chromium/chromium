@@ -262,7 +262,7 @@ BuildContextHubMesRequest(RecordingArtifacts artifacts) {
   return request;
 }
 
-std::optional<std::string> ParseContextHubMesResponse(
+std::optional<GeneratedSkill> ParseContextHubMesResponse(
     const optimization_guide::OptimizationGuideModelExecutionResult& result) {
   if (!result.response.has_value()) {
     return std::nullopt;
@@ -284,7 +284,7 @@ std::optional<std::string> ParseContextHubMesResponse(
   if (text_response.empty()) {
     return std::nullopt;
   }
-  return text_response;
+  return GeneratedSkill(std::move(text_response));
 }
 
 optimization_guide::proto::RecordReplayRequest::ActionType ToProtoActionType(
@@ -391,7 +391,7 @@ BuildRecordReplayMesRequest(const RecordingArtifacts& artifacts) {
   return request;
 }
 
-std::optional<std::string> ParseRecordReplayMesResponse(
+std::optional<GeneratedSkill> ParseRecordReplayMesResponse(
     const optimization_guide::OptimizationGuideModelExecutionResult& result) {
   if (!result.response.has_value()) {
     return std::nullopt;
@@ -408,13 +408,76 @@ std::optional<std::string> ParseRecordReplayMesResponse(
     return std::nullopt;
   }
 
+  optimization_guide::proto::RecordReplayResponse::CompiledSkill*
+      compiled_skill = response->mutable_compiled_skill();
   std::string skill_markdown =
-      std::move(*response->mutable_compiled_skill()->mutable_skill_markdown());
+      std::move(*compiled_skill->mutable_skill_markdown());
   base::TrimWhitespaceASCII(skill_markdown, base::TRIM_ALL, &skill_markdown);
   if (skill_markdown.empty()) {
     return std::nullopt;
   }
-  return skill_markdown;
+
+  GeneratedSkill generated_skill(std::move(skill_markdown));
+  const size_t max_parameters =
+      std::min(base::checked_cast<size_t>(compiled_skill->parameters_size()),
+               RecordReplayMesClient::kMaxCompiledParameters);
+  generated_skill.parameters.reserve(max_parameters);
+  for (const auto& proto_param : compiled_skill->parameters()) {
+    if (generated_skill.parameters.size() >=
+        RecordReplayMesClient::kMaxCompiledParameters) {
+      break;
+    }
+    std::string name = SanitizeRecordedText(
+        proto_param.name(), RecordReplayMesClient::kMaxParameterNameBytes);
+    if (name.empty()) {
+      continue;
+    }
+    std::string description = SanitizeRecordedText(
+        proto_param.description(),
+        RecordReplayMesClient::kMaxParameterDescriptionBytes);
+    std::string default_value = SanitizeRecordedText(
+        proto_param.default_value(),
+        RecordReplayMesClient::kMaxParameterDefaultValueBytes);
+    generated_skill.parameters.emplace_back(
+        std::move(name), std::move(description), std::move(default_value));
+  }
+
+  const size_t max_followups =
+      std::min(base::checked_cast<size_t>(response->followup_questions_size()),
+               RecordReplayMesClient::kMaxFollowupQuestions);
+  generated_skill.followup_questions.reserve(max_followups);
+  for (const auto& proto_question : response->followup_questions()) {
+    if (generated_skill.followup_questions.size() >=
+        RecordReplayMesClient::kMaxFollowupQuestions) {
+      break;
+    }
+    std::string question =
+        SanitizeRecordedText(proto_question.question(),
+                             RecordReplayMesClient::kMaxFollowupQuestionBytes);
+    if (question.empty()) {
+      continue;
+    }
+    std::vector<std::string> options;
+    const size_t max_options =
+        std::min(base::checked_cast<size_t>(proto_question.options_size()),
+                 RecordReplayMesClient::kMaxFollowupQuestionOptions);
+    options.reserve(max_options);
+    for (const std::string& proto_option : proto_question.options()) {
+      if (options.size() >=
+          RecordReplayMesClient::kMaxFollowupQuestionOptions) {
+        break;
+      }
+      std::string option = SanitizeRecordedText(
+          proto_option, RecordReplayMesClient::kMaxFollowupOptionBytes);
+      if (!option.empty()) {
+        options.push_back(std::move(option));
+      }
+    }
+    generated_skill.followup_questions.emplace_back(std::move(question),
+                                                    std::move(options));
+  }
+
+  return generated_skill;
 }
 
 }  // namespace

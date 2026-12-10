@@ -52,6 +52,23 @@ class RecordReplayMesClient {
   // in an MES request.
   static constexpr size_t kMaxTranscriptTextBytes = 1000;
 
+  // Maximum number of parsed parameters retained from a `RecordReplayResponse`.
+  static constexpr size_t kMaxCompiledParameters = 20;
+
+  // Maximum number of follow-up questions retained from a
+  // `RecordReplayResponse`.
+  static constexpr size_t kMaxFollowupQuestions = 5;
+
+  // Maximum number of selectable options retained per follow-up question.
+  static constexpr size_t kMaxFollowupQuestionOptions = 10;
+
+  // Per-field UTF-8 byte limits for sanitized `RecordReplayResponse` metadata.
+  static constexpr size_t kMaxParameterNameBytes = 100;
+  static constexpr size_t kMaxParameterDescriptionBytes = 300;
+  static constexpr size_t kMaxParameterDefaultValueBytes = 200;
+  static constexpr size_t kMaxFollowupQuestionBytes = 300;
+  static constexpr size_t kMaxFollowupOptionBytes = 150;
+
   // Builds a text preview of the prompt sent to MES for `artifacts` using the
   // same event ordering, text/URL sanitization, and spotlighting as
   // `GenerateSkillFromRecording()`, without transcoding screenshot bytes.
@@ -71,7 +88,7 @@ class RecordReplayMesClient {
   ~RecordReplayMesClient();
 
   using GenerateSkillCallback =
-      base::OnceCallback<void(std::optional<std::string> skill_instructions)>;
+      base::OnceCallback<void(std::optional<GeneratedSkill> generated_skill)>;
 
   // Generates skill instructions from the recorded session `artifacts` via MES.
   // Asynchronously resolves `callback` with `std::nullopt` if `artifacts` has

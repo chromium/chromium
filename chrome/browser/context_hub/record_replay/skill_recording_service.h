@@ -140,7 +140,7 @@ class SkillRecordingService final : public KeyedService,
                      std::string description);
 
   using GenerateSkillCallback =
-      base::OnceCallback<void(std::optional<std::string> skill_instructions)>;
+      base::OnceCallback<void(std::optional<GeneratedSkill> generated_skill)>;
 
   // Generates skill instructions from the most recently recorded session's
   // actions, transcripts, and screenshots via MES. Asynchronously resolves

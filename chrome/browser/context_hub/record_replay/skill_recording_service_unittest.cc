@@ -1173,9 +1173,10 @@ TEST_F(SkillRecordingServiceTest,
   ExpectExecuteModel(HasSubstr("Mouse Clicked at X:10, Y:20"),
                      "1. Click at (10, 20)");
 
-  TestFuture<std::optional<std::string>> action_session_future;
+  TestFuture<std::optional<GeneratedSkill>> action_session_future;
   service_.GenerateSkillFromRecording(action_session_future.GetCallback());
-  EXPECT_EQ(action_session_future.Get(), "1. Click at (10, 20)");
+  EXPECT_EQ(action_session_future.Get(),
+            GeneratedSkill("1. Click at (10, 20)"));
 
   // A session containing only finalized voice transcripts (no actions) must
   // also delegate to `ExecuteModel()` with only the new session's artifacts.
@@ -1189,9 +1190,10 @@ TEST_F(SkillRecordingServiceTest,
                            Not(HasSubstr("Mouse Clicked at X:10, Y:20"))),
                      "1. Open settings");
 
-  TestFuture<std::optional<std::string>> transcript_session_future;
+  TestFuture<std::optional<GeneratedSkill>> transcript_session_future;
   service_.GenerateSkillFromRecording(transcript_session_future.GetCallback());
-  EXPECT_EQ(transcript_session_future.Get(), "1. Open settings");
+  EXPECT_EQ(transcript_session_future.Get(),
+            GeneratedSkill("1. Open settings"));
 }
 
 TEST_F(SkillRecordingServiceTest,
@@ -1214,13 +1216,13 @@ TEST_F(SkillRecordingServiceTest,
           }));
 
   bool cancelled_callback_ran = false;
-  TestFuture<std::optional<std::string>> reentrant_future;
+  TestFuture<std::optional<GeneratedSkill>> reentrant_future;
   // Verify recording state is already updated when `StartRecording()`
   // synchronously invokes the cancelled callback.
   service_.GenerateSkillFromRecording(base::BindLambdaForTesting(
-      [&](std::optional<std::string> skill_instructions) {
+      [&](std::optional<GeneratedSkill> generated_skill) {
         cancelled_callback_ran = true;
-        EXPECT_EQ(skill_instructions, std::nullopt);
+        EXPECT_EQ(generated_skill, std::nullopt);
         EXPECT_TRUE(service_.is_recording());
         EXPECT_TRUE(service_.artifacts().actions.empty());
 
@@ -1264,9 +1266,9 @@ TEST_F(SkillRecordingServiceTest, ShutdownCancelsInFlightSkillGeneration) {
 
   bool cancelled_callback_ran = false;
   service_.GenerateSkillFromRecording(base::BindLambdaForTesting(
-      [&](std::optional<std::string> skill_instructions) {
+      [&](std::optional<GeneratedSkill> generated_skill) {
         cancelled_callback_ran = true;
-        EXPECT_EQ(skill_instructions, std::nullopt);
+        EXPECT_EQ(generated_skill, std::nullopt);
         // Re-entrant `Shutdown()` and `StartRecording()` during `Shutdown()`
         // must be safely ignored.
         service_.Shutdown();
@@ -1290,7 +1292,7 @@ TEST_F(SkillRecordingServiceTest,
        GenerateSkillFromRecording_EmptySessionOrAfterShutdown) {
   EXPECT_CALL(mock_model_executor_, ExecuteModel(_, _, _, _)).Times(0);
 
-  TestFuture<std::optional<std::string>> empty_session_future;
+  TestFuture<std::optional<GeneratedSkill>> empty_session_future;
   service_.GenerateSkillFromRecording(empty_session_future.GetCallback());
   EXPECT_FALSE(empty_session_future.IsReady());
   EXPECT_EQ(empty_session_future.Get(), std::nullopt);
@@ -1301,7 +1303,7 @@ TEST_F(SkillRecordingServiceTest,
 
   // Calling `GenerateSkillFromRecording()` while a recording is still active
   // must fail gracefully without calling `ExecuteModel()`.
-  TestFuture<std::optional<std::string>> active_recording_future;
+  TestFuture<std::optional<GeneratedSkill>> active_recording_future;
   service_.GenerateSkillFromRecording(active_recording_future.GetCallback());
   EXPECT_FALSE(active_recording_future.IsReady());
   EXPECT_EQ(active_recording_future.Get(), std::nullopt);
@@ -1313,7 +1315,7 @@ TEST_F(SkillRecordingServiceTest,
   service_.Shutdown();
   service_.StartRecording();
   EXPECT_FALSE(service_.is_recording());
-  TestFuture<std::optional<std::string>> shutdown_future;
+  TestFuture<std::optional<GeneratedSkill>> shutdown_future;
   service_.GenerateSkillFromRecording(shutdown_future.GetCallback());
   EXPECT_FALSE(shutdown_future.IsReady());
   EXPECT_EQ(shutdown_future.Get(), std::nullopt);
@@ -1326,7 +1328,7 @@ TEST_F(SkillRecordingServiceTest,
   service_without_executor.CaptureAction(SkillRecordingActionType::kLeftClick,
                                          "Mouse Clicked at X:10, Y:20");
   service_without_executor.StopRecording();
-  TestFuture<std::optional<std::string>> no_executor_future;
+  TestFuture<std::optional<GeneratedSkill>> no_executor_future;
   service_without_executor.GenerateSkillFromRecording(
       no_executor_future.GetCallback());
   EXPECT_FALSE(no_executor_future.IsReady());
@@ -1522,8 +1524,8 @@ TEST_F(SkillRecordingServiceTest,
           }));
 
   service_.GenerateSkillFromRecording(base::BindLambdaForTesting(
-      [&](std::optional<std::string> skill_instructions) {
-        EXPECT_EQ(skill_instructions, std::nullopt);
+      [&](std::optional<GeneratedSkill> generated_skill) {
+        EXPECT_EQ(generated_skill, std::nullopt);
         service_.Shutdown();
       }));
   optimization_guide::OptimizationGuideModelExecutionResultCallback

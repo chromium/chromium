@@ -31,6 +31,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -957,9 +958,97 @@ void CloseRecordReplaySidePanelForBrowser(Profile* profile,
   }
 }
 
-void MaybeInvokeGlicWithSkillInstructions(Profile* profile,
-                                          content::WebContents* web_contents,
-                                          std::string_view skill_instructions) {
+std::string BuildGlicSkillPrompt(
+    const context_hub::GeneratedSkill& generated_skill) {
+  const bool has_parameters = !generated_skill.parameters.empty();
+  const bool has_followups = !generated_skill.followup_questions.empty();
+
+  // Unlocalized LLM prompt prefix used to seed Glic skill creation for the
+  // experimental Record and Replay feature.
+  // TODO(crbug.com/587049387): Move to a localized GRD string resource once GRD
+  // strings are added.
+  std::string_view prefix;
+  if (has_parameters && has_followups) {
+    prefix =
+        "Help me create and save a Chrome skill given the below steps, "
+        "parameters, and follow-up questions:\n\n";
+  } else if (has_parameters) {
+    prefix =
+        "Help me create and save a Chrome skill given the below steps and "
+        "parameters:\n\n";
+  } else if (has_followups) {
+    prefix =
+        "Help me create and save a Chrome skill given the below steps and "
+        "follow-up questions:\n\n";
+  } else {
+    prefix =
+        "Help me create and save a Chrome skill given the below steps:\n\n";
+  }
+
+  std::string prompt =
+      base::StrCat({prefix, generated_skill.skill_instructions});
+
+  if (has_parameters) {
+    // Include structured parameters even though `skill_markdown` may already
+    // contain an optional (and potentially localized) parameters section, so
+    // Glic always has a consistent list to verify with the user.
+    base::StrAppend(&prompt, {"\n\nParameters:"});
+    for (const context_hub::CompiledSkillParameter& parameter :
+         generated_skill.parameters) {
+      base::StrAppend(&prompt, {"\n- ", parameter.name});
+      if (!parameter.description.empty()) {
+        base::StrAppend(&prompt, {": ", parameter.description});
+      }
+      if (!parameter.default_value.empty()) {
+        base::StrAppend(&prompt, {" (default: ", parameter.default_value, ")"});
+      }
+    }
+  }
+
+  if (has_followups) {
+    base::StrAppend(&prompt, {"\n\nFollow-up Questions:"});
+    for (size_t i = 0; i < generated_skill.followup_questions.size(); ++i) {
+      const context_hub::CompiledSkillFollowupQuestion& followup =
+          generated_skill.followup_questions[i];
+      base::StrAppend(&prompt, {"\n", base::NumberToString(i + 1), ". ",
+                                followup.question});
+      for (const std::string& option : followup.options) {
+        base::StrAppend(&prompt, {"\n  - ", option});
+      }
+    }
+  }
+
+  if (has_parameters && has_followups) {
+    base::StrAppend(
+        &prompt,
+        {"\n\nBefore creating the skill, check with the user if the parameters "
+         "are correct and ask the follow-up questions listed above one by one "
+         "until they are sufficiently answered. Once done, modify the draft "
+         "steps and parameters if needed based on the user's responses and "
+         "then proceed to saving the final skill."});
+  } else if (has_parameters) {
+    base::StrAppend(
+        &prompt,
+        {"\n\nBefore creating the skill, check with the user if the parameters "
+         "are correct. Once done, modify the draft steps and parameters if "
+         "needed based on the user's responses and then proceed to saving the "
+         "final skill."});
+  } else if (has_followups) {
+    base::StrAppend(
+        &prompt,
+        {"\n\nBefore creating the skill, ask the follow-up questions listed "
+         "above one by one until they are sufficiently answered. Once done, "
+         "modify the draft steps if needed based on the user's responses and "
+         "then proceed to saving the final skill."});
+  }
+
+  return prompt;
+}
+
+void MaybeInvokeGlicWithSkillInstructions(
+    Profile* profile,
+    content::WebContents* web_contents,
+    const context_hub::GeneratedSkill& generated_skill) {
   if (!web_contents ||
       !skills::SkillsServiceFactory::IsSkillsEnabledForProfile(profile)) {
     return;
@@ -988,15 +1077,7 @@ void MaybeInvokeGlicWithSkillInstructions(Profile* profile,
       glic::Target(*tab, glic::NewConversation()),
       glic::mojom::InvocationSource::kContextHubRecordReplay);
 
-  // Unlocalized LLM prompt prefix used to seed Glic skill creation for the
-  // experimental Record and Replay feature.
-  // TODO(crbug.com/587049387): Move to a localized GRD string resource once GRD
-  // strings are added.
-  std::string prompt =
-      base::StrCat({"Help me create and save a Chrome skill with the following "
-                    "instructions:\n\n",
-                    skill_instructions});
-  options.prompts.push_back(std::move(prompt));
+  options.prompts.push_back(BuildGlicSkillPrompt(generated_skill));
   options.pin_on_bind = false;
   options.disable_zss = true;
   options.wait_for_panel_open = true;
@@ -2045,8 +2126,9 @@ void ContextHubPageHandler::OnCopyAttachmentsToClipboardWritten(
 
 void ContextHubPageHandler::OnSkillGeneratedForGlic(
     GenerateSkillFromRecordingCallback callback,
-    std::optional<std::string> skill_instructions) {
-  if (!skill_instructions.has_value() || skill_instructions->empty()) {
+    std::optional<context_hub::GeneratedSkill> generated_skill) {
+  if (!generated_skill.has_value() ||
+      generated_skill->skill_instructions.empty()) {
     std::move(callback).Run(std::string());
     return;
   }
@@ -2054,9 +2136,9 @@ void ContextHubPageHandler::OnSkillGeneratedForGlic(
   // Resolve `callback` before closing the Record & Replay side panel and
   // invoking Glic, since closing the side panel synchronously may destroy
   // `this` and its `WebContents`.
-  std::move(callback).Run(skill_instructions.value());
+  std::move(callback).Run(generated_skill->skill_instructions);
   MaybeInvokeGlicWithSkillInstructions(profile_, web_contents_,
-                                       skill_instructions.value());
+                                       generated_skill.value());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

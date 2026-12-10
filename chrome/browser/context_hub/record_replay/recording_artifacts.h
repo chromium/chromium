@@ -104,6 +104,62 @@ struct RecordingArtifacts {
   std::vector<RecordedTranscript> transcripts;
 };
 
+// Extracted workflow parameter parsed from a `RecordReplayResponse`.
+struct CompiledSkillParameter {
+  CompiledSkillParameter();
+  CompiledSkillParameter(std::string name,
+                         std::string description,
+                         std::string default_value);
+  CompiledSkillParameter(const CompiledSkillParameter&);
+  CompiledSkillParameter& operator=(const CompiledSkillParameter&);
+  CompiledSkillParameter(CompiledSkillParameter&&) noexcept;
+  CompiledSkillParameter& operator=(CompiledSkillParameter&&) noexcept;
+  ~CompiledSkillParameter();
+
+  bool operator==(const CompiledSkillParameter&) const = default;
+
+  std::string name;
+  std::string description;
+  std::string default_value;
+};
+
+// Follow-up question with selectable response options parsed from a
+// `RecordReplayResponse`.
+struct CompiledSkillFollowupQuestion {
+  CompiledSkillFollowupQuestion();
+  CompiledSkillFollowupQuestion(std::string question,
+                                std::vector<std::string> options);
+  CompiledSkillFollowupQuestion(const CompiledSkillFollowupQuestion&);
+  CompiledSkillFollowupQuestion& operator=(
+      const CompiledSkillFollowupQuestion&);
+  CompiledSkillFollowupQuestion(CompiledSkillFollowupQuestion&&) noexcept;
+  CompiledSkillFollowupQuestion& operator=(
+      CompiledSkillFollowupQuestion&&) noexcept;
+  ~CompiledSkillFollowupQuestion();
+
+  bool operator==(const CompiledSkillFollowupQuestion&) const = default;
+
+  std::string question;
+  std::vector<std::string> options;
+};
+
+// Parsed skill compilation result returned by MES.
+struct GeneratedSkill {
+  GeneratedSkill();
+  explicit GeneratedSkill(std::string skill_instructions);
+  GeneratedSkill(const GeneratedSkill&);
+  GeneratedSkill& operator=(const GeneratedSkill&);
+  GeneratedSkill(GeneratedSkill&&) noexcept;
+  GeneratedSkill& operator=(GeneratedSkill&&) noexcept;
+  ~GeneratedSkill();
+
+  bool operator==(const GeneratedSkill&) const = default;
+
+  std::string skill_instructions;
+  std::vector<CompiledSkillParameter> parameters;
+  std::vector<CompiledSkillFollowupQuestion> followup_questions;
+};
+
 }  // namespace context_hub
 
 #endif  // CHROME_BROWSER_CONTEXT_HUB_RECORD_REPLAY_RECORDING_ARTIFACTS_H_

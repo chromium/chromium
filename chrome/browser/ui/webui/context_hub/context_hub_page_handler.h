@@ -259,12 +259,14 @@ class ContextHubPageHandler
       CopyAttachmentsToClipboardCallback callback,
       std::vector<std::pair<std::string, base::FilePath>> written_files);
 
-  // Resolves `callback` with `skill_instructions`, then closes the Record &
-  // Replay side panel (if showing) and opens the Glic side panel in a new
-  // conversation pre-populated with `skill_instructions` when Skills and Glic
-  // are enabled.
-  void OnSkillGeneratedForGlic(GenerateSkillFromRecordingCallback callback,
-                               std::optional<std::string> skill_instructions);
+  // Resolves `callback` with `generated_skill->skill_instructions`, then closes
+  // the Record & Replay side panel (if showing) and opens the Glic side panel
+  // in a new conversation pre-populated with the skill prompt (including any
+  // parsed parameters and follow-up questions) when Skills and Glic are
+  // enabled.
+  void OnSkillGeneratedForGlic(
+      GenerateSkillFromRecordingCallback callback,
+      std::optional<context_hub::GeneratedSkill> generated_skill);
 #endif
 
   mojo::Remote<browser::context_hub::mojom::Page> page_;

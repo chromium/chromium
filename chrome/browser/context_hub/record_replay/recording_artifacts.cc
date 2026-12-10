@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -147,5 +148,46 @@ RecordingArtifacts::RecordingArtifacts(RecordingArtifacts&&) noexcept = default;
 RecordingArtifacts& RecordingArtifacts::operator=(
     RecordingArtifacts&&) noexcept = default;
 RecordingArtifacts::~RecordingArtifacts() = default;
+
+CompiledSkillParameter::CompiledSkillParameter() = default;
+CompiledSkillParameter::CompiledSkillParameter(std::string name,
+                                               std::string description,
+                                               std::string default_value)
+    : name(std::move(name)),
+      description(std::move(description)),
+      default_value(std::move(default_value)) {}
+CompiledSkillParameter::CompiledSkillParameter(const CompiledSkillParameter&) =
+    default;
+CompiledSkillParameter& CompiledSkillParameter::operator=(
+    const CompiledSkillParameter&) = default;
+CompiledSkillParameter::CompiledSkillParameter(
+    CompiledSkillParameter&&) noexcept = default;
+CompiledSkillParameter& CompiledSkillParameter::operator=(
+    CompiledSkillParameter&&) noexcept = default;
+CompiledSkillParameter::~CompiledSkillParameter() = default;
+
+CompiledSkillFollowupQuestion::CompiledSkillFollowupQuestion() = default;
+CompiledSkillFollowupQuestion::CompiledSkillFollowupQuestion(
+    std::string question,
+    std::vector<std::string> options)
+    : question(std::move(question)), options(std::move(options)) {}
+CompiledSkillFollowupQuestion::CompiledSkillFollowupQuestion(
+    const CompiledSkillFollowupQuestion&) = default;
+CompiledSkillFollowupQuestion& CompiledSkillFollowupQuestion::operator=(
+    const CompiledSkillFollowupQuestion&) = default;
+CompiledSkillFollowupQuestion::CompiledSkillFollowupQuestion(
+    CompiledSkillFollowupQuestion&&) noexcept = default;
+CompiledSkillFollowupQuestion& CompiledSkillFollowupQuestion::operator=(
+    CompiledSkillFollowupQuestion&&) noexcept = default;
+CompiledSkillFollowupQuestion::~CompiledSkillFollowupQuestion() = default;
+
+GeneratedSkill::GeneratedSkill() = default;
+GeneratedSkill::GeneratedSkill(std::string skill_instructions)
+    : skill_instructions(std::move(skill_instructions)) {}
+GeneratedSkill::GeneratedSkill(const GeneratedSkill&) = default;
+GeneratedSkill& GeneratedSkill::operator=(const GeneratedSkill&) = default;
+GeneratedSkill::GeneratedSkill(GeneratedSkill&&) noexcept = default;
+GeneratedSkill& GeneratedSkill::operator=(GeneratedSkill&&) noexcept = default;
+GeneratedSkill::~GeneratedSkill() = default;
 
 }  // namespace context_hub

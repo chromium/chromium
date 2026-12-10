@@ -57,6 +57,7 @@ using ::optimization_guide::proto::RecordReplayRequest;
 using ::optimization_guide::proto::RecordReplayResponse;
 using ::testing::_;
 using ::testing::AllOf;
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::NiceMock;
 using ::testing::Not;
@@ -191,10 +192,11 @@ TEST_F(RecordReplayMesClientTest, GenerateSkillFromRecording_Success) {
   artifacts.transcripts.emplace_back("Click the submit button",
                                      base::Milliseconds(100));
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(),
-            "Skill Title: Submit Form\n1. Click the Submit button.");
+  EXPECT_EQ(
+      future.Get(),
+      GeneratedSkill("Skill Title: Submit Form\n1. Click the Submit button."));
 }
 
 TEST_F(RecordReplayMesClientTest,
@@ -217,9 +219,9 @@ TEST_F(RecordReplayMesClientTest,
   artifacts.actions.emplace_back(SkillRecordingActionType::kLeftClick,
                                  "Clicked Submit", base::Milliseconds(150));
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Legacy Path");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Legacy Path"));
 }
 
 TEST_F(RecordReplayMesClientTest,
@@ -247,9 +249,9 @@ TEST_F(RecordReplayMesClientTest,
     artifacts.actions.back().screenshot_jpeg_bytes = valid_jpeg;
   }
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Multi-step Skill");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Multi-step Skill"));
 }
 
 TEST_F(RecordReplayMesClientTest,
@@ -257,7 +259,7 @@ TEST_F(RecordReplayMesClientTest,
   EXPECT_CALL(mock_model_executor_, ExecuteModel(_, _, _, _)).Times(0);
 
   RecordingArtifacts empty_artifacts;
-  TestFuture<std::optional<std::string>> empty_future;
+  TestFuture<std::optional<GeneratedSkill>> empty_future;
   client_.GenerateSkillFromRecording(empty_artifacts,
                                      empty_future.GetCallback());
   EXPECT_FALSE(empty_future.IsReady());
@@ -266,7 +268,7 @@ TEST_F(RecordReplayMesClientTest,
   RecordingArtifacts sanitized_empty_artifacts;
   sanitized_empty_artifacts.transcripts.emplace_back("\xE2\x80\x8B\xC2\xA0",
                                                      base::Milliseconds(100));
-  TestFuture<std::optional<std::string>> sanitized_empty_future;
+  TestFuture<std::optional<GeneratedSkill>> sanitized_empty_future;
   client_.GenerateSkillFromRecording(sanitized_empty_artifacts,
                                      sanitized_empty_future.GetCallback());
   EXPECT_FALSE(sanitized_empty_future.IsReady());
@@ -314,7 +316,7 @@ TEST_F(RecordReplayMesClientTest,
                                  "Clicked Submit", base::Milliseconds(150));
 
   for (int i = 0; i < 3; ++i) {
-    TestFuture<std::optional<std::string>> future;
+    TestFuture<std::optional<GeneratedSkill>> future;
     client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
     EXPECT_FALSE(future.Get().has_value());
   }
@@ -338,10 +340,10 @@ TEST_F(RecordReplayMesClientTest,
   artifacts.actions.emplace_back(SkillRecordingActionType::kLeftClick,
                                  "Clicked Submit", base::Milliseconds(150));
 
-  TestFuture<std::optional<std::string>> first_future;
+  TestFuture<std::optional<GeneratedSkill>> first_future;
   client_.GenerateSkillFromRecording(artifacts, first_future.GetCallback());
 
-  TestFuture<std::optional<std::string>> duplicate_future;
+  TestFuture<std::optional<GeneratedSkill>> duplicate_future;
   client_.GenerateSkillFromRecording(artifacts, duplicate_future.GetCallback());
   EXPECT_FALSE(duplicate_future.IsReady());
   EXPECT_FALSE(duplicate_future.Get().has_value());
@@ -370,7 +372,7 @@ TEST_F(RecordReplayMesClientTest,
 
   auto transient_client =
       std::make_unique<RecordReplayMesClient>(&mock_model_executor_);
-  TestFuture<std::optional<std::string>> destroyed_future;
+  TestFuture<std::optional<GeneratedSkill>> destroyed_future;
   transient_client->GenerateSkillFromRecording(artifacts,
                                                destroyed_future.GetCallback());
   optimization_guide::OptimizationGuideModelExecutionResultCallback
@@ -447,9 +449,9 @@ TEST_F(RecordReplayMesClientTest,
                                  overlong_description, base::Milliseconds(300));
   artifacts.actions.back().current_url = GURL("chrome://settings");
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Safe Skill");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Safe Skill"));
 }
 
 TEST_F(RecordReplayMesClientTest,
@@ -485,9 +487,9 @@ TEST_F(RecordReplayMesClientTest,
       std::string(RecordReplayMesClient::kMaxTranscriptTextBytes + 500, 'b'),
       base::Milliseconds(200));
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Safe Transcript Skill");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Safe Transcript Skill"));
 }
 
 TEST_F(RecordReplayMesClientTest,
@@ -704,10 +706,11 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
   artifacts.transcripts.emplace_back("Click the submit button",
                                      base::Milliseconds(100));
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(),
-            "Skill Title: Submit Form\n1. Click the Submit button.");
+  EXPECT_EQ(
+      future.Get(),
+      GeneratedSkill("Skill Title: Submit Form\n1. Click the Submit button."));
 }
 
 TEST_F(RecordReplayMesClientDedicatedMesTest,
@@ -747,9 +750,9 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
     artifacts.actions.back().screenshot_jpeg_bytes = jpeg_bytes;
   }
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Multi-step Skill");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Multi-step Skill"));
 }
 
 TEST_F(RecordReplayMesClientDedicatedMesTest,
@@ -784,9 +787,9 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
                                  "Action 3", base::Milliseconds(300));
   artifacts.actions.back().screenshot_jpeg_bytes = "tiny-jpeg";
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Budgeted Skill");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Budgeted Skill"));
 }
 
 TEST_F(RecordReplayMesClientDedicatedMesTest,
@@ -794,7 +797,7 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
   EXPECT_CALL(mock_model_executor_, ExecuteModel(_, _, _, _)).Times(0);
 
   RecordingArtifacts empty_artifacts;
-  TestFuture<std::optional<std::string>> empty_future;
+  TestFuture<std::optional<GeneratedSkill>> empty_future;
   client_.GenerateSkillFromRecording(empty_artifacts,
                                      empty_future.GetCallback());
   EXPECT_FALSE(empty_future.IsReady());
@@ -803,7 +806,7 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
   RecordingArtifacts sanitized_empty_artifacts;
   sanitized_empty_artifacts.transcripts.emplace_back("\xE2\x80\x8B\xC2\xA0",
                                                      base::Milliseconds(100));
-  TestFuture<std::optional<std::string>> sanitized_empty_future;
+  TestFuture<std::optional<GeneratedSkill>> sanitized_empty_future;
   client_.GenerateSkillFromRecording(sanitized_empty_artifacts,
                                      sanitized_empty_future.GetCallback());
   EXPECT_FALSE(sanitized_empty_future.IsReady());
@@ -877,7 +880,7 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
                                  "Clicked Submit", base::Milliseconds(150));
 
   for (int i = 0; i < 5; ++i) {
-    TestFuture<std::optional<std::string>> future;
+    TestFuture<std::optional<GeneratedSkill>> future;
     client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
     EXPECT_FALSE(future.Get().has_value());
   }
@@ -901,10 +904,10 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
   artifacts.actions.emplace_back(SkillRecordingActionType::kLeftClick,
                                  "Clicked Submit", base::Milliseconds(150));
 
-  TestFuture<std::optional<std::string>> first_future;
+  TestFuture<std::optional<GeneratedSkill>> first_future;
   client_.GenerateSkillFromRecording(artifacts, first_future.GetCallback());
 
-  TestFuture<std::optional<std::string>> duplicate_future;
+  TestFuture<std::optional<GeneratedSkill>> duplicate_future;
   client_.GenerateSkillFromRecording(artifacts, duplicate_future.GetCallback());
   EXPECT_FALSE(duplicate_future.IsReady());
   EXPECT_FALSE(duplicate_future.Get().has_value());
@@ -933,7 +936,7 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
 
   auto transient_client =
       std::make_unique<RecordReplayMesClient>(&mock_model_executor_);
-  TestFuture<std::optional<std::string>> destroyed_future;
+  TestFuture<std::optional<GeneratedSkill>> destroyed_future;
   transient_client->GenerateSkillFromRecording(artifacts,
                                                destroyed_future.GetCallback());
   optimization_guide::OptimizationGuideModelExecutionResultCallback
@@ -1008,9 +1011,9 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
                                  "\xE2\x80\x8B\xC2\xA0",
                                  base::Milliseconds(400));
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Safe Skill");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Safe Skill"));
 }
 
 TEST_F(RecordReplayMesClientDedicatedMesTest,
@@ -1050,9 +1053,221 @@ TEST_F(RecordReplayMesClientDedicatedMesTest,
       std::string(RecordReplayMesClient::kMaxTranscriptTextBytes + 500, 'b'),
       base::Milliseconds(200));
 
-  TestFuture<std::optional<std::string>> future;
+  TestFuture<std::optional<GeneratedSkill>> future;
   client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
-  EXPECT_EQ(future.Get(), "Skill Title: Safe Transcript Skill");
+  EXPECT_EQ(future.Get(), GeneratedSkill("Skill Title: Safe Transcript Skill"));
+}
+
+TEST_F(RecordReplayMesClientDedicatedMesTest,
+       GenerateSkillFromRecording_ParsesParametersAndFollowupQuestions) {
+  RecordReplayResponse response;
+  auto* compiled_skill = response.mutable_compiled_skill();
+  compiled_skill->set_skill_markdown(
+      "  # Book Movie\n1. Choose {{movie_title}}.\n  ");
+
+  auto* param1 = compiled_skill->add_parameters();
+  param1->set_name("  movie_title  ");
+  param1->set_description("  Title of the movie to book  ");
+  param1->set_default_value("  Inception  ");
+
+  // Parameter with empty name should be ignored.
+  auto* empty_name_param = compiled_skill->add_parameters();
+  empty_name_param->set_name("   ");
+  empty_name_param->set_description("Ignored");
+
+  auto* param2 = compiled_skill->add_parameters();
+  param2->set_name("ticket_count");
+  param2->set_description("");
+  param2->set_default_value("2");
+
+  auto* followup1 = response.add_followup_questions();
+  followup1->set_question(
+      "  Do you always want to book the movie at the XYZ theatre?  ");
+  followup1->add_options("  Yes  ");
+  followup1->add_options("   ");
+  followup1->add_options("  No, ask before booking  ");
+
+  // Follow-up with blank question should be ignored.
+  auto* blank_followup = response.add_followup_questions();
+  blank_followup->set_question(" \n ");
+  blank_followup->add_options("Ignored");
+
+  auto* followup2 = response.add_followup_questions();
+  followup2->set_question("Do you always want to book for 2 people?");
+
+  EXPECT_CALL(
+      mock_model_executor_,
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kRecordReplay,
+                   _, _, _))
+      .WillOnce(WithArg<3>(
+          [response](
+              optimization_guide::OptimizationGuideModelExecutionResultCallback
+                  callback) {
+            std::move(callback).Run(
+                optimization_guide::OptimizationGuideModelExecutionResult(
+                    base::ok(optimization_guide::AnyWrapProto(response)),
+                    nullptr),
+                nullptr);
+          }));
+
+  RecordingArtifacts artifacts;
+  artifacts.actions.emplace_back(SkillRecordingActionType::kLeftClick,
+                                 "Clicked Book", base::Milliseconds(100));
+
+  TestFuture<std::optional<GeneratedSkill>> future;
+  client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
+  const std::optional<GeneratedSkill>& result = future.Get();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->skill_instructions,
+            "# Book Movie\n1. Choose {{movie_title}}.");
+  EXPECT_THAT(
+      result->parameters,
+      ElementsAre(CompiledSkillParameter(
+                      "movie_title", "Title of the movie to book", "Inception"),
+                  CompiledSkillParameter("ticket_count", "", "2")));
+  EXPECT_THAT(
+      result->followup_questions,
+      ElementsAre(
+          CompiledSkillFollowupQuestion(
+              "Do you always want to book the movie at the XYZ theatre?",
+              {"Yes", "No, ask before booking"}),
+          CompiledSkillFollowupQuestion(
+              "Do you always want to book for 2 people?", {})));
+}
+
+TEST_F(RecordReplayMesClientDedicatedMesTest,
+       GenerateSkillFromRecording_SanitizesAndBoundsParametersAndFollowups) {
+  static constexpr std::string_view kEllipsis = "...";
+  RecordReplayResponse response;
+  auto* compiled_skill = response.mutable_compiled_skill();
+  compiled_skill->set_skill_markdown("# Safe Skill\n1. Run step.");
+
+  // Parameter with invisible/bidi/tag Unicode, non-ASCII space, and newlines.
+  auto* dirty_param = compiled_skill->add_parameters();
+  dirty_param->set_name(
+      "movie\xE2\x80\x8B_title\n\xC2\xA0"
+      "extra");
+  dirty_param->set_description(
+      "Line 1\n- injected bullet\xE2\x80\xAE\xF3\xA0\x81\x81");
+  dirty_param->set_default_value("Default\r\nValue\xE2\x80\x8B");
+
+  // Parameter whose name becomes empty after sanitization should be skipped.
+  auto* hidden_only_param = compiled_skill->add_parameters();
+  hidden_only_param->set_name("\xE2\x80\x8B\xC2\xA0\xE2\x80\xAE");
+  hidden_only_param->set_description("Ignored");
+
+  // Parameter exceeding per-field byte limits.
+  auto* overlong_param = compiled_skill->add_parameters();
+  overlong_param->set_name(
+      std::string(RecordReplayMesClient::kMaxParameterNameBytes + 20, 'n'));
+  overlong_param->set_description(std::string(
+      RecordReplayMesClient::kMaxParameterDescriptionBytes + 20, 'd'));
+  overlong_param->set_default_value(std::string(
+      RecordReplayMesClient::kMaxParameterDefaultValueBytes + 20, 'v'));
+
+  // Additional parameters beyond `kMaxCompiledParameters` should be dropped.
+  for (size_t i = 0; i < RecordReplayMesClient::kMaxCompiledParameters + 5;
+       ++i) {
+    compiled_skill->add_parameters()->set_name("param_" +
+                                               base::NumberToString(i));
+  }
+
+  // Follow-up with dirty text, blank-after-sanitization option, overlong
+  // option, and more options than `kMaxFollowupQuestionOptions`.
+  auto* dirty_followup = response.add_followup_questions();
+  dirty_followup->set_question(
+      "Ask\nquestion?\xE2\x80\x8B\xC2\xA0\xE2\x80\xAE");
+  dirty_followup->add_options("Option\n1\xE2\x80\x8B");
+  dirty_followup->add_options("\xE2\x80\x8B\xC2\xA0");
+  dirty_followup->add_options(
+      std::string(RecordReplayMesClient::kMaxFollowupOptionBytes + 20, 'o'));
+  for (size_t i = 0; i < RecordReplayMesClient::kMaxFollowupQuestionOptions + 3;
+       ++i) {
+    dirty_followup->add_options("extra_" + base::NumberToString(i));
+  }
+
+  // Blank-after-sanitization follow-up should be skipped.
+  response.add_followup_questions()->set_question("\xE2\x80\x8B\xC2\xA0");
+
+  // Overlong follow-up question.
+  response.add_followup_questions()->set_question(
+      std::string(RecordReplayMesClient::kMaxFollowupQuestionBytes + 20, 'q'));
+
+  // Additional follow-ups beyond `kMaxFollowupQuestions` should be dropped.
+  for (size_t i = 0; i < RecordReplayMesClient::kMaxFollowupQuestions + 3;
+       ++i) {
+    response.add_followup_questions()->set_question("Question " +
+                                                    base::NumberToString(i));
+  }
+
+  EXPECT_CALL(
+      mock_model_executor_,
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kRecordReplay,
+                   _, _, _))
+      .WillOnce(WithArg<3>(
+          [response](
+              optimization_guide::OptimizationGuideModelExecutionResultCallback
+                  callback) {
+            std::move(callback).Run(
+                optimization_guide::OptimizationGuideModelExecutionResult(
+                    base::ok(optimization_guide::AnyWrapProto(response)),
+                    nullptr),
+                nullptr);
+          }));
+
+  RecordingArtifacts artifacts;
+  artifacts.actions.emplace_back(SkillRecordingActionType::kLeftClick,
+                                 "Clicked Book", base::Milliseconds(100));
+
+  TestFuture<std::optional<GeneratedSkill>> future;
+  client_.GenerateSkillFromRecording(artifacts, future.GetCallback());
+  const std::optional<GeneratedSkill>& result = future.Get();
+  ASSERT_TRUE(result.has_value());
+
+  ASSERT_EQ(result->parameters.size(),
+            RecordReplayMesClient::kMaxCompiledParameters);
+  EXPECT_EQ(
+      result->parameters[0],
+      CompiledSkillParameter("movie_title extra", "Line 1 - injected bullet",
+                             "Default Value"));
+  EXPECT_EQ(result->parameters[1],
+            CompiledSkillParameter(
+                base::StrCat(
+                    {std::string(RecordReplayMesClient::kMaxParameterNameBytes -
+                                     kEllipsis.size(),
+                                 'n'),
+                     kEllipsis}),
+                base::StrCat(
+                    {std::string(
+                         RecordReplayMesClient::kMaxParameterDescriptionBytes -
+                             kEllipsis.size(),
+                         'd'),
+                     kEllipsis}),
+                base::StrCat(
+                    {std::string(
+                         RecordReplayMesClient::kMaxParameterDefaultValueBytes -
+                             kEllipsis.size(),
+                         'v'),
+                     kEllipsis})));
+
+  ASSERT_EQ(result->followup_questions.size(),
+            RecordReplayMesClient::kMaxFollowupQuestions);
+  EXPECT_EQ(result->followup_questions[0].question, "Ask question?");
+  ASSERT_EQ(result->followup_questions[0].options.size(),
+            RecordReplayMesClient::kMaxFollowupQuestionOptions);
+  EXPECT_EQ(result->followup_questions[0].options[0], "Option 1");
+  EXPECT_EQ(
+      result->followup_questions[0].options[1],
+      base::StrCat({std::string(RecordReplayMesClient::kMaxFollowupOptionBytes -
+                                    kEllipsis.size(),
+                                'o'),
+                    kEllipsis}));
+  EXPECT_EQ(result->followup_questions[1].question,
+            base::StrCat(
+                {std::string(RecordReplayMesClient::kMaxFollowupQuestionBytes -
+                                 kEllipsis.size(),
+                             'q'),
+                 kEllipsis}));
 }
 
 }  // namespace
