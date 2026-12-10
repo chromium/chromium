@@ -22,6 +22,22 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
+<!-- LINT.IfChange(KeyAlgorithm) -->
+
+<variants name="KeyAlgorithm">
+  <variant name="ECDSA_P256_SHA256" summary="ECDSA P-256 with SHA-256"/>
+  <variant name="RSA2048_PKCS1_SHA256"
+      summary="RSA-2048 with PKCS#1 v1.5 and SHA-256"/>
+</variants>
+
+<!-- LINT.ThenChange(//crypto/unexportable_key_metrics.cc:KeyAlgorithm) -->
+
+<variants name="KeyProvider">
+  <variant name="Hardware"
+      summary="the hardware-backed key provider (on Windows: the TPM-backed
+               Microsoft Platform Crypto Provider; on macOS: Secure Enclave)"/>
+</variants>
+
 <!-- LINT.IfChange(TpmCommand) -->
 
 <variants name="TpmCommand">
@@ -43,8 +59,10 @@ chromium-metrics-reviews@google.com.
 
 <!-- Platform-specific operations should be added to specific histograms directly. -->
 
+<!-- Crypto.UnexportableKeyOperation{Duration,Success}.* record every operation listed here. -->
+
 <variants name="TpmOperation">
-  <variant name="MessageHashing" summary="message hashing"/>
+  <variant name="KeyCertification" summary="key certification"/>
   <variant name="MessageSigning" summary="message signing"/>
   <variant name="NewAttestationKeyCreation"
       summary="new attestation key creation"/>
@@ -57,11 +75,6 @@ chromium-metrics-reviews@google.com.
 </variants>
 
 <!-- LINT.ThenChange(//crypto/unexportable_key_metrics.h:TPMOperation) -->
-
-<variants name="TpmSignatureAlgorithm">
-  <variant name="ECDSA"/>
-  <variant name="RSA"/>
-</variants>
 
 <!-- LINT.IfChange(UnexportableKeysBackgroundTaskOrigin) -->
 
@@ -195,25 +208,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="Crypto.TPMDuration.{Operation}{SignatureAlgorithm}" units="ms"
-    expires_after="2027-05-09">
-  <owner>kristianm@chromium.org</owner>
-  <owner>wfh@chromium.org</owner>
-  <summary>
-    Collected on Windows and Mac at startup. Records duration for various TPM
-    operations that Chrome artificially triggers for measurement purposes. Note
-    that if new key creation fails, wrapped key creation and message signing
-    will not take place.
-
-    Starting in M157, collected with a 45-second delay after startup and
-    subsampled on Stable.
-  </summary>
-  <token key="Operation" variants="TpmOperation">
-    <variant name="KeyCertification" summary="key certification"/>
-  </token>
-  <token key="SignatureAlgorithm" variants="TpmSignatureAlgorithm"/>
-</histogram>
-
 <histogram name="Crypto.TPMOperation.Win.LoadTBSLibrary.Result" enum="Hresult"
     expires_after="2027-05-30">
   <owner>jdoerrie@chromium.org</owner>
@@ -297,7 +291,7 @@ chromium-metrics-reviews@google.com.
     corresponding with that operation.
   </summary>
   <token key="Operation" variants="TpmOperation">
-    <variant name="KeyCertification" summary="key certification"/>
+    <variant name="MessageHashing" summary="message hashing"/>
     <variant name="SelectAlgorithm" summary="select algorithm"/>
     <variant name="WrappedAttestationKeyExport"
         summary="wrapped attestation key export"/>
@@ -308,28 +302,6 @@ chromium-metrics-reviews@google.com.
     <variant name="ECDSA" summary="while using a TPM-protected ECDSA key"/>
     <variant name="RSA" summary="while using a TPM-protected RSA key"/>
   </token>
-</histogram>
-
-<histogram name="Crypto.TPMOperation.{Operation}{SignatureAlgorithm}"
-    enum="BooleanSuccess" expires_after="2027-05-09">
-  <owner>kristianm@chromium.org</owner>
-  <owner>wfh@chromium.org</owner>
-  <summary>
-    Collected on Windows and Mac at startup. Records status for various TPM
-    actions that Chrome artificially triggers for measurement purposes. Note
-    that if new key creation fails, wrapped key creation and message signing
-    will not take place.
-
-    Starting in M157, collected with a 45-second delay after startup and
-    subsampled on Stable.
-  </summary>
-  <token key="Operation" variants="TpmOperation">
-    <variant name="KeyCertification" summary="key certification"/>
-    <variant name="MessageVerify" summary="message verification"/>
-    <variant name="RestrictedMessageVerify"
-        summary="restricted key message verification"/>
-  </token>
-  <token key="SignatureAlgorithm" variants="TpmSignatureAlgorithm"/>
 </histogram>
 
 <histogram name="Crypto.TPMSupport2" enum="TPMSupport"
@@ -347,6 +319,49 @@ chromium-metrics-reviews@google.com.
     Starting in M159, also records kNone when there is no unexportable key
     provider at all, e.g. on Macs without a Secure Enclave.
   </summary>
+</histogram>
+
+<histogram
+    name="Crypto.UnexportableKeyOperationDuration.{Algorithm}.{Provider}.{Operation}"
+    units="ms" expires_after="2027-05-18">
+  <owner>jdoerrie@chromium.org</owner>
+  <owner>src/crypto/OWNERS</owner>
+  <summary>
+    Collected on Windows and macOS 45 seconds after startup. On Stable, only a
+    random sample of startups is measured (1 in 512 on Windows, 1 in 64 on
+    macOS); on other channels every startup is. Records the wall-clock duration
+    of {Operation} for a {Algorithm} key backed by {Provider} on the
+    UnexportableKeyProvider measurement path, emitted only when the operation
+    succeeds. MessageSigning signs a 4-byte message and RestrictedMessageSigning
+    a 2048-byte one; for both, the duration covers signing only, although
+    success also requires the in-process signature verification to pass.
+  </summary>
+  <token key="Algorithm" variants="KeyAlgorithm"/>
+  <token key="Provider" variants="KeyProvider"/>
+  <token key="Operation" variants="TpmOperation"/>
+</histogram>
+
+<histogram
+    name="Crypto.UnexportableKeyOperationSuccess.{Algorithm}.{Provider}.{Operation}"
+    enum="BooleanSuccess" expires_after="2027-05-18">
+  <owner>jdoerrie@chromium.org</owner>
+  <owner>src/crypto/OWNERS</owner>
+  <summary>
+    Collected on Windows and macOS 45 seconds after startup. On Stable, only a
+    random sample of startups is measured (1 in 512 on Windows, 1 in 64 on
+    macOS); on other channels every startup is. Records whether {Operation}
+    succeeded for a {Algorithm} key backed by {Provider} on the
+    UnexportableKeyProvider measurement path. MessageSigning signs a 4-byte
+    message and RestrictedMessageSigning a 2048-byte one; for both, success
+    requires both signing and in-process signature verification to succeed.
+    Subsequent operations are skipped if NewKeyCreation fails.
+    WrappedAttestationKeyCreation, KeyCertification (certifying the signing key
+    with the attestation key) and RestrictedMessageSigning (signing with the
+    attestation key) are skipped if NewAttestationKeyCreation fails.
+  </summary>
+  <token key="Algorithm" variants="KeyAlgorithm"/>
+  <token key="Provider" variants="KeyProvider"/>
+  <token key="Operation" variants="TpmOperation"/>
 </histogram>
 
 <histogram name="Crypto.UnexportableKeys.BackgroundTaskDuration{Priority}"
@@ -573,6 +588,25 @@ chromium-metrics-reviews@google.com.
     background pool.
   </summary>
   <token key="KeyType" variants="UnexportableKeysSpareKeyPoolType"/>
+</histogram>
+
+<histogram name="Crypto.UnexportableKeySupport.{Algorithm}.{Provider}"
+    enum="BooleanSupported" expires_after="2027-05-18">
+  <owner>jdoerrie@chromium.org</owner>
+  <owner>src/crypto/OWNERS</owner>
+  <summary>
+    Collected on Windows and macOS 45 seconds after startup. On Stable, only a
+    random sample of startups is measured (1 in 512 on Windows, 1 in 64 on
+    macOS); on other channels every startup is. Records whether {Provider} can
+    generate a {Algorithm} key, sign with it, and verify the signature
+    in-process, based on the UnexportableKeyProvider measurement. Only the
+    algorithm that the provider prefers is measured (ECDSA P-256 over RSA-2048),
+    so a machine records at most one algorithm. Nothing is recorded when no
+    provider or algorithm is available; see Crypto.KeyHardwareSupport.* for
+    those machines.
+  </summary>
+  <token key="Algorithm" variants="KeyAlgorithm"/>
+  <token key="Provider" variants="KeyProvider"/>
 </histogram>
 
 </histograms>

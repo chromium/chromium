@@ -13,12 +13,14 @@
 
 namespace crypto {
 
+// Operations on unexportable keys, as named in the provider error histograms
+// and the `Crypto.UnexportableKeyOperation{Duration,Success}.*` histograms.
+// TODO(crbug.com/544560849): Rename to `UnexportableKeyOperation`. The
+// operations are not specific to TPMs.
 // LINT.IfChange(TPMOperation)
 enum class TPMOperation {
   // An operation to sign data with a TPM key.
   kMessageSigning,
-  // An operation to verify a TPM signature.
-  kMessageVerify,
   // An operation to create a TPM key from a wrapped key or a similar
   // representation identifying a TPM key.
   kWrappedKeyCreation,
@@ -44,8 +46,6 @@ enum class TPMOperation {
   // An operation to sign data with a restricted signing key (such as a TPM 2.0
   // Attestation Identity Key) using restricted credentials.
   kRestrictedMessageSigning,
-  // An operation to verify the signature of a restricted signing key.
-  kRestrictedMessageVerify,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/histograms.xml:TpmOperation)
 

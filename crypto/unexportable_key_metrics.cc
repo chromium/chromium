@@ -5,19 +5,24 @@
 #include "crypto/unexportable_key_metrics.h"
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
-#include "base/feature_list.h"
+#include "base/containers/span.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "build/build_config.h"
 #include "crypto/keypair.h"
 #include "crypto/sign.h"
 #include "crypto/unexportable_key.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "crypto/unexportable_key_win.h"
@@ -41,45 +46,63 @@ const sign::SignatureKind kAllAlgorithms[] = {
     sign::RSA_PKCS1_SHA256,
 };
 
-std::string GetHistogramSuffixForAlgo(internal::TPMSupport algo) {
-  switch (algo) {
-    case internal::TPMSupport::kECDSA:
-      return "ECDSA";
-    case internal::TPMSupport::kRSA:
-      return "RSA";
-    case internal::TPMSupport::kNone:
-      return "";
+// Key algorithms measured by provider-path key telemetry histograms.
+// TODO(crbug.com/544560849): Add more EC curves, ML-DSA and possibly RSA-3072.
+// LINT.IfChange(KeyAlgorithm)
+enum class KeyAlgorithm {
+  kEcdsaP256Sha256,
+  kRsa2048Pkcs1Sha256,
+};
+
+template <typename Sink>
+void AbslStringify(Sink& sink, KeyAlgorithm algorithm) {
+  switch (algorithm) {
+    case KeyAlgorithm::kEcdsaP256Sha256:
+      sink.Append("ECDSA_P256_SHA256");
+      return;
+    case KeyAlgorithm::kRsa2048Pkcs1Sha256:
+      sink.Append("RSA2048_PKCS1_SHA256");
+      return;
   }
-  return "";
+  NOTREACHED();
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/histograms.xml:KeyAlgorithm)
+
+// Whether the hardware provider can generate a key of some algorithm and
+// produce a valid signature with it.
+enum class KeySupport {
+  kUnsupported,
+  kSupported,
+};
+
+enum class KeyOperationResult {
+  kFailure,
+  kSuccess,
+};
+
+void RecordKeySupport(KeyAlgorithm algorithm, KeySupport support) {
+  base::UmaHistogramBoolean(
+      absl::StrFormat("Crypto.UnexportableKeySupport.%v.Hardware", algorithm),
+      support == KeySupport::kSupported);
 }
 
-void ReportUmaLatency(TPMOperation operation,
-                      internal::TPMSupport algo,
-                      base::TimeDelta latency) {
-  std::string histogram_name = "Crypto.TPMDuration." +
-                               OperationToString(operation) +
-                               GetHistogramSuffixForAlgo(algo);
-  base::UmaHistogramMediumTimes(histogram_name, latency);
-}
-
-void ReportUmaOperationSuccess(TPMOperation operation,
-                               internal::TPMSupport algo,
-                               bool status) {
-  std::string histogram_name = "Crypto.TPMOperation." +
-                               OperationToString(operation) +
-                               GetHistogramSuffixForAlgo(algo);
-  base::UmaHistogramBoolean(histogram_name, status);
-}
-
-void ReportUmaTpmOperation(TPMOperation operation,
-                           internal::TPMSupport algo,
-                           base::TimeDelta latency,
-                           bool status) {
-  ReportUmaOperationSuccess(operation, algo, status);
-  if (status && operation != TPMOperation::kMessageVerify) {
-    // Only report latency for successful operations
-    // No latency reported for verification that is done outside of TPM
-    ReportUmaLatency(operation, algo, latency);
+// Records whether `operation` succeeded and, if it did, how long it took.
+void RecordKeyOperation(KeyAlgorithm algorithm,
+                        TPMOperation operation,
+                        base::TimeDelta duration,
+                        KeyOperationResult result) {
+  const std::string operation_string = OperationToString(operation);
+  const bool success = result == KeyOperationResult::kSuccess;
+  base::UmaHistogramBoolean(
+      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%v.Hardware.%s",
+                      algorithm, operation_string),
+      success);
+  if (success) {
+    base::UmaHistogramMediumTimes(
+        absl::StrFormat(
+            "Crypto.UnexportableKeyOperationDuration.%v.Hardware.%s", algorithm,
+            operation_string),
+        duration);
   }
 }
 
@@ -91,6 +114,26 @@ bool VerifySignature(sign::SignatureKind alg,
       keypair::PublicKey::FromSubjectPublicKeyInfo(spki);
   return public_key.has_value() &&
          sign::Verify(alg, *public_key, data, signature);
+}
+
+// Signs `data` with `key`, checks the signature against the key's public key
+// and records the outcome as `operation`. The recorded duration covers signing
+// only. Returns whether both steps succeeded.
+bool SignAndRecord(KeyAlgorithm algorithm,
+                   TPMOperation operation,
+                   UnexportableSigningKey& key,
+                   base::span<const uint8_t> data) {
+  base::ElapsedTimer timer;
+  std::optional<std::vector<uint8_t>> signature = key.SignSlowly(data);
+  const base::TimeDelta duration = timer.Elapsed();
+  const bool success =
+      signature &&
+      VerifySignature(key.Algorithm(), key.GetSubjectPublicKeyInfo(), data,
+                      *signature);
+  RecordKeyOperation(
+      algorithm, operation, duration,
+      success ? KeyOperationResult::kSuccess : KeyOperationResult::kFailure);
+  return success;
 }
 
 void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
@@ -117,21 +160,21 @@ void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
 #endif  // BUILDFLAG(IS_APPLE)
 
   internal::TPMSupport supported_algo = internal::TPMSupport::kNone;
+  std::optional<KeyAlgorithm> key_algorithm;
   std::unique_ptr<UnexportableKeyProvider> provider =
       GetUnexportableKeyProvider(std::move(config));
-  if (!provider) {
-    base::UmaHistogramEnumeration("Crypto.TPMSupport2", supported_algo);
-    return;
-  }
-
-  auto algo = provider->SelectAlgorithm(kAllAlgorithms);
-  if (algo) {
+  // TODO(crbug.com/544560849): Measure every algorithm the provider supports
+  // instead of only the one it prefers.
+  if (std::optional<sign::SignatureKind> algo =
+          provider ? provider->SelectAlgorithm(kAllAlgorithms) : std::nullopt) {
     switch (*algo) {
       case sign::ECDSA_SHA256:
         supported_algo = internal::TPMSupport::kECDSA;
+        key_algorithm = KeyAlgorithm::kEcdsaP256Sha256;
         break;
       case sign::RSA_PKCS1_SHA256:
         supported_algo = internal::TPMSupport::kRSA;
+        key_algorithm = KeyAlgorithm::kRsa2048Pkcs1Sha256;
         break;
       case sign::RSA_PKCS1_SHA1:
       case sign::RSA_PKCS1_SHA384:
@@ -151,9 +194,14 @@ void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
     }
   }
 
-  // Report if TPM is supported and best algo
+  // Report if TPM is supported and best algo.
+  // TODO(crbug.com/544560849): Remove `Crypto.TPMSupport2` once
+  // `Crypto.UnexportableKeySupport.*` and `Crypto.KeyHardwareSupport.*` have
+  // replaced it.
   base::UmaHistogramEnumeration("Crypto.TPMSupport2", supported_algo);
-  if (supported_algo == internal::TPMSupport::kNone) {
+  if (!key_algorithm) {
+    // Without a provider there is no algorithm to attribute the missing support
+    // to. `Crypto.KeyHardwareSupport.*` covers these machines.
     return;
   }
 
@@ -184,42 +232,49 @@ void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
   base::ElapsedTimer key_creation_timer;
   auto current_key =
       wrap_delete_key(provider->GenerateSigningKeySlowly(kAllAlgorithms));
-  ReportUmaTpmOperation(TPMOperation::kNewKeyCreation, supported_algo,
-                        key_creation_timer.Elapsed(), current_key != nullptr);
+  RecordKeyOperation(*key_algorithm, TPMOperation::kNewKeyCreation,
+                     key_creation_timer.Elapsed(),
+                     current_key ? KeyOperationResult::kSuccess
+                                 : KeyOperationResult::kFailure);
   if (!current_key) {
+    RecordKeySupport(*key_algorithm, KeySupport::kUnsupported);
     return;
   }
 
   base::ElapsedTimer wrapped_key_creation_timer;
   auto wrapped_key = wrap_delete_key(
       provider->FromWrappedSigningKeySlowly(current_key->GetWrappedKey()));
-  ReportUmaTpmOperation(TPMOperation::kWrappedKeyCreation, supported_algo,
-                        wrapped_key_creation_timer.Elapsed(),
-                        wrapped_key != nullptr);
+  RecordKeyOperation(*key_algorithm, TPMOperation::kWrappedKeyCreation,
+                     wrapped_key_creation_timer.Elapsed(),
+                     wrapped_key ? KeyOperationResult::kSuccess
+                                 : KeyOperationResult::kFailure);
 
   base::ElapsedTimer attestation_key_creation_timer;
   auto attestation_key =
       wrap_delete_key(provider->GenerateAttestationKeySlowly(kAllAlgorithms));
-  ReportUmaTpmOperation(
-      TPMOperation::kNewAttestationKeyCreation, supported_algo,
-      attestation_key_creation_timer.Elapsed(), attestation_key != nullptr);
+  RecordKeyOperation(*key_algorithm, TPMOperation::kNewAttestationKeyCreation,
+                     attestation_key_creation_timer.Elapsed(),
+                     attestation_key ? KeyOperationResult::kSuccess
+                                     : KeyOperationResult::kFailure);
 
   if (attestation_key) {
     base::ElapsedTimer wrapped_attestation_key_creation_timer;
     auto wrapped_attestation_key =
         wrap_delete_key(provider->FromWrappedAttestationKeySlowly(
             attestation_key->GetWrappedKey()));
-    ReportUmaTpmOperation(TPMOperation::kWrappedAttestationKeyCreation,
-                          supported_algo,
-                          wrapped_attestation_key_creation_timer.Elapsed(),
-                          wrapped_attestation_key != nullptr);
+    RecordKeyOperation(*key_algorithm,
+                       TPMOperation::kWrappedAttestationKeyCreation,
+                       wrapped_attestation_key_creation_timer.Elapsed(),
+                       wrapped_attestation_key ? KeyOperationResult::kSuccess
+                                               : KeyOperationResult::kFailure);
 
     base::ElapsedTimer certification_timer;
     std::optional<AttestationStatement> certification =
         attestation_key->CertifySlowly(*current_key, {5, 6, 7, 8});
-    ReportUmaTpmOperation(TPMOperation::kKeyCertification, supported_algo,
-                          certification_timer.Elapsed(),
-                          certification.has_value());
+    RecordKeyOperation(*key_algorithm, TPMOperation::kKeyCertification,
+                       certification_timer.Elapsed(),
+                       certification ? KeyOperationResult::kSuccess
+                                     : KeyOperationResult::kFailure);
 
     // Multi-part TPM hashing sequences (TPM2_HashSequenceStart,
     // TPM2_SequenceUpdate, TPM2_SequenceComplete) are used for payloads larger
@@ -227,37 +282,16 @@ void MeasureTpmOperationsInternal(UnexportableKeyProvider::Config config) {
     // sequence path is benchmarked.
     std::array<uint8_t, 2048> msg;
     msg.fill(1);
-    base::ElapsedTimer attestation_signing_timer;
-    std::optional<std::vector<uint8_t>> signed_attestation_bytes =
-        attestation_key->SignSlowly(msg);
-    ReportUmaTpmOperation(TPMOperation::kRestrictedMessageSigning,
-                          supported_algo, attestation_signing_timer.Elapsed(),
-                          signed_attestation_bytes.has_value());
-    if (signed_attestation_bytes.has_value()) {
-      ReportUmaOperationSuccess(
-          TPMOperation::kRestrictedMessageVerify, supported_algo,
-          VerifySignature(attestation_key->Algorithm(),
-                          attestation_key->GetSubjectPublicKeyInfo(), msg,
-                          *signed_attestation_bytes));
-    }
+    SignAndRecord(*key_algorithm, TPMOperation::kRestrictedMessageSigning,
+                  *attestation_key, msg);
   }
 
   const uint8_t msg[] = {1, 2, 3, 4};
-  base::ElapsedTimer message_signing_timer;
-  std::optional<std::vector<uint8_t>> signed_bytes =
-      current_key->SignSlowly(msg);
-  ReportUmaTpmOperation(TPMOperation::kMessageSigning, supported_algo,
-                        message_signing_timer.Elapsed(),
-                        signed_bytes.has_value());
-  if (!signed_bytes.has_value()) {
-    return;
-  }
-
-  ReportUmaOperationSuccess(
-      TPMOperation::kMessageVerify, supported_algo,
-      VerifySignature(current_key->Algorithm(),
-                      current_key->GetSubjectPublicKeyInfo(), msg,
-                      *signed_bytes));
+  RecordKeySupport(*key_algorithm,
+                   SignAndRecord(*key_algorithm, TPMOperation::kMessageSigning,
+                                 *current_key, msg)
+                       ? KeySupport::kSupported
+                       : KeySupport::kUnsupported);
 }
 
 }  // namespace
@@ -274,8 +308,6 @@ std::string OperationToString(TPMOperation operation) {
   switch (operation) {
     case TPMOperation::kMessageSigning:
       return "MessageSigning";
-    case TPMOperation::kMessageVerify:
-      return "MessageVerify";
     case TPMOperation::kNewKeyCreation:
       return "NewKeyCreation";
     case TPMOperation::kWrappedKeyCreation:
@@ -298,8 +330,6 @@ std::string OperationToString(TPMOperation operation) {
       return "MessageHashing";
     case TPMOperation::kRestrictedMessageSigning:
       return "RestrictedMessageSigning";
-    case TPMOperation::kRestrictedMessageVerify:
-      return "RestrictedMessageVerify";
   }
 }
 
