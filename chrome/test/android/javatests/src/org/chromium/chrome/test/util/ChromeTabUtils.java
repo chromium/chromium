@@ -4,54 +4,25 @@
 
 package org.chromium.chrome.test.util;
 
-import static org.hamcrest.Matchers.is;
-
 import static org.chromium.base.test.transit.Condition.whether;
 
-import android.app.Instrumentation;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import org.junit.Assert;
-
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.TriState;
-import org.chromium.base.supplier.MonotonicObservableSupplier;
-import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.Triggers;
-import org.chromium.base.test.transit.TripBuilder;
-import org.chromium.base.test.util.CallbackHelper;
-import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.ntp.IncognitoNewTabPage;
 import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabWebContentsObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
-import org.chromium.chrome.browser.tabmodel.TabModelSelectorSupplier;
 import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
 import org.chromium.chrome.test.transit.page.NativePageCondition;
-import org.chromium.chrome.test.transit.page.PageHitTestDataCondition;
-import org.chromium.chrome.test.transit.page.PageInteractableOrHiddenCondition;
-import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
-import org.chromium.chrome.test.transit.page.PageLoadedCondition;
-import org.chromium.chrome.test.transit.page.PageUrlCondition;
-import org.chromium.chrome.test.transit.tabmodel.TabAddedCondition;
-import org.chromium.chrome.test.transit.tabmodel.TabSelectedCondition;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.RenderWidgetHostView;
 import org.chromium.content_public.browser.WebContents;
-import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.TimeUnit;
 
 /** A utility class that contains methods generic to all Tabs tests. */
 public class ChromeTabUtils {
@@ -86,179 +57,6 @@ public class ChromeTabUtils {
     }
 
     /**
-     * Waits for the given tab to finish loading the given URL, or, if the given URL is null, waits
-     * for the current page to load.
-     *
-     * @param tab The tab to wait for the page loading to be complete.
-     * @param url The URL that will be waited to load for. Pass in null if loading the current page
-     *     is sufficient.
-     * @deprecated See {@link #waitForTabPageLoaded(Tab, String, Runnable, long)}.
-     */
-    @Deprecated
-    public static void waitForTabPageLoaded(final Tab tab, @Nullable final String url) {
-        waitForTabPageLoaded(tab, url, null, 10L);
-    }
-
-    /**
-     * Waits for the given tab to load the given URL, or, if the given URL is null, waits for the
-     * triggered load to complete.
-     *
-     * @param tab The tab to wait for the page loading to be complete.
-     * @param url The expected url of the loaded page. Pass in null if loading the current page is
-     *     sufficient.
-     * @param loadTrigger The trigger action that will result in a page load finished event to be
-     *     fired (not run on the UI thread by default).
-     * @deprecated See {@link #waitForTabPageLoaded(Tab, String, Runnable, long)}.
-     */
-    @Deprecated
-    public static void waitForTabPageLoaded(
-            final Tab tab, @Nullable final String url, @Nullable Runnable loadTrigger) {
-        waitForTabPageLoaded(tab, url, loadTrigger, CallbackHelper.WAIT_TIMEOUT_SECONDS);
-    }
-
-    /**
-     * Waits for the given tab to finish loading its current page.
-     *
-     * @param tab The tab to wait for the page loading to be complete.
-     * @param loadTrigger The trigger action that will result in a page load finished event to be
-     *     fired (not run on the UI thread by default).
-     * @param secondsToWait The number of seconds to wait for the page to be loaded.
-     * @deprecated See {@link #waitForTabPageLoaded(Tab, String, Runnable, long)}.
-     */
-    @Deprecated
-    public static void waitForTabPageLoaded(
-            final Tab tab, Runnable loadTrigger, long secondsToWait) {
-        waitForTabPageLoaded(tab, null, loadTrigger, secondsToWait);
-    }
-
-    /**
-     * Waits for the given tab to load the given URL, or, if the given URL is null, waits for the
-     * triggered load to complete.
-     *
-     * @param tab The tab to wait for the page loading to be complete.
-     * @param url The expected url of the loaded page. Pass in null if loading the current page is
-     *     sufficient.
-     * @param loadTrigger The trigger action that will result in a page load finished event to be
-     *     fired (not run on the UI thread by default). Pass in null if the load is triggered
-     *     externally.
-     * @param secondsToWait The number of seconds to wait for the page to be loaded.
-     * @deprecated Prefer Station transitions. From a Station, use {@code
-     *     loadWebPageProgrammatically()} or {@code runTo(trigger).arriveAt(WebPageStation...)}.
-     *     From a test without a Station, await {@code WebPageStation.at(url).shownIn(tab)} or reach
-     *     {@code WebPageStation.at(url).loadedIn(tab)} from a Trigger, or use another builder, e.g.
-     *     for CCTs. Kept for callers that cannot hop on, such as ChromeActivityTestRule,
-     *     newTabFromMenu and webapps.
-     */
-    @Deprecated
-    public static void waitForTabPageLoaded(
-            final Tab tab,
-            @Nullable final String url,
-            @Nullable Runnable loadTrigger,
-            long secondsToWait) {
-        Assert.assertFalse(ThreadUtils.runningOnUiThread());
-
-        List<Condition> conditions = new ArrayList<>();
-        conditions.add(new PageLoadedCondition(() -> tab, TriState.NOT_SET));
-        if (url != null) conditions.add(new PageUrlCondition(is(url), () -> tab));
-        // With a trigger, also wait for the load it starts to stop, so the state from before the
-        // trigger isn't mistaken for it. Without one, the load may already be complete.
-        if (loadTrigger != null) conditions.add(new PageLoadStoppedCondition(tab, url));
-        TripBuilder trip = loadTrigger == null ? Triggers.noopTo() : Triggers.runTo(loadTrigger);
-        trip.withTimeout(TimeUnit.SECONDS.toMillis(secondsToWait))
-                .waitFor(conditions.toArray(new Condition[0]));
-    }
-
-    /**
-     * Waits for the tab to become interactable. This occurs after load, once all view animations
-     * have completed.
-     *
-     * @param tab The tab to wait for interactability on.
-     * @deprecated Page Stations (e.g. {@code WebPageStation}, {@code CctPageStation}) wait for the
-     *     same Conditions when entered. Hop on to or travel to one instead.
-     */
-    @Deprecated
-    public static void waitForInteractable(final Tab tab) {
-        Assert.assertFalse(ThreadUtils.runningOnUiThread());
-
-        Triggers.noopTo()
-                .withTimeout(10000L)
-                .waitFor(
-                        new PageInteractableOrHiddenCondition(() -> tab),
-                        new PageHitTestDataCondition(() -> tab));
-    }
-
-    /**
-     * Creates a new tab by invoking the 'New Tab' or 'New Incognito Tab' menu item.
-     *
-     * <p>Returns when the tab has been created and has finished navigating.
-     *
-     * @return The new tab.
-     */
-    private static Tab newTabFromMenu(
-            Instrumentation instrumentation,
-            final ChromeActivity activity,
-            boolean incognito,
-            boolean waitForNtpLoad) {
-        TabModel tabModel = activity.getTabModelSelector().getModel(incognito);
-        TabSelectedCondition tabSelected =
-                new TabSelectedCondition(/* numTabsBeingSelected= */ 1, () -> tabModel);
-        Triggers.runTo(
-                        () ->
-                                MenuUtils.invokeCustomMenuActionSync(
-                                        instrumentation,
-                                        activity,
-                                        incognito
-                                                ? R.id.new_incognito_tab_menu_id
-                                                : R.id.new_tab_menu_id))
-                // Tabs opened in quick succession on tablets can take longer than the default
-                // timeout to load.
-                .withTimeout(10000L)
-                .waitFor(
-                        new TabAddedCondition(/* numTabsBeingOpened= */ 1, () -> tabModel),
-                        tabSelected,
-                        new PageLoadedCondition(tabSelected, TriState.NOT_SET));
-
-        Tab tab = tabSelected.get();
-        if (waitForNtpLoad) waitForNtpLoaded(tab);
-        instrumentation.waitForIdleSync();
-        return tab;
-    }
-
-    /**
-     * Creates a new tab in the specified model then waits for it to load.
-     *
-     * <p>Returns when the tab has been created and finishes loading.
-     *
-     * @return Newly created Tab object.
-     * @deprecated From a page Station, use {@code openWebPageInNewTab(url)}, which like this method
-     *     appends the new tab at the end of the model. Use {@code openFakeLinkToWebPage(url)} to
-     *     open it next to the current tab instead, or {@code
-     *     Journeys.createRegularTabsWithWebPages()} / {@code
-     *     Journeys.createIncognitoTabsWithWebPages()} to open one or more tabs with web pages.
-     */
-    @Deprecated
-    public static Tab fullyLoadUrlInNewTab(
-            Instrumentation instrumentation,
-            final ChromeTabbedActivity activity,
-            final String url,
-            final boolean incognito) {
-        newTabFromMenu(instrumentation, activity, incognito, false);
-
-        final Tab tab = getActivityTab(activity);
-        waitForTabPageLoaded(
-                tab,
-                url,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        loadUrlOnUiThread(tab, url);
-                    }
-                });
-        waitForInteractable(tab);
-        return tab;
-    }
-
-    /**
      * Starts loading {@code url} in {@code tab} without waiting for the load.
      *
      * <p>Use this for loads that aren't expected to finish normally, e.g. error or interstitial
@@ -283,23 +81,6 @@ public class ChromeTabUtils {
                         return activity.getCurrentTabModel().getCount();
                     }
                 });
-    }
-
-    /**
-     * @param windowAndroid the WindowAndroid used to acquire the TabModelSelector.
-     * @return The TabModelSelector used with the supplied WindowAndroid.
-     */
-    public static @NonNull TabModelSelector getTabModelSelector(WindowAndroid windowAndroid) {
-        Assert.assertTrue(ThreadUtils.runningOnUiThread());
-        Assert.assertNotNull(windowAndroid);
-
-        final MonotonicObservableSupplier<TabModelSelector> supplier =
-                TabModelSelectorSupplier.from(windowAndroid);
-        Assert.assertNotNull(supplier);
-
-        final TabModelSelector selector = supplier.get();
-        Assert.assertNotNull(selector);
-        return selector;
     }
 
     /**

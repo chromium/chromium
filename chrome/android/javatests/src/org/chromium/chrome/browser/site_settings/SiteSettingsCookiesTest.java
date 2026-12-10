@@ -450,7 +450,7 @@ public class SiteSettingsCookiesTest {
 
         SiteSettingsTestHelper.resetSite(WebsiteAddress.create(url));
 
-        // Load about:blank first so ChromeTabUtils.waitForTabPageLoaded cannot satisfy
+        // Load about:blank first so ChromeActivityTestRule#loadUrl cannot satisfy
         // PageUrlCondition/PageLoadStoppedCondition against the already-loaded URL on a same-URL
         // reload and evaluate getCookie() before the new document is ready.
         mActivityTestRule.loadUrl("about:blank");
@@ -545,7 +545,8 @@ public class SiteSettingsCookiesTest {
 
         SiteSettingsTestHelper.resetSite(WebsiteAddress.create("test.example.com"));
 
-        // Load about:blank before reloading url so waitForTabPageLoaded waits for a fresh load.
+        // Load about:blank before reloading url so ChromeActivityTestRule#loadUrl waits for a fresh
+        // load.
         mActivityTestRule.loadUrl("about:blank");
         mActivityTestRule.loadUrl(url);
         // clearCookieData() runs GetAllCookies -> DeleteCanonicalCookie asynchronously over Mojo
