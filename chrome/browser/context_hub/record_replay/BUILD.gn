@@ -58,6 +58,7 @@ source_set("record_replay") {
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/views/interaction",
     "//components/capture_mode",
+    "//components/optimization_guide/content/browser",
     "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/vector_icons",

@@ -181,6 +181,11 @@ class SkillRecordingService final : public KeyedService,
 
   SkillRecordingHud* hud_for_testing() { return hud_.get(); }
 
+  // Populates `options` with the `FetchPageContextOptions` used when capturing
+  // viewport screenshots for recorded actions.
+  static void PopulateScreenshotFetchOptionsForTesting(
+      page_content_annotations::FetchPageContextOptions& options);
+
   // Returns a screenshot completion callback bound to `weak_ptr_factory_` for
   // testing screenshot handling and callback invalidation across sessions.
   page_content_annotations::FetchPageContextResultCallback

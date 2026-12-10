@@ -4125,6 +4125,21 @@ TEST_F(ContextHubPageHandlerTest,
   EXPECT_EQ(written_content.size(), kTargetSize);
 }
 
+std::unique_ptr<page_content_annotations::FetchPageContextResult>
+CreateScreenshotFetchResult(std::vector<uint8_t> screenshot_data,
+                            std::string mime_type) {
+  auto result =
+      std::make_unique<page_content_annotations::FetchPageContextResult>();
+  result->annotated_page_content_result =
+      page_content_annotations::PageContentResultWithEndTime(
+          optimization_guide::AIPageContentResult());
+  result->screenshot_result =
+      page_content_annotations::ScreenshotResult(/*dimensions=*/{});
+  result->screenshot_result->screenshot_data = std::move(screenshot_data);
+  result->screenshot_result->mime_type = std::move(mime_type);
+  return result;
+}
+
 TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording) {
   SkillRecordingService* service =
       SkillRecordingServiceFactory::GetForProfile(&profile_);
@@ -4137,14 +4152,8 @@ TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording) {
   service->CaptureAction(
       browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
       "Mouse Clicked at X:10, Y:20");
-  auto valid_screenshot =
-      std::make_unique<page_content_annotations::FetchPageContextResult>();
-  valid_screenshot->screenshot_result =
-      page_content_annotations::ScreenshotResult(/*dimensions=*/{});
-  valid_screenshot->screenshot_result->screenshot_data = {1, 2, 3, 4};
-  valid_screenshot->screenshot_result->mime_type = "image/jpeg";
   service->BindScreenshotCapturedCallbackForTesting(0).Run(
-      base::ok(std::move(valid_screenshot)));
+      base::ok(CreateScreenshotFetchResult({1, 2, 3, 4}, "image/jpeg")));
 
   service->CaptureAction(
       browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
@@ -4153,15 +4162,9 @@ TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording) {
   service->CaptureAction(
       browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
       "Mouse Clicked at X:50, Y:60");
-  auto oversized_screenshot =
-      std::make_unique<page_content_annotations::FetchPageContextResult>();
-  oversized_screenshot->screenshot_result =
-      page_content_annotations::ScreenshotResult(/*dimensions=*/{});
-  oversized_screenshot->screenshot_result->screenshot_data.assign(
-      url::kMaxURLChars, 1);
-  oversized_screenshot->screenshot_result->mime_type = "image/jpeg";
   service->BindScreenshotCapturedCallbackForTesting(2).Run(
-      base::ok(std::move(oversized_screenshot)));
+      base::ok(CreateScreenshotFetchResult(
+          std::vector<uint8_t>(url::kMaxURLChars, 1), "image/jpeg")));
 
   EXPECT_CALL(mock_page_,
               OnTranscriptUpdate("click", base::Milliseconds(100), false));
@@ -4280,12 +4283,6 @@ TEST_F(ContextHubPageHandlerTest,
 
   // Completing the screenshot capture emits an updated action carrying the
   // base64 JPEG data URL with `is_loading_screenshot == false`.
-  auto screenshot_fetch_result =
-      std::make_unique<page_content_annotations::FetchPageContextResult>();
-  screenshot_fetch_result->screenshot_result =
-      page_content_annotations::ScreenshotResult(/*dimensions=*/{});
-  screenshot_fetch_result->screenshot_result->screenshot_data = {1, 2, 3, 4};
-  screenshot_fetch_result->screenshot_result->mime_type = "image/jpeg";
   EXPECT_CALL(mock_page_, OnSkillRecordingActionUpdated(0u, _))
       .WillOnce(
           [](uint32_t index,
@@ -4296,7 +4293,7 @@ TEST_F(ContextHubPageHandlerTest,
                       GURL("data:image/jpeg;base64,AQIDBA=="));
           });
   service->BindScreenshotCapturedCallbackForTesting(0).Run(
-      base::ok(std::move(screenshot_fetch_result)));
+      base::ok(CreateScreenshotFetchResult({1, 2, 3, 4}, "image/jpeg")));
   mock_page_.Flush();
 
   // Connecting a second `ContextHubPageHandler` must not push snapshot events
@@ -4378,14 +4375,8 @@ TEST_F(ContextHubPageHandlerTest,
     service->CaptureAction(
         browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
         "Action " + base::NumberToString(i));
-    auto fetch_result =
-        std::make_unique<page_content_annotations::FetchPageContextResult>();
-    fetch_result->screenshot_result =
-        page_content_annotations::ScreenshotResult(/*dimensions=*/{});
-    fetch_result->screenshot_result->screenshot_data = jpeg_bytes;
-    fetch_result->screenshot_result->mime_type = "image/jpeg";
     service->BindScreenshotCapturedCallbackForTesting(i).Run(
-        base::ok(std::move(fetch_result)));
+        base::ok(CreateScreenshotFetchResult(jpeg_bytes, "image/jpeg")));
   }
 
   base::test::TestFuture<browser::context_hub::mojom::SkillRecordingStatePtr>

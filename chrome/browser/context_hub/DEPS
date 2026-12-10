@@ -10,6 +10,7 @@ include_rules = [
   "+chrome/browser/ui/views/interaction/browser_elements_views.h",
   "+components/capture_mode",
   "+components/database_utils",
+  "+components/optimization_guide/content/browser",
   "+components/optimization_guide/core",
   "+components/page_content_annotations/content",
   "+components/page_content_annotations/core",
