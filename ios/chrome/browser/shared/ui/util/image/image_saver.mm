@@ -7,6 +7,7 @@
 #import <Photos/Photos.h>
 
 #import "base/check.h"
+#import "base/memory/raw_ptr.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/web/model/image_fetch/image_fetch_tab_helper.h"
@@ -23,6 +24,7 @@
 @implementation ImageSaver {
   // Alert to give feedback to the user.
   UIAlertController* _alertController;
+  raw_ptr<Browser> _browser;
 }
 
 - (instancetype)initWithBrowser:(Browser*)browser {
@@ -57,6 +59,10 @@
 }
 
 #pragma mark - Private
+
+- (Browser*)browser {
+  return _browser.get();
+}
 
 // Callback when the image `data` got retrieved from the tab.
 - (void)didGetImageData:(NSData*)data {

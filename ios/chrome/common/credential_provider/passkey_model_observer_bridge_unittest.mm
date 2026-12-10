@@ -8,6 +8,7 @@
 
 #import <optional>
 
+#import "base/memory/raw_ptr.h"
 #import "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #import "components/webauthn/core/browser/test_passkey_model.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -34,9 +35,24 @@
 
 @implementation FakePasskeyModelObserverDelegate {
   std::optional<PasskeyModelObserverBridge> _bridge;
+  raw_ptr<webauthn::PasskeyModel> _lastReadyModel;
+  raw_ptr<webauthn::PasskeyModel> _lastFailedInitializationModel;
+  raw_ptr<webauthn::PasskeyModel> _lastShuttingDownModel;
 }
 
 #pragma mark - Public
+
+- (webauthn::PasskeyModel*)lastReadyModel {
+  return _lastReadyModel.get();
+}
+
+- (webauthn::PasskeyModel*)lastFailedInitializationModel {
+  return _lastFailedInitializationModel.get();
+}
+
+- (webauthn::PasskeyModel*)lastShuttingDownModel {
+  return _lastShuttingDownModel.get();
+}
 
 - (void)observePasskeyModel:(webauthn::PasskeyModel*)passkeyModel {
   _bridge.emplace(self, passkeyModel);

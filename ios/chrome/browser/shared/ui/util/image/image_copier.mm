@@ -7,6 +7,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/strings/grit/components_strings.h"
@@ -65,6 +66,7 @@ const int kNoActiveCopy = 0;
 @implementation ImageCopier {
   // Alert controller to give feedback to the user.
   UIAlertController* _alertController;
+  raw_ptr<Browser> _browser;
 }
 
 - (instancetype)initWithBrowser:(Browser*)browser {
@@ -162,6 +164,14 @@ const int kNoActiveCopy = 0;
 }
 
 #pragma mark - Private
+
+- (Browser*)browser {
+  return _browser.get();
+}
+
+- (void)setBrowser:(Browser*)browser {
+  _browser = browser;
+}
 
 // Records in UMA the Copy Image with `UMAEnum`.
 - (void)recordCopyImageUMA:(ContextMenuCopyImage)UMAEnum {

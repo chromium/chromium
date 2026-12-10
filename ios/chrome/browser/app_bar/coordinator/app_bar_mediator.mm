@@ -223,6 +223,8 @@ inline LayoutStateAssistantPassKey PassKey() {
   base::CallbackListSubscription _aimEligibilitySubscription;
   std::unique_ptr<NetworkChangeObserverBridge> _networkChangeObserver;
   raw_ptr<ProfileIOS> _profile;
+  raw_ptr<WebStateList> _currentWebStateList;
+  raw_ptr<const TabGroup> _currentTabGroup;
 }
 
 - (instancetype)
@@ -1007,6 +1009,10 @@ inline LayoutStateAssistantPassKey PassKey() {
 
 #pragma mark - Properties
 
+- (WebStateList*)currentWebStateList {
+  return _currentWebStateList.get();
+}
+
 - (void)setCurrentWebStateList:(WebStateList*)currentWebStateList {
   if (_currentWebStateList) {
     _currentWebStateList->RemoveObserver(_observerBridge.get());
@@ -1033,6 +1039,10 @@ inline LayoutStateAssistantPassKey PassKey() {
     }
   }
   [self updateConsumer];
+}
+
+- (const TabGroup*)currentTabGroup {
+  return _currentTabGroup.get();
 }
 
 - (void)setCurrentTabGroup:(const TabGroup*)currentTabGroup {

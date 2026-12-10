@@ -9,6 +9,7 @@
 #import <memory>
 
 #import "base/apple/foundation_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/timer/elapsed_timer.h"
@@ -45,7 +46,9 @@
 
 @end
 
-@implementation ReadingListSpotlightManager
+@implementation ReadingListSpotlightManager {
+  raw_ptr<ReadingListModel> _model;
+}
 
 + (ReadingListSpotlightManager*)readingListSpotlightManagerWithProfile:
     (ProfileIOS*)profile {
@@ -83,7 +86,7 @@
 
 - (void)detachModel {
   _modelBridge.reset();
-  _model = nil;
+  _model = nullptr;
 }
 
 - (void)shutdown {
@@ -99,6 +102,10 @@
 }
 
 #pragma mark - public
+
+- (ReadingListModel*)model {
+  return _model.get();
+}
 
 - (void)clearAndReindexReadingList {
   if (!self.model || !self.model->loaded()) {

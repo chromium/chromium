@@ -295,6 +295,7 @@ source_set("unit_tests") {
     ":scene_state_observer",
     ":scene_testing",
     ":task_updater_scene_agent",
+    "//base",
     "//base/test:test_support",
     "//components/password_manager/core/browser/remote_actor",
     "//components/signin/public/identity_manager:test_support",

@@ -4,6 +4,18 @@
 
 #import "ios/public/provider/chrome/browser/lens/lens_configuration.h"
 
-@implementation LensConfiguration
+#import "base/memory/raw_ptr.h"
+
+@implementation LensConfiguration {
+  raw_ptr<PrefService> _localState;
+}
+
+- (PrefService*)localState {
+  return _localState.get();
+}
+
+- (void)setLocalState:(PrefService*)localState {
+  _localState = localState;
+}
 
 @end

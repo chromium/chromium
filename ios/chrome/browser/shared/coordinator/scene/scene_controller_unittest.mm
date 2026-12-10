@@ -11,6 +11,7 @@
 #import <vector>
 
 #import "base/ios/ios_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
@@ -104,7 +105,26 @@
 @property(nonatomic, assign) BOOL simulateTabOpening;
 @end
 
-@implementation InternalFakeSceneController
+@implementation InternalFakeSceneController {
+  raw_ptr<Browser, DanglingUntriaged> _browser;
+  raw_ptr<ProfileIOS, DanglingUntriaged> _profile;
+}
+
+- (Browser*)browser {
+  return _browser.get();
+}
+
+- (void)setBrowser:(Browser*)browser {
+  _browser = browser;
+}
+
+- (ProfileIOS*)profile {
+  return _profile.get();
+}
+
+- (void)setProfile:(ProfileIOS*)profile {
+  _profile = profile;
+}
 
 - (BOOL)isIncognitoForced {
   return NO;

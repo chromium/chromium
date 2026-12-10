@@ -10,6 +10,7 @@
 #import <queue>
 
 #import "base/apple/foundation_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/strings/sys_string_conversions.h"
@@ -81,9 +82,15 @@ const int kBatchSize = 100;
 
   // Tracks the number of times reindexing had to restart because of the model
   int _reindexInterruptionCount;
+
+  raw_ptr<BrowserList> _browserList;
 }
 
 #pragma mark - public
+
+- (BrowserList*)browserList {
+  return _browserList.get();
+}
 
 + (OpenTabsSpotlightManager*)openTabsSpotlightManagerWithProfile:
     (ProfileIOS*)profile {
@@ -564,7 +571,7 @@ const int kBatchSize = 100;
   _browserListObserverBridge.reset();
 
   // Finally, reset the browser list to make repeated calls safe.
-  _browserList = nil;
+  _browserList = nullptr;
 }
 
 - (void)logReindexInterruption {

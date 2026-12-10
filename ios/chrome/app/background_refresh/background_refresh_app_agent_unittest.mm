@@ -6,6 +6,7 @@
 
 #import <BackgroundTasks/BackgroundTasks.h>
 
+#import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/synchronization/waitable_event.h"
 #import "base/task/bind_post_task.h"
@@ -200,7 +201,22 @@ typedef void (^TaskExpirationBlock)();
 @property(nonatomic) BOOL started;
 @property(nonatomic) BOOL ended;
 @end
-@implementation TestRefreshAudience
+@implementation TestRefreshAudience {
+  raw_ptr<base::RunLoop> _runLoop;
+  raw_ptr<base::RunLoop> _startRunLoop;
+}
+- (base::RunLoop*)runLoop {
+  return _runLoop.get();
+}
+- (void)setRunLoop:(base::RunLoop*)runLoop {
+  _runLoop = runLoop;
+}
+- (base::RunLoop*)startRunLoop {
+  return _startRunLoop.get();
+}
+- (void)setStartRunLoop:(base::RunLoop*)startRunLoop {
+  _startRunLoop = startRunLoop;
+}
 - (void)backgroundRefreshDidStart {
   _started = YES;
   if (_startRunLoop) {

@@ -70,6 +70,7 @@ source_set("unit_tests") {
     ":background_refresh",
     ":headers",
     ":metrics",
+    "//base",
     "//base/test:test_support",
     "//components/prefs",
     "//components/test/ios",

@@ -4,6 +4,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "base/memory/raw_ptr.h"
 #import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
@@ -19,12 +20,24 @@ using base::test::ios::WaitUntilConditionOrTimeout;
 @property(nonatomic, assign) BOOL* deallocatedPtr;
 @end
 
-@implementation TestUIWindow
+@implementation TestUIWindow {
+  raw_ptr<BOOL> _deallocatedPtr;
+}
+
+- (BOOL*)deallocatedPtr {
+  return _deallocatedPtr.get();
+}
+
+- (void)setDeallocatedPtr:(BOOL*)deallocatedPtr {
+  _deallocatedPtr = deallocatedPtr;
+}
+
 - (void)dealloc {
   if (self.deallocatedPtr) {
     *self.deallocatedPtr = YES;
   }
 }
+
 @end
 
 // Sets up a window and a view.

@@ -459,6 +459,7 @@ class AppBarMediatorTest : public PlatformTest,
     regular_web_state_list_ = nullptr;
     incognito_web_state_list_ = nullptr;
     url_loader_ = nullptr;
+    tab_grid_state_.visibleTabGroup = nullptr;
     regular_browser_.reset();
     incognito_browser_.reset();
     regular_profile_ = nullptr;

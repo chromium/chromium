@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 
 #import "base/ios/crb_protocol_observers.h"
+#import "base/memory/raw_ptr.h"
 
 @interface TabGridStateObserverList
     : CRBProtocolObservers <TabGridStateObserving>
@@ -14,6 +15,7 @@
 
 @implementation TabGridState {
   TabGridStateObserverList* _observers;
+  raw_ptr<const TabGroup, DanglingUntriaged> _visibleTabGroup;
 }
 
 - (instancetype)init {
@@ -58,6 +60,10 @@
     return;
   }
   _originPage = originPage;
+}
+
+- (const TabGroup*)visibleTabGroup {
+  return _visibleTabGroup.get();
 }
 
 - (void)setVisibleTabGroup:(const TabGroup*)visibleTabGroup {
