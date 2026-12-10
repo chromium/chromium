@@ -127,7 +127,7 @@ state, like logic in the `WebAppTabHelper`, toolbar, dialogs, etc.
 Notes:
 
 - Useful helpers for browser tests live in
-  [web_app_browsertest_util.h](chrome/browser/ui/web_applications/test/web_app_browsertest_util.h).
+  [web_app_browsertest_util.h](/chrome/browser/ui/web_applications/test/web_app_browsertest_util.h).
 - The `PRE_` test functionality generally works with the `WebAppProvider`
   functionality (e.g. installed web apps stay installed in the profile) but some
   OS integration bits might break, as currently the `OsIntegrationTestOverride`

@@ -207,12 +207,12 @@ These are all of the files that make up the browsertest and browsertest support 
   * [`web_app_integration_browsertest_mac_win_linux.cc`](/chrome/browser/ui/views/web_apps/web_app_integration_browsertest_mac_win_linux.cc) - These are the default partition tests that only run on mac, windows, and linux.
   * [`web_app_integration_browsertest_cros.cc`](/chrome/browser/ui/views/web_apps/web_app_integration_browsertest_cros.cc).
 * `two_client_web_apps_integration_test_*` - These are the tests in the sync partition.
-  * [`two_client_web_apps_integration_test_mac_win_linux.cc`](/chrome/browser/sync/test/integration/two_client_web_apps_integration_test_mac_win_linux.cc)
-  * [`two_client_web_apps_integration_test_cros.cc`](/chrome/browser/sync/test/integration/two_client_web_apps_integration_test_cros.cc)
+  * [`two_client_web_apps_integration_test_mac_win_linux.cc`](/chrome/browser/sync/test/integration/web_apps/two_client_web_apps_integration_test_mac_win_linux.cc)
+  * [`two_client_web_apps_integration_test_cros.cc`](/chrome/browser/sync/test/integration/web_apps/two_client_web_apps_integration_test_cros.cc)
 
 ### Creating Action Implementations
 
-The driver implements all actions for the generated tests. For tests in the sync partition (which require the functionality of the [`SyncTest`](chrome/browser/sync/test/integration/sync_test.h) base class), some actions are delegated to the [`two_client_web_apps_integration_test_base.h`](/chrome/browser/sync/test/integration/two_client_web_apps_integration_test_base.h)).
+The driver implements all actions for the generated tests. For tests in the sync partition (which require the functionality of the [`SyncTest`](/chrome/browser/sync/test/integration/sync_test.h) base class), some actions are delegated to the [`two_client_web_apps_integration_test_base.h`](/chrome/browser/sync/test/integration/web_apps/two_client_web_apps_integration_test_base.h)).
 
 Testing actions must:
 * Call the appropriate `BeforeState*Action()` and `AfterState*Action()` functions inside of their function body.
