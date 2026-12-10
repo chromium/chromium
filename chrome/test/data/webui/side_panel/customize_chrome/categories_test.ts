@@ -246,6 +246,19 @@ suite('CategoriesTest', () => {
     assertTrue(!!event);
   });
 
+  test('hides heading when requested', async () => {
+    await setInitialSettings({numCollections: 0});
+    await microtasksFinished();
+    const grid = categoriesElement.shadowRoot.querySelector('cr-grid')!;
+    assertTrue(isVisible(categoriesElement.$.heading));
+    assertEquals('0px', getComputedStyle(grid).paddingTop);
+
+    categoriesElement.hideHeading = true;
+    await microtasksFinished();
+    assertFalse(isVisible(categoriesElement.$.heading));
+    assertEquals('8px', getComputedStyle(grid).paddingTop);
+  });
+
   test('clicking classic chrome sets theme', async () => {
     await setInitialSettings({numCollections: 0});
     categoriesElement.$.classicChromeTile.click();

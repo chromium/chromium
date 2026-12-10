@@ -63,6 +63,10 @@
   white-space: nowrap;
 }
 
+#backButton + h1 {
+  margin-inline-start: 0;
+}
+
 #header cr-icon-button {
   --cr-icon-button-fill-color: var(--cr-primary-text-color);
   --cr-icon-button-icon-size: 24px;

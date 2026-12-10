@@ -258,6 +258,54 @@ export class AppElement extends AppElementBase {
     this.apiProxy_.handler.closeSidePanel();
   }
 
+  // Whether the side panel header shows the heading and the back button of
+  // the current page, which then hides its own. Only for the subpages that
+  // can be reached where there is a side panel header. Keep in sync with
+  // `getHeaderTitle_()` and the pages that get `hideHeading`.
+  protected headerShowsSubpage_(): boolean {
+    return this.page_ === CustomizeChromePage.CATEGORIES ||
+        this.page_ === CustomizeChromePage.THEMES;
+  }
+
+  protected getHeaderTitle_(): string {
+    switch (this.page_) {
+      case CustomizeChromePage.CATEGORIES:
+        return loadTimeData.getString('categoriesHeader');
+      case CustomizeChromePage.THEMES:
+        // Unlike the page's own heading, the header always shows a title.
+        return this.selectedCollection_?.label ||
+            loadTimeData.getString('categoriesHeader');
+      case CustomizeChromePage.OVERVIEW:
+      case CustomizeChromePage.TOOLBAR:
+      case CustomizeChromePage.WALLPAPER_SEARCH:
+        return loadTimeData.getString('title');
+      default:
+        assertNotReachedCase(this.page_);
+    }
+  }
+
+  // Focuses the back button of `pageSelector`, which is in the side panel
+  // header if there is one.
+  private focusOnBackButton_(pageSelector: '#categoriesPage'|'#themesPage') {
+    if (this.sidePanelHeaderEnabled_) {
+      const backButton =
+          this.shadowRoot.querySelector<HTMLElement>('#backButton');
+      assert(backButton);
+      backButton.focus();
+      // Focusing the page's own back button would scroll the page to its top,
+      // but the header is outside the scrolling container.
+      const container =
+          this.shadowRoot.querySelector<HTMLElement>('#container');
+      assert(container);
+      container.scrollTop = 0;
+      return;
+    }
+    const page = this.shadowRoot.querySelector<CategoriesElement|ThemesElement>(
+        pageSelector);
+    assert(page);
+    page.focusOnBackButton();
+  }
+
   protected async onBackClick_() {
     switch (this.page_) {
       case CustomizeChromePage.CATEGORIES:
@@ -270,8 +318,7 @@ export class AppElement extends AppElementBase {
       case CustomizeChromePage.WALLPAPER_SEARCH:
         this.page_ = CustomizeChromePage.CATEGORIES;
         await this.updateComplete;
-        this.shadowRoot.querySelector<CategoriesElement>(
-                           '#categoriesPage')!.focusOnBackButton();
+        this.focusOnBackButton_('#categoriesPage');
         break;
       case CustomizeChromePage.OVERVIEW:
         assertNotReached();
@@ -283,8 +330,7 @@ export class AppElement extends AppElementBase {
   protected async onEditThemeClick_() {
     this.page_ = CustomizeChromePage.CATEGORIES;
     await this.updateComplete;
-    this.shadowRoot.querySelector<CategoriesElement>(
-                       '#categoriesPage')!.focusOnBackButton();
+    this.focusOnBackButton_('#categoriesPage');
   }
 
   protected async onCollectionSelect_(
@@ -292,8 +338,7 @@ export class AppElement extends AppElementBase {
     this.selectedCollection_ = event.detail;
     this.page_ = CustomizeChromePage.THEMES;
     await this.updateComplete;
-    this.shadowRoot.querySelector<ThemesElement>(
-                       '#themesPage')!.focusOnBackButton();
+    this.focusOnBackButton_('#themesPage');
   }
 
   protected async onLocalImageUpload_() {

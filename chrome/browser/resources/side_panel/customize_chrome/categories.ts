@@ -72,6 +72,7 @@ export class CategoriesElement extends CategoriesElementBase {
   static override get properties() {
     return {
       collections_: {type: Array},
+      hideHeading: {type: Boolean},
       theme_: {type: Object},
       selectedCategory_: {type: Object},
       isClassicChromeSelected_: {type: Boolean},
@@ -79,6 +80,10 @@ export class CategoriesElement extends CategoriesElementBase {
       isWallpaperSearchSelected_: {type: Boolean},
     };
   }
+
+  // Whether the side panel header shows the heading and the back button of
+  // this page instead.
+  accessor hideHeading: boolean = false;
 
   protected accessor collections_: BackgroundCollection[] = [];
   private accessor selectedCategory_:

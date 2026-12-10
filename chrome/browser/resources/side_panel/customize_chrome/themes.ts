@@ -57,6 +57,7 @@ export class ThemesElement extends ThemesElementBase {
 
   static override get properties() {
     return {
+      hideHeading: {type: Boolean},
       selectedCollection: {type: Object},
       header_: {type: String},
       isRefreshToggleChecked_: {type: Boolean},
@@ -65,6 +66,10 @@ export class ThemesElement extends ThemesElementBase {
     };
   }
 
+  // Whether the side panel header shows the heading and the back button of
+  // this page instead. The heading is hidden, not removed, because
+  // `firstUpdated()` registers a help bubble on its back button.
+  accessor hideHeading: boolean = false;
   accessor selectedCollection: BackgroundCollection|null = null;
 
   protected accessor header_: string = '';

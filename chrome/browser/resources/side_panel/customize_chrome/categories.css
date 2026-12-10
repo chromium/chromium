@@ -23,6 +23,11 @@ cr-grid {
   padding: 0 var(--sp-card-inline-padding) 16px;
 }
 
+/* Keeps the selected checkmark of the first row inside the card. */
+sp-heading[hidden] + cr-grid {
+  padding-block-start: var(--sp-card-block-padding);
+}
+
 .tile {
   cursor: pointer;
   grid-column: span 2;

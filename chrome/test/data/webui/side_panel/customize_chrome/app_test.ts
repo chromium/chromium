@@ -8,13 +8,29 @@ import type {AppElement} from 'chrome://customize-chrome-side-panel.top-chrome/a
 import type {BackgroundCollection, CustomizeChromePageRemote, ManagementNoticeState} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import {browserProxyFactory as customizeChromeBrowserProxyFactory, CustomizeChromePageHandlerRemote, CustomizeChromeSection, NewTabPageType} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import {browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
-import type {CustomizeToolbarHandlerInterface} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertEquals, assertFalse, assertGE, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {installMock} from './test_support.js';
+
+// Installs a toolbar handler mock without actions, so that the toolbar page
+// doesn't depend on the browser.
+function installToolbarHandlerMock() {
+  const toolbarHandler = installMock(
+      CustomizeToolbarHandlerRemote, (mock: CustomizeToolbarHandlerRemote) => {
+        const {instance} =
+            customizeToolbarBrowserProxyFactory.createForTest(mock);
+        customizeToolbarBrowserProxyFactory.setInstance(instance);
+      });
+  toolbarHandler.setResultFor('listActions', Promise.resolve({actions: []}));
+  toolbarHandler.setResultFor(
+      'listCategories', Promise.resolve({categories: []}));
+  toolbarHandler.setResultFor(
+      'getIsCustomized', Promise.resolve({customized: false}));
+}
 
 suite('AppTest', () => {
   let customizeChromeApp: AppElement;
@@ -61,6 +77,10 @@ suite('AppTest', () => {
     assertTrue(!!categoriesPage);
     assertTrue(categoriesPage.classList.contains('selected'));
     assertEquals(customizeChromeApp, document.activeElement);
+    assertEquals(
+        categoriesPage.shadowRoot!.querySelector('#heading')!.shadowRoot!
+            .querySelector('#backButton'),
+        getDeepActiveElement());
 
     // Send event for category selected.
     categoriesPage.dispatchEvent(new CustomEvent<BackgroundCollection>(
@@ -72,6 +92,10 @@ suite('AppTest', () => {
     assertTrue(!!themesPage);
     assertTrue(themesPage.classList.contains('selected'));
     assertEquals(customizeChromeApp, document.activeElement);
+    assertEquals(
+        themesPage.shadowRoot!.querySelector('#heading')!.shadowRoot!
+            .querySelector('#backButton'),
+        getDeepActiveElement());
 
     // Send event for back click.
     themesPage.dispatchEvent(new Event('back-click'));
@@ -138,21 +162,62 @@ suite('AppTest', () => {
     suiteSetup(() => {
       originalEnabled = loadTimeData.getBoolean('sidePanelHeaderEnabled');
       loadTimeData.overrideValues({sidePanelHeaderEnabled: true});
+      installToolbarHandlerMock();
     });
 
     suiteTeardown(() => {
       loadTimeData.overrideValues({sidePanelHeaderEnabled: originalEnabled});
     });
 
-    test('header shows the side panel title', () => {
+    function getHeaderTitle(): string {
       const heading = customizeChromeApp.shadowRoot.querySelector('#header h1');
       assertTrue(!!heading);
-      assertEquals(loadTimeData.getString('title'), heading.textContent.trim());
+      return heading.textContent.trim();
+    }
+
+    function getHeaderBackButton(): HTMLElement|null {
+      return customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+          '#header #backButton');
+    }
+
+    async function openCategories(): Promise<Element> {
+      customizeChromeApp.$.appearanceElement.dispatchEvent(
+          new Event('edit-theme-click'));
+      await microtasksFinished();
+      return customizeChromeApp.shadowRoot.querySelector('#categoriesPage')!;
+    }
+
+    async function selectCollection(
+        categoriesPage: Element, label: string): Promise<Element> {
+      categoriesPage.dispatchEvent(
+          new CustomEvent<BackgroundCollection>('collection-select', {
+            detail: {
+              id: 'test',
+              label,
+              previewImageUrl: 'https://test.jpg',
+              imageVerified: false,
+            },
+          }));
+      await microtasksFinished();
+      return customizeChromeApp.shadowRoot.querySelector('#themesPage')!;
+    }
+
+    async function openThemes(label: string): Promise<Element> {
+      return selectCollection(await openCategories(), label);
+    }
+
+    test('header shows the side panel title', () => {
+      assertEquals(loadTimeData.getString('title'), getHeaderTitle());
+      assertFalse(!!getHeaderBackButton());
       // Like the title of the Android side panel's own header.
+      const heading =
+          customizeChromeApp.shadowRoot.querySelector('#header h1')!;
       assertEquals(
           12,
           heading.getBoundingClientRect().left -
               customizeChromeApp.getBoundingClientRect().left);
+      // Announces the title of a subpage while focus stays on the back button.
+      assertEquals('polite', heading.getAttribute('aria-live'));
     });
 
     test('close button stays in view when the title does not fit', () => {
@@ -170,6 +235,185 @@ suite('AppTest', () => {
       assertGE(
           customizeChromeApp.getBoundingClientRect().right,
           closeButtonRect.right);
+    });
+
+    test('header shows the heading of subpages', async () => {
+      const categoriesPage = await openCategories();
+      assertEquals(
+          loadTimeData.getString('categoriesHeader'), getHeaderTitle());
+      const backButton = getHeaderBackButton();
+      assertTrue(!!backButton);
+      assertEquals(loadTimeData.getString('backButton'), backButton.ariaLabel);
+      assertEquals(loadTimeData.getString('backButton'), backButton.title);
+      // The back button is as large as the close button, with its icon 12px
+      // from the edge like the title on the overview.
+      assertEquals(44, backButton.getBoundingClientRect().width);
+      assertEquals(44, backButton.getBoundingClientRect().height);
+      assertEquals(
+          2,
+          backButton.getBoundingClientRect().left -
+              customizeChromeApp.getBoundingClientRect().left);
+      const categoriesHeading =
+          categoriesPage.shadowRoot!.querySelector<HTMLElement>('#heading');
+      assertTrue(!!categoriesHeading);
+      assertFalse(isVisible(categoriesHeading));
+
+      const themesPage = await selectCollection(categoriesPage, 'Landscapes');
+      assertEquals('Landscapes', getHeaderTitle());
+      assertTrue(isVisible(getHeaderBackButton()));
+      const themesHeading =
+          themesPage.shadowRoot!.querySelector<HTMLElement>('#heading');
+      assertTrue(!!themesHeading);
+      assertFalse(isVisible(themesHeading));
+    });
+
+    test('header shows a title for a collection without label', async () => {
+      await openThemes('');
+
+      assertEquals(
+          loadTimeData.getString('categoriesHeader'), getHeaderTitle());
+    });
+
+    test('header keeps the title on pages with their own heading', async () => {
+      customizeChromeApp.shadowRoot
+          .querySelector<HTMLElement>('#toolbarButton')!.click();
+      await microtasksFinished();
+
+      const toolbarPage =
+          customizeChromeApp.shadowRoot.querySelector('#toolbarPage')!;
+      assertTrue(toolbarPage.classList.contains('selected'));
+      assertEquals(loadTimeData.getString('title'), getHeaderTitle());
+      assertFalse(!!getHeaderBackButton());
+      const toolbarHeading = toolbarPage.shadowRoot!.querySelector('#heading');
+      assertTrue(isVisible(toolbarHeading));
+      assertTrue(
+          isVisible(toolbarHeading!.shadowRoot!.querySelector('#backButton')));
+    });
+
+    test('header follows page changes from the browser', async () => {
+      await openCategories();
+      assertTrue(!!getHeaderBackButton());
+
+      // Categories isn't available for this NTP, so the app goes back to the
+      // overview.
+      callbackRouter.attachedTabStateUpdated(NewTabPageType.kExtension);
+      await callbackRouter.$.flushForTesting();
+
+      assertTrue(
+          customizeChromeApp.$.overviewPage.classList.contains('selected'));
+      assertEquals(loadTimeData.getString('title'), getHeaderTitle());
+      assertFalse(!!getHeaderBackButton());
+    });
+
+    test('header back button goes back one page', async () => {
+      const themesPage = await openThemes('Landscapes');
+      const categoriesPage =
+          customizeChromeApp.shadowRoot.querySelector('#categoriesPage')!;
+      assertTrue(themesPage.classList.contains('selected'));
+
+      getHeaderBackButton()!.click();
+      await microtasksFinished();
+      assertTrue(categoriesPage.classList.contains('selected'));
+      assertEquals(
+          loadTimeData.getString('categoriesHeader'), getHeaderTitle());
+      assertTrue(!!getHeaderBackButton());
+
+      getHeaderBackButton()!.click();
+      await microtasksFinished();
+      assertTrue(
+          customizeChromeApp.$.overviewPage.classList.contains('selected'));
+      assertEquals(loadTimeData.getString('title'), getHeaderTitle());
+      assertFalse(!!getHeaderBackButton());
+    });
+
+    test('opening a subpage focuses the header back button', async () => {
+      const categoriesPage = await openCategories();
+      assertEquals(getHeaderBackButton(), getDeepActiveElement());
+
+      // Move the focus away to see that opening themes brings it back.
+      getHeaderBackButton()!.blur();
+      await selectCollection(categoriesPage, 'Landscapes');
+      assertEquals(getHeaderBackButton(), getDeepActiveElement());
+
+      getHeaderBackButton()!.blur();
+      getHeaderBackButton()!.click();
+      await microtasksFinished();
+      assertEquals(getHeaderBackButton(), getDeepActiveElement());
+
+      // Returning to overview moves focus back to the edit theme button.
+      getHeaderBackButton()!.click();
+      await microtasksFinished();
+      assertEquals(
+          customizeChromeApp.$.appearanceElement.$.editThemeButton,
+          getDeepActiveElement());
+    });
+
+    test('opening a subpage scrolls it to the top', async () => {
+      const container =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+              '#container');
+      assertTrue(!!container);
+      // Make every page taller than the app.
+      customizeChromeApp.style.height = '300px';
+      for (const page of container.children) {
+        (page as HTMLElement).style.minHeight = '600px';
+      }
+
+      container.scrollTop = container.scrollHeight;
+      assertGT(container.scrollTop, 0);
+      const categoriesPage = await openCategories();
+      assertEquals(0, container.scrollTop);
+
+      container.scrollTop = container.scrollHeight;
+      assertGT(container.scrollTop, 0);
+      await selectCollection(categoriesPage, 'Landscapes');
+      assertEquals(0, container.scrollTop);
+
+      container.scrollTop = container.scrollHeight;
+      assertGT(container.scrollTop, 0);
+      getHeaderBackButton()!.click();
+      await microtasksFinished();
+      assertEquals(0, container.scrollTop);
+    });
+
+    test('subpage header buttons stay in view with a long title', async () => {
+      customizeChromeApp.style.width = '200px';
+
+      const themesPage = await openThemes('x'.repeat(200));
+
+      assertTrue(themesPage.classList.contains('selected'));
+      const heading =
+          customizeChromeApp.shadowRoot.querySelector('#header h1')!;
+      assertGT(heading.scrollWidth, heading.clientWidth);
+      const appRect = customizeChromeApp.getBoundingClientRect();
+      const backRect = getHeaderBackButton()!.getBoundingClientRect();
+      const closeRect =
+          customizeChromeApp.shadowRoot.querySelector('#closeButton')!
+              .getBoundingClientRect();
+      assertEquals(44, backRect.width);
+      assertEquals(44, closeRect.width);
+      assertGE(appRect.right, closeRect.right);
+      assertGE(closeRect.left, backRect.right);
+    });
+
+    test('header is mirrored in RTL', async () => {
+      const originalDir = document.documentElement.dir;
+      document.documentElement.dir = 'rtl';
+      try {
+        await openCategories();
+
+        const backRect = getHeaderBackButton()!.getBoundingClientRect();
+        const titleRect =
+            customizeChromeApp.shadowRoot.querySelector('#header h1')!
+                .getBoundingClientRect();
+        const closeRect =
+            customizeChromeApp.shadowRoot.querySelector('#closeButton')!
+                .getBoundingClientRect();
+        assertGE(backRect.left, titleRect.right);
+        assertGE(titleRect.left, closeRect.right);
+      } finally {
+        document.documentElement.dir = originalDir;
+      }
     });
 
     test('header stays above the scrolling container', () => {
@@ -320,23 +564,9 @@ suite('AppTest', () => {
   });
 
   suite('PageTransitions', () => {
-    let toolbarCustomizationHandler: TestMock<CustomizeToolbarHandlerInterface>;
-
     suiteSetup(() => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
-      toolbarCustomizationHandler = installMock(
-          CustomizeToolbarHandlerRemote,
-          (mock: CustomizeToolbarHandlerRemote) => {
-            const {instance} =
-                customizeToolbarBrowserProxyFactory.createForTest(mock);
-            customizeToolbarBrowserProxyFactory.setInstance(instance);
-          });
-      toolbarCustomizationHandler.setResultFor(
-          'listActions', Promise.resolve([]));
-      toolbarCustomizationHandler.setResultFor(
-          'listCategories', Promise.resolve([]));
-      toolbarCustomizationHandler.setResultFor(
-          'getIsCustomized', Promise.resolve({customized: false}));
+      installToolbarHandlerMock();
     });
 
     test(

@@ -11,7 +11,8 @@ export function getHtml(this: ThemesElement) {
 <div class="sp-card">
   <sp-heading id="heading" @back-button-click="${this.onBackButtonClick_}"
       back-button-aria-label="$i18n{backButton}"
-      back-button-title="$i18n{backButton}">
+      back-button-title="$i18n{backButton}"
+      ?hidden="${this.hideHeading}">
     <h2 slot="heading">${this.header_}</h2>
   </sp-heading>
   <div id="refreshDailyToggleContainer">

@@ -10,7 +10,13 @@ export function getHtml(this: AppElement) {
   return html`<!--_html_template_start_-->
 ${this.sidePanelHeaderEnabled_ ? html`
   <header id="header">
-    <h1>$i18n{title}</h1>
+    ${this.headerShowsSubpage_() ? html`
+      <cr-icon-button id="backButton" iron-icon="cr:arrow-back"
+          aria-label="$i18n{backButton}" title="$i18n{backButton}"
+          @click="${this.onBackClick_}">
+      </cr-icon-button>
+    ` : ''}
+    <h1 aria-live="polite">${this.getHeaderTitle_()}</h1>
     <cr-icon-button id="closeButton" iron-icon="cr:close"
         aria-label="$i18n{close}" title="$i18n{close}"
         @click="${this.onCloseClick_}">
@@ -103,13 +109,15 @@ ${this.sidePanelHeaderEnabled_ ? html`
     <customize-chrome-categories @back-click="${this.onBackClick_}"
         @collection-select="${this.onCollectionSelect_}" page-name="categories"
         id="categoriesPage" @local-image-upload="${this.onLocalImageUpload_}"
-        @wallpaper-search-select="${this.onWallpaperSearchSelect_}">
+        @wallpaper-search-select="${this.onWallpaperSearchSelect_}"
+        .hideHeading="${this.sidePanelHeaderEnabled_}">
     </customize-chrome-categories>
   ` : ''}
   ${this.showEditTheme_ ? html`
     <customize-chrome-themes @back-click="${this.onBackClick_}"
         page-name="themes" id="themesPage"
-        .selectedCollection="${this.selectedCollection_}">
+        .selectedCollection="${this.selectedCollection_}"
+        .hideHeading="${this.sidePanelHeaderEnabled_}">
     </customize-chrome-themes>
   ` : ''}
   ${this.wallpaperSearchEnabled_ && this.showEditTheme_ ? html`
