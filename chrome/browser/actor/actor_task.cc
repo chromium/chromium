@@ -993,13 +993,13 @@ void ActorTask::OnActorSurfaceWillDetach(
   // disrupting the task. If the task hasn't gotten the observation it wanted
   // for this tab, then won't be able to get it and will need to do something
   // else.
-  if (!HasActorSurface(actor_surface_handle)) {
-    return;
-  }
-
   const auto* controlled_tab_state =
       base::FindPtrOrNull(controlled_tabs_, actor_surface_handle);
-  if (!controlled_tab_state || !controlled_tab_state->stop_task_on_detach) {
+  if (!controlled_tab_state) {
+    return;
+  }
+  if (!controlled_tab_state->stop_task_on_detach) {
+    RemoveActorSurface(actor_surface_handle);
     return;
   }
 

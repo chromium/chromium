@@ -81,3 +81,33 @@ source_set("unit_tests") {
     "//ui/base/unowned_user_data",
   ]
 }
+
+if (!is_android) {
+  source_set("browser_tests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [ "actor_task_ui_model_browsertest.cc" ]
+    deps = [
+      ":task_ui",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser/actor",
+      "//chrome/browser/actor:test_support",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:tab_enums",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/views/side_panel",
+      "//chrome/common",
+      "//chrome/test:test_support",
+      "//components/actor/core",
+      "//components/actor/core:actor_surface",
+      "//components/actor/core:task_id",
+      "//components/tabs:public",
+      "//content/test:test_support",
+      "//testing/gtest",
+      "//ui/base",
+      "//url",
+    ]
+  }
+}

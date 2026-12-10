@@ -1263,6 +1263,7 @@ if (!is_android) {
       "//chrome/browser/accessibility:browser_tests",
       "//chrome/browser/accessibility/phrase_segmentation:browser_tests",
       "//chrome/browser/actor:browser_tests",
+      "//chrome/browser/actor/task_ui:browser_tests",
       "//chrome/browser/actor/ui:browser_tests",
       "//chrome/browser/ai:browser_tests",
       "//chrome/browser/autocomplete:browser_tests",

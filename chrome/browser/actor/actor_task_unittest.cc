@@ -448,6 +448,44 @@ TEST_F(ActorTaskTest,
   EXPECT_EQ(update_count, 5);
 }
 
+TEST_F(ActorTaskTest, OnActorSurfaceWillDetachRemovesSurfaceWithoutStopping) {
+  auto web_contents = CreateTestWebContents();
+  TestTabState tab_state(web_contents.get());
+  const ActorSurfaceHandle surface =
+      ActorSurfaceHandle::From(tab_state.tab.GetHandle());
+
+  int update_count = 0;
+  base::CallbackListSubscription sub =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskSurfacesChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask& updated) {
+                EXPECT_EQ(updated.id(), task_->id());
+                ++update_count;
+              }));
+
+  {
+    ExpectTabAddedNotification(tab_state.tab.GetHandle());
+    base::test::TestFuture<mojom::ActionResultPtr> future;
+    task_->AddTab(tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
+                  future.GetCallback());
+    ExpectOkResult(future);
+  }
+  EXPECT_TRUE(task_->HasActorSurface(surface));
+  EXPECT_EQ(update_count, 1);
+
+  ExpectTabRemovedNotification(tab_state.tab.GetHandle());
+  task_->OnActorSurfaceWillDetach(surface);
+
+  EXPECT_FALSE(task_->IsCompleted());
+  EXPECT_FALSE(task_->HasActorSurface(surface));
+  EXPECT_EQ(update_count, 2);
+
+  // Detaching a surface not in `controlled_tabs_` is a no-op.
+  task_->OnActorSurfaceWillDetach(surface);
+  EXPECT_FALSE(task_->IsCompleted());
+  EXPECT_EQ(update_count, 2);
+}
+
 TEST_F(ActorTaskTest, SetStepProgressSendsEveryUpdateToUi) {
   using UpdateTaskStepProgress = ui::UiEventDispatcher::UpdateTaskStepProgress;
   EXPECT_CALL(

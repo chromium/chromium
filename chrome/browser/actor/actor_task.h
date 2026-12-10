@@ -390,7 +390,8 @@ class ActorTask : public base::SupportsUserData {
   // Method to be called when a surface this task acts on or observes is about
   // to go away: its tab is closing (ActorTabStripTrackerDesktop) or the
   // headless surface is being destroyed (ActorKeyedService). Stops the task if
-  // the surface was added with `stop_task_on_detach`.
+  // the surface was added with `stop_task_on_detach`; otherwise removes the
+  // surface from the task so the task keeps running and observers are notified.
   void OnActorSurfaceWillDetach(ActorSurfaceHandle actor_surface_handle);
 
   // Called when a headless surface in this task's set has become a tab
