@@ -935,6 +935,11 @@ BASE_FEATURE(kImeSystemEmojiPickerVariantGrouping,
 // management warning bubble.
 BASE_FEATURE(kImprovedManagementDisclosure, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Verifies that the OAuth2 ID token `sub` claim (when present) matches the
+// claimed Gaia ID during ChromeOS inline login before upserting the account.
+BASE_FEATURE(kInlineLoginVerifyIdTokenGaiaId,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables Instant Hotspot on Nearby. b/303121363.
 BASE_FEATURE(kInstantHotspotOnNearby, base::FEATURE_DISABLED_BY_DEFAULT);
 

@@ -6,6 +6,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "base/feature_list.h"
+#include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ash/account_manager/account_apps_availability.h"
@@ -23,6 +24,8 @@ namespace ash {
 namespace {
 constexpr char kSecondaryGoogleAccountUsageHistogramName[] =
     "Enterprise.SecondaryGoogleAccountUsage.PolicyFetch.Status";
+constexpr char kIdTokenGaiaIdVerificationResultHistogramName[] =
+    "AccountManager.InlineLogin.IdTokenGaiaIdVerificationResult";
 }  // namespace
 
 using SigninRestrictionPolicyFetcher = UserCloudSigninRestrictionPolicyFetcher;
@@ -102,6 +105,24 @@ bool SigninHelper::IsAvailableInArc() const {
 }
 
 void SigninHelper::OnClientOAuthSuccess(const ClientOAuthResult& result) {
+  const bool is_id_token_gaia_id_valid =
+      !result.gaia_id.has_value() ||
+      *result.gaia_id == GaiaId(account_key_.id());
+  base::UmaHistogramBoolean(kIdTokenGaiaIdVerificationResultHistogramName,
+                            is_id_token_gaia_id_valid);
+  if (base::FeatureList::IsEnabled(features::kInlineLoginVerifyIdTokenGaiaId) &&
+      !is_id_token_gaia_id_valid) {
+    DVLOG(1) << "SigninHelper: OAuth ID token Gaia ID does not match "
+                "claimed account.";
+    show_signin_error_.Run(email_, /*hosted_domain=*/std::string());
+    std::move(account_upsertion_finished_callback_)
+        .Run(account_manager::AccountUpsertionResult::FromStatus(
+            account_manager::AccountUpsertionResult::Status::
+                kUnexpectedResponse));
+    Exit();
+    return;
+  }
+
   refresh_token_ = result.refresh_token;
   if (!IsInitialPrimaryAccount()) {
     restriction_fetcher_->GetSecondaryGoogleAccountUsage(

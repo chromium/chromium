@@ -26,7 +26,8 @@ class COMPONENT_EXPORT(ACCOUNT_MANAGER_CORE) AccountUpsertionResult {
     kCancelledByUser = 2,
     // Network error.
     kNetworkError = 3,
-    // Unexpected response (couldn't parse mojo struct).
+    // Unexpected response (e.g., OAuth ID token identity mismatch or malformed
+    // response).
     kUnexpectedResponse = 4,
     // The sign-in was blocked by policy for this user.
     kBlockedByPolicy = 5,

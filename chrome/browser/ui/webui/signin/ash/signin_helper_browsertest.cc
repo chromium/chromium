@@ -4,17 +4,21 @@
 
 #include "chrome/browser/ui/webui/signin/ash/signin_helper.h"
 
+#include <optional>
+#include <string>
+
 #include "ash/constants/ash_features.h"
 #include "base/functional/bind.h"
+#include "base/json/json_writer.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/stringprintf.h"
-#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/repeating_test_future.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "chrome/browser/ash/account_manager/account_apps_availability.h"
 #include "chrome/browser/ash/account_manager/account_apps_availability_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -30,6 +34,7 @@
 #include "components/session_manager/core/session_manager.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_test.h"
+#include "google_apis/gaia/gaia_auth_test_util.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_urls.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -64,7 +69,7 @@ const char kSecureConnectApiGetSecondaryAccountAllowedInArcPolicyURL[] =
     "SecondaryAccountAllowedInArcPolicy";
 
 // Fake responses for the URL requests that are part of the sign-in flow.
-const char kOnClientOAuthSuccessBody[] =
+const char kOnClientOAuthSuccessBodyWithoutIdToken[] =
     R"({
             "refresh_token": "refresh_token",
             "access_token": "access_token",
@@ -75,6 +80,17 @@ const char kUserInfoURLBodyWithoutHostedDomain[] = R"({})";
 const char kSecureConnectApiGetSecondaryGoogleAccountUsageURLBody[] =
     R"({"policyValue": "%s"})";
 
+std::string CreateClientOAuthSuccessBody(const GaiaId& gaia_id) {
+  return base::WriteJson(base::DictValue()
+                             .Set("refresh_token", "refresh_token")
+                             .Set("access_token", "access_token")
+                             .Set("expires_in", 99999)
+                             .Set("id_token", gaia::CreateFakeIdToken(gaia_id)))
+      .value_or("");
+}
+
+constexpr char kIdTokenGaiaIdVerificationResultHistogramName[] =
+    "AccountManager.InlineLogin.IdTokenGaiaIdVerificationResult";
 constexpr char kSecondaryGoogleAccountUsageHistogramName[] =
     "Enterprise.SecondaryGoogleAccountUsage.PolicyFetch.Status";
 constexpr char kSecondaryGoogleAccountUsageLatencyHistogramName[] =
@@ -109,9 +125,8 @@ class TestSigninHelper : public SigninHelper {
                      gaia_id,
                      email,
                      auth_code,
-                     signin_scoped_device_id) {
-    delete_closure_ = std::move(delete_closure);
-  }
+                     signin_scoped_device_id),
+        delete_closure_(delete_closure) {}
 
   ~TestSigninHelper() override;
 
@@ -128,10 +143,18 @@ TestSigninHelper::~TestSigninHelper() {
 class SigninHelperTest : public InProcessBrowserTest,
                          public account_manager::AccountManager::Observer {
  public:
-  SigninHelperTest()
+  explicit SigninHelperTest(bool enable_id_token_verification = true)
       : test_shared_loader_factory_(
             base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-                &test_url_loader_factory_)) {}
+                &test_url_loader_factory_)) {
+    if (enable_id_token_verification) {
+      feature_list_.InitAndEnableFeature(
+          features::kInlineLoginVerifyIdTokenGaiaId);
+    } else {
+      feature_list_.InitAndDisableFeature(
+          features::kInlineLoginVerifyIdTokenGaiaId);
+    }
+  }
 
   void SetUpOnMainThread() override {
     auto* profile = browser()->GetProfile();
@@ -216,10 +239,16 @@ class SigninHelperTest : public InProcessBrowserTest,
   }
 
  protected:
-  void AddResponseClientOAuthSuccess() {
+  void AddResponseClientOAuthSuccess(const GaiaId& gaia_id = kFakeGaiaId) {
     loader_factory().AddResponse(
         GaiaUrls::GetInstance()->oauth2_token_url().spec(),
-        /*content=*/kOnClientOAuthSuccessBody, net::HTTP_OK);
+        /*content=*/CreateClientOAuthSuccessBody(gaia_id), net::HTTP_OK);
+  }
+
+  void AddResponseClientOAuthSuccessWithoutIdToken() {
+    loader_factory().AddResponse(
+        GaiaUrls::GetInstance()->oauth2_token_url().spec(),
+        /*content=*/kOnClientOAuthSuccessBodyWithoutIdToken, net::HTTP_OK);
   }
 
   void AddResponseClientOAuthFailure() {
@@ -289,6 +318,7 @@ class SigninHelperTest : public InProcessBrowserTest,
       nullptr;
   int on_token_upserted_call_count_ = 0;
   std::optional<account_manager::Account> on_token_upserted_account_;
+  base::test::ScopedFeatureList feature_list_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   scoped_refptr<network::SharedURLLoaderFactory> test_shared_loader_factory_;
 };
@@ -316,6 +346,7 @@ IN_PROC_BROWSER_TEST_F(SigninHelperTest,
 
 IN_PROC_BROWSER_TEST_F(SigninHelperTest,
                        AccountAddedWhenAuthTokenFetchSucceeds) {
+  base::HistogramTester histogram_tester;
   base::test::RepeatingTestFuture exit_future, close_dialog_future;
   base::test::TestFuture<const account_manager::AccountUpsertionResult&>
       account_upsertion_finished_future;
@@ -339,6 +370,71 @@ IN_PROC_BROWSER_TEST_F(SigninHelperTest,
   auto account = on_token_upserted_account();
   ASSERT_TRUE(account.has_value());
   EXPECT_EQ(account.value().raw_email, kFakeEmail);
+  histogram_tester.ExpectUniqueSample(
+      kIdTokenGaiaIdVerificationResultHistogramName, true, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SigninHelperTest,
+                       NoAccountAddedWhenIdTokenGaiaIdMismatches) {
+  base::HistogramTester histogram_tester;
+  base::test::RepeatingTestFuture exit_future, signin_error_future;
+  base::test::TestFuture<const account_manager::AccountUpsertionResult&>
+      account_upsertion_finished_future;
+  AddResponseClientOAuthSuccess(kFakeEnterpriseGaiaId);
+  CreateSigninHelperWithSiginErrorClosure(
+      exit_future.GetCallback(), signin_error_future.GetCallback(),
+      account_upsertion_finished_future.GetCallback());
+  EXPECT_TRUE(signin_error_future.Wait());
+  EXPECT_EQ(
+      account_manager::AccountUpsertionResult::Status::kUnexpectedResponse,
+      account_upsertion_finished_future.Get().status());
+  EXPECT_TRUE(exit_future.Wait());
+  EXPECT_EQ(on_token_upserted_call_count(), 0);
+  histogram_tester.ExpectUniqueSample(
+      kIdTokenGaiaIdVerificationResultHistogramName, false, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SigninHelperTest, AccountAddedWhenIdTokenMissing) {
+  base::HistogramTester histogram_tester;
+  base::test::RepeatingTestFuture exit_future, close_dialog_future;
+  base::test::TestFuture<const account_manager::AccountUpsertionResult&>
+      account_upsertion_finished_future;
+  AddResponseClientOAuthSuccessWithoutIdToken();
+  CreateSigninHelper(exit_future.GetCallback(),
+                     close_dialog_future.GetCallback(),
+                     account_upsertion_finished_future.GetCallback());
+  EXPECT_TRUE(close_dialog_future.Wait());
+  EXPECT_EQ(account_manager::AccountUpsertionResult::Status::kSuccess,
+            account_upsertion_finished_future.Get().status());
+  EXPECT_TRUE(exit_future.Wait());
+  EXPECT_EQ(on_token_upserted_call_count(), 1);
+  histogram_tester.ExpectUniqueSample(
+      kIdTokenGaiaIdVerificationResultHistogramName, true, 1);
+}
+
+class SigninHelperTestFeatureDisabled : public SigninHelperTest {
+ public:
+  SigninHelperTestFeatureDisabled()
+      : SigninHelperTest(/*enable_id_token_verification=*/false) {}
+};
+
+IN_PROC_BROWSER_TEST_F(SigninHelperTestFeatureDisabled,
+                       AccountAddedWhenIdTokenGaiaIdMismatches) {
+  base::HistogramTester histogram_tester;
+  base::test::RepeatingTestFuture exit_future, close_dialog_future;
+  base::test::TestFuture<const account_manager::AccountUpsertionResult&>
+      account_upsertion_finished_future;
+  AddResponseClientOAuthSuccess(kFakeEnterpriseGaiaId);
+  CreateSigninHelper(exit_future.GetCallback(),
+                     close_dialog_future.GetCallback(),
+                     account_upsertion_finished_future.GetCallback());
+  EXPECT_TRUE(close_dialog_future.Wait());
+  EXPECT_EQ(account_manager::AccountUpsertionResult::Status::kSuccess,
+            account_upsertion_finished_future.Get().status());
+  EXPECT_TRUE(exit_future.Wait());
+  EXPECT_EQ(on_token_upserted_call_count(), 1);
+  histogram_tester.ExpectUniqueSample(
+      kIdTokenGaiaIdVerificationResultHistogramName, false, 1);
 }
 
 class SigninHelperTestSecondaryGoogleAccountUsage : public SigninHelperTest {
@@ -418,7 +514,7 @@ IN_PROC_BROWSER_TEST_F(SigninHelperTestSecondaryGoogleAccountUsage,
 IN_PROC_BROWSER_TEST_F(SigninHelperTestSecondaryGoogleAccountUsage,
                        AccountAddedForEnterpriseAccountWithNoPolicySet) {
   // Set auth token fetch to succeed.
-  AddResponseClientOAuthSuccess();
+  AddResponseClientOAuthSuccess(kFakeEnterpriseGaiaId);
   // Set user info response with hosted domain (hd) value.
   AddResponseGetUserInfoWithHostedDomain(kFakeEnterpriseDomain);
   // Set SecondaryGoogleAccountUsage policy fetch to unset.
@@ -459,7 +555,7 @@ IN_PROC_BROWSER_TEST_F(
     SigninHelperTestSecondaryGoogleAccountUsage,
     AccountAddedForEnterpriseAccountWithPolicyValueAllUsages) {
   // Set auth token fetch to succeed.
-  AddResponseClientOAuthSuccess();
+  AddResponseClientOAuthSuccess(kFakeEnterpriseGaiaId);
   // Set user info response with hosted domain (hd) value.
   AddResponseGetUserInfoWithHostedDomain(kFakeEnterpriseDomain);
   // Set SecondaryGoogleAccountUsage policy fetch to all.
@@ -500,7 +596,7 @@ IN_PROC_BROWSER_TEST_F(
     SigninHelperTestSecondaryGoogleAccountUsage,
     NoAccountAddedForEnterpriseAccountWithPolicyValuePrimaryAccountSignin) {
   // Set auth token fetch to succeed.
-  AddResponseClientOAuthSuccess();
+  AddResponseClientOAuthSuccess(kFakeEnterpriseGaiaId);
   // Set user info response with hosted domain (hd) value.
   AddResponseGetUserInfoWithHostedDomain(kFakeEnterpriseDomain);
   // Set SecondaryGoogleAccountUsage policy fetch to primary_account_signin.
@@ -538,19 +634,18 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(SigninHelperTestSecondaryGoogleAccountUsage,
                        ReauthForInitialPrimaryEnterpriseAccount) {
+  const GaiaId primary_gaia_id = session_manager::SessionManager::Get()
+                                     ->GetPrimarySession()
+                                     ->account_id()
+                                     .GetGaiaId();
   // Set auth token fetch to succeed.
-  AddResponseClientOAuthSuccess();
+  AddResponseClientOAuthSuccess(primary_gaia_id);
 
   base::test::RepeatingTestFuture exit_future, close_dialog_closure;
-  CreateSigninHelper(exit_future.GetCallback(),
-                     close_dialog_closure.GetCallback(),
-                     /*show_signin_error=*/
-                     base::BindRepeating(&NotReached),
-                     session_manager::SessionManager::Get()
-                         ->GetPrimarySession()
-                         ->account_id()
-                         .GetGaiaId(),
-                     kFakePrimaryEmail);
+  CreateSigninHelper(
+      exit_future.GetCallback(), close_dialog_closure.GetCallback(),
+      /*show_signin_error=*/
+      base::BindRepeating(&NotReached), primary_gaia_id, kFakePrimaryEmail);
 
   // Make sure the close_dialog_closure was called.
   EXPECT_TRUE(close_dialog_closure.Wait());

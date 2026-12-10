@@ -101,6 +101,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="AccountManager.InlineLogin.IdTokenGaiaIdVerificationResult"
+    enum="BooleanSuccess" expires_after="2027-06-25">
+  <owner>emaamari@google.com</owner>
+  <owner>sinhak@chromium.org</owner>
+  <summary>
+    Records whether the OAuth2 ID token Gaia ID verification succeeded during
+    ChromeOS in-session inline login. Recorded in SigninHelper after exchanging
+    the auth code for OAuth2 tokens, regardless of whether the
+    InlineLoginVerifyIdTokenGaiaId feature is enabled. Records Success when the
+    ID token `sub` claim matches the claimed Gaia ID or no ID token is present,
+    and Failure when they mismatch.
+  </summary>
+</histogram>
+
 <histogram name="AccountManager.ManageAccountsServiceType"
     enum="GaiaServiceType" expires_after="2027-06-25">
   <owner>sinhak@chromium.org</owner>
