@@ -267,9 +267,9 @@ class AttemptFormFillingToolTest : public ActorToolsTest {
     ActorKeyedService* actor_keyed_service =
         ActorKeyedService::Get(browser()->GetProfile());
     TestFuture<ActorKeyedService::TabObservationResult> tab_observation_future;
-    actor_keyed_service->RequestTabObservation(
-        *active_tab(), actor_task().id(), std::nullopt,
-        tab_observation_future.GetCallback());
+    actor_keyed_service->RequestActorSurfaceObservation(
+        ActorSurfaceHandle::From(active_tab()->GetHandle()), actor_task().id(),
+        std::nullopt, tab_observation_future.GetCallback());
     const ActorKeyedService::TabObservationResult& result =
         tab_observation_future.Get();
     std::optional<std::string> error_message =

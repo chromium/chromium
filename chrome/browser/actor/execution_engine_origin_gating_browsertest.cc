@@ -735,8 +735,9 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineOriginGatingBrowserTest,
   EXPECT_TRUE(subframe_nav_manager.was_committed());
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
-  actor_keyed_service().RequestTabObservation(
-      *active_tab(), actor_task().id(), std::nullopt, obs_future.GetCallback());
+  actor_keyed_service().RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), actor_task().id(),
+      std::nullopt, obs_future.GetCallback());
   ASSERT_TRUE(obs_future.Get().has_value());
   ClickTarget("#decoy", mojom::ActionResultCode::kOk);
 }

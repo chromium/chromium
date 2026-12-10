@@ -40,6 +40,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -68,6 +69,7 @@
 namespace glic::actor {
 namespace {
 
+using ::actor::ActorSurfaceHandle;
 using ::actor::ScopedMockTabObservationResult;
 using ::base::test::ValueIs;
 using ::optimization_guide::proto::Actions;
@@ -419,8 +421,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
   // Direct observation requests (with or without an active task) are withheld.
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       obs_future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), task_id, std::nullopt, obs_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id,
+      std::nullopt, obs_future.GetCallback());
   const auto& obs_result = obs_future.Get();
   ASSERT_FALSE(obs_result.has_value());
   EXPECT_EQ(
@@ -431,9 +434,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
 
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       null_task_obs_future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), TaskId(), std::nullopt,
-      null_task_obs_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), TaskId(),
+      std::nullopt, null_task_obs_future.GetCallback());
   const auto& null_task_obs_result = null_task_obs_future.Get();
   ASSERT_FALSE(null_task_obs_result.has_value());
   EXPECT_EQ(
@@ -588,7 +591,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
             GlicGetContextFromTabError::kWebContentsChanged);
 
   // Use a fresh tab/`RenderFrameHost` for the second interceptor on
-  // `RequestTabObservation()`.
+  // `RequestActorSurfaceObservation()`.
   ui_test_utils::NavigateToURLWithDisposition(
       browser(), allowed_url,
       ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
@@ -600,8 +603,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
       web_contents()->GetPrimaryMainFrame());
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       obs_future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), task_id, std::nullopt, obs_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id,
+      std::nullopt, obs_future.GetCallback());
   obs_interceptor.WaitForRequest();
   EXPECT_FALSE(obs_future.IsReady());
   ASSERT_TRUE(content::ExecJs(web_contents(),
@@ -675,8 +679,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorEnterpriseContextFetchBrowserTest,
       web_contents()->GetPrimaryMainFrame());
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       unblocked_obs_future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), task_id, std::nullopt, unblocked_obs_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id,
+      std::nullopt, unblocked_obs_future.GetCallback());
   unblocked_obs_interceptor.WaitForRequest();
   ASSERT_TRUE(
       content::ExecJs(web_contents(), "history.pushState({}, '', '/other');"));
@@ -776,7 +781,7 @@ IN_PROC_BROWSER_TEST_F(
   GlicGetContextResult actor_result = actor_future.Take();
   ASSERT_NO_FATAL_FAILURE(ExpectTabContextHasScreenshotAndApc(actor_result));
 
-  // Use a fresh tab/`RenderFrameHost` for `RequestTabObservation()`.
+  // Use a fresh tab/`RenderFrameHost` for `RequestActorSurfaceObservation()`.
   ui_test_utils::NavigateToURLWithDisposition(
       browser(), initial_url,
       ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
@@ -788,8 +793,9 @@ IN_PROC_BROWSER_TEST_F(
       web_contents()->GetPrimaryMainFrame());
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       obs_future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), task_id, std::nullopt, obs_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id,
+      std::nullopt, obs_future.GetCallback());
   obs_interceptor.WaitForRequest();
   ASSERT_TRUE(content::ExecJs(
       web_contents(), "history.replaceState({}, '', '/actor/link.html?q=2');"));
@@ -829,9 +835,9 @@ IN_PROC_BROWSER_TEST_F(
   // policy checker and succeeds on an allowed URL.
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       missing_task_future;
-  actor_keyed_service()->RequestTabObservation(
-      *first_tab, TaskId(9999), std::nullopt,
-      missing_task_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(first_tab->GetHandle()), TaskId(9999),
+      std::nullopt, missing_task_future.GetCallback());
   const auto& missing_task_result = missing_task_future.Get();
   ASSERT_TRUE(missing_task_result.has_value())
       << missing_task_result.error().message;
@@ -839,15 +845,17 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(
       missing_task_result.value()->annotated_page_content_result.has_value());
 
-  // 2. Task stopped while `RequestTabObservation()` is in flight on an allowed
-  // tab falls back to profile policy checker and completes the observation.
+  // 2. Task stopped while `RequestActorSurfaceObservation()` is in flight on an
+  // allowed tab falls back to profile policy checker and completes the
+  // observation.
   ASSERT_OK_AND_ASSIGN(TaskId task_id, CreateTask());
   optimization_guide::NoResponseAIPageContentAgent stopped_task_interceptor(
       first_tab->GetContents()->GetPrimaryMainFrame());
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       stopped_task_future;
-  actor_keyed_service()->RequestTabObservation(
-      *first_tab, task_id, std::nullopt, stopped_task_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(first_tab->GetHandle()), task_id, std::nullopt,
+      stopped_task_future.GetCallback());
   stopped_task_interceptor.WaitForRequest();
   StopActorTask(task_id, glic::mojom::ActorTaskStopReason::kTaskComplete);
   stopped_task_interceptor.Respond();
@@ -859,8 +867,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(
       stopped_task_result.value()->annotated_page_content_result.has_value());
 
-  // 3. Tab closed while `RequestTabObservation()` is in flight (which also
-  // stops the attached task). Attach the tab via `PerformActions()` before
+  // 3. Tab closed while `RequestActorSurfaceObservation()` is in flight (which
+  // also stops the attached task). Attach the tab via `PerformActions()` before
   // observing so only the refused observation is checked.
   ui_test_utils::NavigateToURLWithDisposition(
       browser(), allowed_url,
@@ -883,9 +891,9 @@ IN_PROC_BROWSER_TEST_F(
       second_tab->GetContents()->GetPrimaryMainFrame());
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       closed_tab_future;
-  actor_keyed_service()->RequestTabObservation(*second_tab, close_tab_task_id,
-                                               std::nullopt,
-                                               closed_tab_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(second_tab->GetHandle()), close_tab_task_id,
+      std::nullopt, closed_tab_future.GetCallback());
   close_tab_blocker.WaitForRequest();
   content::WebContentsDestroyedWatcher second_tab_destroyed_watcher(
       second_tab->GetContents());
@@ -1027,8 +1035,9 @@ IN_PROC_BROWSER_TEST_F(
 
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       allowed_future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), TaskId(), std::nullopt, allowed_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), TaskId(),
+      std::nullopt, allowed_future.GetCallback());
   const auto& allowed_result = allowed_future.Get();
   ASSERT_TRUE(allowed_result.has_value()) << allowed_result.error().message;
   EXPECT_TRUE(allowed_result.value()->screenshot_result.has_value());
@@ -1049,8 +1058,9 @@ IN_PROC_BROWSER_TEST_F(
 
   base::test::TestFuture<::actor::ActorKeyedService::TabObservationResult>
       blocked_future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), TaskId(), std::nullopt, blocked_future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), TaskId(),
+      std::nullopt, blocked_future.GetCallback());
   EXPECT_FALSE(blocked_future.IsReady());
   const auto& blocked_result = blocked_future.Get();
   ASSERT_FALSE(blocked_result.has_value());

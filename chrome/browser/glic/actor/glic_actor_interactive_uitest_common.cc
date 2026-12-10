@@ -34,6 +34,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/interaction/webcontents_interaction_test_util.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -661,7 +662,7 @@ MultiStep GlicActorUiTest::GetPageContextForActorTab() {
     options->annotated_page_content = true;
     options->viewport_screenshot = include_screenshot_;
     // TODO (crbug.com/458415347): Look into replacing GetContextFromActorForTab
-    // with an AKS::RequestTabObservation
+    // with an AKS::RequestActorSurfaceObservation
     EXPECT_NE(tab_handle_, TabHandle::Null())
         << "GetPageContextForActorTab must be called after starting a task in "
            "a tab, e.g. using StartActorTaskInNewTab";
@@ -721,8 +722,8 @@ MultiStep GlicActorUiTest::CheckHasTaskForTab(ui::ElementIdentifier tab,
         auto* actor_service =
             actor::ActorKeyedService::Get(tab_contents->GetBrowserContext());
         return actor_service &&
-               actor_service->GetTaskFromTab(
-                   *tabs::TabInterface::GetFromContents(tab_contents));
+               actor_service->GetTaskFromActorSurface(
+                   actor::ActorSurfaceHandle::From(tab_contents));
       },
       expected));
 }

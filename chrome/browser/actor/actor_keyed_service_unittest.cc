@@ -1377,8 +1377,9 @@ TEST_F(ActorKeyedServiceTest,
   ON_CALL(*mock_tab, GetContents()).WillByDefault(testing::Return(wc.get()));
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
-  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
-                                       obs_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), TaskId(), std::nullopt,
+      obs_future.GetCallback());
   EXPECT_FALSE(obs_future.IsReady());
   const auto& result = obs_future.Get();
   ASSERT_FALSE(result.has_value());
@@ -1394,8 +1395,9 @@ TEST_F(ActorKeyedServiceTest,
       wc.get(), GURL("https://allowed.example.com/page"));
   base::test::TestFuture<ActorKeyedService::TabObservationResult>
       allowed_future;
-  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
-                                       allowed_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), TaskId(), std::nullopt,
+      allowed_future.GetCallback());
   const auto& allowed_result = allowed_future.Get();
   // `TestWebContents` completes `FetchPageContext()` rather than failing policy
   // check.
@@ -1431,8 +1433,9 @@ TEST_F(ActorKeyedServiceTest,
   ActorJournalRecorder journal_recorder(actor_service->GetJournal());
   base::test::TestFuture<ActorKeyedService::TabObservationResult>
       allowed_future;
-  actor_service->RequestTabObservation(*mock_tab, stopped_task_id, std::nullopt,
-                                       allowed_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), stopped_task_id,
+      std::nullopt, allowed_future.GetCallback());
   const auto& allowed_result = allowed_future.Get();
   EXPECT_TRUE(allowed_result.has_value());
   std::vector<ActorJournalRecorder::Entry> entries =
@@ -1446,8 +1449,9 @@ TEST_F(ActorKeyedServiceTest,
       wc.get(), GURL("https://blocked.example.com/secret"));
   base::test::TestFuture<ActorKeyedService::TabObservationResult>
       blocked_future;
-  actor_service->RequestTabObservation(*mock_tab, stopped_task_id, std::nullopt,
-                                       blocked_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), stopped_task_id,
+      std::nullopt, blocked_future.GetCallback());
   const auto& blocked_result = blocked_future.Get();
   ASSERT_FALSE(blocked_result.has_value());
   EXPECT_EQ(
@@ -1550,8 +1554,9 @@ TEST_F(ActorKeyedServiceTest, RequestTabObservationCrossProfileDenied) {
   other_service->GetSurfaceRegistry().OnTabCreated(*other_tab);
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
-  actor_service->RequestTabObservation(*other_tab, TaskId(), std::nullopt,
-                                       obs_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(other_tab->GetHandle()), TaskId(), std::nullopt,
+      obs_future.GetCallback());
   EXPECT_FALSE(obs_future.IsReady());
   const auto& result = obs_future.Get();
   ASSERT_FALSE(result.has_value());
@@ -1588,8 +1593,9 @@ TEST_F(ActorKeyedServiceTest,
   FakeAIPageContentAgent agent(wc->GetPrimaryMainFrame());
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
-  actor_service->RequestTabObservation(*mock_tab, task_id, std::nullopt,
-                                       obs_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), task_id, std::nullopt,
+      obs_future.GetCallback());
   agent.WaitForRequest();
   EXPECT_FALSE(obs_future.IsReady());
 
@@ -1630,8 +1636,9 @@ TEST_F(ActorKeyedServiceTest,
   FakeAIPageContentAgent agent(wc->GetPrimaryMainFrame());
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
-  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
-                                       obs_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), TaskId(), std::nullopt,
+      obs_future.GetCallback());
   agent.WaitForRequest();
   EXPECT_FALSE(obs_future.IsReady());
 
@@ -1667,8 +1674,9 @@ TEST_F(ActorKeyedServiceTest,
   FakeAIPageContentAgent agent(wc->GetPrimaryMainFrame());
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
-  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
-                                       obs_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), TaskId(), std::nullopt,
+      obs_future.GetCallback());
   agent.WaitForRequest();
   EXPECT_FALSE(obs_future.IsReady());
 
@@ -1772,8 +1780,9 @@ TEST_F(ActorKeyedServiceWithGlicTest,
   actor_service->GetSurfaceRegistry().OnTabCreated(*mock_tab);
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> obs_future;
-  actor_service->RequestTabObservation(*mock_tab, TaskId(), std::nullopt,
-                                       obs_future.GetCallback());
+  actor_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(mock_tab->GetHandle()), TaskId(), std::nullopt,
+      obs_future.GetCallback());
   const auto& result = obs_future.Get();
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(

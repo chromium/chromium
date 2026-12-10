@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/chrome_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -141,7 +142,8 @@ void ActorUiTabController::SetActorTabIndicatorVisibility(
 }
 
 void ActorUiTabController::OnViewBoundsChanged() {
-  if (!actor_keyed_service_->GetTaskFromTab(*tab_)) {
+  if (!actor_keyed_service_->GetTaskFromActorSurface(
+          ActorSurfaceHandle::From(tab_->GetHandle()))) {
     return;
   }
   UpdateUi(base::BindOnce(&LogAndIgnoreCallbackError, "OnViewBoundsChanged"));
@@ -247,7 +249,8 @@ bool ActorUiTabController::ComputeHandoffButtonVisibility() {
 }
 
 void ActorUiTabController::SetActorTaskPaused() {
-  if (auto* task = actor_keyed_service_->GetTaskFromTab(*tab_)) {
+  if (auto* task = actor_keyed_service_->GetTaskFromActorSurface(
+          ActorSurfaceHandle::From(tab_->GetHandle()))) {
     task->Pause(/*from_actor=*/false);
   } else {
     VLOG(1) << "There is no active task acting on this tab.";
@@ -255,7 +258,8 @@ void ActorUiTabController::SetActorTaskPaused() {
 }
 
 void ActorUiTabController::SetActorTaskResume() {
-  if (auto* task = actor_keyed_service_->GetTaskFromTab(*tab_)) {
+  if (auto* task = actor_keyed_service_->GetTaskFromActorSurface(
+          ActorSurfaceHandle::From(tab_->GetHandle()))) {
     task->Resume();
   } else {
     VLOG(1) << "There is no active task acting on this tab.";

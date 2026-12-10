@@ -250,8 +250,9 @@ IN_PROC_BROWSER_TEST_F(
   ActorKeyedService* actor_keyed_service = ActorKeyedService::Get(GetProfile());
 
   TestFuture<ActorKeyedService::TabObservationResult> future;
-  actor_keyed_service->RequestTabObservation(
-      *active_tab(), actor_task().id(), std::nullopt, future.GetCallback());
+  actor_keyed_service->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), actor_task().id(),
+      std::nullopt, future.GetCallback());
 
   const ActorKeyedService::TabObservationResult& observation_result =
       future.Get();
@@ -425,8 +426,9 @@ IN_PROC_BROWSER_TEST_F(
     EXPECT_EQ(offscreen_tab->GetBrowserWindowInterface(), nullptr);
 
     TestFuture<ActorKeyedService::TabObservationResult> future;
-    actor_keyed_service().RequestTabObservation(
-        *offscreen_tab, actor_task().id(), std::nullopt, future.GetCallback());
+    actor_keyed_service().RequestActorSurfaceObservation(
+        ActorSurfaceHandle::From(offscreen_tab->GetHandle()), actor_task().id(),
+        std::nullopt, future.GetCallback());
     const ActorKeyedService::TabObservationResult& observation_result =
         future.Get();
     ASSERT_TRUE(observation_result.has_value());
@@ -494,8 +496,9 @@ IN_PROC_BROWSER_TEST_F(
     EXPECT_EQ(new_tab->GetContents()->GetLastCommittedURL(), url_target);
 
     TestFuture<ActorKeyedService::TabObservationResult> future;
-    actor_keyed_service().RequestTabObservation(
-        *new_tab, actor_task().id(), std::nullopt, future.GetCallback());
+    actor_keyed_service().RequestActorSurfaceObservation(
+        ActorSurfaceHandle::From(new_tab->GetHandle()), actor_task().id(),
+        std::nullopt, future.GetCallback());
     const ActorKeyedService::TabObservationResult& observation_result =
         future.Get();
     ASSERT_TRUE(observation_result.has_value());

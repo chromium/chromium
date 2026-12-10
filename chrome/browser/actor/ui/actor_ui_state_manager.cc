@@ -191,7 +191,8 @@ std::optional<TaskSourceInfo> ActorUiStateManager::GetActorTaskSourceInfo(
 ActorTask::TaskDuration ActorUiStateManager::GetDuration(
     const tabs::TabInterface* tab) {
   if (tab) {
-    if (ActorTask* task = actor_service_->GetTaskFromTab(*tab)) {
+    if (ActorTask* task = actor_service_->GetTaskFromActorSurface(
+            ActorSurfaceHandle::From(tab->GetHandle()))) {
       return task->get_task_duration();
     }
   }
@@ -215,7 +216,9 @@ UiTabState ActorUiStateManager::GetActorControlledUiTabState(TaskId task_id) {
 
 UiTabState ActorUiStateManager::GetActorControlledUiTabState(
     const tabs::TabInterface* tab) {
-  if (ActorTask* task = tab ? actor_service_->GetTaskFromTab(*tab) : nullptr) {
+  if (ActorTask* task = tab ? actor_service_->GetTaskFromActorSurface(
+                                  ActorSurfaceHandle::From(tab->GetHandle()))
+                            : nullptr) {
     return GetActorControlledUiTabState(task->id());
   }
   return kDefaultActorState;

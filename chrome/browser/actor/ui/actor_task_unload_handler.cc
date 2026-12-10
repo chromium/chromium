@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -138,7 +139,9 @@ bool ActorTaskTabCloseConfirmDialog::ShouldShow(
   auto* actor_service = actor::ActorKeyedService::Get(
       tab->GetBrowserWindowInterface()->GetProfile());
   bool is_active = actor_service && actor_service->IsActiveOnTab(*tab);
-  bool has_task = is_active && (actor_service->GetTaskFromTab(*tab) != nullptr);
+  bool has_task =
+      is_active && (actor_service->GetTaskFromActorSurface(
+                        ActorSurfaceHandle::From(tab->GetHandle())) != nullptr);
   if (has_task) {
     return true;
   }
@@ -191,7 +194,8 @@ ActorTaskTabCloseConfirmDialog::CreateDelegateIfActuating(
 
   actor::TaskId task_id;
   if (actor_service) {
-    if (actor::ActorTask* task = actor_service->GetTaskFromTab(*tab)) {
+    if (actor::ActorTask* task = actor_service->GetTaskFromActorSurface(
+            ActorSurfaceHandle::From(tab->GetHandle()))) {
       task_id = task->id();
     }
   }

@@ -271,11 +271,6 @@ class ActorKeyedService : public KeyedService,
   // in the given `tab`.
   bool IsActiveOnTab(const tabs::TabInterface& tab) const;
 
-  // Deprecated: Use GetTaskFromActorSurface() instead. Returns an ActorTask
-  // which has the given tab in its set. Returns null if no task has `tab`.
-  // Note: a returned task may be paused.
-  ActorTask* GetTaskFromTab(const tabs::TabInterface& tab) const;
-
   // Returns an ActorTask which has the given surface in its set. Returns null
   // if no task has `actor_surface_handle`. Note: a returned task may be paused.
   ActorTask* GetTaskFromActorSurface(
@@ -285,15 +280,6 @@ class ActorKeyedService : public KeyedService,
 
   using TabObservationResult =
       page_content_annotations::FetchPageContextResultCallbackArg;
-  // Request a TabObservation be generated from the given tab.
-  void RequestTabObservation(
-      tabs::TabInterface& tab,
-      TaskId task_id,
-      std::optional<page_content_annotations::ScreenshotOptions::
-                        ScreenshotCollectionOptions>
-          screenshot_collection_options,
-      base::OnceCallback<void(TabObservationResult)> callback);
-
   // Request a TabObservation be generated from the given surface.
   void RequestActorSurfaceObservation(
       ActorSurfaceHandle actor_surface_handle,

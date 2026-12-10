@@ -241,8 +241,9 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
       TestTaskSourceInfo(), NoEnterprisePolicyChecker());
 
   TestFuture<ActorKeyedService::TabObservationResult> future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), task_id, std::nullopt, future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id,
+      std::nullopt, future.GetCallback());
 
   const ActorKeyedService::TabObservationResult& result = future.Get();
   ASSERT_TRUE(result.has_value());
@@ -310,8 +311,9 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
       TestTaskSourceInfo(), NoEnterprisePolicyChecker());
 
   TestFuture<ActorKeyedService::TabObservationResult> future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), task_id, std::nullopt, future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id,
+      std::nullopt, future.GetCallback());
 
   const ActorKeyedService::TabObservationResult& result = future.Get();
   ASSERT_TRUE(result.has_value());
@@ -362,8 +364,9 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   }
 
   TestFuture<ActorKeyedService::TabObservationResult> future;
-  actor_keyed_service()->RequestTabObservation(
-      *active_tab(), task_id, std::nullopt, future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id,
+      std::nullopt, future.GetCallback());
 
   const ActorKeyedService::TabObservationResult& result = future.Get();
   ASSERT_TRUE(result.has_value());
@@ -797,9 +800,9 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   tabs::TabInterface* tab2 = browser2->GetActiveTabInterface();
 
   base::test::TestFuture<ActorKeyedService::TabObservationResult> future;
-  actor_keyed_service()->RequestTabObservation(
-      *tab2, task_id, /*screenshot_collection_options=*/std::nullopt,
-      future.GetCallback());
+  actor_keyed_service()->RequestActorSurfaceObservation(
+      ActorSurfaceHandle::From(tab2->GetHandle()), task_id,
+      /*screenshot_collection_options=*/std::nullopt, future.GetCallback());
 
   auto result = future.Take();
   EXPECT_FALSE(result.has_value());

@@ -35,6 +35,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/affiliations/core/browser/mock_affiliation_service.h"
@@ -111,7 +112,8 @@ void PostFederatedLoginResumeAfterClick(
     content::webid::FederatedLoginResult fed_result,
     MockActorLoginService::FederatedLoginResumeCallback resume_callback) {
   auto* actor_service = actor::ActorKeyedService::Get(profile);
-  actor::ActorTask* task = actor_service->GetTaskFromTab(*tab);
+  actor::ActorTask* task = actor_service->GetTaskFromActorSurface(
+      ActorSurfaceHandle::From(tab->GetHandle()));
   // ExecutionEngineStateWaiter is notified before the state change, so we need
   // to asynchronously resume.
   auto async_resume = base::BindOnce(

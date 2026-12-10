@@ -68,6 +68,7 @@
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_switches.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/aggregated_journal_file_serializer.h"
@@ -548,7 +549,9 @@ void ActorKeyedService::CreateActorTab(TaskId task_id,
   // tabs start out as about:blank, so a caller asking for another tab from one
   // of them expects a distinct tab, and a tab owned by a different task must
   // not be shared.
-  if (initiator_tab && !GetTaskFromTab(*initiator_tab) &&
+  if (initiator_tab &&
+      !GetTaskFromActorSurface(
+          ActorSurfaceHandle::From(initiator_tab_handle)) &&
       IsEmptyTabUrl(initiator_tab->GetContents()
                         ->GetPrimaryMainFrame()
                         ->GetLastCommittedURL())) {
@@ -939,18 +942,6 @@ ActorKeyedService::GetPolicyCheckerForObservation(TaskId task_id) {
         std::make_unique<ActorEnterprisePolicyChecker>(profile_);
   }
   return fallback_policy_checker_.get();
-}
-
-void ActorKeyedService::RequestTabObservation(
-    tabs::TabInterface& tab,
-    TaskId task_id,
-    std::optional<page_content_annotations::ScreenshotOptions::
-                      ScreenshotCollectionOptions>
-        screenshot_collection_options,
-    base::OnceCallback<void(TabObservationResult)> callback) {
-  RequestActorSurfaceObservation(
-      ActorSurfaceHandle::From(tab.GetHandle()), task_id,
-      std::move(screenshot_collection_options), std::move(callback));
 }
 
 void ActorKeyedService::RequestActorSurfaceObservation(
@@ -1351,11 +1342,6 @@ bool ActorKeyedService::IsActiveOnTab(const tabs::TabInterface& tab) const {
   }
 
   return false;
-}
-
-ActorTask* ActorKeyedService::GetTaskFromTab(
-    const tabs::TabInterface& tab) const {
-  return GetTaskFromActorSurface(ActorSurfaceHandle::From(tab.GetHandle()));
 }
 
 ActorTask* ActorKeyedService::GetTaskFromActorSurface(

@@ -45,6 +45,7 @@
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/enterprise/browser/reporting/saas_usage/saas_usage_reporting_controller.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/metrics/structured/buildflags/buildflags.h"
@@ -2444,7 +2445,8 @@ void GlicInstanceMetrics::LogClosedCaptionsShown() {
 
 void GlicInstanceMetrics::OnActivateTabFromInstance(tabs::TabInterface* tab) {
   if (auto* actor_service = actor::ActorKeyedService::Get(profile_)) {
-    if (actor_service->GetTaskFromTab(*tab)) {
+    if (actor_service->GetTaskFromActorSurface(
+            actor::ActorSurfaceHandle::From(tab->GetHandle()))) {
       base::RecordAction(
           base::UserMetricsAction("Glic.Instance.TaskTabForegrounded"));
     }

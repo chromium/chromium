@@ -1183,8 +1183,9 @@ class ActorToolsTestScriptToolRegistration : public ActorToolsTestScriptTool {
   // as the actor's client would take it once an action completes.
   std::vector<std::string> GetObservedToolNames() {
     TestFuture<ActorKeyedService::TabObservationResult> observation;
-    actor_keyed_service().RequestTabObservation(
-        *active_tab(), task_id_, /*screenshot_collection_options=*/std::nullopt,
+    actor_keyed_service().RequestActorSurfaceObservation(
+        ActorSurfaceHandle::From(active_tab()->GetHandle()), task_id_,
+        /*screenshot_collection_options=*/std::nullopt,
         observation.GetCallback());
 
     std::vector<std::string> names;

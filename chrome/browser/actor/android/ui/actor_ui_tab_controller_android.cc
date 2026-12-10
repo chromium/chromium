@@ -14,6 +14,7 @@
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "url/android/gurl_android.h"
@@ -84,14 +85,16 @@ void ActorUiTabControllerAndroid::OnUiTabStateChange(
 }
 
 void ActorUiTabControllerAndroid::SetActorTaskPaused() {
-  if (auto* task = actor_keyed_service_->GetTaskFromTab(*tab_)) {
+  if (auto* task = actor_keyed_service_->GetTaskFromActorSurface(
+          ActorSurfaceHandle::From(tab_->GetHandle()))) {
     // Callers pause on behalf of the user, so `from_actor` is false.
     task->Pause(/*from_actor=*/false);
   }
 }
 
 void ActorUiTabControllerAndroid::SetActorTaskResume() {
-  if (auto* task = actor_keyed_service_->GetTaskFromTab(*tab_)) {
+  if (auto* task = actor_keyed_service_->GetTaskFromActorSurface(
+          ActorSurfaceHandle::From(tab_->GetHandle()))) {
     task->Resume();
   }
 }

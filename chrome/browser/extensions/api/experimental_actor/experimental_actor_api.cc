@@ -31,6 +31,7 @@
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/extensions/api/experimental_actor.h"
 #include "chrome/common/extensions/api/tabs.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/aggregated_journal_file_serializer.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/task_id.h"
@@ -456,8 +457,9 @@ ExperimentalActorRequestTabObservationFunction::Run() {
 
   // TODO(dtapuska): We may want to add an optional task_id to the API so
   // we can attribute this tab observation to an appropriate task.
-  actor_service->RequestTabObservation(
-      *tab, actor::TaskId(), std::nullopt,
+  actor_service->RequestActorSurfaceObservation(
+      actor::ActorSurfaceHandle::From(tab->GetHandle()), actor::TaskId(),
+      std::nullopt,
       base::BindOnce(&ExperimentalActorRequestTabObservationFunction::
                          OnObservationFinished,
                      this));
