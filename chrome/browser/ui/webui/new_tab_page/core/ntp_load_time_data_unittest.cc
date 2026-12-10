@@ -14,7 +14,7 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -130,6 +130,7 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   EXPECT_EQ(dict.FindBool("modulesEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindBool("launchpadCanActOnWeb"), std::nullopt);
   EXPECT_EQ(dict.FindStr("launchpadDebuggingDocUrl"), std::nullopt);
+  EXPECT_EQ(dict.FindStr("launchpadBugReportUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("launchpadFeedbackUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("userGivenName"), std::nullopt);
   EXPECT_EQ(dict.FindBool("focusModeEnabled"), std::nullopt);
@@ -150,6 +151,7 @@ TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {
   EXPECT_EQ(update.FindBool("modulesEnabled"), false);
   EXPECT_EQ(update.FindBool("launchpadCanActOnWeb"), false);
   EXPECT_EQ(update.FindStr("launchpadDebuggingDocUrl"), "");
+  EXPECT_EQ(update.FindStr("launchpadBugReportUrl"), "");
   EXPECT_EQ(update.FindStr("launchpadFeedbackUrl"), "");
   EXPECT_EQ(update.FindStr("userGivenName"), "");
   EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
@@ -271,7 +273,7 @@ namespace {
 
 struct LaunchpadUrlParamConfig {
   std::string_view suite_label;
-  raw_ptr<const base::Feature> feature;
+  raw_ref<const base::Feature> feature;
   std::string_view param_name;
   std::string_view load_time_data_key;
 };
@@ -336,7 +338,7 @@ INSTANTIATE_TEST_SUITE_P(
         testing::Values(
             LaunchpadUrlParamConfig{
                 .suite_label = "FeedbackUrl",
-                .feature = &ntp_features::kNtpWidgetPlatform,
+                .feature = raw_ref(ntp_features::kNtpWidgetPlatform),
                 .param_name = ntp_features::kNtpLaunchpadFeedbackUrlParam.name,
                 .load_time_data_key = "launchpadFeedbackUrl",
             }
@@ -344,9 +346,15 @@ INSTANTIATE_TEST_SUITE_P(
             ,
             LaunchpadUrlParamConfig{
                 .suite_label = "DebuggingDocUrl",
-                .feature = &launchpad::features::kLaunchpad,
+                .feature = raw_ref(launchpad::features::kLaunchpad),
                 .param_name = launchpad::features::kDebuggingDocUrl.name,
                 .load_time_data_key = "launchpadDebuggingDocUrl",
+            },
+            LaunchpadUrlParamConfig{
+                .suite_label = "BugReportUrl",
+                .feature = raw_ref(launchpad::features::kLaunchpad),
+                .param_name = launchpad::features::kBugReportUrl.name,
+                .load_time_data_key = "launchpadBugReportUrl",
             }
 #endif  // !BUILDFLAG(IS_ANDROID)
             ),
@@ -382,10 +390,10 @@ INSTANTIATE_TEST_SUITE_P(
             },
             LaunchpadUrlTestCase{
                 .name = "ValidHttpsUrlWithQuery",
-                .param_value = "https://docs.google.com/forms/d/e/example/"
-                               "viewform?usp=pp_url&entry.1=ntp",
-                .expected_url = "https://docs.google.com/forms/d/e/example/"
-                                "viewform?usp=pp_url&entry.1=ntp",
+                .param_value = "https://b.corp.google.com/issues/"
+                               "new?component=2368607&template=2472809",
+                .expected_url = "https://b.corp.google.com/issues/"
+                                "new?component=2368607&template=2472809",
             },
             LaunchpadUrlTestCase{
                 .name = "RejectsHttpUrl",

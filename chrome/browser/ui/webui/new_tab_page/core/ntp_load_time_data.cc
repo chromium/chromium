@@ -895,9 +895,13 @@ base::DictValue BuildNavigationLoadTimeData(
   update.Set("launchpadDebuggingDocUrl",
              GetLaunchpadUrl(module_id_details,
                              launchpad::features::kDebuggingDocUrl));
+  update.Set(
+      "launchpadBugReportUrl",
+      GetLaunchpadUrl(module_id_details, launchpad::features::kBugReportUrl));
 #else
   update.Set("launchpadCanActOnWeb", false);
   update.Set("launchpadDebuggingDocUrl", "");
+  update.Set("launchpadBugReportUrl", "");
 #endif  // !BUILDFLAG(IS_ANDROID)
   update.Set("launchpadFeedbackUrl",
              GetLaunchpadUrl(module_id_details,

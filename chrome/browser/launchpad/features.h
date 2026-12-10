@@ -20,6 +20,7 @@ BASE_DECLARE_FEATURE_PARAM(bool, kEnableFetchTasksCooldown);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kFetchTasksCooldown);
 BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTaskFeedbackCacheSize);
 BASE_DECLARE_FEATURE_PARAM(std::string, kDebuggingDocUrl);
+BASE_DECLARE_FEATURE_PARAM(std::string, kBugReportUrl);
 
 }  // namespace launchpad::features
 

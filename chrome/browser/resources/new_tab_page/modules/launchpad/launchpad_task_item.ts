@@ -6,6 +6,7 @@ import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'chrome://resources/cr_elements/icons.html.js';
 import './icons.html.js';
 
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
@@ -23,6 +24,7 @@ import {WindowProxy} from '../../window_proxy.js';
 
 import {getCss} from './launchpad_task_item.css.js';
 import {getHtml} from './launchpad_task_item.html.js';
+import {getValidatedLaunchpadHttpsUrl} from './launchpad_utils.js';
 
 // Resolved action for the CTA pill: open a single tab or a tab group.
 type OpenTabAction = {
@@ -77,6 +79,7 @@ export interface LaunchpadTaskItemElement {
     description: HTMLElement,
     dismissButton: HTMLButtonElement,
     menu: CrActionMenuElement,
+    menuCompleteButton: HTMLButtonElement,
     moreActionsButton: CrIconButtonElement,
     taskActions: HTMLElement,
     taskCard: HTMLElement,
@@ -106,11 +109,13 @@ export class LaunchpadTaskItemElement extends CrLitElement {
       isRefreshing: {type: Boolean},
       task: {type: Object},
       browserTaskPrompt_: {type: String},
+      bugReportUrl_: {type: String},
       isInvokingTask_: {type: Boolean},
       isMenuOpen_: {type: Boolean},
       isOpeningTabs_: {type: Boolean},
       isUpdatingStatus_: {type: Boolean},
       openTabAction_: {type: Object},
+      sourceUrls_: {type: Array},
     };
   }
 
@@ -130,21 +135,23 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     deadlineLabel: '',
   };
   protected accessor browserTaskPrompt_: string = '';
+  protected accessor bugReportUrl_: string = '';
   protected accessor isInvokingTask_: boolean = false;
   protected accessor isMenuOpen_: boolean = false;
   protected accessor isOpeningTabs_: boolean = false;
   protected accessor openTabAction_: OpenTabAction|null = null;
+  protected accessor sourceUrls_: string[] = [];
   private accessor isUpdatingStatus_: boolean = false;
+  private openTabsEpoch_: number = 0;
   private statusUpdateEpoch_: number = 0;
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.openTabsEpoch_++;
     this.statusUpdateEpoch_++;
+    this.isOpeningTabs_ = false;
     this.isUpdatingStatus_ = false;
-    this.isMenuOpen_ = false;
-    if (this.hasUpdated && this.$.menu.open) {
-      this.$.menu.close();
-    }
+    this.closeMenu_();
   }
 
   // Recomputes derived action button state before rendering whenever `task`
@@ -157,7 +164,9 @@ export class LaunchpadTaskItemElement extends CrLitElement {
       const previousTask = changedProperties.get('task');
       taskIdChanged = Boolean(previousTask && previousTask.id !== this.task.id);
       if (taskIdChanged) {
+        this.openTabsEpoch_++;
         this.statusUpdateEpoch_++;
+        this.isOpeningTabs_ = false;
         this.isUpdatingStatus_ = false;
       }
       this.updateActions_();
@@ -165,6 +174,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     if (this.isStatusMutationDisabled_() || taskIdChanged) {
       this.isMenuOpen_ = false;
     }
+    this.bugReportUrl_ = getValidatedLaunchpadHttpsUrl('launchpadBugReportUrl');
   }
 
   override updated(changedProperties: PropertyValues<this>) {
@@ -172,6 +182,10 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     if (!this.isMenuOpen_ && this.$.menu.open) {
       this.$.menu.close();
     }
+  }
+
+  protected getViewSourcesLabel_(): string {
+    return this.sourceUrls_.length === 1 ? 'View source' : 'View sources';
   }
 
   protected hasTaskActions_(): boolean {
@@ -192,6 +206,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     if (this.isStatusMutationDisabled_()) {
       return;
     }
+    this.bugReportUrl_ = getValidatedLaunchpadHttpsUrl('launchpadBugReportUrl');
     this.$.menu.showAt(e.currentTarget as HTMLElement);
     this.isMenuOpen_ = true;
   }
@@ -200,11 +215,39 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     this.isMenuOpen_ = this.$.menu.open;
   }
 
+  protected async onMenuCompleteButtonClick_(e: Event) {
+    e.stopPropagation();
+    this.closeMenu_();
+    await this.updateTaskStatus_(TaskStatus.kCompleted);
+  }
+
+  protected async onViewSourcesButtonClick_(e: Event) {
+    e.stopPropagation();
+    this.closeMenu_();
+    await this.openReferenceUrls_(this.sourceUrls_);
+  }
+
+  protected onFileBugButtonClick_(e: Event) {
+    e.stopPropagation();
+    this.closeMenu_();
+    if (!this.bugReportUrl_) {
+      return;
+    }
+    this.fire('usage');
+    WindowProxy.getInstance().open(this.bugReportUrl_);
+  }
+
   protected async onDismissButtonClick_(e: Event) {
     e.stopPropagation();
-    this.isMenuOpen_ = false;
-    this.$.menu.close();
+    this.closeMenu_();
     await this.updateTaskStatus_(TaskStatus.kDismissed);
+  }
+
+  private closeMenu_() {
+    this.isMenuOpen_ = false;
+    if (this.hasUpdated && this.$.menu.open) {
+      this.$.menu.close();
+    }
   }
 
   // Updates this task's status via `LaunchpadPageHandler.updateTaskStatus()`
@@ -241,21 +284,35 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     if (this.controlsDisabled || !this.openTabAction_ || this.isOpeningTabs_) {
       return;
     }
-    this.fire('usage');
     switch (this.openTabAction_.kind) {
       case 'url':
+        this.fire('usage');
         WindowProxy.getInstance().open(this.openTabAction_.url);
         return;
       case 'view-references':
-        this.isOpeningTabs_ = true;
-        try {
-          await this.openUrlsInTabGroup_(this.openTabAction_.urls);
-        } finally {
-          this.isOpeningTabs_ = false;
-        }
+        await this.openReferenceUrls_(this.openTabAction_.urls);
         return;
       default:
         assertNotReachedCase(this.openTabAction_);
+    }
+  }
+
+  private async openReferenceUrls_(urls: string[]) {
+    if (!this.isConnected || !urls.length || this.isOpeningTabs_) {
+      return;
+    }
+    const epoch = ++this.openTabsEpoch_;
+    this.isOpeningTabs_ = true;
+    this.fire('usage');
+    try {
+      if (!this.isConnected || epoch !== this.openTabsEpoch_) {
+        return;
+      }
+      await this.openUrlsInTabGroup_(urls, epoch);
+    } finally {
+      if (epoch === this.openTabsEpoch_) {
+        this.isOpeningTabs_ = false;
+      }
     }
   }
 
@@ -288,7 +345,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   // Opens a single URL directly or multiple reference URLs in a tab group named
   // after the task, falling back to individual tabs (capped at
   // `MAX_URLS_TO_OPEN_IN_TAB_GROUP`).
-  private async openUrlsInTabGroup_(urls: string[]) {
+  private async openUrlsInTabGroup_(urls: string[], epoch: number) {
     if (urls.length === 0) {
       return;
     }
@@ -308,6 +365,10 @@ export class LaunchpadTaskItemElement extends CrLitElement {
       }
     } catch (err) {
       console.error('Failed to open Launchpad tabs in group:', err);
+    }
+
+    if (!this.isConnected || epoch !== this.openTabsEpoch_) {
+      return;
     }
 
     // Fallback to opening individual tabs.
@@ -381,6 +442,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
 
     this.openTabAction_ = openTabAction;
     this.browserTaskPrompt_ = browserTaskPrompt;
+    this.sourceUrls_ = extractReferenceUrls(this.task?.sourceReferences ?? []);
   }
 }
 

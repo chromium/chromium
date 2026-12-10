@@ -29,4 +29,8 @@ BASE_FEATURE_PARAM(size_t, kMaxTaskFeedbackCacheSize, &kLaunchpad, 30);
 // URL opened when the user clicks "Debugging doc" in the Launchpad empty
 // state. Empty by default; configured via Finch.
 BASE_FEATURE_PARAM(std::string, kDebuggingDocUrl, &kLaunchpad, "");
+
+// URL opened when the user clicks "File a bug" on a Launchpad task.
+// Empty by default; configured via Finch.
+BASE_FEATURE_PARAM(std::string, kBugReportUrl, &kLaunchpad, "");
 }  // namespace launchpad::features
