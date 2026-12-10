@@ -6104,9 +6104,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserPDFTest,
   }));
 }
 
-// TODO(crbug.com/440876016): Re-enable this test
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserPDFTest,
-                       DISABLED_PdfBytesExcludedInRequest) {
+                       PdfBytesExcludedInRequest) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder test_ukm_recorder;
   // Open the PDF document and wait for it to finish loading.
@@ -6124,13 +6123,21 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserPDFTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kOverlay; }));
 
-  // Verify PDF bytes were excluded from the query.
+  // The query flow starts after the overlay is shown and sends its requests
+  // asynchronously. Wait for the full image request so the checks below run
+  // after the query flow has started.
   auto* fake_query_controller =
       static_cast<lens::TestLensOverlayQueryController*>(
           GetLensOverlayQueryController());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_query_controller->num_full_image_requests_sent() == 1;
+  }));
+
+  // Verify PDF bytes were excluded from the query.
   EXPECT_THAT(
       lens::Payload(),
       EqualsProto(fake_query_controller->last_sent_page_content_payload()));
+  EXPECT_EQ(0, fake_query_controller->num_page_content_update_requests_sent());
 
   // Histograms shouldn't be recorded if CSB isn't shown in session.
   histogram_tester.ExpectTotalCount(
