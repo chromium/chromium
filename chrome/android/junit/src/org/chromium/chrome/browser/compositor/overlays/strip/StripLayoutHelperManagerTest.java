@@ -1273,6 +1273,84 @@ public class StripLayoutHelperManagerTest {
     }
 
     @Test
+    public void testOnLayerYOffsetChanged_RequestsRenderWithoutDirectPush() {
+        mStripLayoutHelperManager.getUpdatedSceneOverlayTree(
+                new RectF(), new RectF(), mResourceManager);
+        clearInvocations(mRenderHost, mTabStripTreeProvider);
+        float density = mActivity.getResources().getDisplayMetrics().density;
+
+        // When showing and offset changes, requestRender() is called without pushing directly.
+        mStripLayoutHelperManager.onLayerYOffsetChanged(-10, TAB_STRIP_HEIGHT_PX);
+        verify(mRenderHost).requestRender();
+        verify(mTabStripTreeProvider, never())
+                .pushAndUpdateStrip(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        anyFloat(),
+                        anyInt(),
+                        anyInt(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+
+        // Subsequent getUpdatedSceneOverlayTree() pushes the recorded yOffset.
+        mStripLayoutHelperManager.getUpdatedSceneOverlayTree(
+                new RectF(), new RectF(), mResourceManager);
+        verify(mTabStripTreeProvider)
+                .pushAndUpdateStrip(
+                        any(),
+                        any(),
+                        any(),
+                        eq(mResourceManager),
+                        any(),
+                        any(),
+                        /* yOffset= */ eq(-10f / density),
+                        anyInt(),
+                        anyInt(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+
+        // Same (yOffset, visibleHeight) does not request another render.
+        clearInvocations(mRenderHost, mTabStripTreeProvider);
+        mStripLayoutHelperManager.onLayerYOffsetChanged(-10, TAB_STRIP_HEIGHT_PX);
+        verify(mRenderHost, never()).requestRender();
+
+        // When obscured, offset changes record the offset without requesting render.
+        mStripLayoutHelperManager.setStripVisibilityState(
+                StripVisibilityState.OBSCURED, /* clear= */ false);
+        mStripLayoutHelperManager.onLayerYOffsetChanged(-20, TAB_STRIP_HEIGHT_PX);
+        verify(mRenderHost, never()).requestRender();
+
+        // After clearing OBSCURED, getUpdatedSceneOverlayTree() pushes the recorded offset.
+        mStripLayoutHelperManager.setStripVisibilityState(
+                StripVisibilityState.OBSCURED, /* clear= */ true);
+        mStripLayoutHelperManager.getUpdatedSceneOverlayTree(
+                new RectF(), new RectF(), mResourceManager);
+        verify(mTabStripTreeProvider)
+                .pushAndUpdateStrip(
+                        any(),
+                        any(),
+                        any(),
+                        eq(mResourceManager),
+                        any(),
+                        any(),
+                        /* yOffset= */ eq(-20f / density),
+                        anyInt(),
+                        anyInt(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+    }
+
+    @Test
     public void testLoadingStateChanged_toDifferentDocument() throws Exception {
         // Setup: Create a tab and a corresponding StripLayoutTab.
         Tab tab = mock(Tab.class);

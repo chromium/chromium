@@ -223,7 +223,6 @@ public class StripLayoutHelperManager
     private final TabObscuringHandler mTabObscuringHandler;
     private final MenuOrKeyboardActionController mMenuOrKeyboardActionController;
     private final long mActivityCreationUptimeMs;
-    private @Nullable ResourceManager mResourceManager;
 
     // Event Filters
     private @Nullable AreaMotionEventFilter mEventFilter;
@@ -1016,50 +1015,43 @@ public class StripLayoutHelperManager
         try (TraceEvent e =
                 TraceEvent.scoped("StripLayoutHelperManager.getUpdatedSceneOverlayTree")) {
             assert mTabStripTreeProvider != null;
-            mResourceManager = resourceManager;
 
-            pushAndUpdateStrip(mSceneLayerYOffset, mSceneLayerVisibleHeight);
+            Tab activeTab =
+                    mTabModelSelector == null
+                            ? null
+                            : mTabModelSelector
+                                    .getCurrentModel()
+                                    .getTabAt(mTabModelSelector.getCurrentModel().index());
+            int activeTabId = activeTab == null ? TabModel.INVALID_TAB_INDEX : activeTab.getId();
+
+            // When tab strip is hiding, animation will trigger the toolbar moving up and tab strip
+            // fade-out in place. We use the visible height to decide the transition progress then
+            // update the scrim opacity.
+            if (duringTabStripHeightTransition()) {
+                // The fade-out is implemented by adding a scrim layer on top of the tab strip, with
+                // the same bg as the toolbar background color.
+                calculateScrimOpacityDuringHeightTransition(mSceneLayerVisibleHeight);
+                mStatusBarColorController.setTabStripColorOverlay(
+                        getStripTransitionScrimColor(), mStripTransitionScrimOpacity);
+            }
+
+            mTabStripTreeProvider.pushAndUpdateStrip(
+                    this,
+                    mTrailingButtonsCoordinator,
+                    assertNonNull(mLayerTitleCacheSupplier.get()),
+                    resourceManager,
+                    getActiveStripLayoutHelper().getStripLayoutTabsToRender(),
+                    getActiveStripLayoutHelper().getStripLayoutGroupTitlesToRender(),
+                    mSceneLayerYOffset,
+                    activeTabId,
+                    getStripTransitionScrimColor(),
+                    mStripTransitionScrimOpacity,
+                    getActiveStripLayoutHelper().getLeftPaddingToDraw(),
+                    getActiveStripLayoutHelper().getRightPaddingToDraw(),
+                    mTopPadding);
+            maybeUpdateNtbWebUiBounds();
             return mTabStripTreeProvider;
         }
-    }
-
-    private void pushAndUpdateStrip(float yOffsetDp, float visibleHeightDp) {
-        if (mResourceManager == null) return;
-
-        Tab activeTab =
-                mTabModelSelector == null
-                        ? null
-                        : mTabModelSelector
-                                .getCurrentModel()
-                                .getTabAt(mTabModelSelector.getCurrentModel().index());
-        int activeTabId = activeTab == null ? TabModel.INVALID_TAB_INDEX : activeTab.getId();
-
-        // When tab strip is hiding, animation will trigger the toolbar moving up and tab strip
-        // fade-out in place. We use the visible height to decide the transition progress then
-        // update the scrim opacity.
-        if (duringTabStripHeightTransition()) {
-            // The fade-out is implemented by adding a scrim layer on top of the tab strip, with the
-            // same bg as the toolbar background color.
-            calculateScrimOpacityDuringHeightTransition(visibleHeightDp);
-            mStatusBarColorController.setTabStripColorOverlay(
-                    getStripTransitionScrimColor(), mStripTransitionScrimOpacity);
-        }
-
-        mTabStripTreeProvider.pushAndUpdateStrip(
-                this,
-                mTrailingButtonsCoordinator,
-                assertNonNull(mLayerTitleCacheSupplier.get()),
-                mResourceManager,
-                getActiveStripLayoutHelper().getStripLayoutTabsToRender(),
-                getActiveStripLayoutHelper().getStripLayoutGroupTitlesToRender(),
-                yOffsetDp,
-                activeTabId,
-                getStripTransitionScrimColor(),
-                mStripTransitionScrimOpacity,
-                getActiveStripLayoutHelper().getLeftPaddingToDraw(),
-                getActiveStripLayoutHelper().getRightPaddingToDraw(),
-                mTopPadding);
-        maybeUpdateNtbWebUiBounds();
     }
 
     private void maybeCreateNtbWebUiCoordinator() {
@@ -1208,11 +1200,15 @@ public class StripLayoutHelperManager
         float yOffsetDp = yOffsetPx / mDensity;
         float visibleHeightDp = visibleHeightPx / mDensity;
 
-        // If yOffset does not change (e.g. other layers are moving), no need to push for update.
+        // If yOffset does not change (e.g. other layers are moving), no need to update.
         if (mSceneLayerYOffset != yOffsetDp || mSceneLayerVisibleHeight != visibleHeightDp) {
             mSceneLayerYOffset = yOffsetDp;
             mSceneLayerVisibleHeight = visibleHeightDp;
-            pushAndUpdateStrip(mSceneLayerYOffset, mSceneLayerVisibleHeight);
+            // Defer pushing to getUpdatedSceneOverlayTree() before the next compositor frame;
+            // pushing directly here mutates cc layers, triggering a BeginFrame that pushes again.
+            if (isSceneOverlayTreeShowing()) {
+                mRenderHost.requestRender();
+            }
         }
     }
 
