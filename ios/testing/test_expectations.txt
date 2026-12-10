@@ -242,7 +242,6 @@ crbug.com/419246344 [ Simulator ] TabGroupSyncSignInTestCase/testStopSyncingTabs
 crbug.com/378900884 [ Simulator ] TabGroupsTestCase/testMovingBetweenGroupsUsingGridContextMenuInRegularGrid [ Pass Failure ]
 crbug.com/460748104 TabGroupsTestCase/testMovingBetweenGroupsUsingGridContextMenuInIncognitoGrid [ Pass Failure ]
 crbug.com/524679738 TabGroupsTestCase/testDragAndDropLastTabToOtherWindow [ Pass Failure ]
-crbug.com/427699033 [ iOS26 iOS27 ] TabGroupsTestCase/testDragAndDropLastTabToOtherWindow [ Pass Failure ]
 crbug.com/427699033 [ iOS26 iOS27 ] TabGroupsTestCase/testReopenGroupFromAnotherWindow [ Pass Failure ]
 crbug.com/429593547 [ iOS26 iOS27 ] TabGroupsTestCase/testOpenTabFromGroupView [ Pass Failure ]
 # See also crbug.com/518530903.
@@ -340,7 +339,6 @@ crbug.com/513858033 [ iPad Simulator ] NTPHomeTestCase/testPositionRestoredWithS
 crbug.com/476358542 [ iOS26 iOS27 ] FindInPageTestCase/testFindInPageSwitchOrientation [ Pass Failure ]
 crbug.com/40283787 FindInPageTestCase/testFindInPageDismissKeyboard [ Pass Failure ]
 crbug.com/40940589 FindInPageTestCase/testFindInPageSwitchingTabs [ Pass Failure ]
-crbug.com/40922941 [ iPhone ] FindInPageTestCase/testFindInPageSwitchingTabs [ Pass Failure ]
 crbug.com/366752786 FindInPageTestCase/testFindInPageRTL [ Pass Failure ]
 crbug.com/437314322 [ iOS26 iOS27 ] FindInPageTestCase/testFindInPagePDF [ Pass Failure ]
 crbug.com/437314322 FindInPageTestCase/testWithBottomOmnibox [ Pass Failure ]
@@ -397,7 +395,6 @@ crbug.com/40678419 [ Device ] DownloadManagerTestCase/testSuccessfulDownloadInIn
 crbug.com/438749917 [ iPhone Simulator ] DownloadManagerTestCase/testAccessibilityOnCompletedDownloadToolbar [ Pass Failure ]
 crbug.com/438749917 [ iPhone ] DownloadManagerTestCase/testVisibleFileNameAndOpenInDownloads [ Pass Failure ]
 crbug.com/438749917 [ iPhone ] DownloadManagerTestCase/testSwitchTabsAndOpenInDownloads [ Pass Failure ]
-crbug.com/515613762 [ iPhone Device ] DownloadManagerTestCase/testSwitchTabsAndOpenInDownloads [ Pass Failure ]
 crbug.com/518764990 [ iPad ] DownloadManagerTestCase/testDownloadWarnProceedWhenDownloadProtectionEnabled [ Pass Failure ]
 crbug.com/458669054 FileUploadPanelTestCase/testDirectCameraPresentation [ Pass Failure ]
 crbug.com/458669054 [ Device ] FileUploadPanelTestCase/testDirectCameraPresentation [ Failure ]
@@ -486,9 +483,6 @@ crbug.com/484191734 ActivityServiceControllerTestCase/testOpenActivityServiceCon
 crbug.com/455768805 TipsNotificationsTestCase/testTriggerNotifications [ Pass Failure ]
 crbug.com/379849501 VariationsSafeModeEndToEndTestCase/testVariationsSafeModeEndToEnd [ Pass Failure ]
 
-# Gardening surpression 2026-07-09
-crbug.com/533057223 [ iPad ] SigninCoordinatorTestCase/testSyncOnWhenPassphraseIntroducedAfterSignIn [ Pass Failure ]
-
 # Gardening suppression 2026-07-24
 crbug.com/536840723 [ iPad Simulator ] TabGridTestCase/testEmptyStateAfterNoResultsSearchForIncognitoTabGrid [ Pass Failure ]
 
@@ -509,9 +503,6 @@ crbug.com/541236854 ComposeboxTestCase/testAttachUnrealizedTab [ Pass Failure ]
 crbug.com/541236775 OmniboxHardwareKeyboardInteractionTestCase/testHardwareLeftRightArrowKey [ Pass Failure ]
 crbug.com/541290681 SafariDataImportTestCase/testPasswordConflictResolution [ Pass Failure ]
 
-# Gardening suppression 2026-08-11
-crbug.com/545123760 [ iPad Simulator ] TabGroupsTestCase/testReopenGroupFromAnotherWindow [ Pass Failure ]
-
 # Gardening suppression 2026-08-12
 crbug.com/545633687 [ Simulator ] TabGroupsTestCase/testReopenGroupFromAnotherWindow [ Pass Failure ]
 crbug.com/545633687 [ iPad Device ] TabGroupsTestCase/testReopenGroupFromAnotherWindow [ Pass Failure ]
@@ -524,9 +515,6 @@ crbug.com/550305489 [ iPad Device ] TabStripSharedGroupTestCase/testTabStripShar
 
 # Gardening suppression 2026-08-24
 crbug.com/552121965 [ iOS26.5 iPad ] ChildWindowOpenByDOMTestCase/testWindowClosedWithoutName [ Failure ]
-
-# Gardening suppression 2026-08-27
-crbug.com/553554439 [ iOS26.5 iPad Simulator ] ReadingListTestCase/testMarkMixedEntriesRead [ Pass Failure ]
 
 # Gardening suppression 2026-09-04
 crbug.com/557277868 ContentSuggestionsTestCase/testMostVisitedPinnedSiteDragAndDrop [ Pass Failure ]
