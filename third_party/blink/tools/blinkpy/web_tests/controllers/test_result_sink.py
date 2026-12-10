@@ -17,6 +17,7 @@ import json
 import logging
 import requests
 from typing import Optional
+from urllib.parse import urljoin, urlunsplit
 
 from blinkpy.common.path_finder import RELATIVE_WEB_TESTS
 from blinkpy.web_tests.models import test_failures
@@ -65,9 +66,9 @@ class TestResultSink:
         self._expectations = expectations
         self.is_closed = False
         self._sink_ctx = sink_ctx
-        self._url = (
-            'http://%s/prpc/luci.resultsink.v1.Sink/ReportTestResults'
-            % self._sink_ctx['address']
+        address = self._sink_ctx['address']
+        self._service_url = urlunsplit(
+            ('http', address, '/prpc/luci.resultsink.v1.Sink/', '', '')
         )
         self._session = requests.Session()
         sink_headers = {
@@ -77,8 +78,30 @@ class TestResultSink:
         }
         self._session.headers.update(sink_headers)
 
-    def _send(self, data):
-        self._session.post(self._url, data=json.dumps(data)).raise_for_status()
+    def _send(self, method, data):
+        url = urljoin(self._service_url, method)
+        self._session.post(url, data=json.dumps(data)).raise_for_status()
+
+    def report_invocation_level_artifacts(self, artifacts):
+        """Reports artifacts that apply to the whole invocation to ResultSink.
+
+        Args:
+            artifacts: A dict mapping artifact IDs to artifacts, e.g.,
+                `{'results.html': {'filePath': ..., 'contentType': ...}}`.
+
+        Exceptions:
+            requests.exceptions.ConnectionError, if there was a network
+              connection error.
+            requests.exceptions.HTTPError, if ResultSink responded an error
+              for the request.
+            TestResultSinkClosed, if sink.close() was called before this.
+        """
+        if self.is_closed:
+            raise TestResultSinkClosed(
+                'report_invocation_level_artifacts() cannot be called after '
+                'close()'
+            )
+        self._send('ReportInvocationLevelArtifacts', {'artifacts': artifacts})
 
     def _tags(self, result):
         """Returns a list of tags that should be added into a given test result.
@@ -316,7 +339,7 @@ class TestResultSink:
                 }
             ]
 
-        self._send({'testResults': [r]})
+        self._send('ReportTestResults', {'testResults': [r]})
 
     def close(self):
         """Close closes all the active connections to SinkServer.

@@ -11,8 +11,11 @@ from urllib.parse import urlparse
 
 from blinkpy.common.host_mock import MockHost
 from blinkpy.common.path_finder import RELATIVE_WEB_TESTS
-from blinkpy.web_tests.controllers.test_result_sink import CreateTestResultSink
-from blinkpy.web_tests.controllers.test_result_sink import TestResultSink  # noqa: F401
+from blinkpy.web_tests.controllers.test_result_sink import (
+    CreateTestResultSink,
+    TestResultSink,  # noqa: F401
+    TestResultSinkClosed,
+)
 from blinkpy.web_tests.models import test_failures, test_results
 from blinkpy.web_tests.models.typ_types import FailureReason, ResultType
 from blinkpy.web_tests.port.driver import DriverOutput
@@ -68,6 +71,42 @@ class TestCreateTestResultSink(TestResultSinkTestBase):
             self.assertTrue(m.called)
             self.assertEqual(urlparse(m.call_args[0][0]).netloc, ctx['address'])
 
+    def test_report_invocation_level_artifacts(self):
+        ctx = {'address': 'localhost:123', 'auth_token': 'secret'}
+        self.luci_context(result_sink=ctx)
+        result_sink = CreateTestResultSink(self.port)
+        artifacts = {
+            'results.html': {
+                'filePath': '/tmp/results.html',
+                'contentType': 'text/html',
+            },
+        }
+
+        response = requests.Response()
+        response.status_code = 200
+        with mock.patch.object(
+            result_sink._session, 'post', return_value=response
+        ) as mock_post:
+            result_sink.report_invocation_level_artifacts(artifacts)
+        url = urlparse(mock_post.call_args[0][0])
+        self.assertEqual(url.netloc, ctx['address'])
+        self.assertEqual(
+            url.path,
+            '/prpc/luci.resultsink.v1.Sink/ReportInvocationLevelArtifacts',
+        )
+        self.assertEqual(
+            json.loads(mock_post.call_args[1]['data']), {'artifacts': artifacts}
+        )
+
+    def test_report_invocation_level_artifacts_after_close(self):
+        self.luci_context(
+            result_sink={'address': 'localhost:123', 'auth_token': 'secret'}
+        )
+        result_sink = CreateTestResultSink(self.port)
+        result_sink.close()
+        with self.assertRaises(TestResultSinkClosed):
+            result_sink.report_invocation_level_artifacts({})
+
 
 class TestResultSinkMessage(TestResultSinkTestBase):
     """Tests ResulkSink.sink."""
@@ -88,7 +127,9 @@ class TestResultSinkMessage(TestResultSinkTestBase):
         with mock.patch.object(result_sink, '_send') as mock_send:
             result_sink.sink(test_result)
         self.assertTrue(mock_send.called)
-        return mock_send.call_args[0][0]['testResults'][0]
+        method, data = mock_send.call_args[0]
+        self.assertEqual(method, 'ReportTestResults')
+        return data['testResults'][0]
 
     def test_sink(self):
         tr = test_results.TestResult(test_name='test-name')

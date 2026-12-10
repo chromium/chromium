@@ -31,6 +31,7 @@
 import optparse
 import time
 import unittest
+from unittest import mock
 
 from blinkpy.common.host_mock import MockHost
 from blinkpy.web_tests.controllers.manager import Manager
@@ -44,6 +45,44 @@ class FakePrinter(object):
 
 
 class ManagerTest(unittest.TestCase):
+    def _manager_with_sink(self):
+        host = MockHost()
+        port = host.port_factory.get('test-mac-mac10.10')
+        manager = Manager(
+            port,
+            options=optparse.Values({'http': True, 'max_locked_shards': 1}),
+            printer=FakePrinter(),
+        )
+        manager._sink = mock.Mock()
+        return manager
+
+    def test_upload_results(self):
+        manager = self._manager_with_sink()
+        fs = manager._filesystem
+        viewer_path = fs.join(manager._artifacts_directory, 'results.html')
+        fs.write_text_file(viewer_path, 'results-viewer-body')
+        manager._upload_results()
+        manager._sink.report_invocation_level_artifacts.assert_called_once_with(
+            {
+                'results.html': {
+                    'filePath': viewer_path,
+                    'contentType': 'text/html',
+                },
+            }
+        )
+
+    def test_upload_results_without_files(self):
+        manager = self._manager_with_sink()
+        manager._upload_results()
+        manager._sink.report_invocation_level_artifacts.assert_not_called()
+
+    def test_run_closes_sink_on_error(self):
+        manager = self._manager_with_sink()
+        with mock.patch.object(manager, '_run', side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                manager.run([])
+        manager._sink.close.assert_called_once()
+
     def test_needs_servers(self):
         def get_manager():
             host = MockHost()

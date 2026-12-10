@@ -2121,6 +2121,25 @@ class WPTResultsProcessorTest(LoggingTestCase):
         self.assertEqual(report['run_info'], self.wpt_report['run_info'])
         self.assertEqual(report['results'], self.wpt_report['results'])
 
+    def test_copy_results_viewer(self):
+        artifacts_dir = self.fs.join(
+            '/mock-checkout', 'out', 'Default', 'layout-test-results'
+        )
+        self.fs.maybe_make_directory(artifacts_dir)
+        self.processor.copy_results_viewer()
+        viewer_dest = self.fs.join(artifacts_dir, 'results.html')
+        self.assertEqual(
+            self.fs.read_text_file(viewer_dest), 'results-viewer-body'
+        )
+        self.processor.sink.report_invocation_level_artifacts.assert_called_once_with(
+            {
+                'results.html': {
+                    'filePath': viewer_dest,
+                    'contentType': 'text/html',
+                },
+            }
+        )
+
     def test_upload_wpt_screenshots(self):
         path = self.fs.join(
             '/mock-checkout',
