@@ -232,6 +232,7 @@ TEST_F(CriticalActionServiceTest, CallsAfterShutdownGracefullyFail) {
   service_->DeleteCriticalAction(action_id);
   service_->DeleteCriticalActionsInTimeRange(base::Time(), base::Time());
   service_->DeleteCriticalActionsByVisitIds({123, 456});
+  service_->DeleteAllCriticalActions();
 
   base::test::TestFuture<std::optional<CriticalActionEntry>> get_future;
   service_->GetCriticalAction(action_id, get_future.GetCallback());

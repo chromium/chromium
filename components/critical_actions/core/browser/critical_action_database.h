@@ -51,9 +51,11 @@ class CriticalActionDatabase {
   // already exists or a database error occurs.
   bool AddCriticalAction(const CriticalActionEntry& entry);
 
-  // Associates conversation_id with all critical actions matching
-  // critical_action_ids. Returns true if successfully updated, or false on
-  // database error.
+  // Associates `conversation_id` with all existing critical actions matching
+  // `critical_action_ids`. IDs without a row in `CriticalActionEntries` (e.g.
+  // already deleted) are skipped.
+  // Returns true if successfully updated, or false on invalid input or database
+  // error.
   bool SetCriticalActionsConversationId(
       const std::vector<std::string>& critical_action_ids,
       std::string_view conversation_id);
@@ -76,7 +78,7 @@ class CriticalActionDatabase {
   bool DeleteCriticalAction(std::string_view critical_action_id);
 
   // Deletes all critical action records within the given time range,
-  // inclusive of start_time and exclusive of end_time.
+  // inclusive of `start_time` and exclusive of `end_time`.
   // Returns true if the query executed successfully (even if no matching record
   // was deleted), or false on database error.
   bool DeleteCriticalActionsInTimeRange(base::Time start_time,
@@ -86,6 +88,12 @@ class CriticalActionDatabase {
   // Returns true if the transaction executed successfully (even if no matching
   // record was deleted), or false on database error.
   bool DeleteCriticalActionsByVisitIds(const std::vector<int64_t>& visit_ids);
+
+  // Deletes all critical action records across all tables, including any
+  // orphaned rows in auxiliary tables.
+  // Returns true if the transaction executed successfully, or false on database
+  // error.
+  bool DeleteAllCriticalActions();
 
   // Cleanly closes the database.
   void Close();

@@ -237,8 +237,7 @@ void CriticalActionsPageHandler::ClearAllCriticalActions(
   CriticalActionService* service =
       CriticalActionFactory::GetForProfile(profile_);
   if (service) {
-    service->DeleteCriticalActionsInTimeRange(base::Time::Min(),
-                                              base::Time::Max());
+    service->DeleteAllCriticalActions();
     std::move(callback).Run(true);
   } else {
     std::move(callback).Run(false);

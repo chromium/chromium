@@ -86,6 +86,9 @@ class CriticalActionBackend {
   // Deletes all critical action records associated with the given visit IDs.
   void DeleteCriticalActionsByVisitIds(std::vector<int64_t> visit_ids);
 
+  // Deletes all critical action records.
+  void DeleteAllCriticalActions();
+
   // Overrides the per-attempt busy lock wait timeout used when opening the
   // database in tests.
   void SetBusyTimeoutForTesting(base::TimeDelta busy_timeout);
@@ -108,8 +111,9 @@ class CriticalActionBackend {
   struct DeleteByVisitIds {
     std::vector<int64_t> visit_ids;
   };
+  struct DeleteAll {};
   using DeletionRequest =
-      std::variant<DeleteById, DeleteInTimeRange, DeleteByVisitIds>;
+      std::variant<DeleteById, DeleteInTimeRange, DeleteByVisitIds, DeleteAll>;
 
   void TryInit(bool advance_backoff);
 

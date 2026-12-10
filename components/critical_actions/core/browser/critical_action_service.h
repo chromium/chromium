@@ -133,6 +133,9 @@ class CriticalActionService : public KeyedService,
   // the given visit IDs.
   void DeleteCriticalActionsByVisitIds(const std::vector<int64_t>& visit_ids);
 
+  // UI thread entry point to delete all critical action records.
+  void DeleteAllCriticalActions();
+
  private:
   struct NavigationState {
     std::optional<int64_t> visit_id;

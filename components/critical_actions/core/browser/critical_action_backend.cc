@@ -147,6 +147,19 @@ void CriticalActionBackend::DeleteOrQueue(DeletionRequest request) {
     return;
   }
 
+  if (std::holds_alternative<DeleteAll>(request)) {
+    if (max_pending_deletions_ == 0) {
+      DVLOG(1) << "Dropping critical action deletion: too many pending "
+                  "deletions";
+      return;
+    }
+    // Deleting everything supersedes all earlier queued deletions and frees
+    // their slots.
+    pending_deletions_.clear();
+    pending_deletions_.push_back(std::move(request));
+    return;
+  }
+
   const DeleteByVisitIds* visits = std::get_if<DeleteByVisitIds>(&request);
   const size_t visit_id_count = visits ? visits->visit_ids.size() : 0;
   // `PendingVisitIdCount()` never exceeds `max_pending_visit_ids_`, so the
@@ -203,6 +216,11 @@ void CriticalActionBackend::RunDeletion(const DeletionRequest& request) {
                    if (!db.DeleteCriticalActionsByVisitIds(visits.visit_ids)) {
                      LOG(WARNING)
                          << "Failed to delete critical actions by visit IDs";
+                   }
+                 },
+                 [&db](const DeleteAll&) {
+                   if (!db.DeleteAllCriticalActions()) {
+                     LOG(WARNING) << "Failed to delete all critical actions";
                    }
                  },
              },
@@ -321,6 +339,12 @@ void CriticalActionBackend::DeleteCriticalActionsByVisitIds(
     return;
   }
   DeleteOrQueue(DeleteByVisitIds{std::move(visit_ids)});
+}
+
+void CriticalActionBackend::DeleteAllCriticalActions() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  VLOG(1) << "CriticalActionBackend::DeleteAllCriticalActions";
+  DeleteOrQueue(DeleteAll{});
 }
 
 }  // namespace critical_actions

@@ -541,15 +541,19 @@ bool CriticalActionDatabase::SetCriticalActionsConversationId(
   // Unlike DeleteCriticalActionsByVisitIds which runs rarely and in bulk, this
   // is called often with only a few actor tasks per conversation, making
   // GetCachedStatement preferred over dynamic statement compilation.
+  // Select from CriticalActionEntries so stale IDs for already-deleted actions
+  // do not create orphaned rows in CriticalActionConversations.
   sql::Statement insert_stmt(db_.GetCachedStatement(
       SQL_FROM_HERE,
       "INSERT OR REPLACE INTO CriticalActionConversations "
-      "(critical_action_id, conversation_id) VALUES (?, ?) "));
+      "(critical_action_id, conversation_id) "
+      "SELECT critical_action_id, ? FROM CriticalActionEntries "
+      "WHERE critical_action_id = ?"));
 
   for (const std::string& critical_action_id : critical_action_ids) {
     insert_stmt.Reset(true);
-    insert_stmt.BindString(0, critical_action_id);
-    insert_stmt.BindString(1, conversation_id);
+    insert_stmt.BindString(0, conversation_id);
+    insert_stmt.BindString(1, critical_action_id);
     if (!insert_stmt.Run()) {
       return false;
     }
@@ -865,6 +869,25 @@ bool CriticalActionDatabase::DeleteCriticalActionsByVisitIds(
       if (!stmt.Run()) {
         return false;
       }
+    }
+  }
+
+  return transaction.Commit();
+}
+
+bool CriticalActionDatabase::DeleteAllCriticalActions() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  sql::Transaction transaction(&db_);
+  if (!transaction.Begin()) {
+    return false;
+  }
+
+  for (std::string_view table_name : kTableNames) {
+    sql::Statement stmt(
+        db_.GetUniqueStatement(base::StrCat({"DELETE FROM ", table_name})));
+    if (!stmt.Run()) {
+      return false;
     }
   }
 

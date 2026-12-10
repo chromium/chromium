@@ -5,6 +5,7 @@
 #include "components/critical_actions/core/browser/critical_action_database.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#include "sql/database.h"
 #include "sql/sqlite_result_code.h"
 #include "sql/sqlite_result_code_values.h"
 #include "sql/statement.h"
@@ -204,6 +206,93 @@ TEST_F(CriticalActionDatabaseTest, DeleteInTimeRange) {
       database.GetCriticalAction(entry3.critical_action_id).has_value());
 
   database.Close();
+}
+
+TEST_F(CriticalActionDatabaseTest,
+       DeleteAllCriticalActionsRemovesOrphansAndBoundaryTimestamps) {
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  CriticalActionEntry entry = CreateDefaultEntry();
+  entry.visit_id = 42;
+  entry.conversation_id = "conv_live";
+  ASSERT_TRUE(database.AddCriticalAction(entry));
+
+  CriticalActionEntry pre_epoch_entry = CreateDefaultEntry();
+  pre_epoch_entry.timestamp =
+      base::Time::FromDeltaSinceWindowsEpoch(base::Microseconds(-1));
+  ASSERT_TRUE(database.AddCriticalAction(pre_epoch_entry));
+
+  CriticalActionEntry max_time_entry = CreateDefaultEntry();
+  max_time_entry.timestamp = base::Time::Max();
+  ASSERT_TRUE(database.AddCriticalAction(max_time_entry));
+
+  // Seed orphaned child rows with no parent row in CriticalActionEntries.
+  sql::Database& db = database.GetDBForTesting();
+  ASSERT_TRUE(
+      db.Execute("INSERT INTO CriticalActionConversations "
+                 "(critical_action_id, conversation_id) "
+                 "VALUES ('orphan_conv', 'conv_orphan')"));
+  ASSERT_TRUE(
+      db.Execute("INSERT INTO CriticalActionVisits "
+                 "(critical_action_id, visit_id) "
+                 "VALUES ('orphan_visit', 99)"));
+
+  ASSERT_TRUE(database.DeleteAllCriticalActions());
+
+  for (const char* table : {"CriticalActionEntries", "CriticalActionVisits",
+                            "CriticalActionConversations"}) {
+    SCOPED_TRACE(table);
+    sql::Statement count_stmt(
+        db.GetReadonlyStatement(std::string("SELECT COUNT(*) FROM ") + table));
+    ASSERT_TRUE(count_stmt.Step());
+    EXPECT_EQ(count_stmt.ColumnInt(0), 0);
+  }
+
+  database.Close();
+}
+
+TEST_F(CriticalActionDatabaseTest,
+       DeleteInTimeRangeWithSentinelEndpointsIsPartial) {
+  const base::Time cutoff = base::Time::Now();
+  struct TestCase {
+    const char* name;
+    base::Time start_time;
+    base::Time end_time;
+    bool expect_older_present;
+    bool expect_newer_present;
+  };
+  const TestCase kCases[] = {
+      {"NullToCutoff", base::Time(), cutoff, false, true},
+      {"MinToCutoff", base::Time::Min(), cutoff, false, true},
+      {"CutoffToMax", cutoff, base::Time::Max(), true, false},
+  };
+
+  for (const TestCase& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    const base::FilePath case_db_path = temp_dir_.GetPath().AppendASCII(
+        std::string("TestCriticalActions_") + test_case.name + ".db");
+    CriticalActionDatabase database(case_db_path);
+    ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+    CriticalActionEntry older = CreateDefaultEntry();
+    older.timestamp = cutoff - base::Hours(1);
+    ASSERT_TRUE(database.AddCriticalAction(older));
+
+    CriticalActionEntry newer = CreateDefaultEntry();
+    newer.timestamp = cutoff + base::Hours(1);
+    ASSERT_TRUE(database.AddCriticalAction(newer));
+
+    EXPECT_TRUE(database.DeleteCriticalActionsInTimeRange(test_case.start_time,
+                                                          test_case.end_time));
+
+    EXPECT_EQ(database.GetCriticalAction(older.critical_action_id).has_value(),
+              test_case.expect_older_present);
+    EXPECT_EQ(database.GetCriticalAction(newer.critical_action_id).has_value(),
+              test_case.expect_newer_present);
+
+    database.Close();
+  }
 }
 
 TEST_F(CriticalActionDatabaseTest, DeleteByVisitIds) {
@@ -1015,6 +1104,46 @@ TEST_F(CriticalActionDatabaseTest,
   ASSERT_TRUE(updated.has_value());
   EXPECT_EQ(updated->conversation_id, "backfilled_conv");
   EXPECT_EQ(updated->conversation_anchor_id, "anchor_abc");
+
+  database.Close();
+}
+
+TEST_F(CriticalActionDatabaseTest,
+       SetCriticalActionsConversationIdSkipsMissingOrDeletedEntries) {
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  CriticalActionEntry kept = CreateDefaultEntry();
+  kept.critical_action_id = "kept_action";
+  ASSERT_TRUE(database.AddCriticalAction(kept));
+
+  CriticalActionEntry deleted = CreateDefaultEntry();
+  deleted.critical_action_id = "deleted_action";
+  ASSERT_TRUE(database.AddCriticalAction(deleted));
+  ASSERT_TRUE(database.DeleteCriticalAction(deleted.critical_action_id));
+
+  EXPECT_TRUE(database.SetCriticalActionsConversationId(
+      {kept.critical_action_id, deleted.critical_action_id, "missing_action"},
+      "conv_1"));
+
+  std::optional<CriticalActionEntry> retrieved_kept =
+      database.GetCriticalAction(kept.critical_action_id);
+  ASSERT_TRUE(retrieved_kept.has_value());
+  EXPECT_EQ(retrieved_kept->conversation_id, "conv_1");
+
+  // Verify no orphaned rows were inserted into CriticalActionConversations.
+  // Scope `stmt` so it is finalized before `database.Close()`.
+  {
+    sql::Statement stmt(database.GetDBForTesting().GetReadonlyStatement(
+        "SELECT critical_action_id FROM CriticalActionConversations "
+        "ORDER BY critical_action_id"));
+    std::vector<std::string> stored_ids;
+    while (stmt.Step()) {
+      stored_ids.push_back(stmt.ColumnString(0));
+    }
+    ASSERT_TRUE(stmt.Succeeded());
+    EXPECT_THAT(stored_ids, testing::ElementsAre("kept_action"));
+  }
 
   database.Close();
 }

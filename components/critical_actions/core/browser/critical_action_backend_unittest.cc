@@ -141,6 +141,7 @@ TEST_F(CriticalActionBackendTest, ReadsAndDeletionsDoNotCreateDatabase) {
   backend_->DeleteCriticalAction(action_id);
   backend_->DeleteCriticalActionsInTimeRange(base::Time(), base::Time::Max());
   backend_->DeleteCriticalActionsByVisitIds({123, 456});
+  backend_->DeleteAllCriticalActions();
 
   EXPECT_FALSE(base::PathExists(db_path_));
   // Nothing to delete without a database file, so nothing is queued either.
@@ -202,6 +203,15 @@ TEST_F(CriticalActionBackendTest, DeletionOpensExistingDatabase) {
   backend_->DeleteCriticalActionsInTimeRange(base::Time(), base::Time::Max());
   EXPECT_FALSE(
       backend_->GetCriticalAction(entry.critical_action_id).has_value());
+}
+
+TEST_F(CriticalActionBackendTest, DeleteAllOpensExistingDatabase) {
+  PersistInPreviousSession(
+      {CreateEntry("persisted_1"), CreateEntry("persisted_2")});
+
+  backend_->DeleteAllCriticalActions();
+  EXPECT_FALSE(HasAction("persisted_1"));
+  EXPECT_FALSE(HasAction("persisted_2"));
 }
 
 TEST_F(CriticalActionBackendTest, ForwardCallsToDatabase) {
@@ -592,11 +602,41 @@ TEST_F(CriticalActionBackendTest, ZeroMaxPendingDeletionsDisablesQueueing) {
 
   RunExpectingBusy([&] { backend_->DeleteCriticalAction("persisted"); });
   backend_->DeleteCriticalActionsByVisitIds({1});
+  backend_->DeleteAllCriticalActions();
   EXPECT_EQ(PendingDeletionCount(), 0u);
 
   UnlockDatabase();
   task_environment_.FastForwardBy(base::Seconds(1));
   EXPECT_TRUE(HasAction("persisted"));
+}
+
+// A full wipe queued during busy backoff supersedes earlier queued deletions,
+// so it is never dropped when the queue is full.
+TEST_F(CriticalActionBackendTest,
+       DeleteAllDuringBusyBackoffSupersedesQueuedDeletions) {
+  PersistInPreviousSession({CreateEntry("first"),
+                            CreateEntryWithVisitId("second", 42),
+                            CreateEntry("third")});
+  RecreateBackendWithPendingLimits(/*max_pending_deletions=*/2,
+                                   /*max_pending_visit_ids=*/1);
+  LockDatabase();
+
+  // Fill both pending deletion slots and the visit ID budget.
+  RunExpectingBusy([&] { backend_->DeleteCriticalAction("first"); });
+  backend_->DeleteCriticalActionsByVisitIds({42});
+  EXPECT_EQ(PendingDeletionCount(), 2u);
+
+  // DeleteAllCriticalActions() supersedes the earlier deletions instead of
+  // being dropped.
+  backend_->DeleteAllCriticalActions();
+  EXPECT_EQ(PendingDeletionCount(), 1u);
+
+  UnlockDatabase();
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(PendingDeletionCount(), 0u);
+  EXPECT_FALSE(HasAction("first"));
+  EXPECT_FALSE(HasAction("second"));
+  EXPECT_FALSE(HasAction("third"));
 }
 
 // Once busy retries are exhausted, queued deletions are dropped and later

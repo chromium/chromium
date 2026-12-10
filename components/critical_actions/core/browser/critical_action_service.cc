@@ -118,7 +118,7 @@ void CriticalActionService::OnHistoryDeletions(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Return early when clearing all history, as this wipes the entire database.
   if (deletion_info.IsAllHistory()) {
-    DeleteCriticalActionsInTimeRange(base::Time(), base::Time::Max());
+    DeleteAllCriticalActions();
     return;
   }
 
@@ -382,6 +382,14 @@ void CriticalActionService::DeleteCriticalActionsByVisitIds(
   }
   backend_.AsyncCall(&CriticalActionBackend::DeleteCriticalActionsByVisitIds)
       .WithArgs(visit_ids);
+}
+
+void CriticalActionService::DeleteAllCriticalActions() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!backend_) {
+    return;
+  }
+  backend_.AsyncCall(&CriticalActionBackend::DeleteAllCriticalActions);
 }
 
 void CriticalActionService::DropPendingActions(
