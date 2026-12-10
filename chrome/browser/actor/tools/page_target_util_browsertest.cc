@@ -109,12 +109,16 @@ IN_PROC_BROWSER_TEST_F(PageTargetUtilSecurityTest,
       web_contents()->FindWidgetAtPoint(gfx::PointF(target_point));
   ASSERT_EQ(actual_rwh, main_frame->GetRenderWidgetHost());
 
-  // GetFieldIdFromPageTarget should return empty because of the fix.
-  // If vulnerable, it would return the attacker's field ID.
+  // GetFieldIdFromPageTarget and GetRenderFrameHostFromPageTarget should
+  // return empty/null because of the fix. If vulnerable, they would resolve to
+  // the attacker's frame.
   autofill::FieldGlobalId resolved_id = GetFieldIdFromPageTarget(
       &apc, active_actor_surface_handle(), target_point);
 
   EXPECT_FALSE(resolved_id);
+  EXPECT_EQ(GetRenderFrameHostFromPageTarget(
+                &apc, active_actor_surface_handle(), target_point),
+            nullptr);
 }
 
 class PageTargetUtilSecurityHiDpiTest : public PageTargetUtilSecurityTest {
@@ -197,8 +201,10 @@ IN_PROC_BROWSER_TEST_F(PageTargetUtilSecurityHiDpiTest,
   box->set_width(20);
   box->set_height(20);
 
-  // 4. Test GetFieldIdFromPageTarget.
+  // 4. Test GetFieldIdFromPageTarget and GetRenderFrameHostFromPageTarget.
   autofill::FieldGlobalId resolved_id = GetFieldIdFromPageTarget(
+      &apc, active_actor_surface_handle(), target_point_dip);
+  content::RenderFrameHost* resolved_rfh = GetRenderFrameHostFromPageTarget(
       &apc, active_actor_surface_handle(), target_point_dip);
 
   content::RenderWidgetHost* actual_rwh =
@@ -210,11 +216,13 @@ IN_PROC_BROWSER_TEST_F(PageTargetUtilSecurityHiDpiTest,
     ASSERT_TRUE(resolved_id);
     EXPECT_EQ(resolved_id.frame_token,
               autofill::LocalFrameToken(child_frame->GetFrameToken().value()));
+    EXPECT_EQ(resolved_rfh, child_frame);
   } else {
     // If the compositor hit-test doesn't reach the OOPIF (e.g. ChromeOS builder
     // environment quirks), we must return empty to prevent a frame mismatch.
     // This confirms the anti-spoofing security check is working.
     EXPECT_FALSE(resolved_id);
+    EXPECT_EQ(resolved_rfh, nullptr);
   }
 }
 

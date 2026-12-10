@@ -71,6 +71,17 @@ autofill::FieldGlobalId GetFieldIdFromPageTarget(
     ActorSurfaceHandle actor_surface_handle,
     const PageTarget& target);
 
+// Resolves the `RenderFrameHost` for `target` against `last_observation`,
+// validating that coordinate targets hit the resolved frame's widget. Returns
+// `nullptr` if the surface, observation match, frame, or widget check fails, or
+// if last_observation is nullptr.
+//
+// IMPORTANT: `target` must be provided in view-relative DIPs.
+content::RenderFrameHost* GetRenderFrameHostFromPageTarget(
+    const optimization_guide::proto::AnnotatedPageContent* last_observation,
+    ActorSurfaceHandle actor_surface_handle,
+    const PageTarget& target);
+
 }  // namespace actor
 
 #endif  // CHROME_BROWSER_ACTOR_TOOLS_PAGE_TARGET_UTIL_H_
