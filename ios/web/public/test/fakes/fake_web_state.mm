@@ -21,6 +21,7 @@
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/crw_fake_find_interaction.h"
+#import "ios/web/public/web_state_delegate.h"
 #import "ios/web/session/session_certificate_policy_cache_impl.h"
 #import "ios/web/web_state/policy_decision_state_tracker.h"
 #import "ios/web/web_state/ui/crw_content_view.h"
@@ -86,6 +87,9 @@ FakeWebState::~FakeWebState() {
   for (auto& observer : policy_deciders_) {
     observer.ResetWebState();
   }
+  // Like `WebStateImpl`, detaches from the delegate only once observers were
+  // notified of the destruction.
+  FakeWebState::SetDelegate(nullptr);
   ClearAllUserData();
   DetachFromBrowserState();
 }
@@ -96,10 +100,21 @@ void FakeWebState::SerializeMetadataToProto(
     proto::WebStateMetadataStorage& storage) const {}
 
 WebStateDelegate* FakeWebState::GetDelegate() {
-  return nil;
+  return delegate_;
 }
 
-void FakeWebState::SetDelegate(WebStateDelegate* delegate) {}
+void FakeWebState::SetDelegate(WebStateDelegate* delegate) {
+  if (delegate == delegate_) {
+    return;
+  }
+  if (delegate_) {
+    delegate_->Detach(this);
+  }
+  delegate_ = delegate;
+  if (delegate_) {
+    delegate_->Attach(this);
+  }
+}
 
 std::unique_ptr<WebState> FakeWebState::Clone() const {
   return std::make_unique<FakeWebState>();

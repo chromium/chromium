@@ -200,6 +200,7 @@ class WebStateDelegate {
   virtual ~WebStateDelegate();
 
  private:
+  friend class FakeWebState;
   friend class WebStateImpl;
 #if BUILDFLAG(USE_BLINK)
   friend class ContentWebState;

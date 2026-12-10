@@ -253,6 +253,9 @@ class FakeWebState : public WebState {
   // references.
   base::ObserverList<WebStatePolicyDecider, true> policy_deciders_;
 
+  // The delegate set by `SetDelegate()`, attached like for `WebStateImpl`.
+  raw_ptr<WebStateDelegate> delegate_ = nullptr;
+
   base::WeakPtrFactory<FakeWebState> weak_factory_{this};
 };
 

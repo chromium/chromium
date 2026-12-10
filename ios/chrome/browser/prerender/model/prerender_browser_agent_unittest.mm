@@ -8,7 +8,7 @@
 
 #import "base/check_deref.h"
 #import "base/functional/callback.h"
-#import "base/memory/raw_ptr.h"
+#import "base/memory/raw_ref.h"
 #import "base/scoped_observation.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -109,14 +109,7 @@ class TestWebState : public web::FakeWebState {
 
   int clone_count() const { return clone_count_; }
 
-  web::WebStateDelegate* GetDelegate() override { return delegate_; }
-
-  void SetDelegate(web::WebStateDelegate* delegate) override {
-    delegate_ = delegate;
-  }
-
  private:
-  raw_ptr<web::WebStateDelegate> delegate_ = nullptr;
   mutable int clone_count_ = 0;
 };
 
