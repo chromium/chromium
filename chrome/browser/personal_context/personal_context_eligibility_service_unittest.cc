@@ -18,11 +18,10 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
-#include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/account_settings/account_settings.h"
 #include "components/account_settings/mock_account_setting_service.h"
 #include "components/glic/glic_pref_names.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/personal_context/core/country_type.h"
 #include "components/personal_context/core/personal_context_debug_features.h"
 #include "components/personal_context/core/personal_context_eligibility_service_impl.h"
@@ -32,7 +31,7 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
 #include "components/sync/test/fake_data_type_controller_delegate.h"
-#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -74,31 +73,22 @@ std::unique_ptr<KeyedService> BuildEligibilityService(
       GeoIpCountryCode("US"), base::i18n::GetKnownLanguageTag("en-US"));
 }
 
-class PersonalContextEligibilityServiceImplBrowserTest
-    : public InProcessBrowserTest {
+class PersonalContextEligibilityServiceImplTest : public testing::Test {
  public:
-  PersonalContextEligibilityServiceImplBrowserTest() = default;
-  ~PersonalContextEligibilityServiceImplBrowserTest() override = default;
+  ~PersonalContextEligibilityServiceImplTest() override = default;
 
-  // Configure feature before the main browser process is started
   void SetUp() override {
-    scoped_feature_list_.InitAndDisableFeature(
-        features::debug::kPersonalContextForceEnablementState);
-    InProcessBrowserTest::SetUp();
-  }
+    TestingProfile::Builder builder;
+    builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
+                                    GetIdentityTestEnvironmentFactories());
+    builder.AddTestingFactory(
+        AccountSettingServiceFactory::GetInstance(),
+        base::BindRepeating(&BuildMockAccountSettingService));
+    builder.AddTestingFactory(
+        PersonalContextEligibilityServiceFactory::GetInstance(),
+        base::BindRepeating(&BuildEligibilityService));
+    profile_ = builder.Build();
 
-  // Register the service factory callbacks prior to construction of services
-  void SetUpInProcessBrowserTestFixture() override {
-    create_services_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &PersonalContextEligibilityServiceImplBrowserTest::
-                    OnWillCreateBrowserContextServices,
-                base::Unretained(this)));
-  }
-
-  void SetUpOnMainThread() override {
-    InProcessBrowserTest::SetUpOnMainThread();
     identity_test_env_adaptor_ =
         std::make_unique<IdentityTestEnvironmentProfileAdaptor>(GetProfile());
 
@@ -120,23 +110,16 @@ class PersonalContextEligibilityServiceImplBrowserTest
         PersonalContextEligibilityServiceFactory::GetForProfile(GetProfile()));
   }
 
-  void TearDownOnMainThread() override {
+  void TearDown() override {
     eligibility_service_ = nullptr;
     mock_account_settings_service_ = nullptr;
     pref_service_ = nullptr;
     identity_test_env_adaptor_.reset();
-    InProcessBrowserTest::TearDownOnMainThread();
+    profile_.reset();
   }
 
  protected:
-  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
-    IdentityTestEnvironmentProfileAdaptor::
-        SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
-    AccountSettingServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating(&BuildMockAccountSettingService));
-    PersonalContextEligibilityServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating(&BuildEligibilityService));
-  }
+  Profile* GetProfile() { return profile_.get(); }
 
   void SignIn(std::string_view email,
               bool is_underaged = false,
@@ -159,8 +142,12 @@ class PersonalContextEligibilityServiceImplBrowserTest
     return identity_test_env_adaptor_->identity_test_env();
   }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
-  base::CallbackListSubscription create_services_subscription_;
+  base::test::ScopedFeatureList scoped_feature_list_{
+      /*enabled_features=*/{},
+      /*disabled_features=*/{
+          features::debug::kPersonalContextForceEnablementState}};
+  content::BrowserTaskEnvironment task_environment_;
+  std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
   raw_ptr<PrefService> pref_service_;
@@ -174,8 +161,8 @@ class PersonalContextEligibilityServiceImplBrowserTest
 // =============================================================================
 
 // Verify underaged age capability check gates feature access
-IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
-                       ConsentAgeGateDisablesService) {
+TEST_F(PersonalContextEligibilityServiceImplTest,
+       ConsentAgeGateDisablesService) {
   SignIn(kUnderagedUserEmail, /*is_underaged=*/true);
 
   EXPECT_EQ(eligibility_service_->GetEligibilityState(),
@@ -183,8 +170,8 @@ IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
 }
 
 // Ensure managed enterprise accounts disable personal context features
-IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
-                       ConsentManagedAccountDisablesService) {
+TEST_F(PersonalContextEligibilityServiceImplTest,
+       ConsentManagedAccountDisablesService) {
   SignIn(kCorpUserEmail, /*is_underaged=*/false, /*is_managed=*/true);
 
   EXPECT_EQ(eligibility_service_->GetEligibilityState(),
@@ -192,8 +179,8 @@ IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
 }
 
 // Verify photos and workspace opt-outs disable service status
-IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
-                       ConsentCloudPreferencesDeactivate) {
+TEST_F(PersonalContextEligibilityServiceImplTest,
+       ConsentCloudPreferencesDeactivate) {
   SignIn(kAdultUserEmail);
   EXPECT_EQ(eligibility_service_->GetEligibilityState(),
             PersonalContextEligibilityState::kEligible);
@@ -217,8 +204,8 @@ IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
 // =============================================================================
 
 // Confirm state observers trigger notifications upon settings shifts
-IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
-                       ObserverStateChangeObserverFires) {
+TEST_F(PersonalContextEligibilityServiceImplTest,
+       ObserverStateChangeObserverFires) {
   SignIn(kAdultUserEmail);
 
   testing::StrictMock<MockPersonalContextEligibilityServiceObserver> observer;
@@ -242,8 +229,8 @@ IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
   eligibility_service_->RemoveObserver(&observer);
 }
 
-IN_PROC_BROWSER_TEST_F(PersonalContextEligibilityServiceImplBrowserTest,
-                       ConsentGlicFreGateDisablesService) {
+TEST_F(PersonalContextEligibilityServiceImplTest,
+       ConsentGlicFreGateDisablesService) {
   SignIn(kAdultUserEmail);
 
   pref_service_->SetInteger(
