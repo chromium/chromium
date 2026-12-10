@@ -7,6 +7,7 @@
 
 #include "chrome/browser/ash/secure_channel/nearby_connection_broker.h"
 #include "chromeos/ash/services/secure_channel/public/mojom/nearby_connector.mojom.h"
+#include "chromeos/ash/services/secure_channel/public/mojom/secure_channel_types.mojom.h"
 
 namespace ash {
 namespace secure_channel {

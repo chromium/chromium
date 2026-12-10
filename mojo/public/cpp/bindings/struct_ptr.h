@@ -13,9 +13,22 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/compiler_specific.h"
+#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/lib/hash_util.h"
 #include "mojo/public/cpp/bindings/type_converter.h"
 #include "third_party/perfetto/include/perfetto/tracing/traced_value_forward.h"
+
+// Allows `StructPtr` to be passed and returned in CPU registers instead of via
+// hidden stack slots, significantly reducing binary size across mojom call
+// sites. Disabled on Windows where clang-cl ignores `[[clang::trivial_abi]]`
+// under the Microsoft C++ ABI (types with non-trivial destructors cannot pass
+// in registers) and emits `-Wignored-attributes`.
+#if !BUILDFLAG(IS_WIN)
+#define MOJO_STRUCT_PTR_TRIVIAL_ABI TRIVIAL_ABI
+#else
+#define MOJO_STRUCT_PTR_TRIVIAL_ABI
+#endif
 
 namespace mojo {
 namespace internal {
@@ -32,7 +45,7 @@ class InlinedStructPtrWTFHelper;
 
 // Smart pointer wrapping a mojom structure with move-only semantics.
 template <typename S>
-class StructPtr {
+class MOJO_STRUCT_PTR_TRIVIAL_ABI StructPtr {
  public:
   using Struct = S;
 
@@ -53,7 +66,7 @@ class StructPtr {
     return *this;
   }
 
-  StructPtr(StructPtr&& other) noexcept : ptr_(std::move(other.ptr_)) {}
+  StructPtr(StructPtr&& other) noexcept = default;
   StructPtr& operator=(StructPtr&& other) noexcept = default;
 
   template <typename... Args>
@@ -399,5 +412,7 @@ struct hash<mojo::InlinedStructPtr<T>> {
 };
 
 }  // namespace std
+
+#undef MOJO_STRUCT_PTR_TRIVIAL_ABI
 
 #endif  // MOJO_PUBLIC_CPP_BINDINGS_STRUCT_PTR_H_

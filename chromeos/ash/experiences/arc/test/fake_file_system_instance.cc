@@ -24,6 +24,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/task/single_thread_task_runner.h"
+#include "chromeos/ash/experiences/arc/mojom/app.mojom.h"
 #include "mojo/public/cpp/platform/platform_handle.h"
 
 namespace arc {

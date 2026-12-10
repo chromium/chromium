@@ -25,6 +25,7 @@
 #include "gpu/ipc/common/surface_handle.h"
 #include "media/base/video_frame.h"
 #include "media/base/video_types.h"
+#include "media/capture/mojom/image_capture.mojom.h"
 #include "media/capture/mojom/video_capture_buffer.mojom.h"
 #include "media/capture/video_capture_types.h"
 #include "mojo/public/cpp/bindings/receiver.h"

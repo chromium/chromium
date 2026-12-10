@@ -24,6 +24,8 @@ namespace {
 static_assert(std::is_trivially_destructible_v<Rect>);
 static_assert(std::is_trivially_destructible_v<RectPtr>);
 static_assert(!std::is_trivially_destructible_v<NamedRegion>);
+static_assert(sizeof(NamedRegionPtr) == sizeof(void*));
+static_assert(std::is_nothrow_move_constructible_v<NamedRegionPtr>);
 
 RectPtr MakeRect(int32_t factor = 1) {
   return Rect::New(1 * factor, 2 * factor, 10 * factor, 20 * factor);
