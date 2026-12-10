@@ -25,15 +25,31 @@ source_set("desktop_windows") {
   }
 }
 
+source_set("window_chips") {
+  sources = [ "window_chips.cc" ]
+  public = [ "window_chips.h" ]
+  public_deps = [
+    ":desktop_windows",
+    "//base",
+    "//content/public/browser",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
+  sources = [ "window_chips_unittest.cc" ]
+  deps = [
+    ":desktop_windows",
+    ":window_chips",
+    "//base",
+    "//base/test:test_support",
+    "//content/public/browser",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
   if (is_win) {
-    sources = [ "desktop_window_service_win_unittest.cc" ]
-    deps = [
-      ":desktop_windows",
-      "//base",
-      "//base/test:test_support",
-      "//testing/gtest",
+    sources += [ "desktop_window_service_win_unittest.cc" ]
+    deps += [
       "//ui/display",
       "//ui/display:test_support",
       "//ui/gfx/geometry",
