@@ -6,6 +6,7 @@ module omnibox_popup_aim.mojom;
 
 import "components/omnibox/browser/searchbox.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
+import "ui/webui/resources/cr_components/composebox/composebox.mojom";
 import "url/mojom/url.mojom";
 
 // The browser-side handler for the Omnibox AIM Popup.
@@ -13,6 +14,27 @@ interface PageHandlerFactory {
   // Creates and binds a new PageHandler to handle calls from the WebUI page.
   CreatePageHandler(
       pending_remote<Page> page, pending_receiver<PageHandler> handler);
+
+  // Called once at load by a page that the browser may move to another
+  // browser window, instead of `CreatePageHandler()` here and in
+  // `composebox.mojom`. The browser then creates the page's handlers itself:
+  // it calls `client` once the popup is attached to a window, and again after
+  // each move to another window.
+  ConnectWindowSessionClient(pending_remote<WindowSessionClient> client);
+};
+
+// Implemented by the page of the AIM popup to receive its page handlers from
+// the browser.
+interface WindowSessionClient {
+  // Gives the page the handlers for the browser window that now embeds the
+  // popup. They replace the ones from an earlier call, which the browser
+  // destroyed when the popup left its previous window.
+  BindWindowSession(
+      pending_remote<PageHandler> aim_handler,
+      pending_receiver<Page> aim_page,
+      pending_remote<composebox.mojom.PageHandler> composebox_handler,
+      pending_remote<searchbox.mojom.PageHandler> searchbox_handler,
+      pending_receiver<searchbox.mojom.Page> searchbox_page);
 };
 
 // The browser-side handler for the Omnibox AIM Popup.

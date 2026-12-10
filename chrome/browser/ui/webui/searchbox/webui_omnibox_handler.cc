@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/types/expected.h"
@@ -474,16 +475,14 @@ void WebuiOmniboxHandler::AttachToOmniboxController(
 
   // Only hidden popups move, and hiding cleared the page's results. The new
   // window has results only when the move happens while its popup opens, e.g.
-  // from `Show()` after synchronous matches arrived; send them then. The page
-  // keeps its selected line across result updates, so also send the new
-  // window's selection rather than let the page apply the old one to it.
-  if (autocomplete_controller()->result().empty()) {
-    return;
-  }
-  OnStart(autocomplete_controller(), autocomplete_controller()->input());
-  OnResultChanged(autocomplete_controller(), /*default_match_changed=*/false);
-  OnSelectionChanged(OmniboxPopupSelection(OmniboxPopupSelection::kNoMatch),
-                     edit_model()->GetPopupSelection());
+  // from `Show()` after synchronous matches arrived; send them then.
+  SendAutocompleteStateToPage(/*include_results=*/true);
+}
+
+void WebuiOmniboxHandler::SendAutocompleteStateToNewPage() {
+  // The constructor sent the results if this feature is enabled.
+  SendAutocompleteStateToPage(/*include_results=*/!base::FeatureList::IsEnabled(
+      omnibox::kOmniboxWebUIPopupStabilizeStartupShow));
 }
 
 ui::mojom::WindowOpenDisposition
@@ -749,4 +748,19 @@ void WebuiOmniboxHandler::OnNavigationFinished(
   if (navigation_handle->HasCommitted() && navigation_handle->IsInMainFrame()) {
     page_->OnTabStripChanged();
   }
+}
+
+void WebuiOmniboxHandler::SendAutocompleteStateToPage(bool include_results) {
+  if (autocomplete_controller()->result().empty()) {
+    return;
+  }
+  // The page keeps its selected line across result updates, so also send the
+  // window's selection rather than let the page apply an old one to it.
+  OnStart(autocomplete_controller(), autocomplete_controller()->input());
+  if (include_results) {
+    OnResultChanged(autocomplete_controller(),
+                    /*default_match_changed=*/false);
+  }
+  OnSelectionChanged(OmniboxPopupSelection(OmniboxPopupSelection::kNoMatch),
+                     edit_model()->GetPopupSelection());
 }

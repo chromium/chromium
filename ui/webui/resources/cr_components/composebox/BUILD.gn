@@ -10,7 +10,7 @@ assert(!is_ios)
 
 mojom("mojo_bindings") {
   sources = [ "composebox.mojom" ]
-  webui_module_path = "/"
+  webui_module_path = "chrome://resources/cr_components/composebox/"
 
   public_deps = [
     "//components/omnibox/browser:mojo_bindings",

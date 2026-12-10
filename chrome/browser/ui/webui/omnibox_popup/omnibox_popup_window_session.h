@@ -63,6 +63,15 @@ class OmniboxPopupWindowSession {
       mojo::PendingRemote<searchbox::mojom::Page> searchbox_page,
       mojo::PendingReceiver<searchbox::mojom::PageHandler> searchbox_handler);
 
+  // Creates the handlers of a classic or full popup page, or of an AIM popup
+  // page, with both ends of their pipes, and gives the page's ends to `client`.
+  // Tells the window's popup view that `popup_handler()` exists if
+  // `notify_popup_handler_ready` (not for a caller that is still attaching the
+  // popup to the window, since the view may move focus or show the popup).
+  void CreateHandlersFor(omnibox_popup::mojom::WindowSessionClient& client,
+                         bool notify_popup_handler_ready);
+  void CreateHandlersFor(omnibox_popup_aim::mojom::WindowSessionClient& client);
+
   // Rebinds the handlers to the window described by `context`. They send its
   // results and selection to the page if it has any.
   void AttachToWindow(const OmniboxPopupWindowContext& context);
@@ -107,8 +116,20 @@ class OmniboxPopupWindowSession {
     return popup_aim_handler_.get();
   }
   ComposeboxHandler* composebox_handler() { return composebox_handler_.get(); }
+  bool has_handlers() const {
+    return omnibox_handler_ || popup_handler_ || popup_aim_handler_ ||
+           composebox_handler_;
+  }
 
  private:
+  // Creates `popup_handler_` and sets its embedder without notifying the popup
+  // view.
+  void BindPopupHandler(
+      mojo::PendingRemote<omnibox_popup::mojom::Page> page,
+      mojo::PendingReceiver<omnibox_popup::mojom::PageHandler> handler);
+  // Tells the window's popup view that `popup_handler_` exists.
+  void NotifyPopupHandlerReady();
+
   const raw_ref<TopChromeWebUIController> owner_;
   // The profile of the window showing the popup.
   const raw_ref<Profile> profile_;

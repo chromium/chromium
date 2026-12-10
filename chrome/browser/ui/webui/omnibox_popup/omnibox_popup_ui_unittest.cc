@@ -4,41 +4,67 @@
 
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 
+#include <memory>
 #include <string_view>
+#include <tuple>
+#include <utility>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/browser/ui/omnibox/test_omnibox_popup_view.h"
 #include "chrome/browser/ui/webui/cr_components/composebox/composebox_handler.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/full_webui_omnibox_layout_helper.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup_aim.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
+#include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/theme_colors_source_manager.h"
 #include "chrome/browser/ui/webui/theme_colors_source_manager_factory.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.h"
 #include "chrome/common/channel_info.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/contextual_search_service.h"
+#include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/input_state_model.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/omnibox/browser/autocomplete_match.h"
+#include "components/omnibox/browser/fake_autocomplete_controller.h"
+#include "components/omnibox/browser/fake_autocomplete_provider.h"
+#include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/omnibox/common/composebox_features.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/variations/scoped_variations_ids_provider.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/test_web_ui_data_source.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/system/message_pipe.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom.h"
@@ -47,6 +73,7 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/test/test_layout_provider.h"
+#include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -59,6 +86,111 @@ class MockSearchboxHandlerDelegate : public SearchboxHandler::Delegate {
               (bool is_showing, const gfx::Size& prompt_size),
               (override));
   MOCK_METHOD(OmniboxController*, GetOmniboxController, (), (override));
+};
+
+// Counts the notifications that the popup's handler exists.
+class ReadyCountingPopupView : public TestOmniboxPopupView {
+ public:
+  // OmniboxPopupView:
+  void OnPopupHandlerReady() override { ++ready_count_; }
+
+  int ready_count() const { return ready_count_; }
+
+ private:
+  int ready_count_ = 0;
+};
+
+// Stands in for a classic or full popup page that gets its handlers from the
+// browser.
+class FakePopupSessionClient
+    : public omnibox_popup::mojom::WindowSessionClient {
+ public:
+  mojo::PendingRemote<omnibox_popup::mojom::WindowSessionClient>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+  void Disconnect() { receiver_.reset(); }
+
+  // omnibox_popup::mojom::WindowSessionClient:
+  void BindWindowSession(
+      mojo::PendingRemote<searchbox::mojom::PageHandler> searchbox_handler,
+      mojo::PendingReceiver<searchbox::mojom::Page> searchbox_page,
+      mojo::PendingRemote<omnibox_popup::mojom::PageHandler> popup_handler,
+      mojo::PendingReceiver<omnibox_popup::mojom::Page> popup_page) override {
+    ++session_count_;
+    searchbox_handler_.reset();
+    searchbox_handler_.Bind(std::move(searchbox_handler));
+    searchbox_page_.receiver_.reset();
+    searchbox_page_.receiver_.Bind(std::move(searchbox_page));
+    popup_handler_.reset();
+    popup_handler_.Bind(std::move(popup_handler));
+    popup_page_ = std::move(popup_page);
+  }
+
+  int session_count() const { return session_count_; }
+  mojo::Remote<searchbox::mojom::PageHandler>& searchbox_handler() {
+    return searchbox_handler_;
+  }
+  MockSearchboxPage& searchbox_page() { return searchbox_page_; }
+  mojo::Remote<omnibox_popup::mojom::PageHandler>& popup_handler() {
+    return popup_handler_;
+  }
+
+ private:
+  int session_count_ = 0;
+  mojo::Remote<searchbox::mojom::PageHandler> searchbox_handler_;
+  testing::NiceMock<MockSearchboxPage> searchbox_page_;
+  mojo::Remote<omnibox_popup::mojom::PageHandler> popup_handler_;
+  mojo::PendingReceiver<omnibox_popup::mojom::Page> popup_page_;
+  mojo::Receiver<omnibox_popup::mojom::WindowSessionClient> receiver_{this};
+};
+
+// Stands in for an AIM popup page that gets its handlers from the browser.
+class FakeAimSessionClient
+    : public omnibox_popup_aim::mojom::WindowSessionClient {
+ public:
+  mojo::PendingRemote<omnibox_popup_aim::mojom::WindowSessionClient>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  // omnibox_popup_aim::mojom::WindowSessionClient:
+  void BindWindowSession(
+      mojo::PendingRemote<omnibox_popup_aim::mojom::PageHandler> aim_handler,
+      mojo::PendingReceiver<omnibox_popup_aim::mojom::Page> aim_page,
+      mojo::PendingRemote<composebox::mojom::PageHandler> composebox_handler,
+      mojo::PendingRemote<searchbox::mojom::PageHandler> searchbox_handler,
+      mojo::PendingReceiver<searchbox::mojom::Page> searchbox_page) override {
+    ++session_count_;
+    aim_handler_.reset();
+    aim_handler_.Bind(std::move(aim_handler));
+    aim_page_ = std::move(aim_page);
+    composebox_handler_.reset();
+    composebox_handler_.Bind(std::move(composebox_handler));
+    searchbox_handler_.reset();
+    searchbox_handler_.Bind(std::move(searchbox_handler));
+    searchbox_page_ = std::move(searchbox_page);
+  }
+
+  int session_count() const { return session_count_; }
+  mojo::Remote<omnibox_popup_aim::mojom::PageHandler>& aim_handler() {
+    return aim_handler_;
+  }
+  mojo::Remote<composebox::mojom::PageHandler>& composebox_handler() {
+    return composebox_handler_;
+  }
+  mojo::Remote<searchbox::mojom::PageHandler>& searchbox_handler() {
+    return searchbox_handler_;
+  }
+
+ private:
+  int session_count_ = 0;
+  mojo::Remote<omnibox_popup_aim::mojom::PageHandler> aim_handler_;
+  mojo::PendingReceiver<omnibox_popup_aim::mojom::Page> aim_page_;
+  mojo::Remote<composebox::mojom::PageHandler> composebox_handler_;
+  mojo::Remote<searchbox::mojom::PageHandler> searchbox_handler_;
+  mojo::PendingReceiver<searchbox::mojom::Page> searchbox_page_;
+  mojo::Receiver<omnibox_popup_aim::mojom::WindowSessionClient> receiver_{this};
 };
 
 }  // namespace
@@ -186,6 +318,402 @@ TEST_F(OmniboxPopupUITest, ComposeboxHandlerUsesWindowSearchboxDelegate) {
   OmniboxPopupUI::DetachFromWindow(web_contents());
   EXPECT_FALSE(helper->get_omnibox_controller());
   EXPECT_FALSE(helper->searchbox_delegate());
+}
+
+// Tests a popup page that gets its handlers through a `WindowSessionClient`.
+class OmniboxPopupUIWindowSessionTest : public OmniboxPopupUITest {
+ public:
+  OmniboxPopupUIWindowSessionTest() {
+    feature_list_.InitWithFeatures(
+        {omnibox::internal::kWebUIOmniboxPopup,
+         omnibox::internal::kWebUIOmniboxAimPopup,
+         omnibox::kOmniboxWebUIPopupShareAcrossWindows},
+        {});
+  }
+
+  void SetUp() override {
+    OmniboxPopupUITest::SetUp();
+    omnibox_controller_ = std::make_unique<OmniboxController>(
+        std::make_unique<TestOmniboxClient>());
+    omnibox_controller_->edit_model()->set_popup_view(&popup_view_);
+    other_omnibox_controller_ = std::make_unique<OmniboxController>(
+        std::make_unique<TestOmniboxClient>());
+    other_omnibox_controller_->edit_model()->set_popup_view(&other_popup_view_);
+    // Creates the `OmniboxPopupUI` that `AttachToWindow()` looks up.
+    NavigateAndCommit(GURL(chrome::kChromeUIOmniboxPopupURL));
+  }
+
+ protected:
+  // ChromeRenderViewHostTestHarness:
+  TestingProfile::TestingFactories GetTestingFactories() const override {
+    // The handlers read both to send autocomplete results to the page.
+    return {
+        TestingProfile::TestingFactory{
+            BookmarkModelFactory::GetInstance(),
+            BookmarkModelFactory::GetDefaultFactory()},
+        TestingProfile::TestingFactory{
+            TemplateURLServiceFactory::GetInstance(),
+            base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor)}};
+  }
+
+  OmniboxPopupUI* popup_ui() {
+    return web_contents()->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
+  }
+
+  void AttachToWindow(OmniboxController* omnibox_controller) {
+    OmniboxPopupUI::AttachToWindow(web_contents(),
+                                   {.omnibox_controller = omnibox_controller});
+  }
+
+  // Gives `omnibox_controller_` one autocomplete match.
+  void SetAutocompleteResult() {
+    auto autocomplete_controller =
+        std::make_unique<FakeAutocompleteController>(nullptr);
+    AutocompleteMatch match;
+    match.provider = &autocomplete_controller->GetFakeProvider();
+    match.destination_url = GURL("https://www.example.com/");
+    autocomplete_controller->published_result_.AppendMatches({match});
+    omnibox_controller_->SetAutocompleteControllerForTesting(
+        std::move(autocomplete_controller));
+  }
+
+  // Stand in for the popup views and omniboxes of two browser windows. They
+  // outlive the handlers, which go away with the `WebContents` in
+  // `TearDown()`.
+  ReadyCountingPopupView popup_view_;
+  ReadyCountingPopupView other_popup_view_;
+  std::unique_ptr<OmniboxController> omnibox_controller_;
+  std::unique_ptr<OmniboxController> other_omnibox_controller_;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// A client gets the handlers for the window that embeds the popup when it
+// connects.
+TEST_F(OmniboxPopupUIWindowSessionTest, ConnectedClientGetsHandlers) {
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  EXPECT_TRUE(popup_ui()->omnibox_handler());
+  EXPECT_TRUE(popup_ui()->popup_handler());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  EXPECT_TRUE(client.searchbox_handler().is_connected());
+  EXPECT_TRUE(client.popup_handler().is_connected());
+}
+
+// A client that connects while no window embeds the popup gets its handlers
+// once a window does.
+TEST_F(OmniboxPopupUIWindowSessionTest, DetachedClientGetsHandlersOnAttach) {
+  FakePopupSessionClient client;
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  EXPECT_FALSE(popup_ui()->omnibox_handler());
+  EXPECT_FALSE(popup_ui()->popup_handler());
+
+  AttachToWindow(omnibox_controller_.get());
+
+  EXPECT_TRUE(popup_ui()->omnibox_handler());
+  EXPECT_TRUE(popup_ui()->popup_handler());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  EXPECT_TRUE(client.searchbox_handler().is_connected());
+}
+
+// Leaving a window destroys the handlers and the contextual session, which
+// closes the page's pipes. The next window gets new handlers.
+TEST_F(OmniboxPopupUIWindowSessionTest, MoveReplacesHandlers) {
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  ASSERT_TRUE(popup_ui()->GetOrCreateContextualSessionHandle());
+
+  OmniboxPopupUI::DetachFromWindow(web_contents());
+
+  EXPECT_FALSE(popup_ui()->omnibox_handler());
+  EXPECT_FALSE(popup_ui()->popup_handler());
+  EXPECT_FALSE(popup_ui()->HasContextualSessionHandleForTesting());
+  client.searchbox_handler().FlushForTesting();
+  client.popup_handler().FlushForTesting();
+  EXPECT_FALSE(client.searchbox_handler().is_connected());
+  EXPECT_FALSE(client.popup_handler().is_connected());
+
+  AttachToWindow(other_omnibox_controller_.get());
+
+  EXPECT_TRUE(popup_ui()->omnibox_handler());
+  EXPECT_TRUE(popup_ui()->popup_handler());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 2; }));
+  EXPECT_TRUE(client.searchbox_handler().is_connected());
+  EXPECT_TRUE(client.popup_handler().is_connected());
+}
+
+// A page in a tab that moves to another window attaches to it without
+// detaching first. The handlers and the contextual session of the previous
+// window still go away.
+TEST_F(OmniboxPopupUIWindowSessionTest, AttachWithoutDetachReplacesHandlers) {
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  const base::UnguessableToken session_id =
+      popup_ui()->GetOrCreateContextualSessionHandle()->session_id();
+  mojo::Remote<searchbox::mojom::PageHandler> old_searchbox_handler =
+      std::move(client.searchbox_handler());
+
+  AttachToWindow(other_omnibox_controller_.get());
+
+  EXPECT_NE(popup_ui()->GetOrCreateContextualSessionHandle()->session_id(),
+            session_id);
+  old_searchbox_handler.FlushForTesting();
+  EXPECT_FALSE(old_searchbox_handler.is_connected());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 2; }));
+  EXPECT_TRUE(client.searchbox_handler().is_connected());
+}
+
+// The popup view learns of the handlers when the page connects its client.
+// After a move, the window's presenter tells its popup view once it has
+// adopted the popup, so creating the handlers doesn't.
+TEST_F(OmniboxPopupUIWindowSessionTest, OnlyConnectingNotifiesPopupView) {
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  EXPECT_EQ(popup_view_.ready_count(), 1);
+
+  OmniboxPopupUI::DetachFromWindow(web_contents());
+  AttachToWindow(other_omnibox_controller_.get());
+
+  EXPECT_TRUE(popup_ui()->popup_handler());
+  EXPECT_EQ(popup_view_.ready_count(), 1);
+  EXPECT_EQ(other_popup_view_.ready_count(), 0);
+}
+
+// The page gets the results of a window whose popup is opening once.
+TEST_F(OmniboxPopupUIWindowSessionTest, SendsResultsToNewPageOnce) {
+  SetAutocompleteResult();
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+  EXPECT_CALL(client.searchbox_page(), AutocompleteResultChanged(testing::_))
+      .Times(1);
+
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  client.searchbox_page().FlushForTesting();
+}
+
+// A client that disconnects loses its handlers and gets no more.
+TEST_F(OmniboxPopupUIWindowSessionTest, DisconnectedClientLosesHandlers) {
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  ASSERT_TRUE(popup_ui()->omnibox_handler());
+
+  client.Disconnect();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !popup_ui()->HasWindowSessionClientForTesting(); }));
+
+  EXPECT_FALSE(popup_ui()->omnibox_handler());
+  EXPECT_FALSE(popup_ui()->popup_handler());
+
+  OmniboxPopupUI::DetachFromWindow(web_contents());
+  AttachToWindow(other_omnibox_controller_.get());
+
+  EXPECT_FALSE(popup_ui()->omnibox_handler());
+  EXPECT_FALSE(popup_ui()->popup_handler());
+}
+
+// A page connects one client.
+TEST_F(OmniboxPopupUIWindowSessionTest, RejectsSecondClient) {
+  mojo::Remote<omnibox_popup::mojom::PageHandlerFactory> factory;
+  popup_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+  FakePopupSessionClient client;
+  FakePopupSessionClient second_client;
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  factory->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  factory->ConnectWindowSessionClient(second_client.BindNewPipeAndPassRemote());
+
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "The page already has handlers");
+}
+
+// A page either creates its handlers or connects a client.
+TEST_F(OmniboxPopupUIWindowSessionTest, RejectsClientOfPageWithHandlers) {
+  AttachToWindow(omnibox_controller_.get());
+  mojo::Remote<omnibox_popup::mojom::PageHandlerFactory> factory;
+  popup_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+  mojo::PendingRemote<omnibox_popup::mojom::Page> page;
+  mojo::Remote<omnibox_popup::mojom::PageHandler> handler;
+  std::ignore = page.InitWithNewPipeAndPassReceiver();
+  FakePopupSessionClient client;
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  factory->CreatePageHandler(std::move(page),
+                             handler.BindNewPipeAndPassReceiver());
+  factory->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "The page already has handlers");
+}
+
+TEST_F(OmniboxPopupUIWindowSessionTest, RejectsCreatePageHandlerWithClient) {
+  AttachToWindow(omnibox_controller_.get());
+  mojo::Remote<omnibox_popup::mojom::PageHandlerFactory> factory;
+  popup_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+  mojo::PendingRemote<omnibox_popup::mojom::Page> page;
+  mojo::Remote<omnibox_popup::mojom::PageHandler> handler;
+  std::ignore = page.InitWithNewPipeAndPassReceiver();
+  FakePopupSessionClient client;
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  factory->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  factory->CreatePageHandler(std::move(page),
+                             handler.BindNewPipeAndPassReceiver());
+
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "The page has a WindowSessionClient");
+}
+
+// The AIM popup's handlers are only for the AIM popup's page.
+TEST_F(OmniboxPopupUIWindowSessionTest, RejectsAimClientOfPopupPage) {
+  mojo::Remote<omnibox_popup_aim::mojom::PageHandlerFactory> factory;
+  popup_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+  FakeAimSessionClient client;
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  factory->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "WindowSessionClient of another popup page");
+}
+
+// The AIM popup page gets its own handlers the same way.
+TEST_F(OmniboxPopupUIWindowSessionTest, MoveReplacesAimHandlers) {
+  NavigateAndCommit(GURL(chrome::kChromeUIOmniboxPopupAimURL));
+  AttachToWindow(omnibox_controller_.get());
+  FakeAimSessionClient client;
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  EXPECT_TRUE(popup_ui()->popup_aim_handler());
+  EXPECT_TRUE(popup_ui()->composebox_handler());
+  EXPECT_TRUE(client.searchbox_handler().is_connected());
+  ASSERT_TRUE(popup_ui()->GetOrCreateContextualSessionHandle());
+
+  OmniboxPopupUI::DetachFromWindow(web_contents());
+
+  EXPECT_FALSE(popup_ui()->popup_aim_handler());
+  EXPECT_FALSE(popup_ui()->composebox_handler());
+  EXPECT_FALSE(popup_ui()->HasContextualSessionHandleForTesting());
+  client.aim_handler().FlushForTesting();
+  client.composebox_handler().FlushForTesting();
+  client.searchbox_handler().FlushForTesting();
+  EXPECT_FALSE(client.aim_handler().is_connected());
+  EXPECT_FALSE(client.composebox_handler().is_connected());
+  EXPECT_FALSE(client.searchbox_handler().is_connected());
+
+  AttachToWindow(other_omnibox_controller_.get());
+
+  EXPECT_TRUE(popup_ui()->popup_aim_handler());
+  EXPECT_TRUE(popup_ui()->composebox_handler());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 2; }));
+  EXPECT_TRUE(client.aim_handler().is_connected());
+  EXPECT_TRUE(client.composebox_handler().is_connected());
+  EXPECT_TRUE(client.searchbox_handler().is_connected());
+}
+
+// Tests the AIM popup's `WindowSessionClient` without the AIM popup.
+class OmniboxPopupUIWindowSessionWithoutAimTest
+    : public OmniboxPopupUIWindowSessionTest {
+ public:
+  OmniboxPopupUIWindowSessionWithoutAimTest() {
+    aim_feature_list_.InitAndDisableFeature(
+        omnibox::internal::kWebUIOmniboxAimPopup);
+  }
+
+ private:
+  base::test::ScopedFeatureList aim_feature_list_;
+};
+
+// The composebox handler is only for the AIM popup, so a client for it gets
+// no handlers.
+TEST_F(OmniboxPopupUIWindowSessionWithoutAimTest, AimClientGetsNoHandlers) {
+  NavigateAndCommit(GURL(chrome::kChromeUIOmniboxPopupAimURL));
+  AttachToWindow(omnibox_controller_.get());
+  FakeAimSessionClient client;
+
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  EXPECT_FALSE(popup_ui()->popup_aim_handler());
+  EXPECT_FALSE(popup_ui()->composebox_handler());
+}
+
+// Tests a `WindowSessionClient` when the handler doesn't send the results at
+// startup.
+class OmniboxPopupUIWindowSessionWithoutStartupShowTest
+    : public OmniboxPopupUIWindowSessionTest {
+ public:
+  OmniboxPopupUIWindowSessionWithoutStartupShowTest() {
+    startup_show_feature_list_.InitAndDisableFeature(
+        omnibox::kOmniboxWebUIPopupStabilizeStartupShow);
+  }
+
+ private:
+  base::test::ScopedFeatureList startup_show_feature_list_;
+};
+
+TEST_F(OmniboxPopupUIWindowSessionWithoutStartupShowTest,
+       SendsResultsToNewPageOnce) {
+  SetAutocompleteResult();
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+  EXPECT_CALL(client.searchbox_page(), AutocompleteResultChanged(testing::_))
+      .Times(1);
+
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.session_count() == 1; }));
+  client.searchbox_page().FlushForTesting();
+}
+
+// Tests a `WindowSessionClient` when windows don't share popups.
+class OmniboxPopupUIWindowSessionWithoutSharingTest
+    : public OmniboxPopupUIWindowSessionTest {
+ public:
+  OmniboxPopupUIWindowSessionWithoutSharingTest() {
+    sharing_feature_list_.InitAndDisableFeature(
+        omnibox::kOmniboxWebUIPopupShareAcrossWindows);
+  }
+
+ private:
+  base::test::ScopedFeatureList sharing_feature_list_;
+};
+
+// Only pages of shared popups connect a client.
+TEST_F(OmniboxPopupUIWindowSessionWithoutSharingTest, RejectsClient) {
+  mojo::Remote<omnibox_popup::mojom::PageHandlerFactory> factory;
+  popup_ui()->BindInterface(factory.BindNewPipeAndPassReceiver());
+  FakePopupSessionClient client;
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  factory->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "The popup is not shared across windows");
 }
 
 // The in-process theme colors depend on kWebUIInProcessResourceLoadingV2,

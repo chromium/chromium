@@ -7,6 +7,8 @@
 #include <atomic>
 #include <string_view>
 
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "build/branding_buildflags.h"
 #include "build/buildflag.h"
@@ -56,6 +58,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "net/base/url_util.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -65,6 +68,7 @@
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
 #include "ui/webui/webui_util.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -430,6 +434,9 @@ void OmniboxPopupUI::BindInterface(
 void OmniboxPopupUI::CreatePageHandler(
     mojo::PendingRemote<searchbox::mojom::Page> page,
     mojo::PendingReceiver<searchbox::mojom::PageHandler> pending_page_handler) {
+  if (!CanCreatePageHandler()) {
+    return;
+  }
   window_session_->CreateOmniboxHandler(std::move(page),
                                         std::move(pending_page_handler));
 }
@@ -443,7 +450,23 @@ void OmniboxPopupUI::BindInterface(
 void OmniboxPopupUI::CreatePageHandler(
     mojo::PendingRemote<omnibox_popup::mojom::Page> page,
     mojo::PendingReceiver<omnibox_popup::mojom::PageHandler> receiver) {
+  if (!CanCreatePageHandler()) {
+    return;
+  }
   window_session_->CreatePopupHandler(std::move(page), std::move(receiver));
+}
+
+void OmniboxPopupUI::ConnectWindowSessionClient(
+    mojo::PendingRemote<omnibox_popup::mojom::WindowSessionClient> client) {
+  if (!CanConnectWindowSessionClient(/*for_aim_page=*/false)) {
+    return;
+  }
+  popup_session_client_.Bind(std::move(client));
+  // `base::Unretained(this)` is safe because `this` owns the remote.
+  popup_session_client_.set_disconnect_handler(
+      base::BindOnce(&OmniboxPopupUI::OnWindowSessionClientDisconnected,
+                     base::Unretained(this)));
+  CreateHandlersForWindowSessionClient(/*notify_popup_handler_ready=*/true);
 }
 
 void OmniboxPopupUI::BindInterface(
@@ -456,7 +479,26 @@ void OmniboxPopupUI::BindInterface(
 void OmniboxPopupUI::CreatePageHandler(
     mojo::PendingRemote<omnibox_popup_aim::mojom::Page> page,
     mojo::PendingReceiver<omnibox_popup_aim::mojom::PageHandler> receiver) {
+  if (!CanCreatePageHandler()) {
+    return;
+  }
   window_session_->CreatePopupAimHandler(std::move(page), std::move(receiver));
+}
+
+void OmniboxPopupUI::ConnectWindowSessionClient(
+    mojo::PendingRemote<omnibox_popup_aim::mojom::WindowSessionClient> client) {
+  // The client gets a composebox handler, which exists only with the AIM
+  // popup, as for `composebox::mojom::PageHandlerFactory`.
+  if (!omnibox::IsAimPopupFeatureEnabled() ||
+      !CanConnectWindowSessionClient(/*for_aim_page=*/true)) {
+    return;
+  }
+  aim_session_client_.Bind(std::move(client));
+  // `base::Unretained(this)` is safe because `this` owns the remote.
+  aim_session_client_.set_disconnect_handler(
+      base::BindOnce(&OmniboxPopupUI::OnWindowSessionClientDisconnected,
+                     base::Unretained(this)));
+  CreateHandlersForWindowSessionClient(/*notify_popup_handler_ready=*/false);
 }
 
 void OmniboxPopupUI::BindInterface(
@@ -482,6 +524,9 @@ void OmniboxPopupUI::CreatePageHandler(
     mojo::PendingRemote<searchbox::mojom::Page> pending_searchbox_page,
     mojo::PendingReceiver<searchbox::mojom::PageHandler>
         pending_searchbox_handler) {
+  if (!CanCreatePageHandler()) {
+    return;
+  }
   window_session_->CreateComposeboxHandler(
       std::move(pending_page_handler), std::move(pending_searchbox_page),
       std::move(pending_searchbox_handler));
@@ -567,10 +612,24 @@ void OmniboxPopupUI::DetachFromWindow(content::WebContents* web_contents) {
 
 void OmniboxPopupUI::OnAttachedToWindow(
     const OmniboxPopupWindowContext& context) {
+  if (HasWindowSessionClient()) {
+    // A page in a tab that moves to another window attaches to it without
+    // detaching from the previous one.
+    if (window_session_->has_handlers()) {
+      ResetWindowSession();
+    }
+    CreateHandlersForWindowSessionClient(/*notify_popup_handler_ready=*/false);
+    return;
+  }
   window_session_->AttachToWindow(context);
 }
 
 void OmniboxPopupUI::OnDetachedFromWindow() {
+  if (HasWindowSessionClient()) {
+    // The page gets new handlers in the next window.
+    ResetWindowSession();
+    return;
+  }
   window_session_->DetachFromWindow();
 }
 
@@ -594,4 +653,67 @@ void OmniboxPopupUI::OnTabWindowChanged(OmniboxController* omnibox_controller) {
 
 bool OmniboxPopupUI::CanMoveToAnotherWindow() const {
   return window_session_->CanMoveToAnotherWindow();
+}
+
+bool OmniboxPopupUI::HasWindowSessionClient() const {
+  return popup_session_client_ || aim_session_client_;
+}
+
+bool OmniboxPopupUI::CanCreatePageHandler() {
+  if (!HasWindowSessionClient()) {
+    return true;
+  }
+  mojo::ReportBadMessage("The page has a WindowSessionClient");
+  return false;
+}
+
+bool OmniboxPopupUI::CanConnectWindowSessionClient(bool for_aim_page) {
+  if (!base::FeatureList::IsEnabled(
+          omnibox::kOmniboxWebUIPopupShareAcrossWindows)) {
+    mojo::ReportBadMessage("The popup is not shared across windows");
+    return false;
+  }
+  if (HasWindowSessionClient() || window_session_->has_handlers()) {
+    mojo::ReportBadMessage("The page already has handlers");
+    return false;
+  }
+  // The AIM popup's handlers cast their embedder to the AIM popup's view.
+  const bool is_aim_page =
+      web_ui()->GetWebContents()->GetLastCommittedURL().path() ==
+      GURL(chrome::kChromeUIOmniboxPopupAimURL).path();
+  if (for_aim_page != is_aim_page) {
+    mojo::ReportBadMessage("WindowSessionClient of another popup page");
+    return false;
+  }
+  return true;
+}
+
+void OmniboxPopupUI::CreateHandlersForWindowSessionClient(
+    bool notify_popup_handler_ready) {
+  if (!OmniboxPopupWebContentsHelper::GetOrCreateForWebContents(
+           web_ui()->GetWebContents())
+           ->get_omnibox_controller()) {
+    return;
+  }
+  if (popup_session_client_) {
+    window_session_->CreateHandlersFor(*popup_session_client_,
+                                       notify_popup_handler_ready);
+  }
+  if (aim_session_client_) {
+    window_session_->CreateHandlersFor(*aim_session_client_);
+  }
+}
+
+void OmniboxPopupUI::ResetWindowSession() {
+  window_session_ = std::make_unique<OmniboxPopupWindowSession>(
+      *this, *profile_, *web_ui()->GetWebContents());
+}
+
+void OmniboxPopupUI::OnWindowSessionClientDisconnected() {
+  popup_session_client_.reset();
+  aim_session_client_.reset();
+  // The handlers serve the page that had the client. Without a client they
+  // would be rebound on the next move, which `WebuiOmniboxFullHandler` can't
+  // be.
+  ResetWindowSession();
 }
