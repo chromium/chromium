@@ -1,0 +1,9 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+-dontwarn com.google.ar.imp.core.web.FragmentHost
+
+# Keep Impress JNI callbacks and their signature types by name.
+-keep class com.google.imp.splitengine.extensions.** { *; }
+-dontwarn com.google.android.apps.common.proguard.UsedByNative

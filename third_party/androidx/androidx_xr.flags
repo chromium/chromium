@@ -2,8 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
--dontwarn com.google.ar.imp.core.web.FragmentHost
-
 # TODO(crbug.com/481288291): Remove these once the JXR bug is fixed.
 # Keep the specific factory implementations instantiated via reflection
 -keep class androidx.xr.arcore.projected.ProjectedRuntimeFactory { <init>(...); }

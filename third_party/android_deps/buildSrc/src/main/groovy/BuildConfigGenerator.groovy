@@ -822,8 +822,9 @@ No modifications.
                 break
             case 'com_google_ar_impress':
                 sb.append('\n')
-                sb.append('  # Rules are unnecessary.\n')
+                sb.append('  # Replace the bundled rules with Chromium-specific JNI keep rules.\n')
                 sb.append('  ignore_proguard_configs = true\n')
+                sb.append('  proguard_configs = ["impress.flags"]\n')
                 sb.append('\n')
                 sb.append('  # ChromeXR does use the APIs that require the native library.\n')
                 sb.append('  extract_native_libraries = true\n')

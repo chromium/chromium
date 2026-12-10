@@ -534,8 +534,9 @@ if (!limit_android_deps) {
     deps =
         [ "//third_party/androidx:androidx_concurrent_concurrent_futures_java" ]
 
-    # Rules are unnecessary.
+    # Replace the bundled rules with Chromium-specific JNI keep rules.
     ignore_proguard_configs = true
+    proguard_configs = [ "impress.flags" ]
 
     # ChromeXR does use the APIs that require the native library.
     extract_native_libraries = true
