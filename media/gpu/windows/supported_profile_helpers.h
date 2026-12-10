@@ -8,9 +8,11 @@
 #include <initguid.h>
 
 #include <optional>
+#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
+#include "media/base/supported_video_decoder_config.h"
 #include "media/base/video_codecs.h"
 #include "media/base/video_types.h"
 #include "media/gpu/media_gpu_export.h"
@@ -134,8 +136,9 @@ MEDIA_GPU_EXPORT bool SupportsHEVCRangeExtensionDXVAProfile(
     ComD3D11Device device);
 #endif  // BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
 
-// Get the GPU vendor ID from the DXGI device.
+// Get the GPU vendor ID from the DXGI or D3D12 device.
 MEDIA_GPU_EXPORT UINT GetGPUVendorID(ComDXGIDevice device);
+MEDIA_GPU_EXPORT UINT GetGPUVendorID(ComD3D12Device device);
 
 // Get the DXGI_FORMAT for the video decoder output texture, according to the
 // bit depth and chroma sampling format.
@@ -167,6 +170,10 @@ MEDIA_GPU_EXPORT
 SupportedResolutionRangeMap GetSupportedD3D12VideoDecoderResolutions(
     ComD3D12Device device,
     const gpu::GpuDriverBugWorkarounds& workarounds);
+
+MEDIA_GPU_EXPORT std::vector<SupportedVideoDecoderConfig>
+BuildSupportedVideoDecoderConfigs(
+    const SupportedResolutionRangeMap& supported_resolutions);
 
 }  // namespace media
 

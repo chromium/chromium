@@ -100,24 +100,7 @@ D3D11VideoDecoderBackend::GetSupportedVideoDecoderConfigs(
         GetSupportedD3D11VideoDecoderResolutions(d3d11_device, gpu_workarounds);
   }
 
-  std::vector<SupportedVideoDecoderConfig> configs;
-  for (const auto& [profile, resolution_range] : supported_resolutions) {
-    DCHECK(!resolution_range.min_resolution.IsEmpty());
-    DCHECK(!resolution_range.max_landscape_resolution.IsEmpty());
-
-    configs.emplace_back(profile, profile, resolution_range.min_resolution,
-                         resolution_range.max_landscape_resolution,
-                         /*allow_encrypted=*/false,
-                         /*require_encrypted=*/false);
-    if (resolution_range.max_portrait_resolution) {
-      configs.emplace_back(profile, profile, resolution_range.min_resolution,
-                           *resolution_range.max_portrait_resolution,
-                           /*allow_encrypted=*/false,
-                           /*require_encrypted=*/false);
-    }
-  }
-
-  return configs;
+  return BuildSupportedVideoDecoderConfigs(supported_resolutions);
 }
 
 D3DStatus D3D11VideoDecoderBackend::AcquireDeviceResources(

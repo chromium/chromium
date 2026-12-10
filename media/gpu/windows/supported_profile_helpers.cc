@@ -6,11 +6,14 @@
 
 #include <algorithm>
 #include <memory>
+#include <vector>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/trace_event/trace_event.h"
 #include "base/win/windows_version.h"
 #include "media/base/media_switches.h"
+#include "media/base/supported_video_decoder_config.h"
 #include "media/base/video_codecs.h"
 #include "media/gpu/windows/av1_guids.h"
 
@@ -79,10 +82,9 @@ class D3D11VideoDeviceWrapper : public D3DVideoDeviceWrapper {
 
   UINT GetDecoderVendorID() const override {
     ComDXGIDevice dxgi_device;
-    if (FAILED(video_device_.As(&dxgi_device)) || !dxgi_device) {
+    if (FAILED(video_device_.As(&dxgi_device))) {
       return 0;
     }
-
     return GetGPUVendorID(dxgi_device);
   }
 
@@ -134,31 +136,10 @@ class D3D12VideoDeviceWrapper : public D3DVideoDeviceWrapper {
 
   UINT GetDecoderVendorID() const override {
     ComD3D12Device d3d12_device;
-    if (FAILED(video_device_.As(&d3d12_device)) || !d3d12_device) {
+    if (FAILED(video_device_.As(&d3d12_device))) {
       return 0;
     }
-
-    const LUID adapter_luid = d3d12_device->GetAdapterLuid();
-
-    ComDXGIFactory4 dxgi_factory4;
-    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory4))) ||
-        !dxgi_factory4) {
-      return 0;
-    }
-
-    ComDXGIAdapter adapter;
-    if (FAILED(dxgi_factory4->EnumAdapterByLuid(adapter_luid,
-                                                IID_PPV_ARGS(&adapter))) ||
-        !adapter) {
-      return 0;
-    }
-
-    DXGI_ADAPTER_DESC desc{};
-    if (FAILED(adapter->GetDesc(&desc))) {
-      return 0;
-    }
-
-    return desc.VendorId;
+    return GetGPUVendorID(d3d12_device);
   }
 
  private:
@@ -320,6 +301,49 @@ bool SupportsHEVCRangeExtensionDXVAProfile(ComD3D11Device device) {
   return false;
 }
 #endif  // BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+
+UINT GetGPUVendorID(ComDXGIDevice dxgi_device) {
+  if (!dxgi_device) {
+    return 0;
+  }
+  ComDXGIAdapter dxgi_adapter;
+  HRESULT hr = dxgi_device->GetAdapter(&dxgi_adapter);
+  CHECK_EQ(hr, S_OK);
+  DXGI_ADAPTER_DESC desc{};
+  hr = dxgi_adapter->GetDesc(&desc);
+  if (FAILED(hr)) {
+    return 0;
+  }
+  return desc.VendorId;
+}
+
+UINT GetGPUVendorID(ComD3D12Device d3d12_device) {
+  if (!d3d12_device) {
+    return 0;
+  }
+
+  const LUID adapter_luid = d3d12_device->GetAdapterLuid();
+
+  ComDXGIFactory4 dxgi_factory4;
+  if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory4))) ||
+      !dxgi_factory4) {
+    return 0;
+  }
+
+  ComDXGIAdapter adapter;
+  if (FAILED(dxgi_factory4->EnumAdapterByLuid(adapter_luid,
+                                              IID_PPV_ARGS(&adapter))) ||
+      !adapter) {
+    return 0;
+  }
+
+  DXGI_ADAPTER_DESC desc{};
+  if (FAILED(adapter->GetDesc(&desc))) {
+    return 0;
+  }
+
+  return desc.VendorId;
+}
 
 DXGI_FORMAT GetOutputDXGIFormat(uint8_t bitdepth,
                                 VideoChromaSampling chroma_sampling) {
@@ -559,19 +583,25 @@ SupportedResolutionRangeMap GetSupportedD3D12VideoDecoderResolutions(
                                                 workarounds);
 }
 
-UINT GetGPUVendorID(ComDXGIDevice dxgi_device) {
-  if (!dxgi_device) {
-    return 0;
+std::vector<SupportedVideoDecoderConfig> BuildSupportedVideoDecoderConfigs(
+    const SupportedResolutionRangeMap& supported_resolutions) {
+  std::vector<SupportedVideoDecoderConfig> configs;
+  for (const auto& [profile, resolution_range] : supported_resolutions) {
+    DCHECK(!resolution_range.min_resolution.IsEmpty());
+    DCHECK(!resolution_range.max_landscape_resolution.IsEmpty());
+
+    configs.emplace_back(profile, profile, resolution_range.min_resolution,
+                         resolution_range.max_landscape_resolution,
+                         /*allow_encrypted=*/false,
+                         /*require_encrypted=*/false);
+    if (resolution_range.max_portrait_resolution) {
+      configs.emplace_back(profile, profile, resolution_range.min_resolution,
+                           *resolution_range.max_portrait_resolution,
+                           /*allow_encrypted=*/false,
+                           /*require_encrypted=*/false);
+    }
   }
-  ComDXGIAdapter dxgi_adapter;
-  HRESULT hr = dxgi_device->GetAdapter(&dxgi_adapter);
-  CHECK_EQ(hr, S_OK);
-  DXGI_ADAPTER_DESC desc{};
-  hr = dxgi_adapter->GetDesc(&desc);
-  if (FAILED(hr)) {
-    return 0;
-  }
-  return desc.VendorId;
+  return configs;
 }
 
 }  // namespace media
