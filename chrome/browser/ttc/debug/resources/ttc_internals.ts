@@ -4,15 +4,15 @@
 
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
- * TTC session. Shows the connection status, pipeline health and the session's
- * events.
+ * TTC session. Shows the connection status, pipeline health, counters and the
+ * session's events.
  */
 
 import {BrowserProxy} from './browser_proxy.js';
-import {hasSession, markAllDirty, scheduleRender, setFrameCallback, state} from './state.js';
+import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {Health} from './ttc_debug.mojom-webui.js';
 import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
-import {$, download, el, formatClock, logError} from './util.js';
+import {$, download, el, formatClock, logError, num} from './util.js';
 
 const HEALTH: Record<Health, string> = {
   [Health.kIdle]: 'idle',
@@ -67,6 +67,7 @@ function isListedEvent(event: TimelineEvent, showFrames: boolean): boolean {
 
 function setSnapshot(snapshot: Snapshot) {
   state.snapshot = snapshot;
+  state.snapshotReceivedAt = performance.now();
   renderHeader();
   renderPipeline();
   scheduleRender();
@@ -103,7 +104,7 @@ function onUpdate(
 }
 
 // ---------------------------------------------------------------------------
-// Header, pipeline
+// Header, banners, pipeline
 
 function renderHeader() {
   const snapshot = state.snapshot;
@@ -122,7 +123,8 @@ function renderHeader() {
     chip.textContent = 'Session ended';
   } else if (snapshot.transportConnected) {
     chip.className = 'chip ok';
-    chip.textContent = 'Connected';
+    chip.textContent =
+        snapshot.speaking ? 'Connected · user speaking' : 'Connected';
   } else {
     chip.className = 'chip error';
     chip.textContent = 'Transport disconnected';
@@ -133,6 +135,62 @@ function renderHeader() {
   $('copy-session-id').hidden = !sessionId;
   // Without a session there is nothing to export.
   $<HTMLButtonElement>('export-json').disabled = !session;
+
+  const banner = $('banner');
+  banner.hidden = !(snapshot && session && snapshot.noResponseSuspected);
+  banner.textContent = snapshot && !banner.hidden ?
+      `⚠ No response suspected. ${snapshot.noResponseDetail}` :
+      '';
+
+  const errorBanner = $('error-banner');
+  errorBanner.hidden = !(snapshot && session && snapshot.lastError);
+  errorBanner.textContent = snapshot && !errorBanner.hidden ?
+      `Last error: ${snapshot.lastError}` :
+      '';
+
+  const counters = $('counters');
+  counters.replaceChildren();
+  if (snapshot && session) {
+    const items: Array<[string, string | number, string?]> = [
+      ['Chunks sent', num(snapshot.chunksSent)],
+      ['Sent', `${(num(snapshot.bytesSent) / 1024).toFixed(0)} KB`],
+      ['Frames dropped', num(snapshot.framesDropped)],
+      ['Server frames', num(snapshot.serverFrames)],
+      ['Audio chunks received', num(snapshot.audioChunksReceived)],
+      ['Played', num(snapshot.audioChunksPlayed)],
+      [
+        'Recorded audio',
+        `${(num(snapshot.audioBytes) / 1048576).toFixed(1)} / ` +
+            `${(num(snapshot.audioCapBytes) / 1048576).toFixed(0)} MB` +
+            (snapshot.audioCapReached ? ' (cap reached)' : ''),
+      ],
+      ['Session time', formatClock(sessionNowMs())],
+    ];
+    const droppedItems = num(snapshot.droppedItems);
+    if (droppedItems > 0) {
+      items.push([
+        'Items not fully recorded',
+        droppedItems,
+        'Tool calls, problems and turns that were dropped, or kept without ' +
+            'all their text, because the session reached its limits',
+      ]);
+    }
+    if (snapshot.eventsTruncated || snapshot.frequentEventsTruncated) {
+      items.push([
+        'Events not recorded',
+        snapshot.frequentEventsTruncated ?
+            (snapshot.eventsTruncated ? 'levels and others' : 'levels') :
+            'some',
+        'The session reached its event limit; later events of this kind ' +
+            'were not recorded. Levels include mic and output levels, ' +
+            'chunks sent and playback',
+      ]);
+    }
+    for (const [label, value, title] of items) {
+      counters.append(
+          el('span', {title}, `${label}: `, el('b', {}, String(value))));
+    }
+  }
 }
 
 function renderPipeline() {

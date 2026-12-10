@@ -33,6 +33,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 // Short alias, as the page looks up elements by id in many places.
 export const $ = getRequiredElement;
 
+export function num(value: bigint|number): number {
+  return typeof value === 'bigint' ? Number(value) : value;
+}
+
 export function formatClock(ms: number): string {
   const totalSeconds = Math.max(0, ms) / 1000;
   const minutes = Math.floor(totalSeconds / 60);

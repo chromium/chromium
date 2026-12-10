@@ -143,6 +143,23 @@ button:hover {
   color: var(--idle);
 }
 
+.banner {
+  background: var(--warn-bg);
+  border: 1px solid #f9d77e;
+  border-radius: 8px;
+  color: var(--warn);
+  font-weight: 500;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+}
+
+.banner.error {
+  background: var(--err-bg);
+  border-color: #f6aea9;
+  color: var(--err);
+}
+
 .empty {
   color: var(--idle);
   margin-top: 16px;
@@ -213,6 +230,18 @@ button:hover {
   color: #bdc1c6;
   font-size: 18px;
   padding: 0 4px;
+}
+
+.counters {
+  color: var(--idle);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+.counters b {
+  color: #202124;
 }
 
 .card {

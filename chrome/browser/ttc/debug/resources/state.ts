@@ -17,6 +17,8 @@ interface PageState {
   // because the reply includes them.
   awaitingState: boolean;
   snapshot: Snapshot|null;
+  // performance.now() when `snapshot` arrived.
+  snapshotReceivedAt: number;
   events: TimelineEvent[];
   issues: Map<number, Issue>;
   dirty: DirtyLists;
@@ -26,6 +28,7 @@ export const state: PageState = {
   connected: false,
   awaitingState: false,
   snapshot: null,
+  snapshotReceivedAt: 0,
   events: [],
   issues: new Map(),
   dirty: {
@@ -62,4 +65,18 @@ export function scheduleRender() {
 
 export function hasSession(): boolean {
   return !!state.snapshot && state.snapshot.hasSession;
+}
+
+export function isLive(): boolean {
+  return !!state.snapshot && state.snapshot.hasSession && !state.snapshot.ended;
+}
+
+// The current time in session milliseconds, extrapolated between snapshots
+// while the session is live.
+export function sessionNowMs(): number {
+  if (!state.snapshot || !state.snapshot.hasSession) {
+    return 0;
+  }
+  const drift = isLive() ? performance.now() - state.snapshotReceivedAt : 0;
+  return state.snapshot.nowMs + drift;
 }
