@@ -40,6 +40,7 @@
 #include "services/webnn/webnn_graph_impl.h"
 #include "services/webnn/webnn_graph_mojolpm_fuzzer.pb.h"
 #include "services/webnn/webnn_test_environment.h"
+#include "services/webnn/webnn_utils.h"
 #include "testing/libfuzzer/libfuzzer_exports.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/libprotobuf-mutator/src/src/libfuzzer/libfuzzer_macro.h"
@@ -55,8 +56,16 @@ struct InitGlobals {
         command_line->GetSwitchValueASCII(switches::kEnableFeatures),
         command_line->GetSwitchValueASCII(switches::kDisableFeatures));
     CHECK(success);
-    scoped_feature_list_.InitAndEnableFeature(
-        webnn::mojom::features::kWebMachineLearningNeuralNetwork);
+#if defined(WEBNN_FUZZER_USE_IR_MODEL)
+    scoped_feature_list_.InitWithFeatures(
+        {webnn::mojom::features::kWebMachineLearningNeuralNetwork,
+         webnn::kWebNNLiteRTUseIrModel},
+        {});
+#else
+    scoped_feature_list_.InitWithFeatures(
+        {webnn::mojom::features::kWebMachineLearningNeuralNetwork},
+        {webnn::kWebNNLiteRTUseIrModel});
+#endif  // defined(WEBNN_FUZZER_USE_IR_MODEL)
 
     TestTimeouts::Initialize();
 

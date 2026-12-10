@@ -3171,10 +3171,19 @@ void BuildAndCompute(
 
 class WebNNGraphImplFuzzerBase : public testing::Test {
  public:
-  WebNNGraphImplFuzzerBase()
-      : scoped_feature_list_(
-            webnn::mojom::features::kWebMachineLearningNeuralNetwork),
-        context_properties_(GetContextPropertiesForTesting()) {}
+  explicit WebNNGraphImplFuzzerBase(bool use_ir_model = false)
+      : context_properties_(GetContextPropertiesForTesting()) {
+    if (use_ir_model) {
+      scoped_feature_list_.InitWithFeatures(
+          {webnn::mojom::features::kWebMachineLearningNeuralNetwork,
+           kWebNNLiteRTUseIrModel},
+          {});
+    } else {
+      scoped_feature_list_.InitWithFeatures(
+          {webnn::mojom::features::kWebMachineLearningNeuralNetwork},
+          {kWebNNLiteRTUseIrModel});
+    }
+  }
 
   void SetUp() override;
   void TearDown() override;
@@ -3260,9 +3269,14 @@ void WebNNGraphImplFuzzerBase::SetUp() {
 }
 
 void WebNNGraphImplFuzzerBase::TearDown() {
-  // Give WebNNContext a chance to run disconnect.
+  // Give WebNNContext a chance to run disconnect and finish teardown on its
+  // owning worker sequence before `scoped_feature_list_` resets.
   compiler_context_.reset();
   context_.reset();
+  provider_remote_.reset();
+  GetGlobalFuzzEnvironment()
+      .GetWebNNTestEnvironment()
+      .WaitForAllContextsToBeDestroyed();
   GetGlobalFuzzEnvironment().GetWebNNTestEnvironment().RunUntilIdle();
 }
 
@@ -3430,8 +3444,11 @@ class WebNNGraphImplFuzzerImpl
                     uint8_t seed_for_zero_point);
 };
 
-template <mojom::Device device_type>
+template <mojom::Device device_type, bool use_ir_model = false>
 class WebNNGraphImplFuzzerDevice : public WebNNGraphImplFuzzerBase {
+ public:
+  WebNNGraphImplFuzzerDevice() : WebNNGraphImplFuzzerBase(use_ir_model) {}
+
  protected:
   mojom::Device GetDeviceType() const override { return device_type; }
 };
@@ -3442,10 +3459,14 @@ class CPU : public WebNNGraphImplFuzzerImpl<
 class GPU : public WebNNGraphImplFuzzerImpl<
                 WebNNGraphImplFuzzerDevice<mojom::Device::kGpu>> {};
 
-#if !BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
+class GPUIrModel : public WebNNGraphImplFuzzerImpl<
+                       WebNNGraphImplFuzzerDevice<mojom::Device::kGpu,
+                                                  /*use_ir_model=*/true>> {};
+#else
 class NPU : public WebNNGraphImplFuzzerImpl<
                 WebNNGraphImplFuzzerDevice<mojom::Device::kNpu>> {};
-#endif  // !BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_LINUX)
 
 template <typename BaseFixture>
 void WebNNGraphImplFuzzerImpl<BaseFixture>::Activation(ActivationParams params,
@@ -7313,16 +7334,19 @@ void WebNNGraphImplFuzzerImpl<BaseFixture>::DQTransposeQ(
   GetGlobalFuzzEnvironment().GetWebNNTestEnvironment().RunUntilIdle();
 }
 
-// Fuzz tests. WEBNN_FUZZ_TEST_F(Name, ...) registers CPU.Name, GPU.Name and
-// NPU.Name, all with the same .WithDomains() and .WithSeeds() settings. NPU is
-// skipped on Linux because WebNN has no NPU accelerator implemented there and
-// ClusterFuzz has no Linux machines with NPUs.
+// Fuzz tests. On Linux, WEBNN_FUZZ_TEST_F(Name, ...) registers CPU.Name,
+// GPU.Name (legacy GraphFloat32), and GPUIrModel.Name (ML Drift IrModel), all
+// with the same .WithDomains() and .WithSeeds() settings; NPU is skipped on
+// Linux because WebNN has no NPU accelerator implemented there and ClusterFuzz
+// has no Linux machines with NPUs. On other platforms, it registers CPU.Name,
+// GPU.Name, and NPU.Name.
 // When you add or remove a test below, update `fuzztests` in BUILD.gn to match.
-// LINT.IfChange(npu_fuzztests)
+// LINT.IfChange(platform_fuzztests)
 #if BUILDFLAG(IS_LINUX)
 #define WEBNN_FUZZ_TEST_F(func, ...)  \
   FUZZ_TEST_F(CPU, func) __VA_ARGS__; \
-  FUZZ_TEST_F(GPU, func) __VA_ARGS__
+  FUZZ_TEST_F(GPU, func) __VA_ARGS__; \
+  FUZZ_TEST_F(GPUIrModel, func) __VA_ARGS__
 #else
 #define WEBNN_FUZZ_TEST_F(func, ...)  \
   FUZZ_TEST_F(CPU, func) __VA_ARGS__; \
@@ -8477,6 +8501,6 @@ WEBNN_FUZZ_TEST_F(
                      /*seed_for_input=*/2,
                      /*seed_for_scale=*/0.25f,
                      /*seed_for_zero_point=*/0}}));
-// LINT.ThenChange(//services/webnn/BUILD.gn:npu_fuzztests)
+// LINT.ThenChange(//services/webnn/BUILD.gn:platform_fuzztests)
 
 }  // namespace webnn::test
