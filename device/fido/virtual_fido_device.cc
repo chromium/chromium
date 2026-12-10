@@ -67,6 +67,8 @@ std::optional<crypto::keypair::PrivateKey> GenerateKeyForAlgorithm(
       return crypto::keypair::PrivateKey::GenerateEcP256();
     case CoseAlgorithmIdentifier::kEs384:
       return crypto::keypair::PrivateKey::GenerateEcP384();
+    case CoseAlgorithmIdentifier::kEs512:
+      NOTREACHED();
     case CoseAlgorithmIdentifier::kRs256:
       return crypto::keypair::PrivateKey::GenerateRsa2048();
     case CoseAlgorithmIdentifier::kEdDSA:
@@ -150,6 +152,8 @@ std::vector<uint8_t> VirtualFidoDevice::PrivateKey::Sign(
       return crypto::sign::Sign(crypto::sign::ECDSA_SHA256, *key_, message);
     case CoseAlgorithmIdentifier::kEs384:
       return crypto::sign::Sign(crypto::sign::ECDSA_SHA384, *key_, message);
+    case CoseAlgorithmIdentifier::kEs512:
+      NOTREACHED();
     case CoseAlgorithmIdentifier::kRs256:
       return crypto::sign::Sign(crypto::sign::RSA_PKCS1_SHA256, *key_, message);
     case CoseAlgorithmIdentifier::kEdDSA:

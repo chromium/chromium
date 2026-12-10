@@ -311,6 +311,7 @@ enum class CoseAlgorithmIdentifier : int {
   kEs256 = -7,
   kEdDSA = -8,
   kEs384 = -35,
+  kEs512 = -36,
   kMlDsa44 = -48,
   kMlDsa65 = -49,
   kMlDsa87 = -50,
