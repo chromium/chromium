@@ -153,8 +153,8 @@ enum class TaskIds {
   // owner: asvitkine@google.com, rkaplow@google.com, lucnguyen@google.com
   UMA_UPLOAD_JOB_ID = 115,
   UKM_UPLOAD_JOB_ID = 116,
-  DWA_UPLOAD_JOB_ID = 117,
-  PUMA_UPLOAD_JOB_ID = 118,
+  DEPRECATED_DWA_UPLOAD_JOB_ID = 117,
+  DEPRECATED_PUMA_UPLOAD_JOB_ID = 118,
   STRUCTURED_METRICS_UPLOAD_JOB_ID = 119,
   // component: Internals>Installer
   // team_email: chrome-counter-abuse-alerts@google.com

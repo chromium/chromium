@@ -26,6 +26,8 @@
 namespace metrics::dwa {
 
 // Enables DWA recording.
+// DEPRECATED: DWA is deprecated (server endpoints are no-ops) and scheduled for
+// removal. Do not enable.
 COMPONENT_EXPORT(DWA_RECORDER) BASE_DECLARE_FEATURE(kDwaFeature);
 
 class COMPONENT_EXPORT(DWA_RECORDER) DwaRecorder {

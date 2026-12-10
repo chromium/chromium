@@ -26,14 +26,6 @@ namespace metrics::private_metrics {
 
 namespace {
 
-bool IsDwaCompatiblityEnabled(std::optional<bool> dwa_compatibility) {
-  if (dwa_compatibility.has_value()) {
-    return dwa_compatibility.value();
-  }
-
-  return !base::FeatureList::IsEnabled(kPrivateMetricsFeature);
-}
-
 const char* GetLogDataPrefName(bool dwa_compatibility) {
   if (dwa_compatibility) {
     return dwa::prefs::kUnsentLogStoreName;
@@ -42,29 +34,21 @@ const char* GetLogDataPrefName(bool dwa_compatibility) {
   }
 }
 
-background_task::TaskIds GetBackgroundTaskId(
-    std::optional<bool> dwa_compatibility) {
-  bool dwa = IsDwaCompatiblityEnabled(dwa_compatibility);
-  if (dwa) {
-    return background_task::TaskIds::DWA_UPLOAD_JOB_ID;
-  } else {
-    return background_task::TaskIds::PUMA_UPLOAD_JOB_ID;
-  }
-}
-
 }  // namespace
 
 PrivateMetricsReportingService::PrivateMetricsReportingService(
     metrics::MetricsServiceClient* client,
     PrefService* local_state,
-    const UnsentLogStore::UnsentLogStoreLimits& storage_limits,
-    std::optional<bool> dwa_compatibility)
+    const UnsentLogStore::UnsentLogStoreLimits& storage_limits)
     : ReportingService(client,
                        local_state,
                        storage_limits.max_log_size_bytes,
                        /*logs_event_manager=*/nullptr,
-                       GetBackgroundTaskId(dwa_compatibility)),
-      dwa_compatibility_(IsDwaCompatiblityEnabled(dwa_compatibility)),
+                       // DWA is deprecated and no longer uses Android
+                       // background upload tasks.
+                       background_task::TaskIds::DEPRECATED_DWA_UPLOAD_JOB_ID),
+      dwa_compatibility_(
+          !base::FeatureList::IsEnabled(kPrivateMetricsFeature)),
       unsent_log_store_(std::make_unique<PrivateMetricsUnsentLogStoreMetrics>(),
                         local_state,
                         GetLogDataPrefName(dwa_compatibility_),
@@ -144,15 +128,5 @@ void PrivateMetricsReportingService::LogSuccessMetadata(
     const std::string& staged_log) {}
 
 void PrivateMetricsReportingService::LogLargeRejection(size_t log_size) {}
-
-void PrivateMetricsReportingService::LogBackgroundUploadTaskPendingTime(
-    base::TimeDelta time) {
-  if (dwa_compatibility_) {
-    base::UmaHistogramLongTimes("DWA.LogBackgroundUploadTaskPendingTime", time);
-  } else {
-    base::UmaHistogramLongTimes(
-        "PrivateMetrics.LogBackgroundUploadTaskPendingTime", time);
-  }
-}
 
 }  // namespace metrics::private_metrics

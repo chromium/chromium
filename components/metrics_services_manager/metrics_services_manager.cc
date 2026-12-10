@@ -90,12 +90,11 @@ metrics::ReportingService* MetricsServicesManager::GetReportingService(
       auto* service = GetUkmService();
       return service ? service->reporting_service() : nullptr;
     }
-    case metrics::MetricsLogUploader::MetricServiceType::DWA: {
-      auto* service = GetDwaService();
-      return service ? service->reporting_service() : nullptr;
-    }
+    case metrics::MetricsLogUploader::MetricServiceType::DWA:
     case metrics::MetricsLogUploader::MetricServiceType::PRIVATE_METRICS:
-      return nullptr;
+      // DWA and PUMA are deprecated and do not use Android background upload
+      // tasks.
+      NOTREACHED();
     case metrics::MetricsLogUploader::MetricServiceType::STRUCTURED_METRICS: {
       auto* service = GetStructuredMetricsService();
       return service ? service->reporting_service() : nullptr;

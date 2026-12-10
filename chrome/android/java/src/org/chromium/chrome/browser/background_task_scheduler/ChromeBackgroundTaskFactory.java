@@ -101,13 +101,13 @@ public class ChromeBackgroundTaskFactory implements BackgroundTaskFactory {
             case TaskIds.FEEDV2_REFRESH_JOB_ID:
             case TaskIds.UMA_UPLOAD_JOB_ID:
             case TaskIds.UKM_UPLOAD_JOB_ID:
-            case TaskIds.DWA_UPLOAD_JOB_ID:
-            case TaskIds.PUMA_UPLOAD_JOB_ID:
             case TaskIds.STRUCTURED_METRICS_UPLOAD_JOB_ID:
                 return new ProxyNativeTask();
             // Retired task IDs. Returning no task, without the assert in the default case,
             // lets BackgroundTaskJobService cancel a job that an older Chrome left scheduled.
             case TaskIds.DEPRECATED_COMPONENT_UPDATE_JOB_ID:
+            case TaskIds.DEPRECATED_DWA_UPLOAD_JOB_ID:
+            case TaskIds.DEPRECATED_PUMA_UPLOAD_JOB_ID:
                 return assumeNonNull(null);
             // When adding a new job id with a BackgroundTask, remember to add a specific case
             // for it here.

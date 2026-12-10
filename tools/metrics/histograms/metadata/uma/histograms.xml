@@ -1274,8 +1274,6 @@ chromium-metrics-reviews@google.com.
     including WebView).
   </summary>
   <token key="MetricType">
-    <variant name="DWA"/>
-    <variant name="PrivateMetrics"/>
     <variant name="StructuredMetrics"/>
     <variant name="UKM"/>
     <variant name="UMA"/>

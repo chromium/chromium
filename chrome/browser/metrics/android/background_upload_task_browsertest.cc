@@ -5,12 +5,12 @@
 #include "chrome/browser/metrics/android/background_upload_task.h"
 
 #include <memory>
-#include <optional>
 #include <string_view>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -28,7 +28,6 @@
 #include "components/metrics/metrics_logs_event_manager.h"
 #include "components/metrics/metrics_reporting_service.h"
 #include "components/metrics/metrics_upload_scheduler.h"
-#include "components/metrics/private_metrics/private_metrics_reporting_service.h"
 #include "components/metrics/reporting_service.h"
 #include "components/metrics/structured/reporting/structured_metrics_reporting_service.h"
 #include "components/metrics/structured/structured_metrics_service.h"
@@ -119,47 +118,6 @@ class BackgroundUploadTaskBrowserTest
         reporting_service_ = std::move(reporting_service);
         break;
       }
-      case MetricServiceType::DWA: {
-        private_metrics::PrivateMetricsReportingService::RegisterPrefs(
-            local_state()->registry());
-        auto reporting_service =
-            std::make_unique<private_metrics::PrivateMetricsReportingService>(
-                client(), local_state(), storage_limits,
-                /*dwa_compatibility=*/true);
-        log_store_ = reporting_service->unsent_log_store();
-        store_log_lambda = base::BindRepeating(
-            [](private_metrics::PrivateMetricsReportingService* service,
-               const std::string& data) {
-              service->unsent_log_store()->StoreLog(
-                  data, LogMetadata(),
-                  MetricsLogsEventManager::CreateReason::kUnknown);
-            },
-            reporting_service.get());
-        expected_histogram_name_ = "DWA.LogBackgroundUploadTaskPendingTime";
-        reporting_service_ = std::move(reporting_service);
-        break;
-      }
-      case MetricServiceType::PRIVATE_METRICS: {
-        private_metrics::PrivateMetricsReportingService::RegisterPrefs(
-            local_state()->registry());
-        auto reporting_service =
-            std::make_unique<private_metrics::PrivateMetricsReportingService>(
-                client(), local_state(), storage_limits,
-                /*dwa_compatibility=*/false);
-        log_store_ = reporting_service->unsent_log_store();
-        store_log_lambda = base::BindRepeating(
-            [](private_metrics::PrivateMetricsReportingService* service,
-               const std::string& data) {
-              service->unsent_log_store()->StoreLog(
-                  data, LogMetadata(),
-                  MetricsLogsEventManager::CreateReason::kUnknown);
-            },
-            reporting_service.get());
-        expected_histogram_name_ =
-            "PrivateMetrics.LogBackgroundUploadTaskPendingTime";
-        reporting_service_ = std::move(reporting_service);
-        break;
-      }
       case MetricServiceType::STRUCTURED_METRICS: {
         structured::reporting::StructuredMetricsReportingService::RegisterPrefs(
             local_state()->registry());
@@ -180,6 +138,9 @@ class BackgroundUploadTaskBrowserTest
         reporting_service_ = std::move(reporting_service);
         break;
       }
+      case MetricServiceType::DWA:
+      case MetricServiceType::PRIVATE_METRICS:
+        NOTREACHED();
     }
     ASSERT_TRUE(reporting_service_);
     ASSERT_TRUE(log_store_);
@@ -407,8 +368,6 @@ INSTANTIATE_TEST_SUITE_P(
     BackgroundUploadTaskBrowserTest,
     testing::Values(MetricServiceType::UMA,
                     MetricServiceType::UKM,
-                    MetricServiceType::DWA,
-                    MetricServiceType::PRIVATE_METRICS,
                     MetricServiceType::STRUCTURED_METRICS));
 
 }  // namespace metrics

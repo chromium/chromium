@@ -27,8 +27,6 @@ ChromeBackgroundTaskFactory::GetNativeBackgroundTaskFromTaskId(int task_id) {
       return std::make_unique<feed::BackgroundRefreshTask>();
     case static_cast<int>(background_task::TaskIds::UMA_UPLOAD_JOB_ID):
     case static_cast<int>(background_task::TaskIds::UKM_UPLOAD_JOB_ID):
-    case static_cast<int>(background_task::TaskIds::DWA_UPLOAD_JOB_ID):
-    case static_cast<int>(background_task::TaskIds::PUMA_UPLOAD_JOB_ID):
     case static_cast<int>(
         background_task::TaskIds::STRUCTURED_METRICS_UPLOAD_JOB_ID):
       return std::make_unique<metrics::BackgroundUploadTask>(

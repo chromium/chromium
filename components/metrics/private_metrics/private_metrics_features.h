@@ -13,6 +13,8 @@ namespace metrics::private_metrics {
 // Enables Private Metrics reporting. This flag enables the flow for reporting
 // `PrivateMetricReport` protocol buffer as described in
 // go/chrome-trusted-private-metrics and go/etld-plus-one-metrics.
+// DEPRECATED: PUMA has been removed and DWA is deprecated (server endpoints are
+// no-ops) and scheduled for removal. Do not enable.
 COMPONENT_EXPORT(PRIVATE_METRICS_FEATURES)
 BASE_DECLARE_FEATURE(kPrivateMetricsFeature);
 

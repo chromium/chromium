@@ -52,8 +52,8 @@ public abstract class BackgroundTaskSchedulerExternalUma {
     public static final int BACKGROUND_CHROME_SIGNALS_REPORTING = 34;
     public static final int BACKGROUND_UMA_UPLOAD = 35;
     public static final int BACKGROUND_UKM_UPLOAD = 36;
-    public static final int BACKGROUND_DWA_UPLOAD = 37;
-    public static final int BACKGROUND_PUMA_UPLOAD = 38;
+    public static final int BACKGROUND_DEPRECATED_DWA_UPLOAD = 37;
+    public static final int BACKGROUND_DEPRECATED_PUMA_UPLOAD = 38;
     public static final int BACKGROUND_STRUCTURED_METRICS_UPLOAD = 39;
     public static final int BACKGROUND_IN_APP_UPDATE_RESTART = 40;
     // Keep this one at the end and increment appropriately when adding new tasks.
@@ -151,10 +151,10 @@ public abstract class BackgroundTaskSchedulerExternalUma {
                 return BACKGROUND_UMA_UPLOAD;
             case TaskIds.UKM_UPLOAD_JOB_ID:
                 return BACKGROUND_UKM_UPLOAD;
-            case TaskIds.DWA_UPLOAD_JOB_ID:
-                return BACKGROUND_DWA_UPLOAD;
-            case TaskIds.PUMA_UPLOAD_JOB_ID:
-                return BACKGROUND_PUMA_UPLOAD;
+            case TaskIds.DEPRECATED_DWA_UPLOAD_JOB_ID:
+                return BACKGROUND_DEPRECATED_DWA_UPLOAD;
+            case TaskIds.DEPRECATED_PUMA_UPLOAD_JOB_ID:
+                return BACKGROUND_DEPRECATED_PUMA_UPLOAD;
             case TaskIds.STRUCTURED_METRICS_UPLOAD_JOB_ID:
                 return BACKGROUND_STRUCTURED_METRICS_UPLOAD;
             case TaskIds.IN_APP_UPDATE_RESTART_JOB_ID:
@@ -234,9 +234,9 @@ public abstract class BackgroundTaskSchedulerExternalUma {
                 return "UmaUpload";
             case TaskIds.UKM_UPLOAD_JOB_ID:
                 return "UkmUpload";
-            case TaskIds.DWA_UPLOAD_JOB_ID:
+            case TaskIds.DEPRECATED_DWA_UPLOAD_JOB_ID:
                 return "DwaUpload";
-            case TaskIds.PUMA_UPLOAD_JOB_ID:
+            case TaskIds.DEPRECATED_PUMA_UPLOAD_JOB_ID:
                 return "PumaUpload";
             case TaskIds.STRUCTURED_METRICS_UPLOAD_JOB_ID:
                 return "StructuredMetricsUpload";

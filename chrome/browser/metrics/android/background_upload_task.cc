@@ -41,10 +41,6 @@ MetricsLogUploader::MetricServiceType TaskIdToMetricServiceType(
       return MetricsLogUploader::MetricServiceType::UMA;
     case background_task::TaskIds::UKM_UPLOAD_JOB_ID:
       return MetricsLogUploader::MetricServiceType::UKM;
-    case background_task::TaskIds::DWA_UPLOAD_JOB_ID:
-      return MetricsLogUploader::MetricServiceType::DWA;
-    case background_task::TaskIds::PUMA_UPLOAD_JOB_ID:
-      return MetricsLogUploader::MetricServiceType::PRIVATE_METRICS;
     case background_task::TaskIds::STRUCTURED_METRICS_UPLOAD_JOB_ID:
       return MetricsLogUploader::MetricServiceType::STRUCTURED_METRICS;
     default:

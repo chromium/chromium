@@ -164,11 +164,13 @@ public class BackgroundTaskSchedulerUmaTest {
                 BackgroundTaskSchedulerUma.BACKGROUND_UKM_UPLOAD,
                 BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(TaskIds.UKM_UPLOAD_JOB_ID));
         assertEquals(
-                BackgroundTaskSchedulerUma.BACKGROUND_DWA_UPLOAD,
-                BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(TaskIds.DWA_UPLOAD_JOB_ID));
+                BackgroundTaskSchedulerUma.BACKGROUND_DEPRECATED_DWA_UPLOAD,
+                BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
+                        TaskIds.DEPRECATED_DWA_UPLOAD_JOB_ID));
         assertEquals(
-                BackgroundTaskSchedulerUma.BACKGROUND_PUMA_UPLOAD,
-                BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(TaskIds.PUMA_UPLOAD_JOB_ID));
+                BackgroundTaskSchedulerUma.BACKGROUND_DEPRECATED_PUMA_UPLOAD,
+                BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
+                        TaskIds.DEPRECATED_PUMA_UPLOAD_JOB_ID));
         assertEquals(
                 BackgroundTaskSchedulerUma.BACKGROUND_STRUCTURED_METRICS_UPLOAD,
                 BackgroundTaskSchedulerUma.toUmaEnumValueFromTaskId(
