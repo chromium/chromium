@@ -74,7 +74,6 @@ static_library("demo_mode") {
     "//net",
     "//services/network/public/cpp",
     "//third_party/icu:icui18n",
-    "//third_party/icu:icui18n_hidden_visibility",
     "//third_party/icu:icuuc_public",
     "//third_party/re2",
     "//ui/message_center",

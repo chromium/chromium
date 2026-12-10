@@ -115,7 +115,6 @@ static_library("personalization_app") {
     "//third_party/blink/public/mojom:mojom_platform_shared",
     "//third_party/blink/public/mojom:mojom_platform_shared_cpp_sources",
     "//third_party/icu:icui18n",
-    "//third_party/icu:icui18n_hidden_visibility",
     "//ui/aura",
     "//ui/base",
     "//ui/chromeos",

@@ -71,7 +71,6 @@ static_library("system") {
     "//components/policy/proto",
     "//content/public/browser",
     "//third_party/icu:icui18n",
-    "//third_party/icu:icui18n_hidden_visibility",
     "//third_party/icu:icuuc_public",
     "//ui/ozone",
 
