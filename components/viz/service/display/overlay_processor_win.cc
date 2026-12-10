@@ -29,7 +29,6 @@
 #include "components/viz/service/display/overlay_candidate_factory.h"
 #include "components/viz/service/display/overlay_processor_delegated_support.h"
 #include "ui/gfx/geometry/rect_conversions.h"
-#include "ui/gl/gl_switches.h"
 
 namespace viz {
 namespace {
@@ -658,16 +657,14 @@ void OverlayProcessorWin::TryPromoteFullScreenVideo(
       OverlayCandidate::DisplayRectInTargetSpace(*frontmost_candidate_it);
   const gfx::Rect& root_pass_output_rect = root_render_pass.output_rect;
 
-  // `DirectCompositionLetterboxVideoOptimization` can adjust videos that
-  // are almost letterboxed by a small amount to allow more videos to
-  // utilize the full screen optimizations. The larger this tolerance, the
-  // more the video may jump around when we enable/disable the optimization.
-  const bool fix_almost_full_screen =
-      !disable_direct_composition_letterbox_video_optimization_ &&
-      base::FeatureList::IsEnabled(
-          features::kDirectCompositionLetterboxVideoOptimization);
+  // Unless disabled by a driver bug workaround, adjust videos that are almost
+  // letterboxed by a small amount to allow more videos to utilize the full
+  // screen optimizations. The larger this tolerance, the more the video may
+  // jump around when we enable/disable the optimization.
   const float tolerance =
-      fix_almost_full_screen ? 10.f : kFullScreenVideoTightTolerance;
+      disable_direct_composition_letterbox_video_optimization_
+          ? kFullScreenVideoTightTolerance
+          : 10.f;
 
   // If the video is clipped (and the clip rect is not equal to the target
   // rect), then we cannot apply the full screen optimization since we do not

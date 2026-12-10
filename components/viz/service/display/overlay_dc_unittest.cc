@@ -54,7 +54,6 @@
 #include "ui/gfx/overlay_transform.h"
 #include "ui/gfx/overlay_transform_utils.h"
 #include "ui/gfx/video_types.h"
-#include "ui/gl/gl_switches.h"
 
 using testing::_;
 using testing::Mock;
@@ -3305,18 +3304,10 @@ TEST_F(OverlayProcessorWinDelegatedCompositingTest,
 class OverlayProcessorWinFullScreenTest
     : public OverlayProcessorWinDelegatedCompositingTest {
  public:
-  OverlayProcessorWinFullScreenTest() {
-    feature_list_.InitAndDisableFeature(
-        features::kDirectCompositionLetterboxVideoOptimization);
-  }
-
   void SetUp() override {
     OverlayProcessorWinDelegatedCompositingTest::SetUp();
     overlay_processor_->SetIsPageFullscreen(true);
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
 TEST_F(OverlayProcessorWinFullScreenTest, FullScreenTrivial) {
@@ -3667,24 +3658,7 @@ TEST_F(OverlayProcessorWinFullScreenTest, LetterboxVideoHasRotation) {
   }
 }
 
-class OverlayProcessorWinFullScreenWithAdjustmentTest
-    : public OverlayProcessorWinDelegatedCompositingTest {
- public:
-  OverlayProcessorWinFullScreenWithAdjustmentTest() {
-    feature_list_.InitAndEnableFeature(
-        features::kDirectCompositionLetterboxVideoOptimization);
-  }
-
-  void SetUp() override {
-    OverlayProcessorWinDelegatedCompositingTest::SetUp();
-    overlay_processor_->SetIsPageFullscreen(true);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-TEST_F(OverlayProcessorWinFullScreenWithAdjustmentTest, AdjustToFullScreen) {
+TEST_F(OverlayProcessorWinFullScreenTest, AdjustToFullScreen) {
   AggregatedRenderPassList pass_list;
   auto pass = CreateRenderPass();
 
@@ -3710,7 +3684,7 @@ TEST_F(OverlayProcessorWinFullScreenWithAdjustmentTest, AdjustToFullScreen) {
               }));
 }
 
-TEST_F(OverlayProcessorWinFullScreenWithAdjustmentTest, AdjustToLetterbox) {
+TEST_F(OverlayProcessorWinFullScreenTest, AdjustToLetterbox) {
   AggregatedRenderPassList pass_list;
   auto pass = CreateRenderPass();
   pass->output_rect = gfx::Rect(256, 256);
@@ -3734,7 +3708,7 @@ TEST_F(OverlayProcessorWinFullScreenWithAdjustmentTest, AdjustToLetterbox) {
       }));
 }
 
-TEST_F(OverlayProcessorWinFullScreenWithAdjustmentTest,
+TEST_F(OverlayProcessorWinFullScreenTest,
        FullScreenRoundingWithHalfPixelTranslation) {
   AggregatedRenderPassList pass_list;
   auto pass = CreateRenderPass();

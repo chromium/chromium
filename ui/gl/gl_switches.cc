@@ -357,11 +357,6 @@ BASE_FEATURE(kDCompTripleBufferVideoSwapChain,
 BASE_FEATURE(kDirectCompositionSoftwareOverlays,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Adjust the letterbox video size and position to the center of the screen so
-// that DWM power optimization can be turned on.
-BASE_FEATURE(kDirectCompositionLetterboxVideoOptimization,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Remove the topmost desktop plane for Media Foundation full screen
 // letterboxing. This is a kill switch for the desktop plane removal
 // optimization for Media Foundation Renderer, which should be enabled by
