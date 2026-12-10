@@ -946,6 +946,8 @@ static const FailureType kFailureTypes[] = {
 
 static const base::FilePath::CharType kCookieDatabaseName[] =
     FILE_PATH_LITERAL("TestCookies");
+static const base::FilePath::CharType kDeviceBoundSessionsDatabaseName[] =
+    FILE_PATH_LITERAL("TestDeviceBoundSessions");
 static const base::FilePath::CharType kNetworkSubpath[] =
     FILE_PATH_LITERAL("Network");
 
@@ -1398,6 +1400,97 @@ IN_PROC_BROWSER_TEST_F(MAYBE_NetworkServiceDataMigrationBrowserTest,
   ASSERT_EQ(1u, cookies.size());
   EXPECT_EQ(kCookieName, cookies[0].Name());
   EXPECT_EQ(kCookieValue, cookies[0].Value());
+}
+
+// Creates a network context that reads from `dir`/Network, migrating from
+// `dir`, and waits until the migration has finished. Device bound sessions are
+// not enabled for the context, so nothing opens the database and its bytes can
+// be compared afterwards.
+void MigrateDeviceBoundSessionsIn(const base::FilePath& dir) {
+  auto file_paths = network::mojom::NetworkContextFilePaths::New();
+  file_paths->data_directory = dir.Append(kNetworkSubpath);
+  file_paths->unsandboxed_data_path = dir;
+  file_paths->cookie_database_name = base::FilePath(kCookieDatabaseName);
+  file_paths->device_bound_sessions_database_name =
+      base::FilePath(kDeviceBoundSessionsDatabaseName);
+  file_paths->trigger_migration = true;
+
+  mojo::Remote<network::mojom::NetworkContext> network_context(
+      CreateNetworkContextForPaths(std::move(file_paths),
+                                   dir.Append(FILE_PATH_LITERAL("Cache"))));
+  mojo::Remote<network::mojom::CookieManager> cookie_manager;
+  network_context->GetCookieManager(
+      cookie_manager.BindNewPipeAndPassReceiver());
+  GetCookies(cookie_manager);
+}
+
+// The device bound sessions database must move together with the cookies that
+// its sessions protect.
+IN_PROC_BROWSER_TEST_F(MAYBE_NetworkServiceDataMigrationBrowserTest,
+                       MigratesDeviceBoundSessions) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::FilePath tempdir;
+  ASSERT_TRUE(base::CreateTemporaryDirInDir(
+      shell()->web_contents()->GetBrowserContext()->GetPath(),
+      /*prefix=*/FILE_PATH_LITERAL(""), &tempdir));
+  const base::FilePath old_db =
+      tempdir.Append(kDeviceBoundSessionsDatabaseName);
+  const base::FilePath new_db =
+      tempdir.Append(kNetworkSubpath).Append(kDeviceBoundSessionsDatabaseName);
+  ASSERT_TRUE(base::WriteFile(old_db, "database"));
+  ASSERT_TRUE(base::WriteFile(sql::Database::JournalPath(old_db), "journal"));
+
+  base::HistogramTester histogram_tester;
+  MigrateDeviceBoundSessionsIn(tempdir);
+  histogram_tester.ExpectUniqueSample("NetworkService.GrantSandboxResult",
+                                      /*sample=kSuccess=*/0,
+                                      /*expected_bucket_count=*/1);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(new_db, &contents));
+  EXPECT_EQ("database", contents);
+  ASSERT_TRUE(
+      base::ReadFileToString(sql::Database::JournalPath(new_db), &contents));
+  EXPECT_EQ("journal", contents);
+  EXPECT_FALSE(base::PathExists(old_db));
+  EXPECT_FALSE(base::PathExists(sql::Database::JournalPath(old_db)));
+}
+
+// Earlier versions migrated without the device bound sessions database and left
+// it behind. The stale copy is deleted and must not replace the database that
+// has been in use since.
+IN_PROC_BROWSER_TEST_F(MAYBE_NetworkServiceDataMigrationBrowserTest,
+                       DeletesDeviceBoundSessionsLeftBehind) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::FilePath tempdir;
+  ASSERT_TRUE(base::CreateTemporaryDirInDir(
+      shell()->web_contents()->GetBrowserContext()->GetPath(),
+      /*prefix=*/FILE_PATH_LITERAL(""), &tempdir));
+  const base::FilePath network_dir = tempdir.Append(kNetworkSubpath);
+  const base::FilePath old_db =
+      tempdir.Append(kDeviceBoundSessionsDatabaseName);
+  const base::FilePath new_db =
+      network_dir.Append(kDeviceBoundSessionsDatabaseName);
+  ASSERT_TRUE(base::CreateDirectory(network_dir));
+  ASSERT_TRUE(base::WriteFile(network_dir.Append(kCheckpointFileName), ""));
+  ASSERT_TRUE(base::WriteFile(old_db, "stale"));
+  ASSERT_TRUE(base::WriteFile(sql::Database::JournalPath(old_db), "stale"));
+  ASSERT_TRUE(base::WriteFile(new_db, "current"));
+
+  base::HistogramTester histogram_tester;
+  MigrateDeviceBoundSessionsIn(tempdir);
+  histogram_tester.ExpectUniqueSample("NetworkService.GrantSandboxResult",
+                                      /*sample=kMigrationAlreadySucceeded=*/10,
+                                      /*expected_bucket_count=*/1);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(new_db, &contents));
+  EXPECT_EQ("current", contents);
+  EXPECT_FALSE(base::PathExists(sql::Database::JournalPath(new_db)));
+  EXPECT_FALSE(base::PathExists(old_db));
+  EXPECT_FALSE(base::PathExists(sql::Database::JournalPath(old_db)));
 }
 
 // A test where a caller specifies both `data_directory` and
