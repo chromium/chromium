@@ -1816,7 +1816,6 @@ _CONFIG = [
             'third_party/blink/renderer/core/inspector',
             'third_party/blink/renderer/controller/dev_tools_frontend_impl.h',
             'third_party/blink/renderer/controller/dev_tools_frontend_impl.cc',
-            'third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc',
             'third_party/blink/renderer/modules/credentialmanagement/digital_identity_credential.cc',
             'third_party/blink/renderer/modules/credentialmanagement/identity_provider.cc',
             'third_party/blink/renderer/modules/filesystem/dev_tools_host_file_system.cc',
@@ -1827,8 +1826,19 @@ _CONFIG = [
             'base::DictValue',
             'base::ListValue',
             'base::Value',
+        ],
+    },
+    {
+        'paths': [
+            'third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc',
+        ],
+        'allowed': [
+            # Used to convert FedCM tokens between base::Value and v8::Value.
+            'base::Value',
             # PRF inputs are validated in AuthenticationCredentialsContainer.
             'device::kMaxPRFInputSize',
+            # COSE algorithm bitfield is shared with device/fido metrics.
+            'device::CoseAlgorithmsToBitfield',
         ],
     },
     {

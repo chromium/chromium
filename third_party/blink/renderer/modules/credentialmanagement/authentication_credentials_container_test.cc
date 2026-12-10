@@ -11,6 +11,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "device/fido/public/cose_algorithm_bitfield.h"
+#include "device/fido/public/fido_constants.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -1340,6 +1342,91 @@ TEST(AuthenticationCredentialsContainerTest, PublicKeyCreateCspMetric) {
   histogram_tester.ExpectBucketCount("WebAuthentication.CspAllow.Create", false,
                                      1);
   histogram_tester.ExpectTotalCount("WebAuthentication.CspAllow.Create", 2);
+}
+
+TEST(AuthenticationCredentialsContainerTest,
+     PublicKeyCreateRelyingPartySupportedAlgorithms) {
+  constexpr int32_t kEs256 =
+      static_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256);
+  constexpr int32_t kMlDsa44 =
+      static_cast<int32_t>(device::CoseAlgorithmIdentifier::kMlDsa44);
+  constexpr int32_t kUnknownAlg = 99999;
+
+  struct ParamSpec {
+    const char* type;
+    int32_t alg;
+  };
+  struct TestCase {
+    std::vector<ParamSpec> params;
+    int32_t expected_bitfield;
+  };
+  const TestCase kCases[] = {
+      {
+          .params = {},
+          .expected_bitfield = 0,
+      },
+      {
+          .params =
+              {
+                  {"public-key", kEs256},
+                  {"public-key", kEs256},  // duplicate
+                  {"public-key", kMlDsa44},
+                  {"public-key", kUnknownAlg},
+                  {"unsupported-type", -257},
+              },
+          .expected_bitfield = device::kCoseAlgorithmBitEs256 |
+                               device::kCoseAlgorithmBitMlDsa44 |
+                               device::kCoseAlgorithmBitUnknown,
+      },
+  };
+
+  test::TaskEnvironment task_environment;
+  MockAuthenticatorInterface mock_authenticator;
+  CredentialManagerTestingContext context(/*mock_credential_manager=*/nullptr,
+                                          &mock_authenticator);
+
+  auto* rp = PublicKeyCredentialRpEntity::Create();
+  rp->setId("example.test");
+  rp->setName("Example");
+  auto* user = PublicKeyCredentialUserEntity::Create();
+  user->setId(MakeGarbageCollected<V8UnionArrayBufferOrArrayBufferView>(
+      DOMArrayBuffer::Create(Vector<uint8_t>{1, 2, 3, 4})));
+  user->setName("user");
+  user->setDisplayName("User");
+  auto* public_key_options = PublicKeyCredentialCreationOptions::Create();
+  public_key_options->setRp(rp);
+  public_key_options->setUser(user);
+  public_key_options->setChallenge(
+      MakeGarbageCollected<V8UnionArrayBufferOrArrayBufferView>(
+          DOMArrayBuffer::Create(Vector<uint8_t>{1, 2, 3, 4})));
+  auto* creation_options = CredentialCreationOptions::Create();
+  creation_options->setPublicKey(public_key_options);
+
+  for (const auto& test_case : kCases) {
+    base::HistogramTester histogram_tester;
+    mock_authenticator.Reset();
+
+    HeapVector<Member<PublicKeyCredentialParameters>> params;
+    for (const auto& spec : test_case.params) {
+      auto* param = PublicKeyCredentialParameters::Create();
+      param->setType(spec.type);
+      param->setAlg(spec.alg);
+      params.push_back(param);
+    }
+    public_key_options->setPubKeyCredParams(params);
+
+    AuthenticationCredentialsContainer::credentials(
+        *context.DomWindow().navigator())
+        ->create(context.GetScriptState(), creation_options,
+                 IGNORE_EXCEPTION_FOR_TESTING);
+    mock_authenticator.WaitForCallToMakeCredential();
+    mock_authenticator.InvokeMakeCredentialCallback();
+
+    histogram_tester.ExpectUniqueSample(
+        "WebAuthentication.MakeCredential."
+        "RelyingPartySupportedAlgorithmsBitfield",
+        test_case.expected_bitfield, 1);
+  }
 }
 
 TEST(AuthenticationCredentialsContainerTest,

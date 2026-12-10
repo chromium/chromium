@@ -1074,6 +1074,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="WebAuthentication.MakeCredential.RelyingPartySupportedAlgorithmsBitfield"
+    units="bitfield" expires_after="2027-12-08">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records a bitfield snapshot of all known COSE algorithms supported by a
+    relying party in pubKeyCredParams when a WebAuthn make credential request is
+    initiated. Recorded as 0 if the relying party omits pubKeyCredParams (passes
+    an empty sequence). See device/fido/public/cose_algorithm_bitfield.h for bit
+    definitions.
+  </summary>
+</histogram>
+
 <histogram name="WebAuthentication.MakeCredential.ResidentKeyRequirement"
     enum="WebAuthenticationResidentKeyRequirement" expires_after="2027-11-17">
   <owner>kenrb@chromium.org</owner>
