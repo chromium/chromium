@@ -254,6 +254,12 @@ class HorizontalTabStripViewPinnedSeamBrowserTest
   void ResetTabHoverStates() {
     for (int i = 0; i < tab_strip_model()->count(); ++i) {
       TabView& tab = CHECK_DEREF(GetTabView(i));
+      if (auto* split = views::AsViewClass<SplitTabView>(tab.parent())) {
+        if (split->IsHovering() || (split->hover_controller() &&
+                                    split->hover_controller()->ShouldDraw())) {
+          split->HideHover(TabStyle::HideHoverStyle::kImmediate);
+        }
+      }
       tab.UpdateHovered(false);
       CHECK_DEREF(tab.GetHoverControllerForTesting())
           .Hide(TabStyle::HideHoverStyle::kImmediate);
@@ -273,11 +279,15 @@ class HorizontalTabStripViewPinnedSeamBrowserTest
     }
   }
   void SettleLayout() {
-    ResetTabHoverStates();
     pinned_collection_node()->view()->InvalidateLayout();
     unpinned_collection_node()->view()->InvalidateLayout();
     StopContainerAnimations(pinned_collection_node()->view());
     StopContainerAnimations(unpinned_collection_node()->view());
+    RunScheduledLayouts();
+    // Reset hover states after animations settle because removing closing
+    // views in `RunScheduledLayouts()` synthesizes a mouse move at the OS
+    // cursor position, which can re-hover a tab or split under the cursor.
+    ResetTabHoverStates();
     RunScheduledLayouts();
     pinned_collection_node()->view()->layer()->SendDamagedRects();
   }
@@ -370,6 +380,7 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewPinnedSeamBrowserTest,
   auto* split = views::AsViewClass<SplitTabView>(
       unpinned_collection_node()->children().front()->view());
   ASSERT_TRUE(split);
+  ASSERT_FALSE(split->IsHovering());
   split->OnMouseEntered({ui::EventType::kMouseEntered, gfx::PointF(),
                          gfx::PointF(), ui::EventTimeForNow(), 0, 0});
   EXPECT_LT(SeparatorOpacities(pinned1).right, 1.0f);
