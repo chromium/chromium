@@ -29,7 +29,9 @@
 #include "ui/views/accessibility/ax_root_obj_wrapper.h"
 #include "ui/views/accessibility/ax_update_notifier.h"
 #include "ui/views/accessibility/ax_virtual_view.h"
+#include "ui/views/controls/scroll_view.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/wm/core/coordinate_conversion.h"
 #include "ui/wm/public/activation_client.h"
@@ -139,6 +141,9 @@ void ViewsAXManager::OnDataChanged(views::View* view) {
   }
 
   pending_data_updates_.insert(obj->GetUniqueId());
+  if (auto* scroll_view = views::AsViewClass<views::ScrollView>(view)) {
+    QueueScrollViewDependents(scroll_view);
+  }
 
   if (processing_update_posted_) {
     return;
@@ -229,7 +234,38 @@ void ViewsAXManager::OnViewEvent(views::View* view,
     return;
   }
 
+  if (event_type == ax::mojom::Event::kLocationChanged) {
+    if (auto* scroll_view =
+            views::AsViewClass<views::ScrollView>(view->parent())) {
+      if (views::View* contents = scroll_view->contents();
+          contents && view == contents->parent()) {
+        // In RTL, resizing the viewport changes `scroll_view->contents()`'s
+        // mirrored X or layer transform without changing its View bounds.
+        QueueViewUpdate(contents);
+      }
+    }
+  }
+
   PostEvent(obj->GetUniqueId(), event_type);
+}
+
+void ViewsAXManager::QueueViewUpdate(views::View* view) {
+  if (!view || !view->GetVisible()) {
+    return;
+  }
+  if (views::AXAuraObjWrapper* obj = cache_->GetOrCreate(view)) {
+    pending_data_updates_.insert(obj->GetUniqueId());
+  }
+}
+
+void ViewsAXManager::QueueScrollViewDependents(views::ScrollView* scroll_view) {
+  for (views::View* child : scroll_view->children()) {
+    QueueViewUpdate(child);
+  }
+  if (views::View* contents = scroll_view->contents();
+      contents && contents->layer()) {
+    QueueViewUpdate(contents);
+  }
 }
 
 void ViewsAXManager::OnVirtualViewEvent(views::AXVirtualView* virtual_view,

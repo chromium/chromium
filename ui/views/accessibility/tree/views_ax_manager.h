@@ -39,6 +39,7 @@ namespace views {
 class AccessibilityAlertWindow;
 class AXAuraObjWrapper;
 class AXVirtualView;
+class ScrollView;
 class View;
 
 using AuraAXTreeSerializer =
@@ -126,6 +127,14 @@ class VIEWS_EXPORT ViewsAXManager : public ui::AXActionHandler,
 
  private:
   void PerformHitTest(const ui::AXActionData& data);
+
+  // Queues `view` for re-serialization if it is visible.
+  void QueueViewUpdate(views::View* view);
+
+  // Queues `scroll_view`'s visible direct children (whose parent-relative
+  // bounds depend on its scroll offset) and layer-scrolled contents (whose
+  // View bounds do not change on scroll) for re-serialization.
+  void QueueScrollViewDependents(views::ScrollView* scroll_view);
 
   // Logs an error with details about a serialization failure.
   void OnSerializeFailure(ax::mojom::Event event_type,

@@ -170,6 +170,17 @@ void AXTreeSourceViews::SerializeNode(AXAuraObjWrapper* node,
   parent->Serialize(&parent_data);
   out_data->relative_bounds.bounds.Offset(
       -parent_data.relative_bounds.bounds.OffsetFromOrigin());
+  if (parent_data.HasIntAttribute(ax::mojom::IntAttribute::kScrollX) &&
+      parent_data.HasIntAttribute(ax::mojom::IntAttribute::kScrollY)) {
+    // `AXTree::RelativeToTreeBoundsInternal()` offsets children of a container
+    // with both `kScrollX` and `kScrollY` by (-scroll_x, -scroll_y), assuming
+    // unscrolled child coordinates. Pre-offset here since wrappers serialize
+    // screen bounds that already include the scroll offset (including RTL
+    // transforms).
+    out_data->relative_bounds.bounds.Offset(
+        parent_data.GetIntAttribute(ax::mojom::IntAttribute::kScrollX),
+        parent_data.GetIntAttribute(ax::mojom::IntAttribute::kScrollY));
+  }
   out_data->relative_bounds.offset_container_id = parent->GetUniqueId();
 }
 
