@@ -785,6 +785,8 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   Node* GetAccessibilityFocus() const override;
 
+  bool HasReverseAriaRelation(const Element& element) const override;
+
 #if AX_FAIL_FAST_BUILD()
   // This is called after a node's included status changes, to update the
   // included_node_count_ which is used to debug tree mismatches between the the

@@ -309,6 +309,11 @@ class CORE_EXPORT AXObjectCache : public GarbageCollected<AXObjectCache> {
   // Gets the node on which this cache considers to have accessibility focus.
   virtual Node* GetAccessibilityFocus() const = 0;
 
+  // Returns true if another element targets `element` via aria-owns,
+  // aria-controls, aria-details, aria-labelledby, aria-labeledby, or
+  // aria-describedby.
+  virtual bool HasReverseAriaRelation(const Element& element) const = 0;
+
  protected:
   friend class ScopedBlinkAXEventIntent;
   FRIEND_TEST_ALL_PREFIXES(ScopedBlinkAXEventIntentTest, SingleIntent);

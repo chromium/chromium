@@ -4,11 +4,16 @@
 
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
 
+#include <algorithm>
+#include <array>
+
+#include "base/containers/span.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/bindings/core/v8/frozen_array.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/shadow_including_tree_order_traversal.h"
+#include "third_party/blink/renderer/core/dom/tree_scope.h"
 #include "third_party/blink/renderer/core/html/custom/element_internals.h"
 #include "third_party/blink/renderer/core/html/forms/html_label_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_opt_group_element.h"
@@ -1402,6 +1407,99 @@ bool AXRelationCache::HasInterestInvoker(const Element& target) {
     }
   }
   return false;
+}
+
+// static
+bool AXRelationCache::HasMatchingReverseRelationSource(
+    const Element& target,
+    const AtomicString& id_value,
+    DOMNodeId source_id,
+    base::span<const QualifiedName* const> attrs) {
+  auto* source = DynamicTo<Element>(DOMNodeIds::NodeForId(source_id));
+  if (!source || !source->isConnected()) {
+    return false;
+  }
+  const bool is_same_scope_id_match =
+      !id_value.empty() && source->GetTreeScope() == target.GetTreeScope();
+  for (const QualifiedName* attr : attrs) {
+    Vector<AtomicString> target_ids;
+    HeapVector<Member<Element>> target_elements;
+    GetRelationTargets(*source, *attr, target_ids, target_elements);
+    if (target_elements.Contains(&target) ||
+        (is_same_scope_id_match && target_ids.Contains(id_value))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// static
+bool AXRelationCache::HasReverseRelationInMaps(
+    const Element& target,
+    const AtomicString& id_value,
+    DOMNodeId target_node_id,
+    const TargetIdToSourceNodeMap& id_map,
+    const TargetNodeToSourceNodeMap& node_map,
+    base::span<const QualifiedName* const> attrs) {
+  auto MatchesSource = [&](DOMNodeId source_id) {
+    return HasMatchingReverseRelationSource(target, id_value, source_id, attrs);
+  };
+  if (!id_value.empty()) {
+    if (auto it = id_map.find(id_value);
+        it != id_map.end() && std::ranges::any_of(it->value, MatchesSource)) {
+      return true;
+    }
+  }
+  if (target_node_id != kInvalidDOMNodeId) {
+    if (auto it = node_map.find(target_node_id);
+        it != node_map.end() && std::ranges::any_of(it->value, MatchesSource)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool AXRelationCache::HasReverseAriaRelation(const Element& target) const {
+  if (!target.isConnected()) {
+    return false;
+  }
+
+  // Reverse relation maps are unvalidated and can retain stale entries after
+  // attributes change, so validate each candidate inline per attribute group.
+  const AtomicString& raw_id = target.GetIdAttribute();
+  AtomicString target_id;
+  if (!raw_id.empty() &&
+      target.GetTreeScope().getElementById(raw_id) == &target) {
+    target_id = raw_id;
+  }
+  const DOMNodeId target_node_id = DOMNodeIds::ExistingIdForNode(&target);
+
+  const auto owns_attrs =
+      std::to_array<const QualifiedName*>({&html_names::kAriaOwnsAttr});
+  if (HasReverseRelationInMaps(target, target_id, target_node_id,
+                               aria_owns_id_map_, aria_owns_node_map_,
+                               owns_attrs)) {
+    return true;
+  }
+
+  const auto text_attrs = std::to_array<const QualifiedName*>({
+      &html_names::kAriaLabeledbyAttr,
+      &html_names::kAriaLabelledbyAttr,
+      &html_names::kAriaDescribedbyAttr,
+  });
+  if (HasReverseRelationInMaps(target, target_id, target_node_id,
+                               aria_text_relations_id_map_,
+                               aria_text_relations_node_map_, text_attrs)) {
+    return true;
+  }
+
+  const auto other_attrs = std::to_array<const QualifiedName*>({
+      &html_names::kAriaControlsAttr,
+      &html_names::kAriaDetailsAttr,
+  });
+  return HasReverseRelationInMaps(target, target_id, target_node_id,
+                                  aria_other_relations_id_map_,
+                                  aria_other_relations_node_map_, other_attrs);
 }
 
 void AXRelationCache::MarkPopoverTextRelationTargetsDirty(

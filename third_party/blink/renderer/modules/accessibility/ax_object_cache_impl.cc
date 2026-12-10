@@ -5952,6 +5952,10 @@ Node* AXObjectCacheImpl::GetAccessibilityFocus() const {
   return obj->GetNode();
 }
 
+bool AXObjectCacheImpl::HasReverseAriaRelation(const Element& element) const {
+  return relation_cache_ && relation_cache_->HasReverseAriaRelation(element);
+}
+
 void AXObjectCacheImpl::PostPlatformNotification(
     AXObject* obj,
     ax::mojom::blink::Event event_type,

@@ -10,6 +10,7 @@
 #include <array>
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/gtest_prod_util.h"
 #include "third_party/blink/renderer/core/html/forms/html_label_element.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
@@ -68,6 +69,11 @@ class MODULES_EXPORT AXRelationCache {
 
   // True if any element currently has an interestfor relation to `target`.
   bool HasInterestInvoker(const Element& target);
+
+  // True if any connected element currently targets `target` via aria-owns,
+  // aria-controls, aria-details, aria-labelledby, aria-labeledby, or
+  // aria-describedby.
+  bool HasReverseAriaRelation(const Element& target) const;
 
   // Mark dirty each popover that is, or ever was, the target of a text relation
   // from `source`. Used when interestfor changes, because the role of a former
@@ -223,6 +229,27 @@ class MODULES_EXPORT AXRelationCache {
                                  const QualifiedName& attr_name,
                                  Vector<AtomicString>& ids,
                                  HeapVector<Member<Element>>& elements);
+
+  // Returns true if the connected element `source_id` targets `target` via any
+  // attribute in `attrs`. `id_value` is `target`'s ID attribute when non-empty
+  // and resolving to `target` in `target`'s `TreeScope`, or `g_null_atom`
+  // otherwise.
+  static bool HasMatchingReverseRelationSource(
+      const Element& target,
+      const AtomicString& id_value,
+      DOMNodeId source_id,
+      base::span<const QualifiedName* const> attrs);
+
+  // Returns true if any candidate source in `id_map` (checked when `id_value`
+  // is non-empty) or `node_map` (checked when `target_node_id` is not
+  // `kInvalidDOMNodeId`) targets `target` via `attrs`.
+  static bool HasReverseRelationInMaps(
+      const Element& target,
+      const AtomicString& id_value,
+      DOMNodeId target_node_id,
+      const TargetIdToSourceNodeMap& id_map,
+      const TargetNodeToSourceNodeMap& node_map,
+      base::span<const QualifiedName* const> attrs);
 
   // If source has a value for attr_name, update either id_map or node_map with
   // new entries, depending on whether the attribute was set as a content

@@ -4,7 +4,8 @@
 
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_accessibility_manager.h"
 
-#include <string>
+#include <array>
+#include <string_view>
 
 #include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -16,6 +17,8 @@
 #include "third_party/blink/renderer/core/accessibility/ax_context.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_context_creation_attributes_core.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
@@ -23,6 +26,7 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
+#include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
@@ -30,6 +34,8 @@
 #include "third_party/blink/renderer/platform/graphics/predefined_color_space.h"
 #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
 #include "third_party/blink/renderer/platform/graphics/test/test_webgraphics_shared_image_interface_provider.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/size_f.h"
@@ -42,7 +48,7 @@ class HTMLCanvasAccessibilityManagerTest : public PageTestBase {
   HTMLCanvasAccessibilityManagerTest()
       : PageTestBase(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 
-  void SetUpCanvas(const char* html_content) {
+  void SetUpCanvas(const String& html_content) {
     GetDocument().GetSettings()->SetScriptEnabled(true);
     GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(
         html_content);
@@ -1107,6 +1113,119 @@ TEST_F(HTMLCanvasAccessibilityManagerCaptureTest,
   manager_->UpdateAnnotation();
   EXPECT_TRUE(manager_->CanvasAnnotation().empty());
   EXPECT_TRUE(cache->IsDirty());
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerTest, HasAriaDetailsAndRoleDescription) {
+  constexpr auto kHtmlCases = std::to_array<std::string_view>({
+      "<body><canvas id='c' width=300 height=200 "
+      "aria-details='d'></canvas><div id='d'>Details</div></body>",
+      "<body><canvas id='c' width=300 height=200 "
+      "aria-roledescription='diagram'></canvas></body>",
+  });
+  for (std::string_view html : kHtmlCases) {
+    SCOPED_TRACE(html);
+    base::HistogramTester histogram_tester;
+    SetUpCanvas(String::FromUtf8(html));
+    canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
+    WaitForAccessibilityManagerUpdate();
+
+    histogram_tester.ExpectUniqueSample(
+        "Accessibility.Canvas.HeuristicResult",
+        HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes, 1);
+  }
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerTest,
+       ReverseAriaRelationsSuppressSupport) {
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+  constexpr auto kAttrs = std::to_array<std::string_view>(
+      {"aria-owns", "aria-controls", "aria-details", "aria-labeledby",
+       "aria-labelledby", "aria-describedby"});
+  for (std::string_view attr : kAttrs) {
+    SCOPED_TRACE(attr);
+    String html =
+        StrCat({"<body><div id='src' ", String::FromUtf8(attr),
+                "='c'>Source</div>"
+                "<canvas id='c' width=300 height=200></canvas></body>"});
+    SetUpCanvas(html);
+    FlushAXObjectCache();
+
+    EXPECT_EQ(
+        HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+            *canvas_element_, /*is_ignored=*/false),
+        HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes);
+  }
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerTest,
+       ReverseAriaElementReflectionSuppressesSupport) {
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+  SetUpCanvas(
+      "<body><div id='src'>Source</div>"
+      "<canvas width=300 height=200></canvas></body>");
+  auto* canvas = To<HTMLCanvasElement>(QuerySelector("canvas"));
+  ASSERT_TRUE(canvas);
+  FlushAXObjectCache();
+  ASSERT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+                *canvas, /*is_ignored=*/false),
+            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  ClassicScript::CreateUnspecifiedScript(
+      "document.getElementById('src').ariaControlsElements = "
+      "[document.querySelector('canvas')];")
+      ->RunScript(GetDocument().domWindow());
+  FlushAXObjectCache();
+
+  EXPECT_EQ(
+      HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+          *canvas, /*is_ignored=*/false),
+      HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes);
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerTest,
+       ReverseAriaRelationsNegativeAndStaleAndShadowDom) {
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+
+  // Unrelated ID does not match.
+  SetUpCanvas(
+      "<body><div id='src' aria-controls='other'>Source</div>"
+      "<div id='other'>Other</div>"
+      "<canvas id='c' width=300 height=200></canvas></body>");
+  FlushAXObjectCache();
+  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+                *canvas_element_, /*is_ignored=*/false),
+            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
+
+  // Adding and then removing aria-controls clears the relation even if
+  // AXRelationCache retains stale entries.
+  Element* src = GetElementById("src");
+  ASSERT_TRUE(src);
+  src->setAttribute(html_names::kAriaControlsAttr, AtomicString("c"));
+  FlushAXObjectCache();
+  EXPECT_EQ(
+      HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+          *canvas_element_, /*is_ignored=*/false),
+      HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes);
+
+  src->removeAttribute(html_names::kAriaControlsAttr);
+  FlushAXObjectCache();
+  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+                *canvas_element_, /*is_ignored=*/false),
+            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
+
+  // Cross-ShadowDOM TreeScope isolation: aria-controls inside a shadow root
+  // does not match a light-DOM canvas with the same id.
+  SetUpCanvas(
+      "<body><div id='host'></div>"
+      "<canvas id='c' width=300 height=200></canvas></body>");
+  ShadowRoot& shadow =
+      GetElementById("host")->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow.SetInnerHTMLWithoutTrustedTypes("<div aria-controls='c'></div>");
+  UpdateAllLifecyclePhasesForTest();
+  FlushAXObjectCache();
+  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+                *canvas_element_, /*is_ignored=*/false),
+            HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
 }
 
 }  // namespace blink

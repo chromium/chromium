@@ -100,9 +100,19 @@ HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
   };
   if (HasNonEmptyAttribute(html_names::kRoleAttr) ||
       HasNonEmptyAttribute(html_names::kAriaLabelAttr) ||
+      HasNonEmptyAttribute(html_names::kAriaLabeledbyAttr) ||
       HasNonEmptyAttribute(html_names::kAriaLabelledbyAttr) ||
       HasNonEmptyAttribute(html_names::kAriaDescribedbyAttr) ||
+      HasNonEmptyAttribute(html_names::kAriaDetailsAttr) ||
+      HasNonEmptyAttribute(html_names::kAriaRoledescriptionAttr) ||
       HasNonEmptyAttribute(html_names::kTitleAttr)) {
+    return HeuristicResult::kHasAriaAttributes;
+  }
+
+  // Reverse ARIA relations are evaluated when the canvas or its ignored state
+  // updates, not on every external element attribute mutation.
+  AXObjectCache* cache = canvas_element.GetDocument().ExistingAXObjectCache();
+  if (cache && cache->HasReverseAriaRelation(canvas_element)) {
     return HeuristicResult::kHasAriaAttributes;
   }
 
