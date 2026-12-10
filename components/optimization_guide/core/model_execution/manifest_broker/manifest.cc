@@ -12,6 +12,8 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/metrics/field_trial_params.h"
+#include "base/strings/string_split.h"
 #include "base/task/task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
@@ -24,7 +26,15 @@ namespace optimization_guide {
 BASE_FEATURE(kOnDeviceWebSpeechPolisherModel,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kOnDeviceModelQuarantine, base::FEATURE_DISABLED_BY_DEFAULT);
+
 namespace {
+
+BASE_FEATURE_PARAM(std::string,
+                   kOnDeviceModelQuarantineSolutionRecipeIds,
+                   &kOnDeviceModelQuarantine,
+                   "solution_recipe_ids",
+                   "");
 
 base::expected<Manifest, Manifest::ParseError> ReadManifestFile(
     const base::FilePath& directory,
@@ -163,6 +173,23 @@ void DisablePostprocessedModels(proto::Recipes& recipes) {
     }
   }
   recipes.clear_postprocessed_models();
+}
+
+// Marks solutions listed in `kOnDeviceModelQuarantineSolutionRecipeIds` as
+// quarantined in memory.
+void ApplyQuarantineOverrides(proto::Recipes& recipes) {
+  if (!base::FeatureList::IsEnabled(kOnDeviceModelQuarantine)) {
+    return;
+  }
+  for (const std::string& id :
+       base::SplitString(kOnDeviceModelQuarantineSolutionRecipeIds.Get(), ",",
+                         base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
+    if (auto it = recipes.mutable_solutions()->find(id);
+        it != recipes.mutable_solutions()->end()) {
+      it->second.set_serving_policy(
+          proto::SolutionRecipe::SERVING_POLICY_QUARANTINED);
+    }
+  }
 }
 
 struct References {
@@ -470,6 +497,7 @@ base::expected<Manifest, Manifest::ParseError> Manifest::Create(
   references.AddAllUseCases(device_category_config);
   references.AddDependencies(manifest.recipes());
   proto::Recipes recipes = references.CopyReferencedRecipes(manifest.recipes());
+  ApplyQuarantineOverrides(recipes);
   proto::Assets assets = references.CopyReferencedAssets(manifest.assets());
   if (auto error = ValidateUniqueComponent(assets); error.has_value()) {
     return base::unexpected(error.value());
@@ -544,6 +572,14 @@ std::vector<Manifest::UseCaseName> Manifest::GetUseCasesRequiringAsset(
     }
   }
   return use_cases;
+}
+
+bool Manifest::IsSolutionQuarantined(
+    const SolutionRecipeId& solution_id) const {
+  auto it = recipes_.solutions().find(solution_id);
+  return it != recipes_.solutions().end() &&
+         it->second.serving_policy() ==
+             proto::SolutionRecipe::SERVING_POLICY_QUARANTINED;
 }
 
 base::optional_ref<const absl::flat_hash_set<Manifest::AssetId>>

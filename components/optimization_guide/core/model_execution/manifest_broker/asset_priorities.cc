@@ -31,7 +31,7 @@ AssetPriorities::AssetPriorities() = default;
 
 AssetPriorities::AssetPriorities(const Manifest& manifest,
                                  const UsageTracker& usage_tracker) {
-  for (const auto& [use_case_name, _] :
+  for (const auto& [use_case_name, use_case_config] :
        manifest.GetDeviceCategoryConfig().use_cases()) {
     if (usage_tracker.IsUninstallRequested(use_case_name)) {
       Raise(AssetPriority::kUninstall,
@@ -42,8 +42,15 @@ AssetPriorities::AssetPriorities(const Manifest& manifest,
       // never-used use cases; raising `kEvictable` for a never-used use case
       // would overwrite `kUninstall` on shared assets (e.g. a shared safety
       // model) when another capability is uninstalled.
-      Raise(ToAssetPriority(usage_tracker.GetPriority(use_case_name)),
-            *manifest.GetRequiredAssets(use_case_name));
+      AssetPriority priority =
+          ToAssetPriority(usage_tracker.GetPriority(use_case_name));
+      if (manifest.IsSolutionQuarantined(
+              use_case_config.solution_recipe_id())) {
+        // Retain installed weights without triggering downloads when
+        // quarantined.
+        priority = std::min(priority, AssetPriority::kRetain);
+      }
+      Raise(priority, *manifest.GetRequiredAssets(use_case_name));
     }
   }
 }

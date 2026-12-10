@@ -16,9 +16,10 @@ option features.field_presence = IMPLICIT;
 
 // A manifest contains definitions for several types of objects, keyed by
 // unique identifier strings.
-// These names should not be referenced outside of the manifest, and a manifest
-// should only define a single object with a given name, even across different
-// types of objects.
+// These names should not be referenced outside of the manifest (with the
+// exception of `solution_recipe_id` values used for emergency quarantine via
+// FeatureParams), and a manifest should only define a single object with a
+// given name, even across different types of objects.
 
 // Identifies a model component for UMA histograms and `OnDeviceModelControl`.
 // Values match InstalledModel in
@@ -166,6 +167,16 @@ message SolutionRecipe {
   string model_recipe_id = 1;
   // Which file contains a serialized SolutionConfig for this use case.
   FileReference config_file = 3;
+
+  // Controls whether this solution can be served or downloaded.
+  // Manifest updates can mark a bad solution recipe QUARANTINED so existing
+  // installs retain their weights without serving or initiating downloads.
+  enum ServingPolicy {
+    SERVING_POLICY_UNSPECIFIED = 0;
+    SERVING_POLICY_ALLOWED = 1;
+    SERVING_POLICY_QUARANTINED = 2;
+  }
+  ServingPolicy serving_policy = 5;
 }
 
 // Contents of a SolutionRecipe's config file. These messages are opaque to the

@@ -6,6 +6,7 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
+#include "components/optimization_guide/proto/manifest.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -381,6 +382,59 @@ TEST_F(ManifestTest, PatchesLegacyUiMetadata) {
   EXPECT_FALSE(GetManifestUiMetadata(*future).has_value());
 }
 
+TEST_F(ManifestTest, QuarantineByManifestPolicyAndFinchParam) {
+  auto make_manifest = []() {
+    return CreateCpuManifest(
+        ValidManifest()
+            .Add("manifest_quarantined_solution",
+                 SolutionRecipe(
+                     "valid_base",
+                     FileReference(kManifestAssetName, "q_config.pb"),
+                     proto::SolutionRecipe::SERVING_POLICY_QUARANTINED))
+            .Add({DeviceCategory::kCpu, "quarantined_feature"},
+                 "manifest_quarantined_solution")
+            .Add(
+                "allowed_solution",
+                SolutionRecipe("valid_base",
+                               FileReference(kManifestAssetName, "a_config.pb"),
+                               proto::SolutionRecipe::SERVING_POLICY_ALLOWED))
+            .Add({DeviceCategory::kCpu, "allowed_feature"}, "allowed_solution")
+            .Add(
+                "other_solution",
+                SolutionRecipe("valid_base",
+                               FileReference(kManifestAssetName, "o_config.pb"),
+                               proto::SolutionRecipe::SERVING_POLICY_ALLOWED))
+            .Add({DeviceCategory::kCpu, "other_feature"}, "other_solution")
+            .Add("gpu_only_solution",
+                 SolutionRecipe("valid_base", FileReference(kManifestAssetName,
+                                                            "gpu_config.pb")))
+            .Add({DeviceCategory::kGpuHighTier, "gpu_feature"},
+                 "gpu_only_solution"));
+  };
+
+  auto manifest = make_manifest();
+  ASSERT_TRUE(manifest.has_value());
+  EXPECT_TRUE(manifest->IsSolutionQuarantined("manifest_quarantined_solution"));
+  EXPECT_FALSE(manifest->IsSolutionQuarantined("cpu_feature_solution"));
+  EXPECT_FALSE(manifest->IsSolutionQuarantined("allowed_solution"));
+  EXPECT_FALSE(manifest->IsSolutionQuarantined("other_solution"));
+  EXPECT_FALSE(manifest->IsSolutionQuarantined("gpu_only_solution"));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kOnDeviceModelQuarantine,
+      {{"solution_recipe_ids",
+        " unknown_id , cpu_feature_solution , allowed_solution , "
+        "gpu_only_solution , other_unknown"}});
+  auto finch_quarantined = make_manifest();
+  ASSERT_TRUE(finch_quarantined.has_value());
+  EXPECT_TRUE(finch_quarantined->IsSolutionQuarantined(
+      "manifest_quarantined_solution"));
+  EXPECT_TRUE(finch_quarantined->IsSolutionQuarantined("cpu_feature_solution"));
+  EXPECT_TRUE(finch_quarantined->IsSolutionQuarantined("allowed_solution"));
+  EXPECT_FALSE(finch_quarantined->IsSolutionQuarantined("gpu_only_solution"));
+  EXPECT_FALSE(finch_quarantined->IsSolutionQuarantined("other_solution"));
+}
 }  // namespace
 
 }  // namespace optimization_guide

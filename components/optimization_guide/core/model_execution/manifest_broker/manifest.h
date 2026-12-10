@@ -27,6 +27,10 @@ namespace optimization_guide {
 // speech recognition solutions in the manifest.
 BASE_DECLARE_FEATURE(kOnDeviceWebSpeechPolisherModel);
 
+// Global emergency killswitch that marks matching `Recipes.solutions` keys as
+// quarantined in memory via the `solution_recipe_ids` feature param.
+BASE_DECLARE_FEATURE(kOnDeviceModelQuarantine);
+
 enum class DeviceCategory {
   kGpuHighTier = 1,
   kGpuLowTier = 2,
@@ -116,6 +120,10 @@ class Manifest final {
   // require `asset_id`.
   std::vector<UseCaseName> GetUseCasesRequiringAsset(
       const AssetId& asset_id) const;
+
+  // Returns true if `solution_id` is quarantined by the manifest or via
+  // `kOnDeviceModelQuarantine`.
+  bool IsSolutionQuarantined(const SolutionRecipeId& solution_id) const;
 
   // Returns the identifiers of the Assets required by `solution_id`, or nullopt
   // if `solution_id` is not defined in the narrowed manifest.

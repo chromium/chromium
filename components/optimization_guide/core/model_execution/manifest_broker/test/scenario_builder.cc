@@ -12,6 +12,7 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/manifest_component_directory.h"
 #include "components/optimization_guide/core/model_execution/test/fake_model_assets.h"
 #include "components/optimization_guide/core/model_execution/test/feature_config_builder.h"
+#include "components/optimization_guide/proto/manifest.pb.h"
 
 namespace optimization_guide {
 
@@ -117,11 +118,20 @@ ScenarioBuilder& ScenarioBuilder::AddUnsafeSolution(
     const std::string& use_case,
     const std::string& model,
     proto::SolutionConfig config) {
+  return AddUnsafeSolution(use_case, model, std::move(config),
+                           proto::SolutionRecipe::SERVING_POLICY_UNSPECIFIED);
+}
+
+ScenarioBuilder& ScenarioBuilder::AddUnsafeSolution(
+    const std::string& use_case,
+    const std::string& model,
+    proto::SolutionConfig config,
+    proto::SolutionRecipe::ServingPolicy serving_policy) {
   manifest_directory_->Add(use_case + "config.pb", std::move(config));
-  builder.Add(
-      use_case + "_solution",
-      SolutionRecipe(model + "_recipe",
-                     FileReference("manifest", use_case + "config.pb")));
+  builder.Add(use_case + "_solution",
+              SolutionRecipe(model + "_recipe",
+                             FileReference("manifest", use_case + "config.pb"),
+                             serving_policy));
   builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, use_case},
               use_case + "_solution");
   builder.Add(DeviceUseCase{DeviceCategory::kGpuLowTier, use_case},

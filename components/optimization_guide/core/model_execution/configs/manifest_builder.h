@@ -70,8 +70,11 @@ proto::PostprocessedModelRecipe PostprocessedModelRecipe(
     const std::string& base_model_id,
     const std::string& postprocessor_model_id);
 
-proto::SolutionRecipe SolutionRecipe(const std::string& model_recipe_id,
-                                     proto::FileReference config_file);
+proto::SolutionRecipe SolutionRecipe(
+    const std::string& model_recipe_id,
+    proto::FileReference config_file,
+    proto::SolutionRecipe::ServingPolicy serving_policy =
+        proto::SolutionRecipe::SERVING_POLICY_UNSPECIFIED);
 
 // Declares a 'use_case' on 'device'.
 struct DeviceUseCase {

@@ -100,11 +100,16 @@ proto::PostprocessedModelRecipe PostprocessedModelRecipe(
   return recipe;
 }
 
-proto::SolutionRecipe SolutionRecipe(const std::string& model_recipe_id,
-                                     proto::FileReference config_file) {
+proto::SolutionRecipe SolutionRecipe(
+    const std::string& model_recipe_id,
+    proto::FileReference config_file,
+    proto::SolutionRecipe::ServingPolicy serving_policy) {
   proto::SolutionRecipe recipe;
   recipe.set_model_recipe_id(model_recipe_id);
   *recipe.mutable_config_file() = std::move(config_file);
+  if (serving_policy != proto::SolutionRecipe::SERVING_POLICY_UNSPECIFIED) {
+    recipe.set_serving_policy(serving_policy);
+  }
   return recipe;
 }
 

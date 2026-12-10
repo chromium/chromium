@@ -46,6 +46,11 @@ class ScenarioBuilder final {
   ScenarioBuilder& AddUnsafeSolution(const std::string& use_case,
                                      const std::string& model,
                                      proto::SolutionConfig config);
+  ScenarioBuilder& AddUnsafeSolution(
+      const std::string& use_case,
+      const std::string& model,
+      proto::SolutionConfig config,
+      proto::SolutionRecipe::ServingPolicy serving_policy);
   ScenarioBuilder& SetFeatureConfig(DeviceCategory category,
                                     const std::string& use_case,
                                     const proto::Any& config);

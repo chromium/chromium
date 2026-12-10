@@ -749,6 +749,13 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
     return base::unexpected(
         OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
   }
+  const proto::UseCaseConfig& use_case =
+      manifest_.GetDeviceCategoryConfig().use_cases().at(use_case_name);
+  const std::string& solution_id = use_case.solution_recipe_id();
+  if (manifest_.IsSolutionQuarantined(solution_id)) {
+    return base::unexpected(
+        OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
+  }
   // Check that all assets are available.
   bool has_unavailable_asset = false;
   bool has_insufficient_disk_space_asset = false;
@@ -766,8 +773,6 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
     }
     has_unavailable_asset = true;
   }
-  const proto::UseCaseConfig& use_case =
-      manifest_.GetDeviceCategoryConfig().use_cases().at(use_case_name);
 
   if (has_unavailable_asset) {
     if (has_insufficient_disk_space_asset) {
@@ -782,7 +787,6 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
     return base::unexpected(
         OnDeviceModelEligibilityReason::kModelToBeInstalled);
   }
-  const std::string& solution_id = use_case.solution_recipe_id();
   switch (solutions_.at(solution_id).status_) {
     case SolutionState::kNotLoaded:
     case SolutionState::kLoading:
