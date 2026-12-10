@@ -1407,7 +1407,10 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sNotificationTrampolineNoNewTask =
             newCachedFlag(NOTIFICATION_TRAMPOLINE_NO_NEW_TASK, true);
     public static final CachedFlag sOffloadStartupSettingsObservers =
-            newCachedFlag(OFFLOAD_STARTUP_SETTINGS_OBSERVERS, /* defaultValue= */ false);
+            newCachedFlag(
+                    OFFLOAD_STARTUP_SETTINGS_OBSERVERS,
+                    /* defaultValue= */ false,
+                    /* defaultValueInTests= */ true);
     public static final CachedFlag sOnStartupSettingsUiDesktop =
             newCachedFlag(ON_STARTUP_SETTINGS_UI_DESKTOP, /* defaultValue= */ true);
     public static final CachedFlag sOneStepAimAccess =
