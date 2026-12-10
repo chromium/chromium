@@ -176,4 +176,17 @@ TEST_F(ActuationTaskCardViewTest, ShowsButtonIcon) {
   EXPECT_EQ(button.primaryButtonImage, PrimaryButtonImageNone);
 }
 
+// Tests that the footnote is shown only when it has text.
+TEST_F(ActuationTaskCardViewTest, ShowsFootnoteWithText) {
+  card_view_.attributedFootnote =
+      [[NSAttributedString alloc] initWithString:@"footnote_text"];
+  UILabel* label =
+      chrome_test_util::FindLabelWithText(card_view_, @"footnote_text");
+  ASSERT_TRUE(label);
+  EXPECT_FALSE(label.hidden);
+
+  card_view_.attributedFootnote = nil;
+  EXPECT_TRUE(label.hidden);
+}
+
 }  // namespace

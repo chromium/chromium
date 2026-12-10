@@ -11,13 +11,58 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuation_confirmation_card.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
-#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
+
+// Point size of the card's header icon.
+constexpr CGFloat kHeaderIconPointSize = 16;
+
+// Space between the sensitive sites warning and the disclaimer below it.
+constexpr CGFloat kWarningSpacing = 2;
+
+// Opacities of the card's blue background gradient at its start and end.
+constexpr CGFloat kBackgroundGradientStartAlpha = 0.15;
+constexpr CGFloat kBackgroundGradientEndAlpha = 0.02;
+
+// Returns the card's footnote text: a generic disclaimer with an additional
+// warning prefix if the plan includes visiting sensitive sites.
+NSAttributedString* FootnoteForCard(
+    id<GeminiBrowserActuationConfirmationCard> card) {
+  NSMutableAttributedString* footnote = [[NSMutableAttributedString alloc]
+      initWithString:l10n_util::GetNSString(
+                         IDS_IOS_GEMINI_CONFIRMATION_CARD_DISCLAIMER)];
+  if (card.sensitiveSites.count == 0) {
+    return footnote;
+  }
+
+  UIFont* footnote_font =
+      [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+  UIFontDescriptor* warning_descriptor = [footnote_font.fontDescriptor
+      fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold];
+  UIFont* warning_font =
+      warning_descriptor ? [UIFont fontWithDescriptor:warning_descriptor size:0]
+                         : footnote_font;
+  NSMutableParagraphStyle* warning_style =
+      [[NSMutableParagraphStyle alloc] init];
+  warning_style.paragraphSpacing = kWarningSpacing;
+  NSString* warning = [l10n_util::GetNSString(
+      IDS_IOS_GEMINI_CONFIRMATION_CARD_SENSITIVE_SITES_WARNING)
+      stringByAppendingString:@"\n"];
+  [footnote insertAttributedString:[[NSAttributedString alloc]
+                                       initWithString:warning
+                                           attributes:@{
+                                             NSFontAttributeName : warning_font,
+                                             NSParagraphStyleAttributeName :
+                                                 warning_style,
+                                           }]
+                           atIndex:0];
+  return footnote;
+}
 
 // Returns the confirmation card `block` carries, or nil if it carries none.
 id<GeminiBrowserActuationConfirmationCard> CardForBlock(
@@ -57,10 +102,20 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
         initWithTitle:l10n_util::GetNSString(
                           IDS_IOS_GEMINI_CONFIRMATION_CARD_TITLE)
           buttonTitle:l10n_util::GetNSString(
-                          IDS_IOS_GEMINI_CONFIRMATION_CARD_BUTTON)
+                          IDS_IOS_GEMINI_CONFIRMATION_CARD_APPROVE_PLAN_BUTTON)
           collapsible:NO];
     cardView.accessibilityIdentifier =
         kGeminiConfirmationCardAccessibilityIdentifier;
+    UIColor* blue = [UIColor colorNamed:kBlueColor];
+    cardView.headerIcon =
+        [SymbolWithPointSize(SymbolCursorArrowRays, kHeaderIconPointSize)
+            imageWithTintColor:blue
+                 renderingMode:UIImageRenderingModeAlwaysOriginal];
+    [cardView
+        setBackgroundGradientStartColor:
+            [blue colorWithAlphaComponent:kBackgroundGradientStartAlpha]
+                               endColor:[blue colorWithAlphaComponent:
+                                                  kBackgroundGradientEndAlpha]];
   }
   id<GeminiBrowserActuationConfirmationCard> card = CardForBlock(block);
   cardView.delegate = self;
@@ -68,17 +123,7 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
       card.task ?: @"",
       [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline],
       [UIColor colorNamed:kTextPrimaryColor]);
-  cardView.attributedFootnote =
-      card.sensitiveSites.count
-          ? [[NSAttributedString alloc]
-                initWithString:
-                    l10n_util::GetNSString(
-                        IDS_IOS_GEMINI_CONFIRMATION_CARD_SENSITIVE_SITES_WARNING)
-                    attributes:@{
-                      NSFontAttributeName : PreferredFontForTextStyle(
-                          UIFontTextStyleFootnote, UIFontWeightSemibold)
-                    }]
-          : nil;
+  cardView.attributedFootnote = FootnoteForCard(card);
   cardView.enabled = context.responseState == GeminiResponseState::kDone &&
                      context.latestResponse;
   return cardView;
@@ -93,7 +138,8 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
   view.enabled = NO;
   ios::provider::UpdatePromptAction(
       gemini::InputType::kText,
-      l10n_util::GetNSString(IDS_IOS_GEMINI_CONFIRMATION_CARD_BUTTON),
+      l10n_util::GetNSString(
+          IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
       /*should_auto_submit=*/true);
 }
 

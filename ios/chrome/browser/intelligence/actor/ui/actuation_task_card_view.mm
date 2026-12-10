@@ -349,6 +349,7 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
 
   _footnoteLabel = [[UILabel alloc] init];
   _footnoteLabel.numberOfLines = 0;
+  _footnoteLabel.lineBreakMode = NSLineBreakByWordWrapping;
   _footnoteLabel.font =
       [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
   _footnoteLabel.adjustsFontForContentSizeCategory = YES;
