@@ -3,8 +3,10 @@
 // found in the LICENSE file.
 
 #include "third_party/blink/renderer/core/css/style_recalc_root.h"
+
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
@@ -78,6 +80,14 @@ std::pair<bool, Element*> FirstFlatTreeAncestorForChildDirty(
 
 bool IsFlatTreeConnected(const Node& root) {
   if (!root.isConnected()) {
+    return false;
+  }
+  // During `ContainerNode::MoveNode()`, `NotifyNodeRemoved()` clears
+  // `kIsConnectedFlag` on the originating element before
+  // `StyleEngine::ChildrenRemoved()` runs, while a generated `PseudoElement`
+  // recalc root still has `isConnected() == true`.
+  if (const auto* pseudo = DynamicTo<PseudoElement>(root);
+      pseudo && !pseudo->UltimateOriginatingElement().isConnected()) {
     return false;
   }
   // If the recalc root is removed from the flat tree because its assigned slot

@@ -675,8 +675,12 @@ void HTMLOptionElement::RemovedFrom(ContainerNode& insertion_point) {
     // We should only get here if we are being removed from a <select>
     CHECK(!nearest_ancestor_select_);
     CHECK(old_ancestor_select);
+    // During an atomic move (MoveNode), old_parent->ChildrenChanged() runs
+    // after the node is re-inserted into its new parent, so we must notify
+    // OptionRemoved() here before OptionInserted() runs on the new parent.
     const bool should_skip_option_removed =
-        !parentNode() && insertion_point == old_ancestor_select;
+        !parentNode() && insertion_point == old_ancestor_select &&
+        !GetDocument().IsNodeBeingAtomicallyMoved(*this);
     if (!should_skip_option_removed) {
       // If this option was removed from a select element as a direct child,
       // then let HTMLSelectElement::ChildrenChanged make the call to

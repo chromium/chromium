@@ -96,7 +96,10 @@ Node::InsertionNotificationRequest HTMLSourceElement::InsertedInto(
   auto* html_picture_element = parent == insertion_point
                                    ? DynamicTo<HTMLPictureElement>(parent)
                                    : nullptr;
-  if (html_picture_element) {
+  // Defer SourceChanged() during atomic moves until MovedFrom() so source
+  // selection does not force a style/layout update mid-move.
+  if (html_picture_element &&
+      !GetDocument().IsNodeBeingAtomicallyMoved(*this)) {
     html_picture_element->SourceChanged(ImageSourceChangeType::kAdded);
   }
   return kInsertionDone;
@@ -111,11 +114,28 @@ void HTMLSourceElement::RemovedFrom(ContainerNode& removal_root) {
     media->SourceWasRemoved(this);
   if (auto* picture = DynamicTo<HTMLPictureElement>(parent)) {
     RemoveMediaQueryListListener();
-    if (was_removed_from_parent) {
+    if (was_removed_from_parent &&
+        !GetDocument().IsNodeBeingAtomicallyMoved(*this)) {
       picture->SourceChanged(ImageSourceChangeType::kRemoved);
     }
   }
   HTMLElement::RemovedFrom(removal_root);
+}
+
+void HTMLSourceElement::MovedFrom(ContainerNode& old_parent) {
+  HTMLElement::MovedFrom(old_parent);
+  auto* old_picture = DynamicTo<HTMLPictureElement>(&old_parent);
+  auto* new_picture = DynamicTo<HTMLPictureElement>(parentNode());
+  // Moving a `<source>` within the same `<picture>` can still change `<source>`
+  // order and therefore affect `<img>` source selection, so always notify
+  // `new_picture`. Only notify `old_picture` when it differs from `new_picture`
+  // to avoid calling `SourceChanged()` twice on the same `<picture>`.
+  if (old_picture && old_picture != new_picture) {
+    old_picture->SourceChanged(ImageSourceChangeType::kRemoved);
+  }
+  if (new_picture) {
+    new_picture->SourceChanged(ImageSourceChangeType::kAdded);
+  }
 }
 
 void HTMLSourceElement::RemoveMediaQueryListListener() {

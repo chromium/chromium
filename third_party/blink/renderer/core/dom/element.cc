@@ -7090,15 +7090,23 @@ ShadowRoot& Element::CreateAndAttachShadowRoot(ShadowRootMode type,
   auto* shadow_root =
       MakeGarbageCollected<ShadowRoot>(GetDocument(), type, mode);
 
-  if (InActiveDocument()) {
-    // We need to call child.RemovedFromFlatTree() before setting a shadow
-    // root to the element because detach must use the original flat tree
-    // structure before attachShadow happens. We cannot use
-    // ParentSlotChanged() because we don't know at this point whether a
-    // slot will be added and the child assigned to a slot on the next slot
-    // assignment update.
+  // Call `child.RemovedFromFlatTree()` before setting a shadow root on this
+  // element because detach must use the original flat tree structure before
+  // attachShadow happens (we cannot use `ParentSlotChanged()` because no slots
+  // exist yet). Normally this is only needed when `InActiveDocument()` is true,
+  // since disconnected nodes have no layout/style. During an atomic move,
+  // however, a UA shadow root can be attached while `kIsConnectedFlag` is
+  // transiently cleared (e.g., from `RemovedFrom()`), so also detach any child
+  // that still has a `LayoutObject` or `ComputedStyle`.
+  const bool in_active_document = InActiveDocument();
+  if (in_active_document ||
+      GetDocument().StatePreservingAtomicMoveInProgress()) {
     for (Node& child : NodeTraversal::ChildrenOf(*this)) {
-      child.RemovedFromFlatTree();
+      auto* child_element = DynamicTo<Element>(child);
+      if (in_active_document || child.GetLayoutObject() ||
+          (child_element && child_element->GetComputedStyle())) {
+        child.RemovedFromFlatTree();
+      }
     }
   }
   EnsureRareData().SetShadowRoot(*shadow_root).RefreshNode(*this);

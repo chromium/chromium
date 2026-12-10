@@ -976,6 +976,10 @@ class CORE_EXPORT Node : public EventTarget {
   // dispatch synchronous events.
   virtual void RemovedFrom(ContainerNode& insertion_point);
 
+  // Restores kIsConnectedFlag (and debug node count) on a node during a
+  // state-preserving atomic move before InsertedInto() runs.
+  void RestoreConnectedFlagForAtomicMove();
+
   // Notifies the node that it has moved from a different parent.
   // This corresponds to "moving steps"
   // (https://dom.spec.whatwg.org/#concept-node-move-ext)

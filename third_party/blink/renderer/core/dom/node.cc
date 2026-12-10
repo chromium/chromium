@@ -30,6 +30,7 @@
 #include <ranges>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/no_destructor.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_get_root_node_options.h"
@@ -861,7 +862,11 @@ void Node::moveBefore(Node* new_child,
   Document& document = GetDocument();
   CHECK(!document.StatePreservingAtomicMoveInProgress());
 
-  ContainerNode* old_parent = new_child->parentNode();
+  if (ref_child == new_child) {
+    ref_child = new_child->nextSibling();
+  }
+
+  ContainerNode& old_parent = CHECK_DEREF(new_child->parentNode());
   auto* moved_element = DynamicTo<Element>(new_child);
   Element* focused = document.FocusedElement();
   Element* old_focus_within_parent = nullptr;
@@ -881,23 +886,16 @@ void Node::moveBefore(Node* new_child,
                       ? Document::AtomicMoveType::kSameTree
                       : Document::AtomicMoveType::kBetweenTrees);
 
-  insertBefore(new_child, ref_child, exception_state);
-  if (!exception_state.HadException() && moved_element &&
-      RuntimeEnabledFeatures::RangeGroupEnabled()) {
-    CHECK(old_parent);
+  this_node->MoveNode(*new_child, ref_child);
+  if (moved_element && RuntimeEnabledFeatures::RangeGroupEnabled()) {
     // Keep disabled-state updates inside the atomic move so controls do not
     // synchronously dispatch focus or change events.
     HTMLRangeGroupElement::ReconcileDisabledStateAfterMove(*moved_element,
-                                                           *old_parent);
+                                                           old_parent);
   }
   document.ClearStatePreservingAtomicMove();
 
-  if (exception_state.HadException()) {
-    return;
-  }
-
-  DCHECK(old_parent);
-  new_child->MovedFrom(*old_parent);
+  new_child->MovedFrom(old_parent);
   if (old_focus_within_parent && old_focus_within_parent->HasFocusWithin()) {
     moved_element->UpdateFocusWithinAfterMove(old_focus_within_parent);
   }
@@ -2853,7 +2851,7 @@ Node::InsertionNotificationRequest Node::InsertedInto(
   DCHECK(!NeedsStyleInvalidation());
   DCHECK(insertion_point.isConnected() || insertion_point.IsInShadowTree() ||
          IsContainerNode());
-  if (insertion_point.isConnected()) {
+  if (insertion_point.isConnected() && !isConnected()) {
     SetFlag(kIsConnectedFlag);
 #if DCHECK_IS_ON()
     insertion_point.GetDocument().IncrementNodeCount();
@@ -2864,6 +2862,16 @@ Node::InsertionNotificationRequest Node::InsertedInto(
   }
 
   return kInsertionDone;
+}
+
+void Node::RestoreConnectedFlagForAtomicMove() {
+  DCHECK(GetDocument().StatePreservingAtomicMoveInProgress());
+  if (!isConnected()) {
+    SetFlag(kIsConnectedFlag);
+#if DCHECK_IS_ON()
+    GetDocument().IncrementNodeCount();
+#endif
+  }
 }
 
 void Node::MovedFrom(ContainerNode& old_parent) {}

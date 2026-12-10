@@ -684,7 +684,12 @@ Node::InsertionNotificationRequest HTMLImageElement::InsertedInto(
   }
 
   if (was_added_to_picture_parent) {
-    SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
+    // Defer SelectSourceURL() during atomic moves until MovedFrom() so source
+    // selection does not force a style/layout update or attach fallback shadow
+    // DOM mid-move.
+    if (!GetDocument().IsNodeBeingAtomicallyMoved(*this)) {
+      SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
+    }
   } else if (insertion_point.isConnected()) {
     // If the <img> was inserted into the tree, and the image is not
     // potentially available, fallback rendering needs to be triggered.
@@ -735,7 +740,8 @@ void HTMLImageElement::RemovedFrom(ContainerNode& insertion_point) {
       was_removed_from_parent ? &insertion_point : parentNode());
   if (picture_parent) {
     picture_parent->RemoveListenerFromSourceChildren();
-    if (was_removed_from_parent) {
+    if (was_removed_from_parent &&
+        !GetDocument().IsNodeBeingAtomicallyMoved(*this)) {
       SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
     }
   }
@@ -750,6 +756,14 @@ void HTMLImageElement::RemovedFrom(ContainerNode& insertion_point) {
   // removing steps, which a state-preserving atomic move does not run.
   if (!IsInAtomicMoveSubtree()) {
     last_auto_sizes_size_.reset();
+  }
+}
+
+void HTMLImageElement::MovedFrom(ContainerNode& old_parent) {
+  HTMLElement::MovedFrom(old_parent);
+  if (IsA<HTMLPictureElement>(old_parent) ||
+      IsA<HTMLPictureElement>(parentNode())) {
+    SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
   }
 }
 

@@ -1548,10 +1548,13 @@ void HTMLSelectElement::ChildrenChanged(const ChildrenChange& change) {
     if (IsA<HTMLButtonElement>(change.sibling_changed)) {
       button_changed = true;
     } else if (auto* option =
-                   DynamicTo<HTMLOptionElement>(change.sibling_changed)) {
+                   DynamicTo<HTMLOptionElement>(change.sibling_changed);
+               option && !GetDocument().IsNodeBeingAtomicallyMoved(*option)) {
       // OptionRemoved is normally called in HTMLOptionElement::RemovedFrom,
       // but as a direct child we call OptionRemoved here in order to avoid
-      // https://issues.chromium.org/issues/444330901
+      // https://issues.chromium.org/issues/444330901. For atomic moves,
+      // HTMLOptionElement::RemovedFrom already called OptionRemoved() before
+      // re-insertion.
       OptionRemoved(*option, option);
     }
   } else if (change.type == ChildrenChangeType::kAllChildrenRemoved) {

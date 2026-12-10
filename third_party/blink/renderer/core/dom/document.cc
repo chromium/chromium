@@ -2761,6 +2761,7 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
     return;
   }
   CHECK(!View()->IsComputingIntersections());
+  CHECK(!StatePreservingAtomicMoveInProgress());
   if (View()->ShouldThrottleRendering() || Lifecycle().LifecyclePostponed()) {
     return;
   }
@@ -3235,6 +3236,7 @@ void Document::UpdateStyleAndLayout(DocumentUpdateReason reason) {
   if (Lifecycle().LifecyclePostponed()) {
     return;
   }
+  CHECK(!StatePreservingAtomicMoveInProgress());
   TRACE_EVENT("blink", "Document::UpdateStyleAndLayout");
   LocalFrameView* frame_view = View();
 

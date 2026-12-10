@@ -274,6 +274,7 @@ class CORE_EXPORT HTMLImageElement
 
   InsertionNotificationRequest InsertedInto(ContainerNode&) override;
   void RemovedFrom(ContainerNode&) override;
+  void MovedFrom(ContainerNode& old_parent) override;
   NamedItemType GetNamedItemType() const override {
     return NamedItemType::kNameOrIdWithName;
   }

@@ -25,6 +25,7 @@
 
 #include <algorithm>
 
+#include "base/check_deref.h"
 #include "base/compiler_specific.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_get_html_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_sethtmlunsafeoptions_trustedhtmlparseroptions.h"
@@ -455,23 +456,29 @@ void ContainerNode::InsertNodeVector(
               document, child);
       mutator(*this, child, next);
       ChildListMutationScope(*this).ChildAdded(child);
-      if (RuntimeEnabledFeatures::
-              SendSlotChangeSignalAfterNodeInsertedEnabled()) {
-        probe::DidInsertDOMNode(&child);
-        NotifyNodeInsertedInternal(child, post_insertion_notification_targets,
-                                   is_state_preserving_atomic_move);
-        if (GetDocument().MayContainShadowRoots()) {
-          child.CheckSlotChangeAfterInserted();
-        }
-      } else {
-        if (GetDocument().MayContainShadowRoots()) {
-          child.CheckSlotChangeAfterInserted();
-        }
-        probe::DidInsertDOMNode(&child);
-        NotifyNodeInsertedInternal(child, post_insertion_notification_targets,
-                                   is_state_preserving_atomic_move);
-      }
+      NotifyNodeInsertedWithSlotChangeSignal(
+          child, is_state_preserving_atomic_move
+                     ? nullptr
+                     : &post_insertion_notification_targets);
     }
+  }
+}
+
+void ContainerNode::NotifyNodeInsertedWithSlotChangeSignal(
+    Node& child,
+    NodeVector* post_insertion_notification_targets) {
+  if (RuntimeEnabledFeatures::SendSlotChangeSignalAfterNodeInsertedEnabled()) {
+    probe::DidInsertDOMNode(&child);
+    NotifyNodeInsertedInternal(child, post_insertion_notification_targets);
+    if (GetDocument().MayContainShadowRoots()) {
+      child.CheckSlotChangeAfterInserted();
+    }
+  } else {
+    if (GetDocument().MayContainShadowRoots()) {
+      child.CheckSlotChangeAfterInserted();
+    }
+    probe::DidInsertDOMNode(&child);
+    NotifyNodeInsertedInternal(child, post_insertion_notification_targets);
   }
 }
 
@@ -1143,6 +1150,125 @@ Node* ContainerNode::RemoveChild(Node* old_child) {
   return RemoveChild(old_child, ASSERT_NO_EXCEPTION);
 }
 
+namespace {
+
+void RestoreConnectedFlagSubtree(Node& root) {
+  for (Node& node : NodeTraversal::InclusiveDescendantsOf(root)) {
+    node.RestoreConnectedFlagForAtomicMove();
+    if (ShadowRoot* shadow_root = node.GetShadowRoot()) {
+      RestoreConnectedFlagSubtree(*shadow_root);
+    }
+  }
+}
+
+}  // namespace
+
+void ContainerNode::MoveNode(Node& node, Node* ref_child) {
+  Document& document = GetDocument();
+  ContainerNode& old_parent = CHECK_DEREF(node.parentNode());
+  CHECK(document.IsNodeBeingAtomicallyMoved(node));
+  CHECK(ScriptForbiddenScope::IsScriptForbidden());
+  CHECK_EQ(old_parent.isConnected(), isConnected());
+  CHECK(IsInParentChildList(node));
+
+  {
+    // Unlike `RemoveChildInternal()`, both `ScriptForbiddenScope` and
+    // `IsNodeBeingAtomicallyMoved(node)` are active here, so
+    // `RemoveFocusedElementOfSubtree()` does not clear focus / fire `blur` and
+    // `WillRemoveChild()` skips `ChildFrameDisconnector`. Neither can dispatch
+    // events or run script, so `node.parentNode()` cannot change.
+    EventDispatchForbiddenScope assert_no_event_dispatch;
+    document.RemoveFocusedElementOfSubtree(node);
+    old_parent.WillRemoveChild(node);
+  }
+  CHECK_EQ(node.parentNode(), &old_parent);
+
+  if (!old_parent.GetForceReattachLayoutTree() &&
+      ShouldMergeCombinedTextAfterRemoval(node)) [[unlikely]] {
+    old_parent.SetForceReattachLayoutTree();
+  }
+
+  probe::WillInsertDOMNode(this);
+
+  Node* old_prev = node.previousSibling();
+  Node* old_next = node.nextSibling();
+  StyleEngine& engine = document.GetStyleEngine();
+  {
+    StyleEngine::DetachLayoutTreeScope detach_scope(engine);
+    {
+      SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
+      EventDispatchForbiddenScope assert_no_event_dispatch;
+
+      // 1. Unlink from `old_parent` and run `RemovedFrom()` notifications.
+      {
+        TreeOrderedMap::RemoveScope tree_remove_scope;
+        StyleEngine::DOMRemovalScope style_scope(engine);
+        old_parent.RemoveBetween(old_prev, old_next, node);
+        old_parent.NotifyNodeRemoved(node);
+      }
+
+      // Notify `StyleEngine` while `node` is still disconnected (before
+      // `RestoreConnectedFlagSubtree()`) so `StyleInvalidationRoot` and
+      // `StyleRecalcRoot` clear stale child-dirty bits on `old_parent`'s
+      // ancestors if the root was inside the moved subtree.
+      engine.ChildrenRemoved(old_parent);
+
+      // 2. Relink into `this` before `ref_child`. Both `ScriptForbiddenScope`
+      // and `EventDispatchForbiddenScope` were held across step 1, so script
+      // could not mutate the tree (hence no `DOMTreeMutationDetector` /
+      // `RecheckNodeInsertionStructuralPrereq` is needed). Verify that internal
+      // `RemovedFrom()` hooks did not re-insert `node` or detach `ref_child`.
+      CHECK(!node.parentNode());
+      CHECK(!ref_child || ref_child->parentNode() == this);
+      if (ref_child) {
+        AdoptAndInsertBefore()(*this, node, ref_child);
+      } else {
+        AdoptAndAppendChild()(*this, node, nullptr);
+      }
+      if (node.IsContainerNode() || node.IsTextNode()) {
+        node.ClearFlatTreeNodeDataIfHostChanged(*this);
+      }
+      ChildListMutationScope(*this).ChildAdded(node);
+
+      // 3. Restore `kIsConnectedFlag` across the moved subtree before running
+      // `InsertedInto()` notifications so hooks never observe a
+      // half-disconnected state.
+      if (isConnected()) {
+        RestoreConnectedFlagSubtree(node);
+      }
+
+      // 4. Notify inserted into `this` (passing null for post-insertion
+      // targets because atomic moves must not run post-insertion steps).
+      NotifyNodeInsertedWithSlotChangeSignal(
+          node, /*post_insertion_notification_targets=*/nullptr);
+
+      // Mark both hosts dirty for slot assignment before leaving the forbidden
+      // scope so neither `ChildrenChanged()` sees stale slot state.
+      // `Element::ChildrenChanged()` will also call
+      // `SetNeedsAssignmentRecalc()` again (a cheap no-op once already dirty),
+      // but both hosts must be marked before the first `ChildrenChanged()`
+      // runs.
+      if (ShadowRoot* old_shadow_root = old_parent.GetShadowRoot()) {
+        old_shadow_root->SetNeedsAssignmentRecalc();
+      }
+      if (ShadowRoot* new_shadow_root = GetShadowRoot()) {
+        new_shadow_root->SetNeedsAssignmentRecalc();
+      }
+    }
+
+    // Both `old_parent` and `this` now reflect the final DOM tree, so it is
+    // safe to run `ChildrenChanged()` notifications outside the forbidden
+    // scopes.
+    old_parent.ChildrenChanged(ChildrenChange::ForRemoval(
+        node, old_prev, old_next, ChildrenChangeSource::kAPI));
+  }
+
+  ChildrenChanged(ChildrenChange::ForInsertion(node, node.previousSibling(),
+                                               node.nextSibling(),
+                                               ChildrenChangeSource::kAPI));
+  SoftNavigationHeuristics::InsertedNode(&node, /*container_node=*/this);
+}
+
 void ContainerNode::RemoveBetween(Node* previous_child,
                                   Node* next_child,
                                   Node& old_child) {
@@ -1475,8 +1601,9 @@ void ContainerNode::NotifyNodeInserted(Node& root,
   probe::DidInsertDOMNode(&root);
 
   NodeVector post_insertion_notification_targets;
-  NotifyNodeInsertedInternal(root, post_insertion_notification_targets,
-                             is_state_preserving_atomic_move);
+  NotifyNodeInsertedInternal(root, is_state_preserving_atomic_move
+                                       ? nullptr
+                                       : &post_insertion_notification_targets);
 
   ChildrenChanged(ChildrenChange::ForInsertion(root, root.previousSibling(),
                                                root.nextSibling(), source));
@@ -1494,8 +1621,7 @@ void ContainerNode::NotifyNodeInserted(Node& root,
 DISABLE_CFI_PERF
 void ContainerNode::NotifyNodeInsertedInternal(
     Node& root,
-    NodeVector& post_insertion_notification_targets,
-    bool is_state_preserving_atomic_move) {
+    NodeVector* post_insertion_notification_targets) {
   EventDispatchForbiddenScope assert_no_event_dispatch;
   ScriptForbiddenScope forbid_script;
 
@@ -1508,19 +1634,18 @@ void ContainerNode::NotifyNodeInsertedInternal(
     }
 
     // Only tag the target as one that we need to call post-insertion steps on
-    // if it is being *fully* inserted, and not re-inserted as part of a
-    // state-preserving atomic move. That's because the post-insertion steps can
+    // if `post_insertion_notification_targets` is non-null (i.e., a full
+    // insertion, not a state-preserving atomic move). Post-insertion steps can
     // run script and modify the frame tree, neither of which are allowed in a
     // state-preserving atomic move.
     if (Node::kInsertionShouldCallDidNotifySubtreeInsertions ==
             node.InsertedInto(*this) &&
-        !is_state_preserving_atomic_move) {
-      post_insertion_notification_targets.push_back(&node);
+        post_insertion_notification_targets) {
+      post_insertion_notification_targets->push_back(&node);
     }
     if (ShadowRoot* shadow_root = node.GetShadowRoot()) {
       NotifyNodeInsertedInternal(*shadow_root,
-                                 post_insertion_notification_targets,
-                                 is_state_preserving_atomic_move);
+                                 post_insertion_notification_targets);
     }
   }
 }
