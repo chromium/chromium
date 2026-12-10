@@ -23,8 +23,10 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/uuid.h"
 #include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/predictors/autocomplete_action_predictor_factory.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "chrome/browser/preloading/preloading_features.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/history/core/browser/history_service.h"
@@ -330,6 +332,8 @@ class AutocompleteActionPredictorTest
   static size_t maximum_string_length() {
     return AutocompleteActionPredictor::kMaximumStringLength;
   }
+
+  TestingProfile* profile() { return profile_.get(); }
 
   ukm::TestAutoSetUkmRecorder* test_ukm_recorder() {
     return test_ukm_recorder_.get();
@@ -751,6 +755,24 @@ TEST_P(AutocompleteActionPredictorTest,
     EXPECT_NE(AutocompleteActionPredictor::ACTION_PRERENDER,
               AutocompleteActionPredictor::DecideActionByConfidence(0.8));
   }
+}
+
+TEST_P(AutocompleteActionPredictorTest,
+       FactoryReturnsNullForOffTheRecordProfile) {
+  EXPECT_NE(AutocompleteActionPredictorFactory::GetForProfile(profile()),
+            nullptr);
+  Profile* primary_otr =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(primary_otr);
+  EXPECT_EQ(AutocompleteActionPredictorFactory::GetForProfile(primary_otr),
+            nullptr);
+
+  Profile* non_primary_otr = profile()->GetOffTheRecordProfile(
+      Profile::OTRProfileID::CreateUniqueForTesting(),
+      /*create_if_needed=*/true);
+  ASSERT_TRUE(non_primary_otr);
+  EXPECT_EQ(AutocompleteActionPredictorFactory::GetForProfile(non_primary_otr),
+            nullptr);
 }
 
 }  // namespace predictors

@@ -33,6 +33,8 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/preloading.h"
+#include "content/public/browser/preloading_data.h"
 #include "content/public/browser/prerender_handle.h"
 #include "content/public/browser/prerender_host_id.h"
 #include "content/public/browser/render_frame_host.h"
@@ -274,6 +276,39 @@ TEST_F(PrerenderManagerTest, StartPrerenderDirectUrlInputDisabledByFeature) {
   auto handle = prerender_manager()->StartPrerenderDirectUrlInput(
       prerendering_url, *preloading_attempt);
   EXPECT_FALSE(handle);
+}
+
+TEST_F(PrerenderManagerTest,
+       StartPrerenderDirectUrlInputDisabledInOffTheRecord) {
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(otr_profile);
+
+  std::unique_ptr<content::WebContents> otr_web_contents =
+      content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr);
+  content::test::ScopedPrerenderWebContentsDelegate otr_web_contents_delegate(
+      *otr_web_contents);
+  PrerenderManager::CreateForWebContents(otr_web_contents.get());
+  auto* otr_prerender_manager =
+      PrerenderManager::FromWebContents(otr_web_contents.get());
+  ASSERT_TRUE(otr_prerender_manager);
+
+  GURL prerendering_url = GetUrl("/foo");
+  auto* preloading_data = content::PreloadingData::GetOrCreateForWebContents(
+      otr_web_contents.get());
+  content::PreloadingAttempt* preloading_attempt =
+      preloading_data->AddPreloadingAttempt(
+          chrome_preloading_predictor::kOmniboxDirectURLInput,
+          content::PreloadingType::kPrerender,
+          content::PreloadingData::GetSameURLMatcher(prerendering_url),
+          otr_web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId());
+
+  auto handle = otr_prerender_manager->StartPrerenderDirectUrlInput(
+      prerendering_url, *preloading_attempt);
+  EXPECT_FALSE(handle);
+  EXPECT_EQ(content::test::PreloadingAttemptAccessor(preloading_attempt)
+                .GetTriggeringOutcome(),
+            content::PreloadingTriggeringOutcome::kUnspecified);
 }
 
 // Test that the PreloadingTriggeringOutcome is set to kFailure when the DUI

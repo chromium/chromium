@@ -812,17 +812,19 @@ void ChromeOmniboxClient::OnTextChanged(const AutocompleteMatch& current_match,
       AutocompleteActionPredictor::ACTION_NONE;
   if (user_input_in_progress) {
     content::WebContents* web_contents = location_bar_->GetWebContents();
-    AutocompleteActionPredictor* action_predictor =
-        predictors::AutocompleteActionPredictorFactory::GetForProfile(profile_);
-    action_predictor->RegisterTransitionalMatches(user_text, result);
-    // Confer with the AutocompleteActionPredictor to determine what action,
-    // if any, we should take. Get the recommended action here even if we
-    // don't need it so we can get stats for anyone who is opted in to UMA,
-    // but only get it if the user has actually typed something to avoid
-    // constructing it before it's needed. Note: This event is triggered as
-    // part of startup when the initial tab transitions to the start page.
-    recommended_action = action_predictor->RecommendAction(
-        user_text, current_match, web_contents);
+    if (AutocompleteActionPredictor* action_predictor =
+            predictors::AutocompleteActionPredictorFactory::GetForProfile(
+                profile_)) {
+      action_predictor->RegisterTransitionalMatches(user_text, result);
+      // Confer with the AutocompleteActionPredictor to determine what action,
+      // if any, we should take. Get the recommended action here even if we
+      // don't need it so we can get stats for anyone who is opted in to UMA,
+      // but only get it if the user has actually typed something to avoid
+      // constructing it before it's needed. Note: This event is triggered as
+      // part of startup when the initial tab transitions to the start page.
+      recommended_action = action_predictor->RecommendAction(
+          user_text, current_match, web_contents);
+    }
   }
 
   switch (recommended_action) {
@@ -850,9 +852,11 @@ void ChromeOmniboxClient::OnTextChanged(const AutocompleteMatch& current_match,
 }
 
 void ChromeOmniboxClient::OnRevert() {
-  AutocompleteActionPredictor* action_predictor =
-      predictors::AutocompleteActionPredictorFactory::GetForProfile(profile_);
-  action_predictor->UpdateDatabaseFromTransitionalMatches(GURL());
+  if (AutocompleteActionPredictor* action_predictor =
+          predictors::AutocompleteActionPredictorFactory::GetForProfile(
+              profile_)) {
+    action_predictor->UpdateDatabaseFromTransitionalMatches(GURL());
+  }
 }
 
 void ChromeOmniboxClient::OnURLOpenedFromOmnibox(OmniboxLog* log) {
@@ -870,8 +874,11 @@ void ChromeOmniboxClient::OnURLOpenedFromOmnibox(OmniboxLog* log) {
     }
   }
 
-  predictors::AutocompleteActionPredictorFactory::GetForProfile(profile_)
-      ->OnOmniboxOpenedUrl(*log);
+  if (auto* action_predictor =
+          predictors::AutocompleteActionPredictorFactory::GetForProfile(
+              profile_)) {
+    action_predictor->OnOmniboxOpenedUrl(*log);
+  }
 }
 
 void ChromeOmniboxClient::OnBookmarkLaunched() {
@@ -1122,8 +1129,11 @@ void ChromeOmniboxClient::DoPrerender(const AutocompleteMatch& match) {
   CHECK(!AutocompleteMatch::IsSearchType(match.type),
         base::NotFatalUntil::M162);
 
-  predictors::AutocompleteActionPredictorFactory::GetForProfile(profile_)
-      ->StartPrerendering(match.destination_url, *web_contents);
+  if (auto* action_predictor =
+          predictors::AutocompleteActionPredictorFactory::GetForProfile(
+              profile_)) {
+    action_predictor->StartPrerendering(match.destination_url, *web_contents);
+  }
 }
 
 void ChromeOmniboxClient::DoPreconnect(const AutocompleteMatch& match) {

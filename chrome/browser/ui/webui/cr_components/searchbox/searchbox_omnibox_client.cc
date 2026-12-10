@@ -140,8 +140,11 @@ gfx::Image SearchboxOmniboxClient::GetFaviconForPageUrl(
 }
 
 void SearchboxOmniboxClient::OnURLOpenedFromOmnibox(OmniboxLog* log) {
-  predictors::AutocompleteActionPredictorFactory::GetForProfile(profile_)
-      ->OnOmniboxOpenedUrl(*log);
+  if (auto* action_predictor =
+          predictors::AutocompleteActionPredictorFactory::GetForProfile(
+              profile_)) {
+    action_predictor->OnOmniboxOpenedUrl(*log);
+  }
 }
 
 void SearchboxOmniboxClient::OnAutocompleteAccept(

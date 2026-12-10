@@ -20,7 +20,6 @@
 #include "base/uuid.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/predictors/autocomplete_action_predictor_factory.h"
 #include "chrome/browser/predictors/predictor_database.h"
 #include "chrome/browser/predictors/predictor_database_factory.h"
 #include "chrome/browser/predictors/predictors_features.h"
@@ -117,49 +116,35 @@ const size_t AutocompleteActionPredictor::kMaximumStringLength = 1024;
 
 AutocompleteActionPredictor::AutocompleteActionPredictor(Profile* profile)
     : profile_(profile) {
-  if (profile_->IsOffTheRecord()) {
-    main_profile_predictor_ = AutocompleteActionPredictorFactory::GetForProfile(
-        profile_->GetOriginalProfile());
-    CHECK(main_profile_predictor_, base::NotFatalUntil::M162);
-    main_profile_predictor_->incognito_predictor_ = this;
-    if (main_profile_predictor_->initialized_) {
-      CopyFromMainProfile();
-    }
-  } else {
-    // Request the in-memory database from the history to force it to load so
-    // it's available as soon as possible.
-    history::HistoryService* history_service =
-        HistoryServiceFactory::GetForProfile(
-            profile_, ServiceAccessType::EXPLICIT_ACCESS);
-    if (history_service) {
-      history_service->InMemoryDatabase();
-    }
+  CHECK(!profile_->IsOffTheRecord());
 
-    table_ =
-        PredictorDatabaseFactory::GetForProfile(profile_)->autocomplete_table();
-
-    // Create local caches using the database as loaded. We will garbage collect
-    // rows from the caches and the database once the history service is
-    // available.
-    auto rows =
-        std::make_unique<std::vector<AutocompleteActionPredictorTable::Row>>();
-    auto* rows_ptr = rows.get();
-    table_->GetTaskRunner()->PostTaskAndReply(
-        FROM_HERE,
-        base::BindOnce(&AutocompleteActionPredictorTable::GetAllRows, table_,
-                       rows_ptr),
-        base::BindOnce(&AutocompleteActionPredictor::CreateCaches,
-                       weak_ptr_factory_.GetWeakPtr(), std::move(rows)));
+  // Request the in-memory database from the history to force it to load so
+  // it's available as soon as possible.
+  history::HistoryService* history_service =
+      HistoryServiceFactory::GetForProfile(profile_,
+                                           ServiceAccessType::EXPLICIT_ACCESS);
+  if (history_service) {
+    history_service->InMemoryDatabase();
   }
+
+  table_ =
+      PredictorDatabaseFactory::GetForProfile(profile_)->autocomplete_table();
+
+  // Create local caches using the database as loaded. We will garbage collect
+  // rows from the caches and the database once the history service is
+  // available.
+  auto rows =
+      std::make_unique<std::vector<AutocompleteActionPredictorTable::Row>>();
+  auto* rows_ptr = rows.get();
+  table_->GetTaskRunner()->PostTaskAndReply(
+      FROM_HERE,
+      base::BindOnce(&AutocompleteActionPredictorTable::GetAllRows, table_,
+                     rows_ptr),
+      base::BindOnce(&AutocompleteActionPredictor::CreateCaches,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(rows)));
 }
 
-AutocompleteActionPredictor::~AutocompleteActionPredictor() {
-  if (main_profile_predictor_) {
-    main_profile_predictor_->incognito_predictor_ = nullptr;
-  } else if (incognito_predictor_) {
-    incognito_predictor_->main_profile_predictor_ = nullptr;
-  }
-}
+AutocompleteActionPredictor::~AutocompleteActionPredictor() = default;
 
 void AutocompleteActionPredictor::RegisterTransitionalMatches(
     const std::u16string& user_text,
@@ -547,9 +532,6 @@ void AutocompleteActionPredictor::DeleteOldEntries(
   }
 
   FinishInitialization();
-  if (incognito_predictor_) {
-    incognito_predictor_->CopyFromMainProfile();
-  }
 }
 
 void AutocompleteActionPredictor::DeleteOldIdsFromCaches(
@@ -621,18 +603,6 @@ void AutocompleteActionPredictor::DeleteLowestConfidenceRowsFromCaches(
     db_cache_.erase(entry_to_delete);
     max_heap.pop();
   }
-}
-
-void AutocompleteActionPredictor::CopyFromMainProfile() {
-  CHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));
-  CHECK(profile_->IsOffTheRecord(), base::NotFatalUntil::M162);
-  CHECK(!initialized_, base::NotFatalUntil::M162);
-  CHECK(main_profile_predictor_, base::NotFatalUntil::M162);
-  CHECK(main_profile_predictor_->initialized_, base::NotFatalUntil::M162);
-
-  db_cache_ = main_profile_predictor_->db_cache_;
-  db_id_cache_ = main_profile_predictor_->db_id_cache_;
-  FinishInitialization();
 }
 
 void AutocompleteActionPredictor::FinishInitialization() {

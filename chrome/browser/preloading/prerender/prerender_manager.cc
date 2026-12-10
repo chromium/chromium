@@ -37,6 +37,7 @@
 #include "components/page_load_metrics/google/browser/search_prewarm_outcome.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_controller.h"
@@ -329,7 +330,8 @@ base::WeakPtr<content::PrerenderHandle>
 PrerenderManager::StartPrerenderDirectUrlInput(
     const GURL& prerendering_url,
     content::PreloadingAttempt& preloading_attempt) {
-  if (!base::FeatureList::IsEnabled(features::kOmniboxDuiPrerendering)) {
+  if (!base::FeatureList::IsEnabled(features::kOmniboxDuiPrerendering) ||
+      web_contents()->GetBrowserContext()->IsOffTheRecord()) {
     preloading_attempt.SetEligibility(
         content::PreloadingEligibility::kPreloadingDisabled);
     return nullptr;

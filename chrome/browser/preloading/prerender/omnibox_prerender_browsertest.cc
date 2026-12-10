@@ -34,6 +34,8 @@
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "content/public/browser/preloading.h"
+#include "content/public/browser/preloading_data.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -46,6 +48,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
 
@@ -224,6 +227,63 @@ IN_PROC_BROWSER_TEST_F(OmniboxPrerenderBrowserTest, DisableNetworkPrediction) {
                                                            expected_entry);
   }
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(OmniboxPrerenderBrowserTest,
+                       DirectUrlInputDisabledInIncognito) {
+  BrowserWindowInterface* const incognito = CreateIncognitoBrowser();
+  SetBrowser(incognito);
+  ASSERT_TRUE(GetProfile()->IsOffTheRecord());
+  EXPECT_EQ(GetAutocompleteActionPredictor(), nullptr);
+
+  const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(web_contents, kInitialUrl));
+
+  GURL prerender_url = embedded_test_server()->GetURL("/simple.html");
+  auto* preloading_data =
+      content::PreloadingData::GetOrCreateForWebContents(web_contents);
+  content::PreloadingAttempt* preloading_attempt =
+      preloading_data->AddPreloadingAttempt(
+          chrome_preloading_predictor::kOmniboxDirectURLInput,
+          content::PreloadingType::kPrerender,
+          content::PreloadingData::GetSameURLMatcher(prerender_url),
+          web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId());
+
+  PrerenderManager::CreateForWebContents(web_contents);
+  auto* prerender_manager = PrerenderManager::FromWebContents(web_contents);
+  ASSERT_TRUE(prerender_manager);
+
+  EXPECT_FALSE(prerender_manager->StartPrerenderDirectUrlInput(
+      prerender_url, *preloading_attempt));
+  EXPECT_TRUE(prerender_helper().GetHostForUrl(prerender_url).is_null());
+
+  // Navigate to a different URL to flush PreloadingAttempt metrics.
+  // Production Incognito disables UKM recording, but TestAutoSetUkmRecorder
+  // captures the attempt so we can verify the eligibility set by the OTR guard.
+  const GURL kOtherUrl =
+      embedded_test_server()->GetURL("a.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents, kOtherUrl));
+
+  ukm::SourceId ukm_source_id =
+      web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId();
+  auto ukm_entries = test_ukm_recorder()->GetEntries(
+      Preloading_Attempt::kEntryName,
+      content::test::GetPreloadingAttemptUkmMetrics());
+  ASSERT_EQ(ukm_entries.size(), 1u);
+
+  UkmEntry expected_entry = ukm_entry_builder().BuildEntry(
+      ukm_source_id, content::PreloadingType::kPrerender,
+      content::PreloadingEligibility::kPreloadingDisabled,
+      content::PreloadingHoldbackStatus::kUnspecified,
+      content::PreloadingTriggeringOutcome::kUnspecified,
+      content::PreloadingFailureReason::kUnspecified,
+      /*accurate=*/false);
+  EXPECT_EQ(ukm_entries[0], expected_entry)
+      << content::test::ActualVsExpectedUkmEntryToString(ukm_entries[0],
+                                                         expected_entry);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class PrerenderOmniboxSearchSuggestionBrowserTest
     : public OmniboxPrerenderBrowserTest {

@@ -48,9 +48,10 @@ void OmniboxPrerender::Clear(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   if (!profile)
     return;
-  AutocompleteActionPredictor* action_predictor =
-      AutocompleteActionPredictorFactory::GetForProfile(profile);
-  action_predictor->UpdateDatabaseFromTransitionalMatches(GURL());
+  if (AutocompleteActionPredictor* action_predictor =
+          AutocompleteActionPredictorFactory::GetForProfile(profile)) {
+    action_predictor->UpdateDatabaseFromTransitionalMatches(GURL());
+  }
 }
 
 void OmniboxPrerender::InitializeForProfile(Profile* profile) {
@@ -147,8 +148,10 @@ void OmniboxPrerender::DoPrerender(const AutocompleteMatch& match,
   // AutocompleteMatches and preloading search result pages when needed.
   CHECK(!AutocompleteMatch::IsSearchType(match.type),
         base::NotFatalUntil::M161);
-  predictors::AutocompleteActionPredictorFactory::GetForProfile(profile)
-      ->StartPrerendering(match.destination_url, *web_contents);
+  if (auto* action_predictor =
+          AutocompleteActionPredictorFactory::GetForProfile(profile)) {
+    action_predictor->StartPrerendering(match.destination_url, *web_contents);
+  }
 }
 
 void OmniboxPrerender::DoPreconnect(const AutocompleteMatch& match,

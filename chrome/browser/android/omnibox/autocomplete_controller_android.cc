@@ -435,12 +435,13 @@ void AutocompleteControllerAndroid::OnSuggestionSelected(
           PrerenderPredictionStatus::kNotStarted);
     }
   }
-  {
+  if (auto* action_predictor =
+          predictors::AutocompleteActionPredictorFactory::GetForProfile(
+              profile_)) {
     TRACE_EVENT(
         "omnibox",
         "OnSuggestionSelected.AutocompleteActionPredictor.OnOmniboxOpenedUrl");
-    predictors::AutocompleteActionPredictorFactory::GetForProfile(profile_)
-        ->OnOmniboxOpenedUrl(log);
+    action_predictor->OnOmniboxOpenedUrl(log);
   }
   autocomplete_controller_->MaybeProcessInlineLocationSuggestionMatch(match);
 }
