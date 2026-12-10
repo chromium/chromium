@@ -9,11 +9,14 @@
 #include <string_view>
 
 #include "base/apple/foundation_util.h"
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "base/types/optional_util.h"
 #include "skia/ext/skia_utils_base.h"
 #include "skia/ext/skia_utils_ios.h"
@@ -39,6 +42,27 @@ NSData* GetDataWithTypeFromPasteboard(UIPasteboard* pasteboard,
     return nullptr;
   }
   return [items firstObject];
+}
+
+// Builds `UIPasteboard` write options honoring `privacy_types`.
+NSDictionary<UIPasteboardOption, id>* BuildPasteboardOptions(
+    uint32_t privacy_types) {
+  NSMutableDictionary<UIPasteboardOption, id>* options =
+      [NSMutableDictionary dictionary];
+  if (privacy_types & Clipboard::PrivacyTypes::kNoCloudClipboard) {
+    options[UIPasteboardOptionLocalOnly] = @YES;
+  }
+  if (privacy_types & Clipboard::PrivacyTypes::kNoLocalClipboardHistory) {
+    // Setting a short expiration matches `ClipboardMac`'s mechanism for
+    // preventing ephemeral/incognito data from persisting indefinitely.
+    // Use `NSDate` directly rather than `base::Time::Now()` because
+    // `UIPasteboardOptionExpirationDate` is evaluated out-of-process by
+    // `pboardd` against real OS wall-clock time (not in-process mock time).
+    options[UIPasteboardOptionExpirationDate] =
+        [NSDate dateWithTimeIntervalSinceNow:ClipboardIOS::kPrivacyExpiration
+                                                 .InSecondsF()];
+  }
+  return options;
 }
 
 }  // namespace
@@ -138,6 +162,12 @@ void ClipboardIOS::GetStandardFormats(
   GetAllAvailableFormats(
       buffer, data_dst,
       base::BindOnce(get_standard_formats, std::move(callback)));
+}
+
+bool ClipboardIOS::IsMarkedByOriginatorAsConfidential() const {
+  CHECK(CalledOnValidThread(), base::NotFatalUntil::M163);
+  return [GetPasteboard() containsPasteboardTypes:@[ kUTTypeConfidentialData ]
+                                        inItemSet:nil];
 }
 
 void ClipboardIOS::Clear(ClipboardBuffer buffer) {
@@ -409,7 +439,8 @@ void ClipboardIOS::WritePortableAndPlatformRepresentations(
   CHECK(CalledOnValidThread(), base::NotFatalUntil::M163);
   CHECK_EQ(buffer, ClipboardBuffer::kCopyPaste, base::NotFatalUntil::M163);
 
-  [GetPasteboard() setItems:@[]];
+  base::AutoReset<NSMutableArray<NSMutableDictionary<NSString*, id>*>*>
+      pending_items_reset(&pending_items_, [NSMutableArray array]);
 
   DispatchPlatformRepresentations(std::move(platform_representations));
   for (const auto& object : objects) {
@@ -418,6 +449,18 @@ void ClipboardIOS::WritePortableAndPlatformRepresentations(
   for (const auto& raw_object : raw_objects) {
     DispatchPortableRepresentation(raw_object);
   }
+
+  if (privacy_types & Clipboard::PrivacyTypes::kNoDisplay) {
+    for (NSMutableDictionary<NSString*, id>* item in pending_items_) {
+      if (!item[kUTTypeConfidentialData]) {
+        item[kUTTypeConfidentialData] = [NSData data];
+      }
+    }
+  }
+
+  NSDictionary<UIPasteboardOption, id>* options =
+      pending_items_.count ? BuildPasteboardOptions(privacy_types) : @{};
+  [GetPasteboard() setItems:pending_items_ options:options];
 }
 
 void ClipboardIOS::WriteText(std::string_view text) {
@@ -425,7 +468,7 @@ void ClipboardIOS::WriteText(std::string_view text) {
     ClipboardFormatType::PlainTextType().ToNSString() :
         base::SysUTF8ToNSString(text)
   };
-  [GetPasteboard() addItems:@[ text_item ]];
+  AddPendingItem(text_item);
 }
 
 void ClipboardIOS::WriteHTML(std::string_view markup,
@@ -437,7 +480,7 @@ void ClipboardIOS::WriteHTML(std::string_view markup,
 
   NSDictionary<NSString*, id>* html_item =
       @{ClipboardFormatType::HtmlType().ToNSString() : html};
-  [GetPasteboard() addItems:@[ html_item ]];
+  AddPendingItem(html_item);
 }
 
 void ClipboardIOS::WriteSvg(std::string_view markup) {
@@ -445,7 +488,7 @@ void ClipboardIOS::WriteSvg(std::string_view markup) {
     ClipboardFormatType::SvgType().ToNSString() :
         base::SysUTF8ToNSString(markup)
   };
-  [GetPasteboard() addItems:@[ svg_item ]];
+  AddPendingItem(svg_item);
 }
 
 void ClipboardIOS::WriteRTF(std::string_view rtf) {
@@ -457,16 +500,11 @@ void ClipboardIOS::WriteFilenames(std::vector<ui::FileInfo> filenames) {
     return;
   }
 
-  NSMutableArray<NSDictionary<NSString*, id>*>* items =
-      [NSMutableArray arrayWithCapacity:filenames.size()];
+  NSString* file_url_type = ClipboardFormatType::FilenamesType().ToNSString();
   for (const auto& file : filenames) {
     NSURL* url = base::apple::FilePathToNSURL(file.path);
-    NSString* fileURLType = ClipboardFormatType::FilenamesType().ToNSString();
-    NSDictionary<NSString*, id>* item = @{fileURLType : url.absoluteString};
-    [items addObject:item];
+    AddPendingItem(@{file_url_type : url.absoluteString});
   }
-
-  [GetPasteboard() addItems:items];
 }
 
 void ClipboardIOS::WriteURLs(base::span<const ClipboardUrlInfo> url_infos) {
@@ -479,7 +517,7 @@ void ClipboardIOS::WriteURLs(base::span<const ClipboardUrlInfo> url_infos) {
     kUTTypeUrlName : base::SysUTF16ToNSString(url_info.title),
   };
 
-  [GetPasteboard() addItems:@[ bookmarkItem ]];
+  AddPendingItem(bookmarkItem);
 }
 
 // Write an extra flavor that signifies WebKit was the last to modify the
@@ -488,7 +526,7 @@ void ClipboardIOS::WriteWebSmartPaste() {
   NSDictionary<NSString*, id>* item = @{
     ClipboardFormatType::WebKitSmartPasteType().ToNSString() : [NSData data]
   };
-  [GetPasteboard() addItems:@[ item ]];
+  AddPendingItem(item);
 }
 
 void ClipboardIOS::WriteBitmap(const SkBitmap& bitmap) {
@@ -503,7 +541,11 @@ void ClipboardIOS::WriteBitmap(const SkBitmap& bitmap) {
       skia::SkBitmapToUIImageWithColorSpace(bitmap, 1.0f, color_space.get());
   CHECK(image) << "SkBitmapToUIImageWithColorSpace failed";
 
-  [GetPasteboard() setImage:image];
+  NSData* png_data = UIImagePNGRepresentation(image);
+  if (!png_data) {
+    return;
+  }
+  AddPendingItem(@{ClipboardFormatType::PngType().ToNSString() : png_data});
 }
 
 void ClipboardIOS::WriteData(const ClipboardFormatType& format,
@@ -511,7 +553,26 @@ void ClipboardIOS::WriteData(const ClipboardFormatType& format,
   NSDictionary<NSString*, id>* data_item = @{
     format.ToNSString() : [NSData dataWithBytes:data.data() length:data.size()]
   };
-  [GetPasteboard() addItems:@[ data_item ]];
+  AddPendingItem(data_item);
+}
+
+void ClipboardIOS::AddPendingItem(NSDictionary<NSString*, id>* item) {
+  CHECK(pending_items_);
+  if (pending_items_.count > 0) {
+    NSMutableDictionary<NSString*, id>* primary_item = pending_items_[0];
+    bool has_collision = false;
+    for (NSString* key in item) {
+      if (primary_item[key]) {
+        has_collision = true;
+        break;
+      }
+    }
+    if (!has_collision) {
+      [primary_item addEntriesFromDictionary:item];
+      return;
+    }
+  }
+  [pending_items_ addObject:[item mutableCopy]];
 }
 
 std::vector<uint8_t> ClipboardIOS::ReadPngInternal(

@@ -273,6 +273,9 @@ source_set("clipboard_test") {
         "clipboard_unittest.cc",
       ]
     }
+    if (target_platform != "tvos") {
+      sources += [ "clipboard_ios_unittest.mm" ]
+    }
   } else {
     sources += [
       "custom_data_helper_unittest.cc",

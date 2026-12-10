@@ -5,10 +5,13 @@
 #ifndef UI_BASE_CLIPBOARD_CLIPBOARD_IOS_H_
 #define UI_BASE_CLIPBOARD_CLIPBOARD_IOS_H_
 
+#import <Foundation/Foundation.h>
+
 #include <string_view>
 
 #include "base/component_export.h"
 #include "base/containers/span.h"
+#include "base/time/time.h"
 #include "ui/base/clipboard/clipboard.h"
 
 @class UIPasteboard;
@@ -17,11 +20,16 @@ namespace ui {
 
 class COMPONENT_EXPORT(UI_BASE_CLIPBOARD) ClipboardIOS : public Clipboard {
  public:
+  // Expiration duration applied when `PrivacyTypes::kNoLocalClipboardHistory`
+  // is requested, matching `ClipboardMac`.
+  static constexpr base::TimeDelta kPrivacyExpiration = base::Minutes(5);
+
   ClipboardIOS(const ClipboardIOS&) = delete;
   ClipboardIOS& operator=(const ClipboardIOS&) = delete;
 
  private:
   friend class Clipboard;
+  friend class ClipboardIOSTest;
 
   ClipboardIOS();
   ~ClipboardIOS() override;
@@ -40,6 +48,7 @@ class COMPONENT_EXPORT(UI_BASE_CLIPBOARD) ClipboardIOS : public Clipboard {
       const std::optional<DataTransferEndpoint>& data_dst,
       base::OnceCallback<void(base::flat_set<ClipboardFormatType>)> callback)
       const override;
+  bool IsMarkedByOriginatorAsConfidential() const override;
 
   void Clear(ClipboardBuffer buffer) override;
 
@@ -97,6 +106,11 @@ class COMPONENT_EXPORT(UI_BASE_CLIPBOARD) ClipboardIOS : public Clipboard {
   void WriteData(const ClipboardFormatType& format,
                  base::span<const uint8_t> data) override;
 
+  // Merges `item` into the primary pending pasteboard item when keys do not
+  // collide, or appends a new pending item dictionary otherwise (e.g., multiple
+  // files in `WriteFilenames()`).
+  void AddPendingItem(NSDictionary<NSString*, id>* item);
+
   std::vector<uint8_t> ReadPngInternal(ClipboardBuffer buffer,
                                        UIPasteboard* pasteboard) const;
 
@@ -105,6 +119,10 @@ class COMPONENT_EXPORT(UI_BASE_CLIPBOARD) ClipboardIOS : public Clipboard {
     NSInteger sequence_number;
     ClipboardSequenceNumberToken token;
   } clipboard_sequence_;
+
+  // Items staged during `WritePortableAndPlatformRepresentations()` before
+  // committing in a single `-[UIPasteboard setItems:options:]` call.
+  NSMutableArray<NSMutableDictionary<NSString*, id>*>* pending_items_ = nil;
 };
 
 }  // namespace ui
