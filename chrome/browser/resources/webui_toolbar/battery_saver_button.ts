@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import './toolbar_chip_button.js';
+import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '/strings.m.js';
 import './icons.js';
 
-import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import {getContextMenuPosition, getContextMenuSourceType} from '/shared/toolbar_button.js';
+import {getContextMenuPosition, getContextMenuSourceType, HelpBubbleAnchorMixin} from '/shared/toolbar_button.js';
 import {ContextMenuType} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {BatterySaverControlState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
@@ -20,14 +20,16 @@ import type {BrowserProxy} from './browser_proxy.js';
 import type {OverflowableButtonState} from './overflowable_button.js';
 import {OverflowableButtonMixin} from './overflowable_button.js';
 import {getCss} from './toolbar_button.css.js';
+import type {ToolbarChipButtonElement} from './toolbar_chip_button.js';
 
 export interface BatterySaverButtonElement {
   $: {
-    button: CrIconButtonElement,
+    button: ToolbarChipButtonElement,
   };
 }
 
-const BatterySaverButtonElementBase = OverflowableButtonMixin(CrLitElement);
+const BatterySaverButtonElementBase =
+    HelpBubbleAnchorMixin(OverflowableButtonMixin(CrLitElement));
 
 export class BatterySaverButtonElement extends BatterySaverButtonElementBase {
   static get is() {
@@ -61,7 +63,8 @@ export class BatterySaverButtonElement extends BatterySaverButtonElementBase {
   }
 
   protected getTooltip_(): string {
-    return loadTimeData.getString('batterySaverButtonTooltip');
+    return this.adjustTooltipForHelpBubble(
+        loadTimeData.getString('batterySaverButtonTooltip'));
   }
 
   private browserProxy_: BrowserProxy = BrowserProxyImpl.getInstance();

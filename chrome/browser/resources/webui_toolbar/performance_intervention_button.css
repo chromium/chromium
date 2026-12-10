@@ -11,13 +11,13 @@
  * #css_wrapper_metadata_end */
 
 #button {
-  --cr-icon-button-fill-color: var(
+  --toolbar-chip-fg-color: var(
       --color-performance-intervention-button-icon-inactive,
       currentColor);
 }
 
 :host([is-active]) #button {
-  --cr-icon-button-fill-color: var(
+  --toolbar-chip-fg-color: var(
       --color-performance-intervention-button-icon-active,
       currentColor);
 }

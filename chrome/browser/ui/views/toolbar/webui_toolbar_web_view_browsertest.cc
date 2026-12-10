@@ -1344,11 +1344,10 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest,
   // some checks for this, but this test also checks with the control directly.
   EXPECT_TRUE(webui_toolbar_view->battery_saver_control_.IsVisible());
 
-  // Verify appropriate accessibility properties for battery saver button.
+  // Verify appropriate accessibility properties for battery saver button. Like
+  // native, there's no description, since it would repeat the name.
   std::string expected_bsm_name =
       l10n_util::GetStringUTF8(IDS_BATTERY_SAVER_BUTTON_ACCNAME);
-  std::string expected_bsm_description =
-      l10n_util::GetStringUTF8(IDS_BATTERY_SAVER_BUTTON_TOOLTIP);
   content::WaitForAccessibilityTreeToContainNodeWithName(webui_web_contents,
                                                          expected_bsm_name);
   content::FindAccessibilityNodeCriteria find_criteria;
@@ -1359,9 +1358,9 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest,
     return node && node->GetData().role == ax::mojom::Role::kButton &&
            node->GetData().GetStringAttribute(
                ax::mojom::StringAttribute::kName) == expected_bsm_name &&
-           node->GetData().GetStringAttribute(
-               ax::mojom::StringAttribute::kDescription) ==
-               expected_bsm_description;
+           node->GetData()
+               .GetStringAttribute(ax::mojom::StringAttribute::kDescription)
+               .empty();
   }));
 
   // Now we can get the tracked element for the BSM button.

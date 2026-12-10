@@ -8,11 +8,12 @@ import type {PerformanceInterventionButtonElement} from './performance_intervent
 
 export function getHtml(this: PerformanceInterventionButtonElement) {
   return html`<!--_html_template_start_-->
-<cr-icon-button id="button" class="iph-visual-target"
-    iron-icon="webui-toolbar:speed" @click="${this.onClick_}"
+<toolbar-chip-button id="button"
+    class="icon-button ${this.hasHelpBubble ? 'help-anchor-highlight' : ''}"
+    .buttonTabIndex="${0}" @click="${this.onClick_}"
     @pointerdown="${this.highlightTracker.onPointerdown}"
-    title="${this.getTooltip_()}" aria-label="${this.getLabel_()}"
-    suppress-rtl-flip>
-</cr-icon-button>
+    .tooltip="${this.getTooltip_()}" .ariaLabel="${this.getLabel_()}">
+  <cr-icon slot="prefix-icon" icon="webui-toolbar:speed"></cr-icon>
+</toolbar-chip-button>
 <!--_html_template_end_-->`;
 }

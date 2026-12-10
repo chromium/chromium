@@ -54,7 +54,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaToolbarButtonInteractiveTest,
                "document.querySelector('toolbar-app')?.shadowRoot"
                "                    ?.querySelector('#media');"
                "  const btn = "
-               "media?.shadowRoot?.querySelector('cr-icon-button');"
+               "media?.shadowRoot?.querySelector('toolbar-chip-button');"
                "  return !!media && !!btn && btn.checkVisibility() &&"
                "         !media.classList.contains('anchor-highlight') &&"
                "         !btn.hasAttribute('is-menu-open');"
@@ -63,10 +63,11 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaToolbarButtonInteractiveTest,
   }));
 
   // 2. Click the media button to show the bubble.
-  EXPECT_TRUE(content::ExecJs(web_contents,
-                              "document.querySelector('toolbar-app').shadowRoot"
-                              "    .querySelector('#media').shadowRoot"
-                              "    .querySelector('cr-icon-button').click();"));
+  EXPECT_TRUE(
+      content::ExecJs(web_contents,
+                      "document.querySelector('toolbar-app').shadowRoot"
+                      "    .querySelector('#media').shadowRoot"
+                      "    .querySelector('toolbar-chip-button').click();"));
 
   // 3. Verify MediaDialogView is showing and button is highlighted.
   ASSERT_TRUE(base::test::RunUntil([&]() {
@@ -94,7 +95,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaToolbarButtonInteractiveTest,
       content::ExecJs(web_contents,
                       "document.querySelector('toolbar-app').shadowRoot"
                       "    .querySelector('#media').shadowRoot"
-                      "    .querySelector('cr-icon-button').dispatchEvent("
+                      "    .querySelector('toolbar-chip-button').dispatchEvent("
                       "        new MouseEvent('contextmenu', {button: 2, "
                       "bubbles: true, composed: true}));"));
 
@@ -105,7 +106,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaToolbarButtonInteractiveTest,
            content::EvalJs(web_contents,
                            "document.querySelector('toolbar-app').shadowRoot"
                            "    .querySelector('#media').shadowRoot"
-                           "    .querySelector('cr-icon-button')"
+                           "    .querySelector('toolbar-chip-button')"
                            "    .hasAttribute('is-menu-open')")
                .ExtractBool();
   }));
@@ -118,7 +119,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaToolbarButtonInteractiveTest,
            content::EvalJs(web_contents,
                            "!document.querySelector('toolbar-app').shadowRoot"
                            "    .querySelector('#media').shadowRoot"
-                           "    .querySelector('cr-icon-button')"
+                           "    .querySelector('toolbar-chip-button')"
                            "    .hasAttribute('is-menu-open')")
                .ExtractBool();
   }));

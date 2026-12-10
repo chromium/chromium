@@ -281,7 +281,7 @@ void WebUIToolbarWebViewTestBase::DisableMediaButton() {
       base::StringPrintf(R"(
                          (() => {
                              const button = %s?.shadowRoot?.querySelector(
-                                 'cr-icon-button');
+                                 'toolbar-chip-button');
                              return !!button && button.disabled;
                          })();)",
                          GetButtonAppJS("#media").c_str());

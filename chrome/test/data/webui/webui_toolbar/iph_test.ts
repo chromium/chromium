@@ -39,11 +39,6 @@ suite('IPH', function() {
   });
 
   function getIconColor(visualTarget: HTMLElement): string {
-    if (visualTarget.tagName === 'CR-ICON-BUTTON') {
-      return window.getComputedStyle(visualTarget)
-          .getPropertyValue('--cr-icon-button-fill-color')
-          .trim();
-    }
     // toolbar-chip-button icons use currentColor.
     return window.getComputedStyle(visualTarget).color;
   }
@@ -188,6 +183,16 @@ suite('IPH', function() {
   test('HomeButton', async () => {
     await testIPH('home-button', (el) => {
       el.state = {shouldBeShown: true, isContextMenuVisible: false};
+    });
+  });
+
+  test('MediaButton', async () => {
+    await testIPH('media-button', (el) => {
+      el.state = {
+        enabled: true,
+        shouldBeShown: true,
+        isContextMenuVisible: false,
+      };
     });
   });
 

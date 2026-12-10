@@ -158,7 +158,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaButtonBrowserTest, MediaButtonEnableDisable) {
     return content::EvalJs(
                webui_web_contents,
                base::StringPrintf("(() => { const btn = %s?.shadowRoot?"
-                                  ".querySelector('cr-icon-button'); "
+                                  ".querySelector('toolbar-chip-button'); "
                                   "return !!btn && !btn.disabled; })()",
                                   GetButtonAppJS(media_selector).c_str()))
         .ExtractBool();
@@ -173,7 +173,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaButtonBrowserTest, MediaButtonEnableDisable) {
     return content::EvalJs(
                webui_web_contents,
                base::StringPrintf("(() => { const btn = %s?.shadowRoot?"
-                                  ".querySelector('cr-icon-button'); "
+                                  ".querySelector('toolbar-chip-button'); "
                                   "return !!btn && btn.disabled; })()",
                                   GetButtonAppJS(media_selector).c_str()))
         .ExtractBool();
@@ -190,7 +190,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMediaButtonBrowserTest, MediaButtonEnableDisable) {
     return content::EvalJs(
                webui_web_contents,
                base::StringPrintf("(() => { const btn = %s?.shadowRoot?"
-                                  ".querySelector('cr-icon-button'); "
+                                  ".querySelector('toolbar-chip-button'); "
                                   "return !!btn && !btn.disabled; })()",
                                   GetButtonAppJS(media_selector).c_str()))
         .ExtractBool();

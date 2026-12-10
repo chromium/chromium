@@ -2,7 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import './toolbar_chip_button.js';
+import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '/strings.m.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -16,6 +17,13 @@ import {BrowserProxyImpl} from './browser_proxy.js';
 import type {BrowserProxy} from './browser_proxy.js';
 import {getCss} from './performance_intervention_button.css.js';
 import {getHtml} from './performance_intervention_button.html.js';
+import type {ToolbarChipButtonElement} from './toolbar_chip_button.js';
+
+export interface PerformanceInterventionButtonElement {
+  $: {
+    button: ToolbarChipButtonElement,
+  };
+}
 
 const PerformanceInterventionButtonElementBase =
     HelpBubbleAnchorMixin(CrLitElement);

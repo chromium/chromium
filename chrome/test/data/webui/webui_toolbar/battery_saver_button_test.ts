@@ -5,6 +5,7 @@
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {BrowserProxyImpl, ContextMenuType} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {BatterySaverButtonElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
@@ -14,13 +15,14 @@ suite('BatterySaverButton', function() {
   let button: BatterySaverButtonElement;
   let browserProxy: TestToolbarBrowserProxy;
 
-  setup(() => {
+  setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     browserProxy = new TestToolbarBrowserProxy();
     BrowserProxyImpl.setInstance(browserProxy);
 
     button = document.createElement('battery-saver-button');
     document.body.appendChild(button);
+    await microtasksFinished();
   });
 
   test('ClickShowsBubble', async () => {
@@ -28,10 +30,9 @@ suite('BatterySaverButton', function() {
         0, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
 
     assertTrue(!!button.shadowRoot, 'shadowRoot should not be null');
-    const crIconButton = button.$.button;
 
     // Simulate click
-    crIconButton.click();
+    button.$.button.click();
 
     const [menuType] =
         await browserProxy.toolbarUIHandler.whenCalled('showContextMenu');
@@ -40,20 +41,25 @@ suite('BatterySaverButton', function() {
     assertEquals(ContextMenuType.kBatterySaver, menuType);
   });
 
+  // Returns the <button> rendered by the toolbar-chip-button, which carries
+  // the tooltip and ARIA attributes.
+  function getInnerButton(): HTMLElement {
+    const chip = button.$.button;
+    return chip.$.button;
+  }
+
   test('ShowsTooltip', () => {
-    const crIconButton = button.$.button;
+    const innerButton = getInnerButton();
     // Tooltip and aria-label strings should be set
-    assertEquals('Energy Saver is on', crIconButton.title);
-    assertEquals('Energy Saver is on', crIconButton.getAttribute('aria-label'));
+    assertEquals('Energy Saver is on', innerButton.title);
+    assertEquals('Energy Saver is on', innerButton.getAttribute('aria-label'));
   });
 
   test('TabindexIsZero', () => {
-    const crIconButton = button.$.button;
-    assertEquals('0', crIconButton.getAttribute('tabindex'));
+    assertEquals('0', getInnerButton().getAttribute('tabindex'));
   });
 
   test('AriaHasPopupIsDialog', () => {
-    const crIconButton = button.$.button;
-    assertEquals('dialog', crIconButton.getAttribute('aria-haspopup'));
+    assertEquals('dialog', getInnerButton().getAttribute('aria-haspopup'));
   });
 });

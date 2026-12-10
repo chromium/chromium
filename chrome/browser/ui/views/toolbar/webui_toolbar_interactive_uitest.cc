@@ -5732,8 +5732,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledInteractiveUiTest,
   EXPECT_EQ(ax::mojom::Role::kPopUpButton, data->role);
   EXPECT_EQ(overflow_name,
             data->GetStringAttribute(ax::mojom::StringAttribute::kName));
-  EXPECT_EQ(overflow_name,
-            data->GetStringAttribute(ax::mojom::StringAttribute::kDescription));
+  EXPECT_TRUE(data->GetStringAttribute(ax::mojom::StringAttribute::kDescription)
+                  .empty());
   EXPECT_EQ(static_cast<int>(ax::mojom::HasPopup::kMenu),
             data->GetIntAttribute(ax::mojom::IntAttribute::kHasPopup));
   EXPECT_FALSE(data->HasState(ax::mojom::State::kExpanded));
@@ -5755,8 +5755,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledInteractiveUiTest,
   EXPECT_EQ(ax::mojom::Role::kPopUpButton, data->role);
   EXPECT_EQ(overflow_name,
             data->GetStringAttribute(ax::mojom::StringAttribute::kName));
-  EXPECT_EQ(overflow_name,
-            data->GetStringAttribute(ax::mojom::StringAttribute::kDescription));
+  EXPECT_TRUE(data->GetStringAttribute(ax::mojom::StringAttribute::kDescription)
+                  .empty());
   EXPECT_EQ(static_cast<int>(ax::mojom::HasPopup::kMenu),
             data->GetIntAttribute(ax::mojom::IntAttribute::kHasPopup));
   EXPECT_TRUE(data->HasState(ax::mojom::State::kExpanded));
@@ -5777,8 +5777,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledInteractiveUiTest,
   EXPECT_EQ(ax::mojom::Role::kPopUpButton, data->role);
   EXPECT_EQ(overflow_name,
             data->GetStringAttribute(ax::mojom::StringAttribute::kName));
-  EXPECT_EQ(overflow_name,
-            data->GetStringAttribute(ax::mojom::StringAttribute::kDescription));
+  EXPECT_TRUE(data->GetStringAttribute(ax::mojom::StringAttribute::kDescription)
+                  .empty());
   EXPECT_EQ(static_cast<int>(ax::mojom::HasPopup::kMenu),
             data->GetIntAttribute(ax::mojom::IntAttribute::kHasPopup));
   EXPECT_FALSE(data->HasState(ax::mojom::State::kExpanded));

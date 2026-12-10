@@ -32,11 +32,10 @@ suite('PerformanceInterventionButton', function() {
             'onPerformanceInterventionButtonClicked'));
 
     assertTrue(!!button.shadowRoot, 'shadowRoot should not be null');
-    const crIconButton = button.shadowRoot?.querySelector('cr-icon-button');
-    assertTrue(!!crIconButton, 'cr-icon-button should not be null');
+    const chip = button.$.button;
 
     // Simulate click
-    crIconButton.click();
+    chip.click();
 
     await browserProxy.toolbarUIHandler.whenCalled(
         'onPerformanceInterventionButtonClicked');
@@ -47,22 +46,22 @@ suite('PerformanceInterventionButton', function() {
   });
 
   test('ShowsTooltip', () => {
-    const crIconButton = button.shadowRoot?.querySelector('cr-icon-button');
-    assertTrue(!!crIconButton);
+    const chip = button.$.button;
+    const innerButton = chip.$.button;
     // Tooltip and aria-label strings should be set.
-    assertEquals('Performance issue alert', crIconButton.title);
+    assertEquals('Performance issue alert', innerButton.title);
     assertEquals(
-        'Performance issue alert', crIconButton.getAttribute('aria-label'));
+        'Performance issue alert', innerButton.getAttribute('aria-label'));
   });
 
   test('ClickSuppression', async () => {
-    const crIconButton = button.shadowRoot!.querySelector('cr-icon-button')!;
+    const chip = button.$.button;
     const handler = browserProxy.toolbarUIHandler;
 
     const dispatchMouseClick = () => {
-      crIconButton.dispatchEvent(new PointerEvent(
+      chip.dispatchEvent(new PointerEvent(
           'pointerdown', {bubbles: true, button: 0, pointerType: 'mouse'}));
-      crIconButton.dispatchEvent(new PointerEvent(
+      chip.dispatchEvent(new PointerEvent(
           'click', {bubbles: true, button: 0, pointerType: 'mouse'}));
     };
 
@@ -85,9 +84,9 @@ suite('PerformanceInterventionButton', function() {
 
     // 4. Keyboard activation is not suppressed even after a pointerdown
     // that armed click skipping.
-    crIconButton.dispatchEvent(new PointerEvent(
+    chip.dispatchEvent(new PointerEvent(
         'pointerdown', {bubbles: true, button: 0, pointerType: 'mouse'}));
-    crIconButton.dispatchEvent(
+    chip.dispatchEvent(
         new PointerEvent('click', {bubbles: true, button: 0, pointerType: ''}));
     assertEquals(
         2, handler.getCallCount('onPerformanceInterventionButtonClicked'));
@@ -118,8 +117,8 @@ suite('PerformanceInterventionButton', function() {
     assertTrue(button.hasAttribute('is-active'));
 
     // 3. Clicking the button deactivates it.
-    const crIconButton = button.shadowRoot!.querySelector('cr-icon-button')!;
-    crIconButton.click();
+    const chip = button.$.button;
+    chip.click();
     await button.updateComplete;
     assertFalse(button.hasAttribute('is-active'));
 

@@ -8,14 +8,19 @@ import type {OverflowButtonElement} from './overflow_button.js';
 
 export function getHtml(this: OverflowButtonElement) {
   return html`<!--_html_template_start_-->
-<cr-icon-button class="iph-visual-target"
-    iron-icon="webui-toolbar:keyboard_double_arrow_right" noink
+<toolbar-chip-button id="button"
+    class="icon-button ${this.hasHelpBubble ? 'help-anchor-highlight' : ''}"
+    .buttonTabIndex="${0}" disable-pressed-highlight
     @pointerdown="${this.onPointerdown_}" @click="${this.onClick_}"
-    title="${this.getTooltip_()}" aria-label="${this.getLabel_()}"
-    aria-haspopup="menu" aria-expanded="${this.state.isContextMenuVisible}"
+    .tooltip="${this.getTooltip_()}" .ariaLabel="${this.getLabel_()}"
+    .ariaHasPopup="${'menu'}"
+    .ariaExpanded="${String(this.state.isContextMenuVisible)}"
     ?is-menu-open="${
         this.state.isContextMenuVisible || this.hasHighlightedOverflowAnchor_}">
-</cr-icon-button>
+  <cr-icon slot="prefix-icon" icon="webui-toolbar:keyboard_double_arrow_right"
+      flip-in-rtl>
+  </cr-icon>
+</toolbar-chip-button>
 <div id="overflowAnchors"></div>
 <!--_html_template_end_-->`;
 }
