@@ -1,0 +1,10 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Isolated empty-dependency vpython spec so auditor scripts do not pick up the
+# root //vpython.toml protobuf wheel, which can lag behind in-tree protoc during
+# //third_party/protobuf rolls (crbug.com/40836511). util.py loads
+# google.protobuf directly from //third_party/protobuf/python instead.
+requires-python = '>=3.11,<3.12'
+dependencies = []

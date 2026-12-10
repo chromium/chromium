@@ -3,17 +3,50 @@
 # found in the LICENSE file.
 
 import logging
+import os
 import platform
 import re
 import sys
 
 from functools import reduce
 from itertools import chain
-from google.protobuf import text_format
-from google.protobuf.descriptor import FieldDescriptor
-from google.protobuf.message import Message
 from pathlib import Path
 from typing import NewType, Any, Optional, Dict, List, Iterable, TYPE_CHECKING
+
+# Use the in-tree pure-Python protobuf runtime so it always matches the protoc
+# version that generates traffic_annotation_pb2.py (crbug.com/40836511).
+# Avoid writing __pycache__/*.pyc files into //third_party/protobuf/python/.
+sys.dont_write_bytecode = True
+os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
+_PROTOBUF_PYTHON_DIR = (
+  Path(__file__).resolve().parents[4] / "third_party" / "protobuf" / "python"
+)
+_PROTOBUF_PYTHON_DIR_STR = str(_PROTOBUF_PYTHON_DIR)
+if sys.path[:1] != [_PROTOBUF_PYTHON_DIR_STR]:
+  if _PROTOBUF_PYTHON_DIR_STR in sys.path:
+    sys.path.remove(_PROTOBUF_PYTHON_DIR_STR)
+  sys.path.insert(0, _PROTOBUF_PYTHON_DIR_STR)
+
+# If a non-isolated caller (e.g. `vpython3 -m unittest` from //) already
+# pre-registered `google` via site-packages `*-nspkg.pth` files, prepend our
+# in-tree `google/` directory to `google.__path__` so `google.protobuf` resolves
+# from //third_party/protobuf/python rather than site-packages.
+_google_mod = sys.modules.get("google")
+if (
+  _google_mod is not None
+  and "google.protobuf" not in sys.modules
+  and hasattr(_google_mod, "__path__")
+):
+  _protobuf_google_dir = str(_PROTOBUF_PYTHON_DIR / "google")
+  if list(_google_mod.__path__)[:1] != [_protobuf_google_dir]:
+    _google_mod.__path__ = [
+      _protobuf_google_dir,
+      *(p for p in _google_mod.__path__ if p != _protobuf_google_dir),
+    ]
+
+from google.protobuf import text_format  # noqa: E402
+from google.protobuf.descriptor import FieldDescriptor  # noqa: E402
+from google.protobuf.message import Message  # noqa: E402
 
 if TYPE_CHECKING:
   import traffic_annotation_pb2

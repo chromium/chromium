@@ -26,7 +26,6 @@ from dataclasses import dataclass
 from xml.dom import minidom
 from functools import partial
 from enum import Enum, auto
-from google.protobuf import text_format
 from pathlib import Path
 from typing import (
   NewType,
@@ -44,6 +43,10 @@ from typing import (
 from error import AuditorError, ErrorType
 import util
 from util import UniqueId, HashCode, extract_annotation_id
+
+# Imported after `util`, which configures sys.path for in-tree
+# //third_party/protobuf/python.
+from google.protobuf import text_format
 
 from datetime import datetime
 

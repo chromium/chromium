@@ -1588,6 +1588,38 @@ supervised_user_refresh_token_fetcher\t\tSupervised Users\tFetches an OAuth2 ref
     finally:
       sys.path.pop(0)
 
+  def test_uses_in_tree_protobuf(self):
+    """Verify google.protobuf and its submodules are loaded from
+    //third_party/protobuf/python rather than the root //vpython.toml wheel."""
+    from google.protobuf.internal import api_implementation
+
+    expected_dir = (SRC_DIR / "third_party" / "protobuf" / "python").resolve()
+    required_modules = (
+      "google.protobuf",
+      "google.protobuf.text_format",
+      "google.protobuf.descriptor",
+      "google.protobuf.message",
+      "google.protobuf.runtime_version",
+    )
+    for mod_name in required_modules:
+      self.assertIn(mod_name, sys.modules)
+    for mod_name, mod in sys.modules.items():
+      if mod_name == "google.protobuf" or mod_name.startswith(
+        "google.protobuf."
+      ):
+        mod_file = getattr(mod, "__file__", None)
+        self.assertIsNotNone(
+          mod_file, f"Expected {mod_name} to be a file-backed in-tree module"
+        )
+        resolved = Path(mod_file).resolve()
+        self.assertTrue(
+          resolved.is_relative_to(expected_dir),
+          f"Expected {mod_name} under {expected_dir}, got {resolved}",
+        )
+    self.assertNotIn("google._upb", sys.modules)
+    self.assertEqual(api_implementation.Type(), "python")
+    self.assertTrue(sys.dont_write_bytecode)
+
 
 if __name__ == "__main__":
   unittest.main()
