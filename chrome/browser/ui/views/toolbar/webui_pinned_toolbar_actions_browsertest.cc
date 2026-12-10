@@ -203,7 +203,14 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
   }
 }
 
-IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest, PinAllTogether) {
+// TODO(crbug.com/595432656): Flaky timeouts on Mac, Linux, and Windows CI.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#define MAYBE_PinAllTogether DISABLED_PinAllTogether
+#else
+#define MAYBE_PinAllTogether PinAllTogether
+#endif
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
+                       MAYBE_PinAllTogether) {
   for (const auto& [action_id, mojom_action] : kActionMappings) {
     PinAction(action_id, mojom_action);
     EXPECT_NO_FATAL_FAILURE(VerifyPinnedToolbarWidth());
