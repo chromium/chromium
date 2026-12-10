@@ -2418,21 +2418,6 @@ void ViewTransitionStyleTracker::
   }
 }
 
-bool ViewTransitionStyleTracker::ClearElementsMovedToNewDocument() {
-  bool cleared_any = false;
-  for (auto& element_data : element_data_map_.Values()) {
-    Element* target = element_data->target_element;
-    if (!target || &target->GetDocument() == document_) {
-      continue;
-    }
-
-    // Keep the map entry so it stays in sync with view_transition_names_.
-    element_data->target_element = nullptr;
-    cleared_any = true;
-  }
-  return cleared_any;
-}
-
 CSSStyleSheet& ViewTransitionStyleTracker::UAStyleSheet() {
   if (ua_style_sheet_)
     return *ua_style_sheet_;

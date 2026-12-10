@@ -292,10 +292,6 @@ class CORE_EXPORT ViewTransition : public GarbageCollected<ViewTransition>,
   void SkipTransitionSoon(PromiseResponse response,
                           ViewTransitionSkipReason reason);
 
-  // Dispatched when a subtree moves to another Document. Clears any transition
-  // elements that left, and schedules a skip if needed.
-  void DidMoveTreeToNewDocument();
-
   // Dispatched when the promise returned from the author's update callback has
   // resolved and start phase of the animation can be initiated. Note: this is
   // called only if a callback is provided.

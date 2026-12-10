@@ -6596,11 +6596,6 @@ void Document::MoveNodeIteratorsToNewDocument(Node& node,
 
 void Document::DidMoveTreeToNewDocument(const Node& root) {
   DCHECK_NE(root.GetDocument(), this);
-  if (view_transitions_) {
-    view_transitions_->ForEachTransition([](ViewTransition& transition) {
-      transition.DidMoveTreeToNewDocument();
-    });
-  }
   if (!ranges_.empty()) {
     AttachedRangeSet ranges = ranges_;
     for (Range* range : ranges)

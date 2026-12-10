@@ -389,19 +389,6 @@ void ViewTransition::SkipTransitionSoon(PromiseResponse response,
   pending_skip_reason_ = reason;
 }
 
-void ViewTransition::DidMoveTreeToNewDocument() {
-  if (!style_tracker_) {
-    return;
-  }
-  const bool cleared_any = style_tracker_->ClearElementsMovedToNewDocument();
-  // If the old snapshot is frozen, the capture frame was already committed to
-  // the compositor, so we don't need to skip.
-  if (cleared_any && !style_tracker_->IsOldSnapshotFrozen()) {
-    SkipTransitionSoon(PromiseResponse::kRejectInvalidState,
-                       ViewTransitionSkipReason::kPostPrePaintFailed);
-  }
-}
-
 bool ViewTransition::AdvanceTo(State state) {
   CHECK(!blocked_on_ || state == State::kAborted)
       << "Blocked on DOM callback for skipped transition. Attempted to advance "

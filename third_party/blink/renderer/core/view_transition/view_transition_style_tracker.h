@@ -257,10 +257,6 @@ class ViewTransitionStyleTracker
       const AtomicString& container_name) const;
 
   void InvalidateBackdropFilterCompositingProperties();
-
-  // Clears references to transition elements that moved to another Document.
-  // Returns true if any were cleared.
-  bool ClearElementsMovedToNewDocument();
   bool IsOldSnapshotFrozen() const {
     return state_ == State::kOldSnapshotFrozen;
   }
