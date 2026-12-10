@@ -3,7 +3,7 @@ URL: https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gdk/wayland/protocol/gtk-she
 Version: N/A
 Revision: 73ac4262b033245dabadd94ba075eac5fa7c87e5
 Date: 2026-11-11
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/595001342)
 License: LGPL-2.0
 License File: COPYING
 Security Critical: yes
