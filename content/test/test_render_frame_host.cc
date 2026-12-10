@@ -683,6 +683,13 @@ void TestRenderFrameHost::SendCommitNavigation(
     const blink::DocumentToken& document_token,
     const base::UnguessableToken& devtools_navigation_token) {
   CHECK(navigation_request->GetCommitNavigationClient());
+  last_commit_scheme_specific_factories_.clear();
+  if (subresource_loader_factories) {
+    for (const auto& [scheme, factory] :
+         subresource_loader_factories->pending_scheme_specific_factories()) {
+      last_commit_scheme_specific_factories_.insert(scheme);
+    }
+  }
   commit_callback_[navigation_request] =
       BuildCommitNavigationCallback(navigation_request);
 }

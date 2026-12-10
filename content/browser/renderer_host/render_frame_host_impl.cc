@@ -395,6 +395,12 @@ BASE_FEATURE(kDefaultToMainFrameFocusWhenNoSubframeFocused,
 
 BASE_FEATURE(kEnforceUserActivationForBeforeUnload,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// When enabled, documents in MHTML frame trees only get a data: factory in the
+// scheme-specific URLLoaderFactories sent with CommitNavigation. This is a kill
+// switch. TODO(crbug.com/585383377): Remove after M163.
+BASE_FEATURE(kMhtmlDataOnlySchemeSpecificFactories,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 }  // namespace features
 
 namespace content {
@@ -13481,6 +13487,21 @@ void RenderFrameHostImpl::CommitNavigation(
                   ForFrame(this));
       subresource_loader_factories->pending_scheme_specific_factories().emplace(
           scheme, std::move(pending_factory_proxy));
+    }
+
+    // Documents in MHTML frame trees load their subresources only from the
+    // MHTML archive, except for data: URLs (see
+    // blink::ResourceFetcher::RequestResource()), so they don't need any other
+    // scheme-specific factories. Some of the factories above (e.g., the file:
+    // and WebUI ones) are picked based on the scheme of the origin being
+    // committed (or its precursor), and commit-time origin checks are relaxed
+    // for MHTML subframes, so don't hand them out to MHTML documents at all.
+    if (navigation_request->IsMhtmlOrSubframe() &&
+        base::FeatureList::IsEnabled(
+            features::kMhtmlDataOnlySchemeSpecificFactories)) {
+      std::erase_if(
+          subresource_loader_factories->pending_scheme_specific_factories(),
+          [](const auto& entry) { return entry.first != url::kDataScheme; });
     }
 
     subresource_loader_factories->pending_isolated_world_factories() =

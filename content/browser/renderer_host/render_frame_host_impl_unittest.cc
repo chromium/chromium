@@ -55,6 +55,7 @@
 #include "services/network/public/cpp/cors/origin_access_list.h"
 #include "services/network/public/mojom/cors.mojom.h"
 #include "services/network/public/mojom/cors_origin_pattern.mojom.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -69,6 +70,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 #include "url/url_util.h"
 
 namespace content {
@@ -2352,6 +2354,89 @@ TEST_F(RenderFrameHostImplTest, MediaMetricsUseUserBrowserContext) {
     ReportEncryptedPlayback(main_test_rfh(), histograms);
     histograms.ExpectUniqueSample("Media.EME.IsIncognito", true, 1);
   }
+}
+
+namespace {
+
+// Makes `simulator` commit its response as an MHTML archive.
+void UseMhtmlResponse(NavigationSimulatorImpl* simulator) {
+  simulator->SetContentsMimeType("multipart/related");
+  simulator->set_response_postprocess_hook(
+      base::BindRepeating([](network::mojom::URLResponseHead& response) {
+        response.mime_type = "multipart/related";
+      }));
+}
+
+}  // namespace
+
+// Documents in MHTML frame trees should only get a data: factory in their
+// scheme-specific URLLoaderFactories, even though an MHTML archive loaded from
+// a file: URL commits an origin with a file: precursor.
+TEST_F(RenderFrameHostImplTest, MhtmlDocumentOnlyGetsDataSchemeFactory) {
+  // A regular file: document gets a file: factory.
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("file:///tmp/page.html"));
+  EXPECT_THAT(main_test_rfh()->last_commit_scheme_specific_factories(),
+              testing::Contains(url::kFileScheme));
+
+  auto simulator = NavigationSimulatorImpl::CreateBrowserInitiated(
+      GURL("file:///tmp/page.mhtml"), contents());
+  UseMhtmlResponse(simulator.get());
+  simulator->Commit();
+
+  ASSERT_TRUE(main_test_rfh()->is_mhtml_document());
+  EXPECT_EQ(url::kFileScheme, main_test_rfh()
+                                  ->GetLastCommittedOrigin()
+                                  .GetTupleOrPrecursorTupleIfOpaque()
+                                  .scheme());
+  EXPECT_THAT(main_test_rfh()->last_commit_scheme_specific_factories(),
+              testing::ElementsAre(url::kDataScheme));
+}
+
+// If an MHTML document ends up with an opaque origin whose precursor has a
+// WebUI scheme, a srcdoc child that inherits this origin shouldn't get a WebUI
+// factory.
+TEST_F(RenderFrameHostImplTest,
+       MhtmlSrcdocChildWithWebUIPrecursorGetsNoWebUIFactory) {
+  auto simulator = NavigationSimulatorImpl::CreateBrowserInitiated(
+      GURL("file:///tmp/page.mhtml"), contents());
+  UseMhtmlResponse(simulator.get());
+  simulator->Commit();
+  ASSERT_TRUE(main_test_rfh()->is_mhtml_document());
+
+  // Load a srcdoc child in the MHTML document.
+  auto* child = static_cast<TestRenderFrameHost*>(
+      RenderFrameHostTester::For(main_test_rfh())->AppendChild("child"));
+  auto srcdoc_simulator = NavigationSimulatorImpl::CreateRendererInitiated(
+      GURL(url::kAboutSrcdocURL), child);
+  srcdoc_simulator->SetInitiatorFrame(main_test_rfh());
+  srcdoc_simulator->Commit();
+  ASSERT_FALSE(srcdoc_simulator->HasFailed());
+  auto* srcdoc_frame = static_cast<TestRenderFrameHost*>(
+      srcdoc_simulator->GetFinalRenderFrameHost());
+  ASSERT_TRUE(srcdoc_frame->IsMhtmlSubframe());
+
+  // Give the MHTML document an opaque origin with a chrome:// precursor.
+  const url::Origin webui_precursor_origin =
+      url::Origin::Create(GURL("chrome://blob-internals/"))
+          .DeriveNewOpaqueOrigin();
+  main_test_rfh()->SetLastCommittedOriginForTesting(webui_precursor_origin);
+
+  // Navigate the srcdoc child to about:srcdoc again, with the child as the
+  // initiator. The new document inherits the MHTML document's origin.
+  auto reload_simulator = NavigationSimulatorImpl::CreateRendererInitiated(
+      GURL(url::kAboutSrcdocURL), srcdoc_frame);
+  reload_simulator->SetInitiatorFrame(srcdoc_frame);
+  reload_simulator->Commit();
+  ASSERT_FALSE(reload_simulator->HasFailed());
+  srcdoc_frame = static_cast<TestRenderFrameHost*>(
+      reload_simulator->GetFinalRenderFrameHost());
+
+  EXPECT_EQ(webui_precursor_origin.GetTupleOrPrecursorTupleIfOpaque(),
+            srcdoc_frame->GetLastCommittedOrigin()
+                .GetTupleOrPrecursorTupleIfOpaque());
+  EXPECT_THAT(srcdoc_frame->last_commit_scheme_specific_factories(),
+              testing::ElementsAre(url::kDataScheme));
 }
 
 }  // namespace content
