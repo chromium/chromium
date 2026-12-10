@@ -19,9 +19,13 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
+import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.webapps.R;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Unit tests for {@link PwaInstallBottomSheetContent}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -39,7 +43,8 @@ public final class PwaInstallBottomSheetContentTest {
         PwaInstallBottomSheetView mockedView = Mockito.mock(PwaInstallBottomSheetView.class);
         Mockito.when(mockedView.getVerticalScrollOffset()).thenReturn(42);
 
-        PwaInstallBottomSheetContent content = new PwaInstallBottomSheetContent(mockedView);
+        PwaInstallBottomSheetContent content =
+                new PwaInstallBottomSheetContent(mockedView, /* onDestroy= */ null);
 
         Assert.assertEquals(42, content.getVerticalScrollOffset());
         Assert.assertEquals(BottomSheetContent.ContentPriority.LOW, content.getPriority());
@@ -57,12 +62,37 @@ public final class PwaInstallBottomSheetContentTest {
     }
 
     @Test
+    public void testDestroyInvokesOnDestroyCallbackOnce() {
+        PwaInstallBottomSheetView mockedView = Mockito.mock(PwaInstallBottomSheetView.class);
+        List<PwaInstallBottomSheetContent> destroyed = new ArrayList<>();
+        Callback<PwaInstallBottomSheetContent> onDestroy = destroyed::add;
+
+        PwaInstallBottomSheetContent content =
+                new PwaInstallBottomSheetContent(mockedView, onDestroy);
+        content.destroy();
+        content.destroy();
+
+        Assert.assertEquals(1, destroyed.size());
+        Assert.assertSame(content, destroyed.get(0));
+    }
+
+    @Test
+    public void testDestroyWithoutCallbackIsNoOp() {
+        PwaInstallBottomSheetView mockedView = Mockito.mock(PwaInstallBottomSheetView.class);
+
+        PwaInstallBottomSheetContent content =
+                new PwaInstallBottomSheetContent(mockedView, /* onDestroy= */ null);
+        content.destroy();
+    }
+
+    @Test
     public void testVerticalScrollOffsetWithRealView() {
         PwaBottomSheetController.ScreenshotsAdapter adapter =
                 new PwaBottomSheetController.ScreenshotsAdapter(
                         mActivity, /* shouldPadForDialogContent= */ false);
         PwaInstallBottomSheetView view = new PwaInstallBottomSheetView(mActivity, adapter);
-        PwaInstallBottomSheetContent content = new PwaInstallBottomSheetContent(view);
+        PwaInstallBottomSheetContent content =
+                new PwaInstallBottomSheetContent(view, /* onDestroy= */ null);
 
         Assert.assertNotNull(content.getContentView());
         Assert.assertNull(content.getToolbarView());
