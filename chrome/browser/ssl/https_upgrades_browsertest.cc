@@ -360,10 +360,9 @@ class HttpsUpgradesBrowserTest
 
       case HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection:
         feature_list_.InitWithFeatures(
-            /*enabled_features=*/
-            {features::kHttpsFirstModeForAdvancedProtectionUsers,
-             features::kHttpsFirstBalancedModeAutoEnable,
-             security_interstitials::features::kHttpsFirstDialogUi},
+            /*enabled_features=*/{features::kHttpsFirstBalancedModeAutoEnable,
+                                  security_interstitials::features::
+                                      kHttpsFirstDialogUi},
             /*disabled_features=*/{
                 features::kHttpsFirstModeV2ForTypicallySecureUsers,
                 features::kHttpsFirstModeV2ForEngagedSites});
@@ -378,7 +377,6 @@ class HttpsUpgradesBrowserTest
             {
                 features::kHttpsFirstModeV2ForEngagedSites,
                 features::kHttpsFirstModeV2ForTypicallySecureUsers,
-                features::kHttpsFirstModeForAdvancedProtectionUsers,
                 features::kHttpsFirstModeIncognito,
                 features::kHttpsFirstBalancedMode,
                 features::kHttpsFirstBalancedModeAutoEnable,
@@ -409,7 +407,6 @@ class HttpsUpgradesBrowserTest
                 features::kHttpsFirstModeV2ForTypicallySecureUsers,
                 features::kHttpsFirstBalancedMode,
                 features::kHttpsFirstBalancedModeAutoEnable,
-                features::kHttpsFirstModeForAdvancedProtectionUsers,
                 security_interstitials::features::kHttpsFirstDialogUi});
         break;
     }
@@ -5181,9 +5178,7 @@ class HttpsUpgradesAdvancedProtectionBrowserTest : public InProcessBrowserTest {
  public:
   HttpsUpgradesAdvancedProtectionBrowserTest() {
     feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::
-                                  kHttpsFirstModeForAdvancedProtectionUsers,
-                              features::kHttpsFirstBalancedModeAutoEnable},
+        /*enabled_features=*/{features::kHttpsFirstBalancedModeAutoEnable},
         /*disabled_features=*/{
             security_interstitials::features::kHttpsFirstDialogUi});
   }

@@ -1237,9 +1237,6 @@ TEST_F(HttpsFirstModeSettingsTrackerTest, StartupBalancedModeAutoEnabled) {
 // preference, but do correctly update the current setting.
 // Regression test for crbug.com/480099712.
 TEST_F(HttpsFirstModeSettingsTrackerTest, AdvancedProtectionStatusChange) {
-  feature_list()->InitAndEnableFeature(
-      features::kHttpsFirstModeForAdvancedProtectionUsers);
-
   HttpsFirstModeService* service =
       HttpsFirstModeServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
@@ -1274,9 +1271,6 @@ TEST_F(HttpsFirstModeSettingsTrackerTest, AdvancedProtectionStatusChange) {
 // should not clear the allowlist.
 TEST_F(HttpsFirstModeSettingsTrackerTest,
        AdvancedProtectionStatusChange_ShouldClearAllowlist) {
-  feature_list()->InitAndEnableFeature(
-      features::kHttpsFirstModeForAdvancedProtectionUsers);
-
   HttpsFirstModeService* service =
       HttpsFirstModeServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
@@ -1479,9 +1473,6 @@ TEST_F(HttpsFirstModeSettingsTrackerTest,
 
 TEST_F(HttpsFirstModeSettingsTrackerTest,
        StartupDetailedState_AdvancedProtection) {
-  feature_list()->InitAndEnableFeature(
-      features::kHttpsFirstModeForAdvancedProtectionUsers);
-
   safe_browsing::AdvancedProtectionStatusManager* aps_manager =
       safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
           profile());

@@ -1221,11 +1221,6 @@ BASE_FEATURE(kHttpsFirstBalancedMode, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kHttpsFirstBalancedModeAutoEnable,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Kill switch for crbug.com/40892208.
-BASE_FEATURE(kHttpsFirstModeForAdvancedProtectionUsers,
-             "HttpsOnlyModeForAdvancedProtectionUsers",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kHttpsFirstModeDefaultSettingPairsWithEsb,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

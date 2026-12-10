@@ -14,7 +14,6 @@
 #include "chrome/browser/safe_browsing/advanced_protection/advanced_protection_status_manager_factory.h"
 #include "chrome/browser/ssl/https_first_mode_settings_tracker.h"
 #include "chrome/browser/ssl/https_upgrades_util.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/api/settings_private.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -50,18 +49,15 @@ GeneratedHttpsFirstModePref::GeneratedHttpsFirstModePref(Profile* profile)
                           base::Unretained(this)));
 
   // Track Advanced Protection status.
-  if (base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeForAdvancedProtectionUsers)) {
-    obs_.Observe(
-        safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-            profile_));
-    // On startup, AdvancedProtectionStatusManager runs before this class so we
-    // don't get called back. Run the callback to get the AP setting.
-    OnAdvancedProtectionStatusChanged(
-        safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-            profile_)
-            ->IsUnderAdvancedProtection());
-  }
+  obs_.Observe(
+      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
+          profile_));
+  // On startup, AdvancedProtectionStatusManager runs before this class so we
+  // don't get called back. Run the callback to get the AP setting.
+  OnAdvancedProtectionStatusChanged(
+      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
+          profile_)
+          ->IsUnderAdvancedProtection());
 }
 
 GeneratedHttpsFirstModePref::~GeneratedHttpsFirstModePref() = default;
@@ -72,9 +68,6 @@ void GeneratedHttpsFirstModePref::OnSourcePreferencesChanged() {
 
 void GeneratedHttpsFirstModePref::OnAdvancedProtectionStatusChanged(
     bool enabled) {
-  CHECK(base::FeatureList::IsEnabled(
-            features::kHttpsFirstModeForAdvancedProtectionUsers),
-        base::NotFatalUntil::M163);
   NotifyObservers(kGeneratedHttpsFirstModePref);
 }
 

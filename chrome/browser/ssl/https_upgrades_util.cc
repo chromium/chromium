@@ -127,9 +127,7 @@ ComputeInterstitialState(content::WebContents* web_contents, const GURL& url) {
   auto* advanced_protection_manager =
       safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
           profile);
-  if (advanced_protection_manager &&
-      base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeForAdvancedProtectionUsers)) {
+  if (advanced_protection_manager) {
     interstitial_state.enabled_by_advanced_protection =
         advanced_protection_manager->IsUnderAdvancedProtection();
   }

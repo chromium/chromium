@@ -208,14 +208,11 @@ std::string GetSyntheticFieldTrialGroupName(HttpsFirstModeSetting setting) {
 HttpsFirstModeStartupState GetStartupDetailedState(Profile* profile) {
   PrefService* prefs = profile->GetPrefs();
 
-  if (base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeForAdvancedProtectionUsers)) {
-    auto* ap_manager =
-        safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-            profile);
-    if (ap_manager && ap_manager->IsUnderAdvancedProtection()) {
-      return HttpsFirstModeStartupState::kEnabledFull;
-    }
+  auto* ap_manager =
+      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
+          profile);
+  if (ap_manager && ap_manager->IsUnderAdvancedProtection()) {
+    return HttpsFirstModeStartupState::kEnabledFull;
   }
 
   if (prefs->GetBoolean(prefs::kHttpsOnlyModeEnabled)) {
@@ -278,12 +275,10 @@ HttpsFirstModeService::HttpsFirstModeService(Profile* profile,
           base::Unretained(this)));
 
   // Track Advanced Protection status, which also affects the effective setting.
-  if (base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeForAdvancedProtectionUsers)) {
-    if (auto* aps_manager = safe_browsing::
-            AdvancedProtectionStatusManagerFactory::GetForProfile(profile_)) {
-      obs_.Observe(aps_manager);
-    }
+  if (auto* aps_manager =
+          safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
+              profile_)) {
+    obs_.Observe(aps_manager);
   }
 
   // Make sure the pref state is logged and the synthetic field trial state is
@@ -726,15 +721,12 @@ void HttpsFirstModeService::ProcessEngagedSitesList(
 }
 
 HttpsFirstModeSetting HttpsFirstModeService::GetCurrentSetting() const {
-  if (base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeForAdvancedProtectionUsers)) {
-    auto* advanced_protection_manager =
-        safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-            profile_);
-    if (advanced_protection_manager &&
-        advanced_protection_manager->IsUnderAdvancedProtection()) {
-      return HttpsFirstModeSetting::kEnabledFull;
-    }
+  auto* advanced_protection_manager =
+      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
+          profile_);
+  if (advanced_protection_manager &&
+      advanced_protection_manager->IsUnderAdvancedProtection()) {
+    return HttpsFirstModeSetting::kEnabledFull;
   }
 
   if (profile_->GetPrefs()->GetBoolean(prefs::kHttpsOnlyModeEnabled)) {
