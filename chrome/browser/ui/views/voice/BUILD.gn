@@ -9,6 +9,7 @@ assert(toolkit_views)
 source_set("voice") {
   public = [
     "mute_button.h",
+    "overflow_menu_button.h",
     "overflow_menu_model_adapter.h",
     "voice_plate.h",
     "waveform_mode.h",
@@ -16,6 +17,7 @@ source_set("voice") {
   ]
   sources = [
     "mute_button.cc",
+    "overflow_menu_button.cc",
     "overflow_menu_model_adapter.cc",
     "voice_plate.cc",
     "waveform_view.cc",
@@ -29,6 +31,7 @@ source_set("voice") {
   ]
 
   deps = [
+    "//chrome/app/vector_icons",
     "//chrome/browser/ui/views:layout_provider",
     "//components/vector_icons",
     "//ui/color",
@@ -39,6 +42,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "mute_button_unittest.cc",
+    "overflow_menu_button_unittest.cc",
     "overflow_menu_model_adapter_unittest.cc",
     "voice_plate_unittest.cc",
     "waveform_view_unittest.cc",
