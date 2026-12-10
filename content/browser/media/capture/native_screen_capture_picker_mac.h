@@ -18,6 +18,7 @@ static_assert(BUILDFLAG(IS_MAC));
 #if defined(__OBJC__)
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
+#include <cstdint>
 #include <optional>
 
 #include "base/memory/weak_ptr.h"
@@ -28,7 +29,6 @@ static_assert(BUILDFLAG(IS_MAC));
 #include "content/public/browser/desktop_capture.h"
 #include "content/public/browser/screenlock_observer.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 
 @class PickerObserver;
@@ -218,6 +218,16 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
     bool application_audio_requested_logged = false;
   };
 
+  // Identifies one device created by CreateDevice(). A session id is reused
+  // when a capture restarts (for example after applyConstraints()), so
+  // per-device state must not be keyed by session id alone.
+  using DeviceToken = uint64_t;
+
+  struct StreamEntry {
+    DesktopMediaID::Id session_id;
+    DeviceToken device;
+  };
+
   // ScreenlockObserver:
   void OnScreenLocked() override;
 
@@ -237,9 +247,20 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
                                      CaptureSession& session);
 
   // Callback called by `ScreenCaptureKitDeviceMac` on creating a new stream.
-  void UpdateStreamMap(DesktopMediaID::Id id, SCStream* stream);
+  void UpdateStreamMap(DeviceToken device,
+                       DesktopMediaID::Id id,
+                       SCStream* stream);
+  // Called when the device for `device` stops or is destroyed. This is the
+  // only signal for a device whose launch was aborted after Close() already
+  // ran, so it must release everything that device registered.
+  void OnDeviceTornDown(DeviceToken device);
   // Drops every `stream_to_id_map_` entry for `id`, releasing those streams.
   void EraseStreamsForSession(DesktopMediaID::Id id);
+  // Drops every `stream_to_id_map_` entry registered by `device`.
+  void EraseStreamsForDevice(DeviceToken device);
+  // Drops every active device for `id`.
+  void EraseDevicesForSession(DesktopMediaID::Id id);
+  bool HasActiveDevice(DesktopMediaID::Id id) const;
 
   void CaptureScreenshotInternal(
       DesktopMediaID::Id session_id,
@@ -276,11 +297,14 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   // Map of all sessions, indexed by their unique DesktopMediaID::Id.
   absl::flat_hash_map<DesktopMediaID::Id, std::unique_ptr<CaptureSession>>
       sessions_;
-  // `active_source_ids_` keeps a track of the number of active capture
-  // sessions.
-  absl::flat_hash_set<DesktopMediaID::Id> active_source_ids_;
-  // Reverse lookup to find session ID when the OS provides an SCStream*.
-  absl::flat_hash_map<SCStream*, DesktopMediaID::Id> stream_to_id_map_;
+  // Devices that are currently running, mapped to their session id. The
+  // picker stays active while this is non-empty.
+  absl::flat_hash_map<DeviceToken, DesktopMediaID::Id> active_devices_;
+  // Next token handed out by CreateDevice(). Starts at 1 so 0 is never used.
+  DeviceToken next_device_token_ = 1;
+  // Reverse lookup to find the session (and the device that registered it)
+  // when the OS provides an SCStream*.
+  absl::flat_hash_map<SCStream*, StreamEntry> stream_to_id_map_;
 
   const scoped_refptr<base::SingleThreadTaskRunner> device_task_runner_;
   base::WeakPtrFactory<NativeScreenCapturePickerMac> weak_ptr_factory_{this};

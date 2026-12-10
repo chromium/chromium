@@ -20,6 +20,12 @@ class VideoCaptureDevice;
 
 namespace content {
 
+// `stop_callback` runs after the stream has finished stopping (or immediately
+// when stopped if no stream was started). It does not run if the device is
+// destroyed before the stream finishes stopping.
+// `teardown_callback` is posted once to the device's task runner when the
+// device stops (or is destroyed without stopping), so owners can release
+// per-device state even if the launch was aborted.
 std::unique_ptr<media::VideoCaptureDevice> CONTENT_EXPORT
 CreateScreenCaptureKitDeviceMac(
     const DesktopMediaID& source,
@@ -29,7 +35,8 @@ CreateScreenCaptureKitDeviceMac(
         stream_created_callback,
     std::unique_ptr<PipScreenCaptureCoordinatorProxy>
         pip_screen_capture_coordinator_proxy,
-    base::OnceClosure stop_callback = base::DoNothing())
+    base::OnceClosure stop_callback = base::DoNothing(),
+    base::OnceClosure teardown_callback = base::NullCallback())
     API_AVAILABLE(macos(13.2));
 
 }  // namespace content

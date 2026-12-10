@@ -643,4 +643,117 @@ TEST_F(ScreenCaptureKitDeviceMacTest,
   }
 }
 
+TEST_F(ScreenCaptureKitDeviceMacTest,
+       DestroyDuringPendingStopDoesNotInvokeStopCallback) {
+  if (@available(macOS 13.2, *)) {
+    FakeSCRunningApplication* app =
+        [[FakeSCRunningApplication alloc] initWithProcessID:100
+                                            applicationName:@"Fake App"
+                                           bundleIdentifier:@"com.fake.app"];
+    FakeSCWindow* window =
+        [[FakeSCWindow alloc] initWithID:1
+                                   title:@"Fake Window"
+                       owningApplication:app
+                             windowLayer:0
+                                   frame:CGRectMake(0, 0, 100, 100)
+                                onScreen:YES];
+    SetupContent(@[ window ]);
+
+    DesktopMediaID source(DesktopMediaID::TYPE_WINDOW, 1);
+    bool stop_callback_run = false;
+    int teardown_count = 0;
+    device_ = CreateScreenCaptureKitDeviceMac(
+        source, /*is_native_picker=*/false, nil, base::DoNothing(), nullptr,
+        base::BindLambdaForTesting([&]() { stop_callback_run = true; }),
+        base::BindLambdaForTesting([&]() { ++teardown_count; }));
+
+    ASSERT_NO_FATAL_FAILURE(StartDevice(CreateClient()));
+
+    __block void (^pending_stop_handler)(NSError*) = nil;
+    FakeSCStream* fake_stream = (FakeSCStream*)g_captured_stream;
+    fake_stream.onStop = ^(void (^completionHandler)(NSError*)) {
+      pending_stop_handler = [completionHandler copy];
+    };
+
+    device_->StopAndDeAllocate();
+    EXPECT_TRUE(fake_stream.stopCalled);
+    ASSERT_TRUE(pending_stop_handler);
+    EXPECT_FALSE(stop_callback_run);
+
+    // Destroying the device before the stream finishes stopping must not run
+    // `stop_callback` early from the destructor's `OnStop()` call.
+    device_.reset();
+    EXPECT_FALSE(stop_callback_run);
+
+    pending_stop_handler(nil);
+    pending_stop_handler = nil;
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+
+    EXPECT_FALSE(stop_callback_run);
+    EXPECT_EQ(teardown_count, 1);
+  } else {
+    GTEST_SKIP();
+  }
+}
+
+TEST_F(ScreenCaptureKitDeviceMacTest,
+       TeardownCallbackPostedAsynchronouslyAndSafeToDestroyDevice) {
+  if (@available(macOS 13.2, *)) {
+    FakeSCRunningApplication* app =
+        [[FakeSCRunningApplication alloc] initWithProcessID:100
+                                            applicationName:@"Fake App"
+                                           bundleIdentifier:@"com.fake.app"];
+    FakeSCWindow* window =
+        [[FakeSCWindow alloc] initWithID:1
+                                   title:@"Fake Window"
+                       owningApplication:app
+                             windowLayer:0
+                                   frame:CGRectMake(0, 0, 100, 100)
+                                onScreen:YES];
+    SetupContent(@[ window ]);
+
+    DesktopMediaID source(DesktopMediaID::TYPE_WINDOW, 1);
+    int teardown_count = 0;
+    device_ = CreateScreenCaptureKitDeviceMac(
+        source, /*is_native_picker=*/false, nil, base::DoNothing(), nullptr,
+        base::DoNothing(), base::BindLambdaForTesting([&]() {
+          ++teardown_count;
+          device_.reset();
+        }));
+
+    auto mock_client = CreateClient();
+    bool error_called = false;
+    EXPECT_CALL(
+        *mock_client,
+        OnError(media::VideoCaptureError::kScreenCaptureKitStreamError, _, _))
+        .WillOnce([&](media::VideoCaptureError, const base::Location&,
+                      const std::string&) { error_called = true; });
+    ASSERT_NO_FATAL_FAILURE(StartDevice(std::move(mock_client)));
+
+    [[[NSWorkspace sharedWorkspace] notificationCenter]
+        postNotificationName:NSWorkspaceScreensDidSleepNotification
+                      object:nil];
+
+    // `OnSystemSleepOrTerminate()` runs `client()->OnError()` immediately after
+    // `OnStop()`. Posting `teardown_callback` guarantees it cannot destroy the
+    // device before that call completes.
+    EXPECT_TRUE(error_called);
+    EXPECT_EQ(teardown_count, 0);
+    EXPECT_TRUE(device_);
+
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+
+    EXPECT_EQ(teardown_count, 1);
+    EXPECT_FALSE(device_);
+  } else {
+    GTEST_SKIP();
+  }
+}
+
 }  // namespace content

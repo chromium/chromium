@@ -20,7 +20,9 @@
 #include "base/functional/callback_helpers.h"
 #include "base/mac/mac_util.h"
 #include "base/no_destructor.h"
+#include "base/run_loop.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -33,6 +35,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "media/base/media_switches.h"
 #include "media/capture/video/mac/test/screen_capture_kit_test_helper.h"
+#include "media/capture/video/mock_video_capture_device_client.h"
 #include "media/capture/video/video_capture_device.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -142,6 +145,7 @@ API_AVAILABLE(macos(14.0))
 @property(strong) NSArray* includedWindows;
 @property(strong) NSArray* includedDisplays;
 @property(assign, readonly) CGRect contentRect;
+@property(assign, readonly) float pointPixelScale;
 @end
 
 @implementation FakeSCContentFilter
@@ -149,6 +153,9 @@ API_AVAILABLE(macos(14.0))
 @synthesize includedDisplays = _includedDisplays;
 - (CGRect)contentRect {
   return CGRectMake(0, 0, 100, 100);
+}
+- (float)pointPixelScale {
+  return 1.0f;
 }
 @end
 
@@ -169,6 +176,9 @@ API_AVAILABLE(macos(14.0))
                    type:(SCStreamOutputType)type
      sampleHandlerQueue:(dispatch_queue_t)sampleHandlerQueue
                   error:(NSError**)error;
+- (BOOL)removeStreamOutput:(id<SCStreamOutput>)output
+                      type:(SCStreamOutputType)type
+                     error:(NSError**)error;
 - (void)startCaptureWithCompletionHandler:
     (void (^)(NSError* _Nullable error))completionHandler;
 - (void)stopCaptureWithCompletionHandler:
@@ -180,6 +190,10 @@ API_AVAILABLE(macos(14.0))
 static bool g_defer_fake_stream_delivery = false;
 API_AVAILABLE(macos(14.0))
 static NSMutableArray<FakeSCStreamForPicker*>* g_deferred_fake_streams = nil;
+// The most recent stream created through the SCStream swizzle below. Weak, so
+// tests can check that nothing keeps the stream alive.
+API_AVAILABLE(macos(14.0))
+static __weak FakeSCStreamForPicker* g_last_fake_picker_stream = nil;
 
 @implementation FakeSCStreamForPicker
 @synthesize delegate = _delegate;
@@ -201,6 +215,13 @@ static NSMutableArray<FakeSCStreamForPicker*>* g_deferred_fake_streams = nil;
                   error:(NSError**)error {
   _output = output;
   _sampleQueue = sampleHandlerQueue;
+  return YES;
+}
+
+- (BOOL)removeStreamOutput:(id<SCStreamOutput>)output
+                      type:(SCStreamOutputType)type
+                     error:(NSError**)error {
+  _output = nil;
   return YES;
 }
 
@@ -246,9 +267,12 @@ API_AVAILABLE(macos(14.0))
                            configuration:(SCStreamConfiguration*)config
                                 delegate:(id<SCStreamDelegate>)delegate {
   if (@available(macOS 14.0, *)) {
-    return (SCStream*)[[FakeSCStreamForPicker alloc] initWithFilter:filter
-                                                      configuration:config
-                                                           delegate:delegate];
+    FakeSCStreamForPicker* stream =
+        [[FakeSCStreamForPicker alloc] initWithFilter:filter
+                                        configuration:config
+                                             delegate:delegate];
+    g_last_fake_picker_stream = stream;
+    return (SCStream*)stream;
   }
   return nil;
 }
@@ -330,6 +354,7 @@ class NativeScreenCapturePickerMacTest : public testing::Test {
       g_fake_stream_error = nil;
       g_defer_fake_stream_delivery = false;
       g_deferred_fake_streams = [[NSMutableArray alloc] init];
+      g_last_fake_picker_stream = nil;
       stream_swizzler_ = std::make_unique<base::apple::ScopedObjCClassSwizzler>(
           [SCStream class], @selector(initWithFilter:configuration:delegate:),
           @selector(initFakePickerWithFilter:configuration:delegate:));
@@ -356,6 +381,7 @@ class NativeScreenCapturePickerMacTest : public testing::Test {
       g_fake_stream_error = nil;
       g_defer_fake_stream_delivery = false;
       g_deferred_fake_streams = nil;
+      g_last_fake_picker_stream = nil;
     }
   }
 
@@ -401,11 +427,19 @@ class NativeScreenCapturePickerMacTest : public testing::Test {
   }
 
   // Simulates the stream-created callback that ScreenCaptureKitDeviceMac
-  // posts back to the picker after it creates an SCStream.
+  // posts back to the picker after it creates an SCStream. Sends it from the
+  // session's active device if there is one, and otherwise as a late callback
+  // from a device the picker no longer tracks.
   void RegisterStream(DesktopMediaID::Id session_id, SCStream* stream) {
     if (@available(macOS 14.0, *)) {
-      NativeScreenCapturePickerMac::GetInstance()->UpdateStreamMap(session_id,
-                                                                   stream);
+      auto* picker = NativeScreenCapturePickerMac::GetInstance();
+      NativeScreenCapturePickerMac::DeviceToken device = 0;  // Never issued.
+      for (const auto& [token, id] : picker->active_devices_) {
+        if (id == session_id) {
+          device = token;
+        }
+      }
+      picker->UpdateStreamMap(device, session_id, stream);
     }
   }
 
@@ -440,6 +474,15 @@ class NativeScreenCapturePickerMacTest : public testing::Test {
     return false;
   }
 
+  // Returns whether `stream` is currently registered in `stream_to_id_map_`.
+  bool HasRegisteredStream(SCStream* stream) {
+    if (@available(macOS 14.0, *)) {
+      return NativeScreenCapturePickerMac::GetInstance()
+          ->stream_to_id_map_.contains(stream);
+    }
+    return false;
+  }
+
   // Makes the fake stream deliver a frame of `kTestFrameWidth` by
   // `kTestFrameHeight` pixels to every screenshot that follows.
   void SetUpFakeFrame() {
@@ -470,6 +513,33 @@ class NativeScreenCapturePickerMacTest : public testing::Test {
       return future.Get();
     }
     return SkBitmap();
+  }
+
+  // Runs the tasks already posted to this thread, such as a device's
+  // stream-created and teardown callbacks.
+  void FlushPostedTasks() {
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  // Starts `device` so it creates its SCStream, lets the picker register it,
+  // and returns that stream.
+  SCStream* StartDevice(media::VideoCaptureDevice* device) {
+    if (@available(macOS 14.0, *)) {
+      g_last_fake_picker_stream = nil;
+      media::VideoCaptureParams params;
+      params.requested_format = media::VideoCaptureFormat(
+          gfx::Size(100, 100), 30.0f, media::PIXEL_FORMAT_NV12);
+      device->AllocateAndStart(
+          params,
+          std::make_unique<
+              testing::NiceMock<media::MockVideoCaptureDeviceClient>>());
+      FlushPostedTasks();
+      return (SCStream*)g_last_fake_picker_stream;
+    }
+    return nil;
   }
 
   void TriggerCancel() {
@@ -2068,6 +2138,172 @@ TEST_F(NativeScreenCapturePickerMacTest,
                                     base::Seconds(1));
     EXPECT_TRUE(HasSession(session_id));
 
+    task_environment_.FastForwardBy(base::Seconds(1));
+    EXPECT_FALSE(HasSession(session_id));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       AbortedLaunchAfterCloseReleasesStreamAndPicker) {
+  if (@available(macOS 14.0, *)) {
+    DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_WINDOW);
+    DesktopMediaID device_id(DesktopMediaID::TYPE_WINDOW, session_id);
+
+    // Capture stops while the device is still launching, so the picker sees
+    // Close() before the launcher's late CreateDevice().
+    picker_->Close(device_id);
+
+    __weak SCStream* weak_stream = nil;
+    @autoreleasepool {
+      std::unique_ptr<media::VideoCaptureDevice> device =
+          picker_->CreateDevice(device_id);
+      ASSERT_TRUE(device);
+      weak_stream = StartDevice(device.get());
+      ASSERT_NE(weak_stream, nil);
+      EXPECT_TRUE(g_fake_picker.active);
+
+      // The launcher sees the abort and destroys the device. No second
+      // Close() follows, so only the device's teardown can clean up.
+      device->StopAndDeAllocate();
+      device.reset();
+      FlushPostedTasks();
+    }
+
+    EXPECT_EQ(weak_stream, nil);
+    EXPECT_FALSE(g_fake_picker.active);
+
+    // CreateDevice() stopped Close()'s cleanup timer; teardown must restart it.
+    EXPECT_TRUE(HasSession(session_id));
+    task_environment_.FastForwardBy(base::Seconds(60));
+    EXPECT_FALSE(HasSession(session_id));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest, RestartKeepsNewDeviceActive) {
+  if (@available(macOS 14.0, *)) {
+    DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_WINDOW);
+    DesktopMediaID device_id(DesktopMediaID::TYPE_WINDOW, session_id);
+    __weak SCStream* weak_old_stream = nil;
+    __weak SCStream* weak_new_stream = nil;
+    @autoreleasepool {
+      std::unique_ptr<media::VideoCaptureDevice> old_device =
+          picker_->CreateDevice(device_id);
+      ASSERT_TRUE(old_device);
+      weak_old_stream = StartDevice(old_device.get());
+      ASSERT_NE(weak_old_stream, nil);
+      EXPECT_TRUE(HasRegisteredStream(weak_old_stream));
+
+      // An applyConstraints() restart closes the old capture and creates a new
+      // device for the same session before the old device is destroyed.
+      picker_->Close(device_id);
+      EXPECT_FALSE(HasRegisteredStream(weak_old_stream));
+      std::unique_ptr<media::VideoCaptureDevice> new_device =
+          picker_->CreateDevice(device_id);
+      ASSERT_TRUE(new_device);
+      weak_new_stream = StartDevice(new_device.get());
+      ASSERT_NE(weak_new_stream, nil);
+      EXPECT_TRUE(HasRegisteredStream(weak_new_stream));
+
+      // Stopping and tearing down the old device must keep the new stream
+      // registered and avoid restarting the 60s cleanup timer.
+      old_device->StopAndDeAllocate();
+      old_device.reset();
+      FlushPostedTasks();
+      EXPECT_TRUE(g_fake_picker.active);
+      EXPECT_TRUE(HasRegisteredStream(weak_new_stream));
+      task_environment_.FastForwardBy(base::Seconds(61));
+      EXPECT_TRUE(HasSession(session_id));
+      EXPECT_TRUE(g_fake_picker.active);
+      EXPECT_NE(weak_new_stream, nil);
+      EXPECT_TRUE(HasRegisteredStream(weak_new_stream));
+
+      new_device->StopAndDeAllocate();
+      new_device.reset();
+      FlushPostedTasks();
+    }
+    EXPECT_EQ(weak_old_stream, nil);
+    EXPECT_EQ(weak_new_stream, nil);
+    EXPECT_FALSE(g_fake_picker.active);
+    EXPECT_TRUE(HasSession(session_id));
+    task_environment_.FastForwardBy(base::Seconds(60));
+    EXPECT_FALSE(HasSession(session_id));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       OverlappingDeviceTeardownKeepsNewerDeviceActive) {
+  if (@available(macOS 14.0, *)) {
+    DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_WINDOW);
+    DesktopMediaID device_id(DesktopMediaID::TYPE_WINDOW, session_id);
+    __weak SCStream* weak_old_stream = nil;
+    __weak SCStream* weak_new_stream = nil;
+    @autoreleasepool {
+      std::unique_ptr<media::VideoCaptureDevice> old_device =
+          picker_->CreateDevice(device_id);
+      ASSERT_TRUE(old_device);
+      weak_old_stream = StartDevice(old_device.get());
+      ASSERT_NE(weak_old_stream, nil);
+
+      // Creating and starting a second device without an intervening Close()
+      // leaves both device tokens active. Starting the second device replaces
+      // the session's stream mapping.
+      std::unique_ptr<media::VideoCaptureDevice> new_device =
+          picker_->CreateDevice(device_id);
+      ASSERT_TRUE(new_device);
+      weak_new_stream = StartDevice(new_device.get());
+      ASSERT_NE(weak_new_stream, nil);
+      EXPECT_FALSE(HasRegisteredStream(weak_old_stream));
+      EXPECT_TRUE(HasRegisteredStream(weak_new_stream));
+
+      // Tearing down the older active device must only erase its own token and
+      // streams, leaving the newer device's stream registered and preventing
+      // cleanup or picker deactivation.
+      old_device->StopAndDeAllocate();
+      old_device.reset();
+      FlushPostedTasks();
+      EXPECT_TRUE(g_fake_picker.active);
+      EXPECT_TRUE(HasRegisteredStream(weak_new_stream));
+      task_environment_.FastForwardBy(base::Seconds(61));
+      EXPECT_TRUE(HasSession(session_id));
+      EXPECT_TRUE(g_fake_picker.active);
+      EXPECT_NE(weak_new_stream, nil);
+      EXPECT_TRUE(HasRegisteredStream(weak_new_stream));
+
+      new_device->StopAndDeAllocate();
+      new_device.reset();
+      FlushPostedTasks();
+    }
+    EXPECT_EQ(weak_old_stream, nil);
+    EXPECT_EQ(weak_new_stream, nil);
+    EXPECT_FALSE(g_fake_picker.active);
+    EXPECT_TRUE(HasSession(session_id));
+    task_environment_.FastForwardBy(base::Seconds(60));
+    EXPECT_FALSE(HasSession(session_id));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       CreateDeviceFailureLeavesSessionAndPickerUnchanged) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_WINDOW);
+    picker_->Close(DesktopMediaID(DesktopMediaID::TYPE_WINDOW, session_id));
+    ASSERT_FALSE(g_fake_picker.active);
+
+    // ScreenCaptureKitDeviceMac rejects non-screen/non-window types and
+    // returns null.
+    EXPECT_FALSE(picker_->CreateDevice(
+        DesktopMediaID(DesktopMediaID::TYPE_NONE, session_id)));
+
+    // A failed CreateDevice() must not activate the picker, leak an active
+    // device token, or stop the session's cleanup timer.
+    EXPECT_FALSE(g_fake_picker.active);
+    EXPECT_TRUE(HasSession(session_id));
+    task_environment_.FastForwardBy(base::Seconds(59));
+    EXPECT_TRUE(HasSession(session_id));
     task_environment_.FastForwardBy(base::Seconds(1));
     EXPECT_FALSE(HasSession(session_id));
   }
