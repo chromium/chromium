@@ -18,6 +18,13 @@ void SetTitle(wl_client* client, wl_resource* resource, const char* title) {
   toplevel->SetTitle(toplevel->title());
 }
 
+void SetParent(wl_client* client, wl_resource* resource, wl_resource* parent) {
+  auto* toplevel = GetUserDataAs<MockXdgTopLevel>(resource);
+  toplevel->set_parent(
+      parent ? GetUserDataAs<MockXdgTopLevel>(parent)->GetWeakPtr() : nullptr);
+  toplevel->SetParent(parent);
+}
+
 void SetAppId(wl_client* client, wl_resource* resource, const char* app_id) {
   auto* toplevel = GetUserDataAs<MockXdgTopLevel>(resource);
   toplevel->SetAppId(app_id);
@@ -184,7 +191,7 @@ const struct xdg_surface_interface kMockXdgSurfaceImpl = {
 
 const struct xdg_toplevel_interface kMockXdgToplevelImpl = {
     &DestroyResource,  // destroy
-    nullptr,           // set_parent
+    &SetParent,        // set_parent
     &SetTitle,         // set_title
     &SetAppId,         // set_app_id
     &ShowWindowMenu,   // show_window_menu

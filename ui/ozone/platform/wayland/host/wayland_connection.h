@@ -241,6 +241,8 @@ class WaylandConnection {
 
   const XdgActivation* xdg_activation() const { return xdg_activation_.get(); }
 
+  xdg_wm_dialog_v1* xdg_wm_dialog() const { return xdg_wm_dialog_v1_.get(); }
+
   XdgForeignWrapper* xdg_foreign() const { return xdg_foreign_.get(); }
 
   ZwpIdleInhibitManager* zwp_idle_inhibit_manager() const {
@@ -496,6 +498,7 @@ class WaylandConnection {
   std::unique_ptr<WaylandWindowDragController> window_drag_controller_;
 
   std::unique_ptr<XdgSessionManager> session_manager_;
+  wl::Object<xdg_wm_dialog_v1> xdg_wm_dialog_v1_;
 
   // Describes the clock domain that wp_presentation timestamps are in.
   uint32_t presentation_clk_id_ = CLOCK_MONOTONIC;

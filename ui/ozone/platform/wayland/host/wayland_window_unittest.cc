@@ -9500,6 +9500,88 @@ TEST_P(WaylandWindowTest, HideAndShowReportOcclusionState) {
   VerifyAndClearExpectations();
 }
 
+TEST_P(WaylandWindowTest, XdgDialogModal) {
+  // Regular non-modal windows should not create an xdg_dialog_v1 object.
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    EXPECT_EQ(nullptr, server->xdg_wm_dialog_v1()->dialog());
+  });
+
+  MockWaylandPlatformWindowDelegate dialog_delegate(connection_.get());
+  auto window = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, gfx::Rect(0, 0, 100, 100), &dialog_delegate,
+      window_->GetWidget());
+  ASSERT_TRUE(window);
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    EXPECT_EQ(nullptr, server->xdg_wm_dialog_v1()->dialog());
+  });
+
+  ui::SystemModalExtension* modal_extension =
+      ui::GetSystemModalExtension(*window);
+  ASSERT_TRUE(modal_extension);
+  modal_extension->SetSystemModal(true);
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl::MockXdgDialogV1* dialog = server->xdg_wm_dialog_v1()->dialog();
+    ASSERT_TRUE(dialog);
+    EXPECT_TRUE(dialog->is_modal());
+  });
+
+  modal_extension->SetSystemModal(false);
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl::MockXdgDialogV1* dialog = server->xdg_wm_dialog_v1()->dialog();
+    ASSERT_TRUE(dialog);
+    EXPECT_FALSE(dialog->is_modal());
+  });
+
+  // Setting modal while hidden (before xdg_toplevel exists) should apply modal
+  // state once Show() creates the new xdg_toplevel.
+  window->Hide();
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    EXPECT_EQ(nullptr, server->xdg_wm_dialog_v1()->dialog());
+  });
+
+  modal_extension->SetSystemModal(true);
+  window->Show(false);
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl::MockXdgDialogV1* dialog = server->xdg_wm_dialog_v1()->dialog();
+    ASSERT_TRUE(dialog);
+    EXPECT_TRUE(dialog->is_modal());
+  });
+}
+
+TEST_P(WaylandWindowTest, ToplevelSetParent) {
+  MockWaylandPlatformWindowDelegate child_delegate(connection_.get());
+  auto child_window = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, gfx::Rect(10, 10, 100, 100), &child_delegate,
+      window_->GetWidget());
+  ASSERT_TRUE(child_window);
+
+  const uint32_t child_surface_id =
+      child_window->root_surface()->get_surface_id();
+  auto verify_parent = [&]() {
+    PostToServerAndWait([parent_id = surface_id_, child_id = child_surface_id](
+                            wl::TestWaylandServerThread* server) {
+      auto* parent_surface = server->GetObject<wl::MockSurface>(parent_id);
+      auto* child_surface = server->GetObject<wl::MockSurface>(child_id);
+      ASSERT_TRUE(parent_surface && parent_surface->xdg_surface());
+      ASSERT_TRUE(child_surface && child_surface->xdg_surface());
+      ASSERT_TRUE(parent_surface->xdg_surface()->xdg_toplevel());
+      ASSERT_TRUE(child_surface->xdg_surface()->xdg_toplevel());
+      EXPECT_EQ(parent_surface->xdg_surface()->xdg_toplevel(),
+                child_surface->xdg_surface()->xdg_toplevel()->parent());
+    });
+  };
+
+  verify_parent();
+
+  // Hiding and re-showing recreates xdg_toplevel and should re-attach parent.
+  child_window->Hide();
+  child_window->Show(false);
+  verify_parent();
+}
+
 INSTANTIATE_TEST_SUITE_P(XdgVersionStableTest,
                          WaylandWindowTest,
                          Values(wl::ServerConfig{}));

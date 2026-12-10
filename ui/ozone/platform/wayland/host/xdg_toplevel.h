@@ -47,6 +47,7 @@ class XdgToplevel {
   void SurfaceMove(WaylandConnection* connection);
   void SurfaceResize(WaylandConnection* connection, uint32_t hittest);
   void SetTitle(const std::u16string& title);
+  void SetParent(XdgToplevel& parent);
   void AckConfigure(uint32_t serial);
   bool IsConfigured();
   void SetWindowGeometry(const gfx::Rect& bounds);
@@ -99,6 +100,7 @@ class XdgToplevel {
 
   // XDG Shell Stable object.
   wl::Object<xdg_toplevel> xdg_toplevel_;
+  wl::Object<xdg_dialog_v1> xdg_dialog_v1_;
 
   wl::Object<zxdg_toplevel_decoration_v1> zxdg_toplevel_decoration_;
 };

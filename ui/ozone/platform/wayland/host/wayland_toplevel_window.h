@@ -210,8 +210,6 @@ class WaylandToplevelWindow : public WaylandWindow,
                              int64_t viz_seq,
                              bool from_client) override;
 
-  void UpdateSystemModal();
-
   void TriggerStateChanges(PlatformWindowState window_state,
                            int64_t fullscreen_display_id);
 
@@ -463,6 +461,8 @@ class WaylandToplevelWindow : public WaylandWindow,
   // The last known result of GetPreferredEnteredOutputId(), used to notify the
   // delegate when the window moves to another output.
   std::optional<WaylandOutput::Id> last_preferred_entered_output_id_;
+
+  base::WeakPtr<WaylandToplevelWindow> parent_toplevel_;
 
   // Dedicated to in-flight xdg_activation token requests (ActivateWithToken).
   // Invalidated on Minimize() so stale activation callbacks cannot unminimize

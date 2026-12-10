@@ -5,12 +5,13 @@
 #ifndef UI_OZONE_PLATFORM_WAYLAND_TEST_MOCK_XDG_SURFACE_H_
 #define UI_OZONE_PLATFORM_WAYLAND_TEST_MOCK_XDG_SURFACE_H_
 
+#include <xdg-shell-server-protocol.h>
+
 #include <memory>
 #include <utility>
 
-#include <xdg-shell-server-protocol.h>
-
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/ozone/platform/wayland/test/server_object.h"
 #include "ui/ozone/platform/wayland/test/test_xdg_popup.h"
@@ -68,6 +69,13 @@ class MockXdgTopLevel : public ServerObject {
     xdg_surface_ = xdg_surface;
   }
 
+  MockXdgTopLevel* parent() const { return parent_.get(); }
+  void set_parent(base::WeakPtr<MockXdgTopLevel> parent) { parent_ = parent; }
+
+  base::WeakPtr<MockXdgTopLevel> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
  private:
   raw_ptr<MockXdgSurface> xdg_surface_ = nullptr;
 
@@ -76,6 +84,8 @@ class MockXdgTopLevel : public ServerObject {
 
   std::string title_;
   std::string app_id_;
+  base::WeakPtr<MockXdgTopLevel> parent_;
+  base::WeakPtrFactory<MockXdgTopLevel> weak_ptr_factory_{this};
 };
 
 // Manage xdg_surface, zxdg_surface_v6 and zxdg_toplevel for providing desktop

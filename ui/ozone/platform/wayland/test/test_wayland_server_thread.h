@@ -20,6 +20,7 @@
 #include "ui/ozone/platform/wayland/test/global_object.h"
 #include "ui/ozone/platform/wayland/test/mock_wp_presentation.h"
 #include "ui/ozone/platform/wayland/test/mock_xdg_activation_v1.h"
+#include "ui/ozone/platform/wayland/test/mock_xdg_dialog_v1.h"
 #include "ui/ozone/platform/wayland/test/mock_xdg_foreign_v2.h"
 #include "ui/ozone/platform/wayland/test/mock_xdg_shell.h"
 #include "ui/ozone/platform/wayland/test/mock_xdg_toplevel_drag.h"
@@ -200,6 +201,7 @@ class TestWaylandServerThread : public base::Thread,
   TestWpPointerGestures& wp_pointer_gestures() { return wp_pointer_gestures_; }
 
   MockXdgActivationV1* xdg_activation_v1() { return &xdg_activation_v1_; }
+  MockXdgWmDialogV1* xdg_wm_dialog_v1() { return &xdg_wm_dialog_v1_; }
 
   MockXdgExporterV2* xdg_exporter_v2() { return &xdg_exporter_v2_; }
 
@@ -277,6 +279,7 @@ class TestWaylandServerThread : public base::Thread,
   MockXdgActivationV1 xdg_activation_v1_;
   MockXdgExporterV2 xdg_exporter_v2_;
   MockXdgToplevelDragManagerV1 xdg_toplevel_drag_manager_v1_;
+  MockXdgWmDialogV1 xdg_wm_dialog_v1_;
   MockXdgToplevelIconManagerV1 xdg_toplevel_icon_manager_v1_;
   TestWpColorManager wp_color_manager_;
   TestOrgKdeKwinAppmenuManager org_kde_kwin_appmenu_manager_;

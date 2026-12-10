@@ -153,7 +153,8 @@ ui::PlatformWindowInitProperties ConvertWidgetInitParamsToInitProperties(
   }
 
 #if BUILDFLAG(IS_OZONE)
-  if (ui::OzonePlatform::GetInstance()
+  if (properties.type != ui::PlatformWindowType::kWindow &&
+      ui::OzonePlatform::GetInstance()
           ->GetPlatformProperties()
           .set_parent_for_non_top_level_windows) {
     // If context has been set, use that as the parent_widget so that Wayland

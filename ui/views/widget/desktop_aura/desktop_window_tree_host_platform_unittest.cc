@@ -526,6 +526,39 @@ TEST_F(DesktopWindowTreeHostPlatformTest, MakesParentChildRelationship) {
     EXPECT_NE(host_platform->window_children_.find(host_platform3),
               host_platform->window_children_.end());
   }
+
+  // Top-level windows do not inherit a parent from `params.context` even when
+  // `set_parent_for_non_top_level_windows` is true.
+  Widget::InitParams widget_5_params(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                                     Widget::InitParams::TYPE_WINDOW);
+  widget_5_params.bounds = gfx::Rect(120, 120, 100, 100);
+  widget_5_params.context = widget->GetNativeWindow();
+  auto widget5 =
+      CreateWidgetWithNativeWidgetWithParams(std::move(widget_5_params));
+  widget5->Show();
+
+  auto* host_platform5 = DesktopWindowTreeHostPlatform::GetHostForWidget(
+      widget5->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
+  EXPECT_EQ(host_platform5->window_parent_, nullptr);
+  EXPECT_EQ(host_platform->window_children_.find(host_platform5),
+            host_platform->window_children_.end());
+
+  // Top-level windows with an explicit `params.parent` keep it even when
+  // `params.context` is also set.
+  Widget::InitParams widget_6_params(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                                     Widget::InitParams::TYPE_WINDOW);
+  widget_6_params.bounds = gfx::Rect(130, 130, 100, 100);
+  widget_6_params.parent = widget->GetNativeWindow();
+  widget_6_params.context = widget5->GetNativeWindow();
+  auto widget6 =
+      CreateWidgetWithNativeWidgetWithParams(std::move(widget_6_params));
+  widget6->Show();
+
+  auto* host_platform6 = DesktopWindowTreeHostPlatform::GetHostForWidget(
+      widget6->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
+  EXPECT_EQ(host_platform6->window_parent_, host_platform);
+  EXPECT_NE(host_platform->window_children_.find(host_platform6),
+            host_platform->window_children_.end());
 }
 
 class TestWidgetDelegate : public WidgetDelegate {

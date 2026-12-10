@@ -34,6 +34,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "ui/aura/scoped_enable_unadjusted_mouse_events.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/platform_window/extensions/system_modal_extension.h"
 #include "ui/platform_window/extensions/wayland_extension.h"
 #include "ui/platform_window/stub/stub_window.h"
 #include "ui/platform_window/wm/wm_move_loop_handler.h"
@@ -866,6 +867,83 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest, RequestUnadjustedMovement) {
   widget->CloseNow();
   widget.reset();
   scoped.reset();
+}
+
+TEST_F(DesktopWindowTreeHostPlatformImplTest, InitModalTypeSetsSystemModal) {
+  class TestModalStubWindow : public ui::StubWindow,
+                              public ui::SystemModalExtension {
+   public:
+    TestModalStubWindow(ui::PlatformWindowDelegate* delegate,
+                        gfx::AcceleratedWidget widget)
+        : ui::StubWindow(delegate, false, gfx::Rect(0, 0, 100, 100)) {
+      SetSystemModalExtension(this, this);
+      delegate->OnAcceleratedWidgetAvailable(widget);
+    }
+
+    void SetSystemModal(bool modal) override { modal_calls_.push_back(modal); }
+    const std::vector<bool>& modal_calls() const { return modal_calls_; }
+    base::WeakPtr<TestModalStubWindow> AsWeakPtr() {
+      return weak_factory_.GetWeakPtr();
+    }
+
+   private:
+    std::vector<bool> modal_calls_;
+    base::WeakPtrFactory<TestModalStubWindow> weak_factory_{this};
+  };
+
+  class ScopedFactory : public aura::WindowTreeHostPlatform::
+                            PlatformWindowFactoryDelegateForTesting {
+   public:
+    ScopedFactory() {
+      aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
+          this);
+    }
+    ~ScopedFactory() override {
+      aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
+          nullptr);
+    }
+    std::unique_ptr<ui::PlatformWindow> Create(
+        aura::WindowTreeHostPlatform* host) override {
+      auto stub = std::make_unique<TestModalStubWindow>(host, ++next_widget_);
+      last_stub_ = stub->AsWeakPtr();
+      return stub;
+    }
+    TestModalStubWindow* last_stub() const { return last_stub_.get(); }
+
+   private:
+    gfx::AcceleratedWidget next_widget_ = gfx::kNullAcceleratedWidget;
+    base::WeakPtr<TestModalStubWindow> last_stub_;
+  } factory;
+
+  struct Case {
+    ui::mojom::ModalType modal_type;
+    std::vector<bool> expected_calls;
+  };
+  const Case kCases[] = {
+      {ui::mojom::ModalType::kNone, {}},
+      {ui::mojom::ModalType::kChild, {}},
+      {ui::mojom::ModalType::kWindow, {true}},
+      {ui::mojom::ModalType::kSystem, {true}},
+  };
+
+  for (const auto& test_case : kCases) {
+    Widget widget;
+    auto delegate = std::make_unique<WidgetDelegate>();
+    delegate->SetModalType(test_case.modal_type);
+    Widget::InitParams params =
+        CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                     Widget::InitParams::TYPE_WINDOW);
+    params.delegate = delegate.get();
+    auto* native_widget = new DesktopNativeWidgetAura(&widget);
+    params.native_widget = native_widget;
+    params.desktop_window_tree_host =
+        new DesktopWindowTreeHostLinux(&widget, native_widget);
+    widget.Init(std::move(params));
+
+    ASSERT_TRUE(factory.last_stub());
+    EXPECT_EQ(test_case.expected_calls, factory.last_stub()->modal_calls());
+    widget.CloseNow();
+  }
 }
 #endif  // BUILDFLAG(IS_LINUX)
 

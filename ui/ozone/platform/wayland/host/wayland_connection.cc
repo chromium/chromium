@@ -10,6 +10,7 @@
 #include <xdg-shell-client-protocol.h>
 
 #include <cstdint>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
@@ -98,6 +99,7 @@ constexpr uint32_t kMaxXdgOutputManagerVersion = 3;
 constexpr uint32_t kMaxKeyboardShortcutsInhibitManagerVersion = 1;
 constexpr uint32_t kMaxWpContentTypeVersion = 1;
 constexpr uint32_t kMaxFixesVersion = 2;
+constexpr uint32_t kMaxXdgWmDialogVersion = 1;
 
 int64_t ConvertTimespecToMicros(const struct timespec& ts) {
   // On 32-bit systems, the calculation cannot overflow int64_t.
@@ -804,6 +806,14 @@ void WaylandConnection::HandleGlobal(wl_registry* registry,
         wl::Bind<wl_fixes>(registry, name, std::min(version, kMaxFixesVersion));
     if (!fixes_) {
       LOG(ERROR) << "Failed to bind to wl_fixes global";
+      return;
+    }
+  } else if (!xdg_wm_dialog_v1_ &&
+             std::string_view(interface) == "xdg_wm_dialog_v1") {
+    xdg_wm_dialog_v1_ = wl::Bind<xdg_wm_dialog_v1>(
+        registry, name, std::min(version, kMaxXdgWmDialogVersion));
+    if (!xdg_wm_dialog_v1_) {
+      LOG(ERROR) << "Failed to bind to xdg_wm_dialog_v1 global";
       return;
     }
   }

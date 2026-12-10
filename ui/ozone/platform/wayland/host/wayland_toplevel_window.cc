@@ -41,6 +41,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_seat.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_drag_controller.h"
+#include "ui/ozone/platform/wayland/host/wayland_window_manager.h"
 #include "ui/ozone/platform/wayland/host/wayland_zwp_pointer_constraints.h"
 #include "ui/ozone/platform/wayland/host/xdg_activation.h"
 #include "ui/ozone/platform/wayland/host/xdg_session.h"
@@ -92,6 +93,12 @@ bool WaylandToplevelWindow::CreateXdgToplevel() {
 
   xdg_toplevel_->SetAppId(app_id_);
   xdg_toplevel_->SetTitle(window_title_);
+  if (parent_toplevel_ && parent_toplevel_->xdg_toplevel()) {
+    xdg_toplevel_->SetParent(*parent_toplevel_->xdg_toplevel());
+  }
+  if (system_modal_) {
+    xdg_toplevel_->SetSystemModal(true);
+  }
   SetSizeConstraints();
   if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
     if (fullscreen_state_ == FullscreenState::kClient) {
@@ -1182,6 +1189,15 @@ bool WaylandToplevelWindow::OnInitialize(
     PlatformWindowDelegate::State* state) {
   state->window_state = PlatformWindowState::kNormal;
 
+  if (auto* parent =
+          connection()->window_manager()->GetWindow(properties.parent_widget)) {
+    if (auto* root_toplevel =
+            parent->GetRootParentWindow()->AsWaylandToplevelWindow();
+        root_toplevel && root_toplevel != this) {
+      parent_toplevel_ = root_toplevel->weak_ptr_factory_.GetWeakPtr();
+    }
+  }
+
   app_id_ = properties.wayland_app_id;
   if (!properties.startup_id.empty()) {
     pending_configure_activation_token_ = properties.startup_id;
@@ -1419,9 +1435,13 @@ void WaylandToplevelWindow::SetGtkApplicationDBusProperties(
 }
 
 void WaylandToplevelWindow::SetSystemModal(bool modal) {
+  if (system_modal_ == modal) {
+    return;
+  }
   system_modal_ = modal;
   if (xdg_toplevel_) {
     xdg_toplevel_->SetSystemModal(modal);
+    connection()->Flush();
   }
 }
 
@@ -1436,12 +1456,6 @@ void WaylandToplevelWindow::OnSessionDestroying() {
   toplevel_session_.reset();
   session_observer_.Reset();
   session_ = nullptr;
-}
-
-void WaylandToplevelWindow::UpdateSystemModal() {
-  if (xdg_toplevel_) {
-    xdg_toplevel_->SetSystemModal(system_modal_);
-  }
 }
 
 std::string WaylandToplevelWindow::GetWorkspace() const {

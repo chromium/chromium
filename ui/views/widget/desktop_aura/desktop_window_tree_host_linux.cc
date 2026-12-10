@@ -37,6 +37,7 @@
 #include "ui/linux/linux_ui.h"
 #include "ui/linux/window_frame_provider.h"
 #include "ui/native_theme/native_theme.h"
+#include "ui/platform_window/extensions/system_modal_extension.h"
 #include "ui/platform_window/extensions/wayland_extension.h"
 #include "ui/platform_window/extensions/x11_extension.h"
 #include "ui/platform_window/platform_window.h"
@@ -424,12 +425,15 @@ void DesktopWindowTreeHostLinux::InitModalType(
     ui::mojom::ModalType modal_type) {
   switch (modal_type) {
     case ui::mojom::ModalType::kNone:
+    case ui::mojom::ModalType::kChild:
       break;
-    default:
-      // TODO(erg): Figure out under what situations |modal_type| isn't
-      // none. The comment in desktop_native_widget_aura.cc suggests that this
-      // is rare.
-      NOTIMPLEMENTED();
+    case ui::mojom::ModalType::kWindow:
+    case ui::mojom::ModalType::kSystem:
+      if (auto* modal_extension =
+              ui::GetSystemModalExtension(*platform_window())) {
+        modal_extension->SetSystemModal(true);
+      }
+      break;
   }
 }
 
