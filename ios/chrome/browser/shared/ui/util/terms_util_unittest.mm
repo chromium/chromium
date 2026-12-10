@@ -4,17 +4,22 @@
 
 #import "ios/chrome/browser/shared/ui/util/terms_util.h"
 
+#import <optional>
+
 #import "base/apple/foundation_util.h"
+#import "base/i18n/language_tag.h"
+#import "base/i18n/tag_converters.h"
 #import "base/strings/sys_string_conversions.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
 
 extern std::string GetLocalizedFileName(const std::string& base_name,
-                                        const std::string& locale,
+                                        const base::i18n::LanguageTag& locale,
                                         const std::string& ext);
 
-extern std::string GetIOSLocaleMapping(const std::string& locale);
+extern base::i18n::LanguageTag GetIOSLocaleMapping(
+    const base::i18n::LanguageTag& locale);
 
 namespace {
 
@@ -48,23 +53,40 @@ TEST_F(FileLocationsTest, TestUnifiedTermsOfServiceUrl) {
 }
 
 TEST_F(FileLocationsTest, TestIOSLocaleMapping) {
-  EXPECT_EQ("en-US", GetIOSLocaleMapping("en-US"));
-  EXPECT_EQ("es", GetIOSLocaleMapping("es"));
-  EXPECT_EQ("es-419", GetIOSLocaleMapping("es-MX"));
-  EXPECT_EQ("pt-BR", GetIOSLocaleMapping("pt"));
-  EXPECT_EQ("pt-PT", GetIOSLocaleMapping("pt-PT"));
-  EXPECT_EQ("zh-CN", GetIOSLocaleMapping("zh-Hans"));
-  EXPECT_EQ("zh-TW", GetIOSLocaleMapping("zh-Hant"));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en-US"),
+            GetIOSLocaleMapping(base::i18n::GetKnownLanguageTag("en-US")));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("es"),
+            GetIOSLocaleMapping(base::i18n::GetKnownLanguageTag("es")));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("es-419"),
+            GetIOSLocaleMapping(base::i18n::GetKnownLanguageTag("es-MX")));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("pt-BR"),
+            GetIOSLocaleMapping(base::i18n::GetKnownLanguageTag("pt")));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("pt-PT"),
+            GetIOSLocaleMapping(base::i18n::GetKnownLanguageTag("pt-PT")));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-CN"),
+            GetIOSLocaleMapping(base::i18n::GetKnownLanguageTag("zh-Hans")));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-TW"),
+            GetIOSLocaleMapping(base::i18n::GetKnownLanguageTag("zh-Hant")));
 }
 
 TEST_F(FileLocationsTest, TestFileNameLocaleWithExtension) {
-  EXPECT_EQ(enFile_, GetLocalizedFileName(termsBaseName_, "en", extension_));
-  EXPECT_EQ(frFile_, GetLocalizedFileName(termsBaseName_, "fr", extension_));
-  EXPECT_EQ(frFile_, GetLocalizedFileName(termsBaseName_, "fr-XX", extension_));
+  EXPECT_EQ(enFile_, GetLocalizedFileName(termsBaseName_,
+                                          base::i18n::GetKnownLanguageTag("en"),
+                                          extension_));
+  EXPECT_EQ(frFile_, GetLocalizedFileName(termsBaseName_,
+                                          base::i18n::GetKnownLanguageTag("fr"),
+                                          extension_));
+  EXPECT_EQ(frFile_, GetLocalizedFileName(
+                         termsBaseName_,
+                         base::i18n::GetLanguageTagFromString("fr-XX").value(),
+                         extension_));
 
   // No ToS for "xx" locale so expect default "en" ToS. Unlikely, but this
   // test will fail once the ToS for "xx" locale is added.
-  EXPECT_EQ(enFile_, GetLocalizedFileName(termsBaseName_, "xx", extension_));
+  EXPECT_EQ(enFile_, GetLocalizedFileName(
+                         termsBaseName_,
+                         base::i18n::GetLanguageTagFromString("xx").value(),
+                         extension_));
 }
 
 // Tests that locale/languages available on iOS are mapped to either a
@@ -88,14 +110,14 @@ TEST_F(FileLocationsTest, TestTermsOfServiceForSupportedLanguages) {
   // to ios/chrome/browser/shared/ui/util/BUILD.gn
   NSMutableSet<NSString*>* incorrectFallback = [NSMutableSet set];
   for (NSString* locale in [NSLocale availableLocaleIdentifiers]) {
-    NSString* normalizedLocale =
-        [locale stringByReplacingOccurrencesOfString:@"_" withString:@"-"];
-    NSArray* parts = [normalizedLocale componentsSeparatedByString:@"-"];
-    NSString* language = [parts objectAtIndex:0];
+    std::optional<base::i18n::LanguageTag> tag =
+        base::i18n::GetLanguageTagFromString(base::SysNSStringToUTF8(locale));
+    if (!tag) {
+      continue;
+    }
+    NSString* language = base::SysUTF8ToNSString(tag->language_subtag());
     std::string filename = GetLocalizedFileName(
-        termsBaseName_,
-        GetIOSLocaleMapping(base::SysNSStringToUTF8(normalizedLocale)),
-        extension_);
+        termsBaseName_, GetIOSLocaleMapping(*tag), extension_);
     if (filename == enFile_ && ![language isEqualToString:@"en"] &&
         [localizedTermsHtml containsObject:language]) {
       [incorrectFallback addObject:language];

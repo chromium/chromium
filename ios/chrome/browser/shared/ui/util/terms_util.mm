@@ -4,8 +4,12 @@
 
 #import "ios/chrome/browser/shared/ui/util/terms_util.h"
 
+#import <string_view>
+
 #import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
+#import "base/i18n/language_tag.h"
+#import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -26,9 +30,9 @@ const char kHtmlFileExtension[] = "html";
 // bundle and returns the filename. Returns an empty string if resource does not
 // exist.
 std::string FindFileInResource(const std::string& base_name,
-                               const std::string& language,
+                               std::string_view language,
                                const std::string& ext) {
-  std::string resource_file(base_name + "_" + language);
+  std::string resource_file = base::StrCat({base_name, "_", language});
   BOOL exists = [base::apple::FrameworkBundle()
                     URLForResource:base::SysUTF8ToNSString(resource_file)
                      withExtension:base::SysUTF8ToNSString(ext)] != nil;
@@ -41,15 +45,19 @@ std::string FindFileInResource(const std::string& base_name,
 // Most notably, "pt" means "pt-BR" (Brazillian Portuguese). This
 // function normalizes the locale into language-region code used by
 // Chrome.
-std::string GetIOSLocaleMapping(const std::string& locale) {
-  if (locale == "pt") {  // Brazillian Portuguese
-    return "pt-BR";
-  } else if (locale == "zh-Hans") {  // Chinese Simplified script
-    return "zh-CN";
-  } else if (locale == "zh-Hant") {  // Chinese Traditional script
-    return "zh-TW";
-  } else if (locale == "es-MX") {
-    return "es-419";
+base::i18n::LanguageTag GetIOSLocaleMapping(
+    const base::i18n::LanguageTag& locale) {
+  if (locale ==
+      base::i18n::GetKnownLanguageTag("pt")) {  // Brazillian Portuguese
+    return base::i18n::GetKnownLanguageTag("pt-BR");
+  } else if (locale == base::i18n::GetKnownLanguageTag(
+                           "zh-Hans")) {  // Chinese Simplified script
+    return base::i18n::GetKnownLanguageTag("zh-CN");
+  } else if (locale == base::i18n::GetKnownLanguageTag(
+                           "zh-Hant")) {  // Chinese Traditional script
+    return base::i18n::GetKnownLanguageTag("zh-TW");
+  } else if (locale == base::i18n::GetKnownLanguageTag("es-MX")) {
+    return base::i18n::GetKnownLanguageTag("es-419");
   }
   return locale;
 }
@@ -65,19 +73,15 @@ std::string GetIOSLocaleMapping(const std::string& locale) {
 // ui/base/l10n/l10n_util.cc. This corresponds to a language or a country code,
 // e.g. "en", "en-US", "fr", etc.
 std::string GetLocalizedFileName(const std::string& base_name,
-                                 const std::string& locale,
+                                 const base::i18n::LanguageTag& locale,
                                  const std::string& ext) {
-  std::string mappedLocale = GetIOSLocaleMapping(locale);
-  std::string resource_file = FindFileInResource(base_name, mappedLocale, ext);
-  if (resource_file.empty() && mappedLocale.length() > 2 &&
-      mappedLocale[2] == '-') {
-    std::string language = mappedLocale.substr(0, 2);
-    resource_file = FindFileInResource(base_name, language, ext);
-  }
-  if (resource_file.empty() && mappedLocale.length() > 3 &&
-      mappedLocale[3] == '-') {
-    std::string language = mappedLocale.substr(0, 3);
-    resource_file = FindFileInResource(base_name, language, ext);
+  base::i18n::LanguageTag mapped_locale = GetIOSLocaleMapping(locale);
+  std::string resource_file =
+      FindFileInResource(base_name, mapped_locale.tag_string(), ext);
+  if (resource_file.empty() &&
+      mapped_locale.language_subtag() != mapped_locale.tag_string()) {
+    resource_file =
+        FindFileInResource(base_name, mapped_locale.language_subtag(), ext);
   }
   if (resource_file.empty()) {
     // Default to English if resource is still not found.
@@ -88,12 +92,10 @@ std::string GetLocalizedFileName(const std::string& base_name,
 }
 
 std::string GetTermsOfServicePath() {
-  std::string_view locale = GetApplicationContext()
-                                ->GetApplicationLocaleStorage()
-                                ->GetTag()
-                                .tag_string();
-  return GetLocalizedFileName(kChromeTosFilePrefix, std::string(locale),
-                              kHtmlFileExtension);
+  return GetLocalizedFileName(
+      kChromeTosFilePrefix,
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag(),
+      kHtmlFileExtension);
 }
 
 GURL GetUnifiedTermsOfServiceURL(bool embbed) {

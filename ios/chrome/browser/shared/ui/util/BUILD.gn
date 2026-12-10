@@ -110,6 +110,7 @@ source_set("terms_util") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/application_locale_storage",
     "//components/resources:terms_resources",
     "//ios/chrome/app/strings",
@@ -188,6 +189,7 @@ source_set("unit_tests") {
     ":util_swift",
     ":vertical_bar_util",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/test/app:test_support",
