@@ -22,6 +22,9 @@
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view_layout.h"
 #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_strip_overflow_indicator_view.h"
@@ -31,6 +34,9 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/prefs/pref_service.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -950,4 +956,82 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
   tab_strip_view->GetWidget()->LayoutRootViewIfNecessary();
   EXPECT_TRUE(pinned_scroll->GetDrawOverflowIndicator());
   EXPECT_TRUE(unpinned_scroll->GetDrawOverflowIndicator());
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
+                       ScrollViewToVisibleClearsOverflowIndicatorsForGroups) {
+  AppendPinnedTab();
+  SetWindowWidth(500);
+  AddTabsUntilScrollable();
+  AppendTab();
+  AppendTab();
+
+  auto* model = GetTabStripModel();
+  const int first_unpinned = model->IndexOfFirstNonPinnedTab();
+  model->AddToNewGroup({first_unpinned});
+  const tab_groups::TabGroupId last_group =
+      model->AddToNewGroup({model->count() - 1});
+  model->ChangeTabGroupVisuals(
+      last_group,
+      tab_groups::TabGroupVisualData(u"", tab_groups::TabGroupColorId::kGrey,
+                                     /*is_collapsed=*/true),
+      /*is_customized=*/false);
+
+  auto* tab_strip_view = GetTabStripView();
+  ASSERT_NE(tab_strip_view, nullptr);
+  tab_strip_view->GetWidget()->LayoutRootViewIfNecessary();
+
+  auto* unpinned_scroll = tab_strip_view->unpinned_tabs_scroll_view();
+  auto* left_indicator =
+      tab_strip_view->GetUnpinnedLeftOverflowIndicatorForTesting();
+  ui::Layer* viewport_layer = unpinned_scroll->contents()->parent()->layer();
+  ASSERT_FALSE(
+      tab_strip_view->pinned_tabs_scroll_view()->GetDrawOverflowIndicator());
+  ASSERT_TRUE(unpinned_scroll->GetDrawOverflowIndicator());
+
+  auto get_header = [&](int tab_index) {
+    auto* group =
+        views::AsViewClass<TabGroupView>(GetTabViewAt(tab_index)->parent());
+    return group->group_header();
+  };
+  auto bounds_in_contents = [&](views::View* view) {
+    return views::View::ConvertRectToTarget(view, unpinned_scroll->contents(),
+                                            view->GetLocalBounds());
+  };
+
+  // Leading group header right at its leading padding offset must scroll to 0
+  // so the indicator hides and clears the viewport clip.
+  views::View* first_header = get_header(first_unpinned);
+  const gfx::Rect first_bounds = bounds_in_contents(first_header);
+  ASSERT_EQ(first_bounds.x(), TabGroupStyle::GetLeadingGroupHeaderPadding());
+  unpinned_scroll->ScrollToOffset(gfx::PointF(first_bounds.x(), 0));
+  ASSERT_TRUE(left_indicator->GetVisible());
+  ASSERT_FALSE(viewport_layer->clip_rect().IsEmpty());
+  first_header->ScrollViewToVisible();
+  EXPECT_EQ(unpinned_scroll->GetVisibleRect().x(), 0);
+  EXPECT_FALSE(left_indicator->GetVisible());
+  EXPECT_TRUE(viewport_layer->clip_rect().IsEmpty());
+
+  // Non-leading view scrolled past must clear the seam overlap and left shadow.
+  views::View* middle_tab = GetTabViewAt(first_unpinned + 2);
+  const gfx::Rect middle_bounds = bounds_in_contents(middle_tab);
+  const int left_margin =
+      TabStyle::Get()->GetTabOverlap() +
+      HorizontalTabStripOverflowIndicatorView::kShadowThickness;
+  ASSERT_GT(middle_bounds.x(), left_margin);
+  unpinned_scroll->ScrollToOffset(gfx::PointF(middle_bounds.x() + 20, 0));
+  middle_tab->ScrollViewToVisible();
+  EXPECT_GE(middle_bounds.x(),
+            unpinned_scroll->GetVisibleRect().x() + left_margin);
+
+  // Trailing collapsed group header must clear the right shadow over its
+  // trailing padding.
+  views::View* last_header = get_header(model->count() - 1);
+  const gfx::Rect last_bounds = bounds_in_contents(last_header);
+  ASSERT_LT(last_bounds.right(), unpinned_scroll->contents()->width());
+  unpinned_scroll->ScrollToOffset(gfx::PointF(0, 0));
+  last_header->ScrollViewToVisible();
+  EXPECT_LE(last_bounds.right(),
+            unpinned_scroll->GetVisibleRect().right() -
+                HorizontalTabStripOverflowIndicatorView::kShadowThickness);
 }

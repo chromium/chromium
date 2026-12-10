@@ -27,6 +27,10 @@ class PinnedTabContainerView;
 class UnpinnedTabContainerView;
 class TabScrollButtonContainer;
 
+namespace gfx {
+class Insets;
+}  // namespace gfx
+
 namespace tabs {
 class UnpinnedTabScrollTypeRecorder;
 class UnpinnedTabScrollableStateRecorder;
@@ -177,6 +181,12 @@ class TabStripView final : public views::View,
   gfx::Rect GetBoundsInScrollViewContents(views::View* view,
                                           views::ScrollView* scroll_view);
   gfx::Rect GetUnmirroredScrollViewUnmaskedBounds(
+      const views::ScrollView* scroll_view) const;
+  const HorizontalTabStripOverflowIndicatorView* GetLeftIndicator(
+      const views::ScrollView* scroll_view) const;
+  const HorizontalTabStripOverflowIndicatorView* GetRightIndicator(
+      const views::ScrollView* scroll_view) const;
+  gfx::Insets GetHorizontalOverflowIndicatorInsets(
       const views::ScrollView* scroll_view) const;
   void UpdateScrollViewViewportClip(views::ScrollView* scroll_view);
   gfx::Rect GetOpaqueVisibleRectForScrollTarget(

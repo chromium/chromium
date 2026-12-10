@@ -1106,26 +1106,28 @@ gfx::Rect TabStripView::GetBoundsInScrollViewContents(
   return bounds;
 }
 
-gfx::Rect TabStripView::GetOpaqueVisibleRectForScrollTarget(
-    views::ScrollView* scroll_view,
-    const gfx::Rect& target_bounds) const {
-  gfx::Rect opaque_visible_rect = scroll_view->GetOpaqueVisibleRect();
-  if (orientation_ == TabStripOrientation::kVertical) {
-    return opaque_visible_rect;
+const HorizontalTabStripOverflowIndicatorView* TabStripView::GetLeftIndicator(
+    const views::ScrollView* scroll_view) const {
+  return scroll_view == pinned_tabs_scroll_view_
+             ? pinned_left_overflow_indicator_.get()
+             : unpinned_left_overflow_indicator_.get();
+}
+
+const HorizontalTabStripOverflowIndicatorView* TabStripView::GetRightIndicator(
+    const views::ScrollView* scroll_view) const {
+  return scroll_view == pinned_tabs_scroll_view_
+             ? pinned_right_overflow_indicator_.get()
+             : unpinned_right_overflow_indicator_.get();
+}
+
+gfx::Insets TabStripView::GetHorizontalOverflowIndicatorInsets(
+    const views::ScrollView* scroll_view) const {
+  if (orientation_ != TabStripOrientation::kHorizontal || !scroll_view) {
+    return gfx::Insets();
   }
 
-  // `ScrollView::GetOpaqueVisibleRect()` only accounts for gradient masks
-  // (used by vertical tabs). For horizontal tabs, inset by the painted width
-  // of any visible custom overflow indicators (or indicators that will become
-  // visible after scrolling `target_bounds` into view) so scrolled-to-fit tabs
-  // clear both the indicator shadow and seam padding.
-  const gfx::Rect visible_rect = scroll_view->GetVisibleRect();
-  const auto* left_indicator = scroll_view == pinned_tabs_scroll_view_
-                                   ? pinned_left_overflow_indicator_.get()
-                                   : unpinned_left_overflow_indicator_.get();
-  const auto* right_indicator = scroll_view == pinned_tabs_scroll_view_
-                                    ? pinned_right_overflow_indicator_.get()
-                                    : unpinned_right_overflow_indicator_.get();
+  const auto* left_indicator = GetLeftIndicator(scroll_view);
+  const auto* right_indicator = GetRightIndicator(scroll_view);
   const bool has_pinned =
       pinned_tabs_scroll_view_ && pinned_tabs_scroll_view_->width() > 0;
   const bool has_unpinned =
@@ -1143,21 +1145,46 @@ gfx::Rect TabStripView::GetOpaqueVisibleRectForScrollTarget(
       (scroll_view == pinned_tabs_scroll_view_ && has_unpinned)
           ? TabStyle::Get()->GetTabOverlap() / 2
           : 0;
+  return gfx::Insets::TLBR(
+      0,
+      left_indicator
+          ? left_overlap +
+                HorizontalTabStripOverflowIndicatorView::kShadowThickness
+          : 0,
+      0,
+      right_indicator
+          ? right_overlap +
+                HorizontalTabStripOverflowIndicatorView::kShadowThickness
+          : 0);
+}
+
+gfx::Rect TabStripView::GetOpaqueVisibleRectForScrollTarget(
+    views::ScrollView* scroll_view,
+    const gfx::Rect& target_bounds) const {
+  gfx::Rect opaque_visible_rect = scroll_view->GetOpaqueVisibleRect();
+  if (orientation_ == TabStripOrientation::kVertical) {
+    return opaque_visible_rect;
+  }
+
+  // `ScrollView::GetOpaqueVisibleRect()` only accounts for gradient masks
+  // (used by vertical tabs). For horizontal tabs, inset by the painted width
+  // of any visible custom overflow indicators (or indicators that will become
+  // visible after scrolling `target_bounds` into view) so scrolled-to-fit tabs
+  // clear both the indicator shadow and seam padding.
+  const gfx::Rect visible_rect = scroll_view->GetVisibleRect();
+  const auto* left_indicator = GetLeftIndicator(scroll_view);
+  const auto* right_indicator = GetRightIndicator(scroll_view);
+  const gfx::Insets max_insets =
+      GetHorizontalOverflowIndicatorInsets(scroll_view);
   const int left_indicator_width =
       left_indicator
-          ? std::min(
-                left_overlap +
-                    HorizontalTabStripOverflowIndicatorView::kShadowThickness,
-                std::max(0, target_bounds.x()))
+          ? std::min(max_insets.left(), std::max(0, target_bounds.x()))
           : 0;
   const int right_indicator_width =
-      right_indicator
-          ? std::min(
-                right_overlap +
-                    HorizontalTabStripOverflowIndicatorView::kShadowThickness,
-                std::max(0, scroll_view->contents()->width() -
-                                target_bounds.right()))
-          : 0;
+      right_indicator ? std::min(max_insets.right(),
+                                 std::max(0, scroll_view->contents()->width() -
+                                                 target_bounds.right()))
+                      : 0;
   const bool will_show_left =
       left_indicator &&
       (left_indicator->GetVisible() ||
@@ -1225,6 +1252,15 @@ void TabStripView::UpdateScrollViewLayers() {
   }
   UpdateScrollViewViewportClip(pinned_tabs_scroll_view_);
   UpdateScrollViewViewportClip(unpinned_tabs_scroll_view_);
+
+  if (pinned_tabs_scroll_view_) {
+    pinned_tabs_scroll_view_->SetPreferredViewportMargins(
+        GetHorizontalOverflowIndicatorInsets(pinned_tabs_scroll_view_));
+  }
+  if (unpinned_tabs_scroll_view_) {
+    unpinned_tabs_scroll_view_->SetPreferredViewportMargins(
+        GetHorizontalOverflowIndicatorInsets(unpinned_tabs_scroll_view_));
+  }
 
   const bool draw_pinned_above_unpinned = ShouldDrawPinnedAboveUnpinned();
   if (draw_pinned_above_unpinned != is_drawing_pinned_above_unpinned_) {
