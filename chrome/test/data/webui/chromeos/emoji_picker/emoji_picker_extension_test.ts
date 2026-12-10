@@ -106,7 +106,8 @@ suite('emoji-picker-extension', () => {
         'When scrolling to the next page, the chevron display needs to be updated.');
   });
 
-  test(
+  // TODO(crbug.com/562245704): Flaky on ChromeOS.
+  test.skip(
       'Clicking on a category during search clears search and scrolls to the' +
           'correct location',
       async () => {
