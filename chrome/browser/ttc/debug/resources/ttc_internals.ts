@@ -8,9 +8,10 @@
  * detected in real time and the session's events.
  */
 
+import {exportWav} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
-import {Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
+import {AudioStream, Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
 import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, kvTable, logError, num} from './util.js';
 
@@ -187,7 +188,9 @@ function renderHeader() {
   $('session-id').textContent = sessionId ? `server session ${sessionId}` : '';
   $('copy-session-id').hidden = !sessionId;
   // Without a session there is nothing to export.
-  $<HTMLButtonElement>('export-json').disabled = !session;
+  for (const id of ['export-json', 'export-input-wav', 'export-output-wav']) {
+    $<HTMLButtonElement>(id).disabled = !session;
+  }
 
   const banner = $('banner');
   banner.hidden = !(snapshot && session && snapshot.noResponseSuspected);
@@ -420,6 +423,12 @@ function main() {
               `ttc_session_${Date.now()}.json`);
         })
         .catch(logError);
+  });
+  $('export-input-wav').addEventListener('click', () => {
+    exportWav(AudioStream.kInput, 'input').catch(logError);
+  });
+  $('export-output-wav').addEventListener('click', () => {
+    exportWav(AudioStream.kOutput, 'output').catch(logError);
   });
 
   setFrameCallback(frame);

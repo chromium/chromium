@@ -126,7 +126,9 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
       return !node.hidden && node.getClientRects().length > 0;
     };
     // There is nothing to export.
-    const exportDisabled = document.getElementById('export-json').disabled;
+    const exportDisabled =
+        ['export-json', 'export-input-wav', 'export-output-wav'].every(
+            id => document.getElementById(id).disabled);
     return [document.title, shown('empty-state'), shown('problems-badge'),
             shown('events-empty'), shown('copy-session-id'),
             exportDisabled].join(',');

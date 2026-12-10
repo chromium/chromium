@@ -2,15 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Playback of the exact audio sent to and received from the server.
+// Playback and export of the exact audio sent to and received from the
+// server.
 
 import type {BigBuffer} from '//resources/mojo/mojo/public/mojom/base/big_buffer.mojom-webui.js';
 
 import {BrowserProxy} from './browser_proxy.js';
 import type {AudioStream} from './ttc_debug.mojom-webui.js';
+import {download} from './util.js';
+
+// The most audio GetAudio() returns per call.
+// LINT.IfChange(MaxRange)
+const MAX_RANGE_MS = 15 * 60 * 1000;
+// LINT.ThenChange(//chrome/browser/ttc/debug/ttc_session_audio_recorder.h:MaxRange)
 
 interface Pcm {
-  samples: Int16Array;
+  samples: Int16Array<ArrayBuffer>;
   sampleRate: number;
 }
 
@@ -20,7 +27,7 @@ let currentSource: AudioBufferSourceNode|null = null;
 // not start after a newer one.
 let playRequest = 0;
 
-function bigBufferToBytes(bigBuffer: BigBuffer): Uint8Array {
+function bigBufferToBytes(bigBuffer: BigBuffer): Uint8Array<ArrayBuffer> {
   if (bigBuffer.bytes !== undefined) {
     return new Uint8Array(bigBuffer.bytes);
   }
@@ -48,8 +55,8 @@ async function fetchPcm(
       endMs < 0) {
     return {samples: new Int16Array(0), sampleRate: 0};
   }
-  const {pcm16, sampleRate} =
-      await BrowserProxy.getInstance().handler.getAudio(stream, startMs, endMs);
+  const {pcm16, sampleRate} = await BrowserProxy.getInstance().handler.getAudio(
+      stream, {startMs, endMs});
   const bytes = bigBufferToBytes(pcm16);
   const samples = new Int16Array(
       bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
@@ -88,4 +95,64 @@ export function playRange(stream: AudioStream, startMs: number, endMs: number) {
     // Not a page error: e.g. the machine has no audio output.
     console.warn('Could not play audio', error);
   });
+}
+
+// A WAV file of the `length` samples in `chunks`.
+function encodeWav(
+    chunks: Array<Int16Array<ArrayBuffer>>, length: number,
+    sampleRate: number): Blob {
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const writeString = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; ++i) {
+      view.setUint8(offset + i, text.charCodeAt(i));
+    }
+  };
+  const dataBytes = length * 2;
+  writeString(0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  writeString(8, 'WAVE');
+  writeString(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);  // PCM
+  view.setUint16(22, 1, true);  // Mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, 'data');
+  view.setUint32(40, dataBytes, true);
+  return new Blob([header, ...chunks], {type: 'audio/wav'});
+}
+
+// Downloads all of `stream` as a WAV file, with silence where nothing was
+// recorded. The audio is fetched in chunks of at most MAX_RANGE_MS, the most
+// GetAudio() returns per call.
+export async function exportWav(stream: AudioStream, name: string) {
+  const {segments} =
+      await BrowserProxy.getInstance().handler.getAudioSegments(stream);
+  const first = segments[0];
+  const last = segments[segments.length - 1];
+  if (!first || !last) {
+    return;
+  }
+  const chunks: Array<Int16Array<ArrayBuffer>> = [];
+  let sampleRate = 0;
+  let length = 0;
+  for (let start = first.startMs; start < last.endMs; start += MAX_RANGE_MS) {
+    const end = Math.min(start + MAX_RANGE_MS, last.endMs);
+    const pcm = await fetchPcm(stream, start, end);
+    sampleRate = pcm.sampleRate;
+    // GetAudio() returns nothing, not silence, for a range without any audio.
+    const samples = pcm.samples.length ?
+        pcm.samples :
+        new Int16Array(Math.round((end - start) * sampleRate / 1000));
+    chunks.push(samples);
+    length += samples.length;
+  }
+  if (!length) {
+    return;
+  }
+  download(
+      encodeWav(chunks, length, sampleRate), `ttc_${name}_${Date.now()}.wav`);
 }

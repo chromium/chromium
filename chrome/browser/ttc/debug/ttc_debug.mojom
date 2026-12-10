@@ -143,6 +143,13 @@ enum AudioStream {
   kOutput,
 };
 
+// A range [start_ms, end_ms) of a recorded audio stream, in milliseconds since
+// the session started.
+struct AudioSegment {
+  double start_ms;
+  double end_ms;
+};
+
 // Implemented by the page.
 interface Page {
   // A new TTC session started recording, or the recorded one ended. The page
@@ -169,13 +176,17 @@ interface PageHandler {
   // Asks for the full state of the current (or last) session, so a page opened
   // mid-session can catch up. Answered with Page.OnState().
   RequestState();
-  // Little-endian PCM16 samples of `stream` covering [start_ms, end_ms), with
+  // Little-endian PCM16 samples of `stream` covering `range`, with
   // silence where nothing was recorded. The range is trimmed to 15 minutes and
   // to the end of the recorded audio; an empty or reversed range returns no
   // samples. Times are milliseconds since the session started: a negative or
   // non-finite one is a bad message.
-  GetAudio(AudioStream stream, double start_ms, double end_ms)
+  GetAudio(AudioStream stream, AudioSegment range)
       => (mojo_base.mojom.BigBuffer pcm16, int32 sample_rate);
+  // The parts of `stream` that hold recorded audio, in milliseconds since the
+  // session started; none without a session. The page fetches them with
+  // GetAudio() to export the stream.
+  GetAudioSegments(AudioStream stream) => (array<AudioSegment> segments);
   // JSON with everything except audio, including the transcripts of what the
   // user and the model said, for attaching to bugs.
   ExportSession() => (string json);

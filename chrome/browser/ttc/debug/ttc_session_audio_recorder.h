@@ -36,7 +36,9 @@ class TtcSessionAudioRecorder {
   static constexpr int kOutputSampleRate = 24000;
   static constexpr base::TimeDelta kMaxGap = base::Milliseconds(300);
   // Upper bound on the duration returned by a single GetRange() call.
+  // LINT.IfChange(MaxRange)
   static constexpr base::TimeDelta kMaxRange = base::Minutes(15);
+  // LINT.ThenChange(//chrome/browser/ttc/debug/resources/audio.ts:MaxRange)
 
   struct Placement {
     base::TimeDelta start;

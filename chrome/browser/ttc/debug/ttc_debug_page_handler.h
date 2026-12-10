@@ -40,9 +40,10 @@ class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
   // ttc_debug::mojom::PageHandler:
   void RequestState() override;
   void GetAudio(ttc_debug::mojom::AudioStream stream,
-                double start_ms,
-                double end_ms,
+                ttc_debug::mojom::AudioSegmentPtr range,
                 GetAudioCallback callback) override;
+  void GetAudioSegments(ttc_debug::mojom::AudioStream stream,
+                        GetAudioSegmentsCallback callback) override;
   void ExportSession(ExportSessionCallback callback) override;
 
  private:

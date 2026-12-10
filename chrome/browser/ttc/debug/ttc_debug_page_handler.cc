@@ -196,11 +196,12 @@ void TtcDebugPageHandler::RequestState() {
 }
 
 void TtcDebugPageHandler::GetAudio(ttc_debug::mojom::AudioStream stream,
-                                   double start_ms,
-                                   double end_ms,
+                                   ttc_debug::mojom::AudioSegmentPtr range,
                                    GetAudioCallback callback) {
   // The page only asks for times within the session. The recorder trims the
   // range to what was recorded.
+  const double start_ms = range->start_ms;
+  const double end_ms = range->end_ms;
   if (!std::isfinite(start_ms) || !std::isfinite(end_ms) || start_ms < 0 ||
       end_ms < 0) {
     receiver_.ReportBadMessage(
@@ -219,6 +220,19 @@ void TtcDebugPageHandler::GetAudio(ttc_debug::mojom::AudioStream stream,
       base::Milliseconds(end_ms));
   std::move(callback).Run(mojo_base::BigBuffer(base::as_byte_span(samples)),
                           sample_rate);
+}
+
+void TtcDebugPageHandler::GetAudioSegments(ttc_debug::mojom::AudioStream stream,
+                                           GetAudioSegmentsCallback callback) {
+  std::vector<ttc_debug::mojom::AudioSegmentPtr> result;
+  if (TtcDebugSession* session = GetSession()) {
+    for (const TtcSessionAudioRecorder::Placement& range :
+         session->recorder().SegmentRanges(ToStream(stream))) {
+      result.push_back(ttc_debug::mojom::AudioSegment::New(
+          range.start.InMillisecondsF(), range.end.InMillisecondsF()));
+    }
+  }
+  std::move(callback).Run(std::move(result));
 }
 
 void TtcDebugPageHandler::ExportSession(ExportSessionCallback callback) {
