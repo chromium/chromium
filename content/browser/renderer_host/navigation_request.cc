@@ -18,6 +18,8 @@
 #include "base/check_is_test.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/debug/alias.h"
 #include "base/debug/crash_logging.h"
@@ -14298,6 +14300,44 @@ std::unique_ptr<network::PermissionsPolicy>
 NavigationRequest::ComputePermissionsPolicyForCommit(
     const url::Origin& origin_to_commit) {
   CHECK(!IsSameDocument());
+  if (IsInOutermostMainFrame() && HasRenderFrameHost() &&
+      GetRenderFrameHost()
+          ->GetSiteInstance()
+          ->GetWebExposedIsolationInfo()
+          .is_isolated_application() &&
+      GetContentClient()
+          ->browser()
+          ->SupportsBaselinePermissionsPolicyForIsolatedApp()) {
+    const std::vector<blink::mojom::IsolatedAppPermissionPolicyEntryPtr>
+        baseline = GetContentClient()
+                       ->browser()
+                       ->GetBaselinePermissionsPolicyForIsolatedApp(
+                           frame_tree_node_->navigator()
+                               .controller()
+                               .GetBrowserContext(),
+                           url::Origin::Create(GetURL()));
+    const blink::PermissionsPolicyNameToFeatureMap& name_to_feature_map =
+        blink::GetPermissionsPolicyNameToFeatureMap();
+    base::flat_set<network::mojom::PermissionsPolicyFeature> seen_features;
+    network::ParsedPermissionsPolicy parsed_baseline;
+    for (const auto& entry : baseline) {
+      const network::mojom::PermissionsPolicyFeature* feature =
+          base::FindOrNull(name_to_feature_map, entry->feature);
+      if (!feature || !seen_features.insert(*feature).second) {
+        continue;
+      }
+      // Only check feature presence here rather than parsing untrusted
+      // allowlist strings in the browser process. Any feature listed in the
+      // manifest is conservatively treated as potentially allowed at commit
+      // time; Blink parses the allowlist and enforces the exact origins.
+      network::ParsedPermissionsPolicyDeclaration policy_declaration(*feature);
+      policy_declaration.matches_all_origins = true;
+      policy_declaration.matches_opaque_src = true;
+      parsed_baseline.push_back(std::move(policy_declaration));
+    }
+    return network::PermissionsPolicy::CreateFromParsedPolicy(parsed_baseline,
+                                                              origin_to_commit);
+  }
   RenderFrameHostImpl* parent_frame_host = GetParentFrame();
   const network::PermissionsPolicy* parent_policy =
       parent_frame_host ? parent_frame_host->GetPermissionsPolicy() : nullptr;
