@@ -5,6 +5,7 @@
 #include "media/gpu/mac/vt_video_encode_accelerator_mac.h"
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -1091,5 +1092,156 @@ TEST(VTVideoEncodeAcceleratorTest,
   }
 }
 #endif  // BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+
+TEST(VTVideoEncodeAcceleratorTest, RejectsTooSmallInitializeDimensions) {
+  base::test::TaskEnvironment task_environment;
+
+  std::vector<gfx::Size> invalid_sizes = {
+      gfx::Size(1, 64),  gfx::Size(64, 1),  gfx::Size(1, 1),
+      gfx::Size(15, 16), gfx::Size(16, 15),
+  };
+#if defined(ARCH_CPU_X86_FAMILY)
+  invalid_sizes.push_back(gfx::Size(639, 2));
+  invalid_sizes.push_back(gfx::Size(17, 480));
+#endif  // defined(ARCH_CPU_X86_FAMILY)
+
+  for (const gfx::Size& invalid_size : invalid_sizes) {
+    ErrorExpectingVEAClient client(base::NullCallback());
+    std::unique_ptr<VideoEncodeAccelerator> encoder(
+        new VTVideoEncodeAccelerator());
+
+    VideoEncodeAccelerator::Config config(
+        PIXEL_FORMAT_NV12, invalid_size, H264PROFILE_BASELINE,
+        Bitrate::ConstantBitrate(300000u), 30,
+        VideoEncodeAccelerator::Config::StorageType::kGpuMemoryBuffer,
+        VideoEncodeAccelerator::Config::ContentType::kCamera);
+    config.require_low_delay = kRequireLowDelay;
+
+    EXPECT_EQ(
+        encoder->Initialize(config, &client, std::make_unique<NullMediaLog>())
+            .code(),
+        EncoderStatus::Codes::kEncoderInitializationError)
+        << invalid_size.ToString();
+  }
+}
+
+// Regression test for crbug.com/594747437: VideoToolbox's internal pixel
+// transfer fails on 1-pixel coded or visible dimensions. Verify that
+// VTVideoEncodeAccelerator rejects such inputs before submitting them to
+// VideoToolbox across mappable SharedImage, opaque SharedImage, and CPU paths.
+TEST(VTVideoEncodeAcceleratorTest, RejectsDegenerateInputFrameDimensions) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {
+          kVTVideoEncodeAcceleratorOpaqueSharedImageEncode,
+          kVTVideoEncodeAcceleratorOpaqueRgbSharedImageEncode,
+      },
+      {});
+
+  base::test::TaskEnvironment task_environment;
+  const gfx::Size encoder_size(640, 480);
+
+  auto expect_rejected =
+      [&](VideoPixelFormat session_format,
+          VideoEncodeAccelerator::Config::StorageType storage_type,
+          scoped_refptr<VideoFrame> frame) {
+        base::RunLoop error_loop;
+        ErrorExpectingVEAClient client(error_loop.QuitClosure());
+        std::unique_ptr<VideoEncodeAccelerator> encoder(
+            new VTVideoEncodeAccelerator());
+
+        VideoEncodeAccelerator::Config config(
+            session_format, encoder_size, H264PROFILE_BASELINE,
+            Bitrate::ConstantBitrate(300000u), 30, storage_type,
+            VideoEncodeAccelerator::Config::ContentType::kCamera);
+        config.require_low_delay = kRequireLowDelay;
+
+        ASSERT_TRUE(
+            encoder
+                ->Initialize(config, &client, std::make_unique<NullMediaLog>())
+                .is_ok());
+
+        encoder->Encode(std::move(frame), /*force_keyframe=*/true);
+        error_loop.Run();
+
+        ASSERT_TRUE(client.last_status().has_value());
+        EXPECT_EQ(client.last_status()->code(),
+                  EncoderStatus::Codes::kInvalidInputFrame);
+      };
+
+  // Mappable NV12 SharedImage frames with valid coded sizes and 1-pixel
+  // visible_rect (matching readback of 1x361 and 16384x1 canvases).
+  for (const auto& [coded_size, visible_rect] :
+       std::vector<std::pair<gfx::Size, gfx::Rect>>{
+           {gfx::Size(4, 362), gfx::Rect(0, 0, 1, 361)},
+           {gfx::Size(64, 2), gfx::Rect(0, 0, 64, 1)},
+       }) {
+    gfx::ScopedIOSurface io_surface =
+        gfx::CreateIOSurface(coded_size, viz::MultiPlaneFormat::kNV12);
+    ASSERT_TRUE(io_surface);
+    gfx::GpuMemoryBufferHandle gmb_handle(std::move(io_surface));
+    auto test_sii = base::MakeRefCounted<gpu::TestSharedImageInterface>();
+    gpu::SharedImageInfo si_info(
+        viz::MultiPlaneFormat::kNV12, coded_size,
+        gfx::ColorSpace::CreateREC709(),
+        gpu::SHARED_IMAGE_USAGE_GLES2_READ |
+            gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+            gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
+            gpu::SHARED_IMAGE_USAGE_SCANOUT |
+            gpu::SHARED_IMAGE_USAGE_VIDEO_ENCODE_ACCELERATOR,
+        "DegenerateMappableNv12Frame");
+    auto shared_image = test_sii->CreateSharedImage(
+        si_info, gpu::kNullSurfaceHandle,
+        gfx::BufferUsage::SCANOUT_VEA_CPU_READ, std::move(gmb_handle));
+    auto frame = VideoFrame::WrapMappableSharedImage(
+        std::move(shared_image), gpu::SyncToken(),
+        VideoFrame::ReleaseMailboxCB(), visible_rect, visible_rect.size(),
+        base::Microseconds(0));
+    ASSERT_TRUE(frame);
+
+    expect_rejected(
+        PIXEL_FORMAT_NV12,
+        VideoEncodeAccelerator::Config::StorageType::kGpuMemoryBuffer,
+        std::move(frame));
+  }
+
+  // Opaque RGB SharedImage frames with 1-pixel dimensions (matching direct
+  // canvas SharedImage encode).
+  for (const gfx::Size& frame_size : {gfx::Size(1, 361), gfx::Size(16384, 1)}) {
+    gpu::SharedImageMetadata metadata;
+    metadata.format = viz::SinglePlaneFormat::kBGRA_8888;
+    metadata.size = frame_size;
+    metadata.color_space = gfx::ColorSpace::CreateSRGB();
+    metadata.surface_origin = kTopLeft_GrSurfaceOrigin;
+    metadata.alpha_type = kOpaque_SkAlphaType;
+    metadata.usage =
+        gpu::SHARED_IMAGE_USAGE_DISPLAY_READ | gpu::SHARED_IMAGE_USAGE_SCANOUT;
+    auto shared_image = gpu::ClientSharedImage::CreateForTesting(metadata);
+    auto frame = VideoFrame::WrapSharedImage(
+        PIXEL_FORMAT_ARGB, std::move(shared_image), gpu::SyncToken(),
+        VideoFrame::ReleaseMailboxCB(), gfx::Rect(frame_size), frame_size,
+        base::Microseconds(0));
+    ASSERT_TRUE(frame);
+
+    expect_rejected(
+        PIXEL_FORMAT_NV12,
+        VideoEncodeAccelerator::Config::StorageType::kGpuMemoryBuffer,
+        std::move(frame));
+  }
+
+  // CPU I420 frames with valid coded size and 1-pixel visible_rect.
+  for (const gfx::Rect& visible_rect :
+       {gfx::Rect(0, 0, 1, encoder_size.height()),
+        gfx::Rect(0, 0, encoder_size.width(), 1)}) {
+    auto frame = VideoFrame::CreateZeroInitializedFrame(
+        PIXEL_FORMAT_I420, encoder_size, visible_rect, visible_rect.size(),
+        base::Microseconds(0));
+    ASSERT_TRUE(frame);
+
+    expect_rejected(PIXEL_FORMAT_I420,
+                    VideoEncodeAccelerator::Config::StorageType::kShmem,
+                    std::move(frame));
+  }
+}
 
 }  // namespace media

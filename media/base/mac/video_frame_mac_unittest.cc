@@ -430,4 +430,20 @@ TEST(VideoFrameMac, DoesNotPropagateCleanApertureToSharedIOSurface) {
       CVBufferHasAttachment(pb_full.get(), kCVImageBufferCleanApertureKey));
 }
 
+TEST(VideoFrameMac, WrapIOSurfaceRejectsMismatchedDimensions) {
+  auto source_pb = CreateIOSurfaceBackedPixelBuffer();
+  ASSERT_TRUE(source_pb.get());
+  IOSurfaceRef io_surface = CVPixelBufferGetIOSurface(source_pb.get());
+  ASSERT_TRUE(io_surface);
+
+  for (const gfx::Size& mismatched_size :
+       {gfx::Size(kWidth * 2, kHeight), gfx::Size(kWidth, kHeight / 2)}) {
+    auto frame = VideoFrame::CreateFrame(PIXEL_FORMAT_NV12, mismatched_size,
+                                         gfx::Rect(mismatched_size),
+                                         mismatched_size, kTimestamp);
+    ASSERT_TRUE(frame);
+    EXPECT_FALSE(WrapIOSurfaceInCVPixelBuffer(*frame, io_surface));
+  }
+}
+
 }  // namespace media

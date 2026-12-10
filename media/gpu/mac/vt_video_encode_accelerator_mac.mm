@@ -55,6 +55,7 @@
 #include "media/gpu/mac/vt_hdr_metadata.h"
 #include "media/media_buildflags.h"
 #include "media/video/video_encode_accelerator.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/hdr_metadata_mac.h"
 #include "ui/gfx/mac/io_surface.h"
 
@@ -241,6 +242,14 @@ base::span<const gfx::Size> GetMinResolutions(VideoCodec codec) {
     default:
       NOTREACHED();
   }
+}
+
+bool MeetsMinResolution(VideoCodec codec, const gfx::Size& size) {
+  return std::ranges::any_of(GetMinResolutions(codec),
+                             [&size](const gfx::Size& min_resolution) {
+                               return size.width() >= min_resolution.width() &&
+                                      size.height() >= min_resolution.height();
+                             });
 }
 
 gfx::Size GetMaxResolution(VideoCodec codec) {
@@ -1051,9 +1060,17 @@ EncoderStatus VTVideoEncodeAccelerator::Initialize(
                                 << GetProfileName(config.output_profile);
     return {EncoderStatus::Codes::kEncoderInitializationError};
   }
+  const VideoCodec codec = VideoCodecProfileToVideoCodec(config.output_profile);
+  if (!MeetsMinResolution(codec, config.input_visible_size)) {
+    MEDIA_LOG(ERROR, media_log)
+        << "Input size " << config.input_visible_size.ToString()
+        << " is smaller than minimum supported resolution for "
+        << GetCodecName(codec);
+    return {EncoderStatus::Codes::kEncoderInitializationError};
+  }
   input_format_ = config.input_format;
   profile_ = config.output_profile;
-  codec_ = VideoCodecProfileToVideoCodec(config.output_profile);
+  codec_ = codec;
   client_ = client;
   input_visible_size_ = config.input_visible_size;
   frame_rate_ = config.framerate;
@@ -1126,6 +1143,23 @@ void VTVideoEncodeAccelerator::Encode(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(compression_session_);
   DCHECK(frame);
+
+  // VideoToolbox's internal pixel transfer fails on 1-pixel dimensions (whether
+  // from coded_size or a clean-aperture visible_rect). Reject degenerate frame
+  // geometries before submitting to VTCompressionSessionEncodeFrame()
+  // (crbug.com/594747437).
+  constexpr int kMinInputDimension = 2;
+  if (frame->coded_size().width() < kMinInputDimension ||
+      frame->coded_size().height() < kMinInputDimension ||
+      frame->visible_rect().width() < kMinInputDimension ||
+      frame->visible_rect().height() < kMinInputDimension ||
+      !gfx::Rect(frame->coded_size()).Contains(frame->visible_rect())) {
+    FailPendingEncodes({EncoderStatus::Codes::kInvalidInputFrame,
+                        "Invalid input frame dimensions: coded_size=" +
+                            frame->coded_size().ToString() + ", visible_rect=" +
+                            frame->visible_rect().ToString()});
+    return;
+  }
 
   if (frame->HasSharedImage() && !frame->HasMappableSharedImage() &&
       !CanEncodeOpaqueSharedImage(*frame)) {

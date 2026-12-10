@@ -319,6 +319,12 @@ base::apple::ScopedCFTypeRef<CVPixelBufferRef> WrapIOSurfaceInCVPixelBuffer(
                  CVPixelBufferGetPixelFormatType(pixel_buffer.get()))) {
     DLOG(ERROR) << "Dropping CVPixelBuffer w/ incorrect format.";
     pixel_buffer.reset();
+  } else if (CVPixelBufferGetWidth(pixel_buffer.get()) !=
+                 static_cast<size_t>(frame.coded_size().width()) ||
+             CVPixelBufferGetHeight(pixel_buffer.get()) !=
+                 static_cast<size_t>(frame.coded_size().height())) {
+    DLOG(ERROR) << "Dropping CVPixelBuffer w/ mismatched dimensions.";
+    pixel_buffer.reset();
   } else {
     SetCvPixelBufferAttachments(frame, pixel_buffer.get());
     ApplyCvPixelBufferCleanApertureIfNeeded(frame, pixel_buffer.get());
