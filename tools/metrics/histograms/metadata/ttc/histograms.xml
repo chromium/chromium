@@ -56,6 +56,35 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
   </summary>
 </histogram>
 
+<histogram name="Ttc.GetPointer.Speech.Android.RestartReason"
+    enum="TtcAndroidSpeechRestartReason" expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    Why the Android speech recognizer scheduled a restart during a TTC session.
+    Recorded each time a restart is scheduled; not recorded when the restart
+    limit is reached.
+  </summary>
+</histogram>
+
+<histogram name="Ttc.GetPointer.Speech.Android.RestartsPerSession"
+    units="restarts" expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    Total restarts the Android speech recognizer scheduled during one
+    start-to-stop speech capture session in TTC, spanning all recognizer
+    restarts. Counts both expected restarts (e.g. segmented session end,
+    single-shot results end, silence timeouts) and error restarts to measure
+    overall recognizer churn; read alongside
+    Ttc.GetPointer.Speech.Android.RestartReason to distinguish long healthy
+    sessions from error-driven ones. A scheduled restart is counted even if the
+    new recognizer fails to start. Recorded once when a session that started
+    recognizing stops or becomes unavailable. Counts of 1000 or more go in the
+    overflow bucket.
+  </summary>
+</histogram>
+
 <histogram name="Ttc.GetPointer.Speech.SnapshotDisposition"
     enum="TtcGetPointerSnapshotDisposition" expires_after="2027-03-07">
   <owner>jamescook@chromium.org</owner>

@@ -18,6 +18,20 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
 
 <enums>
 
+<!-- LINT.IfChange(TtcAndroidSpeechRestartReason) -->
+
+<enum name="TtcAndroidSpeechRestartReason">
+  <int value="0" label="EndOfSegmentedSession"/>
+  <int value="1" label="ResultsEnded"/>
+  <int value="2" label="PipeWriteFailed"/>
+  <int value="3" label="ErrorNoMatch"/>
+  <int value="4" label="ErrorSpeechTimeout"/>
+  <int value="5" label="ErrorRecognizerBusy"/>
+  <int value="6" label="ErrorServerDisconnected"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ttc/android/java/src/org/chromium/chrome/browser/ttc/TtcSpeechRecognizer.java:TtcAndroidSpeechRestartReason) -->
+
 <!-- LINT.IfChange(TtcGetPointerAnswerSource) -->
 
 <enum name="TtcGetPointerAnswerSource">

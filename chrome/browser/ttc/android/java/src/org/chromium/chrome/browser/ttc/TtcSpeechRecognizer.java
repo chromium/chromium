@@ -17,6 +17,7 @@ import android.speech.RecognitionService;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 
+import androidx.annotation.IntDef;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
@@ -27,11 +28,14 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.function.Supplier;
 
@@ -53,6 +57,32 @@ class TtcSpeechRecognizer {
     @VisibleForTesting static final long RESTART_DELAY_MS = 200;
     @VisibleForTesting static final int SAMPLE_RATE_HZ = 16000;
 
+    // These values are persisted to logs. Entries should not be renumbered and numeric values
+    // should never be reused.
+    // LINT.IfChange(TtcAndroidSpeechRestartReason)
+    @IntDef({
+        RestartReason.END_OF_SEGMENTED_SESSION,
+        RestartReason.RESULTS_ENDED,
+        RestartReason.PIPE_WRITE_FAILED,
+        RestartReason.ERROR_NO_MATCH,
+        RestartReason.ERROR_SPEECH_TIMEOUT,
+        RestartReason.ERROR_RECOGNIZER_BUSY,
+        RestartReason.ERROR_SERVER_DISCONNECTED
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface RestartReason {
+        int END_OF_SEGMENTED_SESSION = 0;
+        int RESULTS_ENDED = 1;
+        int PIPE_WRITE_FAILED = 2;
+        int ERROR_NO_MATCH = 3;
+        int ERROR_SPEECH_TIMEOUT = 4;
+        int ERROR_RECOGNIZER_BUSY = 5;
+        int ERROR_SERVER_DISCONNECTED = 6;
+        int NUM_ENTRIES = 7;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/ttc/enums.xml:TtcAndroidSpeechRestartReason)
+
     interface Listener {
         void onHypothesis(String text, boolean isFinal);
 
@@ -66,8 +96,10 @@ class TtcSpeechRecognizer {
     private final Supplier<@Nullable TtcAudioPipeWriter> mPipeFactory;
 
     private boolean mActive;
+    private boolean mSessionStarted;
     private int mGeneration;
     private int mRestartsRemaining;
+    private int mTotalRestarts;
     private @Nullable String mLocale;
     private @Nullable SpeechRecognizer mRecognizer;
     private @Nullable TtcAudioPipeWriter mPipeWriter;
@@ -98,9 +130,12 @@ class TtcSpeechRecognizer {
     @CalledByNative
     void start(@JniType("std::string_view") String locale) {
         ThreadUtils.assertOnUiThread();
+        recordRestartsPerSession();
         endSession();
         mGeneration++;
         mActive = true;
+        mSessionStarted = false;
+        mTotalRestarts = 0;
         mLocale = locale;
         mRestartsRemaining = MAX_RESTARTS;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -120,7 +155,7 @@ class TtcSpeechRecognizer {
         }
         if (!writer.write(pcm)) {
             endSession();
-            scheduleRestart();
+            scheduleRestart(RestartReason.PIPE_WRITE_FAILED);
         }
     }
 
@@ -128,6 +163,7 @@ class TtcSpeechRecognizer {
     @CalledByNative
     void stop() {
         ThreadUtils.assertOnUiThread();
+        recordRestartsPerSession();
         mActive = false;
         mLocale = null;
         mGeneration++;
@@ -164,6 +200,7 @@ class TtcSpeechRecognizer {
         recognizer.setRecognitionListener(new SessionListener(recognizer));
         try {
             recognizer.startListening(buildIntent(locale, pipeWriter.getReadFd()));
+            mSessionStarted = true;
         } catch (SecurityException e) {
             endSession();
             postUnavailable();
@@ -236,6 +273,15 @@ class TtcSpeechRecognizer {
         return null;
     }
 
+    private void recordRestartsPerSession() {
+        if (!mSessionStarted) {
+            return;
+        }
+        mSessionStarted = false;
+        RecordHistogram.recordCount1000Histogram(
+                "Ttc.GetPointer.Speech.Android.RestartsPerSession", mTotalRestarts);
+    }
+
     private void postUnavailable() {
         int generation = mGeneration;
         PostTask.postTask(
@@ -251,12 +297,13 @@ class TtcSpeechRecognizer {
         if (!mActive) {
             return;
         }
+        recordRestartsPerSession();
         mActive = false;
         mLocale = null;
         mListener.onUnavailable();
     }
 
-    private void scheduleRestart() {
+    private void scheduleRestart(@RestartReason int reason) {
         if (!mActive || mLocale == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return;
         }
@@ -270,6 +317,9 @@ class TtcSpeechRecognizer {
             return;
         }
         mRestartsRemaining--;
+        mTotalRestarts++;
+        RecordHistogram.recordEnumeratedHistogram(
+                "Ttc.GetPointer.Speech.Android.RestartReason", reason, RestartReason.NUM_ENTRIES);
         String locale = mLocale;
         PostTask.postDelayedTask(
                 TaskTraits.UI_DEFAULT,
@@ -281,11 +331,24 @@ class TtcSpeechRecognizer {
                 RESTART_DELAY_MS);
     }
 
-    private static boolean isRestartableError(int error) {
-        return error == SpeechRecognizer.ERROR_NO_MATCH
-                || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
-                || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED;
+    private void handleError(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_NO_MATCH:
+                scheduleRestart(RestartReason.ERROR_NO_MATCH);
+                return;
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                scheduleRestart(RestartReason.ERROR_SPEECH_TIMEOUT);
+                return;
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                scheduleRestart(RestartReason.ERROR_RECOGNIZER_BUSY);
+                return;
+            case SpeechRecognizer.ERROR_SERVER_DISCONNECTED:
+                scheduleRestart(RestartReason.ERROR_SERVER_DISCONNECTED);
+                return;
+            default:
+                notifyUnavailable();
+                return;
+        }
     }
 
     private void deliverResult(@Nullable Bundle bundle, boolean isFinal) {
@@ -362,7 +425,7 @@ class TtcSpeechRecognizer {
             endSession();
             deliverResult(results, /* isFinal= */ true);
             if (mGeneration == generation) {
-                scheduleRestart();
+                scheduleRestart(RestartReason.RESULTS_ENDED);
             }
         }
 
@@ -372,7 +435,7 @@ class TtcSpeechRecognizer {
                 return;
             }
             endSession();
-            scheduleRestart();
+            scheduleRestart(RestartReason.END_OF_SEGMENTED_SESSION);
         }
 
         @Override
@@ -381,11 +444,7 @@ class TtcSpeechRecognizer {
                 return;
             }
             endSession();
-            if (isRestartableError(error)) {
-                scheduleRestart();
-            } else {
-                notifyUnavailable();
-            }
+            handleError(error);
         }
 
         @Override
