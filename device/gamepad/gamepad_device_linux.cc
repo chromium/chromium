@@ -525,8 +525,7 @@ bool GamepadDeviceLinux::OpenJoydevNode(const UdevGamepadLinux& pad_info,
   hid_specification_version_ = hid_version_int;
   version_number_ = version_number_int;
   name_ = name_string;
-  gamepad_id_ =
-      GamepadIdList::Get().GetGamepadId(name_, vendor_id_, product_id_);
+  gamepad_id_ = GetGamepadId(name_, vendor_id_, product_id_);
   driver_ = driver;
 
   return true;
@@ -643,8 +642,7 @@ void GamepadDeviceLinux::InitializeHidraw(base::ScopedFD fd) {
   bool is_hid_haptic = false;
   if (GetHidrawDevinfo(hidraw_fd_, &bus_type_, &product_name, &vendor_id,
                        &product_id)) {
-    gamepad_id =
-        GamepadIdList::Get().GetGamepadId(product_name, vendor_id, product_id);
+    gamepad_id = GetGamepadId(product_name, vendor_id, product_id);
     is_dualshock4 = Dualshock4Controller::IsDualshock4(gamepad_id);
     is_xbox_hid = XboxHidController::IsXboxHid(gamepad_id);
     is_hid_haptic = HidHapticGamepad::IsHidHaptic(vendor_id, product_id);

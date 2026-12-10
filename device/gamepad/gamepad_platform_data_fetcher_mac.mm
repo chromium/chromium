@@ -180,9 +180,7 @@ void GamepadPlatformDataFetcherMac::DeviceAdd(IOHIDDeviceRef device) {
     return;
   }
 
-  const auto& gamepad_id_list = GamepadIdList::Get();
-  if (gamepad_id_list.GetXInputType(vendor_int, product_int) ==
-      kXInputTypeNone) {
+  if (GetXInputType(vendor_int, product_int) == kXInputTypeNone) {
     VLOG(1) << "XInput gamepad claimed by GamepadPlatformDataFetcherMac";
   }
 
@@ -193,7 +191,7 @@ void GamepadPlatformDataFetcherMac::DeviceAdd(IOHIDDeviceRef device) {
   }
 
   const GamepadId gamepad_id =
-      gamepad_id_list.GetGamepadId(product_name, vendor_int, product_int);
+      GetGamepadId(product_name, vendor_int, product_int);
 
   // Nintendo devices are handled by the Nintendo data fetcher.
   if (NintendoController::IsNintendoController(gamepad_id)) {
@@ -239,7 +237,7 @@ void GamepadPlatformDataFetcherMac::DeviceAdd(IOHIDDeviceRef device) {
     return;
   }
 
-  if (GamepadIdList::Get().HasTriggerRumbleSupport(gamepad_id)) {
+  if (HasTriggerRumbleSupport(gamepad_id)) {
     state->data.vibration_actuator.type =
         GamepadHapticActuatorType::kTriggerRumble;
   } else {
@@ -361,15 +359,12 @@ void GamepadPlatformDataFetcherMac::ResetVibration(
 bool GamepadPlatformDataFetcherMac::IsSupportedByGameController(
     uint16_t vendor_id,
     uint16_t product_id) {
-  const auto& gamepad_id_list = GamepadIdList::Get();
-  GamepadId gamepad_id =
-      gamepad_id_list.GetGamepadId("", vendor_id, product_id);
+  GamepadId gamepad_id = GetGamepadId("", vendor_id, product_id);
 
   if (base::FeatureList::IsEnabled(
           features::kXboxUseGameControllerDataFetcherMac)) {
     // Check for Xbox gamepads.
-    XInputType xinput_type =
-        gamepad_id_list.GetXInputType(vendor_id, product_id);
+    XInputType xinput_type = GetXInputType(vendor_id, product_id);
     if (XboxHidController::IsXboxHid(gamepad_id) ||
         xinput_type == kXInputTypeXbox360 ||
         xinput_type == kXInputTypeXboxOne) {
@@ -381,7 +376,7 @@ bool GamepadPlatformDataFetcherMac::IsSupportedByGameController(
   if (base::FeatureList::IsEnabled(
           features::kPlayStationUseGameControllerDataFetcherMac) &&
       (Dualshock4Controller::IsDualshock4(gamepad_id) ||
-       GamepadIdList::IsPlayStation5Gamepad(gamepad_id))) {
+       IsPlayStation5Gamepad(gamepad_id))) {
     return true;
   }
 

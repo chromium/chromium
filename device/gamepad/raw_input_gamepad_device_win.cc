@@ -29,6 +29,7 @@ extern "C" {
 #include "device/gamepad/dualshock4_controller.h"
 #include "device/gamepad/gamepad_blocklist.h"
 #include "device/gamepad/gamepad_data_fetcher.h"
+#include "device/gamepad/gamepad_id_list.h"
 #include "device/gamepad/hid_haptic_gamepad.h"
 #include "device/gamepad/hid_writer_win.h"
 #include "device/gamepad/public/cpp/gamepad_features.h"
@@ -106,7 +107,7 @@ RawInputGamepadDeviceWin::RawInputGamepadDeviceWin(HANDLE device_handle,
 
   const std::string product_name = base::SysWideToUTF8(product_string_);
   const GamepadId gamepad_id =
-      GamepadIdList::Get().GetGamepadId(product_name, vendor_id_, product_id_);
+      GetGamepadId(product_name, vendor_id_, product_id_);
   if (Dualshock4Controller::IsDualshock4(gamepad_id)) {
     // Dualshock4 has different behavior over USB and Bluetooth, but the
     // RawInput API does not indicate which transport is in use. Detect the

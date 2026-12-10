@@ -5,14 +5,14 @@
 #ifndef DEVICE_GAMEPAD_GAMEPAD_ID_LIST_H_
 #define DEVICE_GAMEPAD_GAMEPAD_ID_LIST_H_
 
-#include <stddef.h>
 #include <stdint.h>
 
+#include <string>
 #include <string_view>
-#include <tuple>
-#include <vector>
+#include <utility>
 
-#include "base/lazy_instance.h"
+#include "base/containers/span.h"
+#include "build/build_config.h"
 #include "device/gamepad/gamepad_export.h"
 
 namespace device {
@@ -134,52 +134,41 @@ enum class GamepadId : uint32_t {
   kValveProduct1305 = 0x28de1305,
 };
 
-class DEVICE_GAMEPAD_EXPORT GamepadIdList {
- public:
-  // Returns a singleton instance of the GamepadId list.
-  static GamepadIdList& Get();
-
 #if BUILDFLAG(IS_WIN)
-  // Returns a unique product identifier for a given gamepad from the vendor and
-  // product id.
-  static std::string GetProductIdentifier(uint16_t vendor_id,
-                                          uint16_t product_id);
+// Returns a unique product identifier for a given gamepad from the vendor and
+// product id.
+DEVICE_GAMEPAD_EXPORT std::string GetProductIdentifier(uint16_t vendor_id,
+                                                       uint16_t product_id);
 #endif  // BUILDFLAG(IS_WIN)
 
-  GamepadIdList(const GamepadIdList& entry) = delete;
-  GamepadIdList& operator=(const GamepadIdList& entry) = delete;
+// Returns a GamepadId value suitable for identifying a specific model of
+// gamepad. If the gamepad is not contained in the list of known gamepads,
+// returns kUnknownGamepad.
+DEVICE_GAMEPAD_EXPORT GamepadId GetGamepadId(std::string_view product_name,
+                                             uint16_t vendor_id,
+                                             uint16_t product_id);
 
-  // Returns a GamepadId value suitable for identifying a specific model of
-  // gamepad. If the gamepad is not contained in the list of known gamepads,
-  // returns kUnknownGamepad.
-  GamepadId GetGamepadId(std::string_view product_name,
-                         uint16_t vendor_id,
-                         uint16_t product_id) const;
+DEVICE_GAMEPAD_EXPORT std::pair<uint16_t, uint16_t> GetDeviceIdsFromGamepadId(
+    GamepadId gamepad_id);
 
-  std::pair<uint16_t, uint16_t> GetDeviceIdsFromGamepadId(
-      GamepadId gamepad_id) const;
+// Returns the XInput flavor (Xbox, Xbox 360, or Xbox One) for the device with
+// the specified |vendor_id| and |product_id|, or kXInputTypeNone if the
+// device is not XInput or the XInput flavor is unknown.
+DEVICE_GAMEPAD_EXPORT XInputType GetXInputType(uint16_t vendor_id,
+                                               uint16_t product_id);
 
-  // Return the XInput flavor (Xbox, Xbox 360, or Xbox One) for the device with
-  // the specified |vendor_id| and |product_id|, or kXInputTypeNone if the
-  // device is not XInput or the XInput flavor is unknown.
-  XInputType GetXInputType(uint16_t vendor_id, uint16_t product_id) const;
+// Returns true if the gamepad device identified by |gamepad_id| has haptic
+// actuators on its triggers. Returns false otherwise.
+DEVICE_GAMEPAD_EXPORT bool HasTriggerRumbleSupport(GamepadId gamepad_id);
 
-  // Returns true if the gamepad device identified by |gamepad_id| has haptic
-  // actuators on its triggers. Returns false otherwise.
-  bool HasTriggerRumbleSupport(GamepadId gamepad_id) const;
+// Returns true if |gamepad_id| is a PlayStation 5 DualSense or DualSense
+// Edge.
+DEVICE_GAMEPAD_EXPORT bool IsPlayStation5Gamepad(GamepadId gamepad_id);
 
-  // Returns true if |gamepad_id| is a PlayStation 5 DualSense or DualSense
-  // Edge.
-  static bool IsPlayStation5Gamepad(GamepadId gamepad_id);
-
-  // Returns the internal list of gamepad info for testing purposes.
-  std::vector<std::tuple<uint16_t, uint16_t, XInputType>>
-  GetGamepadListForTesting() const;
-
- private:
-  friend base::LazyInstanceTraitsBase<GamepadIdList>;
-  GamepadIdList() = default;
-};
+// Returns the internal list of gamepad info for testing purposes.
+DEVICE_GAMEPAD_EXPORT
+base::span<const std::pair<const std::pair<uint16_t, uint16_t>, XInputType>>
+GetGamepadListForTesting();
 
 }  // namespace device
 

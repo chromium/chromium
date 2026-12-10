@@ -925,8 +925,7 @@ TEST_F(WgiDataFetcherWinTest, ShouldNotEnumerateControllers) {
     const auto fake_gamepad = Microsoft::WRL::Make<FakeIGamepad>();
     uint16_t vendor_id;
     uint16_t product_id;
-    std::tie(vendor_id, product_id) =
-        GamepadIdList::Get().GetDeviceIdsFromGamepadId(device_id);
+    std::tie(vendor_id, product_id) = GetDeviceIdsFromGamepadId(device_id);
     fake_gamepad_statics->SimulateGamepadAdded(fake_gamepad, product_id,
                                                vendor_id, "");
   }
@@ -958,8 +957,7 @@ TEST_P(WgiDataFetcherTriggerRumbleSupportTest,
   const auto fake_gamepad = Microsoft::WRL::Make<FakeIGamepad>();
   uint16_t vendor_id;
   uint16_t product_id;
-  std::tie(vendor_id, product_id) =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(gamepad_id);
+  std::tie(vendor_id, product_id) = GetDeviceIdsFromGamepadId(gamepad_id);
   fake_gamepad_statics->SimulateGamepadAdded(fake_gamepad, product_id,
                                              vendor_id, "");
   // Wait for the gamepad polling thread to handle the gamepad added event.
@@ -1107,8 +1105,7 @@ TEST_P(WgiDataFetcherWinGamepadIdTest, GamepadIds) {
       vendor_id = kUnknownHardwareVendorId;
       product_id = kUnknownHardwareProductId;
     } else {
-      std::tie(vendor_id, product_id) =
-          GamepadIdList::Get().GetDeviceIdsFromGamepadId(device_id);
+      std::tie(vendor_id, product_id) = GetDeviceIdsFromGamepadId(device_id);
     }
     fake_gamepad_statics->SimulateGamepadAdded(fake_gamepad, product_id,
                                                vendor_id, display_name);

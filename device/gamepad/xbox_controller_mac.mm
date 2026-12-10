@@ -390,10 +390,9 @@ XboxControllerMac::OpenDeviceResult XboxControllerMac::OpenDevice(
 
   // Record a connected XInput gamepad. Non-XInput devices are recorded
   // elsewhere.
-  xinput_type_ = GamepadIdList::Get().GetXInputType(vendor_id_, product_id_);
+  xinput_type_ = GetXInputType(vendor_id_, product_id_);
   DCHECK_NE(xinput_type_, kXInputTypeNone);
-  gamepad_id_ = GamepadIdList::Get().GetGamepadId(std::string_view(),
-                                                  vendor_id_, product_id_);
+  gamepad_id_ = GetGamepadId(std::string_view(), vendor_id_, product_id_);
   RecordConnectedGamepad(gamepad_id_);
 
   // Get the product name. Use hard-coded strings for older devices to avoid

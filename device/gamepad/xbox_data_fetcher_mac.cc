@@ -234,9 +234,10 @@ bool XboxDataFetcher::RegisterForNotifications() {
   listening_ = true;
 
   for (const auto& entry : kSupportedDeviceIds) {
-    auto ids = GamepadIdList::Get().GetDeviceIdsFromGamepadId(entry);
-    if (!RegisterForDeviceNotifications(ids.first, ids.second))
+    auto ids = GetDeviceIdsFromGamepadId(entry);
+    if (!RegisterForDeviceNotifications(ids.first, ids.second)) {
       return false;
+    }
   }
 
   return true;
@@ -373,7 +374,7 @@ void XboxDataFetcher::AddController(XboxControllerMac* controller) {
   state->axis_mask = 0;
   state->button_mask = 0;
 
-  if (GamepadIdList::Get().HasTriggerRumbleSupport(controller->gamepad_id())) {
+  if (HasTriggerRumbleSupport(controller->gamepad_id())) {
     state->data.vibration_actuator.type =
         GamepadHapticActuatorType::kTriggerRumble;
   } else {

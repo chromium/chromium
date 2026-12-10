@@ -107,8 +107,7 @@ GamepadDeviceMac::GamepadDeviceMac(int location_id,
       product_name_(product_name),
       ff_device_ref_(nullptr),
       ff_effect_ref_(nullptr) {
-  auto gamepad_id =
-      GamepadIdList::Get().GetGamepadId(product_name, vendor_id, product_id);
+  auto gamepad_id = GetGamepadId(product_name, vendor_id, product_id);
 
   if (Dualshock4Controller::IsDualshock4(gamepad_id)) {
     dualshock4_ = std::make_unique<Dualshock4Controller>(

@@ -4,20 +4,18 @@
 
 #include "device/gamepad/gamepad_id_list.h"
 
-#include <algorithm>
-#include <iterator>
 #include <string>
+#include <utility>
 
+#include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/fixed_flat_set.h"
+#include "base/containers/span.h"
 #include "base/strings/stringprintf.h"
 
 namespace device {
 
 namespace {
-
-static base::LazyInstance<GamepadIdList>::Leaky g_singleton =
-    LAZY_INSTANCE_INITIALIZER;
 
 // Information about all game input devices known to Chrome, including
 // unsupported devices. Must be sorted by vendor and product ID.
@@ -650,28 +648,20 @@ constexpr auto kGamepadInfo = base::MakeFixedFlatMap<
 
 }  // namespace
 
-// static
-GamepadIdList& GamepadIdList::Get() {
-  return g_singleton.Get();
-}
-
 #if BUILDFLAG(IS_WIN)
-// static
-std::string GamepadIdList::GetProductIdentifier(uint16_t vendor_id,
-                                                uint16_t product_id) {
+std::string GetProductIdentifier(uint16_t vendor_id, uint16_t product_id) {
   return base::StringPrintf("%04x:%04x", vendor_id, product_id);
 }
 #endif  // BUILDFLAG(IS_WIN)
 
-XInputType GamepadIdList::GetXInputType(uint16_t vendor_id,
-                                        uint16_t product_id) const {
+XInputType GetXInputType(uint16_t vendor_id, uint16_t product_id) {
   const auto find_it = kGamepadInfo.find({vendor_id, product_id});
   return find_it == kGamepadInfo.end() ? kXInputTypeNone : find_it->second;
 }
 
-GamepadId GamepadIdList::GetGamepadId(std::string_view product_name,
-                                      uint16_t vendor_id,
-                                      uint16_t product_id) const {
+GamepadId GetGamepadId(std::string_view product_name,
+                       uint16_t vendor_id,
+                       uint16_t product_id) {
   if (kGamepadInfo.contains({vendor_id, product_id})) {
     // The ID value combines the vendor and product IDs.
     return static_cast<GamepadId>((vendor_id << 16) | product_id);
@@ -684,8 +674,7 @@ GamepadId GamepadIdList::GetGamepadId(std::string_view product_name,
   return GamepadId::kUnknownGamepad;
 }
 
-std::pair<uint16_t, uint16_t> GamepadIdList::GetDeviceIdsFromGamepadId(
-    GamepadId gamepad_id) const {
+std::pair<uint16_t, uint16_t> GetDeviceIdsFromGamepadId(GamepadId gamepad_id) {
   // For most devices, the vendor/product ID pair is unique to a single gamepad
   // model. The GamepadId for these devices contains the 16-bit vendor and
   // product IDs packed into a 32-bit value. Some devices use duplicate or
@@ -693,8 +682,9 @@ std::pair<uint16_t, uint16_t> GamepadIdList::GetDeviceIdsFromGamepadId(
   // not derived from the vendor and product IDs.
 
   // Handle devices that have been assigned fake GamepadId values.
-  if (gamepad_id == GamepadId::kPowerALicPro)
+  if (gamepad_id == GamepadId::kPowerALicPro) {
     return {0, 0};
+  }
 
   // Handle devices that use packed vendor/product GamepadId values.
   auto vendor_and_product = static_cast<uint32_t>(gamepad_id);
@@ -704,7 +694,7 @@ std::pair<uint16_t, uint16_t> GamepadIdList::GetDeviceIdsFromGamepadId(
   return {vendor_id, product_id};
 }
 
-bool GamepadIdList::HasTriggerRumbleSupport(GamepadId gamepad_id) const {
+bool HasTriggerRumbleSupport(GamepadId gamepad_id) {
   static constexpr auto kTriggerRumbleGamepadIds =
       base::MakeFixedFlatSet<GamepadId>({
           // Xbox One USB
@@ -738,21 +728,14 @@ bool GamepadIdList::HasTriggerRumbleSupport(GamepadId gamepad_id) const {
   return kTriggerRumbleGamepadIds.contains(gamepad_id);
 }
 
-// static
-bool GamepadIdList::IsPlayStation5Gamepad(GamepadId gamepad_id) {
+bool IsPlayStation5Gamepad(GamepadId gamepad_id) {
   return gamepad_id == GamepadId::kSonyProduct0ce6 ||
          gamepad_id == GamepadId::kSonyProduct0df2;
 }
 
-std::vector<std::tuple<uint16_t, uint16_t, XInputType>>
-GamepadIdList::GetGamepadListForTesting() const {
-  std::vector<std::tuple<uint16_t, uint16_t, XInputType>> gamepads;
-  for (const auto& entry : kGamepadInfo) {
-    auto& [key, xtype] = entry;
-    auto& [vendor_id, product_id] = key;
-    gamepads.push_back(std::make_tuple(vendor_id, product_id, xtype));
-  }
-  return gamepads;
+base::span<const std::pair<const std::pair<uint16_t, uint16_t>, XInputType>>
+GetGamepadListForTesting() {
+  return kGamepadInfo;
 }
 
 }  // namespace device

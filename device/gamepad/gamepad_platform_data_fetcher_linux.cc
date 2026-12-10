@@ -235,8 +235,7 @@ void GamepadPlatformDataFetcherLinux::RefreshJoydevDevice(
     return;
   }
 
-  const GamepadId gamepad_id =
-      GamepadIdList::Get().GetGamepadId(name, vendor_id, product_id);
+  const GamepadId gamepad_id = GetGamepadId(name, vendor_id, product_id);
 
   if (NintendoController::IsNintendoController(gamepad_id)) {
     // Nintendo devices are handled by the Nintendo data fetcher.
@@ -337,8 +336,8 @@ void GamepadPlatformDataFetcherLinux::RefreshHidrawDevice(
   if (base::FeatureList::IsEnabled(features::kAllowlistHidrawGamepads)) {
     if (auto vendor_product = GetVendorProduct(dev)) {
       const auto& [vendor_id, product_id] = vendor_product.value();
-      GamepadId gamepad_id = GamepadIdList::Get().GetGamepadId(
-          /*product_name=*/"", vendor_id, product_id);
+      GamepadId gamepad_id =
+          GetGamepadId(/*product_name=*/"", vendor_id, product_id);
       if (!Dualshock4Controller::IsDualshock4(gamepad_id) &&
           !XboxHidController::IsXboxHid(gamepad_id) &&
           !HidHapticGamepad::IsHidHaptic(vendor_id, product_id)) {

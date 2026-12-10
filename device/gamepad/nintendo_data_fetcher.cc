@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/sequenced_task_runner.h"
+#include "device/gamepad/gamepad_id_list.h"
 #include "device/gamepad/gamepad_service.h"
 #include "device/gamepad/gamepad_uma.h"
 
@@ -80,18 +81,18 @@ void NintendoDataFetcher::OnDeviceReady(int source_id) {
 }
 
 void NintendoDataFetcher::DeviceAdded(mojom::HidDeviceInfoPtr device_info) {
-  GamepadId gamepad_id = GamepadIdList::Get().GetGamepadId(
-      device_info->product_name, device_info->vendor_id,
-      device_info->product_id);
+  GamepadId gamepad_id =
+      GetGamepadId(device_info->product_name, device_info->vendor_id,
+                   device_info->product_id);
   if (NintendoController::IsNintendoController(gamepad_id)) {
     AddDevice(std::move(device_info));
   }
 }
 
 void NintendoDataFetcher::DeviceRemoved(mojom::HidDeviceInfoPtr device_info) {
-  GamepadId gamepad_id = GamepadIdList::Get().GetGamepadId(
-      device_info->product_name, device_info->vendor_id,
-      device_info->product_id);
+  GamepadId gamepad_id =
+      GetGamepadId(device_info->product_name, device_info->vendor_id,
+                   device_info->product_id);
   if (NintendoController::IsNintendoController(gamepad_id)) {
     RemoveDevice(device_info->guid);
   }
@@ -105,9 +106,9 @@ void NintendoDataFetcher::DeviceChanged(mojom::HidDeviceInfoPtr device_info) {
 
 bool NintendoDataFetcher::AddDevice(mojom::HidDeviceInfoPtr device_info) {
   DCHECK(hid_manager_);
-  GamepadId gamepad_id = GamepadIdList::Get().GetGamepadId(
-      device_info->product_name, device_info->vendor_id,
-      device_info->product_id);
+  GamepadId gamepad_id =
+      GetGamepadId(device_info->product_name, device_info->vendor_id,
+                   device_info->product_id);
   RecordConnectedGamepad(gamepad_id);
   int source_id = next_source_id_++;
 

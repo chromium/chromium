@@ -15,6 +15,7 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/trace_event/trace_event.h"
+#include "device/gamepad/gamepad_id_list.h"
 #include "device/gamepad/gamepad_standard_mappings.h"
 #include "device/gamepad/gamepad_uma.h"
 #include "device/gamepad/nintendo_controller.h"
@@ -181,8 +182,8 @@ void RawInputDataFetcher::EnumerateDevices() {
         const int version_number = new_device->GetVersionNumber();
         const std::wstring product_wstring = new_device->GetProductString();
         const std::string product_string = base::SysWideToUTF8(product_wstring);
-        const GamepadId gamepad_id = GamepadIdList::Get().GetGamepadId(
-            product_string, vendor_int, product_int);
+        const GamepadId gamepad_id =
+            GetGamepadId(product_string, vendor_int, product_int);
 
         if (NintendoController::IsNintendoController(gamepad_id)) {
           // Nintendo devices are handled by the Nintendo data fetcher.
@@ -211,8 +212,7 @@ void RawInputDataFetcher::EnumerateDevices() {
                 features::kClaimDuplicateGamepadsProductIdentifier)) {
           // Claim HID gamepads enumerated by this data fetcher to avoid
           // double-enumeration in WgiDataFetcherWin.
-          ClaimProductIdentifier(
-              GamepadIdList::GetProductIdentifier(vendor_int, product_int));
+          ClaimProductIdentifier(GetProductIdentifier(vendor_int, product_int));
         }
 
         PadState* state = GetPadState(source_id, is_recognized);

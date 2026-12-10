@@ -321,18 +321,15 @@ TEST_F(GameInputDataFetcherTest, VerifyControllerIdNames) {
   ASSERT_EQ(gamepads.size(), 0u);
 
   const auto [vendor_id_0, product_id_0] =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(
-          GamepadId::kMicrosoftProduct0b21);
+      GetDeviceIdsFromGamepadId(GamepadId::kMicrosoftProduct0b21);
   const auto fake_gamepad_0 =
       Microsoft::WRL::Make<FakeIGameInputDevice>(vendor_id_0, product_id_0);
   const auto [vendor_id_1, product_id_1] =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(
-          GamepadId::kMicrosoftProduct028f);
+      GetDeviceIdsFromGamepadId(GamepadId::kMicrosoftProduct028f);
   const auto fake_gamepad_1 =
       Microsoft::WRL::Make<FakeIGameInputDevice>(vendor_id_1, product_id_1);
   const auto [vendor_id_2, product_id_2] =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(
-          GamepadId::kMicrosoftProduct0b05);
+      GetDeviceIdsFromGamepadId(GamepadId::kMicrosoftProduct0b05);
   const auto fake_gamepad_2 =
       Microsoft::WRL::Make<FakeIGameInputDevice>(vendor_id_2, product_id_2);
   // Use default vid/pid (0x045e, 0x02ea) which is kXInputTypeXboxOne — this
@@ -460,8 +457,7 @@ TEST_F(GameInputDataFetcherTest, GamepadShouldHaveTriggerRumbleSupport) {
   SetUpTestEnv();
   base::HistogramTester histogram_tester;
   const auto [vendor_id, product_id] =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(
-          GamepadId::kMicrosoftProduct0b20);
+      GetDeviceIdsFromGamepadId(GamepadId::kMicrosoftProduct0b20);
   const auto fake_gamepad = Microsoft::WRL::Make<FakeIGameInputDevice>(
       vendor_id, product_id,
       static_cast<GameInputRumbleMotors>(GameInputRumbleLeftTrigger |
@@ -489,8 +485,7 @@ TEST_F(GameInputDataFetcherTest, GamepadShouldHaveDualRumbleSupport) {
   SetUpTestEnv();
   base::HistogramTester histogram_tester;
   const auto [vendor_id, product_id] =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(
-          GamepadId::kMicrosoftProduct0b20);
+      GetDeviceIdsFromGamepadId(GamepadId::kMicrosoftProduct0b20);
   const auto fake_gamepad = Microsoft::WRL::Make<FakeIGameInputDevice>(
       vendor_id, product_id, GameInputRumbleNone);
 
@@ -532,8 +527,7 @@ TEST_F(GameInputDataFetcherTest, ShouldNotEnumerateGamepads) {
   const auto& gamepads = fetcher().GetGamepadsForTesting();
 
   for (const GamepadId& gamepad_id : kShouldNotEnumerateGamepads) {
-    auto [vendor_id, product_id] =
-        GamepadIdList::Get().GetDeviceIdsFromGamepadId(gamepad_id);
+    auto [vendor_id, product_id] = GetDeviceIdsFromGamepadId(gamepad_id);
     const auto fake_gamepad =
         Microsoft::WRL::Make<FakeIGameInputDevice>(vendor_id, product_id);
 
@@ -652,8 +646,7 @@ TEST_P(GameInputHapticsTest, VibrationEffect) {
 
   // Simulate adding a gamepad with trigger rumble support.
   const auto [vendor_id, product_id] =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(
-          GamepadId::kMicrosoftProduct0b20);
+      GetDeviceIdsFromGamepadId(GamepadId::kMicrosoftProduct0b20);
   const auto fake_gamepad = Microsoft::WRL::Make<FakeIGameInputDevice>(
       vendor_id, product_id,
       static_cast<GameInputRumbleMotors>(GameInputRumbleLeftTrigger |

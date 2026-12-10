@@ -45,10 +45,9 @@ constexpr size_t kBlockedVendorDevicesLength = std::size(kBlockedVendorDevices);
 
 TEST(GamepadBlocklistTest, KnownGamepadsNotBlocked) {
   // Known gamepads should not be excluded.
-  const auto& gamepads = GamepadIdList::Get().GetGamepadListForTesting();
+  const auto gamepads = GetGamepadListForTesting();
   for (const auto& item : gamepads) {
-    uint16_t vendor = std::get<0>(item);
-    uint16_t product = std::get<1>(item);
+    const auto [vendor, product] = item.first;
     EXPECT_FALSE(GamepadIsExcluded(vendor, product));
   }
 }

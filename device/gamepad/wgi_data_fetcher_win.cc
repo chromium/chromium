@@ -106,9 +106,9 @@ std::optional<GamepadDetails> GetGamepadDetails(
     return std::nullopt;
   }
 
-  return GamepadDetails{GamepadIdList::Get().GetGamepadId(
-                            product_name_string, vendor_id, product_id),
-                        vendor_id, product_id};
+  return GamepadDetails{
+      GetGamepadId(product_name_string, vendor_id, product_id), vendor_id,
+      product_id};
 }
 
 // Check if the gamepad should be added by Windows.Gaming.Input. In the
@@ -127,7 +127,7 @@ bool ShouldEnumerateGamepad(GamepadId gamepad_id) {
   }
 
   if (base::FeatureList::IsEnabled(features::kIgnorePS5GamepadsInWgi) &&
-      GamepadIdList::IsPlayStation5Gamepad(gamepad_id)) {
+      IsPlayStation5Gamepad(gamepad_id)) {
     // PlayStation 5 gamepads are handled by the RawInput data fetcher.
     return false;
   }
@@ -294,8 +294,7 @@ void WgiDataFetcherWin::OnGamepadAdded(
     return;
   }
 
-  std::string product_identifier =
-      GamepadIdList::GetProductIdentifier(vendor_id, product_id);
+  std::string product_identifier = GetProductIdentifier(vendor_id, product_id);
 
   int source_id = next_source_id_++;
   PadState* state =
@@ -309,7 +308,7 @@ void WgiDataFetcherWin::OnGamepadAdded(
   pad.SetID(BuildGamepadIdString(gamepad_id, display_name, gamepad));
   pad.connected = true;
 
-  if (GamepadIdList::Get().HasTriggerRumbleSupport(gamepad_id)) {
+  if (HasTriggerRumbleSupport(gamepad_id)) {
     pad.vibration_actuator.type = GamepadHapticActuatorType::kTriggerRumble;
   } else {
     pad.vibration_actuator.type = GamepadHapticActuatorType::kDualRumble;
@@ -572,10 +571,8 @@ std::u16string WgiDataFetcherWin::BuildGamepadIdString(
   }
 
   uint16_t vendor_id, product_id;
-  std::tie(vendor_id, product_id) =
-      GamepadIdList::Get().GetDeviceIdsFromGamepadId(gamepad_id);
-  XInputType xinput_type =
-      GamepadIdList::Get().GetXInputType(vendor_id, product_id);
+  std::tie(vendor_id, product_id) = GetDeviceIdsFromGamepadId(gamepad_id);
+  XInputType xinput_type = GetXInputType(vendor_id, product_id);
   if (xinput_type == kXInputTypeNone) {
     return display_name + base::ASCIIToUTF16(base::StringPrintf(
                               " (STANDARD GAMEPAD Vendor: %04x Product: %04x)",

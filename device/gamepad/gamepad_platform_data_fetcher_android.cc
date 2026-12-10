@@ -243,10 +243,8 @@ static void JNI_GamepadList_SetGamepadData(JNIEnv* env,
       // The gamepad was assigned the default mapping function. Check if it is
       // known to be mapped correctly with the default mapping function on this
       // version of Android.
-      auto gamepad_id = GamepadIdList::Get().GetGamepadId(
-          product_name, vendor_id, product_id);
-      auto x_input_type =
-          GamepadIdList::Get().GetXInputType(vendor_id, product_id);
+      auto gamepad_id = GetGamepadId(product_name, vendor_id, product_id);
+      auto x_input_type = GetXInputType(vendor_id, product_id);
       mapping = HasStandardMappingOnAndroid(gamepad_id, x_input_type);
     }
     GamepadDataFetcher::UpdateGamepadStrings(product_name, vendor_id,

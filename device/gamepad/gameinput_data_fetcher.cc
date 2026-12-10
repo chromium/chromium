@@ -67,8 +67,8 @@ GameInputDataFetcher::CreateGameInputFunction& GetCreateGameInputFunction() {
 bool ShouldEnumerateGamepad(const GameInputDeviceInfo* device_info) {
   uint16_t vendor_id = device_info->vendorId;
   uint16_t product_id = device_info->productId;
-  GamepadId gamepad_id = GamepadIdList::Get().GetGamepadId(
-      /*product_name=*/"", vendor_id, product_id);
+  GamepadId gamepad_id =
+      GetGamepadId(/*product_name=*/"", vendor_id, product_id);
 
   if (NintendoController::IsNintendoController(gamepad_id)) {
     // Nintendo devices are handled by the Nintendo data fetcher.
@@ -81,7 +81,7 @@ bool ShouldEnumerateGamepad(const GameInputDeviceInfo* device_info) {
   }
 
   if (base::FeatureList::IsEnabled(features::kIgnorePS5GamepadsInWgi) &&
-      GamepadIdList::IsPlayStation5Gamepad(gamepad_id)) {
+      IsPlayStation5Gamepad(gamepad_id)) {
     // PlayStation 5 gamepads are handled by the RawInput data fetcher.
     return false;
   }
@@ -270,8 +270,8 @@ void GameInputDataFetcher::OnGamepadAdded(IGameInputDevice* device) {
     return;
   }
 
-  std::string product_identifier = GamepadIdList::GetProductIdentifier(
-      device_info->vendorId, device_info->productId);
+  std::string product_identifier =
+      GetProductIdentifier(device_info->vendorId, device_info->productId);
   int source_id = next_source_id_++;
   PadState* state =
       GetPadState(source_id, /*new_pad_recognized=*/true, product_identifier);
@@ -285,8 +285,8 @@ void GameInputDataFetcher::OnGamepadAdded(IGameInputDevice* device) {
   Gamepad& pad = state->data;
   pad.connected = true;
 
-  XInputType xinput_type = GamepadIdList::Get().GetXInputType(
-      device_info->vendorId, device_info->productId);
+  XInputType xinput_type =
+      GetXInputType(device_info->vendorId, device_info->productId);
   // Given that this device might have been previously enumerated by the WGI
   // data fetcher, let's use the "Unknown Gamepad" product name, which is also
   // used by the WGI data fetcher when it fails to obtain the gamepad's

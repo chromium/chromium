@@ -856,9 +856,9 @@ GamepadBusType BusTypeFromDeviceInfo(const mojom::HidDeviceInfo* device_info) {
   if (device_info->bus_type == mojom::HidBusType::kHIDBusTypeBluetooth) {
     return GAMEPAD_BUS_BLUETOOTH;
   }
-  auto gamepad_id = GamepadIdList::Get().GetGamepadId(device_info->product_name,
-                                                      device_info->vendor_id,
-                                                      device_info->product_id);
+  auto gamepad_id =
+      GetGamepadId(device_info->product_name, device_info->vendor_id,
+                   device_info->product_id);
   switch (gamepad_id) {
     case GamepadId::kNintendoProduct2009:
       // The Switch Pro Controller may be connected over USB or Bluetooth.
@@ -910,9 +910,9 @@ NintendoController::NintendoController(int source_id,
   InitializeNintendoPad(pad_);
   if (device_info_) {
     output_report_size_bytes_ = device_info_->max_output_report_size;
-    gamepad_id_ = GamepadIdList::Get().GetGamepadId(device_info_->product_name,
-                                                    device_info_->vendor_id,
-                                                    device_info_->product_id);
+    gamepad_id_ =
+        GetGamepadId(device_info_->product_name, device_info_->vendor_id,
+                     device_info_->product_id);
   } else {
     gamepad_id_ = GamepadId::kUnknownGamepad;
   }
@@ -1014,9 +1014,9 @@ void NintendoController::Open(base::OnceClosure device_ready_closure) {
   if (is_composite_) {
     StartInitSequence();
   } else {
-    GamepadId gamepad_id = GamepadIdList::Get().GetGamepadId(
-        device_info_->product_name, device_info_->vendor_id,
-        device_info_->product_id);
+    GamepadId gamepad_id =
+        GetGamepadId(device_info_->product_name, device_info_->vendor_id,
+                     device_info_->product_id);
     if (IsNintendoController(gamepad_id)) {
       Connect(base::BindOnce(&NintendoController::OnConnect,
                              weak_factory_.GetWeakPtr()));
