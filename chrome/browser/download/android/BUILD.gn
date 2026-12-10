@@ -51,6 +51,7 @@ android_library("toolbar_button_state_java") {
 android_library("java") {
   sources = [
     "java/src/org/chromium/chrome/browser/download/DangerousDownloadDialogBridge.java",
+    "java/src/org/chromium/chrome/browser/download/DownloadActivityTabHelper.java",
     "java/src/org/chromium/chrome/browser/download/DownloadConstants.java",
     "java/src/org/chromium/chrome/browser/download/DownloadDelegateImpl.java",
     "java/src/org/chromium/chrome/browser/download/DownloadDialogBridge.java",

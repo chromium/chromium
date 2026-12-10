@@ -88,6 +88,7 @@ import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.build.annotations.UsedByReflection;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
@@ -140,6 +141,7 @@ import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
 import org.chromium.chrome.browser.data_sharing.ui.versioning.VersioningMessageBanner;
 import org.chromium.chrome.browser.device.DeviceClassManager;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
+import org.chromium.chrome.browser.download.DownloadActivityTabHelper;
 import org.chromium.chrome.browser.download.DownloadNotificationService;
 import org.chromium.chrome.browser.download.DownloadOpenSource;
 import org.chromium.chrome.browser.download.DownloadUtils;
@@ -6569,5 +6571,31 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         // Block draw when vertical tabs is active. Can be extended to horizontal tabs in the
         // future.
         return VerticalTabUtils.isVerticalTabsEnabled(this);
+    }
+
+    /** Stateless {@link DownloadActivityTabHelper} delegating to {@link ChromeTabbedActivity}. */
+    @ServiceImpl(DownloadActivityTabHelper.class)
+    public static final class DownloadActivityTabHelperImpl implements DownloadActivityTabHelper {
+        @Override
+        public boolean isTabbedActivity(Activity activity) {
+            return activity instanceof ChromeTabbedActivity;
+        }
+
+        @Override
+        public @Nullable Tab getActivityTab(Activity activity) {
+            if (activity instanceof ChromeTabbedActivity chromeActivity) {
+                // TODO(crbug.com/356713476): Stop using the deprecated method.
+                return chromeActivity.getActivityTab();
+            }
+            return null;
+        }
+
+        @Override
+        public boolean isTablet(Activity activity) {
+            if (activity instanceof ChromeTabbedActivity chromeActivity) {
+                return chromeActivity.isTablet();
+            }
+            return false;
+        }
     }
 }

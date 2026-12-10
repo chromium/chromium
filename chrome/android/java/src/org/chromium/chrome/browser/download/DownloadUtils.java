@@ -50,7 +50,6 @@ import org.chromium.base.TriState;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.download.home.DownloadActivityLauncher;
 import org.chromium.chrome.browser.download.DownloadMetrics.DownloadOpenTarget;
@@ -146,9 +145,13 @@ public class DownloadUtils {
         Context appContext = ContextUtils.getApplicationContext();
         boolean isTablet;
 
-        if (tab == null && activity instanceof ChromeTabbedActivity chromeActivity) {
-            tab = chromeActivity.getActivityTab();
-            isTablet = chromeActivity.isTablet();
+        DownloadActivityTabHelper tabHelper = null;
+        if (tab == null && activity != null) {
+            tabHelper = ServiceLoaderUtil.maybeCreate(DownloadActivityTabHelper.class);
+        }
+        if (activity != null && tabHelper != null && tabHelper.isTabbedActivity(activity)) {
+            tab = tabHelper.getActivityTab(activity);
+            isTablet = tabHelper.isTablet(activity);
         } else {
             Context displayContext = activity != null ? activity : appContext;
             isTablet = DeviceFormFactor.isNonMultiDisplayContextOnTablet(displayContext);
@@ -703,9 +706,12 @@ public class DownloadUtils {
         }
 
         Tab tab = null;
-        if (activity instanceof ChromeTabbedActivity chromeActivity) {
-            // TODO(crbug.com/356713476): Stop using the deprecated method.
-            tab = chromeActivity.getActivityTab();
+        if (activity != null) {
+            DownloadActivityTabHelper tabHelper =
+                    ServiceLoaderUtil.maybeCreate(DownloadActivityTabHelper.class);
+            if (tabHelper != null) {
+                tab = tabHelper.getActivityTab(activity);
+            }
         }
         if (otrProfileId == null && tab != null) {
             otrProfileId = tab.getProfile().getOtrProfileId();

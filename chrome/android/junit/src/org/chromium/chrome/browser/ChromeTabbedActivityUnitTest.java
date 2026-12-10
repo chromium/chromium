@@ -23,6 +23,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
@@ -41,6 +42,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -54,6 +56,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.download.DownloadActivityTabHelper;
 import org.chromium.chrome.browser.educational_tip.EducationTipModuleActionDelegate;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.HistoryPane;
@@ -98,6 +101,7 @@ public class ChromeTabbedActivityUnitTest {
         private boolean mAreTabModelsInitialized;
         private boolean mIsActivityFinishingOrDestroyed;
         private boolean mIsFinishing;
+        private boolean mIsTablet;
         private boolean mDidFinishNativeInitialization;
         private boolean mTerminateIncognitoSessionCalled;
         private boolean mFinishCalled;
@@ -174,6 +178,10 @@ public class ChromeTabbedActivityUnitTest {
             mIsFinishing = isFinishing;
         }
 
+        public void setIsTablet(boolean isTablet) {
+            mIsTablet = isTablet;
+        }
+
         public void setIsRecreating(boolean isRecreating) {
             mIsRecreating = isRecreating;
         }
@@ -217,6 +225,11 @@ public class ChromeTabbedActivityUnitTest {
         @Override
         public boolean isFinishing() {
             return mIsFinishing;
+        }
+
+        @Override
+        public boolean isTablet() {
+            return mIsTablet;
         }
 
         @Override
@@ -1236,6 +1249,42 @@ public class ChromeTabbedActivityUnitTest {
         verify(regularTabModel).getCurrentTabSupplier();
         verify(incognitoTabModel, never()).getCurrentTabSupplier();
         verify(tabModelSelector, never()).getCurrentModel();
+    }
+
+    @Test
+    public void testDownloadActivityTabHelper_ServiceLoaderResolvesAndDelegates() {
+        DownloadActivityTabHelper helper =
+                ServiceLoaderUtil.maybeCreate(DownloadActivityTabHelper.class);
+        assertNotNull(helper);
+        assertTrue(helper instanceof ChromeTabbedActivity.DownloadActivityTabHelperImpl);
+
+        Activity nonTabbedActivity = Robolectric.buildActivity(Activity.class).get();
+        assertFalse(helper.isTabbedActivity(nonTabbedActivity));
+        assertNull(helper.getActivityTab(nonTabbedActivity));
+        assertFalse(helper.isTablet(nonTabbedActivity));
+
+        Tab tab = mock(Tab.class);
+        TabModel tabModel = mock(TabModel.class);
+        when(tabModel.getCount()).thenReturn(1);
+        when(tabModel.index()).thenReturn(0);
+        when(tabModel.getTabAt(0)).thenReturn(tab);
+        TabModelSelectorBase tabModelSelector = mock(TabModelSelectorBase.class);
+        when(tabModelSelector.getCurrentModel()).thenReturn(tabModel);
+        TabModelOrchestrator orchestrator = mock(TabModelOrchestrator.class);
+        when(orchestrator.getTabModelSelector()).thenReturn(tabModelSelector);
+
+        TestChromeTabbedActivity tabbedActivity = new TestChromeTabbedActivity();
+        tabbedActivity.setAreTabModelsInitialized(true);
+        tabbedActivity.setTabModelOrchestratorForTesting(orchestrator);
+        tabbedActivity.setTabModelSelectorForTesting(tabModelSelector);
+        tabbedActivity.setIsTablet(false);
+
+        assertTrue(helper.isTabbedActivity(tabbedActivity));
+        assertSame(tab, helper.getActivityTab(tabbedActivity));
+        assertFalse(helper.isTablet(tabbedActivity));
+
+        tabbedActivity.setIsTablet(true);
+        assertTrue(helper.isTablet(tabbedActivity));
     }
 
     private static TestChromeTabbedActivity createTabMergeActivity(

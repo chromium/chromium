@@ -85,9 +85,6 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity2.java",
   ],
-  "DownloadUtils\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java"
-  ],
   "IncognitoNotificationServiceImpl\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java"
   ],
