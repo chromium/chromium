@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/contextual_search/internal/composebox_query_controller.h"
+#include "components/lens/lens_overlay_invocation_source.h"
 #include "ui/gfx/geometry/point.h"
 
 class PrefService;
@@ -95,6 +96,12 @@ class LensOverlayInteractiveTestBase : public InteractiveFeaturePromoTest {
 
   InteractiveTestApi::MultiStep OpenArbitraryNewTab();
   InteractiveTestApi::MultiStep OpenLensOverlay();
+  // Navigates the active tab to `kDocumentWithNamedElement` and opens the Lens
+  // Overlay programmatically without driving the 3-dot App Menu UI.
+  InteractiveTestApi::MultiStep OpenLensOverlayProgrammatically(
+      bool should_show_csb = true,
+      lens::LensOverlayInvocationSource invocation_source =
+          lens::LensOverlayInvocationSource::kAppMenu);
   InteractiveTestApi::MultiStep OpenLensOverlayFromImage();
   virtual InteractiveTestApi::MultiStep OpenLensOverlayFromVideo();
 

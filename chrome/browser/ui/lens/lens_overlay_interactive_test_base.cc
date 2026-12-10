@@ -35,6 +35,7 @@
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/lens/lens_features.h"
+#include "components/lens/lens_overlay_invocation_source.h"
 #include "components/lens/lens_overlay_permission_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
@@ -245,6 +246,28 @@ LensOverlayInteractiveTestBase::OpenLensOverlay() {
                PressButton(kToolbarAppMenuButtonElementId),
                WaitForShow(AppMenuModel::kShowLensOverlay),
                SelectMenuItem(AppMenuModel::kShowLensOverlay));
+}
+
+ui::test::InteractiveTestApi::MultiStep
+LensOverlayInteractiveTestBase::OpenLensOverlayProgrammatically(
+    bool should_show_csb,
+    lens::LensOverlayInvocationSource invocation_source) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
+  const GURL url = embedded_test_server()->GetURL(kDocumentWithNamedElement);
+  const DeepQuery kPathToBody{"body"};
+
+  return Steps(InstrumentTab(kActiveTab), NavigateWebContents(kActiveTab, url),
+               EnsurePresent(kActiveTab, kPathToBody),
+               WaitForWebContentsPainted(kActiveTab),
+               Do([this, should_show_csb, invocation_source]() {
+                 content::WebContents* web_contents =
+                     browser()->GetTabStripModel()->GetActiveWebContents();
+                 auto* lens_search_controller =
+                     LensSearchController::FromTabWebContents(web_contents);
+                 ASSERT_TRUE(lens_search_controller);
+                 lens_search_controller->OpenLensOverlay(invocation_source,
+                                                         should_show_csb);
+               }));
 }
 
 ui::test::InteractiveTestApi::MultiStep

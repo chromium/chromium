@@ -3502,8 +3502,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksRecontextUiTest,
                        RecontextualizationAfterContextualSearchboxQuery) {
   SkipIfIncognito("Tab sharing is not supported in Incognito mode.");
 
-  const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayId);
 
@@ -3532,20 +3530,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksRecontextUiTest,
   uint64_t session_uuid = 0;
 
   RunTestSequence(
-      InstrumentTab(kPrimaryTab, 0),
-
-      // Navigate active tab to a valid page before opening Lens overlay.
-      NavigateWebContents(kPrimaryTab, kGenericPageUrl),
-      WaitForWebContentsPainted(kPrimaryTab),
-
-      // Trigger Lens Overlay.
-      Do([&]() {
-        LensSearchController* lens_search_controller =
-            LensSearchController::FromTabWebContents(
-                browser()->tab_strip_model()->GetActiveWebContents());
-        lens_search_controller->OpenLensOverlay(
-            lens::LensOverlayInvocationSource::kAppMenu);
-      }),
+      // Navigate active tab to a valid page and trigger Lens Overlay.
+      OpenLensOverlayProgrammatically(),
 
       // Wait for the overlay to load.
       InAnyContext(
@@ -5101,7 +5087,7 @@ class ContextualTasksSidePanelRearchToolbarInteractiveUiTest
   }
 
  protected:
-  // Opens the Lens Overlay from the 3-dot App Menu and submits `query` in its
+  // Opens the Lens Overlay programmatically and submits `query` in its
   // Contextual Searchbox. The search URL is mocked to `aim_url`, so the
   // Contextual Tasks side panel opens on that AI Mode page.
   MultiStep SubmitContextualSearchboxQueryToOpenSidePanel(
@@ -5115,7 +5101,7 @@ class ContextualTasksSidePanelRearchToolbarInteractiveUiTest
         "input",
     };
     return Steps(
-        OpenLensOverlay(),
+        OpenLensOverlayProgrammatically(),
         InAnyContext(
             InstrumentNonTabWebView(overlay_id,
                                     LensOverlayController::kOverlayId),
@@ -5648,7 +5634,7 @@ INSTANTIATE_TEST_SUITE_P(All,
                          &UserVariationToString);
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens and navigates to an AI Mode page.
@@ -5677,9 +5663,9 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksSidePanelRearchToolbarInteractiveUiTest,
   };
 
   RunTestSequence(
-      // Steps 1-3: Open the Lens Overlay via the 3-dot App Menu and submit a
-      // query in its Contextual Searchbox to open the Contextual Tasks side
-      // panel on an AI page, then instrument the rearchitecture toolbar.
+      // Steps 1-3: Open the Lens Overlay and submit a query in its Contextual
+      // Searchbox to open the Contextual Tasks side panel on an AI page, then
+      // instrument the rearchitecture toolbar.
       SubmitContextualSearchboxQueryToOpenSidePanel(
           kOverlayId, "hello world",
           GURL("https://www.google.com/search?q=hello+world&udm=50")),
@@ -5711,7 +5697,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksSidePanelRearchToolbarInteractiveUiTest,
 }
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens on an AI Mode page.
@@ -5831,7 +5817,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksSidePanelRearchToolbarInteractiveUiTest,
 }
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens on an AI Mode page.
@@ -6173,7 +6159,7 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens on an AI Mode page and the side
@@ -6264,7 +6250,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksSidePanelRearchToolbarInteractiveUiTest,
 }
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens on an AI Mode page.
@@ -6377,7 +6363,7 @@ class ContextualTasksSidePanelRearchToolbarProfileIndicatorInteractiveUiTest
 };
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens on an AI Mode page, and its
@@ -6492,7 +6478,7 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens on an AI Mode page, and its
@@ -6644,7 +6630,7 @@ class ContextualTasksSidePanelRearchToolbarPinInteractiveUiTest
 };
 
 // This tests the following CUJ:
-//  (1) User opens Lens Overlay from the 3-dot App Menu on a web page.
+//  (1) User opens Lens Overlay on a web page.
 //  (2) User types a query into the Lens Overlay Contextual Searchbox and
 //      presses Enter to submit.
 //  (3) The Contextual Tasks side panel opens on an AI Mode page.

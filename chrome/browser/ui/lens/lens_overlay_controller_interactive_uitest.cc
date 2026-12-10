@@ -997,29 +997,6 @@ class LensOverlayControllerCsbTest : public LensOverlayControllerCUJTest {
  public:
   LensOverlayControllerCsbTest() = default;
   ~LensOverlayControllerCsbTest() override = default;
-
-  InteractiveTestApi::MultiStep OpenLensOverlayProgrammatically(
-      bool should_show_csb) {
-    DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
-    const GURL url = embedded_test_server()->GetURL(kDocumentWithNamedElement);
-
-    // In kDocumentWithNamedElement.
-    const DeepQuery kPathToBody{
-        "body",
-    };
-
-    return Steps(
-        InstrumentTab(kActiveTab), NavigateWebContents(kActiveTab, url),
-        EnsurePresent(kActiveTab, kPathToBody),
-        WaitForWebContentsPainted(kActiveTab), Do([=, this]() {
-          content::WebContents* web_contents =
-              browser()->GetTabStripModel()->GetActiveWebContents();
-          auto* controller =
-              LensSearchController::FromTabWebContents(web_contents);
-          controller->OpenLensOverlay(
-              lens::LensOverlayInvocationSource::kAppMenu, should_show_csb);
-        }));
-  }
 };
 
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerCsbTest, ShowsCsbWhenEnabled) {
