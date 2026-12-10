@@ -9,6 +9,7 @@
 
 #include "base/check_op.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/not_fatal_until.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "cc/metrics/event_metrics.h"
@@ -97,12 +98,17 @@ void ScrollJankDroppedFrameTracker::ReportLatestPresentationData(
   base::TimeTicks first_input_generation_ts =
       latest_event.GetDispatchStageTimestamp(
           EventMetrics::DispatchStage::kGenerated);
-  if ((last_input_generation_ts < first_input_generation_ts) ||
-      (presentation_ts <= last_input_generation_ts)) {
-    // TODO(crbug.com/40913586): Investigate when these edge cases can be
-    // triggered in field and web tests. We have already seen this triggered in
-    // field, and some web tests where an event with null(0) timestamp gets
-    // coalesced with a "normal" input.
+  CHECK_GE(last_input_generation_ts, first_input_generation_ts,
+           base::NotFatalUntil::M163);
+  if (last_input_generation_ts < first_input_generation_ts) {
+    // TODO(crbug.com/464210135): Remove this early-out once the `CHECK_GE`
+    // above becomes fatal in M163.
+    return;
+  }
+  if (presentation_ts <= last_input_generation_ts) {
+    // Input generation timestamps can occasionally be at or after presentation
+    // in the field due to OS/display clock skew or fallback presentation
+    // timestamps.
     return;
   }
   // TODO(b/276722271) : Analyze and reduce these cases of out of order

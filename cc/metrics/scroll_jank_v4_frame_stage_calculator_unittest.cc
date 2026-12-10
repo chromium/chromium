@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <variant>
 
 #include "base/rand_util.h"
@@ -1092,6 +1093,44 @@ TEST_F(ScrollJankV4FrameStageCalculatorTest, StatsRealAndSyntheticUpdates) {
                           .first_input_trace_id = TraceId(3),
                       },
                       scroll1_id)}));
+}
+
+TEST_F(ScrollJankV4FrameStageCalculatorTest, CoalescedOutOfOrderRealUpdates) {
+  base::TimeTicks scroll1_id = MillisecondsTicks(100);
+  base::TimeTicks scroll1_begin_gen_ts = MillisecondsTicks(95);
+
+  auto first = metrics_creator_.FirstGestureScrollUpdateBuilder()
+                   .SetTimestamp(MillisecondsTicks(120))
+                   .SetScrollBeginGeneratedTimestamp(scroll1_begin_gen_ts)
+                   .SetScrollBeginArrivalTimestamp(scroll1_id)
+                   .SetDelta(200)
+                   .SetIsSynthetic(false)
+                   .SetTraceId(TraceId(2))
+                   .Build();
+  auto second = metrics_creator_.GestureScrollUpdateBuilder()
+                    .SetTimestamp(MillisecondsTicks(105))
+                    .SetScrollBeginGeneratedTimestamp(scroll1_begin_gen_ts)
+                    .SetScrollBeginArrivalTimestamp(scroll1_id)
+                    .SetDelta(300)
+                    .SetIsSynthetic(false)
+                    .SetTraceId(TraceId(3))
+                    .Build();
+  first->CoalesceWith(*second);
+
+  EventMetrics::List events_metrics;
+  events_metrics.push_back(std::move(first));
+
+  auto stages = calculator_.CalculateStages(events_metrics, kResultId);
+  EXPECT_THAT(
+      stages,
+      ElementsAre(ScrollJankV4Frame::Stage{ScrollStart{}},
+                  ScrollJankV4Frame::Stage{ScrollUpdates(
+                      Real(/*first_input_generation_ts=*/MillisecondsTicks(120),
+                           /*last_input_generation_ts=*/MillisecondsTicks(120),
+                           /*total_raw_delta_pixels=*/500,
+                           /*max_abs_inertial_raw_delta_pixels=*/std::nullopt,
+                           /*first_input_trace_id=*/TraceId(2)),
+                      /* synthetic= */ std::nullopt, scroll1_id)}));
 }
 
 }  // namespace

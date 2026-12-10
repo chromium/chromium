@@ -2452,19 +2452,6 @@ TEST_F(ScrollJankV4DeciderTest,
       CreateBeginFrameArgs(MillisSinceEpoch(90))));
 }
 
-TEST_F(ScrollJankV4DeciderTest, IsNotValidFrameWithFirstInputAfterLastInput) {
-  // Real update violates
-  // `first_input_generation_ts <= last_input_generation_ts`.
-  EXPECT_FALSE(ScrollJankV4Decider::IsValidFrame(
-      ScrollUpdates(
-          Real(/*first_input_generation_ts=*/MillisSinceEpoch(81),
-               /*last_input_generation_ts=*/MillisSinceEpoch(80)),
-          Synthetic{.first_input_begin_frame_ts = MillisSinceEpoch(80)},
-          kScrollId),
-      DamagingFrame{.presentation_ts = MillisSinceEpoch(100)},
-      CreateBeginFrameArgs(MillisSinceEpoch(90))));
-}
-
 TEST_F(ScrollJankV4DeciderTest,
        IsNotValidFrameWithFirstInputBeginFrameAfterArgsFrameTime) {
   // Synthetic update violates `first_input_begin_frame_ts <= args.frame_time`.

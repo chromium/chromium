@@ -101,6 +101,7 @@ struct CC_EXPORT ScrollJankV4Frame {
       // Real scroll updates which originated from hardware/OS.
       class CC_EXPORT Real {
        public:
+        // Must satisfy `first_input_generation_ts <= last_input_generation_ts`.
         // `max_abs_inertial_raw_delta_pixels`, when present, must be
         // non-negative.
         Real(base::TimeTicks first_input_generation_ts,

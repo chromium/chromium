@@ -11,6 +11,7 @@
 #include <variant>
 
 #include "base/check_op.h"
+#include "base/not_fatal_until.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
 
@@ -58,6 +59,8 @@ ScrollJankV4Frame::Stage::ScrollUpdates::Real::Real(
       total_raw_delta_pixels_(total_raw_delta_pixels),
       max_abs_inertial_raw_delta_pixels_(max_abs_inertial_raw_delta_pixels),
       first_input_trace_id_(first_input_trace_id) {
+  CHECK_LE(first_input_generation_ts_, last_input_generation_ts_,
+           base::NotFatalUntil::M163);
   if (max_abs_inertial_raw_delta_pixels_.has_value()) {
     CHECK_GE(*max_abs_inertial_raw_delta_pixels_, 0.0f);
   }

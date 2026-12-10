@@ -361,4 +361,15 @@ TEST_F(ScrollJankDroppedFrameTrackerPerScrollTest,
                                        expected_delayed_frames_percentage, 1);
 }
 
+TEST_F(ScrollJankDroppedFrameTrackerTest,
+       IgnoresFrameWithInputAfterPresentation) {
+  FrameTimestamps invalid_frame = {
+      .first_input_ts = MillisSinceEpoch(103),
+      .last_input_ts = MillisSinceEpoch(150),
+      .presentation_ts = MillisSinceEpoch(148),
+  };
+  ReportLatestPresentationDataToTracker(invalid_frame);
+  histogram_tester->ExpectTotalCount(kMissedVsyncsPerFrameHistogram, 0);
+}
+
 }  // namespace cc

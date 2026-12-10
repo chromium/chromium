@@ -265,13 +265,14 @@ bool ScrollJankV4Decider::IsValidFrame(
 
     if (updates.real().has_value() &&
         updates.real()->last_input_generation_ts() >= presentation_ts) {
-      // TODO(crbug.com/40913586): Investigate when these edge cases can be
-      // triggered in field and web tests. We have already seen this triggered
-      // in field, and some web tests where an event with null(0) timestamp gets
-      // coalesced with a "normal" inputs.
+      // Input generation timestamps can occasionally be at or after
+      // presentation in the field due to OS/display clock skew or fallback
+      // presentation timestamps.
       return false;
     }
 
+    // Note: We don't use `else if` because `updates` might contain both real
+    // and synthetic scroll updates.
     if (updates.synthetic().has_value() &&
         updates.synthetic()->first_input_begin_frame_ts >= presentation_ts) {
       return false;
@@ -281,6 +282,9 @@ bool ScrollJankV4Decider::IsValidFrame(
   if (updates.real().has_value() &&
       updates.real()->first_input_generation_ts() >
           updates.real()->last_input_generation_ts()) {
+    // TODO(crbug.com/464210135): Remove this early-out once the `CHECK_LE` in
+    // `ScrollJankV4Frame::Stage::ScrollUpdates::Real`'s constructor becomes
+    // fatal in M163.
     return false;
   }
 
