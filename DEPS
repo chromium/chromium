@@ -3379,7 +3379,7 @@ deps = {
       'packages': [
         {
           'package': 'skia/tools/goldctl/mac-arm64',
-          'version': 'hkS3mzAQX7I7X16_fOrDs1mHYECaFpfOCqsYYigvBbgC',
+          'version': 'YyCn4-kKk-_aoIr3CC_ZF_QmY9axXMoH5MzjUXJJVokC',
         },
       ],
       'dep_type': 'cipd',
