@@ -71,7 +71,7 @@ SafetyTipPageInfoBubbleView::SafetyTipPageInfoBubbleView(
   auto new_title = std::make_unique<views::StyledLabel>();
   new_title->SetText(title_text);
   new_title->AddStyleRange(gfx::Range(0, title_text.length()), name_style);
-  GetBubbleFrameView()->SetTitleView(std::move(new_title));
+  SetTitleView(std::move(new_title));
   set_margins(gfx::Insets::TLBR(0, 0, margins().bottom(), 0));
 
   // Configure layout.
@@ -89,7 +89,7 @@ SafetyTipPageInfoBubbleView::SafetyTipPageInfoBubbleView(
       *bundle.GetImageSkiaNamed(IDR_SAFETY_TIP_ILLUSTRATION_LIGHT),
       *bundle.GetImageSkiaNamed(IDR_SAFETY_TIP_ILLUSTRATION_DARK),
       background_color());
-  GetBubbleFrameView()->SetHeaderView(std::move(header_view));
+  SetHeaderView(std::move(header_view));
 
   // Add text description.
   auto* text_label = AddChildView(std::make_unique<views::Label>(

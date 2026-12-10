@@ -40,9 +40,6 @@ class TailoredSecurityUnconsentedModal : public views::DialogDelegateView {
   bool ShouldShowCloseButton() const override;
 
  private:
-  // views::DialogDelegateView:
-  void AddedToWidget() override;
-
   raw_ptr<content::WebContents> web_contents_;
 };
 

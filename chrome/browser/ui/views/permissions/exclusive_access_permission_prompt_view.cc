@@ -157,7 +157,7 @@ void ExclusiveAccessPermissionPromptView::AddedToWidget() {
 
   title_container->AddChildView(std::move(label));
 
-  GetBubbleFrameView()->SetTitleView(std::move(title_container));
+  SetTitleView(std::move(title_container));
 }
 
 void ExclusiveAccessPermissionPromptView::PrepareToClose() {

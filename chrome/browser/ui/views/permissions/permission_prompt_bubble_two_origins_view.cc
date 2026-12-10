@@ -152,7 +152,7 @@ void PermissionPromptBubbleTwoOriginsView::AddedToWidget() {
                                /*adjust_height_for_width=*/true));
   title_container->AddChildView(std::move(label));
 
-  GetBubbleFrameView()->SetTitleView(std::move(title_container));
+  SetTitleView(std::move(title_container));
 }
 
 void PermissionPromptBubbleTwoOriginsView::Show() {

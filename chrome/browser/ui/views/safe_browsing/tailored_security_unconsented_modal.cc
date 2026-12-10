@@ -130,6 +130,20 @@ TailoredSecurityUnconsentedModal::TailoredSecurityUnconsentedModal(
   SetCloseCallback(base::BindOnce(RecordModalOutcomeAndRunCallback,
                                   TailoredSecurityOutcome::kDismissed,
                                   base::DoNothing()));
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents_->GetBrowserContext()));
+  if (identity_manager &&
+      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+    ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+    gfx::ImageSkia header_image =
+        *bundle.GetImageSkiaNamed(IDR_TAILORED_SECURITY_UNCONSENTED);
+    auto image_view = std::make_unique<views::ImageView>(
+        ui::ImageModel::FromImageSkia(header_image));
+    image_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
+    SetHeaderView(std::move(image_view));
+  }
 }
 
 TailoredSecurityUnconsentedModal::~TailoredSecurityUnconsentedModal() = default;
@@ -142,24 +156,6 @@ bool TailoredSecurityUnconsentedModal::IsDialogButtonEnabled(
 
 bool TailoredSecurityUnconsentedModal::ShouldShowCloseButton() const {
   return false;
-}
-
-void TailoredSecurityUnconsentedModal::AddedToWidget() {
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(
-          Profile::FromBrowserContext(web_contents_->GetBrowserContext()));
-  if (!identity_manager ||
-      !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    return;
-  }
-
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  gfx::ImageSkia header_image =
-      *bundle.GetImageSkiaNamed(IDR_TAILORED_SECURITY_UNCONSENTED);
-  auto image_view = std::make_unique<views::ImageView>(
-      ui::ImageModel::FromImageSkia(header_image));
-  image_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
 }
 
 BEGIN_METADATA(TailoredSecurityUnconsentedModal)

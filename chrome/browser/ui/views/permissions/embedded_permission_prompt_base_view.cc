@@ -219,7 +219,7 @@ void EmbeddedPermissionPromptBaseView::AddedToWidget() {
 
   title_container->AddChildView(std::move(label));
 
-  GetBubbleFrameView()->SetTitleView(std::move(title_container));
+  SetTitleView(std::move(title_container));
 
   // Observe size changes of embedded permission prompt widget.
   widget_observer_.Observe(GetWidget());

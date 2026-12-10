@@ -128,7 +128,7 @@ void PermissionPromptBaseView::AddedToWidget() {
   if (url_identity_.type == UrlIdentity::Type::kDefault) {
     // There is a risk of URL spoofing from origins that are too wide to fit in
     // the bubble; elide origins from the front to prevent this.
-    GetBubbleFrameView()->SetTitleView(
+    SetTitleView(
         CreateTitleOriginLabel(GetWindowTitle(), GetTitleBoldedRanges()));
   }
 

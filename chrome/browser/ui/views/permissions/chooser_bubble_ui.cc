@@ -81,9 +81,6 @@ class ChooserBubbleUiViewDelegate : public LocationBarBubbleDelegateView,
 
   ~ChooserBubbleUiViewDelegate() override;
 
-  // views::View:
-  void AddedToWidget() override;
-
   // views::WidgetDelegate:
   std::u16string GetWindowTitle() const override;
 
@@ -151,6 +148,8 @@ ChooserBubbleUiViewDelegate::ChooserBubbleUiViewDelegate(
       new DeviceChooserContentView(this, std::move(chooser_controller));
   AddChildViewRaw(device_chooser_content_view_.get());
 
+  SetTitleView(
+      CreateTitleOriginLabel(device_chooser_content_view_->GetWindowTitle()));
   SetExtraView(device_chooser_content_view_->CreateExtraView());
 
   SetAcceptCallback(
@@ -165,10 +164,6 @@ ChooserBubbleUiViewDelegate::ChooserBubbleUiViewDelegate(
 }
 
 ChooserBubbleUiViewDelegate::~ChooserBubbleUiViewDelegate() = default;
-
-void ChooserBubbleUiViewDelegate::AddedToWidget() {
-  GetBubbleFrameView()->SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
-}
 
 std::u16string ChooserBubbleUiViewDelegate::GetWindowTitle() const {
   return device_chooser_content_view_->GetWindowTitle();

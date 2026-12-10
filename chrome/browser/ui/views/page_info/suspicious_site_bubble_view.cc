@@ -117,7 +117,7 @@ SuspiciousSiteBubbleView::SuspiciousSiteBubbleView(
       l10n_util::GetStringUTF16(IDS_SUSPICIOUS_SITE_TITLE),
       views::style::CONTEXT_DIALOG_TITLE, views::style::STYLE_HEADLINE_5);
   title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-  GetBubbleFrameView()->SetTitleView(std::move(title_label));
+  SetTitleView(std::move(title_label));
 
   // Configure body layout.
   SetLayoutManager(std::make_unique<views::BoxLayout>(

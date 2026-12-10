@@ -170,7 +170,7 @@ void FileSystemAccessRestorePermissionBubbleView::CloseBubble() {
 }
 
 void FileSystemAccessRestorePermissionBubbleView::AddedToWidget() {
-  GetBubbleFrameView()->SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
+  SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
   // TODO(crbug.com/467460499): Replace this with the new Input Protection
   // System once that is enabled by default.
   picture_in_picture_input_protector_ =
