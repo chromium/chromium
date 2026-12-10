@@ -479,6 +479,8 @@ source_set("test_lib") {
   sources = [
     "src/AppFramework/Action/GREYActionsShorthand.m",
     "src/AppFramework/Matcher/GREYMatchersShorthand.m",
+    "src/TestLib/AlertHandling/GREYSystemAlertHandler.h",
+    "src/TestLib/AlertHandling/GREYSystemAlertHandler.m",
     "src/TestLib/AlertHandling/XCTestCase+GREYSystemAlertHandler.h",
     "src/TestLib/AlertHandling/XCTestCase+GREYSystemAlertHandler.m",
     "src/TestLib/AppleInternals/GREYXCTestAppleInternals.h",

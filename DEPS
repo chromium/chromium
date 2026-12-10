@@ -1833,7 +1833,7 @@ deps = {
   },
 
   'src/ios/third_party/earl_grey2/src': {
-      'url': Var('chromium_git') + '/external/github.com/google/EarlGrey.git' + '@' + '7b6d57736ef01394907149d36763263db1795ee4',
+      'url': Var('chromium_git') + '/external/github.com/google/EarlGrey.git' + '@' + 'd443408f17d7b22247701a5a1babd580dc6cc49a',
       'condition': 'checkout_ios',
   },
 
