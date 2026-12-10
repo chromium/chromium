@@ -6,6 +6,8 @@ include_rules = [
   "+ios/chrome/browser/download/model",
   "+ios/chrome/browser/enterprise/client_certificates",
   "+ios/chrome/browser/history/model",
+  "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
+  "+ios/chrome/browser/intelligence/actor/public/actor_control_state.h",
   "+ios/chrome/browser/itunes_urls/model",
   "+ios/chrome/browser/net/model",
   "+ios/chrome/browser/ntp/model",

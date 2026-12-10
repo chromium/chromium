@@ -24,6 +24,8 @@
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/supervised_user/test_support/supervised_user_signin_test_utils.h"
 #import "components/sync/test/test_sync_service.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -47,6 +49,16 @@
 #import "testing/platform_test.h"
 
 namespace {
+
+// `PrerenderBrowserAgent::PrerenderFinalStatus::kCancelled` histogram bucket.
+constexpr int kPrerenderFinalStatusCancelled = 32;
+
+// `ActorControlState` values representing tabs controlled by an active actor
+// task.
+constexpr actor::ActorControlState kControlledStates[] = {
+    actor::ActorControlState::kActorControlled,
+    actor::ActorControlState::kUserControlled,
+};
 
 // List all content world for which a TestWebFramesManager should be installed.
 static const web::ContentWorld kAllContentWorlds[] = {
@@ -307,6 +319,25 @@ class PrerenderBrowserAgentTest : public PlatformTest {
   // Fast-forwards the task environment's clock by the given duration.
   void FastForwardBy(base::TimeDelta duration) {
     task_environment_.FastForwardBy(duration);
+  }
+
+  // Sets the `ActorControlState` on `web_state`, attaching `ActorTabHelper` if
+  // needed.
+  void SetActorControlState(web::WebState* web_state,
+                            actor::ActorControlState state) {
+    ActorTabHelper::CreateForWebState(web_state);
+    ActorTabHelper::FromWebState(web_state)->SetControlState(state);
+  }
+
+  // Replaces the active WebState with a fresh `TestWebState` and returns it.
+  TestWebState* ResetActiveWebState() {
+    WebStateList* list = web_state_list();
+    const int active_index = list->active_index();
+    auto web_state = std::make_unique<TestWebState>(profile());
+    TestWebState* web_state_ptr = web_state.get();
+    list->ReplaceWebStateAt(active_index, std::move(web_state));
+
+    return web_state_ptr;
   }
 
  private:
@@ -815,4 +846,252 @@ TEST_F(PrerenderBrowserAgentTest,
                                       1);
   histogram_tester.ExpectUniqueTimeSample("Prerender.PrerenderTimeSaved",
                                           base::Milliseconds(120), 1);
+}
+
+// Tests that prerendering succeeds when `ActorTabHelper` is attached in
+// `kInactive`.
+TEST_F(PrerenderBrowserAgentTest, StartPrerenderAllowedWhenActorInactive) {
+  PrerenderEnabledOnWiFiAndCellular();
+  SimulateWiFiConnection();
+
+  SetActorControlState(web_state_list()->GetActiveWebState(),
+                       actor::ActorControlState::kInactive);
+
+  const GURL url("https://www.google.com/");
+  const ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
+  StartPrerender(url, transition);
+  EXPECT_TRUE(agent()->ValidatePrerender(url, transition));
+}
+
+// Tests that `StartPrerender` is blocked for both `kActorControlled` and
+// `kUserControlled` tabs without cloning or replacing the active WebState.
+TEST_F(PrerenderBrowserAgentTest,
+       StartPrerenderBlockedWhenControlledByActiveActorTask) {
+  PrerenderEnabledOnWiFiAndCellular();
+  SimulateWiFiConnection();
+
+  const GURL url("https://www.google.com/");
+  const ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
+
+  for (actor::ActorControlState state : kControlledStates) {
+    SCOPED_TRACE(state);
+    TestWebState* active_web_state = ResetActiveWebState();
+    const web::WebStateID original_id = active_web_state->GetUniqueIdentifier();
+    SetActorControlState(active_web_state, state);
+
+    StartPrerender(url, transition);
+
+    EXPECT_EQ(active_web_state->clone_count(), 0);
+    EXPECT_FALSE(agent()->ValidatePrerender(url, transition));
+    EXPECT_EQ(web_state_list()->GetActiveWebState(), active_web_state);
+    EXPECT_EQ(web_state_list()->GetActiveWebState()->GetUniqueIdentifier(),
+              original_id);
+  }
+}
+
+// Tests that calling `StartPrerender` for a new URL cancels an existing
+// prerender without starting a new one when the active tab has become
+// controlled by an actor task.
+TEST_F(PrerenderBrowserAgentTest,
+       StartPrerenderCancelsExistingPrerenderWhenTabBecomesControlled) {
+  PrerenderEnabledOnWiFiAndCellular();
+  SimulateWiFiConnection();
+
+  const GURL url1("https://www.google.com/");
+  const GURL url2("https://www.chromium.org/");
+  const ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
+
+  for (actor::ActorControlState state : kControlledStates) {
+    SCOPED_TRACE(state);
+    TestWebState* active_web_state = ResetActiveWebState();
+    SetActorControlState(active_web_state, actor::ActorControlState::kInactive);
+
+    StartPrerender(url1, transition);
+    ASSERT_EQ(active_web_state->clone_count(), 1);
+
+    SetActorControlState(active_web_state, state);
+    base::HistogramTester histogram_tester;
+    StartPrerender(url2, transition);
+
+    histogram_tester.ExpectUniqueSample("Prerender.FinalStatus",
+                                        kPrerenderFinalStatusCancelled, 1);
+    EXPECT_EQ(active_web_state->clone_count(), 1);
+
+    // Returning to `kInactive` confirms the prior prerender was cancelled.
+    SetActorControlState(active_web_state, actor::ActorControlState::kInactive);
+    EXPECT_FALSE(agent()->ValidatePrerender(url1, transition));
+  }
+}
+
+// Tests that a pending delayed prerender is cancelled and does not start if
+// the tab becomes controlled by an active actor task before the delay elapses.
+TEST_F(PrerenderBrowserAgentTest,
+       PendingDelayedPrerenderBlockedWhenTabBecomesControlled) {
+  PrerenderEnabledOnWiFiAndCellular();
+  SimulateWiFiConnection();
+
+  const GURL url("https://www.google.com/");
+  const ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
+
+  for (actor::ActorControlState state : kControlledStates) {
+    SCOPED_TRACE(state);
+    TestWebState* active_web_state = ResetActiveWebState();
+    SetActorControlState(active_web_state, actor::ActorControlState::kInactive);
+
+    agent()->StartPrerender(
+        url, web::Referrer(), transition,
+        PrerenderBrowserAgent::PrerenderPolicy::kDefaultDelay);
+    FastForwardBy(base::Milliseconds(100));
+    ASSERT_EQ(active_web_state->clone_count(), 0);
+
+    SetActorControlState(active_web_state, state);
+    FastForwardBy(base::Milliseconds(500));
+
+    EXPECT_EQ(active_web_state->clone_count(), 0);
+    EXPECT_EQ(web_state_list()->GetActiveWebState(), active_web_state);
+
+    // Returning to `kInactive` confirms no prerender was started when the
+    // delayed timer fired.
+    SetActorControlState(active_web_state, actor::ActorControlState::kInactive);
+    EXPECT_FALSE(agent()->ValidatePrerender(url, transition));
+  }
+}
+
+// Tests that a pending delayed prerender scheduled on an uncontrolled tab is
+// aborted if the user switches to an actor-controlled tab before it starts.
+TEST_F(PrerenderBrowserAgentTest,
+       PendingDelayedPrerenderBlockedWhenSwitchingToControlledTab) {
+  PrerenderEnabledOnWiFiAndCellular();
+  SimulateWiFiConnection();
+
+  TestWebState* first_web_state =
+      static_cast<TestWebState*>(web_state_list()->GetActiveWebState());
+  SetActorControlState(first_web_state, actor::ActorControlState::kInactive);
+
+  const GURL url("https://www.google.com/");
+  const ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
+  agent()->StartPrerender(
+      url, web::Referrer(), transition,
+      PrerenderBrowserAgent::PrerenderPolicy::kDefaultDelay);
+  FastForwardBy(base::Milliseconds(100));
+
+  auto controlled_web_state = std::make_unique<TestWebState>(profile());
+  TestWebState* controlled_web_state_ptr = controlled_web_state.get();
+  SetActorControlState(controlled_web_state_ptr,
+                       actor::ActorControlState::kActorControlled);
+  web_state_list()->InsertWebState(
+      std::move(controlled_web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  FastForwardBy(base::Milliseconds(500));
+
+  EXPECT_EQ(first_web_state->clone_count(), 0);
+  EXPECT_EQ(controlled_web_state_ptr->clone_count(), 0);
+  EXPECT_FALSE(agent()->ValidatePrerender(url, transition));
+  EXPECT_EQ(web_state_list()->GetActiveWebState(), controlled_web_state_ptr);
+}
+
+// Tests that `ValidatePrerender` rejects and cancels an already-running
+// prerender without replacing the active WebState when the tab becomes
+// controlled by an active actor task.
+TEST_F(PrerenderBrowserAgentTest,
+       ValidatePrerenderRejectedAndCancelledWhenTabBecomesControlled) {
+  PrerenderEnabledOnWiFiAndCellular();
+  SimulateWiFiConnection();
+
+  const GURL url("https://www.google.com/");
+  const ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
+
+  for (actor::ActorControlState state : kControlledStates) {
+    SCOPED_TRACE(state);
+    TestWebState* active_web_state = ResetActiveWebState();
+    const web::WebStateID original_id = active_web_state->GetUniqueIdentifier();
+    SetActorControlState(active_web_state, actor::ActorControlState::kInactive);
+
+    // Pre-clone first so we can observe destruction of the prerender WebState.
+    agent()->SetWebStatePrecloningNeeded(true);
+    web::WebState* prerender_web_state =
+        agent()->precloned_web_state_for_testing();
+    ASSERT_TRUE(prerender_web_state);
+    base::test::TestFuture<void> prerender_destroyed;
+    WebStateDestroyedObserver observer(prerender_web_state,
+                                       prerender_destroyed.GetCallback());
+
+    agent()->StartPrerender(url, web::Referrer(), transition,
+                            PrerenderBrowserAgent::PrerenderPolicy::kNoDelay);
+    ASSERT_FALSE(prerender_destroyed.IsReady());
+    ASSERT_EQ(url, prerender_web_state->GetVisibleURL());
+
+    SetActorControlState(active_web_state, state);
+
+    base::HistogramTester histogram_tester;
+    EXPECT_FALSE(agent()->ValidatePrerender(url, transition));
+    EXPECT_TRUE(prerender_destroyed.IsReady());
+    EXPECT_EQ(web_state_list()->GetActiveWebState(), active_web_state);
+    EXPECT_EQ(web_state_list()->GetActiveWebState()->GetUniqueIdentifier(),
+              original_id);
+    histogram_tester.ExpectUniqueSample("Prerender.FinalStatus",
+                                        kPrerenderFinalStatusCancelled, 1);
+
+    // Ensure the 500ms auto-reprepare task scheduled by `GetWebStateToUse()`
+    // does not pre-clone the tab while it remains controlled.
+    FastForwardBy(base::Milliseconds(500));
+    EXPECT_EQ(agent()->precloned_web_state_for_testing(), nullptr);
+
+    // Verify the stale prerender does not linger once control returns to
+    // `kInactive`.
+    SetActorControlState(active_web_state, actor::ActorControlState::kInactive);
+    EXPECT_FALSE(agent()->ValidatePrerender(url, transition));
+
+    agent()->SetWebStatePrecloningNeeded(false);
+  }
+}
+
+// Tests that WebState pre-cloning and synchronous `kNoDelay` prerendering are
+// blocked for both `kActorControlled` and `kUserControlled` tabs.
+TEST_F(PrerenderBrowserAgentTest,
+       PrecloningAndNoDelayBlockedWhenControlledByActiveActorTask) {
+  PrerenderEnabledOnWiFiAndCellular();
+  SimulateWiFiConnection();
+
+  const GURL url("https://www.google.com/search?q=immediate");
+  const ui::PageTransition transition = ui::PAGE_TRANSITION_GENERATED;
+
+  for (actor::ActorControlState state : kControlledStates) {
+    SCOPED_TRACE(state);
+    TestWebState* active_web_state = ResetActiveWebState();
+    SetActorControlState(active_web_state, state);
+
+    // Pre-cloning is skipped when already controlled.
+    agent()->SetWebStatePrecloningNeeded(true);
+    EXPECT_EQ(agent()->precloned_web_state_for_testing(), nullptr);
+    EXPECT_EQ(active_web_state->clone_count(), 0);
+
+    // If a pre-cloned WebState was created while `kInactive` and the tab then
+    // becomes controlled, `kNoDelay` must not start synchronously or load
+    // `url` into the pre-cloned WebState.
+    SetActorControlState(active_web_state, actor::ActorControlState::kInactive);
+    agent()->SetWebStatePrecloningNeeded(true);
+    web::WebState* precloned_web_state =
+        agent()->precloned_web_state_for_testing();
+    ASSERT_NE(precloned_web_state, nullptr);
+    ASSERT_EQ(active_web_state->clone_count(), 1);
+
+    SetActorControlState(active_web_state, state);
+    agent()->StartPrerender(url, web::Referrer(), transition,
+                            PrerenderBrowserAgent::PrerenderPolicy::kNoDelay);
+
+    EXPECT_NE(precloned_web_state->GetVisibleURL(), url);
+    EXPECT_EQ(active_web_state->clone_count(), 1);
+    EXPECT_FALSE(agent()->ValidatePrerender(url, transition));
+    EXPECT_EQ(web_state_list()->GetActiveWebState(), active_web_state);
+
+    // Re-requesting pre-cloning while controlled clears the stale pre-cloned
+    // WebState without cloning again.
+    agent()->SetWebStatePrecloningNeeded(true);
+    EXPECT_EQ(agent()->precloned_web_state_for_testing(), nullptr);
+    EXPECT_EQ(active_web_state->clone_count(), 1);
+
+    agent()->SetWebStatePrecloningNeeded(false);
+  }
 }

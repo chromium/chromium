@@ -28,6 +28,8 @@
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper.h"
 #import "ios/chrome/browser/crash_report/model/crash_report_helper.h"
 #import "ios/chrome/browser/history/model/history_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/itunes_urls/model/itunes_urls_handler_tab_helper.h"
 #import "ios/chrome/browser/policy/model/reporting/saas_usage/saas_usage_tab_helper.h"
 #import "ios/chrome/browser/prerender/model/prerender_browser_agent_delegate.h"
@@ -514,7 +516,8 @@ bool PrerenderBrowserAgent::ValidatePrerender(const GURL& url,
   base::ScopedClosureRunner cancel_prerender_on_cleanup(base::BindOnce(
       &PrerenderBrowserAgent::CancelPrerender, weak_ptr_factory_.GetWeakPtr()));
 
-  if (!prerender_request_ || prerender_request_->infos().url() != url) {
+  if (!prerender_request_ || prerender_request_->infos().url() != url ||
+      !Enabled()) {
     return false;
   }
 
@@ -695,6 +698,17 @@ bool PrerenderBrowserAgent::Enabled() const {
     return false;
   }
 
+  // Tabs controlled by an active actor task are opted out of pre-rendering.
+  if (web::WebState* active_web_state =
+          browser_->GetWebStateList()->GetActiveWebState()) {
+    const ActorTabHelper* actor_tab_helper =
+        ActorTabHelper::FromWebState(active_web_state);
+    if (actor_tab_helper && actor_tab_helper->GetControlState() !=
+                                actor::ActorControlState::kInactive) {
+      return false;
+    }
+  }
+
   // Prerendering deallocates `WKWebView`s mid-load as the user types. When a
   // Secure Gateway proxy's 407 challenge arrives after the requesting
   // `WKWebView` is gone, WebKit rejects it without asking Chrome, and iOS
@@ -752,10 +766,11 @@ void PrerenderBrowserAgent::StartPendingRequest() {
   auto request = std::exchange(scheduled_request_, nullptr);
   CancelPrerenderInternal(PrerenderFinalStatus::kCancelled);
 
-  // If the WebState has been destroyed since the request was scheduled, there
-  // is nothing to do (as we just destroyed the previous pre-rendering if any).
+  // If the WebState has been destroyed since the request was scheduled or
+  // pre-rendering is no longer enabled, there is nothing to do (as we just
+  // destroyed the previous pre-rendering if any).
   web::WebState* active_web_state = request->web_state();
-  if (!active_web_state) {
+  if (!active_web_state || !Enabled()) {
     return;
   }
 
