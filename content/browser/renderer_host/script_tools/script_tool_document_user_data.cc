@@ -53,6 +53,11 @@ blink::mojom::ExecuteRemoteScriptToolError ToExecuteRemoteScriptToolError(
   }
 }
 
+bool IsActiveOrPrerendering(RenderFrameHost& rfh) {
+  return rfh.IsActive() ||
+         rfh.IsInLifecycleState(RenderFrameHost::LifecycleState::kPrerendering);
+}
+
 }  // namespace
 
 DOCUMENT_USER_DATA_KEY_IMPL(ScriptToolDocumentUserData);
@@ -222,13 +227,23 @@ void ScriptToolDocumentUserData::GetScriptTools(
     return;
   }
 
+  // Only active and prerendering documents are current in their FrameTreeNode.
+  // Back-forward cached or pending-deletion callers (e.g. `getTools()` invoked
+  // during `pagehide` or an in-flight IPC racing with navigation commit) cannot
+  // query `FrameTreeNode::render_manager()`, which now points to the new
+  // document.
+  if (!IsActiveOrPrerendering(render_frame_host())) {
+    std::move(callback).Run({});
+    return;
+  }
+
   const url::Origin& caller_origin =
       render_frame_host().GetLastCommittedOrigin();
 
   std::vector<blink::mojom::ExposedScriptToolPtr> all_tools;
   RenderFrameHost* main_frame = render_frame_host().GetMainFrame();
   main_frame->ForEachRenderFrameHostWithAction([&](RenderFrameHost* rfh) {
-    if (rfh->GetMainFrame() != main_frame) {
+    if (rfh->GetMainFrame() != main_frame || !IsActiveOrPrerendering(*rfh)) {
       return RenderFrameHost::FrameIterationAction::kSkipChildren;
     }
 

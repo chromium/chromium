@@ -5,6 +5,7 @@
 #include "content/browser/renderer_host/script_tools/utils.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 #include "content/browser/renderer_host/frame_tree_node.h"
@@ -38,7 +39,22 @@ std::vector<blink::mojom::ExposedScriptToolPtr> GetToolsAccessibleTo(
 
   auto* data =
       ScriptToolDocumentUserData::GetForCurrentDocument(&tool_owner_document);
-  if (!data) {
+  if (!data || data->script_tools().empty()) {
+    return all_tools;
+  }
+
+  // Find the frame (it could be local or remote) that the caller can use
+  // to reference the `Window` hosting the tools. Even between active frames, a
+  // cross-site frame may lack a proxy in `site_instance_group` (e.g. if
+  // `RenderFrameHostManager::UnloadOldFrame` returned early without creating
+  // a replacement proxy when the old frame wasn't live and that group later
+  // recovered).
+  std::optional<blink::FrameToken> token =
+      static_cast<RenderFrameHostImpl&>(tool_owner_document)
+          .frame_tree_node()
+          ->render_manager()
+          ->GetFrameTokenForSiteInstanceGroup(site_instance_group);
+  if (!token) {
     return all_tools;
   }
 
@@ -50,22 +66,13 @@ std::vector<blink::mojom::ExposedScriptToolPtr> GetToolsAccessibleTo(
     }
 
     blink::mojom::ScriptToolPtr exposed_tool = t.Clone();
-    // Find the frame (it could be local or remote) that the caller can use
-    // to reference the `Window` hosting the tool.
-    //
-    // `token` will never be `nullopt`.
-    blink::FrameToken token =
-        *static_cast<RenderFrameHostImpl&>(tool_owner_document)
-             .frame_tree_node()
-             ->render_manager()
-             ->GetFrameTokenForSiteInstanceGroup(site_instance_group);
 
     // Clear `exposed_origins` to prevent leaking the full list of
     // authorized origins to the calling renderer process.
     exposed_tool->exposed_origins.clear();
 
     all_tools.push_back(blink::mojom::ExposedScriptTool::New(
-        std::move(exposed_tool), token, tool_owner_origin));
+        std::move(exposed_tool), *token, tool_owner_origin));
   }
   return all_tools;
 }

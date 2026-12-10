@@ -2,6 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -9,9 +12,13 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_frame_host_manager.h"
 #include "content/browser/renderer_host/script_tools/script_tool_continuation_manager.h"
 #include "content/browser/renderer_host/script_tools/script_tool_document_user_data.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -24,6 +31,8 @@
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
+#include "content/public/test/render_frame_host_test_support.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
 #include "mojo/public/cpp/bindings/lib/validation_context.h"
@@ -31,9 +40,14 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace content {
 
@@ -98,6 +112,62 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
   [[nodiscard]] bool WaitForScriptToolsReadyState(ReadyState state) {
     return base::test::RunUntil(
         [&]() { return main_rfh()->GetScriptToolsReadyState() == state; });
+  }
+
+  // Appends a subframe with `allow="tools"` to the main frame and waits for
+  // its initial navigation to commit.
+  [[nodiscard]] bool AddToolsSubframe(std::string_view id, const GURL& url) {
+    TestNavigationObserver observer(web_contents());
+    if (!ExecJs(main_rfh(), JsReplace(R"(
+        const iframe = document.createElement('iframe');
+        iframe.id = $1;
+        iframe.allow = 'tools';
+        iframe.src = $2;
+        document.body.appendChild(iframe);
+    )",
+                                      id, url))) {
+      return false;
+    }
+    observer.Wait();
+    return true;
+  }
+
+  // Registers a script tool on `rfh` exposed to `exposed_origin`.
+  [[nodiscard]] bool RegisterScriptTool(RenderFrameHost* rfh,
+                                        std::string_view name,
+                                        const url::Origin& exposed_origin) {
+    auto tool = blink::mojom::ScriptTool::New();
+    tool->tool_id = blink::ScriptToolToken();
+    tool->name = std::string(name);
+    tool->natural_language_properties =
+        blink::mojom::NaturalLanguageProperties::New();
+    tool->natural_language_properties->description = std::string(name);
+    tool->exposed_origins = {exposed_origin};
+    base::test::TestFuture<void> register_future;
+    auto* user_data =
+        ScriptToolDocumentUserData::GetOrCreateForCurrentDocument(rfh);
+    user_data->RegisterScriptTool(std::move(tool),
+                                  register_future.GetCallback());
+    if (!register_future.Wait()) {
+      return false;
+    }
+    user_data = ScriptToolDocumentUserData::GetForCurrentDocument(rfh);
+    return user_data &&
+           std::ranges::any_of(user_data->script_tools(),
+                               [&](const blink::mojom::ScriptToolPtr& t) {
+                                 return t->name == name;
+                               });
+  }
+
+  // Queries `GetScriptTools()` for `rfh` synchronously.
+  std::vector<blink::mojom::ExposedScriptToolPtr> GetScriptTools(
+      RenderFrameHost* rfh,
+      const std::vector<url::Origin>& from_origins) {
+    base::test::TestFuture<std::vector<blink::mojom::ExposedScriptToolPtr>>
+        tools_future;
+    ScriptToolDocumentUserData::GetOrCreateForCurrentDocument(rfh)
+        ->GetScriptTools(from_origins, tools_future.GetCallback());
+    return tools_future.Take();
   }
 
  private:
@@ -355,6 +425,169 @@ IN_PROC_BROWSER_TEST_F(ScriptToolContinuationManagerBackForwardCacheBrowserTest,
       base::DoNothing()));
   EXPECT_FALSE(
       ScriptToolContinuationManager::GetForRenderFrameHost(main_rfh()));
+}
+
+class ScriptToolUserDataBackForwardCacheBrowserTest
+    : public ScriptToolUserDataBrowserTest {
+ public:
+  ScriptToolUserDataBackForwardCacheBrowserTest() {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        GetDefaultEnabledBackForwardCacheFeaturesForTesting(),
+        GetDefaultDisabledBackForwardCacheFeaturesForTesting());
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Regression test for crbug.com/594617065: calling `GetScriptTools()` on a
+// document in the back-forward cache must not crash when its
+// `SiteInstanceGroup` differs from the active main frame's.
+IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBackForwardCacheBrowserTest,
+                       GetScriptToolsInBackForwardCache) {
+  ASSERT_TRUE(ExecJs(main_rfh(), R"(
+      document.modelContext.registerTool({
+        name: 'test_tool',
+        description: 'test tool',
+        execute: () => {},
+      });
+  )"));
+  auto* cached_user_data =
+      ScriptToolDocumentUserData::GetForCurrentDocument(main_rfh());
+  ASSERT_TRUE(cached_user_data);
+  ASSERT_FALSE(cached_user_data->script_tools().empty());
+
+  RenderFrameHostWrapper cached_rfh(main_rfh());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("localhost", "/title2.html")));
+  ASSERT_TRUE(cached_rfh->IsInLifecycleState(
+      RenderFrameHost::LifecycleState::kInBackForwardCache));
+  ASSERT_NE(
+      static_cast<SiteInstanceImpl*>(cached_rfh->GetSiteInstance())->group(),
+      static_cast<SiteInstanceImpl*>(main_rfh()->GetSiteInstance())->group());
+
+  base::test::TestFuture<std::vector<blink::mojom::ExposedScriptToolPtr>>
+      tools_future;
+  cached_user_data->GetScriptTools({}, tools_future.GetCallback());
+  EXPECT_TRUE(tools_future.Take().empty());
+}
+
+// Regression test for crbug.com/594617065: calling `GetScriptTools()` on an
+// active main frame must skip unloading cross-origin subframes whose proxies
+// have already been reset.
+IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
+                       GetScriptToolsSkipsPendingDeletionSubframe) {
+  IsolateOriginsForTesting(embedded_test_server(), web_contents(), {"b.test"});
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+  GURL child_url = embedded_test_server()->GetURL("b.test", "/title1.html");
+  ASSERT_TRUE(AddToolsSubframe("child", child_url));
+
+  RenderFrameHostWrapper child_rfh(ChildFrameAt(main_rfh(), 0));
+  ASSERT_TRUE(child_rfh.get());
+  ASSERT_NE(
+      static_cast<SiteInstanceImpl*>(child_rfh->GetSiteInstance())->group(),
+      static_cast<SiteInstanceImpl*>(main_rfh()->GetSiteInstance())->group());
+  ASSERT_TRUE(child_rfh->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kTools));
+
+  const url::Origin child_origin = child_rfh->GetLastCommittedOrigin();
+  ASSERT_TRUE(RegisterScriptTool(child_rfh.get(), "child_tool",
+                                 main_rfh()->GetLastCommittedOrigin()));
+
+  EXPECT_EQ(GetScriptTools(main_rfh(), {child_origin}).size(), 1u);
+
+  auto* child_rfh_impl = static_cast<RenderFrameHostImpl*>(child_rfh.get());
+  child_rfh_impl->SetSubframeUnloadTimeoutForTesting(base::Days(7));
+  LeaveInPendingDeletionState(child_rfh.get());
+  ASSERT_TRUE(ExecJs(main_rfh(), "document.getElementById('child').remove()"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return child_rfh.get() && child_rfh_impl->IsPendingDeletion();
+  }));
+  ASSERT_TRUE(child_rfh.get());
+  ASSERT_FALSE(
+      child_rfh_impl->frame_tree_node()
+          ->render_manager()
+          ->GetFrameTokenForSiteInstanceGroup(
+              static_cast<SiteInstanceImpl*>(main_rfh()->GetSiteInstance())
+                  ->group())
+          .has_value());
+
+  EXPECT_TRUE(GetScriptTools(main_rfh(), {child_origin}).empty());
+}
+
+// Regression test for crbug.com/594617065: calling `GetScriptTools()` on an
+// active subframe must skip an active cross-site sibling that has no proxy in
+// the caller's `SiteInstanceGroup` (for example, when `UnloadOldFrame` skipped
+// proxy creation for a crashed frame and the group later recovered).
+IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
+                       GetScriptToolsSkipsActiveSiblingWithoutProxy) {
+  ASSERT_TRUE(embedded_https_test_server().Start());
+  GURL a_url = embedded_https_test_server().GetURL("a.com", "/title1.html");
+  GURL b_url = embedded_https_test_server().GetURL("b.com", "/title1.html");
+  GURL c_url = embedded_https_test_server().GetURL("c.com", "/title1.html");
+  IsolateOriginsForTesting(
+      embedded_test_server(), web_contents(),
+      {url::Origin::Create(b_url), url::Origin::Create(c_url)});
+  ASSERT_TRUE(NavigateToURL(shell(), a_url));
+
+  for (const char* id : {"child1", "child2"}) {
+    ASSERT_TRUE(AddToolsSubframe(id, b_url));
+  }
+
+  RenderFrameHost* initial_child1 = ChildFrameAt(main_rfh(), 0);
+  RenderFrameHost* initial_child2 = ChildFrameAt(main_rfh(), 1);
+  ASSERT_TRUE(initial_child1);
+  ASSERT_TRUE(initial_child2);
+  ASSERT_EQ(static_cast<SiteInstanceImpl*>(initial_child1->GetSiteInstance())
+                ->group(),
+            static_cast<SiteInstanceImpl*>(initial_child2->GetSiteInstance())
+                ->group());
+
+  // Crash the shared `b.com` process so neither subframe is live.
+  {
+    ScopedAllowRendererCrashes allow_renderer_crashes(web_contents());
+    RenderProcessHost* crashed_process = initial_child1->GetProcess();
+    RenderProcessHostWatcher crash_observer(
+        crashed_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    crashed_process->Shutdown(0);
+    crash_observer.Wait();
+  }
+  ASSERT_FALSE(initial_child1->IsRenderFrameLive());
+  ASSERT_FALSE(initial_child2->IsRenderFrameLive());
+
+  // Recover `child2` in `b.com`, then navigate the still-crashed `child1`
+  // cross-site to `c.com`. Because `child1`'s old `RenderFrameHost` is not
+  // live, `UnloadOldFrame` skips creating a replacement proxy in `b.com`.
+  ASSERT_TRUE(NavigateIframeToURL(web_contents(), "child2", b_url));
+  ASSERT_TRUE(NavigateIframeToURL(web_contents(), "child1", c_url));
+
+  RenderFrameHost* child1 = ChildFrameAt(main_rfh(), 0);
+  RenderFrameHost* child2 = ChildFrameAt(main_rfh(), 1);
+  ASSERT_TRUE(child1);
+  ASSERT_TRUE(child2);
+  ASSERT_TRUE(child1->IsActive());
+  ASSERT_TRUE(child2->IsActive());
+  ASSERT_TRUE(child1->IsRenderFrameLive());
+  ASSERT_TRUE(child2->IsRenderFrameLive());
+  ASSERT_TRUE(child1->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kTools));
+  ASSERT_TRUE(child2->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kTools));
+
+  SiteInstanceGroup* child2_group =
+      static_cast<SiteInstanceImpl*>(child2->GetSiteInstance())->group();
+  ASSERT_FALSE(static_cast<RenderFrameHostImpl*>(child1)
+                   ->frame_tree_node()
+                   ->render_manager()
+                   ->GetFrameTokenForSiteInstanceGroup(child2_group)
+                   .has_value());
+
+  ASSERT_TRUE(RegisterScriptTool(child1, "sibling_tool",
+                                 child2->GetLastCommittedOrigin()));
+
+  EXPECT_TRUE(
+      GetScriptTools(child2, {child1->GetLastCommittedOrigin()}).empty());
 }
 
 }  // namespace content
