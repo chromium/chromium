@@ -1530,7 +1530,7 @@ void Texture::Update() {
   completeness_dirty_ = false;
 }
 
-bool Texture::ClearRenderableLevels(DecoderContext* decoder) {
+bool Texture::ClearRenderableLevels(GLES2Decoder* decoder) {
   DCHECK(decoder);
   if (cleared_) {
     return true;
@@ -1612,7 +1612,7 @@ bool Texture::IsLevelPartiallyCleared(GLenum target, GLint level) const {
           info.cleared_rect != gfx::Rect());
 }
 
-bool Texture::ClearLevel(DecoderContext* decoder, GLenum target, GLint level) {
+bool Texture::ClearLevel(GLES2Decoder* decoder, GLenum target, GLint level) {
   DCHECK(decoder);
   size_t face_index = GLES2Util::GLTargetToFaceIndex(target);
   if (face_index >= face_infos_.size() || level < 0 ||
@@ -2105,14 +2105,14 @@ void TextureManager::SetLevelCleared(TextureRef* ref,
   ref->texture()->SetLevelCleared(target, level, cleared);
 }
 
-bool TextureManager::ClearRenderableLevels(DecoderContext* decoder,
+bool TextureManager::ClearRenderableLevels(GLES2Decoder* decoder,
                                            TextureRef* ref) {
   DCHECK(ref);
   return ref->texture()->ClearRenderableLevels(decoder);
 }
 
 // static
-bool TextureManager::ClearTextureLevel(DecoderContext* decoder,
+bool TextureManager::ClearTextureLevel(GLES2Decoder* decoder,
                                        TextureRef* ref,
                                        GLenum target,
                                        GLint level) {
@@ -2122,7 +2122,7 @@ bool TextureManager::ClearTextureLevel(DecoderContext* decoder,
 }
 
 // static
-bool TextureManager::ClearTextureLevel(DecoderContext* decoder,
+bool TextureManager::ClearTextureLevel(GLES2Decoder* decoder,
                                        Texture* texture,
                                        GLenum target,
                                        GLint level) {
@@ -2877,7 +2877,7 @@ bool TextureManager::ValidateTexSubImage(ContextState* state,
 }
 
 void TextureManager::ValidateAndDoTexSubImage(
-    DecoderContext* decoder,
+    GLES2Decoder* decoder,
     DecoderTextureState* texture_state,
     ContextState* state,
     ErrorState* error_state,

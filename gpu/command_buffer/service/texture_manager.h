@@ -37,11 +37,12 @@ class ProgressReporter;
 }
 
 namespace gpu {
-class DecoderContext;
 
 namespace gles2 {
+
 struct ContextState;
 struct DecoderFramebufferState;
+class GLES2Decoder;
 class ErrorState;
 class FeatureInfo;
 class FramebufferManager;
@@ -446,11 +447,11 @@ class GPU_GLES2_EXPORT Texture final : public TextureBase {
 
   // Clears any renderable uncleared levels.
   // Returns false if a GL error was generated.
-  bool ClearRenderableLevels(DecoderContext* decoder);
+  bool ClearRenderableLevels(GLES2Decoder* decoder);
 
   // Clears the level.
   // Returns false if a GL error was generated.
-  bool ClearLevel(DecoderContext* decoder, GLenum target, GLint level);
+  bool ClearLevel(GLES2Decoder* decoder, GLenum target, GLint level);
 
   // Sets a texture parameter.
   // TODO(gman): Expand to SetParameteriv,fv
@@ -718,7 +719,7 @@ struct DecoderTextureState {
 // texture complete checking.
 //
 // NOTE: To support shared resources an instance of this class will need to be
-// shared by multiple DecoderContexts.
+// shared by multiple GLES2Decoders.
 class GPU_GLES2_EXPORT TextureManager
     : public base::trace_event::MemoryDumpProvider {
  public:
@@ -901,15 +902,15 @@ class GPU_GLES2_EXPORT TextureManager
   void MarkMipmapsGenerated(TextureRef* ref);
 
   // Clears any uncleared renderable levels.
-  bool ClearRenderableLevels(DecoderContext* decoder, TextureRef* ref);
+  bool ClearRenderableLevels(GLES2Decoder* decoder, TextureRef* ref);
 
   // Clear a specific level.
-  static bool ClearTextureLevel(DecoderContext* decoder,
+  static bool ClearTextureLevel(GLES2Decoder* decoder,
                                 TextureRef* ref,
                                 GLenum target,
                                 GLint level);
 
-  static bool ClearTextureLevel(DecoderContext* decoder,
+  static bool ClearTextureLevel(GLES2Decoder* decoder,
                                 Texture* texture,
                                 GLenum target,
                                 GLint level);
@@ -1079,7 +1080,7 @@ class GPU_GLES2_EXPORT TextureManager
                            // successful. Presumes the pointer is valid.
                            TextureRef** texture_ref);
 
-  void ValidateAndDoTexSubImage(DecoderContext* decoder,
+  void ValidateAndDoTexSubImage(GLES2Decoder* decoder,
                                 DecoderTextureState* texture_state,
                                 ContextState* state,
                                 ErrorState* error_state,

@@ -154,7 +154,7 @@ Renderbuffer::Renderbuffer(RenderbufferManager* manager,
 }
 
 bool Renderbuffer::RegenerateAndBindBackingObjectIfNeeded(
-    const DecoderContext* decoder,
+    const GLES2Decoder* decoder,
     const GpuDriverBugWorkarounds& workarounds) {
   bool multisample_workaround =
       workarounds.multisample_renderbuffer_resize_emulation;
