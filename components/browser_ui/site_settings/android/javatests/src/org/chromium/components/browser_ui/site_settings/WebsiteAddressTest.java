@@ -42,36 +42,45 @@ public class WebsiteAddressTest {
         Assert.assertEquals("a.google.com", httpAddress.getHost());
         Assert.assertEquals("a.google.com", httpAddress.getTitle());
         Assert.assertFalse(httpAddress.getIsAnySubdomainPattern());
+        Assert.assertTrue(httpAddress.hasExplicitOrigin());
 
         WebsiteAddress http8080Address = WebsiteAddress.create("http://a.google.com:8080/");
         Assert.assertEquals("http://a.google.com:8080", http8080Address.getOrigin());
         Assert.assertEquals("a.google.com", http8080Address.getHost());
         Assert.assertEquals("http://a.google.com:8080", http8080Address.getTitle());
         Assert.assertFalse(http8080Address.getIsAnySubdomainPattern());
+        Assert.assertTrue(http8080Address.hasExplicitOrigin());
 
         WebsiteAddress httpsAddress = WebsiteAddress.create("https://a.google.com/");
         Assert.assertEquals("https://a.google.com", httpsAddress.getOrigin());
         Assert.assertEquals("a.google.com", httpsAddress.getHost());
         Assert.assertEquals("https://a.google.com", httpsAddress.getTitle());
         Assert.assertFalse(httpsAddress.getIsAnySubdomainPattern());
+        Assert.assertTrue(httpsAddress.hasExplicitOrigin());
 
         WebsiteAddress hostAddress = WebsiteAddress.create("a.google.com");
         Assert.assertEquals("http://a.google.com", hostAddress.getOrigin());
         Assert.assertEquals("a.google.com", hostAddress.getHost());
         Assert.assertEquals("a.google.com", hostAddress.getTitle());
         Assert.assertFalse(hostAddress.getIsAnySubdomainPattern());
+        Assert.assertFalse(hostAddress.hasExplicitOrigin());
 
         WebsiteAddress anySubdomainAddress = WebsiteAddress.create("[*.]google.com");
         Assert.assertEquals("http://google.com", anySubdomainAddress.getOrigin());
         Assert.assertEquals("google.com", anySubdomainAddress.getHost());
         Assert.assertEquals("google.com", anySubdomainAddress.getTitle());
         Assert.assertTrue(anySubdomainAddress.getIsAnySubdomainPattern());
+        Assert.assertFalse(anySubdomainAddress.hasExplicitOrigin());
 
         WebsiteAddress schemefulSitePattern = WebsiteAddress.create("https://[*.]google.com");
         Assert.assertEquals("https://google.com", schemefulSitePattern.getOrigin());
         Assert.assertEquals("google.com", schemefulSitePattern.getHost());
         Assert.assertEquals("https://google.com", schemefulSitePattern.getTitle());
         Assert.assertFalse(schemefulSitePattern.getIsAnySubdomainPattern());
+        Assert.assertFalse(schemefulSitePattern.hasExplicitOrigin());
+
+        WebsiteAddress wildcardAddress = WebsiteAddress.create("*");
+        Assert.assertFalse(wildcardAddress.hasExplicitOrigin());
     }
 
     @Test

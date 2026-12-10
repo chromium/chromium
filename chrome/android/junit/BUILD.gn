@@ -1119,6 +1119,8 @@ if (is_android) {
     deps = [
       ":chrome_junit_tests_helper",
       "//chrome/browser/ui/android/page_info:java",
+      "//components/browsing_data/content/android:java",
+      "//components/permissions/android:core_java",
       "//components/permissions/android:java",
       "//ui/android:ui_android_features_java",
     ]
@@ -1828,6 +1830,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/selection/GlicSelectionMenuTrackerUnitTest.java",
       "src/org/chromium/chrome/browser/selection/TextSelectionActionMenuDelegateTest.java",
       "src/org/chromium/chrome/browser/services/gcm/ChromeGcmListenerServiceImplTest.java",
+      "src/org/chromium/chrome/browser/site_settings/ChromeSiteSettingsDelegateUnitTest.java",
       "src/org/chromium/chrome/browser/status_indicator/StatusIndicatorMediatorTest.java",
       "src/org/chromium/chrome/browser/status_indicator/StatusIndicatorViewBinderTest.java",
       "src/org/chromium/chrome/browser/stylus_handwriting/StylusWritingCoordinatorUnitTest.java",

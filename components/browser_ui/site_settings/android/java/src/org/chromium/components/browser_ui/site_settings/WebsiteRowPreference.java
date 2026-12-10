@@ -159,13 +159,11 @@ public class WebsiteRowPreference extends ChromeImageViewPreference {
     @VisibleForTesting
     void resetEntry() {
         if (mSiteEntry instanceof Website) {
-            SiteDataCleaner.resetPermissions(
-                    mSiteSettingsDelegate.getBrowserContextHandle(), (Website) mSiteEntry);
+            SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, (Website) mSiteEntry);
             SiteDataCleaner.clearData(
                     mSiteSettingsDelegate, (Website) mSiteEntry, mOnDeleteCallback);
         } else {
-            SiteDataCleaner.resetPermissions(
-                    mSiteSettingsDelegate.getBrowserContextHandle(), (WebsiteGroup) mSiteEntry);
+            SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, (WebsiteGroup) mSiteEntry);
             SiteDataCleaner.clearData(
                     mSiteSettingsDelegate, (WebsiteGroup) mSiteEntry, mOnDeleteCallback);
         }

@@ -63,4 +63,9 @@ public class FileEditingInfo implements Serializable {
         delegate.revokeFileSystemAccessGrant(mOrigin, grant.getPath());
         fetchGrants(delegate);
     }
+
+    public void revokeGrants(SiteSettingsDelegate delegate) {
+        delegate.revokeFileSystemAccessGrants(mOrigin);
+        mGrants.clear();
+    }
 }

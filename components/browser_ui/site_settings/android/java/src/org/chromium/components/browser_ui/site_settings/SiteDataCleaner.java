@@ -7,7 +7,6 @@ package org.chromium.components.browser_ui.site_settings;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
-import org.chromium.content_public.browser.BrowserContextHandle;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -70,7 +69,8 @@ public class SiteDataCleaner {
     }
 
     /** Resets the permissions of the specified site. */
-    public static void resetPermissions(BrowserContextHandle browserContextHandle, Website site) {
+    public static void resetPermissions(SiteSettingsDelegate siteSettingsDelegate, Website site) {
+        var browserContextHandle = siteSettingsDelegate.getBrowserContextHandle();
         // Clear the permissions.
         for (ContentSettingException exception : site.getContentSettingExceptions()) {
             site.setContentSetting(
@@ -98,13 +98,24 @@ public class SiteDataCleaner {
                 exception.setContentSetting(browserContextHandle, ContentSetting.DEFAULT);
             }
         }
+
+        FileEditingInfo fileEditingInfo = site.getFileEditingInfo();
+        if (fileEditingInfo != null) {
+            fileEditingInfo.revokeGrants(siteSettingsDelegate);
+        } else {
+            WebsiteAddress address = site.getAddress();
+            WebsiteAddress embedder = site.getEmbedder();
+            if (address.hasExplicitOrigin() && (embedder == null || embedder.equals(address))) {
+                siteSettingsDelegate.revokeFileSystemAccessGrants(address.getOrigin());
+            }
+        }
     }
 
     /** Resets the permissions for each of the sites in a given group. */
     public static void resetPermissions(
-            BrowserContextHandle browserContextHandle, WebsiteGroup group) {
+            SiteSettingsDelegate siteSettingsDelegate, WebsiteGroup group) {
         for (Website site : group.getWebsites()) {
-            resetPermissions(browserContextHandle, site);
+            resetPermissions(siteSettingsDelegate, site);
         }
     }
 }

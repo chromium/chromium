@@ -10,6 +10,7 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -27,6 +28,9 @@ import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.browsing_data.content.BrowsingDataInfo;
 import org.chromium.components.browsing_data.content.BrowsingDataModel;
+import org.chromium.components.content_settings.ContentSetting;
+import org.chromium.components.content_settings.ContentSettingsType;
+import org.chromium.components.content_settings.ProviderType;
 import org.chromium.content_public.browser.BrowserContextHandle;
 import org.chromium.ui.test.util.MockitoHelper;
 import org.chromium.url.GURL;
@@ -192,6 +196,145 @@ public class SiteDataCleanerUnitTest {
         Assert.assertEquals(0, usageInsideCallback.get());
         Assert.assertEquals(0, site.getNumberOfCookies());
         Assert.assertEquals(0, site.getTotalUsage());
+    }
+
+    @Test
+    public void testResetPermissionsRevokesFileSystemAccessGrantsAndClearsOtherPermissions() {
+        String origin = "https://example.com";
+        doReturn(new String[][] {{"/path/a", "/path/b"}, {"a.txt", "b.txt"}})
+                .when(mSiteSettingsDelegate)
+                .getFileSystemAccessGrants(origin);
+
+        WebsiteAddress address = WebsiteAddress.create(origin);
+        Website site = new Website(address, null);
+        FileEditingInfo fileEditingInfo = new FileEditingInfo(mSiteSettingsDelegate, origin);
+        Assert.assertEquals(2, fileEditingInfo.getGrants().size());
+        site.setFileEditingInfo(fileEditingInfo);
+        site.setContentSettingException(
+                ContentSettingsType.JAVASCRIPT,
+                new ContentSettingException(
+                        ContentSettingsType.JAVASCRIPT,
+                        origin,
+                        ContentSetting.BLOCK,
+                        ProviderType.PREF_PROVIDER,
+                        /* isEmbargoed= */ false));
+        site.setPermissionInfo(
+                new PermissionInfo(
+                        ContentSettingsType.FILE_SYSTEM_WRITE_GUARD,
+                        origin,
+                        null,
+                        /* isEmbargoed= */ false));
+        site.addChosenObjectInfo(
+                new ChosenObjectInfo(
+                        ContentSettingsType.USB_CHOOSER_DATA,
+                        origin,
+                        "Device",
+                        "{}",
+                        /* isManaged= */ false));
+        site.addEmbeddedPermission(
+                new ContentSettingException(
+                        ContentSettingsType.STORAGE_ACCESS,
+                        "https://embedded.example",
+                        origin,
+                        ContentSetting.ALLOW,
+                        ProviderType.PREF_PROVIDER,
+                        /* expirationInDays= */ 0,
+                        /* isEmbargoed= */ false));
+
+        SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, site);
+
+        verify(mSiteSettingsDelegate, times(1)).revokeFileSystemAccessGrants(origin);
+        verify(mSiteSettingsDelegate, never())
+                .revokeFileSystemAccessGrant(anyString(), anyString());
+        verify(mSiteSettingsDelegate, times(1)).getFileSystemAccessGrants(origin);
+        Assert.assertTrue(fileEditingInfo.getGrants().isEmpty());
+        verify(mBridgeMock)
+                .setContentSettingCustomScope(
+                        mContextHandle,
+                        ContentSettingsType.JAVASCRIPT,
+                        origin,
+                        WebsitePreferenceBridge.SITE_WILDCARD,
+                        ContentSetting.DEFAULT);
+        verify(mBridgeMock)
+                .setPermissionSettingForOrigin(
+                        mContextHandle,
+                        ContentSettingsType.FILE_SYSTEM_WRITE_GUARD,
+                        origin,
+                        origin,
+                        ContentSetting.DEFAULT);
+        verify(mBridgeMock)
+                .revokeObjectPermission(
+                        mContextHandle, ContentSettingsType.USB_CHOOSER_DATA, origin, "{}");
+        verify(mBridgeMock)
+                .setContentSettingCustomScope(
+                        mContextHandle,
+                        ContentSettingsType.STORAGE_ACCESS,
+                        "https://embedded.example",
+                        origin,
+                        ContentSetting.DEFAULT);
+    }
+
+    @Test
+    public void testResetPermissionsRevokesFileSystemAccessGrantsWithoutFileEditingInfo() {
+        String origin1 = "https://example.com";
+        Website siteWithoutEmbedder = new Website(WebsiteAddress.create(origin1), null);
+        SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, siteWithoutEmbedder);
+        verify(mSiteSettingsDelegate, times(1)).revokeFileSystemAccessGrants(origin1);
+
+        String origin2 = "https://same-origin.example";
+        WebsiteAddress address2 = WebsiteAddress.create(origin2);
+        Website siteWithSameEmbedder = new Website(address2, address2);
+        SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, siteWithSameEmbedder);
+        verify(mSiteSettingsDelegate, times(1)).revokeFileSystemAccessGrants(origin2);
+    }
+
+    @Test
+    public void testResetPermissionsGroupRevokesFileSystemAccessGrants() {
+        SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, GROUP);
+
+        verify(mSiteSettingsDelegate, times(1))
+                .revokeFileSystemAccessGrants(ORIGIN_1.getAddress().getOrigin());
+        verify(mSiteSettingsDelegate, times(1))
+                .revokeFileSystemAccessGrants(ORIGIN_3.getAddress().getOrigin());
+        verify(mSiteSettingsDelegate, never())
+                .revokeFileSystemAccessGrants(ORIGIN_2.getAddress().getOrigin());
+    }
+
+    @Test
+    public void testResetPermissionsSkipsWildcardHostOnlyAndEmbeddedSites() {
+        Website thirdPartyWildcard =
+                new Website(
+                        WebsiteAddress.create(WebsitePreferenceBridge.SITE_WILDCARD),
+                        WebsiteAddress.create("https://example.com"));
+        SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, thirdPartyWildcard);
+
+        String[] skippedPatterns = {
+            WebsitePreferenceBridge.SITE_WILDCARD,
+            "[*.]example.com",
+            "https://[*.]example.com",
+            "http://[*.]localhost:8080",
+            "https://*",
+            "file:///*",
+            "file:///tmp/sample.txt",
+            "https://",
+            "http://",
+            "chrome-extension://",
+            "about:blank",
+            "data:text/html,hi",
+            "localhost",
+        };
+        for (String pattern : skippedPatterns) {
+            Website site = new Website(WebsiteAddress.create(pattern), null);
+            SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, site);
+        }
+
+        Website crossOriginEmbedded =
+                new Website(
+                        WebsiteAddress.create("https://embedded.example"),
+                        WebsiteAddress.create("https://top-level.example"));
+        SiteDataCleaner.resetPermissions(mSiteSettingsDelegate, crossOriginEmbedded);
+
+        verify(mSiteSettingsDelegate, never()).revokeFileSystemAccessGrants(anyString());
     }
 
     private static HashMap<Origin, BrowsingDataInfo> buildBrowsingDataModelInfo() {

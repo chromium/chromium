@@ -93,4 +93,14 @@ static void JNI_ChromeSiteSettingsDelegate_RevokeFileSystemAccessGrant(
   }
 }
 
+static void JNI_ChromeSiteSettingsDelegate_RevokeFileSystemAccessGrants(
+    Profile* profile,
+    const std::string& origin) {
+  if (auto* context =
+          FileSystemAccessPermissionContextFactory::GetForProfileIfExists(
+              profile)) {
+    context->RevokeGrants(url::Origin::Create(GURL(origin)));
+  }
+}
+
 DEFINE_JNI(ChromeSiteSettingsDelegate)

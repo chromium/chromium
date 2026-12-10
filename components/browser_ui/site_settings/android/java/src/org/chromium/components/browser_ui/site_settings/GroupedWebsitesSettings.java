@@ -284,8 +284,7 @@ public class GroupedWebsitesSettings extends BaseSiteSettingsFragment
         // If GroupedWebsiteSettings fragment was loaded via Url Routing, it's possible the
         // async preference fetch has not finished yet. Do nothing until we have data to act upon.
         if (mSiteGroup == null) return;
-        SiteDataCleaner.resetPermissions(
-                getSiteSettingsDelegate().getBrowserContextHandle(), mSiteGroup);
+        SiteDataCleaner.resetPermissions(getSiteSettingsDelegate(), mSiteGroup);
 
         RecordHistogram.recordEnumeratedHistogram(
                 "Privacy.DeleteBrowsingData.Action",

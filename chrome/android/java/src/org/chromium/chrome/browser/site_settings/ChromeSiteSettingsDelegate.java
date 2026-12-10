@@ -318,6 +318,11 @@ public class ChromeSiteSettingsDelegate implements SiteSettingsDelegate {
     }
 
     @Override
+    public void revokeFileSystemAccessGrants(String origin) {
+        ChromeSiteSettingsDelegateJni.get().revokeFileSystemAccessGrants(mProfile, origin);
+    }
+
+    @Override
     public boolean canLaunchClearBrowsingDataDialog() {
         return true;
     }
@@ -371,5 +376,8 @@ public class ChromeSiteSettingsDelegate implements SiteSettingsDelegate {
                 Profile profile,
                 @JniType("std::string") String origin,
                 @JniType("std::string") String file);
+
+        void revokeFileSystemAccessGrants(
+                @JniType("Profile*") Profile profile, @JniType("std::string") String origin);
     }
 }

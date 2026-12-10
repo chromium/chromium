@@ -120,6 +120,18 @@ public class WebsiteAddress implements Comparable<WebsiteAddress>, Serializable 
         return mOriginOrHostPattern.startsWith(ANY_SUBDOMAIN_PATTERN);
     }
 
+    /**
+     * Returns true if this address represents a specific origin (has an explicit scheme and
+     * non-empty host, and is not a wildcard or subdomain pattern such as {@code *}, {@code
+     * [*.]example.com}, {@code https://[*.]example.com}, or {@code https://*}).
+     */
+    public boolean hasExplicitOrigin() {
+        return mScheme != null
+                && mHost != null
+                && !mHost.isEmpty()
+                && !mOriginOrHostPattern.contains(WebsitePreferenceBridge.SITE_WILDCARD);
+    }
+
     public String getTitle() {
         if (mOrigin == null) return assumeNonNull(mHost);
         return UrlFormatter.formatUrlForSecurityDisplay(

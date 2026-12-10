@@ -92,4 +92,40 @@ public class WebsiteTest {
                         List.of(httpsEntry, httpEntry, embeddedEntry, otherHostEntry));
         Assert.assertEquals(5, merged.getNumberOfCookies());
     }
+
+    @Test
+    public void testWebsiteAddressHasExplicitOrigin() {
+        String[] explicitOrigins = {
+            "https://example.com",
+            "http://example.com",
+            "http://localhost",
+            "http://localhost:8080",
+            "https://[::1]:8443",
+            CHROME_EXTENSION_ORIGIN,
+        };
+        for (String origin : explicitOrigins) {
+            Assert.assertTrue(origin, WebsiteAddress.create(origin).hasExplicitOrigin());
+        }
+
+        String[] nonExplicitPatterns = {
+            WebsitePreferenceBridge.SITE_WILDCARD,
+            "[*.]example.com",
+            "https://[*.]example.com",
+            "http://[*.]localhost:8080",
+            "https://*",
+            "https://*:8443",
+            "file:///*",
+            "file:///tmp/sample.txt",
+            "https://",
+            "http://",
+            "chrome-extension://",
+            "example.com",
+            "localhost",
+            "about:blank",
+            "data:text/html,hi",
+        };
+        for (String pattern : nonExplicitPatterns) {
+            Assert.assertFalse(pattern, WebsiteAddress.create(pattern).hasExplicitOrigin());
+        }
+    }
 }

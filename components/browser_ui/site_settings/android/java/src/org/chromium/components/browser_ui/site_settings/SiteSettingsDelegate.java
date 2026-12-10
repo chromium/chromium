@@ -143,6 +143,12 @@ public interface SiteSettingsDelegate {
     void revokeFileSystemAccessGrant(String origin, String file);
 
     /**
+     * Revokes all File System Access grants for the specified serialized origin without displaying
+     * a per-grant confirmation snackbar.
+     */
+    void revokeFileSystemAccessGrants(String origin);
+
+    /**
      * Returns whether the current implementation of the delegate is able to launch the Clear
      * Browsing Data dialog in Settings.
      */

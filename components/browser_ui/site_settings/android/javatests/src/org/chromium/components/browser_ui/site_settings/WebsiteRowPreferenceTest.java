@@ -74,6 +74,7 @@ public class WebsiteRowPreferenceTest {
                         /* isClickable= */ true);
         mPreference.setOnDeleteCallback(mOnDeleteCallback);
         mPreference.resetEntry();
+        verify(mDelegate).revokeFileSystemAccessGrants("https://test.com");
         verify(mOnDeleteCallback).run();
     }
 
@@ -95,6 +96,8 @@ public class WebsiteRowPreferenceTest {
                         /* isClickable= */ true);
         mPreference.setOnDeleteCallback(mOnDeleteCallback);
         mPreference.resetEntry();
+        verify(mDelegate).revokeFileSystemAccessGrants("https://one.test.com");
+        verify(mDelegate).revokeFileSystemAccessGrants("https://two.test.com");
         verify(mOnDeleteCallback).run();
     }
 }

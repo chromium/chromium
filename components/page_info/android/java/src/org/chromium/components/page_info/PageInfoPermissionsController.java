@@ -20,6 +20,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.site_settings.PermissionInfo;
 import org.chromium.components.browser_ui.site_settings.SingleWebsiteSettings;
 import org.chromium.components.browser_ui.site_settings.SiteDataCleaner;
+import org.chromium.components.browser_ui.site_settings.SiteSettingsDelegate;
 import org.chromium.components.browser_ui.site_settings.Website;
 import org.chromium.components.browser_ui.site_settings.WebsiteAddress;
 import org.chromium.components.browser_ui.site_settings.WebsitePermissionsFetcher;
@@ -31,7 +32,6 @@ import org.chromium.components.embedder_support.util.Origin;
 import org.chromium.components.permissions.AndroidPermissionRequester;
 import org.chromium.components.permissions.AndroidPermissionRequester.RequestDelegate;
 import org.chromium.components.permissions.PermissionUtil;
-import org.chromium.content_public.browser.BrowserContextHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
@@ -274,9 +274,8 @@ public class PageInfoPermissionsController extends PageInfoPreferenceSubpageCont
                 DeleteBrowsingDataAction.PAGE_INFO_RESET_PERMISSIONS,
                 DeleteBrowsingDataAction.MAX_VALUE + 1);
         // Need to fetch data in order to clear it.
-        BrowserContextHandle browserContext = getDelegate().getBrowserContext();
-        WebsitePermissionsFetcher fetcher =
-                new WebsitePermissionsFetcher(getDelegate().getSiteSettingsDelegate());
+        SiteSettingsDelegate siteSettingsDelegate = getDelegate().getSiteSettingsDelegate();
+        WebsitePermissionsFetcher fetcher = new WebsitePermissionsFetcher(siteSettingsDelegate);
         String origin = Origin.createOrThrow(mPageUrl.getSpec()).toString();
         WebsiteAddress address = WebsiteAddress.create(origin);
         assert address != null;
@@ -287,7 +286,7 @@ public class PageInfoPermissionsController extends PageInfoPreferenceSubpageCont
                     Website site =
                             SingleWebsiteSettings.mergePermissionAndStorageInfoForTopLevelOrigin(
                                     address, sites);
-                    SiteDataCleaner.resetPermissions(browserContext, site);
+                    SiteDataCleaner.resetPermissions(siteSettingsDelegate, site);
                     mMainController.refreshPermissions();
                 });
     }
