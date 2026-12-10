@@ -253,11 +253,19 @@ void WorkspaceLayoutManager::OnWindowPropertyChanged(aura::Window* window,
   if (key == aura::client::kZOrderingKey) {
     if (window->GetProperty(aura::client::kZOrderingKey) !=
         ui::ZOrderLevel::kNormal) {
+      if (AlwaysOnTopController::ShouldSuspendAlwaysOnTop(window)) {
+        // Pass nullptr rather than `pinned_window()` so we do not restack
+        // the pinned window beneath its dimmer when stacking with the pinned
+        // window is allowed.
+        WindowState::Get(window)->DisableZOrdering(nullptr);
+        return;
+      }
       aura::Window* container =
           root_window_controller_->always_on_top_controller()->GetContainer(
               window);
-      if (window->parent() != container)
+      if (window->parent() != container) {
         container->AddChild(window);
+      }
     }
   } else if (key == kWindowBackdropKey) {
     // kWindowBackdropKey is not supposed to be cleared.
@@ -597,6 +605,10 @@ void WorkspaceLayoutManager::UpdateWindowWorkspace(aura::Window* window) {
   if (window->GetType() != aura::client::WindowType::WINDOW_TYPE_NORMAL ||
       window->GetProperty(aura::client::kZOrderingKey) !=
           ui::ZOrderLevel::kNormal) {
+    return;
+  }
+  if (const WindowState* window_state = WindowState::Get(window);
+      window_state && window_state->has_cached_z_order()) {
     return;
   }
 

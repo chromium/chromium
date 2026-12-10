@@ -584,6 +584,9 @@ void WindowState::DisableZOrdering(aura::Window* window_on_top) {
   ui::ZOrderLevel z_order = GetZOrdering();
   if (z_order != ui::ZOrderLevel::kNormal && !IsPip()) {
     aura::Window::ScopedDeleteBlocker blocker(window_);
+    // Record `cached_z_order_` before changing `kZOrderingKey` so observers
+    // reacting to reparenting know z-order is only temporarily suspended.
+    cached_z_order_ = z_order;
     // |window_| is hidden first to avoid canceling fullscreen mode when it is
     // no longer always on top and gets added to default container. This avoids
     // sending redundant OnFullscreenStateChanged to the layout manager. The
@@ -600,14 +603,14 @@ void WindowState::DisableZOrdering(aura::Window* window_on_top) {
       window_->parent()->StackChildAbove(window_on_top, window_);
     if (visible)
       window_->Show();
-    cached_z_order_ = z_order;
   }
 }
 
 void WindowState::RestoreZOrdering() {
   if (cached_z_order_ != ui::ZOrderLevel::kNormal) {
-    window_->SetProperty(aura::client::kZOrderingKey, cached_z_order_);
-    cached_z_order_ = ui::ZOrderLevel::kNormal;
+    window_->SetProperty(
+        aura::client::kZOrderingKey,
+        std::exchange(cached_z_order_, ui::ZOrderLevel::kNormal));
   }
 }
 

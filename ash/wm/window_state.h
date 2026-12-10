@@ -353,6 +353,12 @@ class ASH_EXPORT WindowState : public aura::WindowObserver {
   // Restores the z-ordering state that a window might have cached.
   void RestoreZOrdering();
 
+  // Returns true if z-ordering has been temporarily suspended by
+  // `DisableZOrdering()`.
+  bool has_cached_z_order() const {
+    return cached_z_order_ != ui::ZOrderLevel::kNormal;
+  }
+
   // Invoked when a WMevent occurs, which drives the internal
   // state machine.
   void OnWMEvent(const WMEvent* event);

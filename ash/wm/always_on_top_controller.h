@@ -33,7 +33,15 @@ class ASH_EXPORT AlwaysOnTopController : public aura::WindowObserver,
 
   static void SetDisallowReparent(aura::Window* window);
 
-  // Gets container for given |window| based on its "AlwaysOnTop" property.
+  // Returns true when screen pinning is active and non-PiP always-on-top
+  // container placement should be suspended for `window`. `window` must be
+  // non-null.
+  static bool ShouldSuspendAlwaysOnTop(const aura::Window* window);
+
+  // Gets container for given `window` based on its "AlwaysOnTop" property.
+  // When screen pinning is active, non-PiP windows other than the pinned window
+  // itself are routed to a desk container instead of
+  // `always_on_top_container_`.
   aura::Window* GetContainer(aura::Window* window) const;
 
   // Clears the layout managers for |always_on_top_container_| and

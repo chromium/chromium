@@ -44,10 +44,13 @@
 #include "ash/wallpaper/wallpaper_controller_test_api.h"
 #include "ash/wm/always_on_top_controller.h"
 #include "ash/wm/client_controlled_state.h"
+#include "ash/wm/desks/desks_controller.h"
+#include "ash/wm/desks/desks_test_util.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/fullscreen_window_finder.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_grid.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/splitview/split_view_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "ash/wm/test/fake_window_state.h"
@@ -1459,11 +1462,14 @@ TEST_F(WorkspaceLayoutManagerSoloTest, PinnedSuspendsAlwaysOnTop) {
 
   // Making a window pinned temporarily suspends always on top state.
   const bool trusted = false;
+  const int active_desk_id = desks_util::GetActiveDeskContainerId();
   window_util::PinWindow(pinned_window.get(), trusted);
   EXPECT_EQ(ui::ZOrderLevel::kNormal,
             always_on_top_window1->GetProperty(aura::client::kZOrderingKey));
   EXPECT_EQ(ui::ZOrderLevel::kNormal,
             always_on_top_window2->GetProperty(aura::client::kZOrderingKey));
+  EXPECT_EQ(active_desk_id, always_on_top_window1->parent()->GetId());
+  EXPECT_EQ(active_desk_id, always_on_top_window2->parent()->GetId());
 
   // Adding a new always-on-top window also is affected by pinned mode.
   std::unique_ptr<aura::Window> always_on_top_window3(
@@ -1472,6 +1478,7 @@ TEST_F(WorkspaceLayoutManagerSoloTest, PinnedSuspendsAlwaysOnTop) {
                                      ui::ZOrderLevel::kFloatingWindow);
   EXPECT_EQ(ui::ZOrderLevel::kNormal,
             always_on_top_window3->GetProperty(aura::client::kZOrderingKey));
+  EXPECT_EQ(active_desk_id, always_on_top_window3->parent()->GetId());
 
   // Making pinned window normal restores always on top windows.
   WindowState::Get(pinned_window.get())->Restore();
@@ -1481,6 +1488,89 @@ TEST_F(WorkspaceLayoutManagerSoloTest, PinnedSuspendsAlwaysOnTop) {
             always_on_top_window2->GetProperty(aura::client::kZOrderingKey));
   EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow,
             always_on_top_window3->GetProperty(aura::client::kZOrderingKey));
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            always_on_top_window1->parent()->GetId());
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            always_on_top_window2->parent()->GetId());
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            always_on_top_window3->parent()->GetId());
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       NewFloatingWindowCreatedWhilePinnedStaysBelowPinnedWindow) {
+  NewDesk();
+  const gfx::Rect bounds(100, 100, 200, 200);
+  std::unique_ptr<aura::Window> pinned_window(
+      CreateTestWindowInShell({.bounds = bounds}));
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+
+  const int active_desk_id = desks_util::GetActiveDeskContainerId();
+
+  // Initialize a widget with `kFloatingWindow` set before parenting. It must be
+  // parented in the active desk container below `pinned_window`.
+  auto floating_widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  params.bounds = bounds;
+  params.z_order = ui::ZOrderLevel::kFloatingWindow;
+  params.visible_on_all_workspaces = true;
+  params.context = GetContext();
+  floating_widget->Init(std::move(params));
+  floating_widget->Show();
+
+  aura::Window* floating_window = floating_widget->GetNativeWindow();
+  ASSERT_TRUE(floating_window);
+  EXPECT_EQ(ui::ZOrderLevel::kNormal,
+            floating_window->GetProperty(aura::client::kZOrderingKey));
+  EXPECT_EQ(active_desk_id, floating_window->parent()->GetId());
+  ASSERT_EQ(pinned_window->parent(), floating_window->parent());
+  EXPECT_TRUE(
+      window_util::IsStackedBelow(floating_window, pinned_window.get()));
+  auto* desks_controller = DesksController::Get();
+  EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+      floating_window));
+
+  // Re-entrantly invoking `RestoreZOrdering()` while still pinned keeps the
+  // window suspended in the desk container without losing its cached z-order.
+  WindowState::Get(floating_window)->RestoreZOrdering();
+  EXPECT_EQ(ui::ZOrderLevel::kNormal,
+            floating_window->GetProperty(aura::client::kZOrderingKey));
+  EXPECT_EQ(active_desk_id, floating_window->parent()->GetId());
+
+  // Promoting an existing desk window while
+  // `allow_window_stacking_with_pinned_window` is enabled keeps `pinned_window`
+  // at the top of the container.
+  std::unique_ptr<aura::Window> promoted_window(
+      CreateTestWindowInShell({.bounds = bounds}));
+  auto* screen_pinning_controller = Shell::Get()->screen_pinning_controller();
+  screen_pinning_controller->SetAllowWindowStackingWithPinnedWindow(true);
+  promoted_window->SetProperty(aura::client::kZOrderingKey,
+                               ui::ZOrderLevel::kFloatingWindow);
+  EXPECT_EQ(ui::ZOrderLevel::kNormal,
+            promoted_window->GetProperty(aura::client::kZOrderingKey));
+  EXPECT_EQ(pinned_window.get(), pinned_window->parent()->children().back());
+  screen_pinning_controller->SetAllowWindowStackingWithPinnedWindow(false);
+
+  // Unpinning restores both floating windows to `AlwaysOnTopContainer`, and
+  // re-pinning + unpinning does not leak into `visible_on_all_desks_windows_`.
+  WindowState::Get(pinned_window.get())->Restore();
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            floating_window->parent()->GetId());
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            promoted_window->parent()->GetId());
+
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+  EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+      floating_window));
+  WindowState::Get(pinned_window.get())->Restore();
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            floating_window->parent()->GetId());
+  ActivateDesk(GetNextDesk());
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer,
+            floating_window->parent()->GetId());
+  EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+      floating_window));
 }
 
 TEST_F(WorkspaceLayoutManagerSoloTest, PinnedDoesNotSuspendAlwaysOnTopForPip) {
@@ -1519,6 +1609,7 @@ TEST_F(WorkspaceLayoutManagerSoloTest, PinnedDoesNotSuspendAlwaysOnTopForPip) {
     EXPECT_TRUE(window_state->IsPip());
     EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow,
               pip_window2->GetProperty(aura::client::kZOrderingKey));
+    EXPECT_EQ(kShellWindowId_PipContainer, pip_window2->parent()->GetId());
   }
 
   // Making pinned window normal should not affect PIP windows opened while

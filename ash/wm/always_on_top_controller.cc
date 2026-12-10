@@ -6,15 +6,30 @@
 
 #include "ash/public/cpp/shell_window_ids.h"
 #include "ash/public/cpp/window_properties.h"
+#include "ash/shell.h"
 #include "ash/wm/desks/desk.h"
 #include "ash/wm/desks/desks_controller.h"
 #include "ash/wm/desks/desks_util.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/window_state.h"
 #include "ash/wm/workspace/workspace_layout_manager.h"
+#include "base/check.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
 
 namespace ash {
+
+namespace {
+
+bool IsPipWindow(const aura::Window* window) {
+  if (!window->parent()) {
+    return false;
+  }
+  const WindowState* window_state = WindowState::Get(window);
+  return window_state && window_state->IsPip();
+}
+
+}  // namespace
 
 DEFINE_UI_CLASS_PROPERTY_KEY(bool, kDisallowReparentKey, false)
 
@@ -48,15 +63,31 @@ void AlwaysOnTopController::SetDisallowReparent(aura::Window* window) {
   window->SetProperty(kDisallowReparentKey, true);
 }
 
+// static
+bool AlwaysOnTopController::ShouldSuspendAlwaysOnTop(
+    const aura::Window* window) {
+  CHECK(window);
+  const ScreenPinningController* screen_pinning_controller =
+      Shell::Get()->screen_pinning_controller();
+  return screen_pinning_controller && screen_pinning_controller->IsPinned() &&
+         window != screen_pinning_controller->pinned_window() &&
+         !IsPipWindow(window);
+}
+
 aura::Window* AlwaysOnTopController::GetContainer(aura::Window* window) const {
   DCHECK(always_on_top_container_);
   DCHECK(pip_container_);
 
+  const ui::ZOrderLevel z_order =
+      window->GetProperty(aura::client::kZOrderingKey);
+  if (z_order != ui::ZOrderLevel::kNormal && IsPipWindow(window)) {
+    return pip_container_;
+  }
+
   // On other platforms, there are different window levels. For now, treat any
   // window with non-normal level as "always on top". Perhaps the nuance of
   // multiple levels will be needed later.
-  if (window->GetProperty(aura::client::kZOrderingKey) ==
-      ui::ZOrderLevel::kNormal) {
+  if (z_order == ui::ZOrderLevel::kNormal || ShouldSuspendAlwaysOnTop(window)) {
     aura::Window* root = always_on_top_container_->GetRootWindow();
 
     DesksController* desks_controller = DesksController::Get();
@@ -79,13 +110,12 @@ aura::Window* AlwaysOnTopController::GetContainer(aura::Window* window) const {
     if (window_workspace != aura::client::kWindowWorkspaceUnassignedWorkspace) {
       auto* desk_container =
           desks_controller->GetDeskContainer(root, window_workspace);
-      if (desk_container)
+      if (desk_container) {
         return desk_container;
+      }
     }
     return desks_util::GetActiveDeskContainerForRoot(root);
   }
-  if (window->parent() && WindowState::Get(window)->IsPip())
-    return pip_container_;
 
   return always_on_top_container_;
 }
