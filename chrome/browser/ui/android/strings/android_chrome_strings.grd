@@ -1068,6 +1068,9 @@ For more settings that use data to improve your Chrome experience, go to <ph nam
       <message name="IDS_BOTTOM_BAR_EDUCATION_TOOLTIP_GEMINI" desc="Tooltip explaining the Gemini button">
         Ask Gemini about anything on your page
       </message>
+      <message name="IDS_BOTTOM_BAR_EDUCATION_TOOLTIP_GEMINI_STANDALONE" desc="Tooltip highlighting the Gemini button when it first appears in the bottom bar after the user has already seen onboarding.">
+        Ask Gemini anything, now from the toolbar
+      </message>
       <message name="IDS_BOTTOM_BAR_EDUCATION_TOOLTIP_NEW_TAB" desc="Tooltip explaining the New Tab button">
         Open new tabs
       </message>

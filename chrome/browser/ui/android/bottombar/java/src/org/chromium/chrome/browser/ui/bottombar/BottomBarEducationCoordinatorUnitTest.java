@@ -12,6 +12,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -67,6 +68,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.actions.ActionId;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinState;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.EducationOnboardingEvent;
@@ -74,8 +76,11 @@ import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.IphEvent;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.textbubble.TextBubble;
+import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.accessibility.AccessibilityState;
@@ -114,6 +119,8 @@ public class BottomBarEducationCoordinatorUnitTest {
     private static final int INSIDE_BUBBLE_Y = 10;
     private static final int OUTSIDE_BUBBLE_X = 1000;
     private static final int OUTSIDE_BUBBLE_Y = 1000;
+    private static final FeatureProperties GLIC_TOOLTIP_PROPERTIES =
+            new FeatureProperties(UiFormat.BLUE_BUBBLE);
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -125,6 +132,7 @@ public class BottomBarEducationCoordinatorUnitTest {
     @Mock private BrowserControlsVisibilityManager mVisibilityManager;
     private BrowserStateBrowserControlsVisibilityDelegate mVisibilityDelegate;
     @Mock private Profile mProfile;
+    @Mock private Tab mTab;
 
     private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private Tracker mTracker;
@@ -1432,7 +1440,8 @@ public class BottomBarEducationCoordinatorUnitTest {
                         mControlContainer,
                         bottomAppBarContainer,
                         mBottomBarView,
-                        () -> mProfile);
+                        () -> mProfile,
+                        () -> mTab);
     }
 
     private void triggerShow() {
@@ -1748,6 +1757,363 @@ public class BottomBarEducationCoordinatorUnitTest {
         assertTrue(activeListeners.isEmpty());
     }
 
+    @Test
+    public void testGlicTooltip_ShowsOnlyGlicTooltipAndDismisses() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecords(
+                                "Android.BottomBar.IPH.Glic.Event",
+                                IphEvent.SHOWN,
+                                IphEvent.DISMISSED)
+                        .expectNoRecords("Android.BottomBar.IPH.NewTab.Event")
+                        .build();
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        setGlicTooltipCanTrigger();
+
+        triggerShowGlicTooltip();
+
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        TextBubble tooltip = mCoordinator.getCurrentTooltipForTesting();
+        assertNotNull(tooltip);
+        assertEquals(
+                mContext.getString(R.string.bottom_bar_education_tooltip_gemini_standalone),
+                getTooltipText(tooltip));
+        assertNull(mCoordinator.getBubbleViewForTesting());
+        verify(mScrimManager, never()).showScrim(any());
+        assertEquals(BrowserControlsState.SHOWN, mVisibilityDelegate.get().intValue());
+
+        tooltip.onDismissForTesting(false);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        assertEquals(BrowserControlsState.BOTH, mVisibilityDelegate.get().intValue());
+        verify(mTracker).dismissed(FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE);
+        verify(mTracker, never())
+                .notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testGlicTooltip_DoesNotClaimPromoSlot() {
+        setupForShow();
+        when(mTracker.wouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION))
+                .thenReturn(false);
+        when(mTracker.wouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS))
+                .thenReturn(false);
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES))
+                .thenReturn(true);
+
+        assertFalse(mCoordinator.wouldShow(mProfile));
+    }
+
+    @Test
+    public void testGlicTooltip_HiddenGlicButton_DoesNotShow() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        mBottomBarView.setButtonVisibility(ActionId.GLIC, false);
+
+        triggerShowGlicTooltip();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .wouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_TrackerWouldNotTrigger_DoesNotCallShouldTrigger() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES))
+                .thenReturn(false);
+
+        triggerShowGlicTooltip();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_WaitsForGlicLayout() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        setGlicTooltipCanTrigger();
+        mGlicBtn.getTargetView().layout(0, 0, 0, 0);
+
+        triggerShowGlicTooltip();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+
+        mGlicBtn.getTargetView().layout(0, 0, 100, 100);
+        mBottomBarView.getViewTreeObserver().dispatchOnGlobalLayout();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNotNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker)
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_CancelsPendingLayoutOnHide() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        setGlicTooltipCanTrigger();
+        mGlicBtn.getTargetView().layout(0, 0, 0, 0);
+
+        triggerShowGlicTooltip();
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+
+        mCoordinator.onBottomBarHidden();
+        mGlicBtn.getTargetView().layout(0, 0, 100, 100);
+        mBottomBarView.getViewTreeObserver().dispatchOnGlobalLayout();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_IncognitoTabOnLayoutRetry_DoesNotShow() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        setGlicTooltipCanTrigger();
+        mGlicBtn.getTargetView().layout(0, 0, 0, 0);
+
+        triggerShowGlicTooltip();
+
+        when(mTab.isOffTheRecord()).thenReturn(true);
+        mGlicBtn.getTargetView().layout(0, 0, 100, 100);
+        mBottomBarView.getViewTreeObserver().dispatchOnGlobalLayout();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_WaitsForTrackerInitialization() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        when(mTracker.isInitialized()).thenReturn(false);
+
+        triggerShowGlicTooltip();
+        triggerShowGlicTooltip();
+
+        verify(mTracker).addOnInitializedCallback(mInitializedCallbackCaptor.capture());
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+
+        when(mTracker.isInitialized()).thenReturn(true);
+        setGlicTooltipCanTrigger();
+        mInitializedCallbackCaptor.getValue().onResult(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNotNull(mCoordinator.getCurrentTooltipForTesting());
+    }
+
+    @Test
+    public void testGlicTooltip_SynchronousInitCallbackWhileUninitialized_DoesNotRecurse() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        when(mTracker.isInitialized()).thenReturn(false);
+        setGlicTooltipCanTrigger();
+        doAnswer(
+                        invocation -> {
+                            Callback<Boolean> callback = invocation.getArgument(0);
+                            callback.onResult(true);
+                            return null;
+                        })
+                .when(mTracker)
+                .addOnInitializedCallback(any());
+
+        triggerShowGlicTooltip();
+
+        verify(mTracker).addOnInitializedCallback(any());
+        assertNotNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker)
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_NullTabOnTrackerInit_DoesNotShow() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        when(mTracker.isInitialized()).thenReturn(false);
+
+        triggerShowGlicTooltip();
+        verify(mTracker).addOnInitializedCallback(mInitializedCallbackCaptor.capture());
+
+        mTab = null;
+        when(mTracker.isInitialized()).thenReturn(true);
+        setGlicTooltipCanTrigger();
+        mInitializedCallbackCaptor.getValue().onResult(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_PendingOptInTooltipsAfterInit_DoesNotShow() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        when(mTracker.isInitialized()).thenReturn(false);
+
+        triggerShowGlicTooltip();
+        verify(mTracker).addOnInitializedCallback(mInitializedCallbackCaptor.capture());
+
+        when(mTracker.isInitialized()).thenReturn(true);
+        when(mTracker.wouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS))
+                .thenReturn(true);
+        setGlicTooltipCanTrigger();
+        mInitializedCallbackCaptor.getValue().onResult(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .wouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_CancelsPendingTrackerInitOnHide() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        when(mTracker.isInitialized()).thenReturn(false);
+
+        triggerShowGlicTooltip();
+        verify(mTracker).addOnInitializedCallback(mInitializedCallbackCaptor.capture());
+
+        mCoordinator.onBottomBarHidden();
+        when(mTracker.isInitialized()).thenReturn(true);
+        setGlicTooltipCanTrigger();
+        mInitializedCallbackCaptor.getValue().onResult(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    public void testGlicTooltip_IgnoredWhileBubbleShowing() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        setGlicTooltipCanTrigger();
+        triggerShow();
+
+        triggerShowGlicTooltip();
+
+        assertTrue(isBubbleShowing());
+        assertNull(mCoordinator.getCurrentTooltipForTesting());
+        verify(mTracker, never())
+                .wouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+        verify(mTracker, never())
+                .shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES);
+    }
+
+    @Test
+    @EnableFeatures(
+            ChromeFeatureList.ANDROID_BOTTOM_BAR
+                    + ":education_enabled/true/education_gemini_focused/true")
+    public void testOnboardingGeminiBubble_NotifiesGlicShownEvent() {
+        setupForShow();
+        triggerShow();
+
+        verify(mTracker).notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+    }
+
+    @Test
+    public void testOnboardingErgonomicsBubble_DoesNotNotifyGlicShownEventBeforeTour() {
+        setupForShow();
+        triggerShow();
+
+        verify(mTracker, never())
+                .notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+    }
+
+    @Test
+    public void testTooltipTour_ShowsGlicTooltip_NotifiesGlicShownEvent() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        triggerShow();
+
+        mCoordinator.getBubbleViewForTesting().findViewById(R.id.positive_button).performClick();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mTracker).notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+    }
+
+    @Test
+    public void testTooltipTour_GlicHidden_DoesNotNotifyGlicShownEvent() {
+        setupForShow();
+        allowTooltipsToShowInRobolectric();
+        mBottomBarView.setButtonVisibility(ActionId.GLIC, false);
+        triggerShow();
+
+        mCoordinator.getBubbleViewForTesting().findViewById(R.id.positive_button).performClick();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mTracker, never())
+                .notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+    }
+
+    private void setGlicTooltipCanTrigger() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES))
+                .thenReturn(true);
+        when(mTracker.shouldTriggerHelpUi(
+                        FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
+                        GLIC_TOOLTIP_PROPERTIES))
+                .thenReturn(true);
+    }
+
+    private void triggerShowGlicTooltip() {
+        mCoordinator.maybeShowGlicTooltip();
+        RobolectricUtil.runAllBackgroundAndUi();
+    }
+
     private void setCoordinatorWithTrackingControlContainer(
             List<View.OnLayoutChangeListener> addedListeners,
             List<View.OnLayoutChangeListener> activeListeners) {
@@ -1773,7 +2139,8 @@ public class BottomBarEducationCoordinatorUnitTest {
                         trackingControlContainer,
                         (View) mBottomBarView.getParent(),
                         mBottomBarView,
-                        () -> mProfile);
+                        () -> mProfile,
+                        () -> mTab);
     }
 
     private void installBadTokenPopupWindowFactory() {

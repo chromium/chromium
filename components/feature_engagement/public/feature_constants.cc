@@ -414,6 +414,9 @@ BASE_FEATURE(kIPHAndroidBottomBarEducation,
 BASE_FEATURE(kIPHAndroidBottomBarEducationTooltips,
              "IPH_AndroidBottomBarEducationTooltips",
              base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kIPHAndroidBottomBarGlicStandalone,
+             "IPH_AndroidBottomBarGlicStandalone",
+             base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kIPHAndroidTabDeclutter,
              "IPH_AndroidTabDeclutter",
              base::FEATURE_DISABLED_BY_DEFAULT);

@@ -100,6 +100,7 @@ public class BottomBarMediator
 
     // Mutable State (Primitive / Non-null)
     private boolean mEducationClaimedPromoSlot;
+    private boolean mOtherStartupPromoShown;
     private boolean mCandidateMetricsRecorded;
     private boolean mGlicWasVisible;
     private boolean mGlicTimeToAppearRecorded;
@@ -262,14 +263,16 @@ public class BottomBarMediator
      *
      * <p>This marks the startup promo flow as finished, unlocking the ability to show the education
      * onboarding. If no startup promo was shown (or if education claimed the slot), it attempts to
-     * show it immediately. If another promo was shown, it defers showing education until a
-     * subsequent visibility change to avoid double-promotions.
+     * show it immediately. If another promo was shown, it defers showing onboarding until a
+     * subsequent visibility change and suppresses the standalone Gemini tooltip for the rest of the
+     * session to avoid double-promotions.
      *
      * @param promoShown True if any startup promo was shown during the startup flow.
      */
     public void onStartupPromoFlowFinished(boolean promoShown) {
         mStartupPromoFlowFinished = true;
-        if (!promoShown || mEducationClaimedPromoSlot) {
+        mOtherStartupPromoShown = promoShown && !mEducationClaimedPromoSlot;
+        if (!mOtherStartupPromoShown) {
             maybeShowEducation();
         }
     }
@@ -289,16 +292,16 @@ public class BottomBarMediator
     }
 
     private void maybeShowEducation() {
-        if (!mStartupPromoFlowFinished) return;
-        boolean isBottomBarVisible = mIsVisible == TriState.TRUE;
+        if (!mStartupPromoFlowFinished || mEducationCoordinator == null) return;
+        if (mIsVisible != TriState.TRUE) return;
+        Tab currentTab = mTabSupplier.get();
+        if (currentTab == null || currentTab.isOffTheRecord()) return;
 
-        if (mEducationCoordinator != null
-                && (mEducationClaimedPromoSlot
-                        || mEducationCoordinator.wouldShowTooltips(mProfileSupplier.get()))) {
-            Tab currentTab = mTabSupplier.get();
-            if (isBottomBarVisible && currentTab != null && !currentTab.isOffTheRecord()) {
-                mEducationCoordinator.maybeShow();
-            }
+        if (mEducationClaimedPromoSlot
+                || mEducationCoordinator.wouldShowTooltips(mProfileSupplier.get())) {
+            mEducationCoordinator.maybeShow();
+        } else if (!mOtherStartupPromoShown) {
+            mEducationCoordinator.maybeShowGlicTooltip();
         }
     }
 

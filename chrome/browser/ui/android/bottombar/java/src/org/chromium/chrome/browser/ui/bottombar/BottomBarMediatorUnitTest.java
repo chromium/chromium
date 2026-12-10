@@ -528,13 +528,62 @@ public class BottomBarMediatorUnitTest {
     }
 
     @Test
-    public void testEducation_NotClaimed_NotCalled() {
+    public void testEducation_WouldShowTooltips_OtherStartupPromoShown_NotCalled() {
+        createMediator(true, false);
+        assertNotNull(mMediator);
+        when(mEducationCoordinator.wouldShowTooltips(mProfile)).thenReturn(true);
+        mOmniboxFocusStateSupplier.set(false); // visible
+
+        mMediator.onStartupPromoFlowFinished(true);
+        verify(mEducationCoordinator, never()).maybeShow();
+    }
+
+    @Test
+    public void testEducation_NotClaimed_CallsMaybeShowGlicTooltip() {
         createMediator(true, false);
         assertNotNull(mMediator);
         mOmniboxFocusStateSupplier.set(false); // visible
 
         mMediator.onStartupPromoFlowFinished(false);
         verify(mEducationCoordinator, never()).maybeShow();
+        verify(mEducationCoordinator).maybeShowGlicTooltip();
+    }
+
+    @Test
+    public void testGlicTooltip_OtherStartupPromoShown_SuppressedOnLaterVisibilityChange() {
+        createMediator(true, false);
+        assertNotNull(mMediator);
+        mOmniboxFocusStateSupplier.set(false); // visible
+
+        mMediator.onStartupPromoFlowFinished(true);
+        mMediator.onButtonVisibilityChanged(ActionId.GLIC, true);
+
+        verify(mEducationCoordinator, never()).maybeShowGlicTooltip();
+    }
+
+    @Test
+    public void testGlicTooltip_GlicBecomesVisibleAfterStartup_CallsMaybeShowGlicTooltip() {
+        createMediator(true, false);
+        assertNotNull(mMediator);
+        mOmniboxFocusStateSupplier.set(false); // visible
+        mMediator.onStartupPromoFlowFinished(false);
+        clearInvocations(mEducationCoordinator);
+
+        mMediator.onButtonVisibilityChanged(ActionId.GLIC, true);
+
+        verify(mEducationCoordinator).maybeShowGlicTooltip();
+    }
+
+    @Test
+    public void testGlicTooltip_Incognito_NotCalled() {
+        when(mTab.isOffTheRecord()).thenReturn(true);
+        createMediator(true, false);
+        assertNotNull(mMediator);
+        mOmniboxFocusStateSupplier.set(false); // visible
+
+        mMediator.onStartupPromoFlowFinished(false);
+
+        verify(mEducationCoordinator, never()).maybeShowGlicTooltip();
     }
 
     @Test

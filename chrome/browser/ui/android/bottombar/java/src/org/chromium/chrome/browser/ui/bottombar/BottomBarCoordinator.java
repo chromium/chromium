@@ -113,7 +113,8 @@ public class BottomBarCoordinator implements BottomBar, Destroyable {
                             controlContainer,
                             bottomAppBarContainer,
                             mView,
-                            profileSupplier);
+                            profileSupplier,
+                            tabSupplier);
         } else {
             mEducationCoordinator = null;
         }

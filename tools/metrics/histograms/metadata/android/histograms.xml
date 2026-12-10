@@ -1440,10 +1440,12 @@ chromium-metrics-reviews@google.com.
   <summary>
     Recorded when the {IPHType} In-Product Help (IPH) in the Android Bottom Bar
     triggers. Glic, NewTab and TabSwitcher come from the education tour
-    tooltips, which record only Shown and Dismissed. MovedToBottom applies to
-    the AddressBar IPH only. Until the standalone Glic and New Tab IPHs were
-    removed (crbug.com/574563293), they also recorded Glic and NewTab, but only
-    while education was off.
+    tooltips, which record only Shown and Dismissed. Glic is also recorded when
+    the standalone Gemini tooltip (IPH_AndroidBottomBarGlicStandalone) shows
+    after onboarding. MovedToBottom applies to the AddressBar IPH only. Until
+    the legacy standalone Glic and New Tab IPHs were removed
+    (crbug.com/574563293), they also recorded Glic and NewTab, but only while
+    education was off.
   </summary>
 <!-- LINT.IfChange(AndroidBottomBarIphFeature) -->
 

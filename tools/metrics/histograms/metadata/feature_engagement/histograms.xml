@@ -67,6 +67,8 @@ chromium-metrics-reviews@google.com.
       summary="Education onboarding and IPHs for the Android bottom bar."/>
   <variant name="IPH_AndroidBottomBarEducationTooltips"
       summary="Education tooltips for the Android bottom bar."/>
+  <variant name="IPH_AndroidBottomBarGlicStandalone"
+      summary="Standalone Gemini button tooltip in the Android bottom bar."/>
   <variant name="IPH_AndroidTabDeclutter"
       summary="Shows how to access tabs which have been archived."/>
   <variant name="IPH_AndroidTipsOptInPromo"

@@ -32,6 +32,7 @@ import java.lang.annotation.RetentionPolicy;
     FeatureConstants.ANDROID_BOTTOM_BAR_ADDRESS_BAR,
     FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION,
     FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS,
+    FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE,
     FeatureConstants.ANDROID_TAB_DECLUTTER_FEATURE,
     FeatureConstants.ANDROID_TIPS_OPT_IN_PROMO_FEATURE,
     FeatureConstants.ANDROID_VERTICAL_TABS_NEW_LABEL,
@@ -200,6 +201,9 @@ public @interface FeatureConstants {
 
     /** Bottom bar education tooltip tour shown after the user opts in. */
     String ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS = "IPH_AndroidBottomBarEducationTooltips";
+
+    /** Standalone tooltip pointing at the Gemini button when it appears after onboarding. */
+    String ANDROID_BOTTOM_BAR_GLIC_STANDALONE = "IPH_AndroidBottomBarGlicStandalone";
 
     String ANDROID_TAB_DECLUTTER_FEATURE = "IPH_AndroidTabDeclutter";
     String ANDROID_TIPS_OPT_IN_PROMO_FEATURE = "IPH_AndroidTipsOptInPromo";

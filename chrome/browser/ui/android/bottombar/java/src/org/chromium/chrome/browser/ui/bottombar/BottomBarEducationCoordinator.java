@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityMan
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.actions.ActionId;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.EducationOnboardingEvent;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.EducationOnboardingType;
@@ -43,7 +44,9 @@ import org.chromium.components.browser_ui.widget.textbubble.ArrowBubbleDrawable;
 import org.chromium.components.browser_ui.widget.textbubble.TextBubble;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -76,14 +79,25 @@ public class BottomBarEducationCoordinator
         implements BrowserControlsStateProvider.Observer, ComponentCallbacks {
 
     private static final int NO_TOOLTIP_STEP = -1;
-
-    static final @ActionId int[] TOOLTIP_ACTION_IDS = {
-        ActionId.GLIC, ActionId.NEW_TAB, ActionId.TAB_SWITCHER
+    private static final TooltipStep[] TOUR_TOOLTIP_STEPS = {
+        new TooltipStep(
+                ActionId.GLIC,
+                R.string.bottom_bar_education_tooltip_gemini,
+                EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN),
+        new TooltipStep(
+                ActionId.NEW_TAB,
+                R.string.bottom_bar_education_tooltip_new_tab,
+                /* shownEvent= */ null),
+        new TooltipStep(
+                ActionId.TAB_SWITCHER,
+                R.string.bottom_bar_education_tooltip_tab_switcher,
+                /* shownEvent= */ null),
     };
-    private static final @StringRes int[] TOOLTIP_STRING_IDS = {
-        R.string.bottom_bar_education_tooltip_gemini,
-        R.string.bottom_bar_education_tooltip_new_tab,
-        R.string.bottom_bar_education_tooltip_tab_switcher
+    private static final TooltipStep[] STANDALONE_GLIC_TOOLTIP_STEPS = {
+        new TooltipStep(
+                ActionId.GLIC,
+                R.string.bottom_bar_education_tooltip_gemini_standalone,
+                /* shownEvent= */ null),
     };
     private static final int TOOLTIP_AUTO_DISMISS_TIMEOUT_MS = (int) TimeUnit.SECONDS.toMillis(5);
 
@@ -97,6 +111,7 @@ public class BottomBarEducationCoordinator
     private final @Nullable View mBottomAppBarContainer;
     private final BottomBarView mBottomBarView;
     private final Supplier<@Nullable Profile> mProfileSupplier;
+    private final Supplier<@Nullable Tab> mTabSupplier;
 
     private @Nullable AnchoredPopupWindow mPopupWindow;
     private @Nullable RectProvider mBubbleRectProvider;
@@ -111,9 +126,11 @@ public class BottomBarEducationCoordinator
     private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
     private @Nullable TextBubble mCurrentTooltip;
     private @Nullable View mCurrentHighlightView;
+    private TooltipStep[] mActiveTooltipSteps = TOUR_TOOLTIP_STEPS;
     private int mTooltipStep;
     private @Nullable @EducationOnboardingType String mActiveBubbleOnboardingType;
     private int mLastShownTooltipStep = NO_TOOLTIP_STEP;
+    private boolean mPendingGlicTooltipInit;
 
     @IntDef({State.IDLE, State.SHOWING_BUBBLE, State.SHOWING_TOOLTIPS, State.DONE})
     @Retention(RetentionPolicy.SOURCE)
@@ -122,6 +139,18 @@ public class BottomBarEducationCoordinator
         int SHOWING_BUBBLE = 1;
         int SHOWING_TOOLTIPS = 2;
         int DONE = 3;
+    }
+
+    private static final class TooltipStep {
+        final @ActionId int mActionId;
+        final @StringRes int mStringId;
+        final @Nullable String mShownEvent;
+
+        TooltipStep(@ActionId int actionId, @StringRes int stringId, @Nullable String shownEvent) {
+            mActionId = actionId;
+            mStringId = stringId;
+            mShownEvent = shownEvent;
+        }
     }
 
     /**
@@ -133,6 +162,7 @@ public class BottomBarEducationCoordinator
      * @param bottomAppBarContainer The bottom app bar container view.
      * @param bottomBarView The bottom bar view itself.
      * @param profileSupplier Supplier for the current Profile.
+     * @param tabSupplier Supplier for the current Tab.
      */
     public BottomBarEducationCoordinator(
             ScrimManager scrimManager,
@@ -140,7 +170,8 @@ public class BottomBarEducationCoordinator
             @Nullable View controlContainer,
             @Nullable View bottomAppBarContainer,
             BottomBarView bottomBarView,
-            Supplier<@Nullable Profile> profileSupplier) {
+            Supplier<@Nullable Profile> profileSupplier,
+            Supplier<@Nullable Tab> tabSupplier) {
         mContext = bottomBarView.getContext();
         mScrimManager = scrimManager;
         mBrowserControlsVisibilityManager = browserControlsVisibilityManager;
@@ -148,12 +179,14 @@ public class BottomBarEducationCoordinator
         mBottomAppBarContainer = bottomAppBarContainer;
         mBottomBarView = bottomBarView;
         mProfileSupplier = profileSupplier;
+        mTabSupplier = tabSupplier;
     }
 
     /**
      * Destroys the coordinator, removing any active layout listeners and dismissing any shown UI.
      */
     public void destroy() {
+        mPendingGlicTooltipInit = false;
         removeLayoutListeners();
         dismiss();
         mState = State.DONE;
@@ -161,11 +194,13 @@ public class BottomBarEducationCoordinator
 
     /**
      * Called when the bottom bar is hidden, e.g. for the tab switcher or while the omnibox is
-     * focused. Dismisses the bubble, but keeps a running tooltip tour paused so that it resumes
-     * once the bar is visible again.
+     * focused. Dismisses the bubble, cancels pending layout or tracker callbacks, and keeps a
+     * running tooltip tour paused so that it resumes once the bar is visible again.
      */
     public void onBottomBarHidden() {
         if (mState == State.SHOWING_TOOLTIPS) return;
+        mPendingGlicTooltipInit = false;
+        removeLayoutListeners();
         dismiss();
     }
 
@@ -242,20 +277,97 @@ public class BottomBarEducationCoordinator
 
         // Record session state and the kept default as soon as Feature Engagement triggers, since
         // Feature Engagement already counts the education as shown at this point.
-        setEducationShownThisSession();
         BottomBarConfigUtils.recordEducationShown();
-        mActiveTracker = tracker;
-        mActiveFeature = FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION;
-        activate(State.SHOWING_BUBBLE);
+        activate(State.SHOWING_BUBBLE, tracker, FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
         showScrim(anchorView);
         showBubble();
     }
 
     /**
-     * Starts the flow in {@code state}: registers observers and keeps the browser controls shown
-     * until {@link #dismiss()}.
+     * Attempts to show a standalone tooltip pointing at the Gemini button when it appears after the
+     * user has already seen bottom bar onboarding without Gemini.
      */
-    private void activate(@State int state) {
+    public void maybeShowGlicTooltip() {
+        if (getEligibleGlicAnchor() == null) return;
+        Profile profile = mProfileSupplier.get();
+        if (profile == null) return;
+
+        Tracker tracker = TrackerFactory.getTrackerForProfile(profile.getOriginalProfile());
+        if (!tracker.isInitialized()) {
+            if (!mPendingGlicTooltipInit) {
+                mPendingGlicTooltipInit = true;
+                tracker.addOnInitializedCallback(
+                        success -> {
+                            if (!mPendingGlicTooltipInit) return;
+                            mPendingGlicTooltipInit = false;
+                            if (success) maybeShowGlicTooltipWithTracker(tracker);
+                        });
+            }
+            return;
+        }
+
+        maybeShowGlicTooltipWithTracker(tracker);
+    }
+
+    private void maybeShowGlicTooltipWithTracker(Tracker tracker) {
+        View glicAnchor = getEligibleGlicAnchor();
+        if (glicAnchor == null) return;
+
+        // Skip while the opt-in tooltip tour is still eligible so it runs before this tooltip.
+        if (tracker.wouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS)) {
+            return;
+        }
+
+        FeatureProperties featureProperties = new FeatureProperties(UiFormat.BLUE_BUBBLE);
+        if (!tracker.wouldTriggerHelpUi(
+                FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE, featureProperties)) {
+            return;
+        }
+
+        if (!mBottomBarView.isLaidOut()
+                || !mBottomBarView.isShown()
+                || !glicAnchor.isLaidOut()
+                || glicAnchor.getWidth() <= 0) {
+            waitForLayout(() -> maybeShowGlicTooltipWithTracker(tracker));
+            return;
+        }
+
+        if (!tracker.shouldTriggerHelpUi(
+                FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE, featureProperties)) {
+            return;
+        }
+
+        activate(
+                State.SHOWING_TOOLTIPS,
+                tracker,
+                FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE);
+        startTooltips(STANDALONE_GLIC_TOOLTIP_STEPS);
+    }
+
+    private @Nullable View getEligibleGlicAnchor() {
+        if (!BottomBarConfigUtils.isEducationEnabled()) return null;
+        if (mState != State.IDLE) return null;
+        Tab currentTab = mTabSupplier.get();
+        if (currentTab == null || currentTab.isOffTheRecord()) return null;
+        BottomBarButtonContainer glicContainer =
+                mBottomBarView.getContainerForAction(ActionId.GLIC);
+        if (glicContainer == null
+                || glicContainer.getVisibility() != View.VISIBLE
+                || !glicContainer.hasTargetView()) {
+            return null;
+        }
+        View glicAnchor = glicContainer.getTargetView();
+        return glicAnchor.getVisibility() == View.VISIBLE ? glicAnchor : null;
+    }
+
+    /**
+     * Starts the flow in {@code state} for {@code feature}: records session state, registers
+     * observers, and keeps the browser controls shown until {@link #dismiss()}.
+     */
+    private void activate(@State int state, Tracker tracker, String feature) {
+        setEducationShownThisSession();
+        mActiveTracker = tracker;
+        mActiveFeature = feature;
         mState = state;
         // Record the orientation the flow is first shown in; only later changes re-show it.
         mLastOrientation = mContext.getResources().getConfiguration().orientation;
@@ -281,9 +393,10 @@ public class BottomBarEducationCoordinator
             mActiveBubbleOnboardingType = null;
         }
 
-        if (mLastShownTooltipStep == mTooltipStep && mTooltipStep < TOOLTIP_ACTION_IDS.length) {
+        if (mLastShownTooltipStep == mTooltipStep && mTooltipStep < mActiveTooltipSteps.length) {
             BottomBarMetrics.recordIphEvent(
-                    IphEvent.DISMISSED, getTooltipTypeForAction(TOOLTIP_ACTION_IDS[mTooltipStep]));
+                    IphEvent.DISMISSED,
+                    getTooltipTypeForAction(mActiveTooltipSteps[mTooltipStep].mActionId));
         }
         mLastShownTooltipStep = NO_TOOLTIP_STEP;
 
@@ -445,7 +558,7 @@ public class BottomBarEducationCoordinator
                     mState = State.SHOWING_TOOLTIPS;
                     hideScrim();
                     dismissBubblePopup();
-                    startTooltipChain();
+                    startTooltips(TOUR_TOOLTIP_STEPS);
                 };
 
         View bubbleView =
@@ -557,6 +670,9 @@ public class BottomBarEducationCoordinator
                             : EducationOnboardingType.DEFAULT_BUBBLE;
             BottomBarMetrics.recordEducationOnboardingEvent(
                     mActiveBubbleOnboardingType, EducationOnboardingEvent.SHOWN);
+            if (geminiFocused && mActiveTracker != null) {
+                mActiveTracker.notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+            }
         }
     }
 
@@ -676,17 +792,18 @@ public class BottomBarEducationCoordinator
     private boolean maybeShowTooltipsAfterOptIn(Tracker tracker) {
         if (tracker.shouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS)) {
             // Set at approval time like FET; if UI fails, tip is deferred.
-            setEducationShownThisSession();
-            mActiveTracker = tracker;
-            mActiveFeature = FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS;
-            activate(State.SHOWING_TOOLTIPS);
-            startTooltipChain();
+            activate(
+                    State.SHOWING_TOOLTIPS,
+                    tracker,
+                    FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS);
+            startTooltips(TOUR_TOOLTIP_STEPS);
             return true;
         }
         return false;
     }
 
-    private void startTooltipChain() {
+    private void startTooltips(TooltipStep[] steps) {
+        mActiveTooltipSteps = steps;
         mTooltipStep = 0;
         mLastShownTooltipStep = NO_TOOLTIP_STEP;
         showCurrentTooltip();
@@ -703,8 +820,8 @@ public class BottomBarEducationCoordinator
             return;
         }
 
-        while (mTooltipStep < TOOLTIP_ACTION_IDS.length) {
-            int actionId = TOOLTIP_ACTION_IDS[mTooltipStep];
+        while (mTooltipStep < mActiveTooltipSteps.length) {
+            int actionId = mActiveTooltipSteps[mTooltipStep].mActionId;
             BottomBarButtonContainer container = mBottomBarView.getContainerForAction(actionId);
             if (container != null
                     && container.isShown()
@@ -715,13 +832,14 @@ public class BottomBarEducationCoordinator
             mTooltipStep++;
         }
 
-        if (mTooltipStep >= TOOLTIP_ACTION_IDS.length) {
+        if (mTooltipStep >= mActiveTooltipSteps.length) {
             dismiss();
             return;
         }
 
-        int actionId = TOOLTIP_ACTION_IDS[mTooltipStep];
-        int stringId = TOOLTIP_STRING_IDS[mTooltipStep];
+        TooltipStep step = mActiveTooltipSteps[mTooltipStep];
+        int actionId = step.mActionId;
+        int stringId = step.mStringId;
         BottomBarButtonContainer container = mBottomBarView.getContainerForAction(actionId);
         assert container != null;
         View anchor = container.getTargetView();
@@ -780,6 +898,9 @@ public class BottomBarEducationCoordinator
         if (mLastShownTooltipStep != mTooltipStep) {
             mLastShownTooltipStep = mTooltipStep;
             BottomBarMetrics.recordIphEvent(IphEvent.SHOWN, getTooltipTypeForAction(actionId));
+            if (step.mShownEvent != null && mActiveTracker != null) {
+                mActiveTracker.notifyEvent(step.mShownEvent);
+            }
         }
     }
 

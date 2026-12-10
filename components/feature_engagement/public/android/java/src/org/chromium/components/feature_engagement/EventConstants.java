@@ -54,6 +54,10 @@ public final class EventConstants {
     public static final String ADAPTIVE_TOOLBAR_PAGE_SUMMARY_WEB_USED =
             "adaptive_toolbar_page_summary_web_used";
 
+    /** The bottom bar education flow showed the Gemini onboarding bubble or Gemini tooltip. */
+    public static final String ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN =
+            "android_bottom_bar_education_glic_shown";
+
     /** The user accepted the bottom bar opt-in dialog. */
     public static final String ANDROID_BOTTOM_BAR_EDUCATION_OPT_IN_ACCEPTED =
             "android_bottom_bar_education_opt_in_accepted";

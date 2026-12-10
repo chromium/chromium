@@ -44,6 +44,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHAndroidBottomBarAddressBar,
     &kIPHAndroidBottomBarEducation,
     &kIPHAndroidBottomBarEducationTooltips,
+    &kIPHAndroidBottomBarGlicStandalone,
     &kIPHAndroidTabDeclutter,
     &kIPHAndroidVerticalTabsNewLabel,
     &kIPHAndroidVerticalTabsPromoFeature,
