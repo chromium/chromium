@@ -442,7 +442,16 @@ TEST(ProcessReaderLinux, ChildWithThreads) {
   test.Run();
 }
 
-TEST(ProcessReaderLinux, ChildThreadsWithSmallUserStacks) {
+// TODO(crbug.com/594922705): Static TLS plus extended CPU state exhaust
+// `PTHREAD_STACK_MIN` on Linux x64 non-optimized builds running on Sapphire
+// Rapids GCE bots.
+#if BUILDFLAG(IS_LINUX) && defined(ARCH_CPU_X86_64) && !defined(NDEBUG)
+#define MAYBE_ChildThreadsWithSmallUserStacks \
+  DISABLED_ChildThreadsWithSmallUserStacks
+#else
+#define MAYBE_ChildThreadsWithSmallUserStacks ChildThreadsWithSmallUserStacks
+#endif
+TEST(ProcessReaderLinux, MAYBE_ChildThreadsWithSmallUserStacks) {
   ChildThreadTest test(PTHREAD_STACK_MIN);
   test.Run();
 }

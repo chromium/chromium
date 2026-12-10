@@ -63,3 +63,6 @@ Local Modifications:
  - The program counter "nearby" check in CaptureContext.CaptureContext is
    skipped on arm64 non-optimized (!NDEBUG) builds. https://crbug.com/574131848
    (crashpad/util/misc/capture_context_test.cc)
+ - ProcessReaderLinux.ChildThreadsWithSmallUserStacks is disabled on Linux x64
+   non-optimized (!NDEBUG) builds. https://crbug.com/594922705
+   (crashpad/snapshot/linux/process_reader_linux_test.cc)
