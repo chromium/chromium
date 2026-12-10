@@ -20,6 +20,42 @@ chromium-metrics-reviews@google.com.
 
 <histogram-configuration>
 
-<histograms/>
+<histograms>
+
+<histogram name="Browser.Actuator.ProfileRegistry.Keychain.{Operation}Status"
+    enum="MacSecurityFrameworkOSStatus" expires_after="2027-12-07">
+  <owner>mcadelago@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records the `OSStatus` code returned by the macOS Security framework for a
+    profile registry Keychain {Operation} call. Recorded on the registry
+    Keychain sequence once per {Operation} operation on macOS (`Write` records
+    the terminal `SecItemUpdate` or fallback `SecItemAdd` status). For `Delete`
+    and `ReadAll`, `errSecItemNotFound` (`-25300`) is expected baseline when no
+    matching entry exists. For `Write` and `Delete`, not emitted if the Keychain
+    account key fails UTF-8 conversion before calling the framework.
+  </summary>
+  <token key="Operation">
+    <variant name="Delete" summary="delete"/>
+    <variant name="ReadAll" summary="read-all"/>
+    <variant name="Write" summary="write"/>
+  </token>
+</histogram>
+
+<histogram name="Browser.Actuator.ProfileRegistry.ServiceCreationResult"
+    enum="BrowserActuatorProfileRegistryServiceCreationResult"
+    expires_after="2027-12-07">
+  <owner>mcadelago@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records the outcome of `ProfileRegistryServiceFactory` attempting to build
+    `ProfileRegistryService` for a regular profile on macOS. Recorded once per
+    regular profile initialization on the UI thread while
+    `kBrowserActuatorProfileRegistry` is enabled; not recorded when the flag is
+    disabled or for non-regular (e.g. off-the-record or guest) profiles.
+  </summary>
+</histogram>
+
+</histograms>
 
 </histogram-configuration>

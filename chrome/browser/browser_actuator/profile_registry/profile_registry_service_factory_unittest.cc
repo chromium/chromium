@@ -12,10 +12,12 @@
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_service.h"
 #include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
@@ -138,6 +140,7 @@ class ProfileRegistryServiceFactoryTest : public testing::Test {
 };
 
 TEST_F(ProfileRegistryServiceFactoryTest, CreatesServiceWithRegularProfile) {
+  base::HistogramTester histogram_tester;
   std::unique_ptr<TestingProfile> profile = BuildProfile();
   // With this gate closed, `GetForProfile()` can only return a service that
   // was created along with the profile.
@@ -145,39 +148,56 @@ TEST_F(ProfileRegistryServiceFactoryTest, CreatesServiceWithRegularProfile) {
 
   EXPECT_NE(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
             nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.ServiceCreationResult",
+      ProfileRegistryServiceCreationResult::kCreated, 1);
 }
 
 TEST_F(ProfileRegistryServiceFactoryTest, NoServiceWhenFeatureDisabled) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList disabled;
   disabled.InitAndDisableFeature(kBrowserActuatorProfileRegistry);
   std::unique_ptr<TestingProfile> profile = BuildProfile();
 
   EXPECT_EQ(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
             nullptr);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.ServiceCreationResult", 0);
 }
 
 TEST_F(ProfileRegistryServiceFactoryTest, NoServiceForNonDefaultUserDataDir) {
+  base::HistogramTester histogram_tester;
   chrome::SetUsingDefaultUserDataDirectoryForTesting(false);
   std::unique_ptr<TestingProfile> profile = BuildProfile();
 
   EXPECT_EQ(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
             nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.ServiceCreationResult",
+      ProfileRegistryServiceCreationResult::kNonDefaultUserDataDir, 1);
 }
 
 TEST_F(ProfileRegistryServiceFactoryTest, NoServiceWithoutEntitlement) {
+  base::HistogramTester histogram_tester;
   fake_keychain_.emplace("TEAMID.com.example.other-group");
   std::unique_ptr<TestingProfile> profile = BuildProfile();
 
   EXPECT_EQ(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
             nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.ServiceCreationResult",
+      ProfileRegistryServiceCreationResult::kMissingKeychainEntitlement, 1);
 }
 
 TEST_F(ProfileRegistryServiceFactoryTest, NoServiceForOffTheRecordProfile) {
   std::unique_ptr<TestingProfile> profile = BuildProfile();
+  base::HistogramTester histogram_tester;
   Profile* otr_profile =
       profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
 
   EXPECT_EQ(ProfileRegistryServiceFactory::GetForProfile(otr_profile), nullptr);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.ServiceCreationResult", 0);
 }
 
 // Control for the test below: the same steps for a profile that was never
@@ -245,6 +265,7 @@ TEST_F(ProfileRegistryServiceFactoryTest,
 
 TEST_F(ProfileRegistryServiceFactoryTest,
        NoServiceWithoutDeviceInfoSyncService) {
+  base::HistogramTester histogram_tester;
   TestingProfile::Builder builder;
   builder.AddTestingFactory(DeviceInfoSyncServiceFactory::GetInstance(),
                             base::BindOnce(&BuildNoService));
@@ -252,6 +273,9 @@ TEST_F(ProfileRegistryServiceFactoryTest,
 
   EXPECT_EQ(ProfileRegistryServiceFactory::GetForProfile(profile.get()),
             nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.ServiceCreationResult",
+      ProfileRegistryServiceCreationResult::kMissingDependencies, 1);
 }
 
 }  // namespace

@@ -19,6 +19,7 @@
 #include "base/apple/foundation_util.h"
 #include "base/containers/to_vector.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "crypto/apple/fake_keychain_v2.h"
 #include "crypto/apple/scoped_fake_keychain_v2.h"
@@ -43,7 +44,7 @@ constexpr auto kNewerEntry = std::to_array<uint8_t>({0x0a, 0x04, 0x05});
 class ProfileRegistryKeychainStoreTest : public testing::Test {
  protected:
   crypto::apple::FakeKeychainV2& keychain() {
-    return *fake_keychain_.keychain();
+    return *fake_keychain_->keychain();
   }
 
   // Returns the attributes of the stored registry item for `key`, or nil.
@@ -91,24 +92,31 @@ class ProfileRegistryKeychainStoreTest : public testing::Test {
               errSecSuccess);
   }
 
- private:
-  crypto::apple::ScopedFakeKeychainV2 fake_keychain_{
-      kLocalActuationKeychainAccessGroup};
+  std::optional<crypto::apple::ScopedFakeKeychainV2> fake_keychain_{
+      std::in_place, kLocalActuationKeychainAccessGroup};
 };
 
 TEST_F(ProfileRegistryKeychainStoreTest, WriteStoresEntry) {
+  base::HistogramTester histogram_tester;
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
 
   EXPECT_THAT(ReadEntry(kKey), Optional(ElementsAreArray(kEntry)));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.WriteStatus", errSecSuccess,
+      1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, SecondWriteReplacesEntry) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
+  base::HistogramTester histogram_tester;
 
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kNewerEntry));
 
   EXPECT_THAT(ReadEntry(kKey), Optional(ElementsAreArray(kNewerEntry)));
   EXPECT_EQ(keychain().items().size(), 1u);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.WriteStatus", errSecSuccess,
+      1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, KeysAreStoredSeparately) {
@@ -121,10 +129,14 @@ TEST_F(ProfileRegistryKeychainStoreTest, KeysAreStoredSeparately) {
 
 TEST_F(ProfileRegistryKeychainStoreTest, DeleteRemovesEntry) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
+  base::HistogramTester histogram_tester;
 
   ASSERT_TRUE(DeleteProfileRegistryEntryFromKeychain(kKey));
 
   EXPECT_EQ(ReadEntry(kKey), std::nullopt);
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.DeleteStatus", errSecSuccess,
+      1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, DeleteLeavesOtherClientIds) {
@@ -137,38 +149,66 @@ TEST_F(ProfileRegistryKeychainStoreTest, DeleteLeavesOtherClientIds) {
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, DeleteMissingEntrySucceeds) {
+  base::HistogramTester histogram_tester;
   EXPECT_TRUE(DeleteProfileRegistryEntryFromKeychain(kKey));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.DeleteStatus",
+      errSecItemNotFound, 1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest,
        WriteFailsForInvalidUtf8KeyAndLeavesExistingEntriesUntouched) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
+  base::HistogramTester histogram_tester;
 
   EXPECT_FALSE(WriteProfileRegistryEntryToKeychain("\xff\xfe", kNewerEntry));
 
   EXPECT_THAT(ReadEntry(kKey), Optional(ElementsAreArray(kEntry)));
   EXPECT_EQ(keychain().items().size(), 1u);
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.Keychain.WriteStatus", 0);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest,
        DeleteFailsForInvalidUtf8KeyAndLeavesExistingEntriesUntouched) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
+  base::HistogramTester histogram_tester;
 
   EXPECT_FALSE(DeleteProfileRegistryEntryFromKeychain("\xff\xfe"));
 
   EXPECT_THAT(ReadEntry(kKey), Optional(ElementsAreArray(kEntry)));
+  histogram_tester.ExpectTotalCount(
+      "Browser.Actuator.ProfileRegistry.Keychain.DeleteStatus", 0);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, WriteFailsWhenUpdateFails) {
+  base::HistogramTester histogram_tester;
   keychain().set_item_update_result(errSecInteractionNotAllowed);
 
   EXPECT_FALSE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.WriteStatus",
+      errSecInteractionNotAllowed, 1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, WriteFailsWhenAddFails) {
+  base::HistogramTester histogram_tester;
   keychain().set_item_add_result(errSecMissingEntitlement);
 
   EXPECT_FALSE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.WriteStatus",
+      errSecMissingEntitlement, 1);
+}
+
+TEST_F(ProfileRegistryKeychainStoreTest, DeleteFailsWithoutEntitlement) {
+  fake_keychain_.emplace("TEAMID.com.example.other-group");
+  base::HistogramTester histogram_tester;
+
+  EXPECT_FALSE(DeleteProfileRegistryEntryFromKeychain(kKey));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.DeleteStatus",
+      errSecMissingEntitlement, 1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, WriteUsesSharedAccessGroup) {
@@ -200,18 +240,36 @@ TEST_F(ProfileRegistryKeychainStoreTest,
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, ReadAllIsEmptyWhenNothingStored) {
+  base::HistogramTester histogram_tester;
   EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus",
+      errSecItemNotFound, 1);
+}
+
+TEST_F(ProfileRegistryKeychainStoreTest, ReadAllFailsWithoutEntitlement) {
+  fake_keychain_.emplace("TEAMID.com.example.other-group");
+  base::HistogramTester histogram_tester;
+
+  EXPECT_THAT(ReadAllProfileRegistryEntriesFromKeychain(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus",
+      errSecMissingEntitlement, 1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, ReadAllReturnsEveryEntry) {
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kKey, kEntry));
   ASSERT_TRUE(WriteProfileRegistryEntryToKeychain(kOtherKey, kNewerEntry));
+  base::HistogramTester histogram_tester;
 
   EXPECT_THAT(
       ReadAllProfileRegistryEntriesFromKeychain(),
       UnorderedElementsAre(
           ProfileRegistryKeychainItem(kKey, base::ToVector(kEntry)),
           ProfileRegistryKeychainItem(kOtherKey, base::ToVector(kNewerEntry))));
+  histogram_tester.ExpectUniqueSample(
+      "Browser.Actuator.ProfileRegistry.Keychain.ReadAllStatus", errSecSuccess,
+      1);
 }
 
 TEST_F(ProfileRegistryKeychainStoreTest, ReadAllIgnoresOtherServices) {

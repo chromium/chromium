@@ -22,6 +22,7 @@
 #include "base/task/task_traits.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h"
 #include "crypto/apple/keychain_v2.h"
 
 using base::apple::CFToNSPtrCast;
@@ -102,9 +103,11 @@ bool WriteProfileRegistryEntryToKeychain(
   OSStatus status =
       keychain.ItemUpdate(NSToCFPtrCast(query), NSToCFPtrCast(update));
   if (status == errSecSuccess) {
+    RecordProfileRegistryKeychainWriteStatus(status);
     return true;
   }
   if (status != errSecItemNotFound) {
+    RecordProfileRegistryKeychainWriteStatus(status);
     OSSTATUS_DLOG(ERROR, status) << "Updating profile registry entry failed";
     return false;
   }
@@ -116,6 +119,7 @@ bool WriteProfileRegistryEntryToKeychain(
     CFToNSPtrCast(kSecValueData) : data,
   }];
   status = keychain.ItemAdd(NSToCFPtrCast(query), /*result=*/nullptr);
+  RecordProfileRegistryKeychainWriteStatus(status);
   if (status != errSecSuccess) {
     OSSTATUS_DLOG(ERROR, status) << "Adding profile registry entry failed";
     return false;
@@ -134,6 +138,7 @@ bool DeleteProfileRegistryEntryFromKeychain(std::string_view key) {
                                                 base::BlockingType::WILL_BLOCK);
   OSStatus status =
       crypto::apple::KeychainV2::GetInstance().ItemDelete(NSToCFPtrCast(query));
+  RecordProfileRegistryKeychainDeleteStatus(status);
   if (status != errSecSuccess && status != errSecItemNotFound) {
     OSSTATUS_DLOG(ERROR, status) << "Deleting profile registry entry failed";
     return false;
@@ -155,6 +160,7 @@ ReadAllProfileRegistryEntriesFromKeychain() {
   base::apple::ScopedCFTypeRef<CFTypeRef> result;
   OSStatus status = crypto::apple::KeychainV2::GetInstance().ItemCopyMatching(
       NSToCFPtrCast(query), result.InitializeInto());
+  RecordProfileRegistryKeychainReadAllStatus(status);
   if (status == errSecItemNotFound) {
     return {};
   }

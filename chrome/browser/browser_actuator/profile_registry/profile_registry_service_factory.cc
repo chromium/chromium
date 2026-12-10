@@ -11,6 +11,7 @@
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_metrics.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_service.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -56,15 +57,25 @@ bool ProfileRegistryServiceFactory::ServiceIsCreatedWithBrowserContext() const {
 std::unique_ptr<KeyedService>
 ProfileRegistryServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  if (!base::FeatureList::IsEnabled(kBrowserActuatorProfileRegistry) ||
-      !chrome::IsUsingDefaultDataDirectory().value_or(false) ||
-      !crypto::apple::ExecutableHasKeychainAccessGroupEntitlement(
+  if (!base::FeatureList::IsEnabled(kBrowserActuatorProfileRegistry)) {
+    return nullptr;
+  }
+  if (!chrome::IsUsingDefaultDataDirectory().value_or(false)) {
+    RecordProfileRegistryServiceCreationResult(
+        ProfileRegistryServiceCreationResult::kNonDefaultUserDataDir);
+    return nullptr;
+  }
+  if (!crypto::apple::ExecutableHasKeychainAccessGroupEntitlement(
           kLocalActuationKeychainAccessGroup)) {
+    RecordProfileRegistryServiceCreationResult(
+        ProfileRegistryServiceCreationResult::kMissingKeychainEntitlement);
     return nullptr;
   }
 
   Profile* profile = Profile::FromBrowserContext(context);
   if (!profile) {
+    RecordProfileRegistryServiceCreationResult(
+        ProfileRegistryServiceCreationResult::kMissingDependencies);
     return nullptr;
   }
 
@@ -76,9 +87,13 @@ ProfileRegistryServiceFactory::BuildServiceInstanceForBrowserContext(
   syncer::DeviceInfoSyncService* device_info_sync_service =
       DeviceInfoSyncServiceFactory::GetForProfile(profile);
   if (!identity_manager || !device_info_sync_service) {
+    RecordProfileRegistryServiceCreationResult(
+        ProfileRegistryServiceCreationResult::kMissingDependencies);
     return nullptr;
   }
 
+  RecordProfileRegistryServiceCreationResult(
+      ProfileRegistryServiceCreationResult::kCreated);
   return std::make_unique<ProfileRegistryService>(
       profile, identity_manager, device_info_sync_service, profile_manager);
 }

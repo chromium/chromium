@@ -8,6 +8,7 @@ source_set("profile_registry") {
   sources = [
     "profile_registry_keychain_store_mac.h",
     "profile_registry_keychain_store_mac.mm",
+    "profile_registry_metrics.h",
     "profile_registry_service.cc",
     "profile_registry_service.h",
     "profile_registry_service_factory.cc",
