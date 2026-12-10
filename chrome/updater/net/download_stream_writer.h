@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
+
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
@@ -52,8 +54,9 @@ class DownloadStreamWriter {
   using DownloadCompleteCallback =
       ::update_client::NetworkFetcher::DownloadToFileCompleteCallback;
 
-  // `download_complete_callback` is posted to the current sequence with the
-  // result of the download.
+  // `destination` must be valid and `download_complete_callback` must not be
+  // null. `download_complete_callback` is posted to the current sequence with
+  // the result of the download.
   DownloadStreamWriter(mojo::ScopedDataPipeProducerHandle destination,
                        DownloadCompleteCallback download_complete_callback);
 
@@ -65,18 +68,44 @@ class DownloadStreamWriter {
   // Queues `data` and writes as much queued data to the pipe as fits. If the
   // pipe is full, suspends `data_task` until all queued data has been written.
   // `data_task` must not be nil and is retained while the pipe is being
-  // watched. Nil or empty `data` is ignored.
+  // watched. Nil or empty `data` is ignored. Ignored after a write error;
+  // unexpected calls after `OnNetworkComplete` are logged and ignored.
   void OnDataReceived(id<CRUDownloadStreamTask> data_task, NSData* data);
 
   // Records the outcome of `task`, which must not be nil, and reports it once
-  // all queued data has been written. `error` is nil if there was no transport
-  // error, in which case `task.response` must be a non-nil NSHTTPURLResponse.
+  // all queued data has been written. If writing fails first,
+  // `kErrorFailedToWriteFile` is reported instead. `error` is nil if there was
+  // no transport error, in which case `task.response` must be a non-nil
+  // NSHTTPURLResponse. Ignored after a write error; duplicate calls are logged
+  // and ignored.
   void OnNetworkComplete(id<CRUDownloadStreamTask> task, NSError* error);
 
  private:
-  // Watches the pipe for writability, if it is not already being watched, and
-  // arms the watcher.
-  void StartWatching(id<CRUDownloadStreamTask> data_task);
+  enum class State {
+    // Receiving data from the network task or draining queued data to
+    // `destination_`.
+    kActive,
+    // All received data was written to `destination_` and the network result
+    // was reported.
+    kCompleted,
+    // Writing to `destination_` failed, the task was cancelled, and
+    // `kErrorFailedToWriteFile` was reported.
+    kFailed,
+  };
+
+  struct NetworkResult {
+    NSInteger result;
+    int64_t bytes_received;
+  };
+
+  // Suspends `data_task` and starts watching the pipe for writability. If the
+  // pipe is already being watched, `data_task` is already suspended and this
+  // only re-arms the watcher.
+  void SuspendAndWatch(id<CRUDownloadStreamTask> data_task);
+
+  // Stops watching the pipe and resumes `data_task`, if the pipe was being
+  // watched.
+  void ResumeAndCancelWatch(id<CRUDownloadStreamTask> data_task);
 
   // Writes `slice` to the pipe. On MOJO_RESULT_OK, sets `bytes_written` to the
   // number of bytes written; otherwise sets it to 0.
@@ -93,22 +122,31 @@ class DownloadStreamWriter {
                       MojoResult result,
                       const mojo::HandleSignalsState& state);
 
-  // Closes the pipe and reports `kErrorFailedToWriteFile`.
-  void OnMojoError();
+  // Closes the pipe, reports `kErrorFailedToWriteFile`, and cancels
+  // `data_task`.
+  void OnMojoError(id<CRUDownloadStreamTask> data_task);
 
   // Closes the pipe and reports the outcome recorded by `OnNetworkComplete`.
   void CompleteDownload();
+
+  // Transitions from `State::kActive` to `terminal_state`, cancels `watcher_`,
+  // closes `destination_`, and posts `completion_callback_`.
+  void Finish(State terminal_state, NSInteger result, int64_t bytes_received);
 
   SEQUENCE_CHECKER(sequence_checker_);
   mojo::ScopedDataPipeProducerHandle destination_;
   DownloadCompleteCallback completion_callback_;
   scoped_refptr<base::SequencedTaskRunner> callback_runner_;
+
+  // While `state_` is `kActive`, watches `destination_` for writability
+  // whenever `pending_data_` holds data that did not fit in the pipe.
+  // NSURLSessionTask counts calls to -suspend, so `watcher_.IsWatching()` is
+  // then also the single record of whether the data task is suspended.
   mojo::SimpleWatcher watcher_;
 
   ChunkQueue pending_data_;
-  bool completed_ = false;
-  NSInteger final_result_ = 0;
-  int64_t final_bytes_received_ = 0;
+  State state_ = State::kActive;
+  std::optional<NetworkResult> network_result_;
 };
 
 }  // namespace updater

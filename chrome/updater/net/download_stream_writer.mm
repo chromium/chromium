@@ -8,9 +8,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -36,7 +38,10 @@ DownloadStreamWriter::DownloadStreamWriter(
       callback_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
       watcher_(FROM_HERE,
                mojo::SimpleWatcher::ArmingPolicy::MANUAL,
-               callback_runner_) {}
+               callback_runner_) {
+  CHECK(destination_.is_valid());
+  CHECK(completion_callback_);
+}
 
 DownloadStreamWriter::~DownloadStreamWriter() = default;
 
@@ -45,12 +50,22 @@ void DownloadStreamWriter::OnDataReceived(id<CRUDownloadStreamTask> data_task,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(data_task);
 
-  // Because data is posted from the NSURLSession's queue to a sequence,
-  // chunks may be received even after the pipe has been closed due to a write
-  // error. Refuse chunks if the handle has been reset.
-  if (!destination_->is_valid()) {
+  // NSURLSession's serial delegate queue invokes `didCompleteWithError:` after
+  // all `didReceiveData:` calls, so receiving data after `OnNetworkComplete`
+  // is unexpected.
+  if (network_result_.has_value()) {
+    LOG(ERROR) << "Received " << data.length
+               << " bytes after network completion; ignoring.";
     return;
   }
+
+  // Because data is posted from NSURLSession's queue to a sequence, chunks may
+  // still arrive after a write error cancels the task.
+  if (state_ == State::kFailed) {
+    return;
+  }
+  CHECK_EQ(state_, State::kActive);
+  CHECK(destination_.is_valid());
 
   if (data.length == 0) {
     return;
@@ -60,6 +75,9 @@ void DownloadStreamWriter::OnDataReceived(id<CRUDownloadStreamTask> data_task,
   pending_data_.Push(data);
 
   if (was_empty) {
+    // The pipe is only watched while `pending_data_` holds data that could not
+    // be written, so it is not being watched here.
+    CHECK(!watcher_.IsWatching());
     WritePendingData(data_task);
   }
 }
@@ -68,6 +86,20 @@ void DownloadStreamWriter::OnNetworkComplete(id<CRUDownloadStreamTask> task,
                                              NSError* error) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(task);
+
+  // NSURLSession invokes `URLSession:task:didCompleteWithError:` at most once
+  // per task.
+  if (network_result_.has_value()) {
+    LOG(ERROR) << "Duplicate OnNetworkComplete call; ignoring.";
+    return;
+  }
+
+  // Cancelling an NSURLSessionTask after a write error still invokes
+  // `URLSession:task:didCompleteWithError:`.
+  if (state_ == State::kFailed) {
+    return;
+  }
+  CHECK_EQ(state_, State::kActive);
 
   NSInteger result = 0;
   if (error) {
@@ -83,25 +115,40 @@ void DownloadStreamWriter::OnNetworkComplete(id<CRUDownloadStreamTask> task,
     result = statusCode == 200 ? 0 : response.statusCode;
   }
 
-  completed_ = true;
-  final_result_ = result;
-  final_bytes_received_ = task.countOfBytesReceived;
+  network_result_ = NetworkResult{
+      .result = result,
+      .bytes_received = task.countOfBytesReceived,
+  };
 
   if (pending_data_.empty()) {
     CompleteDownload();
   }
 }
 
-void DownloadStreamWriter::StartWatching(id<CRUDownloadStreamTask> data_task) {
+void DownloadStreamWriter::SuspendAndWatch(
+    id<CRUDownloadStreamTask> data_task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(data_task);
   if (!watcher_.IsWatching()) {
-    watcher_.Watch(destination_.get(), MOJO_HANDLE_SIGNAL_WRITABLE,
-                   MOJO_TRIGGER_CONDITION_SIGNALS_SATISFIED,
-                   base::BindRepeating(&DownloadStreamWriter::OnPipeWritable,
-                                       base::Unretained(this), data_task));
+    const MojoResult result = watcher_.Watch(
+        destination_.get(), MOJO_HANDLE_SIGNAL_WRITABLE,
+        MOJO_TRIGGER_CONDITION_SIGNALS_SATISFIED,
+        base::BindRepeating(&DownloadStreamWriter::OnPipeWritable,
+                            base::Unretained(this), data_task));
+    CHECK_EQ(result, MOJO_RESULT_OK);
+    [data_task suspend];
   }
   watcher_.ArmOrNotify();
+}
+
+void DownloadStreamWriter::ResumeAndCancelWatch(
+    id<CRUDownloadStreamTask> data_task) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(data_task);
+  if (watcher_.IsWatching()) {
+    watcher_.Cancel();
+    [data_task resume];
+  }
 }
 
 MojoResult DownloadStreamWriter::WriteDataToPipe(
@@ -119,30 +166,28 @@ void DownloadStreamWriter::WritePendingData(
     id<CRUDownloadStreamTask> data_task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(data_task);
+  CHECK_EQ(state_, State::kActive);
 
   MojoResult result = pending_data_.Consume(base::BindRepeating(
       &DownloadStreamWriter::WriteDataToPipe, base::Unretained(this)));
 
   if (result == MOJO_RESULT_SHOULD_WAIT) {
     CHECK(!pending_data_.empty());
-    [data_task suspend];
-    StartWatching(data_task);
+    SuspendAndWatch(data_task);
     return;
   }
 
   if (result != MOJO_RESULT_OK) {
-    [data_task cancel];
-    OnMojoError();
+    OnMojoError(data_task);
     return;
   }
 
   CHECK(pending_data_.empty());
-  watcher_.Cancel();
-  if (completed_) {
+  if (network_result_.has_value()) {
     CompleteDownload();
     return;
   }
-  [data_task resume];
+  ResumeAndCancelWatch(data_task);
 }
 
 void DownloadStreamWriter::OnPipeWritable(
@@ -151,38 +196,40 @@ void DownloadStreamWriter::OnPipeWritable(
     const mojo::HandleSignalsState& state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(data_task);
+  CHECK_EQ(state_, State::kActive);
   if (result != MOJO_RESULT_OK) {
-    [data_task cancel];
-    OnMojoError();
+    OnMojoError(data_task);
     return;
   }
   WritePendingData(data_task);
 }
 
-void DownloadStreamWriter::OnMojoError() {
+void DownloadStreamWriter::OnMojoError(id<CRUDownloadStreamTask> data_task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  destination_.reset();
-  watcher_.Cancel();
-  if (completion_callback_) {
-    callback_runner_->PostTask(FROM_HERE,
-                               base::BindOnce(std::move(completion_callback_),
-                                              kErrorFailedToWriteFile, -1));
-  }
+  CHECK(data_task);
+  Finish(State::kFailed, kErrorFailedToWriteFile, -1);
+  [data_task cancel];
 }
 
 void DownloadStreamWriter::CompleteDownload() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  destination_.reset();
+  CHECK(network_result_.has_value());
+  Finish(State::kCompleted, network_result_->result,
+         network_result_->bytes_received);
+}
+
+void DownloadStreamWriter::Finish(State terminal_state,
+                                  NSInteger result,
+                                  int64_t bytes_received) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_EQ(state_, State::kActive);
+  CHECK_NE(terminal_state, State::kActive);
+  state_ = terminal_state;
   watcher_.Cancel();
-  // The completion callback may have already been posted if the pipe was
-  // closed due to a write error via `OnMojoError`. This function may still be
-  // reachable as canceling an NSURLDataSessionTask will invoke
-  // `URLSession:task:didCompleteWithError:`.
-  if (completion_callback_) {
-    callback_runner_->PostTask(
-        FROM_HERE, base::BindOnce(std::move(completion_callback_),
-                                  final_result_, final_bytes_received_));
-  }
+  destination_.reset();
+  callback_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce(std::move(completion_callback_), result, bytes_received));
 }
 
 }  // namespace updater
