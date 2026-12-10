@@ -664,7 +664,8 @@ IN_PROC_BROWSER_TEST_F(DictationKeyedServiceBrowserTest,
   // Start a second stream while the first is finalizing. The controller should
   // immediately enter kStreamInitializing.
   controller->StartDictationStream(
-      std::make_unique<DomTarget>(DefaultInPageTarget(web_contents())),
+      std::make_unique<DomTarget>(DefaultInPageTarget(web_contents()),
+                                  /*show_partials=*/false),
       DictationStreamStartTrigger::kSessionStart, base::TimeTicks::Now());
   EXPECT_EQ(controller->GetState(), SessionState::kStreamInitializing);
 

@@ -69,7 +69,7 @@ class DomTarget : public Target,
                   public content::RenderWidgetHostObserver {
  public:
   DomTarget();
-  explicit DomTarget(const TargetDetails& target_details);
+  DomTarget(const TargetDetails& target_details, bool show_partials);
   ~DomTarget() override;
 
   // Target:
@@ -108,6 +108,7 @@ class DomTarget : public Target,
   }
 
   bool richly_editable() const { return target_details_.richly_editable; }
+  bool show_partials() const { return show_partials_; }
 
   // Returns the DictationAgent in the target's document, connecting to it if
   // needed. Returns nullptr if the target's document is gone.
@@ -178,6 +179,7 @@ class DomTarget : public Target,
   bool HandleKeyPressEvent(const input::NativeWebKeyboardEvent& event);
 
   TargetDetails target_details_;
+  bool show_partials_ = false;
   raw_ptr<Delegate> delegate_ = nullptr;
   bool is_stream_active_ = false;
   content::RenderWidgetHost::KeyPressEventCallback key_press_event_callback_;

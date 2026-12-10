@@ -148,8 +148,11 @@ extensions::ExtensionId GetTargetExtensionId(
 
 ListenerStreamProvider::ListenerStreamProvider(
     content::BrowserContext* browser_context,
-    StreamProviderDelegate& delegate)
-    : delegate_(delegate), browser_context_(browser_context) {}
+    StreamProviderDelegate& delegate,
+    bool use_on_device_backend)
+    : delegate_(delegate),
+      browser_context_(browser_context),
+      use_on_device_backend_(use_on_device_backend) {}
 
 ListenerStreamProvider::~ListenerStreamProvider() {
   RecordExitMetric(DictationStreamEndTrigger::kDestructor);
@@ -210,7 +213,7 @@ void ListenerStreamProvider::StartStream(
 
   extensions::api::dictation_private::StartStreamFlags flags;
   flags.eval_mode = kDictationEvalMode.Get();
-  flags.web_speech_api_backend = kWebSpeechApiBackend.Get();
+  flags.web_speech_api_backend = use_on_device_backend_;
   flags.secondary_routing_key = GetSecondaryRoutingKey();
   details.flags = std::move(flags);
 

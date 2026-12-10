@@ -5,6 +5,7 @@
 #include "chrome/browser/dictation/listener_stream_provider.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,7 +16,6 @@
 #include "chrome/browser/dictation/dictation_keyed_service.h"
 #include "chrome/browser/dictation/dictation_keyed_service_factory.h"
 #include "chrome/browser/dictation/dom_target.h"
-#include "chrome/browser/dictation/features.h"
 #include "chrome/browser/dictation/stream_provider_delegate.h"
 #include "chrome/browser/dictation/target.h"
 #include "chrome/browser/dictation/test_util.h"
@@ -60,6 +60,16 @@ class RecordingEventRouter : public extensions::EventRouter {
   void DispatchEventToExtension(
       const extensions::ExtensionId& extension_id,
       std::unique_ptr<extensions::Event> event) override {
+    if (event->event_name ==
+            extensions::api::dictation_private::OnStartStream::kEventName &&
+        !event->args().empty()) {
+      auto details =
+          extensions::api::dictation_private::StartStreamDetails::FromValue(
+              event->args()[0]);
+      if (details) {
+        last_web_speech_api_backend_ = details->flags.web_speech_api_backend;
+      }
+    }
     dispatched_events_.push_back({extension_id, event->event_name});
   }
 
@@ -67,10 +77,18 @@ class RecordingEventRouter : public extensions::EventRouter {
     return dispatched_events_;
   }
 
-  void ClearEvents() { dispatched_events_.clear(); }
+  std::optional<bool> last_web_speech_api_backend() const {
+    return last_web_speech_api_backend_;
+  }
+
+  void ClearEvents() {
+    dispatched_events_.clear();
+    last_web_speech_api_backend_.reset();
+  }
 
  private:
   std::vector<DispatchedEvent> dispatched_events_;
+  std::optional<bool> last_web_speech_api_backend_;
 };
 
 class StubStreamProviderDelegate : public StreamProviderDelegate {
@@ -133,9 +151,10 @@ class ListenerStreamProviderTest : public testing::Test {
     return extensions::ExtensionRegistry::Get(&profile_);
   }
 
-  void StartAndStopStream() {
-    DomTarget target(EmptyTarget());
-    ListenerStreamProvider provider(&profile_, delegate_);
+  void StartAndStopStream(bool use_on_device_backend = false) {
+    DomTarget target(EmptyTarget(), /*show_partials=*/false);
+    ListenerStreamProvider provider(&profile_, delegate_,
+                                    use_on_device_backend);
     provider.BindToTargetAndConnect(target);
     provider.Stop(DictationStreamEndTrigger::kTest);
     provider.DetachTarget();
@@ -216,6 +235,20 @@ TEST_F(ListenerStreamProviderTest,
 
   StartAndStopStream();
   ExpectStartAndEndDispatchedTo(extension_misc::kDictationConnectorExtensionId);
+}
+
+TEST_F(ListenerStreamProviderTest,
+       StartStreamUsesCloudBackendWhenOnDeviceDisabled) {
+  StartAndStopStream(/*use_on_device_backend=*/false);
+
+  EXPECT_EQ(event_router()->last_web_speech_api_backend(), false);
+}
+
+TEST_F(ListenerStreamProviderTest,
+       StartStreamUsesWebSpeechBackendWhenOnDeviceEnabled) {
+  StartAndStopStream(/*use_on_device_backend=*/true);
+
+  EXPECT_EQ(event_router()->last_web_speech_api_backend(), true);
 }
 
 }  // namespace dictation

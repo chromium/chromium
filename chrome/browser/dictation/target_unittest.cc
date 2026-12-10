@@ -10,12 +10,10 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/dictation/callback_target.h"
 #include "chrome/browser/dictation/dictation_context_fetcher.h"
 #include "chrome/browser/dictation/dom_target.h"
-#include "chrome/browser/dictation/features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/editable_level.h"
@@ -32,7 +30,9 @@ namespace {
 
 class TestTarget : public DomTarget {
  public:
-  using DomTarget::DomTarget;
+  explicit TestTarget(const TargetDetails& target_details,
+                      bool show_partials = false)
+      : DomTarget(target_details, show_partials) {}
 
   const std::u16string& last_sent_composition() const {
     return last_sent_composition_;
@@ -343,12 +343,9 @@ TEST_F(DictationTargetTest, NonRichlyEditableNewlineNoPasteFallback) {
 }
 
 TEST_F(DictationTargetTest, AsyncCompositionQueuesMostRecentPartial) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeatureWithParameters(
-      kDictation, {{"show_partials", "true"}});
-
   content::GlobalDOMNodeId target_id = MockTargetInMainFrame(1);
-  TestTarget target(TargetDetails(target_id, /*richly_editable=*/false));
+  TestTarget target(TargetDetails(target_id, /*richly_editable=*/false),
+                    /*show_partials=*/true);
   target.ManuallyCompleteCompositionCallbacks();
 
   target.SetComposition(u"A", false);
@@ -365,6 +362,24 @@ TEST_F(DictationTargetTest, AsyncCompositionQueuesMostRecentPartial) {
 
   // "ABC" completes.
   target.RunPendingCallback();
+}
+
+TEST_F(DictationTargetTest, PartialCompositionIgnoredWhenShowPartialsFalse) {
+  content::GlobalDOMNodeId target_id = MockTargetInMainFrame(1);
+  TestTarget target(TargetDetails(target_id, /*richly_editable=*/false),
+                    /*show_partials=*/false);
+
+  target.SetComposition(u"partial", /*is_final=*/false);
+  EXPECT_EQ(target.last_sent_composition(), u"");
+}
+
+TEST_F(DictationTargetTest, PartialCompositionSentWhenShowPartialsTrue) {
+  content::GlobalDOMNodeId target_id = MockTargetInMainFrame(1);
+  TestTarget target(TargetDetails(target_id, /*richly_editable=*/false),
+                    /*show_partials=*/true);
+
+  target.SetComposition(u"partial", /*is_final=*/false);
+  EXPECT_EQ(target.last_sent_composition(), u"partial");
 }
 
 TEST_F(DictationTargetTest, AsyncCompositionQueuesCommit) {
@@ -416,12 +431,9 @@ TEST_F(DictationTargetTest, FocusChangeDuringInFlightComposition) {
 }
 
 TEST_F(DictationTargetTest, ModifiedCompositionRangeUsedAsReplacementRange) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeatureWithParameters(
-      kDictation, {{"show_partials", "true"}});
-
   content::GlobalDOMNodeId target_id = MockTargetInMainFrame(1);
-  TestTarget target(TargetDetails(target_id, /*richly_editable=*/false));
+  TestTarget target(TargetDetails(target_id, /*richly_editable=*/false),
+                    /*show_partials=*/true);
 
   // Simulate the page stripping '?' from "1?", resulting in range [0, 1].
   target.set_next_composition_range(gfx::Range(0, 1));
@@ -604,7 +616,7 @@ TEST_F(DictationTargetTest,
 
 TEST_F(DictationTargetTest, DomTargetReturnsSelfMetadataAndContextFetcher) {
   content::GlobalDOMNodeId target_id = MockTargetInMainFrame(1);
-  DomTarget target{TargetDetails(target_id)};
+  DomTarget target(TargetDetails(target_id), /*show_partials=*/false);
   Target& base_target = target;
   EXPECT_EQ(base_target.AsDomTarget(), &target);
   EXPECT_EQ(std::as_const(base_target).AsDomTarget(), &target);

@@ -16,7 +16,6 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/dictation/dictation_context_fetcher.h"
 #include "chrome/browser/dictation/dictation_keyed_service.h"
-#include "chrome/browser/dictation/features.h"
 #include "chrome/browser/dictation/format_transcription.h"
 #include "chrome/browser/dictation/hotkey_manager.h"
 #include "chrome/browser/dictation/stream_provider.h"
@@ -166,8 +165,9 @@ DomTarget::DomTarget()
           base::BindRepeating(&DomTarget::HandleKeyPressEvent,
                               base::Unretained(this))) {}
 
-DomTarget::DomTarget(const TargetDetails& target_details)
+DomTarget::DomTarget(const TargetDetails& target_details, bool show_partials)
     : target_details_(target_details),
+      show_partials_(show_partials),
       key_press_event_callback_(
           base::BindRepeating(&DomTarget::HandleKeyPressEvent,
                               base::Unretained(this))) {
@@ -433,7 +433,7 @@ void DomTarget::ExecuteSetComposition(const std::u16string& text,
   base::ScopedClosureRunner scoped_operation_complete(
       std::move(operation_complete));
 
-  if (!is_final && !kShowPartials.Get()) {
+  if (!is_final && !show_partials_) {
     return;
   }
 

@@ -22,6 +22,7 @@
 #include "chrome/browser/dictation/dictation_keyed_service_factory.h"
 #include "chrome/browser/dictation/dom_target.h"
 #include "chrome/browser/dictation/features.h"
+#include "chrome/browser/dictation/listener_stream_provider.h"
 #include "chrome/browser/dictation/metrics.h"
 #include "chrome/browser/dictation/noop_session_ui.h"
 #include "chrome/browser/dictation/reviewing_page_status_ui_controller.h"
@@ -697,7 +698,8 @@ TEST_F(DictationKeyedServiceTest,
   SessionParams bubble_params;
   bubble_params.entry_point = DictationSessionEntryPoint::kContextMenu;
   base::WeakPtr<SessionController> bubble = service_->TriggerSession(
-      std::make_unique<DomTarget>(TargetDetails(TargetInPage(1))),
+      std::make_unique<DomTarget>(TargetDetails(TargetInPage(1)),
+                                  /*show_partials=*/false),
       std::move(bubble_params));
   ASSERT_TRUE(bubble);
   EXPECT_TRUE(second_ended);
@@ -881,7 +883,8 @@ TEST_F(DictationKeyedServiceTest,
   SessionParams dom_params;
   dom_params.entry_point = DictationSessionEntryPoint::kContextMenu;
   base::WeakPtr<SessionController> dom_session = service_->TriggerSession(
-      std::make_unique<DomTarget>(TargetDetails(TargetInPage(1))),
+      std::make_unique<DomTarget>(TargetDetails(TargetInPage(1)),
+                                  /*show_partials=*/false),
       std::move(dom_params));
   EXPECT_FALSE(overlay_session);
   ASSERT_TRUE(dom_session);
@@ -990,5 +993,102 @@ TEST_F(DictationKeyedServiceOnDeviceDownloadTest,
 }
 
 }  // namespace
+
+TEST_F(DictationKeyedServiceTest, OnDeviceBackendAndPartialsDisabledByDefault) {
+  EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
+  EXPECT_FALSE(service_->ShouldShowPartials());
+
+  service_->set_use_real_stream_provider(true);
+  StartContextMenuSession();
+  ASSERT_NE(service_->session_controller(), nullptr);
+  const auto* provider = static_cast<const ListenerStreamProvider*>(
+      service_->session_controller()->attached_stream_provider());
+  ASSERT_NE(provider, nullptr);
+  EXPECT_FALSE(provider->use_on_device_backend_for_testing());
+  ASSERT_NE(provider->GetTarget(), nullptr);
+  const DomTarget* dom_target = provider->GetTarget()->AsDomTarget();
+  ASSERT_NE(dom_target, nullptr);
+  EXPECT_FALSE(dom_target->show_partials());
+}
+
+TEST_F(DictationKeyedServiceTest, OnDevicePrefIgnoredWhenSettingFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDictationOnDeviceSetting);
+  profile_.GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+
+  EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
+  EXPECT_FALSE(service_->ShouldShowPartials());
+}
+
+TEST_F(DictationKeyedServiceTest,
+       OnDevicePrefEnablesBackendAndPartialsWhenSettingFlagEnabled) {
+  base::test::ScopedFeatureList feature_list(kDictationOnDeviceSetting);
+  profile_.GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+
+  EXPECT_TRUE(service_->ShouldUseOnDeviceBackend());
+  EXPECT_TRUE(service_->ShouldShowPartials());
+
+  service_->set_use_real_stream_provider(true);
+  StartContextMenuSession();
+  ASSERT_NE(service_->session_controller(), nullptr);
+  const auto* provider = static_cast<const ListenerStreamProvider*>(
+      service_->session_controller()->attached_stream_provider());
+  ASSERT_NE(provider, nullptr);
+  EXPECT_TRUE(provider->use_on_device_backend_for_testing());
+  ASSERT_NE(provider->GetTarget(), nullptr);
+  const DomTarget* dom_target = provider->GetTarget()->AsDomTarget();
+  ASSERT_NE(dom_target, nullptr);
+  EXPECT_TRUE(dom_target->show_partials());
+}
+
+TEST_F(DictationKeyedServiceTest,
+       WebSpeechApiBackendParamDoesNotForcePartials) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kDictation, {{"web_speech_api_backend", "true"}});
+
+  EXPECT_TRUE(service_->ShouldUseOnDeviceBackend());
+  EXPECT_FALSE(service_->ShouldShowPartials());
+}
+
+TEST_F(DictationKeyedServiceTest,
+       ShowPartialsParamDoesNotForceOnDeviceBackend) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(kDictation,
+                                                  {{"show_partials", "true"}});
+
+  EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
+  EXPECT_TRUE(service_->ShouldShowPartials());
+}
+
+TEST_F(DictationKeyedServiceTest, EvalModeDisablesWebSpeechApiBackendParam) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kDictation, {{"eval_mode", "true"}, {"web_speech_api_backend", "true"}});
+
+  EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
+}
+
+TEST_F(DictationKeyedServiceTest,
+       EvalModeDisablesOnDevicePrefBackendAndPartials) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kDictation, {{"eval_mode", "true"}}}, {kDictationOnDeviceSetting, {}}},
+      {});
+  profile_.GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+
+  EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
+  EXPECT_FALSE(service_->ShouldShowPartials());
+}
+
+TEST_F(DictationKeyedServiceTest,
+       EvalModeStillAllowsExplicitShowPartialsParam) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kDictation, {{"eval_mode", "true"}, {"show_partials", "true"}});
+
+  EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
+  EXPECT_TRUE(service_->ShouldShowPartials());
+}
 
 }  // namespace dictation

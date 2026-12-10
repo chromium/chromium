@@ -165,7 +165,8 @@ class DictationSessionUiImplBrowserTest
   auto StartDictationStream(DictationStreamStartTrigger trigger) {
     return Do([this, trigger]() {
       dictation_service().session_controller()->StartDictationStream(
-          std::make_unique<DomTarget>(DefaultInPageTarget(web_contents())),
+          std::make_unique<DomTarget>(DefaultInPageTarget(web_contents()),
+                                      /*show_partials=*/false),
           trigger, base::TimeTicks::Now());
     });
   }

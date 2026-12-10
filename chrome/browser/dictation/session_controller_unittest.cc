@@ -107,7 +107,7 @@ class DictationSessionControllerTest : public ChromeRenderViewHostTestHarness {
   }
 
   std::unique_ptr<Target> MakeDomTarget(const TargetDetails& details) {
-    return std::make_unique<DomTarget>(details);
+    return std::make_unique<DomTarget>(details, /*show_partials=*/false);
   }
 
   DomTarget* current_dom_target() {

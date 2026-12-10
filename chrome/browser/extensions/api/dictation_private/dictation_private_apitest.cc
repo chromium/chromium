@@ -190,8 +190,9 @@ IN_PROC_BROWSER_TEST_F(DictationPrivateApiTest, Basic) {
   ASSERT_TRUE(service);
   dictation::DictationMultiplexer& multiplexer = service->multiplexer();
 
-  dictation::DomTarget target(dictation::TargetDetails(
-      content::GlobalDOMNodeId{content::WeakDocumentPtr()}));
+  dictation::DomTarget target(dictation::TargetDetails(content::GlobalDOMNodeId{
+                                  content::WeakDocumentPtr()}),
+                              /*show_partials=*/false);
   const dictation::DictationMultiplexer::StreamId test_stream_id(123);
   ExtensionApiTestStreamProvider test_stream_provider(
       profile(), extension->id(), test_stream_id);
@@ -286,8 +287,9 @@ IN_PROC_BROWSER_TEST_P(DictationPrivateApiStartStreamFlagsTest,
   ASSERT_TRUE(service);
   dictation::DictationMultiplexer& multiplexer = service->multiplexer();
 
-  dictation::DomTarget target(dictation::TargetDetails(
-      content::GlobalDOMNodeId{content::WeakDocumentPtr()}));
+  dictation::DomTarget target(dictation::TargetDetails(content::GlobalDOMNodeId{
+                                  content::WeakDocumentPtr()}),
+                              /*show_partials=*/false);
   ExtensionApiTestStreamProvider test_stream_provider(
       profile(), extension->id(), test_stream_id);
   multiplexer.RegisterStreamProvider(test_stream_id, &test_stream_provider);

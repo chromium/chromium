@@ -177,7 +177,8 @@ content::BrowserContext* DictationKeyedService::GetBrowserContext() const {
 
 std::unique_ptr<StreamProvider> DictationKeyedService::CreateStreamProvider(
     SessionController& controller) const {
-  return std::make_unique<ListenerStreamProvider>(profile_, controller);
+  return std::make_unique<ListenerStreamProvider>(profile_, controller,
+                                                  ShouldUseOnDeviceBackend());
 }
 
 std::unique_ptr<SessionUi> DictationKeyedService::CreateUi(
@@ -292,7 +293,8 @@ void DictationKeyedService::StartSessionForTesting(  // IN-TEST
     DictationSessionEntryPoint entry_point) {
   SessionParams params;
   params.entry_point = entry_point;
-  auto target = std::make_unique<DomTarget>(target_details);
+  auto target =
+      std::make_unique<DomTarget>(target_details, ShouldShowPartials());
   if (tabs::TabInterface* host_tab = target->GetHostTab()) {
     CHECK_EQ(host_tab, &tab);
   }
@@ -448,8 +450,9 @@ void DictationKeyedService::ContextMenuHandler(
 
   SessionParams params;
   params.entry_point = DictationSessionEntryPoint::kContextMenu;
-  TriggerSession(std::make_unique<DomTarget>(target_details),
-                 std::move(params));
+  TriggerSession(
+      std::make_unique<DomTarget>(target_details, ShouldShowPartials()),
+      std::move(params));
 }
 
 void DictationKeyedService::ToggleHotkeyHandler() {
@@ -499,8 +502,9 @@ bool DictationKeyedService::HandleHotkeyPressed() {
 
   SessionParams params;
   params.entry_point = DictationSessionEntryPoint::kHotkeyToggle;
-  return TriggerSession(std::make_unique<DomTarget>(*target_details),
-                        std::move(params)) != nullptr;
+  return TriggerSession(
+             std::make_unique<DomTarget>(*target_details, ShouldShowPartials()),
+             std::move(params)) != nullptr;
 }
 
 bool DictationKeyedService::IsEnabledAndReady() const {
@@ -513,6 +517,18 @@ base::CallbackListSubscription
 DictationKeyedService::AddAvailabilityChangedCallback(
     base::RepeatingCallback<void(bool)> callback) {
   return availability_changed_callbacks_.Add(std::move(callback));
+}
+
+bool DictationKeyedService::ShouldUseOnDeviceBackend() const {
+  if (kDictationEvalMode.Get()) {
+    return false;
+  }
+  return kWebSpeechApiBackend.Get() || IsOnDevicePrefEnabled();
+}
+
+bool DictationKeyedService::ShouldShowPartials() const {
+  return kShowPartials.Get() ||
+         (!kDictationEvalMode.Get() && IsOnDevicePrefEnabled());
 }
 
 optimization_guide::PageContextEligibilityStatus

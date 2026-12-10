@@ -31,7 +31,8 @@ class Target;
 class ListenerStreamProvider : public StreamProvider {
  public:
   ListenerStreamProvider(content::BrowserContext* browser_context,
-                         StreamProviderDelegate& delegate);
+                         StreamProviderDelegate& delegate,
+                         bool use_on_device_backend);
   ~ListenerStreamProvider() override;
 
   ListenerStreamProvider(const ListenerStreamProvider&) = delete;
@@ -53,6 +54,9 @@ class ListenerStreamProvider : public StreamProvider {
   DictationMultiplexer::StreamId stream_id_for_testing() const {
     return stream_id_;
   }
+  bool use_on_device_backend_for_testing() const {
+    return use_on_device_backend_;
+  }
   base::WeakPtr<ListenerStreamProvider> GetWeakPtr();
 
  private:
@@ -72,6 +76,7 @@ class ListenerStreamProvider : public StreamProvider {
   const base::raw_ref<StreamProviderDelegate> delegate_;
   raw_ptr<Target> target_ = nullptr;
   raw_ptr<content::BrowserContext> browser_context_;
+  const bool use_on_device_backend_;
 
   bool needs_end_stream_ = false;
   bool has_recorded_exit_status_ = false;

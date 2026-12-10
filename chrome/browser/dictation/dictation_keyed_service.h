@@ -157,6 +157,19 @@ class DictationKeyedService : public KeyedService,
   base::CallbackListSubscription AddAvailabilityChangedCallback(
       base::RepeatingCallback<void(bool)> callback);
 
+  // Returns true if dictation streams should use the Web Speech API backend,
+  // either via `kWebSpeechApiBackend` or the user opt-in pref when
+  // `kDictationOnDeviceSetting` is enabled. Always returns false when
+  // `kDictationEvalMode` is enabled, as eval mode is incompatible with the
+  // on-device backend.
+  bool ShouldUseOnDeviceBackend() const;
+
+  // Returns true if partial transcriptions should be streamed into the target,
+  // either via `kShowPartials` or the user opt-in pref when
+  // `kDictationOnDeviceSetting` is enabled (unless `kDictationEvalMode`
+  // disables the on-device path).
+  bool ShouldShowPartials() const;
+
   // Checks the Optimization Guide's cached DICTATION_ELIGIBLE hint for `url`.
   // Returns `kEligible` if the hint is present and its DictationMetadata marks
   // the page eligible, `kUnknown` if the hint is not yet in the cache (e.g. a
