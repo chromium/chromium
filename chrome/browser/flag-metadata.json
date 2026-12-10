@@ -4401,14 +4401,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "enable-ntp-browser-promos",
-    "owners": [
-      "cjgrant@chromium.org",
-      "dfried@chromium.org"
-    ],
-    "expiry_milestone": 170
-  },
-  {
     "name": "enable-oauth-multilogin-standard-cookies-binding",
     "owners": [ "alexilin@chromium.org", "chrome-signin-team@google.com" ],
     "expiry_milestone": 170

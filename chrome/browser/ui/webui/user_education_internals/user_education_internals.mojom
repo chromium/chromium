@@ -137,10 +137,6 @@ interface UserEducationInternalsPageHandler {
   // Retrieves NTP Promo data.
   GetNtpPromos() => (array<FeaturePromoDemoPageInfo> ntp_promos);
 
-  // Retrieves NTP Promo preferences.
-  GetNtpPromoPreferences() =>
-    (array<FeaturePromoDemoPageData> ntp_promo_preferences);
-
   // Clears "New" Badge data associated with a particular feature.
   // Returns an error message if the operation fails; empty string on success.
   ClearNewBadgeData(string feature_name) => (string error_message);

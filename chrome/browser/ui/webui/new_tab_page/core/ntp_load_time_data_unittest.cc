@@ -31,7 +31,6 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
-#include "components/user_education/common/user_education_features.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/web_contents.h"
 #include "skia/ext/skia_utils_base.h"
@@ -142,15 +141,6 @@ TEST_F(NtpLoadTimeDataTest, BrowserPromosEnabledByDefault) {
   base::DictValue dict =
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
   EXPECT_EQ(dict.FindBool("browserPromosEnabled"), !BUILDFLAG(IS_ANDROID));
-}
-
-TEST_F(NtpLoadTimeDataTest, BrowserPromosDisabledWhenFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      user_education::features::kEnableNtpBrowserPromos);
-  base::DictValue dict =
-      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
-  EXPECT_EQ(dict.FindBool("browserPromosEnabled"), false);
 }
 
 TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {

@@ -62,7 +62,6 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/themes/ntp_background_data.h"
-#include "components/user_education/common/user_education_features.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
@@ -804,25 +803,13 @@ base::DictValue BuildLoadTimeData(Profile* profile,
           ntp_features::kNtpScaledActionChipsUncappedWidth));
 
   // User education browser promos.
-  bool browser_promos_enabled = false;
-  int browser_promo_limit = 0;
-  int browser_completed_promo_limit = 0;
-  switch (user_education::features::GetNtpBrowserPromoType()) {
-    case user_education::features::NtpBrowserPromoType::kSimple:
-      browser_promos_enabled = true;
-      // Hard code the limit to 1 for now, as we removed the param accessor.
-      browser_promo_limit = 1;
-      break;
-    case user_education::features::NtpBrowserPromoType::kNone:
-      break;
-  }
 #if BUILDFLAG(IS_ANDROID)
   // TODO(b/502297163): Implement for Android.
-  browser_promos_enabled = false;
+  constexpr bool kBrowserPromosEnabled = false;
+#else
+  constexpr bool kBrowserPromosEnabled = true;
 #endif  // BUILDFLAG(IS_ANDROID)
-  dict.Set("browserPromosEnabled", browser_promos_enabled);
-  dict.Set("browserPromoLimit", browser_promo_limit);
-  dict.Set("browserPromoCompletedLimit", browser_completed_promo_limit);
+  dict.Set("browserPromosEnabled", kBrowserPromosEnabled);
 
   dict.Set("composeboxPersistentAimButton",
            base::FeatureList::IsEnabled(

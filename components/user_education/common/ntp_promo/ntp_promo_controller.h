@@ -5,9 +5,6 @@
 #ifndef COMPONENTS_USER_EDUCATION_COMMON_NTP_PROMO_NTP_PROMO_CONTROLLER_H_
 #define COMPONENTS_USER_EDUCATION_COMMON_NTP_PROMO_NTP_PROMO_CONTROLLER_H_
 
-#include <memory>
-
-#include "base/auto_reset.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_identifier.h"
@@ -19,6 +16,7 @@ namespace user_education {
 
 class NtpPromoRegistry;
 class UserEducationStorageService;
+struct NtpPromoData;
 
 // The contents of a promo as it will be shown in the NTP.
 struct NtpShowablePromo {
@@ -37,7 +35,7 @@ struct NtpShowablePromo {
   std::string action_button_text;
 };
 
-// This struct holds the values of controller-specific feature parameters.
+// This struct holds the values of controller-specific parameters.
 // An instance of this struct is passed to the `NtpPromoController` constructor.
 struct NtpPromoControllerParams {
   NtpPromoControllerParams();
@@ -47,22 +45,15 @@ struct NtpPromoControllerParams {
 
   // The number of sessions a promo may stay in the top spot before being
   // rotated out. If non-positive, there is no limit.
-  int max_sessions_per_term = 0;
+  int max_sessions_per_term = 2;
 
   // The maximum number of terms a promo can be shown before it is permanently
   // dismissed. If non-positive, there is no limit.
-  int max_terms = 0;
+  int max_terms = 3;
 
   // How long a promo is hidden after being clicked.
-  base::TimeDelta cool_off_duration;
-
-  // A list of promo IDs to suppress.
-  // TODO(crbug.com/427784414): Hook up this setting.
-  std::vector<NtpPromoIdentifier> suppress_list;
+  base::TimeDelta cool_off_duration = base::Days(90);
 };
-
-// Returns controller parameters from Finch-controllable feature params.
-NtpPromoControllerParams GetNtpPromoControllerParams();
 
 // Controls display of New Tab Page promos.
 class NtpPromoController {
@@ -102,13 +93,12 @@ class NtpPromoController {
   // Returns an empty string if there is no recorded top-spot promo.
   NtpPromoIdentifier GetMostRecentTopSpotPromo();
 
-  // Decides whether a specific promo should could be shown or not, independent
-  // of any other promo.
-  bool CanShowPromo(const NtpPromoIdentifier& id,
-                    const NtpPromoData& prefs,
+  // Decides whether a specific promo can be shown or not, independent of any
+  // other promo.
+  bool CanShowPromo(const NtpPromoData& prefs,
                     NtpPromoSpecification::Eligibility eligibility,
                     const base::Time& now,
-                    int current_session);
+                    int current_session) const;
 
   const raw_ref<NtpPromoRegistry> registry_;
   const raw_ref<UserEducationStorageService> storage_service_;

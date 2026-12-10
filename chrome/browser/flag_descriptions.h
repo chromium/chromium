@@ -2526,12 +2526,6 @@ inline constexpr char kEnableDevtoolsDeepLinkViaExtensibilityApiDescription[] =
     "Extends console.timestamp to support adding deep-links into the DevTools "
     "Performance Panel, which (when clicked) call into a DevTools extension";
 
-inline constexpr char kEnableNtpBrowserPromosName[] =
-    "Enable new tab page browser feature suggestions";
-inline constexpr char kEnableNtpBrowserPromosDescription[] =
-    "Shows suggestions to explore browser capabilities (eg. signing in) on the "
-    "new tab page.";
-
 inline constexpr char kEnableManagedConfigurationWebApiName[] =
     "Enable Managed Configuration Web API";
 inline constexpr char kEnableManagedConfigurationWebApiDescription[] =

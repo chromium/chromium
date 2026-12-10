@@ -185,11 +185,6 @@ export class UserEducationInternalsElement extends
         value: false,
       },
 
-      ntpPromoPreferencesExpanded_: {
-        type: Boolean,
-        value: false,
-      },
-
       // <if expr="not is_chromeos">
       /**
        * The current version used to request the What's New page.
@@ -202,7 +197,6 @@ export class UserEducationInternalsElement extends
       whatsNewModules_: {type: Array},
       whatsNewEditions_: {type: Array},
       ntpPromos_: {type: Array},
-      ntpPromoPreferences_: {type: Array},
       sessionData_: {type: Array},
       initialized_: {type: Boolean},
     };
@@ -217,8 +211,6 @@ export class UserEducationInternalsElement extends
   protected accessor whatsNewModules_: WhatsNewModuleDemoPageInfo[] = [];
   protected accessor whatsNewEditions_: WhatsNewEditionDemoPageInfo[] = [];
   protected accessor ntpPromos_: FeaturePromoDemoPageInfo[] = [];
-  protected accessor ntpPromoPreferences_: FeaturePromoDemoPageData[] = [];
-  protected accessor ntpPromoPreferencesExpanded_: boolean = false;
   protected accessor featurePromoErrorMessage_: string = '';
   protected accessor narrow_: boolean = false;
   protected accessor sessionExpanded_: boolean = false;
@@ -309,10 +301,6 @@ export class UserEducationInternalsElement extends
 
     this.handler_.getNtpPromos().then(({ntpPromos}) => {
       this.ntpPromos_ = ntpPromos;
-    });
-
-    this.handler_.getNtpPromoPreferences().then(({ntpPromoPreferences}) => {
-      this.ntpPromoPreferences_ = ntpPromoPreferences;
     });
   }
 
@@ -650,11 +638,6 @@ export class UserEducationInternalsElement extends
 
   protected onSessionExpandedChanged_(e: CustomEvent<{value: boolean}>) {
     this.sessionExpanded_ = e.detail.value;
-  }
-
-  protected onNtpPromoPreferencesExpandedChanged_(
-      e: CustomEvent<{value: boolean}>) {
-    this.ntpPromoPreferencesExpanded_ = e.detail.value;
   }
 
   // <if expr="not is_chromeos">

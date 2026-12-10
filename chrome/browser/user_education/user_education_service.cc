@@ -52,14 +52,12 @@ UserEducationService::UserEducationService(Profile* profile, bool allows_promos)
       user_education_session_manager_, *user_education_storage_service_,
       *user_education_storage_service_);
 
-  if (allows_promos &&
-      user_education::features::GetNtpBrowserPromoType() !=
-          user_education::features::NtpBrowserPromoType::kNone) {
+  if (allows_promos) {
     ntp_promo_registry_ = std::make_unique<user_education::NtpPromoRegistry>();
     ntp_promo_controller_ =
         std::make_unique<user_education::NtpPromoController>(
             *ntp_promo_registry_, *user_education_storage_service_,
-            user_education::GetNtpPromoControllerParams());
+            user_education::NtpPromoControllerParams());
   }
 
   // Help bubble factories should always be registered to support e.g.

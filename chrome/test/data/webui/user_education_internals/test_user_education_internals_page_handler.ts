@@ -41,7 +41,6 @@ export class TestUserEducationInternalsPageHandler extends TestBrowserProxy
       'getWhatsNewModules',
       'getWhatsNewEditions',
       'getNtpPromos',
-      'getNtpPromoPreferences',
       'clearNewBadgeData',
       'clearWhatsNewData',
       'clearWhatsNewModuleData',
@@ -142,11 +141,6 @@ export class TestUserEducationInternalsPageHandler extends TestBrowserProxy
   getNtpPromos() {
     this.methodCalled('getNtpPromos');
     return Promise.resolve({ntpPromos: []});
-  }
-
-  getNtpPromoPreferences() {
-    this.methodCalled('getNtpPromoPreferences');
-    return Promise.resolve({ntpPromoPreferences: []});
   }
 
   clearNewBadgeData(featureName: string) {

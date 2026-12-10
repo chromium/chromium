@@ -622,7 +622,6 @@ if (!is_android) {
       "//components/search",
       "//components/signin/public/base:signin_buildflags",
       "//components/sync/base:features",
-      "//components/user_education/common:features",
       "//content/public/browser",
       "//mojo/public/cpp/bindings",
       "//ui/webui",

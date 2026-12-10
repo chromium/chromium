@@ -5,18 +5,15 @@
 #include "components/user_education/common/ntp_promo/ntp_promo_controller.h"
 
 #include "base/functional/callback_helpers.h"
-#include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_specification.h"
 #include "components/user_education/common/user_education_data.h"
-#include "components/user_education/common/user_education_features.h"
 #include "components/user_education/test/mock_user_education_context.h"
 #include "components/user_education/test/test_user_education_storage_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -31,7 +28,6 @@ using ::testing::Return;
 
 constexpr char kPromoId[] = "TestPromo";
 constexpr char kPromo2Id[] = "TestPromo2";
-constexpr char kPromo3Id[] = "TestPromo3";
 
 constexpr int kInitialSessionNumber = 10;
 
@@ -108,7 +104,7 @@ class NtpPromoControllerTest : public testing::Test {
       std::optional<NtpPromoControllerParams> feature_params = std::nullopt) {
     controller_ = std::make_unique<NtpPromoController>(
         registry_, storage_service_,
-        feature_params.value_or(GetNtpPromoControllerParams()));
+        feature_params.value_or(NtpPromoControllerParams()));
   }
 
   NtpPromoController& controller() { return *controller_; }
@@ -246,7 +242,7 @@ TEST_F(NtpPromoControllerTest, PromoClickedWithInvalidContext) {
 }
 
 TEST_F(NtpPromoControllerTest, ClickedPromoHiddenTemporarily) {
-  auto params = GetNtpPromoControllerParams();
+  NtpPromoControllerParams params;
   CreateController(params);
   RegisterPromo(kPromoId, kEligible);
   EXPECT_TRUE(ShowsPromo(kPromoId));
@@ -329,7 +325,7 @@ TEST_F(NtpPromoControllerTest, TopSpotPromoShownReclaimsTopSpot) {
 // When the shown promo was not previously the shown promo, it should
 // clear its session count to start a fresh term on the NTP.
 TEST_F(NtpPromoControllerTest, MaxTermsBlocksPromo) {
-  auto params = GetNtpPromoControllerParams();
+  NtpPromoControllerParams params;
   params.max_terms = 2;
   params.max_sessions_per_term = 2;
   CreateController(params);
@@ -406,42 +402,6 @@ TEST_F(NtpPromoControllerTest, InvalidContextBlocksPromo) {
   EXPECT_FALSE(controller().GenerateShowablePromo(context_ptr()).has_value());
 }
 
-TEST_F(NtpPromoControllerTest, SuppessedSinglePromo) {
-  RegisterPromo(kPromoId, kEligible);
-  RegisterPromo(kPromo2Id, kEligible);
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      user_education::features::kEnableNtpBrowserPromos,
-      {{"suppress-list", kPromoId}});
-  CreateController();
-  EXPECT_TRUE(ShowsPromo(kPromo2Id));
-}
-
-// This exercises the parsing of a comma-separated list in the feature param.
-TEST_F(NtpPromoControllerTest, SuppessedMultiplePromos) {
-  RegisterPromo(kPromoId, kEligible);
-  RegisterPromo(kPromo2Id, kEligible);
-  RegisterPromo(kPromo3Id, kEligible);
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      user_education::features::kEnableNtpBrowserPromos,
-      {{"suppress-list", base::StrCat({kPromoId, ",", kPromo2Id})}});
-  CreateController();
-  EXPECT_TRUE(ShowsPromo(kPromo3Id));
-}
-
-TEST_F(NtpPromoControllerTest, SuppressedAllPromos) {
-  RegisterPromo(kPromoId, kEligible);
-  RegisterPromo(kPromo2Id, kEligible);
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      user_education::features::kEnableNtpBrowserPromos,
-      {{"suppress-list", base::StrCat({kPromoId, ",", kPromo2Id})}});
-  CreateController();
-  EXPECT_FALSE(controller().HasShowablePromo(context_ptr()));
-  EXPECT_FALSE(ShowsAnyPromo());
-}
-
 TEST_F(NtpPromoControllerTest, ClickedPromoPreventsOtherPromosInSameSession) {
   CreateController();
   RegisterPromo(kPromoId, kEligible);
@@ -479,7 +439,7 @@ TEST_F(NtpPromoControllerTest, DismissedPromoPreventsOtherPromosInSameSession) {
 TEST_F(NtpPromoControllerTest, ImpressionCapsSinglePromo) {
   RegisterPromo(kPromoId, kEligible);
 
-  auto params = GetNtpPromoControllerParams();
+  NtpPromoControllerParams params;
   params.max_sessions_per_term = 3;
   params.max_terms = 3;
   params.cool_off_duration = base::Days(180);
@@ -515,7 +475,7 @@ TEST_F(NtpPromoControllerTest, ImpressionCapsMultiPromo) {
   RegisterPromo(kPromoId, kEligible);
   RegisterPromo(kPromo2Id, kEligible);
 
-  auto params = GetNtpPromoControllerParams();
+  NtpPromoControllerParams params;
   params.max_sessions_per_term = 3;
   params.max_terms = 3;
   params.cool_off_duration = base::Days(180);
@@ -550,7 +510,7 @@ TEST_F(NtpPromoControllerTest, ImpressionCapsMultiPromo) {
 TEST_F(NtpPromoControllerTest, NoSessionLimitDoesNotBlockPromo) {
   RegisterPromo(kPromoId, kEligible);
 
-  auto params = GetNtpPromoControllerParams();
+  NtpPromoControllerParams params;
   params.max_sessions_per_term = 0;
   CreateController(params);
 
@@ -563,7 +523,7 @@ TEST_F(NtpPromoControllerTest, NoSessionLimitDoesNotBlockPromo) {
 TEST_F(NtpPromoControllerTest, NoTermLimitDoesNotBlockPromo) {
   RegisterPromo(kPromoId, kEligible);
 
-  auto params = GetNtpPromoControllerParams();
+  NtpPromoControllerParams params;
   params.max_sessions_per_term = 1;
   params.max_terms = 0;
   params.cool_off_duration = base::Days(30);
@@ -580,22 +540,6 @@ TEST_F(NtpPromoControllerTest, NoTermLimitDoesNotBlockPromo) {
 
     task_environment_.AdvanceClock(params.cool_off_duration);
   }
-}
-
-TEST_F(NtpPromoControllerTest, FeatureParamsLoadedIntoControllerParams) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      user_education::features::kEnableNtpBrowserPromos,
-      {{"session-rotation", "12"},
-       {"max-terms", "13"},
-       {"clicked-duration", "45d"},
-       {"suppress-list", "promo_1,promo_2"}});
-
-  const NtpPromoControllerParams params = GetNtpPromoControllerParams();
-  EXPECT_EQ(params.max_sessions_per_term, 12);
-  EXPECT_EQ(params.max_terms, 13);
-  EXPECT_EQ(params.cool_off_duration, base::Days(45));
-  EXPECT_THAT(params.suppress_list, testing::ElementsAre("promo_1", "promo_2"));
 }
 
 TEST_F(NtpPromoControllerTest, EmptyPromoIdHandled) {

@@ -7,15 +7,11 @@
 #include <string>
 #include <string_view>
 
-#include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
-#include "base/notreached.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
-#include "chrome/browser/new_tab_page/modules/modules_switches.h"
-#include "chrome/browser/new_tab_page/modules/test_support.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -36,22 +32,15 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
-#include "chrome/test/interaction/tracked_element_webcontents.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
-#include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/search/ntp_features.h"
-#include "components/user_education/common/ntp_promo/ntp_promo_controller.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_identifier.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_specification.h"
-#include "components/user_education/common/user_education_data.h"
-#include "components/user_education/common/user_education_features.h"
 #include "components/user_education/common/user_education_metadata.h"
-#include "components/user_education/common/user_education_storage_service.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/common/extension_urls.h"
-#include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/identifier/typed_identifier.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -69,6 +58,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "components/prefs/pref_service.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -81,7 +71,6 @@ namespace {
 
 using ntp_promo::mojom::ShowNtpPromosResult;
 using ::testing::ValuesIn;
-using user_education::features::NtpBrowserPromoType;
 using Eligibility = user_education::NtpPromoSpecification::Eligibility;
 
 inline constexpr char kTestPromoName[] = "test_promo";
@@ -143,11 +132,7 @@ DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<GURL>,
 class NtpPromoUiTest
     : public WebUiInteractiveTestMixin<InteractiveBrowserTest> {
  public:
-  NtpPromoUiTest() {
-    feature_list_.InitAndEnableFeatureWithParameters(
-        user_education::features::kEnableNtpBrowserPromos,
-        {{user_education::features::kNtpBrowserPromoType.name, "simple"}});
-  }
+  NtpPromoUiTest() = default;
   ~NtpPromoUiTest() override = default;
 
   void ClearRegisteredPromos() {
@@ -280,7 +265,6 @@ class NtpPromoUiTest
                                                kTestPromoClickedEvent);
   }
 
-  base::test::ScopedFeatureList feature_list_;
   base::HistogramTester histogram_tester_;
 };
 
@@ -578,21 +562,4 @@ IN_PROC_BROWSER_TEST_P(NtpPromoVisualUiTest, Screenshots) {
       ScreenshotWebUi(kNtpElementId, kPathToPromo,
                       /*screenshot_name=*/std::string(),
                       /*baseline_cl=*/"7718763"));
-}
-
-class NtpPromoDisabledUiTest : public NtpPromoUiTest {
- public:
-  NtpPromoDisabledUiTest() {
-    feature_list_.InitAndDisableFeature(
-        user_education::features::kEnableNtpBrowserPromos);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(NtpPromoDisabledUiTest, NotShownMetric) {
-  RunTestSequence(InstrumentTab(kNtpElementId),
-                  NavigateWebContents(kNtpElementId, GURL(kNtpURL)),
-                  CheckShowMetrics(ShowNtpPromosResult::kNotShownDueToPolicy));
 }

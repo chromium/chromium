@@ -6,13 +6,10 @@
 #define COMPONENTS_USER_EDUCATION_COMMON_USER_EDUCATION_FEATURES_H_
 
 #include <memory>
-#include <ostream>
-#include <string>
-#include <vector>
+#include <optional>
 
 #include "base/auto_reset.h"
 #include "base/feature_list.h"
-#include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
 
 namespace user_education::features {
@@ -90,52 +87,6 @@ extern base::TimeDelta GetIdleTimeBeforeHeavyweightPromo();
 
 // Returns the polling interval for the promo controller for User Education 2.5.
 extern base::TimeDelta GetPromoControllerPollingInterval();
-
-// Advertises browser features in New Tab Page promos.
-BASE_DECLARE_FEATURE(kEnableNtpBrowserPromos);
-
-// Describes the type of NTP promo that can be shown, if any.
-enum class NtpBrowserPromoType {
-  // Indicates that the flag is disabled.
-  kNone,
-  // Indicates that a simple (single-promo) option is selected.
-  kSimple,
-};
-
-// The parameter that specifies which promo option to use.
-BASE_DECLARE_FEATURE_PARAM(NtpBrowserPromoType, kNtpBrowserPromoType);
-
-// Returns the current NTP promo type, or kNone if it is not enabled.
-extern NtpBrowserPromoType GetNtpBrowserPromoType();
-
-// A list of promo IDs to suppress.
-BASE_DECLARE_FEATURE_PARAM(std::string, kNtpBrowserPromoSuppressList);
-
-// The number of sessions a promo may stay in the top spot before being
-// rotated out.
-BASE_DECLARE_FEATURE_PARAM(int, kNtpBrowserPromoMaxSessionsPerTerm);
-
-// The maximum number of terms a promo can be shown before it is permanently
-// dismissed.
-BASE_DECLARE_FEATURE_PARAM(int, kNtpBrowserPromoMaxTerms);
-
-// How long a promo is hidden after being clicked.
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
-                           kNtpBrowserPromoClickedHideDuration);
-
-// How long all promos are hidden after being snoozed.
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
-                           kNtpBrowserPromosSnoozedHideDuration);
-
-// Accessors for `kEnableNtpBrowserPromos` parameters.
-extern std::vector<std::string> GetNtpBrowserPromoSuppressList();
-extern int GetNtpBrowserPromoMaxSessionsPerTerm();
-extern int GetNtpBrowserPromoMaxTerms();
-extern base::TimeDelta GetNtpBrowserPromoClickedHideDuration();
-extern base::TimeDelta GetNtpBrowserPromosSnoozedHideDuration();
-
-extern std::ostream& operator<<(std::ostream& os,
-                                NtpBrowserPromoType promo_type);
 
 BASE_DECLARE_FEATURE(kLazilySetCustomActionCaption);
 

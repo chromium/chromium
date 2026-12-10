@@ -122,7 +122,6 @@
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/search/ntp_features.h"
 #include "components/signin/public/base/signin_buildflags.h"
-#include "components/user_education/common/user_education_features.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
@@ -241,11 +240,8 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
         actor::ui::ActorOverlayUI>(map);
   }
 
-  if (user_education::features::GetNtpBrowserPromoType() !=
-      user_education::features::NtpBrowserPromoType::kNone) {
-    RegisterWebUIControllerInterfaceBinder<
-        ntp_promo::mojom::NtpPromoHandlerFactory, NewTabPageUI>(map);
-  }
+  RegisterWebUIControllerInterfaceBinder<
+      ntp_promo::mojom::NtpPromoHandlerFactory, NewTabPageUI>(map);
 
   RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandler,
                                          HistoryUI>(map);

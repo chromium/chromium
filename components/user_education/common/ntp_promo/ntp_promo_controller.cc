@@ -4,7 +4,7 @@
 
 #include "components/user_education/common/ntp_promo/ntp_promo_controller.h"
 
-#include <algorithm>
+#include <limits>
 #include <optional>
 
 #include "base/metrics/histogram_functions.h"
@@ -13,7 +13,6 @@
 #include "components/user_education/common/ntp_promo/ntp_promo_identifier.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
 #include "components/user_education/common/user_education_data.h"
-#include "components/user_education/common/user_education_features.h"
 #include "components/user_education/common/user_education_storage_service.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -85,16 +84,6 @@ void LogPromoDismissed(const NtpPromoIdentifier& id) {
 }
 
 }  // namespace
-
-NtpPromoControllerParams GetNtpPromoControllerParams() {
-  NtpPromoControllerParams params;
-  params.max_sessions_per_term =
-      features::GetNtpBrowserPromoMaxSessionsPerTerm();
-  params.max_terms = features::GetNtpBrowserPromoMaxTerms();
-  params.cool_off_duration = features::GetNtpBrowserPromoClickedHideDuration();
-  params.suppress_list = features::GetNtpBrowserPromoSuppressList();
-  return params;
-}
 
 NtpShowablePromo::NtpShowablePromo() = default;
 NtpShowablePromo::NtpShowablePromo(std::string_view id_,
@@ -175,7 +164,7 @@ std::optional<NtpShowablePromo> NtpPromoController::GenerateShowablePromo(
       LogPromoCompleted(id);
     }
 
-    if (CanShowPromo(id, prefs, eligibility, now, current_session)) {
+    if (CanShowPromo(prefs, eligibility, now, current_session)) {
       // This promo is able to be shown. Next, decide if it's actually the one
       // we want to show or not.
 
@@ -300,11 +289,10 @@ NtpPromoIdentifier NtpPromoController::GetMostRecentTopSpotPromo() {
 }
 
 // See the full explanation of how this system works at the top of this file.
-bool NtpPromoController::CanShowPromo(const NtpPromoIdentifier& id,
-                                      const NtpPromoData& prefs,
+bool NtpPromoController::CanShowPromo(const NtpPromoData& prefs,
                                       Eligibility eligibility,
                                       const base::Time& now,
-                                      const int current_session) {
+                                      const int current_session) const {
   if (eligibility != NtpPromoSpecification::Eligibility::kEligible) {
     return false;
   }
@@ -324,11 +312,6 @@ bool NtpPromoController::CanShowPromo(const NtpPromoIdentifier& id,
   // period.
   if (!prefs.last_clicked.is_null() &&
       ((now - prefs.last_clicked) < params_.cool_off_duration)) {
-    return false;
-  }
-
-  // If the promo is suppressed via Finch, don't show it (ie. a kill switch).
-  if (std::ranges::contains(params_.suppress_list, id)) {
     return false;
   }
 

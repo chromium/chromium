@@ -1027,25 +1027,6 @@ void UserEducationInternalsPageHandlerImpl::ClearNtpPromoData(
   std::move(callback).Run(std::string());
 }
 
-void UserEducationInternalsPageHandlerImpl::GetNtpPromoPreferences(
-    GetNtpPromoPreferencesCallback callback) {
-  std::vector<FeaturePromoDemoPageDataPtr> data;
-
-  const auto mode = user_education::features::GetNtpBrowserPromoType();
-  std::string state;
-  switch (mode) {
-    case user_education::features::NtpBrowserPromoType::kNone:
-      state = "Disabled";
-      break;
-    case user_education::features::NtpBrowserPromoType::kSimple:
-      state = "Simple (single promo)";
-      break;
-  }
-  data.emplace_back(FormatDemoPageData("NTP promo mode", state));
-
-  return std::move(callback).Run(std::move(data));
-}
-
 // static
 void UserEducationInternalsPageHandlerImpl::AddTrackerData(
     const base::Feature& feature,

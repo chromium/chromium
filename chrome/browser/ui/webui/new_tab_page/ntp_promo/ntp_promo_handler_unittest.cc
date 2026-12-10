@@ -5,23 +5,18 @@
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo_handler.h"
 
 #include <string>
-#include <vector>
 
 #include "base/run_loop.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom.h"
-#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_controller.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_identifier.h"
 #include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
-#include "components/user_education/common/ntp_promo/ntp_promo_specification.h"
 #include "components/user_education/common/user_education_context.h"
-#include "components/user_education/common/user_education_features.h"
 #include "components/user_education/test/mock_user_education_context.h"
 #include "components/user_education/test/test_user_education_storage_service.h"
 #include "content/public/test/browser_task_environment.h"
@@ -223,16 +218,6 @@ TEST_F(NtpPromoHandlerTest, GetBrowserPromoTypeDisabledWithoutController) {
 TEST_F(NtpPromoHandlerTest, GetBrowserPromoTypeDisabledByPolicy) {
   TestingBrowserProcess::GetGlobal()->GetTestingLocalState()->SetManagedPref(
       prefs::kPromotionsEnabled, base::Value(false));
-  EXPECT_CALL(mock_controller(), HasShowablePromo).Times(0);
-  base::test::TestFuture<ntp_promo::mojom::BrowserPromoType> future;
-  handler().GetBrowserPromoType(future.GetCallback());
-  EXPECT_EQ(ntp_promo::mojom::BrowserPromoType::kDisabled, future.Get());
-}
-
-TEST_F(NtpPromoHandlerTest, GetBrowserPromoTypeDisabledWhenFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      user_education::features::kEnableNtpBrowserPromos);
   EXPECT_CALL(mock_controller(), HasShowablePromo).Times(0);
   base::test::TestFuture<ntp_promo::mojom::BrowserPromoType> future;
   handler().GetBrowserPromoType(future.GetCallback());
