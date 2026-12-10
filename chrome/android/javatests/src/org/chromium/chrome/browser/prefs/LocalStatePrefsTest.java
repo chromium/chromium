@@ -19,7 +19,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -76,7 +75,7 @@ public class LocalStatePrefsTest {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
                         PrefService profilePrefs =
-                                UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                                UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false));
                         assertWithMessage("Expected preloaded homepage pref to be loaded")
                                 .that(profilePrefs.getString(Pref.HOME_PAGE))
                                 .isEqualTo("https://preloaded.example/");
@@ -87,9 +86,13 @@ public class LocalStatePrefsTest {
         } finally {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        if (BrowserStartupController.getInstance().isFullBrowserStarted()) {
+                        var activity = mActivityTestRule.getActivity();
+                        if (BrowserStartupController.getInstance().isFullBrowserStarted()
+                                && activity != null
+                                && activity.getProfileProviderSupplier().get() != null) {
                             PrefService profilePrefs =
-                                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                                    UserPrefs.get(
+                                            mActivityTestRule.getProfile(/* incognito= */ false));
                             profilePrefs.clearPref(Pref.HOME_PAGE);
                             profilePrefs.clearPref(Pref.HOME_PAGE_IS_NEW_TAB_PAGE);
                         }

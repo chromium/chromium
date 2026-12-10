@@ -43,7 +43,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider;
 import org.chromium.chrome.browser.omnibox.NewTabPageDelegate;
 import org.chromium.chrome.browser.omnibox.UrlBarData;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.reader_mode.ReaderModeTabUtils;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
@@ -522,7 +521,7 @@ public class LocationBarModelTest {
         return tab != null ? tab.getId() : Tab.INVALID_TAB_ID;
     }
 
-    private static class TestLocationBarModel extends LocationBarModel {
+    private class TestLocationBarModel extends LocationBarModel {
         public TestLocationBarModel(Context context) {
             super(
                     context,
@@ -533,7 +532,7 @@ public class LocationBarModelTest {
             initializeWithNative();
 
             Tab tab =
-                    new MockTab(0, ProfileManager.getLastUsedRegularProfile()) {
+                    new MockTab(0, mActivityTestRule.getProfile(/* incognito= */ false)) {
                         @Override
                         public boolean isInitialized() {
                             return true;

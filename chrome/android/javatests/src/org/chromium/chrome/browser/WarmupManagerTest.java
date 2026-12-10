@@ -46,7 +46,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
@@ -212,38 +211,26 @@ public class WarmupManagerTest {
         return tabs;
     }
 
-    private static Profile getNonPrimaryOtrProfile() {
+    private Profile getNonPrimaryOtrProfile() {
         return ThreadUtils.runOnUiThreadBlocking(
                 (Callable<Profile>)
                         () -> {
                             OtrProfileId otrProfileId = OtrProfileId.createUniqueIncognitoCctId();
-                            return ProfileManager.getLastUsedRegularProfile()
+                            return mActivityTestRule
+                                    .getProfile(/* incognito= */ false)
                                     .getOffTheRecordProfile(
                                             otrProfileId, /* createIfNeeded= */ true);
                         });
     }
 
-    private static Profile getPrimaryOtrProfile() {
-        return ThreadUtils.runOnUiThreadBlocking(
-                (Callable<Profile>)
-                        () ->
-                                ProfileManager.getLastUsedRegularProfile()
-                                        .getPrimaryOtrProfile(/* createIfNeeded= */ true));
-    }
-
-    private static Profile getRegularProfile() {
-        return ThreadUtils.runOnUiThreadBlocking(
-                (Callable<Profile>) () -> ProfileManager.getLastUsedRegularProfile());
-    }
-
-    private static Profile getProfile(@ProfileType String profileType) {
+    private Profile getProfile(@ProfileType String profileType) {
         switch (profileType) {
             case ProfileType.NON_PRIMARY_OTR_PROFILE:
                 return getNonPrimaryOtrProfile();
             case ProfileType.PRIMARY_OTR_PROFILE:
-                return getPrimaryOtrProfile();
+                return mActivityTestRule.getProfile(/* incognito= */ true);
             default:
-                return getRegularProfile();
+                return mActivityTestRule.getProfile(/* incognito= */ false);
         }
     }
 

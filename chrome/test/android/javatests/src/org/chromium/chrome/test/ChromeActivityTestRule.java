@@ -58,7 +58,6 @@ import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesState;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
@@ -496,18 +495,17 @@ public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivi
      * etc. Network predictions are enabled by default.
      */
     public void setNetworkPredictionEnabled(final boolean enabled) {
-        InstrumentationRegistry.getInstrumentation()
-                .runOnMainSync(
-                        () -> {
-                            Profile profile = ProfileManager.getLastUsedRegularProfile();
-                            if (enabled) {
-                                PreloadPagesSettingsBridge.setState(
-                                        profile, PreloadPagesState.STANDARD_PRELOADING);
-                            } else {
-                                PreloadPagesSettingsBridge.setState(
-                                        profile, PreloadPagesState.NO_PRELOADING);
-                            }
-                        });
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Profile profile = getProfile(/* incognito= */ false);
+                    if (enabled) {
+                        PreloadPagesSettingsBridge.setState(
+                                profile, PreloadPagesState.STANDARD_PRELOADING);
+                    } else {
+                        PreloadPagesSettingsBridge.setState(
+                                profile, PreloadPagesState.NO_PRELOADING);
+                    }
+                });
     }
 
     /**
