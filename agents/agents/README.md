@@ -21,25 +21,21 @@ development.
 
 ## Register Agents
 
-Add this directory to your `.agents/agents.json` or team harness manifest:
+[`agents/core_agents.json`](/agents/core_agents.json) registers a subset of the
+agents in this directory, listed by file name in `include_only`. If your agent
+setup adds that file to `inherits` in the checkout's `.agents/agents.json`, the
+listed agents are picked up after your next sync. To register another agent, add
+its file name to `include_only`.
 
-```json
-{
-  "entries": [
-    {
-      "path": "agents/agents"
-    }
-  ]
-}
-```
-
-Run from `src/` to add `agents/agents` to `.agents/agents.json`:
+Otherwise, run this from `src/` to add the inherit yourself:
 
 ```bash
 mkdir -p .agents
 [ -s .agents/agents.json ] || echo '{}' > .agents/agents.json
-jq 'if (.entries // []) | any(.path? == "agents/agents") then .
-    else .entries += [{"path": "agents/agents"}] end' \
+jq 'if (.inherits // []) | any(.path? == "agents/core_agents.json") then .
+    else .inherits += [{"path": "agents/core_agents.json"}] end' \
   .agents/agents.json > .agents/agents.json.tmp &&
   mv .agents/agents.json.tmp .agents/agents.json
 ```
+
+Team harness manifests can list `agents/agents` as an entry directly.

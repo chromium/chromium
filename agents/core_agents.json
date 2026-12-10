@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "path": "agents/agents",
+      "include_only": [
+        "code_reviewer.md",
+        "ruled_code_reviewer.md",
+        "security_reviewer.md"
+      ]
+    }
+  ]
+}
