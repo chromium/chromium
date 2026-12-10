@@ -17,6 +17,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_logging_settings.h"
 #include "base/test/test_future.h"
 #include "base/thread_annotations.h"
@@ -5000,6 +5001,10 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetPageMetadataWebContentsChanged) {
   content::WebContents* new_web_contents =
       GetTabListInterface()->GetTab(0)->GetContents();
   ASSERT_TRUE(new_web_contents);
+  // The reload may be posted. Wait for it to start before waiting for it to
+  // finish.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !new_web_contents->GetController().NeedsReload(); }));
   ASSERT_TRUE(content::WaitForLoadStop(new_web_contents));
 
   // Change the content of the 'author' meta tag from "George" to "Ruth".

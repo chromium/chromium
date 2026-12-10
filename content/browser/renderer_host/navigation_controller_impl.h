@@ -1196,6 +1196,9 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
   // commits and replaces the initial entry.
   bool ShouldReplaceInitialEntryForReload(ReloadType reload_type);
 
+  // Runs LoadIfNecessary(). Posted by SetActive().
+  void RunPostedLoadIfNecessary();
+
   // ---------------------------------------------------------------------------
 
   // The FrameTree this instance belongs to. Each FrameTree gets its own
@@ -1251,6 +1254,10 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
 
   // Whether we need to be reloaded when made active.
   bool needs_reload_ = false;
+
+  // Whether SetActive() has posted a task to run LoadIfNecessary() that hasn't
+  // run yet.
+  bool load_if_necessary_posted_ = false;
 
   // Source of when |needs_reload_| is set. Only valid when |needs_reload_|
   // is set.

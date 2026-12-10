@@ -1171,8 +1171,9 @@ IN_PROC_BROWSER_TEST_P(ProactivelySwapBrowsingInstancesTest,
   ASSERT_TRUE(controller.NeedsReload());
 
   // Set the controller as active, triggering the requested reload.
+  TestNavigationObserver lazy_reload_observer(web_contents);
   controller.SetActive(true);
-  EXPECT_TRUE(WaitForLoadStop(web_contents));
+  lazy_reload_observer.Wait();
   ASSERT_FALSE(controller.NeedsReload());
   scoped_refptr<SiteInstanceImpl> site_instance_2 =
       static_cast<SiteInstanceImpl*>(
@@ -1264,8 +1265,9 @@ IN_PROC_BROWSER_TEST_P(ProactivelySwapBrowsingInstancesTest,
   ASSERT_TRUE(controller.NeedsReload());
 
   // Set the controller as active, triggering the requested reload.
+  TestNavigationObserver lazy_reload_observer(shell()->web_contents());
   controller.SetActive(true);
-  EXPECT_TRUE(WaitForLoadStop(shell()->web_contents()));
+  lazy_reload_observer.Wait();
   // The reload should not crash.
   ASSERT_FALSE(controller.NeedsReload());
 }

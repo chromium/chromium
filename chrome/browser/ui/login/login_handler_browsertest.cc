@@ -3036,7 +3036,7 @@ class LoginHandlerViewsDiscardBrowserTest : public InProcessBrowserTest {
 
     // Background and discard the popup tab so PopunderPreventer's
     // ActivateContents() switches back to it via TabStripModel::ActivateTabAt()
-    // and triggers a synchronous reload on all desktop platforms.
+    // and triggers a reload on all desktop platforms.
     popup_browser->GetTabStripModel()->AppendWebContents(
         content::WebContents::Create(
             content::WebContents::CreateParams(browser()->GetProfile())),
@@ -3087,7 +3087,9 @@ IN_PROC_BROWSER_TEST_F(LoginHandlerViewsDiscardBrowserTest,
 
   EXPECT_FALSE(
       LoginTabHelper::FromWebContents(setup.popup_contents)->IsShowingPrompt());
-  EXPECT_TRUE(setup.popup_contents->IsLoading());
+  // The reload of the discarded popup is posted, so wait for it to start.
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !setup.popup_contents->GetController().NeedsReload(); }));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return std::ranges::none_of(
         LoginHandler::GetAllLoginHandlersForTest(), [&](LoginHandler* handler) {
@@ -3107,7 +3109,9 @@ IN_PROC_BROWSER_TEST_F(LoginHandlerViewsDiscardBrowserTest,
 
   EXPECT_FALSE(
       LoginTabHelper::FromWebContents(setup.popup_contents)->IsShowingPrompt());
-  EXPECT_TRUE(setup.popup_contents->IsLoading());
+  // The reload of the discarded popup is posted, so wait for it to start.
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !setup.popup_contents->GetController().NeedsReload(); }));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return std::ranges::none_of(
         LoginHandler::GetAllLoginHandlersForTest(), [&](LoginHandler* handler) {
