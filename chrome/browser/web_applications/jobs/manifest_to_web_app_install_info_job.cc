@@ -14,7 +14,6 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
@@ -49,7 +48,6 @@
 #include "components/webapps/browser/installable/installable_evaluator.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "net/base/schemeful_site.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_icon_selector.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
@@ -820,10 +818,8 @@ void ManifestToWebAppInstallInfoJob::ParseManifestAndPopulateInfo() {
   }
   for (const auto& override_item : manifest_.display_override()) {
     if (override_item.display() == DisplayMode::kUnframed) {
-      if (base::FeatureList::IsEnabled(blink::features::kUnframedIwa)) {
-        install_info().display_override.push_back(
-            DisplayOverride::CreateUnframed(override_item.url_patterns()));
-      }
+      install_info().display_override.push_back(
+          DisplayOverride::CreateUnframed(override_item.url_patterns()));
     } else {
       install_info().display_override.push_back(
           DisplayOverride::Create(override_item.display()));

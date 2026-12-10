@@ -35,7 +35,6 @@
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "ui/aura/window.h"
 #include "ui/compositor/layer.h"
@@ -148,7 +147,6 @@ class SetShapeTest : public web_app::IsolatedWebAppBrowserTestHarness {
   std::optional<web_app::IsolatedWebAppUrlInfo> app_url_info_;
 
  private:
-  base::test::ScopedFeatureList feature_list_{blink::features::kUnframedIwa};
   web_app::FakeIwaRuntimeDataProviderMixin data_provider_{&mixin_host_};
 };
 

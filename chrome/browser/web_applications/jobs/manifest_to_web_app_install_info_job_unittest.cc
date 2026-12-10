@@ -13,14 +13,12 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/buildflag.h"
 #include "chrome/browser/browser_process.h"
@@ -44,7 +42,6 @@
 #include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
@@ -167,8 +164,6 @@ class ManifestToWebAppInstallInfoJobTest : public WebAppTest {
 };
 
 TEST_F(ManifestToWebAppInstallInfoJobTest, BasicFieldsPopulated) {
-  base::test::ScopedFeatureList feature_list(blink::features::kUnframedIwa);
-
   SetupBasicPageState();
   auto& manifest = GetPageManifest();
 
@@ -2374,13 +2369,7 @@ TEST_F(ManifestToWebAppInstallInfoLocalizationTest,
   EXPECT_EQ(default_icon_url, icons[0].url);
 }
 
-TEST_F(ManifestToWebAppInstallInfoJobTest,
-       AcceptsUnframedDisplayOverrideWhenTheFeatureIsEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(blink::features::kUnframedIwa);
-
-  ASSERT_TRUE(base::FeatureList::IsEnabled(blink::features::kUnframedIwa));
-
+TEST_F(ManifestToWebAppInstallInfoJobTest, AcceptsUnframedDisplayOverride) {
   SetupBasicPageState();
   auto& manifest = GetPageManifest();
   manifest =
@@ -2393,24 +2382,6 @@ TEST_F(ManifestToWebAppInstallInfoJobTest,
   EXPECT_THAT(
       web_app_info->display_override,
       testing::ElementsAre(DisplayOverride::CreateUnframed({FooUrlPattern()})));
-}
-
-TEST_F(ManifestToWebAppInstallInfoJobTest,
-       IgnoresUnframedDisplayOverrideWhenTheFeatureIsDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(blink::features::kUnframedIwa);
-
-  ASSERT_FALSE(base::FeatureList::IsEnabled(blink::features::kUnframedIwa));
-
-  SetupBasicPageState();
-  auto& manifest = GetPageManifest();
-  manifest = manifest.ToBuilder()
-                 .SetDisplayOverride(
-                     {blink::Manifest::DisplayOverride::CreateUnframed()})
-                 .BuildChecked();
-
-  auto web_app_info = GetWebAppInstallInfoFromJob(manifest);
-  EXPECT_THAT(web_app_info->display_override, testing::IsEmpty());
 }
 
 TEST_F(ManifestToWebAppInstallInfoJobTest, PopulateAnyIconsWithSvgMimeType) {

@@ -956,11 +956,6 @@ ManifestParser::ParseDisplayOverride(const JSONObject* object) {
       display_enum = mojom::blink::DisplayMode::kUndefined;
     }
 
-    if (!base::FeatureList::IsEnabled(blink::features::kUnframedIwa) &&
-        display_enum == mojom::blink::DisplayMode::kUnframed) {
-      display_enum = mojom::blink::DisplayMode::kUndefined;
-    }
-
     if (display_enum != mojom::blink::DisplayMode::kUndefined) {
       Vector<SafeUrlPattern> url_patterns =
           display_override_object

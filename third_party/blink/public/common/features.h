@@ -1886,9 +1886,6 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
 // Enables certain features which are not needed on other platforms.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kXrDevice);
 
-// Enable the 'unframed' display override for IWAs. go/unframed-explainer-doc.
-BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kUnframedIwa);
-
 // When adding new features or constants for features, please keep the features
 // sorted by identifier name (e.g. `kAwesomeFeature`), and the constants for
 // that feature grouped with the associated feature.

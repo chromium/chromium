@@ -67,8 +67,7 @@ class SetShapeFeatureFlagBrowserTest
     : public web_app::IsolatedWebAppBrowserTestHarness {
  public:
   SetShapeFeatureFlagBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {blink::features::kSetShape, blink::features::kUnframedIwa}, {});
+    feature_list_.InitAndEnableFeature(blink::features::kSetShape);
   }
 
  private:
@@ -119,9 +118,6 @@ class SetShapeAllowlistBrowserTest
     : public web_app::IsolatedWebAppBrowserTestHarness {
  protected:
   web_app::FakeIwaRuntimeDataProviderMixin data_provider_{&mixin_host_};
-
- private:
-  base::test::ScopedFeatureList feature_list_{blink::features::kUnframedIwa};
 };
 
 IN_PROC_BROWSER_TEST_F(SetShapeAllowlistBrowserTest, SetShapeIsUndefined) {
@@ -167,9 +163,8 @@ class SetShapeAllowlistDisabledBrowserTest
     : public web_app::IsolatedWebAppBrowserTestHarness {
  public:
   SetShapeAllowlistDisabledBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {blink::features::kUnframedIwa},
-        {chromeos::features::kCrosIsolatedWebAppSetShapeAllowlist});
+    feature_list_.InitAndDisableFeature(
+        chromeos::features::kCrosIsolatedWebAppSetShapeAllowlist);
   }
 
  protected:
@@ -201,7 +196,7 @@ class SetShapeMainFlagOverridesAllowlistBrowserTest
  public:
   SetShapeMainFlagOverridesAllowlistBrowserTest() {
     feature_list_.InitWithFeatures(
-        {blink::features::kSetShape, blink::features::kUnframedIwa},
+        {blink::features::kSetShape},
         {chromeos::features::kCrosIsolatedWebAppSetShapeAllowlist});
   }
 

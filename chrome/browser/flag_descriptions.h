@@ -2467,11 +2467,6 @@ inline constexpr char kIwaKeyDistributionComponentExpCohortDescription[] =
 inline constexpr char kIwaKeyDistributionComponentExpCohortStagingName[] =
     "Staging";
 
-inline constexpr char kEnableUnframedIwaName[] =
-    "Unframed display mode for Isolated Web Apps";
-inline constexpr char kEnableUnframedIwaDescription[] =
-    "Enables the unframed display mode for Isolated Web Apps.";
-
 inline constexpr char kEnableControlledFrameName[] = "Enable Controlled Frame";
 inline constexpr char kEnableControlledFrameDescription[] =
     "Enables experimental support for Controlled Frame. See "

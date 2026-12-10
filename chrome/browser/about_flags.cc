@@ -5799,9 +5799,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kIwaKeyDistributionComponentExpCohortDescription,
      kOsDesktop,
      MULTI_VALUE_TYPE(kIwaKeyDistributionComponentExpCohortChoices)},
-    {"enable-unframed-iwa", flag_descriptions::kEnableUnframedIwaName,
-     flag_descriptions::kEnableUnframedIwaDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(blink::features::kUnframedIwa)},
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)

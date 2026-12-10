@@ -1022,11 +1022,6 @@ class UnframedIsolatedWebAppBrowserTest
  public:
   UnframedIsolatedWebAppBrowserTest() = default;
 
-  void SetUp() override {
-    SetupUnframedFeatureFlag();
-    IsolatedWebAppBrowserTestHarness::SetUp();
-  }
-
   void InstallAndLaunchIsolatedWebApp(bool uses_unframed) {
     std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> app =
         uses_unframed
@@ -1145,11 +1140,6 @@ class UnframedIsolatedWebAppBrowserTest
       run_loop.Run();
     }
   }
-
-  virtual void SetupUnframedFeatureFlag() {
-    scoped_feature_list_.InitAndEnableFeature(blink::features::kUnframedIwa);
-  }
-  base::test::ScopedFeatureList scoped_feature_list_;
 
  private:
   raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged> browser_;
@@ -1454,24 +1444,6 @@ IN_PROC_BROWSER_TEST_F(UnframedIsolatedWebAppBrowserTest,
       << " != " << unframed_geometry_size.ToString();
 }
 #endif  // BUILDFLAG(IS_LINUX)
-
-class UnframedIsolatedWebAppBrowserTestDisabledFlag
-    : public UnframedIsolatedWebAppBrowserTest {
- protected:
-  void SetupUnframedFeatureFlag() override {
-    scoped_feature_list_.InitAndDisableFeature(blink::features::kUnframedIwa);
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(UnframedIsolatedWebAppBrowserTestDisabledFlag,
-                       AppCannotUseFeatureWhenUnframedFlagIsDisabled) {
-  InstallAndLaunchIsolatedWebApp(/*uses_unframed=*/true);
-
-  EXPECT_FALSE(browser_view()->AppUsesUnframedMode());
-  EXPECT_FALSE(
-      browser_view()->window_management_permission_granted_for_testing());
-  EXPECT_FALSE(browser_view()->IsUnframedModeEnabled());
-}
 #endif  // (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
 
 class WebAppFrameToolbarBrowserTest_WindowControlsOverlay

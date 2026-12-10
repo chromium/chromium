@@ -464,17 +464,6 @@ IN_PROC_BROWSER_TEST_F(WebAppWebDXManifestBrowserTest, InvalidNotMeasured) {
                                      blink::mojom::WebDXFeature::kManifest, 0);
 }
 
-// A dedicated test fixture for unframed, which requires a command line switch
-// to enable manifest parsing.
-class WebAppBrowserTest_Unframed : public WebAppBrowserTest {
- public:
-  WebAppBrowserTest_Unframed() = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      blink::features::kUnframedIwa};
-};
-
 // A dedicated test fixture for tabbed display override, which requires a
 // command line switch to enable manifest parsing.
 class WebAppBrowserTest_Tabbed : public WebAppBrowserTest {
@@ -2947,7 +2936,7 @@ IN_PROC_BROWSER_TEST_F(WebAppBrowserTest, ManifestWithDisplayStandalone) {
        {blink::mojom::WebFeature::kWebAppManifestDisplayStandalone, 1}});
 }
 
-IN_PROC_BROWSER_TEST_F(WebAppBrowserTest_Unframed, Unframed) {
+IN_PROC_BROWSER_TEST_F(WebAppBrowserTest, Unframed) {
   GURL test_url = embedded_https_test_server().GetURL(
       "/banners/"
       "manifest_test_page.html?manifest=manifest_unframed.json");

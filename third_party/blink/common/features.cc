@@ -2269,9 +2269,6 @@ BASE_FEATURE(kEmulateLoadStartedForInspectorOncePerResource,
 // Whether force-showing interest is enabled.
 BASE_FEATURE(kDevToolsAllowInterestForcing, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enable the 'unframed' display override for IWAs. go/unframed-explainer-doc.
-BASE_FEATURE(kUnframedIwa, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kUnifiedOpaqueOriginTrustworthiness,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

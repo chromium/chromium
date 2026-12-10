@@ -38,7 +38,6 @@
 #include "content/public/test/test_launcher.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
@@ -191,10 +190,7 @@ BrowserWindowInterface& CallWindowOpenAndReturnNewBrowser(
 
 class UnframedTest : public WebAppBrowserTestBase {
  public:
-  UnframedTest()
-      : WebAppBrowserTestBase(
-            {features::kIsolatedWebApps, blink::features::kUnframedIwa},
-            {}) {}
+  UnframedTest() : WebAppBrowserTestBase({features::kIsolatedWebApps}, {}) {}
 
  protected:
   void SetUpOnMainThread() override {

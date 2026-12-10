@@ -1128,20 +1128,8 @@ TEST_F(ManifestParserTest, DisplayParseRules) {
     EXPECT_EQ("inapplicable 'display' value ignored.", errors()[0]);
   }
 
-  // Parsing fails for 'unframed' when flag is disabled.
+  // Do not accept 'unframed' as a display mode.
   {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(blink::features::kUnframedIwa);
-    auto& manifest = ParseManifest(R"({ "display": "unframed" })");
-    EXPECT_EQ(manifest->display, blink::mojom::DisplayMode::kUndefined);
-    EXPECT_EQ(1u, GetErrorCount());
-    EXPECT_EQ("inapplicable 'display' value ignored.", errors()[0]);
-  }
-
-  // Parsing fails for 'unframed' when flag is enabled.
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeature(blink::features::kUnframedIwa);
     auto& manifest = ParseManifest(R"({ "display": "unframed" })");
     EXPECT_EQ(manifest->display, blink::mojom::DisplayMode::kUndefined);
     EXPECT_EQ(1u, GetErrorCount());
@@ -1296,20 +1284,8 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
     EXPECT_EQ(0u, GetErrorCount());
   }
 
-
-  // Reject 'unframed' when flag is disabled.
+  // Accept 'unframed'.
   {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(blink::features::kUnframedIwa);
-    auto& manifest = ParseManifest(R"({ "display_override": [ "unframed" ] })");
-    EXPECT_TRUE(manifest->display_override.empty());
-    EXPECT_EQ(0u, GetErrorCount());
-  }
-
-  // Accept 'unframed' when flag is enabled.
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeature(blink::features::kUnframedIwa);
     auto& manifest = ParseManifest(R"({ "display_override": [ "unframed" ] })");
     EXPECT_THAT(manifest->display_override,
                 ElementsAre(DisplayOverrideItemIs(
@@ -1335,9 +1311,8 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
     EXPECT_EQ(0u, GetErrorCount());
   }
 
-  // Accept 'unframed' with url_patterns when flag is enabled.
+  // Accept 'unframed' with url_patterns.
   {
-    base::test::ScopedFeatureList feature_list(blink::features::kUnframedIwa);
     auto& manifest = ParseManifest(R"({
       "display_override": [
         {
@@ -1359,7 +1334,6 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
                             .pathname = {"/bar"}})})));
     EXPECT_EQ(0u, GetErrorCount());
   }
-
 
   // Ignore object without 'display' field.
   {
@@ -1391,7 +1365,6 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
 
   // Accept mixed strings and objects.
   {
-    base::test::ScopedFeatureList feature_list(blink::features::kUnframedIwa);
     auto& manifest = ParseManifest(R"({
       "display_override": [
         "minimal-ui",
@@ -1416,7 +1389,6 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
 
   // Invalid property type in url_patterns reports 'url_patterns' as member.
   {
-    base::test::ScopedFeatureList feature_list(blink::features::kUnframedIwa);
     auto& manifest = ParseManifest(R"({
       "display_override": [
         {
@@ -1439,7 +1411,6 @@ TEST_F(ManifestParserTest, DisplayOverrideParseRules) {
 }
 
 TEST_F(ManifestParserTest, DisplayOverrideAcceptsOutOfScopeUrlPatterns) {
-  base::test::ScopedFeatureList feature_list(blink::features::kUnframedIwa);
   // The manifest parser does not validate that URL patterns are same-origin or
   // in-scope. Consumers should verify the pattern is within the app scope
   // before applying the display mode.
