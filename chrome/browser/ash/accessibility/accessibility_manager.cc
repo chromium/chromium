@@ -45,6 +45,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
 #include "base/path_service.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -433,12 +434,15 @@ bool IsAnyAccessibilityFeatureEnabled(const PrefService& prefs) {
 
 }  // namespace
 
+// Lets `AccessibilityManager` drop its reference to a panel whose widget was
+// destroyed externally, such as during shutdown. `OnWidgetDestroyed` is
+// guaranteed to run exactly once for every widget regardless of how it closed.
 class AccessibilityPanelWidgetObserver : public views::WidgetObserver {
  public:
   AccessibilityPanelWidgetObserver(views::Widget* widget,
-                                   base::OnceCallback<void()> on_destroying)
-      : widget_(widget), on_destroying_(std::move(on_destroying)) {
-    widget_->AddObserver(this);
+                                   base::OnceClosure on_destroyed)
+      : on_destroyed_(std::move(on_destroyed)) {
+    widget_observation_.Observe(widget);
   }
 
   AccessibilityPanelWidgetObserver(const AccessibilityPanelWidgetObserver&) =
@@ -446,23 +450,22 @@ class AccessibilityPanelWidgetObserver : public views::WidgetObserver {
   AccessibilityPanelWidgetObserver& operator=(
       const AccessibilityPanelWidgetObserver&) = delete;
 
-  ~AccessibilityPanelWidgetObserver() override { CHECK(!IsInObserverList()); }
+  ~AccessibilityPanelWidgetObserver() override = default;
 
-  void OnWidgetClosing(views::Widget* widget) override { Reset(widget); }
+  // views::WidgetObserver:
+  void OnWidgetDestroyed(views::Widget* widget) override {
+    CHECK(widget_observation_.IsObservingSource(widget));
 
-  void OnWidgetDestroying(views::Widget* widget) override { Reset(widget); }
-
-  void Reset(views::Widget* widget) {
-    CHECK_EQ(widget_, widget);
-    widget->RemoveObserver(this);
-    std::move(on_destroying_).Run();
-    // |this| should be deleted by the above callback.
+    widget_observation_.Reset();
+    std::move(on_destroyed_).Run();
+    // `this` is deleted by the callback above.
   }
 
  private:
-  raw_ptr<views::Widget> widget_;
+  base::ScopedObservation<views::Widget, views::WidgetObserver>
+      widget_observation_{this};
 
-  base::OnceCallback<void()> on_destroying_;
+  base::OnceClosure on_destroyed_;
 };
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -2247,7 +2250,12 @@ void AccessibilityManager::PostUnloadChromeVox() {
   RemoveFocusRings(ax::mojom::AssistiveTechnologyType::kChromeVox);
 
   if (chromevox_panel_) {
+    // Stop observing before requesting the async close. Keep the panel alive in
+    // `closed_chromevox_panel_` until its widget finishes closing and frees
+    // itself in `WidgetIsZombie`.
+    chromevox_panel_widget_observer_.reset();
     chromevox_panel_->Close();
+    closed_chromevox_panel_ = std::move(chromevox_panel_);
   }
 
   // In case the user darkened the screen, undarken it now.
@@ -2264,7 +2272,7 @@ void AccessibilityManager::CreateChromeVoxPanel() {
   chromevox_panel_widget_observer_ =
       std::make_unique<AccessibilityPanelWidgetObserver>(
           chromevox_panel_->GetWidget(),
-          base::BindOnce(&AccessibilityManager::OnChromeVoxPanelDestroying,
+          base::BindOnce(&AccessibilityManager::OnChromeVoxPanelDestroyed,
                          base::Unretained(this)));
 }
 
@@ -2281,11 +2289,12 @@ content::BrowserContext* AccessibilityManager::browser_context() {
   return profile_;
 }
 
-void AccessibilityManager::OnChromeVoxPanelDestroying() {
-  chromevox_panel_widget_observer_.reset(nullptr);
-  // The panel can't be deleted during its widget's notifications, and its
-  // window may still be closing. The panel frees its widget once the window is
-  // gone.
+void AccessibilityManager::OnChromeVoxPanelDestroyed() {
+  chromevox_panel_widget_observer_.reset();
+
+  // The panel can't be deleted during `OnWidgetDestroyed` notifications, since
+  // `Widget::HandleWidgetDestroyed` still accesses `this` and calls
+  // `WidgetIsZombie` next to free the widget.
   closed_chromevox_panel_ = std::move(chromevox_panel_);
 }
 

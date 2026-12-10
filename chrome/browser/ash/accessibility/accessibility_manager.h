@@ -397,8 +397,8 @@ class AccessibilityManager
   // touch events are anchored at this point.
   void SetTouchAccessibilityAnchorPoint(const gfx::Point& anchor_point);
 
-  // Called by our widget observer when the respective panel is closing.
-  void OnChromeVoxPanelDestroying();
+  // Called by our widget observer when the respective panel is destroyed.
+  void OnChromeVoxPanelDestroyed();
 
   // Profile having the a11y context.
   Profile* profile() { return profile_; }
