@@ -20,6 +20,7 @@
 #include "chrome/browser/ttc/app/playback_status_reporter.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/app/speaker_tracker.h"
+#include "chrome/browser/ttc/app/user_audio_end_signaller.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "components/ttc/app/public/conversation.h"
 #include "components/ttc/app/public/page_context_types.h"
@@ -101,6 +102,7 @@ class ConversationImpl : public Conversation,
   void SendPlaybackStatusReport(base::TimeDelta playback_progress,
                                 bool playback_complete,
                                 int64_t generation_id);
+  void SendAudioStreamEnd();
 
   std::unique_ptr<TtcBackend> backend_;
   std::unique_ptr<AudioController> audio_controller_;
@@ -113,6 +115,7 @@ class ConversationImpl : public Conversation,
   const raw_ref<SessionController> session_controller_;
 
   SpeakerTracker speaker_tracker_;
+  UserAudioEndSignaller user_audio_end_signaller_;
   std::unique_ptr<PlaybackStatusReporter> playback_status_reporter_;
 
   HotlAudioSinkCallback hotl_audio_sink_;

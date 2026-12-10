@@ -186,6 +186,9 @@ class FakeDebugSink : public DebugSink {
               client_frames.push_back(
                   base::StrCat({"close_request:", close.reason}));
             },
+            [&](const AudioStreamEnd&) {
+              client_frames.push_back("audio_stream_end");
+            },
         },
         frame);
   }
@@ -585,14 +588,15 @@ TEST_F(TtcMesClientTest, DebugSinkGetsClientFrames) {
   client().ReportPlaybackStatus(base::Milliseconds(1250),
                                 /*playback_complete=*/true,
                                 /*generation_id=*/12);
+  client().SendAudioStreamEnd();
 
-  EXPECT_THAT(
-      debug_sink_.client_frames,
-      testing::ElementsAre(
-          "text_input:hi",
-          base::StrCat({"context_update:https://a.test/|",
-                        base::NumberToString(apc.ByteSizeLong())}),
-          "toolset_update:open_tab,scroll", "playback_status:1250|1|12"));
+  EXPECT_THAT(debug_sink_.client_frames,
+              testing::ElementsAre(
+                  "text_input:hi",
+                  base::StrCat({"context_update:https://a.test/|",
+                                base::NumberToString(apc.ByteSizeLong())}),
+                  "toolset_update:open_tab,scroll", "playback_status:1250|1|12",
+                  "audio_stream_end"));
   EXPECT_EQ(debug_sink_.dropped, 0);
 }
 
@@ -1128,6 +1132,27 @@ TEST_F(TtcMesClientTest, SendToolSetUpdatePopulatesToolDeclaration) {
               testing::UnorderedElementsAre(testing::Pair(
                   "dom_node_id", optimization_guide::proto::ToolDeclaration::
                                      ARGUMENT_RESOLUTION_DOM_NODE)));
+}
+
+TEST_F(TtcMesClientTest, SendAudioStreamEndSendsFrameWithTimestamp) {
+  last_sent_frame_.reset();
+  client().SendAudioStreamEnd();
+
+  ASSERT_TRUE(last_sent_frame_.has_value());
+  EXPECT_TRUE(last_sent_frame_->has_audio_stream_end());
+  EXPECT_TRUE(last_sent_frame_->has_client_timestamp_ms());
+  EXPECT_GT(last_sent_frame_->client_timestamp_ms(), 0);
+  EXPECT_EQ(debug_sink_.dropped, 0);
+}
+
+TEST_F(TtcMesClientTest, SendAudioStreamEndDropsFrameWhenDisconnected) {
+  client().Close();
+  last_sent_frame_.reset();
+
+  client().SendAudioStreamEnd();
+
+  EXPECT_FALSE(last_sent_frame_.has_value());
+  EXPECT_EQ(debug_sink_.dropped, 1);
 }
 
 }  // namespace ttc

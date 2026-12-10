@@ -578,6 +578,14 @@ void TtcMesClient::SendAudioChunk(base::span<const int16_t> audio_data) {
   SendFrame(frame);
 }
 
+void TtcMesClient::SendAudioStreamEnd() {
+  optimization_guide::proto::TtcClientFrame frame;
+  frame.set_client_timestamp_ms(
+      base::Time::Now().InMillisecondsSinceUnixEpoch());
+  frame.mutable_audio_stream_end();
+  SendFrame(frame);
+}
+
 void TtcMesClient::SendTextInput(const std::string& text) {
   optimization_guide::proto::TtcClientFrame frame;
   frame.set_client_timestamp_ms(
@@ -721,6 +729,9 @@ void TtcMesClient::ReportClientFrameToDebugSink(
     case Frame::kCloseRequest:
       debug_sink_->OnClientFrame(
           DebugSink::CloseRequest{.reason = frame.close_request().reason()});
+      break;
+    case Frame::kAudioStreamEnd:
+      debug_sink_->OnClientFrame(DebugSink::AudioStreamEnd());
       break;
     case Frame::FRAME_NOT_SET:
       break;
@@ -928,6 +939,9 @@ void TtcMesClient::LogClientFrame(
     case optimization_guide::proto::TtcClientFrame::kCloseRequest:
       event_name = "CloseSessionRequest";
       details.Add("reason", frame.close_request().reason());
+      break;
+    case optimization_guide::proto::TtcClientFrame::kAudioStreamEnd:
+      event_name = "AudioStreamEnd";
       break;
     case optimization_guide::proto::TtcClientFrame::FRAME_NOT_SET:
       break;

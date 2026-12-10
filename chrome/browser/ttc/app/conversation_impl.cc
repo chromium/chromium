@@ -28,7 +28,10 @@ ConversationImpl::ConversationImpl(
       audio_controller_(std::move(audio_controller)),
       session_controller_(session_controller),
       speaker_tracker_(base::BindRepeating(&ConversationImpl::OnSpeakerChanged,
-                                           base::Unretained(this))) {
+                                           base::Unretained(this))),
+      user_audio_end_signaller_(
+          base::BindRepeating(&ConversationImpl::SendAudioStreamEnd,
+                              base::Unretained(this))) {
   CHECK(backend_);
   CHECK(audio_controller_);
   backend_->BindConversation(*this);
@@ -44,6 +47,8 @@ void ConversationImpl::Start() {
 }
 
 void ConversationImpl::Stop() {
+  user_audio_end_signaller_.OnAudioInterrupted();
+
   audio_controller_observation_.Reset();
   hotl_audio_sink_.Reset();
   audio_capture_tap_.Reset();
@@ -75,8 +80,18 @@ void ConversationImpl::OnPageContextInvalidated() {
 
 void ConversationImpl::SetMicMuted(bool muted) {
   if (muted) {
+    const bool was_capturing = audio_controller_->is_capturing();
     audio_controller_->StopCapture();
+    // App-level mute stops capture without triggering OnCaptureMuted()
+    // (which only reports OS/hardware mute), so notify the signaller here
+    // as well.
+    if (was_capturing && !hotl_audio_sink_) {
+      user_audio_end_signaller_.DidChangeMute(/*muted=*/true);
+    }
   } else {
+    if (!hotl_audio_sink_) {
+      user_audio_end_signaller_.DidChangeMute(/*muted=*/false);
+    }
     audio_controller_->StartCapture(/*device_id=*/"");
   }
 }
@@ -84,6 +99,7 @@ void ConversationImpl::SetMicMuted(bool muted) {
 void ConversationImpl::SetHotlAudioSink(HotlAudioSinkCallback sink) {
   hotl_audio_sink_ = std::move(sink);
   if (hotl_audio_sink_) {
+    user_audio_end_signaller_.OnAudioInterrupted();
     audio_controller_->ClearPlaybackQueue();
     // Notify the backend that playback is complete for any active model turn so
     // it does not hang waiting for drained audio while we drop output during
@@ -120,6 +136,7 @@ void ConversationImpl::OnCapturedAudio(base::span<const int16_t> pcm_data,
   audio_logger_.OnCapturedAudio(base::as_bytes(pcm_data), params,
                                 speaker_tracker_.speaker());
   backend_->SendAudioChunk(pcm_data);
+  user_audio_end_signaller_.OnAudioSent();
 
   if (audio_capture_tap_) {
     // Copy locally in case the tap unregisters itself synchronously or stops
@@ -143,6 +160,9 @@ void ConversationImpl::OnCaptureStopped() {
 
 void ConversationImpl::OnCaptureMuted(bool muted, bool at_stream_start) {
   session_controller_->OnSystemMicMuteChanged(muted, at_stream_start);
+  if (!at_stream_start && !hotl_audio_sink_) {
+    user_audio_end_signaller_.DidChangeMute(muted);
+  }
 }
 
 void ConversationImpl::OnModelAudioEnvelopeReady(
@@ -289,6 +309,14 @@ void ConversationImpl::OnModelTurnStateUpdate(ModelTurnStateUpdate update,
 
 void ConversationImpl::OnUserTurnStateUpdate(UserTurnStateUpdate update) {
   speaker_tracker_.OnUserTurnStateUpdate(update);
+}
+
+void ConversationImpl::SendAudioStreamEnd() {
+  if (session_controller_->GetSessionLifecycle() ==
+      SessionLifecycle::kFinished) {
+    return;
+  }
+  backend_->SendAudioStreamEnd();
 }
 
 void ConversationImpl::OnSpeakerChanged(Speaker old_speaker,

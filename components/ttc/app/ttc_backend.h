@@ -78,6 +78,10 @@ class TtcBackend {
   // Sends a chunk of signed PCM16 audio to the backend server.
   virtual void SendAudioChunk(base::span<const int16_t> audio_data) = 0;
 
+  // Signals that the client audio input stream has paused or ended so the
+  // server can flush buffered audio and finalize any active user turn.
+  virtual void SendAudioStreamEnd() = 0;
+
   // Submits a user text query to the backend server.
   virtual void SendTextInput(const std::string& text) = 0;
 

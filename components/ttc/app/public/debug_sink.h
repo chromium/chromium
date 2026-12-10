@@ -60,6 +60,7 @@ class DebugSink {
   struct CloseRequest {
     std::string reason;
   };
+  struct AudioStreamEnd {};
   using ClientFrame = std::variant<SetupRequest,
                                    AudioInput,
                                    TextInput,
@@ -67,7 +68,8 @@ class DebugSink {
                                    ToolsetUpdate,
                                    ToolCallResponse,
                                    PlaybackStatus,
-                                   CloseRequest>;
+                                   CloseRequest,
+                                   AudioStreamEnd>;
 
   // The frames the server sends, one type per kind of frame (ServerFrame).
   // The server's SessionStatusResponse.

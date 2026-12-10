@@ -46,6 +46,7 @@ class TtcWebSocketBackend : public ttc::TtcBackend {
   void SendToolSetUpdate(
       const std::vector<ttc::ToolDefinition>& tools) override;
   void SendAudioChunk(base::span<const int16_t> audio_data) override;
+  void SendAudioStreamEnd() override;
   void SendTextInput(const std::string& text) override;
   void SendContextUpdate(ttc::PageContextUpdate update) override;
   void ReportPlaybackStatus(base::TimeDelta playback_progress,

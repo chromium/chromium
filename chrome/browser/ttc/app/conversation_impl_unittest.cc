@@ -1041,4 +1041,119 @@ TEST_F(ConversationImplTest, AudioCaptureTapReentrantUnregisterAndStop) {
   EXPECT_TRUE(tap_destroyed);
 }
 
+TEST_F(ConversationImplTest,
+       SetMicMutedAfterAudioSentSendsAudioStreamEndImmediately) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnBackendInitialized();
+
+  EXPECT_CALL(backend(), SendAudioChunk(testing::_)).Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(1);
+  conversation.SetMicMuted(true);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Duplicate mute without new audio does not double-send.
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(0);
+  conversation.SetMicMuted(true);
+}
+
+TEST_F(ConversationImplTest, MuteWithoutPriorAudioDoesNotSendAudioStreamEnd) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnBackendInitialized();
+
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(0);
+  conversation.SetMicMuted(true);
+}
+
+TEST_F(ConversationImplTest,
+       UnmuteAndRespeakSendsAudioStreamEndAgainOnNextMute) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnBackendInitialized();
+
+  EXPECT_CALL(backend(), SendAudioChunk(testing::_)).Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(1);
+  conversation.SetMicMuted(true);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(0);
+  conversation.SetMicMuted(false);
+  EXPECT_CALL(backend(), SendAudioChunk(testing::_)).Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(1);
+  conversation.SetMicMuted(true);
+}
+
+TEST_F(ConversationImplTest,
+       SystemMicMuteSendsAudioStreamEndImmediatelyOnlyAfterStreamStart) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnBackendInitialized();
+
+  EXPECT_CALL(backend(), SendAudioChunk(testing::_)).Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+
+  // Muted at stream start must not send AudioStreamEnd.
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(0);
+  conversation.OnCaptureMuted(/*muted=*/true, /*at_stream_start=*/true);
+  conversation.OnCaptureMuted(/*muted=*/false, /*at_stream_start=*/false);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Mid-stream hardware mute sends immediately.
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(1);
+  conversation.OnCaptureMuted(/*muted=*/true, /*at_stream_start=*/false);
+  testing::Mock::VerifyAndClearExpectations(&backend());
+
+  // Unmuting does not send, and muting again without new audio does not send.
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(0);
+  conversation.OnCaptureMuted(/*muted=*/false, /*at_stream_start=*/false);
+  conversation.OnCaptureMuted(/*muted=*/true, /*at_stream_start=*/false);
+}
+
+TEST_F(ConversationImplTest,
+       SetHotlAudioSinkInterruptsSignallerAndSuppressesMuteWhileActive) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnBackendInitialized();
+
+  EXPECT_CALL(backend(), SendAudioChunk(testing::_)).Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+
+  conversation.SetHotlAudioSink(base::DoNothing());
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(0);
+  conversation.SetMicMuted(true);
+  conversation.SetMicMuted(false);
+  conversation.SetHotlAudioSink(base::NullCallback());
+
+  // Pre-HOTL audio was cleared by OnAudioInterrupted(), so muting before any
+  // new backend audio does not emit AudioStreamEnd.
+  conversation.SetMicMuted(true);
+}
+
+TEST_F(ConversationImplTest,
+       BackendClosedAndSessionFinishedDoNotSendAudioStreamEndOnMute) {
+  ConversationImpl& conversation = CreateConversation();
+  conversation.Start();
+  conversation.OnBackendInitialized();
+
+  EXPECT_CALL(backend(), SendAudioChunk(testing::_)).Times(1);
+  conversation.OnCapturedAudio(samples_, params_, 0.2f);
+
+  conversation.OnBackendClosed();
+  EXPECT_EQ(session_controller_.GetSessionLifecycle(),
+            SessionLifecycle::kFinished);
+
+  EXPECT_CALL(backend(), SendAudioStreamEnd()).Times(0);
+  conversation.SetMicMuted(true);
+  conversation.OnCaptureMuted(/*muted=*/true, /*at_stream_start=*/false);
+}
+
 }  // namespace ttc

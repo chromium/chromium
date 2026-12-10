@@ -49,6 +49,7 @@ class TtcMesClient
   void Connect(Observer* observer) override;
   void SendToolSetUpdate(const std::vector<ToolDefinition>& tools) override;
   void SendAudioChunk(base::span<const int16_t> audio_data) override;
+  void SendAudioStreamEnd() override;
   void SendTextInput(const std::string& text) override;
   void SendContextUpdate(PageContextUpdate update) override;
   void ReportPlaybackStatus(base::TimeDelta playback_progress,

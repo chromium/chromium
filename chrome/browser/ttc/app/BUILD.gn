@@ -53,6 +53,8 @@ source_set("impl") {
     "playback_status_reporter.h",
     "speaker_tracker.cc",
     "speaker_tracker.h",
+    "user_audio_end_signaller.cc",
+    "user_audio_end_signaller.h",
   ]
   public_deps = [ "//components/ttc/app:impl" ]
   deps = [
@@ -78,6 +80,7 @@ source_set("unit_tests") {
     "audio_controller_impl_unittest.cc",
     "conversation_impl_unittest.cc",
     "playback_status_reporter_unittest.cc",
+    "user_audio_end_signaller_unittest.cc",
   ]
   deps = [
     ":app",

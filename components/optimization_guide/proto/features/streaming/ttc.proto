@@ -40,6 +40,7 @@ message TtcClientFrame {
     ToolResponse tool_response = 6;
     PlaybackStatus playback_status = 7;
     CloseSessionRequest close_request = 8;
+    AudioStreamEnd audio_stream_end = 10;
   }
 
   // Client timestamp in milliseconds since the Unix epoch (Jan 1, 1970 UTC).
@@ -400,6 +401,12 @@ message CloseSessionRequest {
   // Client reason for closing the session.
   string reason = 1;
 }
+
+// Signals that the client audio input stream has paused or ended (e.g., when
+// the user mutes the microphone), allowing the server to flush buffered audio
+// and finalize any active user speech turn without waiting for trailing
+// silence.
+message AudioStreamEnd {}
 
 // Notifies client of an error condition encountered during streaming.
 message ServerErrorNotification {
