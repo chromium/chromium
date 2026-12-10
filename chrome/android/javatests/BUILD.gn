@@ -671,6 +671,7 @@ android_library(
     "src/org/chromium/chrome/browser/browserservices/TrustedWebActivityShareTargetTest.java",
     "src/org/chromium/chrome/browser/browserservices/TrustedWebActivityTest.java",
     "src/org/chromium/chrome/browser/browserservices/TwaCujIntegrationTest.java",
+    "src/org/chromium/chrome/browser/browserservices/TwaCujSecurityIntegrationTest.java",
     "src/org/chromium/chrome/browser/browserservices/TwaCujTestRule.java",
     "src/org/chromium/chrome/browser/browserservices/TwaValidatorTest.java",
     "src/org/chromium/chrome/browser/browserservices/digitalgoods/DigitalGoodsTest.java",

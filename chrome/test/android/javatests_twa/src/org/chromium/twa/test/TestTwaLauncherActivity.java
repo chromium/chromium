@@ -7,7 +7,6 @@ package org.chromium.twa.test;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.StrictMode;
 
@@ -43,7 +42,7 @@ public class TestTwaLauncherActivity extends Activity {
 
         Intent incoming = getIntent();
         if (incoming.getBooleanExtra(TwaTestContracts.EXTRA_TEST_DIRECT_UNEXPORTED_CCT, false)) {
-            attemptDirectUnexportedCustomTabLaunch(incoming);
+            attemptDirectUnexportedCustomTabLaunch();
             finish();
             return;
         }
@@ -88,9 +87,12 @@ public class TestTwaLauncherActivity extends Activity {
         super.onDestroy();
     }
 
-    private void attemptDirectUnexportedCustomTabLaunch(Intent incoming) {
-        String launchUrl = TwaLaunchIntentBuilder.resolveLaunchUrl(incoming);
-        Intent directIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(launchUrl));
+    @SuppressWarnings("checkstyle:InclusiveLanguageCheck")
+    private void attemptDirectUnexportedCustomTabLaunch() {
+        // Match CustomTabActivity's inherited supports_vr <intent-filter> action (no data, no
+        // categories) so Android 13+ intent-filter matching passes and android:exported="false"
+        // rejects the launch with SecurityException (also holds if supports_vr is later removed).
+        Intent directIntent = new Intent("org.chromium.chrome.browser.dummy.action");
         directIntent.setComponent(
                 new ComponentName(
                         TwaTestContracts.CHROME_TESTS_PACKAGE,
