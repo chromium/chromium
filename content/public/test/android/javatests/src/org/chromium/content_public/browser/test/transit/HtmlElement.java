@@ -17,6 +17,7 @@ import org.chromium.base.test.transit.TravelException;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.content_public.browser.GlobalRenderFrameHostId;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.HtmlConditions.DisplayedCondition;
 import org.chromium.content_public.browser.test.transit.HtmlConditions.NotDisplayedCondition;
@@ -24,6 +25,7 @@ import org.chromium.content_public.browser.test.transit.HtmlConditions.StringPro
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 
+import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
@@ -36,6 +38,9 @@ public class HtmlElement extends Element<Rect> {
     protected final HtmlElementSpec mHtmlElementSpec;
     protected final Supplier<@Nullable WebContents> mWebContentsSupplier;
     protected final Options mOptions;
+    // Accessed on the UI thread by the enter/exit conditions.
+    private @Nullable WebContents mMatchedWebContents;
+    private @Nullable GlobalRenderFrameHostId mMatchedFrameId;
 
     public HtmlElement(
             HtmlElementSpec htmlElementSpec, Supplier<@Nullable WebContents> webContentsSupplier) {
@@ -57,15 +62,28 @@ public class HtmlElement extends Element<Rect> {
         return new Options().new Builder();
     }
 
+    void setMatchedFrame(
+            @Nullable WebContents webContents, @Nullable GlobalRenderFrameHostId frameId) {
+        mMatchedWebContents = webContents;
+        mMatchedFrameId = frameId;
+    }
+
+    boolean didMainFrameChange(WebContents webContents, @Nullable GlobalRenderFrameHostId frameId) {
+        return mMatchedWebContents != null
+                && (webContents != mMatchedWebContents
+                        || !Objects.equals(frameId, mMatchedFrameId));
+    }
+
     @Override
     public @Nullable ConditionWithResult<Rect> createEnterCondition() {
-        return new DisplayedCondition(mWebContentsSupplier, mHtmlElementSpec, mOptions.mInViewport);
+        return new DisplayedCondition(
+                mWebContentsSupplier, mHtmlElementSpec, mOptions.mInViewport, this);
     }
 
     @Override
     public Condition createExitCondition() {
         return new NotDisplayedCondition(
-                mWebContentsSupplier, mHtmlElementSpec, mOptions.mInViewport);
+                mWebContentsSupplier, mHtmlElementSpec, mOptions.mInViewport, this);
     }
 
     /**

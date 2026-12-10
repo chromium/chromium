@@ -793,6 +793,7 @@ robolectric_binary("content_junit_tests") {
     "junit/src/org/chromium/content_public/browser/ViewFocusChangeSuppressionTest.java",
     "junit/src/org/chromium/content_public/browser/media/capture/ImageHandlerTest.java",
     "junit/src/org/chromium/content_public/browser/media/capture/ScreenCaptureTest.java",
+    "junit/src/org/chromium/content_public/browser/test/transit/HtmlConditionsUnitTest.java",
     "junit/src/org/chromium/content_public/browser/test/transit/WebPageUnitTest.java",
   ]
 
