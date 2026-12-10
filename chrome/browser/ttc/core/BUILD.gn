@@ -720,7 +720,6 @@ if (!is_android) {
       "//chrome/browser/voice/hotkeys",
       "//chrome/test:test_support",
       "//chrome/test/interaction",
-      "//components/actor/core:features",
       "//components/actor/core:journal",
       "//components/keyed_service/core",
       "//components/prefs",

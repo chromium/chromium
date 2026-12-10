@@ -12,7 +12,6 @@
 #include "chrome/browser/ttc/android/ttc_keyed_service_android.h"
 #include "chrome/browser/ttc/core/session_view_delegate.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
-#include "components/actor/core/actor_features.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
@@ -69,9 +68,6 @@ void SessionViewAndroid::OnSpeakerChanged(Speaker speaker) {
 // contents, where it adds to the marks that are showing.
 void SessionViewAndroid::OnPointerLocationsReported(
     base::span<const gfx::Point> points) {
-  if (!actor::kActorGetPointerToolShowMark.Get()) {
-    return;
-  }
   // `points` are relative to these contents.
   content::WebContents* contents = delegate().GetVoiceFocusedWebContents();
   ui::WindowAndroid* window =

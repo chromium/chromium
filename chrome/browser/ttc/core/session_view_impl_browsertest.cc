@@ -52,7 +52,6 @@
 #include "chrome/browser/ui/views/voice/waveform_view.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/actor/core/actor_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/error_codes.h"
 #include "content/public/browser/navigation_controller.h"
@@ -401,29 +400,8 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ClosingWindowKeepsUIState) {
   // clang-format on
 }
 
-// Where the get_pointer tool took the user to point is not marked on the page
-// unless that is turned on.
-IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, NoPointerMarksByDefault) {
-  RunTestSequence(StartSession(), WaitForShow(TtcVoicePlate::kViewElementId));
-
-  const gfx::Point points[] = {gfx::Point(30, 18)};
-  ReportPointerLocations(points);
-  EXPECT_TRUE(GetPointerMarks().empty());
-}
-
-class SessionViewImplPointerMarkBrowserTest
-    : public SessionViewImplBrowserTest {
- public:
-  SessionViewImplPointerMarkBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool, {{"show_mark", "true"}});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
+// Where the user is taken to be pointing is marked on the page.
+IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest,
                        MarksReportedPointerLocations) {
   RunTestSequence(StartSession(), WaitForShow(TtcVoicePlate::kViewElementId));
   EXPECT_TRUE(GetPointerMarks().empty());
@@ -443,7 +421,7 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
 
 // The marks of a report add to those that are still showing, so that the user
 // who says "compare this to that" sees both.
-IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
+IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest,
                        KeepsMarksThatAreStillShowing) {
   RunTestSequence(StartSession(), WaitForShow(TtcVoicePlate::kViewElementId));
   const gfx::Point origin = browser()
@@ -477,7 +455,7 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
 // The points are relative to the session's voice-focused contents. A session
 // without such contents gets no mark, even when the window that the views are
 // in has an active tab.
-IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
+IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest,
                        NoMarksWithoutVoiceFocusedContents) {
   FakeSessionViewDelegate delegate;
   delegate.set_profile(browser()->GetProfile());

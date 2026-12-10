@@ -19,7 +19,6 @@
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/voice/hotkeys/application_hotkey_registration_delegate.h"
-#include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/ttc/app/public/session_journal.h"
 #include "content/public/browser/web_contents.h"
@@ -122,9 +121,6 @@ void SessionViewImpl::OnSpeakerVolumeWarning(SpeakerVolumeWarning warning) {
 
 void SessionViewImpl::OnPointerLocationsReported(
     base::span<const gfx::Point> points) {
-  if (!actor::kActorGetPointerToolShowMark.Get()) {
-    return;
-  }
   // `points` are relative to these contents.
   if (content::WebContents* contents =
           delegate().GetVoiceFocusedWebContents()) {

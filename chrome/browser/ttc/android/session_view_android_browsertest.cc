@@ -11,12 +11,10 @@
 
 #include "base/android/jni_android.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_core_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
-#include "components/actor/core/actor_features.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -85,32 +83,9 @@ class SessionViewAndroidBrowserTest : public TtcCoreBrowserTestBase {
   }
 };
 
-// Where the user is taken to be pointing is not marked on the page unless that
-// is turned on.
-IN_PROC_BROWSER_TEST_F(SessionViewAndroidBrowserTest, NoPointerMarksByDefault) {
-  ASSERT_TRUE(StartSession());
-  TrackPointerMarks();
-
-  const gfx::Point points[] = {gfx::Point(30, 18)};
-  controller()->NotifyPointerLocationsReported(points);
-  EXPECT_THAT(GetPointerMarkCenters(*web_contents()), testing::IsEmpty());
-}
-
-class SessionViewAndroidPointerMarkBrowserTest
-    : public SessionViewAndroidBrowserTest {
- public:
-  SessionViewAndroidPointerMarkBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool, {{"show_mark", "true"}});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
 // Each point reported gets a mark in the view that holds the session's
 // contents, and so does each point of a later report.
-IN_PROC_BROWSER_TEST_F(SessionViewAndroidPointerMarkBrowserTest,
+IN_PROC_BROWSER_TEST_F(SessionViewAndroidBrowserTest,
                        MarksReportedPointerLocations) {
   ASSERT_TRUE(StartSession());
   TrackPointerMarks();
@@ -131,7 +106,7 @@ IN_PROC_BROWSER_TEST_F(SessionViewAndroidPointerMarkBrowserTest,
 
 // A session whose voice is focused on no contents marks nothing, not even in
 // the active tab: the points are not relative to that tab's contents.
-IN_PROC_BROWSER_TEST_F(SessionViewAndroidPointerMarkBrowserTest,
+IN_PROC_BROWSER_TEST_F(SessionViewAndroidBrowserTest,
                        NoMarksWithoutVoiceFocusedContents) {
   FakeSessionViewDelegate delegate;
   delegate.set_profile(profile());
