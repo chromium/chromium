@@ -19,9 +19,9 @@ judgment. This is advice only; it never changes the verdict.
 3. **Real security impact.** Memory unsafety in reachable code, UXSS, sandbox
    escape, privilege escalation, or a security UI spoof with real attacker
    value. Not security bugs: a `DCHECK` on a non-security invariant, OOM, a null
-   dereference at `0x0` with no controlled offset, or needing `--no-sandbox` or
-   test-only flags. Claims must match the crashing process in `crash_log` and
-   the `flags`.
+   dereference at `0x0` with no controlled offset, or needing `--no-sandbox`,
+   SwiftShader, or test-only flags. Claims must match the crashing process in
+   `crash_log` and the `flags`.
 4. **Report matches the PoC and config:** port, served paths, `flags`, gestures,
    and what `patch.diff` changes (it may only make an existing bug easier to
    hit).

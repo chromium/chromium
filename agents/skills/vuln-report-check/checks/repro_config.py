@@ -39,6 +39,14 @@ SANDBOX_OFF_SWITCHES = frozenset(
         'disable-setuid-sandbox',
     }
 )
+# Chrome switches that make Chrome render with SwiftShader. A bug that needs
+# SwiftShader is not a security bug.
+SWIFTSHADER_SWITCHES = frozenset({'enable-unsafe-swiftshader'})
+# Switches that select SwiftShader only with certain values.
+SWIFTSHADER_SWITCH_VALUES = {
+    'use-angle': frozenset({'swiftshader', 'swiftshader-webgl'}),
+    'use-vulkan': frozenset({'swiftshader'}),
+}
 REQUIRED_PORT = 8000
 CANONICAL_OS_PAIRS = (
     ('linux', 'Linux'),
@@ -519,17 +527,41 @@ def _check_report_build_args(report: str | None) -> list[common.Check]:
     return []
 
 
+def _switch_name_and_value(flag: str) -> tuple[str, str]:
+    """Splits a Chrome switch into its name and value, both lowercase.
+
+    Chrome accepts both `-` and `--` before a switch name and trims spaces
+    around each argument, so `-no-sandbox` and `"--no-sandbox=1 "` give the
+    name `no-sandbox`. Case is ignored because Windows lowercases switch
+    names. Quotes around the value are dropped because reports often paste
+    shell text such as `--use-angle="swiftshader"`. Text that is not a
+    switch gives two empty strings.
+    """
+    trimmed = flag.strip()
+    if not trimmed.startswith('-'):
+        return '', ''
+    name, _, value = trimmed.lstrip('-').partition('=')
+    return name.lower(), value.strip('\'" ').lower()
+
+
 def _is_sandbox_off_switch(flag: str) -> bool:
     """Returns whether `flag` is a Chrome switch that turns off a sandbox.
 
-    Chrome accepts both `-` and `--` before a switch name, trims spaces
-    around each argument, and ignores any `=value`, so `-no-sandbox` and
-    `"--no-sandbox=1 "` also count. Case is ignored because Windows
-    lowercases switch names.
+    Any `=value` is ignored, so `--no-sandbox=1` also counts.
     """
-    trimmed = flag.strip()
-    name = trimmed.lstrip('-').split('=', 1)[0].lower()
-    return trimmed.startswith('-') and name in SANDBOX_OFF_SWITCHES
+    return _switch_name_and_value(flag)[0] in SANDBOX_OFF_SWITCHES
+
+
+def _is_swiftshader_switch(flag: str) -> bool:
+    """Returns whether `flag` is a Chrome switch that selects SwiftShader.
+
+    Some switches always select it; `--use-angle` and `--use-vulkan` do so
+    only with certain values, so `--use-angle=vulkan` does not count.
+    """
+    name, value = _switch_name_and_value(flag)
+    return name in SWIFTSHADER_SWITCHES or value in (
+        SWIFTSHADER_SWITCH_VALUES.get(name, ())
+    )
 
 
 def _check_flags(
@@ -541,9 +573,11 @@ def _check_flags(
 
     Switches that turn off the sandbox fail report quality only: automated
     reproduction still runs, but a bug that needs the sandbox off is not a
-    security bug. Whether a d8 PoC that calls V8 internal functions
-    (`%Foo()`) also lists `--allow-natives-syntax` is left to the agent, so
-    no JavaScript has to be parsed here.
+    security bug. Switches that select SwiftShader fail both report quality
+    and automated reproduction, which does not run them. Whether a d8 PoC
+    that calls V8 internal functions (`%Foo()`) also lists
+    `--allow-natives-syntax` is left to the agent, so no JavaScript has to
+    be parsed here.
     """
     flags = values['flags']
     bad = [flag for flag in flags if len(flag) < 2 or not flag.startswith('-')]
@@ -556,6 +590,20 @@ def _check_flags(
             ' in "poc", not in "flags".',
         )
     submission.set_field('flags', common.VALUE, flags)
+    # SwiftShader has its own check id so that a report with both problems
+    # shows both, instead of one replacing the other.
+    swiftshader = [flag for flag in flags if _is_swiftshader_switch(flag)]
+    swiftshader_checks = (
+        _fail_both(
+            'config.swiftshader_flags',
+            f'"flags" selects SwiftShader: {_quote(swiftshader)}.',
+            'Remove these switches and confirm the bug still reproduces'
+            ' without SwiftShader; a bug that needs SwiftShader is not a'
+            ' security bug.',
+        )
+        if swiftshader
+        else []
+    )
     sandbox_off = [flag for flag in flags if _is_sandbox_off_switch(flag)]
     if sandbox_off:
         return [
@@ -568,7 +616,7 @@ def _check_flags(
                 ' sandbox off is not a security bug.',
                 axis=common.AXIS_QUALITY,
             )
-        ]
+        ] + swiftshader_checks
     return [
         common.Check(
             'config.flags',
@@ -576,7 +624,7 @@ def _check_flags(
             f'{len(flags)} flag(s) listed.',
             axis=common.AXIS_QUALITY,
         )
-    ]
+    ] + swiftshader_checks
 
 
 def _check_entry(
@@ -1163,11 +1211,13 @@ def _suggest_config(submission: common.Submission) -> dict[str, Any]:
         'environment': env,
         'binary': pick('binary', dict(ENVIRONMENT_BINARIES).get(env)),
         'build': pick('build', '<asan|release|dcheck>'),
-        # Drop sandbox-off switches so copying the template fixes them.
+        # Drop sandbox-off and SwiftShader switches so copying the template
+        # fixes them.
         'flags': [
             flag
             for flag in pick('flags', default_flags)
             if not _is_sandbox_off_switch(flag)
+            and not _is_swiftshader_switch(flag)
         ],
         'poc': pick('poc', default_poc),
         'server': (

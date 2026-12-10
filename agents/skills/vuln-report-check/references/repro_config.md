@@ -33,6 +33,10 @@ Rules worth knowing:
   `--no-zygote-sandbox`, `--disable-seccomp-filter-sandbox`,
   `--disable-namespace-sandbox`, `--disable-setuid-sandbox`) fails report
   quality only: a bug that needs the sandbox off is not a security bug.
+- Selecting SwiftShader in `flags` (`--use-angle=swiftshader`,
+  `--use-angle=swiftshader-webgl`, `--use-vulkan=swiftshader`,
+  `--enable-unsafe-swiftshader`) fails both report quality and automated
+  reproduction.
 - `debug` (`is_debug=true`) is not supported for `chrome` or `d8`. Use `dcheck`
   (`is_asan=false is_debug=false dcheck_always_on=false v8_dcheck_always_on=true`)
   for V8 `DCHECK` crashes. `is_debug=true` in the report's build arguments fails
