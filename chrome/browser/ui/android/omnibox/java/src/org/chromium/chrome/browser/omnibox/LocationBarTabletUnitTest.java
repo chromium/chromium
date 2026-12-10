@@ -318,6 +318,80 @@ public class LocationBarTabletUnitTest {
 
     @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
+    @Config(qualifiers = "w600dp-xhdpi")
+    public void testSetShowFocusRing_sameFrameToggleBeforeLayout_preservesExpandedMargins() {
+        int prefocusWidth = 400;
+        int prefocusLeft = 200;
+        setupContainerAndMeasure(toPx(600), prefocusWidth, prefocusLeft);
+
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.COMPACT);
+        LinearLayout.LayoutParams layoutParams =
+                (LinearLayout.LayoutParams) mHolderView.getLayoutParams();
+        int expandedLeftMargin = layoutParams.leftMargin;
+        int expandedRightMargin = layoutParams.rightMargin;
+        assertTrue(expandedLeftMargin < 0 || expandedRightMargin < 0);
+
+        // Simulate the layout pass completing for the expanded state.
+        measureHolder(prefocusWidth - expandedLeftMargin - expandedRightMargin);
+        mHolderView.setLeft(prefocusLeft + expandedLeftMargin);
+
+        // Toggle focus ring on and back off in the same frame without an intermediate measure pass.
+        mLocationBarTablet.setShowFocusRing(true);
+        assertEquals(0, layoutParams.leftMargin);
+        assertEquals(0, layoutParams.rightMargin);
+
+        mLocationBarTablet.setShowFocusRing(false);
+        assertEquals(expandedLeftMargin, layoutParams.leftMargin);
+        assertEquals(expandedRightMargin, layoutParams.rightMargin);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
+    @Config(qualifiers = "w600dp-xhdpi")
+    public void testFuseboxStateChange_sameFrameDoubleExpandBeforeLayout_preservesMargins() {
+        setupContainerAndMeasure(toPx(600), 400, 200);
+
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.COMPACT);
+        LinearLayout.LayoutParams layoutParams =
+                (LinearLayout.LayoutParams) mHolderView.getLayoutParams();
+        int compactLeftMargin = layoutParams.leftMargin;
+        int compactRightMargin = layoutParams.rightMargin;
+
+        // Re-expand before layout runs for the first margin change.
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.EXPANDED);
+        assertEquals(compactLeftMargin, layoutParams.leftMargin);
+        assertEquals(compactRightMargin, layoutParams.rightMargin);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
+    @Config(qualifiers = "w600dp-xhdpi")
+    public void testSetShowFocusRing_toggleAfterCollapseLayout_recomputesExpandedMargins() {
+        int prefocusWidth = 400;
+        int prefocusLeft = 200;
+        setupContainerAndMeasure(toPx(600), prefocusWidth, prefocusLeft);
+
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.COMPACT);
+        LinearLayout.LayoutParams layoutParams =
+                (LinearLayout.LayoutParams) mHolderView.getLayoutParams();
+        int expandedLeftMargin = layoutParams.leftMargin;
+        int expandedRightMargin = layoutParams.rightMargin;
+
+        measureHolder(prefocusWidth - expandedLeftMargin - expandedRightMargin);
+        mHolderView.setLeft(prefocusLeft + expandedLeftMargin);
+
+        // Collapse and let layout complete with zeroed margins.
+        mLocationBarTablet.setShowFocusRing(true);
+        measureHolder(prefocusWidth);
+        mHolderView.setLeft(prefocusLeft);
+
+        mLocationBarTablet.setShowFocusRing(false);
+        assertEquals(expandedLeftMargin, layoutParams.leftMargin);
+        assertEquals(expandedRightMargin, layoutParams.rightMargin);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
     @Config(qualifiers = "w800dp-xhdpi")
     public void testFuseboxStateChange_clampsToContainerWidth() {
         int containerWidthDp = 400;

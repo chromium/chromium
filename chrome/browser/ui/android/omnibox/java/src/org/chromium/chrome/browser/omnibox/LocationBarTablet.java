@@ -110,6 +110,9 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
     // instead of being applied as holder margins.
     private int mTargetPopoverWidth;
     private int mTargetPopoverLeftOffset;
+    // Horizontal margins active during mHolder's most recent measure pass.
+    private @Px int mMeasuredLeftMargin;
+    private @Px int mMeasuredRightMargin;
     private boolean mShowFocusRing;
     private boolean mIsHovered;
     private boolean mIsGlifActive;
@@ -225,6 +228,8 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
     public void setHolderAndContainer(ViewGroup holder, @Nullable View containerView) {
         mHolder = holder;
         mContainerView = containerView;
+        mMeasuredLeftMargin = 0;
+        mMeasuredRightMargin = 0;
     }
 
     @Initializer
@@ -273,6 +278,12 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (mHolder != null
+                && getParent() == mHolder
+                && mHolder.getLayoutParams() instanceof MarginLayoutParams parentParams) {
+            mMeasuredLeftMargin = parentParams.leftMargin;
+            mMeasuredRightMargin = parentParams.rightMargin;
+        }
         int measuredWidth = getMeasuredWidth();
 
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -863,9 +874,11 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
                 mContainerView != null
                         ? mContainerView.getMeasuredWidth()
                         : DisplayUtil.dpToPx(mWindowAndroid.getDisplay(), screenWidthDp);
+        // Use margins from mHolder's most recent measure pass instead of layoutParams, which may
+        // have been mutated earlier in the same frame before layout ran (crbug.com/594789266).
         int unexpandedWidth =
-                mHolder.getMeasuredWidth() + layoutParams.leftMargin + layoutParams.rightMargin;
-        int unexpandedLeft = mPositionArray[0] - layoutParams.leftMargin;
+                mHolder.getMeasuredWidth() + mMeasuredLeftMargin + mMeasuredRightMargin;
+        int unexpandedLeft = mPositionArray[0] - mMeasuredLeftMargin;
         int unexpandedRight = unexpandedLeft + unexpandedWidth;
 
         // Step 2: Determine target width
