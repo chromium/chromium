@@ -14,6 +14,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
@@ -40,7 +41,13 @@ AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
 }
 
 void AgentToolbarButtonsContainer::ShowFlyout(AgentToolbarButton* button) {
+  agent_service_->MarkConversationsSeen(button->extension_id());
   flyout_.ShowForHover(button, button->extension_id());
+}
+
+void AgentToolbarButtonsContainer::MarkConversationsSeen(
+    const extensions::ExtensionId& extension_id) {
+  agent_service_->MarkConversationsSeen(extension_id);
 }
 
 void AgentToolbarButtonsContainer::CloseFlyout() {

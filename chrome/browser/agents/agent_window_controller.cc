@@ -39,19 +39,20 @@ void AgentWindowController::OpenAgentWebsite(
   // The URL is agent-provided. Only allow web URLs and the agent's own
   // extension pages, so an agent can't trigger chrome://, file://, other
   // extensions' or external protocol navigations.
-  const GURL& url = agent->website_url;
+  const GURL url = agent->website_url;
   const bool is_own_extension_page =
       url.SchemeIs(extensions::kExtensionScheme) && url.host() == extension_id;
   if (!url.SchemeIsHTTPOrHTTPS() && !is_own_extension_page) {
     return;
   }
+  agent_service_->MarkConversationsSeen(extension_id);
   // Open as a browser-initiated navigation, like the Home button, so the tab
   // doesn't join the active tab's group or get captured by an installed app.
-  browser_->OpenURL(content::OpenURLParams::CreateBrowserInitiated(
-                        agent->website_url,
-                        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-                        ui::PAGE_TRANSITION_AUTO_BOOKMARK),
-                    /*navigation_handle_callback=*/{});
+  browser_->OpenURL(
+      content::OpenURLParams::CreateBrowserInitiated(
+          url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          ui::PAGE_TRANSITION_AUTO_BOOKMARK),
+      /*navigation_handle_callback=*/{});
 }
 
 }  // namespace agents

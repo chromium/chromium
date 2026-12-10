@@ -94,6 +94,9 @@ struct Agent {
     Status status = Status::kOngoing;
     // The currently active task in this conversation, if any.
     std::optional<Task> active_task;
+    // Whether this completed (`kFinished`) conversation has not yet been seen
+    // by the user. Managed by `AgentService`.
+    bool unseen = false;
   };
 
   // An additional item shown in the agent's flyout menu.
@@ -113,6 +116,19 @@ struct Agent {
     std::u16string title;
   };
 
+  // Highest-priority status across an agent's conversations, used to drive
+  // toolbar iconography and notifications.
+  enum class Status {
+    // No active work, pending user input, or unseen completed requests.
+    kIdle,
+    // At least one completed conversation has not yet been seen by the user.
+    kUnseenCompleted,
+    // At least one conversation is actively working.
+    kOngoing,
+    // At least one conversation is blocked waiting for user input.
+    kNeedsHumanInput,
+  };
+
   // Returns the placeholder icon used while an agent's extension icon is
   // loading, or when the extension declares none.
   static ui::ImageModel GetPlaceholderIcon();
@@ -123,6 +139,10 @@ struct Agent {
   Agent(Agent&&);
   Agent& operator=(Agent&&);
   ~Agent();
+
+  // Returns the highest-priority status across `conversations`:
+  // kNeedsHumanInput > kOngoing > kUnseenCompleted > kIdle.
+  Status GetStatus() const;
 
   extensions::ExtensionId extension_id;
   ui::ImageModel icon = GetPlaceholderIcon();

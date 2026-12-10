@@ -58,4 +58,32 @@ Agent::Agent(Agent&&) = default;
 Agent& Agent::operator=(Agent&&) = default;
 Agent::~Agent() = default;
 
+Agent::Status Agent::GetStatus() const {
+  bool has_ongoing = false;
+  bool has_unseen_completed = false;
+  for (const Conversation& conversation : conversations) {
+    switch (conversation.status) {
+      case Conversation::Status::kNeedsHumanInput:
+        return Status::kNeedsHumanInput;
+      case Conversation::Status::kOngoing:
+        has_ongoing = true;
+        break;
+      case Conversation::Status::kFinished:
+        if (conversation.unseen) {
+          has_unseen_completed = true;
+        }
+        break;
+      case Conversation::Status::kFailed:
+        break;
+    }
+  }
+  if (has_ongoing) {
+    return Status::kOngoing;
+  }
+  if (has_unseen_completed) {
+    return Status::kUnseenCompleted;
+  }
+  return Status::kIdle;
+}
+
 }  // namespace agents

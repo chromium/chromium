@@ -16,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "extensions/browser/image_loader.h"
@@ -100,14 +101,27 @@ bool AgentService::SetConversations(
   if (!agent) {
     return false;
   }
+  base::flat_map<std::string_view, const Agent::Conversation*> previous;
+  previous.reserve(agent->conversations.size());
+  for (const Agent::Conversation& existing : agent->conversations) {
+    previous.emplace(existing.id, &existing);
+  }
   for (Agent::Conversation& conversation : conversations) {
-    if (conversation.active_task) {
+    auto it = previous.find(conversation.id);
+    if (!conversation.active_task && it != previous.end() &&
+        it->second->active_task) {
+      conversation.active_task = it->second->active_task;
+    }
+    if (conversation.status != Agent::Conversation::Status::kFinished) {
+      conversation.unseen = false;
       continue;
     }
-    auto it = std::ranges::find(agent->conversations, conversation.id,
-                                &Agent::Conversation::id);
-    if (it != agent->conversations.end() && it->active_task) {
-      conversation.active_task = it->active_task;
+    if (it != previous.end() &&
+        it->second->status == Agent::Conversation::Status::kFinished &&
+        it->second->last_activity_time == conversation.last_activity_time) {
+      conversation.unseen = it->second->unseen;
+    } else {
+      conversation.unseen = true;
     }
   }
   if (agent->conversations != conversations) {
@@ -126,6 +140,8 @@ bool AgentService::UpdateConversation(
   if (!conversation) {
     return false;
   }
+  const Agent::Conversation::Status previous_status = conversation->status;
+  const base::Time previous_activity_time = conversation->last_activity_time;
   bool changed = false;
   if (update.title && conversation->title != *update.title) {
     conversation->title = std::move(*update.title);
@@ -143,6 +159,36 @@ bool AgentService::UpdateConversation(
       conversation->last_activity_time != *update.last_activity_time) {
     conversation->last_activity_time = *update.last_activity_time;
     changed = true;
+  }
+  bool new_unseen = conversation->unseen;
+  if (conversation->status != Agent::Conversation::Status::kFinished) {
+    new_unseen = false;
+  } else if (previous_status != Agent::Conversation::Status::kFinished ||
+             previous_activity_time != conversation->last_activity_time) {
+    new_unseen = true;
+  }
+  if (conversation->unseen != new_unseen) {
+    conversation->unseen = new_unseen;
+    changed = true;
+  }
+  if (changed) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+bool AgentService::MarkConversationsSeen(
+    const extensions::ExtensionId& extension_id) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  bool changed = false;
+  for (Agent::Conversation& conversation : agent->conversations) {
+    if (conversation.unseen) {
+      conversation.unseen = false;
+      changed = true;
+    }
   }
   if (changed) {
     observers_.Notify(&Observer::OnAgentsChanged);
@@ -207,7 +253,7 @@ bool AgentService::SetShortcuts(const extensions::ExtensionId& extension_id,
 bool AgentService::NotifyFlyoutAction(
     const extensions::ExtensionId& extension_id,
     const FlyoutAction& action) {
-  const Agent* agent = GetAgent(extension_id);
+  Agent* agent = GetMutableAgent(extension_id);
   if (!agent) {
     return false;
   }
@@ -215,6 +261,7 @@ bool AgentService::NotifyFlyoutAction(
   if (action.tab_id && action.type != FlyoutAction::Type::kChatAboutTab) {
     return false;
   }
+  Agent::Conversation* opened_conversation = nullptr;
   switch (action.type) {
     case FlyoutAction::Type::kNewConversation:
     case FlyoutAction::Type::kChatAboutTab:
@@ -224,18 +271,25 @@ bool AgentService::NotifyFlyoutAction(
         return false;
       }
       break;
-    case FlyoutAction::Type::kOpenConversation:
-      if (!std::ranges::contains(agent->conversations, action.id,
-                                 &Agent::Conversation::id)) {
+    case FlyoutAction::Type::kOpenConversation: {
+      auto it = std::ranges::find(agent->conversations, action.id,
+                                  &Agent::Conversation::id);
+      if (it == agent->conversations.end()) {
         return false;
       }
+      opened_conversation = &*it;
       break;
+    }
     case FlyoutAction::Type::kOpenShortcut:
       if (!std::ranges::contains(agent->shortcuts, action.id,
                                  &Agent::Shortcut::id)) {
         return false;
       }
       break;
+  }
+  if (opened_conversation && opened_conversation->unseen) {
+    opened_conversation->unseen = false;
+    observers_.Notify(&Observer::OnAgentsChanged);
   }
   observers_.Notify(&Observer::OnFlyoutAction, extension_id, action);
   return true;

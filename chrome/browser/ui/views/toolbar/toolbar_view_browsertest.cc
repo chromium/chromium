@@ -916,6 +916,31 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   EXPECT_TRUE(container->flyout_for_testing().IsShowing());
 }
 
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
+                       ShowFlyoutClearsUnseenCompletedConversations) {
+  SetTwoAgents();
+  agents::AgentService* service = agent_service();
+  ASSERT_TRUE(service);
+
+  agents::Agent::Conversation finished;
+  finished.id = "done";
+  finished.title = u"Done";
+  finished.status = agents::Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service->SetConversations(kAgentIdA, {finished}));
+  ASSERT_EQ(agents::Agent::Status::kUnseenCompleted,
+            service->GetAgent(kAgentIdA)->GetStatus());
+
+  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
+  ASSERT_TRUE(container);
+  ASSERT_EQ(2u, container->children().size());
+
+  container->ShowFlyout(
+      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]));
+  EXPECT_TRUE(container->flyout_for_testing().IsShowing());
+  EXPECT_EQ(agents::Agent::Status::kIdle,
+            service->GetAgent(kAgentIdA)->GetStatus());
+}
+
 class ToolbarViewAgentsDisabledTest : public InProcessBrowserTest {
  public:
   ToolbarViewAgentsDisabledTest() {

@@ -38,9 +38,13 @@ class AgentToolbarButtonsContainer : public views::View,
   ~AgentToolbarButtonsContainer() override;
 
   // Shows the flyout for `button`'s agent, anchored to `button`, replacing any
-  // other agent's flyout. The flyout doesn't take focus, and closes when the
-  // pointer leaves both `button` and the flyout.
+  // other agent's flyout, and marks that agent's completed conversations seen.
+  // The flyout doesn't take focus, and closes when the pointer leaves both
+  // `button` and the flyout.
   void ShowFlyout(AgentToolbarButton* button);
+
+  // Marks all unseen completed conversations for `extension_id` as seen.
+  void MarkConversationsSeen(const extensions::ExtensionId& extension_id);
 
   // Closes the flyout if it is showing.
   void CloseFlyout();

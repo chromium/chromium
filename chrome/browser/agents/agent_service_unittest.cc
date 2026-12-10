@@ -755,6 +755,7 @@ TEST_F(AgentServiceTest, UpdateConversation) {
   expected_first.status = Agent::Conversation::Status::kFinished;
   expected_first.last_activity_time =
       base::Time::FromMillisecondsSinceUnixEpoch(9000);
+  expected_first.unseen = true;
   EXPECT_THAT(agent->conversations,
               testing::ElementsAre(expected_first, second));
 }
@@ -1199,6 +1200,222 @@ TEST_F(AgentServiceTest, IgnoresStaleIconAfterReload) {
   WaitForPendingIconLoads();
   EXPECT_EQ(Agent::GetPlaceholderIcon(), service->agents()[0].icon);
   EXPECT_EQ(3, observer.change_count());
+}
+
+TEST_F(AgentServiceTest, AgentGetStatusPriority) {
+  Agent agent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
+
+  // Failed and already-seen completed conversations do not show a status.
+  Agent::Conversation failed;
+  failed.id = "failed";
+  failed.status = Agent::Conversation::Status::kFailed;
+  Agent::Conversation seen_finished;
+  seen_finished.id = "seen";
+  seen_finished.status = Agent::Conversation::Status::kFinished;
+  seen_finished.unseen = false;
+  agent.conversations = {failed, seen_finished};
+  EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
+
+  // Unseen completed takes priority over idle.
+  Agent::Conversation unseen_finished;
+  unseen_finished.id = "unseen";
+  unseen_finished.status = Agent::Conversation::Status::kFinished;
+  unseen_finished.unseen = true;
+  agent.conversations.push_back(unseen_finished);
+  EXPECT_EQ(Agent::Status::kUnseenCompleted, agent.GetStatus());
+
+  // Ongoing takes priority over unseen completed.
+  Agent::Conversation ongoing;
+  ongoing.id = "ongoing";
+  ongoing.status = Agent::Conversation::Status::kOngoing;
+  agent.conversations.push_back(ongoing);
+  EXPECT_EQ(Agent::Status::kOngoing, agent.GetStatus());
+
+  // Needs human input takes priority over ongoing and unseen completed.
+  Agent::Conversation needs_input;
+  needs_input.id = "needs_input";
+  needs_input.status = Agent::Conversation::Status::kNeedsHumanInput;
+  agent.conversations.push_back(needs_input);
+  EXPECT_EQ(Agent::Status::kNeedsHumanInput, agent.GetStatus());
+}
+
+TEST_F(AgentServiceTest, TracksAndClearsUnseenCompletedConversations) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+  const extensions::ExtensionId& id = agent_extension->id();
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  EXPECT_FALSE(service->MarkConversationsSeen("unknown-extension-id"));
+  EXPECT_EQ(0, observer.change_count());
+
+  // An ongoing conversation is not unseen.
+  Agent::Conversation conv;
+  conv.id = "c1";
+  conv.title = u"Task";
+  conv.status = Agent::Conversation::Status::kOngoing;
+  conv.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(1000);
+  ASSERT_TRUE(service->SetConversations(id, {conv}));
+  EXPECT_EQ(1, observer.change_count());
+  ASSERT_EQ(1u, service->GetAgent(id)->conversations.size());
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kOngoing, service->GetAgent(id)->GetStatus());
+
+  // Transitioning to kFinished marks the conversation unseen.
+  conv.status = Agent::Conversation::Status::kFinished;
+  conv.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(2000);
+  ASSERT_TRUE(service->SetConversations(id, {conv}));
+  EXPECT_EQ(2, observer.change_count());
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+            service->GetAgent(id)->GetStatus());
+
+  // Re-sending the same finished conversation keeps it unseen without
+  // notifying again.
+  ASSERT_TRUE(service->SetConversations(id, {conv}));
+  EXPECT_EQ(2, observer.change_count());
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+
+  // Marking seen clears unseen and notifies once; calling again is a no-op.
+  EXPECT_TRUE(service->MarkConversationsSeen(id));
+  EXPECT_EQ(3, observer.change_count());
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
+
+  EXPECT_TRUE(service->MarkConversationsSeen(id));
+  EXPECT_EQ(3, observer.change_count());
+
+  // Subsequent SetConversations calls preserve seen state when status and
+  // last_activity_time are unchanged (even if another conversation is added).
+  Agent::Conversation other;
+  other.id = "c2";
+  other.title = u"Other";
+  other.status = Agent::Conversation::Status::kOngoing;
+  other.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(2500);
+  ASSERT_TRUE(service->SetConversations(id, {conv, other}));
+  EXPECT_EQ(4, observer.change_count());
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kOngoing, service->GetAgent(id)->GetStatus());
+
+  // Removing the other conversation leaves the already-seen finished one idle.
+  ASSERT_TRUE(service->SetConversations(id, {conv}));
+  EXPECT_EQ(5, observer.change_count());
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
+
+  // Advancing last_activity_time on the finished conversation marks it unseen
+  // again.
+  conv.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(3000);
+  ASSERT_TRUE(service->SetConversations(id, {conv}));
+  EXPECT_EQ(6, observer.change_count());
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+            service->GetAgent(id)->GetStatus());
+}
+
+TEST_F(AgentServiceTest, NotifyFlyoutActionMarksOpenedConversationSeen) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+  const extensions::ExtensionId& id = agent_extension->id();
+
+  Agent::Conversation c1;
+  c1.id = "c1";
+  c1.status = Agent::Conversation::Status::kFinished;
+  Agent::Conversation c2;
+  c2.id = "c2";
+  c2.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service->SetConversations(id, {c1, c2}));
+  ASSERT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+  ASSERT_TRUE(service->GetAgent(id)->conversations[1].unseen);
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  // Opening c1 marks only c1 as seen and notifies OnAgentsChanged.
+  EXPECT_TRUE(service->NotifyFlyoutAction(
+      id, {.type = AgentService::FlyoutAction::Type::kOpenConversation,
+           .id = "c1"}));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_TRUE(service->GetAgent(id)->conversations[1].unseen);
+  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+            service->GetAgent(id)->GetStatus());
+
+  // Opening c2 clears the last unseen conversation.
+  EXPECT_TRUE(service->NotifyFlyoutAction(
+      id, {.type = AgentService::FlyoutAction::Type::kOpenConversation,
+           .id = "c2"}));
+  EXPECT_EQ(2, observer.change_count());
+  EXPECT_FALSE(service->GetAgent(id)->conversations[1].unseen);
+  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
+}
+
+TEST_F(AgentServiceTest, UpdateConversationTracksUnseenState) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+  const extensions::ExtensionId& id = agent_extension->id();
+
+  Agent::Conversation conv;
+  conv.id = "c1";
+  conv.title = u"Task";
+  conv.status = Agent::Conversation::Status::kOngoing;
+  conv.last_activity_time = base::Time::FromMillisecondsSinceUnixEpoch(1000);
+  ASSERT_TRUE(service->SetConversations(id, {conv}));
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+
+  // Transitioning to kFinished marks the conversation unseen.
+  AgentService::ConversationUpdate finish_update;
+  finish_update.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", finish_update));
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+            service->GetAgent(id)->GetStatus());
+
+  // Marking seen clears unseen; updating title alone keeps it seen.
+  ASSERT_TRUE(service->MarkConversationsSeen(id));
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+
+  AgentService::ConversationUpdate title_update;
+  title_update.title = u"Task renamed";
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", title_update));
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+
+  // Updating last_activity_time on a finished conversation marks it unseen.
+  AgentService::ConversationUpdate activity_update;
+  activity_update.last_activity_time =
+      base::Time::FromMillisecondsSinceUnixEpoch(2000);
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", activity_update));
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+
+  // Transitioning away from kFinished clears unseen.
+  AgentService::ConversationUpdate ongoing_update;
+  ongoing_update.status = Agent::Conversation::Status::kOngoing;
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", ongoing_update));
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
 }
 
 }  // namespace

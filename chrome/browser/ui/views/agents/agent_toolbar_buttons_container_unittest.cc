@@ -271,11 +271,8 @@ TEST_F(AgentToolbarButtonsContainerTest, ActiveSidePanelSurvivesButtonRebuild) {
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, ClickClosesSidePanelWhenActive) {
-  ui::UnownedUserDataHost host;
-  ON_CALL(browser_, GetUnownedUserDataHost())
-      .WillByDefault(testing::ReturnRef(host));
   AgentWindowController window_controller(browser_, *service_);
-  MockSidePanelUI side_panel_ui(host);
+  MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
 
   container->SetActiveSidePanelExtensionId(kExtensionIdA);
@@ -286,6 +283,30 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickClosesSidePanelWhenActive) {
   views::test::ButtonTestApi(GetButton(container, 0))
       .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                   gfx::Point(), ui::EventTimeForNow(), 0, 0));
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       ClickClearsUnseenCompletedConversations) {
+  Agent::Conversation finished;
+  finished.id = "done";
+  finished.title = u"Done";
+  finished.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdB, {finished}));
+  ASSERT_EQ(Agent::Status::kUnseenCompleted,
+            service_->GetAgent(kExtensionIdA)->GetStatus());
+  ASSERT_EQ(Agent::Status::kUnseenCompleted,
+            service_->GetAgent(kExtensionIdB)->GetStatus());
+
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  views::test::ButtonTestApi(GetButton(container, 0))
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
+
+  EXPECT_EQ(Agent::Status::kIdle,
+            service_->GetAgent(kExtensionIdA)->GetStatus());
+  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+            service_->GetAgent(kExtensionIdB)->GetStatus());
 }
 
 }  // namespace

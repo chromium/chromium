@@ -114,18 +114,27 @@ class AgentService : public KeyedService,
   // Replaces the conversations for the agent backed by `extension_id`, and
   // notifies observers if they changed. For each incoming conversation that
   // leaves `active_task` unset, preserves any existing `active_task` from the
-  // previously stored conversation with the same ID. Returns false if there is
-  // no such agent.
+  // previously stored conversation with the same ID. Completed (`kFinished`)
+  // conversations are marked unseen unless an existing conversation with the
+  // same ID and `last_activity_time` was already completed and seen. Returns
+  // false if there is no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
   // Updates fields present in `update` on the conversation identified by
   // `conversation_id` for the agent backed by `extension_id`, and notifies
-  // observers if at least one field changed. Returns false if there is no such
-  // agent or conversation.
+  // observers if at least one field changed. Completed (`kFinished`)
+  // conversations become unseen when transitioning to `kFinished` or changing
+  // `last_activity_time`. Returns false if there is no such agent or
+  // conversation.
   bool UpdateConversation(const extensions::ExtensionId& extension_id,
                           std::string_view conversation_id,
                           ConversationUpdate update);
+
+  // Marks all unseen completed conversations for the agent backed by
+  // `extension_id` as seen, and notifies observers if any changed. Returns
+  // false if there is no such agent.
+  bool MarkConversationsSeen(const extensions::ExtensionId& extension_id);
 
   // Sets the active task on the conversation identified by `conversation_id`
   // for the agent backed by `extension_id`, and notifies observers. Returns

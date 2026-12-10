@@ -116,6 +116,7 @@ void AgentToolbarButton::CancelPendingFlyout() {
 void AgentToolbarButton::ButtonPressed() {
   show_flyout_timer_.Stop();
   container_->CloseFlyout();
+  container_->MarkConversationsSeen(extension_id_);
   if (is_side_panel_active()) {
     if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser_)) {
       side_panel_ui->Close();
