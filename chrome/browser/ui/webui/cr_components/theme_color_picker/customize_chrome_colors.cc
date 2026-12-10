@@ -96,7 +96,7 @@ const decltype(kDynamicCustomizeChromeColors) kDynamicCustomizeChromeColors =
                          IDS_NTP_COLORS_VIOLET,
                          ui::mojom::BrowserColorVariant::kTonalSpot),
     };
-// LINT.ThenChange(//chrome/browser/themes/theme_service_utils_android.cc:AndroidChromeColorIdToDynamicColorId)
+// LINT.ThenChange(//chrome/browser/themes/android/theme_utils_android.cc:AndroidChromeColorIdToDynamicColorId)
 
 SkColor HueToSkColor(float hue) {
   return color_utils::HSLToSkColor({std::clamp(hue / 360, 0.0f, 1.0f), 1, .5},

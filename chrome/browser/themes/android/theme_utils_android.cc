@@ -2,19 +2,24 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/themes/theme_service_utils_android.h"
+#include "chrome/browser/themes/android/theme_utils_android.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <utility>
 
 #include "base/check.h"
 #include "chrome/browser/ui/webui/cr_components/theme_color_picker/customize_chrome_colors.h"
+#include "components/themes/theme_utils.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/themes.mojom-shared.h"
+#include "ui/color/color_provider_key.h"
+#include "ui/color/dynamic_color/palette.h"
+#include "ui/color/dynamic_color/palette_factory.h"
 
 namespace {
 
@@ -37,6 +42,30 @@ constexpr std::array<int, 9> kAndroidChromeColorIdToDynamicColorId = {
 // clang-format on
 
 }  // namespace
+
+AndroidCustomThemeColors GenerateAndroidCustomThemeColors(
+    SkColor seed_color,
+    ui::mojom::BrowserColorVariant variant) {
+  std::unique_ptr<ui::Palette> palette = ui::GeneratePalette(
+      seed_color, themes::BrowserColorVariantToSchemeVariant(variant).value_or(
+                      ui::ColorProviderKey::SchemeVariant::kTonalSpot));
+  // Why `primary_dark` uses Tone 67 instead of Tone 80:
+  // Java's `DynamicColorsOptions.Builder.setContentBasedSource()` constructs a
+  // `SchemeContent` (Fidelity) palette, which pins `colorPrimaryContainer` to
+  // the input seed's tone and enforces a `ToneDeltaPair` constraint keeping
+  // `colorPrimary` at least 10 tone units further from the surface. Passing
+  // Tone 67 (`palette->primary().get(67)`) satisfies `80 - 67 = 13 >= 10`, so
+  // Java's dark-mode `colorPrimary` lands at Tone 80 (matching C++
+  // `kColorSysPrimary` and the 9 presets in `one_off_colors.xml`), whereas
+  // passing Tone 80 pushes Java's dark-mode `colorPrimary` up to Tone 90
+  // (washed out).
+  return AndroidCustomThemeColors{
+      .primary_light = palette->primary().get(40),
+      .primary_dark = palette->primary().get(67),
+      .background_light = palette->neutral().get(98),
+      .background_dark = palette->secondary().get(25),
+  };
+}
 
 bool IsValidAndroidChromeColorId(int android_chrome_color_id) {
   return android_chrome_color_id >= 1 &&

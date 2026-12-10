@@ -53,7 +53,7 @@ public class NtpThemeColorInfo {
         int NUM_ENTRIES = 10;
     }
 
-    // LINT.ThenChange(//chrome/browser/themes/theme_service_utils_android.cc:AndroidChromeColorIdToDynamicColorId,
+    // LINT.ThenChange(//chrome/browser/themes/android/theme_utils_android.cc:AndroidChromeColorIdToDynamicColorId,
     // //tools/metrics/histograms/metadata/new_tab_page/enums.xml:NtpThemeColorId)
 
     public @NtpThemeColorId int id;

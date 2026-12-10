@@ -1,0 +1,32 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(is_android)
+
+source_set("theme_utils") {
+  public = [ "theme_utils_android.h" ]
+  sources = [ "theme_utils_android.cc" ]
+  public_deps = [
+    "//skia",
+    "//ui/base/mojom",
+  ]
+  deps = [
+    "//base",
+    "//chrome/browser/ui/webui/cr_components/theme_color_picker",
+    "//components/themes",
+    "//ui/color:color_provider_key",
+    "//ui/color/dynamic_color",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "theme_utils_android_unittest.cc" ]
+  deps = [
+    ":theme_utils",
+    "//skia",
+    "//testing/gtest",
+    "//ui/base/mojom",
+  ]
+}

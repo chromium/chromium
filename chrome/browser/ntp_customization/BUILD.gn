@@ -40,7 +40,7 @@ source_set("ntp_customization") {
     "//chrome/browser:global_features",
     "//chrome/browser/android:tabs_public",
     "//chrome/browser/sync:factories",
-    "//chrome/browser/themes",
+    "//chrome/browser/themes/android:theme_utils",
     "//chrome/browser/ui/side_panel",
     "//chrome/common:constants",
     "//components/application_locale_storage",

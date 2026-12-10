@@ -214,6 +214,7 @@ source_set("sync") {
       "//chrome/browser/ntp_customization:jni_headers",
       "//chrome/browser/sync/android:jni_headers",
       "//chrome/browser/tab",
+      "//chrome/browser/themes/android:theme_utils",
       "//components/feed/core/shared_prefs:feed_shared_prefs",
       "//components/themes",
     ]

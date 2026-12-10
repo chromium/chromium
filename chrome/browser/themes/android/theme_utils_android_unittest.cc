@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/themes/theme_service_utils_android.h"
+#include "chrome/browser/themes/android/theme_utils_android.h"
 
 #include <optional>
 #include <utility>
@@ -43,7 +43,52 @@ constexpr AndroidPreset kAndroidPresets[] = {
     {9, SkColorSetRGB(229, 213, 252), BrowserColorVariant::kTonalSpot},
 };
 
-TEST(ThemeServiceUtilsAndroidTest, IsValidAndroidChromeColorId) {
+TEST(ThemeUtilsAndroidTest, GenerateAndroidCustomThemeColors) {
+  constexpr SkColor kBlueSeed = SkColorSetRGB(0x8C, 0xAB, 0xE4);
+  AndroidCustomThemeColors tonal_spot = GenerateAndroidCustomThemeColors(
+      kBlueSeed, BrowserColorVariant::kTonalSpot);
+  // Expect Tone 67 (`#81A4E2`) rather than Tone 80 (`#AAC7FF`) for
+  // `primary_dark`.
+  EXPECT_EQ(tonal_spot, (AndroidCustomThemeColors{
+                            .primary_light = SkColorSetRGB(0x3A, 0x5E, 0x98),
+                            .primary_dark = SkColorSetRGB(0x81, 0xA4, 0xE2),
+                            .background_light = SkColorSetRGB(0xF9, 0xF9, 0xFF),
+                            .background_dark = SkColorSetRGB(0x33, 0x3C, 0x4D),
+                        }));
+
+  // `kSystem` defaults to `kTonalSpot` with themed backgrounds.
+  EXPECT_EQ(
+      GenerateAndroidCustomThemeColors(kBlueSeed, BrowserColorVariant::kSystem),
+      tonal_spot);
+
+  // Other variants generate distinct palettes.
+  EXPECT_NE(GenerateAndroidCustomThemeColors(kBlueSeed,
+                                             BrowserColorVariant::kNeutral),
+            tonal_spot);
+  EXPECT_NE(GenerateAndroidCustomThemeColors(kBlueSeed,
+                                             BrowserColorVariant::kVibrant),
+            tonal_spot);
+  EXPECT_NE(GenerateAndroidCustomThemeColors(kBlueSeed,
+                                             BrowserColorVariant::kExpressive),
+            tonal_spot);
+
+  // Pure black seed color steps to (1, 1, 1) to produce a blue primary rather
+  // than libmonet's pink fallback (`#904760` / `#E08AA5`).
+  AndroidCustomThemeColors black_colors = GenerateAndroidCustomThemeColors(
+      SK_ColorBLACK, BrowserColorVariant::kTonalSpot);
+  EXPECT_EQ(black_colors,
+            (AndroidCustomThemeColors{
+                .primary_light = SkColorSetRGB(0x00, 0x68, 0x74),
+                .primary_dark = SkColorSetRGB(0x4D, 0xB1, 0xBF),
+                .background_light = SkColorSetRGB(0xF5, 0xFA, 0xFB),
+                .background_dark = SkColorSetRGB(0x27, 0x3F, 0x43),
+            }));
+  EXPECT_EQ(black_colors,
+            GenerateAndroidCustomThemeColors(SkColorSetRGB(0x01, 0x01, 0x01),
+                                             BrowserColorVariant::kTonalSpot));
+}
+
+TEST(ThemeUtilsAndroidTest, IsValidAndroidChromeColorId) {
   EXPECT_FALSE(IsValidAndroidChromeColorId(-1));
   EXPECT_FALSE(IsValidAndroidChromeColorId(0));
   for (const AndroidPreset& preset : kAndroidPresets) {
@@ -52,16 +97,14 @@ TEST(ThemeServiceUtilsAndroidTest, IsValidAndroidChromeColorId) {
   EXPECT_FALSE(IsValidAndroidChromeColorId(10));
 }
 
-TEST(ThemeServiceUtilsAndroidTest,
-     GetAndroidChromeColorIdForSeed_AndroidPreset) {
+TEST(ThemeUtilsAndroidTest, GetAndroidChromeColorIdForSeed_AndroidPreset) {
   for (const AndroidPreset& preset : kAndroidPresets) {
     EXPECT_EQ(GetAndroidChromeColorIdForSeed(preset.seed_color, preset.variant),
               preset.android_chrome_color_id);
   }
 }
 
-TEST(ThemeServiceUtilsAndroidTest,
-     GetAndroidChromeColorIdForSeed_NotAnAndroidPreset) {
+TEST(ThemeUtilsAndroidTest, GetAndroidChromeColorIdForSeed_NotAnAndroidPreset) {
   const SkColor blue_seed = kAndroidPresets[0].seed_color;
 
   // Customize Chrome's "Cool grey" has the seed of Blue with another variant.
@@ -82,15 +125,14 @@ TEST(ThemeServiceUtilsAndroidTest,
             std::nullopt);
 }
 
-TEST(ThemeServiceUtilsAndroidTest, GetSeedForAndroidChromeColorId_ChromeColor) {
+TEST(ThemeUtilsAndroidTest, GetSeedForAndroidChromeColorId_ChromeColor) {
   for (const AndroidPreset& preset : kAndroidPresets) {
     EXPECT_EQ(GetSeedForAndroidChromeColorId(preset.android_chrome_color_id),
               std::pair(preset.seed_color, preset.variant));
   }
 }
 
-TEST(ThemeServiceUtilsAndroidTest,
-     GetSeedForAndroidChromeColorId_NotAChromeColor) {
+TEST(ThemeUtilsAndroidTest, GetSeedForAndroidChromeColorId_NotAChromeColor) {
   EXPECT_EQ(GetSeedForAndroidChromeColorId(-1), std::nullopt);
   EXPECT_EQ(GetSeedForAndroidChromeColorId(0), std::nullopt);
   EXPECT_EQ(GetSeedForAndroidChromeColorId(10), std::nullopt);
