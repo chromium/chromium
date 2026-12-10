@@ -37,9 +37,11 @@ namespace base {
 class FilePath;
 }
 
-namespace bssl::der {
+namespace bssl {
+namespace der {
 class Input;
-}
+}  // namespace der
+}  // namespace bssl
 
 namespace chrome_root_store {
 class MtcAnchorData;
@@ -352,7 +354,6 @@ class CertBuilder {
 
   // Sets the private key to be |key|.
   void SetKey(bssl::UniquePtr<EVP_PKEY> key);
-  void SetKey(crypto::keypair::PrivateKey key);
 
   // Returns the CertBuilder that issues this certificate. (Will be |this| if
   // certificate is self-signed.)

@@ -25,7 +25,6 @@ source_set("unit_tests") {
   deps = [
     ":model",
     "//base/test:test_support",
-    "//crypto",
     "//net",
     "//net:test_support",
     "//testing/gtest",
