@@ -130,7 +130,6 @@ Page* CreatePage(ChromeClient& chrome_client, WebViewImpl& opener_web_view) {
       chrome_client,
       opener_web_view.GetPage()->GetPageScheduler()->GetAgentGroupScheduler(),
       &opener_web_view.GetPage()->GetColorProviderColorMaps());
-  page->GetSettings().SetAcceleratedCompositingEnabled(true);
   page->GetSettings().SetScriptEnabled(true);
   page->GetSettings().SetAllowScriptsToCloseWindows(true);
   page->GetSettings().SetMinimumFontSize(main_settings.GetMinimumFontSize());

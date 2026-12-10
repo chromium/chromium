@@ -205,11 +205,6 @@
       initial: false,
       invalidate: ["Style"],
     },
-    {
-      name: "acceleratedCompositingEnabled",
-      initial: false,
-      invalidate: ["AcceleratedCompositing"],
-    },
 
     {
       name: "allowScriptsToCloseWindows",

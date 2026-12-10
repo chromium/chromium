@@ -601,13 +601,6 @@ WebViewImpl::WebViewImpl(
     DCHECK(!fenced_frame_mode);
   }
 
-  // When not compositing, keep the Page in the loop so that it will paint all
-  // content into the root layer, as multiple layers can only be used when
-  // compositing them together later.
-  if (does_composite_) {
-    page_->GetSettings().SetAcceleratedCompositingEnabled(true);
-  }
-
   dev_tools_emulator_ = MakeGarbageCollected<DevToolsEmulator>(this);
 
   AllInstances().insert(this);

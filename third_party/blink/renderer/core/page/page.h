@@ -201,7 +201,7 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   // Returns true if this Page is backed by a compositor (e.g., a composited
   // WebView or popup), and false for non-composited auxiliary/test pages (e.g.,
   // SVGImage, overlays, WebViewPlugin, print frames, default DummyPageHolder).
-  bool DoesComposite() const;
+  bool DoesComposite() const { return does_composite_; }
   void SetDoesCompositeForTesting(bool does_composite) {
     does_composite_ = does_composite;
   }

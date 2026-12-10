@@ -847,10 +847,6 @@ void WebSettingsImpl::SetXSLTDeprecationBannerSuppressed(bool suppressed) {
   settings_->SetXSLTDeprecationBannerSuppressed(suppressed);
 }
 
-void WebSettingsImpl::SetAcceleratedCompositingEnabled(bool enabled) {
-  settings_->SetAcceleratedCompositingEnabled(enabled);
-}
-
 void WebSettingsImpl::SetAcceptLanguages(const String& accept_languages) {
   settings_->SetAcceptLanguages(accept_languages);
 }

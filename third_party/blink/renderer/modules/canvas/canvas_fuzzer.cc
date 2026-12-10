@@ -6,10 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "base/test/bind.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
-#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/platform/testing/blink_fuzzer_test_support.h"
@@ -25,13 +23,11 @@ class PageHelper {
 
   void SetUp() {
     DCHECK(!dummy_page_holder_) << "Page should be set up only once";
-    auto setter = base::BindLambdaForTesting([&](Settings& settings) {
-      if (enable_compositing_)
-        settings.SetAcceleratedCompositingEnabled(true);
-    });
     EnablePlatform();
-    dummy_page_holder_ = std::make_unique<DummyPageHolder>(
-        gfx::Size(800, 600), nullptr, nullptr, std::move(setter));
+    dummy_page_holder_ = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+    if (enable_compositing_) {
+      GetPage().SetDoesCompositeForTesting(true);
+    }
 
     // Use no-quirks (ake "strict") mode by default.
     GetDocument().SetCompatibilityMode(Document::kNoQuirksMode);

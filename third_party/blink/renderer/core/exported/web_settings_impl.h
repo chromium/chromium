@@ -260,7 +260,6 @@ class CORE_EXPORT WebSettingsImpl final : public WebSettings {
   void SetMockGestureTapHighlightsEnabled(bool);
   bool MockGestureTapHighlightsEnabled() const;
 
-  void SetAcceleratedCompositingEnabled(bool);
   void SetAcceptLanguages(const String&);
   void SetAutoplayPolicy(AutoplayPolicy::Type);
   void SetBypassCSP(bool);

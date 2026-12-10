@@ -126,12 +126,10 @@ void PageTestBase::EnableCompositing() {
 
 void PageTestBase::SetUp() {
   DCHECK(!dummy_page_holder_) << "Page should be set up only once";
-  auto setter = base::BindLambdaForTesting([&](Settings& settings) {
-    if (enable_compositing_)
-      settings.SetAcceleratedCompositingEnabled(true);
-  });
-  dummy_page_holder_ = std::make_unique<DummyPageHolder>(
-      gfx::Size(800, 600), nullptr, nullptr, std::move(setter));
+  dummy_page_holder_ = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+  if (enable_compositing_) {
+    GetPage().SetDoesCompositeForTesting(true);
+  }
 
   // Mock out clipboard calls so that tests don't mess
   // with each other's copies/pastes when running in parallel.
@@ -152,12 +150,10 @@ void PageTestBase::SetUp() {
 
 void PageTestBase::SetUp(gfx::Size size) {
   DCHECK(!dummy_page_holder_) << "Page should be set up only once";
-  auto setter = base::BindLambdaForTesting([&](Settings& settings) {
-    if (enable_compositing_)
-      settings.SetAcceleratedCompositingEnabled(true);
-  });
-  dummy_page_holder_ = std::make_unique<DummyPageHolder>(size, nullptr, nullptr,
-                                                         std::move(setter));
+  dummy_page_holder_ = std::make_unique<DummyPageHolder>(size);
+  if (enable_compositing_) {
+    GetPage().SetDoesCompositeForTesting(true);
+  }
 
   // Use no-quirks (ake "strict") mode by default.
   GetDocument().SetCompatibilityMode(Document::kNoQuirksMode);
@@ -179,14 +175,16 @@ void PageTestBase::SetupPageWithClients(
     gfx::Size size) {
   DCHECK(!dummy_page_holder_) << "Page should be set up only once";
   auto setter = base::BindLambdaForTesting([&](Settings& settings) {
-    if (setting_overrider)
+    if (setting_overrider) {
       setting_overrider(settings);
-    if (enable_compositing_)
-      settings.SetAcceleratedCompositingEnabled(true);
+    }
   });
 
   dummy_page_holder_ = std::make_unique<DummyPageHolder>(
       size, chrome_client, local_frame_client, std::move(setter));
+  if (enable_compositing_) {
+    GetPage().SetDoesCompositeForTesting(true);
+  }
 
   // Use no-quirks (ake "strict") mode by default.
   GetDocument().SetCompatibilityMode(Document::kNoQuirksMode);

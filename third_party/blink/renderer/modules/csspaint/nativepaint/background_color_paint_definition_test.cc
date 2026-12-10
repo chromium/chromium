@@ -196,8 +196,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, FallbackWithPixelMovingFilter) {
   )HTML");
   UpdateAllLifecyclePhasesForTest();
 
-  auto* settings = GetDocument().GetSettings();
-  EXPECT_TRUE(settings->GetAcceleratedCompositingEnabled());
+  EXPECT_TRUE(GetPage().DoesComposite());
 
   Timing timing;
   timing.iteration_duration = ANIMATION_TIME_DELTA_FROM_SECONDS(30);

@@ -404,12 +404,6 @@ ViewportDescription Page::GetViewportDescription() const {
              : ViewportDescription();
 }
 
-bool Page::DoesComposite() const {
-  // TODO(crbug.com/594434952): Remove GetAcceleratedCompositingEnabled once
-  // it is deprecated.
-  return does_composite_ || settings_->GetAcceleratedCompositingEnabled();
-}
-
 ScrollingCoordinator* Page::GetScrollingCoordinator() {
   if (!scrolling_coordinator_ && DoesComposite()) {
     scrolling_coordinator_ = MakeGarbageCollected<ScrollingCoordinator>(this);

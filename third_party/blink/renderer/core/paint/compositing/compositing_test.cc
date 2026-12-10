@@ -159,19 +159,6 @@ class CompositingTest : public PaintTestConfigurations, public testing::Test {
 
 INSTANTIATE_PAINT_TEST_SUITE_P(CompositingTest);
 
-TEST_P(CompositingTest, DisableAndEnableAcceleratedCompositing) {
-  UpdateAllLifecyclePhases();
-  auto* settings = GetLocalFrameView()->GetFrame().GetSettings();
-  size_t num_layers = RootCcLayer()->children().size();
-  EXPECT_GT(num_layers, 1u);
-  settings->SetAcceleratedCompositingEnabled(false);
-  UpdateAllLifecyclePhases();
-  EXPECT_FALSE(paint_artifact_compositor());
-  settings->SetAcceleratedCompositingEnabled(true);
-  UpdateAllLifecyclePhases();
-  EXPECT_EQ(num_layers, RootCcLayer()->children().size());
-}
-
 TEST_P(CompositingTest, DidScrollCallbackAfterScrollableAreaChanges) {
   InitializeWithHTML(*WebView()->MainFrameImpl()->GetFrame(),
                      "<style>"

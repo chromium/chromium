@@ -26,7 +26,6 @@
 #include "third_party/blink/renderer/core/testing/scoped_mock_overlay_scrollbars.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
-#include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
 
@@ -36,10 +35,8 @@ class SnapCoordinatorTest : public testing::Test,
                             public ScopedMockOverlayScrollbars {
  protected:
   void SetUp() override {
-    page_holder_ = std::make_unique<DummyPageHolder>(
-        gfx::Size(), nullptr, nullptr, BindOnce([](Settings& settings) {
-          settings.SetAcceleratedCompositingEnabled(true);
-        }));
+    page_holder_ = std::make_unique<DummyPageHolder>();
+    page_holder_->GetPage().SetDoesCompositeForTesting(true);
 
     GetDocument().View()->SetParentVisible(true);
     GetDocument().View()->SetSelfVisible(true);

@@ -250,7 +250,7 @@ TEST_P(HTMLCanvasElementTest, CanvasMemoryUsageGpuAccelerated) {
   auto raster_context_provider = viz::TestContextProvider::CreateRaster();
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
 
   SetBodyInnerHTML("<canvas id='canvas' width='10px' height='10px'></canvas>");
   auto* canvas = To<HTMLCanvasElement>(GetElementById("canvas"));
@@ -1992,7 +1992,7 @@ TEST_P(HTMLCanvasElementTest, NormalCanvasDoesNotNotifyOutOfBandFrame) {
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='normal' width='10' height='10'></canvas>
   )HTML");
@@ -2025,7 +2025,7 @@ TEST_P(HTMLCanvasElementTest, LowLatencyCanvasNotifiesOutOfBandFrame) {
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='low_latency' width='10' height='10'></canvas>
   )HTML");
@@ -2066,7 +2066,7 @@ TEST_P(HTMLCanvasElementTest, OpaqueLowLatencyCanvasNotifiesOutOfBandFrame) {
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='low_latency' width='10' height='10'></canvas>
   )HTML");
@@ -2108,7 +2108,7 @@ TEST_P(HTMLCanvasElementTest,
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='low_latency' width='10' height='10'></canvas>
   )HTML");
@@ -2171,7 +2171,7 @@ TEST_P(HTMLCanvasElementTest, LowLatencyCanvasNotifiesListenersBeforeDispatch) {
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='low_latency' width='10' height='10'></canvas>
   )HTML");
@@ -2218,7 +2218,7 @@ TEST_P(HTMLCanvasElementTest, PlaceholderCanvasNotifiesOutOfBandFrame) {
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='canvas' width='10' height='10'></canvas>
   )HTML");
@@ -2265,7 +2265,7 @@ TEST_P(HTMLCanvasElementTest,
   InitializeSharedGpuContext(raster_context_provider.get());
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='canvas' width='10' height='10'></canvas>
   )HTML");
@@ -2305,7 +2305,7 @@ TEST_P(HTMLCanvasElementTest,
 TEST_P(HTMLCanvasElementTest, WorkerPlaceholderCanvasNotifiesOutOfBandFrame) {
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> accelerated_platform;
   GetDocument().GetSettings()->SetScriptEnabled(true);
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
+  GetPage().SetDoesCompositeForTesting(true);
   SetBodyInnerHTML(R"HTML(
     <canvas id='canvas' width='10' height='10'></canvas>
   )HTML");

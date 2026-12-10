@@ -3699,17 +3699,11 @@ const cc::Layer* LocalFrameView::RootCcLayer() const {
 
 void LocalFrameView::PushPaintArtifactToCompositor(bool repainted) {
   TRACE_EVENT0("blink", "LocalFrameView::pushPaintArtifactToCompositor");
-  if (!frame_->GetSettings()->GetAcceleratedCompositingEnabled()) {
-    if (paint_artifact_compositor_) {
-      paint_artifact_compositor_->WillBeRemovedFromFrame();
-      paint_artifact_compositor_ = nullptr;
-    }
+  Page* page = GetFrame().GetPage();
+  if (!page || !page->DoesComposite()) {
+    CHECK(!paint_artifact_compositor_);
     return;
   }
-
-  Page* page = GetFrame().GetPage();
-  if (!page)
-    return;
 
   if (!paint_artifact_compositor_) {
     paint_artifact_compositor_ = MakeGarbageCollected<PaintArtifactCompositor>(
