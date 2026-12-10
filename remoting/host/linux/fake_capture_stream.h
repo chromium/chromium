@@ -14,9 +14,30 @@
 #include "remoting/host/linux/capture_stream_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_types.h"
+#include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
+#include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 
 namespace remoting {
+
+class MockCapturerCallback : public webrtc::DesktopCapturer::Callback {
+ public:
+  MockCapturerCallback();
+  ~MockCapturerCallback() override;
+
+  base::WeakPtr<webrtc::DesktopCapturer::Callback> GetWeakPtr();
+
+  // webrtc::DesktopCapturer::Callback:
+  MOCK_METHOD(void, OnFrameCaptureStart, (), (override));
+  MOCK_METHOD(void,
+              OnCaptureResult,
+              (webrtc::DesktopCapturer::Result result,
+               std::unique_ptr<webrtc::DesktopFrame> frame),
+              (override));
+
+ private:
+  base::WeakPtrFactory<MockCapturerCallback> weak_ptr_factory_{this};
+};
 
 class FakeCaptureStream : public CaptureStream {
  public:

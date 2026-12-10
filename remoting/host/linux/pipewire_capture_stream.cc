@@ -11,14 +11,17 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "remoting/base/logging.h"
+#include "third_party/webrtc/api/scoped_refptr.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_region.h"
@@ -30,7 +33,70 @@ namespace {
 
 constexpr base::TimeDelta kIdleFrameInterval = base::Seconds(1);
 
+class DefaultScreenCastStream final
+    : public PipewireCaptureStream::ScreenCastStream {
+ public:
+  DefaultScreenCastStream()
+      : stream_(webrtc::SharedScreenCastStream::CreateDefault()) {}
+  ~DefaultScreenCastStream() override = default;
+
+  // PipewireCaptureStream::ScreenCastStream:
+  bool StartScreenCastStream(
+      uint32_t stream_node_id,
+      int fd,
+      uint32_t width,
+      uint32_t height,
+      bool is_cursor_embedded,
+      webrtc::DesktopCapturer::Callback* callback) override {
+    return stream_->StartScreenCastStream(stream_node_id, fd, width, height,
+                                          is_cursor_embedded, callback);
+  }
+
+  void StopScreenCastStream() override { stream_->StopScreenCastStream(); }
+
+  void UpdateScreenCastStreamResolution(uint32_t width,
+                                        uint32_t height) override {
+    stream_->UpdateScreenCastStreamResolution(width, height);
+  }
+
+  void UpdateScreenCastStreamFrameRate(uint32_t frame_rate) override {
+    stream_->UpdateScreenCastStreamFrameRate(frame_rate);
+  }
+
+  void SetUseDamageRegion(bool use_damage_region) override {
+    stream_->SetUseDamageRegion(use_damage_region);
+  }
+
+  void SetObserver(
+      webrtc::SharedScreenCastStream::Observer* observer) override {
+    stream_->SetObserver(observer);
+  }
+
+  void SetSharedMemoryFactory(std::unique_ptr<webrtc::SharedMemoryFactory>
+                                  shared_memory_factory) override {
+    stream_->SetSharedMemoryFactory(std::move(shared_memory_factory));
+  }
+
+  std::unique_ptr<webrtc::DesktopFrame> CaptureFrame() override {
+    return stream_->CaptureFrame();
+  }
+
+  std::unique_ptr<webrtc::MouseCursor> CaptureCursor() override {
+    return stream_->CaptureCursor();
+  }
+
+  std::optional<webrtc::DesktopVector> CaptureCursorPosition() override {
+    return stream_->CaptureCursorPosition();
+  }
+
+ private:
+  webrtc::scoped_refptr<webrtc::SharedScreenCastStream> stream_;
+};
+
 }  // namespace
+
+PipewireCaptureStream::ScreenCastStream::ScreenCastStream() = default;
+PipewireCaptureStream::ScreenCastStream::~ScreenCastStream() = default;
 
 // SharedScreenCastStream runs the pipewire loop, and invokes frame callbacks,
 // on a separate thread. This class is responsible for bouncing them back to
@@ -153,7 +219,19 @@ void PipewireCaptureStream::CallbackProxy::OnStreamConfigured() {}
 void PipewireCaptureStream::CallbackProxy::OnFrameRateChanged(
     uint32_t frame_rate) {}
 
-PipewireCaptureStream::PipewireCaptureStream() {
+// static
+std::unique_ptr<PipewireCaptureStream> PipewireCaptureStream::CreateForTesting(
+    std::unique_ptr<ScreenCastStream> stream) {
+  return base::WrapUnique(new PipewireCaptureStream(std::move(stream)));
+}
+
+PipewireCaptureStream::PipewireCaptureStream()
+    : PipewireCaptureStream(std::make_unique<DefaultScreenCastStream>()) {}
+
+PipewireCaptureStream::PipewireCaptureStream(
+    std::unique_ptr<ScreenCastStream> stream)
+    : stream_(std::move(stream)) {
+  CHECK(stream_);
   callback_proxy_ =
       std::make_unique<CallbackProxy>(weak_ptr_factory_.GetWeakPtr());
   stream_->SetObserver(callback_proxy_.get());

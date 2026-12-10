@@ -18,6 +18,14 @@
 
 namespace remoting {
 
+MockCapturerCallback::MockCapturerCallback() = default;
+MockCapturerCallback::~MockCapturerCallback() = default;
+
+base::WeakPtr<webrtc::DesktopCapturer::Callback>
+MockCapturerCallback::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
 FakeCaptureStream::FakeCaptureStream() = default;
 FakeCaptureStream::~FakeCaptureStream() = default;
 
