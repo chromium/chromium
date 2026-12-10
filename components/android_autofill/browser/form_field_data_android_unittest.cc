@@ -13,6 +13,7 @@
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/autofill_type.h"
 #include "components/autofill/core/browser/field_types.h"
+#include "components/autofill/core/common/autocomplete_parsing_util.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -78,6 +79,93 @@ TEST_F(FormFieldDataAndroidTest, FieldTypesEquality) {
   EXPECT_NE(mixed_types, NAME_FIRST);
   EXPECT_NE(same_types, NAME_FIRST);
   EXPECT_EQ(same_types, USERNAME);
+}
+
+// Tests that `IsStateOrCountryField` matches only state and country types and
+// falls back to `parsed_autocomplete()` only when `FieldTypes` has not been
+// populated.
+TEST_F(FormFieldDataAndroidTest, IsStateOrCountryField) {
+  using FieldTypes = FormFieldDataAndroid::FieldTypes;
+
+  FormFieldData field = CreateTestField();
+  EXPECT_FALSE(
+      FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(ADDRESS_HOME_STATE)));
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(ADDRESS_HOME_COUNTRY)));
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(UNKNOWN_TYPE, UNKNOWN_TYPE,
+                        FieldTypeToStringView(HtmlFieldType::kAddressLevel1),
+                        /*server_predictions=*/{})));
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(UNKNOWN_TYPE, UNKNOWN_TYPE,
+                        FieldTypeToStringView(HtmlFieldType::kCountryCode),
+                        /*server_predictions=*/{})));
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(UNKNOWN_TYPE, UNKNOWN_TYPE,
+                        FieldTypeToStringView(HtmlFieldType::kCountryName),
+                        /*server_predictions=*/{})));
+  EXPECT_FALSE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(UNKNOWN_TYPE, UNKNOWN_TYPE,
+                        FieldTypeToStringView(HtmlFieldType::kAddressLevel2),
+                        /*server_predictions=*/{})));
+  EXPECT_FALSE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(UNKNOWN_TYPE, UNKNOWN_TYPE,
+                        FieldTypeToStringView(HtmlFieldType::kBirthdateMonth),
+                        /*server_predictions=*/{})));
+  EXPECT_FALSE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(ADDRESS_HOME_CITY)));
+  EXPECT_FALSE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(ADDRESS_HOME_ZIP)));
+  EXPECT_FALSE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(ADDRESS_HOME_STREET_ADDRESS)));
+  EXPECT_FALSE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(CREDIT_CARD_EXP_MONTH)));
+  EXPECT_FALSE(
+      FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes(USERNAME)));
+
+  // Before field types are populated, fall back to parsed autocomplete.
+  field.set_parsed_autocomplete(
+      AutocompleteParsingResult{.field_type = HtmlFieldType::kAddressLevel1});
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
+
+  field.set_parsed_autocomplete(
+      AutocompleteParsingResult{.field_type = HtmlFieldType::kCountryCode});
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
+
+  field.set_parsed_autocomplete(
+      AutocompleteParsingResult{.field_type = HtmlFieldType::kCountryName});
+  EXPECT_TRUE(FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
+
+  // Once field types are populated (e.g. overridden to a non-state/country
+  // type), `parsed_autocomplete()` does not re-enable state/country matching.
+  EXPECT_FALSE(
+      FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes(USERNAME)));
+  EXPECT_FALSE(FormFieldDataAndroid::IsStateOrCountryField(
+      field, FieldTypes(ADDRESS_HOME_CITY)));
+
+  // Other address, card expiry, and birthdate autocomplete attributes do not
+  // match.
+  field.set_parsed_autocomplete(
+      AutocompleteParsingResult{.field_type = HtmlFieldType::kAddressLevel2});
+  EXPECT_FALSE(
+      FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
+
+  field.set_parsed_autocomplete(
+      AutocompleteParsingResult{.field_type = HtmlFieldType::kPostalCode});
+  EXPECT_FALSE(
+      FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
+
+  field.set_parsed_autocomplete(AutocompleteParsingResult{
+      .field_type = HtmlFieldType::kCreditCardExpMonth});
+  EXPECT_FALSE(
+      FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
+
+  field.set_parsed_autocomplete(
+      AutocompleteParsingResult{.field_type = HtmlFieldType::kBirthdateMonth});
+  EXPECT_FALSE(
+      FormFieldDataAndroid::IsStateOrCountryField(field, FieldTypes()));
 }
 
 // Tests that updating the autofill types calls the Java bridge.

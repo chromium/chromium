@@ -255,9 +255,10 @@ public final class ProductionSupportedFlagList {
                 "Enable improved visibility detection form fields sent to the Android "
                         + "Autofill framework."),
         Flag.baseFeature(
-                AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_SELECT_OPTION_VALUES_NAME,
-                "When enabled, select elements include both option display texts and option"
-                        + " values in ViewStructure.setAutofillOptions."),
+                AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_ADDRESS_SELECT_OPTION_VALUES_NAME,
+                "When enabled, state and country select elements include both option display"
+                        + " texts and non-numeric option values in"
+                        + " ViewStructure.setAutofillOptions."),
         Flag.baseFeature(
                 AndroidAutofillFeatures.ANDROID_AUTOFILL_LAZY_FRAMEWORK_WRAPPER_NAME,
                 "Enable lazily initializing framework Autofill wrapper."),

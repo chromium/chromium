@@ -19,7 +19,7 @@ BASE_DECLARE_FEATURE(kAndroidAutofillFieldsUpdatedOnSelect);
 
 BASE_DECLARE_FEATURE(kAndroidAutofillSuppressOffscreenDatalist);
 
-BASE_DECLARE_FEATURE(kAndroidAutofillIncludeSelectOptionValues);
+BASE_DECLARE_FEATURE(kAndroidAutofillIncludeAddressSelectOptionValues);
 
 BASE_DECLARE_FEATURE(kAndroidAutofillRefetchManagerIfDisabled);
 

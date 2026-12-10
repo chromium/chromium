@@ -83,6 +83,7 @@ FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
       field.bounds().x(), field.bounds().y(), field.bounds().right(),
       field.bounds().bottom(), field.datalist_options(), field.is_focusable(),
       field.is_visible(), field.is_autofilled_according_to_renderer(),
+      FormFieldDataAndroid::IsStateOrCountryField(field, field_types),
       ConvertUTF8ToJavaString(env, field.origin().Serialize()));
   java_ref_ = JavaObjectWeakGlobalRef(env, obj);
   return obj;

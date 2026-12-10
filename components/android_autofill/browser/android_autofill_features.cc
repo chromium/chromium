@@ -23,7 +23,7 @@ constexpr std::array kFeaturesExposedToJava = {
     &kAndroidAutofillImprovedVisibilityDetection,
     &kAndroidAutofillFieldsUpdatedOnSelect,
     &kAndroidAutofillSuppressOffscreenDatalist,
-    &kAndroidAutofillIncludeSelectOptionValues,
+    &kAndroidAutofillIncludeAddressSelectOptionValues,
     &kAndroidAutofillRefetchManagerIfDisabled,
     &kAndroidAutofillFetchServiceInfoAsync,
 };
@@ -60,10 +60,11 @@ BASE_FEATURE(kAndroidAutofillFieldsUpdatedOnSelect,
 BASE_FEATURE(kAndroidAutofillSuppressOffscreenDatalist,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// If enabled, <select> elements include both option display texts and option
+// If enabled, state and country <select> elements whose option values include
+// distinct non-numeric values include both display texts and non-numeric option
 // values in ViewStructure.setAutofillOptions(), and AutofillRequest maps
 // indices from either range back to the corresponding option value.
-BASE_FEATURE(kAndroidAutofillIncludeSelectOptionValues,
+BASE_FEATURE(kAndroidAutofillIncludeAddressSelectOptionValues,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // If enabled, `AutofillProvider` fetches the `AutofillManager` from its context

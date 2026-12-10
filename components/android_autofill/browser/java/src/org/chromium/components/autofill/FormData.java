@@ -65,7 +65,6 @@ public class FormData {
                 structure.newHtmlInfoBuilder("form").addAttribute("name", mName).build());
         int index = structure.addChildCount(mFields.size());
         short fieldIndex = 0;
-        @Nullable Boolean includeSelectOptionValues = null;
         for (FormFieldData field : mFields) {
             ViewStructure child = structure.newChild(index++);
             if (focusFieldIndex == fieldIndex) {
@@ -118,15 +117,10 @@ public class FormData {
             }
             switch (field.getControlType()) {
                 case FormFieldData.ControlType.LIST:
-                    if (includeSelectOptionValues == null) {
-                        includeSelectOptionValues =
-                                AndroidAutofillFeatures
-                                        .ANDROID_AUTOFILL_INCLUDE_SELECT_OPTION_VALUES
-                                        .isEnabled();
-                    }
+                    boolean includeOptionValues = shouldIncludeSelectOptionValues(field);
                     child.setAutofillType(View.AUTOFILL_TYPE_LIST);
                     child.setAutofillOptions(
-                            getSelectAutofillOptions(field.mOptions, includeSelectOptionValues));
+                            getSelectAutofillOptions(field.mOptions, includeOptionValues));
                     int i = findOptionIndex(field.mOptions, field.getValue());
                     if (i != -1) {
                         child.setAutofillValue(AutofillValue.forList(i));
@@ -157,9 +151,35 @@ public class FormData {
         return (sessionId << 16) | index;
     }
 
+    static boolean shouldIncludeSelectOptionValues(FormFieldData field) {
+        return field.isStateOrCountryField()
+                && hasDistinctNonNumericOptionValues(field.mOptions)
+                && AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_ADDRESS_SELECT_OPTION_VALUES
+                        .isEnabled();
+    }
+
+    private static boolean hasDistinctNonNumericOptionValues(List<SelectOption> selectOptions) {
+        for (SelectOption option : selectOptions) {
+            String value = option.getValue();
+            if (!value.isEmpty() && !value.equals(option.getText()) && !isAsciiDigitsOnly(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isAsciiDigitsOnly(String s) {
+        if (s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
+    }
+
     // ViewStructure.setAutofillOptions(CharSequence[]) only accepts a flat array of strings and
-    // AutofillValue.forList(int) returns an index into that array, so option texts and option
-    // values are concatenated into a single array of length 2N.
+    // AutofillValue.forList(int) returns an index into that array, so option texts and non-numeric
+    // option values are concatenated into a single array of length 2N.
     private static String[] getSelectAutofillOptions(
             List<SelectOption> selectOptions, boolean includeSelectOptionValues) {
         int numOptions = selectOptions.size();
@@ -168,7 +188,8 @@ public class FormData {
             SelectOption option = selectOptions.get(i);
             options[i] = option.getText();
             if (includeSelectOptionValues) {
-                options[numOptions + i] = option.getValue();
+                String value = option.getValue();
+                options[numOptions + i] = isAsciiDigitsOnly(value) ? "" : value;
             }
         }
         return options;

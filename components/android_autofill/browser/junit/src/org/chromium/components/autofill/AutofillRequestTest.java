@@ -28,7 +28,7 @@ import java.util.Arrays;
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures({
     AndroidAutofillFeatures.ANDROID_AUTOFILL_IMPROVED_VISIBILITY_DETECTION_NAME,
-    AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_SELECT_OPTION_VALUES_NAME
+    AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_ADDRESS_SELECT_OPTION_VALUES_NAME
 })
 public class AutofillRequestTest {
     private static final int FORM_SESSION_ID = 123;
@@ -181,6 +181,7 @@ public class AutofillRequestTest {
     // Tests that the control-type specific data of a list field is set correctly.
     public void testControlTypeSpecificInformationIsSetForListFields() {
         FormFieldDataBuilder fieldBuilder = createListFieldBuilder();
+        fieldBuilder.mIsStateOrCountryField = true;
         TestViewStructure structure =
                 fillStructureForRequest(createRequest(FORM_SESSION_ID, fieldBuilder.build()));
 
@@ -204,9 +205,115 @@ public class AutofillRequestTest {
     }
 
     @Test
-    @DisableFeatures(AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_SELECT_OPTION_VALUES_NAME)
+    // Tests that non-state/country list fields in a mixed form keep only display texts, while
+    // state/country list fields with distinct non-numeric option values include both display texts
+    // and option values.
+    public void testSelectOptionValuesOnlyIncludedForStateAndCountryFieldsInMixedForm() {
+        FormFieldDataBuilder stateSelect = createListFieldBuilder();
+        stateSelect.mIsStateOrCountryField = true;
+        FormFieldDataBuilder cardMonthSelect = createListFieldBuilder();
+        cardMonthSelect.mIsStateOrCountryField = false;
+
+        AutofillRequest request =
+                createRequest(FORM_SESSION_ID, stateSelect.build(), cardMonthSelect.build());
+        TestViewStructure structure = fillStructureForRequest(request);
+
+        assertEquals(2, structure.getChildCount());
+        TestViewStructure stateChild = structure.getChild(0);
+        TestViewStructure cardMonthChild = structure.getChild(1);
+
+        assertArrayEquals(
+                new String[] {"content1", "content2", "value1", "value2"},
+                stateChild.getAutofillOptions());
+        assertArrayEquals(
+                new String[] {"content1", "content2"}, cardMonthChild.getAutofillOptions());
+
+        // Appended option-value index succeeds for the state field but is ignored for the card
+        // month field.
+        SparseArray<AutofillValue> valuesToFill = new SparseArray<>();
+        valuesToFill.append(stateChild.getId(), AutofillValue.forList(2));
+        valuesToFill.append(cardMonthChild.getId(), AutofillValue.forList(2));
+        assertTrue(request.autofill(valuesToFill));
+        assertEquals("value1", request.getField((short) 0).getValue());
+        assertEquals("value2", request.getField((short) 1).getValue());
+    }
+
+    @Test
+    // Tests that state/country list fields whose option values match their display texts (or are
+    // empty) do not duplicate the options array.
+    public void testSelectOptionValuesSkippedWhenValuesMatchDisplayTexts() {
+        FormFieldDataBuilder fieldBuilder = new FormFieldDataBuilder();
+        fieldBuilder.mIsStateOrCountryField = true;
+        fieldBuilder.mOptions =
+                Arrays.asList(
+                        new SelectOption("", "Select"),
+                        new SelectOption("CA", "CA"),
+                        new SelectOption("NY", "NY"));
+        fieldBuilder.mValue = "CA";
+
+        AutofillRequest request = createRequest(FORM_SESSION_ID, fieldBuilder.build());
+        TestViewStructure structure = fillStructureForRequest(request);
+        TestViewStructure child = structure.getChild(0);
+
+        assertArrayEquals(new String[] {"Select", "CA", "NY"}, child.getAutofillOptions());
+
+        // Index 5 would map to "NY" (5 % 3 == 2) if the 2N range were accepted.
+        SparseArray<AutofillValue> valuesToFill = new SparseArray<>();
+        valuesToFill.append(child.getId(), AutofillValue.forList(5));
+        assertFalse(request.autofill(valuesToFill));
+        assertEquals("CA", request.getField((short) 0).getValue());
+    }
+
+    @Test
+    // Tests that state/country list fields whose distinct option values are all numeric IDs do not
+    // duplicate the options array, while mixed selects blank out digit-only option values.
+    public void testSelectOptionValuesSkipsNumericOptionValues() {
+        FormFieldDataBuilder numericIds = new FormFieldDataBuilder();
+        numericIds.mIsStateOrCountryField = true;
+        numericIds.mOptions =
+                Arrays.asList(
+                        new SelectOption("", "Select"),
+                        new SelectOption("1", "California"),
+                        new SelectOption("2", "New York"));
+        numericIds.mValue = "1";
+
+        FormFieldDataBuilder mixedValues = new FormFieldDataBuilder();
+        mixedValues.mIsStateOrCountryField = true;
+        mixedValues.mOptions =
+                Arrays.asList(
+                        new SelectOption("0", "Select"),
+                        new SelectOption("CA", "California"),
+                        new SelectOption("NY", "New York"));
+        mixedValues.mValue = "0";
+
+        AutofillRequest request =
+                createRequest(FORM_SESSION_ID, numericIds.build(), mixedValues.build());
+        TestViewStructure structure = fillStructureForRequest(request);
+        TestViewStructure numericChild = structure.getChild(0);
+        TestViewStructure mixedChild = structure.getChild(1);
+
+        assertArrayEquals(
+                new String[] {"Select", "California", "New York"},
+                numericChild.getAutofillOptions());
+        assertArrayEquals(
+                new String[] {"Select", "California", "New York", "", "CA", "NY"},
+                mixedChild.getAutofillOptions());
+
+        SparseArray<AutofillValue> valuesToFill = new SparseArray<>();
+        valuesToFill.append(numericChild.getId(), AutofillValue.forList(5));
+        valuesToFill.append(mixedChild.getId(), AutofillValue.forList(4));
+        assertTrue(request.autofill(valuesToFill));
+        assertEquals("1", request.getField((short) 0).getValue());
+        assertEquals("CA", request.getField((short) 1).getValue());
+        assertEquals(AutofillValue.forList(4), request.getFieldNewValue(1));
+    }
+
+    @Test
+    @DisableFeatures(
+            AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_ADDRESS_SELECT_OPTION_VALUES_NAME)
     public void testControlTypeSpecificInformationIsSetForListFieldsWithoutOptionValues() {
         FormFieldDataBuilder fieldBuilder = createListFieldBuilder();
+        fieldBuilder.mIsStateOrCountryField = true;
         TestViewStructure structure =
                 fillStructureForRequest(createRequest(FORM_SESSION_ID, fieldBuilder.build()));
 
@@ -258,6 +365,7 @@ public class AutofillRequestTest {
     // Tests that autofill() updates the underlying FormFieldData for a list field.
     public void testAutofillUpdatesListField() {
         FormFieldDataBuilder fieldBuilder = createListFieldBuilder();
+        fieldBuilder.mIsStateOrCountryField = true;
         AutofillRequest request = createRequest(FORM_SESSION_ID, fieldBuilder.build());
         TestViewStructure structure = fillStructureForRequest(request);
         assertEquals(1, structure.getChildCount());
@@ -270,26 +378,36 @@ public class AutofillRequestTest {
         assertTrue(request.autofill(valuesToFill));
         // The underlying FormFieldData object is updated.
         assertEquals("value1", request.getField((short) 0).getValue());
+        assertEquals(AutofillValue.forList(0), request.getFieldNewValue(0));
 
-        // Matching an appended option value index (N..2N-1) maps back to mOptions.get(j % N).
+        // Matching an appended option value index (N..2N-1) maps back to mOptions.get(j % N) and
+        // echoes back the filled index until the field is edited.
         valuesToFill.put(child.getId(), AutofillValue.forList(3));
         assertTrue(request.autofill(valuesToFill));
         assertEquals("value2", request.getField((short) 0).getValue());
-        assertEquals(AutofillValue.forList(1), request.getFieldNewValue(0));
+        assertEquals(AutofillValue.forList(3), request.getFieldNewValue(0));
 
-        // Invalid list indices are ignored.
+        // Invalid list indices are ignored and preserve the autofilled list index.
         valuesToFill.put(child.getId(), AutofillValue.forList(4));
         assertFalse(request.autofill(valuesToFill));
         assertEquals("value2", request.getField((short) 0).getValue());
+        assertEquals(AutofillValue.forList(3), request.getFieldNewValue(0));
         valuesToFill.put(child.getId(), AutofillValue.forList(-1));
         assertFalse(request.autofill(valuesToFill));
         assertEquals("value2", request.getField((short) 0).getValue());
+        assertEquals(AutofillValue.forList(3), request.getFieldNewValue(0));
+
+        // Once the user edits the field, getFieldNewValue() reports the 0..N-1 index again.
+        request.getField((short) 0).updateValue("value2");
+        assertEquals(AutofillValue.forList(1), request.getFieldNewValue(0));
     }
 
     @Test
-    @DisableFeatures(AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_SELECT_OPTION_VALUES_NAME)
+    @DisableFeatures(
+            AndroidAutofillFeatures.ANDROID_AUTOFILL_INCLUDE_ADDRESS_SELECT_OPTION_VALUES_NAME)
     public void testAutofillUpdatesListFieldWithoutOptionValues() {
         FormFieldDataBuilder fieldBuilder = createListFieldBuilder();
+        fieldBuilder.mIsStateOrCountryField = true;
         AutofillRequest request = createRequest(FORM_SESSION_ID, fieldBuilder.build());
         TestViewStructure structure = fillStructureForRequest(request);
         assertEquals(1, structure.getChildCount());

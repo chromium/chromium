@@ -30,6 +30,7 @@ public class FormFieldDataBuilder {
     boolean mFocusable;
     boolean mVisible;
     boolean mIsAutofilled;
+    boolean mIsStateOrCountryField;
     RectF mBoundsInContainerViewCoordinates = new RectF();
     String mOrigin = "";
 
@@ -58,6 +59,7 @@ public class FormFieldDataBuilder {
                         mFocusable,
                         mVisible,
                         mIsAutofilled,
+                        mIsStateOrCountryField,
                         mOrigin);
         result.setBoundsInContainerViewCoordinates(mBoundsInContainerViewCoordinates);
         return result;

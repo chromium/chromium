@@ -59,11 +59,20 @@ public class FormFieldData {
     // The bounds in the container view's coordinates.
     private @Nullable RectF mBoundsInContainerViewCoordinates;
 
+    private static final int INVALID_LIST_INDEX = -1;
+
     private String mValue;
     private boolean mFocusable;
     private final boolean mVisible;
+    // Whether this field was classified as a state or country field when this Java peer was
+    // created; frozen per FormFieldData instance so ViewStructure population and autofill() on the
+    // same request agree.
+    private final boolean mIsStateOrCountryField;
     // Indicates whether mValue is autofilled.
     private boolean mAutofilled;
+    // Raw list index last filled by the autofill service, used to echo back the same index while
+    // the field remains autofilled with that option.
+    private int mAutofilledListIndex = INVALID_LIST_INDEX;
     // Indicates whether this fields was autofilled, but changed by user.
     private boolean mPreviouslyAutofilled;
 
@@ -97,6 +106,7 @@ public class FormFieldData {
             boolean focusable,
             boolean visible,
             boolean isAutofilled,
+            boolean isStateOrCountryField,
             String origin) {
         mName = name;
         mLabel = label;
@@ -125,6 +135,7 @@ public class FormFieldData {
         mFocusable = focusable;
         mVisible = visible;
         mAutofilled = isAutofilled;
+        mIsStateOrCountryField = isStateOrCountryField;
     }
 
     public @ControlType int getControlType() {
@@ -158,12 +169,25 @@ public class FormFieldData {
 
     public void setAutofillValue(String value) {
         mValue = value;
+        mAutofilledListIndex = INVALID_LIST_INDEX;
         updateAutofillState(true);
     }
 
-    @CalledByNative
-    private void updateValue(String value) {
+    public void setAutofillListValue(String value, int listIndex) {
         mValue = value;
+        mAutofilledListIndex = listIndex;
+        updateAutofillState(true);
+    }
+
+    public int getAutofilledListIndex() {
+        return mAutofilled ? mAutofilledListIndex : INVALID_LIST_INDEX;
+    }
+
+    @CalledByNative
+    @VisibleForTesting
+    void updateValue(String value) {
+        mValue = value;
+        mAutofilledListIndex = INVALID_LIST_INDEX;
         updateAutofillState(false);
     }
 
@@ -178,6 +202,10 @@ public class FormFieldData {
 
     public boolean getVisible() {
         return mVisible;
+    }
+
+    public boolean isStateOrCountryField() {
+        return mIsStateOrCountryField;
     }
 
     @CalledByNative
@@ -259,6 +287,7 @@ public class FormFieldData {
             boolean focusable,
             boolean visible,
             boolean isAutofilled,
+            boolean isStateOrCountryField,
             String origin) {
         return new FormFieldData(
                 name,
@@ -283,6 +312,7 @@ public class FormFieldData {
                 focusable,
                 visible,
                 isAutofilled,
+                isStateOrCountryField,
                 origin);
     }
 }

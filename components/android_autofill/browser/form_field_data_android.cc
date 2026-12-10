@@ -50,6 +50,31 @@ bool FormFieldDataAndroid::FieldTypes::operator==(FieldType type) const {
          server_predictions.size() == 1 && server_predictions[0] == type;
 }
 
+// static
+bool FormFieldDataAndroid::IsStateOrCountryField(
+    const FormFieldData& field,
+    const FieldTypes& field_types) {
+  if (!field_types.overall_type.empty()) {
+    return field_types.overall_type ==
+               FieldTypeToStringView(ADDRESS_HOME_STATE) ||
+           field_types.overall_type ==
+               FieldTypeToStringView(ADDRESS_HOME_COUNTRY) ||
+           field_types.overall_type ==
+               FieldTypeToStringView(HtmlFieldType::kAddressLevel1) ||
+           field_types.overall_type ==
+               FieldTypeToStringView(HtmlFieldType::kCountryCode) ||
+           field_types.overall_type ==
+               FieldTypeToStringView(HtmlFieldType::kCountryName);
+  }
+  if (!field.parsed_autocomplete().has_value()) {
+    return false;
+  }
+  FieldType autocomplete_type = HtmlFieldTypeToBestCorrespondingFieldType(
+      field.parsed_autocomplete()->field_type);
+  return autocomplete_type == ADDRESS_HOME_STATE ||
+         autocomplete_type == ADDRESS_HOME_COUNTRY;
+}
+
 FormFieldDataAndroid::FormFieldDataAndroid(FormFieldData* field)
     : bridge_(AndroidAutofillBridgeFactory::GetInstance()
                   .CreateFormFieldDataAndroidBridge()),

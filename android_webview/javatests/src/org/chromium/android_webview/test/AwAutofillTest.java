@@ -739,6 +739,7 @@ public class AwAutofillTest extends AwParameterizedTest {
         assertEquals("month", htmlInfo1.getAttribute("name"));
         assertEquals("select1", htmlInfo1.getAttribute("id"));
         CharSequence[] options = child1.getAutofillOptions();
+        assertEquals(2, options.length);
         assertEquals("Jan", options[0]);
         assertEquals("Feb", options[1]);
 
@@ -782,6 +783,89 @@ public class AwAutofillTest extends AwParameterizedTest {
         ArrayList<Pair<Integer, AutofillValue>> changedValues = getChangedValues();
         assertEquals("Juan", changedValues.get(0).second.getTextValue());
         assertEquals(1, changedValues.get(1).second.getListValue());
+    }
+
+    @Test
+    @SmallTest
+    @CommandLineFlags.Add({
+        "enable-features=AndroidAutofillIncludeAddressSelectOptionValues",
+        "disable-features=AutofillServerCommunication"
+    })
+    @Feature({"AndroidWebView"})
+    public void testSelectOptionValuesIncludedForStateAndCountryOnly() throws Throwable {
+        loadHTML(
+                """
+                <form action='a.html' name='checkout'>
+                    <input type='text' id='name' autocomplete='name'>
+                    <select id='state' autocomplete='address-level1'>
+                        <option value='0'>Select</option>
+                        <option value='CA'>California</option>
+                        <option value='NY'>New York</option>
+                    </select>
+                    <select id='city' autocomplete='address-level2'>
+                        <option value='1'>San Francisco</option>
+                        <option value='2'>Los Angeles</option>
+                    </select>
+                    <select id='month' autocomplete='cc-exp-month'>
+                        <option value='01'>Jan</option>
+                        <option value='02'>Feb</option>
+                    </select>
+                </form>\
+                """);
+        int cnt = 0;
+        executeJavaScriptAndWaitForResult("document.getElementById('name').select();");
+        dispatchDownAndUpKeyEvents(KeyEvent.KEYCODE_A);
+        cnt +=
+                waitForCallbackAndVerifyTypes(
+                        cnt,
+                        new Integer[] {
+                            AUTOFILL_VIEW_ENTERED, AUTOFILL_SESSION_STARTED, AUTOFILL_VALUE_CHANGED
+                        });
+        invokeOnProvideAutoFillVirtualStructure();
+        TestViewStructure viewStructure = mTestValues.testViewStructure;
+        assertNotNull(viewStructure);
+        assertEquals(4, viewStructure.getChildCount());
+
+        TestViewStructure stateChild = viewStructure.getChild(1);
+        TestViewStructure cityChild = viewStructure.getChild(2);
+        TestViewStructure monthChild = viewStructure.getChild(3);
+
+        assertArrayEquals(
+                new CharSequence[] {"Select", "California", "New York", "", "CA", "NY"},
+                stateChild.getAutofillOptions());
+        assertArrayEquals(
+                new CharSequence[] {"San Francisco", "Los Angeles"},
+                cityChild.getAutofillOptions());
+        assertArrayEquals(new CharSequence[] {"Jan", "Feb"}, monthChild.getAutofillOptions());
+
+        // Fill state via the appended option-value half (index 4 -> "CA") and card month via 1.
+        SparseArray<AutofillValue> values = new SparseArray<>();
+        values.append(stateChild.getId(), AutofillValue.forList(4));
+        values.append(monthChild.getId(), AutofillValue.forList(1));
+        cnt = getCallbackCount();
+        clearChangedValues();
+        invokeAutofill(values);
+
+        waitForCallbackAndVerifyTypes(
+                cnt,
+                new Integer[] {
+                    AUTOFILL_VALUE_CHANGED,
+                    AUTOFILL_VALUE_CHANGED,
+                    AUTOFILL_VALUE_CHANGED,
+                    AUTOFILL_VALUE_CHANGED,
+                });
+
+        assertEquals(
+                "\"CA\"",
+                executeJavaScriptAndWaitForResult("document.getElementById('state').value;"));
+        assertEquals(
+                "\"02\"",
+                executeJavaScriptAndWaitForResult("document.getElementById('month').value;"));
+
+        // Verify the echoed list value matches the filled index (4) rather than the text index (1).
+        ArrayList<Pair<Integer, AutofillValue>> changedValues = getChangedValues();
+        assertEquals(4, changedValues.get(1).second.getListValue());
+        assertEquals(1, changedValues.get(3).second.getListValue());
     }
 
     /** Tests that a frame-transcending form is filled correctly. */

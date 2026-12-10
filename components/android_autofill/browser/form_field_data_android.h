@@ -48,6 +48,12 @@ class FormFieldDataAndroid {
     std::vector<FieldType> server_predictions;
   };
 
+  // Returns whether `field` is classified as a state or country field based on
+  // `field_types`, falling back to `field.parsed_autocomplete()` before field
+  // types have been populated.
+  static bool IsStateOrCountryField(const FormFieldData& field,
+                                    const FieldTypes& field_types);
+
   explicit FormFieldDataAndroid(FormFieldData* field);
   FormFieldDataAndroid(const FormFieldDataAndroid&) = delete;
   FormFieldDataAndroid& operator=(const FormFieldDataAndroid&) = delete;
