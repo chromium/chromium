@@ -8,6 +8,7 @@
 #include "ash/shell.h"
 #include "ash/system/accessibility/mouse_keys/mouse_keys_bubble_view.h"
 #include "ash/wm/collision_detection/collision_detection_utils.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

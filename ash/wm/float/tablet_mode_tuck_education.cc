@@ -18,6 +18,7 @@
 #include "ui/compositor/layer_animator.h"
 #include "ui/compositor/property_change_reason.h"
 #include "ui/display/display.h"
+#include "ui/display/screen.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/transform_util.h"
 #include "ui/views/animation/animation_builder.h"

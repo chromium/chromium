@@ -32,6 +32,7 @@
 #include "ash/wm/window_util.h"
 #include "base/memory/raw_ptr.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/geometry/rect.h"

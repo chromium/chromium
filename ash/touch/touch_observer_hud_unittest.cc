@@ -18,6 +18,7 @@
 #include "base/time/time.h"
 #include "ui/aura/window.h"
 #include "ui/display/manager/display_manager.h"
+#include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"

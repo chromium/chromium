@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "ash/wm/multi_display/persistent_window_controller.h"
+
 #include "ash/display/display_move_window_util.h"
 #include "ash/display/screen_orientation_controller_test_api.h"
 #include "ash/display/window_tree_host_manager.h"
@@ -18,6 +19,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ui/base/display_util.h"
 #include "chromeos/ui/base/window_state_type.h"
+#include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 
 using session_manager::SessionState;

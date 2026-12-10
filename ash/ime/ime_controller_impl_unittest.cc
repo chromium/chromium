@@ -17,6 +17,7 @@
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/ime/ash/extension_ime_util.h"
 #include "ui/display/manager/display_manager.h"
+#include "ui/display/screen.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/widget/widget.h"
 

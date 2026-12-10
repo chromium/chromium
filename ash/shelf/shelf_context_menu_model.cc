@@ -31,6 +31,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/models/image_model.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

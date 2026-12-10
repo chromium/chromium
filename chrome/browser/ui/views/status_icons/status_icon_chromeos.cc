@@ -7,6 +7,7 @@
 #include "ash/shell.h"
 #include "base/functional/bind.h"
 #include "base/notimplemented.h"
+#include "ui/display/screen.h"
 
 namespace {
 

@@ -20,6 +20,7 @@
 #include "ui/aura/window_tree_host.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/test/begin_main_frame_waiter.h"
+#include "ui/display/screen.h"
 
 namespace exo::wayland {
 

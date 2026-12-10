@@ -20,6 +20,7 @@
 #include "components/exo/xdg_shell_surface.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "ui/aura/env.h"
+#include "ui/display/screen.h"
 #include "ui/display/types/display_constants.h"
 
 namespace {

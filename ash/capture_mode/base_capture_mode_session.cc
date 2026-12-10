@@ -16,6 +16,7 @@
 #include "base/memory/weak_ptr.h"
 #include "ui/aura/client/capture_client.h"
 #include "ui/compositor/layer_textured.h"
+#include "ui/display/screen.h"
 #include "ui/wm/core/coordinate_conversion.h"
 
 namespace ash {

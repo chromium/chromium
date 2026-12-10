@@ -22,6 +22,7 @@
 #include "ash/wm/splitview/split_view_utils.h"
 #include "ash/wm/window_properties.h"
 #include "ash/wm/window_util.h"
+#include "ui/display/screen.h"
 #include "ui/wm/public/activation_client.h"
 
 namespace ash {

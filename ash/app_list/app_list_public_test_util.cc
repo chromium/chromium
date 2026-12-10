@@ -12,6 +12,7 @@
 #include "ash/app_list/views/app_list_view.h"
 #include "ash/app_list/views/search_box_view.h"
 #include "ash/shell.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

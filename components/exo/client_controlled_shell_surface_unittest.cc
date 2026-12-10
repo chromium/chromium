@@ -73,6 +73,7 @@
 #include "ui/decoration/decoration.h"
 #include "ui/decoration/shadow.h"
 #include "ui/display/display.h"
+#include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/display/types/display_constants.h"
 #include "ui/display/util/display_util.h"

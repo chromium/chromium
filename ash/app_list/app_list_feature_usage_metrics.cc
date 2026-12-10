@@ -12,6 +12,7 @@
 #include "ash/shell.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "chromeos/ash/components/feature_usage/feature_usage_metrics.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 namespace {

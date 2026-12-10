@@ -15,6 +15,7 @@
 #include "ash/system/notification_center/ash_message_popup_collection.h"
 #include "ash/wm/work_area_insets.h"
 #include "ui/base/class_property.h"
+#include "ui/display/screen.h"
 #include "ui/views/widget/widget.h"
 #include "ui/wm/core/coordinate_conversion.h"
 

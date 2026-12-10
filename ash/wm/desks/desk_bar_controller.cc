@@ -30,6 +30,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/presentation_time_recorder.h"
+#include "ui/display/screen.h"
 #include "ui/display/tablet_state.h"
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"

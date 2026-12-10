@@ -11,6 +11,7 @@
 #include "components/exo/wayland/wayland_display_output.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/wayland/wayland_display_util.h"
+#include "ui/display/screen.h"
 
 namespace exo::wayland {
 

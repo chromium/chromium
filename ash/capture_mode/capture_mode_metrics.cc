@@ -10,6 +10,7 @@
 #include "ash/system/toast/anchored_nudge_manager_impl.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

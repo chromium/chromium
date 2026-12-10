@@ -11,6 +11,7 @@
 #include "ash/wallpaper/wallpaper_controller_impl.h"
 #include "base/command_line.h"
 #include "ui/display/manager/display_manager.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 namespace {

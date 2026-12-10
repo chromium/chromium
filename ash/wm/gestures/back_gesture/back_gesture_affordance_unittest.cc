@@ -11,6 +11,7 @@
 #include "ash/wm/splitview/split_view_divider.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
 #include "base/strings/string_number_conversions.h"
+#include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 
 namespace ash {

@@ -15,6 +15,7 @@
 #include "ash/shelf/shelf_widget.h"
 #include "ash/shell.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/display/screen.h"
 
 namespace {
 

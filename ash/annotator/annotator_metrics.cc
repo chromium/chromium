@@ -6,6 +6,7 @@
 
 #include "ash/shell.h"
 #include "base/metrics/histogram_functions.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

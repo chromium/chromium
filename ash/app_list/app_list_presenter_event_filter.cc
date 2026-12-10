@@ -25,6 +25,7 @@
 #include "ash/system/status_area_widget.h"
 #include "base/check.h"
 #include "ui/aura/window.h"
+#include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/view.h"

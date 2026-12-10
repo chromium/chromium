@@ -27,6 +27,7 @@
 #include "base/test/task_environment.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/manager/display_manager.h"
+#include "ui/display/screen.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/wm/core/cursor_manager.h"
 

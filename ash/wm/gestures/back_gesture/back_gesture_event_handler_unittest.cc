@@ -38,6 +38,7 @@
 #include "ui/aura/client/aura_constants.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/test_accelerator_target.h"
+#include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 
 namespace ash {

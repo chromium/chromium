@@ -25,6 +25,7 @@
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "ui/compositor/compositor.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

@@ -28,6 +28,7 @@
 #include "ui/aura/window.h"
 #include "ui/compositor/presentation_time_recorder.h"
 #include "ui/display/display_switches.h"
+#include "ui/display/screen.h"
 #include "ui/events/test/event_generator.h"
 
 namespace ash {

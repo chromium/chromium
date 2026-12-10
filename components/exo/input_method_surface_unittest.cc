@@ -10,6 +10,7 @@
 #include "components/exo/test/exo_test_base.h"
 #include "components/exo/test/exo_test_helper.h"
 #include "ui/display/display.h"
+#include "ui/display/screen.h"
 
 namespace exo {
 

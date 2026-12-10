@@ -15,6 +15,7 @@
 #include "base/time/time.h"
 #include "components/prefs/pref_service.h"
 #include "ui/aura/client/window_types.h"
+#include "ui/display/screen.h"
 #include "ui/display/tablet_state.h"
 #include "ui/wm/public/activation_client.h"
 

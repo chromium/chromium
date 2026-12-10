@@ -18,6 +18,7 @@
 #include "components/desks_storage/core/admin_template_model.h"
 #include "components/desks_storage/core/admin_template_service.h"
 #include "components/desks_storage/core/desk_model.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

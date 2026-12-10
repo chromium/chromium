@@ -18,6 +18,7 @@
 #include "components/prefs/pref_service.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/menu_separator_types.h"
+#include "ui/display/screen.h"
 #include "ui/views/controls/menu/menu_types.h"
 
 namespace ash {

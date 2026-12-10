@@ -27,7 +27,6 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
-#include "ui/display/screen.h"
 #include "ui/events/event_target.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/wm/public/activation_change_observer.h"

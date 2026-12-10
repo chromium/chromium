@@ -15,6 +15,7 @@
 #include "ui/base/hit_test.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/compositor/test/test_utils.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 

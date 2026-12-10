@@ -13,6 +13,7 @@
 #include "ash/shell.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ui/compositor/layer.h"
+#include "ui/display/screen.h"
 #include "ui/wm/public/activation_client.h"
 
 namespace ash {

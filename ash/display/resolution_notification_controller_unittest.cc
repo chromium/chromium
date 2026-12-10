@@ -22,6 +22,7 @@
 #include "ui/base/l10n/time_format.h"
 #include "ui/display/display_features.h"
 #include "ui/display/manager/display_manager.h"
+#include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/label.h"

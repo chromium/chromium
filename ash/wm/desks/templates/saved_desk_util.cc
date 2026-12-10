@@ -23,6 +23,7 @@
 #include "components/app_restore/window_properties.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "ui/display/screen.h"
 
 namespace ash {
 namespace {
