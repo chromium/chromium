@@ -4969,6 +4969,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/589701327.
+      name: "PositionForPointSkipPseudoElement",
+      status: "stable",
+    },
+    {
       name: "PositionOutsideTabSpanCheckSiblingNode",
       status: "stable",
     },
