@@ -186,16 +186,20 @@ public class BookmarkDesktopNavigationMediatorUnitTest {
     @Test
     public void testClickHandling() {
         var userActionTester = new UserActionTester();
-        assertEquals(4, mModelList.size());
-        ListItem item = mModelList.get(0);
-        Runnable onClick = item.model.get(NavigationPaneProperties.ON_CLICK_HANDLER);
-        onClick.run();
+        try {
+            assertEquals(4, mModelList.size());
+            ListItem item = mModelList.get(0);
+            Runnable onClick = item.model.get(NavigationPaneProperties.ON_CLICK_HANDLER);
+            onClick.run();
 
-        verify(mBookmarkDelegate).openFolder(mBookmarkModel.getDesktopFolderId());
-        assertTrue(
-                userActionTester
-                        .getActions()
-                        .contains("MobileBookmarkManagerSidePanelFolderOpened"));
+            verify(mBookmarkDelegate).openFolder(mBookmarkModel.getDesktopFolderId());
+            assertTrue(
+                    userActionTester
+                            .getActions()
+                            .contains("MobileBookmarkManagerSidePanelFolderOpened"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     @Test
