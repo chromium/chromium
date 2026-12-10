@@ -4095,16 +4095,25 @@ public class ChromeContextMenuPopulatorTest {
      */
     private ListItem findItemWithId(List<ModelList> menuState, int itemId) {
         for (ModelList group : menuState) {
-            for (ListItem item : group) {
-                if (item.type == MENU_ITEM
-                        || item.type == ContextMenuItemType.CONTEXT_MENU_ITEM_WITH_ICON_BUTTON) {
-                    if (item.model.get(MENU_ITEM_ID) == itemId) {
-                        return item;
-                    }
-                }
+            int index = findItemIndex(group, itemId);
+            if (index != -1) {
+                return group.get(index);
             }
         }
         return null;
+    }
+
+    private int findItemIndex(ModelList group, int itemId) {
+        for (int i = 0; i < group.size(); i++) {
+            ListItem item = group.get(i);
+            if (item.type == MENU_ITEM
+                    || item.type == ContextMenuItemType.CONTEXT_MENU_ITEM_WITH_ICON_BUTTON) {
+                if (item.model.get(MENU_ITEM_ID) == itemId) {
+                    return i;
+                }
+            }
+        }
+        return -1;
     }
 
     private CustomContentAction createSimpleContentAction(int actionId) {
@@ -4398,6 +4407,61 @@ public class ChromeContextMenuPopulatorTest {
                     "Should not show Ask Gemini for non-HTTP/HTTPS scheme: " + url,
                     mPopulator.shouldShowAskGeminiForLink());
         }
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    @EnableFeatures({ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU, ChromeFeatureList.TAB_BOTTOM_SHEET})
+    public void testBuildContextMenu_askGeminiLink_defaultPosition() {
+        setAllMandatoryFlowsComplete();
+        GlicEnabling.setEnabledForTesting(true);
+        ContextMenuParams params = getHttpLinkParams();
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        ModelList linkGroup = mPopulator.buildContextMenu().get(0);
+        int askGeminiIndex = findItemIndex(linkGroup, R.id.contextmenu_ask_gemini);
+        int copyLinkAddressIndex = findItemIndex(linkGroup, R.id.contextmenu_copy_link_address);
+        assertTrue(askGeminiIndex > 0);
+        assertEquals(copyLinkAddressIndex - 1, askGeminiIndex);
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    @EnableFeatures({
+        ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":link_menu_position/after_copy",
+        ChromeFeatureList.TAB_BOTTOM_SHEET
+    })
+    public void testBuildContextMenu_askGeminiLink_afterCopyPosition() {
+        setAllMandatoryFlowsComplete();
+        GlicEnabling.setEnabledForTesting(true);
+        ContextMenuParams params = getHttpLinkParams();
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        ModelList linkGroup = mPopulator.buildContextMenu().get(0);
+        int askGeminiIndex = findItemIndex(linkGroup, R.id.contextmenu_ask_gemini);
+        int copyLinkTextIndex = findItemIndex(linkGroup, R.id.contextmenu_copy_link_text);
+        int saveLinkIndex = findItemIndex(linkGroup, R.id.contextmenu_save_link_as);
+        assertEquals(copyLinkTextIndex + 1, askGeminiIndex);
+        assertEquals(saveLinkIndex - 1, askGeminiIndex);
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    @EnableFeatures({
+        ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":link_menu_position/bottom",
+        ChromeFeatureList.TAB_BOTTOM_SHEET
+    })
+    public void testBuildContextMenu_askGeminiLink_bottomPosition() {
+        setAllMandatoryFlowsComplete();
+        GlicEnabling.setEnabledForTesting(true);
+        ContextMenuParams params = getHttpLinkParams();
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        ModelList linkGroup = mPopulator.buildContextMenu().get(0);
+        int askGeminiIndex = findItemIndex(linkGroup, R.id.contextmenu_ask_gemini);
+        int shareLinkIndex = findItemIndex(linkGroup, R.id.contextmenu_share_link);
+        assertEquals(linkGroup.size() - 1, askGeminiIndex);
+        assertEquals(shareLinkIndex + 1, askGeminiIndex);
     }
 
     @Test

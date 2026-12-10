@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.glic;
 import android.content.Context;
 import android.text.TextUtils;
 
+import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.DeviceInfo;
@@ -16,15 +17,34 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab_bottom_sheet.TabBottomSheetUtils;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+
 /** Enabling checks and parameters for Ask Gemini context menu entry points. */
 @NullMarked
 public final class GlicContextMenuUtils {
+
+    /** Placement of the "Ask Gemini" item within the link context menu group. */
+    @IntDef({
+        LinkMenuPosition.DEFAULT,
+        LinkMenuPosition.AFTER_COPY,
+        LinkMenuPosition.BOTTOM,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface LinkMenuPosition {
+        int DEFAULT = 0;
+        int AFTER_COPY = 1;
+        int BOTTOM = 2;
+    }
 
     private static final String PARAM_SHOW_ASK_GEMINI_ON_LINK = "show_on_link";
     private static final String PARAM_SHOW_ASK_GEMINI_ON_PAGE = "show_on_page";
     private static final String PARAM_SHOW_ASK_GEMINI_ON_IMAGE_MOBILE = "show_on_image_mobile";
     private static final String PARAM_SHOW_ASK_GEMINI_ON_SELECTION = "show_on_selection";
     private static final String PARAM_SHOW_GEMINI_ON_TAB_STRIP = "show_gemini_on_tab_strip";
+    private static final String PARAM_ASK_GEMINI_LINK_MENU_POSITION = "link_menu_position";
+    private static final String LINK_MENU_POSITION_AFTER_COPY = "after_copy";
+    private static final String LINK_MENU_POSITION_BOTTOM = "bottom";
 
     @VisibleForTesting
     public static final String PARAM_ASK_GEMINI_SELECTION_MENU_POSITION = "selection_menu_position";
@@ -141,6 +161,24 @@ public final class GlicContextMenuUtils {
         return ChromeFeatureList.getFieldTrialParamByFeature(
                 ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU,
                 PARAM_ASK_GEMINI_SELECTION_MENU_POSITION);
+    }
+
+    /**
+     * Returns the configured placement of the "Ask Gemini" link menu item. Activates the Finch
+     * study, so call only after {@link #shouldShowAskGeminiForLink} returns true.
+     */
+    public static @LinkMenuPosition int getAskGeminiLinkMenuPosition() {
+        String position =
+                ChromeFeatureList.getFieldTrialParamByFeature(
+                        ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU,
+                        PARAM_ASK_GEMINI_LINK_MENU_POSITION);
+        if (LINK_MENU_POSITION_AFTER_COPY.equals(position)) {
+            return LinkMenuPosition.AFTER_COPY;
+        }
+        if (LINK_MENU_POSITION_BOTTOM.equals(position)) {
+            return LinkMenuPosition.BOTTOM;
+        }
+        return LinkMenuPosition.DEFAULT;
     }
 
     /** Whether the selected text should be sent as a prompt when invoking Ask Gemini. */
