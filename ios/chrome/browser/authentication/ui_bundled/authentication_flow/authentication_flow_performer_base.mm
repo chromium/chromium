@@ -372,4 +372,11 @@ void CompletePostSignInActions(PostSignInActionSet post_signin_actions,
   // Dialogs are not displayed directly by the base class.
 }
 
+- (void)interrupt {
+  [_errorAlertCoordinator stop];
+  _errorAlertCoordinator = nil;
+  [self stopWatchdogTimer];
+  _delegate = nil;
+}
+
 @end

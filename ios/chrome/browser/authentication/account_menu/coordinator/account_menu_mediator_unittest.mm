@@ -726,3 +726,25 @@ TEST_F(AccountMenuMediatorTest, TestSigninDisabled) {
   GetApplicationContext()->GetLocalState()->SetBoolean(
       prefs::kSigninAllowedOnDevice, false);
 }
+
+// Tests that disconnecting the mediator interrupts an in-flight authentication
+// flow and clears it so subsequent disconnects do not interrupt it again.
+TEST_F(AccountMenuMediatorTest, TestDisconnectInterruptsAuthenticationFlow) {
+  const CGRect target = CGRect();
+  OCMExpect([consumer_mock_ switchingStarted]);
+  OCMExpect([consumer_mock_ setUserInteractionsEnabled:NO]);
+  OCMExpect([delegate_mock_ authenticationFlow:kSecondaryIdentity
+                                    anchorRect:target])
+      .andReturn(authentication_flow_mock_);
+  OCMExpect([authentication_flow_mock_
+      setDelegate:(id<AuthenticationFlowDelegate>)mediator_]);
+  OCMExpect([authentication_flow_mock_ startSignIn]);
+  [mediator_ accountTappedWithGaiaID:kSecondaryIdentity.gaiaId
+                          targetRect:target];
+  VerifyMock();
+
+  OCMExpect([authentication_flow_mock_ setDelegate:nil]);
+  OCMExpect([authentication_flow_mock_ interrupt]);
+  [mediator_ disconnect];
+  VerifyMock();
+}

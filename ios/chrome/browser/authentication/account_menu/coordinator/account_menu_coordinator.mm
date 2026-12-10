@@ -259,9 +259,10 @@ typedef NS_ENUM(NSUInteger, AccountMenuReauthAction) {
   [self stopChildrenAndViewControllerAnimated:NO];
 
   // Sets to nil the account menu objects.
-  [_mediator disconnect];
   _mediator.delegate = nil;
+  [_mediator disconnect];
   _mediator = nil;
+  _signinInProgress.reset();
 
   // Sets the service to nil.
   _authenticationService = nil;

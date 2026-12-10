@@ -12,6 +12,8 @@
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
 #import "ios/chrome/browser/authentication/ui_bundled/cells/ai_subscription_chip_constants.h"
+#import "ios/chrome/browser/bookmarks/model/bookmark_storage_type.h"
+#import "ios/chrome/browser/bookmarks/test/bookmark_earl_grey.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
 #import "ios/chrome/browser/settings/google_services/public/google_services_settings_constants.h"
@@ -29,7 +31,9 @@
 #import "ios/testing/earl_grey/app_launch_manager.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ios/testing/test_tag_registry.h"
+#import "net/test/embedded_test_server/embedded_test_server.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -709,6 +713,104 @@ TAG_SMOKE_TEST(AccountMenuTestCase, testSignOut);
   [ChromeEarlGrey
       waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
                                                  kAISubscriptionChipId)];
+}
+
+// Tests that interrupting an in-flight account switch while the authentication
+// error alert is displayed dismisses the alert cleanly and leaves the account
+// menu usable afterward.
+- (void)testInterruptAccountSwitchDuringErrorAlert {
+  // Clear the passphrase set by `-setUp` so sync activates and local account
+  // bookmarks trigger the unsynced-data confirmation dialog.
+  [ChromeEarlGrey clearFakeSyncServerData];
+
+  [SigninEarlGrey signinWithFakeIdentity:kPrimaryIdentity];
+  [SigninEarlGrey addFakeIdentity:kSecondaryIdentity];
+
+  [BookmarkEarlGrey waitForBookmarkModelLoaded];
+  [self addTeardownBlock:^{
+    [ChromeEarlGrey connectFakeSyncServerNetwork];
+    [BookmarkEarlGrey clearBookmarks];
+  }];
+  [ChromeEarlGrey disconnectFakeSyncServerNetwork];
+  [BookmarkEarlGrey addBookmarkWithTitle:@"foo"
+                                     URL:@"https://www.foo.com"
+                               inStorage:BookmarkStorageType::kAccount];
+
+  [self selectIdentityDiscAndVerify];
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kAccountMenuSecondaryAccountButtonId)]
+      performAction:grey_tap()];
+
+  // Wait for the unsynced-data confirmation alert, remove the target identity,
+  // and continue so `AuthenticationFlow` displays the authentication error
+  // alert.
+  id<GREYMatcher> switchAndDeleteButton =
+      grey_allOf(chrome_test_util::AlertAction(l10n_util::GetNSString(
+                     IDS_IOS_DATA_NOT_UPLOADED_SWITCH_DIALOG_BUTTON)),
+                 grey_sufficientlyVisible(), nil);
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:switchAndDeleteButton];
+  [SigninEarlGrey forgetFakeIdentity:kSecondaryIdentity];
+  [[EarlGrey selectElementWithMatcher:switchAndDeleteButton]
+      performAction:grey_tap()];
+
+  id<GREYMatcher> errorAlertTitle =
+      chrome_test_util::StaticTextWithAccessibilityLabelId(
+          IDS_IOS_SYNC_AUTHENTICATION_ERROR_ALERT_VIEW_TITLE);
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:errorAlertTitle];
+
+  // Interrupt the account menu by opening an external URL while the error alert
+  // is presented.
+  GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
+  const GURL expectedURL = self.testServer->GetURL("/echo");
+  [ChromeEarlGrey
+      simulateExternalAppURLOpeningAndWaitUntilOpenedWithGURL:expectedURL];
+
+  [[EarlGrey selectElementWithMatcher:errorAlertTitle]
+      assertWithMatcher:grey_nil()];
+  [self assertAccountMenuIsNotShown];
+  [SigninEarlGrey verifySignedInWithFakeIdentity:kPrimaryIdentity];
+
+  // Verify the account menu can still be opened cleanly after interruption.
+  [ChromeEarlGrey openNewTab];
+  [self selectIdentityDiscAndVerify];
+}
+
+// Tests that closing a window while an account switch is in progress interrupts
+// the authentication flow cleanly without crashing the remaining window.
+- (void)testCloseWindowDuringAccountSwitch {
+  if (![ChromeEarlGrey areMultipleWindowsSupported]) {
+    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+  }
+
+  [SigninEarlGrey signinWithFakeIdentity:kPrimaryIdentity];
+  [SigninEarlGrey addFakeIdentity:kManagedIdentity1];
+
+  // Start switching to a managed account in the first window so the flow pauses
+  // on the enterprise onboarding confirmation screen.
+  [self selectIdentityDiscAndVerify];
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kAccountMenuSecondaryAccountButtonId)]
+      performAction:grey_tap()];
+  WaitForEnterpriseOnboardingScreen();
+
+  // Open a second window so closing the first window leaves Chrome running.
+  [ChromeEarlGrey openNewWindow];
+  [ChromeEarlGrey waitUntilReadyWindowWithNumber:1];
+  [ChromeEarlGrey waitForForegroundWindowCount:2];
+
+  // Close the window where the account switch flow is still in flight.
+  [ChromeEarlGrey closeWindowWithNumber:0];
+  [ChromeEarlGrey waitForForegroundWindowCount:1];
+  [EarlGrey setRootMatcherForSubsequentInteractions:nil];
+
+  // Removing the managed identity exercises any leaked observers from the
+  // closed window.
+  [SigninEarlGrey forgetFakeIdentity:kManagedIdentity1];
+  [ChromeEarlGreyUI waitForAppToIdle];
+
+  [SigninEarlGrey verifySignedInWithFakeIdentity:kPrimaryIdentity];
+  [self selectIdentityDiscAndVerify];
 }
 
 @end

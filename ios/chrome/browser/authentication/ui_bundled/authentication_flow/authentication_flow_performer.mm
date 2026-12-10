@@ -130,13 +130,15 @@ policy::ProfileSeparationPolicies GetFakePolicyResponseForTesting() {
 }
 
 - (void)interrupt {
+  _delegate = nil;
+  [super interrupt];
   [self stopAgeMismatchSignoutCoordinator];
   [self stopManagedConfirmation];
-  _delegate = nil;
-  [self stopWatchdogTimer];
+  [self stopLeavingPrimaryAccountConfirmationDialog];
   [self stopReauthCoordinator];
   [_canSignInToChromeCapabilitiesFetcher shutdown];
   _canSignInToChromeCapabilitiesFetcher = nil;
+  _accountLevelSigninRestrictionPolicyFetcher.reset();
 }
 
 - (void)reauthIdentity:(id<SystemIdentity>)identity
@@ -414,10 +416,14 @@ policy::ProfileSeparationPolicies GetFakePolicyResponseForTesting() {
   _managedConfirmationScreenCoordinator = nil;
 }
 
-// Called when `_leavingPrimaryAccountConfirmationDialogCoordinator` is done.
-- (void)leavingPrimaryAccountConfirmationDone:(BOOL)continueFlow {
+- (void)stopLeavingPrimaryAccountConfirmationDialog {
   [_leavingPrimaryAccountConfirmationDialogCoordinator stop];
   _leavingPrimaryAccountConfirmationDialogCoordinator = nil;
+}
+
+// Called when `_leavingPrimaryAccountConfirmationDialogCoordinator` is done.
+- (void)leavingPrimaryAccountConfirmationDone:(BOOL)continueFlow {
+  [self stopLeavingPrimaryAccountConfirmationDialog];
   [_delegate authenticationFlowPerformer:self
           didAcceptToLeavePrimaryAccount:continueFlow];
 }

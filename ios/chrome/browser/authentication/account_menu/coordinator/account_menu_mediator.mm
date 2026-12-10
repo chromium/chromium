@@ -185,6 +185,9 @@
   _syncService = nullptr;
   _identities = nil;
   _primaryIdentityBeforeSignin = nullptr;
+  _authenticationFlow.delegate = nil;
+  [_authenticationFlow interrupt];
+  _authenticationFlow = nil;
 }
 
 #pragma mark - AccountMenuDataSource

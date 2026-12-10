@@ -396,3 +396,24 @@ TEST_F(AccountMenuCoordinatorTest, testBookmarksLimitExceededHelp) {
   [sync_error_handler_ openBookmarksLimitExceededHelp];
   AssertOpenAndStop();
 }
+
+// Tests that stopping the coordinator clears the mediator delegate before
+// disconnecting the mediator.
+TEST_F(AccountMenuCoordinatorTest,
+       testStopClearsMediatorDelegateBeforeDisconnect) {
+  OCMExpect(view_controller_.dataSource = nil);
+  OCMExpect(mediator_.consumer = nil);
+  OCMExpect(view_controller_.mutator = nil);
+  __block BOOL delegate_cleared = NO;
+  OCMExpect([mediator_ setDelegate:nil]).andDo(^(NSInvocation*) {
+    delegate_cleared = YES;
+  });
+  OCMExpect([mediator_ disconnect]).andDo(^(NSInvocation*) {
+    EXPECT_TRUE(delegate_cleared);
+  });
+
+  [coordinator_ stop];
+  coordinator_ = nil;
+  delegate_ = nil;
+  sync_error_handler_ = nil;
+}

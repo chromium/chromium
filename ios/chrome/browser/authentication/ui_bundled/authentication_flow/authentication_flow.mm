@@ -407,11 +407,16 @@ void CompleteSameProfileSignIn(
     return;
   }
   [_performer interrupt];
+  self.handlingError = NO;
   if (_state != AuthenticationState::kDone) {
     // The performer might not have been able to continue the flow if it was
-    // waiting for a callback (e.g. waiting for AccountReconcilor). In this
-    // case, we force the flow to finish synchronously.
-    [self cancelFlowWithReason:signin_ui::CancelationReason::kFailed];
+    // waiting for a callback (e.g. waiting for AccountReconcilor) or showing
+    // an error alert. In this case, we force the flow to finish synchronously.
+    if ([self canceled]) {
+      [self continueFlow];
+    } else {
+      [self cancelFlowWithReason:signin_ui::CancelationReason::kFailed];
+    }
   }
   DCHECK_EQ(AuthenticationState::kDone, _state);
 }
@@ -443,6 +448,7 @@ void CompleteSameProfileSignIn(
     case AuthenticationState::kHandOverToAuthenticationFlowInProfile:
       return AuthenticationState::kCompleteWithFailure;
     case AuthenticationState::kCompleteWithFailure:
+      return AuthenticationState::kCleanupBeforeDone;
     case AuthenticationState::kCleanupBeforeDone:
     case AuthenticationState::kDone:
       return AuthenticationState::kDone;

@@ -18,6 +18,10 @@
 // Returns whether the watchdog was actually running.
 - (BOOL)stopWatchdogTimer;
 
+// Cancels any outstanding work owned by the base class and dismisses the error
+// alert coordinator if shown.
+- (void)interrupt;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_AUTHENTICATION_UI_BUNDLED_AUTHENTICATION_FLOW_AUTHENTICATION_FLOW_PERFORMER_BASE_PROTECTED_H_

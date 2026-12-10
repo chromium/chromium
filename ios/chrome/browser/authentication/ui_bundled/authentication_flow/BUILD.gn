@@ -146,6 +146,7 @@ source_set("unit_tests") {
     "age_mismatch_capabilities_fetcher_unittest.mm",
     "authentication_flow_in_profile_performer_unittest.mm",
     "authentication_flow_in_profile_unittest.mm",
+    "authentication_flow_performer_unittest.mm",
     "authentication_flow_unittest.mm",
   ]
   deps = [
