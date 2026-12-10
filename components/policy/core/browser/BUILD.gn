@@ -94,24 +94,29 @@ source_set("internal") {
 
   public_deps = [
     "//base",
+    "//components/policy/core/common:internal",
     "//components/policy/resources/webui/mojom:mojo_bindings",
+    "//components/signin/public/identity_manager",
+    "//google_apis",
   ]
   deps = [
     "//build:android_buildflags",
     "//build:branding_buildflags",
+    "//components/account_id",
     "//components/google/core/common",
     "//components/keyed_service/core",
     "//components/pref_registry",
     "//components/prefs",
     "//components/reporting/proto:record_proto",
-    "//components/signin/public/identity_manager",
     "//components/strings",
     "//components/url_formatter",
     "//components/url_matcher",
     "//components/version_info",
     "//extensions/buildflags",
+    "//google_apis/gcm",
     "//net",
     "//services/network/public/cpp",
+    "//third_party/icu",
     "//third_party/re2",
     "//ui/base",
     "//url",
@@ -124,14 +129,6 @@ source_set("internal") {
     ]
     deps += [ "//components/policy/android:jni_headers" ]
   }
-
-  public_deps += [ "//components/policy/core/common:internal" ]
-  deps += [
-    "//google_apis",
-    "//google_apis/gcm",
-    "//net",
-    "//third_party/icu",
-  ]
 }
 
 static_library("test_support") {
@@ -232,6 +229,7 @@ source_set("unit_tests") {
     "//build:android_buildflags",
     "//components/policy:generated",
     "//components/policy/buildflags",
+    "//components/policy/core/common:common_constants",
     "//components/policy/core/common:test_support",
     "//components/policy/resources/webui/mojom:mojo_bindings",
     "//components/prefs:test_support",
@@ -239,6 +237,7 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager:test_support",
     "//components/url_formatter",
     "//components/url_matcher",
+    "//crypto",
     "//google_apis",
     "//google_apis/gcm",
     "//net",

@@ -3593,6 +3593,13 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="PolicyData parse error"/>
   <int value="4" label="Missing policy value"/>
   <int value="5" label="CloudPolicySettings parse error"/>
+  <int value="6" label="Validation bad initial signature"/>
+  <int value="7" label="Validation bad key verification signature"/>
+  <int value="8" label="Validation wrong policy type"/>
+  <int value="9" label="Validation bad user"/>
+  <int value="10" label="Validation bad timestamp"/>
+  <int value="11" label="Missing account info"/>
+  <int value="12" label="Validation other error"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/policy/core/browser/cloud/user_cloud_management_status_fetcher.h:UserCloudPolicyParseResult) -->

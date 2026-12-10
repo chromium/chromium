@@ -6252,9 +6252,9 @@ chromium-metrics-reviews@google.com.
   <owner>zmin@chromium.org</owner>
   <summary>
     The time between the start of a UserCloudManagementStatusFetcher fetch and
-    its successful completion (access token fetch and DM Server request).
-    Recorded once per successful fetch. Fetches that time out or are cancelled
-    by the caller before completing are not recorded here; see
+    its successful completion (access token fetch, DM Server request, and policy
+    validation). Recorded once per successful fetch. Fetches that time out or
+    are cancelled by the caller before completing are not recorded here; see
     Enterprise.UserCloudManagementStatusFetcher.{Caller}.Result. {Caller}
   </summary>
   <token key="Caller" variants="UserCloudManagementStatusFetcherCaller"/>
@@ -6266,11 +6266,11 @@ chromium-metrics-reviews@google.com.
   <owner>ydago@chromium.org</owner>
   <owner>zmin@chromium.org</owner>
   <summary>
-    The result of parsing the profile separation policies returned by the DM
-    Server to UserCloudManagementStatusFetcher. Recorded once per successful
-    fetch for which policies were requested. On any error, the fetcher returns
-    empty policies, so this distinguishes &quot;no policies set&quot; from a
-    parse failure. {Caller}
+    The result of parsing and validating the profile separation policies
+    returned by the DM Server to UserCloudManagementStatusFetcher. Recorded once
+    per successful fetch for which policies were requested. On any error, the
+    fetcher returns empty policies, so this distinguishes &quot;no policies
+    set&quot; from a parse or validation failure. {Caller}
   </summary>
   <token key="Caller" variants="UserCloudManagementStatusFetcherCaller"/>
 </histogram>

@@ -14,14 +14,21 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
+#include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
 #include "components/policy/policy_export.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 
-struct CoreAccountId;
+namespace base {
+class SequencedTaskRunner;
+}  // namespace base
 
 namespace network {
 class SharedURLLoaderFactory;
@@ -30,11 +37,11 @@ class SharedURLLoaderFactory;
 namespace signin {
 struct AccessTokenInfo;
 class AccessTokenFetcher;
-class IdentityManager;
 }  // namespace signin
 
 namespace policy {
 
+class CloudPolicyValidatorBase;
 struct DMServerJobResult;
 
 // Holds the account management state returned by Device Management Server.
@@ -97,7 +104,22 @@ enum class UserCloudPolicyParseResult {
   kMissingPolicyValue = 4,
   // The `CloudPolicySettings` could not be parsed.
   kCloudPolicySettingsParseError = 5,
-  kMaxValue = kCloudPolicySettingsParseError,
+  // The initial policy signature verification failed or did not use
+  // `SHA256_RSA`.
+  kValidationBadInitialSignature = 6,
+  // The policy signing key verification signature or version data is invalid.
+  kValidationBadKeyVerificationSignature = 7,
+  // The `PolicyData` `policy_type` did not match Chrome user policy.
+  kValidationWrongPolicyType = 8,
+  // The `PolicyData` user identity did not match or `username` was malformed.
+  kValidationBadUser = 9,
+  // The `PolicyData` timestamp was missing or invalid.
+  kValidationBadTimestamp = 10,
+  // Account email or Gaia ID could not be resolved before validation.
+  kMissingAccountInfo = 11,
+  // Policy validation failed with another status.
+  kValidationOtherError = 12,
+  kMaxValue = kValidationOtherError,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:UserCloudPolicyParseResult)
 
@@ -117,7 +139,8 @@ enum class UserCloudPolicyParseResult {
 //   cancels the fetch and the callback never runs.
 // - Self-managed: `FetchStatusAndPolicies()` creates an internal instance that
 //   lives until the callback runs.
-class POLICY_EXPORT UserCloudManagementStatusFetcher {
+class POLICY_EXPORT UserCloudManagementStatusFetcher
+    : public signin::IdentityManager::Observer {
  public:
   using FetchStatusAndPoliciesCallback =
       base::OnceCallback<void(std::optional<UserManagementStatus>,
@@ -148,20 +171,30 @@ class POLICY_EXPORT UserCloudManagementStatusFetcher {
       delete;
   UserCloudManagementStatusFetcher& operator=(
       const UserCloudManagementStatusFetcher&) = delete;
-  ~UserCloudManagementStatusFetcher();
+  ~UserCloudManagementStatusFetcher() override;
 
   // Initiates the fetch workflow for `account_id`. Must be called at most once
-  // per instance. `callback` must not be null.
+  // per instance on a thread with a
+  // `SingleThreadTaskRunner::GetCurrentDefault()` (e.g., the browser UI
+  // thread). `identity_manager` and `callback` must not be null;
+  // `identity_manager` is observed via `IdentityManager::Observer` until the
+  // access token fetch completes or shuts down.
   //
   // RAII Cancellation: Destroying this fetcher instance immediately cancels
-  // any in-flight OAuth token fetch, DMServer network request, and timeout
-  // timer, and `callback` is never run.
+  // any in-flight OAuth token fetch, DMServer network request, asynchronous
+  // policy validation completion callback, and timeout timer, and `callback` is
+  // never run.
   //
   // `callback` may destroy this fetcher instance: no member is accessed after
   // `callback` runs.
   void Start(signin::IdentityManager* identity_manager,
              const CoreAccountId& account_id,
              FetchStatusAndPoliciesCallback callback);
+
+  // Overrides the background task runner used for asynchronous policy
+  // validation. Must be called before `Start()` with a non-null `task_runner`.
+  void SetValidationTaskRunnerForTesting(
+      scoped_refptr<base::SequencedTaskRunner> task_runner);
 
   // Asynchronously fetches user management status and optional profile
   // separation policies for `account_id`. `callback` must not be null.
@@ -183,6 +216,10 @@ class POLICY_EXPORT UserCloudManagementStatusFetcher {
       FetchStatusAndPoliciesCallback callback);
 
  private:
+  // signin::IdentityManager::Observer:
+  void OnIdentityManagerShutdown(
+      signin::IdentityManager* identity_manager) override;
+
   // Called when the OAuth access token request completes. If successful,
   // proceeds to send the DMServer request; otherwise calls Finish() with
   // null parameters.
@@ -193,10 +230,20 @@ class POLICY_EXPORT UserCloudManagementStatusFetcher {
   // and policies using the provided `access_token`.
   void SendDeviceManagementRequest(std::string access_token);
 
-  // Called when the DMServer job finishes. Parses the proto response into
-  // `UserManagementStatus` and `ProfileSeparationPolicies` structs and invokes
-  // Finish().
+  // Called when the DMServer job finishes. Starts asynchronous policy
+  // validation when policies were requested, or invokes `Finish()` directly
+  // otherwise.
   void OnJobDone(DMServerJobResult result);
+
+  // Validates the policy response asynchronously using account info captured
+  // before the DMServer request and invokes `Finish()` on completion.
+  void StartPolicyValidation(UserManagementStatus status,
+                             DMServerJobResult result);
+
+  // Called on the calling thread when asynchronous policy validation finishes.
+  // `validator` must be non-null and is not retained beyond this call.
+  void OnPolicyValidated(UserManagementStatus status,
+                         CloudPolicyValidatorBase* validator);
 
   // Called when the overall fetch operation times out before completion.
   void OnTimeout();
@@ -217,11 +264,19 @@ class POLICY_EXPORT UserCloudManagementStatusFetcher {
   const bool should_fetch_policies_;
   FetchStatusAndPoliciesCallback callback_;
   base::TimeTicks start_time_;
+  CoreAccountId account_id_;
+  std::string account_email_;
+  GaiaId account_gaia_id_;
 
+  base::ScopedObservation<signin::IdentityManager,
+                          signin::IdentityManager::Observer>
+      identity_manager_observation_{this};
   std::unique_ptr<signin::AccessTokenFetcher> token_fetcher_;
   std::unique_ptr<DeviceManagementService::Job> fetch_job_;
   base::OneShotTimer timeout_timer_;
+  scoped_refptr<base::SequencedTaskRunner> validation_task_runner_for_testing_;
 
+  SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<UserCloudManagementStatusFetcher> weak_factory_{this};
 };
 
