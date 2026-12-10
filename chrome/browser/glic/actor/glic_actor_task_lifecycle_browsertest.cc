@@ -1293,7 +1293,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleFunctionalBrowserTest,
   ToggleGlicForActiveTab();
   EXPECT_OK(WaitForGlicClose());
   EXPECT_OK(
-      WaitForWebUiContentsVisibility(instance, content::Visibility::HIDDEN));
+      WaitForActiveContentsVisibility(instance, content::Visibility::HIDDEN));
   EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1319,7 +1319,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleFunctionalBrowserTest,
     ToggleGlicForActiveTab();
     EXPECT_OK(WaitForGlicClose());
     EXPECT_OK(
-        WaitForWebUiContentsVisibility(instance, content::Visibility::HIDDEN));
+        WaitForActiveContentsVisibility(instance, content::Visibility::HIDDEN));
     EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);
   } else {
     EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);

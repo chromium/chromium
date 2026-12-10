@@ -48,7 +48,8 @@ class GlicExperimentalTriggeringManager;
 class GlicWebClientAccess;
 class ScopedModalDialogManagerDelegate;
 
-// The host owns the WebUI that contains the main glic UI and the web client.
+// The host owns the WebContents that contain the main glic UI and the web
+// client.
 // TODO(crbug.com/409332639): Better encapsulate details here.
 class Host : public GlicSharingManagerProvider {
  public:
@@ -291,7 +292,7 @@ class Host : public GlicSharingManagerProvider {
   // kill).
   void ReloadIfNeeded();
 
-  // Signals the glic WebUI to adjust the zoom level of its hosted webview.
+  // Adjusts the zoom level of the managed guest web contents.
   void Zoom(mojom::ZoomAction zoom_action, ZoomSource source);
 
   // Initiates printing for the active Glic web contents if printing is enabled.
@@ -332,7 +333,7 @@ class Host : public GlicSharingManagerProvider {
   void AttachModalDialogManagerDelegate(
       ScopedModalDialogManagerDelegate& delegate);
 
-  // Sets the visibility override of the WebUI web contents.
+  // Sets the visibility override of the panel's WebContents.
   void SetWebContentsVisibilityOverride(
       std::optional<content::Visibility> visibility_override);
   content::Visibility web_contents_visibility() const {
@@ -491,8 +492,8 @@ class Host : public GlicSharingManagerProvider {
 
   void FloatingPanelCanAttachChanged(bool can_attach);
 
-  // Returns if the outer frame matches either the WebUI frame or the guest
-  // frame.
+  // Returns if `rfh` belongs to any WebContents managed by this host
+  // (active, overlay, or web client).
   bool IsWebContentPresentAndMatches(content::RenderFrameHost* rfh);
 
   void NotifyActorTaskListRowClicked(int32_t task_id);
@@ -595,8 +596,7 @@ class Host : public GlicSharingManagerProvider {
   base::WeakPtrFactory<Host> weak_ptr_factory_{this};
 };
 
-// A Host::Delegate which does nothing. For chrome://glic tabs or inactive
-// embedders.
+// A Host::EmbedderDelegate which does nothing, for inactive embedders.
 class EmptyEmbedderDelegate : public Host::EmbedderDelegate {
  public:
   ~EmptyEmbedderDelegate() override = default;

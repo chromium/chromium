@@ -678,7 +678,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeWithAutoSubmitHidden) {
   // BUT the panel must NOT be showing and its visibility must be HIDDEN.
   EXPECT_FALSE(instance->IsShowing());
   EXPECT_OK(
-      WaitForWebUiContentsVisibility(instance, content::Visibility::HIDDEN));
+      WaitForActiveContentsVisibility(instance, content::Visibility::HIDDEN));
 }
 
 #if BUILDFLAG(IS_ANDROID)

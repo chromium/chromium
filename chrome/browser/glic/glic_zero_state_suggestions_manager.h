@@ -36,20 +36,21 @@ class GlicZeroStateSuggestionsManager
       ContextualCueingService* contextual_cueing_service);
   ~GlicZeroStateSuggestionsManager() override;
 
-  // Callback to send zero state suggestions to the webui on tab changes.
+  // Callback to send zero state suggestions to the web client on tab changes.
   void NotifyZeroStateSuggestionsOnFocusedTabDataChanged(
       bool is_first_run,
       const std::vector<std::string>& supported_tools,
       const mojom::TabData* focused_tab_data);
 
-  // Callback to send zero state suggestions to the webui on pinned tab changes.
+  // Callback to send zero state suggestions to the web client on pinned tab
+  // changes.
   void NotifyZeroStateSuggestionsOnPinnedTabChanged(
       bool is_first_run,
       const std::vector<std::string>& supported_tools,
       const std::vector<raw_ptr<tabs::TabInterface>>& pinned_tabs);
 
-  // Callback to send zero state suggestions to the webui when pinned tab data
-  // changes.
+  // Callback to send zero state suggestions to the web client when pinned tab
+  // data changes.
   void NotifyZeroStateSuggestionsOnPinnedTabDataChanged(
       bool is_first_run,
       const std::vector<std::string>& supported_tools,

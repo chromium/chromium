@@ -1173,7 +1173,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_EQ(instance, reopened_instance);
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_OK(
-      WaitForWebUiContentsVisibility(instance, content::Visibility::VISIBLE));
+      WaitForActiveContentsVisibility(instance, content::Visibility::VISIBLE));
   content::WebContents* new_guest = instance->host().web_client_contents();
   EXPECT_TRUE(new_guest);
   EXPECT_NE(initial_guest, new_guest);
@@ -1222,7 +1222,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(instance->IsActive());
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_OK(
-      WaitForWebUiContentsVisibility(instance, content::Visibility::VISIBLE));
+      WaitForActiveContentsVisibility(instance, content::Visibility::VISIBLE));
   EXPECT_FALSE(initial_guest);
   EXPECT_TRUE(instance->host().web_client_contents());
   EXPECT_EQ(instance->conversation_id(), "test_conversation");

@@ -696,8 +696,8 @@ class GlicBrowserTestMixin : public T {
     RETURN_IF_ERROR(
         WaitForSidePanelState(tab, GlicSidePanelCoordinator::State::kClosed));
 
-    return WaitForWebUiContentsVisibility(weak_instance.get(),
-                                          content::Visibility::HIDDEN);
+    return WaitForActiveContentsVisibility(weak_instance.get(),
+                                           content::Visibility::HIDDEN);
   }
 
   [[nodiscard]] TestResult<> FocusGlic(GlicInstanceImpl* instance) {
@@ -878,10 +878,10 @@ class GlicBrowserTestMixin : public T {
 
   content::Visibility GetContentsVisibility(GlicInstanceImpl* instance) {
     EXPECT_TRUE(instance);
-    content::WebContents* webui_contents =
+    content::WebContents* active_contents =
         instance->host().active_web_contents();
-    return webui_contents ? webui_contents->GetVisibility()
-                          : content::Visibility::HIDDEN;
+    return active_contents ? active_contents->GetVisibility()
+                           : content::Visibility::HIDDEN;
   }
 
   std::string VisibilityAsString(content::Visibility visibility) {
@@ -896,13 +896,13 @@ class GlicBrowserTestMixin : public T {
     return "UNKNOWN";
   }
 
-  [[nodiscard]] TestResult<> WaitForWebUiContentsVisibility(
+  [[nodiscard]] TestResult<> WaitForActiveContentsVisibility(
       GlicInstanceImpl* instance,
       content::Visibility visibility) {
     return RunUntilEqual(
         [&]() { return VisibilityAsString(GetContentsVisibility(instance)); },
         VisibilityAsString(visibility),
-        "Timeout waiting for webui WebContents visibility to be " +
+        "Timeout waiting for active WebContents visibility to be " +
             VisibilityAsString(visibility));
   }
 
@@ -1028,14 +1028,14 @@ class GlicBrowserTestMixin : public T {
           "Timeout waiting for embedder to bind"));
       RETURN_IF_ERROR(
           WaitForSidePanelState(tab, GlicSidePanelCoordinator::State::kPeek));
-      return WaitForWebUiContentsVisibility(instance,
-                                            content::Visibility::HIDDEN);
+      return WaitForActiveContentsVisibility(instance,
+                                             content::Visibility::HIDDEN);
     } else {
       RETURN_IF_ERROR(RunUntilEqual(
           [&]() { return instance->GetActiveEmbedderTabForTesting(); }, tab,
           "Timeout waiting for active embedder to match tab"));
-      return WaitForWebUiContentsVisibility(instance,
-                                            content::Visibility::VISIBLE);
+      return WaitForActiveContentsVisibility(instance,
+                                             content::Visibility::VISIBLE);
     }
   }
 

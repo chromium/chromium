@@ -1136,7 +1136,7 @@ IN_PROC_BROWSER_TEST_F(GlicInternalContextMenuBrowserTest,
   ASSERT_OK(connection_observer.WaitForDisconnected());
   ASSERT_OK(connection_observer.WaitForConnected());
   EXPECT_OK(
-      WaitForWebUiContentsVisibility(instance, content::Visibility::VISIBLE));
+      WaitForActiveContentsVisibility(instance, content::Visibility::VISIBLE));
   EXPECT_NE(initial_guest_contents.get(),
             instance->host().web_client_contents());
 }

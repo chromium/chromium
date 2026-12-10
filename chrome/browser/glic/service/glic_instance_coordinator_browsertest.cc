@@ -232,7 +232,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
   EXPECT_OK(result);
   auto* instance = result.value();
   EXPECT_OK(
-      WaitForWebUiContentsVisibility(instance, content::Visibility::VISIBLE));
+      WaitForActiveContentsVisibility(instance, content::Visibility::VISIBLE));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
