@@ -104,6 +104,12 @@ BASE_DECLARE_FEATURE(kSearchSettingsUpdateV2);
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
 #if BUILDFLAG(IS_ANDROID)
+// Guards applying the default search engine choice delivered through Choice
+// Engine's library instead of the legacy Secure Settings/broadcast path. See
+// http://go/chrome-rcaps-dd/choice-engine-integration for more details.
+COMPONENT_EXPORT(SEARCH_ENGINES_SWITCHES)
+BASE_DECLARE_FEATURE(kChoiceEngineDseActuation);
+
 // Guards search engine choice status reporting via Choice Engine infra. See
 // http://go/chrome-rcaps-dd/choice-engine-integration for more details.
 COMPONENT_EXPORT(SEARCH_ENGINES_SWITCHES)

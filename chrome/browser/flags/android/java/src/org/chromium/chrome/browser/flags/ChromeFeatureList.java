@@ -533,6 +533,7 @@ public abstract class ChromeFeatureList {
     public static final String CCT_TAB_RESUMPTION = "CctTabResumption";
     public static final String CCT_VERIFY_SESSION_CALLER_UID = "CCTVerifySessionCallerUid";
     public static final String CHANGE_UNFOCUSED_PRIORITY = "ChangeUnfocusedPriority";
+    public static final String CHOICE_ENGINE_DSE_ACTUATION = "ChoiceEngineDseActuation";
     public static final String CHOICE_ENGINE_STATUS_REPORTING = "ChoiceEngineStatusReporting";
     public static final String CHROME_NATIVE_URL_OVERRIDING = "ChromeNativeUrlOverriding";
     public static final String CHROME_SEARCH_ONLY_CLAY_SCOPE = "ChromeSearchOnlyClayScope";
@@ -1203,6 +1204,8 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sCctTabResumption = newCachedFlag(CCT_TAB_RESUMPTION, false);
     public static final CachedFlag sCctVerifySessionCallerUid =
             newCachedFlag(CCT_VERIFY_SESSION_CALLER_UID, true);
+    public static final CachedFlag sChoiceEngineDseActuation =
+            newCachedFlag(CHOICE_ENGINE_DSE_ACTUATION, false);
     public static final CachedFlag sChromeNativeUrlOverriding =
             newCachedFlag(CHROME_NATIVE_URL_OVERRIDING, BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sClampAutomotiveScaling =
@@ -1638,6 +1641,7 @@ public abstract class ChromeFeatureList {
                     sCctTabModalDialog,
                     sCctTabResumption,
                     sCctVerifySessionCallerUid,
+                    sChoiceEngineDseActuation,
                     sChromeNativeUrlOverriding,
                     sClampAutomotiveScaling,
                     sClankOmniboxMinimization,
