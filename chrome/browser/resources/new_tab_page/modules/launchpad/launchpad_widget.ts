@@ -649,5 +649,5 @@ function createLaunchpadElement(): Promise<LaunchpadWidgetElement|null> {
   return Promise.resolve(document.createElement('ntp-launchpad-widget'));
 }
 
-export const launchpadDescriptor: ModuleDescriptor =
-    new ModuleDescriptor(/*id=*/ 'launchpad', createLaunchpadElement);
+export const launchpadDescriptor: ModuleDescriptor = new ModuleDescriptor(
+    /*id=*/ 'launchpad', createLaunchpadElement, {resizable: false});

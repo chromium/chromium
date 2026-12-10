@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -16,6 +17,7 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/values.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
@@ -55,11 +57,27 @@ constexpr auto kBuiltInPresets = std::to_array<BuiltInPreset>({
      "modules/widget_platform/icons/preset_productivity.png"},
 });
 
+constexpr uint8_t kLaunchpadColSpan = 2;
+constexpr uint8_t kLaunchpadRowSpan = 1;
+
+bool HasFixedWidgetSize(std::string_view module_id) {
+  return module_id == ntp_modules::kLaunchpadModuleId;
+}
+
+WidgetSizePtr GetDefaultWidgetSize(std::string_view module_id) {
+  if (module_id == ntp_modules::kLaunchpadModuleId) {
+    return WidgetSize::New(kLaunchpadColSpan, kLaunchpadRowSpan);
+  }
+  return WidgetSize::New(ntp::kDefaultWidgetColSpan,
+                         ntp::kDefaultWidgetRowSpan);
+}
+
 base::DictValue MakeDefaultWidgetLayoutEntry(std::string_view module_id) {
+  WidgetSizePtr size = GetDefaultWidgetSize(module_id);
   return base::DictValue()
       .Set(ntp::kWidgetIdKey, module_id)
-      .Set(ntp::kWidgetColSpanKey, static_cast<int>(ntp::kDefaultWidgetColSpan))
-      .Set(ntp::kWidgetRowSpanKey, static_cast<int>(ntp::kDefaultWidgetRowSpan))
+      .Set(ntp::kWidgetColSpanKey, int{size->col_span})
+      .Set(ntp::kWidgetRowSpanKey, int{size->row_span})
       .Set(ntp::kWidgetEnabledKey, true);
 }
 
@@ -131,15 +149,17 @@ std::vector<WidgetLayoutItemPtr> ReadPresetLayout(const base::DictValue& root,
     if (!id || id->empty()) {
       continue;
     }
-    const uint8_t col_span =
-        static_cast<uint8_t>(dict->FindInt(ntp::kWidgetColSpanKey)
-                                 .value_or(ntp::kDefaultWidgetColSpan));
-    const uint8_t row_span =
-        static_cast<uint8_t>(dict->FindInt(ntp::kWidgetRowSpanKey)
-                                 .value_or(ntp::kDefaultWidgetRowSpan));
+    WidgetSizePtr size = GetDefaultWidgetSize(*id);
+    if (!HasFixedWidgetSize(*id)) {
+      size->col_span = base::saturated_cast<uint8_t>(
+          dict->FindInt(ntp::kWidgetColSpanKey)
+              .value_or(ntp::kDefaultWidgetColSpan));
+      size->row_span = base::saturated_cast<uint8_t>(
+          dict->FindInt(ntp::kWidgetRowSpanKey)
+              .value_or(ntp::kDefaultWidgetRowSpan));
+    }
     const bool enabled = dict->FindBool(ntp::kWidgetEnabledKey).value_or(false);
-    items.push_back(WidgetLayoutItem::New(
-        *id, WidgetSize::New(col_span, row_span), enabled));
+    items.push_back(WidgetLayoutItem::New(*id, std::move(size), enabled));
   }
   return items;
 }
@@ -241,9 +261,7 @@ void SetWidgetModulesDisabled(PrefService* pref_service,
       }
     } else {
       items.push_back(WidgetLayoutItem::New(
-          module_id,
-          WidgetSize::New(kDefaultWidgetColSpan, kDefaultWidgetRowSpan),
-          !disabled));
+          module_id, GetDefaultWidgetSize(module_id), !disabled));
       layout_modified = true;
     }
   }
@@ -342,6 +360,9 @@ void WidgetPlatformPageHandler::RecordOnboardingImpression() {
 
 void WidgetPlatformPageHandler::SetWidgetSize(const std::string& module_id,
                                               WidgetSizePtr new_size) {
+  if (HasFixedWidgetSize(module_id)) {
+    return;
+  }
   const base::DictValue& root =
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   const std::optional<std::string> active_preset_id =

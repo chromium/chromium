@@ -949,5 +949,60 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                 {widgetPlatformEnabled: prevWidgetPlatformEnabled});
           }
         });
+
+    test(
+        'non-resizable module hides resize handle and blocks resizing',
+        async () => {
+          const element = createElement();
+          const moduleWrapper = createModuleWrapper({
+            descriptor:
+                new ModuleDescriptor('foo', initNullModule, {resizable: false}),
+            element,
+            initialized: false,
+            impressed: false,
+          });
+          moduleWrapper.widgetPlatformEnabled = true;
+          moduleWrapper.colSpan = 2;
+          moduleWrapper.rowSpan = 1;
+          document.body.appendChild(moduleWrapper);
+          await microtasksFinished();
+
+          assertEquals(
+              null, moduleWrapper.shadowRoot.querySelector('#resizeHandle'));
+          assertEquals(
+              null, moduleWrapper.shadowRoot.querySelector('#resizeBadge'));
+          assertTrue(!!moduleWrapper.shadowRoot.querySelector('#dragGrip'));
+          assertEquals(
+              '2', moduleWrapper.style.getPropertyValue('--widget-col-span'));
+          assertEquals(
+              '1', moduleWrapper.style.getPropertyValue('--widget-row-span'));
+          assertEquals('wide', element.getAttribute('format'));
+
+          const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+          moduleWrapper.addEventListener(
+              'widget-span-changed',
+              (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+
+          const guarded = moduleWrapper as unknown as {
+            onResizeHandleKeydown_(e: KeyboardEvent): void,
+          };
+          for (const key of [
+                 'ArrowRight',
+                 'ArrowLeft',
+                 'ArrowDown',
+                 'ArrowUp',
+                 'Home',
+               ]) {
+            const event =
+                new KeyboardEvent('keydown', {key, cancelable: true});
+            guarded.onResizeHandleKeydown_(event);
+            assertFalse(event.defaultPrevented);
+          }
+          await microtasksFinished();
+
+          assertEquals(2, moduleWrapper.colSpan);
+          assertEquals(1, moduleWrapper.rowSpan);
+          assertDeepEquals([], spanChanges);
+        });
   });
 });

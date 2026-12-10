@@ -107,6 +107,10 @@ export class ModuleWrapperElement extends CrLitElement {
             },
       });
 
+  protected isResizable_(): boolean {
+    return this.module?.descriptor.resizable ?? true;
+  }
+
   private getEffectiveColSpan_(): number {
     return clampWidgetColSpan(this.colSpan, this.maxColSpan);
   }
@@ -150,7 +154,7 @@ export class ModuleWrapperElement extends CrLitElement {
   }
 
   protected onResizeHandlePointerdown_(e: PointerEvent) {
-    if (!this.widgetPlatformEnabled) {
+    if (!this.widgetPlatformEnabled || !this.isResizable_()) {
       return;
     }
     this.resizeController_.onPointerDown(e);
@@ -173,6 +177,9 @@ export class ModuleWrapperElement extends CrLitElement {
   }
 
   protected onResizeHandleDblclick_(e: MouseEvent) {
+    if (!this.widgetPlatformEnabled || !this.isResizable_()) {
+      return;
+    }
     e.stopPropagation();
     this.resetSpan_();
   }
@@ -187,7 +194,8 @@ export class ModuleWrapperElement extends CrLitElement {
   }
 
   protected onResizeHandleKeydown_(e: KeyboardEvent) {
-    if (this.resizing_ || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+    if (!this.widgetPlatformEnabled || !this.isResizable_() || this.resizing_ ||
+        e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
       return;
     }
     if (e.key === 'Home') {

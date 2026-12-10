@@ -21,14 +21,22 @@ export interface Module {
 export class ModuleDescriptor {
   private id_: string;
   private initializeCallback_: InitializeModuleCallback;
+  private resizable_: boolean;
 
-  constructor(id: string, initializeCallback: InitializeModuleCallback) {
+  constructor(
+      id: string, initializeCallback: InitializeModuleCallback,
+      options?: {resizable?: boolean}) {
     this.id_ = id;
     this.initializeCallback_ = initializeCallback;
+    this.resizable_ = options?.resizable ?? true;
   }
 
   get id(): string {
     return this.id_;
+  }
+
+  get resizable(): boolean {
+    return this.resizable_;
   }
 
   /**

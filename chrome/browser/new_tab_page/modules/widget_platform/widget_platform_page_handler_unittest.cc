@@ -230,7 +230,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_EQ((*saved_productivity)[1].GetDict(),
             MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
   EXPECT_EQ((*saved_productivity)[2].GetDict(),
-            MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 1, 1, true));
+            MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 2, 1, true));
 
   // A second update still sends exactly one state snapshot.
   WidgetPlatformStatePtr second_state = CaptureUpdateState();
@@ -412,7 +412,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetToProductivity) {
       ElementsAre(
           MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
           MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
-          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 1, 1, true)));
+          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 2, 1, true)));
 
   // Editing `productivity`, switching to `classic`, and switching back
   // preserves each preset's layout independently.
@@ -443,7 +443,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetToProductivity) {
       ElementsAre(
           MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
           MatchesLayoutItem(ntp_modules::kDriveModuleId, 2, 1, true),
-          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 1, 1, true)));
+          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 2, 1, true)));
 }
 
 TEST_F(WidgetPlatformPageHandlerTest,
@@ -473,7 +473,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   ASSERT_TRUE(saved);
   ASSERT_EQ(saved->size(), 3u);
   EXPECT_EQ((*saved)[2].GetDict(),
-            MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 1, 1, true));
+            MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 2, 1, true));
 }
 
 TEST_F(WidgetPlatformPageHandlerTest,
@@ -511,7 +511,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_EQ((*saved_productivity)[1].GetDict(),
             MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
   EXPECT_EQ((*saved_productivity)[2].GetDict(),
-            MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 1, 1, true));
+            MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 2, 1, true));
 }
 
 TEST_F(WidgetPlatformPageHandlerTest, SetWidgetSizeUpdatesAndPreservesEnabled) {
@@ -1150,7 +1150,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
 
   // Re-enabling preserves saved size (`2x1`) and moves the module to the end of
   // the layout, and enabling an unlisted module (even if duplicated in input)
-  // appends it once at the end with default size (`1x1`).
+  // appends it once at the end with its default size (`2x1` for Launchpad).
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
   ntp::SetWidgetModulesDisabled(
@@ -1167,7 +1167,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
           MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 2, true),
           MatchesLayoutItem(ntp_modules::kTabGroupsModuleId, 1, 1, false),
           MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 2, 1, true),
-          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 1, 1, true)));
+          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 2, 1, true)));
 
   // Re-enabling an already-enabled module that is not at the end is a no-op
   // and leaves its position unchanged.
@@ -1283,4 +1283,58 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_TRUE(first_state->browse_widgets_dismissed);
   EXPECT_TRUE(second_state->browse_widgets_dismissed);
 }
+
+TEST_F(WidgetPlatformPageHandlerTest, LaunchpadSizeIsFixedAtTwoByOne) {
+  base::ListValue stored;
+  stored.Append(MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 1, 1, true));
+  WidgetPlatformStatePtr state = CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
+                   MakePresetsPref(ntp::kClassicWidgetPresetId,
+                                   ntp::kClassicWidgetPresetId,
+                                   std::move(stored))
+                       .Set(ntp::kWidgetPlatformPreviewingKey, false));
+  });
+  ASSERT_TRUE(state);
+  EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
+                                 ntp_modules::kLaunchpadModuleId, 2, 1, true)));
+
+  // Resize requests for Launchpad are ignored (StrictMock ensures no push).
+  handler_->SetWidgetSize(ntp_modules::kLaunchpadModuleId,
+                          WidgetSize::New(1, 1));
+  handler_->SetWidgetSize(ntp_modules::kLaunchpadModuleId,
+                          WidgetSize::New(3, 2));
+  task_environment_.RunUntilIdle();
+
+  WidgetPlatformStatePtr after_state = CaptureUpdateState();
+  ASSERT_TRUE(after_state);
+  EXPECT_THAT(after_state->layout,
+              ElementsAre(MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 2,
+                                            1, true)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       SetWidgetModulesDisabledAddsLaunchpadAtTwoByOne) {
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        MakePresetsPref(ntp::kClassicWidgetPresetId,
+                        ntp::kClassicWidgetPresetId, base::ListValue()));
+  }));
+
+  WidgetPlatformStatePtr state = CapturePush([&] {
+    ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kLaunchpadModuleId},
+                                  /*disabled=*/false);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
+                                 ntp_modules::kLaunchpadModuleId, 2, 1, true)));
+
+  const base::ListValue* saved =
+      GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
+  ASSERT_TRUE(saved);
+  ASSERT_EQ(saved->size(), 1u);
+  EXPECT_EQ((*saved)[0].GetDict(),
+            MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 2, 1, true));
+}
+
 }  // namespace
