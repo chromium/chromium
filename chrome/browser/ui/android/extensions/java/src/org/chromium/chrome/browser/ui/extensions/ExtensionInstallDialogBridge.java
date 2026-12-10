@@ -159,6 +159,10 @@ public class ExtensionInstallDialogBridge implements ModalDialogProperties.Contr
 
         // Add a row for each permission.
         LayoutInflater inflater = LayoutInflater.from(mContext);
+        int bulletItemTopPaddingPx =
+                mContext.getResources()
+                        .getDimensionPixelSize(
+                                R.dimen.extension_install_dialog_bullet_item_top_padding);
         for (int i = 0; i < permissionsText.length; i++) {
             // Inflate the custom layout for the permission row.
             View permissionRow =
@@ -176,6 +180,21 @@ public class ExtensionInstallDialogBridge implements ModalDialogProperties.Contr
                 bullet.setText("• ");
                 bullet.setVisibility(View.VISIBLE);
                 mainText.setTextAppearance(R.style.TextAppearance_TextMedium_Primary);
+                // Keep the default AlertDialogContent top padding on the first bullet (to separate
+                // it from the heading or site access section above) and after any bullet that has
+                // nested details/toggle (so the inter-item gap stays larger than the internal 8dp
+                // detail margin). Use tighter spacing between plain consecutive bullet items.
+                boolean prevItemHasDetails =
+                        i > 0
+                                && (!permissionsVisibleDetails[i - 1].isEmpty()
+                                        || !permissionsDetails[i - 1].isEmpty());
+                if (i > 0 && !prevItemHasDetails) {
+                    permissionRow.setPaddingRelative(
+                            permissionRow.getPaddingStart(),
+                            bulletItemTopPaddingPx,
+                            permissionRow.getPaddingEnd(),
+                            permissionRow.getPaddingBottom());
+                }
             }
 
             // Add visible details, if existent.

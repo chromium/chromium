@@ -261,6 +261,10 @@ public class ExtensionInstallDialogBridgeTest {
         // Verify third permission with details.
         int permissionThreeIndex = 2;
         View permissionThree = permissionsContainer.getChildAt(permissionThreeIndex + 1);
+        int defaultDialogTopPadding = mResources.getDimensionPixelSize(R.dimen.dialog_padding_top);
+        Assert.assertEquals(defaultDialogTopPadding, permissionOne.getPaddingTop());
+        Assert.assertEquals(defaultDialogTopPadding, permissionTwo.getPaddingTop());
+        Assert.assertEquals(defaultDialogTopPadding, permissionThree.getPaddingTop());
         TextViewWithLeading permissionThreeMainText =
                 permissionThree.findViewById(R.id.permission_item_text);
         TextViewWithLeading permissionThreeVisibleDetails =
@@ -717,12 +721,16 @@ public class ExtensionInstallDialogBridgeTest {
 
     /**
      * Tests that site access options appear at the top of "It can:" (index 1) above non-host
-     * permissions even when {@code withPermissions} is called before {@code withSiteAccessOptions}.
+     * permissions even when {@code withPermissions} is called before {@code withSiteAccessOptions},
+     * and that consecutive non-host permission bullets use tighter top padding while keeping the
+     * larger default gap above the first non-host bullet.
      */
     @Test
     public void testDialogWithPermissionsAndSiteAccessOptionsOrdering() throws Exception {
-        String[] nonHostPermissions = {"Read your browsing history"};
-        String[] emptyDetails = {""};
+        String[] nonHostPermissions = {
+            "Display notifications", "Manage your downloads", "Read your browsing history"
+        };
+        String[] emptyDetails = {"", "", ""};
         mExtensionInstallDialogBridge.withPermissions(
                 PERMISSIONS_HEADING,
                 nonHostPermissions,
@@ -738,16 +746,140 @@ public class ExtensionInstallDialogBridgeTest {
         View customView = dialogModel.get(ModalDialogProperties.CUSTOM_VIEW);
         LinearLayout permissionsContainer = customView.findViewById(R.id.permissions_container);
 
-        Assert.assertEquals(3, permissionsContainer.getChildCount());
+        Assert.assertEquals(2 + nonHostPermissions.length, permissionsContainer.getChildCount());
         Assert.assertEquals(R.id.permissions_heading, permissionsContainer.getChildAt(0).getId());
         Assert.assertEquals(R.id.site_access_container, permissionsContainer.getChildAt(1).getId());
-        View nonHostRow = permissionsContainer.getChildAt(2);
-        TextViewWithLeading nonHostBullet = nonHostRow.findViewById(R.id.permission_item_bullet);
-        TextViewWithLeading nonHostPermissionText =
-                nonHostRow.findViewById(R.id.permission_item_text);
-        Assert.assertEquals(View.VISIBLE, nonHostBullet.getVisibility());
-        Assert.assertEquals("• ", nonHostBullet.getText().toString());
-        Assert.assertEquals(nonHostPermissions[0], nonHostPermissionText.getText().toString());
+
+        int defaultDialogTopPadding = mResources.getDimensionPixelSize(R.dimen.dialog_padding_top);
+        int defaultDialogSidePadding =
+                mResources.getDimensionPixelSize(R.dimen.dialog_padding_sides);
+        int bulletItemTopPadding =
+                mResources.getDimensionPixelSize(
+                        R.dimen.extension_install_dialog_bullet_item_top_padding);
+
+        for (int i = 0; i < nonHostPermissions.length; i++) {
+            View nonHostRow = permissionsContainer.getChildAt(2 + i);
+            TextViewWithLeading nonHostBullet =
+                    nonHostRow.findViewById(R.id.permission_item_bullet);
+            TextViewWithLeading nonHostPermissionText =
+                    nonHostRow.findViewById(R.id.permission_item_text);
+            Assert.assertEquals(View.VISIBLE, nonHostBullet.getVisibility());
+            Assert.assertEquals("• ", nonHostBullet.getText().toString());
+            Assert.assertEquals(nonHostPermissions[i], nonHostPermissionText.getText().toString());
+
+            int expectedTopPadding = i == 0 ? defaultDialogTopPadding : bulletItemTopPadding;
+            Assert.assertEquals(expectedTopPadding, nonHostRow.getPaddingTop());
+            Assert.assertEquals(defaultDialogSidePadding, nonHostRow.getPaddingStart());
+            Assert.assertEquals(defaultDialogSidePadding, nonHostRow.getPaddingEnd());
+        }
+    }
+
+    /**
+     * Tests that bulleted permissions without site access options (e.g., extensions whose API
+     * permissions already imply all-sites access) show bullets and apply tighter top padding only
+     * between consecutive bullet items.
+     */
+    @Test
+    public void testDialogWithBulletedPermissionsWithoutSiteAccessOptions() throws Exception {
+        String[] permissions = {
+            "Access the page debugger backend",
+            "Display notifications",
+            "Read and change your bookmarks"
+        };
+        String[] emptyDetails = {"", "", ""};
+        mExtensionInstallDialogBridge.withPermissions(
+                PERMISSIONS_HEADING,
+                permissions,
+                emptyDetails,
+                emptyDetails,
+                PERMISSIONS_SHOW_DETAILS,
+                PERMISSIONS_HIDE_DETAILS,
+                /* showBulletPoints= */ true);
+        buildAndShowDialog();
+
+        PropertyModel dialogModel = mModalDialogManager.getShownDialogModel();
+        View customView = dialogModel.get(ModalDialogProperties.CUSTOM_VIEW);
+        LinearLayout permissionsContainer = customView.findViewById(R.id.permissions_container);
+
+        Assert.assertEquals(1 + permissions.length, permissionsContainer.getChildCount());
+        Assert.assertEquals(R.id.permissions_heading, permissionsContainer.getChildAt(0).getId());
+
+        int defaultDialogTopPadding = mResources.getDimensionPixelSize(R.dimen.dialog_padding_top);
+        int defaultDialogSidePadding =
+                mResources.getDimensionPixelSize(R.dimen.dialog_padding_sides);
+        int bulletItemTopPadding =
+                mResources.getDimensionPixelSize(
+                        R.dimen.extension_install_dialog_bullet_item_top_padding);
+
+        for (int i = 0; i < permissions.length; i++) {
+            View row = permissionsContainer.getChildAt(1 + i);
+            TextViewWithLeading bullet = row.findViewById(R.id.permission_item_bullet);
+            TextViewWithLeading permissionText = row.findViewById(R.id.permission_item_text);
+            Assert.assertEquals(View.VISIBLE, bullet.getVisibility());
+            Assert.assertEquals("• ", bullet.getText().toString());
+            Assert.assertEquals(permissions[i], permissionText.getText().toString());
+
+            int expectedTopPadding = i == 0 ? defaultDialogTopPadding : bulletItemTopPadding;
+            Assert.assertEquals(expectedTopPadding, row.getPaddingTop());
+            Assert.assertEquals(defaultDialogSidePadding, row.getPaddingStart());
+            Assert.assertEquals(defaultDialogSidePadding, row.getPaddingEnd());
+        }
+    }
+
+    /**
+     * Tests that when a bulleted permission has nested visible details or a toggle, its details and
+     * toggle share the same indented content container as the permission text, and the following
+     * permission keeps the larger default top padding instead of 4dp.
+     */
+    @Test
+    public void testDialogWithBulletedPermissionsWithDetailsPaddingAndIndentation()
+            throws Exception {
+        String[] permissions = {
+            "Permission with details", "Permission after details", "Plain consecutive permission"
+        };
+        String[] visibleDetails = {"• Detail 1", "", ""};
+        String[] collapsedDetails = {"• Detail 2", "", ""};
+        mExtensionInstallDialogBridge.withPermissions(
+                PERMISSIONS_HEADING,
+                permissions,
+                visibleDetails,
+                collapsedDetails,
+                PERMISSIONS_SHOW_DETAILS,
+                PERMISSIONS_HIDE_DETAILS,
+                /* showBulletPoints= */ true);
+        buildAndShowDialog();
+
+        PropertyModel dialogModel = mModalDialogManager.getShownDialogModel();
+        View customView = dialogModel.get(ModalDialogProperties.CUSTOM_VIEW);
+        LinearLayout permissionsContainer = customView.findViewById(R.id.permissions_container);
+
+        Assert.assertEquals(1 + permissions.length, permissionsContainer.getChildCount());
+
+        // Verify details and toggle are inside the same vertical content column as the main text
+        // (and not siblings of the bullet), so they indent past the parent bullet.
+        View firstRow = permissionsContainer.getChildAt(1);
+        View firstBullet = firstRow.findViewById(R.id.permission_item_bullet);
+        View firstMainText = firstRow.findViewById(R.id.permission_item_text);
+        View firstVisibleDetails = firstRow.findViewById(R.id.permission_item_visible_details);
+        View firstCollapsedDetails = firstRow.findViewById(R.id.permission_item_details);
+        View firstToggle = firstRow.findViewById(R.id.permission_item_toggle);
+        Assert.assertSame(firstRow, firstBullet.getParent());
+        Assert.assertNotSame(firstRow, firstMainText.getParent());
+        Assert.assertSame(firstMainText.getParent(), firstVisibleDetails.getParent());
+        Assert.assertSame(firstMainText.getParent(), firstCollapsedDetails.getParent());
+        Assert.assertSame(firstMainText.getParent(), firstToggle.getParent());
+
+        // Row 0 keeps default padding; row 1 (after details/toggle) keeps default padding;
+        // row 2 (after a plain bullet) uses the tighter 4dp bullet spacing.
+        int defaultDialogTopPadding = mResources.getDimensionPixelSize(R.dimen.dialog_padding_top);
+        int bulletItemTopPadding =
+                mResources.getDimensionPixelSize(
+                        R.dimen.extension_install_dialog_bullet_item_top_padding);
+        View secondRow = permissionsContainer.getChildAt(2);
+        View thirdRow = permissionsContainer.getChildAt(3);
+        Assert.assertEquals(defaultDialogTopPadding, firstRow.getPaddingTop());
+        Assert.assertEquals(defaultDialogTopPadding, secondRow.getPaddingTop());
+        Assert.assertEquals(bulletItemTopPadding, thirdRow.getPaddingTop());
     }
 
     /**

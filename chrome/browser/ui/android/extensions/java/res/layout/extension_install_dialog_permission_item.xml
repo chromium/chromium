@@ -8,56 +8,57 @@ found in the LICENSE file.
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:orientation="vertical"
-    style="@style/AlertDialogContent" >
+    android:baselineAligned="false"
+    android:gravity="top"
+    android:orientation="horizontal"
+    style="@style/AlertDialogContent">
+
+    <org.chromium.ui.widget.TextViewWithLeading
+        android:id="@+id/permission_item_bullet"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:importantForAccessibility="no"
+        android:textAppearance="@style/TextAppearance.TextMedium.Primary"
+        android:visibility="gone"
+        app:leading="@dimen/text_size_medium_leading" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="top"
-        android:orientation="horizontal">
-
-        <org.chromium.ui.widget.TextViewWithLeading
-            android:id="@+id/permission_item_bullet"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:importantForAccessibility="no"
-            android:textAppearance="@style/TextAppearance.TextMedium.Primary"
-            android:visibility="gone"
-            app:leading="@dimen/text_size_medium_leading" />
+        android:layout_weight="1"
+        android:orientation="vertical">
 
         <org.chromium.ui.widget.TextViewWithLeading
             android:id="@+id/permission_item_text"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
             app:leading="@dimen/text_size_medium_leading" />
+
+        <org.chromium.ui.widget.TextViewWithLeading
+            android:id="@+id/permission_item_visible_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
+            app:leading="@dimen/text_size_medium_leading"
+            android:visibility="gone" />
+
+        <org.chromium.ui.widget.TextViewWithLeading
+            android:id="@+id/permission_item_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
+            app:leading="@dimen/text_size_medium_leading"
+            android:visibility="gone" />
+
+        <org.chromium.ui.widget.TextViewWithLeading
+            android:id="@+id/permission_item_toggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="@style/TextAppearance.TextMedium.Link"
+            app:leading="@dimen/text_size_medium_leading"
+            android:visibility="gone" />
     </LinearLayout>
-
-    <org.chromium.ui.widget.TextViewWithLeading
-        android:id="@+id/permission_item_visible_details"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
-        app:leading="@dimen/text_size_medium_leading"
-        android:visibility="gone" />
-
-    <org.chromium.ui.widget.TextViewWithLeading
-        android:id="@+id/permission_item_details"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
-        app:leading="@dimen/text_size_medium_leading"
-        android:visibility="gone" />
-
-    <org.chromium.ui.widget.TextViewWithLeading
-        android:id="@+id/permission_item_toggle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textAppearance="@style/TextAppearance.TextMedium.Link"
-        app:leading="@dimen/text_size_medium_leading"
-        android:visibility="gone" />
 </LinearLayout>

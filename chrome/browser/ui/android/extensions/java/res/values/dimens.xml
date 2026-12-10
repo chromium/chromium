@@ -7,6 +7,7 @@ found in the LICENSE file.
 
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- go/keep-sorted start group_start_regex=<dimen -->
+    <dimen name="extension_install_dialog_bullet_item_top_padding">4dp</dimen>
     <dimen name="extension_menu_max_width">480dp</dimen>
     <dimen name="extensions_menu_containment_bottom_padding">8dp</dimen>
     <dimen name="extensions_menu_containment_corner_radius">12dp</dimen>

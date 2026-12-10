@@ -13,6 +13,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/feature_list.h"
 #include "base/strings/string_split.h"
 #include "chrome/browser/extensions/extension_install_prompt.h"
 #include "chrome/browser/extensions/extension_install_prompt_show_params.h"
@@ -21,6 +22,7 @@
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/install_prompt_data.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_urls.h"
 #include "extensions/strings/grit/extensions_strings.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -178,11 +180,14 @@ void ExtensionInstallDialogViewAndroid::BuildPropertyModel() {
     auto permissions = has_site_access_options
                            ? prompt_->GetNonHostPermissions()
                            : prompt_->GetPermissions();
+    bool show_bullet_points =
+        base::FeatureList::IsEnabled(
+            extensions_features::kExtensionInstallSiteAccessOptions) &&
+        prompt_->type() == InstallPromptData::INSTALL_PROMPT;
     Java_ExtensionInstallDialogBridge_withPermissions(
         env, java_object_, permissions_heading, permissions.permissions,
         permissions.visible_details, permissions.collapsed_details,
-        permissions_show_details, permissions_hide_details,
-        /*show_bullet_points=*/has_site_access_options);
+        permissions_show_details, permissions_hide_details, show_bullet_points);
   }
 
   bool requires_justification =
