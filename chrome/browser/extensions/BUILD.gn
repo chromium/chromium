@@ -3074,7 +3074,6 @@ source_set("browser_tests") {
       "extension_url_rewrite_browsertest.cc",
       "extension_websocket_apitest.cc",
       "extension_webui_apitest.cc",
-      "external_extension_install_browsertest.cc",
       "external_install_error_browsertest.cc",
       "fetch_apitest.cc",
       "file_iframe_apitest.cc",

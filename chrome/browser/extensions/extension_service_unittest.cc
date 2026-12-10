@@ -56,6 +56,7 @@
 #include "chrome/browser/extensions/chrome_zipfile_installer.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/corrupted_extension_reinstaller.h"
+#include "chrome/browser/extensions/extension_browser_test_util.h"
 #include "chrome/browser/extensions/extension_error_ui.h"
 #include "chrome/browser/extensions/extension_management_test_util.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
@@ -5239,6 +5240,62 @@ TEST_F(ExtensionServiceTest, ExternalExtensionRemainsDisabledIfIgnored) {
   }
 }
 #endif
+
+// Verify that an externally installed extension is disabled on update if the
+// permissions have increased.
+TEST_F(ExtensionServiceTest, ExternalExtensionDisabledOnPermissionsIncrease) {
+  FeatureSwitch::ScopedOverride external_prompt_override(
+      FeatureSwitch::prompt_for_external_extensions(), false);
+  InitializeEmptyExtensionService();
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+      "name": "Test",
+      "version": "1.0",
+      "manifest_version": 3
+    })");
+
+  // Packing v1 without a pem generates temp.pem next to the crx; sharing it
+  // between versions keeps the extension id stable.
+  base::ScopedTempDir crx_dir;
+  ASSERT_TRUE(crx_dir.CreateUniqueTempDir());
+  const base::FilePath v1_crx_path = crx_dir.GetPath().AppendASCII("v1.crx");
+  PackCRX(test_dir.UnpackedPath(), base::FilePath(), v1_crx_path);
+  const base::FilePath pem_path = crx_dir.GetPath().AppendASCII("temp.pem");
+  ASSERT_TRUE(base::PathExists(pem_path));
+  const std::string extension_id =
+      browser_test_util::GetExtensionIdFromPrivateKeyFile(pem_path);
+
+  MockExternalProvider* provider =
+      AddMockExternalProvider(ManifestLocation::kExternalPref);
+  provider->UpdateOrAddExtension(extension_id, "1.0", v1_crx_path);
+  WaitForExternalExtensionInstalled(extension_id);
+
+  EXPECT_TRUE(registry()->enabled_extensions().Contains(extension_id));
+
+  // Update the extension by increasing the permissions and bumping the
+  // version.
+  test_dir.WriteManifest(R"({
+      "name": "Test",
+      "version": "2.0",
+      "manifest_version": 3,
+      "permissions": ["tabs"]
+    })");
+  const base::FilePath v2_crx_path = crx_dir.GetPath().AppendASCII("v2.crx");
+  PackCRX(test_dir.UnpackedPath(), pem_path, v2_crx_path);
+  provider->UpdateOrAddExtension(extension_id, "2.0", v2_crx_path);
+  WaitForInstallationAttemptToComplete(extension_id);
+
+  const Extension* extension = registry()->GetInstalledExtension(extension_id);
+  ASSERT_TRUE(extension);
+  EXPECT_EQ(extension->version().GetString(), "2.0");
+
+  // The permission increase disables the updated extension.
+  EXPECT_TRUE(registry()->disabled_extensions().Contains(extension_id));
+  EXPECT_THAT(
+      prefs()->GetDisableReasons(extension_id),
+      testing::ElementsAre(disable_reason::DISABLE_PERMISSIONS_INCREASE));
+}
 
 // Test that if an external extension becomes force-installed, it's enabled
 // (even if the user hasn't acknowledged the prompt).
