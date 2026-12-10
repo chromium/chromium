@@ -424,8 +424,11 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
   }
   metrics_->OnGuestNavigation(page_type, /*is_api_allowed=*/false);
   if (delegate_) {
-    delegate_->OnGuestNavigated(blocked_url, /*is_api_allowed=*/false,
-                                page_type, net::OK);
+    delegate_->OnGuestNavigated({
+        .url = blocked_url,
+        .is_api_allowed = false,
+        .page_type = page_type,
+    });
   }
   UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
 }
@@ -641,10 +644,12 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
         interstitial_helper->IsInterstitialCommittedForFrame(
             navigation_handle->GetFrameTreeNodeId());
   }
-  const int http_response_code =
+  const std::optional<int> http_response_code =
       navigation_handle->GetResponseHeaders()
-          ? navigation_handle->GetResponseHeaders()->response_code()
-          : 0;
+          ? std::optional(
+                navigation_handle->GetResponseHeaders()->response_code())
+          : std::nullopt;
+  const int status_code = http_response_code.value_or(0);
   mojom::GuestPageType page_type =
       GetGuestPageType(guest_main_frame->GetLastCommittedURL());
   // The sorry server serves its CAPTCHA challenge (/sorry/) with HTTP 429.
@@ -655,13 +660,13 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
   // not the challenge itself. Any other 4xx there is still a client error.
   const bool is_sorry_429_document =
       page_type == mojom::GuestPageType::kGuestError &&
-      http_response_code == net::HTTP_TOO_MANY_REQUESTS &&
+      status_code == net::HTTP_TOO_MANY_REQUESTS &&
       !navigation_handle->IsErrorPage();
   if (is_security_interstitial) {
     page_type = mojom::GuestPageType::kSecurityInterstitial;
-  } else if (http_response_code >= 500) {
+  } else if (status_code >= 500) {
     page_type = mojom::GuestPageType::kHttpServerError;
-  } else if (http_response_code >= 400 && !is_sorry_429_document) {
+  } else if (status_code >= 400 && !is_sorry_429_document) {
     page_type = mojom::GuestPageType::kHttpClientError;
   } else if (navigation_handle->IsErrorPage()) {
     page_type =
@@ -684,9 +689,13 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
   // Note, this notifies the owner about the navigation, which may hide or
   // show the guest contents.
   if (delegate_) {
-    delegate_->OnGuestNavigated(guest_main_frame->GetLastCommittedURL(),
-                                is_api_allowed, page_type,
-                                navigation_handle->GetNetErrorCode());
+    delegate_->OnGuestNavigated({
+        .url = guest_main_frame->GetLastCommittedURL(),
+        .is_api_allowed = is_api_allowed,
+        .page_type = page_type,
+        .net_error = navigation_handle->GetNetErrorCode(),
+        .http_response_code = http_response_code,
+    });
   }
   UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
 }

@@ -4170,6 +4170,15 @@
         HTTP responses and non-navigation load errors.
       </summary>
     </metric>
+    <metric name="HttpResponseCode" type="int">
+      <summary>
+        HTTP status code (navigation_handle->GetResponseHeaders()->response_code())
+        when a guest primary-main-frame navigation committed an HTTP 4xx or 5xx
+        response (GUEST_HTTP_CLIENT_ERROR or GUEST_HTTP_SERVER_ERROR), whether it
+        rendered a server document or an empty-body error page. Absent for other
+        load error reasons.
+      </summary>
+    </metric>
   </event>
 
   <event name="FreImpression">

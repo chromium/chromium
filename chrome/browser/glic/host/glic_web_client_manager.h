@@ -42,6 +42,20 @@ class GlicGuestPresentationTracker;
 class Host;
 enum class WebClientDisconnectReason;
 
+// Summary of a finished or pre-commit blocked guest primary main frame
+// navigation.
+struct GuestNavigationInfo {
+  GURL url;
+  bool is_api_allowed = false;
+  mojom::GuestPageType page_type = mojom::GuestPageType::kRegular;
+  // `navigation_handle->GetNetErrorCode()` for committed navigations, or
+  // `net::OK` for pre-commit blocked navigations.
+  net::Error net_error = net::OK;
+  // `navigation_handle->GetResponseHeaders()->response_code()` when HTTP
+  // response headers are present, or `std::nullopt` otherwise.
+  std::optional<int> http_response_code;
+};
+
 // LINT.IfChange(GlicWebClientLifecycleEvent)
 enum class GlicWebClientLifecycleEvent {
   kCreated = 0,
@@ -65,13 +79,8 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
     // The guest contents started navigating.
     virtual void OnGuestNavigationStarted() {}
     // The guest contents finished navigating, or a primary main frame
-    // navigation was blocked before commit. `net_error` is
-    // `navigation_handle->GetNetErrorCode()` for committed navigations and
-    // `net::OK` for pre-commit blocked navigations.
-    virtual void OnGuestNavigated(const GURL& url,
-                                  bool is_api_allowed,
-                                  mojom::GuestPageType page_type,
-                                  net::Error net_error) {}
+    // navigation was blocked before commit.
+    virtual void OnGuestNavigated(const GuestNavigationInfo& navigation) {}
     // The guest main frame completed its onload event for a regular allowed
     // page (when kGlicShowLoaderUntilMainPageOnload is enabled).
     virtual void OnGuestMainPageLoaded() {}

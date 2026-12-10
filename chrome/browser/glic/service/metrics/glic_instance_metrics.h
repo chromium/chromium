@@ -19,6 +19,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/glic/glic_enums.h"
+#include "chrome/browser/glic/host/client_load_error.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
@@ -29,7 +30,6 @@
 #include "chrome/browser/glic/service/metrics/glic_metrics_session_manager.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
-#include "net/base/net_errors.h"
 #include "url/gurl.h"
 
 class PrefService;
@@ -299,11 +299,11 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
 
   // Called when the client failed to become usable. Records the
   // Glic.ClientLoadError structured metrics event, joined to the in-flight
-  // invocation if there is one. When `net_error` is present and non-`net::OK`,
-  // records it as a positive `NetErrorCodes` value
-  // (`-static_cast<int>(*net_error)`).
-  void OnClientLoadError(ClientLoadErrorReason reason,
-                         std::optional<net::Error> net_error = std::nullopt);
+  // invocation if there is one. When `error.net_error` is present and
+  // non-`net::OK`, records it as a positive `NetErrorCodes` value
+  // (`-static_cast<int>(*error.net_error)`). When `error.http_response_code` is
+  // present and positive, records it as `HttpResponseCode`.
+  void OnClientLoadError(const ClientLoadError& error);
 
   // Called when the client is ready to show.
   void OnClientReady();

@@ -39,7 +39,6 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
-#include "net/base/net_errors.h"
 #include "printing/buildflags/buildflags.h"
 
 #if BUILDFLAG(ENABLE_PRINTING)
@@ -596,10 +595,9 @@ bool Host::IsWebClientConnected() const {
   return GetPrimaryWebClient() != nullptr;
 }
 
-void Host::ClientLoadErrorOccurred(ClientLoadErrorReason reason,
-                                   std::optional<net::Error> net_error) {
-  client_load_error_reason_ = reason;
-  observers_.Notify(&Observer::ClientLoadErrorOccurred, reason, net_error);
+void Host::ClientLoadErrorOccurred(const ClientLoadError& error) {
+  client_load_error_reason_ = error.reason;
+  observers_.Notify(&Observer::ClientLoadErrorOccurred, error);
 }
 
 void Host::SetClientLoadFailed(ClientLoadErrorReason error_reason) {

@@ -1534,15 +1534,16 @@ void GlicInstanceMetrics::SetActiveInvocationId(
   input_focused_for_current_invocation_ = false;
 }
 
-void GlicInstanceMetrics::OnClientLoadError(
-    ClientLoadErrorReason reason,
-    std::optional<net::Error> net_error) {
+void GlicInstanceMetrics::OnClientLoadError(const ClientLoadError& error) {
   CancelNativeFreWait();
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
   metrics::structured::events::v2::glic::ClientLoadError event;
-  event.SetReason(ToStructuredClientLoadErrorReason(reason));
-  if (net_error.has_value() && *net_error != net::OK) {
-    event.SetNetError(-static_cast<int>(*net_error));
+  event.SetReason(ToStructuredClientLoadErrorReason(error.reason));
+  if (error.net_error.has_value() && *error.net_error != net::OK) {
+    event.SetNetError(-static_cast<int>(*error.net_error));
+  }
+  if (error.http_response_code.has_value() && *error.http_response_code > 0) {
+    event.SetHttpResponseCode(*error.http_response_code);
   }
   if (active_invocation_id_.has_value()) {
     event.SetInvocationId(*active_invocation_id_);

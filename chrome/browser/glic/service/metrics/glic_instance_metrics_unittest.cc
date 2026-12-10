@@ -4874,7 +4874,7 @@ TEST_F(GlicInstanceMetricsTest,
   metrics_.OnVisibilityChanged(true);
   metrics_.OnOpen(mojom::InvocationSource::kFre, show_options);
   metrics_.OnNativeFreAccepted();
-  metrics_.OnClientLoadError(ClientLoadErrorReason::kUnknown);
+  metrics_.OnClientLoadError({.reason = ClientLoadErrorReason::kUnknown});
   metrics_.OnGuestMilestoneFrameSubmitted(
       GlicInstanceMetrics::GuestMilestone::kActionable);
 
@@ -5020,7 +5020,7 @@ TEST_F(GlicInstanceMetricsTest,
   for (const auto& c : kCases) {
     SCOPED_TRACE(static_cast<int>(c.reason));
     ScopedStructuredEventCapture capture;
-    metrics_.OnClientLoadError(c.reason);
+    metrics_.OnClientLoadError({.reason = c.reason});
     auto events = capture.GetEvents("ClientLoadError");
     ASSERT_EQ(events.size(), 1u);
     EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
@@ -5028,6 +5028,7 @@ TEST_F(GlicInstanceMetricsTest,
     EXPECT_EQ(GetIntMetric(*events[0], "InvocationId"),
               static_cast<int64_t>(kInvocationId));
     EXPECT_EQ(GetIntMetric(*events[0], "NetError"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*events[0], "HttpResponseCode"), std::nullopt);
   }
 }
 
@@ -5037,8 +5038,9 @@ TEST_F(GlicInstanceMetricsTest, OnClientLoadErrorRecordsPositiveNetErrorCode) {
 
   {
     ScopedStructuredEventCapture capture;
-    metrics_.OnClientLoadError(ClientLoadErrorReason::kGuestLoadFailed,
-                               net::ERR_NAME_NOT_RESOLVED);
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestLoadFailed,
+         .net_error = net::ERR_NAME_NOT_RESOLVED});
     auto events = capture.GetEvents("ClientLoadError");
     ASSERT_EQ(events.size(), 1u);
     EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
@@ -5049,8 +5051,8 @@ TEST_F(GlicInstanceMetricsTest, OnClientLoadErrorRecordsPositiveNetErrorCode) {
 
   {
     ScopedStructuredEventCapture capture;
-    metrics_.OnClientLoadError(ClientLoadErrorReason::kOffline,
-                               net::ERR_INTERNET_DISCONNECTED);
+    metrics_.OnClientLoadError({.reason = ClientLoadErrorReason::kOffline,
+                                .net_error = net::ERR_INTERNET_DISCONNECTED});
     auto events = capture.GetEvents("ClientLoadError");
     ASSERT_EQ(events.size(), 1u);
     EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
@@ -5061,11 +5063,68 @@ TEST_F(GlicInstanceMetricsTest, OnClientLoadErrorRecordsPositiveNetErrorCode) {
 
   {
     ScopedStructuredEventCapture capture;
-    metrics_.OnClientLoadError(ClientLoadErrorReason::kGuestLoadFailed,
-                               net::OK);
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestLoadFailed,
+         .net_error = net::OK});
     auto events = capture.GetEvents("ClientLoadError");
     ASSERT_EQ(events.size(), 1u);
     EXPECT_EQ(GetIntMetric(*events[0], "NetError"), std::nullopt);
+  }
+}
+
+TEST_F(GlicInstanceMetricsTest, OnClientLoadErrorRecordsHttpResponseCode) {
+  using StructuredReason =
+      metrics::structured::events::v2::glic::GlicClientLoadErrorReason;
+
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestHttpClientError,
+         .http_response_code = 403});
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
+              static_cast<int>(StructuredReason::GUEST_HTTP_CLIENT_ERROR));
+    EXPECT_EQ(GetIntMetric(*events[0], "NetError"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*events[0], "HttpResponseCode"), 403);
+  }
+
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestHttpClientError,
+         .net_error = net::ERR_HTTP_RESPONSE_CODE_FAILURE,
+         .http_response_code = 404});
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
+              static_cast<int>(StructuredReason::GUEST_HTTP_CLIENT_ERROR));
+    EXPECT_EQ(GetIntMetric(*events[0], "NetError"),
+              -static_cast<int>(net::ERR_HTTP_RESPONSE_CODE_FAILURE));
+    EXPECT_EQ(GetIntMetric(*events[0], "HttpResponseCode"), 404);
+  }
+
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestHttpServerError,
+         .http_response_code = 503});
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
+              static_cast<int>(StructuredReason::GUEST_HTTP_SERVER_ERROR));
+    EXPECT_EQ(GetIntMetric(*events[0], "NetError"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*events[0], "HttpResponseCode"), 503);
+  }
+
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(
+        {.reason = ClientLoadErrorReason::kGuestHttpClientError,
+         .http_response_code = 0});
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "HttpResponseCode"), std::nullopt);
   }
 }
 

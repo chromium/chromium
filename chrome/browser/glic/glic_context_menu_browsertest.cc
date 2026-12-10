@@ -1322,7 +1322,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayContextMenuBrowserTest,
   if (GetParam()) {
     // The native placeholder replaces the loading overlay, so show an error.
     manager.SetErrorState(mojom::ErrorPanelType::kError,
-                          ClientLoadErrorReason::kClientError);
+                          {.reason = ClientLoadErrorReason::kClientError});
   }
   ASSERT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);

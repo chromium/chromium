@@ -23,6 +23,7 @@
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
 #include "chrome/browser/glic/common/observable_value.h"
 #include "chrome/browser/glic/glic_enums.h"
+#include "chrome/browser/glic/host/client_load_error.h"
 #include "chrome/browser/glic/host/context/glic_delegating_sharing_manager.h"
 #include "chrome/browser/glic/host/context/glic_focused_browser_manager.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager.h"
@@ -47,7 +48,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/visibility.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
-#include "net/base/net_errors.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/host/context/glic_sharing_manager_impl.h"
@@ -415,8 +415,7 @@ class GlicInstanceImpl : public GlicInstance,
   void ClientReadyToShow(const mojom::OpenPanelInfo& open_info) override;
   void ContentsCreated() override;
   void WebUiStateChanged(mojom::WebUiState state) override;
-  void ClientLoadErrorOccurred(ClientLoadErrorReason reason,
-                               std::optional<net::Error> net_error) override;
+  void ClientLoadErrorOccurred(const ClientLoadError& error) override;
   void ContextAccessIndicatorChanged(bool enabled) override;
   void PanelUserInteraction() override;
 

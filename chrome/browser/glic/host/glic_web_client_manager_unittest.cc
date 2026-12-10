@@ -609,25 +609,20 @@ TEST_F(GlicWebClientManagerNavigationTest,
             mojom::GuestPageType::kHttpClientError);
 }
 
-TEST_F(GlicWebClientManagerNavigationTest, ForwardsNetErrorCodeToDelegate) {
+TEST_F(GlicWebClientManagerNavigationTest,
+       ForwardsNetErrorAndHttpResponseCodeToDelegate) {
   class RecordingDelegate : public GlicWebClientManager::Delegate {
    public:
-    void OnGuestNavigated(const GURL& url,
-                          bool is_api_allowed,
-                          mojom::GuestPageType page_type,
-                          net::Error net_error) override {
-      last_page_type_ = page_type;
-      last_net_error_ = net_error;
+    void OnGuestNavigated(const GuestNavigationInfo& navigation) override {
+      last_navigation_ = navigation;
     }
 
-    std::optional<mojom::GuestPageType> last_page_type() const {
-      return last_page_type_;
+    const std::optional<GuestNavigationInfo>& last_navigation() const {
+      return last_navigation_;
     }
-    std::optional<net::Error> last_net_error() const { return last_net_error_; }
 
    private:
-    std::optional<mojom::GuestPageType> last_page_type_;
-    std::optional<net::Error> last_net_error_;
+    std::optional<GuestNavigationInfo> last_navigation_;
   } delegate;
 
   GlicWebClientManager manager;
@@ -637,18 +632,39 @@ TEST_F(GlicWebClientManagerNavigationTest, ForwardsNetErrorCodeToDelegate) {
   const GURL guest_url("https://gemini.google.com/app");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
                                                              guest_url);
-  EXPECT_EQ(delegate.last_page_type(), mojom::GuestPageType::kRegular);
-  EXPECT_EQ(delegate.last_net_error(), net::OK);
+  ASSERT_TRUE(delegate.last_navigation().has_value());
+  EXPECT_EQ(delegate.last_navigation()->page_type,
+            mojom::GuestPageType::kRegular);
+  EXPECT_EQ(delegate.last_navigation()->net_error, net::OK);
+  EXPECT_EQ(delegate.last_navigation()->http_response_code, 200);
 
   content::NavigationSimulator::NavigateAndFailFromBrowser(
       web_contents(), guest_url, net::ERR_NAME_NOT_RESOLVED);
-  EXPECT_EQ(delegate.last_page_type(), mojom::GuestPageType::kLoadError);
-  EXPECT_EQ(delegate.last_net_error(), net::ERR_NAME_NOT_RESOLVED);
+  EXPECT_EQ(delegate.last_navigation()->page_type,
+            mojom::GuestPageType::kLoadError);
+  EXPECT_EQ(delegate.last_navigation()->net_error, net::ERR_NAME_NOT_RESOLVED);
+  EXPECT_EQ(delegate.last_navigation()->http_response_code, std::nullopt);
 
   content::NavigationSimulator::NavigateAndFailFromBrowser(
       web_contents(), guest_url, net::ERR_INTERNET_DISCONNECTED);
-  EXPECT_EQ(delegate.last_page_type(), mojom::GuestPageType::kOffline);
-  EXPECT_EQ(delegate.last_net_error(), net::ERR_INTERNET_DISCONNECTED);
+  EXPECT_EQ(delegate.last_navigation()->page_type,
+            mojom::GuestPageType::kOffline);
+  EXPECT_EQ(delegate.last_navigation()->net_error,
+            net::ERR_INTERNET_DISCONNECTED);
+  EXPECT_EQ(delegate.last_navigation()->http_response_code, std::nullopt);
+
+  CommitWithResponseStatus(web_contents(), guest_url, "403 Forbidden");
+  EXPECT_EQ(delegate.last_navigation()->page_type,
+            mojom::GuestPageType::kHttpClientError);
+  EXPECT_EQ(delegate.last_navigation()->net_error, net::OK);
+  EXPECT_EQ(delegate.last_navigation()->http_response_code, 403);
+
+  CommitWithResponseStatus(web_contents(), guest_url,
+                           "503 Service Unavailable");
+  EXPECT_EQ(delegate.last_navigation()->page_type,
+            mojom::GuestPageType::kHttpServerError);
+  EXPECT_EQ(delegate.last_navigation()->net_error, net::OK);
+  EXPECT_EQ(delegate.last_navigation()->http_response_code, 503);
 }
 
 TEST_F(GlicWebClientManagerNavigationTest,

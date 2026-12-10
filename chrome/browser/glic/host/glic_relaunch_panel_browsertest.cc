@@ -34,8 +34,9 @@ IN_PROC_BROWSER_TEST_P(GlicRelaunchPanelBrowserTest, ShowsRelaunchPanel) {
       instance->host().contents_manager());
   ASSERT_TRUE(manager);
 
-  manager->SetErrorState(GetParam().error_type,
-                         ClientLoadErrorReason::kPendingProviderChange);
+  manager->SetErrorState(
+      GetParam().error_type,
+      {.reason = ClientLoadErrorReason::kPendingProviderChange});
 
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));

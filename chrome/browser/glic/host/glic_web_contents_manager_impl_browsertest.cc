@@ -112,17 +112,18 @@ std::vector<StructuredErrorReason> GetRecordedClientLoadErrors(
   return reasons;
 }
 
-std::vector<std::optional<int64_t>> GetRecordedClientLoadErrorNetErrors(
-    metrics::structured::TestStructuredMetricsRecorder& recorder) {
-  std::vector<std::optional<int64_t>> net_errors;
+std::vector<std::optional<int64_t>> GetRecordedClientLoadErrorIntMetrics(
+    metrics::structured::TestStructuredMetricsRecorder& recorder,
+    std::string_view metric_name) {
+  std::vector<std::optional<int64_t>> values;
   const std::string expected_name =
       metrics::structured::events::v2::glic::ClientLoadError().event_name();
   for (const auto& event : recorder.GetEvents()) {
     if (event.event_name() == expected_name) {
-      net_errors.push_back(GetIntMetric(event, "NetError"));
+      values.push_back(GetIntMetric(event, metric_name));
     }
   }
-  return net_errors;
+  return values;
 }
 #endif  // BUILDFLAG(STRUCTURED_METRICS_ENABLED)
 
@@ -215,9 +216,8 @@ class TestHostObserver : public Host::Observer {
  public:
   explicit TestHostObserver(Host& host) { observation_.Observe(&host); }
 
-  void ClientLoadErrorOccurred(ClientLoadErrorReason reason,
-                               std::optional<net::Error> net_error) override {
-    reasons_.push_back(reason);
+  void ClientLoadErrorOccurred(const ClientLoadError& error) override {
+    reasons_.push_back(error.reason);
     ++error_count_;
   }
   void PanelUserInteraction() override { ++panel_interaction_count_; }
@@ -479,75 +479,122 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
     GlicWebContentsManagerImpl warming_manager(GetProfile(),
                                                &service()->enabling(),
                                                /*initially_hidden=*/true);
-    warming_manager.OnGuestNavigated(GURL("https://example.com/"),
-                                     /*is_api_allowed=*/true,
-                                     mojom::GuestPageType::kLoadError,
-                                     net::ERR_NAME_NOT_RESOLVED);
+    warming_manager.OnGuestNavigated({
+        .url = GURL("https://example.com/"),
+        .is_api_allowed = true,
+        .page_type = mojom::GuestPageType::kLoadError,
+        .net_error = net::ERR_NAME_NOT_RESOLVED,
+    });
     EXPECT_THAT(GetRecordedClientLoadErrors(recorder), testing::IsEmpty());
     warming_manager.AttachToHost(&instance->host());
     EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
                 testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED));
-    EXPECT_THAT(GetRecordedClientLoadErrorNetErrors(recorder),
+    EXPECT_THAT(GetRecordedClientLoadErrorIntMetrics(recorder, "NetError"),
                 testing::ElementsAre(std::optional<int64_t>(
                     -static_cast<int>(net::ERR_NAME_NOT_RESOLVED))));
+    EXPECT_THAT(
+        GetRecordedClientLoadErrorIntMetrics(recorder, "HttpResponseCode"),
+        testing::ElementsAre(std::nullopt));
+  }
+
+  // An HTTP status code from a failure while warming is likewise preserved
+  // until AttachToHost.
+  {
+    GlicWebContentsManagerImpl warming_http_manager(GetProfile(),
+                                                    &service()->enabling(),
+                                                    /*initially_hidden=*/true);
+    warming_http_manager.OnGuestNavigated({
+        .url = GURL("https://example.com/"),
+        .is_api_allowed = true,
+        .page_type = mojom::GuestPageType::kHttpClientError,
+        .http_response_code = 403,
+    });
+    warming_http_manager.AttachToHost(&instance->host());
+    EXPECT_THAT(
+        GetRecordedClientLoadErrors(recorder),
+        testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
+                             StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR));
+    EXPECT_THAT(
+        GetRecordedClientLoadErrorIntMetrics(recorder, "HttpResponseCode"),
+        testing::ElementsAre(std::nullopt, std::optional<int64_t>(403)));
   }
 
   manager->OnWebClientStateChanged(mojom::WebClientState::kError);
-  EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
-              testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
-                                   StructuredErrorReason::CLIENT_ERROR));
+  EXPECT_THAT(
+      GetRecordedClientLoadErrors(recorder),
+      testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
+                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
+                           StructuredErrorReason::CLIENT_ERROR));
 
   manager->OnGuestProcessGone(base::TERMINATION_STATUS_PROCESS_CRASHED);
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
       testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
+                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
                            StructuredErrorReason::CLIENT_ERROR,
                            StructuredErrorReason::GUEST_PROCESS_CRASHED));
 
-  manager->OnGuestNavigated(GURL("https://example.com/"),
-                            /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kLogin, net::OK);
+  manager->OnGuestNavigated({
+      .url = GURL("https://example.com/"),
+      .is_api_allowed = true,
+      .page_type = mojom::GuestPageType::kLogin,
+      .http_response_code = 200,
+  });
   // A web login page is shown to the user directly rather than as an error, so
   // it is not reported.
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
       testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
+                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
                            StructuredErrorReason::CLIENT_ERROR,
                            StructuredErrorReason::GUEST_PROCESS_CRASHED));
 
-  manager->OnGuestNavigated(GURL("https://example.com/"),
-                            /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kSecurityInterstitial,
-                            net::ERR_CERT_COMMON_NAME_INVALID);
+  manager->OnGuestNavigated({
+      .url = GURL("https://example.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kSecurityInterstitial,
+      .net_error = net::ERR_CERT_COMMON_NAME_INVALID,
+  });
   // A security interstitial page is shown to the user directly rather than as
   // an error, so it is not reported.
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
       testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
+                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
                            StructuredErrorReason::CLIENT_ERROR,
                            StructuredErrorReason::GUEST_PROCESS_CRASHED));
 
-  manager->OnGuestNavigated(GURL("https://example.com/"),
-                            /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kDisabledByAdmin, net::OK);
-  EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
-              testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
-                                   StructuredErrorReason::CLIENT_ERROR,
-                                   StructuredErrorReason::GUEST_PROCESS_CRASHED,
-                                   StructuredErrorReason::DISABLED_BY_ADMIN));
+  manager->OnGuestNavigated({
+      .url = GURL("https://example.com/"),
+      .is_api_allowed = true,
+      .page_type = mojom::GuestPageType::kDisabledByAdmin,
+  });
   EXPECT_THAT(
-      GetRecordedClientLoadErrorNetErrors(recorder),
+      GetRecordedClientLoadErrors(recorder),
+      testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
+                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
+                           StructuredErrorReason::CLIENT_ERROR,
+                           StructuredErrorReason::GUEST_PROCESS_CRASHED,
+                           StructuredErrorReason::DISABLED_BY_ADMIN));
+  EXPECT_THAT(
+      GetRecordedClientLoadErrorIntMetrics(recorder, "NetError"),
       testing::ElementsAre(
           std::optional<int64_t>(-static_cast<int>(net::ERR_NAME_NOT_RESOLVED)),
-          std::nullopt, std::nullopt, std::nullopt));
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt));
+  EXPECT_THAT(
+      GetRecordedClientLoadErrorIntMetrics(recorder, "HttpResponseCode"),
+      testing::ElementsAre(std::nullopt, std::optional<int64_t>(403),
+                           std::nullopt, std::nullopt, std::nullopt));
 
   // A transient error does not replace a policy error, so it is not reported.
   manager->OnWebClientStateChanged(mojom::WebClientState::kError);
-  EXPECT_THAT(GetRecordedClientLoadErrors(recorder),
-              testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
-                                   StructuredErrorReason::CLIENT_ERROR,
-                                   StructuredErrorReason::GUEST_PROCESS_CRASHED,
-                                   StructuredErrorReason::DISABLED_BY_ADMIN));
+  EXPECT_THAT(
+      GetRecordedClientLoadErrors(recorder),
+      testing::ElementsAre(StructuredErrorReason::GUEST_LOAD_FAILED,
+                           StructuredErrorReason::GUEST_HTTP_CLIENT_ERROR,
+                           StructuredErrorReason::CLIENT_ERROR,
+                           StructuredErrorReason::GUEST_PROCESS_CRASHED,
+                           StructuredErrorReason::DISABLED_BY_ADMIN));
 }
 
 // The ways a guest can fail to come up all show the generic error panel but
@@ -666,8 +713,10 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR,
                            StructuredErrorReason::GUEST_HTTP_SERVER_ERROR));
 
-  manager->OnGuestNavigated(GURL(), /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kOriginBlocked, net::OK);
+  manager->OnGuestNavigated({
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kOriginBlocked,
+  });
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
@@ -683,13 +732,19 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   // The blocked URL selects a more specific reason (see
   // `GetGuestOriginBlockedReason()`).
   manager->ClearErrorState();
-  manager->OnGuestNavigated(GURL("about:blank"), /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kOriginBlocked, net::OK);
+  manager->OnGuestNavigated({
+      .url = GURL("about:blank"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kOriginBlocked,
+  });
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
 
-  manager->OnGuestNavigated(GURL("https://example.com/"),
-                            /*is_api_allowed=*/false,
-                            mojom::GuestPageType::kRegular, net::OK);
+  manager->OnGuestNavigated({
+      .url = GURL("https://example.com/"),
+      .is_api_allowed = false,
+      .page_type = mojom::GuestPageType::kRegular,
+      .http_response_code = 200,
+  });
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
   EXPECT_THAT(
       GetRecordedClientLoadErrors(recorder),
@@ -704,7 +759,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                            StructuredErrorReason::GUEST_ORIGIN_BLOCKED_NON_HTTP,
                            StructuredErrorReason::GUEST_API_NOT_ALLOWED));
   EXPECT_THAT(
-      GetRecordedClientLoadErrorNetErrors(recorder),
+      GetRecordedClientLoadErrorIntMetrics(recorder, "NetError"),
       testing::ElementsAre(
           std::optional<int64_t>(
               -static_cast<int>(net::ERR_INTERNET_DISCONNECTED)),
@@ -716,6 +771,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
           std::optional<int64_t>(
               -static_cast<int>(net::ERR_HTTP_RESPONSE_CODE_FAILURE)),
           std::nullopt, std::nullopt, std::nullopt, std::nullopt));
+  EXPECT_THAT(
+      GetRecordedClientLoadErrorIntMetrics(recorder, "HttpResponseCode"),
+      testing::ElementsAre(
+          std::nullopt, std::nullopt, std::optional<int64_t>(404),
+          std::optional<int64_t>(404), std::optional<int64_t>(500),
+          std::optional<int64_t>(500), std::optional<int64_t>(500),
+          std::nullopt, std::nullopt, std::nullopt));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
@@ -875,7 +937,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
             GlicWebContentsManagerImpl::DisplayState::kWarming);
   EXPECT_FALSE(manager.ShouldReloadOnShow());
   manager.SetErrorState(mojom::ErrorPanelType::kError,
-                        ClientLoadErrorReason::kClientError);
+                        {.reason = ClientLoadErrorReason::kClientError});
   EXPECT_TRUE(manager.ShouldReloadOnShow());
   EXPECT_EQ(manager.overlay_contents(), nullptr);
   EXPECT_EQ(manager.state(),
@@ -883,7 +945,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
 
   // Deterministic error panels (like sign-in) should not trigger a reload.
   manager.SetErrorState(mojom::ErrorPanelType::kSignIn,
-                        ClientLoadErrorReason::kSignIn);
+                        {.reason = ClientLoadErrorReason::kSignIn});
   EXPECT_FALSE(manager.ShouldReloadOnShow());
 
   // Becoming visible transitions to kShowingOverlay and creates overlay.
@@ -963,9 +1025,12 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kAttachedHidden);
 
-  manager.OnGuestNavigated(manager.guest_contents()->GetLastCommittedURL(),
-                           /*is_api_allowed=*/true,
-                           mojom::GuestPageType::kRegular, net::OK);
+  manager.OnGuestNavigated({
+      .url = manager.guest_contents()->GetLastCommittedURL(),
+      .is_api_allowed = true,
+      .page_type = mojom::GuestPageType::kRegular,
+      .http_response_code = 200,
+  });
   EXPECT_EQ(manager.guest_contents()->GetVisibility(),
             content::Visibility::HIDDEN);
 
@@ -1096,7 +1161,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   manager->SetErrorState(mojom::ErrorPanelType::kOffline,
-                         ClientLoadErrorReason::kOffline);
+                         {.reason = ClientLoadErrorReason::kOffline});
   EXPECT_TRUE(manager->ShouldReloadOnShow());
 
   // Close the panel while in the error state.
@@ -1225,7 +1290,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kIneligibleAccount,
-                         ClientLoadErrorReason::kIneligibleAccount);
+                         {.reason = ClientLoadErrorReason::kIneligibleAccount});
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
@@ -1247,7 +1312,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kLocationMismatch,
-                         ClientLoadErrorReason::kLocationMismatch);
+                         {.reason = ClientLoadErrorReason::kLocationMismatch});
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
@@ -1269,7 +1334,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kDisabledByAdminWithLink,
-                         ClientLoadErrorReason::kDisabledByAdmin);
+                         {.reason = ClientLoadErrorReason::kDisabledByAdmin});
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
@@ -1307,7 +1372,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kDisabledByAdmin,
-                         ClientLoadErrorReason::kDisabledByAdmin);
+                         {.reason = ClientLoadErrorReason::kDisabledByAdmin});
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
@@ -1324,7 +1389,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
   manager->SetErrorState(mojom::ErrorPanelType::kOffline,
-                         ClientLoadErrorReason::kOffline);
+                         {.reason = ClientLoadErrorReason::kOffline});
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kOffline));
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
@@ -1342,7 +1407,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
   manager->SetErrorState(mojom::ErrorPanelType::kError,
-                         ClientLoadErrorReason::kClientError);
+                         {.reason = ClientLoadErrorReason::kClientError});
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
@@ -1396,7 +1461,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
   manager->SetErrorState(mojom::ErrorPanelType::kError,
-                         ClientLoadErrorReason::kClientError);
+                         {.reason = ClientLoadErrorReason::kClientError});
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
   ASSERT_OK(WaitForDisplayState(
       GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
@@ -1591,7 +1656,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerImplParamBrowserTest,
 
   // Set a transient error (e.g. generic failure or offline).
   manager.SetErrorState(mojom::ErrorPanelType::kError,
-                        ClientLoadErrorReason::kGuestLoadFailed);
+                        {.reason = ClientLoadErrorReason::kGuestLoadFailed});
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
   EXPECT_EQ(manager.state(),
             GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
@@ -1615,7 +1680,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
 
   // Set a policy error (e.g. sign-in required).
   manager.SetErrorState(mojom::ErrorPanelType::kSignIn,
-                        ClientLoadErrorReason::kSignIn);
+                        {.reason = ClientLoadErrorReason::kSignIn});
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kSignIn);
 
   // Guest client connects in background; policy error must not be cleared.
@@ -1633,7 +1698,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   manager.SetVisibility(content::Visibility::VISIBLE);
 
   manager.SetErrorState(mojom::ErrorPanelType::kOffline,
-                        ClientLoadErrorReason::kOffline);
+                        {.reason = ClientLoadErrorReason::kOffline});
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kOffline);
 
   // Starting a new guest navigation clears the transient error and displays
@@ -1651,7 +1716,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   manager.SetVisibility(content::Visibility::VISIBLE);
 
   manager.SetErrorState(mojom::ErrorPanelType::kError,
-                        ClientLoadErrorReason::kGuestLoadFailed);
+                        {.reason = ClientLoadErrorReason::kGuestLoadFailed});
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
 
   // Guest navigates to /sorry/ CAPTCHA page; transient error is cleared to show
@@ -1952,7 +2017,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 
   // Transition to a transient error while visible.
   manager->SetErrorState(mojom::ErrorPanelType::kError,
-                         ClientLoadErrorReason::kGuestLoadFailed);
+                         {.reason = ClientLoadErrorReason::kGuestLoadFailed});
 
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 1);
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration", 0);

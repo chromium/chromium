@@ -45,6 +45,7 @@ source_set("glic") {
     "glic_user_status_request.h",
     "glic_warming_checks.h",
     "glic_zero_state_suggestions_manager.h",
+    "host/client_load_error.h",
     "host/context/glic_focused_tab_manager_interface.h",
     "host/context/glic_page_context_fetcher.h",
     "host/context/glic_page_features_manager.h",
