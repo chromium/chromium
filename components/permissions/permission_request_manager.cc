@@ -5,9 +5,11 @@
 #include "components/permissions/permission_request_manager.h"
 
 #include <algorithm>
+#include <list>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
 #include "base/auto_reset.h"
@@ -535,7 +537,24 @@ void PermissionRequestManager::FinalizeAndCancelRequest(
   if (request_sources_map_.erase(base::raw_ref(request)) > 0) {
     std::erase(validated_requests_, request);
   }
+  std::list<std::unique_ptr<PermissionRequest>> duplicates;
+  // Only claim the duplicate list if no other live request in `requests_` or
+  // `pending_permission_requests_` (across all priority buckets) matches
+  // `request` (e.g., if `request` was a postponed embedded prompt request while
+  // a newer matching non-PEPC request was queued).
+  if (!HasMatchingLiveRequest(request)) {
+    if (auto duplicate_list = FindDuplicateRequestList(&request);
+        duplicate_list != duplicate_requests_.end()) {
+      duplicates = std::move(*duplicate_list);
+      duplicate_requests_.erase(duplicate_list);
+    }
+  }
   request.Cancelled();
+  for (const auto& duplicate : duplicates) {
+    if (duplicate) {
+      duplicate->Cancelled();
+    }
+  }
 }
 
 void PermissionRequestManager::QueueRequest(
@@ -1176,7 +1195,8 @@ void PermissionRequestManager::DequeueRequestIfNeeded() {
   for (; !pending_permission_requests_.IsEmpty();) {
     PermissionRequest* front = pending_permission_requests_.Peek();
     if (!HasActiveSourceFrameOrDisallowActivationOtherwise(*front)) {
-      FinalizeAndCancelRequest(*front);
+      auto next = pending_permission_requests_.Pop();
+      FinalizeAndCancelRequest(*next);
       continue;
     }
 
@@ -1632,6 +1652,18 @@ void PermissionRequestManager::CleanUpRequests() {
                            /*prompt_options=*/std::monostate());
     should_dismiss_current_request_ = false;
   }
+
+  // Defense in depth: cancel and clear any remaining duplicates so no duplicate
+  // request can survive a navigation or WebContents destruction.
+  PermissionRequestList remaining_duplicates;
+  remaining_duplicates.swap(duplicate_requests_);
+  for (auto& request_list : remaining_duplicates) {
+    for (const auto& duplicate : request_list) {
+      if (duplicate) {
+        duplicate->Cancelled();
+      }
+    }
+  }
 }
 
 PermissionRequest* PermissionRequestManager::GetExistingRequest(
@@ -1642,6 +1674,23 @@ PermissionRequest* PermissionRequestManager::GetExistingRequest(
     }
   }
   return pending_permission_requests_.FindDuplicate(request);
+}
+
+bool PermissionRequestManager::HasMatchingLiveRequest(
+    const PermissionRequest& request) const {
+  for (const auto& existing_request : requests_) {
+    if (request.IsDuplicateOf(existing_request.get())) {
+      return true;
+    }
+  }
+  for (const auto& request_list : pending_permission_requests_) {
+    for (const auto& pending_request : request_list) {
+      if (request.IsDuplicateOf(pending_request.get())) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 PermissionRequestManager::PermissionRequestList::iterator

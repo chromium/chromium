@@ -5,6 +5,7 @@
 #include "components/permissions/test/mock_permission_request.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
@@ -186,9 +187,16 @@ MockPermissionRequest::GetRequestedVideoCaptureDeviceIds() const {
 std::unique_ptr<MockPermissionRequest>
 MockPermissionRequest::CreateDuplicateRequest(
     base::WeakPtr<MockPermissionRequestState> request_state) const {
-  return std::make_unique<MockPermissionRequest>(
-      requesting_origin(), request_type(), GetGestureType(),
-      GetGeolocationPromptType(), request_state);
+  auto data = std::make_unique<PermissionRequestData>(
+      request_type(),
+      /*user_gesture=*/GetGestureType() ==
+          PermissionRequestGestureType::GESTURE,
+      requesting_origin(), embedding_origin());
+  if (GetGeolocationPromptType().has_value()) {
+    data->WithGeolocationPromptType(GetGeolocationPromptType().value());
+  }
+  return std::make_unique<MockPermissionRequest>(std::move(data),
+                                                 request_state);
 }
 
 }  // namespace permissions

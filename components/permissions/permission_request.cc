@@ -62,6 +62,7 @@ RequestType PermissionRequest::request_type() const {
 bool PermissionRequest::IsDuplicateOf(PermissionRequest* other_request) const {
   return request_type() == other_request->request_type() &&
          requesting_origin() == other_request->requesting_origin() &&
+         embedding_origin() == other_request->embedding_origin() &&
          GetGeolocationPromptType() ==
              other_request->GetGeolocationPromptType();
 }

@@ -409,8 +409,9 @@ class PermissionRequestManager
   bool HasActiveSourceFrameOrDisallowActivationOtherwise(
       const PermissionRequest& request) const;
 
-  // Cancels a request and removes it from |request_sources_map_| and
-  // |validated_requests_|.
+  // Cancels a request and its duplicates (if no other live request matches it),
+  // and removes them from |request_sources_map_|, |validated_requests_|, and
+  // |duplicate_requests_|.
   void FinalizeAndCancelRequest(PermissionRequest& request);
 
   // Adds `request` into `pending_permission_requests_`, and request's
@@ -457,6 +458,10 @@ class PermissionRequestManager
   // matching request, or |nullptr| if no match. Note that the matching request
   // may or may not be the same object as |request|.
   PermissionRequest* GetExistingRequest(PermissionRequest* request) const;
+
+  // Returns true if any request in |requests_| or any priority bucket of
+  // |pending_permission_requests_| matches |request| via |IsDuplicateOf|.
+  bool HasMatchingLiveRequest(const PermissionRequest& request) const;
 
   // Returns an iterator into |duplicate_requests_|, points the matching list,
   // or duplicate_requests_.end() if no match. The matching list contains all

@@ -20,9 +20,10 @@ namespace {
 std::unique_ptr<PermissionRequest> CreateRequest(
     RequestType request_type,
     const GURL& requesting_origin,
-    std::optional<GeolocationPromptType> prompt_type = std::nullopt) {
+    std::optional<GeolocationPromptType> prompt_type = std::nullopt,
+    const GURL& embedding_origin = GURL()) {
   auto data = std::make_unique<PermissionRequestData>(
-      request_type, /*user_gesture=*/true, requesting_origin);
+      request_type, /*user_gesture=*/true, requesting_origin, embedding_origin);
   if (prompt_type.has_value()) {
     data->WithGeolocationPromptType(*prompt_type);
   }
@@ -53,6 +54,24 @@ TEST_F(PermissionRequestTest, IsDuplicateOf_DifferentOrigin) {
 
   EXPECT_FALSE(request1->IsDuplicateOf(request2.get()));
   EXPECT_FALSE(request2->IsDuplicateOf(request1.get()));
+}
+
+TEST_F(PermissionRequestTest, IsDuplicateOf_DifferentEmbeddingOrigin) {
+  const GURL requesting_origin("https://requester.example.com");
+  const GURL embedder_a("https://embedder-a.example.com");
+  const GURL embedder_b("https://embedder-b.example.com");
+
+  auto request_a1 = CreateRequest(RequestType::kStorageAccess,
+                                  requesting_origin, std::nullopt, embedder_a);
+  auto request_a2 = CreateRequest(RequestType::kStorageAccess,
+                                  requesting_origin, std::nullopt, embedder_a);
+  auto request_b = CreateRequest(RequestType::kStorageAccess, requesting_origin,
+                                 std::nullopt, embedder_b);
+
+  EXPECT_TRUE(request_a1->IsDuplicateOf(request_a2.get()));
+  EXPECT_TRUE(request_a2->IsDuplicateOf(request_a1.get()));
+  EXPECT_FALSE(request_a1->IsDuplicateOf(request_b.get()));
+  EXPECT_FALSE(request_b->IsDuplicateOf(request_a1.get()));
 }
 
 TEST_F(PermissionRequestTest, IsDuplicateOf_DifferentRequestType) {
