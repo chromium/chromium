@@ -93,7 +93,7 @@ SkiaVkAndroidImageRepresentation::BeginWriteAccess(
         &surface_props);
     if (!surface_) {
       LOG(ERROR) << "MakeFromBackendTexture() failed.";
-      EndAccess(/*readonly=*/false);
+      EndAccessForFailure(/*readonly=*/false, begin_semaphores, end_semaphores);
       return {};
     }
     surface_msaa_count_ = final_msaa_count;
@@ -119,7 +119,7 @@ SkiaVkAndroidImageRepresentation::BeginWriteAccess(
   *end_state = GetEndAccessState();
 
   if (!promise_texture_) {
-    EndAccess(/*readonly=*/false);
+    EndAccessForFailure(/*readonly=*/false, begin_semaphores, end_semaphores);
     return {};
   }
   return {promise_texture_};
@@ -156,7 +156,7 @@ SkiaVkAndroidImageRepresentation::BeginReadAccess(
   *end_state = GetEndAccessState();
 
   if (!promise_texture_) {
-    EndAccess(/*readonly=*/true);
+    EndAccessForFailure(/*readonly=*/true, begin_semaphores, end_semaphores);
     return {};
   }
   return {promise_texture_};
@@ -245,21 +245,45 @@ bool SkiaVkAndroidImageRepresentation::BeginAccess(
       }
       return false;
     }
+
+    end_semaphores->emplace_back(
+        GrBackendSemaphores::MakeVk(end_access_semaphore_));
   }
 
   if (begin_access_semaphore_ != VK_NULL_HANDLE) {
     begin_semaphores->emplace_back(
         GrBackendSemaphores::MakeVk(begin_access_semaphore_));
   }
-  if (end_semaphores) {
-    end_semaphores->emplace_back(
-        GrBackendSemaphores::MakeVk(end_access_semaphore_));
-  }
 
   std::move(end_access_helper).Cancel();
   mode_ = readonly ? RepresentationAccessMode::kRead
                    : RepresentationAccessMode::kWrite;
   return true;
+}
+
+void SkiaVkAndroidImageRepresentation::EndAccessForFailure(
+    bool readonly,
+    std::vector<GrBackendSemaphore>* begin_semaphores,
+    std::vector<GrBackendSemaphore>* end_semaphores) {
+  if (begin_access_semaphore_ != VK_NULL_HANDLE) {
+    CHECK(begin_semaphores);
+    begin_semaphores->pop_back();
+
+    vkDestroySemaphore(vk_device(), begin_access_semaphore_,
+                       /*pAllocator=*/nullptr);
+    begin_access_semaphore_ = VK_NULL_HANDLE;
+  }
+
+  if (end_access_semaphore_ != VK_NULL_HANDLE) {
+    CHECK(end_semaphores);
+    end_semaphores->pop_back();
+
+    vkDestroySemaphore(vk_device(), end_access_semaphore_,
+                       /*pAllocator=*/nullptr);
+    end_access_semaphore_ = VK_NULL_HANDLE;
+  }
+
+  EndAccess(readonly);
 }
 
 void SkiaVkAndroidImageRepresentation::EndAccess(bool readonly) {
