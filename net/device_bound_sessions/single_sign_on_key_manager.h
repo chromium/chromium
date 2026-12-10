@@ -42,6 +42,11 @@ class NET_EXPORT SingleSignOnKeyManager {
   using AttestationKeyCallback = base::OnceCallback<void(
       SessionErrorOr<unexportable_keys::UnexportableAttestationKeyId>)>;
 
+  // Unclaimed pre-provisioned keys are lazily pruned and deleted once they are
+  // at least this old. The DBSC-SSO explainer sets no lifetime for unclaimed
+  // keys, so this bound is Chrome's choice.
+  static constexpr base::TimeDelta kPreProvisionedKeyTtl = base::Minutes(30);
+
   // `key_service` must outlive `this`.
   explicit SingleSignOnKeyManager(
       unexportable_keys::UnexportableKeyService& key_service,
@@ -87,7 +92,8 @@ class NET_EXPORT SingleSignOnKeyManager {
       url::Origin provider_origin,
       SessionService::KeyBindingCallback callback);
 
-  // Adds a pre-provisioned key to the in-memory store.
+  // Adds a pre-provisioned key to the in-memory store, pruning expired keys
+  // first.
   //
   // `provider_key` must be the JWK thumbprint of the key, computed by the
   // browser, never a value supplied by the Identity Provider. Keys are unique
@@ -107,15 +113,19 @@ class NET_EXPORT SingleSignOnKeyManager {
                             unexportable_keys::UnexportableSigningKeyId key_id);
 
   // Finds the pre-provisioned key named `provider_key` that was generated for
-  // `rp_origin`. The cookie access check uses the IdP that generated the key.
+  // `rp_origin`, pruning expired keys first. The cookie access check uses the
+  // IdP that generated the key.
   SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
   FindPreProvisionedKey(std::string_view provider_key,
-                        const url::Origin& rp_origin) const;
+                        const url::Origin& rp_origin);
 
   // Removes the pre-provisioned key with `key_id`. Called when an SSO
-  // registration completes, before the new session is added. Returns false if
-  // the key is no longer stored, e.g. because the RP's or IdP's site data was
-  // cleared or another registration consumed it while this one was in flight.
+  // registration completes, before the new session is added. Expiry is checked
+  // when keys are stored or looked up, not here, so a key that is still stored
+  // can be consumed even if its age has passed `kPreProvisionedKeyTtl`.
+  // Returns false if the key is no longer stored, e.g. because another
+  // lookup/store pruned it after expiry, the RP's or IdP's site data was
+  // cleared, or another registration consumed it while this one was in flight.
   // Unlike `ClearPreProvisionedKeys()` and the destructor, this does not delete
   // the key from the key service, because the new session takes ownership of
   // it.
@@ -163,6 +173,12 @@ class NET_EXPORT SingleSignOnKeyManager {
   // origin and thumbprint are only copied when a key is added. Holds a
   // reference, so only build it from an origin that outlives the expression.
   using RpAndProviderKeyView = std::pair<const url::Origin&, std::string_view>;
+
+  // Removes keys whose age has reached `kPreProvisionedKeyTtl` (or whose
+  // timestamp is in the future after a clock adjustment) and deletes them from
+  // the key service. Called when keys are stored or looked up, not when
+  // consumed.
+  void PruneExpiredKeys();
 
   // Destroys `request` and passes `result` to its callback. The callback may
   // destroy `this`, so callers must return right after.

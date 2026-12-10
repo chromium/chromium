@@ -29,6 +29,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/time/time_override.h"
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "components/unexportable_keys/background_task_origin.h"
@@ -91,7 +92,10 @@ struct CapturedRpKey {
 
 class SingleSignOnKeyManagerTest : public testing::Test {
  public:
-  SingleSignOnKeyManagerTest() {
+  explicit SingleSignOnKeyManagerTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::MOCK_TIME)
+      : task_environment_(time_source) {
     mock_key_service_.DelegateToService(unexportable_key_service_);
   }
 
@@ -269,8 +273,7 @@ class SingleSignOnKeyManagerTest : public testing::Test {
         });
   }
 
-  base::test::TaskEnvironment task_environment_{
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  base::test::TaskEnvironment task_environment_;
   bool allow_cookie_access_ = true;
   std::optional<url::Origin> allowed_provider_origin_;
   std::optional<url::Origin> last_cookie_access_provider_origin_;
@@ -745,6 +748,172 @@ TEST_F(SingleSignOnKeyManagerTest,
 
   histograms.ExpectTotalCount(
       "Net.DeviceBoundSessions.ConsumedPreProvisionedKeyAge", 0);
+}
+
+TEST_F(SingleSignOnKeyManagerTest, FindPreProvisionedKeyPrunesExpiredKey) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+
+  // Still available just before the TTL expires.
+  FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl -
+                base::Seconds(1));
+  EXPECT_CALL(mock_key_service(), DeleteKeysSlowlyAsync).Times(0);
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+
+  // Once the TTL elapses, lookup prunes and deletes the key.
+  FastForwardBy(base::Seconds(1));
+  EXPECT_CALL(mock_key_service(),
+              DeleteKeysSlowlyAsync(
+                  ElementsAre(key_id),
+                  unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+}
+
+TEST_F(SingleSignOnKeyManagerTest, AddPreProvisionedKeyPrunesExpiredKeys) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key1_id;
+  unexportable_keys::UnexportableSigningKeyId key2_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key1_id));
+  FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl);
+
+  base::HistogramTester histograms;
+  EXPECT_CALL(mock_key_service(),
+              DeleteKeysSlowlyAsync(
+                  ElementsAre(key1_id),
+                  unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key2",
+                                             ProviderOrigin(), key2_id));
+  histograms.ExpectUniqueSample(
+      "Net.DeviceBoundSessions.PreProvisionedKeyCount", 1, 1);
+
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+              ValueIs(key2_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest, ConsumedKeyIsNotDeletedAfterTtl) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key1_id;
+  unexportable_keys::UnexportableSigningKeyId key2_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key1_id));
+  EXPECT_TRUE(manager().ConsumePreProvisionedKey(key1_id));
+
+  EXPECT_CALL(mock_key_service(), DeleteKeysSlowlyAsync).Times(0);
+  FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl);
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key2",
+                                             ProviderOrigin(), key2_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest, ExpiryOfOldKeyLeavesNewerKeyAlone) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key1_id;
+  unexportable_keys::UnexportableSigningKeyId key2_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key1_id));
+  FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl / 2);
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key2",
+                                             ProviderOrigin(), key2_id));
+  FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl / 2);
+
+  EXPECT_CALL(mock_key_service(),
+              DeleteKeysSlowlyAsync(
+                  ElementsAre(key1_id),
+                  unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
+  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+              ValueIs(key2_id));
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ConsumePreProvisionedKeyAfterTtlSucceedsIfNotPruned) {
+  base::HistogramTester histograms;
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  // Registration looked up the key before expiry.
+  FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl -
+                base::Minutes(1));
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+
+  // Registration completes after the TTL with no other lookup or store in
+  // between, so consuming the key still succeeds.
+  FastForwardBy(base::Minutes(2));
+  EXPECT_CALL(mock_key_service(), DeleteKeysSlowlyAsync).Times(0);
+  EXPECT_TRUE(manager().ConsumePreProvisionedKey(key_id));
+  histograms.ExpectUniqueTimeSample(
+      "Net.DeviceBoundSessions.ConsumedPreProvisionedKeyAge",
+      SingleSignOnKeyManager::kPreProvisionedKeyTtl + base::Minutes(1), 1);
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ConsumePreProvisionedKeyAfterLookupPrunesExpiredKeyReturnsFalse) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl);
+
+  // Any lookup after the TTL prunes and deletes the expired key.
+  EXPECT_CALL(mock_key_service(),
+              DeleteKeysSlowlyAsync(
+                  ElementsAre(key_id),
+                  unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
+  EXPECT_THAT(manager().FindPreProvisionedKey(
+                  "other_key", url::Origin::Create(GURL("https://other.test"))),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+
+  EXPECT_FALSE(manager().ConsumePreProvisionedKey(key_id));
+}
+
+class SingleSignOnKeyManagerSystemTimeTest : public SingleSignOnKeyManagerTest {
+ public:
+  // `MOCK_TIME` can't be used here, because it does not support moving the
+  // clock backwards.
+  SingleSignOnKeyManagerSystemTimeTest()
+      : SingleSignOnKeyManagerTest(
+            base::test::TaskEnvironment::TimeSource::SYSTEM_TIME) {}
+};
+
+TEST_F(SingleSignOnKeyManagerSystemTimeTest, KeyStoredInTheFutureIsPruned) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+
+  {
+    // Store the key while the wall clock is ahead.
+    base::subtle::ScopedTimeClockOverrides time_override(
+        [] { return base::subtle::TimeNowIgnoringOverride() + base::Hours(1); },
+        nullptr, nullptr);
+    EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                               ProviderOrigin(), key_id));
+    EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+                ValueIs(key_id));
+  }
+
+  // The wall clock moved backwards, so the key's timestamp is in the future.
+  EXPECT_CALL(mock_key_service(),
+              DeleteKeysSlowlyAsync(
+                  ElementsAre(key_id),
+                  unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 }
 
 TEST_F(SingleSignOnKeyManagerTest,

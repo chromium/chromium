@@ -346,6 +346,8 @@ bool SingleSignOnKeyManager::AddPreProvisionedKey(
     std::string_view provider_key,
     const url::Origin& provider_origin,
     unexportable_keys::UnexportableSigningKeyId key_id) {
+  PruneExpiredKeys();
+
   if (!CanAccessPreProvisionedKey(has_cookie_access_cb_, provider_origin,
                                   rp_origin)) {
     return false;
@@ -366,9 +368,10 @@ bool SingleSignOnKeyManager::AddPreProvisionedKey(
 }
 
 SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
-SingleSignOnKeyManager::FindPreProvisionedKey(
-    std::string_view provider_key,
-    const url::Origin& rp_origin) const {
+SingleSignOnKeyManager::FindPreProvisionedKey(std::string_view provider_key,
+                                              const url::Origin& rp_origin) {
+  PruneExpiredKeys();
+
   // Keys are looked up by (RP origin, digest). The IdP that generated the key
   // is only used for the cookie access check below, which goes beyond the
   // explainer.
@@ -450,6 +453,22 @@ void SingleSignOnKeyManager::StopGenerateKeyRequests(
       request->Stop();
     }
   }
+}
+
+void SingleSignOnKeyManager::PruneExpiredKeys() {
+  // Also discard "future" timestamps since `base::Time` can move backwards.
+  const base::Time now = base::Time::Now();
+  std::vector<unexportable_keys::UnexportableSigningKeyId> expired_key_ids;
+  absl::erase_if(pre_provisioned_keys_, [&](const auto& entry) {
+    const KeyMetadata& metadata = entry.second;
+    if (metadata.stored_at > now ||
+        now - metadata.stored_at >= kPreProvisionedKeyTtl) {
+      expired_key_ids.push_back(metadata.key_id);
+      return true;
+    }
+    return false;
+  });
+  DeleteSigningKeys(*key_service_, expired_key_ids);
 }
 
 void SingleSignOnKeyManager::CompleteRequest(

@@ -80,9 +80,11 @@ header's provider parameters (`ProviderRegistrationParams`), and
   original response if generation fails. `SingleSignOnKeyManager` tracks these
   pre-provisioned keys in memory, never in the session store (on macOS the key
   itself is a Keychain item), keyed by RP origin and a browser-computed JWK
-  thumbprint, and usable only while the IdP can access its cookies on the RP.
-  The RP's registration looks the key up by `provider_key` instead of generating
-  one, and a successful registration consumes it.
+  thumbprint, usable only while the IdP can access its cookies on the RP, and
+  deleted when either the RP's or IdP's site data is cleared or, lazily, once
+  they are 30 minutes old. The RP's registration looks the key up by
+  `provider_key` instead of generating one, and a successful registration
+  consumes it.
 - **Federated** (`provider_key`, `provider_url` and `provider_session_id`;
   `kDeviceBoundSessionsFederatedRegistration`): the RP's session reuses the key
   of an existing IdP session. The browser checks that the IdP session exists at

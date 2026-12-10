@@ -48,7 +48,10 @@ response from an identity provider,
 relying party, and the `URLRequestHttpJob` holds the response until it
 can restart the request once with the resulting
 `Secure-Session-KeyBinding` header, or delivers the response if key
-generation fails.
+generation fails. Unclaimed pre-provisioned keys are kept in memory in
+`SingleSignOnKeyManager` and deleted when site data for either the
+relying party or the identity provider is cleared or, lazily, once they
+are 30 minutes old.
 
 Any usage of DBSC is noted on the `URLRequest` in
 `device_bound_session_usage_`. This includes DevTools data and Use
