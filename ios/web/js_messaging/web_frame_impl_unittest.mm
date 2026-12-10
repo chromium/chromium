@@ -29,6 +29,7 @@
 #import "ios/web/js_messaging/java_script_content_world_util.h"
 #import "ios/web/js_messaging/java_script_feature_manager.h"
 #import "ios/web/js_messaging/web_frame_tree_details.h"
+#import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_test.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -919,6 +920,163 @@ TEST_F(WebFrameImplTest, GetChildFrameWithToken) {
                           security_origin_, &fake_web_state_,
                           ContentWorld::kPageContentWorld);
   EXPECT_EQ(nullptr, page_frame.GetChildFrameWithToken(kToken));
+}
+
+// Tests that destroying `WebFrameImpl` inside a `CallJavaScriptFunction`
+// completion callback safely cancels remaining pending requests without
+// dereferencing the completed entry or accessing the destroyed frame.
+TEST_F(WebFrameImplTest, CompleteRequestCallbackDestroysWebFrame) {
+  auto web_frame = std::make_unique<WebFrameImpl>(
+      mock_frame_info_, kFrameId, /*is_main_frame=*/true, security_origin_,
+      &fake_web_state_, ContentWorld::kPageContentWorld);
+
+  int first_callback_count = 0;
+  auto first_callback = base::BindOnce(
+      [](std::unique_ptr<WebFrameImpl>* frame, int* count,
+         const base::Value* value) {
+        ASSERT_TRUE(value);
+        ASSERT_TRUE(value->is_string());
+        EXPECT_EQ("js_response", value->GetString());
+        (*count)++;
+        frame->reset();
+      },
+      base::Unretained(&web_frame), base::Unretained(&first_callback_count));
+  EXPECT_TRUE(web_frame->CallJavaScriptFunction(
+      "api.functionName", base::ListValue(), std::move(first_callback),
+      base::Milliseconds(kJavaScriptFunctionCallDefaultTimeout)));
+  JavaScriptCompletionHandler first_completion =
+      last_received_completion_handler_;
+  ASSERT_TRUE(first_completion);
+
+  int second_callback_count = 0;
+  auto second_callback = base::BindOnce(
+      [](int* count, const base::Value* value) {
+        EXPECT_FALSE(value);
+        (*count)++;
+      },
+      base::Unretained(&second_callback_count));
+  EXPECT_TRUE(web_frame->CallJavaScriptFunction(
+      "api.functionName", base::ListValue(), std::move(second_callback),
+      base::Milliseconds(kJavaScriptFunctionCallDefaultTimeout)));
+  JavaScriptCompletionHandler second_completion =
+      last_received_completion_handler_;
+  ASSERT_TRUE(second_completion);
+
+  first_completion(@"js_response", nil);
+  EXPECT_FALSE(web_frame);
+  EXPECT_EQ(1, first_callback_count);
+  EXPECT_EQ(1, second_callback_count);
+
+  second_completion(@"late_response", nil);
+  EXPECT_EQ(1, second_callback_count);
+}
+
+// Tests that re-entering `OnJSResultReceivedForMessageWithId` for the same
+// message ID from its completion callback is safely ignored.
+TEST_F(WebFrameImplTest, CompleteRequestCallbackReentersSameMessageId) {
+  WebFrameImpl web_frame(mock_frame_info_, kFrameId, /*is_main_frame=*/true,
+                         security_origin_, &fake_web_state_,
+                         ContentWorld::kPageContentWorld);
+
+  int callback_count = 0;
+  auto callback = base::BindOnce(
+      [](WebFrameImpl* frame, int* count, const base::Value* value) {
+        ASSERT_TRUE(value);
+        ASSERT_TRUE(value->is_string());
+        EXPECT_EQ("js_response", value->GetString());
+        (*count)++;
+        frame->OnJSResultReceivedForMessageWithId(/*message_id=*/0,
+                                                  @"duplicate");
+      },
+      base::Unretained(&web_frame), base::Unretained(&callback_count));
+  EXPECT_TRUE(web_frame.CallJavaScriptFunction(
+      "api.functionName", base::ListValue(), std::move(callback),
+      base::Milliseconds(kJavaScriptFunctionCallDefaultTimeout)));
+  ASSERT_TRUE(last_received_completion_handler_);
+
+  last_received_completion_handler_(@"js_response", nil);
+  EXPECT_EQ(1, callback_count);
+}
+
+// Tests that destroying the `WebState` from a canceled request callback during
+// `WebFrameImpl` destruction does not re-process already-moved pending
+// requests.
+TEST_F(WebFrameImplTest, CancelPendingRequestsCallbackDestroysWebState) {
+  auto fake_web_state = std::make_unique<FakeWebState>();
+  fake_web_state->SetBrowserState(GetBrowserState());
+  auto web_frame = std::make_unique<WebFrameImpl>(
+      mock_frame_info_, kFrameId, /*is_main_frame=*/true, security_origin_,
+      fake_web_state.get(), ContentWorld::kPageContentWorld);
+
+  int first_callback_count = 0;
+  auto first_callback = base::BindOnce(
+      [](std::unique_ptr<FakeWebState>* web_state, int* count,
+         const base::Value* value) {
+        EXPECT_FALSE(value);
+        (*count)++;
+        web_state->reset();
+      },
+      base::Unretained(&fake_web_state),
+      base::Unretained(&first_callback_count));
+  EXPECT_TRUE(web_frame->CallJavaScriptFunction(
+      "api.functionName", base::ListValue(), std::move(first_callback),
+      base::Milliseconds(kJavaScriptFunctionCallDefaultTimeout)));
+
+  int second_callback_count = 0;
+  auto second_callback = base::BindOnce(
+      [](int* count, const base::Value* value) {
+        EXPECT_FALSE(value);
+        (*count)++;
+      },
+      base::Unretained(&second_callback_count));
+  EXPECT_TRUE(web_frame->CallJavaScriptFunction(
+      "api.functionName", base::ListValue(), std::move(second_callback),
+      base::Milliseconds(kJavaScriptFunctionCallDefaultTimeout)));
+
+  web_frame.reset();
+  EXPECT_FALSE(fake_web_state);
+  EXPECT_EQ(1, first_callback_count);
+  EXPECT_EQ(1, second_callback_count);
+}
+
+// Tests that destroying `WebFrameImpl` from a canceled request callback during
+// `WebStateDestroyed` still cancels remaining pending requests and does not
+// access the destroyed frame afterward.
+TEST_F(WebFrameImplTest, WebStateDestroyedCallbackDestroysWebFrame) {
+  auto fake_web_state = std::make_unique<FakeWebState>();
+  fake_web_state->SetBrowserState(GetBrowserState());
+  auto web_frame = std::make_unique<WebFrameImpl>(
+      mock_frame_info_, kFrameId, /*is_main_frame=*/true, security_origin_,
+      fake_web_state.get(), ContentWorld::kPageContentWorld);
+
+  int first_callback_count = 0;
+  auto first_callback = base::BindOnce(
+      [](std::unique_ptr<WebFrameImpl>* frame, int* count,
+         const base::Value* value) {
+        EXPECT_FALSE(value);
+        (*count)++;
+        frame->reset();
+      },
+      base::Unretained(&web_frame), base::Unretained(&first_callback_count));
+  EXPECT_TRUE(web_frame->CallJavaScriptFunction(
+      "api.functionName", base::ListValue(), std::move(first_callback),
+      base::Milliseconds(kJavaScriptFunctionCallDefaultTimeout)));
+
+  int second_callback_count = 0;
+  auto second_callback = base::BindOnce(
+      [](int* count, const base::Value* value) {
+        EXPECT_FALSE(value);
+        (*count)++;
+      },
+      base::Unretained(&second_callback_count));
+  EXPECT_TRUE(web_frame->CallJavaScriptFunction(
+      "api.functionName", base::ListValue(), std::move(second_callback),
+      base::Milliseconds(kJavaScriptFunctionCallDefaultTimeout)));
+
+  fake_web_state.reset();
+  EXPECT_FALSE(web_frame);
+  EXPECT_EQ(1, first_callback_count);
+  EXPECT_EQ(1, second_callback_count);
 }
 
 }  // namespace web
