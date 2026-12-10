@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_PRINTING_PRINT_JOB_H_
 
 #include <memory>
-#include <optional>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -23,6 +22,10 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include <string>
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include <optional>
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -280,9 +283,6 @@ class PrintJob : public base::RefCountedThreadSafe<PrintJob> {
 
   // The printed document.
   scoped_refptr<PrintedDocument> document_;
-
-  // Time at start of printing.  Used for metrics.
-  std::optional<base::TimeTicks> printing_start_time_;
 
   // Is the worker thread printing.
   bool is_job_pending_ = false;
