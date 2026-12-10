@@ -24,7 +24,6 @@ import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.segmentation_platform.ClassificationResult;
@@ -60,7 +59,7 @@ public class SegmentationPlatformServiceFactoryTest {
                     public void run() {
                         SegmentationPlatformService segmentationPlatformService =
                                 SegmentationPlatformServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile());
+                                        mActivityTestRule.getProfile(/* incognito= */ false));
 
                         PredictionOptions options = new PredictionOptions(true);
                         segmentationPlatformService.getClassificationResult(
@@ -94,7 +93,7 @@ public class SegmentationPlatformServiceFactoryTest {
                     public void run() {
                         SegmentationPlatformService segmentationPlatformService =
                                 SegmentationPlatformServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile());
+                                        mActivityTestRule.getProfile(/* incognito= */ false));
 
                         PredictionOptions options = PredictionOptions.forOndemand(false);
                         InputContext inputContext = new InputContext();

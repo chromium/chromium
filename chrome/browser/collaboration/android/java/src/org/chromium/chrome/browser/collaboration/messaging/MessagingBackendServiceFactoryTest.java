@@ -19,7 +19,6 @@ import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.collaboration.messaging.MessagingBackendService;
@@ -45,7 +44,7 @@ public class MessagingBackendServiceFactoryTest {
                 () -> {
                     MessagingBackendService messagingBackendService =
                             MessagingBackendServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     Assert.assertNotNull(messagingBackendService);
                     Assert.assertEquals(messagingBackendService, testService);
                 });
@@ -62,7 +61,7 @@ public class MessagingBackendServiceFactoryTest {
                 () -> {
                     MessagingBackendService messagingBackendService =
                             MessagingBackendServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     Assert.assertNotNull(messagingBackendService);
                 });
     }
