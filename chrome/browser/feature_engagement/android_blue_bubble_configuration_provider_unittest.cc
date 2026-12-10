@@ -41,8 +41,10 @@ class AndroidBlueBubbleConfigurationProviderTest : public testing::Test {
           {&kTestBlueBubbleFeature});
 };
 
+// Starting config: LESS_THAN 5 in the last 360 days (cooldown group flag OFF).
+// Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       CooldownGroupFlagDisabled_NoOp) {
+       FlagDisabled_CooldownGroup_NoOp) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework},
@@ -57,7 +59,10 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   EXPECT_TRUE(config.event_configs.empty());
 }
 
-TEST_F(AndroidBlueBubbleConfigurationProviderTest, FrameworkFlagDisabled_NoOp) {
+// Starting config: LESS_THAN 5 in the last 360 days (framework flag OFF).
+// Expected config: Unchanged.
+TEST_F(AndroidBlueBubbleConfigurationProviderTest,
+       FlagDisabled_Framework_NoOp) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationBlueBubbleCooldownGroup},
@@ -72,8 +77,9 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest, FrameworkFlagDisabled_NoOp) {
   EXPECT_TRUE(config.event_configs.empty());
 }
 
-TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       NonBlueBubbleFeature_Ignored) {
+// Starting config: LESS_THAN 5 in the last 360 days (feature not in allowlist).
+// Expected config: Unchanged.
+TEST_F(AndroidBlueBubbleConfigurationProviderTest, NonBlueBubbleFeature_NoOp) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework,
@@ -89,8 +95,11 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   EXPECT_TRUE(config.event_configs.empty());
 }
 
+// Starting config: LESS_THAN 3 in the last 360 days AND EQUAL 0 in the last
+//                  7 days.
+// Expected config: Unchanged (already meets both lifetime and cooldown limits).
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       AlreadyCompliant_PreservedWithoutModification) {
+       PreservesLifetime_PreservesCooldown_NoOp) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework,
@@ -108,8 +117,10 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   EXPECT_EQ(config.event_configs.size(), 1u);
 }
 
+// Starting config: EQUAL 0 in the last 360 days (satisfies both limits).
+// Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       OnePerLifetime_PreservedWithoutModification) {
+       PreservesLifetime_PreservesCooldown_OnePerLifetime_NoOp) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework,
@@ -125,8 +136,11 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   EXPECT_TRUE(config.event_configs.empty());
 }
 
+// Starting config: LESS_THAN 1 in the last 1 day.
+// Expected config: LESS_THAN 3 in the last 360 days AND LESS_THAN 1 in the
+//                  last 7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       TightensShortCooldownAndAddsLifetimeCap) {
+       AddsLifetime_TightensCooldown) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework,
@@ -146,8 +160,11 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
                                    /*window=*/360, /*storage=*/360)));
 }
 
+// Starting config: EQUAL 0 in the last 90 days.
+// Expected config: LESS_THAN 3 in the last 360 days AND EQUAL 0 in the last
+//                  90 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       PreservesStricterCooldownWhileAddingLifetimeCap) {
+       AddsLifetime_PreservesCooldown) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework,
@@ -167,8 +184,11 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   EXPECT_EQ(config.event_configs.size(), 1u);
 }
 
+// Starting config: LESS_THAN 5 in the last 360 days.
+// Expected config: LESS_THAN 3 in the last 360 days AND EQUAL 0 in the last
+//                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       TightensLooseLifetimeAndAddsCooldown) {
+       TightensLifetime_AddsCooldown) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework,
@@ -189,8 +209,12 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
                                    /*window=*/7, /*storage=*/360)));
 }
 
+// Starting config: LESS_THAN 3 in the last 360 days AND LESS_THAN 1 in the
+//                  last 1 day.
+// Expected config: LESS_THAN 3 in the last 360 days AND EQUAL 0 in the last
+//                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
-       ReplacesShortCooldownInEventConfigs) {
+       PreservesLifetime_TightensCooldown) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {chrome::android::kUserEducationFramework,
