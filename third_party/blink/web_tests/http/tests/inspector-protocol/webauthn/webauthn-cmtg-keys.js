@@ -31,11 +31,12 @@
       userVerification: "required",
     },
     extensions: {
-      cmtgKey: true,
+      cmtgKeys: true,
     }
   })`);
   testRunner.log(`Register status: ${noCmtgRegisterResult.status}`);
-  testRunner.log(`CMTG key: ${noCmtgRegisterResult.cmtgKey ? "present" : "missing"}`);
+  testRunner.log(
+      `CMTG key: ${noCmtgRegisterResult.cmtgKeys ? 'present' : 'missing'}`);
   await dp.WebAuthn.removeVirtualAuthenticator({
     authenticatorId: noCmtgAuthenticatorId,
   });
@@ -61,12 +62,12 @@
       userVerification: "required",
     },
     extensions: {
-      cmtgKey: true,
+      cmtgKeys: true,
     }
   })`);
   testRunner.log(`Register status: ${registerResult.status}`);
-  const keyA = registerResult.cmtgKey?.cmtgKey;
-  const sigA = registerResult.cmtgKey?.signature;
+  const keyA = registerResult.cmtgKeys?.[0]?.cmtgKey;
+  const sigA = registerResult.cmtgKeys?.[0]?.signature;
   testRunner.log(`Generated CMTG public key A: ${keyA ? "present" : "missing"}`);
   testRunner.log(`Generated CMTG signature A: ${sigA ? "present" : "missing"}`);
 
@@ -89,14 +90,14 @@
     id: base64ToArrayBuffer("${credentialId}"),
   }, {
     extensions: {
-      cmtgKey: true,
+      cmtgKeys: true,
     }
   })`);
   testRunner.log(`Assertion 1 status: ${assertResult1.status}`);
   testRunner.log(`Assertion 1 key matches key A: ${
-      assertResult1.cmtgKey?.cmtgKey === keyA}`);
+      assertResult1.cmtgKeys?.[0]?.cmtgKey === keyA}`);
   testRunner.log(`Assertion 1 signature present: ${
-      assertResult1.cmtgKey?.signature ? 'yes' : 'no'}`);
+      assertResult1.cmtgKeys?.[0]?.signature ? 'yes' : 'no'}`);
 
   // Trigger generation of a new key.
   testRunner.log('Setting generateCmtgKeyOnNextOperation = true...');
@@ -119,15 +120,15 @@
     id: base64ToArrayBuffer("${credentialId}"),
   }, {
     extensions: {
-      cmtgKey: true,
+      cmtgKeys: true,
     }
   })`);
   testRunner.log(`Assertion 2 status: ${assertResult2.status}`);
-  const keyB = assertResult2.cmtgKey?.cmtgKey;
+  const keyB = assertResult2.cmtgKeys?.[0]?.cmtgKey;
   testRunner.log(`Assertion 2 key matches key A: ${keyB === keyA}`);
   testRunner.log(`Assertion 2 key B present: ${keyB ? 'yes' : 'no'}`);
   testRunner.log(`Assertion 2 signature present: ${
-      assertResult2.cmtgKey?.signature ? 'yes' : 'no'}`);
+      assertResult2.cmtgKeys?.[0]?.signature ? 'yes' : 'no'}`);
 
   // Verify state after assertion (should have 2 keys, active index 1, generate
   // flag reset).
@@ -154,14 +155,14 @@
     id: base64ToArrayBuffer("${credentialId}"),
   }, {
     extensions: {
-      cmtgKey: true,
+      cmtgKeys: true,
     }
   })`);
   testRunner.log(`Assertion 3 status: ${assertResult3.status}`);
   testRunner.log(`Assertion 3 key matches key A: ${
-      assertResult3.cmtgKey?.cmtgKey === keyA}`);
+      assertResult3.cmtgKeys?.[0]?.cmtgKey === keyA}`);
   testRunner.log(`Assertion 3 signature present: ${
-      assertResult3.cmtgKey?.signature ? 'yes' : 'no'}`);
+      assertResult3.cmtgKeys?.[0]?.signature ? 'yes' : 'no'}`);
 
   // Inject a credential with pre-configured CMTG keys.
   testRunner.log('Injecting credential with CMTG keys...');

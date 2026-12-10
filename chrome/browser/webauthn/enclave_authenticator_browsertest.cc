@@ -394,18 +394,20 @@ static constexpr char kMakeCredentialWithCmtg[] = R"(
             userVerification: 'discouraged',
           },
           extensions: {
-            cmtgKey: true,
+            cmtgKeys: true,
           },
         }
       });
       const ext = c.getClientExtensionResults();
-      if (ext?.cmtgKey?.cmtgKey) {
-        const hex = Array.from(new Uint8Array(ext.cmtgKey.cmtgKey))
+      if (!ext?.cmtgKeys) {
+        resolve('cmtg NONE');
+      } else if (ext.cmtgKeys.length !== 1) {
+        resolve('cmtg COUNT: ' + ext.cmtgKeys.length);
+      } else {
+        const hex = Array.from(new Uint8Array(ext.cmtgKeys[0].cmtgKey))
                         .map(b => b.toString(16).padStart(2, '0'))
                         .join('');
         resolve('cmtg OK: ' + hex);
-      } else {
-        resolve('cmtg NONE');
       }
     } catch (e) {
       resolve('error ' + e.toString());
@@ -422,16 +424,18 @@ static constexpr char kGetAssertionWithCmtg[] = R"(
         timeout: 10000,
         userVerification: "discouraged",
         allowCredentials: [],
-        extensions: { cmtgKey: true },
+        extensions: { cmtgKeys: true },
       }});
       const ext = c.getClientExtensionResults();
-      if (ext?.cmtgKey?.cmtgKey) {
-        const hex = Array.from(new Uint8Array(ext.cmtgKey.cmtgKey))
+      if (!ext?.cmtgKeys) {
+        resolve('cmtg NONE');
+      } else if (ext.cmtgKeys.length !== 1) {
+        resolve('cmtg COUNT: ' + ext.cmtgKeys.length);
+      } else {
+        const hex = Array.from(new Uint8Array(ext.cmtgKeys[0].cmtgKey))
                         .map(b => b.toString(16).padStart(2, '0'))
                         .join('');
         resolve('cmtg OK: ' + hex);
-      } else {
-        resolve('cmtg NONE');
       }
     } catch (e) {
       resolve('error ' + e);
@@ -638,18 +642,20 @@ static constexpr char kMakeCredentialConditionalCreateWithCmtg[] = R"(
           pubKeyCredParams: [{type: "public-key", alg: -7}],
           challenge: new Uint8Array([0]),
           extensions: {
-            cmtgKey: true,
+            cmtgKeys: true,
           },
         }
       });
       const ext = c.getClientExtensionResults();
-      if (ext?.cmtgKey?.cmtgKey) {
-        const hex = Array.from(new Uint8Array(ext.cmtgKey.cmtgKey))
+      if (!ext?.cmtgKeys) {
+        resolve('cmtg NONE');
+      } else if (ext.cmtgKeys.length !== 1) {
+        resolve('cmtg COUNT: ' + ext.cmtgKeys.length);
+      } else {
+        const hex = Array.from(new Uint8Array(ext.cmtgKeys[0].cmtgKey))
                         .map(b => b.toString(16).padStart(2, '0'))
                         .join('');
         resolve('cmtg OK: ' + hex);
-      } else {
-        resolve('cmtg NONE');
       }
     } catch (e) {
       resolve('error ' + e.toString());

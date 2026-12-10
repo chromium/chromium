@@ -1247,7 +1247,7 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
   if (request.cmtg_key) {
     if (!config_.cmtg_key_support) {
       DLOG(ERROR)
-          << "Rejecting makeCredential due to unexpected cmtgKey extension";
+          << "Rejecting makeCredential due to unexpected cmtgKeys extension";
       return CtapDeviceResponseCode::kCtap2ErrUnsupportedExtension;
     }
     if (!mutable_state()->simulate_cmtg_key_failure) {

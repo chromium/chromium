@@ -56,7 +56,7 @@ dictionary AuthenticationExtensionsClientInputs {
 
   // Credential Manager Trust Group (CMTG) key.
   // https://github.com/w3c/webauthn/pull/2377
-  [RuntimeEnabled=WebAuthenticationCmtgKey] boolean cmtgKey;
+  [RuntimeEnabled=WebAuthenticationCmtgKey] boolean cmtgKeys;
 
   // Cross-device fallback URL support.
   // https://github.com/w3c/webauthn/pull/2380

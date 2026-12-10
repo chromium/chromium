@@ -30,7 +30,7 @@ dictionary AuthenticationExtensionsClientOutputsJSON {
 
   // Credential Manager Trust Group (CMTG) key.
   // https://github.com/w3c/webauthn/pull/2377
-  [RuntimeEnabled=WebAuthenticationCmtgKey] AuthenticationExtensionsCmtgKeyOutputsJSON cmtgKey;
+  [RuntimeEnabled=WebAuthenticationCmtgKey] sequence<AuthenticationExtensionsCmtgKeyOutputsJSON> cmtgKeys;
 
   // Cross-device fallback URL support.
   // https://github.com/w3c/webauthn/pull/2380

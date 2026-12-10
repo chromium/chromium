@@ -700,10 +700,13 @@ void OnMakePublicKeyCredentialComplete(
         ConvertTo<blink::AuthenticationExtensionsPaymentOutputs*>(
             credential->payment));
   }
-  if (credential->cmtg_key) {
-    extension_outputs->setCmtgKey(
-        ConvertTo<blink::AuthenticationExtensionsCmtgKeyOutputs*>(
-            std::move(credential->cmtg_key)));
+  if (credential->cmtg_keys) {
+    HeapVector<Member<AuthenticationExtensionsCmtgKeyOutputs>> keys;
+    for (const auto& cmtg_key : *credential->cmtg_keys) {
+      keys.push_back(
+          ConvertTo<blink::AuthenticationExtensionsCmtgKeyOutputs*>(cmtg_key));
+    }
+    extension_outputs->setCmtgKeys(std::move(keys));
   }
   if (credential->echo_prf) {
     auto* prf_outputs = AuthenticationExtensionsPRFOutputs::Create();
@@ -1243,7 +1246,7 @@ void RecordCreateExtensionsUseCounters(
   if (extensions.hasPrf()) {
     UseCounter::Count(context, WebFeature::kWebAuthnPrfRegisterExtension);
   }
-  if (extensions.hasCmtgKey()) {
+  if (extensions.hasCmtgKeys()) {
     UseCounter::Count(context, WebFeature::kWebAuthnCmtgKeyRegisterExtension);
   }
   if (extensions.hasRemoteDesktopClientOverride()) {
@@ -1276,7 +1279,7 @@ void RecordGetExtensionsUseCounters(
   if (extensions.hasPrf()) {
     UseCounter::Count(context, WebFeature::kWebAuthnPrfGetExtension);
   }
-  if (extensions.hasCmtgKey() && extensions.cmtgKey()) {
+  if (extensions.hasCmtgKeys() && extensions.cmtgKeys()) {
     UseCounter::Count(context, WebFeature::kWebAuthnCmtgKeyGetExtension);
   }
   if (extensions.hasRemoteDesktopClientOverride()) {

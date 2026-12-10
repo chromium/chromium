@@ -222,9 +222,8 @@ class MockAuthenticatorInterface : public mojom::blink::Authenticator {
              nullptr);
   }
 
-  void InvokeMakeCredentialSuccessWithCmtgKeyCallback(
-      Vector<uint8_t> cmtg_key_val,
-      Vector<uint8_t> signature_val) {
+  void InvokeMakeCredentialSuccessWithCmtgKeysCallback(
+      Vector<mojom::blink::CmtgKeyResponsePtr> cmtg_keys) {
     EXPECT_TRUE(receiver_.is_bound());
     auto info = mojom::blink::CommonCredentialInfo::New();
     info->id = "id";
@@ -234,16 +233,14 @@ class MockAuthenticatorInterface : public mojom::blink::Authenticator {
     auto response = mojom::blink::MakeCredentialAuthenticatorResponse::New();
     response->info = std::move(info);
     response->attestation_object = Vector<uint8_t>{13, 14, 15, 16};
-    response->cmtg_key = mojom::blink::CmtgKeyResponse::New(
-        std::move(cmtg_key_val), std::move(signature_val));
+    response->cmtg_keys = std::move(cmtg_keys);
     std::move(make_credential_callback_)
         .Run(mojom::blink::AuthenticatorStatus::SUCCESS, std::move(response),
              nullptr);
   }
 
-  void InvokeGetAssertionSuccessWithCmtgKeyCallback(
-      Vector<uint8_t> cmtg_key_val,
-      Vector<uint8_t> signature_val) {
+  void InvokeGetAssertionSuccessWithCmtgKeysCallback(
+      Vector<mojom::blink::CmtgKeyResponsePtr> cmtg_keys) {
     EXPECT_TRUE(receiver_.is_bound());
     auto info = mojom::blink::CommonCredentialInfo::New();
     info->id = "id";
@@ -255,11 +252,9 @@ class MockAuthenticatorInterface : public mojom::blink::Authenticator {
     response->info = std::move(info);
     response->signature = Vector<uint8_t>{13, 14, 15, 16};
 
-    auto cmtg_response = mojom::blink::CmtgKeyResponse::New(
-        std::move(cmtg_key_val), std::move(signature_val));
     response->extensions =
         mojom::blink::AuthenticationExtensionsClientOutputs::New();
-    response->extensions->cmtg_key = std::move(cmtg_response);
+    response->extensions->cmtg_keys = std::move(cmtg_keys);
 
     auto assertion_response = mojom::blink::GetAssertionResponse::New(
         blink::mojom::blink::AuthenticatorStatus::SUCCESS, std::move(response),
@@ -1584,7 +1579,7 @@ TEST(AuthenticationCredentialsContainerTest, PublicKeyCreateCmtgKeyExtension) {
           DOMArrayBuffer::Create(challenge)));
 
   auto* extensions = AuthenticationExtensionsClientInputs::Create();
-  extensions->setCmtgKey(true);
+  extensions->setCmtgKeys(true);
   public_key_creation_options->setExtensions(extensions);
 
   creation_options->setPublicKey(public_key_creation_options);
@@ -1600,8 +1595,11 @@ TEST(AuthenticationCredentialsContainerTest, PublicKeyCreateCmtgKeyExtension) {
 
   const Vector<uint8_t> expected_cmtg_key = {3, 3, 3};
   const Vector<uint8_t> expected_signature = {4, 4, 4};
-  mock_authenticator.InvokeMakeCredentialSuccessWithCmtgKeyCallback(
-      expected_cmtg_key, expected_signature);
+  Vector<mojom::blink::CmtgKeyResponsePtr> cmtg_keys;
+  cmtg_keys.push_back(mojom::blink::CmtgKeyResponse::New(expected_cmtg_key,
+                                                         expected_signature));
+  mock_authenticator.InvokeMakeCredentialSuccessWithCmtgKeysCallback(
+      std::move(cmtg_keys));
 
   ScriptPromiseTester tester(context.GetScriptState(), promise);
   tester.WaitUntilSettled();
@@ -1609,12 +1607,13 @@ TEST(AuthenticationCredentialsContainerTest, PublicKeyCreateCmtgKeyExtension) {
 
   auto* credential = To<PublicKeyCredential>(V8PublicKeyCredential::ToWrappable(
       context.GetScriptState()->GetIsolate(), tester.Value().V8Value()));
-  auto* cmtg_outputs = credential->getClientExtensionResults()->cmtgKey();
-  ASSERT_TRUE(cmtg_outputs);
-  DOMArrayBuffer* cmtg_key_buffer = cmtg_outputs->cmtgKey();
-  EXPECT_EQ(cmtg_key_buffer->ByteSpan(), base::as_byte_span(expected_cmtg_key));
-  DOMArrayBuffer* signature_buffer = cmtg_outputs->signature();
-  EXPECT_EQ(signature_buffer->ByteSpan(),
+  ASSERT_TRUE(credential->getClientExtensionResults()->hasCmtgKeys());
+  const auto& cmtg_outputs =
+      credential->getClientExtensionResults()->cmtgKeys();
+  ASSERT_EQ(cmtg_outputs.size(), 1u);
+  EXPECT_EQ(cmtg_outputs[0]->cmtgKey()->ByteSpan(),
+            base::as_byte_span(expected_cmtg_key));
+  EXPECT_EQ(cmtg_outputs[0]->signature()->ByteSpan(),
             base::as_byte_span(expected_signature));
 }
 
@@ -1637,7 +1636,7 @@ TEST(AuthenticationCredentialsContainerTest, PublicKeyGetCmtgKeyExtension) {
           DOMArrayBuffer::Create(challenge)));
 
   auto* extensions = AuthenticationExtensionsClientInputs::Create();
-  extensions->setCmtgKey(true);
+  extensions->setCmtgKeys(true);
   public_key_request_options->setExtensions(extensions);
 
   request_options->setPublicKey(public_key_request_options);
@@ -1653,8 +1652,11 @@ TEST(AuthenticationCredentialsContainerTest, PublicKeyGetCmtgKeyExtension) {
 
   const Vector<uint8_t> expected_cmtg_key = {3, 3, 3};
   const Vector<uint8_t> expected_signature = {4, 4, 4};
-  mock_authenticator.InvokeGetAssertionSuccessWithCmtgKeyCallback(
-      expected_cmtg_key, expected_signature);
+  Vector<mojom::blink::CmtgKeyResponsePtr> cmtg_keys;
+  cmtg_keys.push_back(mojom::blink::CmtgKeyResponse::New(expected_cmtg_key,
+                                                         expected_signature));
+  mock_authenticator.InvokeGetAssertionSuccessWithCmtgKeysCallback(
+      std::move(cmtg_keys));
 
   ScriptPromiseTester tester(context.GetScriptState(), promise);
   tester.WaitUntilSettled();
@@ -1662,11 +1664,13 @@ TEST(AuthenticationCredentialsContainerTest, PublicKeyGetCmtgKeyExtension) {
 
   auto* credential = To<PublicKeyCredential>(V8PublicKeyCredential::ToWrappable(
       context.GetScriptState()->GetIsolate(), tester.Value().V8Value()));
-  auto* cmtg_outputs = credential->getClientExtensionResults()->cmtgKey();
-  DOMArrayBuffer* cmtg_key_buffer = cmtg_outputs->cmtgKey();
-  EXPECT_EQ(cmtg_key_buffer->ByteSpan(), base::as_byte_span(expected_cmtg_key));
-  DOMArrayBuffer* signature_buffer = cmtg_outputs->signature();
-  EXPECT_EQ(signature_buffer->ByteSpan(),
+  ASSERT_TRUE(credential->getClientExtensionResults()->hasCmtgKeys());
+  const auto& cmtg_outputs =
+      credential->getClientExtensionResults()->cmtgKeys();
+  ASSERT_EQ(cmtg_outputs.size(), 1u);
+  EXPECT_EQ(cmtg_outputs[0]->cmtgKey()->ByteSpan(),
+            base::as_byte_span(expected_cmtg_key));
+  EXPECT_EQ(cmtg_outputs[0]->signature()->ByteSpan(),
             base::as_byte_span(expected_signature));
 }
 

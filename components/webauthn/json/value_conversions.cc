@@ -15,6 +15,8 @@
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/values.h"
@@ -93,32 +95,47 @@ std::vector<uint8_t> ToByteVector(const std::string& in) {
   return base::ToVector(base::as_byte_span(in));
 }
 
-// Parses the CMTG key extension from `client_extension_results`.
-// Returns CmtgKeyResponsePtr if present and valid.
-// Returns nullptr if not present.
+// Parses the CMTG keys extension from `client_extension_results`.
+// Returns the list of CmtgKeyResponsePtr if present and valid.
+// Returns std::nullopt if not present.
 // Returns the name of the field that failed to parse on error.
-base::expected<blink::mojom::CmtgKeyResponsePtr, std::string> ParseCmtgKey(
-    const base::DictValue* client_extension_results) {
+base::expected<std::optional<std::vector<blink::mojom::CmtgKeyResponsePtr>>,
+               std::string>
+ParseCmtgKeys(const base::DictValue* client_extension_results) {
   if (!client_extension_results) {
-    return nullptr;
+    return std::nullopt;
   }
-  const base::DictValue* cmtg_key =
-      client_extension_results->FindDict("cmtgKey");
-  if (!cmtg_key) {
-    return nullptr;
+  const base::Value* cmtg_keys_value =
+      client_extension_results->Find("cmtgKeys");
+  if (!cmtg_keys_value) {
+    return std::nullopt;
   }
-  std::optional<std::string> cmtg_key_val =
-      Base64UrlDecodeStringKey(*cmtg_key, "cmtgKey");
-  if (!cmtg_key_val) {
-    return base::unexpected("cmtgKey.cmtgKey");
+  if (!cmtg_keys_value->is_list()) {
+    return base::unexpected("cmtgKeys");
   }
-  std::optional<std::string> signature_val =
-      Base64UrlDecodeStringKey(*cmtg_key, "signature");
-  if (!signature_val) {
-    return base::unexpected("cmtgKey.signature");
+  const base::ListValue& cmtg_keys = cmtg_keys_value->GetList();
+  std::vector<blink::mojom::CmtgKeyResponsePtr> result;
+  for (size_t i = 0; i < cmtg_keys.size(); ++i) {
+    const std::string field_prefix =
+        base::StrCat({"cmtgKeys[", base::NumberToString(i), "]"});
+    const base::DictValue* cmtg_key = cmtg_keys[i].GetIfDict();
+    if (!cmtg_key) {
+      return base::unexpected(field_prefix);
+    }
+    std::optional<std::string> cmtg_key_val =
+        Base64UrlDecodeStringKey(*cmtg_key, "cmtgKey");
+    if (!cmtg_key_val) {
+      return base::unexpected(base::StrCat({field_prefix, ".cmtgKey"}));
+    }
+    std::optional<std::string> signature_val =
+        Base64UrlDecodeStringKey(*cmtg_key, "signature");
+    if (!signature_val) {
+      return base::unexpected(base::StrCat({field_prefix, ".signature"}));
+    }
+    result.push_back(blink::mojom::CmtgKeyResponse::New(
+        ToByteVector(*cmtg_key_val), ToByteVector(*signature_val)));
   }
-  return blink::mojom::CmtgKeyResponse::New(ToByteVector(*cmtg_key_val),
-                                            ToByteVector(*signature_val));
+  return result;
 }
 
 base::Value ToValue(const device::PublicKeyCredentialRpEntity& relying_party) {
@@ -457,7 +474,7 @@ base::Value ToValue(
   }
 
   if (options->cmtg_key) {
-    extensions.Set("cmtgKey", true);
+    extensions.Set("cmtgKeys", true);
   }
 
   // On Android, requests with the payments extension should not be forwarded to
@@ -559,7 +576,7 @@ base::Value ToValue(
   }
 
   if (options->extensions->cmtg_key) {
-    extensions.Set("cmtgKey", true);
+    extensions.Set("cmtgKeys", true);
   }
 
   if (!extensions.empty()) {
@@ -787,11 +804,11 @@ MakeCredentialResponseFromValue(const base::Value& value) {
     }
   }
 
-  auto cmtg_key = ParseCmtgKey(client_extension_results);
-  if (!cmtg_key.has_value()) {
-    return InvalidMakeCredentialField(cmtg_key.error());
+  auto cmtg_keys = ParseCmtgKeys(client_extension_results);
+  if (!cmtg_keys.has_value()) {
+    return InvalidMakeCredentialField(cmtg_keys.error());
   }
-  response->cmtg_key = std::move(cmtg_key.value());
+  response->cmtg_keys = std::move(cmtg_keys.value());
 
   return {std::move(response), ""};
 }
@@ -927,11 +944,11 @@ GetAssertionResponseFromValue(const base::Value& value) {
         *cross_device_fallback_url;
   }
 
-  auto cmtg_key = ParseCmtgKey(client_extension_results);
-  if (!cmtg_key.has_value()) {
-    return InvalidGetAssertionField(cmtg_key.error());
+  auto cmtg_keys = ParseCmtgKeys(client_extension_results);
+  if (!cmtg_keys.has_value()) {
+    return InvalidGetAssertionField(cmtg_keys.error());
   }
-  response->extensions->cmtg_key = std::move(cmtg_key.value());
+  response->extensions->cmtg_keys = std::move(cmtg_keys.value());
 
   return {std::move(response), ""};
 }

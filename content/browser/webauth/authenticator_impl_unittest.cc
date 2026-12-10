@@ -5642,9 +5642,10 @@ TEST_F(AuthenticatorImplTest, CmtgKeyEndToEnd) {
   MakeCredentialResult create_result =
       AuthenticatorMakeCredential(std::move(create_options));
   ASSERT_EQ(create_result.status, AuthenticatorStatus::SUCCESS);
-  ASSERT_TRUE(create_result.response->cmtg_key);
+  ASSERT_TRUE(create_result.response->cmtg_keys);
+  ASSERT_EQ(create_result.response->cmtg_keys->size(), 1u);
   const std::vector<uint8_t> initial_cmtg_key =
-      create_result.response->cmtg_key->cmtg_key;
+      (*create_result.response->cmtg_keys)[0]->cmtg_key;
   const std::vector<uint8_t> credential_id =
       create_result.response->info->raw_id;
 
@@ -5656,8 +5657,9 @@ TEST_F(AuthenticatorImplTest, CmtgKeyEndToEnd) {
   GetAssertionResult get_result1 =
       AuthenticatorGetAssertion(std::move(get_options1));
   ASSERT_EQ(get_result1.status, AuthenticatorStatus::SUCCESS);
-  ASSERT_TRUE(get_result1.response->extensions->cmtg_key);
-  EXPECT_EQ(get_result1.response->extensions->cmtg_key->cmtg_key,
+  ASSERT_TRUE(get_result1.response->extensions->cmtg_keys);
+  ASSERT_EQ(get_result1.response->extensions->cmtg_keys->size(), 1u);
+  EXPECT_EQ((*get_result1.response->extensions->cmtg_keys)[0]->cmtg_key,
             initial_cmtg_key);
 
   // Trigger generation of a new CMTG key on next assertion.
@@ -5671,8 +5673,9 @@ TEST_F(AuthenticatorImplTest, CmtgKeyEndToEnd) {
   GetAssertionResult get_result2 =
       AuthenticatorGetAssertion(std::move(get_options2));
   ASSERT_EQ(get_result2.status, AuthenticatorStatus::SUCCESS);
-  ASSERT_TRUE(get_result2.response->extensions->cmtg_key);
-  EXPECT_NE(get_result2.response->extensions->cmtg_key->cmtg_key,
+  ASSERT_TRUE(get_result2.response->extensions->cmtg_keys);
+  ASSERT_EQ(get_result2.response->extensions->cmtg_keys->size(), 1u);
+  EXPECT_NE((*get_result2.response->extensions->cmtg_keys)[0]->cmtg_key,
             initial_cmtg_key);
 }
 

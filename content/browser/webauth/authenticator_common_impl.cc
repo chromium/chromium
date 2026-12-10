@@ -3256,10 +3256,10 @@ AuthenticatorCommonImpl::CreateMakeCredentialResponse(
         break;
       case RequestExtension::kCmtgKey:
         if (response_data.cmtg_key) {
-          response->cmtg_key = blink::mojom::CmtgKeyResponse::New();
-          response->cmtg_key->cmtg_key = std::move(response_data.cmtg_key->key);
-          response->cmtg_key->signature =
-              std::move(response_data.cmtg_key->signature);
+          response->cmtg_keys.emplace();
+          response->cmtg_keys->push_back(blink::mojom::CmtgKeyResponse::New(
+              std::move(response_data.cmtg_key->key),
+              std::move(response_data.cmtg_key->signature)));
         }
         break;
       case RequestExtension::kHMACSecret:
@@ -3399,11 +3399,11 @@ AuthenticatorCommonImpl::CreateGetAssertionResponse(
         break;
       case RequestExtension::kCmtgKey:
         if (response_data.cmtg_key) {
-          response_extensions->cmtg_key = blink::mojom::CmtgKeyResponse::New();
-          response_extensions->cmtg_key->cmtg_key =
-              std::move(response_data.cmtg_key->key);
-          response_extensions->cmtg_key->signature =
-              std::move(response_data.cmtg_key->signature);
+          response_extensions->cmtg_keys.emplace();
+          response_extensions->cmtg_keys->push_back(
+              blink::mojom::CmtgKeyResponse::New(
+                  std::move(response_data.cmtg_key->key),
+                  std::move(response_data.cmtg_key->signature)));
         }
         break;
       case RequestExtension::kPRF: {

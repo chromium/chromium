@@ -35,6 +35,6 @@ dictionary AuthenticationExtensionsClientInputsJSON {
   [RuntimeEnabled=WebAuthenticationRemoteDesktopSupport] RemoteDesktopClientOverride remoteDesktopClientOverride;
   [RuntimeEnabled=WebAuthenticationRemoteClientDataJson] DOMString remoteClientDataJSON;
   AuthenticationExtensionsPRFInputsJSON prf;
-  [RuntimeEnabled=WebAuthenticationCmtgKey] boolean cmtgKey;
+  [RuntimeEnabled=WebAuthenticationCmtgKey] boolean cmtgKeys;
   [RuntimeEnabled=WebAuthenticationCrossDeviceFallbackUrl] USVString crossDeviceFallbackUrl;
 };

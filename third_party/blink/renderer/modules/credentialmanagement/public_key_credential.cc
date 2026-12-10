@@ -85,7 +85,7 @@ void OnGetClientCapabilitiesComplete(
       RuntimeEnabledFeatures::SecurePaymentConfirmationEnabled());
   results.emplace_back("extension:prf", true);
   results.emplace_back(
-      "extension:cmtgKey",
+      "extension:cmtgKeys",
       RuntimeEnabledFeatures::WebAuthenticationCmtgKeyEnabled());
   results.emplace_back(
       "extension:crossDeviceFallbackUrl",

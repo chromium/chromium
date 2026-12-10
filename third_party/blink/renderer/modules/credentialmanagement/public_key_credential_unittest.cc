@@ -141,7 +141,7 @@ AuthenticationExtensionsClientInputsJSON* MakeExtensionsInputsJSON(
         String(*in.cross_device_fallback_url));
   }
   if (in.cmtg_key) {
-    extensions->setCmtgKey(*in.cmtg_key);
+    extensions->setCmtgKeys(*in.cmtg_key);
   }
   return extensions;
 }
@@ -402,9 +402,9 @@ void ExpectExtensionsMatch(
     EXPECT_FALSE(extensions.hasCrossDeviceFallbackUrl());
   }
   if (values.cmtg_key) {
-    EXPECT_EQ(extensions.cmtgKey(), *values.cmtg_key);
+    EXPECT_EQ(extensions.cmtgKeys(), *values.cmtg_key);
   } else {
-    EXPECT_FALSE(extensions.hasCmtgKey());
+    EXPECT_FALSE(extensions.hasCmtgKeys());
   }
 }
 
@@ -704,6 +704,8 @@ struct PRFEvalValues {
   std::optional<Vector<uint8_t>> second;
 };
 
+using CmtgKeyAndSignature = std::pair<Vector<uint8_t>, Vector<uint8_t>>;
+
 struct ExtensionsClientOutputsValues {
   std::optional<bool> appid;
   std::optional<bool> hmac_create_secret;
@@ -714,8 +716,7 @@ struct ExtensionsClientOutputsValues {
   std::optional<bool> cred_blob;
   std::optional<Vector<uint8_t>> get_cred_blob;
   std::optional<PRFEvalValues> prf_eval;
-  std::optional<Vector<uint8_t>> cmtg_key_data;
-  std::optional<Vector<uint8_t>> cmtg_key_sig;
+  std::optional<Vector<CmtgKeyAndSignature>> cmtg_keys;
   std::optional<bool> cross_device_fallback_url;
   std::optional<bool> remote_client_data_json;
 };
@@ -770,15 +771,15 @@ AuthenticationExtensionsClientOutputs* MakeExtensionsOutputs(
     }
     extensions->setPrf(prf);
   }
-  if (in.cmtg_key_data || in.cmtg_key_sig) {
-    auto* cmtg_key = AuthenticationExtensionsCmtgKeyOutputs::Create();
-    if (in.cmtg_key_data) {
-      cmtg_key->setCmtgKey(DOMArrayBuffer::Create(*in.cmtg_key_data));
+  if (in.cmtg_keys) {
+    HeapVector<Member<AuthenticationExtensionsCmtgKeyOutputs>> cmtg_keys;
+    for (const auto& [key, signature] : *in.cmtg_keys) {
+      auto* cmtg_key = AuthenticationExtensionsCmtgKeyOutputs::Create();
+      cmtg_key->setCmtgKey(DOMArrayBuffer::Create(key));
+      cmtg_key->setSignature(DOMArrayBuffer::Create(signature));
+      cmtg_keys.push_back(cmtg_key);
     }
-    if (in.cmtg_key_sig) {
-      cmtg_key->setSignature(DOMArrayBuffer::Create(*in.cmtg_key_sig));
-    }
-    extensions->setCmtgKey(cmtg_key);
+    extensions->setCmtgKeys(std::move(cmtg_keys));
   }
   if (in.cross_device_fallback_url) {
     extensions->setCrossDeviceFallbackUrl(*in.cross_device_fallback_url);
@@ -914,22 +915,21 @@ void ExpectExtensionsJSONMatch(
   } else {
     EXPECT_FALSE(extensions.hasPrf());
   }
-  if (values.cmtg_key_data || values.cmtg_key_sig) {
-    ASSERT_TRUE(extensions.hasCmtgKey());
-    const auto* cmtg_key = extensions.cmtgKey();
-    ASSERT_NE(cmtg_key, nullptr);
-    if (values.cmtg_key_data) {
-      ASSERT_TRUE(cmtg_key->hasCmtgKey());
-      EXPECT_EQ(cmtg_key->cmtgKey(),
-                WebAuthnBase64UrlEncode(*values.cmtg_key_data));
-    }
-    if (values.cmtg_key_sig) {
-      ASSERT_TRUE(cmtg_key->hasSignature());
-      EXPECT_EQ(cmtg_key->signature(),
-                WebAuthnBase64UrlEncode(*values.cmtg_key_sig));
+  if (values.cmtg_keys) {
+    ASSERT_TRUE(extensions.hasCmtgKeys());
+    const auto& cmtg_keys = extensions.cmtgKeys();
+    ASSERT_EQ(cmtg_keys.size(), values.cmtg_keys->size());
+    for (wtf_size_t i = 0; i < cmtg_keys.size(); ++i) {
+      ASSERT_NE(cmtg_keys[i], nullptr);
+      ASSERT_TRUE(cmtg_keys[i]->hasCmtgKey());
+      EXPECT_EQ(cmtg_keys[i]->cmtgKey(),
+                WebAuthnBase64UrlEncode((*values.cmtg_keys)[i].first));
+      ASSERT_TRUE(cmtg_keys[i]->hasSignature());
+      EXPECT_EQ(cmtg_keys[i]->signature(),
+                WebAuthnBase64UrlEncode((*values.cmtg_keys)[i].second));
     }
   } else {
-    EXPECT_FALSE(extensions.hasCmtgKey());
+    EXPECT_FALSE(extensions.hasCmtgKeys());
   }
 }
 
@@ -965,8 +965,10 @@ TEST(PublicKeyCredentialTest, AuthenticationExtensionsClientOutputsToJSON) {
                .first = Vector<uint8_t>{'f', 'i', 'r', 's', 't', 'y'},
                .second = Vector<uint8_t>{'s', 'e', 'c', 'o', 'n', 'd', 'y'}}},
       {.prf_eval = PRFEvalValues{.enabled = false}},
-      {.cmtg_key_data = Vector<uint8_t>{'c', 'm', 't', 'g', 'k'},
-       .cmtg_key_sig = Vector<uint8_t>{'c', 'm', 't', 'g', 's'}},
+      {.cmtg_keys = {{
+           {Vector<uint8_t>{'c', 'm', 't', 'g', 'k'},
+            Vector<uint8_t>{'c', 'm', 't', 'g', 's'}},
+       }}},
   };
 
   for (const auto& inputs : kTestCases) {

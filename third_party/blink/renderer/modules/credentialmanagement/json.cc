@@ -243,8 +243,8 @@ AuthenticationExtensionsClientInputsFromJSON(
   if (json.hasCrossDeviceFallbackUrl()) {
     result->setCrossDeviceFallbackUrl(json.crossDeviceFallbackUrl());
   }
-  if (json.hasCmtgKey()) {
-    result->setCmtgKey(json.cmtgKey());
+  if (json.hasCmtgKeys()) {
+    result->setCmtgKeys(json.cmtgKeys());
   }
   return result;
 }
@@ -316,13 +316,16 @@ AuthenticationExtensionsClientOutputsToJSON(
   if (in.hasCrossDeviceFallbackUrl()) {
     json->setCrossDeviceFallbackUrl(in.crossDeviceFallbackUrl());
   }
-  if (in.hasCmtgKey()) {
-    auto* cmtg_key_json = AuthenticationExtensionsCmtgKeyOutputsJSON::Create();
-    cmtg_key_json->setCmtgKey(
-        WebAuthnBase64UrlEncode(in.cmtgKey()->cmtgKey()->ByteSpan()));
-    cmtg_key_json->setSignature(
-        WebAuthnBase64UrlEncode(in.cmtgKey()->signature()->ByteSpan()));
-    json->setCmtgKey(cmtg_key_json);
+  if (in.hasCmtgKeys()) {
+    HeapVector<Member<AuthenticationExtensionsCmtgKeyOutputsJSON>> keys_json;
+    for (const auto& key : in.cmtgKeys()) {
+      auto* key_json = AuthenticationExtensionsCmtgKeyOutputsJSON::Create();
+      key_json->setCmtgKey(WebAuthnBase64UrlEncode(key->cmtgKey()->ByteSpan()));
+      key_json->setSignature(
+          WebAuthnBase64UrlEncode(key->signature()->ByteSpan()));
+      keys_json.push_back(key_json);
+    }
+    json->setCmtgKeys(std::move(keys_json));
   }
   if (in.hasRemoteClientDataJSON()) {
     json->setRemoteClientDataJSON(in.remoteClientDataJSON());

@@ -273,10 +273,15 @@ TypeConverter<blink::AuthenticationExtensionsClientOutputs*,
     }
     extension_outputs->setPrf(prf_outputs);
   }
-  if (extensions->cmtg_key) {
-    extension_outputs->setCmtgKey(
-        ConvertTo<blink::AuthenticationExtensionsCmtgKeyOutputs*>(
-            extensions->cmtg_key));
+  if (extensions->cmtg_keys) {
+    blink::HeapVector<
+        blink::Member<blink::AuthenticationExtensionsCmtgKeyOutputs>>
+        keys;
+    for (const auto& cmtg_key : *extensions->cmtg_keys) {
+      keys.push_back(
+          ConvertTo<blink::AuthenticationExtensionsCmtgKeyOutputs*>(cmtg_key));
+    }
+    extension_outputs->setCmtgKeys(std::move(keys));
   }
   if (extensions->echo_remote_client_data_json) {
     extension_outputs->setRemoteClientDataJSON(true);
@@ -767,8 +772,8 @@ TypeConverter<PublicKeyCredentialCreationOptionsPtr,
             ConvertTo<PRFValuesPtr>(*extensions->prf()->eval());
       }
     }
-    if (extensions->hasCmtgKey()) {
-      mojo_options->cmtg_key = extensions->cmtgKey();
+    if (extensions->hasCmtgKeys()) {
+      mojo_options->cmtg_key = extensions->cmtgKeys();
     }
   }
 
@@ -872,8 +877,8 @@ TypeConverter<AuthenticationExtensionsClientInputsPtr,
     mojo_inputs->prf_inputs =
         ConvertTo<blink::Vector<PRFValuesPtr>>(*inputs.prf());
   }
-  if (inputs.hasCmtgKey()) {
-    mojo_inputs->cmtg_key = inputs.cmtgKey();
+  if (inputs.hasCmtgKeys()) {
+    mojo_inputs->cmtg_key = inputs.cmtgKeys();
   }
   if (inputs.hasCrossDeviceFallbackUrl()) {
     mojo_inputs->cross_device_fallback_url =

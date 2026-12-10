@@ -6076,13 +6076,13 @@ class ChromeDriverSecureContextTest(ChromeDriverBaseTestWithWebServer):
         transports: ["usb"],
       }, {
         extensions: {
-          cmtgKey: true,
+          cmtgKeys: true,
         }
       }).then(done);
     """
     result = self._driver.ExecuteAsyncScript(assert_script)
     self.assertEqual("OK", result['status'])
-    self.assertIn('cmtgKey', result['extensions'])
+    self.assertIn('cmtgKeys', result['extensions'])
 
     # Verify the store now has 2 CMTG keys and active index is updated.
     credentials = self._driver.GetCredentials(authenticatorId)
