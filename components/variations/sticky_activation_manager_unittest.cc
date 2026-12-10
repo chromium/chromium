@@ -4,9 +4,14 @@
 
 #include "components/variations/sticky_activation_manager.h"
 
+#include <memory>
+
 #include "base/feature_list.h"
+#include "base/memory/raw_ptr.h"
+#include "base/metrics/field_trial.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/run_loop.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/task/thread_pool.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
@@ -243,6 +248,92 @@ TEST_F(StickyActivationManagerTest, TrialActivationOnDifferentThread) {
   // The pref should have been updated with Foo added.
   task_environment_.RunUntilIdle();
   EXPECT_EQ("Foo/Bar", local_state_.GetString(prefs::kVariationsStickyStudies));
+}
+
+TEST_F(StickyActivationManagerTest,
+       DestroyConcurrentlyWithTrialActivationOnDifferentThread) {
+  // Register a blocking observer via AddObserver(), which runs before
+  // observers_including_low_anonymity_ inside NotifyFieldTrialGroupSelection().
+  // This deterministically pauses the background thread mid-notification so
+  // `manager.reset()` executes right before StickyActivationManager's observer
+  // is invoked.
+  class BlockingObserver : public base::FieldTrialList::Observer {
+   public:
+    BlockingObserver(base::WaitableEvent* in_notification,
+                     base::WaitableEvent* manager_destroyed)
+        : in_notification_(in_notification),
+          manager_destroyed_(manager_destroyed) {
+      base::FieldTrialList::AddObserver(this);
+    }
+
+    ~BlockingObserver() override { base::FieldTrialList::RemoveObserver(this); }
+
+    void OnFieldTrialGroupFinalized(const base::FieldTrial& trial,
+                                    const std::string& group_name) override {
+      if (trial.trial_name() == "Foo") {
+        in_notification_->Signal();
+        manager_destroyed_->Wait();
+      }
+    }
+
+   private:
+    raw_ptr<base::WaitableEvent> in_notification_;
+    raw_ptr<base::WaitableEvent> manager_destroyed_;
+  };
+
+  auto* trial = base::FieldTrialList::CreateFieldTrial("Foo", "Bar");
+
+  auto manager = std::make_unique<StickyActivationManager>(&local_state_);
+  EXPECT_FALSE(manager->ShouldActivate("Foo", "Bar"));
+  manager->StartMonitoring();
+
+  base::WaitableEvent in_notification;
+  base::WaitableEvent manager_destroyed;
+  {
+    BlockingObserver blocking_observer(&in_notification, &manager_destroyed);
+
+    base::RunLoop run_loop;
+    base::ThreadPool::PostTask(
+        FROM_HERE, {base::WithBaseSyncPrimitives()},
+        base::BindOnce(
+            [](base::FieldTrial* trial, base::OnceClosure quit_closure) {
+              trial->group_name();
+              std::move(quit_closure).Run();
+            },
+            base::Unretained(trial), run_loop.QuitClosure()));
+
+    // Wait until the background thread is inside
+    // NotifyFieldTrialGroupSelection(), then destroy the manager before
+    // letting notification continue to StickyActivationManager's observer.
+    in_notification.Wait();
+    manager.reset();
+    manager_destroyed.Signal();
+
+    run_loop.Run();
+  }
+  task_environment_.RunUntilIdle();
+}
+
+TEST_F(StickyActivationManagerTest, SequentialManagersDoNotDoubleNotify) {
+  {
+    StickyActivationManager manager1(&local_state_);
+    EXPECT_FALSE(manager1.ShouldActivate("FirstTrial", "GroupA"));
+    manager1.StartMonitoring();
+  }
+
+  base::HistogramTester histogram_tester;
+  auto* trial = base::FieldTrialList::CreateFieldTrial("SecondTrial", "GroupB");
+  StickyActivationManager manager2(&local_state_);
+  EXPECT_FALSE(manager2.ShouldActivate("SecondTrial", "GroupB"));
+  manager2.StartMonitoring();
+
+  trial->group_name();
+
+  EXPECT_EQ("SecondTrial/GroupB",
+            local_state_.GetString(prefs::kVariationsStickyStudies));
+  histogram_tester.ExpectUniqueSample("Variations.StickyAfterQuery.Activation",
+                                      base::HashFieldTrialName("SecondTrial"),
+                                      1);
 }
 
 }  // namespace

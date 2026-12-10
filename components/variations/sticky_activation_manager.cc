@@ -5,10 +5,12 @@
 #include "components/variations/sticky_activation_manager.h"
 
 #include <string>
+#include <utility>
 
 #include "base/debug/dump_without_crashing.h"
+#include "base/debug/leak_annotations.h"
 #include "base/functional/bind.h"
-#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_list_including_low_anonymity.h"
 #include "base/metrics/field_trial_params.h"
@@ -78,25 +80,22 @@ std::string EncodePref(
   return pref_value;
 }
 
-}  // namespace
-
-// An observer that forwards notifications to the StickyActivationManager on the
-// UI thread. This is a RefCountedThreadSafe object so that it can be safely
-// passed between threads.
-class StickyActivationManager::Observer
-    : public base::FieldTrialList::Observer,
-      public base::RefCountedThreadSafe<StickyActivationManager::Observer> {
+// An observer that forwards field trial notifications to a
+// StickyActivationManager on its sequence.
+class FieldTrialObserver : public base::FieldTrialList::Observer {
  public:
-  Observer(scoped_refptr<base::SequencedTaskRunner> task_runner,
-           base::WeakPtr<StickyActivationManager> manager)
-      : task_runner_(std::move(task_runner)), manager_(manager) {}
+  FieldTrialObserver(scoped_refptr<base::SequencedTaskRunner> task_runner,
+                     base::WeakPtr<StickyActivationManager> manager,
+                     base::PassKey<StickyActivationManager> pass_key)
+      : task_runner_(std::move(task_runner)),
+        manager_(manager),
+        pass_key_(pass_key) {}
 
-  Observer(const Observer&) = delete;
-  Observer& operator=(const Observer&) = delete;
+  FieldTrialObserver(const FieldTrialObserver&) = delete;
+  FieldTrialObserver& operator=(const FieldTrialObserver&) = delete;
 
  private:
-  friend class base::RefCountedThreadSafe<Observer>;
-  ~Observer() override = default;
+  ~FieldTrialObserver() override = default;
 
   // base::FieldTrialList::Observer:
   void OnFieldTrialGroupFinalized(const base::FieldTrial& trial,
@@ -105,11 +104,10 @@ class StickyActivationManager::Observer
     // run the task directly.
     if (task_runner_->RunsTasksInCurrentSequence()) {
       // The manager may be null if it was destroyed, since the observer is
-      // ref-counted and may outlive the manager.
+      // intentionally leaked and outlives the manager.
       if (manager_) {
-        manager_->OnFieldTrialGroupFinalized(
-            base::PassKey<StickyActivationManager>(), trial.trial_name(),
-            group_name);
+        manager_->OnFieldTrialGroupFinalized(pass_key_, trial.trial_name(),
+                                             group_name);
       }
       return;
     }
@@ -118,13 +116,15 @@ class StickyActivationManager::Observer
     task_runner_->PostTask(
         FROM_HERE,
         base::BindOnce(&StickyActivationManager::OnFieldTrialGroupFinalized,
-                       manager_, base::PassKey<StickyActivationManager>(),
-                       trial.trial_name(), group_name));
+                       manager_, pass_key_, trial.trial_name(), group_name));
   }
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   base::WeakPtr<StickyActivationManager> manager_;
+  base::PassKey<StickyActivationManager> pass_key_;
 };
+
+}  // namespace
 
 StickyActivationManager::StickyActivationManager(PrefService* local_state)
     : local_state_(local_state) {
@@ -137,9 +137,6 @@ StickyActivationManager::StickyActivationManager(PrefService* local_state)
 
 StickyActivationManager::~StickyActivationManager() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (monitoring_started_) {
-    base::FieldTrialListIncludingLowAnonymity::RemoveObserver(observer_.get());
-  }
 }
 
 // static
@@ -157,10 +154,17 @@ void StickyActivationManager::StartMonitoring() {
   // `active_sticky_trials_`.
   loaded_sticky_trials_.clear();
 
-  observer_ = base::MakeRefCounted<Observer>(
+  auto* observer = new FieldTrialObserver(
       base::SequencedTaskRunner::GetCurrentDefault(),
-      weak_factory_.GetWeakPtr());
-  base::FieldTrialListIncludingLowAnonymity::AddObserver(observer_.get());
+      weak_factory_.GetWeakPtr(), base::PassKey<StickyActivationManager>());
+  // Intentionally leak the observer (never call RemoveObserver()):
+  // base::FieldTrialList::RemoveObserver() cannot be called concurrently with
+  // FieldTrial::group(), and StickyActivationManager is destroyed during
+  // browser teardown while ThreadPool worker threads are still running. Once
+  // this manager is destroyed, its WeakPtr is invalidated so the observer
+  // becomes a no-op.
+  ANNOTATE_LEAKING_OBJECT_PTR(observer);
+  base::FieldTrialListIncludingLowAnonymity::AddObserver(observer);
 
   UpdatePref();
 }

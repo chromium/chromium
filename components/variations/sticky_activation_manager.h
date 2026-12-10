@@ -10,9 +10,7 @@
 
 #include "base/component_export.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/field_trial.h"
 #include "base/sequence_checker.h"
 #include "base/types/pass_key.h"
 
@@ -66,15 +64,12 @@ class COMPONENT_EXPORT(VARIATIONS) StickyActivationManager {
 
   // Called when a field trial group is finalized to update the internal state
   // of active sticky trials. This is intended to be called only by the
-  // internal Observer class.
+  // field trial observer registered in StartMonitoring().
   void OnFieldTrialGroupFinalized(base::PassKey<StickyActivationManager>,
                                   const std::string& trial_name,
                                   const std::string& group_name);
 
  private:
-  class Observer;
-  friend class Observer;
-
   // Updates the pref based on `active_sticky_trials_`.
   void UpdatePref();
 
@@ -93,10 +88,6 @@ class COMPONENT_EXPORT(VARIATIONS) StickyActivationManager {
   // The currently active trials, for persistence to prefs. Updated via calls to
   // ShouldActivate() and observer callbacks to OnFieldTrialGroupFinalized().
   TrialNameToGroupNameMap active_sticky_trials_;
-
-  // The observer is stored as an inner class to hide the implementation details
-  // of the observer from the header.
-  scoped_refptr<Observer> observer_;
 
   // Weak pointer factory for this instance. Must be the last member.
   base::WeakPtrFactory<StickyActivationManager> weak_factory_{this};
