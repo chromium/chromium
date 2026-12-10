@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/visited_url_ranking/model/ios_tab_model_url_visit_data_fetcher.h"
 
+#import "base/check.h"
 #import "components/sync_device_info/device_info.h"
 #import "components/url_deduplication/url_deduplication_helper.h"
 #import "components/visited_url_ranking/public/fetcher_config.h"
@@ -11,8 +12,6 @@
 #import "components/visited_url_ranking/public/url_visit_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
-#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/components/webui/web_ui_url_constants.h"
 #import "ios/web/public/navigation/navigation_item.h"
@@ -56,21 +55,19 @@ URLVisitAggregate::Tab MakeAggregateTabFromWebState(
 }  // namespace
 
 IOSTabModelURLVisitDataFetcher::IOSTabModelURLVisitDataFetcher(
-    ProfileIOS* profile)
-    : profile_(profile) {}
+    BrowserList* browser_list)
+    : browser_list_(browser_list) {
+  CHECK(browser_list_);
+}
 
-IOSTabModelURLVisitDataFetcher::~IOSTabModelURLVisitDataFetcher() {}
+IOSTabModelURLVisitDataFetcher::~IOSTabModelURLVisitDataFetcher() = default;
 
 void IOSTabModelURLVisitDataFetcher::FetchURLVisitData(
     const FetchOptions& options,
     const FetcherConfig& config,
     FetchResultCallback callback) {
-  // OTR URL should never be processed.
-  CHECK(!profile_->IsOffTheRecord());
-
   std::map<URLMergeKey, URLVisitAggregate::TabData> url_visit_tab_data_map;
-  const BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_);
-  for (Browser* browser : browser_list->BrowsersOfType(
+  for (Browser* browser : browser_list_->BrowsersOfType(
            BrowserList::BrowserType::kRegularAndInactive)) {
     WebStateList* web_state_list = browser->GetWebStateList();
     for (int i = 0; i < web_state_list->count(); i++) {

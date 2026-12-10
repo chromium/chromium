@@ -6,6 +6,7 @@
 
 #import <utility>
 
+#import "base/check.h"
 #import "components/history_clusters/core/config.h"
 #import "components/sync_device_info/device_info_sync_service.h"
 #import "components/visited_url_ranking/internal/history_url_visit_data_fetcher.h"
@@ -21,6 +22,7 @@
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/sync/model/device_info_sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/session_sync_service_factory.h"
@@ -28,6 +30,7 @@
 
 VisitedURLRankingServiceFactory::VisitedURLRankingServiceFactory(PassKey key)
     : TypedProfileKeyedServiceFactoryIOS(std::move(key), "VisitedURLRanking") {
+  DependsOn(BrowserListFactory::GetInstance());
   DependsOn(SessionSyncServiceFactory::GetInstance());
   DependsOn(ios::HistoryServiceFactory::GetInstance());
   DependsOn(ios::BookmarkModelFactory::GetInstance());
@@ -39,6 +42,9 @@ VisitedURLRankingServiceFactory::VisitedURLRankingServiceFactory(PassKey key)
 std::unique_ptr<KeyedService>
 VisitedURLRankingServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
+  // OTR URLs should never be processed.
+  CHECK(!profile.IsOffTheRecord());
+
   std::map<visited_url_ranking::Fetcher,
            std::unique_ptr<visited_url_ranking::URLVisitDataFetcher>>
       data_fetchers;
@@ -46,7 +52,7 @@ VisitedURLRankingServiceFactory::BuildServiceInstanceFor(
   data_fetchers.emplace(
       visited_url_ranking::Fetcher::kTabModel,
       std::make_unique<visited_url_ranking::IOSTabModelURLVisitDataFetcher>(
-          &profile));
+          BrowserListFactory::GetForProfile(profile)));
 
   sync_sessions::SessionSyncService* session_sync_service =
       SessionSyncServiceFactory::GetForProfile(profile);

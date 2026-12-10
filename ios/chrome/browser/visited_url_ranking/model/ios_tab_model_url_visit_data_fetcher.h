@@ -9,7 +9,7 @@
 #import "components/visited_url_ranking/public/fetch_result.h"
 #import "components/visited_url_ranking/public/url_visit_data_fetcher.h"
 
-class ProfileIOS;
+class BrowserList;
 
 namespace visited_url_ranking {
 
@@ -19,7 +19,7 @@ struct FetcherConfig;
 // opened normal tabs.
 class IOSTabModelURLVisitDataFetcher : public URLVisitDataFetcher {
  public:
-  explicit IOSTabModelURLVisitDataFetcher(ProfileIOS* profile);
+  explicit IOSTabModelURLVisitDataFetcher(BrowserList* browser_list);
   ~IOSTabModelURLVisitDataFetcher() override;
 
   // Disallow copy.
@@ -32,7 +32,7 @@ class IOSTabModelURLVisitDataFetcher : public URLVisitDataFetcher {
                          FetchResultCallback callback) override;
 
  private:
-  const raw_ptr<ProfileIOS> profile_;
+  const raw_ptr<BrowserList> browser_list_;
 };
 
 }  // namespace visited_url_ranking

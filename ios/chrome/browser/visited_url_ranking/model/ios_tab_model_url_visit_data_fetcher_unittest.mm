@@ -9,7 +9,6 @@
 #import "components/visited_url_ranking/public/fetcher_config.h"
 #import "components/visited_url_ranking/public/url_visit.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
-#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -30,10 +29,8 @@ class IOSTabModelURLVisitDataFetcherTest : public PlatformTest {
     otr_browser_ =
         std::make_unique<TestBrowser>(profile_->GetOffTheRecordProfile());
 
-    BrowserList* browser_list =
-        BrowserListFactory::GetForProfile(profile_.get());
-    browser_list->AddBrowser(main_browser_.get());
-    browser_list->AddBrowser(otr_browser_.get());
+    browser_list_.AddBrowser(main_browser_.get());
+    browser_list_.AddBrowser(otr_browser_.get());
   }
 
   std::unique_ptr<web::FakeWebState> CreateFakeWebStateWithURL(
@@ -69,6 +66,7 @@ class IOSTabModelURLVisitDataFetcherTest : public PlatformTest {
 
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
+  BrowserList browser_list_;
   std::unique_ptr<TestBrowser> main_browser_;
   std::unique_ptr<TestBrowser> otr_browser_;
 };
@@ -83,7 +81,7 @@ TEST_F(IOSTabModelURLVisitDataFetcherTest, FetchNormalTabsAndNotOtr) {
 
   auto fetcher =
       std::make_unique<visited_url_ranking::IOSTabModelURLVisitDataFetcher>(
-          profile_.get());
+          &browser_list_);
   visited_url_ranking::FetchOptions options = visited_url_ranking::
       FetchOptions::CreateDefaultFetchOptionsForTabResumption();
   fetcher->FetchURLVisitData(
@@ -146,7 +144,7 @@ TEST_F(IOSTabModelURLVisitDataFetcherTest, FetchNormalTabsWithData) {
 
   auto fetcher =
       std::make_unique<visited_url_ranking::IOSTabModelURLVisitDataFetcher>(
-          profile_.get());
+          &browser_list_);
   visited_url_ranking::FetchOptions options = visited_url_ranking::
       FetchOptions::CreateDefaultFetchOptionsForTabResumption();
   fetcher->FetchURLVisitData(
@@ -197,7 +195,7 @@ TEST_F(IOSTabModelURLVisitDataFetcherTest, FetchUnrealizedTab) {
       std::move(web_state), WebStateList::InsertionParams::AtIndex(0));
   auto fetcher =
       std::make_unique<visited_url_ranking::IOSTabModelURLVisitDataFetcher>(
-          profile_.get());
+          &browser_list_);
   visited_url_ranking::FetchOptions options = visited_url_ranking::
       FetchOptions::CreateDefaultFetchOptionsForTabResumption();
   fetcher->FetchURLVisitData(
@@ -269,7 +267,7 @@ TEST_F(IOSTabModelURLVisitDataFetcherTest, AggregateEntries) {
 
   auto fetcher =
       std::make_unique<visited_url_ranking::IOSTabModelURLVisitDataFetcher>(
-          profile_.get());
+          &browser_list_);
   visited_url_ranking::FetchOptions options = visited_url_ranking::
       FetchOptions::CreateDefaultFetchOptionsForTabResumption();
   fetcher->FetchURLVisitData(
