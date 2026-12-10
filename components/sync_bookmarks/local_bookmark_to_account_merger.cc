@@ -25,7 +25,6 @@
 #include "components/sync_bookmarks/bookmark_specifics_conversions.h"
 #include "components/sync_bookmarks/scoped_bookmark_extensive_changes.h"
 #include "components/sync_bookmarks/switches.h"
-#include "ui/base/models/tree_node_iterator.h"
 #include "url/gurl.h"
 
 namespace sync_bookmarks {
@@ -167,7 +166,8 @@ void LocalBookmarkToAccountMerger::MoveAndMergeInternal(
        GetLocalAndAccountPermanentNodePairs(model_)) {
     CHECK(std::ranges::all_of(
         local_permanent_node->children(),
-        [&permanent_folder_child_ids_to_merge](const auto& child) {
+        [&permanent_folder_child_ids_to_merge](
+            const bookmarks::BookmarkNode* child) {
           return permanent_folder_child_ids_to_merge.has_value() &&
                  !permanent_folder_child_ids_to_merge->contains(child->id());
         }));
@@ -198,7 +198,7 @@ void LocalBookmarkToAccountMerger::RemoveChildrenAt(
   // The single-removal case is trivial and needs no sophisticated optimization.
   if (indices_to_remove.size() == 1u) {
     const size_t index = *indices_to_remove.begin();
-    const bookmarks::BookmarkNode* child = parent->children().at(index).get();
+    const bookmarks::BookmarkNode* child = parent->children().at(index);
     model_->Remove(child, kEditSourceForMetrics, location);
     return;
   }
@@ -208,7 +208,7 @@ void LocalBookmarkToAccountMerger::RemoveChildrenAt(
   // the conclusion that this simple implementation isn't slower than more
   // sophisticated variants, even at high percentiles.
   for (size_t index : std::views::reverse(indices_to_remove)) {
-    const bookmarks::BookmarkNode* child = parent->children().at(index).get();
+    const bookmarks::BookmarkNode* child = parent->children().at(index);
     model_->Remove(child, kEditSourceForMetrics, location);
   }
 }
@@ -229,10 +229,8 @@ void LocalBookmarkToAccountMerger::MoveOrMergeDescendants(
                      std::list<const bookmarks::BookmarkNode*>,
                      SiblingSemanticMatchKeyHash, SiblingSemanticMatchKeyEquals>
       account_node_candidates_for_semantic_match;
-  for (const auto& account_child_ptr : account_subtree_root->children()) {
-    const bookmarks::BookmarkNode* const account_child =
-        account_child_ptr.get();
-
+  for (const bookmarks::BookmarkNode* const account_child :
+       account_subtree_root->children()) {
     // If a UUID match exists, it takes precedence over semantic matching.
     if (FindMatchingLocalNodeByUuid(account_child)) {
       continue;
@@ -257,7 +255,7 @@ void LocalBookmarkToAccountMerger::MoveOrMergeDescendants(
   size_t i = 0;
   while (i < local_subtree_root->children().size()) {
     const bookmarks::BookmarkNode* const local_child =
-        local_subtree_root->children()[i].get();
+        local_subtree_root->children()[i];
     CHECK(!local_child->is_permanent_node());
 
     if (local_child_ids_to_merge.has_value() &&
@@ -342,7 +340,7 @@ void LocalBookmarkToAccountMerger::MergeAndDeleteDescendantsThatMatchByUuid(
 
   for (size_t i = 0; i < local_subtree_root->children().size(); ++i) {
     const bookmarks::BookmarkNode* const local_child =
-        local_subtree_root->children()[i].get();
+        local_subtree_root->children()[i];
     CHECK(!local_child->is_permanent_node());
 
     if (const bookmarks::BookmarkNode* matching_account_node =

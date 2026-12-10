@@ -246,7 +246,7 @@ void OpenBookmarksAndroid(content::WebContents* web_contents,
     if (node->is_url()) {
       add_url_if_allowed(node->url());
     } else {
-      for (const auto& child : node->children()) {
+      for (const BookmarkNode* child : node->children()) {
         if (child->is_url()) {
           add_url_if_allowed(child->url());
         }

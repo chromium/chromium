@@ -49,8 +49,8 @@ std::vector<const bookmarks::BookmarkNode*> DefaultBookmarksView::GetChildren(
   CHECK(parent->is_folder());
   std::vector<const bookmarks::BookmarkNode*> children;
   children.reserve(parent->children().size());
-  for (const auto& child : parent->children()) {
-    children.push_back(child.get());
+  for (const bookmarks::BookmarkNode* child : parent->children()) {
+    children.push_back(child);
   }
   return children;
 }

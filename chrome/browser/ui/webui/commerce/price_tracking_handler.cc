@@ -246,7 +246,7 @@ void PriceTrackingHandler::BookmarkNodeMoved(
     size_t old_index,
     const bookmarks::BookmarkNode* new_parent,
     size_t new_index) {
-  const bookmarks::BookmarkNode* node = new_parent->children()[new_index].get();
+  const bookmarks::BookmarkNode* node = new_parent->children()[new_index];
   if (!node) {
     return;
   }

@@ -38,10 +38,6 @@ class BookmarkModel;
 // ID and type. BookmarkNodes are returned from BookmarkModel.
 class BookmarkNode : public TitledUrlNode {
  public:
-  // TODO(crbug.com/590427853): Move to `private:` once `children()` is replaced
-  // by `children_view()`.
-  using TreeNodes = std::vector<std::unique_ptr<BookmarkNode>>;
-
   enum Type {
     URL,
     FOLDER,
@@ -87,13 +83,9 @@ class BookmarkNode : public TitledUrlNode {
   // Returns true if this is the root node.
   bool is_root() const { return parent_ == nullptr; }
 
-  // TODO(crbug.com/590427853): Remove once all callers are migrated to
-  // `children_view()` and `children_view()` is renamed to `children()`.
-  const TreeNodes& children() const { return children_; }
-
-  // TODO(crbug.com/590427853): Rename to `children()` once all callers are
-  // migrated.
-  BookmarkNodeChildrenView children_view() const LIFETIME_BOUND {
+  // Returns a borrowed read-only view of direct children; see
+  // `BookmarkNodeChildrenView` for lifetime and mutation-invalidation rules.
+  BookmarkNodeChildrenView children() const LIFETIME_BOUND {
     return BookmarkNodeChildrenView(children_);
   }
 
@@ -298,6 +290,8 @@ class BookmarkNode : public TitledUrlNode {
   const bool is_permanent_node_;
 
   base::Time date_last_used_;
+
+  using TreeNodes = std::vector<std::unique_ptr<BookmarkNode>>;
 
   std::u16string title_;
   raw_ptr<BookmarkNode> parent_ = nullptr;

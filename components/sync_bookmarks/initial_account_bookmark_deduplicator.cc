@@ -52,7 +52,7 @@ void InitialAccountBookmarkDeduplicator::Deduplicate() {
     std::vector<size_t> indices_to_remove;
     for (size_t i = 0; i < local_permanent_node->children().size(); ++i) {
       const bookmarks::BookmarkNode* const local_child =
-          local_permanent_node->children()[i].get();
+          local_permanent_node->children()[i];
       const bookmarks::BookmarkNode* account_child =
           bookmark_model_->GetNodeByUuid(
               local_child->uuid(),
@@ -92,14 +92,14 @@ bool InitialAccountBookmarkDeduplicator::
     return false;
   }
 
-  for (const auto& local_child : local_subtree_root->children()) {
+  for (const bookmarks::BookmarkNode* local_child :
+       local_subtree_root->children()) {
     const bookmarks::BookmarkNode* account_child =
         bookmark_model_->GetNodeByUuid(
             local_child->uuid(),
             bookmarks::BookmarkModel::NodeTypeForUuidLookup::kAccountNodes);
     if (!account_child || account_child->parent() != account_subtree_root ||
-        !DoesAccountSubgraphContainLocalSubgraph(local_child.get(),
-                                                 account_child)) {
+        !DoesAccountSubgraphContainLocalSubgraph(local_child, account_child)) {
       return false;
     }
   }
@@ -120,7 +120,7 @@ void InitialAccountBookmarkDeduplicator::RemoveChildrenAt(
   // the conclusion that this simple implementation isn't slower than more
   // sophisticated variants, even at high percentiles.
   for (size_t index : std::views::reverse(indices_to_remove)) {
-    const bookmarks::BookmarkNode* child = parent->children().at(index).get();
+    const bookmarks::BookmarkNode* child = parent->children().at(index);
     bookmark_model_->Remove(
         child, bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   }

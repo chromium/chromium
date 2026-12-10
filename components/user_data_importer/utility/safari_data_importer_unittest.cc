@@ -36,6 +36,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
@@ -1410,7 +1411,7 @@ TEST_F(SafariDataImporterTest, DuplicateBookmarkFolders) {
   CompleteImport({});
 
   const bookmarks::BookmarkNode* import_folder =
-      GetOtherBookmarkNode()->children().at(0).get();
+      GetOtherBookmarkNode()->children().at(0);
 
 #if BUILDFLAG(IS_IOS)
   EXPECT_THAT(

@@ -112,22 +112,6 @@ enum class ExpectedRemoteBookmarkUpdateError {
   kMaxValue = kDescendantOfRootNodeWithoutPermanentFolder,
 };
 
-// |*arg| must be of type std::vector<std::unique_ptr<bookmarks::BookmarkNode>>.
-MATCHER_P(ElementRawPointersAre, expected_raw_ptr, "") {
-  if (arg.size() != 1) {
-    return false;
-  }
-  return arg[0].get() == expected_raw_ptr;
-}
-
-// |*arg| must be of type std::vector<std::unique_ptr<bookmarks::BookmarkNode>>.
-MATCHER_P2(ElementRawPointersAre, expected_raw_ptr0, expected_raw_ptr1, "") {
-  if (arg.size() != 2) {
-    return false;
-  }
-  return arg[0].get() == expected_raw_ptr0 && arg[1].get() == expected_raw_ptr1;
-}
-
 base::Uuid BookmarkBarUuid() {
   return base::Uuid::ParseLowercase(bookmarks::kBookmarkBarNodeUuid);
 }
@@ -250,9 +234,9 @@ bool PositionsInTrackerMatchModel(const bookmarks::BookmarkNode* node,
     return true;
   }
   syncer::UniquePosition last_pos =
-      PositionOf(node->children().front().get(), tracker);
+      PositionOf(node->children().front(), tracker);
   for (size_t i = 1; i < node->children().size(); ++i) {
-    syncer::UniquePosition pos = PositionOf(node->children()[i].get(), tracker);
+    syncer::UniquePosition pos = PositionOf(node->children()[i], tracker);
     if (pos.LessThan(last_pos)) {
       DLOG(ERROR) << "Position of " << node->children()[i]->GetTitle()
                   << " is less than position of "
@@ -261,9 +245,10 @@ bool PositionsInTrackerMatchModel(const bookmarks::BookmarkNode* node,
     }
     last_pos = pos;
   }
-  return std::ranges::all_of(node->children(), [&tracker](const auto& child) {
-    return PositionsInTrackerMatchModel(child.get(), tracker);
-  });
+  return std::ranges::all_of(
+      node->children(), [&tracker](const bookmarks::BookmarkNode* child) {
+        return PositionsInTrackerMatchModel(child, tracker);
+      });
 }
 
 std::unique_ptr<SyncedBookmarkTracker> Merge(
@@ -438,12 +423,12 @@ TEST(BookmarkModelMergerTest, ShouldMergeLocalAndRemoteModels) {
   }
   // Verify that url2(http://www.url2.com), Folder 2 and children have
   // corresponding update.
-  EXPECT_THAT(nodes_with_local_changes,
-              UnorderedElementsAre(
-                  bookmark_bar_node->children()[0]->children()[2].get(),
-                  bookmark_bar_node->children()[2].get(),
-                  bookmark_bar_node->children()[2]->children()[0].get(),
-                  bookmark_bar_node->children()[2]->children()[1].get()));
+  EXPECT_THAT(
+      nodes_with_local_changes,
+      UnorderedElementsAre(bookmark_bar_node->children()[0]->children()[2],
+                           bookmark_bar_node->children()[2],
+                           bookmark_bar_node->children()[2]->children()[0],
+                           bookmark_bar_node->children()[2]->children()[1]));
 
   // Verify positions in tracker.
   EXPECT_TRUE(PositionsInTrackerMatchModel(bookmark_bar_node, *tracker));
@@ -866,7 +851,7 @@ TEST(BookmarkModelMergerTest, ShouldMergeAndUseRemoteUuid) {
   // specifics.
   ASSERT_EQ(bookmark_bar_node->children().size(), 1u);
   const bookmarks::BookmarkNode* bookmark =
-      bookmark_model.bookmark_bar_node()->children()[0].get();
+      bookmark_model.bookmark_bar_node()->children()[0];
   EXPECT_EQ(bookmark->uuid(), kRemoteUuid);
   EXPECT_THAT(tracker->GetEntityForBookmarkNode(bookmark), NotNull());
 }
@@ -904,7 +889,7 @@ TEST(BookmarkModelMergerTest,
   // that stored in the specifics, as it was invalid.
   ASSERT_EQ(bookmark_bar_node->children().size(), 1u);
   const bookmarks::BookmarkNode* bookmark =
-      bookmark_model.bookmark_bar_node()->children()[0].get();
+      bookmark_model.bookmark_bar_node()->children()[0];
   EXPECT_EQ(bookmark->uuid(), old_uuid);
   EXPECT_THAT(tracker->GetEntityForBookmarkNode(bookmark), NotNull());
 }
@@ -927,7 +912,7 @@ TEST(BookmarkModelMergerTest, ShouldMergeBookmarkByUuid) {
       /*parent=*/bookmark_bar_node, /*index=*/0, kLocalTitle, GURL(kUrl),
       /*meta_info=*/nullptr, base::Time::Now(), kUuid);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -949,7 +934,7 @@ TEST(BookmarkModelMergerTest, ShouldMergeBookmarkByUuid) {
   //  |- bookmark(kUuid/kRemoteTitle)
 
   // Node should have been merged.
-  EXPECT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  EXPECT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
   EXPECT_EQ(bookmark->GetTitle(), base::UTF8ToUTF16(kRemoteTitle));
   EXPECT_THAT(tracker->GetEntityForBookmarkNode(bookmark), NotNull());
 }
@@ -976,8 +961,8 @@ TEST(BookmarkModelMergerTest, ShouldMergeBookmarkByUuidAndReparent) {
       /*meta_info=*/nullptr, base::Time::Now(), kUuid);
   ASSERT_TRUE(folder);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(folder));
-  ASSERT_THAT(folder->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(folder));
+  ASSERT_THAT(folder->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1001,8 +986,7 @@ TEST(BookmarkModelMergerTest, ShouldMergeBookmarkByUuidAndReparent) {
 
   // Node should have been merged and the local node should have been
   // reparented.
-  EXPECT_THAT(bookmark_bar_node->children(),
-              ElementRawPointersAre(bookmark, folder));
+  EXPECT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark, folder));
   EXPECT_EQ(folder->children().size(), 0u);
   EXPECT_EQ(bookmark->GetTitle(), base::UTF8ToUTF16(kRemoteTitle));
   EXPECT_THAT(tracker->GetEntityForBookmarkNode(bookmark), NotNull());
@@ -1032,8 +1016,8 @@ TEST(BookmarkModelMergerTest, ShouldMergeFolderByUuidAndNotSemantics) {
       /*meta_info=*/nullptr, /*creation_time=*/base::Time::Now(), kUuid2);
   ASSERT_TRUE(folder1);
   ASSERT_TRUE(folder2);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(folder1));
-  ASSERT_THAT(folder1->children(), ElementRawPointersAre(folder2));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(folder1));
+  ASSERT_THAT(folder1->children(), ElementsAre(folder2));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1060,8 +1044,7 @@ TEST(BookmarkModelMergerTest, ShouldMergeFolderByUuidAndNotSemantics) {
   //  | - folder 1 (kUuid1/kTitle1)
 
   // Node should have been merged with its UUID match.
-  EXPECT_THAT(bookmark_bar_node->children(),
-              ElementRawPointersAre(folder2, folder1));
+  EXPECT_THAT(bookmark_bar_node->children(), ElementsAre(folder2, folder1));
   EXPECT_EQ(folder1->uuid(), kUuid1);
   EXPECT_EQ(folder1->GetTitle(), kTitle1);
   EXPECT_EQ(folder1->children().size(), 0u);
@@ -1151,8 +1134,8 @@ TEST(
       GURL("http://foo.com/"));
   ASSERT_TRUE(folder);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(folder));
-  ASSERT_THAT(folder->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(folder));
+  ASSERT_THAT(folder->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1230,8 +1213,8 @@ TEST(BookmarkModelMergerTest,
       GURL("http://foo.com/"));
   ASSERT_TRUE(folder);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(folder));
-  ASSERT_THAT(folder->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(folder));
+  ASSERT_THAT(folder->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1299,7 +1282,7 @@ TEST(BookmarkModelMergerTest, ShouldReplaceBookmarkUuidWithConflictingURLs) {
       /*parent=*/bookmark_bar_node, /*index=*/0, kTitle, GURL(kUrl1),
       /*meta_info=*/nullptr, base::Time::Now(), kUuid);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1347,7 +1330,7 @@ TEST(BookmarkModelMergerTest, ShouldReplaceBookmarkUuidWithConflictingTypes) {
       GURL("http://www.foo.com/"), /*meta_info=*/nullptr, base::Time::Now(),
       kUuid);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1400,8 +1383,8 @@ TEST(BookmarkModelMergerTest,
       /*meta_info=*/nullptr, /*creation_time=*/base::Time::Now(), kUuid2);
   ASSERT_TRUE(folder);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(folder));
-  ASSERT_THAT(folder->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(folder));
+  ASSERT_THAT(folder->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1458,7 +1441,7 @@ TEST(BookmarkModelMergerTest, ShouldIgnoreRemoteUuidIfOrphanNode) {
       /*parent=*/bookmark_bar_node, /*index=*/0, kTitle, GURL(kUrl),
       /*meta_info=*/nullptr, base::Time::Now(), kUuid);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1481,7 +1464,7 @@ TEST(BookmarkModelMergerTest, ShouldIgnoreRemoteUuidIfOrphanNode) {
   //  |- bookmark(kUuid/kTitle)
 
   // The local node should have been tracked.
-  EXPECT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  EXPECT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
   EXPECT_EQ(bookmark->GetTitle(), kTitle);
   EXPECT_THAT(tracker->GetEntityForBookmarkNode(bookmark), NotNull());
 
@@ -1511,7 +1494,7 @@ TEST(BookmarkModelMergerTest, ShouldIgnoreRemoteUuidIfInvalidSpecifics) {
       /*parent=*/bookmark_bar_node, /*index=*/0, kTitle, GURL(kLocalUrl),
       /*meta_info=*/nullptr, base::Time::Now(), kUuid);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1534,7 +1517,7 @@ TEST(BookmarkModelMergerTest, ShouldIgnoreRemoteUuidIfInvalidSpecifics) {
   //  |- bookmark(kUuid/kLocalUrl/kTitle)
 
   // The local node should have been tracked.
-  EXPECT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  EXPECT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
   EXPECT_EQ(bookmark->url(), GURL(kLocalUrl));
   EXPECT_EQ(bookmark->GetTitle(), kTitle);
   EXPECT_THAT(tracker->GetEntityForBookmarkNode(bookmark), NotNull());
@@ -1562,7 +1545,7 @@ TEST(BookmarkModelMergerTest, ShouldIgnoreRemoteUpdateWithInvalidUuid) {
       /*parent=*/bookmark_bar_node, /*index=*/0, kLocalTitle, GURL(kUrl),
       /*meta_info=*/nullptr, base::Time::Now(), kUuid);
   ASSERT_TRUE(bookmark);
-  ASSERT_THAT(bookmark_bar_node->children(), ElementRawPointersAre(bookmark));
+  ASSERT_THAT(bookmark_bar_node->children(), ElementsAre(bookmark));
 
   // -------- The remote model --------
   // bookmark_bar
@@ -1604,7 +1587,7 @@ TEST(BookmarkModelMergerTest, ShouldIgnoreRemoteUpdateWithInvalidUuid) {
   // The second remote node should have been filtered out.
   ASSERT_EQ(bookmark_bar_node->children().size(), 1u);
   const bookmarks::BookmarkNode* merged_bookmark =
-      bookmark_model.bookmark_bar_node()->children()[0].get();
+      bookmark_model.bookmark_bar_node()->children()[0];
   EXPECT_THAT(merged_bookmark->uuid(), Eq(kUuid));
   EXPECT_THAT(tracker->GetEntityForBookmarkNode(merged_bookmark), NotNull());
 }
@@ -1724,7 +1707,7 @@ TEST(BookmarkModelMergerTest,
 
   ASSERT_THAT(local_changes.size(), Eq(1U));
   EXPECT_THAT(local_changes[0]->bookmark_node(),
-              Eq(bookmark_bar_node->children()[0]->children()[0].get()));
+              Eq(bookmark_bar_node->children()[0]->children()[0]));
 
   // Verify positions in tracker.
   EXPECT_TRUE(PositionsInTrackerMatchModel(bookmark_bar_node, *tracker));

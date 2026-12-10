@@ -671,9 +671,9 @@ void SyncedBookmarkTracker::TraverseAndAppend(
   DCHECK(node);
   ordered_entities->push_back(entity);
   // Recurse for all children.
-  for (const auto& child : node->children()) {
+  for (const bookmarks::BookmarkNode* child : node->children()) {
     const SyncedBookmarkTrackerEntity* child_entity =
-        GetEntityForBookmarkNode(child.get());
+        GetEntityForBookmarkNode(child);
     DCHECK(child_entity);
     if (!child_entity->IsUnsynced()) {
       // If the entity has no local change, no need to check its children. If

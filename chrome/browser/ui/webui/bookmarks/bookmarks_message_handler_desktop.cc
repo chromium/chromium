@@ -495,7 +495,7 @@ void BookmarksMessageHandlerDesktop::BookmarkNodeAdded(
   bookmarks::BookmarkModel* model =
       BookmarkModelFactory::GetForBrowserContext(Profile::FromWebUI(web_ui()));
   // Only attempt to request an update if the added node is local.
-  if (model->IsLocalOnlyNode(*parent->children()[index].get())) {
+  if (model->IsLocalOnlyNode(*parent->children()[index])) {
     RequestUpdateOrWaitForBatchUpdateEnd();
   }
 }

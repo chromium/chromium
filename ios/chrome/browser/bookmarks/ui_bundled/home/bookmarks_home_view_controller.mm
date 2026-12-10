@@ -2204,9 +2204,9 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
                       std::back_inserter(nodes));
   } else {
     // Create a vector of edit nodes in the same order as the nodes in folder.
-    for (const auto& child : self.mediator.displayedNode->children()) {
-      if (self.mediator.selectedNodesForEditMode.contains(child.get())) {
-        nodes.push_back(child.get());
+    for (const BookmarkNode* child : self.mediator.displayedNode->children()) {
+      if (self.mediator.selectedNodesForEditMode.contains(child)) {
+        nodes.push_back(child);
       }
     }
   }

@@ -143,9 +143,9 @@ class ManagedBookmarksTrackerTest : public testing::Test {
       return children &&
              std::ranges::equal(
                  *children, node->children(),
-                 [](const base::Value& child, const auto& child_node) {
+                 [](const base::Value& child, const BookmarkNode* child_node) {
                    return child.is_dict() &&
-                          NodeMatchesValue(child_node.get(), child.GetDict());
+                          NodeMatchesValue(child_node, child.GetDict());
                  });
     }
     if (!node->is_url())
@@ -313,13 +313,13 @@ TEST_F(ManagedBookmarksTrackerTest, IsManaged) {
 
   const BookmarkNode* parent = managed_node();
   ASSERT_EQ(2u, parent->children().size());
-  EXPECT_TRUE(IsManaged(parent->children()[0].get()));
-  EXPECT_TRUE(IsManaged(parent->children()[1].get()));
+  EXPECT_TRUE(IsManaged(parent->children()[0]));
+  EXPECT_TRUE(IsManaged(parent->children()[1]));
 
-  parent = parent->children()[1].get();
+  parent = parent->children()[1];
   ASSERT_EQ(2u, parent->children().size());
-  EXPECT_TRUE(IsManaged(parent->children()[0].get()));
-  EXPECT_TRUE(IsManaged(parent->children()[1].get()));
+  EXPECT_TRUE(IsManaged(parent->children()[0]));
+  EXPECT_TRUE(IsManaged(parent->children()[1]));
 }
 
 TEST_F(ManagedBookmarksTrackerTest, RemoveAllUserBookmarksDoesntRemoveManaged) {

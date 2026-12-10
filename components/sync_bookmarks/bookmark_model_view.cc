@@ -193,14 +193,15 @@ void BookmarkModelViewUsingLocalOrSyncableNodes::EnsurePermanentNodesExist() {
 void BookmarkModelViewUsingLocalOrSyncableNodes::RemoveAllSyncableNodes() {
   ScopedBookmarkExtensiveChanges extensive_changes(*underlying_model());
 
-  for (const auto& permanent_node : root_node()->children()) {
-    if (!IsNodeSyncable(permanent_node.get())) {
+  for (const bookmarks::BookmarkNode* permanent_node :
+       root_node()->children()) {
+    if (!IsNodeSyncable(permanent_node)) {
       continue;
     }
 
     while (!permanent_node->children().empty()) {
       underlying_model()->RemoveLastChild(
-          permanent_node.get(), bookmarks::metrics::BookmarkEditSource::kOther,
+          permanent_node, bookmarks::metrics::BookmarkEditSource::kOther,
           FROM_HERE);
     }
   }

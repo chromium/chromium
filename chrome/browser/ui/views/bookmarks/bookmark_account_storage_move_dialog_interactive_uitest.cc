@@ -96,9 +96,9 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
 
   ASSERT_TRUE(closed_waiter.Wait());
   ASSERT_EQ(target_folder->children().size(), 3u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), node);
-  EXPECT_EQ(target_folder->children()[2].get(), last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], node);
+  EXPECT_EQ(target_folder->children()[2], last_target_folder_node);
   EXPECT_EQ(source_folder->children().size(), 0u);
 
   histogram_tester.ExpectBucketCount(
@@ -149,10 +149,10 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
 
   ASSERT_TRUE(closed_waiter.Wait());
   ASSERT_EQ(target_folder->children().size(), 2u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], last_target_folder_node);
   ASSERT_EQ(source_folder->children().size(), 1u);
-  EXPECT_EQ(source_folder->children()[0].get(), node);
+  EXPECT_EQ(source_folder->children()[0], node);
 
   histogram_tester.ExpectBucketCount(
       "BookmarkAccountStorageMoveDialog.Upload.Shown",
@@ -200,9 +200,9 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
   RunTestSequence(PressButton(kBookmarkAccountStorageMoveDialogOkButton));
 
   ASSERT_EQ(target_folder->children().size(), 3u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), node);
-  EXPECT_EQ(target_folder->children()[2].get(), last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], node);
+  EXPECT_EQ(target_folder->children()[2], last_target_folder_node);
   EXPECT_EQ(source_folder->children().size(), 0u);
 
   histogram_tester.ExpectTotalCount(
@@ -247,10 +247,10 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
   RunTestSequence(PressButton(kBookmarkAccountStorageMoveDialogCancelButton));
 
   ASSERT_EQ(target_folder->children().size(), 2u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], last_target_folder_node);
   ASSERT_EQ(source_folder->children().size(), 1u);
-  EXPECT_EQ(source_folder->children()[0].get(), node);
+  EXPECT_EQ(source_folder->children()[0], node);
 
   histogram_tester.ExpectTotalCount(
       "BookmarkAccountStorageMoveDialog.Upload.Shown", 0);
@@ -294,10 +294,10 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
   RunTestSequence(PressButton(kBookmarkAccountStorageMoveDialogCancelButton));
 
   ASSERT_EQ(target_folder->children().size(), 2u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], last_target_folder_node);
   ASSERT_EQ(source_folder->children().size(), 1u);
-  EXPECT_EQ(source_folder->children()[0].get(), node);
+  EXPECT_EQ(source_folder->children()[0], node);
 
   histogram_tester.ExpectTotalCount(
       "BookmarkAccountStorageMoveDialog.Upload.Shown", 1);
@@ -342,9 +342,9 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
 
   ASSERT_TRUE(closed_waiter.Wait());
   ASSERT_EQ(target_folder->children().size(), 3u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), last_target_folder_node);
-  EXPECT_EQ(target_folder->children()[2].get(), node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[2], node);
   EXPECT_EQ(source_folder->children().size(), 0u);
 
   histogram_tester.ExpectBucketCount(
@@ -394,10 +394,10 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
 
   ASSERT_TRUE(closed_waiter.Wait());
   ASSERT_EQ(target_folder->children().size(), 2u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], last_target_folder_node);
   ASSERT_EQ(source_folder->children().size(), 1u);
-  EXPECT_EQ(source_folder->children()[0].get(), node);
+  EXPECT_EQ(source_folder->children()[0], node);
 
   histogram_tester.ExpectBucketCount(
       "BookmarkAccountStorageMoveDialog.Upload.Shown",
@@ -613,7 +613,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkAccountStorageMoveDialogInteractiveTest,
   ASSERT_TRUE(closed_waiter.Wait());
   ASSERT_EQ(bookmark_model->bookmark_bar_node()->children().size(), 0u);
   ASSERT_EQ(account_folder->children().size(), 1u);
-  EXPECT_EQ(account_folder->children()[0].get(), local_bookmark);
+  EXPECT_EQ(account_folder->children()[0], local_bookmark);
 
   histogram_tester.ExpectTotalCount(
       "BookmarkAccountStorageMoveDialog.Upload.Shown", 1);
@@ -705,9 +705,9 @@ IN_PROC_BROWSER_TEST_F(
 
   ASSERT_TRUE(closed_waiter.Wait());
   ASSERT_EQ(target_folder->children().size(), 3u);
-  EXPECT_EQ(target_folder->children()[0].get(), first_target_folder_node);
-  EXPECT_EQ(target_folder->children()[1].get(), node);
-  EXPECT_EQ(target_folder->children()[2].get(), last_target_folder_node);
+  EXPECT_EQ(target_folder->children()[0], first_target_folder_node);
+  EXPECT_EQ(target_folder->children()[1], node);
+  EXPECT_EQ(target_folder->children()[2], last_target_folder_node);
   EXPECT_EQ(source_folder->children().size(), 0u);
 
   histogram_tester.ExpectBucketCount(

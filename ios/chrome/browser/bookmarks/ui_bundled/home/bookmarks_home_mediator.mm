@@ -266,10 +266,10 @@ bool IsABookmarkNodeSectionForIdentifier(
   BOOL shouldDisplayCloudSlashIcon =
       [self shouldDisplayCloudSlashIconWithBookmarkNode:self.displayedNode];
   // Add all bookmarks and folders of the currently displayed node to the table.
-  for (const auto& child : self.displayedNode->children()) {
+  for (const BookmarkNode* child : self.displayedNode->children()) {
     BookmarksHomeNodeItem* nodeItem =
         [BookmarksHomeNodeItem makeItemWithType:BookmarksHomeItemTypeBookmark
-                                   bookmarkNode:child.get()
+                                   bookmarkNode:child
                     shouldDisplayCloudSlashIcon:shouldDisplayCloudSlashIcon];
     [self.consumer.tableViewModel
                         addItem:nodeItem
@@ -884,8 +884,8 @@ bool IsABookmarkNodeSectionForIdentifier(
   // For the root node, it is necessary to check if any of the top-level
   // permanent nodes (local ones, account ones and possibly the managed node)
   // has children.
-  for (const auto& node : _bookmarkModel->root_node()->children()) {
-    if (NodeHasChildren(node.get())) {
+  for (const BookmarkNode* node : _bookmarkModel->root_node()->children()) {
+    if (NodeHasChildren(node)) {
       return YES;
     }
   }

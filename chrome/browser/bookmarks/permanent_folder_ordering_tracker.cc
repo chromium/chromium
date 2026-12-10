@@ -45,8 +45,7 @@ void AddNextVisitedNotAddedNodes(
     std::vector<raw_ptr<const bookmarks::BookmarkNode>>& ordered_nodes,
     std::unordered_set<int64_t>& visited_not_added) {
   while (position < parent->children().size()) {
-    const BookmarkNode* const next_child_node =
-        parent->children()[position].get();
+    const BookmarkNode* const next_child_node = parent->children()[position];
     if (!visited_not_added.contains(next_child_node->id())) {
       break;
     }
@@ -64,7 +63,7 @@ void AddNewNodes(const std::unordered_set<int64_t>& existing_nodes,
                  size_t& position,
                  std::vector<raw_ptr<const bookmarks::BookmarkNode>>& nodes) {
   while (position < parent->children().size()) {
-    const BookmarkNode* node = parent->children()[position].get();
+    const BookmarkNode* node = parent->children()[position];
     if (added_nodes.contains(node->id())) {
       // Node is already added.
       ++position;
@@ -77,7 +76,7 @@ void AddNewNodes(const std::unordered_set<int64_t>& existing_nodes,
     }
 
     // New node.
-    nodes.push_back(parent->children()[position].get());
+    nodes.push_back(parent->children()[position]);
     added_nodes.insert(node->id());
     ++position;
   }
@@ -159,17 +158,17 @@ const bookmarks::BookmarkNode* PermanentFolderOrderingTracker::GetNodeAtIndex(
 
   CHECK(ordering_.empty());
   if (!account_node_) {
-    return local_or_syncable_node_->children()[index].get();
+    return local_or_syncable_node_->children()[index];
   }
 
   // Account nodes are first by default.
   if (index < account_node_->children().size()) {
-    return account_node_->children()[index].get();
+    return account_node_->children()[index];
   }
 
   index -= account_node_->children().size();
   CHECK_LT(index, local_or_syncable_node_->children().size());
-  return local_or_syncable_node_->children()[index].get();
+  return local_or_syncable_node_->children()[index];
 }
 
 size_t PermanentFolderOrderingTracker::GetChildrenCount() const {
@@ -252,7 +251,7 @@ void PermanentFolderOrderingTracker::AddNodesAsCopiesOfNodeData(
   CHECK_EQ(ordering_.size(), GetExpectedOrderingSize());
 
   // Check if moving the new nodes is required to satisfy the `index` provided.
-  const BookmarkNode* new_node = parent->children()[in_storage_index].get();
+  const BookmarkNode* new_node = parent->children()[in_storage_index];
   CHECK_EQ(new_node->parent()->type(), tracked_type_);
   CHECK_LT(index, GetChildrenCount());
   if (GetNodeAtIndex(index) == new_node) {
@@ -352,8 +351,8 @@ void PermanentFolderOrderingTracker::BookmarkModelLoaded(bool ids_reassigned) {
 void PermanentFolderOrderingTracker::ReconcileLoadedNodeIds() {
   std::map<int64_t, const BookmarkNode*> id_to_node;
   for (const BookmarkNode* parent : {local_or_syncable_node_, account_node_}) {
-    for (const auto& node : parent->children()) {
-      id_to_node[node->id()] = node.get();
+    for (const BookmarkNode* node : parent->children()) {
+      id_to_node[node->id()] = node;
     }
   }
 
@@ -402,7 +401,7 @@ void PermanentFolderOrderingTracker::ReconcileLoadedNodeIds() {
       }
 
       CHECK_LE(index, parent->children().size());
-      if (node == parent->children()[index].get()) {
+      if (node == parent->children()[index]) {
         ++index;
         continue;
       }
@@ -418,8 +417,7 @@ void PermanentFolderOrderingTracker::BookmarkNodeMoved(
     size_t old_index,
     const bookmarks::BookmarkNode* new_parent,
     size_t new_index) {
-  RemoveBookmarkNodeIfTracked(old_parent,
-                              new_parent->children()[new_index].get());
+  RemoveBookmarkNodeIfTracked(old_parent, new_parent->children()[new_index]);
   AddBookmarkNodeIfTracked(new_parent, new_index);
   CHECK_EQ(GetExpectedOrderingSize(), ordering_.size());
 }
@@ -501,7 +499,7 @@ void PermanentFolderOrderingTracker::BookmarkNodeChildrenReordered(
 
     CHECK_LT(current_child_node_index, node->children().size());
     const BookmarkNode* const in_order_child_node =
-        node->children()[current_child_node_index].get();
+        node->children()[current_child_node_index];
     if (current_node == in_order_child_node) {
       // The existing ordering already respects the order of `current_node`.
       new_ordering.push_back(current_node);
@@ -559,12 +557,12 @@ PermanentFolderOrderingTracker::GetDefaultOrderIfTracked() const {
   }
 
   std::vector<raw_ptr<const bookmarks::BookmarkNode>> default_order;
-  for (const auto& node : account_node_->children()) {
-    default_order.push_back(node.get());
+  for (const BookmarkNode* node : account_node_->children()) {
+    default_order.push_back(node);
   }
 
-  for (const auto& node : local_or_syncable_node_->children()) {
-    default_order.push_back(node.get());
+  for (const BookmarkNode* node : local_or_syncable_node_->children()) {
+    default_order.push_back(node);
   }
   return default_order;
 }
@@ -607,7 +605,7 @@ void PermanentFolderOrderingTracker::RemoveBookmarkNodeIfTracked(
 void PermanentFolderOrderingTracker::AddBookmarkNodeIfTracked(
     const bookmarks::BookmarkNode* parent,
     size_t index) {
-  const BookmarkNode* new_node = parent->children()[index].get();
+  const BookmarkNode* new_node = parent->children()[index];
   if (IsTrackedPermanentNode(new_node)) {
     // Account node created.
     SetTrackedPermanentNodes();
@@ -638,11 +636,10 @@ void PermanentFolderOrderingTracker::AddBookmarkNodeIfTracked(
   // Insert at the end of an existing block unless the `index` is 0,
   // then insert at the beginning of the first block of the same parent.
   if (index == 0) {
-    size_t next_node_index = GetIndexOf(parent->children()[1].get());
+    size_t next_node_index = GetIndexOf(parent->children()[1]);
     ordering_.insert(ordering_.cbegin() + next_node_index, new_node);
   } else {
-    size_t previous_node_index =
-        GetIndexOf(parent->children()[index - 1].get());
+    size_t previous_node_index = GetIndexOf(parent->children()[index - 1]);
     ordering_.insert(ordering_.cbegin() + previous_node_index + 1, new_node);
   }
   NotifyTrackedOrderingChanged();

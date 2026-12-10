@@ -16,6 +16,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_children_view.h"
 #include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/browser/bookmark_uuids.h"
 #include "components/sync/base/data_type.h"
@@ -740,8 +741,7 @@ void BookmarkModelMerger::MigrateBookmarksInSubtreeWithoutClientTagHash(
   for (size_t i = 0; i < remote_node.children().size(); ++i) {
     const RemoteTreeNode& child_remote = remote_node.children()[i];
     CHECK_LT(i, local_node->children().size());
-    const bookmarks::BookmarkNode* child_local =
-        local_node->children()[i].get();
+    const bookmarks::BookmarkNode* child_local = local_node->children()[i];
     MigrateBookmarksInSubtreeWithoutClientTagHash(child_remote, child_local);
   }
 
@@ -788,10 +788,9 @@ void BookmarkModelMerger::MigrateBookmarksInSubtreeWithoutClientTagHash(
 
   // Make sure all direct children are marked for commit, because their parent
   // changed.
-  for (const std::unique_ptr<bookmarks::BookmarkNode>& child :
-       local_node->children()) {
+  for (const bookmarks::BookmarkNode* child : local_node->children()) {
     SyncedBookmarkTrackerEntity* child_entity =
-        bookmark_tracker_->GetEntityForBookmarkNode(child.get());
+        bookmark_tracker_->GetEntityForBookmarkNode(child);
     CHECK(child_entity);
     child_entity->IncrementSequenceNumber();
   }
@@ -853,7 +852,7 @@ void BookmarkModelMerger::MergeSubtree(
   for (size_t i = remote_node.children().size();
        i < local_subtree_root->children().size(); ++i) {
     // If local node has been or will be matched by UUID, skip it.
-    if (FindMatchingRemoteNodeByUuid(local_subtree_root->children()[i].get())) {
+    if (FindMatchingRemoteNodeByUuid(local_subtree_root->children()[i])) {
       continue;
     }
     ProcessLocalCreation(local_subtree_root, i);
@@ -889,7 +888,7 @@ const bookmarks::BookmarkNode* BookmarkModelMerger::FindMatchingLocalNode(
   // The child at |local_index| has matched by semantics, which also means it
   // does not match by UUID to any other remote node.
   const bookmarks::BookmarkNode* matching_local_node_by_semantics =
-      local_parent->children()[local_index].get();
+      local_parent->children()[local_index];
   DCHECK(!FindMatchingRemoteNodeByUuid(matching_local_node_by_semantics));
   return matching_local_node_by_semantics;
 }
@@ -999,7 +998,7 @@ void BookmarkModelMerger::ProcessLocalCreation(
 
   // Assign a temp server id for the entity. Will be overridden by the actual
   // server id upon receiving commit response.
-  const bookmarks::BookmarkNode* node = parent->children()[index].get();
+  const bookmarks::BookmarkNode* node = parent->children()[index];
   DCHECK(!FindMatchingRemoteNodeByUuid(node));
 
   // The node's UUID cannot run into collisions because
@@ -1023,7 +1022,7 @@ void BookmarkModelMerger::ProcessLocalCreation(
     // If a local node hasn't matched with any remote entity, its descendants
     // will neither, unless they have been or will be matched by UUID, in which
     // case we skip them for now.
-    if (FindMatchingRemoteNodeByUuid(node->children()[i].get())) {
+    if (FindMatchingRemoteNodeByUuid(node->children()[i])) {
       continue;
     }
     ProcessLocalCreation(/*parent=*/node, i);
@@ -1037,7 +1036,7 @@ size_t BookmarkModelMerger::FindMatchingChildBySemanticsStartingAt(
   DCHECK(local_parent);
   TRACE_EVENT0("sync",
                "BookmarkModelMerger::FindMatchingChildBySemanticsStartingAt");
-  const auto& children = local_parent->children();
+  const bookmarks::BookmarkNodeChildrenView children = local_parent->children();
   DCHECK_LE(starting_child_index, children.size());
   const EntityData& remote_entity = remote_node.entity();
 
@@ -1054,10 +1053,10 @@ size_t BookmarkModelMerger::FindMatchingChildBySemanticsStartingAt(
   const auto it = std::find_if(
       children.cbegin() + starting_child_index, children.cend(),
       [this, &remote_canonicalized_title, &remote_url,
-       remote_type](const auto& child) {
-        return !FindMatchingRemoteNodeByUuid(child.get()) &&
-               NodeSemanticsMatch(child.get(), remote_canonicalized_title,
-                                  remote_url, remote_type);
+       remote_type](const bookmarks::BookmarkNode* child) {
+        return !FindMatchingRemoteNodeByUuid(child) &&
+               NodeSemanticsMatch(child, remote_canonicalized_title, remote_url,
+                                  remote_type);
       });
   return (it == children.cend()) ? kInvalidIndex : (it - children.cbegin());
 }
@@ -1099,15 +1098,14 @@ BookmarkModelMerger::GenerateUniquePositionForLocalCreation(
   // update.
   for (size_t i = index; i > 0; --i) {
     const SyncedBookmarkTrackerEntity* predecessor_entity =
-        bookmark_tracker_->GetEntityForBookmarkNode(
-            parent->children()[i - 1].get());
+        bookmark_tracker_->GetEntityForBookmarkNode(parent->children()[i - 1]);
     if (predecessor_entity != nullptr) {
       return syncer::UniquePosition::After(
           syncer::UniquePosition::FromProto(
               predecessor_entity->metadata().unique_position()),
           suffix);
     }
-    DCHECK(FindMatchingRemoteNodeByUuid(parent->children()[i - 1].get()));
+    DCHECK(FindMatchingRemoteNodeByUuid(parent->children()[i - 1]));
   }
   return syncer::UniquePosition::InitialPosition(suffix);
 }

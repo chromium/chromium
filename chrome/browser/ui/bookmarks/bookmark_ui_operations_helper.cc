@@ -347,7 +347,7 @@ BookmarkUIOperationsHelperNonMergedSurfaces::TargetParent::GetNodeAtIndex(
   const BookmarkNode* parent = parent_node();
   CHECK(parent);
   CHECK_LE(index, GetChildrenCount());
-  return parent->children()[index].get();
+  return parent->children()[index];
 }
 
 size_t

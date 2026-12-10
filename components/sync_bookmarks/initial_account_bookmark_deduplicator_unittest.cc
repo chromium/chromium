@@ -12,6 +12,7 @@
 #include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_model_observer.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/test/mock_bookmark_model_observer.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/sync_bookmarks/test_node_builders.h"
@@ -518,9 +519,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_TRUE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -541,9 +542,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_FALSE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -563,9 +564,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_FALSE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -596,9 +597,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_TRUE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -618,9 +619,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_TRUE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -651,9 +652,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_TRUE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -684,9 +685,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_FALSE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -705,9 +706,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_FALSE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(
@@ -737,9 +738,9 @@ TEST_F(InitialAccountBookmarkDeduplicatorTest,
               SizeIs(1));
 
   const bookmarks::BookmarkNode* local_node =
-      bookmark_model_->bookmark_bar_node()->children()[0].get();
+      bookmark_model_->bookmark_bar_node()->children()[0];
   const bookmarks::BookmarkNode* account_node =
-      bookmark_model_->account_bookmark_bar_node()->children()[0].get();
+      bookmark_model_->account_bookmark_bar_node()->children()[0];
 
   EXPECT_FALSE(
       bookmark_deduplicator_->DoesAccountSubgraphContainLocalSubgraphForTest(

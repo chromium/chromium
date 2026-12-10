@@ -43,6 +43,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/url_and_title.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
@@ -298,8 +299,8 @@ IN_PROC_BROWSER_TEST_F(
       WaitForBookmarkModel(incognito_browser->GetProfile());
   ASSERT_FALSE(incognito_model->root_node()->children().empty());
   ASSERT_TRUE(incognito_model->root_node()->children()[0]->is_folder());
-  BookmarkNode* const incognito_folder =
-      incognito_model->bookmark_bar_node()->children()[0].get();
+  const BookmarkNode* const incognito_folder =
+      incognito_model->bookmark_bar_node()->children()[0];
   ASSERT_EQ(2U, incognito_folder->children().size());
   EXPECT_EQ(page1->url(), incognito_folder->children()[0]->url());
   EXPECT_EQ(page2->url(), incognito_folder->children()[1]->url());
@@ -327,8 +328,8 @@ IN_PROC_BROWSER_TEST_F(
   BookmarkModel* incognito_model =
       WaitForBookmarkModel(incognito_browser->GetProfile());
   ASSERT_FALSE(incognito_model->bookmark_bar_node()->children().empty());
-  BookmarkNode* const incognito_page =
-      incognito_model->bookmark_bar_node()->children()[0].get();
+  const BookmarkNode* const incognito_page =
+      incognito_model->bookmark_bar_node()->children()[0];
 
   const int browser_tabs = browser()->GetTabStripModel()->count();
   const int incognito_tabs = incognito_browser->GetTabStripModel()->count();

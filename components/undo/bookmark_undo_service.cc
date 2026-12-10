@@ -84,7 +84,7 @@ void BookmarkAddOperation::Undo() {
       bookmarks::GetBookmarkNodeByID(model, parent_id_);
   DCHECK(parent);
 
-  model->Remove(parent->children()[index_].get(),
+  model->Remove(parent->children()[index_],
                 bookmarks::metrics::BookmarkEditSource::kUser, FROM_HERE);
 }
 
@@ -254,7 +254,7 @@ void BookmarkMoveOperation::Undo() {
   DCHECK(old_parent);
   DCHECK(new_parent);
 
-  const BookmarkNode* node = new_parent->children()[new_index_].get();
+  const BookmarkNode* node = new_parent->children()[new_index_];
   size_t destination_index = old_index_;
 
   // If the bookmark was moved up within the same parent then the destination

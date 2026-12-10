@@ -321,7 +321,7 @@ IN_PROC_BROWSER_TEST_P(AppMenuDragAndDropInteractiveTest,
   bookmarks::test::WaitForBookmarkModelToLoad(model);
   const bookmarks::BookmarkNode* const bb_node = model->bookmark_bar_node();
   model->AddFolder(bb_node, 0, u"a");
-  model->AddFolder(bb_node->children()[0].get(), 0, u"b");
+  model->AddFolder(bb_node->children()[0], 0, u"b");
 
   static constexpr char kANodeMenuId[] = "a_node";
   static constexpr char kBNodeMenuId[] = "b_node";

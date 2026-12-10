@@ -11,6 +11,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
@@ -105,7 +106,7 @@ TEST_F(BookmarkUndoServiceTest, AddBookmark) {
 
   // Redo bookmark creation and ensure bookmark information is valid.
   undo_service->undo_manager()->Redo();
-  const BookmarkNode* node = parent->children().front().get();
+  const BookmarkNode* node = parent->children().front();
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 }
@@ -117,7 +118,7 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkRemove) {
 
   const BookmarkNode* parent = model->other_node();
   model->AddURL(parent, 0, u"foo", GURL("http://www.bar.com"));
-  model->Remove(parent->children().front().get(),
+  model->Remove(parent->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   EXPECT_EQ(2U, undo_service->undo_manager()->undo_count());
@@ -126,7 +127,7 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkRemove) {
   // Undo the deletion of the only bookmark and check the bookmark values.
   undo_service->undo_manager()->Undo();
   EXPECT_EQ(1u, model->other_node()->children().size());
-  const BookmarkNode* node = parent->children().front().get();
+  const BookmarkNode* node = parent->children().front();
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 
@@ -161,14 +162,14 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkGroupedAction) {
   // Undo the modification of the bookmark and check for the original values.
   undo_service->undo_manager()->Undo();
   EXPECT_EQ(1u, model->other_node()->children().size());
-  const BookmarkNode* node = model->other_node()->children().front().get();
+  const BookmarkNode* node = model->other_node()->children().front();
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.foo.com"));
 
   // Redo the modifications and ensure the newer values are present.
   undo_service->undo_manager()->Redo();
   EXPECT_EQ(1u, model->other_node()->children().size());
-  node = model->other_node()->children().front().get();
+  node = model->other_node()->children().front();
   EXPECT_EQ(node->GetTitle(), u"bar");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 
@@ -191,15 +192,15 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkMoveWithinFolder) {
 
   // Undo the move and check that the nodes are in order.
   undo_service->undo_manager()->Undo();
-  EXPECT_EQ(model->other_node()->children()[0].get(), n1);
-  EXPECT_EQ(model->other_node()->children()[1].get(), n2);
-  EXPECT_EQ(model->other_node()->children()[2].get(), n3);
+  EXPECT_EQ(model->other_node()->children()[0], n1);
+  EXPECT_EQ(model->other_node()->children()[1], n2);
+  EXPECT_EQ(model->other_node()->children()[2], n3);
 
   // Redo the move and check that the first node is in the last position.
   undo_service->undo_manager()->Redo();
-  EXPECT_EQ(model->other_node()->children()[0].get(), n2);
-  EXPECT_EQ(model->other_node()->children()[1].get(), n3);
-  EXPECT_EQ(model->other_node()->children()[2].get(), n1);
+  EXPECT_EQ(model->other_node()->children()[0], n2);
+  EXPECT_EQ(model->other_node()->children()[1], n3);
+  EXPECT_EQ(model->other_node()->children()[2], n1);
 }
 
 // Test moving bookmarks across NodeTypeForUuidLookup boundaries.
@@ -281,20 +282,20 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkMoveToOtherFolder) {
   // Undo the move and check that the bookmark and folder are in place.
   undo_service->undo_manager()->Undo();
   ASSERT_EQ(4u, model->other_node()->children().size());
-  EXPECT_EQ(model->other_node()->children()[0].get(), n1);
-  EXPECT_EQ(model->other_node()->children()[1].get(), n2);
-  EXPECT_EQ(model->other_node()->children()[2].get(), n3);
-  EXPECT_EQ(model->other_node()->children()[3].get(), f1);
+  EXPECT_EQ(model->other_node()->children()[0], n1);
+  EXPECT_EQ(model->other_node()->children()[1], n2);
+  EXPECT_EQ(model->other_node()->children()[2], n3);
+  EXPECT_EQ(model->other_node()->children()[3], f1);
   EXPECT_EQ(0u, f1->children().size());
 
   // Redo the move back into the folder and check validity.
   undo_service->undo_manager()->Redo();
   ASSERT_EQ(3u, model->other_node()->children().size());
-  EXPECT_EQ(model->other_node()->children()[0].get(), n1);
-  EXPECT_EQ(model->other_node()->children()[1].get(), n2);
-  EXPECT_EQ(model->other_node()->children()[2].get(), f1);
+  EXPECT_EQ(model->other_node()->children()[0], n1);
+  EXPECT_EQ(model->other_node()->children()[1], n2);
+  EXPECT_EQ(model->other_node()->children()[2], f1);
   ASSERT_EQ(1u, f1->children().size());
-  EXPECT_EQ(f1->children().front().get(), n3);
+  EXPECT_EQ(f1->children().front(), n3);
 }
 
 // Tests the handling of multiple modifications that include renumbering of the
@@ -307,24 +308,24 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkRenameDelete) {
   model->AddURL(f1, 0, u"foo", GURL("http://www.foo.com"));
   model->SetTitle(f1, u"Renamed",
                   bookmarks::metrics::BookmarkEditSource::kOther);
-  model->Remove(model->other_node()->children().front().get(),
+  model->Remove(model->other_node()->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   // Undo the folder removal and ensure the folder and bookmark were restored.
   undo_service->undo_manager()->Undo();
   ASSERT_EQ(1u, model->other_node()->children().size());
   ASSERT_EQ(1u, model->other_node()->children().front()->children().size());
-  const BookmarkNode* node = model->other_node()->children().front().get();
+  const BookmarkNode* node = model->other_node()->children().front();
   EXPECT_EQ(node->GetTitle(), u"Renamed");
 
-  node = model->other_node()->children().front()->children().front().get();
+  node = model->other_node()->children().front()->children().front();
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.foo.com"));
 
   // Undo the title change and ensure the folder was updated even though the
   // id has changed.
   undo_service->undo_manager()->Undo();
-  node = model->other_node()->children().front().get();
+  node = model->other_node()->children().front();
   EXPECT_EQ(node->GetTitle(), u"folder");
 
   // Undo bookmark creation and test for removal of bookmark.
@@ -341,9 +342,9 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkRenameDelete) {
   undo_service->undo_manager()->Redo(); // bookmark title change
   ASSERT_EQ(1u, model->other_node()->children().size());
   ASSERT_EQ(1u, model->other_node()->children().front()->children().size());
-  node = model->other_node()->children().front().get();
+  node = model->other_node()->children().front();
   EXPECT_EQ(node->GetTitle(), u"Renamed");
-  node = model->other_node()->children().front()->children().front().get();
+  node = model->other_node()->children().front()->children().front();
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.foo.com"));
 
@@ -364,29 +365,29 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkReorder) {
 
   // Test the undo of SortChildren.
   undo_service->undo_manager()->Undo();
-  const BookmarkNode* node = parent->children()[0].get();
+  const BookmarkNode* node = parent->children()[0];
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.foo.com"));
 
-  node = parent->children()[1].get();
+  node = parent->children()[1];
   EXPECT_EQ(node->GetTitle(), u"moo");
   EXPECT_EQ(node->url(), GURL("http://www.moo.com"));
 
-  node = parent->children()[2].get();
+  node = parent->children()[2];
   EXPECT_EQ(node->GetTitle(), u"bar");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 
   // Test the redo of SortChildren.
   undo_service->undo_manager()->Redo();
-  node = parent->children()[0].get();
+  node = parent->children()[0];
   EXPECT_EQ(node->GetTitle(), u"bar");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 
-  node = parent->children()[1].get();
+  node = parent->children()[1];
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.foo.com"));
 
-  node = parent->children()[2].get();
+  node = parent->children()[2];
   EXPECT_EQ(node->GetTitle(), u"moo");
   EXPECT_EQ(node->url(), GURL("http://www.moo.com"));
 
@@ -416,14 +417,13 @@ TEST_F(BookmarkUndoServiceTest, UndoBookmarkRemoveAll) {
 
   ASSERT_EQ(2u, model->other_node()->children().size());
   EXPECT_EQ(1u, model->other_node()->children()[1]->children().size());
-  const BookmarkNode* node =
-      model->other_node()->children()[1]->children()[0].get();
+  const BookmarkNode* node = model->other_node()->children()[1]->children()[0];
   EXPECT_EQ(node->GetTitle(), u"bar");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 
   ASSERT_EQ(2u, model->bookmark_bar_node()->children().size());
   EXPECT_EQ(1u, model->bookmark_bar_node()->children()[1]->children().size());
-  node = model->bookmark_bar_node()->children()[1]->children()[0].get();
+  node = model->bookmark_bar_node()->children()[1]->children()[0];
   EXPECT_EQ(node->GetTitle(), u"b");
   EXPECT_EQ(node->url(), GURL("http://www.b.com"));
 
@@ -443,16 +443,16 @@ TEST_F(BookmarkUndoServiceTest, UndoRemoveFolderWithBookmarks) {
   new_folder = model->AddFolder(parent, 0, u"folder");
   model->AddURL(new_folder, 0, u"bar", GURL("http://www.bar.com"));
 
-  model->Remove(parent->children().front().get(),
+  model->Remove(parent->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   // Test that the undo restores the bookmark and folder.
   undo_service->undo_manager()->Undo();
 
   ASSERT_EQ(1u, model->other_node()->children().size());
-  new_folder = model->other_node()->children().front().get();
+  new_folder = model->other_node()->children().front();
   EXPECT_EQ(1u, new_folder->children().size());
-  const BookmarkNode* node = new_folder->children().front().get();
+  const BookmarkNode* node = new_folder->children().front();
   EXPECT_EQ(node->GetTitle(), u"bar");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 
@@ -465,9 +465,9 @@ TEST_F(BookmarkUndoServiceTest, UndoRemoveFolderWithBookmarks) {
   undo_service->undo_manager()->Undo();
 
   ASSERT_EQ(1u, model->other_node()->children().size());
-  new_folder = model->other_node()->children().front().get();
+  new_folder = model->other_node()->children().front();
   EXPECT_EQ(1u, new_folder->children().size());
-  node = new_folder->children().front().get();
+  node = new_folder->children().front();
   EXPECT_EQ(node->GetTitle(), u"bar");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 }
@@ -491,28 +491,25 @@ TEST_F(BookmarkUndoServiceTest, UndoRemoveFolderWithSubfolders) {
       model->AddFolder(new_folder, 1, u"subfolder2");
   model->AddURL(sub_folder2, 0, u"bar", GURL("http://www.bar.com"));
 
-  model->Remove(parent->children()[0].get(),
+  model->Remove(parent->children()[0],
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   // Test that the undo restores the subfolders and their contents.
   undo_service->undo_manager()->Undo();
 
   ASSERT_EQ(1u, model->other_node()->children().size());
-  const BookmarkNode* restored_new_folder =
-      model->other_node()->children()[0].get();
+  const BookmarkNode* restored_new_folder = model->other_node()->children()[0];
   EXPECT_EQ(2u, restored_new_folder->children().size());
 
-  const BookmarkNode* restored_sub_folder1 =
-      restored_new_folder->children()[0].get();
+  const BookmarkNode* restored_sub_folder1 = restored_new_folder->children()[0];
   EXPECT_EQ(u"subfolder1", restored_sub_folder1->GetTitle());
   EXPECT_EQ(0u, restored_sub_folder1->children().size());
 
-  const BookmarkNode* restored_sub_folder2 =
-      restored_new_folder->children()[1].get();
+  const BookmarkNode* restored_sub_folder2 = restored_new_folder->children()[1];
   EXPECT_EQ(u"subfolder2", restored_sub_folder2->GetTitle());
   EXPECT_EQ(1u, restored_sub_folder2->children().size());
 
-  const BookmarkNode* node = restored_sub_folder2->children()[0].get();
+  const BookmarkNode* node = restored_sub_folder2->children()[0];
   EXPECT_EQ(node->GetTitle(), u"bar");
   EXPECT_EQ(node->url(), GURL("http://www.bar.com"));
 }
@@ -536,7 +533,7 @@ TEST_F(BookmarkUndoServiceTest, TestUpperLimit) {
     undo_service->undo_manager()->Undo();
 
   EXPECT_EQ(1u, parent->children().size());
-  const BookmarkNode* node = model->other_node()->children().front().get();
+  const BookmarkNode* node = model->other_node()->children().front();
   EXPECT_EQ(node->GetTitle(), u"foo");
   EXPECT_EQ(node->url(), GURL("http://www.foo.com"));
 }

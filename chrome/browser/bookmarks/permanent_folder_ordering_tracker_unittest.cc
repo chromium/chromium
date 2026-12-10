@@ -261,7 +261,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, GetIndexOfNoAccountFolder) {
   EXPECT_EQ(tracker.GetChildrenCount(),
             model().bookmark_bar_node()->children().size());
   for (size_t i = 0; i < model().bookmark_bar_node()->children().size(); i++) {
-    const BookmarkNode* node = model().bookmark_bar_node()->children()[i].get();
+    const BookmarkNode* node = model().bookmark_bar_node()->children()[i];
     EXPECT_EQ(tracker.GetIndexOf(node), i);
   }
 }
@@ -282,8 +282,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingDefault) {
                           "1 2 3 f1:[ 4 5 f2:[ 6 ] ]");
   EXPECT_EQ(tracker.GetChildrenCount(), 8u);
   for (size_t i = 0; i < model().account_other_node()->children().size(); i++) {
-    const BookmarkNode* node =
-        model().account_other_node()->children()[i].get();
+    const BookmarkNode* node = model().account_other_node()->children()[i];
     EXPECT_EQ(tracker.GetIndexOf(node), i);
     EXPECT_EQ(tracker.GetNodeAtIndex(i), node);
   }
@@ -291,7 +290,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingDefault) {
   size_t account_nodes_size = model().account_other_node()->children().size();
   ASSERT_EQ(account_nodes_size, 4u);
   for (size_t i = 0; i < model().other_node()->children().size(); i++) {
-    const BookmarkNode* node = model().other_node()->children()[i].get();
+    const BookmarkNode* node = model().other_node()->children()[i];
     EXPECT_EQ(tracker.GetIndexOf(node), i + 4);
     EXPECT_EQ(tracker.GetNodeAtIndex(i + 4), node);
   }
@@ -387,13 +386,13 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingLocalOnly) {
   EXPECT_EQ(tracker.GetChildrenCount(),
             model().bookmark_bar_node()->children().size());
   for (size_t i = 0; i < model().bookmark_bar_node()->children().size(); i++) {
-    const BookmarkNode* node = model().bookmark_bar_node()->children()[i].get();
+    const BookmarkNode* node = model().bookmark_bar_node()->children()[i];
     EXPECT_EQ(tracker.GetIndexOf(node), i);
     EXPECT_EQ(tracker.GetNodeAtIndex(i), node);
   }
 
   // Remove node.
-  model().Remove(model().bookmark_bar_node()->children()[1].get(),
+  model().Remove(model().bookmark_bar_node()->children()[1],
                  bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   // Add node.
@@ -402,7 +401,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingLocalOnly) {
   EXPECT_EQ(tracker.GetChildrenCount(),
             model().bookmark_bar_node()->children().size());
   for (size_t i = 0; i < model().bookmark_bar_node()->children().size(); i++) {
-    const BookmarkNode* node = model().bookmark_bar_node()->children()[i].get();
+    const BookmarkNode* node = model().bookmark_bar_node()->children()[i];
     EXPECT_EQ(tracker.GetIndexOf(node), i);
     EXPECT_EQ(tracker.GetNodeAtIndex(i), node);
   }
@@ -427,13 +426,13 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingAccountOnly) {
   for (size_t i = 0; i < model().account_bookmark_bar_node()->children().size();
        i++) {
     const BookmarkNode* node =
-        model().account_bookmark_bar_node()->children()[i].get();
+        model().account_bookmark_bar_node()->children()[i];
     EXPECT_EQ(tracker.GetIndexOf(node), i);
     EXPECT_EQ(tracker.GetNodeAtIndex(i), node);
   }
 
   // Remove node.
-  model().Remove(model().account_bookmark_bar_node()->children()[1].get(),
+  model().Remove(model().account_bookmark_bar_node()->children()[1],
                  bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   // Add node.
@@ -444,7 +443,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingAccountOnly) {
   for (size_t i = 0; i < model().account_bookmark_bar_node()->children().size();
        i++) {
     const BookmarkNode* node =
-        model().account_bookmark_bar_node()->children()[i].get();
+        model().account_bookmark_bar_node()->children()[i];
     EXPECT_EQ(tracker.GetIndexOf(node), i);
     EXPECT_EQ(tracker.GetNodeAtIndex(i), node);
   }
@@ -478,8 +477,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingExistingLocal) {
   EXPECT_EQ(tracker.GetIndexOf(node), 1u);
   EXPECT_EQ(tracker.GetNodeAtIndex(1), node);
 
-  EXPECT_EQ(
-      tracker.GetIndexOf(model().bookmark_bar_node()->children()[0].get()), 2u);
+  EXPECT_EQ(tracker.GetIndexOf(model().bookmark_bar_node()->children()[0]), 2u);
   // Insert local nodes.
   node = model().AddURL(model().bookmark_bar_node(), 0, u"Title z",
                         GURL("https://example.com"));
@@ -522,9 +520,9 @@ TEST_F(PermanentFolderOrderingTrackerTest, OrderingAccountThenLocal) {
   EXPECT_EQ(tracker.GetIndexOf(node), 5u);
   EXPECT_EQ(tracker.GetNodeAtIndex(5), node);
 
-  EXPECT_EQ(tracker.GetIndexOf(
-                model().account_bookmark_bar_node()->children()[0].get()),
-            0u);
+  EXPECT_EQ(
+      tracker.GetIndexOf(model().account_bookmark_bar_node()->children()[0]),
+      0u);
   // Insert account nodes.
   node = model().AddURL(model().account_bookmark_bar_node(), 0, u"Title z",
                         GURL("https://example.com"));
@@ -572,7 +570,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, RemoveAccountPermanentFolders) {
   AddNodesFromModelString(&model(), model().account_other_node(),
                           "1 2 3 f1:[ 4 5 f2:[ 6 ] ]");
 
-  const BookmarkNode* node = model().other_node()->children()[0].get();
+  const BookmarkNode* node = model().other_node()->children()[0];
   EXPECT_EQ(tracker.GetIndexOf(node),
             model().account_other_node()->children().size());
   EXPECT_EQ(
@@ -604,33 +602,30 @@ TEST_F(PermanentFolderOrderingTrackerTest,
   AddNodesFromModelString(&model(), model().bookmark_bar_node(),
                           "1 2 3 f1:[ 4 5 f2:[ 6 ] ]");
 
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[0].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[0];
   EXPECT_EQ(tracker.GetIndexOf(node), 0u);
   Mock::VerifyAndClearExpectations(delegate());
 
   // Move node from non-tracked `other_node` to `bookmark_bar_node()`.
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
-  const BookmarkNode* node_to_be_moved =
-      model().other_node()->children()[1].get();
+  const BookmarkNode* node_to_be_moved = model().other_node()->children()[1];
   model().Move(node_to_be_moved, model().bookmark_bar_node(), 0u);
   EXPECT_EQ(tracker.GetIndexOf(node_to_be_moved), 0u);
   EXPECT_EQ(tracker.GetIndexOf(node), 1u);
 
   // Move node from non-tracked `other_node` to `account_bar_node()`.
-  node_to_be_moved = model().bookmark_bar_node()->children()[1].get();
+  node_to_be_moved = model().bookmark_bar_node()->children()[1];
   model().Move(node_to_be_moved, model().account_bookmark_bar_node(), 0u);
   EXPECT_EQ(tracker.GetIndexOf(node_to_be_moved), 0u);
-  EXPECT_EQ(
-      tracker.GetIndexOf(model().bookmark_bar_node()->children()[0].get()),
-      model().account_bookmark_bar_node()->children().size());
+  EXPECT_EQ(tracker.GetIndexOf(model().bookmark_bar_node()->children()[0]),
+            model().account_bookmark_bar_node()->children().size());
 
   // Move another node.
-  node_to_be_moved = model().bookmark_bar_node()->children()[0].get();
+  node_to_be_moved = model().bookmark_bar_node()->children()[0];
   model().Move(node_to_be_moved, model().account_bookmark_bar_node(), 1u);
   EXPECT_EQ(tracker.GetIndexOf(node_to_be_moved), 1u);
-  EXPECT_EQ(
-      tracker.GetIndexOf(model().bookmark_bar_node()->children()[0].get()),
-      model().account_bookmark_bar_node()->children().size());
+  EXPECT_EQ(tracker.GetIndexOf(model().bookmark_bar_node()->children()[0]),
+            model().account_bookmark_bar_node()->children().size());
 }
 
 TEST_F(PermanentFolderOrderingTrackerTest,
@@ -645,31 +640,28 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                           "1 2 ");
   AddNodesFromModelString(&model(), model().bookmark_bar_node(),
                           "1 2 3 f1:[ 4 5 f2:[ 6 ] ]");
-  EXPECT_EQ(
-      tracker.GetIndexOf(model().bookmark_bar_node()->children()[0].get()),
-      model().account_bookmark_bar_node()->children().size());
+  EXPECT_EQ(tracker.GetIndexOf(model().bookmark_bar_node()->children()[0]),
+            model().account_bookmark_bar_node()->children().size());
   Mock::VerifyAndClearExpectations(delegate());
 
   EXPECT_CALL(*delegate(), TrackedOrderingChanged);
-  model().Move(model().account_bookmark_bar_node()->children()[0].get(),
+  model().Move(model().account_bookmark_bar_node()->children()[0],
                model().other_node(), 0u);
-  EXPECT_EQ(
-      tracker.GetIndexOf(model().bookmark_bar_node()->children()[0].get()), 1u);
+  EXPECT_EQ(tracker.GetIndexOf(model().bookmark_bar_node()->children()[0]), 1u);
   Mock::VerifyAndClearExpectations(delegate());
 
   EXPECT_CALL(*delegate(), TrackedOrderingChanged);
-  model().Move(model().account_bookmark_bar_node()->children()[0].get(),
+  model().Move(model().account_bookmark_bar_node()->children()[0],
                model().other_node(), 0u);
-  EXPECT_EQ(
-      tracker.GetIndexOf(model().bookmark_bar_node()->children()[0].get()), 0u);
+  EXPECT_EQ(tracker.GetIndexOf(model().bookmark_bar_node()->children()[0]), 0u);
   Mock::VerifyAndClearExpectations(delegate());
 
   // No more bookmark bar account nodes, no ordering change.
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(0);
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[1].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[1];
   EXPECT_EQ(tracker.GetIndexOf(node), 1u);
-  model().Move(model().bookmark_bar_node()->children()[0].get(),
-               model().other_node(), 0u);
+  model().Move(model().bookmark_bar_node()->children()[0], model().other_node(),
+               0u);
   EXPECT_EQ(tracker.GetIndexOf(node), 0u);
 }
 
@@ -689,7 +681,7 @@ TEST_F(PermanentFolderOrderingTrackerTest,
   // Move node from tracked node to another tracked node.
 
   const BookmarkNode* node_to_be_moved =
-      model().bookmark_bar_node()->children()[0].get();
+      model().bookmark_bar_node()->children()[0];
   EXPECT_EQ(tracker.GetIndexOf(node_to_be_moved), 3u);
 
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -729,20 +721,19 @@ TEST_F(PermanentFolderOrderingTrackerTest, BookmarkMovedCustomOrder) {
                                    model().bookmark_bar_node()));
 
   // Move to a tracked node.
-  const BookmarkNode* node_to_be_moved =
-      model().other_node()->children()[0].get();
+  const BookmarkNode* node_to_be_moved = model().other_node()->children()[0];
   model().Move(node_to_be_moved, model().bookmark_bar_node(), 1u);
   // Inserted at the end of an existing block.
   // {L0, X, A0, A1, A2, L1, L2, L3, A3}.
   EXPECT_EQ(tracker.GetIndexOf(node_to_be_moved), 1u);
 
-  node_to_be_moved = model().other_node()->children()[0].get();
+  node_to_be_moved = model().other_node()->children()[0];
   model().Move(node_to_be_moved, model().account_bookmark_bar_node(), 0u);
   // Inserted at the beginning of an existing block.
   // {L0, X(L), Y(A), A0, A1, A2, L1, L2, L3, A3}.
   EXPECT_EQ(tracker.GetIndexOf(node_to_be_moved), 2u);
 
-  node_to_be_moved = model().other_node()->children()[0].get();
+  node_to_be_moved = model().other_node()->children()[0];
   model().Move(node_to_be_moved, model().bookmark_bar_node(), 3u);
   // Inserted at the middle of an existing block.
   // {L0, X(L), Y(A), A0, A1, A2, L1, Z(L), L2, L3, A3}.
@@ -775,7 +766,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToReorderTrackedNodes) {
 
   {
     // Move node `3`
-    const BookmarkNode* node = model().bookmark_bar_node()->children()[2].get();
+    const BookmarkNode* node = model().bookmark_bar_node()->children()[2];
     // {A1 A2 1 2 3 f1 }
     EXPECT_EQ(tracker.GetIndexOf(node), 4u);
     // Move to the end of the list.
@@ -791,7 +782,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToReorderTrackedNodes) {
   {
     // Move `A1` to the end.
     const BookmarkNode* node =
-        model().account_bookmark_bar_node()->children()[0].get();
+        model().account_bookmark_bar_node()->children()[0];
     // {A1 A2 1 2 f1 3 }
     EXPECT_EQ(tracker.GetIndexOf(node), 0u);
     // Move to the end of the list.
@@ -806,7 +797,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToReorderTrackedNodes) {
 
   {
     // Move `f1` to the beginning of the list.
-    const BookmarkNode* node = model().bookmark_bar_node()->children()[2].get();
+    const BookmarkNode* node = model().bookmark_bar_node()->children()[2];
     // {A2 1 2 f1 3 A1 }
     EXPECT_EQ(tracker.GetIndexOf(node), 3u);
     EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -819,7 +810,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToReorderTrackedNodes) {
 
   {
     // Move `2` in the middle to the right (only in storage move is required).
-    const BookmarkNode* node = model().bookmark_bar_node()->children()[2].get();
+    const BookmarkNode* node = model().bookmark_bar_node()->children()[2];
     // {f1 A2 1 2 3 A1 }
     EXPECT_EQ(tracker.GetIndexOf(node), 3u);
     EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -839,7 +830,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToReorderTrackedNodes) {
   {
     // Move `A1` to the left
     const BookmarkNode* node =
-        model().account_bookmark_bar_node()->children()[1].get();
+        model().account_bookmark_bar_node()->children()[1];
     // {f1 A2 1 3 A1 2}
     EXPECT_EQ(tracker.GetIndexOf(node), 4u);
     EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -854,7 +845,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToReorderTrackedNodes) {
     // No Reorder is needed.
     EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(0);
     const BookmarkNode* node =
-        model().account_bookmark_bar_node()->children()[1].get();
+        model().account_bookmark_bar_node()->children()[1];
     // {f1 A1 A2 1 3 2}
     EXPECT_EQ(tracker.GetIndexOf(node), 2u);
     EXPECT_THAT(tracker.MoveToIndex(node, 3u), std::nullopt);
@@ -875,8 +866,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveAddsNewAccountTrackedNodes) {
   AddNodesFromModelString(&model(), model().bookmark_bar_node(), "1 2 ");
   EXPECT_EQ(tracker.GetChildrenCount(), 2u);
   {
-    const BookmarkNode* node =
-        model().account_other_node()->children()[0].get();
+    const BookmarkNode* node = model().account_other_node()->children()[0];
     // {1 2 }
     EXPECT_THAT(tracker.MoveToIndex(node, 1u), Optional(1u));
     // {1 X 2 }
@@ -887,8 +877,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveAddsNewAccountTrackedNodes) {
 
   {
     // Move `Y` to the beginning of the list.
-    const BookmarkNode* node =
-        model().account_other_node()->children()[0].get();
+    const BookmarkNode* node = model().account_other_node()->children()[0];
     // {1 X 2 }
     EXPECT_THAT(tracker.MoveToIndex(node, 0u), Optional(0u));
     // {Y 1 X 2 }
@@ -899,8 +888,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveAddsNewAccountTrackedNodes) {
 
   {
     // Move `Z` to the end of the list.
-    const BookmarkNode* node =
-        model().account_other_node()->children()[0].get();
+    const BookmarkNode* node = model().account_other_node()->children()[0];
     // {Y 1 X 2 }
     EXPECT_THAT(tracker.MoveToIndex(node, 4u), Optional(4u));
     // {Y 1 X 2 Z }
@@ -911,8 +899,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveAddsNewAccountTrackedNodes) {
 
   {
     // Move `W` to be before `Z`.
-    const BookmarkNode* node =
-        model().account_other_node()->children()[0].get();
+    const BookmarkNode* node = model().account_other_node()->children()[0];
     // {Y 1 X 2 Z }
     EXPECT_THAT(tracker.MoveToIndex(node, 4u), Optional(4u));
     // {Y 1 X 2 W Z }
@@ -934,7 +921,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveAddsNewLocalTrackedNodes) {
                           "A1 A2 ");
   EXPECT_EQ(tracker.GetChildrenCount(), 2u);
 
-  const BookmarkNode* node = model().other_node()->children()[0].get();
+  const BookmarkNode* node = model().other_node()->children()[0];
   // {A1 A2 }
   EXPECT_THAT(tracker.MoveToIndex(node, 1u), Optional(1u));
   // {A1 X A2 }
@@ -942,7 +929,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveAddsNewLocalTrackedNodes) {
   EXPECT_EQ(node->parent(), model().bookmark_bar_node());
   EXPECT_EQ(node->parent()->GetIndexOf(node), 0u);
 
-  node = model().other_node()->children()[1].get();
+  node = model().other_node()->children()[1];
   // {1 X 2 }
   EXPECT_THAT(tracker.MoveToIndex(node, 3u), Optional(3u));
   // {1 X 2 Z }
@@ -962,14 +949,14 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToLocalOrderingNotTracked) {
                           "1 2 3 f1:[ 4 5 f2:[ 6 ] ]");
 
   EXPECT_EQ(tracker.GetChildrenCount(), 0u);
-  const BookmarkNode* node = model().other_node()->children()[0].get();
+  const BookmarkNode* node = model().other_node()->children()[0];
   EXPECT_THAT(tracker.MoveToIndex(node, 0), Optional(0u));
   // { 1 }
   EXPECT_EQ(tracker.GetChildrenCount(), 1u);
   EXPECT_EQ(node->parent(), model().bookmark_bar_node());
   EXPECT_EQ(tracker.GetNodeAtIndex(0), node);
 
-  node = model().other_node()->children()[0].get();
+  node = model().other_node()->children()[0];
   EXPECT_THAT(tracker.MoveToIndex(node, 0), Optional(0u));
   // { 2 1 }
   EXPECT_EQ(tracker.GetChildrenCount(), 2u);
@@ -987,14 +974,14 @@ TEST_F(PermanentFolderOrderingTrackerTest, MoveToAccountOrderingNotTracked) {
   AddNodesFromModelString(&model(), model().account_other_node(), "A1 A2 ");
 
   EXPECT_EQ(tracker.GetChildrenCount(), 0u);
-  const BookmarkNode* node = model().account_other_node()->children()[0].get();
+  const BookmarkNode* node = model().account_other_node()->children()[0];
   EXPECT_THAT(tracker.MoveToIndex(node, 0), Optional(0u));
   // { A1 }
   EXPECT_EQ(tracker.GetChildrenCount(), 1u);
   EXPECT_EQ(node->parent(), model().account_bookmark_bar_node());
   EXPECT_EQ(tracker.GetNodeAtIndex(0), node);
 
-  node = model().account_other_node()->children()[0].get();
+  node = model().account_other_node()->children()[0];
   EXPECT_THAT(tracker.MoveToIndex(node, 1), Optional(1u));
   // { A1 A2 }
   EXPECT_EQ(tracker.GetChildrenCount(), 2u);
@@ -1012,7 +999,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToMiddle) {
   AddNodesFromModelString(&model(), model().other_node(), "O1 O2 O3 ");
 
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[1].get());
+  new_nodes.emplace_back(model().other_node()->children()[1]);
 
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
@@ -1022,20 +1009,20 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToMiddle) {
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
             "X Y O2 Z W ");
   EXPECT_EQ(tracker.GetNodeAtIndex(2),
-            model().account_bookmark_bar_node()->children()[2u].get());
+            model().account_bookmark_bar_node()->children()[2u]);
   Mock::VerifyAndClearExpectations(delegate());
 
   // Custom order: "X 1 Y O2 Z W 2 "
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
   EXPECT_THAT(
-      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0].get(), 1u),
+      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0], 1u),
       Optional(1u));
   EXPECT_EQ(tracker.GetNodeAtIndex(1),
-            model().bookmark_bar_node()->children()[0].get());
+            model().bookmark_bar_node()->children()[0]);
   Mock::VerifyAndClearExpectations(delegate());
 
   new_nodes.clear();
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
   // Move O1 to index 3.
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 3);
@@ -1043,7 +1030,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToMiddle) {
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
             "X Y O1 O2 Z W ");
   EXPECT_EQ(tracker.GetNodeAtIndex(3),
-            model().account_bookmark_bar_node()->children()[2u].get());
+            model().account_bookmark_bar_node()->children()[2u]);
 }
 
 TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToBeginning) {
@@ -1056,7 +1043,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToBeginning) {
   AddNodesFromModelString(&model(), model().other_node(), "O1 O2 O3 ");
 
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -1065,22 +1052,22 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToBeginning) {
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
             "O1 X Y Z W ");
   EXPECT_EQ(tracker.GetNodeAtIndex(0),
-            model().account_bookmark_bar_node()->children()[0].get());
+            model().account_bookmark_bar_node()->children()[0]);
 
   // Custom order: "1 O1 X Y Z W 2 "
   EXPECT_THAT(
-      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0].get(), 0u),
+      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0], 0u),
       Optional(0u));
   EXPECT_EQ(tracker.GetNodeAtIndex(0),
-            model().bookmark_bar_node()->children()[0].get());
+            model().bookmark_bar_node()->children()[0]);
 
   new_nodes.clear();
-  new_nodes.emplace_back(model().other_node()->children()[1].get());
+  new_nodes.emplace_back(model().other_node()->children()[1]);
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 0);
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
             "O2 O1 X Y Z W ");
   EXPECT_EQ(tracker.GetNodeAtIndex(0),
-            model().account_bookmark_bar_node()->children()[0u].get());
+            model().account_bookmark_bar_node()->children()[0u]);
 }
 
 TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToEnd) {
@@ -1093,7 +1080,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToEnd) {
   AddNodesFromModelString(&model(), model().other_node(), "O1 O2 O3 ");
 
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -1102,16 +1089,16 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopySingleNodeToEnd) {
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
             "X Y Z W O1 ");
   EXPECT_EQ(tracker.GetNodeAtIndex(6),
-            model().account_bookmark_bar_node()->children().back().get());
+            model().account_bookmark_bar_node()->children().back());
 
   // Custom order: "X Y Z W 1 2 O1"
   new_nodes.clear();
-  new_nodes.emplace_back(model().other_node()->children()[1].get());
+  new_nodes.emplace_back(model().other_node()->children()[1]);
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 7u);
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
             "X Y Z W O1 O2 ");
   EXPECT_EQ(tracker.GetNodeAtIndex(7),
-            model().account_bookmark_bar_node()->children().back().get());
+            model().account_bookmark_bar_node()->children().back());
 }
 
 TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToMiddle) {
@@ -1124,9 +1111,9 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToMiddle) {
   AddNodesFromModelString(&model(), model().other_node(), "O1 O2 O3 O4 O5 ");
 
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
-  new_nodes.emplace_back(model().other_node()->children()[1].get());
-  new_nodes.emplace_back(model().other_node()->children()[2].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
+  new_nodes.emplace_back(model().other_node()->children()[1]);
+  new_nodes.emplace_back(model().other_node()->children()[2]);
 
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
@@ -1145,7 +1132,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToMiddle) {
 
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
   EXPECT_THAT(
-      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0].get(), 0u),
+      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0], 0u),
       Optional(0u));
   EXPECT_THAT(
       tracker,
@@ -1156,8 +1143,8 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToMiddle) {
   Mock::VerifyAndClearExpectations(delegate());
 
   new_nodes.clear();
-  new_nodes.emplace_back(model().other_node()->children()[3].get());
-  new_nodes.emplace_back(model().other_node()->children()[4].get());
+  new_nodes.emplace_back(model().other_node()->children()[3]);
+  new_nodes.emplace_back(model().other_node()->children()[4]);
 
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 6);
@@ -1182,9 +1169,9 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToBeginning) {
   AddNodesFromModelString(&model(), model().other_node(), "O1 O2 O3 O4 O5 ");
 
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
-  new_nodes.emplace_back(model().other_node()->children()[1].get());
-  new_nodes.emplace_back(model().other_node()->children()[2].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
+  new_nodes.emplace_back(model().other_node()->children()[1]);
+  new_nodes.emplace_back(model().other_node()->children()[2]);
 
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
@@ -1196,28 +1183,28 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToBeginning) {
   for (size_t i = 0; i < model().account_bookmark_bar_node()->children().size();
        i++) {
     EXPECT_EQ(tracker.GetNodeAtIndex(i),
-              model().account_bookmark_bar_node()->children()[i].get());
+              model().account_bookmark_bar_node()->children()[i]);
   }
 
   // Custom order: "1 O1 O2 O3 X Y Z W 2 "
   EXPECT_THAT(
-      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0].get(), 0u),
+      tracker.MoveToIndex(model().bookmark_bar_node()->children()[0], 0u),
       Optional(0u));
   EXPECT_EQ(tracker.GetNodeAtIndex(0),
-            model().bookmark_bar_node()->children()[0].get());
+            model().bookmark_bar_node()->children()[0]);
 
   new_nodes.clear();
-  new_nodes.emplace_back(model().other_node()->children()[3].get());
-  new_nodes.emplace_back(model().other_node()->children()[4].get());
+  new_nodes.emplace_back(model().other_node()->children()[3]);
+  new_nodes.emplace_back(model().other_node()->children()[4]);
 
   // Expected order: "O4 O5 1 O1 O2 O3 X Y Z W 2 "
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 0);
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
             "O4 O5 O1 O2 O3 X Y Z W ");
   EXPECT_EQ(tracker.GetNodeAtIndex(0),
-            model().account_bookmark_bar_node()->children()[0].get());
+            model().account_bookmark_bar_node()->children()[0]);
   EXPECT_EQ(tracker.GetNodeAtIndex(1),
-            model().account_bookmark_bar_node()->children()[1].get());
+            model().account_bookmark_bar_node()->children()[1]);
 }
 
 TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToEnd) {
@@ -1230,9 +1217,9 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToEnd) {
   AddNodesFromModelString(&model(), model().other_node(), "O1 O2 O3 O4 O5 ");
 
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
-  new_nodes.emplace_back(model().other_node()->children()[1].get());
-  new_nodes.emplace_back(model().other_node()->children()[2].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
+  new_nodes.emplace_back(model().other_node()->children()[1]);
+  new_nodes.emplace_back(model().other_node()->children()[2]);
 
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
@@ -1247,14 +1234,13 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToEnd) {
     EXPECT_EQ(tracker.GetNodeAtIndex(tracker.GetChildrenCount() - i),
               model()
                   .account_bookmark_bar_node()
-                  ->children()[account_children_count - i]
-                  .get());
+                  ->children()[account_children_count - i]);
   }
 
   // Custom order
   new_nodes.clear();
-  new_nodes.emplace_back(model().other_node()->children()[3].get());
-  new_nodes.emplace_back(model().other_node()->children()[4].get());
+  new_nodes.emplace_back(model().other_node()->children()[3]);
+  new_nodes.emplace_back(model().other_node()->children()[4]);
 
   // Expected order: "X Y Z W 1 2 O1 O2 O3 O4 O5 "
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, tracker.GetChildrenCount());
@@ -1266,8 +1252,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyMultipleNodesToEnd) {
     EXPECT_EQ(tracker.GetNodeAtIndex(tracker.GetChildrenCount() - i),
               model()
                   .account_bookmark_bar_node()
-                  ->children()[account_children_count - i]
-                  .get());
+                  ->children()[account_children_count - i]);
   }
 }
 
@@ -1279,7 +1264,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyNodesFirstAccountChildNode) {
 
   // Copy single node.
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -1287,7 +1272,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyNodesFirstAccountChildNode) {
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 2);
   EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()), "O1 ");
   EXPECT_EQ(tracker.GetNodeAtIndex(2),
-            model().account_bookmark_bar_node()->children()[0].get());
+            model().account_bookmark_bar_node()->children()[0]);
 }
 
 TEST_F(PermanentFolderOrderingTrackerTest, CopyNodesNoAccountNodes) {
@@ -1297,7 +1282,7 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyNodesNoAccountNodes) {
 
   // Copy single node.
   std::vector<BookmarkNodeData::Element> new_nodes;
-  new_nodes.emplace_back(model().other_node()->children()[0].get());
+  new_nodes.emplace_back(model().other_node()->children()[0]);
   PermanentFolderOrderingTracker tracker(&model(), BookmarkNode::BOOKMARK_BAR,
                                          delegate());
   EXPECT_CALL(*delegate(), TrackedOrderingChanged).Times(AtLeast(1));
@@ -1305,12 +1290,12 @@ TEST_F(PermanentFolderOrderingTrackerTest, CopyNodesNoAccountNodes) {
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 2);
   EXPECT_EQ(ModelStringFromNode(model().bookmark_bar_node()), "1 2 O1 3 ");
   EXPECT_EQ(tracker.GetNodeAtIndex(2),
-            model().bookmark_bar_node()->children()[2].get());
+            model().bookmark_bar_node()->children()[2]);
 
   // Copy multiple nodes.
   new_nodes.clear();
-  new_nodes.emplace_back(model().other_node()->children()[1].get());
-  new_nodes.emplace_back(model().other_node()->children()[2].get());
+  new_nodes.emplace_back(model().other_node()->children()[1]);
+  new_nodes.emplace_back(model().other_node()->children()[2]);
   tracker.AddNodesAsCopiesOfNodeData(new_nodes, 0);
   EXPECT_EQ(ModelStringFromNode(model().bookmark_bar_node()),
             "O2 O3 1 2 O1 3 ");
@@ -1334,11 +1319,10 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"1"), IsUrlBookmark(u"2"),
                                       IsUrlBookmark(u"3"))));
 
-  model().ReorderChildren(account_bb_node,
-                          {account_bb_node->children()[3].get(),
-                           account_bb_node->children()[2].get(),
-                           account_bb_node->children()[1].get(),
-                           account_bb_node->children()[0].get()});
+  model().ReorderChildren(
+      account_bb_node,
+      {account_bb_node->children()[3], account_bb_node->children()[2],
+       account_bb_node->children()[1], account_bb_node->children()[0]});
   EXPECT_THAT(tracker,
               HasChildren(ElementsAre(IsUrlBookmark(u"D"), IsUrlBookmark(u"C"),
                                       IsUrlBookmark(u"B"), IsUrlBookmark(u"A"),
@@ -1364,9 +1348,9 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"1"), IsUrlBookmark(u"2"),
                                       IsUrlBookmark(u"3"))));
 
-  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2].get(),
-                                          local_bb_node->children()[1].get(),
-                                          local_bb_node->children()[0].get()});
+  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2],
+                                          local_bb_node->children()[1],
+                                          local_bb_node->children()[0]});
   EXPECT_THAT(tracker,
               HasChildren(ElementsAre(IsUrlBookmark(u"A"), IsUrlBookmark(u"B"),
                                       IsUrlBookmark(u"C"), IsUrlBookmark(u"D"),
@@ -1397,9 +1381,9 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"D"))));
 
   // Move 1 to the end: "1, 2, 3" -> "2, 3, 1".
-  model().ReorderChildren(local_bb_node, {local_bb_node->children()[1].get(),
-                                          local_bb_node->children()[2].get(),
-                                          local_bb_node->children()[0].get()});
+  model().ReorderChildren(local_bb_node, {local_bb_node->children()[1],
+                                          local_bb_node->children()[2],
+                                          local_bb_node->children()[0]});
   EXPECT_THAT(tracker,
               HasChildren(ElementsAre(IsUrlBookmark(u"A"), IsUrlBookmark(u"B"),
                                       IsUrlBookmark(u"2"), IsUrlBookmark(u"3"),
@@ -1434,11 +1418,10 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"D"))));
 
   // Move A to the end: "A, B, C, D" -> "B, C, D, A".
-  model().ReorderChildren(account_bb_node,
-                          {account_bb_node->children()[1].get(),
-                           account_bb_node->children()[2].get(),
-                           account_bb_node->children()[3].get(),
-                           account_bb_node->children()[0].get()});
+  model().ReorderChildren(
+      account_bb_node,
+      {account_bb_node->children()[1], account_bb_node->children()[2],
+       account_bb_node->children()[3], account_bb_node->children()[0]});
   EXPECT_THAT(tracker,
               HasChildren(ElementsAre(IsUrlBookmark(u"1"), IsUrlBookmark(u"B"),
                                       IsUrlBookmark(u"2"), IsUrlBookmark(u"3"),
@@ -1470,11 +1453,10 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"D"))));
 
   // Move D to the front: "A, B, C, D" -> D, A, B, C".
-  model().ReorderChildren(account_bb_node,
-                          {account_bb_node->children()[3].get(),
-                           account_bb_node->children()[0].get(),
-                           account_bb_node->children()[1].get(),
-                           account_bb_node->children()[2].get()});
+  model().ReorderChildren(
+      account_bb_node,
+      {account_bb_node->children()[3], account_bb_node->children()[0],
+       account_bb_node->children()[1], account_bb_node->children()[2]});
   EXPECT_THAT(tracker,
               HasChildren(ElementsAre(IsUrlBookmark(u"1"), IsUrlBookmark(u"D"),
                                       IsUrlBookmark(u"A"), IsUrlBookmark(u"B"),
@@ -1506,9 +1488,9 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"D"))));
 
   // Move 3 to the front: "1, 2, 3" -> "3, 1, 2".
-  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2].get(),
-                                          local_bb_node->children()[0].get(),
-                                          local_bb_node->children()[1].get()});
+  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2],
+                                          local_bb_node->children()[0],
+                                          local_bb_node->children()[1]});
   EXPECT_THAT(tracker,
               HasChildren(ElementsAre(IsUrlBookmark(u"3"), IsUrlBookmark(u"1"),
                                       IsUrlBookmark(u"A"), IsUrlBookmark(u"B"),
@@ -1538,11 +1520,10 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"3"), IsUrlBookmark(u"C"),
                                       IsUrlBookmark(u"D"))));
   // Reverse the order : "A, B, C, D" -> "D, C, B, A".
-  model().ReorderChildren(account_bb_node,
-                          {account_bb_node->children()[3].get(),
-                           account_bb_node->children()[2].get(),
-                           account_bb_node->children()[1].get(),
-                           account_bb_node->children()[0].get()});
+  model().ReorderChildren(
+      account_bb_node,
+      {account_bb_node->children()[3], account_bb_node->children()[2],
+       account_bb_node->children()[1], account_bb_node->children()[0]});
   // Note: this is not the best order, but given the run time complexity
   // constraints, this is acceptable.
   EXPECT_THAT(tracker,
@@ -1575,9 +1556,9 @@ TEST_F(PermanentFolderOrderingTrackerTest,
                                       IsUrlBookmark(u"D"))));
 
   // Reverse the order : "1, 2, 3" -> "3, 2, 1".
-  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2].get(),
-                                          local_bb_node->children()[1].get(),
-                                          local_bb_node->children()[0].get()});
+  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2],
+                                          local_bb_node->children()[1],
+                                          local_bb_node->children()[0]});
   // Note: this is not the best order, but given the run time complexity
   // constraints, this is acceptable.
   EXPECT_THAT(tracker,
@@ -1598,9 +1579,9 @@ TEST_F(PermanentFolderOrderingTrackerTest,
   EXPECT_CALL(*delegate(), TrackedOrderingChanged);
   tracker.Init(/*in_order_node_ids=*/{});
 
-  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2].get(),
-                                          local_bb_node->children()[1].get(),
-                                          local_bb_node->children()[0].get()});
+  model().ReorderChildren(local_bb_node, {local_bb_node->children()[2],
+                                          local_bb_node->children()[1],
+                                          local_bb_node->children()[0]});
   EXPECT_THAT(tracker,
               HasChildren(ElementsAre(IsUrlBookmark(u"3"), IsUrlBookmark(u"2"),
                                       IsUrlBookmark(u"1"))));

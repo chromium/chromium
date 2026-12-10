@@ -60,6 +60,8 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_children_view.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/browser_apis/ui_controllers/bookmark_bar/bookmark_bar_ui_controller.h"
@@ -109,6 +111,7 @@
 using base::ASCIIToUTF16;
 using bookmarks::BookmarkModel;
 using bookmarks::BookmarkNode;
+using bookmarks::BookmarkNodeChildrenView;
 using content::BrowserThread;
 using content::OpenURLParams;
 using content::PageNavigator;
@@ -991,14 +994,15 @@ class BookmarkBarViewTest5 : public BookmarkBarViewDragTestBase {
   }
 
   const BookmarkNode* GetDroppedNode() const override {
-    const auto& bar_items = model_->bookmark_bar_node()->children();
+    const BookmarkNodeChildrenView bar_items =
+        model_->bookmark_bar_node()->children();
     EXPECT_FALSE(bar_items.empty());
     if (bar_items.empty()) {
       return nullptr;
     }
-    const auto& f1_items = bar_items.front()->children();
+    const BookmarkNodeChildrenView f1_items = bar_items.front()->children();
     EXPECT_GE(f1_items.size(), 2u);
-    return (f1_items.size() >= 2) ? f1_items[1].get() : nullptr;
+    return (f1_items.size() >= 2) ? f1_items[1] : nullptr;
   }
 
   gfx::Point GetDragTargetInScreen() const override {
@@ -1095,9 +1099,10 @@ class BookmarkBarViewTest7 : public BookmarkBarViewDragTestBase {
  protected:
   // BookmarkBarViewDragTestBase:
   const BookmarkNode* GetDroppedNode() const override {
-    const auto& other_bookmarks = model_->other_node()->children();
+    const BookmarkNodeChildrenView other_bookmarks =
+        model_->other_node()->children();
     EXPECT_FALSE(other_bookmarks.empty());
-    return other_bookmarks.empty() ? nullptr : other_bookmarks.front().get();
+    return other_bookmarks.empty() ? nullptr : other_bookmarks.front();
   }
 
   gfx::Point GetDragTargetInScreen() const override {
@@ -1153,19 +1158,20 @@ class BookmarkBarViewTest8 : public BookmarkBarViewDragTestBase {
  protected:
   // BookmarkBarViewDragTestBase:
   const BookmarkNode* GetDroppedNode() const override {
-    const auto& bar_items = model_->bookmark_bar_node()->children();
+    const BookmarkNodeChildrenView bar_items =
+        model_->bookmark_bar_node()->children();
     EXPECT_FALSE(bar_items.empty());
     if (bar_items.empty()) {
       return nullptr;
     }
-    const auto& f1_items = bar_items.front()->children();
+    const BookmarkNodeChildrenView f1_items = bar_items.front()->children();
     EXPECT_FALSE(f1_items.empty());
     if (f1_items.empty()) {
       return nullptr;
     }
-    const auto& f11_items = f1_items.front()->children();
+    const BookmarkNodeChildrenView f11_items = f1_items.front()->children();
     EXPECT_GE(f11_items.size(), 2u);
-    return (f11_items.size() >= 2) ? f11_items[1].get() : nullptr;
+    return (f11_items.size() >= 2) ? f11_items[1] : nullptr;
   }
 
   gfx::Point GetDragTargetInScreen() const override {
@@ -2058,8 +2064,8 @@ class BookmarkBarViewTest21Nested : public BookmarkBarViewEventTestBase {
 
  protected:
   void DoTestOnMessageLoop() override {
-    const auto& f1 = model_->bookmark_bar_node()->children().front();
-    model_->AddFolder(f1.get(), 3, u"F12");
+    const BookmarkNode* f1 = model_->bookmark_bar_node()->children().front();
+    model_->AddFolder(f1, 3, u"F12");
     OpenMenuByClick(GetBookmarkButton(0),
                     CreateEventTask(this, &BookmarkBarViewTest21Nested::Step2));
   }
@@ -2137,8 +2143,8 @@ class BookmarkBarViewTest21NestedDismiss : public BookmarkBarViewEventTestBase {
 
  protected:
   void DoTestOnMessageLoop() override {
-    const auto& f1 = model_->bookmark_bar_node()->children().front();
-    model_->AddFolder(f1.get(), 3, u"F12");
+    const BookmarkNode* f1 = model_->bookmark_bar_node()->children().front();
+    model_->AddFolder(f1, 3, u"F12");
     OpenMenuByClick(
         GetBookmarkButton(0),
         CreateEventTask(this, &BookmarkBarViewTest21NestedDismiss::Step2));
@@ -2641,14 +2647,15 @@ class BookmarkBarViewTest29 : public BookmarkBarViewDragTestBase {
   // BookmarkBarViewDragTestBase:
   const BookmarkNode* GetDroppedNode() const override {
     // Should be the first (and only) child of folder F2.
-    const auto& bar_items = model_->bookmark_bar_node()->children();
+    const BookmarkNodeChildrenView bar_items =
+        model_->bookmark_bar_node()->children();
     EXPECT_GE(bar_items.size(), 6u);
     if (bar_items.size() < 6) {
       return nullptr;
     }
-    const auto& f2_items = bar_items[5]->children();
+    const BookmarkNodeChildrenView f2_items = bar_items[5]->children();
     EXPECT_FALSE(f2_items.empty());
-    return f2_items.empty() ? nullptr : f2_items.front().get();
+    return f2_items.empty() ? nullptr : f2_items.front();
   }
 
   gfx::Point GetDragTargetInScreen() const override {

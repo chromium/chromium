@@ -63,7 +63,7 @@ std::unique_ptr<BookmarkNode> UrlIndex::RemoveChildAt(
     size_t index,
     std::set<GURL>* removed_urls) {
   base::AutoLock url_lock(url_lock_);
-  RemoveImpl(parent->children_view()[index], removed_urls);
+  RemoveImpl(parent->children()[index], removed_urls);
   return parent->Remove(index);
 }
 
@@ -156,7 +156,7 @@ void UrlIndex::AddImpl(const BookmarkNode* node) {
   if (node->is_url()) {
     nodes_ordered_by_url_set_.insert(node);
   }
-  for (const BookmarkNode* child : node->children_view()) {
+  for (const BookmarkNode* child : node->children()) {
     AddImpl(child);
   }
 }
@@ -177,7 +177,7 @@ void UrlIndex::RemoveImpl(const BookmarkNode* node,
       removed_urls->insert(node->url());
     }
   }
-  for (const BookmarkNode* child : std::views::reverse(node->children_view())) {
+  for (const BookmarkNode* child : std::views::reverse(node->children())) {
     RemoveImpl(child, removed_urls);
   }
 }

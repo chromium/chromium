@@ -18,6 +18,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -259,8 +260,8 @@ const BookmarkNode* PartnerBookmarksShim::GetNodeByID(
   if (parent->id() == id) {
     return parent;
   }
-  for (const auto& node : parent->children()) {
-    const BookmarkNode* result = GetNodeByID(node.get(), id);
+  for (const BookmarkNode* node : parent->children()) {
+    const BookmarkNode* result = GetNodeByID(node, id);
     if (result) {
       return result;
     }

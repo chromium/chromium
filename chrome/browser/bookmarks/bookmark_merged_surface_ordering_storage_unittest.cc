@@ -193,7 +193,7 @@ TEST_F(BookmarkMergedSurfaceOrderingStorageTest, NonDefaultOrderingTracked) {
   }
 
   // Reset Mobile to default order.
-  service().Move(model().account_mobile_node()->children()[1].get(),
+  service().Move(model().account_mobile_node()->children()[1],
                  BookmarkParentFolder::MobileFolder(), 1u,
                  /*browser=*/nullptr);
   ASSERT_FALSE(service().IsNonDefaultOrderingTracked(

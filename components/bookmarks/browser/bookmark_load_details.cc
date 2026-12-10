@@ -35,7 +35,7 @@ void UpdateUserFolderStatsRecursively(const BookmarkNode& node,
     stats.total_top_level_folders++;
   }
 
-  for (const BookmarkNode* child : node.children_view()) {
+  for (const BookmarkNode* child : node.children()) {
     UpdateUserFolderStatsRecursively(*child, /*top_level=*/false, stats);
   }
 }
@@ -148,7 +148,7 @@ void BookmarkLoadDetails::CreateIndices() {
 
   size_t local_or_syncable_node_count = 1;
   size_t account_node_count = 0;
-  for (const BookmarkNode* child : root_node_->children_view()) {
+  for (const BookmarkNode* child : root_node_->children()) {
     if (IsAccountPermanentNode(child)) {
       account_node_count += child->GetTotalNodeCount();
     } else {
@@ -162,7 +162,7 @@ void BookmarkLoadDetails::CreateIndices() {
   local_or_syncable_uuid_index_.insert(root_node_.get());
   bool root_id_is_unique = id_index_.insert(root_node_.get()).second;
   DUMP_WILL_BE_CHECK(root_id_is_unique);
-  for (const BookmarkNode* child : root_node_->children_view()) {
+  for (const BookmarkNode* child : root_node_->children()) {
     if (IsAccountPermanentNode(child)) {
       // Use a dedicated index for account folders and desdendants.
       AddNodeToIndexRecursive(child, account_uuid_index_);
@@ -197,7 +197,7 @@ UserFolderLoadStats BookmarkLoadDetails::ComputeUserFolderStats() const {
   UserFolderLoadStats stats;
   const BookmarkNode* root = GetRootNode();
 
-  for (const BookmarkNode* root_child : root->children_view()) {
+  for (const BookmarkNode* root_child : root->children()) {
     // Look for user-generated folders under permanent nodes.
     if (!root_child->is_permanent_node()) {
       continue;
@@ -210,7 +210,7 @@ UserFolderLoadStats BookmarkLoadDetails::ComputeUserFolderStats() const {
       stats.bookmark_bar_top_level_items = root_child->children().size();
     }
 
-    for (const BookmarkNode* child : root_child->children_view()) {
+    for (const BookmarkNode* child : root_child->children()) {
       UpdateUserFolderStatsRecursively(*child, /*top_level=*/true, stats);
     }
   }
@@ -230,7 +230,7 @@ void BookmarkLoadDetails::AddNodeToIndexRecursive(const BookmarkNode* node,
     }
   } else {
     titled_url_index_->AddPath(node);
-    for (const BookmarkNode* child : node->children_view()) {
+    for (const BookmarkNode* child : node->children()) {
       AddNodeToIndexRecursive(child, uuid_index);
     }
   }

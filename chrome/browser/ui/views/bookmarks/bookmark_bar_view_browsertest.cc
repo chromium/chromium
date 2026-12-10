@@ -37,6 +37,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
@@ -1245,7 +1246,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkBarContextMenuPasteCheckTest,
   bookmarks::BookmarkModel* model =
       BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
   const bookmarks::BookmarkNode* folder =
-      model->bookmark_bar_node()->children()[0].get();
+      model->bookmark_bar_node()->children()[0];
   ASSERT_TRUE(folder->is_folder());
 
   // Suspend undo tracking so the removed node is deleted immediately rather

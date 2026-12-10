@@ -20,8 +20,9 @@ int CountBookmarksFromNode(const bookmarks::BookmarkNode* node,
     if (node->date_added() >= period_start)
       ++count;
   } else {
-    for (const auto& child : node->children())
-      count += CountBookmarksFromNode(child.get(), period_start);
+    for (const bookmarks::BookmarkNode* child : node->children()) {
+      count += CountBookmarksFromNode(child, period_start);
+    }
   }
   return count;
 }

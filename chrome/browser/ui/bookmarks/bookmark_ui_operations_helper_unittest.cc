@@ -130,7 +130,6 @@ class BookmarkUIOperationsHelperTest : public testing::Test {
 };
 
 using testing::ElementsAre;
-using testing::Pointer;
 using testing::Types;
 
 typedef Types<BookmarkUIOperationsHelperNonMergedSurfaces,
@@ -159,8 +158,7 @@ TYPED_TEST(BookmarkUIOperationsHelperTest,
           /*copy=*/true, chrome::BookmarkReorderDropTarget::kBookmarkBarView),
       ui::mojom::DragOperation::kCopy);
   ASSERT_EQ(3u, bb_node->children().size());
-  const bookmarks::BookmarkNode* newly_copied_node =
-      bb_node->children()[0].get();
+  const bookmarks::BookmarkNode* newly_copied_node = bb_node->children()[0];
   EXPECT_EQ(folder_child_node->GetTitle(), newly_copied_node->GetTitle());
   EXPECT_EQ(folder_child_node->url(), newly_copied_node->url());
 }
@@ -186,8 +184,7 @@ TYPED_TEST(BookmarkUIOperationsHelperTest,
           /*copy=*/false, chrome::BookmarkReorderDropTarget::kBookmarkBarView),
       ui::mojom::DragOperation::kMove);
   EXPECT_EQ(2u, bb_node->children().size());
-  EXPECT_EQ(this->model()->other_node()->children()[0].get(),
-            folder_child_node);
+  EXPECT_EQ(this->model()->other_node()->children()[0], folder_child_node);
 }
 
 TYPED_TEST(BookmarkUIOperationsHelperTest,
@@ -216,22 +213,19 @@ TYPED_TEST(BookmarkUIOperationsHelperTest,
                 /*index=*/target_folder->children().size(), /*copy=*/false,
                 chrome::BookmarkReorderDropTarget::kBookmarkSidePanel),
             ui::mojom::DragOperation::kMove);
-  EXPECT_THAT(target_folder->children(),
-              ElementsAre(Pointer(node_a), Pointer(node_b)));
+  EXPECT_THAT(target_folder->children(), ElementsAre(node_a, node_b));
 
   // Verify the reverse initial order where the first dragged node is already at
   // the end of `target_folder` (a no-op move on the first iteration).
   model->Move(node_b, target_folder, 0);
-  ASSERT_THAT(target_folder->children(),
-              ElementsAre(Pointer(node_b), Pointer(node_a)));
+  ASSERT_THAT(target_folder->children(), ElementsAre(node_b, node_a));
 
   EXPECT_EQ(helper->DropBookmarks(
                 this->profile(), drag_data,
                 /*index=*/target_folder->children().size(), /*copy=*/false,
                 chrome::BookmarkReorderDropTarget::kBookmarkSidePanel),
             ui::mojom::DragOperation::kMove);
-  EXPECT_THAT(target_folder->children(),
-              ElementsAre(Pointer(node_a), Pointer(node_b)));
+  EXPECT_THAT(target_folder->children(), ElementsAre(node_a, node_b));
 }
 
 TYPED_TEST(BookmarkUIOperationsHelperTest,
@@ -255,8 +249,7 @@ TYPED_TEST(BookmarkUIOperationsHelperTest,
                 /*index=*/target_folder->children().size(), /*copy=*/false,
                 chrome::BookmarkReorderDropTarget::kBookmarkSidePanel),
             ui::mojom::DragOperation::kMove);
-  EXPECT_THAT(target_folder->children(),
-              ElementsAre(Pointer(node_a), Pointer(node_b)));
+  EXPECT_THAT(target_folder->children(), ElementsAre(node_a, node_b));
 }
 
 TYPED_TEST(BookmarkUIOperationsHelperTest,
@@ -281,15 +274,13 @@ TYPED_TEST(BookmarkUIOperationsHelperTest,
                 this->profile(), drag_data, /*index=*/3, /*copy=*/false,
                 chrome::BookmarkReorderDropTarget::kBookmarkBarView),
             ui::mojom::DragOperation::kMove);
-  EXPECT_THAT(folder->children(),
-              ElementsAre(Pointer(n3), Pointer(n1), Pointer(n2), Pointer(n4)));
+  EXPECT_THAT(folder->children(), ElementsAre(n3, n1, n2, n4));
 
   EXPECT_EQ(helper->DropBookmarks(
                 this->profile(), drag_data, /*index=*/0, /*copy=*/false,
                 chrome::BookmarkReorderDropTarget::kBookmarkBarView),
             ui::mojom::DragOperation::kMove);
-  EXPECT_THAT(folder->children(),
-              ElementsAre(Pointer(n1), Pointer(n2), Pointer(n3), Pointer(n4)));
+  EXPECT_THAT(folder->children(), ElementsAre(n1, n2, n3, n4));
 }
 
 TYPED_TEST(BookmarkUIOperationsHelperTest, DropBookmarksFromAnotherProfile) {
@@ -315,10 +306,9 @@ TYPED_TEST(BookmarkUIOperationsHelperTest, DropBookmarksFromAnotherProfile) {
           /*copy=*/false, chrome::BookmarkReorderDropTarget::kBookmarkBarView),
       ui::mojom::DragOperation::kCopy);
   EXPECT_EQ(folder->children().size(), 2u);
-  const bookmarks::BookmarkNode* newly_copied_node =
-      folder->children()[0].get();
+  const bookmarks::BookmarkNode* newly_copied_node = folder->children()[0];
   EXPECT_EQ(newly_copied_node->url(), folder_child_node->url());
-  EXPECT_EQ(folder->children()[1].get(), folder_child_node);
+  EXPECT_EQ(folder->children()[1], folder_child_node);
 }
 
 #if !BUILDFLAG(IS_MAC)
@@ -392,7 +382,7 @@ TYPED_TEST(BookmarkUIOperationsHelperTest, PasteBookmarksFromMultilineUrls) {
   }
 
   ASSERT_EQ(3u, bookmark_bar_node->children().size());
-  EXPECT_EQ(source, bookmark_bar_node->children()[0].get());
+  EXPECT_EQ(source, bookmark_bar_node->children()[0]);
   EXPECT_EQ(GURL("https://www.google.com/"),
             bookmark_bar_node->children()[1]->url());
   EXPECT_EQ(u"https://www.google.com/",
@@ -562,7 +552,7 @@ TYPED_TEST(BookmarkUIOperationsHelperTest, CopyPasteMetaInfo) {
   ASSERT_EQ(1u, folder->children().size());
 
   // Verify that the pasted node contains the same meta info.
-  const BookmarkNode* pasted = folder->children().front().get();
+  const BookmarkNode* pasted = folder->children().front();
   ASSERT_TRUE(pasted->GetMetaInfoMap());
   EXPECT_EQ(2u, pasted->GetMetaInfoMap()->size());
   std::string value;
@@ -956,9 +946,8 @@ TEST_F(BookmarkUIOperationsHelperMergedSurfacesDropTest,
   // `local_bookmark` remains in its original parent until dialog confirmation,
   // while `account_bookmark` is moved at a valid in-bounds index.
   EXPECT_EQ(model()->bookmark_bar_node(), local_bookmark->parent());
-  EXPECT_THAT(
-      account_folder->children(),
-      ElementsAre(Pointer(existing_account_child), Pointer(account_bookmark)));
+  EXPECT_THAT(account_folder->children(),
+              ElementsAre(existing_account_child, account_bookmark));
 }
 
 }  // namespace

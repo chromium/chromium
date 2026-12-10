@@ -5,7 +5,6 @@
 #include <stddef.h>
 
 #include <array>
-#include <memory>
 #include <utility>
 
 #include "base/memory/ref_counted_memory.h"
@@ -86,7 +85,7 @@ using testing::NotNull;
 using testing::SizeIs;
 using testing::UnorderedElementsAreArray;
 
-using BookmarkNodeMatcher = testing::Matcher<std::unique_ptr<BookmarkNode>>;
+using BookmarkNodeMatcher = testing::Matcher<const BookmarkNode*>;
 
 const char kGenericURL[] = "http://www.host.ext:1234/path/filename";
 const char16_t kGenericURLTitle[] = u"URL Title";
@@ -148,7 +147,7 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest, Sanity) {
   const BookmarkNode* new_folder =
       AddFolder(0, 2, u"New Folder", GetStoreType());
   Move(0, GetUniqueNodeByURL(0, google_url), new_folder, 0);
-  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children().front().get(),
+  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children().front(),
            u"Yahoo!!");
   ASSERT_NE(nullptr, AddURL(0, GetBookmarkBarNode(0, GetStoreType()), 1, u"CNN",
                             GURL("http://www.cnn.com")));
@@ -182,7 +181,7 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest, SimultaneousURLChanges) {
   ASSERT_NE(nullptr, SetURL(1, GetUniqueNodeByURL(1, initial_url), third_url));
   ASSERT_TRUE(BookmarksMatchChecker().Wait());
 
-  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children().front().get(),
+  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children().front(),
            u"Google1");
   ASSERT_TRUE(BookmarksMatchChecker().Wait());
 }
@@ -1234,8 +1233,7 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest,
   const size_t num_bookmarks_to_move =
       GetBookmarkBarNode(0, GetStoreType())->children().size() - 2;
   for (size_t i = 0; i < num_bookmarks_to_move; ++i) {
-    Move(0, GetBookmarkBarNode(0, GetStoreType())->children()[2].get(), folder,
-         i);
+    Move(0, GetBookmarkBarNode(0, GetStoreType())->children()[2], folder, i);
     matchers_in_folder.push_back(matchers[2]);
     matchers.erase(matchers.begin() + 2);
 
@@ -1246,7 +1244,7 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest,
     ASSERT_LE(kFolderIndex,
               GetBookmarkBarNode(1, GetStoreType())->children().size());
     const BookmarkNode* remote_folder =
-        GetBookmarkBarNode(1, GetStoreType())->children()[kFolderIndex].get();
+        GetBookmarkBarNode(1, GetStoreType())->children()[kFolderIndex];
     EXPECT_THAT(remote_folder->children(),
                 ElementsAreArray(matchers_in_folder));
   }
@@ -1279,8 +1277,8 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest,
 
   const size_t num_bookmarks_to_move = folder->children().size() - 2;
   for (size_t i = 0; i < num_bookmarks_to_move; ++i) {
-    Move(0, folder->children().front().get(),
-         GetBookmarkBarNode(0, GetStoreType()), i);
+    Move(0, folder->children().front(), GetBookmarkBarNode(0, GetStoreType()),
+         i);
     matchers.insert(matchers.begin() + i, matchers_in_folder.front());
     matchers_in_folder.erase(matchers_in_folder.begin());
     // Update matchers for the |folder|.
@@ -2521,9 +2519,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest,
   // Simultaneously rename folder A on both clients. We must retrieve the nodes
   // directly from the model as one of them will have been replaced during merge
   // for GUID reassignment.
-  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children()[2].get(),
+  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children()[2],
            u"Folder A++");
-  SetTitle(1, GetBookmarkBarNode(1, GetStoreType())->children()[2].get(),
+  SetTitle(1, GetBookmarkBarNode(1, GetStoreType())->children()[2],
            u"Folder A--");
   ASSERT_TRUE(BookmarksMatchChecker().Wait());
   ASSERT_FALSE(ContainsDuplicateBookmarks(0));
@@ -2531,9 +2529,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest,
   // Simultaneously rename folder B on both clients. We must retrieve the nodes
   // directly from the model as one of them will have been replaced during merge
   // for GUID reassignment.
-  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children()[1].get(),
+  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children()[1],
            u"Folder B++");
-  SetTitle(1, GetBookmarkBarNode(1, GetStoreType())->children()[1].get(),
+  SetTitle(1, GetBookmarkBarNode(1, GetStoreType())->children()[1],
            u"Folder B--");
   ASSERT_TRUE(BookmarksMatchChecker().Wait());
   ASSERT_FALSE(ContainsDuplicateBookmarks(0));
@@ -2541,9 +2539,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest,
   // Simultaneously rename folder C on both clients. We must retrieve the nodes
   // directly from the model as one of them will have been replaced during merge
   // for GUID reassignment.
-  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children()[0].get(),
+  SetTitle(0, GetBookmarkBarNode(0, GetStoreType())->children()[0],
            u"Folder C++");
-  SetTitle(1, GetBookmarkBarNode(1, GetStoreType())->children()[0].get(),
+  SetTitle(1, GetBookmarkBarNode(1, GetStoreType())->children()[0],
            u"Folder C--");
   ASSERT_TRUE(BookmarksMatchChecker().Wait());
   ASSERT_FALSE(ContainsDuplicateBookmarks(0));
@@ -2969,8 +2967,8 @@ IN_PROC_BROWSER_TEST_P(TwoClientBookmarksSyncTest, ReorderChildren) {
 
   GetBookmarkModel(0)->ReorderChildren(
       GetBookmarkBarNode(0, GetStoreType()),
-      {GetBookmarkBarNode(0, GetStoreType())->children().back().get(),
-       GetBookmarkBarNode(0, GetStoreType())->children().front().get()});
+      {GetBookmarkBarNode(0, GetStoreType())->children().back(),
+       GetBookmarkBarNode(0, GetStoreType())->children().front()});
   EXPECT_TRUE(BookmarksMatchChecker().Wait());
 
   ASSERT_EQ(2U, GetBookmarkBarNode(0, GetStoreType())->children().size());

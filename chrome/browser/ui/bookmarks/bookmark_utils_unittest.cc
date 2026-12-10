@@ -13,6 +13,7 @@
 #include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
@@ -97,7 +98,7 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest, DropNodeFromSameProfile) {
   ui::OSExchangeData os_drag_data;
   {
     bookmarks::BookmarkNodeData drag_data(
-        model()->bookmark_bar_node()->children()[1].get());
+        model()->bookmark_bar_node()->children()[1]);
     drag_data.Write(profile()->GetPath(), &os_drag_data);
   }
   ui::DropTargetEvent target_event(os_drag_data, gfx::PointF(), gfx::PointF(),
@@ -117,7 +118,7 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest,
   ui::OSExchangeData os_drag_data;
   {
     bookmarks::BookmarkNodeData drag_data(
-        model()->bookmark_bar_node()->children()[1].get());
+        model()->bookmark_bar_node()->children()[1]);
     drag_data.Write(base::FilePath(FILE_PATH_LITERAL("/tmp/differentProfile")),
                     &os_drag_data);
   }
@@ -138,8 +139,8 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest, DropMultipleNodes) {
   ui::OSExchangeData os_drag_data;
   {
     bookmarks::BookmarkNodeData drag_data(
-        {model()->bookmark_bar_node()->children()[1].get(),
-         model()->bookmark_bar_node()->children()[2].get()});
+        {model()->bookmark_bar_node()->children()[1],
+         model()->bookmark_bar_node()->children()[2]});
     drag_data.Write(profile()->GetPath(), &os_drag_data);
   }
   ui::DropTargetEvent target_event(os_drag_data, gfx::PointF(), gfx::PointF(),
@@ -159,7 +160,7 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest, DropNodeInSamePosition) {
   ui::OSExchangeData os_drag_data;
   {
     bookmarks::BookmarkNodeData drag_data(
-        model()->bookmark_bar_node()->children()[1].get());
+        model()->bookmark_bar_node()->children()[1]);
     drag_data.Write(profile()->GetPath(), &os_drag_data);
   }
   ui::DropTargetEvent target_event(os_drag_data, gfx::PointF(), gfx::PointF(),
@@ -200,7 +201,7 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest, DropOnManagedNode) {
     ui::OSExchangeData os_drag_data;
     {
       bookmarks::BookmarkNodeData drag_data(
-          model()->bookmark_bar_node()->children()[1].get());
+          model()->bookmark_bar_node()->children()[1]);
       drag_data.Write(profile()->GetPath(), &os_drag_data);
     }
     ui::DropTargetEvent target_event(os_drag_data, gfx::PointF(), gfx::PointF(),
@@ -219,7 +220,7 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest, DropManagedNode) {
   AddNodesToBookmarkBarFromModelString("a b c d e f ");
   ui::OSExchangeData os_drag_data;
   {
-    bookmarks::BookmarkNodeData drag_data(managed_node()->children()[0].get());
+    bookmarks::BookmarkNodeData drag_data(managed_node()->children()[0]);
     drag_data.Write(profile()->GetPath(), &os_drag_data);
   }
   ui::DropTargetEvent target_event(os_drag_data, gfx::PointF(), gfx::PointF(),
@@ -240,7 +241,7 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest, DropWhenNodeDeleted) {
   ui::OSExchangeData os_drag_data;
   {
     bookmarks::BookmarkNodeData drag_data(
-        model()->bookmark_bar_node()->children()[1].get());
+        model()->bookmark_bar_node()->children()[1]);
     drag_data.Write(profile()->GetPath(), &os_drag_data);
   }
 
@@ -259,7 +260,7 @@ TEST_F(BookmarkUtilsGetBookmarkDropOperationTest, DropWhenNodeDeleted) {
   // This usually isn’t something the user does on purpose, but APIs like
   // `chrome.bookmarks.removeTree()` can cause this to happen.
   // See https://issues.chromium.org/issues/472376579
-  model()->Remove(model()->bookmark_bar_node()->children()[1].get(),
+  model()->Remove(model()->bookmark_bar_node()->children()[1],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   EXPECT_EQ(model()->bookmark_bar_node()->children().size(), 1u);
 

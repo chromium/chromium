@@ -10,6 +10,7 @@
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/browser_apis/bookmarks/testing/default_bookmarks_view.h"
@@ -146,7 +147,7 @@ TEST_F(BookmarksServiceImplTest, CreateBookmarkNode_Bookmark_Success) {
 
   // Verify it was actually added to the model.
   ASSERT_EQ(parent->children().size(), 1u);
-  const bookmarks::BookmarkNode* model_node = parent->children()[0].get();
+  const bookmarks::BookmarkNode* model_node = parent->children()[0];
   ASSERT_TRUE(model_node);
   EXPECT_EQ(GetUuid(model_node), created_url_node->id.value());
   EXPECT_EQ(model_node->GetTitle(), u"New Bookmark");
@@ -172,7 +173,7 @@ TEST_F(BookmarksServiceImplTest, CreateBookmarkNode_Folder_Success) {
 
   // Verify it was actually added to the model.
   ASSERT_EQ(parent->children().size(), 1u);
-  const bookmarks::BookmarkNode* model_node = parent->children()[0].get();
+  const bookmarks::BookmarkNode* model_node = parent->children()[0];
   ASSERT_TRUE(model_node);
   EXPECT_EQ(GetUuid(model_node), created_folder_node->id.value());
   EXPECT_EQ(model_node->GetTitle(), u"New Folder");
@@ -197,7 +198,7 @@ TEST_F(BookmarksServiceImplTest, CreateBookmarkNode_Append_Success) {
 
   ASSERT_EQ(parent->children().size(), 2u);
   EXPECT_EQ(parent->children()[1]->GetTitle(), u"New Bookmark");
-  EXPECT_EQ(GetUuid(parent->children()[1].get()), created_url_node->id);
+  EXPECT_EQ(GetUuid(parent->children()[1]), created_url_node->id);
 }
 
 TEST_F(BookmarksServiceImplTest, CreateBookmarkNode_NegativeIndex_Error) {
@@ -434,7 +435,7 @@ TEST_F(BookmarksServiceImplTest, MoveBookmarkNode_Success) {
   // Verify it was moved in the model.
   ASSERT_EQ(parent->children().size(), 1u);
   ASSERT_EQ(folder->children().size(), 1u);
-  EXPECT_EQ(folder->children()[0].get(), node);
+  EXPECT_EQ(folder->children()[0], node);
 }
 
 TEST_F(BookmarksServiceImplTest, MoveBookmarkNode_ParentNotFolder) {
@@ -614,7 +615,7 @@ TEST_F(BookmarksServiceImplTest, Observation) {
   // Move the node.
   const bookmarks::BookmarkNode* other_parent = model_->other_node();
   ASSERT_TRUE(other_parent);
-  const bookmarks::BookmarkNode* node = parent->children()[0].get();
+  const bookmarks::BookmarkNode* node = parent->children()[0];
   base::Uuid node_uuid = GetUuid(node);
 
   model_->Move(node, other_parent, 0);

@@ -149,7 +149,7 @@ TEST_F(BookmarkSpotlightManagerTest, testParentFolderNamesForNode) {
   static const char kModelString[] = "a 1:[ b c ] d 2:[ 21:[ e ] f g ] h ";
   bookmarks::test::AddNodesFromModelString(bookmark_model_, root, kModelString);
   const bookmarks::BookmarkNode* eNode =
-      root->children()[3]->children().front()->children().front().get();
+      root->children()[3]->children().front()->children().front();
   NSMutableArray* folderNames = [manager parentFolderNamesForNode:eNode];
 
   EXPECT_EQ([folderNames count], 2u);

@@ -11,6 +11,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_model_load_waiter.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "url/gurl.h"
 
 namespace bookmarks {
@@ -77,10 +78,10 @@ void WaitForBookmarkModelToLoad(BookmarkModel* model) {
 
 std::string ModelStringFromNode(const BookmarkNode* node) {
   std::string child_string;
-  for (const auto& child : node->children()) {
+  for (const BookmarkNode* child : node->children()) {
     child_string += base::UTF16ToUTF8(child->GetTitle());
     if (child->is_folder())
-      child_string += ":[ " + ModelStringFromNode(child.get()) + "]";
+      child_string += ":[ " + ModelStringFromNode(child) + "]";
     child_string += ' ';
   }
   return child_string;

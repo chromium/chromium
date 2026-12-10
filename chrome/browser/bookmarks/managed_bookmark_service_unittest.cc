@@ -154,9 +154,9 @@ class ManagedBookmarkServiceTest : public testing::Test {
       return children &&
              std::ranges::equal(
                  *children, node->children(),
-                 [](const base::Value& child, const auto& child_node) {
+                 [](const base::Value& child, const BookmarkNode* child_node) {
                    return child.is_dict() &&
-                          NodeMatchesValue(child_node.get(), child.GetDict());
+                          NodeMatchesValue(child_node, child.GetDict());
                  });
     }
     if (!node->is_url())
@@ -268,16 +268,16 @@ TEST_F(ManagedBookmarkServiceTest, IsDescendantOfManagedNode) {
 
   const BookmarkNode* parent = managed_->managed_node();
   ASSERT_EQ(2u, parent->children().size());
-  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[0].get(),
+  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[0],
                                         managed_->managed_node()));
-  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[1].get(),
+  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[1],
                                         managed_->managed_node()));
 
-  parent = parent->children()[1].get();
+  parent = parent->children()[1];
   ASSERT_EQ(2u, parent->children().size());
-  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[0].get(),
+  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[0],
                                         managed_->managed_node()));
-  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[1].get(),
+  EXPECT_TRUE(bookmarks::IsDescendantOf(parent->children()[1],
                                         managed_->managed_node()));
 }
 
@@ -303,7 +303,7 @@ TEST_F(ManagedBookmarkServiceTest, HasDescendantsOfManagedNode) {
   const BookmarkNode* user_node = model_->AddURL(
       model_->other_node(), 0, u"foo bar", GURL("http://www.google.com"));
   const BookmarkNode* managed_node =
-      managed_->managed_node()->children().front().get();
+      managed_->managed_node()->children().front();
   ASSERT_TRUE(managed_node);
 
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes;

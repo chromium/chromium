@@ -48,7 +48,7 @@ const BookmarkNode* BookmarkParentFolderChildren::operator[](
   return std::visit(
       absl::Overload{
           [index](const BookmarkNode* parent) -> const BookmarkNode* {
-            return parent->children()[index].get();
+            return parent->children()[index];
           },
           [index](const PermanentFolderOrderingTracker* tracker) {
             return tracker->GetNodeAtIndex(index);

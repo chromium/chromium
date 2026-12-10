@@ -51,7 +51,6 @@
 #import "third_party/skia/include/core/SkColor.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/l10n/l10n_util_mac.h"
-#import "ui/base/models/tree_node_iterator.h"
 
 using bookmarks::BookmarkNode;
 
@@ -66,8 +65,8 @@ void RemoveBookmarksRecursive(const NodeSet& bookmarks,
                               const base::Location& location) {
   // Remove children in reverse order, so that the index remains valid.
   for (size_t i = node->children().size(); i > 0; --i) {
-    RemoveBookmarksRecursive(bookmarks, model, source,
-                             node->children()[i - 1].get(), location);
+    RemoveBookmarksRecursive(bookmarks, model, source, node->children()[i - 1],
+                             location);
   }
 
   if (bookmarks.contains(node)) {
@@ -565,9 +564,9 @@ void UpdateFoldersFromNode(const BookmarkNode* folder,
                            NodeVector* results,
                            const NodeSet& obstructions) {
   NodeVector directDescendants;
-  for (const auto& subfolder : folder->children()) {
-    if (!IsObstructed(subfolder.get(), obstructions)) {
-      directDescendants.push_back(subfolder.get());
+  for (const BookmarkNode* subfolder : folder->children()) {
+    if (!IsObstructed(subfolder, obstructions)) {
+      directDescendants.push_back(subfolder);
     }
   }
 

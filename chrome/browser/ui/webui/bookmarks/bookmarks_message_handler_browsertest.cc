@@ -165,7 +165,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkMessageHandlerTest,
 
   // Remove the bookmark so that `id_string` will point to a non-existing
   // bookmark.
-  model->Remove(model->other_node()->children()[0].get(),
+  model->Remove(model->other_node()->children()[0],
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   EXPECT_FALSE(SendCanUploadBookmarkToAccountStorage(id_string));

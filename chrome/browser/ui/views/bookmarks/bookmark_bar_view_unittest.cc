@@ -419,13 +419,13 @@ TEST_F(BookmarkBarViewTest, RemoveNode) {
   EXPECT_EQ(2u, test_helper_->GetBookmarkButtonCount());
 
   // Remove the 2nd node, should still only have 1 visible.
-  model()->Remove(bookmark_bar_node->children()[1].get(),
+  model()->Remove(bookmark_bar_node->children()[1],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   views::test::RunScheduledLayout(bookmark_bar_view());
   EXPECT_EQ("a", GetStringForVisibleButtons());
 
   // Remove the first node, should force a new button (for the 'c' node).
-  model()->Remove(bookmark_bar_node->children()[0].get(),
+  model()->Remove(bookmark_bar_node->children()[0],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   views::test::RunScheduledLayout(bookmark_bar_view());
   ASSERT_EQ("c", GetStringForVisibleButtons());
@@ -433,13 +433,13 @@ TEST_F(BookmarkBarViewTest, RemoveNode) {
   model()->CreateAccountPermanentFolders();
   AddNodesToAccountBookmarkBarFromModelString("1 2 3 ");
 
-  model()->Remove(model()->account_bookmark_bar_node()->children()[1].get(),
+  model()->Remove(model()->account_bookmark_bar_node()->children()[1],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   views::test::RunScheduledLayout(bookmark_bar_view());
   EXPECT_EQ("1", GetStringForVisibleButtons());
 
   // Remove first node, should force a new button (for the '3' node).
-  model()->Remove(model()->account_bookmark_bar_node()->children()[0].get(),
+  model()->Remove(model()->account_bookmark_bar_node()->children()[0],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   views::test::RunScheduledLayout(bookmark_bar_view());
   ASSERT_EQ("3", GetStringForVisibleButtons());
@@ -468,7 +468,7 @@ TEST_F(BookmarkBarViewTest, RemoveAccountNodesCustomOrder) {
   SizeUntilButtonsVisible(10);
   EXPECT_EQ("A1 A2 A3 A4 a b c d e f", GetStringForVisibleButtons());
 
-  service()->Move(model()->account_bookmark_bar_node()->children()[1].get(),
+  service()->Move(model()->account_bookmark_bar_node()->children()[1],
                   BookmarkParentFolder::BookmarkBarFolder(), 10u,
                   /*browser=*/nullptr);
   views::test::RunScheduledLayout(bookmark_bar_view());
@@ -502,7 +502,7 @@ TEST_F(BookmarkBarViewTest, MoveNode) {
   EXPECT_EQ(0u, test_helper_->GetBookmarkButtonCount());
 
   // Move 'c' first resulting in 'c a b d e f'.
-  model()->Move(bookmark_bar_node->children()[2].get(), bookmark_bar_node, 0);
+  model()->Move(bookmark_bar_node->children()[2], bookmark_bar_node, 0);
   EXPECT_EQ(0u, test_helper_->GetBookmarkButtonCount());
 
   // Make enough room for 1 node.
@@ -510,17 +510,17 @@ TEST_F(BookmarkBarViewTest, MoveNode) {
   EXPECT_EQ("c", GetStringForVisibleButtons());
 
   // Move 'f' first, resulting in 'f c a b d e'.
-  model()->Move(bookmark_bar_node->children()[5].get(), bookmark_bar_node, 0);
+  model()->Move(bookmark_bar_node->children()[5], bookmark_bar_node, 0);
   SizeUntilButtonsVisible(2);
   EXPECT_EQ("f c", GetStringForVisibleButtons());
 
   // Move 'f' to the end, resulting in 'c a b d e f'.
-  model()->Move(bookmark_bar_node->children()[0].get(), bookmark_bar_node, 6);
+  model()->Move(bookmark_bar_node->children()[0], bookmark_bar_node, 6);
   SizeUntilButtonsVisible(2);
   EXPECT_EQ("c a", GetStringForVisibleButtons());
 
   // Move 'c' after 'a', resulting in 'a c b d e f'.
-  model()->Move(bookmark_bar_node->children()[0].get(), bookmark_bar_node, 2);
+  model()->Move(bookmark_bar_node->children()[0], bookmark_bar_node, 2);
   SizeUntilButtonsVisible(2);
   EXPECT_EQ("a c", GetStringForVisibleButtons());
 }
@@ -595,7 +595,7 @@ TEST_F(BookmarkBarViewTest, ChangeTitle) {
   AddNodesToBookmarkBarFromModelString("a b c d e f ");
   EXPECT_EQ(0u, test_helper_->GetBookmarkButtonCount());
 
-  model()->SetTitle(bookmark_bar_node->children()[0].get(), u"a1",
+  model()->SetTitle(bookmark_bar_node->children()[0], u"a1",
                     bookmarks::metrics::BookmarkEditSource::kUser);
   EXPECT_EQ(0u, test_helper_->GetBookmarkButtonCount());
 
@@ -603,30 +603,29 @@ TEST_F(BookmarkBarViewTest, ChangeTitle) {
   SizeUntilButtonsVisible(1);
   EXPECT_EQ("a1", GetStringForVisibleButtons());
 
-  model()->SetTitle(bookmark_bar_node->children()[1].get(), u"b1",
+  model()->SetTitle(bookmark_bar_node->children()[1], u"b1",
                     bookmarks::metrics::BookmarkEditSource::kUser);
   EXPECT_EQ("a1", GetStringForVisibleButtons());
 
-  model()->SetTitle(bookmark_bar_node->children()[5].get(), u"f1",
+  model()->SetTitle(bookmark_bar_node->children()[5], u"f1",
                     bookmarks::metrics::BookmarkEditSource::kUser);
   EXPECT_EQ("a1", GetStringForVisibleButtons());
 
-  model()->SetTitle(bookmark_bar_node->children()[3].get(), u"d1",
+  model()->SetTitle(bookmark_bar_node->children()[3], u"d1",
                     bookmarks::metrics::BookmarkEditSource::kUser);
 
   // Make the second button visible, changes the title of the first to something
   // really long and make sure the second button hides.
   SizeUntilButtonsVisible(2);
   EXPECT_EQ("a1 b1", GetStringForVisibleButtons());
-  model()->SetTitle(bookmark_bar_node->children()[0].get(),
-                    u"a_really_long_title",
+  model()->SetTitle(bookmark_bar_node->children()[0], u"a_really_long_title",
                     bookmarks::metrics::BookmarkEditSource::kUser);
   EXPECT_LE(1u, test_helper_->GetBookmarkButtonCount());
 
   // Change the title back and make sure the 2nd button is visible again. Don't
   // use GetStringForVisibleButtons() here as more buttons may have been
   // created.
-  model()->SetTitle(bookmark_bar_node->children()[0].get(), u"a1",
+  model()->SetTitle(bookmark_bar_node->children()[0], u"a1",
                     bookmarks::metrics::BookmarkEditSource::kUser);
   ASSERT_LE(2u, test_helper_->GetBookmarkButtonCount());
   EXPECT_TRUE(test_helper_->GetBookmarkButton(0)->GetVisible());
@@ -695,7 +694,7 @@ TEST_F(BookmarkBarViewTest, MutateModelDuringDrag) {
   ASSERT_TRUE(bookmark_bar_view()->CanDrop(drop_data));
   bookmark_bar_view()->OnDragUpdated(target_event);
   EXPECT_NE(-1, test_helper_->GetDropLocationModelIndexForTesting());
-  model()->Remove(model()->bookmark_bar_node()->children()[4].get(),
+  model()->Remove(model()->bookmark_bar_node()->children()[4],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   EXPECT_EQ(-1, test_helper_->GetDropLocationModelIndexForTesting());
 }
@@ -837,7 +836,7 @@ TEST_F(BookmarkBarViewTest, AllBookmarksButtonVisibilityWithExtensiveChanges) {
 
   // Remove all bookmarks from the "Other Bookmarks" folder
   while (model()->other_node()->children().size() > 0) {
-    model()->Remove(model()->other_node()->children()[0].get(),
+    model()->Remove(model()->other_node()->children()[0],
                     bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   }
 
@@ -1341,7 +1340,7 @@ TEST_P(BookmarkBarViewAreaKeyboardNavigationTest,
   ShowWithBookmarks("a b c ");
   ASSERT_EQ(3u, test_helper_->GetBookmarkButtonCount());
 
-  model()->Remove(model()->bookmark_bar_node()->children()[0].get(),
+  model()->Remove(model()->bookmark_bar_node()->children()[0],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   views::test::RunScheduledLayout(bookmark_bar_view());
   ASSERT_EQ(2u, test_helper_->GetBookmarkButtonCount());

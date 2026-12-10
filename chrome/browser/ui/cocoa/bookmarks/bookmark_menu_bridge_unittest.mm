@@ -219,9 +219,9 @@ TEST_F(BookmarkMenuBridgeTest, TestBookmarkMenuAutoSeparator) {
   // ---------------------
   //    + Other Bookmarks   (1 child)
   //    + Mobile Bookmarks  (1 child)
-  model->Remove(account_other_root->children().front().get(),
+  model->Remove(account_other_root->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
-  model->Remove(mobile_root->children().front().get(),
+  model->Remove(mobile_root->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   UpdateRootMenu();
   EXPECT_EQ(6, [menu_ numberOfItems]);
@@ -232,9 +232,9 @@ TEST_F(BookmarkMenuBridgeTest, TestBookmarkMenuAutoSeparator) {
   //    + Bookmark
   // ---------------------
   //    + Mobile Bookmarks  (1 child)
-  model->Remove(account_root->children().front().get(),
+  model->Remove(account_root->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
-  model->Remove(other_root->children().front().get(),
+  model->Remove(other_root->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   UpdateRootMenu();
   EXPECT_EQ(4, [menu_ numberOfItems]);
@@ -243,13 +243,13 @@ TEST_F(BookmarkMenuBridgeTest, TestBookmarkMenuAutoSeparator) {
   // bookmark bar items.
   // ---------------------
   //    + Mobile Bookmarks  (1 child)
-  model->Remove(root->children().front().get(),
+  model->Remove(root->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   UpdateRootMenu();
   EXPECT_EQ(2, [menu_ numberOfItems]);
 
   // Remove the last bookmark, which removes the last separator.
-  model->Remove(account_mobile_root->children().front().get(),
+  model->Remove(account_mobile_root->children().front(),
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   UpdateRootMenu();
@@ -427,7 +427,7 @@ TEST_F(BookmarkMenuBridgeTest, TestGetMenuItemForNode) {
   // There will be a new submenu each time, Cocoa will update it if needed.
   bridge_->UpdateNonRootMenu([[menu_ itemAtIndex:1] submenu], folder);
 
-  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children().front().get()));
+  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children().front()));
 
   model->AddURL(node, 1, u"Test 2", GURL("http://second-test"));
 
@@ -443,12 +443,12 @@ TEST_F(BookmarkMenuBridgeTest, TestGetMenuItemForNode) {
   EXPECT_FALSE([old_menu delegate]);
 
   bridge_->UpdateNonRootMenu([[menu_ itemAtIndex:1] submenu], folder);
-  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children()[0].get()));
-  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children()[1].get()));
+  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children()[0]));
+  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children()[1]));
 
-  const BookmarkNode* removed_node = node->children()[0].get();
+  const BookmarkNode* removed_node = node->children()[0];
   EXPECT_EQ(2u, node->children().size());
-  model->Remove(node->children()[0].get(),
+  model->Remove(node->children()[0],
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   EXPECT_EQ(1u, node->children().size());
 
@@ -458,13 +458,13 @@ TEST_F(BookmarkMenuBridgeTest, TestGetMenuItemForNode) {
   // Initially both will be false, but the submenu corresponding to the folder
   // will have a delegate set again, allowing it to be updated on demand.
   EXPECT_FALSE(MenuItemForNode(bridge_.get(), removed_node));
-  EXPECT_FALSE(MenuItemForNode(bridge_.get(), node->children()[0].get()));
+  EXPECT_FALSE(MenuItemForNode(bridge_.get(), node->children()[0]));
 
   UpdateRootMenu();
   bridge_->UpdateNonRootMenu([[menu_ itemAtIndex:1] submenu], folder);
 
   EXPECT_FALSE(MenuItemForNode(bridge_.get(), removed_node));
-  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children()[0].get()));
+  EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children()[0]));
 
   const BookmarkNode empty_node(/*id=*/0, base::Uuid::GenerateRandomV4(),
                                 GURL("http://no-where/"));

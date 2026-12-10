@@ -111,7 +111,7 @@ void ShoppingBookmarkModelObserver::BookmarkNodeAdded(
     const bookmarks::BookmarkNode* parent,
     size_t index,
     bool added_by_user) {
-  const bookmarks::BookmarkNode* node = parent->children()[index].get();
+  const bookmarks::BookmarkNode* node = parent->children()[index];
   bookmarks::BookmarkModel* model = scoped_observation_.GetSource();
   CHECK(model);
 
@@ -139,7 +139,7 @@ void ShoppingBookmarkModelObserver::BookmarkNodeMoved(
     size_t old_index,
     const bookmarks::BookmarkNode* new_parent,
     size_t new_index) {
-  const bookmarks::BookmarkNode* node = new_parent->children()[new_index].get();
+  const bookmarks::BookmarkNode* node = new_parent->children()[new_index];
   if (IsShoppingCollectionBookmarkFolder(node)) {
     base::RecordAction(base::UserMetricsAction(
         "Commerce.PriceTracking.ShoppingCollection.ParentChanged"));
@@ -178,11 +178,11 @@ void ShoppingBookmarkModelObserver::HandleFolderDeletion(
         "Commerce.PriceTracking.ShoppingCollection.Deleted"));
   }
 
-  for (const auto& child : node->children()) {
+  for (const bookmarks::BookmarkNode* child : node->children()) {
     if (child->is_folder()) {
-      HandleFolderDeletion(child.get(), unsubscribed_ids);
+      HandleFolderDeletion(child, unsubscribed_ids);
     } else {
-      HandleNodeDeletion(child.get(), node, unsubscribed_ids);
+      HandleNodeDeletion(child, node, unsubscribed_ids);
     }
   }
 }

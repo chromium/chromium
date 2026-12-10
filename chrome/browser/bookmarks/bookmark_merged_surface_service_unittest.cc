@@ -20,6 +20,7 @@
 #include "chrome/browser/bookmarks/bookmark_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_children_view.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
@@ -33,6 +34,7 @@ namespace {
 
 using PermanentFolderType = BookmarkParentFolder::PermanentFolderType;
 using bookmarks::BookmarkNode;
+using bookmarks::BookmarkNodeChildrenView;
 using bookmarks::test::AddNodesFromModelString;
 using bookmarks::test::ModelStringFromNode;
 using testing::_;
@@ -182,7 +184,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest, IsNonDefaultOrderingTracked) {
   // Non permanent node.
   BookmarkParentFolder non_permanent_folder(
       BookmarkParentFolder::FromFolderNode(
-          model().bookmark_bar_node()->children()[3].get()));
+          model().bookmark_bar_node()->children()[3]));
   EXPECT_FALSE(service().IsNonDefaultOrderingTracked(non_permanent_folder));
 
   // No account nodes.
@@ -201,7 +203,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest, IsNonDefaultOrderingTracked) {
       BookmarkParentFolder::BookmarkBarFolder()));
 
   // Custom order.
-  service().Move(model().bookmark_bar_node()->children()[0].get(),
+  service().Move(model().bookmark_bar_node()->children()[0],
                  BookmarkParentFolder::BookmarkBarFolder(), 0u,
                  /*browser=*/nullptr);
   EXPECT_TRUE(service().IsNonDefaultOrderingTracked(
@@ -226,12 +228,11 @@ TEST_F(BookmarkMergedSurfaceServiceTest, GetChildrenCount) {
   EXPECT_EQ(
       service().GetChildrenCount(BookmarkParentFolder::BookmarkBarFolder()),
       4u);
-  const BookmarkNode* folder_f1 =
-      model().bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* folder_f1 = model().bookmark_bar_node()->children()[3];
   EXPECT_EQ(service().GetChildrenCount(
                 BookmarkParentFolder::FromFolderNode(folder_f1)),
             3u);
-  const BookmarkNode* folder_f2 = folder_f1->children()[2].get();
+  const BookmarkNode* folder_f2 = folder_f1->children()[2];
   EXPECT_EQ(service().GetChildrenCount(
                 BookmarkParentFolder::FromFolderNode(folder_f2)),
             1u);
@@ -271,30 +272,29 @@ TEST_F(BookmarkMergedSurfaceServiceTest, GetChildrenWithAccountNodes) {
   while (index < expected_children_size) {
     const BookmarkNode* expected_bookmark_node =
         index < account_bb_node_children_size
-            ? account_bb_node->children()[index].get()
-            : local_bb_node->children()[index - account_bb_node_children_size]
-                  .get();
+            ? account_bb_node->children()[index]
+            : local_bb_node->children()[index - account_bb_node_children_size];
     EXPECT_EQ(children[index++], expected_bookmark_node);
   }
 
   // Tests `GetNodeAtIndex()`.
   EXPECT_EQ(service().GetNodeAtIndex(bb_folder, 0u),
-            account_bb_node->children()[0].get());
+            account_bb_node->children()[0]);
   EXPECT_EQ(
       service().GetNodeAtIndex(bb_folder, account_bb_node_children_size - 1u),
-      account_bb_node->children().back().get());
+      account_bb_node->children().back());
   EXPECT_EQ(service().GetNodeAtIndex(bb_folder, account_bb_node_children_size),
-            local_bb_node->children()[0].get());
+            local_bb_node->children()[0]);
   EXPECT_EQ(service().GetNodeAtIndex(bb_folder, expected_children_size - 1u),
-            local_bb_node->children().back().get());
+            local_bb_node->children().back());
 
   // Tests `GetIndexOf()`.
   index = 0;
-  for (const auto& node : account_bb_node->children()) {
-    EXPECT_EQ(service().GetIndexOf(node.get()), index++);
+  for (const BookmarkNode* node : account_bb_node->children()) {
+    EXPECT_EQ(service().GetIndexOf(node), index++);
   }
-  for (const auto& node : local_bb_node->children()) {
-    EXPECT_EQ(service().GetIndexOf(node.get()), index++);
+  for (const BookmarkNode* node : local_bb_node->children()) {
+    EXPECT_EQ(service().GetIndexOf(node), index++);
   }
 }
 
@@ -310,14 +310,13 @@ TEST_F(BookmarkMergedSurfaceServiceTest, GetIndexOf) {
                           "1 2 3 f1:[ 4 5 ] ");
   AddNodesFromModelString(&model(), model().other_node(), "6 7 8 ");
 
-  const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3];
   EXPECT_EQ(service().GetIndexOf(f1), 3u);
-  EXPECT_EQ(service().GetIndexOf(f1->children()[1].get()), 1u);
-  EXPECT_EQ(service().GetIndexOf(model().other_node()->children()[2].get()),
-            2u);
+  EXPECT_EQ(service().GetIndexOf(f1->children()[1]), 1u);
+  EXPECT_EQ(service().GetIndexOf(model().other_node()->children()[2]), 2u);
 
   // Managed node.
-  EXPECT_EQ(service().GetIndexOf(managed_node()->children()[1].get()), 1u);
+  EXPECT_EQ(service().GetIndexOf(managed_node()->children()[1]), 1u);
 }
 
 TEST_F(BookmarkMergedSurfaceServiceTest, GetNodeAtIndex) {
@@ -329,24 +328,24 @@ TEST_F(BookmarkMergedSurfaceServiceTest, GetNodeAtIndex) {
   {
     BookmarkParentFolder folder = BookmarkParentFolder::BookmarkBarFolder();
     EXPECT_EQ(service().GetNodeAtIndex(folder, 0),
-              model().bookmark_bar_node()->children()[0].get());
+              model().bookmark_bar_node()->children()[0]);
     EXPECT_EQ(service().GetNodeAtIndex(folder, 3),
-              model().bookmark_bar_node()->children()[3].get());
+              model().bookmark_bar_node()->children()[3]);
   }
 
   {
-    const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3].get();
+    const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3];
     BookmarkParentFolder folder = BookmarkParentFolder::FromFolderNode(f1);
-    EXPECT_EQ(service().GetNodeAtIndex(folder, 0), f1->children()[0].get());
-    EXPECT_EQ(service().GetNodeAtIndex(folder, 1), f1->children()[1].get());
+    EXPECT_EQ(service().GetNodeAtIndex(folder, 0), f1->children()[0]);
+    EXPECT_EQ(service().GetNodeAtIndex(folder, 1), f1->children()[1]);
   }
 
   {
     BookmarkParentFolder folder = BookmarkParentFolder::OtherFolder();
     EXPECT_EQ(service().GetNodeAtIndex(folder, 0),
-              model().other_node()->children()[0].get());
+              model().other_node()->children()[0]);
     EXPECT_EQ(service().GetNodeAtIndex(folder, 2),
-              model().other_node()->children()[2].get());
+              model().other_node()->children()[2]);
   }
 }
 
@@ -358,14 +357,13 @@ TEST_F(BookmarkMergedSurfaceServiceTest, IsParentFolderManaged) {
       BookmarkParentFolder::BookmarkBarFolder()));
   EXPECT_FALSE(
       service().IsParentFolderManaged(BookmarkParentFolder::FromFolderNode(
-          model().bookmark_bar_node()->children()[0].get())));
+          model().bookmark_bar_node()->children()[0])));
 
   EXPECT_TRUE(
       service().IsParentFolderManaged(BookmarkParentFolder::ManagedFolder()));
   const BookmarkNode* root_managed_node = managed_node();
-  EXPECT_TRUE(
-      service().IsParentFolderManaged(BookmarkParentFolder::FromFolderNode(
-          root_managed_node->children()[0].get())));
+  EXPECT_TRUE(service().IsParentFolderManaged(
+      BookmarkParentFolder::FromFolderNode(root_managed_node->children()[0])));
 }
 
 TEST_F(BookmarkMergedSurfaceServiceTest,
@@ -374,7 +372,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   AddNodesFromModelString(&model(), model().bookmark_bar_node(), "f1:[ 4 5 ]");
   EXPECT_FALSE(
       service().IsParentFolderManaged(BookmarkParentFolder::FromFolderNode(
-          model().bookmark_bar_node()->children()[0].get())));
+          model().bookmark_bar_node()->children()[0])));
 }
 
 TEST_F(BookmarkMergedSurfaceServiceTest, MoveToPermanentFolder) {
@@ -389,7 +387,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest, MoveToPermanentFolder) {
           /*old_index=*/1u, /*new_parent=*/BookmarkParentFolder::OtherFolder(),
           /*new_index=*/1u));
   // Move node "2" in bookmark bar to be after "4" in other node.
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[1].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[1];
   service().Move(node, BookmarkParentFolder::OtherFolder(), 1,
                  /*browser=*/nullptr);
   EXPECT_EQ(ModelStringFromNode(model().bookmark_bar_node()), "1 3 ");
@@ -411,7 +409,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   InSequence s;
   // Move from local bookmark bar to local other node.
   // Move node "2" in bookmark bar to be after "4" in other node.
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[1].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[1];
   EXPECT_CALL(
       mock_service_observer(),
       BookmarkNodeMoved(
@@ -431,7 +429,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
                   /*old_index=*/4u,
                   /*new_parent=*/BookmarkParentFolder::BookmarkBarFolder(),
                   /*new_index=*/1u));
-  node = model().bookmark_bar_node()->children()[1].get();
+  node = model().bookmark_bar_node()->children()[1];
   service().Move(node, BookmarkParentFolder::BookmarkBarFolder(), 1,
                  /*browser=*/nullptr);
   EXPECT_EQ(ModelStringFromNode(model().bookmark_bar_node()), "3 1 ");
@@ -447,7 +445,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
           /*old_parent=*/BookmarkParentFolder::OtherFolder(), /*old_index=*/0u,
           /*new_parent=*/BookmarkParentFolder::BookmarkBarFolder(),
           /*new_index=*/2u));
-  node = model().account_other_node()->children()[0].get();
+  node = model().account_other_node()->children()[0];
   service().Move(node, BookmarkParentFolder::BookmarkBarFolder(), 2,
                  /*browser=*/nullptr);
   EXPECT_EQ(ModelStringFromNode(model().bookmark_bar_node()), "3 1 ");
@@ -458,7 +456,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   EXPECT_EQ(service().GetIndexOf(node), 2u);
   EXPECT_EQ(
       service().GetNodeAtIndex(BookmarkParentFolder::BookmarkBarFolder(), 1u),
-      model().bookmark_bar_node()->children()[0].get());
+      model().bookmark_bar_node()->children()[0]);
 }
 
 TEST_F(BookmarkMergedSurfaceServiceTest, MoveIsNoOpWithAccountNodes) {
@@ -536,7 +534,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest, ScopedMoveChangeIsReset) {
   EXPECT_CALL(mock_service_observer(),
               BookmarkNodeMoved(/*old_parent=*/bb_folder, /*old_index=*/4,
                                 /*new_parent=*/bb_folder, /*new_index=*/5));
-  model().Move(model().bookmark_bar_node()->children()[1].get(),
+  model().Move(model().bookmark_bar_node()->children()[1],
                model().bookmark_bar_node(), 3u);
 }
 
@@ -547,9 +545,9 @@ TEST_F(BookmarkMergedSurfaceServiceTest, MoveToBookmarkNode) {
   AddNodesFromModelString(&model(), model().other_node(), "6 7 8 ");
 
   // Move node "8" from other node to node "f1" after "4".
-  const BookmarkNode* node_to_move = model().other_node()->children()[2].get();
+  const BookmarkNode* node_to_move = model().other_node()->children()[2];
   const BookmarkParentFolder destination = BookmarkParentFolder::FromFolderNode(
-      model().bookmark_bar_node()->children()[3].get());
+      model().bookmark_bar_node()->children()[3]);
   EXPECT_CALL(
       mock_service_observer(),
       BookmarkNodeMoved(/*old_parent=*/BookmarkParentFolder::OtherFolder(),
@@ -571,10 +569,8 @@ TEST_F(BookmarkMergedSurfaceServiceTest, MoveFromAccountToLocalStorage) {
   AddNodesFromModelString(&model(), model().account_bookmark_bar_node(),
                           "A1 A2 A3 ");
 
-  const BookmarkNode* node =
-      model().account_bookmark_bar_node()->children()[0].get();
-  const BookmarkNode* destination =
-      model().bookmark_bar_node()->children()[0].get();
+  const BookmarkNode* node = model().account_bookmark_bar_node()->children()[0];
+  const BookmarkNode* destination = model().bookmark_bar_node()->children()[0];
   const BookmarkParentFolder destination_folder(
       BookmarkParentFolder::FromFolderNode(destination));
 
@@ -606,9 +602,9 @@ TEST_F(BookmarkMergedSurfaceServiceTest, MoveFromLocalToAccountStorage) {
   AddNodesFromModelString(&model(), model().account_bookmark_bar_node(),
                           "f1:[ A1 A2 ] ");
 
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[0].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[0];
   const BookmarkNode* destination =
-      model().account_bookmark_bar_node()->children()[0].get();
+      model().account_bookmark_bar_node()->children()[0];
   const BookmarkParentFolder destination_folder(
       BookmarkParentFolder::FromFolderNode(destination));
 
@@ -640,11 +636,10 @@ TEST_F(BookmarkMergedSurfaceServiceTest, CopyBookmarkNodeData) {
   AddNodesFromModelString(&model(), model().other_node(), "6 7 8 f2:[ 9 ] ");
 
   // Copy node "f1" to "f2".
-  const BookmarkNode* node_to_copy =
-      model().bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* node_to_copy = model().bookmark_bar_node()->children()[3];
   const bookmarks::BookmarkNodeData::Element node_data(node_to_copy);
-  const BookmarkParentFolder destination = BookmarkParentFolder::FromFolderNode(
-      model().other_node()->children()[3].get());
+  const BookmarkParentFolder destination =
+      BookmarkParentFolder::FromFolderNode(model().other_node()->children()[3]);
 
   // Register second observer.
   MockBookmarkMergedSurfaceServiceObserver mock_service_observer2;
@@ -682,14 +677,14 @@ TEST_F(BookmarkMergedSurfaceServiceTest, CopyBookmarkNodeDataMultipleNodes) {
   AddNodesFromModelString(&model(), model().other_node(), "6 7 8 f2:[ 9 ] ");
 
   // Copy nodes "2" and "3" to "f2".
-  const BookmarkNode* n1 = model().bookmark_bar_node()->children()[1].get();
-  const BookmarkNode* n2 = model().bookmark_bar_node()->children()[2].get();
+  const BookmarkNode* n1 = model().bookmark_bar_node()->children()[1];
+  const BookmarkNode* n2 = model().bookmark_bar_node()->children()[2];
   std::vector<bookmarks::BookmarkNodeData::Element> nodes_data;
   nodes_data.emplace_back(n1);
   nodes_data.emplace_back(n2);
 
-  const BookmarkParentFolder destination = BookmarkParentFolder::FromFolderNode(
-      model().other_node()->children()[3].get());
+  const BookmarkParentFolder destination =
+      BookmarkParentFolder::FromFolderNode(model().other_node()->children()[3]);
 
   InSequence sequence;
   EXPECT_CALL(mock_service_observer(), BookmarkNodeAdded(destination, 0u));
@@ -710,8 +705,8 @@ TEST_F(BookmarkMergedSurfaceServiceTest, CopyBookmarkNodeToPermanentFolder) {
 
   // Copy node "7" and "8" to bookmark bar.
   std::vector<bookmarks::BookmarkNodeData::Element> nodes_data;
-  nodes_data.emplace_back(model().other_node()->children()[1].get());
-  nodes_data.emplace_back(model().other_node()->children()[2].get());
+  nodes_data.emplace_back(model().other_node()->children()[1]);
+  nodes_data.emplace_back(model().other_node()->children()[2]);
   const BookmarkParentFolder bb_folder(
       BookmarkParentFolder::BookmarkBarFolder());
 
@@ -724,17 +719,17 @@ TEST_F(BookmarkMergedSurfaceServiceTest, CopyBookmarkNodeToPermanentFolder) {
 
     EXPECT_EQ(ModelStringFromNode(model().bookmark_bar_node()), "1 7 8 2 3 ");
     EXPECT_EQ(service().GetNodeAtIndex(bb_folder, 1),
-              model().bookmark_bar_node()->children()[1].get());
+              model().bookmark_bar_node()->children()[1]);
     EXPECT_EQ(service().GetNodeAtIndex(bb_folder, 2),
-              model().bookmark_bar_node()->children()[2].get());
+              model().bookmark_bar_node()->children()[2]);
   }
 
   // New nodes are added to the account node.
   model().CreateAccountPermanentFolders();
   // Copy node "6" and "F2" to bookmark bar.
   nodes_data.clear();
-  nodes_data.emplace_back(model().other_node()->children()[0].get());
-  nodes_data.emplace_back(model().other_node()->children()[3].get());
+  nodes_data.emplace_back(model().other_node()->children()[0]);
+  nodes_data.emplace_back(model().other_node()->children()[3]);
   {
     InSequence sequence;
     // Register second observer.
@@ -777,15 +772,12 @@ TEST_F(BookmarkMergedSurfaceServiceTest, CopyBookmarkNodeToPermanentFolder) {
     EXPECT_EQ(ModelStringFromNode(model().account_bookmark_bar_node()),
               "6 f2:[ 9 f3:[ 1 ] 2 ] ");
     EXPECT_EQ(service().GetNodeAtIndex(bb_folder, 2),
-              model().account_bookmark_bar_node()->children()[0].get());
+              model().account_bookmark_bar_node()->children()[0]);
     EXPECT_EQ(service().GetNodeAtIndex(bb_folder, 3),
-              model().account_bookmark_bar_node()->children()[1].get());
-    EXPECT_EQ(obs1_expected_f3.as_non_permanent_folder(),
-              model()
-                  .account_bookmark_bar_node()
-                  ->children()[1]
-                  ->children()[1]
-                  .get());
+              model().account_bookmark_bar_node()->children()[1]);
+    EXPECT_EQ(
+        obs1_expected_f3.as_non_permanent_folder(),
+        model().account_bookmark_bar_node()->children()[1]->children()[1]);
     EXPECT_EQ(obs1_expected_f3, obs2_expected_f3);
   }
 }
@@ -797,7 +789,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest, ScopedAddNewNodesReset) {
 
   // Copy node "7" to bookmark bar.
   bookmarks::BookmarkNodeData::Element node_data(
-      model().other_node()->children()[1].get());
+      model().other_node()->children()[1]);
   const BookmarkParentFolder bb_folder(
       BookmarkParentFolder::BookmarkBarFolder());
   InSequence sequence;
@@ -806,13 +798,12 @@ TEST_F(BookmarkMergedSurfaceServiceTest, ScopedAddNewNodesReset) {
 
   EXPECT_EQ(ModelStringFromNode(model().bookmark_bar_node()), "1 7 2 3 ");
   EXPECT_EQ(service().GetNodeAtIndex(bb_folder, 1),
-            model().bookmark_bar_node()->children()[1].get());
+            model().bookmark_bar_node()->children()[1]);
 
   // Copy node "1" to "f2".
-  const BookmarkNode* node_to_copy =
-      model().bookmark_bar_node()->children()[0].get();
-  const BookmarkParentFolder destination = BookmarkParentFolder::FromFolderNode(
-      model().other_node()->children()[3].get());
+  const BookmarkNode* node_to_copy = model().bookmark_bar_node()->children()[0];
+  const BookmarkParentFolder destination =
+      BookmarkParentFolder::FromFolderNode(model().other_node()->children()[3]);
 
   EXPECT_CALL(mock_service_observer(), BookmarkNodeAdded(destination, 1u));
 
@@ -826,7 +817,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   CreateBookmarkMergedSurfaceService();
   AddNodesFromModelString(&model(), model().bookmark_bar_node(),
                           "1 2 3 f1:[ 4 5 ] ");
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[3];
   BookmarkParentFolder folder = BookmarkParentFolder::FromFolderNode(node);
   EXPECT_THAT(service().GetUnderlyingNodes(folder), UnorderedElementsAre(node));
 }
@@ -842,7 +833,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
 
   {
     // Non permanent managed node.
-    const BookmarkNode* node = managed_node()->children()[0].get();
+    const BookmarkNode* node = managed_node()->children()[0];
     BookmarkParentFolder folder = BookmarkParentFolder::FromFolderNode(node);
     EXPECT_THAT(service().GetUnderlyingNodes(folder),
                 UnorderedElementsAre(node));
@@ -873,7 +864,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   CreateBookmarkMergedSurfaceService();
   AddNodesFromModelString(&model(), model().bookmark_bar_node(),
                           "1 2 3 f1:[ 4 5 ] ");
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[3];
   BookmarkParentFolder folder = BookmarkParentFolder::FromFolderNode(node);
   EXPECT_EQ(service().GetDefaultParentForNewNodes(folder), node);
 }
@@ -904,7 +895,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   // Fetch second node to get the folder since a node was already added at
   // creation.
   const BookmarkNode* managed_folder =
-      managed_node()->children()[1].get()->children()[0].get();
+      managed_node()->children()[1]->children()[0];
   ASSERT_TRUE(managed_folder->is_folder());
   ASSERT_FALSE(managed_folder->parent()->is_permanent_node());
   BookmarkParentFolder folder =
@@ -941,12 +932,11 @@ TEST_F(BookmarkMergedSurfaceServiceTest, BookmarkNodeAdded) {
   new_node = model().AddURL(account_bb_node, 1, u"A2", kUrl);
   EXPECT_EQ(service().GetNodeAtIndex(bb_folder, 1u), new_node);
 
-  EXPECT_THAT(service().GetChildren(bb_folder),
-              HasOrderedChildren(std::vector<const BookmarkNode*>{
-                  account_bb_node->children()[0].get(),
-                  account_bb_node->children()[1].get(),
-                  local_bb_node->children()[0].get(),
-                  local_bb_node->children()[1].get()}));
+  EXPECT_THAT(
+      service().GetChildren(bb_folder),
+      HasOrderedChildren(std::vector<const BookmarkNode*>{
+          account_bb_node->children()[0], account_bb_node->children()[1],
+          local_bb_node->children()[0], local_bb_node->children()[1]}));
 
   // Add new node to `folder_node`.
   BookmarkParentFolder folder(
@@ -967,17 +957,16 @@ TEST_F(BookmarkMergedSurfaceServiceTest, BookmarkNodeRemovedOrderingTracked) {
   AddNodesFromModelString(&model(), local_bb_node, "1 2 3 f1:[ 4 5 ] ");
   AddNodesFromModelString(&model(), account_bb_node, "7 8 9 f3:[ 10 11 ] ");
 
-  const auto& local_children = local_bb_node->children();
-  const auto& account_children = account_bb_node->children();
+  BookmarkNodeChildrenView local_children = local_bb_node->children();
+  BookmarkNodeChildrenView account_children = account_bb_node->children();
   std::vector<const BookmarkNode*> expected_children{
-      account_children[0].get(), account_children[1].get(),
-      account_children[2].get(), account_children[3].get(),
-      local_children[0].get(),   local_children[1].get(),
-      local_children[2].get(),   local_children[3].get()};
+      account_children[0], account_children[1], account_children[2],
+      account_children[3], local_children[0],   local_children[1],
+      local_children[2],   local_children[3]};
   EXPECT_THAT(service().GetChildren(bb_folder),
               HasOrderedChildren(expected_children));
 
-  const BookmarkNode* node_to_remove = local_children[2].get();
+  const BookmarkNode* node_to_remove = local_children[2];
   size_t across_storage_index = service().GetIndexOf(node_to_remove);
   ASSERT_EQ(across_storage_index, 6u);
 
@@ -991,7 +980,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest, BookmarkNodeRemovedOrderingTracked) {
   EXPECT_THAT(service().GetChildren(bb_folder),
               HasOrderedChildren(expected_children));
 
-  node_to_remove = account_children[1].get();
+  node_to_remove = account_bb_node->children()[1];
   across_storage_index = service().GetIndexOf(node_to_remove);
   ASSERT_EQ(across_storage_index, 1u);
   EXPECT_CALL(
@@ -1014,13 +1003,12 @@ TEST_F(BookmarkMergedSurfaceServiceTest, BookmarkNodeRemovedCustomOrder) {
   BookmarkParentFolder bb_folder = BookmarkParentFolder::BookmarkBarFolder();
   AddNodesFromModelString(&model(), local_bb_node, "1 2 3 f1:[ 4 5 ] ");
   AddNodesFromModelString(&model(), account_bb_node, "7 8 9 f3:[ 10 11 ] ");
-  const auto& local_children = local_bb_node->children();
-  const auto& account_children = account_bb_node->children();
+  BookmarkNodeChildrenView local_children = local_bb_node->children();
+  BookmarkNodeChildrenView account_children = account_bb_node->children();
   std::vector<const BookmarkNode*> expected_children{
-      account_children[0].get(), account_children[1].get(),
-      local_children[0].get(),   local_children[1].get(),
-      account_children[2].get(), local_children[2].get(),
-      account_children[3].get(), local_children[3].get()};
+      account_children[0], account_children[1], local_children[0],
+      local_children[1],   account_children[2], local_children[2],
+      account_children[3], local_children[3]};
   for (size_t i = 0; i < expected_children.size(); i++) {
     service().Move(expected_children[i], bb_folder, i, /*browser=*/nullptr);
   }
@@ -1028,12 +1016,13 @@ TEST_F(BookmarkMergedSurfaceServiceTest, BookmarkNodeRemovedCustomOrder) {
               HasOrderedChildren(expected_children));
 
   const size_t index_node_to_remove = 1u;
-  EXPECT_CALL(mock_service_observer(),
-              BookmarkNodesRemoved(
-                  bb_folder, UnorderedElementsAre(account_children[1].get())));
+  const BookmarkNode* node_to_remove = expected_children[index_node_to_remove];
+  EXPECT_CALL(
+      mock_service_observer(),
+      BookmarkNodesRemoved(bb_folder, UnorderedElementsAre(node_to_remove)));
   expected_children.erase(expected_children.cbegin() + index_node_to_remove);
-  model().Remove(account_children[1].get(),
-                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
+  model().Remove(node_to_remove, bookmarks::metrics::BookmarkEditSource::kOther,
+                 FROM_HERE);
   EXPECT_THAT(service().GetChildren(bb_folder),
               HasOrderedChildren(expected_children));
 }
@@ -1045,9 +1034,8 @@ TEST_F(BookmarkMergedSurfaceServiceTest, BookmarkNodeRemovedNonTrackedNode) {
 
   // Remove node "4".
   const size_t index = 0;
-  const BookmarkNode* parent_node =
-      model().bookmark_bar_node()->children()[3].get();
-  const BookmarkNode* node_to_remove = parent_node->children()[index].get();
+  const BookmarkNode* parent_node = model().bookmark_bar_node()->children()[3];
+  const BookmarkNode* node_to_remove = parent_node->children()[index];
 
   EXPECT_CALL(
       mock_service_observer(),
@@ -1067,15 +1055,14 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
                           "1 2 3 f1:[ 4 5 ] ");
   AddNodesFromModelString(&model(), model().account_bookmark_bar_node(),
                           "7 8 9 f3:[ 10 11 ] ");
-  const auto& account_child_nodes =
+  BookmarkNodeChildrenView account_child_nodes =
       model().account_bookmark_bar_node()->children();
   EXPECT_CALL(
       mock_service_observer(),
-      BookmarkNodesRemoved(bb_folder,
-                           UnorderedElementsAre(account_child_nodes[0].get(),
-                                                account_child_nodes[1].get(),
-                                                account_child_nodes[2].get(),
-                                                account_child_nodes[3].get())));
+      BookmarkNodesRemoved(
+          bb_folder, UnorderedElementsAre(
+                         account_child_nodes[0], account_child_nodes[1],
+                         account_child_nodes[2], account_child_nodes[3])));
   model().RemoveAccountPermanentFolders();
 }
 
@@ -1088,14 +1075,16 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
                           "1 2 3 f1:[ 4 5 ] ");
   AddNodesFromModelString(&model(), model().account_bookmark_bar_node(),
                           "7 8 9 f3:[ 10 11 ] ");
-  const auto& local_children = model().bookmark_bar_node()->children();
-  const auto& account_children =
+  BookmarkNodeChildrenView local_children =
+      model().bookmark_bar_node()->children();
+  BookmarkNodeChildrenView account_children =
       model().account_bookmark_bar_node()->children();
+  const std::vector<const BookmarkNode*> expected_local_children =
+      base::ToVector(local_children);
   std::vector<const BookmarkNode*> expected_children{
-      account_children[0].get(), account_children[1].get(),
-      local_children[0].get(),   local_children[1].get(),
-      account_children[2].get(), local_children[2].get(),
-      account_children[3].get(), local_children[3].get()};
+      account_children[0], account_children[1], local_children[0],
+      local_children[1],   account_children[2], local_children[2],
+      account_children[3], local_children[3]};
   for (size_t i = 0; i < expected_children.size(); i++) {
     service().Move(expected_children[i], bb_folder, i, /*browser=*/nullptr);
   }
@@ -1111,9 +1100,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   model().RemoveAccountPermanentFolders();
 
   EXPECT_THAT(service().GetChildren(bb_folder),
-              HasOrderedChildren(std::vector<const BookmarkNode*>{
-                  local_children[0].get(), local_children[1].get(),
-                  local_children[2].get(), local_children[3].get()}));
+              HasOrderedChildren(expected_local_children));
 }
 
 TEST_F(BookmarkMergedSurfaceServiceTest,
@@ -1137,14 +1124,13 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   BookmarkParentFolder bb_folder = BookmarkParentFolder::BookmarkBarFolder();
   AddNodesFromModelString(&model(), model().account_bookmark_bar_node(),
                           "1 2 3 ");
-  const auto& account_child_nodes =
+  BookmarkNodeChildrenView account_child_nodes =
       model().account_bookmark_bar_node()->children();
-  EXPECT_CALL(
-      mock_service_observer(),
-      BookmarkNodesRemoved(bb_folder,
-                           UnorderedElementsAre(account_child_nodes[0].get(),
-                                                account_child_nodes[1].get(),
-                                                account_child_nodes[2].get())));
+  EXPECT_CALL(mock_service_observer(),
+              BookmarkNodesRemoved(
+                  bb_folder, UnorderedElementsAre(account_child_nodes[0],
+                                                  account_child_nodes[1],
+                                                  account_child_nodes[2])));
   model().RemoveAccountPermanentFolders();
   EXPECT_FALSE(service().GetChildrenCount(bb_folder));
 }
@@ -1167,12 +1153,12 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   const size_t other_folder_size = service().GetChildrenCount(other_folder);
 
   // Move from bookmark bar `f1` to other node after `B`.
-  const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3];
   const size_t old_index = service().GetIndexOf(f1);
   ASSERT_EQ(old_index, 7u);
 
   const size_t expected_new_index = 5u;
-  ASSERT_EQ(service().GetIndexOf(model().other_node()->children()[1].get()),
+  ASSERT_EQ(service().GetIndexOf(model().other_node()->children()[1]),
             expected_new_index - 1);
   EXPECT_CALL(
       mock_service_observer(),
@@ -1196,14 +1182,14 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   BookmarkParentFolder bb_folder = BookmarkParentFolder::BookmarkBarFolder();
 
   // Move `f1` to `account_bookmark_bar_node()` at the end.
-  const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* f1 = model().bookmark_bar_node()->children()[3];
   size_t old_index = service().GetIndexOf(f1);
   ASSERT_EQ(old_index, 7u);
 
   size_t expected_new_index = 4u;
-  ASSERT_EQ(service().GetIndexOf(
-                model().account_bookmark_bar_node()->children()[3].get()),
-            expected_new_index - 1);
+  ASSERT_EQ(
+      service().GetIndexOf(model().account_bookmark_bar_node()->children()[3]),
+      expected_new_index - 1);
   EXPECT_CALL(mock_service_observer(),
               BookmarkNodeMoved(/*old_parent=*/bb_folder, old_index,
                                 /*new_parent=*/bb_folder, expected_new_index));
@@ -1213,8 +1199,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   EXPECT_EQ(service().GetIndexOf(f1), expected_new_index);
 
   // Move within same parent folder.
-  const BookmarkNode* node =
-      model().account_bookmark_bar_node()->children()[1].get();
+  const BookmarkNode* node = model().account_bookmark_bar_node()->children()[1];
   old_index = service().GetIndexOf(node);
   expected_new_index = 2u;
   EXPECT_CALL(mock_service_observer(),
@@ -1237,9 +1222,8 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   const size_t bb_folder_size = service().GetChildrenCount(bb_folder);
 
   // Move `3` to `account_bookmark_bar_node()` at the end.
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[2].get();
-  const BookmarkNode* f3 =
-      model().account_bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[2];
+  const BookmarkNode* f3 = model().account_bookmark_bar_node()->children()[3];
   const size_t old_index = service().GetIndexOf(node);
   ASSERT_EQ(old_index, 6u);
 
@@ -1267,9 +1251,8 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
   const size_t bb_folder_size = service().GetChildrenCount(bb_folder);
 
   // Move `4` from f1 to `account_bookmark_bar_node()` at index 1.
-  const BookmarkNode* old_parent =
-      model().bookmark_bar_node()->children()[3].get();
-  const BookmarkNode* node = old_parent->children()[0].get();
+  const BookmarkNode* old_parent = model().bookmark_bar_node()->children()[3];
+  const BookmarkNode* node = old_parent->children()[0];
   const size_t old_index = service().GetIndexOf(node);
   ASSERT_EQ(old_index, 0u);
 
@@ -1289,7 +1272,7 @@ TEST_F(BookmarkMergedSurfaceServiceTest, BookmarkNodeChanged) {
   AddNodesFromModelString(&model(), model().bookmark_bar_node(),
                           "1 2 3 f1:[ 4 5 ] ");
   const GURL kUrl("http://url.com");
-  const BookmarkNode* node = model().bookmark_bar_node()->children()[0].get();
+  const BookmarkNode* node = model().bookmark_bar_node()->children()[0];
 
   const std::u16string kNewTitle(u"goo");
   EXPECT_CALL(mock_service_observer(), BookmarkNodeChanged(node));
@@ -1321,10 +1304,10 @@ TEST_F(BookmarkMergedSurfaceServiceTest,
 
   // Reorder bar node's bookmarks in reverse order.
   std::vector<const BookmarkNode*> new_order = {
-      parent->children()[3].get(),
-      parent->children()[2].get(),
-      parent->children()[1].get(),
-      parent->children()[0].get(),
+      parent->children()[3],
+      parent->children()[2],
+      parent->children()[1],
+      parent->children()[0],
   };
 
   EXPECT_CALL(mock_service_observer(),
@@ -1453,10 +1436,10 @@ TEST(BookmarkMergedSurfaceServiceLoadingTest, CustomOrder) {
 
   EXPECT_EQ(
       service.GetNodeAtIndex(BookmarkParentFolder::BookmarkBarFolder(), 0),
-      model->bookmark_bar_node()->children()[0].get());
+      model->bookmark_bar_node()->children()[0]);
   EXPECT_EQ(
       service.GetNodeAtIndex(BookmarkParentFolder::BookmarkBarFolder(), 1),
-      model->account_bookmark_bar_node()->children()[0].get());
+      model->account_bookmark_bar_node()->children()[0]);
 }
 
 }  // namespace

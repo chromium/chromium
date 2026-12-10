@@ -169,7 +169,7 @@ const BookmarkNode* ReadingListManagerImpl::GetNodeByID(int64_t id) const {
   if (root_->id() == id)
     return root_.get();
 
-  for (const BookmarkNode* child : root_->children_view()) {
+  for (const BookmarkNode* child : root_->children()) {
     if (child->id() == id)
       return child;
   }
@@ -188,7 +188,7 @@ void ReadingListManagerImpl::GetMatchingNodes(
   if (query_words.empty())
     return;
 
-  for (const BookmarkNode* node : root_->children_view()) {
+  for (const BookmarkNode* node : root_->children()) {
     if (bookmarks::DoesBookmarkContainWords(node->GetTitle(), node->url(),
                                             query_words)) {
       results->push_back(node);
@@ -290,7 +290,7 @@ const BookmarkNode* ReadingListManagerImpl::FindBookmarkByURL(
   if (!url.is_valid())
     return nullptr;
 
-  for (const BookmarkNode* child : root_->children_view()) {
+  for (const BookmarkNode* child : root_->children()) {
     if (url == child->url())
       return child;
   }

@@ -7,6 +7,7 @@
 #import <CoreSpotlight/CoreSpotlight.h>
 
 #import <memory>
+#import <ranges>
 #import <stack>
 
 #import "base/memory/raw_ptr.h"
@@ -174,8 +175,8 @@ class SpotlightBookmarkModelBridge;
     [self removeURLNodeFromIndex:node];
     return;
   }
-  for (const auto& child : node->children()) {
-    [self removeNodeFromIndex:child.get()];
+  for (const bookmarks::BookmarkNode* child : node->children()) {
+    [self removeNodeFromIndex:child];
   }
 }
 
@@ -332,9 +333,9 @@ class SpotlightBookmarkModelBridge;
       [self refreshItemWithURL:node->url()
                          title:base::SysUTF16ToNSString(node->GetTitle())];
     } else {
-      for (auto it = node->children().rbegin(); it != node->children().rend();
-           ++it) {
-        _indexingStack.push(it->get()->id());
+      for (const bookmarks::BookmarkNode* child :
+           std::views::reverse(node->children())) {
+        _indexingStack.push(child->id());
       }
     }
   }

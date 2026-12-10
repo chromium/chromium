@@ -704,7 +704,7 @@ void Remove(int profile, const BookmarkNode* parent, size_t index) {
   ASSERT_EQ(bookmarks::GetBookmarkNodeByID(model, parent->id()), parent)
       << "Node " << parent->GetTitle() << " does not belong to "
       << "Profile " << profile;
-  model->Remove(parent->children()[index].get(),
+  model->Remove(parent->children()[index],
                 bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 }
 
@@ -726,7 +726,7 @@ void ReverseChildOrder(int profile, const BookmarkNode* parent) {
     return;
   }
   for (size_t i = 0; i < parent->children().size(); ++i) {
-    Move(profile, parent->children().back().get(), parent, i);
+    Move(profile, parent->children().back(), parent, i);
   }
 }
 

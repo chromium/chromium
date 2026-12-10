@@ -6,7 +6,6 @@
 
 #import <algorithm>
 #import <iterator>
-#import <memory>
 #import <string>
 #import <vector>
 
@@ -15,6 +14,7 @@
 #import "base/time/time.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
+#import "components/bookmarks/browser/bookmark_node_children_view.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/sync/base/user_selectable_type.h"
 #import "components/sync/test/test_sync_service.h"
@@ -27,12 +27,12 @@ namespace bookmark_utils_ios {
 namespace {
 
 using bookmarks::BookmarkNode;
+using bookmarks::BookmarkNodeChildrenView;
 
-std::vector<std::u16string> GetBookmarkTitles(
-    const std::vector<std::unique_ptr<BookmarkNode>>& nodes) {
+std::vector<std::u16string> GetBookmarkTitles(BookmarkNodeChildrenView nodes) {
   std::vector<std::u16string> result;
   std::ranges::transform(nodes, std::back_inserter(result),
-                         [](const auto& node) { return node->GetTitle(); });
+                         &BookmarkNode::GetTitle);
   return result;
 }
 
@@ -92,9 +92,8 @@ TEST_F(BookmarkIOSUtilsUnitTest, CreateOrUpdateWithinStorage) {
   EXPECT_TRUE(
       UpdateBookmark(node, new_title, new_url, folder, bookmark_model_));
 
-  ASSERT_THAT(mobile_node->children(),
-              testing::ElementsAre(testing::Pointer(folder)));
-  ASSERT_THAT(folder->children(), testing::ElementsAre(testing::Pointer(node)));
+  ASSERT_THAT(mobile_node->children(), testing::ElementsAre(folder));
+  ASSERT_THAT(folder->children(), testing::ElementsAre(node));
   EXPECT_EQ(node->GetTitle(), base::SysNSStringToUTF16(new_title));
   EXPECT_EQ(node->GetTitledUrlNodeUrl(), new_url);
 }
@@ -115,7 +114,7 @@ TEST_F(BookmarkIOSUtilsUnitTest, CreateOrUpdateBetweenStorages) {
 
   EXPECT_THAT(local_mobile_node->children(), testing::IsEmpty());
   ASSERT_THAT(account_mobile_node->children(), testing::SizeIs(1));
-  const BookmarkNode* moved_node = account_mobile_node->children()[0].get();
+  const BookmarkNode* moved_node = account_mobile_node->children()[0];
   EXPECT_EQ(moved_node->GetTitle(), base::SysNSStringToUTF16(new_title));
   EXPECT_EQ(moved_node->GetTitledUrlNodeUrl(), new_url);
 }
@@ -141,10 +140,10 @@ TEST_F(BookmarkIOSUtilsUnitTest, DeleteNodes) {
   DeleteBookmarks(toDelete, bookmark_model_, FROM_HERE);
 
   EXPECT_EQ(2u, mobileNode->children().size());
-  const BookmarkNode* child0 = mobileNode->children()[0].get();
+  const BookmarkNode* child0 = mobileNode->children()[0];
   EXPECT_EQ(child0, f1);
   EXPECT_EQ(3u, child0->children().size());
-  const BookmarkNode* child1 = mobileNode->children()[1].get();
+  const BookmarkNode* child1 = mobileNode->children()[1];
   EXPECT_EQ(child1, b);
   EXPECT_EQ(0u, child1->children().size());
 }
@@ -199,11 +198,8 @@ TEST_F(BookmarkIOSUtilsUnitTest, MoveNodesBetweenStorages) {
   const BookmarkNode* moved_c = to_move[3];
   EXPECT_EQ(moved_c->GetTitle(), u"c");
 
-  EXPECT_THAT(f2->children(),
-              ::testing::UnorderedElementsAre(
-                  ::testing::Pointer(f2a), ::testing::Pointer(moved_f1),
-                  ::testing::Pointer(moved_f1a), ::testing::Pointer(moved_b),
-                  ::testing::Pointer(moved_c)));
+  EXPECT_THAT(f2->children(), ::testing::UnorderedElementsAre(
+                                  f2a, moved_f1, moved_f1a, moved_b, moved_c));
 }
 
 TEST_F(BookmarkIOSUtilsUnitTest, TestCreateBookmarkPath) {

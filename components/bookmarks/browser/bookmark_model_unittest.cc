@@ -332,7 +332,7 @@ void VerifyModelMatchesNode(TestNode* expected, const BookmarkNode* actual) {
   ASSERT_EQ(expected->children().size(), actual->children().size());
   for (size_t i = 0; i < expected->children().size(); ++i) {
     TestNode* expected_child = expected->children()[i].get();
-    const BookmarkNode* actual_child = actual->children()[i].get();
+    const BookmarkNode* actual_child = actual->children()[i];
     ASSERT_EQ(expected_child->GetTitle(), actual_child->GetTitle());
     if (expected_child->value == BookmarkNode::FOLDER) {
       ASSERT_EQ(BookmarkNode::FOLDER, actual_child->type());
@@ -396,10 +396,10 @@ class BookmarkModelTest : public testing::Test {
 
   std::vector<const BookmarkPermanentNode*> GetVisiblePermanentNodes() const {
     std::vector<const BookmarkPermanentNode*> visible_nodes;
-    for (const auto& node : model_->root_node()->children()) {
+    for (const BookmarkNode* node : model_->root_node()->children()) {
       if (node->IsVisible()) {
         visible_nodes.push_back(
-            static_cast<const BookmarkPermanentNode*>(node.get()));
+            static_cast<const BookmarkPermanentNode*>(node));
       }
     }
     return visible_nodes;
@@ -417,7 +417,7 @@ class BookmarkModelTest : public testing::Test {
     size_t visible_index = 0;
 
     for (size_t m_index = 0; m_index < index; ++m_index) {
-      const auto& child = model_->root_node()->children()[m_index];
+      const BookmarkNode* child = model_->root_node()->children()[m_index];
       if (child->IsVisible()) {
         ++visible_index;
       }
@@ -1027,9 +1027,9 @@ TEST_F(BookmarkModelTest, SetFolderTitle) {
 
   // Should not change the hierarchy.
   EXPECT_EQ(bookmark_bar_node->children().size(), 1u);
-  EXPECT_EQ(bookmark_bar_node->children().front().get(), folder);
+  EXPECT_EQ(bookmark_bar_node->children().front(), folder);
   EXPECT_EQ(folder->children().size(), 1u);
-  EXPECT_EQ(folder->children().front().get(), node);
+  EXPECT_EQ(folder->children().front(), node);
   EXPECT_EQ(node->parent(), folder);
 
   // Should update the index.
@@ -1099,9 +1099,9 @@ TEST_F(BookmarkModelTest, Move) {
 
   EXPECT_EQ(folder1, node->parent());
   EXPECT_EQ(1u, bookmark_bar_node->children().size());
-  EXPECT_EQ(folder1, bookmark_bar_node->children().front().get());
+  EXPECT_EQ(folder1, bookmark_bar_node->children().front());
   EXPECT_EQ(1u, folder1->children().size());
-  EXPECT_EQ(node, folder1->children().front().get());
+  EXPECT_EQ(node, folder1->children().front());
 
   auto matches = model()->GetBookmarksMatching(
       u"folder foo", /*max_count=*/1, query_parser::MatchingAlgorithm::DEFAULT);
@@ -1146,7 +1146,7 @@ TEST_F(BookmarkModelTest, MoveToSameParent) {
     EXPECT_CALL(mock_observer(), OnWillMoveBookmarkNode(parent, 1, parent, 0));
     EXPECT_CALL(mock_observer(), BookmarkNodeMoved(parent, 1, parent, 0));
 
-    model()->Move(parent->children()[1].get(), parent, 0);
+    model()->Move(parent->children()[1], parent, 0);
   }
   VerifyModelMatchesNode(&bac, parent);
   ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(&mock_observer()));
@@ -1155,7 +1155,7 @@ TEST_F(BookmarkModelTest, MoveToSameParent) {
   {
     EXPECT_CALL(mock_observer(), OnWillMoveBookmarkNode).Times(0);
     EXPECT_CALL(mock_observer(), BookmarkNodeMoved).Times(0);
-    model()->Move(parent->children()[1].get(), parent, 1);
+    model()->Move(parent->children()[1], parent, 1);
   }
   VerifyModelMatchesNode(&bac, parent);
   ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(&mock_observer()));
@@ -1164,7 +1164,7 @@ TEST_F(BookmarkModelTest, MoveToSameParent) {
   {
     EXPECT_CALL(mock_observer(), OnWillMoveBookmarkNode).Times(0);
     EXPECT_CALL(mock_observer(), BookmarkNodeMoved).Times(0);
-    model()->Move(parent->children()[1].get(), parent, 2);
+    model()->Move(parent->children()[1], parent, 2);
   }
   VerifyModelMatchesNode(&bac, parent);
   ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(&mock_observer()));
@@ -1176,7 +1176,7 @@ TEST_F(BookmarkModelTest, MoveToSameParent) {
     EXPECT_CALL(mock_observer(), OnWillMoveBookmarkNode(parent, 1, parent, 2));
     EXPECT_CALL(mock_observer(), BookmarkNodeMoved(parent, 1, parent, 2));
 
-    model()->Move(parent->children()[1].get(), parent, 3);
+    model()->Move(parent->children()[1], parent, 3);
   }
   VerifyModelMatchesNode(&bca, parent);
 }
@@ -1222,7 +1222,7 @@ TEST_F(BookmarkModelTest, MoveURLFromFolder) {
   EXPECT_EQ(bookmark_bar_node->children().size(), 2u);
   EXPECT_EQ(folder1->children().size(), 0u);
   EXPECT_EQ(folder2->children().size(), 1u);
-  EXPECT_EQ(folder2->children().front().get(), node);
+  EXPECT_EQ(folder2->children().front(), node);
 
   auto matches = model()->GetBookmarksMatching(
       u"folder foo", /*max_count=*/1, query_parser::MatchingAlgorithm::DEFAULT);
@@ -1245,7 +1245,7 @@ TEST_F(BookmarkModelTest, MoveURLFromFolder) {
   EXPECT_EQ(bookmark_bar_node->children().size(), 2u);
   EXPECT_EQ(folder1->children().size(), 1u);
   EXPECT_EQ(folder2->children().size(), 0u);
-  EXPECT_EQ(folder1->children().front().get(), node);
+  EXPECT_EQ(folder1->children().front(), node);
 
   matches = model()->GetBookmarksMatching(
       u"folder foo", /*max_count=*/1, query_parser::MatchingAlgorithm::DEFAULT);
@@ -1275,13 +1275,13 @@ TEST_F(BookmarkModelTest, MoveFolder) {
 
   // Should update the hierarchy.
   EXPECT_EQ(bookmark_bar_node->children().size(), 2u);
-  EXPECT_EQ(bookmark_bar_node->children()[0].get(), folder1);
-  EXPECT_EQ(bookmark_bar_node->children()[1].get(), folder2);
+  EXPECT_EQ(bookmark_bar_node->children()[0], folder1);
+  EXPECT_EQ(bookmark_bar_node->children()[1], folder2);
   EXPECT_EQ(folder1->children().size(), 0u);
   EXPECT_EQ(folder2->children().size(), 1u);
-  EXPECT_EQ(folder2->children()[0].get(), folder3);
+  EXPECT_EQ(folder2->children()[0], folder3);
   EXPECT_EQ(folder3->children().size(), 1u);
-  EXPECT_EQ(folder3->children()[0].get(), node);
+  EXPECT_EQ(folder3->children()[0], node);
 
   // Should update the index.
   auto matches = model()->GetBookmarksMatching(
@@ -1479,7 +1479,7 @@ TEST_F(BookmarkModelTest, MostRecentlyModifiedFolders) {
 
   // Nuke the folder and do another fetch, making sure folder isn't in the
   // returned list.
-  model()->Remove(folder->parent()->children().front().get(),
+  model()->Remove(folder->parent()->children().front(),
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   most_recent_folders = GetMostRecentlyModifiedUserFolders(model());
   EXPECT_FALSE(std::ranges::contains(most_recent_folders, folder));
@@ -1626,15 +1626,15 @@ TEST_F(BookmarkModelTest, Sort) {
   const BookmarkNode* parent = model()->bookmark_bar_node();
   PopulateBookmarkNode(&bbn, model(), parent);
 
-  const BookmarkNode* child1 = parent->children_view()[1];
+  const BookmarkNode* child1 = parent->children()[1];
   model()->SetTitle(child1, u"a",
                     bookmarks::metrics::BookmarkEditSource::kOther);
-  model()->Remove(child1->children()[0].get(),
+  model()->Remove(child1->children()[0],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
-  const BookmarkNode* child3 = parent->children_view()[3];
+  const BookmarkNode* child3 = parent->children()[3];
   model()->SetTitle(child3, u"C",
                     bookmarks::metrics::BookmarkEditSource::kOther);
-  model()->Remove(child3->children()[0].get(),
+  model()->Remove(child3->children()[0],
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 
   // Sort the children of the bookmark bar node.
@@ -1660,10 +1660,10 @@ TEST_F(BookmarkModelTest, Reorder) {
 
   // Reorder bar node's bookmarks in reverse order.
   std::vector<const BookmarkNode*> new_order = {
-      parent->children()[3].get(),
-      parent->children()[2].get(),
-      parent->children()[1].get(),
-      parent->children()[0].get(),
+      parent->children()[3],
+      parent->children()[2],
+      parent->children()[1],
+      parent->children()[0],
   };
   testing::InSequence seq;
   EXPECT_CALL(mock_observer(), OnWillReorderBookmarkNode(parent));
@@ -1686,10 +1686,10 @@ TEST_F(BookmarkModelTest, NoOpReorderCall) {
   PopulateBookmarkNode(&bbn, model(), parent);
 
   std::vector<const BookmarkNode*> same_order = {
-      parent->children()[0].get(),
-      parent->children()[1].get(),
-      parent->children()[2].get(),
-      parent->children()[3].get(),
+      parent->children()[0],
+      parent->children()[1],
+      parent->children()[2],
+      parent->children()[3],
   };
   EXPECT_CALL(mock_observer(), OnWillReorderBookmarkNode).Times(0);
   EXPECT_CALL(mock_observer(), BookmarkNodeChildrenReordered).Times(0);
@@ -1711,7 +1711,7 @@ TEST_F(BookmarkModelTest, ReorderCallWithSizeMismatch) {
   PopulateBookmarkNode(&bbn, model(), parent);
 
   std::vector<const BookmarkNode*> order_with_size_mismatch = {
-      parent->children()[1].get(),
+      parent->children()[1],
   };
   EXPECT_CALL(mock_observer(), OnWillReorderBookmarkNode).Times(0);
   EXPECT_CALL(mock_observer(), BookmarkNodeChildrenReordered).Times(0);
@@ -2095,7 +2095,7 @@ TEST_F(BookmarkModelTest, NodeVisibility_CreateAccountPermanentFolders) {
   EXPECT_CALL(observer, BookmarkNodeAdded(_, 3, _))
       .WillOnce(
           WithArgs<0, 1>([this](const BookmarkNode* parent, size_t index) {
-            const BookmarkNode* node = parent->children()[index].get();
+            const BookmarkNode* node = parent->children()[index];
             EXPECT_EQ(node, model()->account_bookmark_bar_node());
             EXPECT_TRUE(node->IsVisible());
             EXPECT_THAT(GetVisiblePermanentNodes(),
@@ -2105,7 +2105,7 @@ TEST_F(BookmarkModelTest, NodeVisibility_CreateAccountPermanentFolders) {
   EXPECT_CALL(observer, BookmarkNodeAdded(_, 4, _))
       .WillOnce(
           WithArgs<0, 1>([this](const BookmarkNode* parent, size_t index) {
-            const BookmarkNode* node = parent->children()[index].get();
+            const BookmarkNode* node = parent->children()[index];
             EXPECT_EQ(node, model()->account_other_node());
             EXPECT_TRUE(node->IsVisible());
             EXPECT_THAT(GetVisiblePermanentNodes(),
@@ -2116,7 +2116,7 @@ TEST_F(BookmarkModelTest, NodeVisibility_CreateAccountPermanentFolders) {
   EXPECT_CALL(observer, BookmarkNodeAdded(_, 5, _))
       .WillOnce(
           WithArgs<0, 1>([this](const BookmarkNode* parent, size_t index) {
-            const BookmarkNode* node = parent->children()[index].get();
+            const BookmarkNode* node = parent->children()[index];
             EXPECT_EQ(node, model()->account_mobile_node());
             EXPECT_FALSE(node->IsVisible());
             EXPECT_THAT(GetVisiblePermanentNodes(),
@@ -2489,7 +2489,7 @@ TEST_F(BookmarkModelTest, TitledUrlIndexUpdatedOnRemove) {
                     .size());
 
   // Remove the node and make sure we don't get back any results.
-  model()->Remove(bookmark_bar_node->children().front().get(),
+  model()->Remove(bookmark_bar_node->children().front(),
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   EXPECT_EQ(0U, model()
                     ->GetBookmarksMatching(
@@ -2516,7 +2516,7 @@ TEST_F(BookmarkModelTest, TitledUrlIndexUpdatedOnChangeTitle) {
                     .size());
 
   // Change the title.
-  model()->SetTitle(bookmark_bar_node->children().front().get(), kNewTitle,
+  model()->SetTitle(bookmark_bar_node->children().front(), kNewTitle,
                     metrics::BookmarkEditSource::kOther);
 
   // Verify that we only get results for the new title.
@@ -2549,7 +2549,7 @@ TEST_F(BookmarkModelTest, TitledUrlIndexUpdatedOnChangeURL) {
                     .size());
 
   // Change the URL.
-  model()->SetURL(bookmark_bar_node->children().front().get(), kNewUr,
+  model()->SetURL(bookmark_bar_node->children().front(), kNewUr,
                   metrics::BookmarkEditSource::kOther);
 
   // Verify that we only get results for the new URL.
@@ -3857,12 +3857,12 @@ TEST(BookmarkNodeTest, TreeOperations) {
   // Use a 3-cycle so `new_children[new_order[i]] = children_[i]` is
   // distinguished from its inverse permutation.
   folder->ReorderChildren({1, 2, 0});
-  EXPECT_THAT(folder->children_view(), ElementsAre(url_c, url_a, url_b));
+  EXPECT_THAT(folder->children(), ElementsAre(url_c, url_a, url_b));
 
   folder->SortChildren([](const BookmarkNode* lhs, const BookmarkNode* rhs) {
     return lhs->GetTitle() < rhs->GetTitle();
   });
-  EXPECT_THAT(folder->children_view(), ElementsAre(url_a, url_b, url_c));
+  EXPECT_THAT(folder->children(), ElementsAre(url_a, url_b, url_c));
 
   std::unique_ptr<BookmarkNode> removed = folder->Remove(0);
   ASSERT_EQ(url_a, removed.get());
@@ -4103,10 +4103,10 @@ TEST_F(BookmarkModelTest, UserFolderDepthHistograms) {
   const BookmarkNode* bookmark_bar = model()->bookmark_bar_node();
   PopulateBookmarkNode(&bbn, model(), bookmark_bar);
 
-  auto* folder_0 = bookmark_bar->children()[0].get();
-  auto* folder_1 = bookmark_bar->children()[1].get();
-  auto* folder_1_0 = folder_1->children()[0].get();
-  auto* folder_1_1 = folder_1->children()[1].get();
+  auto* folder_0 = bookmark_bar->children()[0];
+  auto* folder_1 = bookmark_bar->children()[1];
+  auto* folder_1_0 = folder_1->children()[0];
+  auto* folder_1_1 = folder_1->children()[1];
 
   auto* url_0 =
       model()->AddNewURL(bookmark_bar, 0, u"url_0", GURL("http://url_0"));

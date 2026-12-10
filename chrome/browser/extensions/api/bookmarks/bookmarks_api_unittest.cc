@@ -17,6 +17,7 @@
 #include "chrome/common/extensions/api/bookmarks.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_constants.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -548,7 +549,7 @@ TEST_F(BookmarksApiUnittest, Move_LocalToAccount) {
   EXPECT_EQ(result_node.parent_id,
             base::NumberToString(model()->account_other_node()->id()));
   EXPECT_EQ(result_node.index, 0);
-  EXPECT_EQ(model()->account_other_node()->children()[0].get(), folder_node());
+  EXPECT_EQ(model()->account_other_node()->children()[0], folder_node());
 }
 
 // Tests that attempting to move a bookmark to a non-folder parent does
@@ -606,7 +607,7 @@ TEST_F(BookmarksApiUnittest, Move_NonVisibleParentNoVisibilityEnforcement) {
   EXPECT_EQ(result_node.parent_id,
             base::NumberToString(model()->mobile_node()->id()));
   EXPECT_EQ(result_node.index, 0);
-  EXPECT_EQ(model()->mobile_node()->children()[0].get(), folder_node());
+  EXPECT_EQ(model()->mobile_node()->children()[0], folder_node());
 
   ASSERT_TRUE(model()->mobile_node()->IsVisible());
 }

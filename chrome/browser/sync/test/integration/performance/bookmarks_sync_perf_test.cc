@@ -81,9 +81,9 @@ void BookmarksSyncPerfTest::AddURLs(int profile, size_t num_urls) {
 }
 
 void BookmarksSyncPerfTest::UpdateURLs(int profile) {
-  for (const std::unique_ptr<bookmarks::BookmarkNode>& child :
+  for (const bookmarks::BookmarkNode* child :
        GetBookmarkBarNode(profile, StoreType::kAccountStore)->children()) {
-    ASSERT_TRUE(SetURL(profile, child.get(), GURL(NextIndexedURL())));
+    ASSERT_TRUE(SetURL(profile, child, GURL(NextIndexedURL())));
   }
 }
 

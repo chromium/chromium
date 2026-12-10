@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -127,16 +128,12 @@ void BookmarkEventRouter::BookmarkNodeMoved(const BookmarkNode* old_parent,
   // moved from/to it. Validate this assumption here, as otherwise this method
   // would need to recalculate child indices. This is a debug-only check since
   // it is not constant-time.
-  CHECK(
-      std::ranges::all_of(old_parent->children(),
-                          [](const auto& child) { return child->IsVisible(); }),
-      base::NotFatalUntil::M161);
-  CHECK(
-      std::ranges::all_of(new_parent->children(),
-                          [](const auto& child) { return child->IsVisible(); }),
-      base::NotFatalUntil::M161);
+  CHECK(std::ranges::all_of(old_parent->children(), &BookmarkNode::IsVisible),
+        base::NotFatalUntil::M161);
+  CHECK(std::ranges::all_of(new_parent->children(), &BookmarkNode::IsVisible),
+        base::NotFatalUntil::M161);
 
-  const BookmarkNode* node = new_parent->children()[new_index].get();
+  const BookmarkNode* node = new_parent->children()[new_index];
   api::bookmarks::OnMoved::MoveInfo move_info;
   move_info.parent_id = base::NumberToString(new_parent->id());
   move_info.index = static_cast<int>(new_index);
@@ -153,7 +150,7 @@ void BookmarkEventRouter::BookmarkNodeMoved(const BookmarkNode* old_parent,
 void BookmarkEventRouter::BookmarkNodeAdded(const BookmarkNode* parent,
                                             size_t index,
                                             bool added_by_user) {
-  const BookmarkNode* node = parent->children()[index].get();
+  const BookmarkNode* node = parent->children()[index];
   if (base::FeatureList::IsEnabled(kEnforceBookmarkVisibilityOnExtensionsAPI) &&
       !node->IsVisible()) {
     return;
@@ -238,7 +235,7 @@ void BookmarkEventRouter::BookmarkNodeFaviconChanged(const BookmarkNode* node) {
 void BookmarkEventRouter::BookmarkNodeChildrenReordered(
     const BookmarkNode* node) {
   api::bookmarks::OnChildrenReordered::ReorderInfo reorder_info;
-  for (const auto& child : node->children()) {
+  for (const BookmarkNode* child : node->children()) {
     reorder_info.child_ids.push_back(base::NumberToString(child->id()));
   }
 
@@ -404,9 +401,9 @@ ExtensionFunction::ResponseAction BookmarksGetChildrenFunction::RunOnReady() {
   }
 
   std::vector<BookmarkTreeNode> nodes;
-  for (const auto& child : node->children()) {
+  for (const BookmarkNode* child : node->children()) {
     bookmarks_helpers::AddNode(GetBookmarkModel(), GetManagedBookmarkService(),
-                               child.get(), &nodes, false);
+                               child, &nodes, false);
   }
 
   return RespondNow(
@@ -619,10 +616,8 @@ const BookmarkNode* BookmarksCreateFunction::CreateBookmarkNode(
   // Only the root node currently has non-visible children. Validate this
   // assumption here, as otherwise this method would need to recalculate child
   // indices. This is a debug-only check since it is not constant-time.
-  CHECK(
-      std::ranges::all_of(parent->children(),
-                          [](const auto& child) { return child->IsVisible(); }),
-      base::NotFatalUntil::M161);
+  CHECK(std::ranges::all_of(parent->children(), &BookmarkNode::IsVisible),
+        base::NotFatalUntil::M161);
 
   size_t index;
   if (!details.index) {  // Optional (defaults to end).
@@ -729,10 +724,8 @@ ExtensionFunction::ResponseAction BookmarksMoveFunction::RunOnReady() {
   // Only the root node currently has non-visible children. Validate this
   // assumption here, as otherwise this method would need to recalculate child
   // indices. This is a debug-only check since it is not constant-time.
-  CHECK(
-      std::ranges::all_of(parent->children(),
-                          [](const auto& child) { return child->IsVisible(); }),
-      base::NotFatalUntil::M161);
+  CHECK(std::ranges::all_of(parent->children(), &BookmarkNode::IsVisible),
+        base::NotFatalUntil::M161);
 
   size_t index;
   if (params->destination.index) {  // Optional (defaults to end).

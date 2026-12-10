@@ -187,7 +187,7 @@ void BookmarkClientBase::NodeMoveObserver::BookmarkNodeMoved(
     return;
   }
 
-  const bookmarks::BookmarkNode* node = new_parent->children()[new_index].get();
+  const bookmarks::BookmarkNode* node = new_parent->children()[new_index];
 
   // If the user changes the folder off of the suggested folder and it was the
   // last bookmark to be added, consider it rejected.

@@ -269,7 +269,7 @@ std::vector<UrlAndId> GetURLsToOpen(
     } else {
       // If the node is not a URL, it is a folder. We want to add those of its
       // children which are URLs.
-      for (const auto& child : node->children()) {
+      for (const BookmarkNode* child : node->children()) {
         if (child->is_url()) {
           AddUrlIfLegal(child->url(), child->id());
         }
@@ -281,9 +281,9 @@ std::vector<UrlAndId> GetURLsToOpen(
 
 // Returns the total number of descendants nodes.
 int ChildURLCountTotal(const BookmarkNode* node) {
-  const auto count_children = [](int total, const auto& child) {
+  const auto count_children = [](int total, const BookmarkNode* child) {
     if (child->is_folder()) {
-      total += ChildURLCountTotal(child.get());
+      total += ChildURLCountTotal(child);
     }
     return total + 1;
   };

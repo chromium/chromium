@@ -5,7 +5,6 @@
 #include "components/sync_bookmarks/bookmark_remote_updates_handler.h"
 
 #include <algorithm>
-#include <memory>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -125,12 +124,11 @@ size_t ComputeChildNodeIndex(const bookmarks::BookmarkNode* parent,
 
   auto iter = std::ranges::partition_point(
       parent->children(),
-      [bookmark_tracker,
-       &position](const std::unique_ptr<bookmarks::BookmarkNode>& child) {
+      [bookmark_tracker, &position](const bookmarks::BookmarkNode* child) {
         // Return true for all |parent|'s children whose position is less than
         // |position|.
         return !position.LessThan(ComputeUniquePositionForTrackedBookmarkNode(
-            bookmark_tracker, child.get()));
+            bookmark_tracker, child));
       });
 
   return iter - parent->children().begin();
@@ -732,8 +730,8 @@ void BookmarkRemoteUpdatesHandler::RemoveEntityAndChildrenFromTracker(
   DCHECK(entity);
   bookmark_tracker_->Remove(entity);
 
-  for (const auto& child : node->children()) {
-    RemoveEntityAndChildrenFromTracker(child.get());
+  for (const bookmarks::BookmarkNode* child : node->children()) {
+    RemoveEntityAndChildrenFromTracker(child);
   }
 }
 

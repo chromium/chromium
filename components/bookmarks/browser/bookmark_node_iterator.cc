@@ -30,7 +30,7 @@ const BookmarkNode* BookmarkNodeIterator::Next() {
   CHECK(has_next());
 
   const BookmarkNode* result =
-      positions_.top().node->children()[positions_.top().index].get();
+      positions_.top().node->children()[positions_.top().index];
   ++positions_.top().index;
 
   if (!result->children().empty()) {
@@ -47,7 +47,7 @@ void BookmarkNodeIterator::AdvanceToNextValidPosition() {
     if (top.index >= top.node->children().size()) {
       positions_.pop();
     } else if (!prune_.is_null() &&
-               prune_.Run(top.node->children()[top.index].get())) {
+               prune_.Run(top.node->children()[top.index])) {
       ++top.index;
     } else {
       break;

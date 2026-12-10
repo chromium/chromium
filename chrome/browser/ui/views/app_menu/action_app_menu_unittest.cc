@@ -6491,8 +6491,8 @@ TEST_F(ActionAppMenuTest, BookmarksDynamicMenuDragAndDrop) {
                          /*drag_image_layer_owner=*/nullptr);
   EXPECT_EQ(output_drag_op, ui::mojom::DragOperation::kMove);
 
-  EXPECT_EQ(bar_node->children()[0].get(), node_b);
-  EXPECT_EQ(bar_node->children()[1].get(), node_a);
+  EXPECT_EQ(bar_node->children()[0], node_b);
+  EXPECT_EQ(bar_node->children()[1], node_a);
 
   // Verify the Bookmarks submenu repopulated in place with Bookmark B before
   // Bookmark A, while preserving static items.
@@ -6524,7 +6524,7 @@ TEST_F(ActionAppMenuTest, BookmarksDynamicMenuDragAndDrop) {
                            /*drag_image_layer_owner=*/nullptr);
   EXPECT_EQ(output_drag_op, ui::mojom::DragOperation::kMove);
   ASSERT_EQ(folder_c->children().size(), 1u);
-  EXPECT_EQ(folder_c->children()[0].get(), node_a);
+  EXPECT_EQ(folder_c->children()[0], node_a);
 
   views::MenuItemView* repopulated_c = find_item(bookmarks_item, u"Folder C");
   ASSERT_TRUE(repopulated_c);

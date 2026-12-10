@@ -8,6 +8,7 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -99,22 +100,21 @@ TEST(BookmarkParentFolderTest, HasDirectChildNode) {
                           "1 2 3 f1:[ 4 5 ] ");
   AddNodesFromModelString(model.get(), model->other_node(), "6 7 8 ");
 
-  const BookmarkNode* f1 = model->bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* f1 = model->bookmark_bar_node()->children()[3];
   {
     BookmarkParentFolder folder = BookmarkParentFolder::BookmarkBarFolder();
-    for (const auto& node : model->bookmark_bar_node()->children()) {
-      EXPECT_TRUE(folder.HasDirectChildNode(node.get()));
+    for (const BookmarkNode* node : model->bookmark_bar_node()->children()) {
+      EXPECT_TRUE(folder.HasDirectChildNode(node));
     }
-    EXPECT_FALSE(folder.HasDirectChildNode(f1->children()[0].get()));
+    EXPECT_FALSE(folder.HasDirectChildNode(f1->children()[0]));
     EXPECT_FALSE(folder.HasDirectChildNode(model->other_node()));
-    EXPECT_FALSE(
-        folder.HasDirectChildNode(model->other_node()->children()[1].get()));
+    EXPECT_FALSE(folder.HasDirectChildNode(model->other_node()->children()[1]));
   }
 
   {
     BookmarkParentFolder folder = BookmarkParentFolder::FromFolderNode(f1);
-    for (const auto& node : f1->children()) {
-      EXPECT_TRUE(folder.HasDirectChildNode(node.get()));
+    for (const BookmarkNode* node : f1->children()) {
+      EXPECT_TRUE(folder.HasDirectChildNode(node));
     }
     EXPECT_FALSE(folder.HasDirectChildNode(model->bookmark_bar_node()));
     EXPECT_FALSE(folder.HasDirectChildNode(model->other_node()));
@@ -130,7 +130,7 @@ TEST(BookmarkParentFolderTest, HasAncestor) {
   AddNodesFromModelString(model.get(), model->bookmark_bar_node(),
                           "1 2 3 f1:[ 4 5 f2:[ 1 ] ] ");
 
-  const BookmarkNode* f1 = model->bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* f1 = model->bookmark_bar_node()->children()[3];
   const BookmarkParentFolder f1_folder(
       BookmarkParentFolder::FromFolderNode(f1));
   EXPECT_TRUE(f1_folder.HasAncestor(BookmarkParentFolder::FromFolderNode(f1)));
@@ -138,7 +138,7 @@ TEST(BookmarkParentFolderTest, HasAncestor) {
   EXPECT_FALSE(f1_folder.HasAncestor(BookmarkParentFolder::OtherFolder()));
 
   const BookmarkParentFolder f2_folder(
-      BookmarkParentFolder::FromFolderNode(f1->children()[2].get()));
+      BookmarkParentFolder::FromFolderNode(f1->children()[2]));
   EXPECT_FALSE(f1_folder.HasAncestor(f2_folder));
   EXPECT_TRUE(f2_folder.HasAncestor(f2_folder));
   EXPECT_TRUE(f2_folder.HasAncestor(BookmarkParentFolder::BookmarkBarFolder()));

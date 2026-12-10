@@ -15,6 +15,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_uuids.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/test/test_matchers.h"
@@ -434,7 +435,7 @@ TEST_F(BookmarkRemoteUpdatesHandlerWithInitialMergeTest,
   EXPECT_THAT(bookmark_bar_node->children().front()->uuid(), Eq(kGuid0));
   ASSERT_THAT(bookmark_bar_node->children().front()->children().size(), Eq(1u));
   const bookmarks::BookmarkNode* grandchild =
-      bookmark_bar_node->children().front()->children().front().get();
+      bookmark_bar_node->children().front()->children().front();
   EXPECT_THAT(grandchild->uuid(), Eq(kGuid1));
   ASSERT_THAT(grandchild->children().size(), Eq(1u));
   EXPECT_THAT(grandchild->children().front()->uuid(), Eq(kGuid2));
@@ -1415,8 +1416,7 @@ TEST_F(
   ASSERT_THAT(tracker()->GetEntityForUuid(kGuid)->IsUnsynced(), Eq(true));
 
   // Remove the bookmark from the local bookmark model.
-  bookmark_model()->Remove(bookmark_bar_node->children().front().get(),
-                           FROM_HERE);
+  bookmark_model()->Remove(bookmark_bar_node->children().front(), FROM_HERE);
   ASSERT_THAT(bookmark_bar_node->children().size(), Eq(0u));
 
   // Push a remote deletion for the same entity with an out of date encryption
@@ -1493,8 +1493,7 @@ TEST_F(BookmarkRemoteUpdatesHandlerWithInitialMergeTest,
   ASSERT_THAT(entity->IsUnsynced(), Eq(true));
 
   // Remove the bookmark from the local bookmark model.
-  bookmark_model()->Remove(bookmark_bar_node->children().front().get(),
-                           FROM_HERE);
+  bookmark_model()->Remove(bookmark_bar_node->children().front(), FROM_HERE);
   ASSERT_THAT(bookmark_bar_node->children().size(), Eq(0u));
 
   // Push a remote deletion for the same entity.
@@ -1586,8 +1585,7 @@ TEST_F(BookmarkRemoteUpdatesHandlerWithInitialMergeTest,
   ASSERT_THAT(entity->IsUnsynced(), Eq(true));
 
   // Remove the bookmark from the local bookmark model.
-  bookmark_model()->Remove(bookmark_bar_node->children().front().get(),
-                           FROM_HERE);
+  bookmark_model()->Remove(bookmark_bar_node->children().front(), FROM_HERE);
   ASSERT_THAT(bookmark_bar_node->children().size(), Eq(0u));
 
   // Push an update for the same entity.
@@ -1644,8 +1642,7 @@ TEST_F(BookmarkRemoteUpdatesHandlerWithInitialMergeTest,
   ASSERT_THAT(entity->IsUnsynced(), Eq(true));
 
   // Remove the bookmark from the local bookmark model.
-  bookmark_model()->Remove(bookmark_bar_node->children().front().get(),
-                           FROM_HERE);
+  bookmark_model()->Remove(bookmark_bar_node->children().front(), FROM_HERE);
   ASSERT_THAT(bookmark_bar_node->children().size(), Eq(0u));
 
   // Push an update for the same entity with same specifics (same unique
@@ -2005,8 +2002,7 @@ TEST_F(BookmarkRemoteUpdatesHandlerWithInitialMergeTest,
   const bookmarks::BookmarkNode* bookmark_bar_node =
       bookmark_model()->bookmark_bar_node();
   ASSERT_EQ(1u, bookmark_bar_node->children().size());
-  const bookmarks::BookmarkNode* node =
-      bookmark_bar_node->children().front().get();
+  const bookmarks::BookmarkNode* node = bookmark_bar_node->children().front();
   EXPECT_EQ(base::UTF16ToUTF8(node->GetTitle()), kNewTitle);
   EXPECT_TRUE(entity->IsUnsynced());
 
@@ -2019,7 +2015,7 @@ TEST_F(BookmarkRemoteUpdatesHandlerWithInitialMergeTest,
     updates_handler.Process(updates, /*got_new_encryption_requirements=*/false);
   }
   ASSERT_EQ(1u, bookmark_bar_node->children().size());
-  EXPECT_EQ(bookmark_bar_node->children().front().get(), node);
+  EXPECT_EQ(bookmark_bar_node->children().front(), node);
   EXPECT_EQ(base::UTF16ToUTF8(node->GetTitle()), kNewTitle);
   EXPECT_TRUE(entity->IsUnsynced());
 }
@@ -2068,8 +2064,7 @@ TEST_F(BookmarkRemoteUpdatesHandlerWithInitialMergeTest,
   const bookmarks::BookmarkNode* bookmark_bar_node =
       bookmark_model()->bookmark_bar_node();
   ASSERT_EQ(1u, bookmark_bar_node->children().size());
-  const bookmarks::BookmarkNode* node =
-      bookmark_bar_node->children().front().get();
+  const bookmarks::BookmarkNode* node = bookmark_bar_node->children().front();
   EXPECT_EQ(node->GetTitle(), base::UTF8ToUTF16(kRemoteTitle));
   EXPECT_TRUE(entity->IsUnsynced());
 }

@@ -86,7 +86,7 @@ ImportedBookmarkEntry MakeCloudTab(const std::u16string& device,
 // Returns the titles of the children of `node`, in order.
 std::vector<std::u16string> GetChildTitles(const BookmarkNode* node) {
   std::vector<std::u16string> titles;
-  for (const auto& child : node->children()) {
+  for (const BookmarkNode* child : node->children()) {
     titles.push_back(child->GetTitle());
   }
   return titles;
@@ -302,12 +302,12 @@ TEST_F(ProfileWriterTest, AddCloudTabsAddsOneFolderPerDevice) {
   ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
               ElementsAre(kCloudTabsFolderName));
   const BookmarkNode* top_level_folder =
-      bookmark_model->other_node()->children()[0].get();
+      bookmark_model->other_node()->children()[0];
   ASSERT_TRUE(top_level_folder->is_folder());
   ASSERT_THAT(GetChildTitles(top_level_folder),
               ElementsAre(u"iPhone", u"iPad"));
 
-  const BookmarkNode* phone_folder = top_level_folder->children()[0].get();
+  const BookmarkNode* phone_folder = top_level_folder->children()[0];
   ASSERT_TRUE(phone_folder->is_folder());
   ASSERT_THAT(GetChildTitles(phone_folder), ElementsAre(u"Google", u"Bing"));
   EXPECT_EQ(phone_folder->children()[0]->url(),
@@ -317,7 +317,7 @@ TEST_F(ProfileWriterTest, AddCloudTabsAddsOneFolderPerDevice) {
   // A tab without a creation time is added as of now.
   EXPECT_GE(phone_folder->children()[1]->date_added(), time_before_adding);
 
-  const BookmarkNode* tablet_folder = top_level_folder->children()[1].get();
+  const BookmarkNode* tablet_folder = top_level_folder->children()[1];
   ASSERT_TRUE(tablet_folder->is_folder());
   ASSERT_THAT(GetChildTitles(tablet_folder), ElementsAre(u"Yahoo"));
   EXPECT_EQ(tablet_folder->children()[0]->url(), GURL("http://www.yahoo.com/"));
@@ -377,10 +377,10 @@ TEST_F(ProfileWriterTest, AddCloudTabsReusesExistingTopLevelFolder) {
 
   EXPECT_THAT(GetChildTitles(other_node),
               ElementsAre(kCloudTabsFolderName, kCloudTabsFolderName));
-  EXPECT_EQ(other_node->children()[1].get(), existing_folder);
+  EXPECT_EQ(other_node->children()[1], existing_folder);
   ASSERT_THAT(GetChildTitles(existing_folder),
               ElementsAre(u"Existing", u"iPhone"));
-  EXPECT_THAT(GetChildTitles(existing_folder->children()[1].get()),
+  EXPECT_THAT(GetChildTitles(existing_folder->children()[1]),
               ElementsAre(u"Google"));
 }
 
@@ -402,12 +402,12 @@ TEST_F(ProfileWriterTest, AddCloudTabsTwiceAddsNewDeviceFolders) {
   ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
               ElementsAre(kCloudTabsFolderName));
   const BookmarkNode* top_level_folder =
-      bookmark_model->other_node()->children()[0].get();
+      bookmark_model->other_node()->children()[0];
   ASSERT_THAT(GetChildTitles(top_level_folder),
               ElementsAre(u"iPhone", u"iPhone"));
-  EXPECT_THAT(GetChildTitles(top_level_folder->children()[0].get()),
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[0]),
               ElementsAre(u"Google"));
-  EXPECT_THAT(GetChildTitles(top_level_folder->children()[1].get()),
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[1]),
               ElementsAre(u"Bing"));
 }
 
@@ -454,9 +454,9 @@ TEST_F(ProfileWriterTest, AddCloudTabsIgnoresFoldersAndUnsupportedUrls) {
   ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
               ElementsAre(kCloudTabsFolderName));
   const BookmarkNode* top_level_folder =
-      bookmark_model->other_node()->children()[0].get();
+      bookmark_model->other_node()->children()[0];
   ASSERT_THAT(GetChildTitles(top_level_folder), ElementsAre(u"File device"));
-  EXPECT_THAT(GetChildTitles(top_level_folder->children()[0].get()),
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[0]),
               ElementsAre(u"Google"));
 }
 
@@ -477,11 +477,11 @@ TEST_F(ProfileWriterTest, AddCloudTabsWithoutDeviceAddsToTopLevelFolder) {
   ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
               ElementsAre(kCloudTabsFolderName));
   const BookmarkNode* top_level_folder =
-      bookmark_model->other_node()->children()[0].get();
+      bookmark_model->other_node()->children()[0];
   ASSERT_THAT(GetChildTitles(top_level_folder),
               ElementsAre(u"Google", u"iPhone", u"Yahoo"));
   EXPECT_TRUE(top_level_folder->children()[0]->is_url());
-  EXPECT_THAT(GetChildTitles(top_level_folder->children()[1].get()),
+  EXPECT_THAT(GetChildTitles(top_level_folder->children()[1]),
               ElementsAre(u"Bing"));
   EXPECT_TRUE(top_level_folder->children()[2]->is_url());
 }
@@ -503,12 +503,12 @@ TEST_F(ProfileWriterTest, AddCloudTabsWritesToAccountStorageIfPresent) {
   // Check that the tabs have been added only to account storage.
   ASSERT_THAT(GetChildTitles(bookmark_model->other_node()),
               ElementsAre(kCloudTabsFolderName));
-  EXPECT_THAT(GetChildTitles(bookmark_model->other_node()->children()[0].get()),
+  EXPECT_THAT(GetChildTitles(bookmark_model->other_node()->children()[0]),
               IsEmpty());
   ASSERT_THAT(GetChildTitles(bookmark_model->account_other_node()),
               ElementsAre(kCloudTabsFolderName));
   EXPECT_THAT(
-      GetChildTitles(bookmark_model->account_other_node()->children()[0].get()),
+      GetChildTitles(bookmark_model->account_other_node()->children()[0]),
       ElementsAre(u"iPhone"));
   EXPECT_THAT(GetChildTitles(bookmark_model->bookmark_bar_node()), IsEmpty());
   EXPECT_THAT(GetChildTitles(bookmark_model->account_bookmark_bar_node()),

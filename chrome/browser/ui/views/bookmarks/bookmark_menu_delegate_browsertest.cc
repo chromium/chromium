@@ -28,6 +28,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_children_view.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
@@ -49,6 +50,7 @@
 using base::ASCIIToUTF16;
 using bookmarks::BookmarkModel;
 using bookmarks::BookmarkNode;
+using bookmarks::BookmarkNodeChildrenView;
 
 namespace {
 const char kBasePath[] = "file:///c:/tmp/";
@@ -272,10 +274,10 @@ class BookmarkMenuDelegateTest : public InProcessBrowserTest {
     model()->AddURL(bb_node, 1, u"b", GURL(test_base + "b"));
     // F1 (account), b (account), a (local),  F2 (local) -> a (local) , F1
     // (account), F2 (local), b (account).
-    bookmark_service()->Move(local_bb_node->children()[0].get(),
+    bookmark_service()->Move(local_bb_node->children()[0],
                              BookmarkParentFolder::BookmarkBarFolder(), 0,
                              /*browser=*/nullptr);
-    bookmark_service()->Move(bb_node->children()[1].get(),
+    bookmark_service()->Move(bb_node->children()[1],
                              BookmarkParentFolder::BookmarkBarFolder(), 4u,
                              /*browser=*/nullptr);
 
@@ -323,9 +325,9 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest, VerifyLazyLoad) {
   const BookmarkNode* f1_node = bookmark_service()->GetNodeAtIndex(
       BookmarkParentFolder::BookmarkBarFolder(), 1u);
   EXPECT_THAT(GetNodeForMenuItem(f1_item->GetSubmenu()->GetMenuItemAt(0)),
-              BookmarkVariantMatcher(f1_node->children()[0].get()));
+              BookmarkVariantMatcher(f1_node->children()[0]));
   EXPECT_THAT(GetNodeForMenuItem(f1_item->GetSubmenu()->GetMenuItemAt(1)),
-              BookmarkVariantMatcher(f1_node->children()[1].get()));
+              BookmarkVariantMatcher(f1_node->children()[1]));
 
   // F11 shouldn't have loaded yet.
   views::MenuItemView* f11_item = f1_item->GetSubmenu()->GetMenuItemAt(1);
@@ -342,9 +344,9 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest, VerifyLazyLoad) {
             next_menu_id());
 
   ASSERT_EQ(1u, f11_item->GetSubmenu()->GetMenuItems().size());
-  const BookmarkNode* f11_node = f1_node->children()[1].get();
+  const BookmarkNode* f11_node = f1_node->children()[1];
   EXPECT_THAT(GetNodeForMenuItem(f11_item->GetSubmenu()->GetMenuItemAt(0)),
-              BookmarkVariantMatcher(f11_node->children()[0].get()));
+              BookmarkVariantMatcher(f11_node->children()[0]));
 }
 
 // Verifies WillRemoveBookmarks() doesn't attempt to access MenuItemViews that
@@ -358,7 +360,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest, RemoveBookmarks) {
   LoadAllMenus(menu());
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes_to_remove =
       {
-          f1->children()[1].get(),
+          f1->children()[1],
       };
   active_delegate()->WillRemoveBookmarks(nodes_to_remove);
   nodes_to_remove.clear();
@@ -386,7 +388,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest, CloseOnRemove) {
   EXPECT_TRUE(ShouldCloseOnRemove(bookmark_bar_node_to_remove));
 
   // Descendants of the bookmark should not close on remove.
-  EXPECT_FALSE(ShouldCloseOnRemove(initial_f1->children()[0].get()));
+  EXPECT_FALSE(ShouldCloseOnRemove(initial_f1->children()[0]));
   EXPECT_FALSE(ShouldCloseOnRemove(
       bookmark_service()->GetNodeAtIndex(other_folder, 0u)));
   DestroyDelegate();
@@ -563,7 +565,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest, DragAndDropOnNode) {
                                    gfx::PointF(menu_loc),
                                    ui::DragDropTypes::DRAG_COPY);
   auto* f11_item = root_item->GetSubmenu()->GetMenuItemAt(1);
-  const BookmarkNode* f11_node = f1->children()[1].get();
+  const BookmarkNode* f11_node = f1->children()[1];
   EXPECT_TRUE(active_delegate()->CanDrop(f11_item, drop_data));
   EXPECT_EQ(f11_node->children().size(), 1u);
 
@@ -819,7 +821,8 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest, DragAndDropBeforeOtherNode) {
                 ->GetNodeAtIndex(bookmark_bar_folder, bookmark_bar_nodes_size)
                 ->GetTitle(),
             std::u16string(u"z"));
-  auto& account_bb_children = model()->account_bookmark_bar_node()->children();
+  const BookmarkNodeChildrenView account_bb_children =
+      model()->account_bookmark_bar_node()->children();
   EXPECT_EQ(account_bb_children[account_bb_children.size() - 1]->GetTitle(),
             std::u16string(u"z"));
 }
@@ -840,8 +843,8 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest,
 
   const BookmarkNode* f1_node = bookmark_service()->GetNodeAtIndex(
       BookmarkParentFolder::BookmarkBarFolder(), 1u);
-  const BookmarkNode* f1a_node = f1_node->children()[0].get();
-  const BookmarkNode* f11_node = f1_node->children()[1].get();
+  const BookmarkNode* f1a_node = f1_node->children()[0];
+  const BookmarkNode* f11_node = f1_node->children()[1];
   const BookmarkNode* f2_node = bookmark_service()->GetNodeAtIndex(
       BookmarkParentFolder::BookmarkBarFolder(), 2u);
 
@@ -1073,7 +1076,7 @@ IN_PROC_BROWSER_TEST_F(BookmarkMenuDelegateTest,
   EXPECT_EQ(root_menu->GetSubmenu()->GetMenuItems().size(), 3u);
 
   // Moving another node to the first index should do nothing.
-  bookmark_service()->Move(model()->account_other_node()->children()[0].get(),
+  bookmark_service()->Move(model()->account_other_node()->children()[0],
                            bookmark_bar_folder, 0,
                            /*browser=*/nullptr);
   EXPECT_EQ(root_menu->GetSubmenu()->GetMenuItems().size(), 3u);

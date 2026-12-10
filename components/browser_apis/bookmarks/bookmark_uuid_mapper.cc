@@ -174,8 +174,8 @@ void BookmarkUuidMapper::RemoveNode(const bookmarks::BookmarkNode* node) {
   if (!node) {
     return;
   }
-  for (const auto& child : node->children()) {
-    RemoveNode(child.get());
+  for (const bookmarks::BookmarkNode* child : node->children()) {
+    RemoveNode(child);
   }
   RemoveNode(BookmarkIdTuple(node));
 }

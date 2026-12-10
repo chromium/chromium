@@ -9,6 +9,7 @@
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "url/gurl.h"
 
@@ -80,13 +81,13 @@ using bookmarks::BookmarkNode;
   NSMutableArray<BookmarkFolderAppleScript*>* bookmarkFolders =
       [NSMutableArray arrayWithCapacity:self.bookmarkNode->children().size()];
 
-  for (const auto& node : self.bookmarkNode->children()) {
+  for (const BookmarkNode* node : self.bookmarkNode->children()) {
     if (!node->is_folder()) {
       continue;
     }
 
     BookmarkFolderAppleScript* bookmarkFolder =
-        [[BookmarkFolderAppleScript alloc] initWithBookmarkNode:node.get()];
+        [[BookmarkFolderAppleScript alloc] initWithBookmarkNode:node];
     [bookmarkFolder setContainer:self
                         property:AppleScript::kBookmarkFoldersProperty];
     [bookmarkFolders addObject:bookmarkFolder];
@@ -99,13 +100,13 @@ using bookmarks::BookmarkNode;
   NSMutableArray<BookmarkItemAppleScript*>* bookmarkItems =
       [NSMutableArray arrayWithCapacity:self.bookmarkNode->children().size()];
 
-  for (const auto& node : self.bookmarkNode->children()) {
+  for (const BookmarkNode* node : self.bookmarkNode->children()) {
     if (!node->is_url()) {
       continue;
     }
 
     BookmarkItemAppleScript* bookmarkItem =
-        [[BookmarkItemAppleScript alloc] initWithBookmarkNode:node.get()];
+        [[BookmarkItemAppleScript alloc] initWithBookmarkNode:node];
     [bookmarkItem setContainer:self
                       property:AppleScript::kBookmarkItemsProperty];
     [bookmarkItems addObject:bookmarkItem];
@@ -155,7 +156,7 @@ using bookmarks::BookmarkNode;
     return;
   }
 
-  model->Remove(self.bookmarkNode->children()[position].get(),
+  model->Remove(self.bookmarkNode->children()[position],
                 bookmarks::metrics::BookmarkEditSource::kUser, FROM_HERE);
 }
 
@@ -205,7 +206,7 @@ using bookmarks::BookmarkNode;
     return;
   }
 
-  model->Remove(self.bookmarkNode->children()[position].get(),
+  model->Remove(self.bookmarkNode->children()[position],
                 bookmarks::metrics::BookmarkEditSource::kUser, FROM_HERE);
 }
 

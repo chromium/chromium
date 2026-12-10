@@ -378,7 +378,7 @@ void BookmarkMergedSurfaceService::NotifyBookmarkNodeAddedForAllDescendants(
     for (auto& observer : observers_) {
       observer.BookmarkNodeAdded(parent, i);
     }
-    NotifyBookmarkNodeAddedForAllDescendants(node->children()[i].get());
+    NotifyBookmarkNodeAddedForAllDescendants(node->children()[i]);
   }
 }
 
@@ -476,7 +476,7 @@ void BookmarkMergedSurfaceService::OnWillMoveBookmarkNode(
   }
   CHECK(!cached_index_for_node_move_);
   CHECK(old_parent);
-  const BookmarkNode* node_to_move = old_parent->children()[old_index].get();
+  const BookmarkNode* node_to_move = old_parent->children()[old_index];
   size_t index = GetIndexAcrossStorage(node_to_move, old_index);
   cached_index_for_node_move_.emplace(index, node_to_move);
 }
@@ -490,7 +490,7 @@ void BookmarkMergedSurfaceService::BookmarkNodeMoved(
     return;
   }
   CHECK(cached_index_for_node_move_);
-  const BookmarkNode* moved_node = new_parent->children()[new_index].get();
+  const BookmarkNode* moved_node = new_parent->children()[new_index];
   CHECK_EQ(moved_node, cached_index_for_node_move_->second);
   const BookmarkParentFolder old_parent_folder(
       BookmarkParentFolder::FromFolderNode(old_parent));
@@ -530,7 +530,7 @@ void BookmarkMergedSurfaceService::BookmarkNodeAdded(
   const BookmarkParentFolder folder(
       BookmarkParentFolder::FromFolderNode(parent));
   size_t index_across_storage =
-      GetIndexAcrossStorage(parent->children()[index].get(), index);
+      GetIndexAcrossStorage(parent->children()[index], index);
   for (auto& observer : observers_) {
     observer.BookmarkNodeAdded(folder, index_across_storage);
   }
@@ -551,10 +551,7 @@ void BookmarkMergedSurfaceService::BookmarkNodeRemoved(
     BookmarkParentFolder parent_folder =
         BookmarkParentFolder::FromFolderNode(node);
     base::flat_set<const BookmarkNode*> removed_nodes =
-        base::MakeFlatSet<const BookmarkNode*>(
-            node->children(),
-            /*comp=*/{},
-            [](const auto& bookmark_node) { return bookmark_node.get(); });
+        base::MakeFlatSet<const BookmarkNode*>(node->children());
     for (auto& observer : observers_) {
       observer.BookmarkNodesRemoved(parent_folder, removed_nodes);
     }

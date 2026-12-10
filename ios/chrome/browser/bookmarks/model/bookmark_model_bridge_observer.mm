@@ -39,7 +39,7 @@ void BookmarkModelBridge::BookmarkNodeMoved(
     size_t old_index,
     const bookmarks::BookmarkNode* new_parent,
     size_t new_index) {
-  const bookmarks::BookmarkNode* node = new_parent->children()[new_index].get();
+  const bookmarks::BookmarkNode* node = new_parent->children()[new_index];
   [observer_ didMoveNode:node fromParent:old_parent toParent:new_parent];
 }
 
@@ -50,7 +50,7 @@ void BookmarkModelBridge::BookmarkNodeAdded(
   [observer_ didChangeChildrenForNode:parent];
   SEL selector = @selector(didAddNode:toFolder:);
   if ([observer_ respondsToSelector:selector]) {
-    const bookmarks::BookmarkNode* node = parent->children()[index].get();
+    const bookmarks::BookmarkNode* node = parent->children()[index];
     [observer_ didAddNode:node toFolder:parent];
   }
 }

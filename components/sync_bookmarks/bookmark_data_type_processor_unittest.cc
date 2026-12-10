@@ -21,6 +21,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/uuid.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/bookmarks/test/test_matchers.h"
@@ -61,7 +62,6 @@ using testing::IsEmpty;
 using testing::IsNull;
 using testing::NiceMock;
 using testing::NotNull;
-using testing::Pointer;
 using testing::Property;
 using testing::SizeIs;
 using testing::UnorderedElementsAre;
@@ -641,7 +641,7 @@ TEST_F(BookmarkDataTypeProcessorTest, ShouldUpdateModelAfterRemoteUpdate) {
                                 /*gc_directive=*/std::nullopt);
 
   // Check if the bookmark has been updated properly.
-  EXPECT_THAT(bookmark_bar->children().front().get(), Eq(bookmark_node));
+  EXPECT_THAT(bookmark_bar->children().front(), Eq(bookmark_node));
   EXPECT_THAT(bookmark_node->GetTitle(), Eq(ASCIIToUTF16(kNewTitle)));
   EXPECT_THAT(bookmark_node->url(), Eq(GURL(kNewUrl)));
 }
@@ -2348,8 +2348,7 @@ TEST_F(BookmarkDataTypeProcessorTest,
   SimulateOnSyncStarting();
 
   processor()->OnSyncStopping(syncer::KEEP_METADATA);
-  EXPECT_THAT(bookmark_model()->mobile_node()->children(),
-              ElementsAre(Pointer(Eq(node))));
+  EXPECT_THAT(bookmark_model()->mobile_node()->children(), ElementsAre(node));
 }
 
 TEST_F(BookmarkDataTypeProcessorTest,

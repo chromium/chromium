@@ -473,10 +473,9 @@ TEST_P(ModelLoaderTest, LoadWithManagedNode) {
   ASSERT_NE(nullptr, details);
   ASSERT_EQ(4u, details->RootNodeForTest()->children().size());
 
-  const BookmarkNode* managed_node =
-      details->RootNodeForTest()->children()[3].get();
+  const BookmarkNode* managed_node = details->RootNodeForTest()->children()[3];
   ASSERT_EQ(1u, managed_node->children().size());
-  const BookmarkNode* managed_child = managed_node->children()[0].get();
+  const BookmarkNode* managed_child = managed_node->children()[0];
 
   EXPECT_EQ(11, managed_node->id());
   EXPECT_EQ(12, managed_child->id());
@@ -1059,9 +1058,8 @@ TEST_P(ModelLoaderTest, LoadFileWithExtremeIdAndManagedNode) {
 
   ASSERT_EQ(1u, details->bb_node()->children().size());
   ASSERT_EQ(4u, details->RootNodeForTest()->children().size());
-  const BookmarkNode* url_node = details->bb_node()->children()[0].get();
-  const BookmarkNode* managed_node =
-      details->RootNodeForTest()->children()[3].get();
+  const BookmarkNode* url_node = details->bb_node()->children()[0];
+  const BookmarkNode* managed_node = details->RootNodeForTest()->children()[3];
 
   EXPECT_EQ(4, url_node->id());
   EXPECT_EQ(5, managed_node->id());

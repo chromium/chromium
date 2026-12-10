@@ -121,8 +121,8 @@ void WebUIBrowserBookmarkBarPageHandler::GetBookmarkBar(
         bookmark_model_->bookmark_bar_node()->children().size();
     int bookmark_count = std::min(max_bookmarks, bookmark_model_count);
     for (int i = 0; i < bookmark_count; i++) {
-      bookmarks.push_back(GetBookmarkData(
-          bookmark_model_->bookmark_bar_node()->children()[i].get()));
+      bookmarks.push_back(
+          GetBookmarkData(bookmark_model_->bookmark_bar_node()->children()[i]));
     }
   }
 

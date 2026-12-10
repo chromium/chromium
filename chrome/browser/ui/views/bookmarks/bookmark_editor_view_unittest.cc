@@ -21,6 +21,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_test_views_delegate.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
@@ -393,8 +394,7 @@ TEST_P(BookmarkEditorViewTest, EditTitleKeepsPosition) {
   ApplyEdits(local_bookmark_bar_editor_node());
 
   ASSERT_FALSE(model()->bookmark_bar_node()->children().empty());
-  const BookmarkNode* new_a =
-      model()->bookmark_bar_node()->children().front().get();
+  const BookmarkNode* new_a = model()->bookmark_bar_node()->children().front();
   EXPECT_EQ(u"new_a", new_a->GetTitle());
   // The URL shouldn't have changed.
   EXPECT_TRUE(GURL(base_path() + "a") == new_a->url());
@@ -413,8 +413,7 @@ TEST_P(BookmarkEditorViewTest, EditURLKeepsPosition) {
   ApplyEdits(local_bookmark_bar_editor_node());
 
   ASSERT_FALSE(model()->bookmark_bar_node()->children().empty());
-  const BookmarkNode* a =
-      model()->bookmark_bar_node()->children().front().get();
+  const BookmarkNode* a = model()->bookmark_bar_node()->children().front();
   EXPECT_EQ(u"a", a->GetTitle());
   // The URL should have changed.
   EXPECT_TRUE(GURL(base_path() + "new_a") == a->url());
@@ -430,7 +429,7 @@ TEST_P(BookmarkEditorViewTest, ChangeParent) {
   ApplyEdits(local_other_editor_node());
 
   ASSERT_EQ(3u, model()->other_node()->children().size());
-  const BookmarkNode* a = model()->other_node()->children()[2].get();
+  const BookmarkNode* a = model()->other_node()->children()[2];
   EXPECT_EQ(u"a", a->GetTitle());
   EXPECT_TRUE(GURL(base_path() + "a") == a->url());
 }
@@ -449,8 +448,7 @@ TEST_P(BookmarkEditorViewTest, ChangeAccountParent) {
   ApplyEdits(account_other_editor_node());
 
   ASSERT_EQ(3u, model()->account_other_node()->children().size());
-  const BookmarkNode* acc_a =
-      model()->account_other_node()->children()[2].get();
+  const BookmarkNode* acc_a = model()->account_other_node()->children()[2];
   EXPECT_EQ(u"acc_a", acc_a->GetTitle());
   EXPECT_TRUE(GURL(base_path() + "acc_a") == acc_a->url());
 }
@@ -470,8 +468,7 @@ TEST_P(BookmarkEditorViewTest, ChangeParentFromLocalToAccount) {
   ApplyEdits(account_bookmark_bar_editor_node());
 
   ASSERT_EQ(4u, model()->account_bookmark_bar_node()->children().size());
-  const BookmarkNode* oa =
-      model()->account_bookmark_bar_node()->children()[3].get();
+  const BookmarkNode* oa = model()->account_bookmark_bar_node()->children()[3];
   EXPECT_EQ(u"oa", oa->GetTitle());
   EXPECT_TRUE(GURL(base_path() + "oa") == oa->url());
 }
@@ -489,7 +486,7 @@ TEST_P(BookmarkEditorViewTest, ChangeParentAndURL) {
   ApplyEdits(local_other_editor_node());
 
   ASSERT_EQ(3u, model()->other_node()->children().size());
-  const BookmarkNode* a = model()->other_node()->children()[2].get();
+  const BookmarkNode* a = model()->other_node()->children()[2];
   EXPECT_EQ(u"a", a->GetTitle());
   EXPECT_TRUE(GURL(base_path() + "new_a") == a->url());
   EXPECT_TRUE(node_time == a->date_added());
@@ -515,7 +512,7 @@ TEST_P(BookmarkEditorViewTest, MoveToNewParent) {
 
   // F2 in the model should have two children now: F21 and the node edited.
   ASSERT_EQ(2u, model()->bookmark_bar_node()->children().size());
-  const BookmarkNode* mf2 = model()->bookmark_bar_node()->children()[1].get();
+  const BookmarkNode* mf2 = model()->bookmark_bar_node()->children()[1];
   ASSERT_EQ(2u, mf2->children().size());
   // F21 should be first.
   EXPECT_EQ(u"F21", mf2->children()[0]->GetTitle());
@@ -523,7 +520,7 @@ TEST_P(BookmarkEditorViewTest, MoveToNewParent) {
   EXPECT_EQ(u"a", mf2->children()[1]->GetTitle());
 
   // F21 should have one child, F211.
-  const BookmarkNode* mf21 = mf2->children()[0].get();
+  const BookmarkNode* mf21 = mf2->children()[0];
   ASSERT_EQ(1u, mf21->children().size());
   EXPECT_EQ(u"F211", mf21->children()[0]->GetTitle());
 }
@@ -543,7 +540,7 @@ TEST_P(BookmarkEditorViewTest, NewURL) {
   ApplyEdits(local_bookmark_bar_editor_node());
 
   ASSERT_EQ(4u, bookmark_bar_node->children().size());
-  const BookmarkNode* new_node = bookmark_bar_node->children()[1].get();
+  const BookmarkNode* new_node = bookmark_bar_node->children()[1];
   EXPECT_EQ(u"new_a", new_node->GetTitle());
   EXPECT_TRUE(GURL(base_path() + "a") == new_node->url());
 }
@@ -552,7 +549,7 @@ TEST_P(BookmarkEditorViewTest, NewURL) {
 TEST_P(BookmarkEditorViewTest, ChangeURLNoTree) {
   CreateEditor(profile_.get(),
                BookmarkEditor::EditDetails::EditNode(
-                   model()->other_node()->children().front().get()),
+                   model()->other_node()->children().front()),
                BookmarkEditorView::NO_TREE);
 
   SetURLText(UTF8ToUTF16(GURL(base_path() + "a").spec()));
@@ -561,8 +558,7 @@ TEST_P(BookmarkEditorViewTest, ChangeURLNoTree) {
   ApplyEdits(nullptr);
 
   ASSERT_EQ(2u, model()->other_node()->children().size());
-  const BookmarkNode* new_node =
-      model()->other_node()->children().front().get();
+  const BookmarkNode* new_node = model()->other_node()->children().front();
   EXPECT_EQ(u"new_a", new_node->GetTitle());
   EXPECT_TRUE(GURL(base_path() + "a") == new_node->url());
 }
@@ -571,7 +567,7 @@ TEST_P(BookmarkEditorViewTest, ChangeURLNoTree) {
 TEST_P(BookmarkEditorViewTest, ChangeTitleNoTree) {
   CreateEditor(profile_.get(),
                BookmarkEditor::EditDetails::EditNode(
-                   model()->other_node()->children().front().get()),
+                   model()->other_node()->children().front()),
                BookmarkEditorView::NO_TREE);
 
   SetTitleText(u"new_a");
@@ -579,8 +575,7 @@ TEST_P(BookmarkEditorViewTest, ChangeTitleNoTree) {
   ApplyEdits(nullptr);
 
   ASSERT_EQ(2u, model()->other_node()->children().size());
-  const BookmarkNode* new_node =
-      model()->other_node()->children().front().get();
+  const BookmarkNode* new_node = model()->other_node()->children().front();
   EXPECT_EQ(u"new_a", new_node->GetTitle());
 }
 
@@ -605,7 +600,7 @@ TEST_P(BookmarkEditorViewTest, EditKeepsScheme) {
   ApplyEdits(local_bookmark_bar_editor_node());
 
   ASSERT_EQ(4u, bookmark_bar_node->children().size());
-  const BookmarkNode* new_node = bookmark_bar_node->children()[1].get();
+  const BookmarkNode* new_node = bookmark_bar_node->children()[1];
   EXPECT_EQ(kTitle, new_node->GetTitle());
   EXPECT_EQ(kUrl, new_node->url());
 }
@@ -629,12 +624,12 @@ TEST_P(BookmarkEditorViewTest, NewFolder) {
 
   // Make sure the folder was created.
   ASSERT_EQ(4u, bookmark_bar_node->children().size());
-  const BookmarkNode* new_node = bookmark_bar_node->children()[1].get();
+  const BookmarkNode* new_node = bookmark_bar_node->children()[1];
   EXPECT_EQ(BookmarkNode::FOLDER, new_node->type());
   EXPECT_EQ(u"new_F", new_node->GetTitle());
   // The node should have one child.
   ASSERT_EQ(1u, new_node->children().size());
-  const BookmarkNode* new_child = new_node->children()[0].get();
+  const BookmarkNode* new_child = new_node->children()[0];
   // Make sure the child url/title match.
   EXPECT_EQ(BookmarkNode::URL, new_child->type());
   EXPECT_EQ(details.bookmark_data.children.at(0).title, new_child->GetTitle());
@@ -659,12 +654,12 @@ TEST_P(BookmarkEditorViewTest, MoveFolder) {
 
   // Make sure the folder we edited is still there.
   ASSERT_EQ(3u, model()->other_node()->children().size());
-  const BookmarkNode* new_node = model()->other_node()->children()[2].get();
+  const BookmarkNode* new_node = model()->other_node()->children()[2];
   EXPECT_EQ(BookmarkNode::FOLDER, new_node->type());
   EXPECT_EQ(u"new_F", new_node->GetTitle());
   // The node should have one child.
   ASSERT_EQ(1u, new_node->children().size());
-  const BookmarkNode* new_child = new_node->children()[0].get();
+  const BookmarkNode* new_child = new_node->children()[0];
   // Make sure the child url/title match.
   EXPECT_EQ(BookmarkNode::URL, new_child->type());
   EXPECT_EQ(details.bookmark_data.children.at(0).title, new_child->GetTitle());
@@ -675,8 +670,7 @@ TEST_P(BookmarkEditorViewTest, MoveFolder) {
 // is invoked while focus is still on the text field.
 TEST_P(BookmarkEditorViewTest, NewFolderTitleUpdatedOnCommit) {
   ASSERT_EQ(3u, model()->bookmark_bar_node()->children().size());
-  const BookmarkNode* parent =
-      model()->bookmark_bar_node()->children()[2].get();
+  const BookmarkNode* parent = model()->bookmark_bar_node()->children()[2];
 
   CreateEditor(profile_.get(),
                BookmarkEditor::EditDetails::AddNodeInFolder(parent, 1, GURL(),
@@ -694,7 +688,7 @@ TEST_P(BookmarkEditorViewTest, NewFolderTitleUpdatedOnCommit) {
 
   // Verify the new folder was added and title set appropriately.
   ASSERT_EQ(1u, parent->children().size());
-  const BookmarkNode* new_folder = parent->children().front().get();
+  const BookmarkNode* new_folder = parent->children().front();
   EXPECT_TRUE(new_folder->is_folder());
   EXPECT_EQ("modified", base::UTF16ToASCII(new_folder->GetTitle()));
 }
@@ -863,7 +857,7 @@ TEST_P(BookmarkEditorViewTest, AccessibleProperties) {
 
 TEST_P(BookmarkEditorViewTest,
        MoveDialog_SaveButtonDisabledForDescendingNodes) {
-  const BookmarkNode* F1 = model()->bookmark_bar_node()->children()[1].get();
+  const BookmarkNode* F1 = model()->bookmark_bar_node()->children()[1];
   EXPECT_EQ(u"F1", F1->GetTitle());
   CreateEditor(profile_.get(),
                BookmarkEditor::EditDetails::MoveNodes(model(), {F1}),
@@ -999,7 +993,7 @@ TEST_P(BookmarkEditorViewTest, UrlTextfiledPasteNotTruncated) {
   ApplyEdits(local_bookmark_bar_editor_node());
 
   // Verify no truncation and exact equality with the clipboard text.
-  const BookmarkNode* new_node = bookmark_bar_node->children().front().get();
+  const BookmarkNode* new_node = bookmark_bar_node->children().front();
   EXPECT_EQ(base::UTF16ToUTF8(text), new_node->url().spec());
 }
 

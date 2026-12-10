@@ -141,8 +141,8 @@ class BookmarkEventTranslator::FolderSnapshot {
     if (!node->is_folder()) {
       return;
     }
-    for (const auto& child : node->children()) {
-      RemoveFolderSubtree(child.get());
+    for (const bookmarks::BookmarkNode* child : node->children()) {
+      RemoveFolderSubtree(child);
     }
     snapshot_.erase(node);
   }

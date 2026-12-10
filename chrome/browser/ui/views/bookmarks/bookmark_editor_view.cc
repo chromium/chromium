@@ -631,8 +631,8 @@ BookmarkEditorView::CreateRootNode() {
 
 void BookmarkEditorView::CreateNodes(const BookmarkNode* bb_node,
                                      BookmarkEditorView::EditorNode* b_node) {
-  for (const auto& child_bb_node : bb_node->children()) {
-    if (bookmarks::PruneFoldersForDisplay(bb_model_, child_bb_node.get())) {
+  for (const BookmarkNode* child_bb_node : bb_node->children()) {
+    if (bookmarks::PruneFoldersForDisplay(bb_model_, child_bb_node)) {
       continue;
     }
     EditorNode* const new_b_node = b_node->Add(std::make_unique<EditorNode>(
@@ -640,7 +640,7 @@ void BookmarkEditorView::CreateNodes(const BookmarkNode* bb_node,
         EditorNodeData{EditorNodeData::Type::kFolder, child_bb_node->id()}));
     new_b_node->SetPlaceholderAccessibleTitle(
         l10n_util::GetStringUTF16(IDS_UNNAMED_BOOKMARK_FOLDER));
-    CreateNodes(child_bb_node.get(), new_b_node);
+    CreateNodes(child_bb_node, new_b_node);
   }
 }
 
@@ -732,12 +732,13 @@ void BookmarkEditorView::ApplyNameChangesAndCreateNewFolders(
           // Existing node, reset the title (BookmarkModel ignores changes if
           // the title is the same).
           auto i = std::ranges::find_if(
-              target_node->children(), [&child_source_node](const auto& node) {
+              target_node->children(),
+              [&child_source_node](const BookmarkNode* node) {
                 return node->is_folder() &&
                        node->id() == child_source_node->value.bookmark_node_id;
               });
           CHECK(i != target_node->children().cend());
-          child_target_node = i->get();
+          child_target_node = *i;
           bb_model_->SetTitle(child_target_node, child_source_node->GetTitle(),
                               bookmarks::metrics::BookmarkEditSource::kUser);
         }

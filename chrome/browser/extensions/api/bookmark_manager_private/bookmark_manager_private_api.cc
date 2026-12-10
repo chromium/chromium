@@ -58,6 +58,7 @@
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/scoped_group_bookmark_actions.h"
@@ -172,7 +173,7 @@ CreateNodeDataElementFromBookmarkNode(const BookmarkNode& node) {
   }
 
   element.title = base::UTF16ToUTF8(node.GetTitle());
-  for (const auto& child : node.children()) {
+  for (const BookmarkNode* child : node.children()) {
     element.children.push_back(CreateNodeDataElementFromBookmarkNode(*child));
   }
 
@@ -988,7 +989,7 @@ BookmarkManagerPrivateOpenInNewTabGroupFunction::RunOnReady() {
         return RespondNow(Error(std::move(*error)));
       }
     } else {
-      for (const auto& child : node->children()) {
+      for (const BookmarkNode* child : node->children()) {
         if (child->is_url()) {
           if (auto error = check_url(child->url())) {
             return RespondNow(Error(std::move(*error)));

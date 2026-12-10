@@ -190,13 +190,13 @@ void MoveAllChildren(BookmarkModelView* model,
   // This algorithm is used because of performance reasons.
   std::vector<const bookmarks::BookmarkNode*> children_in_original_order;
   children_in_original_order.reserve(old_parent->children().size());
-  for (const auto& child : old_parent->children()) {
-    children_in_original_order.push_back(child.get());
+  for (const bookmarks::BookmarkNode* child : old_parent->children()) {
+    children_in_original_order.push_back(child);
   }
 
   // Move children one by one, from last to first, to avoid O(n^2) performance.
   while (!old_parent->children().empty()) {
-    model->Move(old_parent->children().back().get(), new_parent,
+    model->Move(old_parent->children().back(), new_parent,
                 new_parent->children().size());
   }
 

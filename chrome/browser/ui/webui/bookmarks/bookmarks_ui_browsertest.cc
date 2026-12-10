@@ -79,9 +79,9 @@ class BookmarksUIBrowserTest : public InProcessBrowserTest {
 
   const BookmarkNode* FindChildByTitle(const BookmarkNode* parent,
                                        std::string_view title) {
-    for (const auto& child : parent->children()) {
+    for (const BookmarkNode* child : parent->children()) {
       if (child->GetTitle() == base::UTF8ToUTF16(title)) {
-        return child.get();
+        return child;
       }
     }
     return nullptr;

@@ -211,8 +211,9 @@ base::DictValue BookmarkCodec::EncodeNode(const BookmarkNode* node) {
     UpdateChecksumWithFolderNode(id, title);
 
     base::ListValue child_values;
-    for (const auto& child : node->children())
-      child_values.Append(EncodeNode(child.get()));
+    for (const BookmarkNode* child : node->children()) {
+      child_values.Append(EncodeNode(child));
+    }
     value.Set(kChildrenKey, base::Value(std::move(child_values)));
   }
   const BookmarkNode::MetaInfoMap* meta_info_map = node->GetMetaInfoMap();

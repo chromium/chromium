@@ -91,23 +91,22 @@ void BookmarkLocalDataBatchUploader::GetLocalDataDescription(
   std::vector<syncer::LocalDataItemModel> local_data_items;
   std::vector<GURL> bookmarked_urls;
 
-  for (const auto& permanent_node :
+  for (const bookmarks::BookmarkNode* permanent_node :
        local_or_syncable_bookmark_model_view.root_node()->children()) {
-    for (const auto& node : permanent_node->children()) {
+    for (const bookmarks::BookmarkNode* node : permanent_node->children()) {
       // Generate a bookmark item for each top-level folder or bookmark in the
       // tree.
-      if (!local_or_syncable_bookmark_model_view.IsNodeSyncable(node.get())) {
+      if (!local_or_syncable_bookmark_model_view.IsNodeSyncable(node)) {
         // Skip non-syncable nodes (e.g. managed bookmarks).
         continue;
       }
       std::vector<GURL> urls = GetBookmarkedUrlsInSubtree(
-          local_or_syncable_bookmark_model_view, node.get());
+          local_or_syncable_bookmark_model_view, node);
       bookmarked_urls.insert(bookmarked_urls.end(), urls.begin(), urls.end());
 
       // Populate the individual items for Batch Upload (used on
       // Windows/Mac/Linux) only.
-      local_data_items.push_back(
-          DataItemModelFromNode(node.get(), urls.size()));
+      local_data_items.push_back(DataItemModelFromNode(node, urls.size()));
     }
   }
 

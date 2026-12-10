@@ -264,33 +264,32 @@ class BookmarksSnapshotTest
     ASSERT_TRUE(bookmark_model->bookmark_bar_node()->children().size() == 2);
 
     const bookmarks::BookmarkNode* folder =
-        bookmark_model->bookmark_bar_node()->children()[0].get();
+        bookmark_model->bookmark_bar_node()->children()[0];
     EXPECT_EQ(folder->GetTitledUrlNodeTitle(), folder_title_);
     ASSERT_TRUE(folder->children().size() == 2);
 
-    const bookmarks::BookmarkNode* sub_folder = folder->children()[0].get();
+    const bookmarks::BookmarkNode* sub_folder = folder->children()[0];
     EXPECT_EQ(sub_folder->GetTitledUrlNodeTitle(), sub_folder_title_);
     ASSERT_TRUE(sub_folder->children().size() == 1);
 
-    const bookmarks::BookmarkNode* sub_folder_url =
-        sub_folder->children()[0].get();
+    const bookmarks::BookmarkNode* sub_folder_url = sub_folder->children()[0];
     EXPECT_EQ(sub_folder_url->GetTitledUrlNodeTitle(), sub_folder_url_title_);
     EXPECT_EQ(sub_folder_url->url(), sub_folder_url_);
 
     ASSERT_TRUE(bookmark_model->other_node()->children().size() == 2);
     const bookmarks::BookmarkNode* other_url =
-        bookmark_model->other_node()->children()[0].get();
+        bookmark_model->other_node()->children()[0];
     EXPECT_EQ(other_url->GetTitledUrlNodeTitle(), other_url_title_);
     EXPECT_EQ(other_url->url(), other_url_);
 
     const bookmarks::BookmarkNode* that_other_url =
-        bookmark_model->other_node()->children()[1].get();
+        bookmark_model->other_node()->children()[1];
     EXPECT_EQ(that_other_url->GetTitledUrlNodeTitle(), that_other_url_title_);
     EXPECT_EQ(that_other_url->url(), that_other_url_);
 
     ASSERT_TRUE(bookmark_model->mobile_node()->children().size() == 1);
     const bookmarks::BookmarkNode* mobile_url =
-        bookmark_model->mobile_node()->children()[0].get();
+        bookmark_model->mobile_node()->children()[0];
     EXPECT_EQ(mobile_url->GetTitledUrlNodeTitle(), mobile_url_title_);
     EXPECT_EQ(mobile_url->url(), mobile_url_);
   }

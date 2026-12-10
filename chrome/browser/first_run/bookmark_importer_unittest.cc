@@ -128,16 +128,16 @@ TEST_F(BookmarkDictImporterTest, SucceedsWithValidDict) {
   const bookmarks::BookmarkNode* bar = bookmark_model->bookmark_bar_node();
   ASSERT_EQ(2u, bar->children().size());
 
-  const bookmarks::BookmarkNode* node1 = bar->children()[0].get();
+  const bookmarks::BookmarkNode* node1 = bar->children()[0];
   EXPECT_EQ(u"Google", node1->GetTitle());
   EXPECT_EQ(GURL("https://www.google.com"), node1->url());
 
-  const bookmarks::BookmarkNode* node2 = bar->children()[1].get();
+  const bookmarks::BookmarkNode* node2 = bar->children()[1];
   EXPECT_EQ(u"My Folder", node2->GetTitle());
   ASSERT_TRUE(node2->is_folder());
   ASSERT_EQ(1u, node2->children().size());
 
-  const bookmarks::BookmarkNode* node3 = node2->children()[0].get();
+  const bookmarks::BookmarkNode* node3 = node2->children()[0];
   EXPECT_EQ(u"YouTube", node3->GetTitle());
   EXPECT_EQ(GURL("https://www.youtube.com"), node3->url());
 
@@ -179,7 +179,7 @@ TEST_F(BookmarkDictImporterTest, ImportStartsAfterModelLoadIsComplete) {
   bookmark_model->RemoveObserver(&observer);
 
   ASSERT_EQ(1u, bookmark_model->bookmark_bar_node()->children().size());
-  const bookmarks::BookmarkNode* node1 = bar->children()[0].get();
+  const bookmarks::BookmarkNode* node1 = bar->children()[0];
   EXPECT_EQ(u"Google", node1->GetTitle());
   EXPECT_EQ(GURL("https://www.google.com"), node1->url());
 }
@@ -342,7 +342,7 @@ TEST_F(BookmarkDictImporterTest, SucceedsWithSomeMalformedNodes) {
 
   const bookmarks::BookmarkNode* bar = bookmark_model->bookmark_bar_node();
   ASSERT_EQ(1u, bar->children().size());
-  const bookmarks::BookmarkNode* node2 = bar->children()[0].get();
+  const bookmarks::BookmarkNode* node2 = bar->children()[0];
   EXPECT_EQ(u"Valid", node2->GetTitle());
   EXPECT_EQ(GURL("https://www.validurl.com"), node2->url());
 
@@ -385,11 +385,11 @@ TEST_F(BookmarkDictImporterTest, SucceedsWithMalformedFolders) {
 
   const bookmarks::BookmarkNode* bar = bookmark_model->bookmark_bar_node();
   ASSERT_EQ(2u, bar->children().size());
-  const bookmarks::BookmarkNode* node1 = bar->children()[0].get();
+  const bookmarks::BookmarkNode* node1 = bar->children()[0];
   EXPECT_EQ(u"Malformed Folder 1", node1->GetTitle());
   EXPECT_TRUE(node1->is_folder());
   EXPECT_EQ(0u, node1->children().size());
-  const bookmarks::BookmarkNode* node2 = bar->children()[1].get();
+  const bookmarks::BookmarkNode* node2 = bar->children()[1];
   EXPECT_EQ(u"Malformed Folder 2", node2->GetTitle());
   EXPECT_TRUE(node2->is_folder());
   EXPECT_EQ(0u, node2->children().size());

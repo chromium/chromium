@@ -52,6 +52,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/web_contents_tester.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/views/widget/any_widget_observer.h"
@@ -61,7 +62,6 @@ namespace {
 using bookmarks::test::AddNodesFromModelString;
 using ::testing::Contains;
 using ::testing::ElementsAre;
-using ::testing::Pointer;
 using ::testing::SizeIs;
 using ::testing::UnorderedElementsAre;
 
@@ -89,9 +89,8 @@ MATCHER_P(TreeNodeMatchesNode, node, "") {
 
   // The expected node should have its children contained in the matching node
   // with the same id.
-  for (const auto& child : node->children()) {
-    EXPECT_THAT(arg->children.value(),
-                Contains(TreeNodeMatchesNode(child.get())))
+  for (const bookmarks::BookmarkNode* child : node->children()) {
+    EXPECT_THAT(arg->children.value(), Contains(TreeNodeMatchesNode(child)))
         << "Some child nodes of '" << node->GetTitle()
         << "' are not contained in the matching node with the same id.";
   }
@@ -533,8 +532,7 @@ TEST_F(BookmarksPageHandlerTest, ManagedFolderAndNodesCannotBeModified) {
   const bookmarks::BookmarkNode* managed_node =
       managed_bookmark_service()->managed_node();
   ASSERT_EQ(1u, managed_node->children().size());
-  const bookmarks::BookmarkNode* managed_child =
-      managed_node->children()[0].get();
+  const bookmarks::BookmarkNode* managed_child = managed_node->children()[0];
   const std::u16string original_title = managed_child->GetTitle();
 
   base::MockCallback<BookmarksPageHandler::CreateFolderCallback>
@@ -701,8 +699,7 @@ TEST_F(BookmarksPageHandlerTest, OnBookmarkNodesRemoved) {
   AddNodesFromModelString(model(), other_node, "1 2:[ 3 ]");
   AddNodesFromModelString(model(), account_other_node, "4 5 6 ");
 
-  const bookmarks::BookmarkNode* folder_in_other =
-      other_node->children()[1].get();
+  const bookmarks::BookmarkNode* folder_in_other = other_node->children()[1];
   ASSERT_TRUE(folder_in_other->is_folder());
 
   // Only folder id expected; without its children ids.
@@ -715,7 +712,7 @@ TEST_F(BookmarksPageHandlerTest, OnBookmarkNodesRemoved) {
   testing::Mock::VerifyAndClearExpectations(&mock_bookmarks_page());
 
   const bookmarks::BookmarkNode* first_account_node =
-      account_other_node->children()[1].get();
+      account_other_node->children()[1];
   ASSERT_TRUE(first_account_node->is_url());
 
   EXPECT_CALL(mock_bookmarks_page(),
@@ -727,11 +724,10 @@ TEST_F(BookmarksPageHandlerTest, OnBookmarkNodesRemoved) {
   testing::Mock::VerifyAndClearExpectations(&mock_bookmarks_page());
 
   // 2 remaining nodes in `account_other_node`.
-  EXPECT_CALL(
-      mock_bookmarks_page(),
-      OnBookmarkNodesRemoved(UnorderedElementsAre(
-          base::ToString(account_other_node->children()[0].get()->id()),
-          base::ToString(account_other_node->children()[1].get()->id()))));
+  EXPECT_CALL(mock_bookmarks_page(),
+              OnBookmarkNodesRemoved(UnorderedElementsAre(
+                  base::ToString(account_other_node->children()[0]->id()),
+                  base::ToString(account_other_node->children()[1]->id()))));
   model()->RemoveAccountPermanentFolders();
   mock_bookmarks_page().FlushForTesting();
 }
@@ -746,14 +742,14 @@ TEST_F(BookmarksPageHandlerTest,
 
   AddNodesFromModelString(model(), other_node, "2 1:[ 3 ]");
   std::string first_other_node_id =
-      base::ToString(other_node->children()[0].get()->id());
+      base::ToString(other_node->children()[0]->id());
   std::string second_other_node_id =
-      base::ToString(other_node->children()[1].get()->id());
+      base::ToString(other_node->children()[1]->id());
   AddNodesFromModelString(model(), account_other_node, "5 4 ");
   std::string first_account_other_node_id =
-      base::ToString(account_other_node->children()[0].get()->id());
+      base::ToString(account_other_node->children()[0]->id());
   std::string second_account_other_node_id =
-      base::ToString(account_other_node->children()[1].get()->id());
+      base::ToString(account_other_node->children()[1]->id());
 
   // All merged nodes are part of the notification, but only local nodes are
   // reorderd.
@@ -778,14 +774,14 @@ TEST_F(BookmarksPageHandlerTest,
 
   AddNodesFromModelString(model(), other_node, "2 1:[ 3 ]");
   std::string first_other_node_id =
-      base::ToString(other_node->children()[0].get()->id());
+      base::ToString(other_node->children()[0]->id());
   std::string second_other_node_id =
-      base::ToString(other_node->children()[1].get()->id());
+      base::ToString(other_node->children()[1]->id());
   AddNodesFromModelString(model(), account_other_node, "5 4 ");
   std::string first_account_other_node_id =
-      base::ToString(account_other_node->children()[0].get()->id());
+      base::ToString(account_other_node->children()[0]->id());
   std::string second_account_other_node_id =
-      base::ToString(account_other_node->children()[1].get()->id());
+      base::ToString(account_other_node->children()[1]->id());
 
   // All merged nodes are part of the notification, but only account nodes are
   // reorderd.
@@ -808,7 +804,7 @@ TEST_F(BookmarksPageHandlerTest, OnBookmarkNodeMoved) {
       model()->account_bookmark_bar_node();
 
   AddNodesFromModelString(model(), other_node, "2 1:[ 3 ]");
-  const bookmarks::BookmarkNode* node_to_move = other_node->children()[0].get();
+  const bookmarks::BookmarkNode* node_to_move = other_node->children()[0];
   AddNodesFromModelString(model(), account_bookmark_bar_node, "5 4 ");
 
   EXPECT_CALL(mock_bookmarks_page(),
@@ -876,7 +872,7 @@ TEST_F(BookmarksPageHandlerTest, CreateFolder) {
   // Without account nodes, the local node is the default one for merged nodes.
   ASSERT_EQ(1u, other_node->children().size());
   EXPECT_EQ(GetBookmarkIdFromString(added_local_folder_id),
-            other_node->children()[0].get()->id());
+            other_node->children()[0]->id());
 
   // Initiates the account nodes.
   model()->CreateAccountPermanentFolders();
@@ -891,7 +887,7 @@ TEST_F(BookmarksPageHandlerTest, CreateFolder) {
   std::string added_account_folder_id = helper.GetResultWhenReady();
   ASSERT_EQ(1u, account_other_node->children().size());
   EXPECT_EQ(GetBookmarkIdFromString(added_account_folder_id),
-            account_other_node->children()[0].get()->id());
+            account_other_node->children()[0]->id());
   EXPECT_EQ(1u, other_node->children().size());
 
   // Creating a non merged folder.
@@ -907,7 +903,7 @@ TEST_F(BookmarksPageHandlerTest, CreateFolder) {
   std::string added_regular_folder_id = helper.GetResultWhenReady();
   ASSERT_EQ(1u, new_folder->children().size());
   EXPECT_EQ(GetBookmarkIdFromString(added_regular_folder_id),
-            new_folder->children()[0].get()->id());
+            new_folder->children()[0]->id());
   EXPECT_EQ(1u, account_other_node->children().size());
   EXPECT_EQ(2u, other_node->children().size());
 }
@@ -1118,8 +1114,7 @@ TEST_F(BookmarksPageHandlerTest, DropBookmarksMovedIntoTargetFolderBeforeDrop) {
   DropBookmarks(base::ToString(target_folder->id()));
 
   EXPECT_TRUE(model()->bookmark_bar_node()->children().empty());
-  EXPECT_THAT(target_folder->children(),
-              ElementsAre(Pointer(node1), Pointer(node2)));
+  EXPECT_THAT(target_folder->children(), ElementsAre(node1, node2));
 }
 
 TEST_F(BookmarksPageHandlerTest,
@@ -1182,8 +1177,7 @@ TEST_F(BookmarksPageHandlerTest,
   PrepareDragData({model()->bookmark_bar_node()});
   DropBookmarks(kSidePanelOtherBookmarksID);
 
-  EXPECT_THAT(model()->bookmark_bar_node()->children(),
-              ElementsAre(Pointer(node1)));
+  EXPECT_THAT(model()->bookmark_bar_node()->children(), ElementsAre(node1));
   EXPECT_TRUE(model()->other_node()->children().empty());
 }
 
@@ -1232,8 +1226,7 @@ TEST_F(BookmarksPageHandlerTest,
     PrepareDragData({node});
     DropBookmarks(kSidePanelManagedBookmarksID);
 
-    EXPECT_THAT(model()->bookmark_bar_node()->children(),
-                ElementsAre(Pointer(node)));
+    EXPECT_THAT(model()->bookmark_bar_node()->children(), ElementsAre(node));
     EXPECT_NE(
         nullptr,
         extensions::BookmarkManagerPrivateDragEventRouter::FromWebContents(

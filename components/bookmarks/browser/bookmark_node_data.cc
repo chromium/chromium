@@ -96,8 +96,8 @@ BookmarkNodeData::Element::Element(const BookmarkNode* node)
   if (node->GetMetaInfoMap()) {
     meta_info_map = *node->GetMetaInfoMap();
   }
-  for (const auto& child : node->children()) {
-    children.emplace_back(child.get());
+  for (const BookmarkNode* child : node->children()) {
+    children.emplace_back(child);
   }
 }
 

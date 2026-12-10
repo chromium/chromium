@@ -481,7 +481,7 @@ IN_PROC_BROWSER_TEST_P(FirstRunInitialPrefsImportBookmarkFaviconBrowserTest,
       base::test::RunUntil([bar]() { return !bar->children().empty(); }));
   ASSERT_EQ(1u, bar->children().size());
 
-  const bookmarks::BookmarkNode* node1 = bar->children()[0].get();
+  const bookmarks::BookmarkNode* node1 = bar->children()[0];
 
   EXPECT_TRUE(node1->is_url());
   EXPECT_EQ(u"ABCD1234", node1->GetTitle());

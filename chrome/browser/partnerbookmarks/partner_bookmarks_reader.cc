@@ -76,8 +76,8 @@ const BookmarkNode* GetNodeByID(const BookmarkNode* parent, int64_t id) {
   if (parent->id() == id) {
     return parent;
   }
-  for (const auto& child : parent->children()) {
-    const BookmarkNode* result = GetNodeByID(child.get(), id);
+  for (const BookmarkNode* child : parent->children()) {
+    const BookmarkNode* result = GetNodeByID(child, id);
     if (result) {
       return result;
     }

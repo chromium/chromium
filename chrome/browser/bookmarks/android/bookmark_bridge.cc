@@ -445,10 +445,10 @@ void BookmarkBridge::GetAllFoldersWithDepths(JNIEnv* env,
         env, j_folders_obj, node->id(), GetBookmarkType(node), j_depths_obj,
         depth);
     bookmarks.clear();
-    for (const auto& child : node->children()) {
+    for (const BookmarkNode* child : node->children()) {
       if (child->is_folder() &&
-          !managed_bookmark_service_->IsNodeManaged(child.get())) {
-        bookmarks.push_back(child.get());
+          !managed_bookmark_service_->IsNodeManaged(child)) {
+        bookmarks.push_back(child);
       }
     }
     std::stable_sort(bookmarks.begin(), bookmarks.end(),
@@ -796,9 +796,9 @@ void BookmarkBridge::GetChildIds(JNIEnv* env,
 std::vector<const bookmarks::BookmarkNode*> BookmarkBridge::GetChildIdsImpl(
     const bookmarks::BookmarkNode* parent) {
   std::vector<const BookmarkNode*> children;
-  for (const auto& child : parent->children()) {
-    if (IsFolderAvailable(child.get()) && IsReachable(child.get())) {
-      children.push_back(child.get());
+  for (const BookmarkNode* child : parent->children()) {
+    if (IsFolderAvailable(child) && IsReachable(child)) {
+      children.push_back(child);
     }
   }
 
@@ -820,8 +820,7 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::GetChildAt(JNIEnv* env,
 
   const BookmarkNode* parent = GetNodeByID(id, type);
   CHECK(parent, base::NotFatalUntil::M161);
-  const BookmarkNode* child =
-      parent->children()[static_cast<size_t>(index)].get();
+  const BookmarkNode* child = parent->children()[static_cast<size_t>(index)];
   return JavaBookmarkIdCreateBookmarkId(env, child->id(),
                                         GetBookmarkType(child));
 }
@@ -844,14 +843,15 @@ int32_t BookmarkBridge::GetTotalBookmarkCount(JNIEnv* env,
     const BookmarkNode* node = nodes.front();
     nodes.pop();
 
-    for (const auto& child : node->children()) {
+    for (const BookmarkNode* child : node->children()) {
       // Do not count deleted partner bookmarks or folders, which will have
       // empty titles. See PartnerBookmarkShim::RemoveBookmark().
-      if (partner_bookmarks_shim_->IsPartnerBookmark(child.get()) &&
-          partner_bookmarks_shim_->GetTitle(child.get()).empty())
+      if (partner_bookmarks_shim_->IsPartnerBookmark(child) &&
+          partner_bookmarks_shim_->GetTitle(child).empty()) {
         continue;
+      }
       if (child->is_folder())
-        nodes.push(child.get());
+        nodes.push(child);
       else
         ++count;
     }
@@ -1481,8 +1481,8 @@ int BookmarkBridge::GetUnreadCount(JNIEnv* env, JavaRef<jobject> j_id) {
   ReadingListManager* manager = GetReadingListManagerFromParentNode(node);
 
   int count = 0;
-  for (const auto& child_node : manager->GetRoot()->children()) {
-    count += manager->GetReadStatus(child_node.get()) ? 0 : 1;
+  for (const BookmarkNode* child_node : manager->GetRoot()->children()) {
+    count += manager->GetReadStatus(child_node) ? 0 : 1;
   }
   return count;
 }

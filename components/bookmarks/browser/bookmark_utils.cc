@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <array>
-#include <memory>
 #include <unordered_set>
 #include <utility>
 
@@ -318,9 +317,7 @@ BookmarkNodesSplitByAccountAndLocal GetPermanentNodesForDisplay(
     const BookmarkModel* model) {
   BookmarkNodesSplitByAccountAndLocal permanent_nodes;
 
-  for (const auto& permanent_node : model->root_node()->children()) {
-    BookmarkNode* node = permanent_node.get();
-
+  for (const BookmarkNode* node : model->root_node()->children()) {
     // Do not include permanent nodes if they should not be visible.
     if (PruneFoldersForDisplay(model, node)) {
       continue;
@@ -587,8 +584,7 @@ void MakeTitleUnique(const BookmarkNode* parent,
   CHECK(parent);
   MakeTitleUnique(
       parent->children().size(),
-      [parent](size_t index) { return parent->children()[index].get(); }, url,
-      title);
+      [parent](size_t index) { return parent->children()[index]; }, url, title);
 }
 
 bool PruneFoldersForDisplay(const BookmarkModel* model,

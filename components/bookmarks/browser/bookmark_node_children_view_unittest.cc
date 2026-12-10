@@ -71,7 +71,7 @@ TEST(BookmarkNodeChildrenViewTest, EmptyNode) {
   std::unique_ptr<BookmarkNode> folder = CreateFolder(0);
   const BookmarkNode* const_folder = folder.get();
 
-  BookmarkNodeChildrenView view = const_folder->children_view();
+  BookmarkNodeChildrenView view = const_folder->children();
   EXPECT_TRUE(view.empty());
   EXPECT_EQ(0u, view.size());
   EXPECT_EQ(view.begin(), view.end());
@@ -84,7 +84,7 @@ TEST(BookmarkNodeChildrenViewTest, ElementAccessAndConstness) {
   const BookmarkNode* n2 = folder->Add(CreateFolder(2));
   const BookmarkNode* n3 = folder->Add(CreateUrlNode(3));
 
-  BookmarkNodeChildrenView view = folder->children_view();
+  BookmarkNodeChildrenView view = folder->children();
   static_assert(std::is_same_v<decltype(view[0]), const BookmarkNode*>);
   static_assert(std::is_same_v<decltype(view.at(0)), const BookmarkNode*>);
   static_assert(std::is_same_v<decltype(view.front()), const BookmarkNode*>);
@@ -110,12 +110,12 @@ TEST(BookmarkNodeChildrenViewTest, ForwardAndReverseIteration) {
   const BookmarkNode* n3 = folder->Add(CreateUrlNode(3));
 
   std::vector<const BookmarkNode*> forward;
-  for (const BookmarkNode* child : folder->children_view()) {
+  for (const BookmarkNode* child : folder->children()) {
     forward.push_back(child);
   }
   EXPECT_THAT(forward, ElementsAre(n1, n2, n3));
 
-  BookmarkNodeChildrenView view = folder->children_view();
+  BookmarkNodeChildrenView view = folder->children();
   EXPECT_EQ(view.begin(), view.cbegin());
   EXPECT_EQ(view.end(), view.cend());
   EXPECT_EQ(view.rbegin(), view.crbegin());
@@ -131,7 +131,7 @@ TEST(BookmarkNodeChildrenViewTest, RandomAccessIteratorOperations) {
   const BookmarkNode* n2 = folder->Add(CreateUrlNode(2));
   const BookmarkNode* n3 = folder->Add(CreateUrlNode(3));
 
-  BookmarkNodeChildrenView view = folder->children_view();
+  BookmarkNodeChildrenView view = folder->children();
   BookmarkNodeChildrenView copy_view = view;
   BookmarkNodeChildrenView assigned_view;
   assigned_view = view;
@@ -179,18 +179,17 @@ TEST(BookmarkNodeChildrenViewTest, RangesAndBorrowedRange) {
   const BookmarkNode* n3 = folder->Add(CreateUrlNode(3));
 
   // Because `BookmarkNodeChildrenView` models `std::ranges::borrowed_range`,
-  // range algorithms invoked on a temporary `children_view()` return a valid
+  // range algorithms invoked on a temporary `children()` return a valid
   // iterator rather than `std::ranges::dangling`.
-  auto found = std::ranges::find(folder->children_view(), n2);
+  auto found = std::ranges::find(folder->children(), n2);
   static_assert(
       std::is_same_v<decltype(found), BookmarkNodeChildrenView::iterator>);
-  ASSERT_NE(found, folder->children_view().end());
+  ASSERT_NE(found, folder->children().end());
   EXPECT_EQ(n2, *found);
-  EXPECT_EQ(1, found - folder->children_view().begin());
+  EXPECT_EQ(1, found - folder->children().begin());
 
   std::vector<const BookmarkNode*> via_reverse_view;
-  for (const BookmarkNode* child :
-       std::views::reverse(folder->children_view())) {
+  for (const BookmarkNode* child : std::views::reverse(folder->children())) {
     via_reverse_view.push_back(child);
   }
   EXPECT_THAT(via_reverse_view, ElementsAre(n3, n2, n1));
@@ -205,7 +204,7 @@ TEST(BookmarkNodeChildrenViewTest, OutOfBoundsCheckDeath) {
 
   std::unique_ptr<BookmarkNode> folder = CreateFolder(0);
   folder->Add(CreateUrlNode(1));
-  BookmarkNodeChildrenView view = folder->children_view();
+  BookmarkNodeChildrenView view = folder->children();
   EXPECT_CHECK_DEATH(view[1]);
   EXPECT_CHECK_DEATH(view.at(1));
 }

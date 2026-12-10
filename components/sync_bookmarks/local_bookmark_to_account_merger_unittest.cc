@@ -225,7 +225,7 @@ TEST_F(LocalBookmarkToAccountMergerTest, ShouldIgnoreManagedNodes) {
   ASSERT_THAT(managed_node->children(),
               ElementsAre(IsUrlBookmark(kUrl2Title, kUrl2)));
   EXPECT_THAT(model->GetNodesByURL(kUrl2),
-              ElementsAre(managed_node->children()[0].get()));
+              ElementsAre(managed_node->children()[0]));
 }
 
 TEST_F(LocalBookmarkToAccountMergerTest, ShouldUploadLocalUuid) {
@@ -1583,7 +1583,7 @@ TEST_F(LocalBookmarkToAccountMergerTest, ShouldIgnoreManagedNodesWhenSelected) {
   ASSERT_THAT(managed_node->children(),
               ElementsAre(IsUrlBookmark(kUrl2Title, kUrl2)));
   EXPECT_THAT(model->GetNodesByURL(kUrl2),
-              ElementsAre(managed_node->children()[0].get()));
+              ElementsAre(managed_node->children()[0]));
 }
 
 }  // namespace

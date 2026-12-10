@@ -56,7 +56,7 @@ std::vector<GURL> CollectUrlsToOpen(
       maybe_add_url(node->url());
       continue;
     }
-    for (const auto& child : node->children()) {
+    for (const bookmarks::BookmarkNode* child : node->children()) {
       if (child->is_url()) {
         maybe_add_url(child->url());
       }

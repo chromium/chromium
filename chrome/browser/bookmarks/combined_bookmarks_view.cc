@@ -68,9 +68,10 @@ std::vector<const bookmarks::BookmarkNode*> CombinedBookmarksView::GetChildren(
 
   if (parent == synthetic_root_node_.get()) {
     std::vector<const bookmarks::BookmarkNode*> children;
-    for (const auto& child : model_->root_node()->children()) {
+    for (const bookmarks::BookmarkNode* child :
+         model_->root_node()->children()) {
       if (child->IsVisible()) {
-        children.push_back(child.get());
+        children.push_back(child);
       }
     }
     return children;
@@ -78,8 +79,8 @@ std::vector<const bookmarks::BookmarkNode*> CombinedBookmarksView::GetChildren(
 
   std::vector<const bookmarks::BookmarkNode*> children;
   children.reserve(parent->children().size());
-  for (const auto& child : parent->children()) {
-    children.push_back(child.get());
+  for (const bookmarks::BookmarkNode* child : parent->children()) {
+    children.push_back(child);
   }
   return children;
 }
@@ -245,7 +246,7 @@ void CombinedBookmarksView::BookmarkNodeAdded(
     size_t index,
     bool added_by_user) {
   if (parent == model_->root_node()) {
-    const bookmarks::BookmarkNode* node = parent->children()[index].get();
+    const bookmarks::BookmarkNode* node = parent->children()[index];
     if (node->IsVisible()) {
       NotifyPermanentNodeAdded(node);
     }

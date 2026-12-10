@@ -23,6 +23,7 @@
 #include "components/bookmarks/browser/bookmark_client.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_model_observer.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
@@ -323,7 +324,7 @@ TEST_F(BookmarkUtilsTest, CloneMetaInfo) {
   ASSERT_EQ(1u, folder->children().size());
 
   // Verify that the cloned node contains the same meta info.
-  const BookmarkNode* clone = folder->children().front().get();
+  const BookmarkNode* clone = folder->children().front();
   ASSERT_TRUE(clone->GetMetaInfoMap());
   EXPECT_EQ(2u, clone->GetMetaInfoMap()->size());
   std::string value;

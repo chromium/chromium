@@ -962,7 +962,7 @@ TEST_F(BookmarkBridgeClipboardTest, JniCopyAndCutEntriesFilterNonNormalTypes) {
                                                bookmarks::BOOKMARK_TYPE_NORMAL);
   bookmark_bridge()->CutToClipboard(env, cut_id, /*is_off_the_record=*/false);
   ASSERT_EQ(1u, bar->children().size());
-  EXPECT_EQ(copy_node, bar->children()[0].get());
+  EXPECT_EQ(copy_node, bar->children()[0]);
   auto cut_data = ReadBookmarkDataSync();
   ASSERT_TRUE(cut_data);
   ASSERT_EQ(1u, cut_data->size());
@@ -1047,7 +1047,7 @@ TEST_F(BookmarkBridgeClipboardTest,
   bookmark_bridge()->CopyToClipboardImpl(node, /*is_off_the_record=*/false);
   bookmark_bridge()->PasteFromClipboardImpl(bar, /*index=*/1);
   ASSERT_EQ(2u, bar->children().size());
-  const BookmarkNode* pasted = bar->children()[1].get();
+  const BookmarkNode* pasted = bar->children()[1];
   EXPECT_NE(node, pasted);
   EXPECT_EQ(url, pasted->url());
   EXPECT_EQ(u"Example (1)", pasted->GetTitle());
@@ -1071,7 +1071,7 @@ TEST_F(BookmarkBridgeClipboardTest, CutAndPasteFolderSubtree) {
   ASSERT_EQ(1u, bar->children().size());
   bookmark_bridge()->PasteFromClipboardImpl(target, /*index=*/-1);
   ASSERT_EQ(1u, target->children().size());
-  const BookmarkNode* pasted = target->children()[0].get();
+  const BookmarkNode* pasted = target->children()[0];
   ASSERT_TRUE(pasted->is_folder());
   EXPECT_EQ(u"Source", pasted->GetTitle());
   ASSERT_EQ(2u, pasted->children().size());

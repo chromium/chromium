@@ -55,7 +55,7 @@ std::u16string GenerateUniqueFolderName(const BookmarkNode* parent,
                                         const std::u16string& folder_name) {
   // Build a set containing the bookmark bar folder names.
   std::set<std::u16string> existing_folder_names;
-  for (const auto& node : parent->children()) {
+  for (const BookmarkNode* node : parent->children()) {
     if (node->is_folder())
       existing_folder_names.insert(node->GetTitle());
   }
@@ -199,13 +199,13 @@ void ProfileWriter::AddBookmarks(
       }
 
       const auto it = std::ranges::find_if(
-          parent->children(), [folder_name](const auto& node) {
+          parent->children(), [folder_name](const BookmarkNode* node) {
             return node->is_folder() && node->GetTitle() == *folder_name;
           });
       parent = (it == parent->children().cend())
                    ? model->AddFolder(parent, parent->children().size(),
                                       *folder_name)
-                   : it->get();
+                   : *it;
     }
 
     folders_added_to.insert(parent);
@@ -253,7 +253,8 @@ void ProfileWriter::AddCloudTabs(
     if (!top_level_folder) {
       model->BeginExtensiveChanges();
       const auto it = std::ranges::find_if(
-          other_node->children(), [&top_level_folder_name](const auto& node) {
+          other_node->children(),
+          [&top_level_folder_name](const BookmarkNode* node) {
             return node->is_folder() &&
                    node->GetTitle() == top_level_folder_name;
           });
@@ -261,7 +262,7 @@ void ProfileWriter::AddCloudTabs(
           (it == other_node->children().cend())
               ? model->AddFolder(other_node, other_node->children().size(),
                                  top_level_folder_name)
-              : it->get();
+              : *it;
     }
 
     // A tab whose device is unknown is added next to the device folders.

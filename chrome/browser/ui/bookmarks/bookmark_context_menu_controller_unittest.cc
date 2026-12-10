@@ -158,7 +158,7 @@ class BookmarkContextMenuControllerTest : public testing::Test {
 // Tests Deleting from the menu.
 TEST_F(BookmarkContextMenuControllerTest, DeleteURL) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children().front().get(),
+      model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -175,7 +175,7 @@ TEST_F(BookmarkContextMenuControllerTest, DeleteURL) {
 // url.
 TEST_F(BookmarkContextMenuControllerTest, SingleURL) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children().front().get(),
+      model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -196,8 +196,8 @@ TEST_F(BookmarkContextMenuControllerTest, SingleURL) {
 // urls.
 TEST_F(BookmarkContextMenuControllerTest, MultipleURLs) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children()[0].get(),
-      model_->bookmark_bar_node()->children()[1]->children()[0].get(),
+      model_->bookmark_bar_node()->children()[0],
+      model_->bookmark_bar_node()->children()[1]->children()[0],
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -216,7 +216,7 @@ TEST_F(BookmarkContextMenuControllerTest, MultipleURLs) {
 // folder.
 TEST_F(BookmarkContextMenuControllerTest, SingleFolder) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children()[2].get(),
+      model_->bookmark_bar_node()->children()[2],
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -236,8 +236,8 @@ TEST_F(BookmarkContextMenuControllerTest, SingleFolder) {
 // folders, all of which are empty.
 TEST_F(BookmarkContextMenuControllerTest, MultipleEmptyFolders) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children()[2].get(),
-      model_->bookmark_bar_node()->children()[3].get(),
+      model_->bookmark_bar_node()->children()[2],
+      model_->bookmark_bar_node()->children()[3],
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -256,8 +256,8 @@ TEST_F(BookmarkContextMenuControllerTest, MultipleEmptyFolders) {
 // folders, some of which contain URLs.
 TEST_F(BookmarkContextMenuControllerTest, MultipleFoldersWithURLs) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children()[3].get(),
-      model_->bookmark_bar_node()->children()[4].get(),
+      model_->bookmark_bar_node()->children()[3],
+      model_->bookmark_bar_node()->children()[4],
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -284,7 +284,7 @@ TEST_F(BookmarkContextMenuControllerTest, DisableIncognito) {
   AddTestData(model);
 
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children().front().get(),
+      model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, incognito,
@@ -411,7 +411,7 @@ TEST_F(BookmarkContextMenuControllerTest,
 TEST_F(BookmarkContextMenuControllerTest, CutCopyPasteNode) {
   const BookmarkNode* bb_node = model_->bookmark_bar_node();
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children()[0].get(),
+      model_->bookmark_bar_node()->children()[0],
   };
   std::unique_ptr<BookmarkContextMenuController> controller(
       new BookmarkContextMenuController(
@@ -621,8 +621,8 @@ TEST_F(BookmarkContextMenuControllerTest,
   AddAccountTestData(model_);
   const BookmarkNode* a_bb_node = model_->account_bookmark_bar_node();
   ASSERT_GE(a_bb_node->children().size(), 2u);
-  const BookmarkNode* child1_node = a_bb_node->children()[0].get();
-  const BookmarkNode* child2_node = a_bb_node->children()[1].get();
+  const BookmarkNode* child1_node = a_bb_node->children()[0];
+  const BookmarkNode* child2_node = a_bb_node->children()[1];
 
   // Selecting two nodes that are not permanent nodes should not return any node to focus.
   BookmarkContextMenuController controller(
@@ -690,7 +690,7 @@ TEST_F(BookmarkContextMenuControllerTest,
   // Selecting a Url child of Local BookmarkBar. Should return Local
   // BookmarkBar.
   {
-    const BookmarkNode* local_url = l_bb_node->children()[0].get();
+    const BookmarkNode* local_url = l_bb_node->children()[0];
     ASSERT_TRUE(local_url->is_url());
     ASSERT_TRUE(local_url->parent()->is_permanent_node());
     BookmarkContextMenuController controller(
@@ -702,7 +702,7 @@ TEST_F(BookmarkContextMenuControllerTest,
   // Selecting a Url child of Account BookmarkBar. Should return Account
   // BookmarkBar.
   {
-    const BookmarkNode* account_url = a_bb_node->children()[0].get();
+    const BookmarkNode* account_url = a_bb_node->children()[0];
     ASSERT_TRUE(account_url->is_url());
     ASSERT_TRUE(account_url->parent()->is_permanent_node());
     BookmarkContextMenuController controller(
@@ -713,7 +713,7 @@ TEST_F(BookmarkContextMenuControllerTest,
 
   // Selecting a folder child of Local BookmarkBar. Should return the folder.
   {
-    const BookmarkNode* local_folder = l_bb_node->children()[1].get();
+    const BookmarkNode* local_folder = l_bb_node->children()[1];
     ASSERT_TRUE(local_folder->is_folder());
     ASSERT_TRUE(local_folder->parent()->is_permanent_node());
     BookmarkContextMenuController controller(
@@ -724,7 +724,7 @@ TEST_F(BookmarkContextMenuControllerTest,
 
   // Selecting a folder child of Account BookmarkBar. Should return the folder.
   {
-    const BookmarkNode* account_folder = a_bb_node->children()[1].get();
+    const BookmarkNode* account_folder = a_bb_node->children()[1];
     ASSERT_TRUE(account_folder->is_folder());
     ASSERT_TRUE(account_folder->parent()->is_permanent_node());
     BookmarkContextMenuController controller(
@@ -740,12 +740,12 @@ TEST_F(
     ComputeNodeToFocusForBookmarkManagerForNonDirectChildrenOfPermanentNodes) {
   const BookmarkNode* l_bb_node = model_->bookmark_bar_node();
   ASSERT_GE(l_bb_node->children().size(), 2u);
-  const BookmarkNode* F1 = l_bb_node->children()[1].get();
+  const BookmarkNode* F1 = l_bb_node->children()[1];
   ASSERT_GE(F1->children().size(), 2u);
 
   // Selecting a url bookmark should focus on its parent.
   {
-    const BookmarkNode* f1 = F1->children()[0].get();
+    const BookmarkNode* f1 = F1->children()[0];
     ASSERT_TRUE(f1->is_url());
     ASSERT_FALSE(f1->parent()->is_permanent_node());
     BookmarkContextMenuController controller(
@@ -756,7 +756,7 @@ TEST_F(
 
   // Selecting a folder should focus on itself.
   {
-    const BookmarkNode* F11 = F1->children()[1].get();
+    const BookmarkNode* F11 = F1->children()[1];
     ASSERT_TRUE(F11->is_folder());
     ASSERT_FALSE(F11->parent()->is_permanent_node());
     BookmarkContextMenuController controller(
@@ -777,7 +777,7 @@ class BookmarkContextMenuControllerIsolatedModeTest
 // for a single URL when isolated mode is enabled.
 TEST_F(BookmarkContextMenuControllerIsolatedModeTest, IsolatedModeSingleURL) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children().front().get(),
+      model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -806,7 +806,7 @@ TEST_F(BookmarkContextMenuControllerIsolatedModeTest, IsolatedModeSingleURL) {
 // disabled.
 TEST_F(BookmarkContextMenuControllerTest, IsolatedModeDisabledSingleURL) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children().front().get(),
+      model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -829,7 +829,7 @@ TEST_F(BookmarkContextMenuControllerTest, IsolatedModeDisabledSingleURL) {
 TEST_F(BookmarkContextMenuControllerIsolatedModeTest,
        IsolatedModeSingleFolder) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children()[1].get(),  // F1 folder
+      model_->bookmark_bar_node()->children()[1],  // F1 folder
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
@@ -858,7 +858,7 @@ TEST_F(BookmarkContextMenuControllerIsolatedModeTest,
 // mode is disabled.
 TEST_F(BookmarkContextMenuControllerTest, IsolatedModeDisabledSingleFolder) {
   std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
-      model_->bookmark_bar_node()->children()[1].get(),
+      model_->bookmark_bar_node()->children()[1],
   };
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),

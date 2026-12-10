@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/power_bookmarks/core/power_bookmark_data_provider.h"
 #include "components/power_bookmarks/core/power_bookmark_utils.h"
 #include "components/power_bookmarks/core/proto/power_bookmark_meta.pb.h"
@@ -49,7 +50,7 @@ void PowerBookmarkService::BookmarkNodeAdded(const BookmarkNode* parent,
   if (!newly_added)
     return;
 
-  const BookmarkNode* node = parent->children()[index].get();
+  const BookmarkNode* node = parent->children()[index];
   std::unique_ptr<PowerBookmarkMeta> meta =
       std::make_unique<PowerBookmarkMeta>();
 

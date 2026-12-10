@@ -115,7 +115,7 @@ void BookmarkModelObserverImpl::BookmarkNodeMoved(
     size_t old_index,
     const bookmarks::BookmarkNode* new_parent,
     size_t new_index) {
-  const bookmarks::BookmarkNode* node = new_parent->children()[new_index].get();
+  const bookmarks::BookmarkNode* node = new_parent->children()[new_index];
 
   // We shouldn't see changes to the top-level nodes.
   DCHECK(!bookmark_model_->is_permanent_node(node));
@@ -169,7 +169,7 @@ void BookmarkModelObserverImpl::BookmarkNodeAdded(
     const bookmarks::BookmarkNode* parent,
     size_t index,
     bool added_by_user) {
-  const bookmarks::BookmarkNode* node = parent->children()[index].get();
+  const bookmarks::BookmarkNode* node = parent->children()[index];
 
   // Ignore changes to non-syncable nodes (e.g. managed nodes).
   if (!bookmark_model_->IsNodeSyncable(node)) {
@@ -241,10 +241,10 @@ void BookmarkModelObserverImpl::OnWillRemoveAllUserBookmarks(
     const base::Location& location) {
   bookmark_tracker_->CheckAllNodesTracked(bookmark_model_);
   const bookmarks::BookmarkNode* root_node = bookmark_model_->root_node();
-  for (const auto& permanent_node : root_node->children()) {
-    for (const auto& child : permanent_node->children()) {
-      if (bookmark_model_->IsNodeSyncable(child.get())) {
-        ProcessDelete(child.get(), location);
+  for (const bookmarks::BookmarkNode* permanent_node : root_node->children()) {
+    for (const bookmarks::BookmarkNode* child : permanent_node->children()) {
+      if (bookmark_model_->IsNodeSyncable(child)) {
+        ProcessDelete(child, location);
       }
     }
   }
@@ -388,14 +388,14 @@ void BookmarkModelObserverImpl::BookmarkNodeChildrenReordered(
 
   // Store |cur| outside of the loop to prevent parsing UniquePosition twice.
   UniquePositionWrapper cur = UniquePositionWrapper::ForValidUniquePosition(
-      GetUniquePositionForNode(node->children().front().get()));
+      GetUniquePositionForNode(node->children().front()));
   UniquePositionWrapper prev = UniquePositionWrapper::Min();
   for (size_t current_index = 0; current_index < node->children().size();
        ++current_index) {
     UniquePositionWrapper next = UniquePositionWrapper::Max();
     if (current_index + 1 < node->children().size()) {
       next = UniquePositionWrapper::ForValidUniquePosition(
-          GetUniquePositionForNode(node->children()[current_index + 1].get()));
+          GetUniquePositionForNode(node->children()[current_index + 1]));
     }
 
     // |prev| is the last ordered node. Compare |cur| and |next| with it to
@@ -437,7 +437,7 @@ void BookmarkModelObserverImpl::BookmarkNodeChildrenReordered(
 
     if (update_current_position) {
       cur = UniquePositionWrapper::ForValidUniquePosition(
-          UpdateUniquePositionForNode(node->children()[current_index].get(),
+          UpdateUniquePositionForNode(node->children()[current_index],
                                       prev.GetUniquePosition(),
                                       next.GetUniquePosition()));
     }
@@ -455,7 +455,7 @@ syncer::UniquePosition BookmarkModelObserverImpl::ComputePosition(
     size_t index) const {
   CHECK_LT(index, parent.children().size());
 
-  const bookmarks::BookmarkNode* node = parent.children()[index].get();
+  const bookmarks::BookmarkNode* node = parent.children()[index];
   const syncer::UniquePosition::Suffix suffix =
       syncer::UniquePosition::GenerateSuffix(
           SyncedBookmarkTracker::GetClientTagHashFromUuid(node->uuid()));
@@ -466,7 +466,7 @@ syncer::UniquePosition BookmarkModelObserverImpl::ComputePosition(
   // Look for the first tracked predecessor.
   for (auto i = parent.children().crend() - index;
        i != parent.children().crend(); ++i) {
-    const bookmarks::BookmarkNode* predecessor_node = i->get();
+    const bookmarks::BookmarkNode* predecessor_node = *i;
     predecessor_entity =
         bookmark_tracker_->GetEntityForBookmarkNode(predecessor_node);
     if (predecessor_entity) {
@@ -477,7 +477,7 @@ syncer::UniquePosition BookmarkModelObserverImpl::ComputePosition(
   // Look for the first tracked successor.
   for (auto i = parent.children().cbegin() + index + 1;
        i != parent.children().cend(); ++i) {
-    const bookmarks::BookmarkNode* successor_node = i->get();
+    const bookmarks::BookmarkNode* successor_node = *i;
     successor_entity =
         bookmark_tracker_->GetEntityForBookmarkNode(successor_node);
     if (successor_entity) {
@@ -536,8 +536,8 @@ void BookmarkModelObserverImpl::ProcessDelete(
     const bookmarks::BookmarkNode* node,
     const base::Location& location) {
   // If not a leaf node, process all children first.
-  for (const auto& child : node->children()) {
-    ProcessDelete(child.get(), location);
+  for (const bookmarks::BookmarkNode* child : node->children()) {
+    ProcessDelete(child, location);
   }
   // Process the current node.
   SyncedBookmarkTrackerEntity* entity =
@@ -560,7 +560,7 @@ void BookmarkModelObserverImpl::
   for (size_t index = 0; index < node->children().size(); ++index) {
     BookmarkNodeAdded(node, index, false /*unused*/);
     ProcessMovedDescendentsAsBookmarkNodeAddedRecursive(
-        node->children()[index].get());
+        node->children()[index]);
   }
 }
 
@@ -613,12 +613,11 @@ void BookmarkModelObserverImpl::UpdateAllUniquePositionsStartingAt(
   DCHECK_LT(start_index, parent->children().size());
 
   syncer::UniquePosition prev =
-      GetUniquePositionForNode(parent->children()[start_index - 1].get());
+      GetUniquePositionForNode(parent->children()[start_index - 1]);
   for (size_t current_index = start_index;
        current_index < parent->children().size(); ++current_index) {
     // Right position is unknown because it will also be updated.
-    prev = UpdateUniquePositionForNode(parent->children()[current_index].get(),
-                                       prev,
+    prev = UpdateUniquePositionForNode(parent->children()[current_index], prev,
                                        /*next=*/syncer::UniquePosition());
   }
 }
