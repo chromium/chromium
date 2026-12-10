@@ -1,19 +1,19 @@
 {
-    "36.x": {
-        "protoc_version": "36.2",
+    "37.x": {
+        "protoc_version": "37.0",
         "lts": false,
-        "date": "2026-09-17",
+        "date": "2026-12-09",
         "languages": {
-            "cpp": "7.36.2",
-            "csharp": "3.36.2",
-            "java": "4.36.2",
-            "javascript": "3.36.2",
-            "objectivec": "5.36.2",
-            "php": "5.36.2",
-            "python": "7.36.2",
-            "ruby": "4.36.2",
-            "rust": "0.36.2",
-            "legacy_rust": "4.36.2"
+            "cpp": "7.37.0",
+            "csharp": "3.37.0",
+            "java": "4.37.0",
+            "javascript": "3.37.0",
+            "objectivec": "5.37.0",
+            "php": "5.37.0",
+            "python": "7.37.0",
+            "ruby": "4.37.0",
+            "rust": "0.37.0",
+            "legacy_rust": "4.37.0"
         }
     }
 }

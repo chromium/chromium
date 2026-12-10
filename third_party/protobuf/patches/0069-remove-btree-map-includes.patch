@@ -1,18 +1,18 @@
 diff --git a/src/google/protobuf/extension_set.cc b/src/google/protobuf/extension_set.cc
-index 04aefe1f01fe9..74ac441834190 100644
+index 4b49d69..aabee3c 100644
 --- a/src/google/protobuf/extension_set.cc
 +++ b/src/google/protobuf/extension_set.cc
-@@ -25,7 +25,9 @@
+@@ -24,7 +24,9 @@
  
  #include "absl/base/attributes.h"
  #include "absl/base/optimization.h"
 +#include "absl/container/btree_map.h"
  #include "absl/container/flat_hash_set.h"
 +#include "absl/functional/function_ref.h"
- #include "absl/functional/overload.h"
  #include "absl/hash/hash.h"
  #include "absl/log/absl_check.h"
-@@ -49,6 +51,24 @@
+ #include "absl/log/absl_log.h"
+@@ -50,6 +52,24 @@
  namespace google {
  namespace protobuf {
  namespace internal {
@@ -37,16 +37,16 @@ index 04aefe1f01fe9..74ac441834190 100644
  namespace {
  
  inline WireFormatLite::FieldType real_type(FieldType type) {
-@@ -190,7 +210,7 @@ ExtensionSet::~ExtensionSet() {
+@@ -187,7 +207,7 @@ ExtensionSet::~ExtensionSet() {
  
    ForEach([](int /* number */, Extension& ext) { ext.Free(); }, PrefetchNta{});
    if (ABSL_PREDICT_FALSE(is_large())) {
 -    delete map_.large;
 +    delete large_rep();
    } else {
-     DeleteFlatMap(map_.flat, flat_capacity_);
+     DeleteFlatMap(map_.flat, flat_capacity());
    }
-@@ -228,8 +248,16 @@ void ExtensionSet::DeleteFlatMap(const ExtensionSet::KeyValue* flat,
+@@ -225,8 +245,16 @@ void ExtensionSet::DeleteFlatMap(const ExtensionSet::FlatItem* flat,
  
  bool ExtensionSet::IsEmpty() const {
    if (IsCompletelyEmpty()) return true;
@@ -58,61 +58,61 @@ index 04aefe1f01fe9..74ac441834190 100644
 +    }
 +    return true;
 +  }
-+  for (const KeyValue *it = flat_begin(), *end = flat_end(); it != end; ++it) {
++  for (const FlatItem *it = flat_begin(), *end = flat_end(); it != end; ++it) {
 +    if (it->second.IsSet()) return false;
 +  }
 +  return true;
  }
  
  bool ExtensionSet::Has(int number) const {
-@@ -861,8 +889,8 @@ void ExtensionSet::InternalMergeFromSlow(Arena* arena,
+@@ -870,8 +898,8 @@ void ExtensionSet::InternalMergeFromSlow(Arena* arena,
                                        other.flat_begin(), other.flat_end()));
      } else {
        GrowCapacity(arena, SizeOfUnion(flat_begin(), flat_end(),
--                                      other.map_.large->begin(),
--                                      other.map_.large->end()));
+-                                      other.map_.large->large.begin(),
+-                                      other.map_.large->large.end()));
 +                                      other.large_rep()->large.begin(),
 +                                      other.large_rep()->large.end()));
      }
    }
    other.ForEach(
-@@ -1112,7 +1140,7 @@ bool ExtensionSet::IsInitialized(Arena* arena,
+@@ -1119,7 +1147,7 @@ bool ExtensionSet::IsInitialized(const MessageLite& parent,
    // Extensions are never required.  However, we need to check that all
    // embedded messages are initialized.
    if (ABSL_PREDICT_FALSE(is_large())) {
--    for (const auto& kv : *map_.large) {
+-    for (const auto& kv : map_.large->large) {
 +    for (const auto& kv : large_rep()->large) {
-       if (!kv.second.IsInitialized(this, extendee, kv.first, arena)) {
+       if (!kv.second.IsInitialized(this, extendee, kv.first, parent)) {
          return false;
        }
-@@ -1191,8 +1219,8 @@ uint8_t* ExtensionSet::_InternalSerializeImplLarge(
+@@ -1200,8 +1228,8 @@ uint8_t* ExtensionSet::_InternalSerializeImplLarge(
      const MessageLite* extendee, int start_field_number, int end_field_number,
      uint8_t* target, io::EpsCopyOutputStream* stream) const {
    assert(is_large());
--  const auto& end = map_.large->end();
--  for (auto it = map_.large->lower_bound(start_field_number);
+-  const auto& end = map_.large->large.end();
+-  for (auto it = map_.large->large.lower_bound(start_field_number);
 +  const auto& end = large_rep()->large.end();
 +  for (auto it = large_rep()->large.lower_bound(start_field_number);
         it != end && it->first < end_field_number; ++it) {
      target = it->second.InternalSerializeFieldWithCachedSizesToArray(
          extendee, this, it->first, target, stream);
-@@ -1543,8 +1571,8 @@ const ExtensionSet::Extension* ExtensionSet::FindOrNull(int key) const {
+@@ -1554,8 +1582,8 @@ const ExtensionSet::Extension* ExtensionSet::FindOrNull(int key) const {
  const ExtensionSet::Extension* ExtensionSet::FindOrNullInLargeMap(
      int key) const {
    assert(is_large());
--  LargeMap::const_iterator it = map_.large->find(key);
--  if (it != map_.large->end()) {
+-  LargeMap::const_iterator it = map_.large->large.find(key);
+-  if (it != map_.large->large.end()) {
 +  LargeRep::LargeMap::const_iterator it = large_rep()->large.find(key);
 +  if (it != large_rep()->large.end()) {
      return &it->second;
    }
    return nullptr;
-@@ -1564,9 +1592,33 @@ ExtensionSet::Extension* ExtensionSet::FindOrNullInLargeMap(int key) {
+@@ -1575,9 +1603,33 @@ ExtensionSet::Extension* ExtensionSet::FindOrNullInLargeMap(int key) {
  ABSL_ATTRIBUTE_NOINLINE
  std::pair<ExtensionSet::Extension*, bool>
  ExtensionSet::InternalInsertIntoLargeMap(int key) {
 -  ABSL_DCHECK(is_large());
--  auto maybe = map_.large->insert({key, Extension()});
+-  auto maybe = map_.large->large.insert({key, Extension()});
 -  return {&maybe.first->second, maybe.second};
 +  auto [it, inserted] = large_rep()->large.insert({key, Extension()});
 +  large_rep()->size += inserted;
@@ -144,37 +144,33 @@ index 04aefe1f01fe9..74ac441834190 100644
  }
  
  std::pair<ExtensionSet::Extension*, bool> ExtensionSet::Insert(Arena* arena,
-@@ -1619,11 +1671,13 @@ void ExtensionSet::GrowCapacity(Arena* arena, size_t minimum_new_capacity) {
-   KeyValue* end = flat_end();
+@@ -1644,10 +1696,11 @@ void ExtensionSet::GrowCapacity(Arena* arena, size_t minimum_new_capacity) {
    AllocatedData new_map;
    if (new_flat_capacity > kMaximumFlatCapacity) {
--    new_map.large = Arena::Create<LargeMap>(arena);
--    LargeMap::iterator hint = new_map.large->begin();
-+    LargeRep* large_rep = Arena::Create<LargeRep>(arena);
+     LargeRep* large_rep = Arena::Create<LargeRep>(arena);
+-    LargeMap::iterator hint = large_rep->large.begin();
 +    LargeRep::LargeMap::iterator hint = large_rep->large.begin();
-     for (const KeyValue* it = begin; it != end; ++it) {
--      hint = new_map.large->insert(hint, {it->first, it->second});
-+      hint = large_rep->large.insert(hint, {it->first, it->second});
+     for (const FlatItem* it = begin; it != end; ++it) {
+       hint = large_rep->large.insert(hint, {it->first, it->second});
      }
-+    large_rep->size = flat_size_;
-+    new_map.large = large_rep;
-     flat_size_ = static_cast<uint16_t>(-1);
-     ABSL_DCHECK(is_large());
++    large_rep->size = current_size;
+     new_map.large = large_rep;
    } else {
-@@ -1654,7 +1708,7 @@ void ExtensionSet::InternalReserveSmallCapacityFromEmpty(
+     new_map.flat = AllocateFlatMap(arena, new_flat_capacity);
+@@ -1677,7 +1730,7 @@ void ExtensionSet::InternalReserveSmallCapacityFromEmpty(
  
  void ExtensionSet::Erase(int key) {
    if (ABSL_PREDICT_FALSE(is_large())) {
--    map_.large->erase(key);
+-    map_.large->large.erase(key);
 +    large_rep()->size -= large_rep()->large.erase(key);
      return;
    }
-   KeyValue* end = flat_end();
+   uint16_t current_cap = flat_capacity();
 diff --git a/src/google/protobuf/extension_set.h b/src/google/protobuf/extension_set.h
-index f9b67c3127085..64da3365b3d51 100644
+index 70b2ea8..4dd23ab 100644
 --- a/src/google/protobuf/extension_set.h
 +++ b/src/google/protobuf/extension_set.h
-@@ -33,7 +33,7 @@
+@@ -31,7 +31,7 @@
  #include "google/protobuf/stubs/common.h"
  #include "absl/base/casts.h"
  #include "absl/base/prefetch.h"
@@ -182,21 +178,38 @@ index f9b67c3127085..64da3365b3d51 100644
 +#include "absl/functional/function_ref.h"
  #include "absl/log/absl_check.h"
  #include "absl/strings/string_view.h"
- #include "google/protobuf/generated_enum_util.h"
-@@ -880,7 +880,11 @@ class PROTOBUF_EXPORT ExtensionSet {
-     Extension second;
-   };
+ #include "google/protobuf/class_data.h"
+@@ -885,20 +885,20 @@ class PROTOBUF_EXPORT ExtensionSet {
+   // Constant to represent an empty ExtensionSet.
+   static const FlatItem kEmptyKeyValue;
  
 -  using LargeMap = absl::btree_map<int, Extension>;
+-
+-  struct LargeRep {
+-    int unused_padding;
 +  struct LargeRepBase {
 +    uint32_t size = 0;
-+  };
-+
+     uint16_t flat_capacity = ~uint16_t{};
+     uint16_t flat_size = ~uint16_t{};
+-    LargeMap large;
+   };
+ 
 +  struct LargeRep;
++
+   static_assert(offsetof(FlatItem, flat_capacity) ==
+-                    offsetof(LargeRep, flat_capacity),
+-                "KeyValue and LargeRep layout mismatch");
+-  static_assert(offsetof(FlatItem, flat_size) == offsetof(LargeRep, flat_size),
+-                "KeyValue and LargeRep layout mismatch");
++                    offsetof(LargeRepBase, flat_capacity),
++                "KeyValue and LargeRepBase layout mismatch");
++  static_assert(offsetof(FlatItem, flat_size) ==
++                    offsetof(LargeRepBase, flat_size),
++                "KeyValue and LargeRepBase layout mismatch");
  
    // Wrapper API that switches between flat-map and LargeMap.
  
-@@ -899,6 +903,15 @@ class PROTOBUF_EXPORT ExtensionSet {
+@@ -917,6 +917,15 @@ class PROTOBUF_EXPORT ExtensionSet {
    // Same as insert for the large map.
    std::pair<Extension*, bool> InternalInsertIntoLargeMap(int key);
  
@@ -212,36 +225,37 @@ index f9b67c3127085..64da3365b3d51 100644
    // Grows the flat_capacity_.
    // If flat_capacity_ > kMaximumFlatCapacity, converts to LargeMap.
    void GrowCapacity(Arena* arena, size_t minimum_new_capacity);
-@@ -919,7 +932,7 @@ class PROTOBUF_EXPORT ExtensionSet {
+@@ -937,8 +946,7 @@ class PROTOBUF_EXPORT ExtensionSet {
    // Returns the number of elements in the ExtensionSet, including cleared
    // extensions.
    size_t Size() const {
--    return ABSL_PREDICT_FALSE(is_large()) ? map_.large->size() : flat_size_;
-+    return ABSL_PREDICT_FALSE(is_large()) ? map_.large->size : flat_size_;
+-    return ABSL_PREDICT_FALSE(is_large()) ? map_.large->large.size()
+-                                          : flat_size();
++    return ABSL_PREDICT_FALSE(is_large()) ? map_.large->size : flat_size();
    }
  
    // For use as `PrefetchFunctor`s in `ForEach`.
-@@ -963,8 +976,7 @@ class PROTOBUF_EXPORT ExtensionSet {
+@@ -982,8 +990,7 @@ class PROTOBUF_EXPORT ExtensionSet {
    template <typename KeyValueFunctor, typename PrefetchFunctor>
    void ForEach(KeyValueFunctor func, PrefetchFunctor prefetch_func) {
      if (ABSL_PREDICT_FALSE(is_large())) {
--      ForEachPrefetchImpl(map_.large->begin(), map_.large->end(),
+-      ForEachPrefetchImpl(map_.large->large.begin(), map_.large->large.end(),
 -                          std::move(func), std::move(prefetch_func));
 +      ForEachLargeMap(std::move(func), std::move(prefetch_func));
        return;
      }
      ForEachPrefetchImpl(flat_begin(), flat_end(), std::move(func),
-@@ -974,8 +986,7 @@ class PROTOBUF_EXPORT ExtensionSet {
+@@ -993,8 +1000,7 @@ class PROTOBUF_EXPORT ExtensionSet {
    template <typename KeyValueFunctor, typename PrefetchFunctor>
    void ForEach(KeyValueFunctor func, PrefetchFunctor prefetch_func) const {
      if (ABSL_PREDICT_FALSE(is_large())) {
--      ForEachPrefetchImpl(map_.large->begin(), map_.large->end(),
+-      ForEachPrefetchImpl(map_.large->large.begin(), map_.large->large.end(),
 -                          std::move(func), std::move(prefetch_func));
 +      ForEachLargeMapConst(std::move(func), std::move(prefetch_func));
        return;
      }
      ForEachPrefetchImpl(flat_begin(), flat_end(), std::move(func),
-@@ -990,25 +1001,11 @@ class PROTOBUF_EXPORT ExtensionSet {
+@@ -1009,25 +1015,11 @@ class PROTOBUF_EXPORT ExtensionSet {
      for (Iterator it = begin; it != end; ++it) func(it->first, it->second);
    }
  
@@ -262,17 +276,17 @@ index f9b67c3127085..64da3365b3d51 100644
    template <typename KeyValueFunctor>
    void ForEachNoPrefetch(KeyValueFunctor func) {
      if (ABSL_PREDICT_FALSE(is_large())) {
--      ForEachNoPrefetch(map_.large->begin(), map_.large->end(),
+-      ForEachNoPrefetch(map_.large->large.begin(), map_.large->large.end(),
 -                        std::move(func));
 +      ForEachNoPrefetchLargeMap(std::move(func));
        return;
      }
      ForEachNoPrefetch(flat_begin(), flat_end(), std::move(func));
-@@ -1018,25 +1015,12 @@ class PROTOBUF_EXPORT ExtensionSet {
+@@ -1037,25 +1029,12 @@ class PROTOBUF_EXPORT ExtensionSet {
    template <typename KeyValueFunctor>
    void ForEachNoPrefetch(KeyValueFunctor func) const {
      if (ABSL_PREDICT_FALSE(is_large())) {
--      ForEachNoPrefetch(map_.large->begin(), map_.large->end(),
+-      ForEachNoPrefetch(map_.large->large.begin(), map_.large->large.end(),
 -                        std::move(func));
 +      ForEachNoPrefetchLargeMapConst(std::move(func));
        return;
@@ -286,59 +300,48 @@ index f9b67c3127085..64da3365b3d51 100644
 -  template <typename KeyValueFunctor>
 -  bool AnyOfNoPrefetch(KeyValueFunctor predicate) const {
 -    if (ABSL_PREDICT_FALSE(is_large())) {
--      return AnyOfNoPrefetch(map_.large->begin(), map_.large->end(),
+-      return AnyOfNoPrefetch(map_.large->large.begin(), map_.large->large.end(),
 -                             std::move(predicate));
 -    }
 -    return AnyOfNoPrefetch(flat_begin(), flat_end(), std::move(predicate));
 -  }
 -
    // Returns true if nothing is allocated in the ExtensionSet.
-   bool IsCompletelyEmpty() const {
-     return flat_size_ == 0 && flat_capacity_ == 0;
-@@ -1223,6 +1207,9 @@ class PROTOBUF_EXPORT ExtensionSet {
+   bool IsCompletelyEmpty() const { return flat_capacity() == 0; }
+ 
+@@ -1239,6 +1218,9 @@ class PROTOBUF_EXPORT ExtensionSet {
      assert(!is_large());
-     return map_.flat + flat_size_;
+     return map_.flat + flat_size();
    }
 +  LargeRep* large_rep();
 +  const LargeRep* large_rep() const;
 +  static size_t LargeRepSize();
  
-   static KeyValue* AllocateFlatMap(Arena* arena,
+   static FlatItem* AllocateFlatMap(Arena* arena,
                                     uint16_t powerof2_flat_capacity);
-@@ -1238,7 +1225,7 @@ class PROTOBUF_EXPORT ExtensionSet {
+@@ -1271,7 +1253,7 @@ class PROTOBUF_EXPORT ExtensionSet {
  
-     // If flat_capacity_ > kMaximumFlatCapacity, switch to LargeMap,
+     // If flat_capacity > kMaximumFlatCapacity, switch to LargeMap,
      // which guarantees O(n lg n) CPU but larger constant factors.
--    LargeMap* large;
+-    LargeRep* large;
 +    LargeRepBase* large;
-   } map_ = {nullptr};
+   } map_ = {const_cast<FlatItem*>(&kEmptyKeyValue)};
  };
  
 diff --git a/src/google/protobuf/extension_set_heavy.cc b/src/google/protobuf/extension_set_heavy.cc
-index b4936cdcd378b..527e39ab798ad 100644
+index 7cfb9cb..3c28cc2 100644
 --- a/src/google/protobuf/extension_set_heavy.cc
 +++ b/src/google/protobuf/extension_set_heavy.cc
-@@ -369,8 +369,9 @@ int ExtensionSet::SpaceUsedExcludingSelf() const {
+@@ -359,9 +359,9 @@ int ExtensionSet::SpaceUsedExcludingSelf() const {
  }
  
  size_t ExtensionSet::SpaceUsedExcludingSelfLong() const {
--  size_t total_size =
--      (is_large() ? map_.large->size() : flat_capacity_) * sizeof(KeyValue);
-+  size_t total_size = is_large()
-+                          ? map_.large->size * sizeof(KeyValue) + LargeRepSize()
-+                          : flat_capacity_ * sizeof(KeyValue);
+-  size_t total_size = is_large() ? map_.large->large.size() * sizeof(FlatItem) +
+-                                       sizeof(LargeRep)
+-                                 : flat_capacity() * sizeof(FlatItem);
++  size_t total_size =
++      is_large() ? map_.large->size * sizeof(FlatItem) + LargeRepSize()
++                 : flat_capacity() * sizeof(FlatItem);
    ForEach(
        [&total_size](int /* number */, const Extension& ext) {
          total_size += ext.SpaceUsedExcludingSelfLong();
-diff --git a/src/google/protobuf/map.h b/src/google/protobuf/map.h
-index d99acb105ac19..9757efef06cc8 100644
---- a/src/google/protobuf/map.h
-+++ b/src/google/protobuf/map.h
-@@ -31,7 +31,6 @@
- #include "absl/base/attributes.h"
- #include "absl/base/optimization.h"
- #include "absl/base/prefetch.h"
--#include "absl/container/btree_map.h"
- #include "absl/hash/hash.h"
- #include "absl/log/absl_check.h"
- #include "absl/numeric/bits.h"

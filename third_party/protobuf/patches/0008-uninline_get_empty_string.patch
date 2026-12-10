@@ -1,8 +1,8 @@
 diff --git a/src/google/protobuf/generated_message_util.cc b/src/google/protobuf/generated_message_util.cc
-index 1440cbf68d6cc..f1c22a9fd44a8 100644
+index 7c3070c..3931c3f 100644
 --- a/src/google/protobuf/generated_message_util.cc
 +++ b/src/google/protobuf/generated_message_util.cc
-@@ -111,6 +111,11 @@ void InitProtobufDefaultsSlow() {
+@@ -112,6 +112,11 @@ void InitProtobufDefaultsSlow() {
  PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 static std::true_type init_empty_string =
      (InitProtobufDefaultsSlow(), std::true_type{});
  
@@ -15,10 +15,10 @@ index 1440cbf68d6cc..f1c22a9fd44a8 100644
  const T& Get(const void* ptr) {
    return *static_cast<const T*>(ptr);
 diff --git a/src/google/protobuf/generated_message_util.h b/src/google/protobuf/generated_message_util.h
-index dc9a2325a7198..1f94a0a42e50a 100644
+index 33d5916..0c2bea8 100644
 --- a/src/google/protobuf/generated_message_util.h
 +++ b/src/google/protobuf/generated_message_util.h
-@@ -82,10 +82,7 @@ PROTOBUF_EXPORT inline void InitProtobufDefaults() {
+@@ -83,10 +83,7 @@ PROTOBUF_EXPORT inline void InitProtobufDefaults() {
  
  // This used by proto1
  PROTOBUF_FUTURE_ADD_EARLY_NODISCARD

@@ -272,7 +272,7 @@ enum { kCacheAlignment = alignof(max_align_t) };  // do the best we can
 // The maximum byte alignment we support.
 enum { kMaxMessageAlignment = 8 };
 
-inline constexpr bool EnableStableExperiments() {
+constexpr bool EnableStableExperiments() {
 #if defined(PROTOBUF_ENABLE_STABLE_EXPERIMENTS)
   return true;
 #else
@@ -280,22 +280,28 @@ inline constexpr bool EnableStableExperiments() {
 #endif
 }
 
-inline constexpr bool EnableExperimentalMicroString() {
+// In some cases we can generate extra compile time harderning in protoc just to
+// make sure our code generation is consistent. Since this can be noop code
+// bloat that we want to avoid in normal builds we only turn it on during
+// test-only builds.
+constexpr bool GenerateCompileTimeHardeningInProtoc() {
+  return EnableStableExperiments();
+}
+
+constexpr bool EnableExperimentalMicroString() {
 #if defined(PROTOBUF_ENABLE_EXPERIMENTAL_MICRO_STRING)
   return true;
 #endif
   return EnableStableExperiments();
 }
 
-inline constexpr bool ForceInlineStringInProtoc() {
+constexpr bool ForceInlineStringInProtoc() { return EnableStableExperiments(); }
+
+constexpr bool ForceEagerlyVerifiedLazyInProtoc() {
   return EnableStableExperiments();
 }
 
-inline constexpr bool ForceEagerlyVerifiedLazyInProtoc() {
-  return EnableStableExperiments();
-}
-
-inline constexpr bool ForceSplitFieldsInProtoc() {
+constexpr bool ForceSplitFieldsInProtoc() {
 #if defined(PROTOBUF_FORCE_SPLIT)
   return true;
 #else
@@ -305,7 +311,7 @@ inline constexpr bool ForceSplitFieldsInProtoc() {
 
 // Returns true if debug hardening for clearing oneof message on arenas is
 // enabled.
-inline constexpr bool DebugHardenClearOneofMessageOnArena() {
+constexpr bool DebugHardenClearOneofMessageOnArena() {
 #ifdef NDEBUG
   return false;
 #else
@@ -320,6 +326,14 @@ constexpr bool HasAnySanitizer() {
 #else
   return false;
 #endif
+}
+
+constexpr bool RunLargeMemoryTests() {
+  // For tests that need a lot of memory, we check that we have a 64-bit
+  // platform.
+  // And we also check we are not using sanitizers. They increase memory
+  // requirements and can be too slow for those tests.
+  return sizeof(void*) == 8 && !HasAnySanitizer();
 }
 
 constexpr bool PerformDebugChecks() {
@@ -357,7 +371,7 @@ constexpr bool DebugHardenFuzzMessageSpaceUsedLong() {
   return false;
 }
 
-inline constexpr bool DebugHardenCheckHasBitConsistency() {
+constexpr bool DebugHardenCheckHasBitConsistency() {
 #if !defined(NDEBUG) || defined(ABSL_HAVE_ADDRESS_SANITIZER) || \
     defined(ABSL_HAVE_MEMORY_SANITIZER) || defined(ABSL_HAVE_THREAD_SANITIZER)
   return true;
@@ -379,9 +393,9 @@ inline void AssertBytesAreReadable(const volatile char* p, int n) {
 
 // Returns true if pointers are 8B aligned, leaving least significant 3 bits
 // available.
-inline constexpr bool PtrIsAtLeast8BAligned() { return alignof(void*) >= 8; }
+constexpr bool PtrIsAtLeast8BAligned() { return alignof(void*) >= 8; }
 
-inline constexpr bool IsLazyParsingSupported() {
+constexpr bool IsLazyParsingSupported() {
   // We need 3 bits for pointer tagging in lazy parsing.
   return PtrIsAtLeast8BAligned();
 }
@@ -490,7 +504,7 @@ struct PrefetchOpts {
 
 // NOTE: Enable prefetching with Clang only: various problems with other
 // compilers, especially old ones.
-#if defined(__clang__) && ABSL_HAVE_BUILTIN(__builtin_prefetch)
+#if ABSL_HAVE_BUILTIN(__builtin_prefetch) && defined(__clang__)
 
 namespace detail {
 
@@ -601,7 +615,7 @@ inline void PrefetchToLocalCache(const void* ptr) {
   Prefetch<kOpts>(ptr);
 }
 
-#else  // defined(__clang__) || ABSL_HAVE_BUILTIN(__builtin_prefetch)
+#else  // ABSL_HAVE_BUILTIN(__builtin_prefetch) && defined(__clang__)
 
 template <const PrefetchOpts& kOpts, typename T, typename U>
 PROTOBUF_ALWAYS_INLINE void Prefetch(const void*) {}
@@ -609,9 +623,9 @@ PROTOBUF_ALWAYS_INLINE void Prefetch5LinesFrom7Lines(const void* ptr) {}
 PROTOBUF_ALWAYS_INLINE void Prefetch5LinesFrom1Line(const void* ptr) {}
 inline void PrefetchToLocalCache(const void* ptr) {}
 
-#endif  // defined(__clang__) && ABSL_HAVE_BUILTIN(__builtin_prefetch)
+#endif  // ABSL_HAVE_BUILTIN(__builtin_prefetch) && defined(__clang__)
 
-#if defined(NDEBUG) && ABSL_HAVE_BUILTIN(__builtin_unreachable)
+#if ABSL_HAVE_BUILTIN(__builtin_unreachable) && defined(NDEBUG)
 [[noreturn]] ABSL_ATTRIBUTE_COLD PROTOBUF_ALWAYS_INLINE void Unreachable() {
   __builtin_unreachable();
 }
@@ -652,7 +666,7 @@ inline void UnpoisonMemoryRegion([[maybe_unused]] const void* p,
     // There is no official API for this, so we just probe.
     alignas(8) char buf[8];
     ASAN_POISON_MEMORY_REGION(buf, sizeof(buf));
-    bool res = __asan_address_is_poisoned(buf);
+    bool res = __asan_address_is_poisoned(buf) != 0;
     ASAN_UNPOISON_MEMORY_REGION(buf, sizeof(buf));
     return res;
   }();
@@ -678,7 +692,7 @@ inline bool IsMemoryPoisoned([[maybe_unused]] const void* p) {
 #endif
 }
 
-inline constexpr bool ShouldBatchSingularString() {
+constexpr bool ShouldBatchSingularString() {
 #ifdef PROTOBUF_INTERNAL_BATCH_SINGULAR_STRING
   return true;
 #else
@@ -686,7 +700,7 @@ inline constexpr bool ShouldBatchSingularString() {
 #endif
 }
 
-inline constexpr bool ShouldBatchRepeatedString() {
+constexpr bool ShouldBatchRepeatedString() {
 #ifdef PROTOBUF_INTERNAL_BATCH_REPEATED_STRING
   return true;
 #else
@@ -694,7 +708,7 @@ inline constexpr bool ShouldBatchRepeatedString() {
 #endif
 }
 
-inline constexpr bool ShouldBatchRepeatedNumeric() {
+constexpr bool ShouldBatchRepeatedNumeric() {
 #ifdef PROTOBUF_INTERNAL_BATCH_REPEATED_NUMERIC
   return true;
 #else
@@ -702,7 +716,7 @@ inline constexpr bool ShouldBatchRepeatedNumeric() {
 #endif
 }
 
-inline constexpr bool UseBatchOffset() {
+constexpr bool UseBatchOffset() {
 #ifdef PROTOBUF_INTERNAL_USE_BATCH_OFFSET
   return true;
 #else
@@ -913,11 +927,11 @@ using GlobalEmptyString = std::conditional_t<
 
 PROTOBUF_EXPORT extern GlobalEmptyString fixed_address_empty_string;
 
-PROTOBUF_EXPORT ABSL_ATTRIBUTE_NORETURN PROTOBUF_NOINLINE void
-HandleAddOverflow(absl::int128 a, absl::int128 b);
+[[noreturn]] PROTOBUF_EXPORT PROTOBUF_NOINLINE void HandleAddOverflow(
+    absl::int128 a, absl::int128 b);
 
 template <typename T, typename U>
-ABSL_ATTRIBUTE_NORETURN PROTOBUF_NOINLINE void HandleAddOverflow(T a, U b) {
+[[noreturn]] PROTOBUF_NOINLINE void HandleAddOverflow(T a, U b) {
   HandleAddOverflow(absl::int128(a), absl::int128(b));
 }
 
@@ -960,35 +974,9 @@ inline int CheckedAdd(ScalarType1 a, ScalarType2 b) {
 enum class BoundsCheckMode { kNoEnforcement, kReturnDefault, kAbort };
 
 PROTOBUF_EXPORT constexpr BoundsCheckMode GetBoundsCheckMode() {
-#if defined(PROTO2_OPENSOURCE) || \
-    defined(PROTOBUF_INTERNAL_BOUNDS_CHECK_MODE_ABORT)
   return BoundsCheckMode::kAbort;
-#elif defined(PROTOBUF_INTERNAL_BOUNDS_CHECK_MODE_RETURN_DEFAULT)
-  return BoundsCheckMode::kReturnDefault;
-#else
-  return BoundsCheckMode::kNoEnforcement;
-#endif
 }
 
-
-#if defined(__x86_64__) && defined(__SSE4_2__)
-
-constexpr bool HasCrc32() { return true; }
-inline uint32_t Crc32(uint32_t crc, uint64_t v) {
-  return __builtin_ia32_crc32di(crc, v);
-}
-
-#elif defined(__ARM_FEATURE_CRC32)
-
-constexpr bool HasCrc32() { return true; }
-inline uint32_t Crc32(uint32_t crc, uint64_t v) { return __crc32cd(crc, v); }
-
-#else
-
-constexpr bool HasCrc32() { return false; }
-inline uint32_t Crc32(uint32_t, uint64_t) { return 0; }
-
-#endif
 
 // Check minimum Protobuf support defined at:
 // https://github.com/google/oss-policies-info/blob/main/foundational-cxx-support-matrix.md

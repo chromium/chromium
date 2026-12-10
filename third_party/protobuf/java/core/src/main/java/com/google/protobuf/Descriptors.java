@@ -929,6 +929,15 @@ public final class Descriptors {
       return parent;
     }
 
+    /**
+     * Checks whether this message type is defined in {@code descriptor.proto}.
+     *
+     * <p>For example, it returns true for {@code MessageOptions}, {@code FieldOptions}, etc.
+     */
+    boolean isDescriptorProtoType() {
+      return getFile() == DescriptorProtos.getDescriptor();
+    }
+
     public boolean isPlaceholder() {
       return placeholder;
     }
@@ -963,6 +972,10 @@ public final class Descriptors {
     /** Get a list of this message type's fields. */
     public List<FieldDescriptor> getFields() {
       return Collections.unmodifiableList(Arrays.asList(fields));
+    }
+
+    List<FieldDescriptor> getFieldsSortedByNumber() {
+      return Collections.unmodifiableList(Arrays.asList(fieldsSortedByNumber));
     }
 
     /** Get a count of this message type's fields. */

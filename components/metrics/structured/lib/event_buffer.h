@@ -14,6 +14,7 @@
 #include "base/types/expected.h"
 #include "components/metrics/structured/lib/resource_info.h"
 #include "third_party/protobuf/src/google/protobuf/message_lite.h"
+#include "third_party/protobuf/src/google/protobuf/repeated_ptr_field.h"
 
 namespace metrics::structured {
 // The result of adding an event to a buffer.

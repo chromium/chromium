@@ -1,5 +1,5 @@
 diff --git a/src/google/protobuf/inlined_string_field.cc b/src/google/protobuf/inlined_string_field.cc
-index 3a7015e4ed68d..c1e298fac9962 100644
+index 5da7039..b0601dc 100644
 --- a/src/google/protobuf/inlined_string_field.cc
 +++ b/src/google/protobuf/inlined_string_field.cc
 @@ -15,7 +15,6 @@
@@ -11,7 +11,7 @@ index 3a7015e4ed68d..c1e298fac9962 100644
  #include "google/protobuf/arena.h"
  #include "google/protobuf/arena_align.h"
 diff --git a/src/google/protobuf/io/coded_stream.cc b/src/google/protobuf/io/coded_stream.cc
-index a4abfc210024e..e8732af7a57ae 100644
+index 2594733..09b2270 100644
 --- a/src/google/protobuf/io/coded_stream.cc
 +++ b/src/google/protobuf/io/coded_stream.cc
 @@ -33,7 +33,6 @@
@@ -32,7 +32,7 @@ index a4abfc210024e..e8732af7a57ae 100644
      if (z.second) {
        // Oddly enough, memcpy() requires its first two args to be non-NULL even
 diff --git a/src/google/protobuf/io/zero_copy_stream_impl_lite.cc b/src/google/protobuf/io/zero_copy_stream_impl_lite.cc
-index 12a967dc882f6..effac7f6b63dd 100644
+index bc48f60..7fac11d 100644
 --- a/src/google/protobuf/io/zero_copy_stream_impl_lite.cc
 +++ b/src/google/protobuf/io/zero_copy_stream_impl_lite.cc
 @@ -24,7 +24,6 @@
@@ -54,7 +54,7 @@ index 12a967dc882f6..effac7f6b63dd 100644
                 kMinimumSize + 0));  // "+ 0" works around GCC4 weirdness.
  
 diff --git a/src/google/protobuf/message_lite.cc b/src/google/protobuf/message_lite.cc
-index 5ef066ee0188b..0bacfdf1356b9 100644
+index 31fd2fc..1d600aa 100644
 --- a/src/google/protobuf/message_lite.cc
 +++ b/src/google/protobuf/message_lite.cc
 @@ -27,7 +27,6 @@
@@ -65,18 +65,20 @@ index 5ef066ee0188b..0bacfdf1356b9 100644
  #include "absl/strings/str_cat.h"
  #include "absl/strings/string_view.h"
  #include "absl/types/span.h"
-@@ -608,8 +607,7 @@ bool MessageLite::AppendPartialToString(std::string* output) const {
+@@ -615,10 +614,7 @@ bool MessageLite::AppendPartialToString(std::string* output) const {
      return false;
    }
  
+-  PROTOBUF_IGNORE_DEPRECATION_START
 -  absl::strings_internal::STLStringResizeUninitializedAmortized(
 -      output, old_size + byte_size);
+-  PROTOBUF_IGNORE_DEPRECATION_STOP
 +  output->resize(old_size + byte_size);
    uint8_t* start =
        reinterpret_cast<uint8_t*>(io::mutable_string_data(output) + old_size);
    SerializeToArrayImpl(*this, start, byte_size);
 diff --git a/src/google/protobuf/parse_context.h b/src/google/protobuf/parse_context.h
-index b8e3d4a7a283e..34933c3904dc5 100644
+index a2f914d..a27df4a 100644
 --- a/src/google/protobuf/parse_context.h
 +++ b/src/google/protobuf/parse_context.h
 @@ -24,7 +24,6 @@
@@ -87,7 +89,7 @@ index b8e3d4a7a283e..34933c3904dc5 100644
  #include "absl/strings/string_view.h"
  #include "absl/types/span.h"
  #include "google/protobuf/arena.h"
-@@ -212,7 +211,7 @@ class PROTOBUF_EXPORT EpsCopyInputStream {
+@@ -219,7 +218,7 @@ class PROTOBUF_EXPORT EpsCopyInputStream {
        // However micro-benchmarks regress on string reading cases. So we copy
        // the same logic from the old CodedInputStream ReadString. Note: as of
        // Apr 2021, this is still a significant win over `assign()`.
@@ -97,7 +99,7 @@ index b8e3d4a7a283e..34933c3904dc5 100644
        memcpy(z, ptr, size);
        return ptr + size;
 diff --git a/src/google/protobuf/unknown_field_set.cc b/src/google/protobuf/unknown_field_set.cc
-index 01697a7fac70d..050313bcc7d37 100644
+index 9915549..59cef22 100644
 --- a/src/google/protobuf/unknown_field_set.cc
 +++ b/src/google/protobuf/unknown_field_set.cc
 @@ -18,7 +18,6 @@
@@ -108,12 +110,20 @@ index 01697a7fac70d..050313bcc7d37 100644
  #include "absl/strings/string_view.h"
  #include "google/protobuf/extension_set.h"
  #include "google/protobuf/generated_message_tctable_impl.h"
-@@ -188,7 +187,7 @@ bool UnknownFieldSet::ParseFromString(const absl::string_view data) {
+@@ -192,12 +191,10 @@ bool UnknownFieldSet::ParseFromString(const absl::string_view data) {
  bool UnknownFieldSet::SerializeToString(std::string* output) const {
    const size_t size =
        google::protobuf::internal::WireFormat::ComputeUnknownFieldsSize(*this);
+-  PROTOBUF_IGNORE_DEPRECATION_START
 -  absl::strings_internal::STLStringResizeUninitializedAmortized(output, size);
+-  PROTOBUF_IGNORE_DEPRECATION_STOP
+-      // TODO: Remove this suppression.
+-      (void) google::protobuf::internal::WireFormat::SerializeUnknownFieldsToArray(
+-          *this, reinterpret_cast<uint8_t*>(const_cast<char*>(output->data())));
 +  output->resize(size);
-   // TODO: Remove this suppression.
-   (void)google::protobuf::internal::WireFormat::SerializeUnknownFieldsToArray(
-       *this, reinterpret_cast<uint8_t*>(const_cast<char*>(output->data())));
++  // TODO: Remove this suppression.
++  (void)google::protobuf::internal::WireFormat::SerializeUnknownFieldsToArray(
++      *this, reinterpret_cast<uint8_t*>(const_cast<char*>(output->data())));
+   return true;
+ }
+ 
