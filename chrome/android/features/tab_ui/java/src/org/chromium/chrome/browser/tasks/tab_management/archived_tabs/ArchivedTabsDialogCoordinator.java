@@ -222,9 +222,7 @@ public class ArchivedTabsDialogCoordinator implements SnackbarManager.SnackbarMa
                 @Override
                 public void goBack() {
                     if (mTabActionState == TabActionState.CLOSABLE) {
-                        hide(
-                                ANIM_DURATION_MS,
-                                /* animationFinishCallback= */ CallbackUtils.emptyRunnable());
+                        hideWithExitAction();
                     } else {
                         moveToState(TabActionState.CLOSABLE);
                     }
@@ -243,9 +241,7 @@ public class ArchivedTabsDialogCoordinator implements SnackbarManager.SnackbarMa
                                     == BackPressResult.SUCCESS) {
                         return BackPressResult.SUCCESS;
                     }
-                    hide(
-                            ANIM_DURATION_MS,
-                            /* animationFinishCallback= */ CallbackUtils.emptyRunnable());
+                    hideWithExitAction();
                     return BackPressResult.SUCCESS;
                 }
 
@@ -910,6 +906,13 @@ public class ArchivedTabsDialogCoordinator implements SnackbarManager.SnackbarMa
                     hideInternal();
                     animationFinishCallback.run();
                 });
+    }
+
+    private void hideWithExitAction() {
+        if (isShowing()) {
+            RecordUserAction.record("Tabs.ArchivedTabsDialogExit");
+        }
+        hide(ANIM_DURATION_MS, /* animationFinishCallback= */ CallbackUtils.emptyRunnable());
     }
 
     /** Returns whether the dialog is currently showing. */

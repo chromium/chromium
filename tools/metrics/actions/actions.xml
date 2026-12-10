@@ -40958,6 +40958,15 @@ should be able to be added at any place in this file.
   <description>Tab was selected in a remotely created tab group.</description>
 </action>
 
+<action name="TabGroups.TabGroupsPane.NewTabGroup">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded when the user presses the new tab group button in the tab groups
+    pane.
+  </description>
+</action>
+
 <action name="TabGroups_GroupAllUngroupedTabs">
   <owner>dominicaustria@google.com</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
@@ -41623,6 +41632,15 @@ should be able to be added at any place in this file.
   </token>
 </action>
 
+<action name="Tabs.ArchivedTabByDrag">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded when a tab or tab group is archived by dragging and dropping it
+    onto the archived tabs message card.
+  </description>
+</action>
+
 <action name="Tabs.ArchivedTabRescued">
   <owner>wylieb@google.com</owner>
   <owner>clank-tab-dev@google.com</owner>
@@ -41638,6 +41656,18 @@ should be able to be added at any place in this file.
   <description>
     Recorded when an archived tab is restored. This happens when a user manually
     restores the tab through the archived tabs dialog.
+  </description>
+</action>
+
+<action name="Tabs.ArchivedTabsDialogExit">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded when the user exits the archived tabs dialog via the toolbar back
+    button or system back press while not in selection mode. Also recorded if
+    the dialog auto-closes via TabListEditor navigation when a restored or
+    reparented tab is added to the archived tab model while open in closable
+    mode, but not recorded on destroy() or tab-restore/empty-model hides.
   </description>
 </action>
 

@@ -22,6 +22,7 @@ import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -37,6 +38,7 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
 import org.chromium.chrome.browser.collaboration.messaging.MessagingBackendServiceFactory;
 import org.chromium.chrome.browser.data_sharing.DataSharingServiceFactory;
@@ -104,9 +106,11 @@ public class TabGroupsPaneUnitTest {
             ObservableSuppliers.createMonotonic();
 
     private TabGroupsPane mTabGroupsPane;
+    private UserActionTester mUserActionTester;
 
     @Before
     public void setUp() {
+        mUserActionTester = new UserActionTester();
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         when(mFaviconHelperJniMock.init()).thenReturn(1L);
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
@@ -139,6 +143,11 @@ public class TabGroupsPaneUnitTest {
                         mModalDialogManagerSupplier,
                         mEdgeToEdgeSupplier,
                         mDataSharingTabManager);
+    }
+
+    @After
+    public void tearDown() {
+        mUserActionTester.tearDown();
     }
 
     @Test
@@ -244,5 +253,6 @@ public class TabGroupsPaneUnitTest {
 
         verify(mTabCreator).createNewTab(any(), anyInt(), any());
         verify(mTabModel).createSingleTabGroup(mTab);
+        assertEquals(1, mUserActionTester.getActionCount("TabGroups.TabGroupsPane.NewTabGroup"));
     }
 }

@@ -18,6 +18,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -352,6 +353,7 @@ public class ArchivedTabsMessageService
                 return;
             }
             orchestrator.getTabArchiver().archiveAndRemoveTabs(tabModel, List.of(currentTab));
+            RecordUserAction.record("Tabs.ArchivedTabByDrag");
         } finally {
             lease.destroy();
         }

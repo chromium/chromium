@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.content.Context;
 
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -98,7 +99,11 @@ public class TabGroupsPane extends PaneBase {
                                         R.string.button_new_tab_group,
                                         R.string.button_new_tab_group,
                                         R.drawable.new_tab_icon))
-                        .setOnPress(view -> flow.newTabGroupFlow())
+                        .setOnPress(
+                                _ -> {
+                                    RecordUserAction.record("TabGroups.TabGroupsPane.NewTabGroup");
+                                    flow.newTabGroupFlow();
+                                })
                         .build());
         mReferenceButtonDataSupplier.set(
                 new ResourceButtonData(
