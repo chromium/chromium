@@ -1129,6 +1129,19 @@ void MaybeRegisterChromeFeaturePromos(
                        "Triggered after the Glic side panel is closed or the "
                        "user navigates to a new tab.")));
 
+  // kIPHGlicAskGeminiWayfindingFeature:
+  registry.RegisterFeature(std::move(
+      FeaturePromoSpecification::CreateForToastPromo(
+          feature_engagement::kIPHGlicAskGeminiWayfindingFeature,
+          kGlicButtonElementId, IDS_GLIC_WAYFINDING_TIP_TEMPLATE,
+          IDS_GLIC_WAYFINDING_TIP_SCREENREADER_TEMPLATE,
+          FeaturePromoSpecification::AcceleratorInfo())
+          .SetBubbleArrow(HelpBubbleArrow::kTopRight)
+          .SetMetadata(161, "parkstella@google.com",
+                       "Triggered when a user who first opened Glic from the "
+                       "right-click menu and has sent a prompt closes the "
+                       "Glic panel or its tab, or opens a new tab page.")));
+
   // kIPHGMCCastStartStopFeature:
   registry.RegisterFeature(FeaturePromoSpecification::CreateForLegacyPromo(
       &feature_engagement::kIPHGMCCastStartStopFeature,

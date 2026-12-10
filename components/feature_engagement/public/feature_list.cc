@@ -291,6 +291,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHFocusHelpBubbleScreenReaderPromoFeature,
     &kIPHGlassFrameOptInFeature,
     &kIPHGlassFrameOptOutFeature,
+    &kIPHGlicAskGeminiWayfindingFeature,
     &kIPHGlicPromoFeature,
     &kIPHGlicTrustFirstOnboardingShortcutSnoozePromoFeature,
     &kIPHGlicTryItFeature,

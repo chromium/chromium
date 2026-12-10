@@ -145,6 +145,9 @@ BASE_FEATURE(kIPHGlassFrameOptInFeature,
 BASE_FEATURE(kIPHGlassFrameOptOutFeature,
              "IPH_GlassFrameOptOut",
              base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kIPHGlicAskGeminiWayfindingFeature,
+             "IPH_GlicAskGeminiWayfinding",
+             base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kIPHGlicPromoFeature,
              "IPH_GlicPromo",
              base::FEATURE_DISABLED_BY_DEFAULT);
