@@ -55,8 +55,8 @@ source_set("bookmarks") {
   ]
 
   if (is_android) {
-    # Android-only helpers (`OpenBookmarksAndroid()`, `BookmarksServiceHolder`),
-    # message handler, and platform delegate.
+    # Android-only helpers (`OpenBookmarksAndroid()`), message handler, and
+    # platform delegate.
     friend = [ ":unit_tests" ]
     sources += [
       "bookmarks_message_handler_android.cc",
@@ -71,8 +71,6 @@ source_set("bookmarks") {
       "//chrome/browser/ui:incognito_allowed_url",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/browser_window:create_browser_window",
-      "//components/browser_apis/bookmarks",
-      "//components/browser_apis/bookmarks:impl",
       "//components/tab_groups",
     ]
   } else {

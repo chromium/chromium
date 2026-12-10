@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/chrome_build.gni")
 import("//build/config/ui.gni")
 import("//components/offline_pages/buildflags/features.gni")
 
@@ -41,6 +42,10 @@ source_set("bookmarks") {
     "//components/power_bookmarks/core",
     "//url",
   ]
+
+  if (!is_android || is_desktop_android) {
+    public += [ "bookmarks_service_host_factory.h" ]
+  }
 }
 
 source_set("impl") {
@@ -95,6 +100,10 @@ source_set("impl") {
   if (enable_offline_pages) {
     deps += [ "//chrome/browser/offline_pages" ]
   }
+
+  if (!is_android || is_desktop_android) {
+    sources += [ "bookmarks_service_host_factory.cc" ]
+  }
 }
 
 source_set("test_support") {
@@ -135,6 +144,10 @@ source_set("unit_tests") {
     "managed_bookmark_service_unittest.cc",
   ]
 
+  if (!is_android || is_desktop_android) {
+    sources += [ "bookmarks_service_host_factory_unittest.cc" ]
+  }
+
   if (!is_android) {
     sources += [
       # Bookmark export/import are handled via the BookmarkColumns
@@ -173,6 +186,10 @@ source_set("unit_tests") {
     "//ui/base",
     "//url",
   ]
+
+  if (!is_android || is_desktop_android) {
+    deps += [ "//mojo/public/cpp/bindings" ]
+  }
 
   if (!is_android) {
     deps += [

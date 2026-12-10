@@ -23,15 +23,20 @@ source_set("bookmarks") {
     "bookmark_event_translator.h",
     "bookmark_uuid_mapper.h",
     "bookmarks_service.h",
+    "bookmarks_service_host.h",
     "bookmarks_view.h",
     "bookmarks_view_observer.h",
   ]
 
-  public_deps = [ ":mojom" ]
-
-  deps = [
+  public_deps = [
+    ":mojom",
     "//base",
     "//components/bookmarks/browser",
+    "//components/keyed_service/core",
+    "//mojo/public/cpp/bindings",
+  ]
+
+  deps = [
     "//components/bookmarks/managed",
     "//url",
   ]
@@ -40,6 +45,7 @@ source_set("bookmarks") {
 source_set("impl") {
   sources = [
     "bookmark_uuid_mapper.cc",
+    "bookmarks_service_host.cc",
     "bookmarks_service_impl.cc",
     "bookmarks_service_impl.h",
   ]

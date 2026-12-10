@@ -16,6 +16,7 @@
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_android_test_helpers.h"
@@ -65,6 +66,9 @@ class BookmarksUIPlatformDelegateAndroidWebUITest : public ::testing::Test {
     TestingProfile::Builder builder;
     builder.AddTestingFactory(BookmarkModelFactory::GetInstance(),
                               BookmarkModelFactory::GetDefaultFactory());
+    builder.AddTestingFactory(
+        ManagedBookmarkServiceFactory::GetInstance(),
+        ManagedBookmarkServiceFactory::GetDefaultFactory());
     profile_ = builder.Build();
     bookmarks::BookmarkModel* model =
         BookmarkModelFactory::GetForBrowserContext(profile_.get());
@@ -122,7 +126,7 @@ class BookmarksUIPlatformDelegateAndroidWebUITest : public ::testing::Test {
     EXPECT_EQ(ui::mojom::WindowOpenDisposition::kNewForegroundTab,
               delegate.opened_urls()[0].disposition);
 
-    // `BindInterface()` binds `BookmarksService` via `BookmarksServiceHolder`.
+    // `BindInterface()` binds `BookmarksService` via `BookmarksServiceHost`.
     mojo::Remote<bookmarks_api::mojom::BookmarksService> remote;
     bookmarks_ui->BindInterface(remote.BindNewPipeAndPassReceiver());
     base::test::TestFuture<

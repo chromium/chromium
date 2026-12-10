@@ -7,9 +7,6 @@
 
 #include <memory>
 
-#include "components/browser_apis/bookmarks/bookmarks_api.mojom-forward.h"
-#include "mojo/public/cpp/bindings/pending_receiver.h"
-
 class GURL;
 
 namespace content {
@@ -19,8 +16,8 @@ class WebUIController;
 class WebUIDataSource;
 }  // namespace content
 
-// Encapsulates platform-specific (Android vs. Desktop) setup and service
-// binding for `BookmarksUI` and `BookmarksUIConfig`.
+// Encapsulates platform-specific (Android vs. Desktop) setup for `BookmarksUI`
+// and `BookmarksUIConfig`.
 class BookmarksUIPlatformDelegate {
  public:
   virtual ~BookmarksUIPlatformDelegate() = default;
@@ -57,12 +54,6 @@ class BookmarksUIPlatformDelegate {
   // Initializes platform-specific WebUI handlers (e.g., `ManagedUIHandler` and
   // the platform-specific `BookmarksMessageHandler`).
   virtual void InitializeHandlers(content::WebUIDataSource* source) = 0;
-
-  // Binds an incoming `BookmarksService` Mojo receiver using the platform's
-  // service lifecycle.
-  virtual void BindBookmarksService(
-      mojo::PendingReceiver<bookmarks_api::mojom::BookmarksService>
-          receiver) = 0;
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_BOOKMARKS_BOOKMARKS_UI_PLATFORM_DELEGATE_H_

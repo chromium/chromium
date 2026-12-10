@@ -3,12 +3,9 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/bookmarks/bookmarks_service_feature.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_message_handler_desktop.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui_platform_delegate.h"
@@ -16,7 +13,6 @@
 #include "chrome/browser/ui/webui/page_not_available_for_guest/page_not_available_for_guest_ui.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_data_source.h"
@@ -49,25 +45,6 @@ class BookmarksUIPlatformDelegateDesktop : public BookmarksUIPlatformDelegate {
     ManagedUIHandler::Initialize(web_ui_, source);
     web_ui_->AddMessageHandler(
         std::make_unique<BookmarksMessageHandlerDesktop>());
-  }
-
-  void BindBookmarksService(
-      mojo::PendingReceiver<bookmarks_api::mojom::BookmarksService> receiver)
-      override {
-    auto* tab =
-        tabs::TabInterface::MaybeGetFromContents(web_ui_->GetWebContents());
-    if (!tab) {
-      return;
-    }
-    auto* browser_window = tab->GetBrowserWindowInterface();
-    if (!browser_window) {
-      return;
-    }
-    auto* feature = BookmarksServiceFeature::From(browser_window);
-    if (!feature) {
-      return;
-    }
-    feature->Accept(std::move(receiver));
   }
 
  private:

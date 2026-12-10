@@ -753,6 +753,7 @@ source_set("profiles_extra_parts_impl") {
     ":profiles_extra_parts",
     ":renderer_updater",
     "//base",
+    "//build:android_buildflags",
     "//chrome/browser:browser_process",
     "//chrome/browser:chrome_browser_main",
     "//chrome/browser:font_pref",

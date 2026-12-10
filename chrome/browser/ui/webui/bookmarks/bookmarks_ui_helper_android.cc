@@ -13,9 +13,6 @@
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
-#include "chrome/browser/bookmarks/bookmark_model_factory.h"
-#include "chrome/browser/bookmarks/combined_bookmarks_view.h"
-#include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -25,9 +22,7 @@
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/incognito_allowed_url.h"
-#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/browser_apis/bookmarks/bookmarks_service_impl.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -339,63 +334,6 @@ SetCreateBrowserWindowForTesting(
   CHECK_IS_TEST();
   return base::AutoReset<CreateBrowserWindowCallbackForTesting>(
       &GetCreateBrowserWindowCallbackOverride(), std::move(callback));
-}
-
-/******** BookmarksServiceHolder ********/
-
-BookmarksServiceHolder::BookmarksServiceHolder(Profile* profile) {
-  if (!profile) {
-    return;
-  }
-  model_ = BookmarkModelFactory::GetForBrowserContext(profile);
-  if (!model_) {
-    return;
-  }
-  managed_bookmark_service_ =
-      ManagedBookmarkServiceFactory::GetForProfile(profile);
-  observation_.Observe(model_);
-  if (model_->loaded()) {
-    InitializeService();
-  }
-}
-
-BookmarksServiceHolder::~BookmarksServiceHolder() = default;
-
-void BookmarksServiceHolder::Accept(
-    mojo::PendingReceiver<bookmarks_api::mojom::BookmarksService> receiver) {
-  if (bookmarks_service_) {
-    bookmarks_service_->Accept(std::move(receiver));
-  } else if (model_) {
-    queued_receivers_.push_back(std::move(receiver));
-  }
-}
-
-void BookmarksServiceHolder::BookmarkModelChanged() {}
-
-void BookmarksServiceHolder::BookmarkModelLoaded(bool ids_reassigned) {
-  InitializeService();
-}
-
-void BookmarksServiceHolder::BookmarkModelBeingDeleted() {
-  observation_.Reset();
-  bookmarks_service_.reset();
-  queued_receivers_.clear();
-  model_ = nullptr;
-  managed_bookmark_service_ = nullptr;
-}
-
-void BookmarksServiceHolder::InitializeService() {
-  if (bookmarks_service_ || !model_) {
-    return;
-  }
-  bookmarks_service_ = std::make_unique<bookmarks_api::BookmarksServiceImpl>(
-      std::make_unique<CombinedBookmarksView>(model_,
-                                              managed_bookmark_service_));
-  // Drain via a local to guard against re-entrancy.
-  auto queued_receivers = std::exchange(queued_receivers_, {});
-  for (auto& receiver : queued_receivers) {
-    bookmarks_service_->Accept(std::move(receiver));
-  }
 }
 
 }  // namespace bookmarks

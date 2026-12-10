@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "chrome/browser/bookmarks/bookmarks_service_host_factory.h"
 #include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -22,6 +23,7 @@
 #include "chrome/grit/bookmarks_resources_map.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
+#include "components/browser_apis/bookmarks/bookmarks_service_host.h"
 #include "components/favicon_base/favicon_url_parser.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/url_data_source.h"
@@ -217,7 +219,10 @@ BookmarksUI::~BookmarksUI() = default;
 
 void BookmarksUI::BindInterface(
     mojo::PendingReceiver<bookmarks_api::mojom::BookmarksService> receiver) {
-  platform_delegate_->BindBookmarksService(std::move(receiver));
+  if (auto* host = BookmarksServiceHostFactory::GetForProfile(
+          Profile::FromWebUI(web_ui()))) {
+    host->Accept(std::move(receiver));
+  }
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(BookmarksUI)

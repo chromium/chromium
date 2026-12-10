@@ -9,6 +9,7 @@
 
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
+#include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/accessibility/accessibility_labels_service_factory.h"
@@ -331,6 +332,10 @@
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/device_form_factor.h"
 #include "ui/webui/buildflags.h"
+
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+#include "chrome/browser/bookmarks/bookmarks_service_host_factory.h"
+#endif
 
 #if BUILDFLAG(IS_WIN)
 #include "chrome/browser/ui/search_promotion/search_promotion_manager_factory.h"
@@ -844,6 +849,9 @@ void ChromeBrowserMainExtraPartsProfiles::
   BookmarkMergedSurfaceServiceFactory::GetInstance();
 #endif
   BookmarkModelFactory::GetInstance();
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+  BookmarksServiceHostFactory::GetInstance();
+#endif
   BookmarkUndoServiceFactory::GetInstance();
   if (breadcrumbs::IsEnabled(
           g_browser_process ? g_browser_process->local_state() : nullptr)) {

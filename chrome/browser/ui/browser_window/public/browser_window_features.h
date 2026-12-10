@@ -39,7 +39,6 @@ class ActorUiWindowController;
 class AvatarToolbarIphController;
 class BookmarkBarController;
 class BookmarksSidePanelCoordinator;
-class BookmarksServiceFeature;
 class BreadcrumbManagerBrowserAgent;
 
 class BrowserActions;
@@ -329,7 +328,6 @@ class BrowserWindowFeatures {
   std::unique_ptr<AvatarToolbarIphController> avatar_toolbar_iph_controller_;
 
   std::unique_ptr<BookmarkBarController> bookmark_bar_controller_;
-  std::unique_ptr<BookmarksServiceFeature> bookmarks_service_feature_;
   std::unique_ptr<BookmarksSidePanelCoordinator>
       bookmarks_side_panel_coordinator_;
 

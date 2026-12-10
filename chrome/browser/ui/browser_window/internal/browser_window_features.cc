@@ -14,7 +14,6 @@
 #include "chrome/browser/actor/ui/actor_border_view_controller.h"
 #include "chrome/browser/actor/ui/actor_ui_window_controller.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
-#include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
 #include "chrome/browser/browser_process.h"
@@ -50,7 +49,6 @@
 #include "chrome/browser/ui/ai_overlay_dialog/ai_overlay_dialog_controller_views.h"
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
-#include "chrome/browser/ui/bookmarks/bookmarks_service_feature.h"
 #include "chrome/browser/ui/breadcrumb_manager_browser_agent.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_active_state_manager/browser_active_state_manager.h"
@@ -304,17 +302,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   browser_active_state_manager_ =
       GetUserDataFactory().CreateInstance<BrowserActiveStateManager>(*browser,
                                                                      *browser);
-
-  {
-    auto* merged_bookmarks_service =
-        BookmarkMergedSurfaceServiceFactory::GetForProfile(profile);
-    if (merged_bookmarks_service != nullptr) {
-      bookmarks_service_feature_ =
-          GetUserDataFactory().CreateInstance<BookmarksServiceFeature>(
-              *browser, merged_bookmarks_service,
-              browser->GetUnownedUserDataHost());
-    }
-  }
 
   if (breadcrumbs::IsEnabled(g_browser_process->local_state())) {
     breadcrumb_manager_browser_agent_ =

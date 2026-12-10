@@ -19,7 +19,6 @@ source_set("bookmarks") {
     "bookmark_ui_operations_helper.h",
     "bookmark_utils.h",
     "bookmark_utils_desktop.h",
-    "bookmarks_service_feature.h",
     "recently_used_folders_combo_model.h",
     "test_bookmark_navigation_wrapper.h",
   ]
@@ -60,7 +59,6 @@ source_set("impl") {
     "bookmark_ui_operations_helper.cc",
     "bookmark_utils.cc",
     "bookmark_utils_desktop.cc",
-    "bookmarks_service_feature.cc",
     "recently_used_folders_combo_model.cc",
     "test_bookmark_navigation_wrapper.cc",
   ]
@@ -100,7 +98,6 @@ source_set("impl") {
     "//chrome/common:channel_info",
     "//components/bookmarks/common",
     "//components/bookmarks/managed",
-    "//components/browser_apis/bookmarks:impl",
     "//components/enterprise/isolated_mode",
     "//components/feature_engagement/public",
     "//components/saved_tab_groups/public:features",

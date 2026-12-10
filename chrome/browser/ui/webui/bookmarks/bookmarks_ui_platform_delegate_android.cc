@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui_platform_delegate.h"
 
 #include <memory>
-#include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -15,7 +14,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_message_handler_android.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
-#include "chrome/browser/ui/webui/bookmarks/bookmarks_ui_helper_android.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_data_source.h"
@@ -59,22 +57,8 @@ class BookmarksUIPlatformDelegateAndroid : public BookmarksUIPlatformDelegate {
         std::make_unique<BookmarksMessageHandlerAndroid>());
   }
 
-  void BindBookmarksService(
-      mojo::PendingReceiver<bookmarks_api::mojom::BookmarksService> receiver)
-      override {
-    if (!bookmarks_service_holder_) {
-      bookmarks_service_holder_ =
-          std::make_unique<bookmarks::BookmarksServiceHolder>(
-              Profile::FromWebUI(web_ui_));
-    }
-    bookmarks_service_holder_->Accept(std::move(receiver));
-  }
-
  private:
   const raw_ptr<content::WebUI> web_ui_;
-  // Holds the per-WebUI `BookmarksService` Mojo implementation on Android
-  // (whereas non-Android uses the window-scoped `BookmarksServiceFeature`).
-  std::unique_ptr<bookmarks::BookmarksServiceHolder> bookmarks_service_holder_;
 };
 
 }  // namespace

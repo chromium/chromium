@@ -9,10 +9,10 @@
 #include "base/containers/to_vector.h"
 #include "base/notimplemented.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/bookmarks/bookmarks_service_host_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
-#include "chrome/browser/ui/bookmarks/bookmarks_service_feature.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -39,6 +39,7 @@
 #include "chrome/grit/webui_browser_resources_map.h"
 #include "chrome/grit/webui_toolbar_shared_resources.h"
 #include "chrome/grit/webui_toolbar_shared_resources_map.h"
+#include "components/browser_apis/bookmarks/bookmarks_service_host.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/favicon_base/favicon_url_parser.h"
@@ -212,16 +213,9 @@ void WebUIBrowserUI::CreatePageHandler(
 
 void WebUIBrowserUI::BindInterface(
     mojo::PendingReceiver<bookmarks_api::mojom::BookmarksService> receiver) {
-  WebUIBrowserWindow* window =
-      WebUIBrowserWindow::FromWebShellWebContents(web_ui()->GetWebContents());
-  if (window) {
-    BrowserWindowInterface* browser_window = window->browser();
-    if (browser_window) {
-      auto* feature = BookmarksServiceFeature::From(browser_window);
-      if (feature) {
-        feature->Accept(std::move(receiver));
-      }
-    }
+  if (auto* host = BookmarksServiceHostFactory::GetForProfile(
+          Profile::FromWebUI(web_ui()))) {
+    host->Accept(std::move(receiver));
   }
 }
 

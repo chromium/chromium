@@ -14,9 +14,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
-#include "base/test/test_future.h"
 #include "base/values.h"
-#include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
@@ -29,9 +27,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
-#include "components/browser_apis/bookmarks/bookmarks_api.mojom.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/tab_groups/tab_group_color.h"
@@ -43,7 +39,6 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
-#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -587,119 +582,6 @@ TEST_F(BookmarksUiAndroidTest,
                        /*open_in_group=*/false);
   ASSERT_EQ(1u, delegate_.opened_urls().size());
   EXPECT_EQ(GURL("https://one.test/"), delegate_.opened_urls()[0].url);
-}
-
-class BookmarksServiceHolderTest : public ::testing::Test {
- protected:
-  content::BrowserTaskEnvironment task_environment_;
-};
-
-TEST_F(BookmarksServiceHolderTest, AlreadyLoadedModelBindsImmediately) {
-  TestingProfile::Builder builder;
-  builder.AddTestingFactory(BookmarkModelFactory::GetInstance(),
-                            BookmarkModelFactory::GetDefaultFactory());
-  std::unique_ptr<TestingProfile> profile = builder.Build();
-  BookmarkModel* model =
-      BookmarkModelFactory::GetForBrowserContext(profile.get());
-  test::WaitForBookmarkModelToLoad(model);
-
-  BookmarksServiceHolder holder(profile.get());
-  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote;
-  holder.Accept(remote.BindNewPipeAndPassReceiver());
-
-  base::test::TestFuture<
-      bookmarks_api::mojom::BookmarksService::GetBookmarksResult>
-      future;
-  remote->GetBookmarks(future.GetCallback());
-  EXPECT_TRUE(future.Get().has_value());
-}
-
-TEST_F(BookmarksServiceHolderTest, UnloadedModelQueuesAndFlushesOnLoad) {
-  TestingProfile::Builder builder;
-  builder.AddTestingFactory(
-      BookmarkModelFactory::GetInstance(),
-      base::BindRepeating(
-          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
-            return std::make_unique<BookmarkModel>(
-                std::make_unique<TestBookmarkClient>());
-          }));
-  std::unique_ptr<TestingProfile> profile = builder.Build();
-  BookmarkModel* model =
-      BookmarkModelFactory::GetForBrowserContext(profile.get());
-  ASSERT_TRUE(model);
-  ASSERT_FALSE(model->loaded());
-
-  BookmarksServiceHolder holder(profile.get());
-  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote1;
-  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote2;
-  holder.Accept(remote1.BindNewPipeAndPassReceiver());
-  holder.Accept(remote2.BindNewPipeAndPassReceiver());
-  EXPECT_TRUE(remote1.is_connected());
-  EXPECT_TRUE(remote2.is_connected());
-
-  // Loading the model flushes both queued receivers.
-  model->LoadEmptyForTest();
-
-  base::test::TestFuture<
-      bookmarks_api::mojom::BookmarksService::GetBookmarksResult>
-      future1;
-  base::test::TestFuture<
-      bookmarks_api::mojom::BookmarksService::GetBookmarksResult>
-      future2;
-  remote1->GetBookmarks(future1.GetCallback());
-  remote2->GetBookmarks(future2.GetCallback());
-  EXPECT_TRUE(future1.Get().has_value());
-  EXPECT_TRUE(future2.Get().has_value());
-}
-
-TEST_F(BookmarksServiceHolderTest,
-       BookmarkModelBeingDeletedTearsDownAndRejectsSubsequentAccept) {
-  TestingProfile::Builder builder;
-  builder.AddTestingFactory(BookmarkModelFactory::GetInstance(),
-                            BookmarkModelFactory::GetDefaultFactory());
-  std::unique_ptr<TestingProfile> profile = builder.Build();
-  BookmarkModel* model =
-      BookmarkModelFactory::GetForBrowserContext(profile.get());
-  test::WaitForBookmarkModelToLoad(model);
-
-  auto holder = std::make_unique<BookmarksServiceHolder>(profile.get());
-  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote1;
-  holder->Accept(remote1.BindNewPipeAndPassReceiver());
-  base::test::TestFuture<
-      bookmarks_api::mojom::BookmarksService::GetBookmarksResult>
-      future;
-  remote1->GetBookmarks(future.GetCallback());
-  ASSERT_TRUE(future.Get().has_value());
-
-  // Destroying the profile destroys `BookmarkModel` and triggers
-  // `BookmarkModelBeingDeleted()` while `holder` is still alive.
-  profile.reset();
-  remote1.FlushForTesting();
-  EXPECT_FALSE(remote1.is_connected());
-
-  // Subsequent `Accept()` calls after model teardown drop receivers cleanly.
-  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote2;
-  holder->Accept(remote2.BindNewPipeAndPassReceiver());
-  remote2.FlushForTesting();
-  EXPECT_FALSE(remote2.is_connected());
-}
-
-TEST_F(BookmarksServiceHolderTest, NullModelAndNullProfileSafelyNoOp) {
-  // Default `TestingProfile` has no `BookmarkModel` factory installed.
-  std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
-  ASSERT_EQ(nullptr, BookmarkModelFactory::GetForBrowserContext(profile.get()));
-
-  BookmarksServiceHolder holder(profile.get());
-  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote;
-  holder.Accept(remote.BindNewPipeAndPassReceiver());
-  remote.FlushForTesting();
-  EXPECT_FALSE(remote.is_connected());
-
-  BookmarksServiceHolder null_profile_holder(nullptr);
-  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote2;
-  null_profile_holder.Accept(remote2.BindNewPipeAndPassReceiver());
-  remote2.FlushForTesting();
-  EXPECT_FALSE(remote2.is_connected());
 }
 
 }  // namespace
