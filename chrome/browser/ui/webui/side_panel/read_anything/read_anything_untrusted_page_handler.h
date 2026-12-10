@@ -271,11 +271,6 @@ class ReadAnythingUntrustedPageHandler :
 
   void RecordListenToThisPagePlaybackMetricForTesting(bool successful_playback);
 
-  bool IsAllowedLinkNodeForTesting(const ui::AXTreeID& tree_id,
-                                   ui::AXNodeID node_id) const {
-    return IsAllowedLinkNode(tree_id, node_id);
-  }
-
  protected:
   void OnImageDataDownloaded(const ui::AXTreeID& target_tree_id,
                              ui::AXNodeID,

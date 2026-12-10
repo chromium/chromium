@@ -25,6 +25,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -83,11 +84,14 @@
 #include "components/translate/core/common/language_detection_details.h"
 #include "components/translate/core/common/translate_errors.h"
 #include "components/translate/core/common/translate_features.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/test_web_ui.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -571,8 +575,11 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
     handler_remote_.FlushForTesting();
   }
 
-  bool IsAllowedLinkNode(const ui::AXTreeID& tree_id, ui::AXNodeID node_id) {
-    return handler_->IsAllowedLinkNodeForTesting(tree_id, node_id);
+  void CrashRenderFrame(content::RenderFrameHost* rfh) {
+    content::ScopedAllowRendererCrashes allow_crashes(rfh->GetProcess());
+    content::RenderFrameDeletedObserver deleted_observer(rfh);
+    ASSERT_TRUE(rfh->GetProcess()->Shutdown(content::RESULT_CODE_KILLED));
+    ASSERT_TRUE(deleted_observer.WaitUntilDeleted());
   }
 
   // Runs `trigger` and waits until `expected_tree_id` reports a node for every
@@ -612,6 +619,29 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
       base::span<const std::string_view> html_ids) {
     return RunAndWaitForNodes([this]() { SetUpHandler(); }, expected_tree_id,
                               html_ids, &GetHtmlId);
+  }
+
+  // Runs `script` in `contents` and appends a marker paragraph so we can wait
+  // until the handler has received the resulting accessibility updates.
+  void ExecJsAndWaitForAccessibilityUpdate(content::WebContents* contents,
+                                           const ui::AXTreeID& tree_id,
+                                           std::string_view script) {
+    constexpr std::array<std::string_view, 1> kMarkerIds = {"ax-update-marker"};
+    const base::flat_map<std::string, ui::AXNodeID> marker_ids =
+        RunAndWaitForNodes(
+            [&]() {
+              ASSERT_TRUE(
+                  content::ExecJs(contents, base::StrCat({script, R"(
+                    document.getElementById('ax-update-marker')?.remove();
+                    const marker = document.createElement('p');
+                    marker.id = 'ax-update-marker';
+                    marker.textContent = 'done';
+                    document.body.appendChild(marker);
+                  )"}),
+                                  content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+            },
+            tree_id, kMarkerIds, &GetHtmlId);
+    ASSERT_EQ(marker_ids.size(), kMarkerIds.size());
   }
 
   void SetBodyHtml(const content::ToRenderFrameHost& target,
@@ -871,9 +901,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   content::RenderFrameHost* pdf_rfh = LoadPdfAndGetContentFrame(
       embedded_test_server()->GetURL("/pdf/test.pdf"));
   ASSERT_TRUE(pdf_rfh);
-  handler_->DidStopLoading();
-
-  EXPECT_EQ(notified_pdf_tree_id, pdf_rfh->GetAXTreeID());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return notified_pdf_tree_id == pdf_rfh->GetAXTreeID(); }));
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -3449,9 +3478,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   handler_ = CreateHandler();
   page_.receiver_.FlushForTesting();
 
-  // Simulate the PDF content frame going away, so the page is identified as a
-  // PDF that is still waiting for its content frame.
-  handler_->RenderFrameDeleted(pdf_rfh);
+  // Crash the PDF content frame's process, so the page is identified as a PDF
+  // that is still waiting for its content frame.
+  CrashRenderFrame(pdf_rfh);
 
   // Verify that navigating to a normal page correctly resets the PDF waiting
   // state. If the state isn't reset, we would return early and be stuck in a
@@ -3493,7 +3522,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerTest,
   EXPECT_CALL(page_, OnReadabilityDistillationStateChanged).Times(2);
 
   ASSERT_TRUE(LoadPdf(embedded_test_server()->GetURL("/pdf/test.pdf")));
-  handler_->DidStopLoading();
+  page_.receiver_.FlushForTesting();
 }
 
 // TODO(crbug.com/531483974): Failing on ChromiumOS Msan.
@@ -4004,9 +4033,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerRefactorTest,
   ASSERT_TRUE(pdf_rfh);
   handler_ = CreateHandler();
 
-  // Simulate the PDF content frame going away, so the page is identified as a
-  // PDF that is still waiting for its content frame.
-  handler_->RenderFrameDeleted(pdf_rfh);
+  // Crash the PDF content frame's process, so the page is identified as a PDF
+  // that is still waiting for its content frame.
+  CrashRenderFrame(pdf_rfh);
 
   // Attempt to make a readability distillation. With the refactor, the renderer
   // owns distillation state transitions.
@@ -4337,7 +4366,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerRefactorTest,
   EXPECT_CALL(page_, OnReadabilityDistillationStateChanged).Times(0);
 
   ASSERT_TRUE(LoadPdf(embedded_test_server()->GetURL("/pdf/test.pdf")));
-  handler_->DidStopLoading();
   page_.receiver_.FlushForTesting();
 }
 
@@ -4647,14 +4675,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
   ASSERT_EQ(node_ids.size(), kHtmlIds.size());
   const ui::AXNodeID link_id = node_ids.at("link");
-  EXPECT_TRUE(IsAllowedLinkNode(tree_id, link_id));
 
-  ASSERT_TRUE(content::ExecJs(
-      main_contents,
-      "document.getElementById('link').setAttribute('role', 'button');",
-      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !IsAllowedLinkNode(tree_id, link_id); }));
+  ExecJsAndWaitForAccessibilityUpdate(
+      main_contents, tree_id,
+      "document.getElementById('link').setAttribute('role', 'button');");
 
   GrantUserActivation(web_contents_->GetPrimaryMainFrame());
   base::HistogramTester histogram_tester;
@@ -4689,13 +4713,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   const base::flat_map<std::string, ui::AXNodeID> node_ids =
       SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
   ASSERT_EQ(node_ids.size(), kHtmlIds.size());
-  for (const auto& [html_id, node_id] : node_ids) {
-    EXPECT_TRUE(IsAllowedLinkNode(tree_id, node_id)) << html_id;
-  }
 
   // These changes can drop a link from its parent's children without sending
   // the link node again.
-  ASSERT_TRUE(content::ExecJs(main_contents, R"(
+  ExecJsAndWaitForAccessibilityUpdate(main_contents, tree_id, R"(
       document.getElementById('removed').remove();
       const hidden = document.getElementById('aria-hidden');
       hidden.removeAttribute('href');
@@ -4703,17 +4724,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       document.getElementById('invisible').style.visibility = 'hidden';
       document.getElementById('inert-container').inert = true;
       document.getElementById('inert').setAttribute('role', 'button');
-  )",
-                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  )");
+
   constexpr std::array<std::string_view, 4> kRejectedHtmlIds = {
       "removed", "aria-hidden", "invisible", "inert"};
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return std::ranges::none_of(kRejectedHtmlIds, [&](std::string_view id) {
-      return IsAllowedLinkNode(tree_id, node_ids.at(std::string(id)));
-    });
-  }));
-  EXPECT_TRUE(IsAllowedLinkNode(tree_id, node_ids.at("surviving")));
-
   GrantUserActivation(web_contents_->GetPrimaryMainFrame());
   base::HistogramTester histogram_tester;
   for (std::string_view html_id : kRejectedHtmlIds) {
@@ -4724,6 +4738,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       kRejectedHtmlIds.size());
   EXPECT_FALSE(EvalBoolWithoutUserGesture(main_contents, "!!window.clicked"));
+
+  ClickLinkAndFlush(tree_id, node_ids.at("surviving"));
+  histogram_tester.ExpectBucketCount(
+      kLinkClickHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -4747,8 +4765,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   ASSERT_EQ(node_ids.size(), kHtmlIds.size());
   const ui::AXNodeID nested_id = node_ids.at("nested");
   const ui::AXNodeID surviving_id = node_ids.at("surviving");
-  EXPECT_TRUE(IsAllowedLinkNode(tree_id, nested_id));
-  EXPECT_TRUE(IsAllowedLinkNode(tree_id, surviving_id));
 
   // Clearing the container removes its descendants, even though the update
   // only sends the container itself again.
@@ -4760,8 +4776,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   container.id = node_ids.at("container");
   container.role = ax::mojom::Role::kParagraph;
   AccessibilityEventReceived(details);
-  EXPECT_FALSE(IsAllowedLinkNode(tree_id, nested_id));
-  EXPECT_TRUE(IsAllowedLinkNode(tree_id, surviving_id));
 
   GrantUserActivation(web_contents_->GetPrimaryMainFrame());
   {
@@ -4770,12 +4784,22 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
     histogram_tester.ExpectUniqueSample(
         kLinkClickHistogram,
         ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
+
+    ClickLinkAndFlush(tree_id, surviving_id);
+    histogram_tester.ExpectBucketCount(
+        kLinkClickHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
   }
 
   // TreeRemoved() drops the removed tree.
   static_cast<ui::AXActionHandlerObserver*>(handler_.get())
       ->TreeRemoved(tree_id);
-  EXPECT_FALSE(IsAllowedLinkNode(tree_id, surviving_id));
+  {
+    base::HistogramTester histogram_tester;
+    ClickLinkAndFlush(tree_id, surviving_id);
+    histogram_tester.ExpectUniqueSample(
+        kLinkClickHistogram,
+        ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -4796,11 +4820,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   const base::flat_map<std::string, ui::AXNodeID> node_ids =
       SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
   ASSERT_EQ(node_ids.size(), kHtmlIds.size());
-  ASSERT_TRUE(content::ExecJs(main_contents,
-                              "document.getElementById('removed').remove();",
-                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !IsAllowedLinkNode(tree_id, node_ids.at("removed")); }));
+  ExecJsAndWaitForAccessibilityUpdate(
+      main_contents, tree_id, "document.getElementById('removed').remove();");
 
   // Resetting accessibility sends the whole tree again, which replaces the
   // handler's copy of it.
@@ -4809,8 +4830,17 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       RunAndWaitForNodes([&]() { main_contents->ResetAccessibility(); },
                          tree_id, kLinkHtmlId, &GetHtmlId);
   ASSERT_EQ(reset_node_ids.size(), kLinkHtmlId.size());
-  EXPECT_TRUE(IsAllowedLinkNode(tree_id, reset_node_ids.at("link")));
-  EXPECT_FALSE(IsAllowedLinkNode(tree_id, node_ids.at("removed")));
+
+  GrantUserActivation(web_contents_->GetPrimaryMainFrame());
+  base::HistogramTester histogram_tester;
+  ClickLinkAndFlush(tree_id, reset_node_ids.at("link"));
+  histogram_tester.ExpectUniqueSample(
+      kLinkClickHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
+
+  ClickLinkAndFlush(tree_id, node_ids.at("removed"));
+  histogram_tester.ExpectBucketCount(
+      kLinkClickHistogram,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
