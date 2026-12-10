@@ -13,16 +13,19 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/test/test_cursor_client.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
+#include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_switches.h"
@@ -37,11 +40,17 @@
 #include "ui/touch_selection/touch_editing_controller.h"
 #include "ui/touch_selection/touch_selection_menu_runner.h"
 #include "ui/touch_selection/touch_selection_metrics.h"
+#include "ui/views/buildflags.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/textfield/textfield_test_api.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+
+#if BUILDFLAG(ENABLE_DESKTOP_AURA) || BUILDFLAG(IS_CHROMEOS)
+#include "ui/views/touchui/touch_selection_menu_runner_views.h"
+#endif
 
 using base::ASCIIToUTF16;
 using base::UTF16ToUTF8;
@@ -202,6 +211,17 @@ class TouchSelectionControllerImplTest : public ViewsTestBase {
 
   gfx::NativeView GetCursorHandleNativeView() {
     return GetSelectionController()->GetCursorHandleNativeView();
+  }
+
+  gfx::NativeView GetSelectionHandle1NativeView() {
+    return GetSelectionController()
+        ->GetHandle1View()
+        ->GetWidget()
+        ->GetNativeView();
+  }
+
+  View* GetSelectionHandle2View() {
+    return GetSelectionController()->GetHandle2View();
   }
 
   gfx::SelectionBound::Type GetSelectionHandle1Type() {
@@ -1359,5 +1379,126 @@ TEST_F(TouchSelectionControllerImplTest,
   RunPendingMessages();
   EXPECT_FALSE(GetSelectionController());
 }
+
+namespace {
+
+// Clears focus when `window` hides, destroying the selection controller.
+class ClearFocusOnWindowHidden : public aura::WindowObserver {
+ public:
+  ClearFocusOnWindowHidden(aura::Window* window, FocusManager* focus_manager)
+      : focus_manager_(focus_manager) {
+    observation_.Observe(window);
+  }
+
+  ClearFocusOnWindowHidden(const ClearFocusOnWindowHidden&) = delete;
+  ClearFocusOnWindowHidden& operator=(const ClearFocusOnWindowHidden&) = delete;
+
+  ~ClearFocusOnWindowHidden() override = default;
+
+  bool triggered() const { return triggered_; }
+
+  // aura::WindowObserver:
+  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
+    if (visible || triggered_ || !observation_.IsObservingSource(window)) {
+      return;
+    }
+    triggered_ = true;
+    focus_manager_->ClearFocus();
+  }
+
+  void OnWindowDestroying(aura::Window* window) override {
+    observation_.Reset();
+  }
+
+ private:
+  raw_ptr<FocusManager> focus_manager_;
+  bool triggered_ = false;
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
+      this};
+};
+
+}  // namespace
+
+// Regression test for crbug.com/590106547: destroyed while hiding a handle.
+TEST_F(TouchSelectionControllerImplTest,
+       DestroyedWhileHidingSelectionHandleDoesNotCrash) {
+  CreateTextfield();
+  textfield_->SetText(u"some text");
+  textfield_->SetSelectedRange(gfx::Range(0, 4));
+  StartTouchEditing();
+  ASSERT_TRUE(GetSelectionController());
+  ASSERT_TRUE(IsSelectionHandle1Visible());
+  ASSERT_TRUE(IsSelectionHandle2Visible());
+
+  ClearFocusOnWindowHidden clear_focus(GetSelectionHandle1NativeView(),
+                                       textfield_->GetFocusManager());
+
+  // Collapsing selection hides handle 1, which destroys the controller.
+  textfield_->SetSelectedRange(gfx::Range(2));
+  EXPECT_TRUE(clear_focus.triggered());
+  EXPECT_FALSE(textfield_->HasFocus());
+  EXPECT_FALSE(GetSelectionController());
+  RunPendingMessages();
+}
+
+#if BUILDFLAG(ENABLE_DESKTOP_AURA) || BUILDFLAG(IS_CHROMEOS)
+// Regression test for crbug.com/590106547: destroyed while closing quick menu.
+TEST_F(TouchSelectionControllerImplTest,
+       DestroyedWhileClosingQuickMenuDoesNotCrash) {
+  CreateTextfield();
+  textfield_->SetText(u"some text");
+  textfield_->SetSelectedRange(gfx::Range(0, 4));
+  StartTouchEditing();
+  ASSERT_TRUE(GetSelectionController());
+  ASSERT_TRUE(IsQuickMenuVisible());
+
+  auto* menu_runner = static_cast<TouchSelectionMenuRunnerViews*>(
+      ui::TouchSelectionMenuRunner::GetInstance());
+  Widget* menu_widget =
+      TouchSelectionMenuRunnerViews::TestApi(menu_runner).GetWidget();
+  ASSERT_TRUE(menu_widget);
+  ClearFocusOnWindowHidden clear_focus(menu_widget->GetNativeView(),
+                                       textfield_->GetFocusManager());
+
+  // Changing selection closes the quick menu, which destroys the controller.
+  textfield_->SetSelectedRange(gfx::Range(0, 5));
+  EXPECT_TRUE(clear_focus.triggered());
+  EXPECT_FALSE(textfield_->HasFocus());
+  EXPECT_FALSE(GetSelectionController());
+  RunPendingMessages();
+}
+
+// Regression test for crbug.com/590106547: destroyed on handle drag start.
+TEST_F(TouchSelectionControllerImplTest,
+       DestroyedWhileStartingHandleDragDoesNotCrash) {
+  CreateTextfield();
+  textfield_->SetText(u"some text");
+  textfield_->SetSelectedRange(gfx::Range(0, 4));
+  StartTouchEditing();
+  ASSERT_TRUE(GetSelectionController());
+  ASSERT_TRUE(IsQuickMenuVisible());
+
+  auto* menu_runner = static_cast<TouchSelectionMenuRunnerViews*>(
+      ui::TouchSelectionMenuRunner::GetInstance());
+  Widget* menu_widget =
+      TouchSelectionMenuRunnerViews::TestApi(menu_runner).GetWidget();
+  ASSERT_TRUE(menu_widget);
+  ClearFocusOnWindowHidden clear_focus(menu_widget->GetNativeView(),
+                                       textfield_->GetFocusManager());
+
+  // Starting a drag closes the quick menu, destroying controller and handle.
+  View* handle = GetSelectionHandle2View();
+  gfx::Point grip_location =
+      gfx::Point(handle->size().width() / 2, handle->size().height() / 2);
+  ui::GestureEventDetails details(ui::EventType::kGestureScrollBegin);
+  ui::GestureEvent scroll_begin(grip_location.x(), grip_location.y(), 0,
+                                base::TimeTicks(), details);
+  handle->OnGestureEvent(&scroll_begin);
+  EXPECT_TRUE(clear_focus.triggered());
+  EXPECT_FALSE(textfield_->HasFocus());
+  EXPECT_FALSE(GetSelectionController());
+  RunPendingMessages();
+}
+#endif  // BUILDFLAG(ENABLE_DESKTOP_AURA) || BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace views

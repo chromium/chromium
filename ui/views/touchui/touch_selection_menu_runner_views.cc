@@ -80,6 +80,10 @@ void TouchSelectionMenuRunnerViews::OpenMenu(
     bool can_paste) {
   CHECK(client, base::NotFatalUntil::M163);
   CloseMenu();
+  // Closing the previous menu may destroy `client`.
+  if (!client) {
+    return;
+  }
 
   if (!TouchSelectionMenuViews::IsMenuAvailable(client.get(), can_paste)) {
     return;

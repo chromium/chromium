@@ -4,7 +4,17 @@
 
 #include "ui/views/touchui/touch_selection_menu_runner_views.h"
 
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "ui/aura/window.h"
+#include "ui/aura/window_observer.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/touch_selection/touch_selection_menu_runner.h"
@@ -12,6 +22,7 @@
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/touchui/touch_selection_menu_views.h"
+#include "ui/views/widget/widget.h"
 
 namespace views {
 
@@ -250,6 +261,79 @@ TEST_F(TouchSelectionMenuRunnerViewsTest, MenuActionMetrics) {
 
   histogram_tester.ExpectTotalCount(ui::kTouchSelectionMenuActionHistogramName,
                                     1);
+}
+
+// A TouchSelectionMenuClient for which all commands are enabled.
+class TestMenuClient : public ui::TouchSelectionMenuClient {
+ public:
+  TestMenuClient() = default;
+  TestMenuClient(const TestMenuClient&) = delete;
+  TestMenuClient& operator=(const TestMenuClient&) = delete;
+  ~TestMenuClient() override = default;
+
+  // ui::TouchSelectionMenuClient:
+  bool IsCommandIdEnabled(int command_id, bool can_paste) const override {
+    return true;
+  }
+  void ExecuteCommand(int command_id, int event_flags) override {}
+  void RunContextMenu() override {}
+  std::u16string GetSelectedText() override { return std::u16string(); }
+  bool ShouldShowQuickMenu(bool can_paste) override { return false; }
+};
+
+// Runs `callback` when `window` gets hidden.
+class RunOnWindowHidden : public aura::WindowObserver {
+ public:
+  RunOnWindowHidden(aura::Window* window, base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(window);
+  }
+  RunOnWindowHidden(const RunOnWindowHidden&) = delete;
+  RunOnWindowHidden& operator=(const RunOnWindowHidden&) = delete;
+  ~RunOnWindowHidden() override = default;
+
+  // aura::WindowObserver:
+  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
+    if (!visible && observation_.IsObservingSource(window) && callback_) {
+      std::move(callback_).Run();
+    }
+  }
+  void OnWindowDestroying(aura::Window* window) override {
+    observation_.Reset();
+  }
+
+ private:
+  base::OnceClosure callback_;
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
+      this};
+};
+
+TEST_F(TouchSelectionMenuRunnerViewsTest,
+       ClientDestroyedWhileClosingPreviousMenu) {
+  const gfx::Rect menu_anchor(0, 0, 10, 10);
+  const gfx::Size handle_size(10, 10);
+  ui::TouchSelectionMenuRunner* menu_runner =
+      ui::TouchSelectionMenuRunner::GetInstance();
+  TouchSelectionMenuRunnerViews::TestApi test_api(
+      static_cast<TouchSelectionMenuRunnerViews*>(menu_runner));
+
+  menu_runner->OpenMenu(GetWeakPtr(), menu_anchor, handle_size, GetContext(),
+                        /*can_paste=*/true);
+  ASSERT_TRUE(menu_runner->IsRunning());
+
+  // Destroy the new client when the previous menu gets hidden on close.
+  auto client = std::make_unique<TestMenuClient>();
+  base::WeakPtr<ui::TouchSelectionMenuClient> client_weak_ptr =
+      client->GetWeakPtr();
+  RunOnWindowHidden destroy_client(
+      test_api.GetWidget()->GetNativeView(),
+      base::BindLambdaForTesting([&client]() { client.reset(); }));
+
+  menu_runner->OpenMenu(client_weak_ptr, menu_anchor, handle_size, GetContext(),
+                        /*can_paste=*/true);
+  EXPECT_FALSE(client_weak_ptr);
+  EXPECT_FALSE(menu_runner->IsRunning());
+  RunPendingMessages();
 }
 
 }  // namespace
