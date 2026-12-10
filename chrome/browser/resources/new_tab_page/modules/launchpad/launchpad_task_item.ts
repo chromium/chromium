@@ -22,6 +22,7 @@ import {TaskStatus} from '../../launchpad_types.mojom-webui.js';
 import type {LaunchpadTask, SourceReference} from '../../launchpad_types.mojom-webui.js';
 import {WindowProxy} from '../../window_proxy.js';
 
+import {LaunchpadUserAction, recordLaunchpadUserAction} from './launchpad_metrics.js';
 import {getCss} from './launchpad_task_item.css.js';
 import {getHtml} from './launchpad_task_item.html.js';
 import {getValidatedLaunchpadHttpsUrl} from './launchpad_utils.js';
@@ -259,8 +260,13 @@ export class LaunchpadTaskItemElement extends CrLitElement {
       return;
     }
     const epoch = ++this.statusUpdateEpoch_;
-    this.fire('usage');
     this.isUpdatingStatus_ = true;
+    this.fire('usage');
+    if (status === TaskStatus.kCompleted) {
+      recordLaunchpadUserAction(LaunchpadUserAction.TASK_COMPLETED);
+    } else if (status === TaskStatus.kDismissed) {
+      recordLaunchpadUserAction(LaunchpadUserAction.TASK_DISMISSED);
+    }
     try {
       // TODO(b/585642152): Surface status update failures (`!success` or
       // rejected IPC) via an error banner or toast once UX specifies the error
@@ -281,9 +287,11 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   // duplicate tab groups from rapid double-clicks.
   protected async onCtaClick_(e: Event) {
     e.stopPropagation();
-    if (this.controlsDisabled || !this.openTabAction_ || this.isOpeningTabs_) {
+    if (this.controlsDisabled || !this.isConnected || !this.openTabAction_ ||
+        this.isOpeningTabs_) {
       return;
     }
+    recordLaunchpadUserAction(LaunchpadUserAction.TASK_URL_CLICKED);
     switch (this.openTabAction_.kind) {
       case 'url':
         this.fire('usage');
@@ -322,12 +330,13 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   // duplicate invocations from rapid double-clicks.
   protected async onAgentActuationClick_(e: Event) {
     e.stopPropagation();
-    if (this.controlsDisabled || !canActOnWeb() || !this.browserTaskPrompt_ ||
-        this.isRefreshing || this.isInvokingTask_) {
+    if (this.controlsDisabled || !this.isConnected || !canActOnWeb() ||
+        !this.browserTaskPrompt_ || this.isRefreshing || this.isInvokingTask_) {
       return;
     }
-    this.fire('usage');
     this.isInvokingTask_ = true;
+    this.fire('usage');
+    recordLaunchpadUserAction(LaunchpadUserAction.AGENT_ACTUATION_TRIGGERED);
     try {
       const {success} =
           await launchpadProxyFactory.getInstance().handler.runTask(

@@ -8,6 +8,7 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {LaunchpadTask} from '../../launchpad_types.mojom-webui.js';
 
+import {LaunchpadUserAction, recordLaunchpadUserAction} from './launchpad_metrics.js';
 import {getCss} from './launchpad_task_list.css.js';
 import {getHtml} from './launchpad_task_list.html.js';
 
@@ -52,6 +53,7 @@ export class LaunchpadTaskListElement extends CrLitElement {
 
   protected onSeeMoreLinkClick_() {
     this.fire('usage');
+    recordLaunchpadUserAction(LaunchpadUserAction.SHOW_MORE_CLICKED);
   }
 }
 

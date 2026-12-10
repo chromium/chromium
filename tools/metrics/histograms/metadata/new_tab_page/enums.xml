@@ -601,6 +601,20 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Images in a specific NTP collection"/>
 </enum>
 
+<!-- LINT.IfChange(NtpLaunchpadUserAction) -->
+
+<enum name="NtpLaunchpadUserAction">
+  <summary>User actions inside the Launchpad widget on NTP.</summary>
+  <int value="0" label="Task URL clicked"/>
+  <int value="1" label="Agent actuation triggered"/>
+  <int value="2" label="Task completed"/>
+  <int value="3" label="Task dismissed"/>
+  <int value="4" label="Refresh clicked"/>
+  <int value="5" label="Show more clicked"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/resources/new_tab_page/modules/launchpad/launchpad_metrics.ts:NtpLaunchpadUserAction) -->
+
 <enum name="NTPMicrosoftAuthError">
   <int value="2652902242" label="user_cancelled: The user cancelled the flow"/>
   <int value="3367032940"
@@ -633,6 +647,7 @@ chromium-metrics-reviews@google.com.
   <int value="301684683" label="kaleidoscope (deprecated)"/>
   <int value="809632120" label="recently_closed"/>
   <int value="1482516488" label="google_calendar"/>
+  <int value="1572773651" label="launchpad"/>
   <int value="1976054971" label="dummy"/>
 </enum>
 

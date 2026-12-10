@@ -3,12 +3,14 @@
 // found in the LICENSE file.
 
 import type {CrButtonElement, DisableModuleEvent, LaunchpadAction, LaunchpadPageRemote, LaunchpadSourceReference, LaunchpadTask, LaunchpadTasksGenerationMetadata, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
-import {launchpadDescriptor, LaunchpadPageHandlerRemote, launchpadProxyFactory, LaunchpadTaskStatus, MAX_URLS_TO_OPEN_IN_TAB_GROUP, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
+import {launchpadDescriptor, LaunchpadPageHandlerRemote, launchpadProxyFactory, LaunchpadTaskStatus, LaunchpadUserAction, MAX_URLS_TO_OPEN_IN_TAB_GROUP, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
 import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_tab_page.js';
 import {getAnnouncerInstance, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
+import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -3532,5 +3534,253 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertTrue(chipRect.right <= cardRect.right + 1);
     assertTrue(titleRect.right <= chipRect.left + 1);
     assertTrue(narrowItem.$.title.scrollWidth > narrowItem.$.title.clientWidth);
+  });
+
+  suite('metrics', () => {
+    let metrics: MetricsTracker;
+
+    setup(() => {
+      metrics = fakeMetricsPrivate();
+    });
+
+    test('records UserAction for task and widget controls', async () => {
+      loadTimeData.overrideValues({launchpadCanActOnWeb: true});
+      handler.setResultFor('getTasks', Promise.resolve({
+        tasks: [
+          createTask({
+            id: '1',
+            title: 'Task 1',
+            actions: [
+              createBrowserTaskAction(
+                  'https://example.com/1', 'Do task 1', 'Open 1'),
+            ],
+          }),
+          createTask({
+            id: '2',
+            title: 'Task 2',
+            actions: [createHumanAction('https://example.com/2', 'Open 2')],
+          }),
+        ],
+        metadata: createMetadata(),
+      }));
+
+      const module = await createLaunchpadWidget();
+      const items = module.$.taskList.shadowRoot.querySelectorAll(
+          'ntp-launchpad-task-item');
+      assertEquals(2, items.length);
+
+      // TaskUrlClicked.
+      items[0]!.$.ctaButton.click();
+      await microtasksFinished();
+      assertEquals(
+          1,
+          metrics.count(
+              'NewTabPage.Launchpad.UserAction',
+              LaunchpadUserAction.TASK_URL_CLICKED));
+
+      // AgentActuationTriggered.
+      const autoBrowseButton =
+          items[0]!.shadowRoot.querySelector<CrButtonElement>(
+              '#autoBrowseButton');
+      assertTrue(!!autoBrowseButton);
+      autoBrowseButton.click();
+      await microtasksFinished();
+      assertEquals(
+          1,
+          metrics.count(
+              'NewTabPage.Launchpad.UserAction',
+              LaunchpadUserAction.AGENT_ACTUATION_TRIGGERED));
+
+      // TaskCompleted (inline complete button and menu complete button).
+      items[0]!.$.completeButton.click();
+      await microtasksFinished();
+      items[0]!.$.moreActionsButton.click();
+      await microtasksFinished();
+      items[0]!.$.menuCompleteButton.click();
+      await microtasksFinished();
+      assertEquals(
+          2,
+          metrics.count(
+              'NewTabPage.Launchpad.UserAction',
+              LaunchpadUserAction.TASK_COMPLETED));
+
+      // TaskDismissed.
+      items[1]!.$.moreActionsButton.click();
+      await microtasksFinished();
+      items[1]!.$.dismissButton.click();
+      await microtasksFinished();
+      assertEquals(
+          1,
+          metrics.count(
+              'NewTabPage.Launchpad.UserAction',
+              LaunchpadUserAction.TASK_DISMISSED));
+
+      // RefreshClicked (and guarded while generating).
+      const generateResolver = new PromiseResolver<{success: boolean}>();
+      handler.setResultFor('generateTasks', generateResolver.promise);
+      module.$.refreshButton.click();
+      await microtasksFinished();
+      module.$.refreshButton.click();
+      await microtasksFinished();
+      assertEquals(
+          1,
+          metrics.count(
+              'NewTabPage.Launchpad.UserAction',
+              LaunchpadUserAction.REFRESH_CLICKED));
+      generateResolver.resolve({success: true});
+      await microtasksFinished();
+
+      // ShowMoreClicked.
+      module.$.taskList.$.seeMoreLink.addEventListener(
+          'click', e => e.preventDefault(), {once : true});
+      module.$.taskList.$.seeMoreLink.click();
+      await microtasksFinished();
+      assertEquals(
+          1,
+          metrics.count(
+              'NewTabPage.Launchpad.UserAction',
+              LaunchpadUserAction.SHOW_MORE_CLICKED));
+
+      assertEquals(7, metrics.count('NewTabPage.Launchpad.UserAction'));
+    });
+
+    test('does not record UserAction when task controls are disabled', async () => {
+      loadTimeData.overrideValues({launchpadCanActOnWeb: true});
+      handler.setResultFor('getTasks', Promise.resolve({
+        tasks: [createTask({
+          id: '1',
+          actions:
+              [createBrowserTaskAction('https://example.com/1', 'Do task 1')],
+        })],
+        metadata: createMetadata(),
+      }));
+
+      const module = await createLaunchpadWidget();
+      const item =
+          module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
+      const autoBrowseButton =
+          item.shadowRoot.querySelector<CrButtonElement>('#autoBrowseButton')!;
+
+      item.controlsDisabled = true;
+      await microtasksFinished();
+      item.$.completeButton.click();
+      item.$.menuCompleteButton.click();
+      item.$.ctaButton.click();
+      autoBrowseButton.click();
+      item.$.dismissButton.click();
+      await microtasksFinished();
+      assertEquals(0, metrics.count('NewTabPage.Launchpad.UserAction'));
+
+      item.controlsDisabled = false;
+      item.isRefreshing = true;
+      await microtasksFinished();
+      item.$.completeButton.click();
+      item.$.menuCompleteButton.click();
+      autoBrowseButton.click();
+      item.$.dismissButton.click();
+      await microtasksFinished();
+      assertEquals(0, metrics.count('NewTabPage.Launchpad.UserAction'));
+    });
+
+    test(
+        'records view-references CTA and ignores clicks while IPCs are in flight',
+        async () => {
+          loadTimeData.overrideValues({launchpadCanActOnWeb: true});
+          handler.setResultFor('getTasks', Promise.resolve({
+            tasks: [
+              createTask({
+                id: '1',
+                title: 'Task 1',
+                actions: [
+                  createBrowserTaskAction(
+                      'https://example.com/1', 'Do task 1', 'Open 1'),
+                ],
+              }),
+              createTask({
+                id: '2',
+                title: 'Task 2',
+                actions: [createViewReferencesAction([
+                  createHistoryRef('https://example.com/a'),
+                  createHistoryRef('https://example.com/b'),
+                ])],
+              }),
+            ],
+            metadata: createMetadata(),
+          }));
+
+          const module = await createLaunchpadWidget();
+          const items = module.$.taskList.shadowRoot.querySelectorAll(
+              'ntp-launchpad-task-item');
+          assertEquals(2, items.length);
+
+          // View-references CTA records TASK_URL_CLICKED once while
+          // openUrlsInTabGroup is in flight.
+          const openTabsResolver = new PromiseResolver<{success: boolean}>();
+          handler.setResultFor('openUrlsInTabGroup', openTabsResolver.promise);
+          items[1]!.$.ctaButton.click();
+          await microtasksFinished();
+          items[1]!.$.ctaButton.click();
+          await microtasksFinished();
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.Launchpad.UserAction',
+                  LaunchpadUserAction.TASK_URL_CLICKED));
+          openTabsResolver.resolve({success: true});
+          await microtasksFinished();
+
+          // AgentActuationTriggered is guarded while runTask is in flight.
+          const runTaskResolver = new PromiseResolver<{success: boolean}>();
+          handler.setResultFor('runTask', runTaskResolver.promise);
+          const autoBrowseButton =
+              items[0]!.shadowRoot.querySelector<CrButtonElement>(
+                  '#autoBrowseButton');
+          assertTrue(!!autoBrowseButton);
+          autoBrowseButton.click();
+          await microtasksFinished();
+          autoBrowseButton.click();
+          await microtasksFinished();
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.Launchpad.UserAction',
+                  LaunchpadUserAction.AGENT_ACTUATION_TRIGGERED));
+          runTaskResolver.resolve({success: true});
+          await microtasksFinished();
+
+          // TaskCompleted is guarded while updateTaskStatus is in flight.
+          const completeResolver = new PromiseResolver<{success: boolean}>();
+          handler.setResultFor('updateTaskStatus', completeResolver.promise);
+          items[0]!.$.completeButton.click();
+          await microtasksFinished();
+          items[0]!.$.completeButton.click();
+          await microtasksFinished();
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.Launchpad.UserAction',
+                  LaunchpadUserAction.TASK_COMPLETED));
+          completeResolver.resolve({success: true});
+          await microtasksFinished();
+
+          // TaskDismissed is guarded while updateTaskStatus is in flight.
+          const dismissResolver = new PromiseResolver<{success: boolean}>();
+          handler.setResultFor('updateTaskStatus', dismissResolver.promise);
+          items[1]!.$.moreActionsButton.click();
+          await microtasksFinished();
+          items[1]!.$.dismissButton.click();
+          await microtasksFinished();
+          items[1]!.$.dismissButton.click();
+          await microtasksFinished();
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.Launchpad.UserAction',
+                  LaunchpadUserAction.TASK_DISMISSED));
+          dismissResolver.resolve({success: true});
+          await microtasksFinished();
+
+          assertEquals(4, metrics.count('NewTabPage.Launchpad.UserAction'));
+        });
   });
 });

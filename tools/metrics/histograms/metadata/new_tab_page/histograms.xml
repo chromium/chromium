@@ -86,6 +86,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".google_calendar" summary="Module ID for Google Calendar"/>
   <variant name=".history_clusters"
       summary="Module ID for History Clusters module"/>
+  <variant name=".launchpad" summary="Module ID for Launchpad"/>
   <variant name=".microsoft_authentication"
       summary="Module ID for Microsoft Authentication"/>
   <variant name=".microsoft_files" summary="Module ID for Microsoft Files"/>
@@ -1171,6 +1172,19 @@ chromium-metrics-reviews@google.com.
     <variant name=".ThemePreviewImage"
         summary="theme preview image in Customize Chrome"/>
   </token>
+</histogram>
+
+<histogram name="NewTabPage.Launchpad.UserAction" enum="NtpLaunchpadUserAction"
+    expires_after="2027-06-01">
+  <owner>igoralsky@google.com</owner>
+  <owner>lmohanan@google.com</owner>
+  <owner>chrome-desktop-ntp@google.com</owner>
+  <summary>
+    Logs count of each type of user action within the Launchpad widget on NTP.
+    Emitted immediately when the user clicks or activates the corresponding
+    enabled control (after client-side disabled, connection, and in-flight IPC
+    guards pass), regardless of whether any underlying Mojo IPC succeeds.
+  </summary>
 </histogram>
 
 <histogram name="NewTabPage.Lens.UploadDialog.DialogAction"

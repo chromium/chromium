@@ -25,6 +25,7 @@ import {WindowProxy} from '../../window_proxy.js';
 import {ModuleDescriptor} from '../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../module_header.js';
 
+import {LaunchpadUserAction, recordLaunchpadUserAction} from './launchpad_metrics.js';
 import type {LaunchpadTaskListElement} from './launchpad_task_list.js';
 import {getValidatedLaunchpadHttpsUrl} from './launchpad_utils.js';
 import {getCss} from './launchpad_widget.css.js';
@@ -406,6 +407,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.generationStateEpoch_++;
     this.syncGenerationState_();
     this.fire('usage');
+    recordLaunchpadUserAction(LaunchpadUserAction.REFRESH_CLICKED);
     if (!this.isConnected || generateEpoch !== this.generateEpoch_) {
       return;
     }
