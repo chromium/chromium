@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <array>
 #include <string_view>
 #include <tuple>
 
@@ -16,6 +17,7 @@
 #include "base/numerics/byte_conversions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
+#include "crypto/hash.h"
 #include "net/base/io_buffer.h"
 #include "net/filter/source_stream_type.h"
 
@@ -51,7 +53,7 @@ MerkleIntegritySourceStream::MerkleIntegritySourceStream(
   if (!base::StartsWith(digest_header_value, kMiSha256Header) ||
       !base::Base64Decode(digest_header_value.substr(kMiSha256HeaderLength),
                           &next_proof) ||
-      next_proof.size() != SHA256_DIGEST_LENGTH) {
+      next_proof.size() != crypto::hash::kSha256Size) {
     failed_ = true;
   } else {
     base::span(next_proof_).copy_from(base::as_byte_span(next_proof));
@@ -134,7 +136,7 @@ bool MerkleIntegritySourceStream::FilterDataImpl(base::span<char>* output,
   // Process records until we're done or there's no more room in |output|.
   while (!output->empty() && !final_record_done_) {
     base::span<const char> record;
-    if (!ConsumeBytes(input, record_size_ + SHA256_DIGEST_LENGTH, &record,
+    if (!ConsumeBytes(input, record_size_ + crypto::hash::kSha256Size, &record,
                       &storage)) {
       CHECK(input->empty(), base::NotFatalUntil::M160);
       if (!upstream_eof_reached) {
@@ -210,20 +212,18 @@ bool MerkleIntegritySourceStream::ProcessRecord(base::span<const char> record,
   CHECK(partial_output_.empty(), base::NotFatalUntil::M160);
 
   // Check the hash.
-  SHA256_CTX ctx;
-  SHA256_Init(&ctx);
-  SHA256_Update(&ctx, reinterpret_cast<const uint8_t*>(record.data()),
-                record.size());
-  uint8_t type = is_final ? 0 : 1;
-  SHA256_Update(&ctx, &type, 1);
-  uint8_t sha256[SHA256_DIGEST_LENGTH];
-  SHA256_Final(sha256, &ctx);
+  crypto::hash::Hasher hasher(crypto::hash::kSha256);
+  hasher.Update(base::as_bytes(record));
+  const uint8_t type = is_final ? 0 : 1;
+  hasher.Update(base::byte_span_from_ref(type));
+  std::array<uint8_t, crypto::hash::kSha256Size> sha256;
+  hasher.Finish(sha256);
 #ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
   // The fuzzer will have a hard time fixing up chains of hashes, so, if
   // building in fuzzer mode, everything hashes to the same garbage value.
   std::ranges::fill(sha256, 0x42);
 #endif
-  if (base::span(sha256) != base::span(next_proof_)) {
+  if (sha256 != next_proof_) {
     return false;
   }
 
@@ -233,7 +233,7 @@ bool MerkleIntegritySourceStream::ProcessRecord(base::span<const char> record,
     record = record.first(record_size_);
 
     // Save the next proof.
-    CHECK_EQ(static_cast<size_t>(SHA256_DIGEST_LENGTH), hash.size());
+    CHECK_EQ(crypto::hash::kSha256Size, hash.size());
     base::span(next_proof_).copy_from(base::as_bytes(hash));
   }
 

@@ -7,13 +7,14 @@
 
 #include <stdint.h>
 
+#include <array>
 #include <string>
 #include <string_view>
 
 #include "base/containers/span.h"
 #include "content/common/content_export.h"
+#include "crypto/hash.h"
 #include "net/filter/filter_source_stream.h"
-#include "third_party/boringssl/src/include/openssl/sha.h"
 
 namespace content {
 
@@ -81,7 +82,7 @@ class CONTENT_EXPORT MerkleIntegritySourceStream
   // The index of |partial_output_| that has not been returned yet.
   size_t partial_output_offset_ = 0;
   // SHA-256 hash for the next record, if |final_record_done_| is false.
-  uint8_t next_proof_[SHA256_DIGEST_LENGTH];
+  std::array<uint8_t, crypto::hash::kSha256Size> next_proof_;
   size_t record_size_ = 0;
   bool failed_ = false;
   // Whether the final record has been processed.
