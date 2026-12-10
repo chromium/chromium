@@ -281,7 +281,8 @@ class ConfiguredProxyResolutionServiceTest : public ::testing::Test,
       const ProxyConfig& config = ProxyConfig::CreateDirect());
   PacServiceTestEnvironment CreateServiceWithPacResolver(
       const ProxyConfig& config =
-          ProxyConfig::CreateFromCustomPacURL(GURL("http://foopy/proxy.pac")));
+          ProxyConfig::CreateFromCustomPacURL(GURL("http://foopy/proxy.pac")),
+      std::unique_ptr<MockAsyncProxyResolver> resolver = nullptr);
   ServiceTestEnvironment CreateServiceWithFailedAutodetect();
 
   std::unique_ptr<MockHostResolverBase> mock_host_resolver_{nullptr};
@@ -373,8 +374,11 @@ ConfiguredProxyResolutionServiceTest::CreateServiceWithSystemResolver(
 
 ConfiguredProxyResolutionServiceTest::PacServiceTestEnvironment
 ConfiguredProxyResolutionServiceTest::CreateServiceWithPacResolver(
-    const ProxyConfig& config) {
-  auto resolver = std::make_unique<MockAsyncProxyResolver>();
+    const ProxyConfig& config,
+    std::unique_ptr<MockAsyncProxyResolver> resolver) {
+  if (!resolver) {
+    resolver = std::make_unique<MockAsyncProxyResolver>();
+  }
   auto config_service = std::make_unique<MockProxyConfigService>(config);
   auto* config_service_ptr = config_service.get();
   auto factory = std::make_unique<MockAsyncProxyResolverFactory>(false);
@@ -638,6 +642,45 @@ ProxyList CreateProxyList(std::string_view pac_result_string) {
   proxy_list.SetFromPacString(std::string(pac_result_string));
   return proxy_list;
 }
+
+// `MockAsyncProxyResolver` that reports a custom `LoadState` for pending
+// requests so tests can verify `GetLoadState()` delegates to `resolve_job_`.
+class CustomLoadStateProxyResolver : public MockAsyncProxyResolver {
+ public:
+  explicit CustomLoadStateProxyResolver(LoadState load_state)
+      : load_state_(load_state) {}
+
+  int GetProxyForURL(const GURL& url,
+                     const NetworkAnonymizationKey& network_anonymization_key,
+                     ProxyInfo* results,
+                     CompletionOnceCallback callback,
+                     std::unique_ptr<Request>* request,
+                     const NetLogWithSource& net_log) override {
+    std::unique_ptr<Request> inner;
+    int rv = MockAsyncProxyResolver::GetProxyForURL(
+        url, network_anonymization_key, results, std::move(callback), &inner,
+        net_log);
+    if (inner) {
+      *request =
+          std::make_unique<RequestWrapper>(std::move(inner), load_state_);
+    }
+    return rv;
+  }
+
+ private:
+  class RequestWrapper : public Request {
+   public:
+    RequestWrapper(std::unique_ptr<Request> inner, LoadState load_state)
+        : inner_(std::move(inner)), load_state_(load_state) {}
+    LoadState GetLoadState() override { return load_state_; }
+
+   private:
+    std::unique_ptr<Request> inner_;
+    LoadState load_state_;
+  };
+
+  LoadState load_state_;
+};
 
 // ProxyResolverFactory that delegates to MockAsyncProxyResolverFactory by
 // default, or fails synchronously when `synchronous_fail_` is set.
@@ -7580,6 +7623,7 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
   TestCompletionCallback callback;
   std::unique_ptr<ProxyResolutionRequest> request;
   RecordingNetLogObserver net_log_observer;
+  base::HistogramTester histogram_tester;
   EXPECT_THAT(
       service->ResolveProxy(
           GURL("http://localhost"), std::string(), NetworkAnonymizationKey(),
@@ -7604,6 +7648,12 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
   EXPECT_FALSE(mock_host_resolver_->has_pending_requests());
   EXPECT_FALSE(callback.have_result());
 
+  // A redundant pause notification while already paused must be a clean no-op
+  // (neither opening a second NetLog wait event nor double-counting the pause
+  // histogram).
+  config_service->SetDynamicRoutingConfig(/*is_update_in_progress=*/true);
+  EXPECT_FALSE(callback.have_result());
+
   // Completing the dynamic routing update resumes the request at
   // ContinueProxyResolution() without issuing a second POR DNS probe and
   // applies the new dynamic routing rule.
@@ -7616,6 +7666,8 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
 
   EXPECT_THAT(callback.WaitForResult(), IsOk());
   EXPECT_EQ("[https://pvd_proxy:443]", info.proxy_chain().ToDebugString());
+  histogram_tester.ExpectUniqueSample(
+      "Net.ProxyResolution.DynamicRoutingPause.PausedRequestCount", 1, 1);
 
   const auto& entries = net_log_observer.GetEntries();
   ASSERT_EQ(entries.size(), 11u);
@@ -8649,6 +8701,66 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
   service.reset();
   ExpectDynamicRoutingPauseSample(histogram_tester, 3, base::Milliseconds(75),
                                   1, /*request_bucket_count=*/2);
+}
+
+// Verifies `GetLoadState()` does not crash across all request lifecycle states
+// (including `kResolvingOverrideRulesDns`, where `resolve_job_` is null) and
+// delegates to `resolve_job_->GetLoadState()` only in `kResolvingProxy`.
+TEST_F(ConfiguredProxyResolutionServiceTest,
+       GetLoadStateAcrossRequestLifecycleStates) {
+  mock_host_resolver_ = std::make_unique<MockCachingHostResolver>();
+  mock_host_resolver_->set_ondemand_mode(true);
+  AddDnsEntry(GURL(kDnsHost1), ERR_NAME_NOT_RESOLVED);
+
+  ProxyConfig config =
+      ProxyConfig::CreateFromCustomPacURL(GURL("http://foopy/proxy.pac"));
+  config.set_proxy_override_rules({CreateOverrideRule(
+      "http://matched.test", CreateProxyList(kProxy1), kDnsHost1,
+      ProxyOverrideRule::DnsProbeCondition::Result::kResolved)});
+  ProxyConfig::DynamicRoutingConfig dynamic_config;
+  dynamic_config.is_update_in_progress = true;
+  config.set_dynamic_routing_config(std::move(dynamic_config));
+
+  auto [resolver, service, config_service, factory] =
+      CreateServiceWithPacResolver(
+          config, std::make_unique<CustomLoadStateProxyResolver>(
+                      LOAD_STATE_RESOLVING_HOST_IN_PAC_FILE));
+
+  // State: kWaitingForPacInit (takes precedence while dynamic routing is also
+  // updating; while PAC init is pending, `GetLoadState()` returns early via
+  // `service_->GetLoadStateIfAvailable()`).
+  auto pending = StartAsyncResolve(service.get(), "http://matched.test");
+  ASSERT_TRUE(pending->request);
+  EXPECT_EQ(LOAD_STATE_RESOLVING_PROXY_FOR_URL,
+            pending->request->GetLoadState());
+
+  // State: kWaitingForDynamicRouting.
+  CompletePendingPacInit(factory, resolver.get());
+  EXPECT_FALSE(pending->callback.have_result());
+  EXPECT_EQ(LOAD_STATE_RESOLVING_PROXY_FOR_URL,
+            pending->request->GetLoadState());
+
+  // State: kResolvingOverrideRulesDns (`resolve_job_` is null).
+  config_service->SetDynamicRoutingConfig(/*is_update_in_progress=*/false);
+  EXPECT_FALSE(pending->callback.have_result());
+  EXPECT_EQ(LOAD_STATE_RESOLVING_PROXY_FOR_URL,
+            pending->request->GetLoadState());
+
+  // State: kResolvingProxy — DNS probe misses so execution falls through to the
+  // async PAC resolver, and `GetLoadState()` delegates to `resolve_job_`.
+  ASSERT_TRUE(mock_host_resolver_->has_pending_requests());
+  mock_host_resolver_->ResolveOnlyRequestNow();
+  ASSERT_EQ(1u, resolver->pending_jobs().size());
+  EXPECT_EQ(LOAD_STATE_RESOLVING_HOST_IN_PAC_FILE,
+            pending->request->GetLoadState());
+
+  // State: kCompleted.
+  resolver->pending_jobs()[0]->results()->UseNamedProxy("pac_proxy:8080");
+  resolver->pending_jobs()[0]->CompleteNow(OK);
+  EXPECT_THAT(pending->callback.WaitForResult(), IsOk());
+  EXPECT_EQ("PROXY pac_proxy:8080", pending->info.ToPacString());
+  EXPECT_EQ(LOAD_STATE_RESOLVING_PROXY_FOR_URL,
+            pending->request->GetLoadState());
 }
 
 }  // namespace net

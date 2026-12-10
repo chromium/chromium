@@ -63,12 +63,29 @@ class ConfiguredProxyResolutionRequest final : public ProxyResolutionRequest {
   int Start();
 
   bool is_started() const {
-    // Note that !! casts to bool. (VS gives a warning otherwise).
-    return !!resolve_job_.get() || !applicable_override_rules_.empty();
+    return state_ == State::kResolvingOverrideRulesDns ||
+           state_ == State::kResolvingProxy;
   }
 
+  // Transitions the request into `kWaitingForPacInit`, cancelling any active
+  // job (or resetting cached override-rule evaluation state if paused) and
+  // recording `PROXY_RESOLUTION_SERVICE_WAITING_FOR_INIT_PAC`.
+  void PauseForPacInit();
+
+  // Transitions an unstarted request into `kWaitingForDynamicRouting` and
+  // records `PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS`.
+  void PauseForDynamicRouting();
+
+  // Handles an in-place dynamic routing update while PAC is ready: cancels any
+  // in-flight base `ProxyResolver` job (`kResolvingProxy`) while preserving
+  // `override_rules_evaluated_` and leaving any in-flight `ProxyOverrideRules`
+  // DNS probes (`kResolvingOverrideRulesDns`) running, then pauses unstarted
+  // requests if `!is_dynamic_routing_ready`.
+  void OnDynamicRoutingUpdated(bool is_dynamic_routing_ready);
+
   // Resumes a pending proxy resolution request once the service becomes ready
-  // (e.g. after PAC initialization or dynamic route updates).
+  // (e.g. after PAC initialization or dynamic route updates), closing any open
+  // wait event first.
   // Attempts to resolve the request synchronously, or starts asynchronous
   // resolution (DNS probes for override rules or a `ProxyResolver` query) via
   // `Start()` if needed.
@@ -79,24 +96,8 @@ class ConfiguredProxyResolutionRequest final : public ProxyResolutionRequest {
   // to resume.
   void ResumeOrCompleteSynchronously();
 
-  // Cancels any pending activities (e.g. DNS resolution or proxy resolver
-  // requests). The overall request can be resumed by calling
-  // `ResumeOrCompleteSynchronously()`.
-  void CancelActiveJob();
-
-  // Cancels an in-flight per-request PAC or system proxy resolution, if any,
-  // while marking `ProxyOverrideRules` (POR) as
-  // already evaluated (`override_rules_evaluated_ = true`) and leaving any
-  // in-flight POR DNS probes untouched. Returns true if an active
-  // resolver request was cancelled.
-  bool CancelResolveJob();
-
-  // Resets cached `ProxyOverrideRules` (POR) evaluation state when the
-  // underlying ProxyConfig is reset while the request is paused.
-  void ResetOverrideRulesEvaluated() { override_rules_evaluated_ = false; }
-
   // Returns true if the request has been completed.
-  bool was_completed() const { return user_callback_.is_null(); }
+  bool was_completed() const { return state_ == State::kCompleted; }
 
   // Completes a pending request after asynchronous proxy resolution finishes
   // (e.g. from `ProxyResolver`, override rule DNS resolution, or when a
@@ -118,13 +119,6 @@ class ConfiguredProxyResolutionRequest final : public ProxyResolutionRequest {
 
   handles::NetworkHandle target_network() const { return target_network_; }
 
-  // Begins a NetLog wait event (`event_type`) if not already active, closing
-  // any previously active wait event first so wait events remain balanced.
-  void BeginWaitEvent(NetLogEventType event_type);
-
-  // Ends the currently active NetLog wait event, if any.
-  void EndWaitEvent();
-
   uint64_t last_counted_dynamic_pause_episode_id() const {
     return last_counted_dynamic_pause_episode_id_;
   }
@@ -138,17 +132,54 @@ class ConfiguredProxyResolutionRequest final : public ProxyResolutionRequest {
   LoadState GetLoadState() const override;
 
  private:
+  // Explicit lifecycle state of a single proxy resolution request.
+  //
+  // A request can only hold one wait state at a time. When both PAC
+  // initialization and a dynamic routing (PvD) config update are pending, the
+  // request waits in `kWaitingForPacInit` first; once PAC initialization
+  // finishes, if dynamic routing is still updating, it transitions to
+  // `kWaitingForDynamicRouting` before starting resolution.
+  enum class State {
+    kNotStarted,
+    kWaitingForPacInit,
+    kWaitingForDynamicRouting,
+    kResolvingOverrideRulesDns,
+    kResolvingProxy,
+    kCompleted,
+  };
+
+  // Cancels any pending activities (e.g. DNS resolution or proxy resolver
+  // requests). The overall request can be resumed by calling
+  // `ResumeOrCompleteSynchronously()`.
+  void CancelActiveJob();
+
+  // Cancels an in-flight per-request PAC or system proxy resolution, if any,
+  // while marking `ProxyOverrideRules` (POR) as already evaluated
+  // (`override_rules_evaluated_ = true`) and leaving any in-flight POR DNS
+  // probes untouched.
+  void CancelResolveJob();
+
+  // Begins a NetLog wait event (`event_type`) if not already active, closing
+  // any previously active wait event first so wait events remain balanced.
+  void BeginWaitEvent(NetLogEventType event_type);
+
+  // Ends the currently active NetLog wait event, if any.
+  void EndWaitEvent();
+
   // Continues proxy resolution after attempting to evaluate override rules.
   // Will return ERR_IO_PENDING if there still are pending DNS resolution
   // requests for override rules, or if the request is now waiting for a PAC
   // script's or system resolver's result.
   int ContinueProxyResolution();
 
+  // Evaluates queued `applicable_override_rules_` in order against
+  // `dns_results_`. Returns `ERR_IO_PENDING` if the head rule still awaits an
+  // in-flight DNS probe; otherwise applies the first satisfied rule (or
+  // exhausts the queue), clears transient override-rule state, resets `state_`
+  // to `kNotStarted`, closes the override-rules NetLog event, and returns `OK`.
   int EvaluateApplicableOverrideRules();
 
-  // Resets the request's state, which will cancel any pending activities and
-  // ensure that `is_started()` returns false. The main difference with
-  // `CancelActiveJob()` is the intent and extra logging in cancellation cases.
+  // Resets the request's active job fields and sets `state_` to `kNotStarted`.
   void ResetActiveJobState();
 
   // Note that Request holds a bare pointer to the
@@ -172,6 +203,7 @@ class ConfiguredProxyResolutionRequest final : public ProxyResolutionRequest {
   // because the time in |results_| will be cleared.
   base::TimeTicks creation_time_;
 
+  State state_ = State::kNotStarted;
   // Queue of `ProxyOverrideRules` (POR) matching `url_` whose DNS conditions
   // are still being evaluated.
   base::queue<ProxyConfig::ProxyOverrideRule> applicable_override_rules_;

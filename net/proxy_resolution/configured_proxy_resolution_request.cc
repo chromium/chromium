@@ -7,8 +7,11 @@
 #include <optional>
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/not_fatal_until.h"
 #include "net/base/net_errors.h"
 #include "net/log/net_log_event_type.h"
 #include "net/proxy_resolution/configured_proxy_resolution_service.h"
@@ -81,6 +84,11 @@ ConfiguredProxyResolutionRequest::~ConfiguredProxyResolutionRequest() {
 int ConfiguredProxyResolutionRequest::Start() {
   CHECK(!was_completed());
   CHECK(!is_started());
+  CHECK_EQ(state_, State::kNotStarted, base::NotFatalUntil::M164);
+  if (state_ != State::kNotStarted) {
+    EndWaitEvent();
+    state_ = State::kNotStarted;
+  }
 
   CHECK(service_->config_);
   traffic_annotation_ = MutableNetworkTrafficAnnotationTag(
@@ -129,13 +137,62 @@ int ConfiguredProxyResolutionRequest::Start() {
     if (applicable_override_rules_.empty()) {
       // No override rules applied.
       net_log_.EndEvent(NetLogEventType::PROXY_RESOLUTION_OVERRIDE_RULES);
+    } else {
+      state_ = State::kResolvingOverrideRulesDns;
     }
   }
 
   return ContinueProxyResolution();
 }
 
+void ConfiguredProxyResolutionRequest::PauseForPacInit() {
+  CHECK(!was_completed(), base::NotFatalUntil::M164);
+  if (was_completed()) {
+    return;
+  }
+  if (is_started()) {
+    CancelActiveJob();
+  } else {
+    override_rules_evaluated_ = false;
+  }
+  state_ = State::kWaitingForPacInit;
+  BeginWaitEvent(
+      NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_INIT_PAC);
+}
+
+void ConfiguredProxyResolutionRequest::PauseForDynamicRouting() {
+  CHECK(!was_completed(), base::NotFatalUntil::M164);
+  CHECK(!is_started(), base::NotFatalUntil::M164);
+  if (was_completed() || is_started()) {
+    return;
+  }
+  state_ = State::kWaitingForDynamicRouting;
+  BeginWaitEvent(
+      NetLogEventType::
+          PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS);
+}
+
+void ConfiguredProxyResolutionRequest::OnDynamicRoutingUpdated(
+    bool is_dynamic_routing_ready) {
+  CHECK(!was_completed(), base::NotFatalUntil::M164);
+  if (was_completed()) {
+    return;
+  }
+  CancelResolveJob();
+  if (!is_dynamic_routing_ready && !is_started()) {
+    PauseForDynamicRouting();
+  }
+}
+
 void ConfiguredProxyResolutionRequest::ResumeOrCompleteSynchronously() {
+  CHECK(!was_completed(), base::NotFatalUntil::M164);
+  CHECK(!is_started(), base::NotFatalUntil::M164);
+  if (was_completed() || is_started()) {
+    return;
+  }
+  EndWaitEvent();
+  state_ = State::kNotStarted;
+
   int rv;
   if (override_rules_evaluated_) {
     rv = ContinueProxyResolution();
@@ -155,7 +212,7 @@ void ConfiguredProxyResolutionRequest::ResumeOrCompleteSynchronously() {
 void ConfiguredProxyResolutionRequest::CancelActiveJob() {
   net_log_.AddEvent(NetLogEventType::CANCELLED);
 
-  if (!applicable_override_rules_.empty()) {
+  if (state_ == State::kResolvingOverrideRulesDns) {
     net_log_.EndEvent(NetLogEventType::PROXY_RESOLUTION_OVERRIDE_RULES);
   }
 
@@ -163,26 +220,28 @@ void ConfiguredProxyResolutionRequest::CancelActiveJob() {
   CHECK(!is_started());
 }
 
-bool ConfiguredProxyResolutionRequest::CancelResolveJob() {
-  if (!resolve_job_) {
-    return false;
+void ConfiguredProxyResolutionRequest::CancelResolveJob() {
+  if (state_ != State::kResolvingProxy) {
+    CHECK(!resolve_job_, base::NotFatalUntil::M164);
+    resolve_job_.reset();
+    return;
   }
 
+  CHECK(resolve_job_, base::NotFatalUntil::M164);
   net_log_.AddEvent(NetLogEventType::CANCELLED);
   resolve_job_.reset();
   override_rules_evaluated_ = true;
-  CHECK(!is_started());
-  return true;
+  state_ = State::kNotStarted;
 }
 
 int ConfiguredProxyResolutionRequest::FinalizeRequestResult(int result_code) {
   CHECK(!was_completed());
 
-  // Clear state so that `is_started()` returns false while
+  // Unconditionally clear active job state so resource cleanup stays
+  // independent of `state_` bookkeeping and `is_started()` returns false while
   // ProcessResolutionResult() runs.
-  if (is_started()) {
-    ResetActiveJobState();
-  }
+  ResetActiveJobState();
+  state_ = State::kCompleted;
 
   // Detach `service_` and `results_` before `ProcessResolutionResult()` in case
   // a sibling callback synchronously destroys `this` or `results` (avoids
@@ -250,11 +309,16 @@ void ConfiguredProxyResolutionRequest::EndWaitEvent() {
 
 LoadState ConfiguredProxyResolutionRequest::GetLoadState() const {
   LoadState load_state = LOAD_STATE_IDLE;
-  if (service_ && service_->GetLoadStateIfAvailable(&load_state))
+  if (service_ && service_->GetLoadStateIfAvailable(&load_state)) {
     return load_state;
+  }
 
-  if (is_started())
-    return resolve_job_->GetLoadState();
+  if (state_ == State::kResolvingProxy) {
+    CHECK(resolve_job_, base::NotFatalUntil::M164);
+    if (resolve_job_) {
+      return resolve_job_->GetLoadState();
+    }
+  }
   return LOAD_STATE_RESOLVING_PROXY_FOR_URL;
 }
 
@@ -279,7 +343,7 @@ void ConfiguredProxyResolutionRequest::OnAsyncResolutionComplete(
 }
 
 int ConfiguredProxyResolutionRequest::ContinueProxyResolution() {
-  if (!applicable_override_rules_.empty()) {
+  if (state_ == State::kResolvingOverrideRulesDns) {
     int rv = EvaluateApplicableOverrideRules();
     if (rv == ERR_IO_PENDING || !results_->is_empty()) {
       return rv;
@@ -288,12 +352,10 @@ int ConfiguredProxyResolutionRequest::ContinueProxyResolution() {
 
   if (!service_->IsReady()) {
     // A dynamic routing config update started while override rule DNS probes
-    // were in flight. Pause here (with `is_started() == false`) so the service
+    // were in flight. Transition to `kWaitingForDynamicRouting` so the service
     // resumes this request once ready.
     CHECK(service_->IsPacReady());
-    BeginWaitEvent(
-        NetLogEventType::
-            PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS);
+    PauseForDynamicRouting();
     return ERR_IO_PENDING;
   }
 
@@ -311,18 +373,23 @@ int ConfiguredProxyResolutionRequest::ContinueProxyResolution() {
     return OK;
   }
 
-  return service_->GetProxyResolver()->GetProxyForURL(
+  rv = service_->GetProxyResolver()->GetProxyForURL(
       url_, network_anonymization_key_, results_,
       base::BindOnce(
           &ConfiguredProxyResolutionRequest::OnAsyncResolutionComplete,
           base::Unretained(this)),
       &resolve_job_, net_log_);
+  if (rv == ERR_IO_PENDING) {
+    CHECK(resolve_job_, base::NotFatalUntil::M164);
+    state_ = State::kResolvingProxy;
+  }
+  return rv;
 }
 
 void ConfiguredProxyResolutionRequest::OnDnsHostResolved(
     const url::SchemeHostPort& host,
     const ResolveHostResult& result) {
-  if (applicable_override_rules_.empty()) {
+  if (state_ != State::kResolvingOverrideRulesDns) {
     // DNS resolution is only required for override rules. Ignore these function
     // calls if the current request is not resolving override rules.
     return;
@@ -356,6 +423,11 @@ void ConfiguredProxyResolutionRequest::OnDnsHostResolved(
 }
 
 int ConfiguredProxyResolutionRequest::EvaluateApplicableOverrideRules() {
+  CHECK_EQ(state_, State::kResolvingOverrideRulesDns,
+           base::NotFatalUntil::M164);
+  if (state_ != State::kResolvingOverrideRulesDns) {
+    return OK;
+  }
   while (!applicable_override_rules_.empty()) {
     const auto& applicable_rule = applicable_override_rules_.front();
 
@@ -386,8 +458,15 @@ int ConfiguredProxyResolutionRequest::EvaluateApplicableOverrideRules() {
     applicable_override_rules_.pop();
   }
 
+  // Override-rule evaluation has finished (either a rule populated `results_`
+  // or the queue was exhausted). Record that POR finished without matching when
+  // `results_` is still empty so a subsequent resume skips re-evaluating POR,
+  // clear the transient rule queue / DNS results, and return `state_` to
+  // `kNotStarted` so the caller can finalize or transition to the next stage.
   override_rules_evaluated_ = results_->is_empty();
+  applicable_override_rules_ = base::queue<ProxyConfig::ProxyOverrideRule>();
   dns_results_.clear();
+  state_ = State::kNotStarted;
   net_log_.EndEvent(NetLogEventType::PROXY_RESOLUTION_OVERRIDE_RULES);
   return OK;
 }
@@ -398,6 +477,7 @@ void ConfiguredProxyResolutionRequest::ResetActiveJobState() {
   applicable_override_rules_ = base::queue<ProxyConfig::ProxyOverrideRule>();
   override_rules_evaluated_ = false;
   dns_results_.clear();
+  state_ = State::kNotStarted;
 }
 
 }  // namespace net

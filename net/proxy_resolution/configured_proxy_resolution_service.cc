@@ -1058,14 +1058,13 @@ int ConfiguredProxyResolutionService::ResolveProxy(
   if (IsReady()) {
     // Start the resolve request.
     rv = req->Start();
-    if (rv != ERR_IO_PENDING)
+    if (rv != ERR_IO_PENDING) {
       return req->FinalizeRequestResult(rv);
+    }
+  } else if (IsPacReady()) {
+    req->PauseForDynamicRouting();
   } else {
-    req->BeginWaitEvent(
-        IsPacReady()
-            ? NetLogEventType::
-                  PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS
-            : NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_INIT_PAC);
+    req->PauseForPacInit();
   }
 
   DCHECK_EQ(ERR_IO_PENDING, rv);
@@ -1199,13 +1198,7 @@ void ConfiguredProxyResolutionService::SuspendAllPendingRequests() {
   }
 
   for (ConfiguredProxyResolutionRequest* req : pending_requests_) {
-    if (req->is_started()) {
-      req->CancelActiveJob();
-    } else {
-      req->ResetOverrideRulesEvaluated();
-    }
-    req->BeginWaitEvent(
-        NetLogEventType::PROXY_RESOLUTION_SERVICE_WAITING_FOR_INIT_PAC);
+    req->PauseForPacInit();
   }
 
   // Also cancel any pending DNS resolution requests.
@@ -1220,9 +1213,7 @@ void ConfiguredProxyResolutionService::SetPacReadyAndResumePendingRequests() {
   if (!IsReady()) {
     MaybeBeginDynamicRoutingPause();
     for (ConfiguredProxyResolutionRequest* req : pending_requests_) {
-      req->BeginWaitEvent(
-          NetLogEventType::
-              PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS);
+      req->PauseForDynamicRouting();
     }
     return;
   }
@@ -1240,8 +1231,6 @@ void ConfiguredProxyResolutionService::SetPacReadyAndResumePendingRequests() {
     if (!ContainsPendingRequest(req) || req->is_started()) {
       continue;
     }
-
-    req->EndWaitEvent();
 
     // Note that we re-check for synchronous completion, in case we are
     // no longer using a ProxyResolver (can happen if we fell-back to manual.)
@@ -1778,7 +1767,8 @@ void ConfiguredProxyResolutionService::OnProxyConfigChanged(
   config_ =
       ProxyConfigWithAnnotation(new_config, config_->traffic_annotation());
 
-  if (!IsReady()) {
+  const bool is_dynamic_routing_ready = IsReady();
+  if (!is_dynamic_routing_ready) {
     MaybeBeginDynamicRoutingPause();
   }
 
@@ -1786,15 +1776,10 @@ void ConfiguredProxyResolutionService::OnProxyConfigChanged(
   // re-evaluate the updated higher-priority dynamic routing rules once ready,
   // while leaving any in-flight `ProxyOverrideRules` (POR) DNS probes running.
   for (ConfiguredProxyResolutionRequest* req : pending_requests_) {
-    req->CancelResolveJob();
-    if (!IsReady() && !req->is_started()) {
-      req->BeginWaitEvent(
-          NetLogEventType::
-              PROXY_RESOLUTION_SERVICE_WAITING_FOR_DYNAMIC_PROXY_CONFIGS);
-    }
+    req->OnDynamicRoutingUpdated(is_dynamic_routing_ready);
   }
 
-  if (!IsReady()) {
+  if (!is_dynamic_routing_ready) {
     return;
   }
 
@@ -1807,7 +1792,6 @@ void ConfiguredProxyResolutionService::OnProxyConfigChanged(
     if (!ContainsPendingRequest(req) || req->is_started()) {
       continue;
     }
-    req->EndWaitEvent();
     req->ResumeOrCompleteSynchronously();
     if (!weak_this || !IsReady()) {
       return;  // Synchronous callback deleted `this` or reset readiness.
