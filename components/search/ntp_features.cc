@@ -191,10 +191,10 @@ BASE_FEATURE(kNtpOutlookCalendarModule,
 
 // If enabled, scaled merchandising action chips (e.g., dynamic tool
 // suggestions and resource pickers) will be shown on the NTP.
-BASE_FEATURE(kNtpScaledActionChips, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kNtpScaledActionChips, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, scaled merchandising action chips will be in a smaller format.
-BASE_FEATURE(kNtpScaledActionChipsSmall, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kNtpScaledActionChipsSmall, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, small scaled merchandising action chips have no max width.
 BASE_FEATURE(kNtpScaledActionChipsUncappedWidth,
@@ -436,7 +436,7 @@ const base::FeatureParam<bool> kNtpNextShowStaticRecentTabChipParam(
 const base::FeatureParam<bool> kAddTabUploadDelayOnActionChipClick(
     &ntp_features::kNtpNextFeatures,
     "AddTabUploadDelayOnActionChipClick",
-    false);
+    true);
 const base::FeatureParam<int> kNtpMaxSmallChips(
     &ntp_features::kNtpScaledActionChipsSmall,
     "kNtpMaxSmallChips",

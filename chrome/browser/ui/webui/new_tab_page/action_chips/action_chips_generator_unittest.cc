@@ -457,9 +457,7 @@ TEST(ActionChipGeneratorTest,
   generator_fixture.GenerateActionChips(&tab_fixture.mock_tab(), run_loop,
                                         actual);
   run_loop.Run();
-  EXPECT_THAT(actual,
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+  EXPECT_THAT(actual, ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 }
 
 TEST(ActionChipGeneratorTest, GenerateFallbackChips) {
@@ -534,7 +532,8 @@ TEST(ActionChipGeneratorTest,
       {{ntp_features::kNtpNextFeatures,
         {{ntp_features::kNtpNextShowStaticTextParam.name, "true"},
          {ntp_features::kNtpNextShowStaticRecentTabChipParam.name, "true"}}}},
-      {ntp_features::kNtpNextCanvasChip});
+      {ntp_features::kNtpNextCanvasChip, ntp_features::kNtpScaledActionChips,
+       ntp_features::kNtpScaledActionChipsSmall});
 
   base::RunLoop run_loop;
   std::vector<ActionChipPtr> actual;
@@ -623,7 +622,8 @@ TEST_P(ActionChipGeneratorStaticChipsGenerationWithAimEligibilityTest,
       {{ntp_features::kNtpNextFeatures,
         {{ntp_features::kNtpNextShowStaticTextParam.name, "true"}}},
        {ntp_features::kNtpNextCanvasChip, {}}},
-      {});
+      {ntp_features::kNtpScaledActionChips,
+       ntp_features::kNtpScaledActionChipsSmall});
 
   base::RunLoop run_loop;
   std::vector<ActionChipPtr> actual;
@@ -674,9 +674,7 @@ TEST(ActionChipGeneratorTest,
   generator_fixture.GenerateActionChips(&tab_fixture.mock_tab(), run_loop,
                                         actual);
   run_loop.Run();
-  EXPECT_THAT(actual,
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+  EXPECT_THAT(actual, ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 }
 
 TEST(ActionChipGeneratorTest, SteadyStateWithNewEndpoint) {
@@ -896,9 +894,7 @@ TEST(ActionChipGeneratorTest, NewEndpointFailureFallsBackToStaticChips) {
                                         actual);
   run_loop.Run();
 
-  EXPECT_THAT(actual,
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+  EXPECT_THAT(actual, ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 
   histogram_tester.ExpectUniqueSample("NewTabPage.ActionChips.RequestStatus",
                                       ActionChipsRequestStatus::kNetworkError,
@@ -945,7 +941,8 @@ TEST(ActionChipGeneratorTest,
       {{ntp_features::kNtpNextFeatures,
         {{ntp_features::kNtpNextShowStaticTextParam.name, "false"}}},
        {ntp_features::kNtpNextCanvasChip, {}}},
-      /*disabled_features=*/{});
+      /*disabled_features=*/{ntp_features::kNtpScaledActionChips,
+                             ntp_features::kNtpScaledActionChipsSmall});
 
   base::RunLoop run_loop;
   std::vector<ActionChipPtr> actual;
@@ -1099,13 +1096,12 @@ TEST(ActionChipGeneratorTest, NewEndpointOptOutFallsBackToStaticOnFailure) {
   run_loop.Run();
 
   // Expect static chips (without recent tab chip because opted out).
-  EXPECT_THAT(actual,
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+  EXPECT_THAT(actual, ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 }
 
 std::vector<ActionChipPtr> GenerateActionChipsForEmptyRemoteResponse(
-    const std::vector<base::test::FeatureRefAndParams>& enabled_features = {}) {
+    const std::vector<base::test::FeatureRefAndParams>& enabled_features = {},
+    const std::vector<base::test::FeatureRef>& disabled_features = {}) {
   EnvironmentFixture env;
   base::HistogramTester histogram_tester;
   const GURL page_url("https://www.google.com/");
@@ -1133,7 +1129,7 @@ std::vector<ActionChipPtr> GenerateActionChipsForEmptyRemoteResponse(
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(features_to_enable,
-                                             /*disabled_features=*/{});
+                                             disabled_features);
 
   base::RunLoop run_loop;
   std::vector<ActionChipPtr> actual;
@@ -1149,18 +1145,20 @@ std::vector<ActionChipPtr> GenerateActionChipsForEmptyRemoteResponse(
 }
 
 TEST(ActionChipGeneratorTest, NewEndpointEmptyResponseFallsBackToStaticChips) {
-  // Old generators (default): Deep Search, Create Images.
+  // Scaled generators (default): Brainstorm, Learn, Write.
   EXPECT_THAT(GenerateActionChipsForEmptyRemoteResponse(),
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+              ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 }
 
 TEST(ActionChipGeneratorTest,
-     NewEndpointEmptyResponseFallsBackToStaticChipsWithScaledChips) {
-  // New generators (scaled chips enabled): Brainstorm, Learn, Write.
-  EXPECT_THAT(GenerateActionChipsForEmptyRemoteResponse(
-                  {{ntp_features::kNtpScaledActionChips, {}}}),
-              ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
+     NewEndpointEmptyResponseFallsBackToStaticChipsWithoutScaledChips) {
+  // Pre-scaled generators (scaled chips disabled): Starter, Create Images.
+  EXPECT_THAT(
+      GenerateActionChipsForEmptyRemoteResponse(
+          /*enabled_features=*/{}, {ntp_features::kNtpScaledActionChips,
+                                    ntp_features::kNtpScaledActionChipsSmall}),
+      ElementsAre(Eq(std::cref(GetStaticStarterChip())),
+                  Eq(std::cref(GetStaticImageGenerationChip()))));
 }
 
 TEST(ActionChipGeneratorTest, NewEndpointParseErrorFallsBackToStaticChips) {
@@ -1196,9 +1194,7 @@ TEST(ActionChipGeneratorTest, NewEndpointParseErrorFallsBackToStaticChips) {
                                         actual);
   run_loop.Run();
 
-  EXPECT_THAT(actual,
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+  EXPECT_THAT(actual, ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 
   histogram_tester.ExpectUniqueSample("NewTabPage.ActionChips.RequestStatus",
                                       ActionChipsRequestStatus::kParseError, 1);
@@ -1346,9 +1342,7 @@ TEST(ActionChipGeneratorTest, StaticChipsParamTakesPrecedenceOverNewEndpoint) {
   run_loop.Run();
 
   // Expect static chips.
-  EXPECT_THAT(actual,
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+  EXPECT_THAT(actual, ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 }
 
 TEST(ActionChipGeneratorTest,
@@ -1372,9 +1366,7 @@ TEST(ActionChipGeneratorTest,
                                         actual);
   run_loop.Run();
 
-  EXPECT_THAT(actual,
-              ElementsAre(Eq(std::cref(GetStaticStarterChip())),
-                          Eq(std::cref(GetStaticImageGenerationChip()))));
+  EXPECT_THAT(actual, ElementsAre(BrainstormChip(), LearnChip(), WriteChip()));
 }
 
 TEST(ActionChipGeneratorTest, GenerateDynamicChipsWithSmallActionChipsEnabled) {
