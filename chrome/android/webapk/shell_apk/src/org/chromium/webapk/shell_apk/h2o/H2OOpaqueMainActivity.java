@@ -54,14 +54,13 @@ public class H2OOpaqueMainActivity extends Activity {
         }
         final long launchTimeMs = SystemClock.elapsedRealtime();
         super.onCreate(savedInstanceState);
-        Context appContext = getApplicationContext();
         overridePendingTransition(0, 0);
         H2OLauncher.copyIntentExtrasAndLaunch(
-                appContext,
+                this,
                 getIntent(),
                 null,
                 launchTimeMs,
-                new ComponentName(appContext, SplashActivity.class));
+                new ComponentName(this, SplashActivity.class));
         finish();
     }
 

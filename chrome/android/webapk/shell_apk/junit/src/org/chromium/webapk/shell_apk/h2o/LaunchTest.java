@@ -12,6 +12,7 @@ import static org.chromium.webapk.shell_apk.ManageDataLauncherActivity.SITE_SETT
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.ActivityOptions;
 import android.app.Application;
 import android.content.ClipData;
 import android.content.ComponentName;
@@ -22,8 +23,11 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -36,8 +40,11 @@ import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowActivityManager;
 import org.robolectric.shadows.ShadowApplication;
+import org.robolectric.shadows.ShadowDisplayManager;
 import org.robolectric.shadows.ShadowPackageManager;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -51,7 +58,9 @@ import org.chromium.webapk.shell_apk.WebApkUtils;
 import org.chromium.webapk.test.WebApkTestHelper;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -484,11 +493,11 @@ public final class LaunchTest {
     public void testShareGrantPassedToSplashActivity() {
         final Uri sharedUri = Uri.parse("content://com.example.provider/shared.jpg");
         ArrayList<Intent> startedIntents = new ArrayList<>();
-        Context context = createMockContextForShare(startedIntents, sharedUri);
+        Activity activity = createTestActivityForShare(startedIntents, sharedUri);
         Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.putExtra(Intent.EXTRA_STREAM, sharedUri);
 
-        launchSplashActivityForShare(context, shareIntent);
+        launchSplashActivityForShare(activity, shareIntent);
 
         Assert.assertEquals(1, startedIntents.size());
         Intent splashIntent = startedIntents.get(0);
@@ -503,12 +512,12 @@ public final class LaunchTest {
         final Uri firstUri = Uri.parse("content://com.example.provider/first.jpg");
         final Uri secondUri = Uri.parse("content://com.example.provider/second.jpg");
         ArrayList<Intent> startedIntents = new ArrayList<>();
-        Context context = createMockContextForShare(startedIntents, firstUri, secondUri);
+        Activity activity = createTestActivityForShare(startedIntents, firstUri, secondUri);
         Intent shareIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
         shareIntent.putParcelableArrayListExtra(
                 Intent.EXTRA_STREAM, new ArrayList<>(List.of(firstUri, secondUri)));
 
-        launchSplashActivityForShare(context, shareIntent);
+        launchSplashActivityForShare(activity, shareIntent);
 
         Assert.assertEquals(1, startedIntents.size());
         assertClipDataUris(startedIntents.get(0), firstUri, secondUri);
@@ -524,12 +533,12 @@ public final class LaunchTest {
         final Uri readableUri = Uri.parse("content://com.example.provider/readable.jpg");
         final Uri unreadableUri = Uri.parse("content://com.example.provider/unreadable.jpg");
         ArrayList<Intent> startedIntents = new ArrayList<>();
-        Context context = createMockContextForShare(startedIntents, readableUri);
+        Activity activity = createTestActivityForShare(startedIntents, readableUri);
         ArrayList<Uri> sharedUris = new ArrayList<>(List.of(readableUri, unreadableUri));
         Intent shareIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
         shareIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, sharedUris);
 
-        launchSplashActivityForShare(context, shareIntent);
+        launchSplashActivityForShare(activity, shareIntent);
 
         Assert.assertEquals(1, startedIntents.size());
         Intent splashIntent = startedIntents.get(0);
@@ -566,20 +575,12 @@ public final class LaunchTest {
     public void testShareLaunchesSplashActivityWithoutGrantIfGrantFails() {
         final Uri sharedUri = Uri.parse("content://com.example.provider/shared.jpg");
         ArrayList<Intent> startedIntents = new ArrayList<>();
-        Context context = createMockContextForShare(startedIntents, sharedUri);
-        Mockito.doAnswer(
-                        invocation -> {
-                            Intent intent = invocation.getArgument(0);
-                            startedIntents.add(new Intent(intent));
-                            if (intent.getClipData() != null) throw new SecurityException();
-                            return null;
-                        })
-                .when(context)
-                .startActivity(Mockito.any(Intent.class));
+        TestLaunchActivity activity = createTestActivityForShare(startedIntents, sharedUri);
+        activity.mThrowOnClipData = true;
         Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.putExtra(Intent.EXTRA_STREAM, sharedUri);
 
-        launchSplashActivityForShare(context, shareIntent);
+        launchSplashActivityForShare(activity, shareIntent);
 
         Assert.assertEquals(2, startedIntents.size());
         Assert.assertNotNull(startedIntents.get(0).getClipData());
@@ -600,25 +601,22 @@ public final class LaunchTest {
         final Uri unreadableUri = Uri.parse("content://com.example.provider/unreadable.jpg");
         ArrayList<Intent> startedIntents = new ArrayList<>();
         // No readable URIs: every checkUriPermission() call is denied.
-        Context context = createMockContextForShare(startedIntents);
-        Mockito.doThrow(new SecurityException())
-                .when(context)
-                .startActivity(Mockito.any(Intent.class));
+        TestLaunchActivity activity = createTestActivityForShare(startedIntents);
+        activity.mAlwaysThrowSecurityException = true;
         Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.putExtra(Intent.EXTRA_STREAM, unreadableUri);
 
         Assert.assertThrows(
-                SecurityException.class, () -> launchSplashActivityForShare(context, shareIntent));
-        Mockito.verify(context, Mockito.times(1)).startActivity(Mockito.any(Intent.class));
+                SecurityException.class, () -> launchSplashActivityForShare(activity, shareIntent));
+        Assert.assertEquals(1, startedIntents.size());
     }
 
     /** Tests that a launch failure unrelated to a read grant is not swallowed. */
     @Test
     public void testNonShareLaunchFailureIsNotRetried() {
-        Context context = Mockito.mock(Context.class);
-        Mockito.doThrow(new SecurityException())
-                .when(context)
-                .startActivity(Mockito.any(Intent.class));
+        ArrayList<Intent> startedIntents = new ArrayList<>();
+        TestLaunchActivity activity = createTestActivityForShare(startedIntents);
+        activity.mAlwaysThrowSecurityException = true;
         Intent intentToCopy = new Intent(Intent.ACTION_VIEW);
         ComponentName splashComponent =
                 new ComponentName(sWebApkPackageName, SplashActivity.class.getName());
@@ -627,12 +625,12 @@ public final class LaunchTest {
                 SecurityException.class,
                 () ->
                         H2OLauncher.copyIntentExtrasAndLaunch(
-                                context,
+                                activity,
                                 intentToCopy,
                                 /* selectedShareTargetActivity= */ null,
                                 /* launchTimeMs= */ -1,
                                 splashComponent));
-        Mockito.verify(context, Mockito.times(1)).startActivity(Mockito.any(Intent.class));
+        Assert.assertEquals(1, startedIntents.size());
     }
 
     /**
@@ -902,6 +900,7 @@ public final class LaunchTest {
 
     public static class TestH2OOpaqueMainActivity extends H2OOpaqueMainActivity {
         public ActivityManager mActivityManager;
+        public Display mDisplay;
 
         @Override
         public Object getSystemService(String name) {
@@ -909,6 +908,14 @@ public final class LaunchTest {
                 return mActivityManager;
             }
             return super.getSystemService(name);
+        }
+
+        @Override
+        public Display getDisplay() {
+            if (mDisplay != null) {
+                return mDisplay;
+            }
+            return super.getDisplay();
         }
     }
 
@@ -936,6 +943,183 @@ public final class LaunchTest {
         Assert.assertTrue(activity.isFinishing());
         Mockito.verify(activityManagerMock).moveTaskToFront(taskId, 0);
         Assert.assertNull(mShadowApplication.getNextStartedActivity());
+    }
+
+    /**
+     * Tests that {@link H2OOpaqueMainActivity} passes its secondary display ID when launching
+     * {@link SplashActivity}.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testOpaqueMainActivityPreservesSecondaryDisplayId() {
+        int secondaryDisplayId = ShadowDisplayManager.addDisplay("");
+        Intent launchIntent = new Intent(Intent.ACTION_MAIN);
+        launchIntent.setPackage(sWebApkPackageName);
+
+        ActivityController<H2OOpaqueMainActivity> controller =
+                Robolectric.buildActivity(
+                        H2OOpaqueMainActivity.class,
+                        launchIntent,
+                        ActivityOptions.makeBasic()
+                                .setLaunchDisplayId(secondaryDisplayId)
+                                .toBundle());
+        controller.create();
+
+        ShadowActivity.IntentForResult started =
+                shadowOf(controller.get()).getNextStartedActivityForResult();
+        Assert.assertNotNull(started);
+        assertIntentComponentClassNameEquals(SplashActivity.class, started.intent);
+        assertLaunchDisplayId(secondaryDisplayId, started.options);
+    }
+
+    /**
+     * Tests that {@link H2OOpaqueMainActivity} explicitly passes {@link Display#DEFAULT_DISPLAY}
+     * when launched on the default display so an existing task or persisted display on an external
+     * monitor does not hijack the launch.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testOpaqueMainActivityPreservesDefaultDisplayId() {
+        Intent launchIntent = new Intent(Intent.ACTION_MAIN);
+        launchIntent.setPackage(sWebApkPackageName);
+
+        // Robolectric only attaches a display context when launchDisplayId != DEFAULT_DISPLAY,
+        // whereas Android always attaches the default display to activities launched on display 0.
+        Display defaultDisplay =
+                mAppContext
+                        .getSystemService(DisplayManager.class)
+                        .getDisplay(Display.DEFAULT_DISPLAY);
+        ActivityController<TestH2OOpaqueMainActivity> controller =
+                Robolectric.buildActivity(TestH2OOpaqueMainActivity.class, launchIntent);
+        controller.get().mDisplay = defaultDisplay;
+        controller.create();
+
+        ShadowActivity.IntentForResult started =
+                shadowOf(controller.get()).getNextStartedActivityForResult();
+        Assert.assertNotNull(started);
+        assertIntentComponentClassNameEquals(SplashActivity.class, started.intent);
+        assertLaunchDisplayId(Display.DEFAULT_DISPLAY, started.options);
+    }
+
+    /**
+     * Tests that {@link H2OTransparentLauncherActivity} preserves its secondary display ID when
+     * launching {@link SplashActivity} for a deep link.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testTransparentLauncherActivityPreservesSecondaryDisplayId() {
+        registerWebApkWithDefaultHostBrowser(/* isArcChromeOs= */ false);
+        changeEnabledActivity(H2OOpaqueMainActivity.class);
+        installBrowser(BROWSER_PACKAGE_NAME);
+
+        int secondaryDisplayId = ShadowDisplayManager.addDisplay("");
+        Intent launchIntent =
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://pwa.rocks/deep.html"));
+        launchIntent.setPackage(sWebApkPackageName);
+
+        ActivityController<H2OTransparentLauncherActivity> controller =
+                Robolectric.buildActivity(
+                        H2OTransparentLauncherActivity.class,
+                        launchIntent,
+                        ActivityOptions.makeBasic()
+                                .setLaunchDisplayId(secondaryDisplayId)
+                                .toBundle());
+        controller.create();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        ShadowActivity.IntentForResult started =
+                shadowOf(controller.get()).getNextStartedActivityForResult();
+        Assert.assertNotNull(started);
+        assertIntentComponentClassNameEquals(SplashActivity.class, started.intent);
+        assertLaunchDisplayId(secondaryDisplayId, started.options);
+    }
+
+    /**
+     * Tests that if {@code startActivity()} rejects {@code launchDisplayId} with a {@link
+     * SecurityException}, non-share launches fall back to launching without display options.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testNonShareLaunchFallsBackWithoutDisplayOptionsOnSecurityException() {
+        int secondaryDisplayId = ShadowDisplayManager.addDisplay("");
+        ArrayList<Intent> startedIntents = new ArrayList<>();
+        ArrayList<Bundle> startedOptions = new ArrayList<>();
+        TestLaunchActivity activity =
+                createTestActivityOnDisplay(secondaryDisplayId, startedIntents, startedOptions);
+        activity.mThrowOnLaunchOptions = true;
+        Intent intentToCopy = new Intent(Intent.ACTION_VIEW);
+        ComponentName splashComponent =
+                new ComponentName(sWebApkPackageName, SplashActivity.class.getName());
+
+        H2OLauncher.copyIntentExtrasAndLaunch(
+                activity,
+                intentToCopy,
+                /* selectedShareTargetActivity= */ null,
+                /* launchTimeMs= */ -1,
+                splashComponent);
+
+        Assert.assertEquals(2, startedIntents.size());
+        assertLaunchDisplayId(secondaryDisplayId, startedOptions.get(0));
+        Assert.assertNull(startedOptions.get(1));
+    }
+
+    /**
+     * Tests that if {@code startActivity()} rejects {@code launchDisplayId} on a share launch, it
+     * retries without display options before stripping shared URI read grants.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testShareLaunchRetriesWithoutDisplayOptionsBeforeStrippingGrants() {
+        int secondaryDisplayId = ShadowDisplayManager.addDisplay("");
+        final Uri sharedUri = Uri.parse("content://com.example.provider/shared.jpg");
+        ArrayList<Intent> startedIntents = new ArrayList<>();
+        ArrayList<Bundle> startedOptions = new ArrayList<>();
+        TestLaunchActivity activity =
+                createTestActivityOnDisplay(
+                        secondaryDisplayId, startedIntents, startedOptions, sharedUri);
+        activity.mThrowOnLaunchOptions = true;
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.putExtra(Intent.EXTRA_STREAM, sharedUri);
+
+        launchSplashActivityForShare(activity, shareIntent);
+
+        Assert.assertEquals(2, startedIntents.size());
+        assertLaunchDisplayId(secondaryDisplayId, startedOptions.get(0));
+        assertClipDataUris(startedIntents.get(0), sharedUri);
+        Assert.assertNull(startedOptions.get(1));
+        assertClipDataUris(startedIntents.get(1), sharedUri);
+        assertTrue((startedIntents.get(1).getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
+    }
+
+    /**
+     * Tests that if a share launch fails even after dropping display options, it strips shared URI
+     * read grants and launches without display options.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testShareLaunchWithDisplayOptionsStripsGrantsIfRetryFails() {
+        int secondaryDisplayId = ShadowDisplayManager.addDisplay("");
+        final Uri sharedUri = Uri.parse("content://com.example.provider/shared.jpg");
+        ArrayList<Intent> startedIntents = new ArrayList<>();
+        ArrayList<Bundle> startedOptions = new ArrayList<>();
+        TestLaunchActivity activity =
+                createTestActivityOnDisplay(
+                        secondaryDisplayId, startedIntents, startedOptions, sharedUri);
+        activity.mThrowOnClipData = true;
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.putExtra(Intent.EXTRA_STREAM, sharedUri);
+
+        launchSplashActivityForShare(activity, shareIntent);
+
+        Assert.assertEquals(3, startedIntents.size());
+        assertLaunchDisplayId(secondaryDisplayId, startedOptions.get(0));
+        assertClipDataUris(startedIntents.get(0), sharedUri);
+        Assert.assertNull(startedOptions.get(1));
+        assertClipDataUris(startedIntents.get(1), sharedUri);
+        Assert.assertNull(startedOptions.get(2));
+        Assert.assertNull(startedIntents.get(2).getClipData());
+        assertFalse(
+                (startedIntents.get(2).getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
     }
 
     /**
@@ -1108,47 +1292,94 @@ public final class LaunchTest {
         return false;
     }
 
+    public static class TestLaunchActivity extends Activity {
+        public final Set<Uri> mReadableUris = new HashSet<>();
+        public List<Intent> mStartedIntents = new ArrayList<>();
+        public List<Bundle> mStartedOptions = new ArrayList<>();
+        public boolean mThrowOnClipData;
+        public boolean mThrowOnLaunchOptions;
+        public boolean mAlwaysThrowSecurityException;
+
+        @Override
+        public int checkUriPermission(Uri uri, int pid, int uid, int modeFlags) {
+            if ((modeFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                    && mReadableUris.contains(uri)) {
+                return PackageManager.PERMISSION_GRANTED;
+            }
+            return PackageManager.PERMISSION_DENIED;
+        }
+
+        @Override
+        public void startActivity(Intent intent, Bundle options) {
+            mStartedIntents.add(new Intent(intent));
+            mStartedOptions.add(options);
+            if (mAlwaysThrowSecurityException
+                    || (mThrowOnLaunchOptions && options != null)
+                    || (mThrowOnClipData && intent.getClipData() != null)) {
+                throw new SecurityException();
+            }
+        }
+    }
+
     /**
-     * Returns a mock context for which only `readableUris` pass the WebAPK's read check, and which
+     * Returns a test activity for which only `readableUris` pass the WebAPK's read check, and which
      * records a copy of each started activity intent in `startedIntents`.
      */
-    private static Context createMockContextForShare(
+    private static TestLaunchActivity createTestActivityForShare(
             List<Intent> startedIntents, Uri... readableUris) {
-        Context context = Mockito.mock(Context.class);
-        Mockito.when(
-                        context.checkUriPermission(
-                                Mockito.any(Uri.class),
-                                Mockito.anyInt(),
-                                Mockito.anyInt(),
-                                Mockito.anyInt()))
-                .thenReturn(PackageManager.PERMISSION_DENIED);
+        TestLaunchActivity activity =
+                Robolectric.buildActivity(TestLaunchActivity.class).create().get();
+        activity.mStartedIntents = startedIntents;
         for (Uri uri : readableUris) {
-            Mockito.when(
-                            context.checkUriPermission(
-                                    Mockito.eq(uri),
-                                    Mockito.anyInt(),
-                                    Mockito.anyInt(),
-                                    Mockito.eq(Intent.FLAG_GRANT_READ_URI_PERMISSION)))
-                    .thenReturn(PackageManager.PERMISSION_GRANTED);
+            activity.mReadableUris.add(uri);
         }
-        Mockito.doAnswer(
-                        invocation -> {
-                            startedIntents.add(new Intent((Intent) invocation.getArgument(0)));
-                            return null;
-                        })
-                .when(context)
-                .startActivity(Mockito.any(Intent.class));
-        return context;
+        return activity;
+    }
+
+    private static TestLaunchActivity createTestActivityOnDisplay(
+            int displayId,
+            List<Intent> startedIntents,
+            List<Bundle> startedOptions,
+            Uri... readableUris) {
+        TestLaunchActivity activity =
+                Robolectric.buildActivity(
+                                TestLaunchActivity.class,
+                                /* intent= */ null,
+                                ActivityOptions.makeBasic()
+                                        .setLaunchDisplayId(displayId)
+                                        .toBundle())
+                        .create()
+                        .get();
+        activity.mStartedIntents = startedIntents;
+        activity.mStartedOptions = startedOptions;
+        for (Uri uri : readableUris) {
+            activity.mReadableUris.add(uri);
+        }
+        return activity;
     }
 
     /** Runs the hop from the activity which received `shareIntent` to {@link SplashActivity}. */
-    private static void launchSplashActivityForShare(Context context, Intent shareIntent) {
+    private static void launchSplashActivityForShare(Activity activity, Intent shareIntent) {
         H2OLauncher.copyIntentExtrasAndLaunch(
-                context,
+                activity,
                 shareIntent,
                 /* selectedShareTargetActivity= */ "ShareActivity0",
                 /* launchTimeMs= */ -1,
                 new ComponentName(sWebApkPackageName, SplashActivity.class.getName()));
+    }
+
+    /**
+     * Checks that {@code options} matches {@link ActivityOptions#setLaunchDisplayId} for {@code
+     * expectedDisplayId}.
+     */
+    private static void assertLaunchDisplayId(int expectedDisplayId, Bundle options) {
+        Assert.assertNotNull(options);
+        Bundle expectedOptions =
+                ActivityOptions.makeBasic().setLaunchDisplayId(expectedDisplayId).toBundle();
+        Assert.assertEquals(expectedOptions.keySet(), options.keySet());
+        for (String key : expectedOptions.keySet()) {
+            Assert.assertEquals(expectedOptions.get(key), options.get(key));
+        }
     }
 
     /** Checks that `intent`'s ClipData holds exactly `expectedUris`, in order. */

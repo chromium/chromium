@@ -5,14 +5,17 @@
 package org.chromium.webapk.shell_apk.h2o;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Display;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -85,6 +88,7 @@ public class H2OLauncher {
      * SplashActivity starts Chrome), so an activity that is still alive at that point must own one.
      * See crbug.com/561685220.
      *
+     * @param activity Activity used to resolve the source display and start the target component.
      * @param intentToCopy Intent whose extras should be copied.
      * @param selectedShareTargetActivity Class name of the share activity that the user selected.
      * @param launchTimeMs Timestamp of when WebAPK's initial activity was launched. -1 if the time
@@ -92,7 +96,7 @@ public class H2OLauncher {
      * @param launchComponent Component to launch.
      */
     public static void copyIntentExtrasAndLaunch(
-            Context context,
+            Activity activity,
             Intent intentToCopy,
             @Nullable String selectedShareTargetActivity,
             long launchTimeMs,
@@ -125,23 +129,61 @@ public class H2OLauncher {
         // is tied to the receiving activity.
         boolean attachedSharedUris = false;
         if (selectedShareTargetActivity != null) {
-            List<Uri> readableUris = WebApkUtils.getReadableSharedUris(context, intentToCopy);
+            List<Uri> readableUris = WebApkUtils.getReadableSharedUris(activity, intentToCopy);
             WebApkUtils.attachUrisWithReadGrant(intent, readableUris);
             attachedSharedUris = !readableUris.isEmpty();
         }
 
-        // The platform throws SecurityException if access to a shared URI is revoked between the
-        // check above and this launch, in which case it fallbacks to launching again without the
-        // grants. Any other failure would recur on a second launch and should propagate as it did
-        // before grants were attached.
+        Bundle launchOptions = createLaunchOptions(activity);
+
+        // startActivity() can throw SecurityException if the platform rejects launchDisplayId or
+        // revokes a shared URI grant mid-launch. Retry without launchOptions first so a rejected
+        // display does not crash non-share launches or strip valid URI grants.
+        if (launchOptions != null) {
+            try {
+                activity.startActivity(intent, launchOptions);
+                return;
+            } catch (SecurityException e) {
+                Log.w(
+                        TAG,
+                        "Unable to launch on current display, launching without display options.",
+                        e);
+            }
+        }
         try {
-            context.startActivity(intent);
+            activity.startActivity(intent, /* options= */ null);
         } catch (SecurityException e) {
             if (!attachedSharedUris) throw e;
             Log.w(TAG, "Unable to pass shared URI grants along, launching without them.", e);
             WebApkUtils.detachUrisWithReadGrant(intent);
-            context.startActivity(intent);
+            activity.startActivity(intent, /* options= */ null);
         }
+    }
+
+    /**
+     * Creates {@link ActivityOptions} pinning the launch to {@code activity}'s current display so
+     * that launching a {@code singleTask} target stays on the display where the WebAPK was launched
+     * instead of reusing an existing task or persisted display on another screen.
+     */
+    private static @Nullable Bundle createLaunchOptions(Activity activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return null;
+        }
+        Display display;
+        try {
+            display = activity.getDisplay();
+        } catch (UnsupportedOperationException e) {
+            // Context is not associated with a display.
+            return null;
+        }
+        if (display == null) {
+            return null;
+        }
+        int displayId = display.getDisplayId();
+        if (displayId == Display.INVALID_DISPLAY) {
+            return null;
+        }
+        return ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle();
     }
 
     /** Sends intent to host browser to request that the host browser relaunch the WebAPK. */

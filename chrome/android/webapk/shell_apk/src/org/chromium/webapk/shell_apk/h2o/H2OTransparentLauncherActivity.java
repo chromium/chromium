@@ -40,13 +40,12 @@ public class H2OTransparentLauncherActivity extends TransparentLauncherActivity 
             // H2OTransparentHostBrowserLauncherActivity}, tapping the app icon
             // brings the WebAPK activity stack to the foreground and does not create a
             // new activity stack.
-            Context appContext = getApplicationContext();
             H2OLauncher.copyIntentExtrasAndLaunch(
-                    appContext,
+                    this,
                     getIntent(),
                     params.getSelectedShareTargetActivityClassName(),
                     params.getLaunchTimeMs(),
-                    new ComponentName(appContext, SplashActivity.class));
+                    new ComponentName(this, SplashActivity.class));
             return;
         }
 
@@ -85,7 +84,7 @@ public class H2OTransparentLauncherActivity extends TransparentLauncherActivity 
         }
 
         H2OLauncher.copyIntentExtrasAndLaunch(
-                getApplicationContext(),
+                this,
                 getIntent(),
                 params.getSelectedShareTargetActivityClassName(),
                 /* launchTimeMs= */ -1,
