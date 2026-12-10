@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">이 서버가 <ph name="DOMAIN" />임을 입증할 수 없으며 서버의 보안 인증서가 취소될 수 있습니다. 서버를 잘못 설정했거나 불법 사용자가 연결을 가로채고 있기 때문일 수 있습니다.</translation>
 <translation id="2414676293664737497">마크다운</translation>
 <translation id="2414886740292270097">어둡게</translation>
+<translation id="2425492359998362660">서명되지 않음</translation>
 <translation id="2429702686644080813">동영상을 저장하려면 로그인하세요</translation>
 <translation id="2429716554270894715">패브릭(방수)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" />에서 모든 <ph name="PROTOCOL" /> 링크를 열도록 허용하시겠습니까?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">정보가 기기에 저장됩니다.</translation>
 <translation id="2683195745483370038">다른 검색 결과가 표시됨</translation>
 <translation id="2686919536310834199">작성 지원 기능에 관한 의견을 보냅니다.</translation>
+<translation id="2687416458665007743">설정에서 자세히 알아보고 관리하기</translation>
 <translation id="2687555958734450033">자동 맞춤</translation>
 <translation id="2688186765492306706">500x760mm</translation>
 <translation id="2688969097326701645">예, 계속 진행합니다</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12x18인치</translation>
 <translation id="2965779286557330949">잠시만 더 기다려 주세요…</translation>
 <translation id="2967098518029543669">Google 계정에 저장</translation>
+<translation id="2970246374182665350">로그인되어 있는 동안에는 사용자가 받은편지함을 확인할 필요가 없도록 <ph name="DOMAIN" /> 도메인이 지원되는 사이트에서 <ph name="EMAIL" /> 주소를 확인할 수 있습니다. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">다시 실행(&amp;R)</translation>
 <translation id="2974468223369775963">이 IBAN은 Google 계정에 저장할 수 없습니다. 대신 이 기기의 Chrome에 저장됩니다. 다음에 이 IBAN을 사용할 때 Chrome에서 다시 확인합니다.</translation>
 <translation id="297667759942911166">탭 그룹에서 공동작업하세요</translation>

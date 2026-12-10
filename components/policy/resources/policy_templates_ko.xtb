@@ -536,6 +536,13 @@ PromptInTab으로 설정하면, 사용자의 인증이 만료되는 즉시 Googl
 <translation id="1392703142209771447">프린터 ID와 일치하는 정규 표현식입니다.</translation>
 <translation id="1393485621820363363">사용 설정된 엔터프라이즈 기기 프린터</translation>
 <translation id="1395505489889158859">사용자 이름 및 파일 이름을 기본 프린터로 보낼 수 있도록 허용</translation>
+<translation id="1395535539622745621">헤더의 값으로, 브라우저에서 동적으로 확장되는 자리표시자를 포함할 수 있습니다.
+
+* '${profile_id}': 기기의 특정 브라우저 프로필을 나타내는 안정적인 고유 식별자로 확장됩니다(브라우저의 프로필 ID 서비스에서 생성됨).
+
+* '${accept_language}': 브라우저의 현재 기본 언어로 확장됩니다.
+
+* '${is_isolated_mode}': 요청이 엔터프라이즈 보안 시크릿 모드 프로필에서 시작된 경우 'true'로 확장되고, 그렇지 않으면 'false'로 확장됩니다. 버전 161부터 사용할 수 있습니다.</translation>
 <translation id="1395988776118675626">Kerberos에 '비밀번호 저장' 기능 사용 설정</translation>
 <translation id="1396119629372155901">ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes 기능 사용 중지됨</translation>
 <translation id="1397855852561539316">기본 검색 공급자 추천 URL</translation>
@@ -2987,6 +2994,17 @@ Chrome에서 퍼스트 파티 세트 관련 통합을 지원하는지 제어합�
       정책을 설정하지 않거나 True로 설정하면 PDF 뷰어에서 PDF에 주석을 작성할 수 있습니다.
 
       정책을 False로 설정하면 PDF 뷰어에서 PDF에 주석을 작성할 수 없습니다.</translation>
+<translation id="2768760584140302840">이 정책은 사용자가 관리 계정으로 콘텐츠 영역에 로그인한 후 생성된 관리 프로필로 기존 인터넷 사용 기록을 가져올 수 있는지 제어합니다.
+
+이 정책을 설정하지 않거나 <ph name="USER_OPTIN_DATA_ENUM_NAME" />(값 1)로 설정하면 사용자는 기존 인터넷 사용 기록을 관리 프로필로 가져올지 선택할 수 있습니다. 프로필 만들기 대화상자의 체크박스가 표시되며, 기본적으로는 선택 해제되어 있습니다.
+
+이 정책을 <ph name="USER_OPTOUT_DATA_ENUM_NAME" />(값 2)로 설정하면 사용자는 기존 인터넷 사용 기록을 관리 프로필로 가져올지 선택할 수 있습니다. 프로필 만들기 대화상자의 체크박스가 표시되며, 기본적으로 선택되어 있습니다. 이 옵션은 관리 기기에서만 허용되며 머신 수준에서 구성된 경우에만 적용됩니다. 로그인 계정의 사용자 수준에서 이 옵션을 구성해도 아무런 영향이 없습니다.
+
+이 정책을 <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" />(값 3)로 설정하면 사용자는 기존 인터넷 사용 기록을 관리 프로필로 가져올 수 없습니다. 프로필 만들기 대화상자의 체크박스가 표시되지 않습니다.
+
+기존 인터넷 사용 기록을 관리 프로필로 가져오면 현재 프로필이 관리됩니다. 새 프로필은 생성되지 않습니다.
+
+기존 인터넷 사용 기록을 관리 프로필로 가져오지 않으면 사용 기록이 없는 프로필이 새로 생성됩니다. 기존 인터넷 사용 기록은 관리되지 않는 프로필에 남아 있으므로, 사용자는 프로필 선택 도구를 통해 해당 프로필에 계속 액세스할 수 있습니다.</translation>
 <translation id="2769952903507981510">원격 액세스 호스트에 대한 필수 도메인 이름 구성</translation>
 <translation id="2770376586681635746">사용자의 Kerberos 계정 추가 여부를 제어합니다.
 
@@ -5301,6 +5319,13 @@ Chrome Root Store를 공개 신뢰의 소스로 사용하는 내장된
 
 이 정책을 설정하지 않으면 <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" />(기본 유휴 감지 설정) 정책(설정된 경우) 또는 사용자 개인 설정에 따라 구성된 전체 기본값이 모든 사이트에 사용됩니다.</translation>
 <translation id="4248277954659222481">URL 패턴의 허용 목록에서 미디어 자동 재생 허용</translation>
+<translation id="4248722430554973477">정책을 True로 설정하면 <ph name="PRODUCT_NAME" />에서 시작 시 항상 기본 브라우저인지 확인하며 가능한 경우 자동으로 기본 브라우저로 등록합니다. 정책을 False로 설정하면 <ph name="PRODUCT_NAME" />에서 기본 브라우저인지 확인하지 않으며 사용자가 이 옵션을 변경할 수 없습니다.
+
+      정책을 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 사용자가 기본 브라우저 여부를 제어하며 기본 브라우저가 아닌 경우 사용자 알림이 표시되어야 하는지를 제어할 수 있습니다.
+
+      참고: <ph name="MS_WIN_NAME" /> 관리자의 경우 Windows 7을 실행하는 기기에서만 이 설정을 사용 설정할 수 있습니다. 이후 버전의 경우 <ph name="PRODUCT_NAME" />을(를) <ph name="HTTPS_PROTOCOL" /> 및 <ph name="HTTP_PROTOCOL" /> 프로토콜(선택적으로 <ph name="FTP_PROTOCOL" /> 프로토콜 및 기타 파일 형식)의 핸들러로 설정하는 '기본 애플리케이션 연결' 파일을 배포해야 합니다. Chrome 도움말(https://support.google.com/chrome?p=make_chrome_default_win)을 참고하세요.
+
+      <ph name="ANDROID_NAME" />에서 <ph name="PRODUCT_NAME" /> 브라우저는 자동으로 기본 브라우저로 등록될 수 없습니다. 정책을 True로 설정하면 첫 실행 후 <ph name="PRODUCT_NAME" /> 브라우저를 기본 브라우저로 설정하라는 프롬프트가 자동으로 표시되지 않습니다. 정책을 False로 설정하면 첫 실행 시를 포함하여 <ph name="PRODUCT_NAME" /> 브라우저를 기본 브라우저로 설정하라는 모든 프롬프트가 사용 중지되고 설정 및 앱 메뉴에서 이 옵션에 대한 사용자 컨트롤이 숨겨집니다. 관리 기기에서 기본 브라우저를 설정하려면 <ph name="ANDROID_NAME" /> 관리 솔루션의 기본 앱 정책을 사용하세요.</translation>
 <translation id="4250680216510889253">아니요</translation>
 <translation id="4251370222792468420">Chrome iOS에서 일부 유형의 혼합 콘텐츠(HTTPS 사이트의 HTTP) 하위 리소스를 업그레이드하려고 합니다.
 자세한 내용은 https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md를 참고하세요.
@@ -5580,6 +5605,23 @@ Chrome Root Store를 공개 신뢰의 소스로 사용하는 내장된
 <translation id="4447668084338250480">인트라넷 리디렉션 동작</translation>
 <translation id="4449469846627734399">전력 피크 시프트 요일 구성 설정</translation>
 <translation id="4449545651113180484">화면을 시계 방향으로 270도 회전</translation>
+<translation id="4451614606665615389"><ph name="PRODUCT_NAME" />에서 프록시 구성을 동적으로 가져오는 데 사용할 프로비저닝 도메인(PvD) 목록을 구성합니다.
+
+이 정책을 사용하면 RFC 8801('프로비저닝 도메인 이름 및 데이터 검색')에 정의된 대로 프로비저닝 도메인을 나타내는 도메인 이름 목록(선택적으로 포트 포함, 예: 'api.prod.securegateway.goog:443')을 지정할 수 있습니다. 각 PvD에 대해 브라우저는 잘 알려진 엔드포인트 경로("https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd")에 HTTPS 요청을 전송하여 해당 JSON 구성을 확인합니다.
+
+목록의 각 항목은 다음을 지정합니다.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: URL 스키마('https://' 등) 또는 경로가 없는 도메인 이름(선택적으로 ':port' 접미사 포함)으로 된 프로비저닝 도메인의 식별자입니다.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: 선택적 인증 구성입니다. 구성되지 않았거나 'none'으로 설정된 경우 인증이 수행되지 않습니다. 'profile_bearer_token'으로 설정하면 브라우저가 로그인된 기본 계정에 제공된 범위로 OAuth2 액세스 토큰을 가져와 'Authorization' 헤더에 'Bearer' 토큰으로 연결합니다.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: PvD 엔드포인트를 쿼리할 때 포함할 선택적 커스텀 HTTP 헤더 목록입니다. 'profile_id'(프로필별 구성 타겟팅을 사용 설정하는 기기의 브라우저 프로필에 대한 안정적인 고유 식별자를 나타냄), 'accept_language'(브라우저의 기본 언어를 나타냄) 또는 'is_isolated_mode'(버전 161부터 사용 가능, 요청이 엔터프라이즈 보안 시크릿 모드 프로필에서 시작되었는지 여부에 따라 'true' 또는 'false'로 확장됨)와 같은 동적 값을 삽입할 수 있습니다.
+
+가져온 구성은 RFC 8801 스키마에 따라 파싱됩니다. PvD의 JSON 페이로드에 있는 프록시 구성 관련 라우팅 규칙 및 프록시만 적용됩니다. 이 정책을 설정하지 않으면 프로비저닝 도메인이 쿼리되거나 프록시 구성을 가져오는 데 사용되지 않습니다.
+
+이 정책은 사용자가 브라우저와 연결되어 있거나, 브라우저가 관리되지 않거나, <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> 정책이 머신 수준에서 1로 설정된 경우에만 사용자 수준에서 설정할 수 있습니다. 플랫폼 관리 Android(EMM을 통해 관리되는 직장 프로필 또는 완전 관리형 기기) 및 iOS(MDM 관리) 기기에서 사용자 범위 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" />을(를) 적용하려면 Chrome 브라우저 클라우드 관리 사용자 제휴 또는 머신 수준에서 <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" />을(를) 1로 설정하는 것이 필요합니다.
+
+이 정책은 일반 프로필 및 엔터프라이즈 보안 시크릿 모드 프로필에 적용되며, 시크릿 모드, 게스트 프로필 또는 Android의 임시 맞춤 탭에는 적용되지 않습니다. 여기에는 'profile_bearer_token' 인증을 사용하는 구성이 포함됩니다. 사용자가 구성된 프로비저닝 도메인을 우회하지 못하도록 관리자는 <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" />을(를) 구성하여 시크릿 모드를 사용 중지하고(Android에서 임시 맞춤 탭은 차단되지 않음) <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />을(를) 구성하여 게스트 프로필을 사용 중지할 수 있습니다.</translation>
 <translation id="4452653762766030431">Chrome OS의 네트워크 파일 공유 가능 여부 제어</translation>
 <translation id="445270821089253489">보고되는 사용자 및 기기 정보 유형을 제어합니다.</translation>
 <translation id="4453913621209182880">배경 그래픽을 포함한 경우에만 인쇄 허용</translation>
@@ -8323,6 +8365,7 @@ false로 설정되면 기능에 액세스할 수 없습니다.</translation>
 <translation id="6075316301208933536"><ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" />를 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />으로 설정하고 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />을 설정하면 배터리 충전 백분율을 기준으로 배터리 충전 중단 시기가 맞춤설정됩니다. <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" />은 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />보다 최소 5퍼센트 포인트 낮아야 합니다.
 
       정책을 설정하지 않으면 <ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" /> 배터리 충전 모드가 적용됩니다.</translation>
+<translation id="6075775203983932320">URL 스키마 또는 경로가 없는 도메인 이름(선택적으로 ':port' 포함)으로 된 프로비저닝 도메인의 PvD ID입니다. PvD의 전체 URL은 https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd입니다.</translation>
 <translation id="6077759101739558312">정책을 사용으로 설정하면 세이프 브라우징에서 내가 지정한 도메인을 신뢰합니다. 지정한 도메인에서는 세이프 브라우징이 위험한 리소스(예: 피싱, 멀웨어, 원치 않는 소프트웨어) 여부를 확인하지 않습니다. 세이프 브라우징의 다운로드 보호 서비스(iOS에서는 지원되지 않음)는 해당 도메인에 호스팅된 다운로드 항목을 확인하지 않습니다. 비밀번호 보호 서비스는 비밀번호 재사용 여부를 확인하지 않습니다.
 
 정책을 설정하지 않으면 기본 세이프 브라우징 보호 기능이 모든 리소스에 적용됩니다.
@@ -8624,6 +8667,13 @@ Origin-Agent-Cluster: 헤더가 설정되지 않았을 때 M111의 기본값은 
 <translation id="626942726350419209">모든 사이트에서 여러 파일을 자동으로 다운로드하도록 허용</translation>
 <translation id="6270615143812355589">오디오 입력 사용 설정</translation>
 <translation id="6270791075656665237">QUIC 허용 안함</translation>
+<translation id="627113547395002135">메모리 절약을 위해 탭 삭제(탭에 사용된 메모리는 회수되며 전환 시 탭이 다시 로드됨)를 시작하기 전에 단일 <ph name="PRODUCT_NAME" /> 인스턴스에서 사용할 수 있는 메모리의 양을 설정합니다.
+
+      정책이 설정되면 브라우저가 메모리 절약을 위해 제한 초과 시 탭을 삭제하기 시작합니다. 하지만 브라우저가 항상 제한 이하로 실행된다고 보장하지 않습니다. 1,024 미만의 값은 1,024로 올림됩니다.
+
+      이 정책이 설정되지 않으면 컴퓨터의 물리적 메모리양이 부족하다고 감지된 후에만 브라우저에서 메모리 절약을 시도하기 시작합니다.
+
+      <ph name="LINUX_OS_NAME" />에서 메모리 사용량은 프로세스 전반의 총 비공개 메모리 사용량으로 측정됩니다(<ph name="PRODUCT_NAME" /> 작업 관리자와 일치). <ph name="MS_WIN_NAME" /> 및 <ph name="MAC_OS_NAME" />에서는 프로세스별 상주 집합 크기의 합계로 측정됩니다.</translation>
 <translation id="6273015149273504999">로그인 화면에서 사용자가 개입하지 않아도 자동 설치되며 사용자가 제거하거나 사용 중지할 수 없는 앱 및 확장 프로그램 목록을 지정합니다.
 
       앱/확장 프로그램의 향후 버전에서 요청하는 추가 권한을 비롯해 앱/확장 프로그램에서 요청한 권한은 사용자가 개입하지 않아도 암묵적으로 부여됩니다. <ph name="PRODUCT_NAME" />에서는 확장 프로그램에서 요청할 수 있는 권한 집합이 제한됩니다.

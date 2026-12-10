@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{Viena skirtukų grupė uždaryta ir išsaugota}one{{count} skirtukų grupė uždaryta ir išsaugota}few{{count} skirtukų grupės uždarytos ir išsaugotos}many{{count} skirtukų grupės uždaryta ir išsaugota}other{{count} skirtukų grupių uždaryta ir išsaugota}}</translation>
 <translation id="4180726336228139707">Tik šiame įrenginyje</translation>
 <translation id="4181841719683918333">Kalbos</translation>
+<translation id="4182186201916145900">Jei uždarysite šį skirtuką, užduotis bus baigta. Jei norite atlikti šią užduotį lankydamiesi kitose svetainėse, atidarykite naują skirtuką.</translation>
 <translation id="4183350924949589798">Daugiau saugumo?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} nesudėtingas slaptažodis}one{{count} nesudėtingas slaptažodis}few{{count} nesudėtingi slaptažodžiai}many{{count} nesudėtingo slaptažodžio}other{{count} nesudėtingų slaptažodžių}}</translation>
 <translation id="4196758674971560031">Jūsų sukurtos skirtukų grupės išsaugomos skirtukų grupės skiltyje ir atnaujinamos visuose įrenginiuose.</translation>
@@ -2062,6 +2063,7 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="741204030948306876">Taip, sutinku</translation>
 <translation id="7419565702166471774">Visada naudoti saugų ryšį</translation>
 <translation id="7423098979219808738">Pirmiausia paklausti</translation>
+<translation id="7424722281312397605">Baigti šią užduotį</translation>
 <translation id="7425053386765766120">Pridėti mokėjimo metodą…</translation>
 <translation id="7425346204213733349">Žymių, istorijos, slaptažodžių ir kitų nustatymų pakeitimai nebebus sinchronizuojami su „Google“ paskyra. Tačiau esami duomenys ir toliau bus saugomi „Google“ paskyroje.</translation>
 <translation id="742664698522525515">Palikti grupę?</translation>
@@ -2703,6 +2705,7 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="973788791897303708">Ši skirtukų grupė pilna</translation>
 <translation id="981498610235328462">Organizacijoje leidžiama prisijungti tik naudojant tam tikras paskyras. Neleidžiamos paskyros yra paslėptos.</translation>
 <translation id="984275831282074731">Mokėjimo metodai</translation>
+<translation id="98469283110283864">Uždaryti skirtuką ir baigti užduotį?</translation>
 <translation id="985379595344853742">Uždaryti visus inkognito skirtukus</translation>
 <translation id="988141524645182168">Kiti įrenginiai</translation>
 <translation id="994184244350700431">„Google Wallet“, naudojant <ph name="USER_EMAIL" /></translation>

@@ -4667,6 +4667,11 @@ Kebijakan ini tidak digunakan lagi mulai <ph name="PRODUCT_NAME" /> versi 144 se
 <translation id="3762520180381586267">Menyetel kebijakan ke Aktif berarti <ph name="PRODUCT_OS_NAME" /> akan memicu mulai ulang jika pengguna mematikan perangkat. <ph name="PRODUCT_OS_NAME" /> mengganti semua tombol matikan dalam UI dengan tombol mulai ulang. Jika pengguna mematikan perangkat menggunakan tombol daya, perangkat tidak akan otomatis memulai ulang, meskipun kebijakan diaktifkan.
 
       Jika kebijakan disetel ke Nonaktif atau tidak disetel, <ph name="PRODUCT_OS_NAME" /> memungkinkan pengguna mematikan perangkat.</translation>
+<translation id="3762607777646064718">Jika kebijakan ini disetel ke Benar (True), ekstensi yang diinstal oleh kebijakan perusahaan akan menggunakan Enterprise Hardware Platform API.
+
+      Jika kebijakan ini disetel ke Salah (False) atau tidak disetel, ekstensi tidak akan dapat menggunakan API ini.
+
+      Catatan: Kebijakan ini juga berlaku untuk ekstensi komponen.</translation>
 <translation id="376375951585423504">Nonaktifkan kuota persisten.</translation>
 <translation id="3765260570442823273">Durasi pesan peringatan proses keluar nganggur</translation>
 <translation id="3766695867369523703">Izinkan partisi penyimpanan pihak ketiga secara default.</translation>
@@ -11456,6 +11461,11 @@ Untuk informasi selengkapnya terkait kebijakan <ph name="IEEM_SITELIST_POLICY" /
       Catatan: untuk mengontrol situs mana yang dapat menjalankan <ph name="FLASH_PLUGIN_NAME" />, lihat kebijakan ini: <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />, <ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" />, dan <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="7801163363326128751">Ubah Penghematan Mode Penghemat Memori</translation>
 <translation id="7802903687499576891">Izinkan Back/Forward Cache untuk WebSocket (putuskan koneksinya saat masuk ke cache).</translation>
+<translation id="7803746915083973120">Kebijakan ini memastikan agar URL apa pun yang cocok dengan satu atau beberapa pola yang ditentukan (menggunakan format filter <ph name="URL_BLOCKLIST_POLICY_NAME" />) tidak akan pernah dihapus oleh browser.
+      Hal ini berlaku untuk penghapusan karena tekanan memori dan mode efisiensi tinggi.
+      Halaman yang dihapus akan dihapus muatannya dan resource-ya akan dipulihkan sepenuhnya. Tab yang terkait akan tetap ada di baris tab, tetapi menampilkannya kembali akan memicu pemuatan ulang secara penuh.
+      Di Android, sistem operasi masih dapat mengakhiri proses halaman yang cocok saat perangkat kehabisan memori. Kebijakan ini mencegah browser menghapus halaman yang cocok dan meningkatkan prioritas proses latar belakangnya. Perubahan pada kebijakan ini langsung berlaku untuk penghapusan yang dimulai oleh browser, sedangkan prioritas proses latar belakang untuk tab yang sudah terbuka akan menunggu hingga tab ditampilkan, dibuka, atau dimuat ulang, atau hingga browser dimulai ulang.
+      </translation>
 <translation id="7804859754080118507">Melaporkan peristiwa koneksi jaringan dan kekuatan sinyal pada perangkat terdaftar.
 
       Jika kebijakan disetel ke salah (false) atau tidak disetel, informasi tidak akan dilaporkan.

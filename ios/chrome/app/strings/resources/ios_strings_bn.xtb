@@ -649,6 +649,7 @@
 <translation id="2965594942405840553">এই অ্যাকশন আগের অবস্থায় ফেরানো যাবে না</translation>
 <translation id="2969979262385602596">সাইন-ইন করা যায়নি৷ অনুগ্রহ করে পরে আবার চেষ্টা করুন৷</translation>
 <translation id="2975761176769946178">URL দিতে হবে</translation>
+<translation id="2976021065742004496">কেনাকাটা করুন, প্ল্যান করুন এবং আপনার পৃষ্ঠায় থাকা যেকোনও কিছু সম্পর্কে জিজ্ঞাসা করুন</translation>
 <translation id="297667759942911166">ট্যাব গ্রুপে কোলাবরেট করুন</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" />-এ ফিরে যান</translation>
 <translation id="298696743524648170">Chrome-এ Gemini ব্যবহার করতে, আপনার Google অ্যাকাউন্ট দিয়ে Chrome-এ সাইন-ইন করুন</translation>
@@ -1024,6 +1025,7 @@
 <translation id="422477017457571619">Google-কে পাঠানো আপনার ব্রাউজ করা ডেটা উপর নির্ভর করে বিপজ্জনক সাইট, ডাউনলোড এবং এক্সটেনশন থেকে রিয়েল-টাইমে AI পরিচালিত সুরক্ষার সুবিধা</translation>
 <translation id="4231395118547300571">নিরাপত্তা সংক্রান্ত পরীক্ষার বিজ্ঞপ্তি চালু করা হয়েছে</translation>
 <translation id="4232817129213135694">এই ডিভাইসের জন্য পাসকী সেট-আপ করুন</translation>
+<translation id="4235373062340853035">আপনার পৃষ্ঠায় থাকা যেকোনও কিছু সম্পর্কে জিজ্ঞাসা করুন</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />ডিফল্ট ব্রাউজার অ্যাপ<ph name="END_BOLD" /> বিকল্পে ট্যাপ করুন</translation>
 <translation id="424063167283213501">পরিচিত পর্যটকের নম্বর সেভ করা</translation>
 <translation id="4241893428331130998">কোনও পাসওয়ার্ড বা পাসকী সেভ করা নেই</translation>
@@ -1475,6 +1477,7 @@
 <translation id="5613297089029360427">লেটেস্ট অনুযায়ী সাজান</translation>
 <translation id="561349411957324076">সম্পন্ন</translation>
 <translation id="5614553682702429503">পাসওয়ার্ড সেভ করবেন?</translation>
+<translation id="5614666236296939157">অটোমেটিক সার্চ</translation>
 <translation id="5617769621178348890">Files অ্যাপে খুলুন</translation>
 <translation id="5619871095170816857">এই কার্ড শেষ ২৪ ঘণ্টায় আপনার সিঙ্ক করা সমস্ত ডিভাইসে শেষবার ব্যবহার করা ট্যাব দেখায়।</translation>
 <translation id="5624120631404540903">পাসওয়ার্ডগুলি পরিচালনা করুন</translation>
@@ -1990,6 +1993,7 @@
 <translation id="7154417656353909837">ঠিকানাগুলি সরান</translation>
 <translation id="715826717368497238">একত্রে আরও ভালো অভিজ্ঞতা</translation>
 <translation id="7161230316646448869">সমস্ত ডিভাইসে আপনার বুকমার্ক, ইতিহাস ও আরও অনেক কিছু সিঙ্ক করুন</translation>
+<translation id="7164359352230417740">একাধিক ট্যাব জুড়ে তুলনা করুন এবং সারসংক্ষেপ করুন</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">আপনি যখনই এই সাইট ভিজিট করবেন, <ph name="SITE_DOMAIN" /> আপনার ক্যামেরা ব্যবহার করতে পারবে</translation>
 <translation id="7173114856073700355">সেটিংস খুলুন</translation>
@@ -2346,6 +2350,7 @@
 <translation id="8233237502828137700">ব্যানারের প্রোমো বন্ধ করুন</translation>
 <translation id="823339794112333264">মাইক্রোফোন চালু করুন</translation>
 <translation id="8244387390464017490">'নতুন ট্যাব' পৃষ্ঠা কাস্টমাইজ করুন</translation>
+<translation id="824542549449245880">Gemini বন্ধ করুন</translation>
 <translation id="8250920743982581267">দস্তাবেজগুলি</translation>
 <translation id="8258734532103758067">আমি নিজের ডেটা এক্সপোর্ট করেছি</translation>
 <translation id="8258999165172757081">যোগ করা্ হয়েছে</translation>

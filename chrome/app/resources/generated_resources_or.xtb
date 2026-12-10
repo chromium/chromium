@@ -407,6 +407,7 @@
 <translation id="144518587530125858">ଥିମ୍ ପାଇଁ '<ph name="IMAGE_PATH" />'କୁ ଲୋଡ୍ କରାଯାଇପାରିଲା ନାହିଁ।</translation>
 <translation id="1447895950459090752">ଟାବ ହୋଭର ପ୍ରିଭ୍ୟୁ କାର୍ଡ</translation>
 <translation id="1450484535522155181">ଅତିଥି ପ୍ରୋଫାଇଲ ଖୋଲନ୍ତୁ</translation>
+<translation id="1450831951450934841">Gemini Enterprise ସ୍ୱତଃ ବ୍ରାଉଜ ବିଷୟରେ ଅଧିକ ଜାଣନ୍ତୁ</translation>
 <translation id="1451375123200651445">ୱେବ୍‍ପୃଷ୍ଠା, ଗୋଟିଏ ଫାଇଲ୍</translation>
 <translation id="1452651021404174820">ଏକ ଡିଭାଇସ ବାଛନ୍ତୁ</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
@@ -1141,6 +1142,7 @@
 <translation id="2241634353105152135">ଥରେ ମାତ୍ର</translation>
 <translation id="2242687258748107519">ଫାଇଲ୍ ସୂଚନା</translation>
 <translation id="2243452222143104807">ନିଷ୍କ୍ରିୟ ଟାବ</translation>
+<translation id="2243830411213202683">ଏକ ଟାସ୍କ ଚାଲିଥିବା ସମୟରେ Gemini Enterprise ବ୍ୟବହାର କରୁଥିବା ପୃଷ୍ଠାର ବିଷୟବସ୍ତୁ ଏବଂ URLଗୁଡ଼ିକୁ Google ସହ ସେୟାର କରାଯିବ ଏବଂ ସୁରକ୍ଷା ପାଇଁ ସେଗୁଡ଼ିକର ରିଭ୍ୟୁ କରାଯାଇପାରେ।</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସ୍ୱତଃ ପରିବର୍ତ୍ତନ କରନ୍ତୁ</translation>
 <translation id="2246549592927364792">Googleରୁ ଛବିର ବର୍ଣ୍ଣନା ପ୍ରାପ୍ତ କରିବେ?</translation>
@@ -3349,6 +3351,7 @@
 <translation id="4610022258080608778">ଚୟନ ସର୍ଟକଟକୁ ଏଡିଟ କରନ୍ତୁ</translation>
 <translation id="4610493438923139095">ଅବିଶ୍ୱସ୍ତ</translation>
 <translation id="4610637590575890427"><ph name="SITE" /> କୁ ଯିବା ଲାଗି ଆପଣ ବୁଝନ୍ତି କି?</translation>
+<translation id="4611391350618233018">Gemini Enterprise ଆପଣଙ୍କ ଟାବଗୁଡ଼ିକରେ କାମ କରିବା ଏବଂ ଆପଣ ଏହାକୁ ଦେଉଥିବା ଟାସ୍କଗୁଡ଼ିକୁ ସମ୍ପୂର୍ଣ୍ଣ କରିବା ପାଇଁ ସ୍ୱତଃ ବ୍ରାଉଜ ବ୍ୟବହାର କରେ। <ph name="LINK_BEGIN" />ଅଧିକ ଜାଣନ୍ତୁ<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">ଫାଇଲଗୁଡ଼ିକୁ ଏଠାକୁ ଡ୍ରାଗ ଏବଂ ଡ୍ରପ କରନ୍ତୁ</translation>
 <translation id="461613135510474570">ବାକ୍ୟ</translation>
 <translation id="4617001782309103936">ବହୁତ ଛୋଟ</translation>
@@ -3714,6 +3717,7 @@
 <translation id="4994754230098574403">ସେଟ‍ଅପ୍ ହେଉଛି</translation>
 <translation id="4995676741161760215">ଚାଲୁ ଅଛି, ଏକ୍ସଟେନସନକୁ ସକ୍ଷମ କରାଯାଇଛି</translation>
 <translation id="4997086284911172121">କୌଣସି ଇଣ୍ଟର୍ନେଟ୍ ସଂଯୋଗ ନାହିଁ</translation>
+<translation id="4999850761179946438">ଏହି ଇମେଜ ବିଷୟରେ Geminiକୁ ପଚାରନ୍ତୁ</translation>
 <translation id="5001526427543320409">ତୃତୀୟ-ପକ୍ଷ କୁକୀଗୁଡ଼ିକ</translation>
 <translation id="5003993274120026347">ପରବର୍ତ୍ତୀ ବାକ୍ୟ</translation>
 <translation id="5005498671520578047">ପାସ୍‍ୱର୍ଡ କପି କରନ୍ତୁ</translation>
@@ -5624,6 +5628,7 @@
 <translation id="7130680050151101667">ଏହି କାର୍ଡ ଦେଖାନ୍ତୁ ନାହିଁ</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />ଏବଂ <ph name="WEBSITE_3" />ରେ ଆପଣଙ୍କର ଡାଟା ପଢ଼ନ୍ତୁ</translation>
 <translation id="713122686776214250">&amp;ପୃଷ୍ଠା ଯୋଗ କରନ୍ତୁ...</translation>
+<translation id="7133176876277573225">Gemini Enterprise ଆପଣଙ୍କୁ ସାଇଟଗୁଡ଼ିକୁ ନାଭିଗେଟ କରିବା, ଫର୍ମ ପୂରଣ କରିବା କିମ୍ବା ଆପଣ ଏହାକୁ ଦେଉଥିବା ଅନ୍ୟ ଟାସ୍କ କରିବାରେ ସହାୟତା କରିପାରିବ।</translation>
 <translation id="7134227297966612037">ଏହି ପୃଷ୍ଠା ବିଷୟରେ ପଚାରନ୍ତୁ</translation>
 <translation id="7134951043985383439">ବିପଦଜନକ ଫାଇଲ ଡାଉନଲୋଡ କରାଯାଇଛି</translation>
 <translation id="7135729336746831607">ବ୍ଲୁଟୁଥ୍ ଚାଲୁ କରିବେ କି?</translation>
@@ -5798,6 +5803,7 @@
 <translation id="7312040805247765153">ଆପ୍ ଇନ୍‌ଷ୍ଟଲ୍ କରାଯାଇ ପାରିବ ନାହିଁ</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 ଇଭେଣ୍ଟର ତାରିଖ ନିର୍ଦ୍ଧାରଣ କରାଯାଇପାରିଲା ନାହିଁ ଏବଂ ଏହା ଦେଖାଯାଉନାହିଁ}other{# ଇଭେଣ୍ଟର ତାରିଖ ନିର୍ଦ୍ଧାରଣ କରାଯାଇପାରିଲା ନାହିଁ ଏବଂ ସେଗୁଡ଼ିକ ଦେଖାଯାଉନାହିଁ}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise ଏହାର ଷ୍ଟେପଗୁଡ଼ିକୁ ଦେଖାଏ ଏବଂ ସମ୍ବେଦନଶୀଳ ଷ୍ଟେପ ନେବା ପୂର୍ବରୁ ସୁନିଶ୍ଚିତ କରିବାକୁ ଚେଷ୍ଟା କରେ। ଆପଣ ଯେ କୌଣସି ସମୟରେ ବନ୍ଦ କରିପାରିବେ କିମ୍ବା ନିଜ ନିୟନ୍ତ୍ରଣକୁ ନେଇପାରିବେ।</translation>
 <translation id="7314989823816739632">ରୋମାଣ୍ଟିକ</translation>
 <translation id="7317342082064136423">ଆପଣଙ୍କ ଆକାଉଣ୍ଟ ଯାଞ୍ଚ କରନ୍ତୁ</translation>
 <translation id="731827437403763009">AI ଇନୋଭେସନ</translation>
@@ -6060,6 +6066,7 @@
 <translation id="7605594153474022051">ସିଙ୍କ୍‌ କାର୍ଯ୍ୟ କରୁନାହିଁ</translation>
 <translation id="7606802863538485839">ଇଫେକ୍ଟ ଚଲାନ୍ତୁ</translation>
 <translation id="7607002721634913082">ଅଚଳିତ</translation>
+<translation id="7611951270190687683">ସାବଧାନତାର ସହ Gemini Enterprise ବ୍ୟବହାର କରନ୍ତୁ। ଏହା ଭୁଲ କରିପାରେ ଏବଂ ଅପ୍ରତ୍ୟାଶିତ ଫଳାଫଳ ପ୍ରଦାନ କରିପାରେ।</translation>
 <translation id="7612050744024016345">ସମସ୍ତ ଏକ୍ସଟେନସନ</translation>
 <translation id="7612497353238585898">ସକ୍ରିୟ ସାଇଟ</translation>
 <translation id="7612989789287281429">ଆପଣଙ୍କୁ ସାଇନ ଇନ କରାଯାଉଛି…</translation>

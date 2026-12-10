@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 grup tab ditutup dan disimpan}other{{count} grup tab ditutup dan disimpan}}</translation>
 <translation id="4180726336228139707">Hanya di perangkat ini</translation>
 <translation id="4181841719683918333">Bahasa</translation>
+<translation id="4182186201916145900">Jika tab ini ditutup, tugas Anda akan berakhir. Agar tugas ini tetap berjalan saat Anda mengunjungi situs lain, buka tab baru.</translation>
 <translation id="4183350924949589798">Keamanan yang lebih baik?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} sandi lemah}other{{count} sandi lemah}}</translation>
 <translation id="4196758674971560031">Grup tab yang Anda buat disimpan di bagian grup tab dan diperbarui di semua perangkat Anda.</translation>
@@ -2062,6 +2063,7 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="741204030948306876">Ya, saya setuju</translation>
 <translation id="7419565702166471774">Selalu gunakan koneksi aman</translation>
 <translation id="7423098979219808738">Tanyakan dulu</translation>
+<translation id="7424722281312397605">Akhiri tugas ini</translation>
 <translation id="7425053386765766120">Tambahkan metode pembayaran…</translation>
 <translation id="7425346204213733349">Perubahan pada bookmark, histori, sandi, dan setelan lainnya tidak akan disinkronkan lagi dengan Akun Google. Namun, data yang sudah ada akan tetap disimpan di Akun Google Anda.</translation>
 <translation id="742664698522525515">Simpan grup?</translation>
@@ -2703,6 +2705,7 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="973788791897303708">Grup tab ini penuh</translation>
 <translation id="981498610235328462">Organisasi mengizinkan Anda login hanya dengan akun tertentu. Akun yang tidak diizinkan akan disembunyikan.</translation>
 <translation id="984275831282074731">Metode pembayaran</translation>
+<translation id="98469283110283864">Tutup tab dan akhiri tugas?</translation>
 <translation id="985379595344853742">Tutup semua tab Samaran</translation>
 <translation id="988141524645182168">Perangkat Lainnya</translation>
 <translation id="994184244350700431">Di Google Wallet untuk <ph name="USER_EMAIL" /></translation>

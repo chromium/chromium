@@ -649,6 +649,7 @@
 <translation id="2965594942405840553">이 작업은 되돌릴 수 없습니다.</translation>
 <translation id="2969979262385602596">로그인하지 못했습니다. 나중에 다시 시도하세요.</translation>
 <translation id="2975761176769946178">URL을 입력해야 합니다.</translation>
+<translation id="2976021065742004496">현재 페이지에서 무엇이든 쇼핑하고, 계획하고, 물어보세요</translation>
 <translation id="297667759942911166">탭 그룹에서 공동작업하세요</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" />(으)로 돌아가기</translation>
 <translation id="298696743524648170">Chrome의 Gemini를 사용하려면 Google 계정으로 Chrome에 로그인하세요.</translation>
@@ -1025,6 +1026,7 @@
 <translation id="422477017457571619">Google로 전송되는 인터넷 사용 기록을 토대로 위험한 사이트, 다운로드 항목, 확장 프로그램에 대한 실시간 AI 기반 보호 조치를 적용합니다.</translation>
 <translation id="4231395118547300571">안전 확인 알림이 사용 설정됨</translation>
 <translation id="4232817129213135694">이 기기의 패스키를 설정하세요</translation>
+<translation id="4235373062340853035">현재 페이지에서 무엇이든 물어보세요.</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />기본 브라우저 앱<ph name="END_BOLD" />을 탭합니다.</translation>
 <translation id="424063167283213501">KTN(Known Traveler Number) 저장</translation>
 <translation id="4241893428331130998">저장된 비밀번호 또는 패스키 없음</translation>
@@ -1475,6 +1477,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="5613297089029360427">최신순 정렬</translation>
 <translation id="561349411957324076">완료</translation>
 <translation id="5614553682702429503">비밀번호를 저장하시겠습니까?</translation>
+<translation id="5614666236296939157">자동 검색</translation>
 <translation id="5617769621178348890">파일 앱에서 열기</translation>
 <translation id="5619871095170816857">이 카드에는 지난 24시간 동안 동기화된 모든 기기에서 마지막으로 사용한 열린 탭이 표시됩니다</translation>
 <translation id="5624120631404540903">비밀번호 관리</translation>
@@ -1990,6 +1993,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="7154417656353909837">주소 삭제</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">모든 기기에서 북마크, 방문 기록 등을 동기화하기</translation>
+<translation id="7164359352230417740">여러 탭에서 비교하고 요약하기</translation>
 <translation id="7165323152084385463">차량 식별 번호</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> 사이트를 방문할 때마다 이 사이트에서 카메라를 사용하도록 허용됩니다.</translation>
 <translation id="7173114856073700355">설정 열기</translation>
@@ -2347,6 +2351,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="8233237502828137700">배너 프로모션 닫기</translation>
 <translation id="823339794112333264">마이크 켜기</translation>
 <translation id="8244387390464017490">새 탭 페이지 맞춤설정</translation>
+<translation id="824542549449245880">Gemini 종료</translation>
 <translation id="8250920743982581267">문서</translation>
 <translation id="8258734532103758067">데이터를 내보냈습니다</translation>
 <translation id="8258999165172757081">추가됨</translation>

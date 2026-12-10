@@ -407,6 +407,7 @@
 <translation id="144518587530125858">تعذر تحميل '<ph name="IMAGE_PATH" />' للمظهر.</translation>
 <translation id="1447895950459090752">بطاقة المعاينة عند التمرير فوق علامة التبويب</translation>
 <translation id="1450484535522155181">فتح الملف الشخصي للضيف</translation>
+<translation id="1450831951450934841">‏مزيد من المعلومات حول ميزة "التصفّح التلقائي" في Gemini Enterprise</translation>
 <translation id="1451375123200651445">صفحة ويب، ملف واحد</translation>
 <translation id="1452651021404174820">اختيار جهاز</translation>
 <translation id="1453561711872398978">إرسال <ph name="BEGIN_LINK" />سجلات تصحيح الأخطاء<ph name="END_LINK" /> (ننصح بذلك)</translation>
@@ -1140,6 +1141,7 @@
 <translation id="2241634353105152135">مرة واحدة فقط</translation>
 <translation id="2242687258748107519">معلومات الملف</translation>
 <translation id="2243452222143104807">علامة تبويب غير نشِطة</translation>
+<translation id="2243830411213202683">‏ستتم مشاركة عناوين URL ومحتوى الصفحات التي يستخدمها Gemini Enterprise أثناء تنفيذ مَهمّة معيّنة مع Google، وقد تتم مراجعتها للتأكّد من سلامتها.</translation>
 <translation id="2244790431750694258">‫"<ph name="APP_NAME" />": <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">تغيير كلمات المرور تلقائيًا</translation>
 <translation id="2246549592927364792">‏هل تريد الحصول على أوصاف الصور من Google؟</translation>
@@ -3346,6 +3348,7 @@
 <translation id="4610022258080608778">تعديل اختصار الاختيار</translation>
 <translation id="4610493438923139095">غير موثوق بها</translation>
 <translation id="4610637590575890427">هل تقصد الانتقال إلى <ph name="SITE" />؟</translation>
+<translation id="4611391350618233018">‏يستخدم Gemini Enterprise ميزة "التصفّح التلقائي" للعمل في علامات التبويب وإكمال المهام المطلوبة منه. <ph name="LINK_BEGIN" />مزيد من المعلومات<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">يمكنك سحب الملفات وإفلاتها هنا</translation>
 <translation id="461613135510474570">جملة</translation>
 <translation id="4617001782309103936">قصير جدًا</translation>
@@ -3712,6 +3715,7 @@
 <translation id="4994754230098574403">الإعداد</translation>
 <translation id="4995676741161760215">تفعيل. تم تفعيل الإضافة.</translation>
 <translation id="4997086284911172121">لا يتوفر اتصال بالإنترنت.</translation>
+<translation id="4999850761179946438">‏سؤال Gemini عن هذه الصورة</translation>
 <translation id="5001526427543320409">ملفات تعريف الارتباط الخارجية</translation>
 <translation id="5003993274120026347">الجملة التالية</translation>
 <translation id="5005498671520578047">نسخ كلمة المرور</translation>
@@ -4011,7 +4015,7 @@
 <translation id="5340787663756381836">بحث وتعديل</translation>
 <translation id="534449933710420173">مجلد بدون اسم</translation>
 <translation id="5345916423802287046">تشغيل التطبيق تلقائيًا عند تسجيل الدخول</translation>
-<translation id="5350116201946341974">عجيب</translation>
+<translation id="5350116201946341974">خيالي</translation>
 <translation id="535123479159372765">تم نسخ نص من جهاز آخر.</translation>
 <translation id="5352257124367865087">إدارة أذونات الموقع الإلكتروني</translation>
 <translation id="5353769147530541973">إزالة <ph name="SITE_NAME" /> من قائمة علامات التبويب لجعلها غير نشطة</translation>
@@ -5634,6 +5638,7 @@
 <translation id="7130680050151101667">عدم عرض هذه البطاقة</translation>
 <translation id="7131040479572660648">قراءة بياناتك على <ph name="WEBSITE_1" />، <ph name="WEBSITE_2" /> و<ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">إضافة &amp;صفحة...</translation>
+<translation id="7133176876277573225">‏يمكن أن يساعدك Gemini Enterprise في التنقّل بين المواقع الإلكترونية أو ملء النماذج أو تنفيذ مهام أخرى تُحدَّد له.</translation>
 <translation id="7134227297966612037">طرح أسئلة حول هذه الصفحة</translation>
 <translation id="7134951043985383439">تم تنزيل ملف خطير.</translation>
 <translation id="7135729336746831607">هل تريد تفعيل البلوتوث؟</translation>
@@ -5809,6 +5814,7 @@
 <translation id="7312040805247765153">يتعذّر تثبيت التطبيق</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{تعذَّر تحديد تاريخ حدث واحد، ولم يتم عرضه}zero{تعذَّر تحديد تاريخ # حدث، ولم يتم عرضه}two{تعذَّر تحديد تاريخ حدثَين، ولم يتم عرضهما}few{تعذَّر تحديد تاريخ # أحداث، ولم يتم عرضها}many{تعذَّر تحديد تاريخ # حدثًا، ولم يتم عرضها}other{تعذَّر تحديد تاريخ # حدث، ولم يتم عرضها}}</translation>
+<translation id="7314814439604294185">‏يوضّح Gemini Enterprise الخطوات التي تتم عليه ويطلب تأكيدًا منك قبل تنفيذ أي خطوات حسّاسة. ويمكنك إيقاف المَهمّة أو تولّيها بنفسك في أي وقت.</translation>
 <translation id="7314989823816739632">رومانسية</translation>
 <translation id="7317342082064136423">تأكيد ملكية حسابك</translation>
 <translation id="731827437403763009">ابتكارات الذكاء الاصطناعي</translation>
@@ -6071,6 +6077,7 @@
 <translation id="7605594153474022051">المزامنة لا تعمل</translation>
 <translation id="7606802863538485839">تشغيل التأثيرات</translation>
 <translation id="7607002721634913082">تعليق التحميل</translation>
+<translation id="7611951270190687683">‏ننصحك باستخدام Gemini Enterprise بعناية، فقد يرتكب أخطاءً ويقدّم نتائج غير متوقّعة.</translation>
 <translation id="7612050744024016345">جميع الإضافات</translation>
 <translation id="7612497353238585898">موقع إلكتروني نشط</translation>
 <translation id="7612989789287281429">جارٍ تسجيل الدخول…</translation>

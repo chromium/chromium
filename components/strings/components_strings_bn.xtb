@@ -859,6 +859,7 @@
 <translation id="2413528052993050574">এই সার্ভার প্রমাণ করতে পারেনি যে এটি <ph name="DOMAIN" />; এর নিরাপত্তা সার্টিফিকেট প্রত্যাহার করা হতে পারে। কোনো ভুল কনফিগারেশনের কারণে অথবা কোনো আক্রমণকারী আপনার সংযোগ মাঝপথে আটকে দিচ্ছে বলে এমনটা হতে পারে।</translation>
 <translation id="2414676293664737497">মার্কডাউন</translation>
 <translation id="2414886740292270097">অন্ধকার</translation>
+<translation id="2425492359998362660">স্বাক্ষর নেই</translation>
 <translation id="2429702686644080813">আপনার ভিডিও সেভ করতে সাইন-ইন করুন</translation>
 <translation id="2429716554270894715">ফ্যাব্রিক (ওয়াটারপ্রুফ)</translation>
 <translation id="2436186046335138073">সমস্ত <ph name="PROTOCOL" /> লিঙ্কগুলিকে খুলতে <ph name="HANDLER_HOSTNAME" />কে সক্ষম করবেন?</translation>
@@ -1022,6 +1023,7 @@
 <translation id="2679659833697380">আপনার তথ্য ডিভাইসে সেভ করা হয়েছে</translation>
 <translation id="2683195745483370038">অন্য ফলাফল পাওয়া গেছে</translation>
 <translation id="2686919536310834199">'লিখতে সাহায্য করো' ফিচার সম্পর্কে মতামত পাঠান।</translation>
+<translation id="2687416458665007743">আরও জানুন এবং সেটিংস থেকে ম্যানেজ করুন</translation>
 <translation id="2687555958734450033">সবচেয়ে মানানসই</translation>
 <translation id="2688186765492306706">৫০০ x ৭৬০ মিমি</translation>
 <translation id="2688969097326701645">হ্যাঁ, চালিয়ে যান</translation>
@@ -1172,6 +1174,7 @@
 <translation id="2962073860865348475">১২ x ১৮ ইঞ্চি</translation>
 <translation id="2965779286557330949">আর মাত্র কয়েক সেকেন্ড বাকি...</translation>
 <translation id="2967098518029543669">আপনার, Google অ্যাকাউন্টে এটি সেভ করুন</translation>
+<translation id="2970246374182665350">আপনি সাইন-ইন করে থাকাকালীন, <ph name="DOMAIN" /> কাজ করে এমন সাইটে <ph name="EMAIL" /> কনফার্ম করতে পারবে, যাতে আপনাকে ইনবক্স চেক করতে না হয়। <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;পুনরায় করুন</translation>
 <translation id="2974468223369775963">এই IBAN আপনার Google অ্যাকাউন্টে সেভ করা যায়নি। পরিবর্তে এই ডিভাইসের Chrome-এ সেটি সেভ করা হয়েছে। এই IBAN পরেরবার ব্যবহার করার সময় Chrome আপনাকে আবার জিজ্ঞেস করবে।</translation>
 <translation id="297667759942911166">ট্যাব গ্রুপে কোলাবরেট করুন</translation>
