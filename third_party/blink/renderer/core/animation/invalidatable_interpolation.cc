@@ -347,6 +347,7 @@ void InvalidatableInterpolation::ApplyStack(
   // Compute the underlying value to composite onto.
   UnderlyingValueOwner underlying_value_owner;
   bool underlying_is_attr_tainted = false;
+  bool should_apply = false;
   const auto& first_interpolation =
       To<InvalidatableInterpolation>(*interpolations.at(starting_index));
   first_interpolation.EnsureValidInterpolationTypes(environment);
@@ -380,11 +381,14 @@ void InvalidatableInterpolation::ApplyStack(
       return;
     }
     underlying_value_owner.Set(first_value);
+    if (first_value) {
+      should_apply = true;
+      first_interpolation.SetFlagIfInheritUsed(environment);
+    }
     starting_index++;
   }
 
   // Composite interpolations onto the underlying value.
-  bool should_apply = false;
   for (wtf_size_t i = starting_index; i < interpolations.size(); i++) {
     const auto& current_interpolation =
         To<InvalidatableInterpolation>(*interpolations.at(i));

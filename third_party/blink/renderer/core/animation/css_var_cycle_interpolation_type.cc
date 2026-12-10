@@ -144,9 +144,15 @@ void CSSVarCycleInterpolationType::Apply(
     const NonInterpolableValue*,
     CSSInterpolationEnvironment& environment,
     bool is_attr_tainted) const {
-  StyleBuilder::ApplyProperty(GetProperty().GetCSSPropertyName(),
-                              environment.GetState(),
-                              *cssvalue::CSSUnsetValue::Create());
+  auto value_mode_flags = static_cast<StyleBuilder::ValueModeFlags>(
+      StyleBuilder::ValueMode::kAnimated);
+  if (is_attr_tainted) {
+    value_mode_flags |= static_cast<StyleBuilder::ValueModeFlags>(
+        StyleBuilder::ValueMode::kAttrTainted);
+  }
+  StyleBuilder::ApplyProperty(
+      GetProperty().GetCSSPropertyName(), environment.GetState(),
+      *cssvalue::CSSUnsetValue::Create(), value_mode_flags);
 }
 
 }  // namespace blink

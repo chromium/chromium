@@ -38,17 +38,21 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#include "third_party/blink/renderer/core/css/resolver/style_builder.h"
+
 #include <memory>
 #include <utility>
 
 #include "third_party/blink/renderer/core/animation/css/css_animations.h"
 #include "third_party/blink/renderer/core/css/css_property_name.h"
+#include "third_party/blink/renderer/core/css/css_variable_data.h"
 #include "third_party/blink/renderer/core/css/properties/css_property_ref.h"
 #include "third_party/blink/renderer/core/css/properties/longhand.h"
+#include "third_party/blink/renderer/core/css/properties/longhands/custom_property.h"
 #include "third_party/blink/renderer/core/css/properties/longhands/variable.h"
-#include "third_party/blink/renderer/core/css/resolver/style_builder.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -130,6 +134,34 @@ void StyleBuilder::ApplyPhysicalProperty(const CSSProperty& property,
     To<Longhand>(property).ApplyInherit(state);
   } else {
     To<Longhand>(property).ApplyValue(state, value, value_mode);
+  }
+
+  // Propagate attr()-tainting onto the resulting custom property data.
+  // ApplyInitial() and ApplyInherit() do not receive `value_mode`, and
+  // CustomProperty::ApplyValue() can store untainted CSSVariableData for
+  // unregistered properties or fallback paths, which would otherwise drop the
+  // taint from an attr()-tainted animation value.
+  if (value_mode & static_cast<ValueModeFlags>(ValueMode::kAttrTainted)) {
+    if (const auto* custom_property = DynamicTo<CustomProperty>(property)) {
+      const AtomicString& name = custom_property->GetPropertyNameAtomicString();
+      const bool is_inherited = custom_property->IsInherited();
+      if (CSSVariableData* data =
+              state.StyleBuilder().GetVariableData(name, is_inherited);
+          data && !data->IsAttrTainted()) {
+        const bool is_animation_tainted =
+            data->IsAnimationTainted() ||
+            (value_mode & static_cast<ValueModeFlags>(ValueMode::kAnimated));
+        // ApplyInherit() does not set HasVariableDeclaration(); mark it so
+        // independent inherited propagation cannot overwrite the tainted value.
+        state.StyleBuilder().SetHasVariableDeclaration();
+        state.StyleBuilder().SetVariableData(
+            name,
+            CSSVariableData::Create(data->OriginalText(), is_animation_tainted,
+                                    /*is_attr_tainted=*/true,
+                                    data->GetVariableDataFeatures()),
+            is_inherited);
+      }
+    }
   }
 }
 
