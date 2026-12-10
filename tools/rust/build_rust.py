@@ -103,46 +103,38 @@ from package import TeeCmd
 
 EXCLUDED_TESTS = [
     # Temporarily disabled due to https://crbug.com/396424971
-    os.path.join('tests', 'codegen-llvm', 'common_prim_int_ptr.rs'),
+    'tests/codegen-llvm/common_prim_int_ptr.rs',
     # Temporarily disabled due to https://crbug.com/433249564
-    os.path.join('tests', 'codegen-llvm', 'enum', 'enum-discriminant-eq.rs'),
+    'tests/codegen-llvm/enum/enum-discriminant-eq.rs',
     # Temporarily disabled due to https://crbug.com/522257311
-    os.path.join('tests', 'codegen-llvm', 'issues', 'issue-118306.rs'),
-    os.path.join('tests', 'codegen-llvm', 'pow_known_base.rs'),
+    'tests/codegen-llvm/issues/issue-118306.rs',
+    'tests/codegen-llvm/pow_known_base.rs',
     # Temporarily disabled due to https://crbug.com/531751211
-    os.path.join('tests', 'codegen-llvm', 'asm', 'global_asm.rs'),
-    os.path.join('tests', 'codegen-llvm', 'asm', 'global_asm_x2.rs'),
-    os.path.join('tests', 'codegen-llvm', 'asm', 'global_asm_include.rs'),
-    os.path.join('tests', 'codegen-llvm', 'array-cmp.rs'),
-    os.path.join('tests', 'codegen-llvm', 'enum', 'enum-match.rs'),
+    'tests/codegen-llvm/asm/global_asm.rs',
+    'tests/codegen-llvm/asm/global_asm_x2.rs',
+    'tests/codegen-llvm/asm/global_asm_include.rs',
+    'tests/codegen-llvm/array-cmp.rs',
+    'tests/codegen-llvm/enum/enum-match.rs',
     # Temporarily disabled due to https://crbug.com/535127458
-    os.path.join('tests', 'ui', 'asm', 'riscv', 'riscv32e-registers.rs'),
+    'tests/ui/asm/riscv/riscv32e-registers.rs',
     # Temporarily disabled due to https://crbug.com/540331562
-    os.path.join('tests', 'codegen-llvm', 'vec-reserve-extend.rs'),
+    'tests/codegen-llvm/vec-reserve-extend.rs',
     # Temporarily disabled due to https://crbug.com/592579406
-    os.path.join('tests', 'ui', 'statics', 'const_generics.rs'),
+    'tests/ui/statics/const_generics.rs',
 ]
 EXCLUDED_TESTS_WINDOWS = [
     # Temporarily disabled due to https://crbug.com/379308086
-    os.path.join('tests', 'ui', 'sanitizer', 'asan_odr_windows.rs'),
+    'tests/ui/sanitizer/asan_odr_windows.rs',
     # Temporarily disabled due to https://crbug.com/400524229
-    os.path.join('tests', 'ui', 'process', 'win-command-child-path.rs'),
+    'tests/ui/process/win-command-child-path.rs',
 ]
 EXCLUDED_TESTS_MAC = [
     # Not maintained upstream: see crbug.com/594751054
-    os.path.join(
-        'tests',
-        'ui',
-        'abi',
-        'numbers-arithmetic',
-        'x86-64-sysv64-arg-ext.rs',
-    ),
+    'tests/ui/abi/numbers-arithmetic/x86-64-sysv64-arg-ext.rs',
 ]
 EXCLUDED_TESTS_MAC_ARM64 = [
     # Temporarily disabled due to https://crbug.com/507812580
-    os.path.join(
-        'tests', 'ui', 'allocator', 'regression-abort-on-free-issue-150898.rs'
-    ),
+    'tests/ui/allocator/regression-abort-on-free-issue-150898.rs',
 ]
 
 CLANG_SCRIPTS_DIR = os.path.join(CHROMIUM_DIR, 'tools', 'clang', 'scripts')
@@ -598,19 +590,20 @@ def GetTestArgs():
     args = TEST_SUITES
     for excluded in EXCLUDED_TESTS:
         args.append('--exclude')
-        args.append(excluded)
+        args.append(excluded.replace('/', os.sep))
     if sys.platform == 'win32':
         for excluded in EXCLUDED_TESTS_WINDOWS:
             args.append('--exclude')
-            args.append(excluded)
+            args.append(excluded.replace('/', os.sep))
     if sys.platform == 'darwin':
         for excluded in EXCLUDED_TESTS_MAC:
             args.append('--exclude')
-            args.append(excluded)
+            args.append(excluded.replace('/', os.sep))
     if sys.platform == 'darwin' and platform.machine() == 'arm64':
         for excluded in EXCLUDED_TESTS_MAC_ARM64:
             args.append('--exclude')
-            args.append(excluded)
+            args.append(excluded.replace('/', os.sep))
+
     return args
 
 
