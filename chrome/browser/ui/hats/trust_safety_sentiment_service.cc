@@ -505,7 +505,9 @@ void TrustSafetySentimentService::InteractedWithDownloadWarningUI(
 void TrustSafetySentimentService::ProtectResetOrCheckPasswordClicked(
     PasswordProtectionUIType ui_type) {
   // Only one Phished Password Change should ever be open.
-  CHECK(!phished_password_change_state_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/579308374): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!phished_password_change_state_);
   phished_password_change_state_ =
       std::make_unique<PhishedPasswordChangeState>();
   phished_password_change_state_->ui_type_ = ui_type;
