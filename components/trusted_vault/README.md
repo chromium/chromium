@@ -83,8 +83,8 @@ Background Sequence (MayBlock)                       v
     instances for a profile:
     *   Requests an `os_crypt_async::Encryptor` from `OSCryptAsync` on startup.
         Calls arriving before the encryptor is ready are queued in
-        `pending_tasks_` and replayed in FIFO order once the backend is
-        initialized.
+        `pending_tasks_after_backend_initialization_` and replayed in FIFO order
+        once the backend is initialized.
     *   Creates and owns the single `StandaloneTrustedVaultBackend` on a
         background `SequencedTaskRunner`.
     *   Observes `signin::IdentityManager` (primary account changes, refresh

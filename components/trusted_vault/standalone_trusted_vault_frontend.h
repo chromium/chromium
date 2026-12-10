@@ -154,7 +154,7 @@ class StandaloneTrustedVaultFrontend
 
   // Calls received before `InitializeBackend()` is invoked are queued here and
   // re-invoked in FIFO order once `backend_` is initialized.
-  std::vector<base::OnceClosure> pending_tasks_;
+  std::vector<base::OnceClosure> pending_tasks_after_backend_initialization_;
 
   base::flat_map<SecurityDomainId, raw_ptr<StandaloneTrustedVaultClient>>
       clients_;
