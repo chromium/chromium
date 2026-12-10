@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -40,7 +41,8 @@ public class NativePageBitmapCapturerUnitTest {
     private static final String RESULT_HISTOGRAM =
             "Android.PredictiveNavigationTransition.CaptureNativeViewResult";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
@@ -49,9 +51,11 @@ public class NativePageBitmapCapturerUnitTest {
     @Before
     public void setUp() {
         when(mTab.isNativePage()).thenReturn(true);
+    }
+
+    private void setUpValidWebContents() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.getLastCommittedUrl()).thenReturn(new GURL(UrlConstants.NTP_URL));
-        when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
     }
 
     @Test
@@ -68,18 +72,23 @@ public class NativePageBitmapCapturerUnitTest {
 
     @Test
     public void testNullWindowAndroid() {
+        setUpValidWebContents();
         when(mTab.getWindowAndroid()).thenReturn(null);
         assertFallbackUx(CaptureNativeViewResult.NULL_WINDOW_ANDROID);
     }
 
     @Test
     public void testNullView() {
+        setUpValidWebContents();
+        when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
         when(mTab.getView()).thenReturn(null);
         assertFallbackUx(CaptureNativeViewResult.VIEW_NOT_LAID_OUT);
     }
 
     @Test
     public void testUnlaidOutView() {
+        setUpValidWebContents();
+        when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
         View view = new View(ApplicationProvider.getApplicationContext());
         when(mTab.getView()).thenReturn(view);
         assertFallbackUx(CaptureNativeViewResult.VIEW_NOT_LAID_OUT);

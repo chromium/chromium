@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -34,7 +35,9 @@ import org.chromium.ui.base.BackGestureEventSwipeEdge;
 /** Tests the Tab gesture ownership checks independently of native animation code. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabOnBackGestureHandlerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
     @Mock private BackForwardTransitionAnimationManager mManager;
@@ -45,12 +48,12 @@ public class TabOnBackGestureHandlerUnitTest {
     public void setUp() {
         mUserDataHost = new UserDataHost();
         when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
-        when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mWebContents.getBackForwardTransitionAnimationManager()).thenReturn(mManager);
         mHandler = TabOnBackGestureHandler.from(mTab);
     }
 
     private void start() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mWebContents.getBackForwardTransitionAnimationManager()).thenReturn(mManager);
         mHandler.onBackStarted(0.2f, BackGestureEventSwipeEdge.LEFT, false);
         clearInvocations(mManager);
     }
@@ -104,15 +107,12 @@ public class TabOnBackGestureHandlerUnitTest {
     public void swappedWebContentsGetsNoGestureEvents() {
         start();
         WebContents replacement = mock(WebContents.class);
-        BackForwardTransitionAnimationManager replacementManager =
-                mock(BackForwardTransitionAnimationManager.class);
-        when(replacement.getBackForwardTransitionAnimationManager()).thenReturn(replacementManager);
         when(mTab.getWebContents()).thenReturn(replacement);
         assertFalse(mHandler.onBackProgressed(0.5f, BackGestureEventSwipeEdge.LEFT, false));
         mHandler.onBackInvoked();
         mHandler.onBackCancelled();
         mHandler.destroy();
-        verifyNoInteractions(mManager, replacementManager);
+        verifyNoInteractions(mManager, replacement);
     }
 
     @Test
