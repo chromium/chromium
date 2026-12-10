@@ -12,15 +12,28 @@
 
 UserActionsHandler::UserActionsHandler()
     : action_callback_(base::BindRepeating(&UserActionsHandler::OnUserAction,
-                                           base::Unretained(this))) {
-  base::AddActionCallback(action_callback_);
-}
+                                           base::Unretained(this))) {}
 
 UserActionsHandler::~UserActionsHandler() {
-  base::RemoveActionCallback(action_callback_);
+  if (observing_actions_) {
+    base::RemoveActionCallback(action_callback_);
+  }
 }
 
-void UserActionsHandler::RegisterMessages() {}
+void UserActionsHandler::RegisterMessages() {
+  web_ui()->RegisterMessageCallback(
+      "pageLoaded", base::BindRepeating(&UserActionsHandler::HandlePageLoaded,
+                                        base::Unretained(this)));
+}
+
+void UserActionsHandler::HandlePageLoaded(const base::ListValue& args) {
+  // The page sends `pageLoaded` again when it is reloaded.
+  if (observing_actions_) {
+    return;
+  }
+  observing_actions_ = true;
+  base::AddActionCallback(action_callback_);
+}
 
 void UserActionsHandler::OnUserAction(const std::string& action,
                                       base::TimeTicks action_time) {

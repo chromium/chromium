@@ -11,6 +11,7 @@
 #include "ios/web/public/webui/web_ui_ios_message_handler.h"
 
 namespace base {
+class ListValue;
 class TimeTicks;
 }  // namespace base
 
@@ -30,11 +31,17 @@ class UserActionsHandler : public web::WebUIIOSMessageHandler {
   void RegisterMessages() override;
 
  private:
+  // Starts observing user actions once the page is ready to receive them.
+  void HandlePageLoaded(const base::ListValue& args);
+
   // Called whenever a user action is registered.
   void OnUserAction(const std::string& action, base::TimeTicks action_time);
 
   // The callback to invoke whenever a user action is registered.
   base::ActionCallback action_callback_;
+
+  // Whether `action_callback_` is registered.
+  bool observing_actions_ = false;
 };
 
 #endif  // IOS_CHROME_BROWSER_WEBUI_UI_BUNDLED_USER_ACTIONS_HANDLER_H_

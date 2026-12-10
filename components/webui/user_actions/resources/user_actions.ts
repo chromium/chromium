@@ -9,6 +9,11 @@
  * chrome://user-actions/ page is open.
  */
 
+// <if expr="is_ios">
+import '//resources/js/ios/web_ui.js';
+
+// </if>
+
 import {addWebUiListener} from '//resources/js/cr.js';
 import {getRequiredElement} from '//resources/js/util.js';
 
@@ -31,7 +36,13 @@ function observeUserAction(userAction: string): void {
 
 document.addEventListener('DOMContentLoaded', function() {
   addWebUiListener('user-action', observeUserAction);
-  // <if expr="not is_ios">
   chrome.send('pageLoaded');
-  // </if>
+});
+
+// A page restored from the back/forward cache doesn't fire `DOMContentLoaded`,
+// but may be connected to a new handler.
+window.addEventListener('pageshow', (event: PageTransitionEvent) => {
+  if (event.persisted) {
+    chrome.send('pageLoaded');
+  }
 });
