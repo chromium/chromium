@@ -11,6 +11,39 @@
 
 namespace blink {
 
+// Resolves per-track baselines to a single container baseline, preferring
+// natural baselines over synthesized ones.
+class TrackBaselineResolver {
+  STACK_ALLOCATED();
+
+ public:
+  enum class BaselineType { kFirst, kLast };
+
+  explicit TrackBaselineResolver(BaselineType type) : type_(type) {}
+
+  void Accumulate(
+      const std::optional<GridLanesRunningPositions::TrackBaseline>& baseline) {
+    if (!baseline) {
+      return;
+    }
+
+    auto& candidate = baseline->IsSynthesized() ? synthesized_ : natural_;
+    const LayoutUnit value = baseline->baseline;
+    candidate = type_ == BaselineType::kFirst
+                    ? std::min(candidate.value_or(value), value)
+                    : std::max(candidate.value_or(value), value);
+  }
+
+  std::optional<LayoutUnit> Baseline() const {
+    return natural_ ? natural_ : synthesized_;
+  }
+
+ private:
+  const BaselineType type_;
+  std::optional<LayoutUnit> natural_;
+  std::optional<LayoutUnit> synthesized_;
+};
+
 // Handle container baselines in the stacking axis similar to multicolumn
 // layout.
 class StackingBaselineAccumulator : public BaselineAccumulator {
@@ -69,24 +102,13 @@ class StackingBaselineAccumulator : public BaselineAccumulator {
     // Take the minimum natural baseline of the first items in each track.
     // Use the minimum synthesized baseline only if none has a natural baseline.
     if (!first_baseline_) {
-      std::optional<LayoutUnit> fallback_baseline;
+      TrackBaselineResolver resolver(
+          TrackBaselineResolver::BaselineType::kFirst);
       for (wtf_size_t i = 0; i < running_positions_.TrackCount(); ++i) {
-        const auto& track_data = running_positions_.GetTrackDataAt(i);
-        if (!track_data.first_baseline) {
-          continue;
-        }
-        const auto& baseline = *track_data.first_baseline;
-        if (!baseline.IsSynthesized()) {
-          first_baseline_.emplace(std::min(
-              first_baseline_.value_or(baseline.baseline), baseline.baseline));
-        } else if (!first_baseline_) {
-          fallback_baseline = std::min(
-              fallback_baseline.value_or(baseline.baseline), baseline.baseline);
-        }
+        resolver.Accumulate(
+            running_positions_.GetTrackDataAt(i).first_baseline);
       }
-      if (!first_baseline_) {
-        first_baseline_ = fallback_baseline;
-      }
+      first_baseline_ = resolver.Baseline();
     }
     return first_baseline_;
   }
@@ -95,24 +117,12 @@ class StackingBaselineAccumulator : public BaselineAccumulator {
     // Take the maximum natural baseline of the last items in each track.
     // Use the maximum synthesized baseline only if none has a natural baseline.
     if (!last_baseline_) {
-      std::optional<LayoutUnit> fallback_baseline;
+      TrackBaselineResolver resolver(
+          TrackBaselineResolver::BaselineType::kLast);
       for (wtf_size_t i = 0; i < running_positions_.TrackCount(); ++i) {
-        const auto& track_data = running_positions_.GetTrackDataAt(i);
-        if (!track_data.last_baseline) {
-          continue;
-        }
-        const auto& baseline = *track_data.last_baseline;
-        if (!baseline.IsSynthesized()) {
-          last_baseline_.emplace(std::max(
-              last_baseline_.value_or(baseline.baseline), baseline.baseline));
-        } else if (!last_baseline_) {
-          fallback_baseline = std::max(
-              fallback_baseline.value_or(baseline.baseline), baseline.baseline);
-        }
+        resolver.Accumulate(running_positions_.GetTrackDataAt(i).last_baseline);
       }
-      if (!last_baseline_) {
-        last_baseline_ = fallback_baseline;
-      }
+      last_baseline_ = resolver.Baseline();
     }
     return last_baseline_;
   }
