@@ -2,13 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "base/files/file_util.h"
+#import "base/files/scoped_temp_dir.h"
 #import "base/functional/callback.h"
 #import "base/scoped_observation.h"
+#import "base/strings/strcat.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "ios/web/common/features.h"
 #import "ios/web/navigation/crw_wk_navigation_handler.h"
+#import "ios/web/navigation/navigation_item_impl.h"
 #import "ios/web/public/navigation/https_upgrade_type.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/navigation_item.h"
@@ -17,6 +22,7 @@
 #import "ios/web/public/test/web_view_content_test_util.h"
 #import "ios/web/public/web_state_observer.h"
 #import "ios/web/security/wk_web_view_security_util.h"
+#import "ios/web/test/test_url_constants.h"
 #import "ios/web/test/web_int_test.h"
 #import "ios/web/util/error_translation_util.h"
 #import "net/base/apple/url_conversions.h"
@@ -35,6 +41,7 @@ constexpr char kServerRedirectToJavaScriptURL[] =
 constexpr char kServerRedirectToDataURL[] =
     "/server-redirect?data:text/html,Blocked";
 constexpr char kBlockedDataContent[] = "Blocked";
+constexpr char kFileContent[] = "File content";
 
 // A WebStateObserver that observes that the navigation is finished and keeps
 // track of the error type (SSL or net error).
@@ -184,9 +191,57 @@ class CRWKNavigationHandlerIntTest : public WebIntTest {
     EXPECT_EQ(expected_error_type, observer.error_type());
   }
 
+  // Restores a session whose last committed item is a file URL which can't be
+  // loaded, like a file from another app after a relaunch, but whose security
+  // scoped bookmark still resolves to a file containing `kFileContent`. If
+  // `forward_url` is valid, it is restored as a forward item. Returns the URL
+  // of the file item, or an empty URL on failure.
+  GURL RestoreUnreachableFileWithBookmark(const GURL& forward_url = GURL()) {
+    if (!temp_dir_.CreateUniqueTempDir()) {
+      return GURL();
+    }
+    base::FilePath file_path = temp_dir_.GetPath().Append("file.html");
+    if (!base::WriteFile(file_path, base::StrCat({"<html><body>", kFileContent,
+                                                  "</body></html>"}))) {
+      return GURL();
+    }
+    NSURL* file_url =
+        [NSURL fileURLWithPath:base::SysUTF8ToNSString(file_path.value())];
+    NSData* bookmark =
+        [file_url bookmarkDataWithOptions:
+                      NSURLBookmarkCreationSuitableForBookmarkFile
+            includingResourceValuesForKeys:nil
+                             relativeToURL:nil
+                                     error:nil];
+    if (!bookmark) {
+      return GURL();
+    }
+
+    GURL restored_url = net::GURLWithNSURL([NSURL
+        fileURLWithPath:base::SysUTF8ToNSString(temp_dir_.GetPath()
+                                                    .Append("missing.html")
+                                                    .value())]);
+    auto item = std::make_unique<NavigationItemImpl>();
+    item->SetURL(restored_url);
+    item->SetVirtualURL(GURL(std::string(kTestAppSpecificScheme) + "://file"));
+    item->SetSecurityScopedFileResource(bookmark);
+    std::vector<std::unique_ptr<NavigationItem>> items;
+    items.push_back(std::move(item));
+    if (forward_url.is_valid()) {
+      auto forward_item = std::make_unique<NavigationItemImpl>();
+      forward_item->SetURL(forward_url);
+      items.push_back(std::move(forward_item));
+    }
+    web_state()->GetNavigationManager()->Restore(
+        /*last_committed_item_index=*/0, std::move(items));
+    web_state()->GetNavigationManager()->LoadIfNecessary();
+    return restored_url;
+  }
+
   base::test::ScopedFeatureList scoped_feature_list_;
   net::test_server::EmbeddedTestServer server_;
   net::EmbeddedTestServer https_server_;
+  base::ScopedTempDir temp_dir_;
 };
 
 // Tests that reloading a page with a different default User Agent updates the
@@ -362,6 +417,55 @@ TEST_F(CRWKNavigationHandlerIntTest, VisibleItemDuringServerRedirect) {
       web_state()->GetNavigationManager()->GetLastCommittedItem();
   ASSERT_TRUE(committed_item);
   EXPECT_EQ(destination_url, committed_item->GetURL());
+}
+
+// Tests that a restored file which can't be loaded anymore is loaded from its
+// security scoped bookmark when `kRestoreExternalFileFromBookmark` is enabled.
+TEST_F(CRWKNavigationHandlerIntTest, RestoreFileFromBookmark) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kRestoreExternalFileFromBookmark);
+  ASSERT_TRUE(RestoreUnreachableFileWithBookmark().is_valid());
+
+  EXPECT_TRUE(test::WaitForWebViewContainingText(web_state(), kFileContent));
+}
+
+// Tests that a restored file which can't be loaded anymore shows an error page
+// without being retried when `kRestoreExternalFileFromBookmark` is disabled.
+TEST_F(CRWKNavigationHandlerIntTest,
+       RestoreFileFromBookmarkNotRetriedWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kRestoreExternalFileFromBookmark);
+  GURL restored_url = RestoreUnreachableFileWithBookmark();
+  ASSERT_TRUE(restored_url.is_valid());
+
+  EXPECT_TRUE(test::WaitForWebViewContainingText(
+      web_state(), "url: " + restored_url.spec()));
+  EXPECT_FALSE(test::IsWebViewContainingText(web_state(), kFileContent));
+  NavigationManager* navigation_manager = web_state()->GetNavigationManager();
+  EXPECT_EQ(1, navigation_manager->GetItemCount());
+  EXPECT_EQ(restored_url, navigation_manager->GetLastCommittedItem()->GetURL());
+}
+
+// Tests that a restored file which can't be loaded anymore isn't retried from
+// its security scoped bookmark when it has forward items, as the retry would
+// drop the forward history.
+TEST_F(CRWKNavigationHandlerIntTest,
+       RestoreFileFromBookmarkNotRetriedWithForwardItems) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kRestoreExternalFileFromBookmark);
+  const GURL forward_url("https://forward.test/");
+  GURL restored_url = RestoreUnreachableFileWithBookmark(forward_url);
+  ASSERT_TRUE(restored_url.is_valid());
+
+  EXPECT_TRUE(test::WaitForWebViewContainingText(
+      web_state(), "url: " + restored_url.spec()));
+  EXPECT_FALSE(test::IsWebViewContainingText(web_state(), kFileContent));
+  NavigationManager* navigation_manager = web_state()->GetNavigationManager();
+  ASSERT_EQ(2, navigation_manager->GetItemCount());
+  EXPECT_EQ(0, navigation_manager->GetLastCommittedItemIndex());
+  EXPECT_EQ(restored_url, navigation_manager->GetLastCommittedItem()->GetURL());
+  EXPECT_EQ(forward_url, navigation_manager->GetItemAtIndex(1)->GetURL());
 }
 
 }  // namespace web
