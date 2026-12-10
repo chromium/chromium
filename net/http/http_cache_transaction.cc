@@ -3993,8 +3993,6 @@ int HttpCache::Transaction::DoRestartPartialRequest() {
   // The stored data cannot be used. Get rid of it and restart this request.
   net_log_.AddEvent(NetLogEventType::HTTP_CACHE_RESTART_PARTIAL_REQUEST);
 
-  // WRITE + Doom + STATE_INIT_ENTRY == STATE_CREATE_ENTRY (without an attempt
-  // to Doom the entry again).
   ResetPartialState(!range_requested_);
 
   CHECK(!IsUsingURLFromNoVarySearchCache());
@@ -4002,7 +4000,10 @@ int HttpCache::Transaction::DoRestartPartialRequest() {
   // Change mode to WRITE after ResetPartialState as that may have changed the
   // mode to NONE.
   mode_ = WRITE;
-  TransitionToState(STATE_CREATE_ENTRY);
+
+  // ResetPartialState got rid of our entry, but it might not actually be *the*
+  // active entry if something newer is operating on our cache key.
+  TransitionToState(STATE_INIT_ENTRY);
   return OK;
 }
 
