@@ -2000,17 +2000,22 @@ class WPTResultsProcessorTest(LoggingTestCase):
                 self._event(action='suite_end')
         self.processor.process_results_json()
 
-        full_json = json.loads(
-            self.fs.read_text_file(
-                self.fs.join(
-                    '/mock-checkout',
-                    'out',
-                    'Default',
-                    'layout-test-results',
-                    'full_results.json',
-                )
-            )
+        full_results_path = self.fs.join(
+            '/mock-checkout',
+            'out',
+            'Default',
+            'layout-test-results',
+            'full_results.json',
         )
+        self.processor.sink.report_invocation_level_artifacts.assert_any_call(
+            {
+                'full_results.json': {
+                    'filePath': full_results_path,
+                    'contentType': 'application/json',
+                },
+            }
+        )
+        full_json = json.loads(self.fs.read_text_file(full_results_path))
         self.assertEqual(full_json['num_regressions'], 1)
         unexpected_fail = full_json['tests']['external']['wpt']['reftest.html']
         self.assertTrue(unexpected_fail['has_stderr'])

@@ -749,18 +749,19 @@ class Manager(object):
     def _upload_results(self):
         if not self._sink:
             return
-        viewer_path = self._filesystem.join(
-            self._artifacts_directory, 'results.html'
-        )
-        if self._filesystem.exists(viewer_path):
-            self._sink.report_invocation_level_artifacts(
-                {
-                    'results.html': {
-                        'filePath': viewer_path,
-                        'contentType': 'text/html',
-                    },
+        artifacts = {}
+        for name, content_type in [
+            ('results.html', 'text/html'),
+            ('full_results.json', 'application/json'),
+        ]:
+            path = self._filesystem.join(self._artifacts_directory, name)
+            if self._filesystem.exists(path):
+                artifacts[name] = {
+                    'filePath': path,
+                    'contentType': content_type,
                 }
-            )
+        if artifacts:
+            self._sink.report_invocation_level_artifacts(artifacts)
 
     def _stats_trie(self, initial_results):
         def _worker_number(worker_name):

@@ -656,6 +656,14 @@ class WPTResultsProcessor:
         self.fs.write_text_file(full_results_json, results_serialized)
         if json_test_results:
             self.fs.copyfile(full_results_json, json_test_results)
+        self.sink.report_invocation_level_artifacts(
+            {
+                'full_results.json': {
+                    'filePath': full_results_json,
+                    'contentType': 'application/json',
+                },
+            }
+        )
 
         # JSONP paddings need to be the same as:
         # https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/tools/blinkpy/web_tests/controllers/manager.py;l=629;drc=3b93609b2498af0e9dc298f64e2b4f6204af68fa

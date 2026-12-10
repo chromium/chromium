@@ -60,13 +60,21 @@ class ManagerTest(unittest.TestCase):
         manager = self._manager_with_sink()
         fs = manager._filesystem
         viewer_path = fs.join(manager._artifacts_directory, 'results.html')
+        results_path = fs.join(
+            manager._artifacts_directory, 'full_results.json'
+        )
         fs.write_text_file(viewer_path, 'results-viewer-body')
+        fs.write_text_file(results_path, '{}')
         manager._upload_results()
         manager._sink.report_invocation_level_artifacts.assert_called_once_with(
             {
                 'results.html': {
                     'filePath': viewer_path,
                     'contentType': 'text/html',
+                },
+                'full_results.json': {
+                    'filePath': results_path,
+                    'contentType': 'application/json',
                 },
             }
         )
