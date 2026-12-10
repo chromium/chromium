@@ -17,10 +17,6 @@ class StructuredMetricsLogMetrics : public UnsentLogStoreMetrics {
 
   void RecordCompressionRatio(size_t compressed_size,
                               size_t original_size) override;
-
-  void RecordDroppedLogSize(size_t size) override;
-
-  void RecordDroppedLogsNum(int dropped_logs_num) override;
 };
 
 }  // namespace metrics::structured::reporting
