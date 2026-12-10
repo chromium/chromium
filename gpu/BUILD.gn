@@ -458,6 +458,7 @@ test("gpu_unittests") {
     "command_buffer/service/command_buffer_service_unittest.cc",
     "command_buffer/service/common_decoder_unittest.cc",
     "command_buffer/service/context_group_unittest.cc",
+    "command_buffer/service/context_lost_exit_handler_unittest.cc",
     "command_buffer/service/context_state_test_helpers.cc",
     "command_buffer/service/context_state_test_helpers.h",
     "command_buffer/service/context_state_test_helpers_autogen.h",

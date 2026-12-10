@@ -453,6 +453,7 @@ class SystemctlLauncherScopedAllowBaseSyncPrimitives;
 }
 namespace viz {
 class DisplayCompositorMemoryAndTaskController;
+class GpuLogMessageManager;
 class SkiaOutputSurfaceImpl;
 class SharedImageInterfaceProvider;
 }  // namespace viz
@@ -903,6 +904,7 @@ class BASE_EXPORT
   friend class net::NetworkConfigWatcherAppleThread;
   friend class ::tracing::EmergencyTraceFinalisationCoordinator;
   friend class ui::DrmThreadProxy;
+  friend class viz::GpuLogMessageManager;
   friend class vr::VrShell;
 
   // Usage that should be fixed:

@@ -7,6 +7,8 @@
 
 #include <string_view>
 
+#include "components/viz/service/viz_service_export.h"
+
 namespace viz {
 enum class ExitCode {
   // Matches service_manager::ResultCode::RESULT_CODE_NORMAL_EXIT
@@ -18,7 +20,8 @@ enum class ExitCode {
 // Called to restart the GPU process on context loss. First logs a message to
 // the user including `reason` and then terminates the GPU process. This does
 // not produce a crash report.
-void RestartGpuProcessForContextLoss(std::string_view reason);
+VIZ_SERVICE_EXPORT void RestartGpuProcessForContextLoss(
+    std::string_view reason);
 
 }  // namespace viz
 

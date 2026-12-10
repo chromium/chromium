@@ -20,9 +20,11 @@
 #include "components/viz/common/buildflags.h"
 #include "components/viz/common/features.h"
 #include "components/viz/service/debugger/viz_debugger.h"
+#include "components/viz/service/gl/exit_code.h"
 #include "components/viz/service/gl/gpu_log_message_manager.h"
 #include "components/viz/service/performance_hint/hint_session.h"
 #include "gpu/command_buffer/common/shm_count.h"
+#include "gpu/command_buffer/service/context_lost_exit_handler.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/ipc/service/gpu_init.h"
 #include "gpu/ipc/service/gpu_watchdog_thread.h"
@@ -149,6 +151,13 @@ VizMainImpl::~VizMainImpl() {
   // need to process commands from the host as it is shutting down.
   receiver_.reset();
 
+  const bool in_process_gpu = gpu_init_->gpu_info().in_process_gpu;
+  if (!in_process_gpu) {
+    // Clear the exit callback before tearing down compositor and GPU threads so
+    // teardown itself cannot trigger a new context-lost exit.
+    gpu::ContextLostExitHandler::GetInstance().SetExitCallback({});
+  }
+
   // If the VizCompositorThread was started and owned by VizMainImpl, then this
   // will block until the thread has been shutdown. All RootCompositorFrameSinks
   // must be destroyed before now, otherwise the compositor thread will deadlock
@@ -158,11 +167,16 @@ VizMainImpl::~VizMainImpl() {
   viz_compositor_thread_runner_ = nullptr;
   viz_compositor_thread_runner_impl_.reset();
 
+  // Destroy GpuServiceImpl (joining CompositorGpuThread and tearing down GPU
+  // contexts) before ShutdownLogging() so any teardown logs or an already
+  // in-flight RestartGpuProcessForContextLoss() still have logging active.
+  gpu_service_.reset();
+
   if (dependencies_.ukm_recorder)
     ukm::DelegatingUkmRecorder::Get()->RemoveDelegate(
         dependencies_.ukm_recorder.get());
 
-  if (!gpu_init_->gpu_info().in_process_gpu) {
+  if (!in_process_gpu) {
     GpuLogMessageManager::GetInstance()->ShutdownLogging();
   }
 }
@@ -212,6 +226,11 @@ void VizMainImpl::CreateGpuService(
     // Setup GPU Log message hook and bind the GPU logging interface.
     GpuLogMessageManager::GetInstance()->InstallPostInitializeLogHandler(
         std::move(pending_gpu_logging), io_task_runner());
+
+    if (gpu::ShouldAlwaysExitOnContextLost(gpu_init_->gpu_preferences())) {
+      gpu::ContextLostExitHandler::GetInstance().SetExitCallback(
+          base::BindRepeating(&RestartGpuProcessForContextLoss));
+    }
   }
 
 #if BUILDFLAG(IS_ANDROID)

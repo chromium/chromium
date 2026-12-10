@@ -46,6 +46,8 @@ source_set("service_sources") {
     "command_buffer_service.h",
     "common_decoder.cc",
     "common_decoder.h",
+    "context_lost_exit_handler.cc",
+    "context_lost_exit_handler.h",
     "decoder_client.h",
     "gpu_command_buffer_service_export.h",
     "gpu_switches.cc",

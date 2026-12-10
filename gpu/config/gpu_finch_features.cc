@@ -152,6 +152,10 @@ bool IsDeviceBlocked(std::string_view field, std::string_view block_list) {
 // purge as much in case of memory pressure.
 BASE_FEATURE(kAggressiveShaderCacheLimits, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Exit on context lost always by default on all platforms. Remove after M160
+// ships on stable.
+BASE_FEATURE(kAlwaysExitOnContextLost, base::FEATURE_ENABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_ANDROID)
 // Use android SurfaceControl API for managing display compositor's buffer queue
 // and using overlays on Android. Also used by webview to disable surface

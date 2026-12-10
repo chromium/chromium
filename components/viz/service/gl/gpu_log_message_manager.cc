@@ -8,6 +8,7 @@
 #include "base/logging.h"
 #include "base/process/process.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/threading/thread_restrictions.h"
 
 namespace viz {
 
@@ -137,16 +138,28 @@ void GpuLogMessageManager::ResetLoggingOnIOThread() {
 }
 
 void GpuLogMessageManager::TerminateProcess(int exit_code) {
-  // Block the calling thread so it doesn't execute any more code before the
-  // process exits. This function cannot be called from the IO thread.
-  CHECK(!io_task_runner_->BelongsToCurrentThread());
-  base::WaitableEvent wait;
+  // This should only be called after InstallPostInitializeLogHandler() so that
+  // task runner is set.
+  CHECK(io_task_runner_);
 
-  // base::Unretained is safe because this is a singleton.
-  io_task_runner_->PostTask(
+  if (io_task_runner_->BelongsToCurrentThread()) {
+    // If this is already on the IO thread then there is no need to wait.
+    base::Process::TerminateCurrentProcessImmediately(exit_code);
+  }
+
+  // Block the calling thread so it doesn't execute any more code before the
+  // process exits. base::Unretained is safe because this is a singleton.
+  base::WaitableEvent wait;
+  bool posted = io_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&GpuLogMessageManager::TerminateProcessOnIO,
                                 base::Unretained(this), exit_code));
 
+  if (!posted) {
+    // If IO thread has shut down then terminate here immediately.
+    base::Process::TerminateCurrentProcessImmediately(exit_code);
+  }
+
+  base::ScopedAllowBaseSyncPrimitivesOutsideBlockingScope scoped_allow;
   wait.Wait();
 }
 
