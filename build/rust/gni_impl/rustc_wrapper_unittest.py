@@ -279,5 +279,70 @@ class WindowsTimeoutTest(unittest.TestCase):
         self.assertIn('timed out after 0.1s while building', stderr.getvalue())
 
 
+class ProfileUseInputsTest(unittest.TestCase):
+    def test_split_pgo_flags(self) -> None:
+        args = [
+            '--edition=2021',
+            '-Cprofile-generate',
+            '-Cprofile-use=pgo/default.profdata',
+            '-Cprofile-use=',
+            '-C',
+            'profile-use=../../profiles/renderer.profdata',
+            '-C',
+            'profile-generate=out/pgo',
+            '-C',
+            'profile-use=',
+            '-C',
+            'opt-level=3',
+            '-C',
+        ]
+        filtered, pgo_flags, profile_paths = rustc_wrapper.split_pgo_flags(args)
+        self.assertEqual(
+            filtered,
+            ['--edition=2021', '-C', 'opt-level=3', '-C'],
+        )
+        self.assertEqual(
+            pgo_flags,
+            [
+                '-Cprofile-generate',
+                '-Cprofile-use=pgo/default.profdata',
+                '-Cprofile-use=',
+                '-C',
+                'profile-use=../../profiles/renderer.profdata',
+                '-C',
+                'profile-generate=out/pgo',
+                '-C',
+                'profile-use=',
+            ],
+        )
+        self.assertEqual(
+            profile_paths,
+            ['pgo/default.profdata', '../../profiles/renderer.profdata'],
+        )
+
+    def test_verify_inputs_accepts_extracted_profile_use_path(self) -> None:
+        abs_build_root = os.getcwd().replace('\\', '/') + '/'
+        cases = [
+            ('chrome/build/test.profdata', 'chrome/build/test.profdata'),
+            ('./chrome/build/test.profdata', 'chrome/build/test.profdata'),
+            (r'chrome\build\test.profdata', 'chrome/build/test.profdata'),
+            (
+                abs_build_root + 'chrome/build/test.profdata',
+                'chrome/build/test.profdata',
+            ),
+        ]
+        for flag_path, dep_path in cases:
+            args = ['-Cprofile-use=' + flag_path]
+            sources = {'lib.rs'}
+            _, _, profile_paths = rustc_wrapper.split_pgo_flags(args)
+            for path in profile_paths:
+                sources.add(rustc_wrapper.normalize_path(path, abs_build_root))
+            self.assertTrue(
+                rustc_wrapper.verify_inputs(
+                    f'libfoo.rlib: lib.rs {dep_path}', sources, abs_build_root
+                )
+            )
+
+
 if __name__ == '__main__':
     unittest.main()

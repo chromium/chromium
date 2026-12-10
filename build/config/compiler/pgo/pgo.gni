@@ -34,6 +34,11 @@ declare_args() {
   # When using chrome_pgo_phase = 2, read profile data from this path.
   pgo_data_path = ""
 
+  # Whether to apply Chrome PGO instrumentation and optimization flags to Rust
+  # targets when chrome_pgo_phase is 1 or 2.
+  # TODO(crbug.com/593610928): Enable by default once verified.
+  enable_rust_pgo = false
+
   # Whether to enable temporal pgo or not (experimental).
   temporal_pgo_profile = false
 

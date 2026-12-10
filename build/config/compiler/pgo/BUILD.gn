@@ -6,8 +6,18 @@ import("//build/config/chrome_build.gni")
 import("//build/config/clang/clang.gni")
 import("//build/config/compiler/compiler.gni")
 import("//build/config/compiler/pgo/pgo.gni")
+import("//build/config/coverage/coverage.gni")
 import("//build/config/features.gni")
+import("//build/config/rust.gni")
 import("//build/toolchain/toolchain.gni")
+
+# Only enable Rust PGO when using the official Chromium Rust toolchain (to
+# avoid disrupting custom toolchains) and when coverage is disabled (`rustc`
+# forbids combining `-Cinstrument-coverage` with `-Cprofile-generate` /
+# `-Cprofile-use`).
+_use_rust_pgo = enable_rust_pgo && toolchain_has_rust &&
+                use_chromium_rust_toolchain && !use_clang_coverage
+not_needed([ "_use_rust_pgo" ])
 
 # Configuration that enables PGO instrumentation.
 config("pgo_instrumentation_flags") {
@@ -20,11 +30,17 @@ config("pgo_instrumentation_flags") {
   # are not required to be defined when we're not actually using PGO.
   if (chrome_pgo_phase == 1 && is_clang && is_a_target_toolchain) {
     cflags = [ "-fprofile-generate" ]
+    if (_use_rust_pgo) {
+      rustflags = [ "-Cprofile-generate" ]
+    }
     if (temporal_pgo_profile) {
       cflags += [
         "-mllvm",
         "-pgo-temporal-instrumentation",
       ]
+      if (_use_rust_pgo) {
+        rustflags += [ "-Cllvm-args=-pgo-temporal-instrumentation" ]
+      }
     }
 
     # Increase the value profiling counter limit on macOS to capture more
@@ -38,6 +54,9 @@ config("pgo_instrumentation_flags") {
         "-mllvm",
         "-vp-counters-per-site=6",
       ]
+      if (_use_rust_pgo) {
+        rustflags += [ "-Cllvm-args=-vp-counters-per-site=6" ]
+      }
     }
 
     if (!is_win) {
@@ -45,6 +64,10 @@ config("pgo_instrumentation_flags") {
       # linking, and embeds the path to the profile runtime library as
       # dependent library into each object file.
       ldflags = [ "-fprofile-generate" ]
+    } else if (_use_rust_pgo) {
+      # Targets with Rust objects and no C++ objects still need to pull in
+      # the profile runtime library on Windows.
+      configs = [ "//build/config/clang:compiler_profile" ]
     }
   }
 }
@@ -53,7 +76,7 @@ config("pgo_instrumentation_flags") {
 config("pgo_optimization_flags") {
   visibility = [
     ":default_pgo_flags",
-    ":pgo_renderer_optimization_flags",
+    ":renderer_pgo_flags",
   ]
 
   # Only add flags when chrome_pgo_phase == 2, so that variables we would use
@@ -171,8 +194,19 @@ config("pgo_optimization_flags") {
       # See https://crbug.com/978401
       "-Wno-backend-plugin",
     ]
+    if (_use_rust_pgo) {
+      rustflags = [
+        "-Cprofile-use=" + rebase_path(pgo_data_path, root_build_dir),
+
+        # Like -Wno-backend-plugin above: stale profiles are expected between
+        # profile rolls, so don't print a warning for every changed function.
+        "-Cllvm-args=-no-pgo-warn-mismatch",
+      ]
+    }
 
     # TODO(crbug.com/383537825): Try enabling on all platforms.
+    # Note: rustc hardcodes PGOOptions::ColdFuncOpt::Default and has no
+    # equivalent of -pgo-cold-func-opt=minsize (see crbug.com/593610928).
     if (is_android || is_fuchsia) {
       cflags += [
         "-mllvm",
@@ -193,6 +227,9 @@ config("pgo_optimization_flags") {
         "-mllvm",
         "-enable-ext-tsp-block-placement=1",
       ]
+    }
+    if (_use_rust_pgo && (!use_thin_lto || !toolchain_supports_rust_thin_lto)) {
+      rustflags += [ "-Cllvm-args=-enable-ext-tsp-block-placement=1" ]
     }
   }
 }
@@ -216,8 +253,6 @@ config("pgo_renderer_optimization_flags") {
 
   if (enable_separate_pgo && chrome_pgo_phase == 2 && is_clang &&
       is_a_target_toolchain) {
-    configs = [ ":pgo_optimization_flags" ]
-
     _pgo_target = ""
 
     if (is_win) {
@@ -263,6 +298,12 @@ config("pgo_renderer_optimization_flags") {
     inputs = [ _renderer_pgo_path ]
     cflags =
         [ "-fprofile-use=" + rebase_path(_renderer_pgo_path, root_build_dir) ]
+    if (_use_rust_pgo) {
+      # Mirrors the cflags above. Like clang, rustc uses the last
+      # -Cprofile-use value it sees.
+      rustflags =
+          [ "-Cprofile-use=" + rebase_path(_renderer_pgo_path, root_build_dir) ]
+    }
   }
 }
 
@@ -275,6 +316,11 @@ config("renderer_pgo_flags") {
   } else if (chrome_pgo_phase == 1) {
     configs = [ ":pgo_instrumentation_flags" ]
   } else if (chrome_pgo_phase == 2) {
-    configs = [ ":pgo_renderer_optimization_flags" ]
+    # List :pgo_optimization_flags before :pgo_renderer_optimization_flags so
+    # the renderer -fprofile-use / -Cprofile-use flag appears last and wins.
+    configs = [
+      ":pgo_optimization_flags",
+      ":pgo_renderer_optimization_flags",
+    ]
   }
 }

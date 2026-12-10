@@ -163,6 +163,58 @@ def normalize_path(path, abs_build_root):
     ).replace('\\', '/')
 
 
+def _is_pgo_codegen_opt(opt):
+    return (
+        opt == "profile-generate"
+        or opt.startswith("profile-generate=")
+        or opt.startswith("profile-use=")
+    )
+
+
+def split_pgo_flags(args):
+    """Splits PGO flags out of `args`.
+
+    Returns `(filtered_args, pgo_flags, profile_use_paths)`. PGO flags are
+    withheld from `.rsp.rust` and `.rustflags.json` so secondary metadata tools
+    (Clippy, `apply_fixes.py`, Crubit) do not require `.profdata` inputs or
+    churn on profile rolls, then appended back for the `rustc` invocation.
+
+    Note: callers still need the `.profdata` file in GN `inputs` so Ninja and
+    Siso/RBE track and upload it; `profile_use_paths` only registers it in
+    `verify_inputs`.
+    """
+    filtered = []
+    pgo_flags = []
+    profile_use_paths = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg.startswith("-C") and _is_pgo_codegen_opt(arg[2:]):
+            pgo_flags.append(arg)
+            if arg.startswith("-Cprofile-use="):
+                path = arg[len("-Cprofile-use=") :]
+                if path:
+                    profile_use_paths.append(path)
+            i += 1
+            continue
+        if (
+            arg == "-C"
+            and i + 1 < len(args)
+            and _is_pgo_codegen_opt(args[i + 1])
+        ):
+            next_arg = args[i + 1]
+            pgo_flags.extend([arg, next_arg])
+            if next_arg.startswith("profile-use="):
+                path = next_arg[len("profile-use=") :]
+                if path:
+                    profile_use_paths.append(path)
+            i += 2
+            continue
+        filtered.append(arg)
+        i += 1
+    return filtered, pgo_flags, profile_use_paths
+
+
 def normalize_depline(depline, abs_build_root):
     """Returns `depline` with normalized file paths.
 
@@ -609,6 +661,10 @@ def main():
         ]
     rsp_args = [remove_gn_escaping_from_rsp_args(arg) for arg in rsp_args]
     rsp_args = ExpandNestedRustStyleRspFiles(rsp_args)
+    rustc_args, cmd_pgo_flags, cmd_profile_paths = split_pgo_flags(rustc_args)
+    rsp_args, rsp_pgo_flags, rsp_profile_paths = split_pgo_flags(rsp_args)
+    for profile_path in cmd_profile_paths + rsp_profile_paths:
+        sources.add(normalize_path(profile_path, abs_build_root))
     out_rsp = str(args.rsp) + ".rust"
     with open(out_rsp, 'w') as rspfile:
         # rustc needs the rsp file to be separated by newlines. Note that GN
@@ -621,9 +677,16 @@ def main():
     _SaveRustEnvAndFlags(args.dump_rustc_env_and_flags, rustenv, rustc_args)
     PrepareRustEnvForExecution(rustenv)
 
-    # Add `--emit` and `-o` flags into the `rustc` invocation
+    # Add `--emit`, `-o`, and PGO flags into the `rustc` invocation
     # (but do this _after_ the `_SaveRustEnvAndFlags` call above).
-    rustc_args += ["--emit", args.emit, "-o", args.o]
+    rustc_args += [
+        "--emit",
+        args.emit,
+        "-o",
+        args.o,
+        *cmd_pgo_flags,
+        *rsp_pgo_flags,
+    ]
 
     if args.v:
         print(

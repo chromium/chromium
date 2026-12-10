@@ -75,6 +75,7 @@ cargo_crate("{{../name}}") {
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
     {{#unless extra_kv.include_coverage}}
+    "//build/config/compiler/pgo:default_pgo_flags",
     "//build/config/coverage:default_coverage",
     {{/unless}}
   ]

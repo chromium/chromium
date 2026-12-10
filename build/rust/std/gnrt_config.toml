@@ -164,6 +164,6 @@ extra_kv = { linked_into_std_dylib = false }
 # Suppress link directives since we specify the deps in GN configs.
 extra_kv = { skip_build_rs = true, no_link_directives = true }
 
-[crate.windows-targets]
+[crate.windows-link]
 # This target is #[no_core] which is incompatible with profiling.
 extra_kv = { include_coverage = false }

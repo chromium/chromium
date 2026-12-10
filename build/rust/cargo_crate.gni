@@ -621,6 +621,7 @@ template("cargo_crate") {
           # misleading: exercising some code from a build script doesn't give us
           # the same signal as an actual test.
           "//build/config/coverage:default_coverage",
+          "//build/config/compiler/pgo:default_pgo_flags",
         ]
         configs += [ "//build/config/compiler:no_chromium_code" ]
       }
