@@ -86,7 +86,9 @@ void QuickUnlockPrivateGetAuthTokenHelper::OnAuthSessionStarted(
     std::unique_ptr<ash::UserContext> user_context,
     std::optional<ash::AuthenticationError> error) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
-  CHECK(user_exists, base::NotFatalUntil::M161);
+  // TODO(crbug.com/590777399): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(user_exists);
   if (error.has_value()) {
     LOG(ERROR) << "Failed to start auth session, code "
                << error->get_cryptohome_error();
