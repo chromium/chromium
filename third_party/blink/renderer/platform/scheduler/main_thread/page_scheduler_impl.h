@@ -240,6 +240,7 @@ class PLATFORM_EXPORT PageSchedulerImpl : public PageScheduler {
   TraceableVariableController tracing_controller_;
   HashSet<FrameSchedulerImpl*> frame_schedulers_;
   size_t outermost_local_main_frame_count_ = 0;
+  bool is_iterating_frames_ = false;
   raw_ptr<MainThreadSchedulerImpl, DanglingUntriaged> main_thread_scheduler_;
   Persistent<AgentGroupSchedulerImpl> agent_group_scheduler_;
 

@@ -9,6 +9,8 @@
 #include <set>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/platform/allow_discouraged_type.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
@@ -171,12 +173,14 @@ class PLATFORM_EXPORT ResourceLoadScheduler final
   static constexpr size_t kOutstandingUnlimited =
       std::numeric_limits<size_t>::max();
 
-  ResourceLoadScheduler(ThrottlingPolicy initial_throttling_poilcy,
-                        ThrottleOptionOverride throttle_option_override,
-                        const DetachableResourceFetcherProperties&,
-                        FrameOrWorkerScheduler*,
-                        DetachableConsoleLogger& console_logger,
-                        LoadingBehaviorObserver* loading_behavior_observer);
+  ResourceLoadScheduler(
+      ThrottlingPolicy initial_throttling_policy,
+      ThrottleOptionOverride throttle_option_override,
+      const DetachableResourceFetcherProperties&,
+      FrameOrWorkerScheduler*,
+      DetachableConsoleLogger& console_logger,
+      LoadingBehaviorObserver* loading_behavior_observer,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner);
   ResourceLoadScheduler(const ResourceLoadScheduler&) = delete;
   ResourceLoadScheduler& operator=(const ResourceLoadScheduler&) = delete;
   ~ResourceLoadScheduler();
@@ -301,6 +305,7 @@ class PLATFORM_EXPORT ResourceLoadScheduler final
 
   // Picks up one client if there is a budget and route it to run.
   void MaybeRun();
+  void RunScheduledMaybeRun();
 
   // Grants a client to run,
   void Run(ClientId,
@@ -378,6 +383,9 @@ class PLATFORM_EXPORT ResourceLoadScheduler final
   ThrottleOptionOverride throttle_option_override_;
 
   Member<LoadingBehaviorObserver> loading_behavior_observer_;
+
+  const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
+  bool has_pending_maybe_run_task_ = false;
 };
 
 }  // namespace blink

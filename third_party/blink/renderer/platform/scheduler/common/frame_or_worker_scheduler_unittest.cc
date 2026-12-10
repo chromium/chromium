@@ -5,11 +5,13 @@
 #include "third_party/blink/renderer/platform/scheduler/public/frame_or_worker_scheduler.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/test/bind.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/scheduler/public/scheduling_lifecycle_state.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
@@ -131,6 +133,27 @@ TEST_F(FrameOrWorkerSchedulerTest,
   scheduler_->SetLifecycleState(SchedulingLifecycleState::kHidden);
   EXPECT_TRUE(handles.empty());
   EXPECT_EQ(count, 101);
+}
+
+// Validates that script execution is forbidden while notifying lifecycle
+// observers.
+TEST_F(FrameOrWorkerSchedulerTest, NotifyLifecycleObserversForbidsScript) {
+  constexpr auto kObserverType = FrameOrWorkerScheduler::ObserverType::kLoader;
+  std::optional<bool> observed_script_forbidden;
+  std::unique_ptr<FrameOrWorkerScheduler::LifecycleObserverHandle> handle(
+      scheduler_->AddLifecycleObserver(
+          kObserverType,
+          base::BindLambdaForTesting([&](SchedulingLifecycleState state) {
+            observed_script_forbidden =
+                ScriptForbiddenScope::IsScriptForbidden();
+          })));
+  EXPECT_EQ(observed_script_forbidden, false);
+  EXPECT_FALSE(ScriptForbiddenScope::IsScriptForbidden());
+
+  observed_script_forbidden.reset();
+  scheduler_->SetLifecycleState(SchedulingLifecycleState::kHidden);
+  EXPECT_EQ(observed_script_forbidden, true);
+  EXPECT_FALSE(ScriptForbiddenScope::IsScriptForbidden());
 }
 
 }  // namespace

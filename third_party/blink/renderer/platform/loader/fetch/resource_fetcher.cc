@@ -893,7 +893,8 @@ ResourceFetcher::ResourceFetcher(const ResourceFetcherInit& init)
           *properties_,
           init.frame_or_worker_scheduler,
           *console_logger_,
-          init.loading_behavior_observer)),
+          init.loading_behavior_observer,
+          freezable_task_runner_)),
       back_forward_cache_loader_helper_(init.back_forward_cache_loader_helper),
       archive_(init.archive),
       resource_timing_report_timer_(

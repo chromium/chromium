@@ -1171,7 +1171,7 @@ TEST_F(ImageResourceTest, PeriodicFlushTest) {
       ResourceLoadScheduler::ThrottlingPolicy::kNormal,
       ResourceLoadScheduler::ThrottleOptionOverride::kNone, properties,
       frame_scheduler.get(), *MakeGarbageCollected<DetachableConsoleLogger>(),
-      /*loading_behavior_observer=*/nullptr);
+      /*loading_behavior_observer=*/nullptr, task_runner);
   ImageResource* image_resource = ImageResource::CreateForTest(test_url);
 
   // Ensure that |image_resource| has a loader.

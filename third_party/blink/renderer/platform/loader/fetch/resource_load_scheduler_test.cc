@@ -120,12 +120,13 @@ class ResourceLoadSchedulerTest : public testing::Test {
     console_logger_ = MakeGarbageCollected<MockConsoleLogger>();
     loading_observer_behavior_ =
         MakeGarbageCollected<LoadingBehaviorObserverImpl>();
+    task_runner_ = base::MakeRefCounted<base::TestMockTimeTaskRunner>();
     scheduler_ = MakeGarbageCollected<ResourceLoadScheduler>(
         ResourceLoadScheduler::ThrottlingPolicy::kTight,
         ResourceLoadScheduler::ThrottleOptionOverride::kNone,
         properties->MakeDetachable(), frame_scheduler.get(),
         *MakeGarbageCollected<DetachableConsoleLogger>(console_logger_),
-        loading_observer_behavior_.Get());
+        loading_observer_behavior_.Get(), task_runner_);
     Scheduler()->SetOutstandingLimitForTesting(1);
   }
   void TearDown() override { Scheduler()->Shutdown(); }
@@ -145,6 +146,7 @@ class ResourceLoadSchedulerTest : public testing::Test {
   }
 
  protected:
+  scoped_refptr<base::TestMockTimeTaskRunner> task_runner_;
   Persistent<MockConsoleLogger> console_logger_;
   Persistent<LoadingBehaviorObserverImpl> loading_observer_behavior_;
   Persistent<ResourceLoadScheduler> scheduler_;
@@ -512,6 +514,12 @@ TEST_F(ResourceLoadSchedulerTest, AllowedRequestsRunInPriorityOrder) {
   Scheduler()->OnLifecycleStateChanged(
       scheduler::SchedulingLifecycleState::kThrottled);
 
+  // Queued requests resume asynchronously to avoid running during policy
+  // updates.
+  EXPECT_FALSE(client1->WasRun());
+  EXPECT_FALSE(client2->WasRun());
+  task_runner_->FastForwardUntilNoTasksRemain();
+
   EXPECT_TRUE(client1->WasRun());
   EXPECT_TRUE(client2->WasRun());
 
@@ -559,6 +567,13 @@ TEST_F(ResourceLoadSchedulerTest, StoppableRequestResumesWhenThrottled) {
 
   Scheduler()->OnLifecycleStateChanged(
       scheduler::SchedulingLifecycleState::kThrottled);
+
+  // Queued requests resume asynchronously to avoid running during policy
+  // updates.
+  EXPECT_FALSE(client1->WasRun());
+  EXPECT_FALSE(client2->WasRun());
+  EXPECT_FALSE(client3->WasRun());
+  task_runner_->FastForwardUntilNoTasksRemain();
 
   EXPECT_TRUE(client1->WasRun());
   EXPECT_FALSE(client2->WasRun());
@@ -768,6 +783,36 @@ TEST_F(ResourceLoadSchedulerTest, ConsoleMessage) {
   // Reset the reference to ensure scheduler won't keep a reference to the
   // destroyed clock.
   Scheduler()->SetClockForTesting(nullptr);
+}
+
+// Validates that multiple lifecycle state changes coalesce into a single
+// asynchronous `MaybeRun()` task and do not run clients synchronously.
+TEST_F(ResourceLoadSchedulerTest, OnLifecycleStateChangedCoalescesMaybeRun) {
+  Scheduler()->OnLifecycleStateChanged(
+      scheduler::SchedulingLifecycleState::kStopped);
+
+  MockClient* client = MakeGarbageCollected<MockClient>();
+  ResourceLoadScheduler::ClientId id = ResourceLoadScheduler::kInvalidClientId;
+  Scheduler()->Request(client, ThrottleOption::kStoppable,
+                       ResourceLoadPriority::kMedium, 0 /* intra_priority */,
+                       &id);
+  EXPECT_NE(ResourceLoadScheduler::kInvalidClientId, id);
+  EXPECT_FALSE(client->WasRun());
+  EXPECT_EQ(task_runner_->GetPendingTaskCount(), 0u);
+
+  // Multiple transitions should coalesce into a single posted task.
+  Scheduler()->OnLifecycleStateChanged(
+      scheduler::SchedulingLifecycleState::kThrottled);
+  Scheduler()->OnLifecycleStateChanged(
+      scheduler::SchedulingLifecycleState::kHidden);
+  Scheduler()->OnLifecycleStateChanged(
+      scheduler::SchedulingLifecycleState::kNotThrottled);
+  EXPECT_FALSE(client->WasRun());
+  EXPECT_EQ(task_runner_->GetPendingTaskCount(), 1u);
+
+  task_runner_->FastForwardUntilNoTasksRemain();
+  EXPECT_TRUE(client->WasRun());
+  EXPECT_TRUE(Release(id));
 }
 
 }  // namespace

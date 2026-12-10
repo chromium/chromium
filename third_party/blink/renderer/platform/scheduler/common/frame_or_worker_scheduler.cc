@@ -12,6 +12,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/observer_list.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "v8/include/v8-isolate.h"
 
@@ -135,6 +136,9 @@ void FrameOrWorkerScheduler::RemoveLifecycleObserver(
 }
 
 void FrameOrWorkerScheduler::NotifyLifecycleObservers() {
+  // Lifecycle observers are invoked during scheduler policy updates and must
+  // not synchronously execute script.
+  ScriptForbiddenScope forbid_script;
   for (auto& observer : lifecycle_observers_) {
     observer.callback_.Run(CalculateLifecycleState(observer.observer_type_));
   }

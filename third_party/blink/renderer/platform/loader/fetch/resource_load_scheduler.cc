@@ -91,7 +91,8 @@ ResourceLoadScheduler::ResourceLoadScheduler(
     const DetachableResourceFetcherProperties& resource_fetcher_properties,
     FrameOrWorkerScheduler* frame_or_worker_scheduler,
     DetachableConsoleLogger& console_logger,
-    LoadingBehaviorObserver* loading_behavior_observer)
+    LoadingBehaviorObserver* loading_behavior_observer,
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner)
     : resource_fetcher_properties_(resource_fetcher_properties),
       policy_(initial_throttling_policy),
       outstanding_limit_for_throttled_frame_scheduler_(
@@ -99,7 +100,9 @@ ResourceLoadScheduler::ResourceLoadScheduler(
       console_logger_(console_logger),
       clock_(base::DefaultClock::GetInstance()),
       throttle_option_override_(throttle_option_override),
-      loading_behavior_observer_(loading_behavior_observer) {
+      loading_behavior_observer_(loading_behavior_observer),
+      task_runner_(std::move(task_runner)) {
+  CHECK(task_runner_);
   if (!frame_or_worker_scheduler) {
     return;
   }
@@ -286,6 +289,31 @@ void ResourceLoadScheduler::OnLifecycleStateChanged(
     ShowConsoleMessageIfNeeded();
   }
 
+  if (state == scheduler::SchedulingLifecycleState::kStopped) {
+    // Entering `kStopped` drops the outstanding limit to 0 across all
+    // priorities, so no queued request can become runnable.
+#if DCHECK_IS_ON()
+    for (int p = static_cast<int>(ResourceLoadPriority::kLowest);
+         p <= static_cast<int>(ResourceLoadPriority::kHighest); ++p) {
+      DCHECK_EQ(GetOutstandingLimit(static_cast<ResourceLoadPriority>(p)), 0u);
+    }
+#endif
+    return;
+  }
+
+  // Defer `MaybeRun()` so queued loads (which may synchronously fail and
+  // dispatch script events) never start during a scheduler policy update.
+  // Skip posting if a task is already pending or there are no queued requests.
+  if (!has_pending_maybe_run_task_ && !pending_request_map_.empty()) {
+    has_pending_maybe_run_task_ = true;
+    task_runner_->PostTask(
+        FROM_HERE, BindOnce(&ResourceLoadScheduler::RunScheduledMaybeRun,
+                            WrapWeakPersistent(this)));
+  }
+}
+
+void ResourceLoadScheduler::RunScheduledMaybeRun() {
+  has_pending_maybe_run_task_ = false;
   MaybeRun();
 }
 
