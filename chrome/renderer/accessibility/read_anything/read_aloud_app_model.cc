@@ -7,30 +7,8 @@
 #include <string>
 
 #include "base/metrics/histogram_functions.h"
-#include "base/no_destructor.h"
-#include "base/task/task_traits.h"
-#include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/values.h"
-#include "chrome/renderer/accessibility/phrase_segmentation/dependency_parser_model.h"
-
-namespace {
-
-// Returns the dependency parser model for this renderer process.
-// All access to this model is asynchronous and safely executed on a background
-// sequenced task runner.
-base::SequenceBound<DependencyParserModel>& GetDependencyParserModel_() {
-  static base::NoDestructor<base::SequenceBound<DependencyParserModel>>
-      instance;
-  if (instance->is_null()) {
-    *instance = base::SequenceBound<DependencyParserModel>(
-        base::ThreadPool::CreateSequencedTaskRunner(
-            {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
-  }
-  return *instance;
-}
-
-}  // namespace
 
 ReadAloudAppModel::ReadAloudAppModel() {
   // TODO(crbug.com/580978096): Each SingleSampleMetric records its sample when
@@ -64,11 +42,6 @@ void ReadAloudAppModel::SetLanguageEnabled(const std::string& lang,
 bool ReadAloudAppModel::IsHighlightOn() {
   return highlight_granularity_ !=
          static_cast<int>(read_anything::mojom::HighlightGranularity::kOff);
-}
-
-base::SequenceBound<DependencyParserModel>&
-ReadAloudAppModel::GetDependencyParserModel() {
-  return GetDependencyParserModel_();
 }
 
 void ReadAloudAppModel::ResetAndLogSingleSampleMetrics() {

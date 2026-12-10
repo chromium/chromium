@@ -36,7 +36,6 @@
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything_util.h"
 #include "chrome/renderer/accessibility/ax_tree_distiller.h"
-#include "chrome/renderer/accessibility/phrase_segmentation/dependency_parser_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_app_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller_factory.h"
@@ -163,7 +162,10 @@ ReadAnythingAppController* ReadAnythingAppController::Install(
 
 ReadAnythingAppController::ReadAnythingAppController(
     content::RenderFrame* render_frame)
-    : content::RenderFrameObserver(render_frame) {
+    : content::RenderFrameObserver(render_frame),
+      text_analyzer_(base::BindRepeating(
+          &ReadAnythingAppController::RequestDependencyParserModel,
+          base::Unretained(this))) {
   post_user_entry_draw_timer_ = std::make_unique<base::RetainingOneShotTimer>(
       FROM_HERE, base::Seconds(kPostInputDistillSeconds),
       base::BindRepeating(
@@ -912,6 +914,12 @@ void ReadAnythingAppController::RequestReadabilityDistillation(
     read_anything::mojom::UntrustedPageHandler::
         RequestReadabilityDistillationCallback callback) {
   page_handler_->RequestReadabilityDistillation(reason, std::move(callback));
+}
+
+void ReadAnythingAppController::RequestDependencyParserModel(
+    read_anything::mojom::UntrustedPageHandler::GetDependencyParserModelCallback
+        callback) {
+  page_handler_->GetDependencyParserModel(std::move(callback));
 }
 
 void ReadAnythingAppController::OnDistillationComplete(
@@ -2188,30 +2196,10 @@ void ReadAnythingAppController::OnConnected() {
       page_handler_.BindNewPipeAndPassReceiver());
   render_frame()->GetBrowserInterfaceBroker().GetInterface(
       std::move(page_handler_factory_receiver));
+  text_analyzer_.Initialize();
 
-  // Asynchronously check the availability of the sequence-bound dependency
-  // parser model used by phrase-based highlighting.
-  if (features::IsReadAnythingReadAloudPhraseHighlightingEnabled()) {
-    read_aloud_model_.GetDependencyParserModel()
-        .AsyncCall(&DependencyParserModel::IsAvailable)
-        .Then(base::BindOnce(&ReadAnythingAppController::
-                                 OnDependencyParserModelAvailabilityChecked,
-                             weak_ptr_factory_.GetWeakPtr()));
-  }
   SetDistillationState(
       read_anything::mojom::ReadAnythingDistillationState::kNotAttempted);
-}
-
-void ReadAnythingAppController::OnDependencyParserModelAvailabilityChecked(
-    bool is_available) {
-  if (!features::IsReadAnythingReadAloudPhraseHighlightingEnabled() ||
-      is_available) {
-    return;
-  }
-
-  page_handler_->GetDependencyParserModel(
-      base::BindOnce(&ReadAnythingAppController::UpdateDependencyParserModel,
-                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 void ReadAnythingAppController::OnCopy() const {
@@ -2999,29 +2987,17 @@ void ReadAnythingAppController::OnUrlInformationSet() {
                         : ReadAloudAppModel::ReadAloudStopSource::kChangePage);
 }
 
-void ReadAnythingAppController::UpdateDependencyParserModel(
-    base::File model_file) {
-  read_aloud_model_.GetDependencyParserModel()
-      .AsyncCall(&DependencyParserModel::UpdateWithFile)
-      .WithArgs(std::move(model_file));
-}
-
 void ReadAnythingAppController::RequestPhraseBoundaries(
     int request_id,
     const std::vector<std::u16string>& sentences) {
-  if (!features::IsReadAnythingReadAloudPhraseHighlightingEnabled() ||
-      sentences.empty()) {
+  if (!features::IsReadAnythingReadAloudPhraseHighlightingEnabled()) {
     return;
   }
 
-  // If the model isn't available yet, this returns an empty list of
-  // boundaries for each sentence.
-  read_aloud_model_.GetDependencyParserModel()
-      .AsyncCall(&DependencyParserModel::GetPhraseBoundariesForSentences)
-      .WithArgs(sentences)
-      .Then(
-          base::BindOnce(&ReadAnythingAppController::OnPhraseBoundariesComputed,
-                         weak_ptr_factory_.GetWeakPtr(), request_id));
+  text_analyzer_.RequestPhraseBoundaries(
+      sentences,
+      base::BindOnce(&ReadAnythingAppController::OnPhraseBoundariesComputed,
+                     weak_ptr_factory_.GetWeakPtr(), request_id));
 }
 
 void ReadAnythingAppController::OnPhraseBoundariesComputed(
@@ -3044,11 +3020,6 @@ void ReadAnythingAppController::OnPhraseBoundariesComputed(
   }
   ExecuteJavaScript("chrome.readingMode.onPhraseBoundariesReady(" +
                     base::NumberToString(request_id) + ", " + *json + ");");
-}
-
-base::SequenceBound<DependencyParserModel>&
-ReadAnythingAppController::GetDependencyParserModelForTesting() {
-  return read_aloud_model_.GetDependencyParserModel();
 }
 
 void ReadAnythingAppController::OnTreeAdded(ui::AXTree* tree) {

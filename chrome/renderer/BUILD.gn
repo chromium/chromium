@@ -377,6 +377,8 @@ static_library("renderer") {
       "accessibility/read_anything/read_anything_screen2x_distiller.h",
       "accessibility/read_anything/read_anything_text_aligner.cc",
       "accessibility/read_anything/read_anything_text_aligner.h",
+      "accessibility/read_anything/read_anything_text_analyzer.cc",
+      "accessibility/read_anything/read_anything_text_analyzer.h",
       "media/chrome_speech_recognition_client.cc",
       "media/chrome_speech_recognition_client.h",
       "password_manager/remote_actor_credential_sharing_extension.cc",
@@ -687,6 +689,7 @@ source_set("unit_tests") {
       "accessibility/read_anything/read_anything_app_model_unittest.cc",
       "accessibility/read_anything/read_anything_node_utils_unittest.cc",
       "accessibility/read_anything/read_anything_text_aligner_unittest.cc",
+      "accessibility/read_anything/read_anything_text_analyzer_unittest.cc",
       "media/webrtc_logging_agent_impl_unittest.cc",
       "searchbox/searchbox_unittest.cc",
     ]

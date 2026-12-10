@@ -21,12 +21,10 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
-#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything_util.h"
 #include "chrome/renderer/accessibility/ax_tree_distiller.h"
-#include "chrome/renderer/accessibility/phrase_segmentation/dependency_parser_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_aloud_app_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller_factory.h"
@@ -318,7 +316,6 @@ class ReadAnythingAppControllerTest : public testing::Test {
   void TearDown() override {
     page_handler_.FlushForTesting();
     if (controller_) {
-      controller_->GetDependencyParserModelForTesting().Reset();
       controller_->OnDestruct();
       controller_ = nullptr;
     }
@@ -3693,78 +3690,6 @@ TEST_F(ReadAnythingAppControllerTest,
   controller().SetLanguageForTesting("");
   ASSERT_EQ(controller().GetLanguageCodeForSpeech(), "es");
   ASSERT_TRUE(model().requires_tree_lang());
-}
-
-TEST_F(ReadAnythingAppControllerTest,
-       GetDependencyParserModel_UnavailableWithoutModelFile) {
-  auto& model = controller().GetDependencyParserModelForTesting();
-  base::test::TestFuture<bool> future;
-  model.AsyncCall(&DependencyParserModel::IsAvailable)
-      .Then(future.GetCallback());
-  EXPECT_FALSE(future.Get());
-}
-
-TEST_F(ReadAnythingAppControllerTest,
-       GetDependencyParserModel_AvailableWithValidModelFile) {
-  controller().UpdateDependencyParserModel(test::GetValidModelFile());
-  auto& model = controller().GetDependencyParserModelForTesting();
-
-  base::test::TestFuture<bool> future;
-  model.AsyncCall(&DependencyParserModel::IsAvailable)
-      .Then(future.GetCallback());
-  EXPECT_TRUE(future.Get());
-}
-
-TEST_F(ReadAnythingAppControllerTest,
-       GetDependencyParserModel_UnavailableWithInvalidModelFile) {
-  controller().UpdateDependencyParserModel(test::GetInvalidModelFile());
-  auto& model = controller().GetDependencyParserModelForTesting();
-
-  base::test::TestFuture<bool> future;
-  model.AsyncCall(&DependencyParserModel::IsAvailable)
-      .Then(future.GetCallback());
-  EXPECT_FALSE(future.Get());
-}
-
-TEST_F(
-    ReadAnythingAppControllerTest,
-    OnDependencyParserModelAvailabilityChecked_Unavailable_RequestsModelWithoutChangingDistillationState) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      features::kReadAnythingReadAloudPhraseHighlighting);
-
-  // Set distillation state to an active state.
-  model().set_distillation_state(
-      read_anything::mojom::ReadAnythingDistillationState::
-          kDistillationWithContent);
-
-  EXPECT_CALL(page_handler_, GetDependencyParserModel(testing::_))
-      .Times(1)
-      .WillOnce(base::test::RunOnceCallback<0>(base::File()));
-  EXPECT_CALL(page_handler_, OnDistillationStateChanged(testing::_)).Times(0);
-
-  controller().OnDependencyParserModelAvailabilityChecked(
-      /*is_available=*/false);
-  page_handler_.FlushForTesting();
-
-  // Distillation state should remain unchanged.
-  EXPECT_EQ(model().distillation_state(),
-            read_anything::mojom::ReadAnythingDistillationState::
-                kDistillationWithContent);
-}
-
-TEST_F(ReadAnythingAppControllerTest,
-       OnDependencyParserModelAvailabilityChecked_FeatureDisabled_DoesNothing) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      features::kReadAnythingReadAloudPhraseHighlighting);
-
-  EXPECT_CALL(page_handler_, GetDependencyParserModel(testing::_)).Times(0);
-  EXPECT_CALL(page_handler_, OnDistillationStateChanged(testing::_)).Times(0);
-
-  controller().OnDependencyParserModelAvailabilityChecked(
-      /*is_available=*/false);
-  page_handler_.FlushForTesting();
 }
 
 TEST_F(ReadAnythingAppControllerTest,

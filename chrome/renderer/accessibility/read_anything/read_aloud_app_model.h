@@ -10,11 +10,9 @@
 #include <string>
 
 #include "base/metrics/single_sample_metrics.h"
-#include "base/threading/sequence_bound.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
-#include "chrome/renderer/accessibility/phrase_segmentation/dependency_parser_model.h"
 
 class ReadAnythingReadAloudAppModelTest;
 
@@ -104,9 +102,6 @@ class ReadAloudAppModel {
       base::ListValue* languages_enabled_in_pref,
       base::DictValue* voices,
       read_anything::mojom::HighlightGranularity granularity);
-
-  // Get the dependency parsing model for this renderer process.
-  base::SequenceBound<DependencyParserModel>& GetDependencyParserModel();
 
   void ResetAndLogSingleSampleMetrics();
 

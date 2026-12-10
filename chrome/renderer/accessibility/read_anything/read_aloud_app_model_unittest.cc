@@ -28,7 +28,6 @@ class ReadAnythingReadAloudAppModelTest : public testing::Test {
   }
 
   void TearDown() override {
-    model_->GetDependencyParserModel().Reset();
     task_environment_.RunUntilIdle();
     model_.reset();
     testing::Test::TearDown();
