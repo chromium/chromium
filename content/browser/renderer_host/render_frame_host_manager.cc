@@ -6077,10 +6077,23 @@ void RenderFrameHostManager::CommitPending(
     // Note that observers of RenderViewReady() will see the updated main frame
     // routing ID, since PostRenderViewReady() posts a task.
     //
+    // Similarly, when a crashed main frame is replaced without an early
+    // commit (see ShouldSkipEarlyCommitPendingForCrashedFrame()), the new
+    // RenderFrameHost uses a speculative RenderViewHost. That RenderViewHost's
+    // main frame is already the new RenderFrameHost, so is_active() is
+    // already true, even though the RenderViewHost only becomes current now.
+    // Its earlier RenderViewReady event was ignored because it wasn't current
+    // yet (see WebContentsImpl::RenderViewReady()), so dispatch it now that
+    // it's current.
+    //
     // TODO(alexmos): Remove this and move RenderViewReady consumers to use
     // the main frame's RenderFrameCreated instead.
-    if (!new_rvh->is_active())
+    const bool is_replacing_crashed_rvh =
+        ShouldSkipEarlyCommitPendingForCrashedFrame() && old_rvh != new_rvh &&
+        old_render_frame_host->must_be_replaced_for_crash();
+    if (!new_rvh->is_active() || is_replacing_crashed_rvh) {
       new_rvh->PostRenderViewReady();
+    }
 
     new_rvh->SetMainFrameRoutingId(render_frame_host_->GetRoutingID());
     if (old_rvh != new_rvh)

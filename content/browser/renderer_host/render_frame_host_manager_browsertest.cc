@@ -30,6 +30,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -7920,6 +7921,122 @@ IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
   EXPECT_EQ(second_rfh->GetProcess(), first_process);
   EXPECT_EQ(second_rfh->GetSiteInstance(), first_site_instance);
   EXPECT_EQ(first_url, second_rfh->GetLastCommittedURL());
+}
+
+namespace {
+
+// Counts RenderViewReady() notifications for a WebContents.
+class RenderViewReadyCounter : public WebContentsObserver {
+ public:
+  explicit RenderViewReadyCounter(WebContents* web_contents)
+      : WebContentsObserver(web_contents) {}
+
+  // WebContentsObserver:
+  void RenderViewReady() override { ++count_; }
+
+  int count() const { return count_; }
+
+ private:
+  int count_ = 0;
+};
+
+}  // namespace
+
+// Check that observers get a RenderViewReady() notification after a crashed
+// main frame is reloaded without the early commit, just like they do with the
+// early commit.  The reload uses a speculative RenderViewHost, whose
+// RenderViewReady event fires before it becomes current.
+IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
+                       CrashRecovery_DispatchesRenderViewReady) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  RenderFrameHostWrapper crashed_rfh(web_contents->GetPrimaryMainFrame());
+
+  // Terminate the current a.com process.
+  RenderProcessHost* process = crashed_rfh->GetProcess();
+  RenderProcessHostWatcher crash_observer(
+      process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  EXPECT_TRUE(process->Shutdown(0));
+  crash_observer.Wait();
+
+  // Reload the crashed tab and wait for request start.  The reload should use
+  // a speculative RenderFrameHost with its own speculative RenderViewHost,
+  // whose RenderViewReady() isn't dispatched to observers while the crashed
+  // RenderFrameHost is still current.
+  RenderViewReadyCounter counter(web_contents);
+  TestNavigationManager manager(web_contents, url);
+  web_contents->GetController().Reload(ReloadType::NORMAL, false);
+  EXPECT_TRUE(manager.WaitForRequestStart());
+  RenderFrameHostImpl* speculative_rfh = web_contents->GetPrimaryFrameTree()
+                                             .root()
+                                             ->render_manager()
+                                             ->speculative_frame_host();
+  ASSERT_TRUE(speculative_rfh);
+  EXPECT_TRUE(speculative_rfh->render_view_host()->is_speculative());
+  EXPECT_NE(crashed_rfh->GetRenderViewHost(),
+            speculative_rfh->GetRenderViewHost());
+  EXPECT_EQ(0, counter.count());
+
+  // Once the reload commits, observers should get RenderViewReady().
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
+  EXPECT_TRUE(manager.was_committed());
+  EXPECT_TRUE(crashed_rfh.IsDestroyed());
+  EXPECT_EQ(speculative_rfh, web_contents->GetPrimaryMainFrame());
+  // CommitPending() posts RenderViewReady() as a task, so it hasn't run yet
+  // when the navigation finishes.  Wait for it.
+  EXPECT_TRUE(base::test::RunUntil([&]() { return counter.count() > 0; }));
+}
+
+// Same as above, but for a cross-site navigation away from a crashed main
+// frame, which uses a new RenderViewHost that starts out with a main frame
+// proxy rather than a speculative RenderViewHost.
+IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
+                       CrashRecovery_DispatchesRenderViewReadyCrossSite) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  // Isolate b.com so that it doesn't share a SiteInstance with a.com, even
+  // without strict site isolation (e.g., on Android).
+  IsolateOriginsForTesting(embedded_test_server(), shell()->web_contents(),
+                           {"b.com"});
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+  RenderFrameHostWrapper crashed_rfh(web_contents->GetPrimaryMainFrame());
+
+  // Terminate the current a.com process.
+  RenderProcessHost* process = crashed_rfh->GetProcess();
+  RenderProcessHostWatcher crash_observer(
+      process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  EXPECT_TRUE(process->Shutdown(0));
+  crash_observer.Wait();
+
+  // Navigate the crashed tab to b.com and wait for request start.  The new
+  // RenderViewHost isn't speculative and isn't active yet.
+  RenderViewReadyCounter counter(web_contents);
+  TestNavigationManager manager(web_contents, url_b);
+  shell()->LoadURL(url_b);
+  EXPECT_TRUE(manager.WaitForRequestStart());
+  RenderFrameHostImpl* speculative_rfh = web_contents->GetPrimaryFrameTree()
+                                             .root()
+                                             ->render_manager()
+                                             ->speculative_frame_host();
+  ASSERT_TRUE(speculative_rfh);
+  RenderViewHostImpl* new_rvh = speculative_rfh->render_view_host();
+  EXPECT_NE(crashed_rfh->GetRenderViewHost(), new_rvh);
+  EXPECT_FALSE(new_rvh->is_speculative());
+  EXPECT_FALSE(new_rvh->is_active());
+  EXPECT_EQ(0, counter.count());
+
+  // Once the navigation commits, observers should get RenderViewReady().
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
+  EXPECT_TRUE(manager.was_committed());
+  EXPECT_TRUE(crashed_rfh.IsDestroyed());
+  EXPECT_EQ(speculative_rfh, web_contents->GetPrimaryMainFrame());
+  EXPECT_TRUE(base::test::RunUntil([&]() { return counter.count() > 0; }));
 }
 
 // Check that a cross-site navigation in a crashed main frame will skip the
