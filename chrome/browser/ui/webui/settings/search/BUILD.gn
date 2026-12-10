@@ -67,6 +67,7 @@ source_set("search") {
 
   public_deps = [
     "//base",
+    "//chrome/browser/performance_manager/public/user_tuning",
     "//chrome/browser/ui/fuzzy_search",
     "//chrome/browser/ui/webui/settings/search/mojom",
     "//mojo/public/cpp/bindings",
@@ -95,6 +96,8 @@ source_set("unit_tests") {
     "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",
     "//chrome/browser/net",
+    "//chrome/browser/performance_manager:test_support",
+    "//chrome/browser/performance_manager/public/user_tuning",
     "//chrome/browser/search_engines",
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/tabs/organizer",
@@ -128,6 +131,7 @@ source_set("unit_tests") {
 
   if (is_chromeos) {
     deps += [
+      "//ash/constants",
       "//chrome/browser/ash/login/users:test_support",
       "//components/user_manager",
     ]

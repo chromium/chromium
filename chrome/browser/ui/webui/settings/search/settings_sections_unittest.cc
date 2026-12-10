@@ -8,10 +8,12 @@
 #include <vector>
 
 #include "build/build_config.h"
+#include "chrome/browser/performance_manager/test_support/test_user_performance_tuning_manager_environment.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -20,7 +22,6 @@
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/net/stub_resolver_config_reader.h"
 #include "chrome/browser/net/system_network_context_manager.h"
-#include "chrome/test/base/testing_browser_process.h"
 #endif
 
 namespace settings_search {
@@ -33,6 +34,10 @@ using ::testing::Property;
 
 TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
   content::BrowserTaskEnvironment task_environment;
+  performance_manager::user_tuning::TestUserPerformanceTuningManagerEnvironment
+      performance_manager_env;
+  performance_manager_env.SetUp(
+      TestingBrowserProcess::GetGlobal()->local_state());
 #if !BUILDFLAG(IS_CHROMEOS)
   StubResolverConfigReader stub_resolver_config_reader(
       TestingBrowserProcess::GetGlobal()->local_state());
@@ -66,6 +71,9 @@ TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(Property(&SettingsSearchItem::id,
                                         mojom::SettingId::kSiteSettings))));
+
+  sections.clear();
+  performance_manager_env.TearDown();
 }
 
 }  // namespace

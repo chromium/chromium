@@ -6,9 +6,12 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
+#include "chrome/browser/performance_manager/public/user_tuning/user_tuning_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/common/webui_url_constants.h"
@@ -22,6 +25,14 @@ namespace {
 using mojom::SettingId;
 
 constexpr int kPerformanceBreadcrumbs[] = {IDS_SETTINGS_PERFORMANCE_PAGE_TITLE};
+
+SettingId EnergySaverSettingId() {
+  // Mirrors loadTimeData "isBatterySaverModeManagedByOS" in
+  // battery_page.html.ts.
+  return performance_manager::user_tuning::IsBatterySaverModeManagedByOS()
+             ? SettingId::kOpenChromeOsEnergySaver
+             : SettingId::kEnergySaver;
+}
 
 }  // namespace
 
@@ -71,6 +82,38 @@ void PerformanceSection::RegisterSearchItems(Profile* profile) {
     performance.Add(SettingId::kOverrideCpuPerformanceTier,
                     IDS_SETTINGS_CPU_PERFORMANCE_OVERRIDE_TITLE);
   }
+
+  // Mirrors performance_page_index.ts: the Power section is shown only when
+  // the device has a battery, which BatterySaverModeManager may determine
+  // asynchronously.
+  auto* manager =
+      performance_manager::user_tuning::BatterySaverModeManager::GetInstance();
+  battery_saver_observation_.Observe(manager);
+  UpdateEnergySaverItem(manager->DeviceHasBattery());
+}
+
+void PerformanceSection::UpdateEnergySaverItem(bool device_has_battery) {
+  if (device_has_battery == energy_saver_shown_) {
+    return;
+  }
+  energy_saver_shown_ = device_has_battery;
+  const SettingId id = EnergySaverSettingId();
+  if (!device_has_battery) {
+    registry()->RemoveItem(id);
+    return;
+  }
+  Page performance(registry(), chrome::kPerformanceSubPage,
+                   kPerformanceBreadcrumbs);
+  performance.Add(id, IDS_SETTINGS_PERFORMANCE_BATTERY_SAVER_MODE_SETTING,
+                  IDS_SETTINGS_TAG_ENERGY_SAVER);
+}
+
+void PerformanceSection::OnDeviceHasBatteryChanged(bool device_has_battery) {
+  UpdateEnergySaverItem(device_has_battery);
+}
+
+void PerformanceSection::OnBatterySaverModeManagerDestroyed() {
+  battery_saver_observation_.Reset();
 }
 
 }  // namespace settings_search

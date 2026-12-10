@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SETTINGS_SEARCH_PERFORMANCE_SECTION_H_
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_SEARCH_PERFORMANCE_SECTION_H_
 
+#include "base/scoped_observation.h"
+#include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 
 class Profile;
@@ -13,7 +15,9 @@ namespace settings_search {
 
 // Searchable settings on the Performance page. Each item is registered under
 // the same conditions that show its control on the page.
-class PerformanceSection : public SettingsSection {
+class PerformanceSection : public SettingsSection,
+                           public performance_manager::user_tuning::
+                               BatterySaverModeManager::Observer {
  public:
   // `registry` must be non-null and outlive this; `profile` must be non-null
   // and is only used during construction.
@@ -24,6 +28,20 @@ class PerformanceSection : public SettingsSection {
 
  private:
   void RegisterSearchItems(Profile* profile);
+
+  // Adds or removes the Energy Saver item to match whether the Performance
+  // page shows the Power section.
+  void UpdateEnergySaverItem(bool device_has_battery);
+
+  // performance_manager::user_tuning::BatterySaverModeManager::Observer:
+  void OnDeviceHasBatteryChanged(bool device_has_battery) override;
+  void OnBatterySaverModeManagerDestroyed() override;
+
+  base::ScopedObservation<
+      performance_manager::user_tuning::BatterySaverModeManager,
+      performance_manager::user_tuning::BatterySaverModeManager::Observer>
+      battery_saver_observation_{this};
+  bool energy_saver_shown_ = false;
 };
 
 }  // namespace settings_search
