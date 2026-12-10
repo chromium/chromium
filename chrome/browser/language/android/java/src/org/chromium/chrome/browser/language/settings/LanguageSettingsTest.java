@@ -45,7 +45,6 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.language.R;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.browser.translate.TranslateBridge;
@@ -75,7 +74,8 @@ public class LanguageSettingsTest {
         mSettingsActivityTestRule.startSettingsActivity();
         mActivity = mSettingsActivityTestRule.getActivity();
         mProfile =
-                ThreadUtils.runOnUiThreadBlocking(() -> ProfileManager.getLastUsedRegularProfile());
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mSettingsActivityTestRule.getFragment().getProfile());
     }
 
     private void addLanguage() {
