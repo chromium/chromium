@@ -211,11 +211,10 @@ void Unpack(base::OnceCallback<void(const Unpacker::Result&)> callback,
 }  // namespace
 
 base::OnceClosure InstallOperation(
+    scoped_refptr<Configurator> config,
     scoped_refptr<CrxCache> crx_cache,
-    std::unique_ptr<Unzipper> unzipper,
     crx_file::VerifierFormat crx_format,
     const std::string& id,
-    const std::string& prod_id,
     const std::string& file_hash,
     const std::vector<uint8_t>& pk_hash,
     scoped_refptr<CrxInstaller> installer,
@@ -240,7 +239,8 @@ base::OnceClosure InstallOperation(
                              std::move(installer_result_callback),
                              std::move(callback), event_adder, crx_file),
               std::move(install_params), installer, progress_callback),
-          id, prod_id, crx_file, std::move(unzipper), pk_hash, crx_format,
+          id, config->GetProdId(), crx_file,
+          config->GetUnzipperFactory()->Create(), pk_hash, crx_format,
           is_foreground));
   return base::DoNothing();
 }

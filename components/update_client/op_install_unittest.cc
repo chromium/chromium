@@ -19,12 +19,12 @@
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
 #include "components/crx_file/crx_verifier.h"
-#include "components/services/unzip/in_process_unzipper.h"
+#include "components/prefs/testing_pref_service.h"
 #include "components/update_client/crx_cache.h"
+#include "components/update_client/persisted_data.h"
 #include "components/update_client/test_configurator.h"
 #include "components/update_client/test_installer.h"
 #include "components/update_client/test_utils.h"
-#include "components/update_client/unzip/unzip_impl.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -48,7 +48,12 @@ struct InstallOutcome {
 
 class InstallOperationTest : public testing::Test {
  protected:
-  void SetUp() override { ASSERT_TRUE(temp_dir_.CreateUniqueTempDir()); }
+  InstallOperationTest() { RegisterPersistedDataPrefs(pref_.registry()); }
+
+  void SetUp() override {
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    config_ = base::MakeRefCounted<TestConfigurator>(&pref_);
+  }
 
   // Copies the test file `file_name` into a new directory of its own, the way
   // a downloader hands a CRX to `InstallOperation()`.
@@ -68,11 +73,7 @@ class InstallOperationTest : public testing::Test {
     base::test::TestFuture<base::expected<base::FilePath, CategorizedError>>
         op_future;
     InstallOperation(
-        std::move(cache),
-        base::MakeRefCounted<UnzipChromiumFactory>(
-            base::BindRepeating(&unzip::LaunchInProcessUnzipper))
-            ->Create(),
-        crx_file::VerifierFormat::CRX3, kJebgAppId, "InstallOperationTest",
+        config_, std::move(cache), crx_file::VerifierFormat::CRX3, kJebgAppId,
         file_hash, base::ToVector(jebg_hash), installer_,
         /*install_params=*/nullptr, /*is_foreground=*/true,
         /*event_adder=*/base::DoNothing(), /*state_tracker=*/base::DoNothing(),
@@ -87,6 +88,8 @@ class InstallOperationTest : public testing::Test {
   // the directory is deleted.
   base::ScopedTempDir temp_dir_;
   base::test::TaskEnvironment env_;
+  TestingPrefServiceSimple pref_;
+  scoped_refptr<TestConfigurator> config_;
   scoped_refptr<TestInstaller> installer_ =
       base::MakeRefCounted<TestInstaller>();
 };

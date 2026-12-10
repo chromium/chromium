@@ -17,10 +17,11 @@
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/types/expected.h"
-#include "components/services/patch/in_process_file_patcher.h"
+#include "components/prefs/testing_pref_service.h"
 #include "components/update_client/crx_cache.h"
-#include "components/update_client/patch/patch_impl.h"
+#include "components/update_client/persisted_data.h"
 #include "components/update_client/protocol_definition.h"
+#include "components/update_client/test_configurator.h"
 #include "components/update_client/test_utils.h"
 #include "components/update_client/update_client_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -29,6 +30,8 @@ namespace update_client {
 
 class PuffOperationTest : public ::testing::TestWithParam<bool> {
  public:
+  PuffOperationTest() { RegisterPersistedDataPrefs(pref_.registry()); }
+
   bool IsForeground() const { return GetParam(); }
 
  private:
@@ -36,7 +39,10 @@ class PuffOperationTest : public ::testing::TestWithParam<bool> {
   base::test::TaskEnvironment env_;
 
  protected:
-  void SetUp() override { ASSERT_TRUE(temp_dir_.CreateUniqueTempDir()); }
+  void SetUp() override {
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    config_ = base::MakeRefCounted<TestConfigurator>(&pref_);
+  }
 
   base::FilePath TempPath(const std::string& basename) {
     return temp_dir_.GetPath().AppendUTF8(basename);
@@ -62,6 +68,8 @@ class PuffOperationTest : public ::testing::TestWithParam<bool> {
   }
 
   SEQUENCE_CHECKER(sequence_checker_);
+  TestingPrefServiceSimple pref_;
+  scoped_refptr<TestConfigurator> config_;
   base::RunLoop loop_;
   std::vector<base::DictValue> pings_;
 
@@ -89,11 +97,7 @@ TEST_P(PuffOperationTest, Success) {
                                                     UnpackerError> r) {
         ASSERT_TRUE(r.has_value());
         PuffOperation(
-            cache,
-            base::MakeRefCounted<PatchChromiumFactory>(
-                base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-                ->Create(),
-            MakePingCallback(), MakeStateCallback(), "hash1",
+            config_, cache, MakePingCallback(), MakeStateCallback(), "hash1",
             "c7f9a9230b82c8b3670e539d8034e5386f17bfa1bdcd4a2cc385844f9252052f",
             IsForeground(), patch_file,
             base::BindLambdaForTesting(
@@ -135,11 +139,7 @@ TEST_P(PuffOperationTest, BadPatch) {
                                                     UnpackerError> r) {
         ASSERT_TRUE(r.has_value());
         PuffOperation(
-            cache,
-            base::MakeRefCounted<PatchChromiumFactory>(
-                base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-                ->Create(),
-            MakePingCallback(), MakeStateCallback(), "hash1",
+            config_, cache, MakePingCallback(), MakeStateCallback(), "hash1",
             "c7f9a9230b82c8b3670e539d8034e5386f17bfa1bdcd4a2cc385844f9252052f",
             IsForeground(), patch_file,
             base::BindLambdaForTesting(
@@ -174,11 +174,7 @@ TEST_P(PuffOperationTest, NotInCache) {
       CopyToTemp("puffin_patch_test/puffin_app_v1_to_v2.puff");
 
   PuffOperation(
-      cache,
-      base::MakeRefCounted<PatchChromiumFactory>(
-          base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-          ->Create(),
-      MakePingCallback(), MakeStateCallback(), "prev_fp",
+      config_, cache, MakePingCallback(), MakeStateCallback(), "prev_fp",
       "c7f9a9230b82c8b3670e539d8034e5386f17bfa1bdcd4a2cc385844f9252052f",
       IsForeground(), patch_file,
       base::BindLambdaForTesting(
@@ -209,11 +205,8 @@ TEST_P(PuffOperationTest, NoCache) {
       CopyToTemp("puffin_patch_test/puffin_app_v1_to_v2.puff");
 
   PuffOperation(
-      base::MakeRefCounted<CrxCache>(std::nullopt),
-      base::MakeRefCounted<PatchChromiumFactory>(
-          base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-          ->Create(),
-      MakePingCallback(), MakeStateCallback(), "prev_fp",
+      config_, base::MakeRefCounted<CrxCache>(std::nullopt), MakePingCallback(),
+      MakeStateCallback(), "prev_fp",
       "c7f9a9230b82c8b3670e539d8034e5386f17bfa1bdcd4a2cc385844f9252052f",
       IsForeground(), patch_file,
       base::BindLambdaForTesting(
@@ -253,12 +246,8 @@ TEST_P(PuffOperationTest, OutHashMismatch) {
                                                     UnpackerError> r) {
         ASSERT_TRUE(r.has_value());
         PuffOperation(
-            cache,
-            base::MakeRefCounted<PatchChromiumFactory>(
-                base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-                ->Create(),
-            MakePingCallback(), MakeStateCallback(), "hash1", "incorrecthash",
-            IsForeground(), patch_file,
+            config_, cache, MakePingCallback(), MakeStateCallback(), "hash1",
+            "incorrecthash", IsForeground(), patch_file,
             base::BindLambdaForTesting(
                 [&](base::expected<base::FilePath, CategorizedError> result) {
                   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

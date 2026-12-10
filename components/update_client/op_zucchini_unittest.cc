@@ -13,17 +13,18 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/sequence_checker.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/types/expected.h"
 #include "base/values.h"
-#include "components/services/patch/in_process_file_patcher.h"
+#include "components/prefs/testing_pref_service.h"
 #include "components/update_client/crx_cache.h"
-#include "components/update_client/patch/patch_impl.h"
+#include "components/update_client/persisted_data.h"
 #include "components/update_client/protocol_definition.h"
+#include "components/update_client/test_configurator.h"
 #include "components/update_client/test_utils.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/zucchini/zucchini.h"
@@ -33,6 +34,8 @@ namespace update_client {
 
 class ZucchiniOperationTest : public ::testing::TestWithParam<bool> {
  public:
+  ZucchiniOperationTest() { RegisterPersistedDataPrefs(pref_.registry()); }
+
   bool IsForeground() const { return GetParam(); }
 
  private:
@@ -40,7 +43,10 @@ class ZucchiniOperationTest : public ::testing::TestWithParam<bool> {
   base::test::TaskEnvironment env_;
 
  protected:
-  void SetUp() override { ASSERT_TRUE(temp_dir_.CreateUniqueTempDir()); }
+  void SetUp() override {
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    config_ = base::MakeRefCounted<TestConfigurator>(&pref_);
+  }
 
   base::FilePath TempPath(const std::string& basename) {
     return temp_dir_.GetPath().AppendUTF8(basename);
@@ -66,6 +72,8 @@ class ZucchiniOperationTest : public ::testing::TestWithParam<bool> {
   }
 
   SEQUENCE_CHECKER(sequence_checker_);
+  TestingPrefServiceSimple pref_;
+  scoped_refptr<TestConfigurator> config_;
   base::RunLoop loop_;
   std::vector<base::DictValue> pings_;
 
@@ -93,11 +101,7 @@ TEST_P(ZucchiniOperationTest, Success) {
                                                     UnpackerError> r) {
         ASSERT_TRUE(r.has_value());
         ZucchiniOperation(
-            cache,
-            base::MakeRefCounted<PatchChromiumFactory>(
-                base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-                ->Create(),
-            MakePingCallback(), MakeStateCallback(), "hash1",
+            config_, cache, MakePingCallback(), MakeStateCallback(), "hash1",
             "30ab1a10edb5b33a63f61263f702b71c2ad3043773fef2a2122111ea542b765a",
             IsForeground(), patch_file,
             base::BindLambdaForTesting(
@@ -138,11 +142,7 @@ TEST_P(ZucchiniOperationTest, BadPatch) {
                                                     UnpackerError> r) {
         ASSERT_TRUE(r.has_value());
         ZucchiniOperation(
-            cache,
-            base::MakeRefCounted<PatchChromiumFactory>(
-                base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-                ->Create(),
-            MakePingCallback(), MakeStateCallback(), "hash1",
+            config_, cache, MakePingCallback(), MakeStateCallback(), "hash1",
             "30ab1a10edb5b33a63f61263f702b71c2ad3043773fef2a2122111ea542b765a",
             IsForeground(), patch_file,
             base::BindLambdaForTesting(
@@ -177,11 +177,7 @@ TEST_P(ZucchiniOperationTest, NotInCache) {
       CopyToTemp("zucchini_patch_test/app1_to_app2.zucchini");
 
   ZucchiniOperation(
-      cache,
-      base::MakeRefCounted<PatchChromiumFactory>(
-          base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-          ->Create(),
-      MakePingCallback(), MakeStateCallback(), {},
+      config_, cache, MakePingCallback(), MakeStateCallback(), {},
       "30ab1a10edb5b33a63f61263f702b71c2ad3043773fef2a2122111ea542b765a",
       IsForeground(), patch_file,
       base::BindLambdaForTesting(
@@ -211,11 +207,8 @@ TEST_P(ZucchiniOperationTest, NoCache) {
       CopyToTemp("zucchini_patch_test/app1_to_app2.zucchini");
 
   ZucchiniOperation(
-      base::MakeRefCounted<CrxCache>(std::nullopt),
-      base::MakeRefCounted<PatchChromiumFactory>(
-          base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-          ->Create(),
-      MakePingCallback(), MakeStateCallback(), {},
+      config_, base::MakeRefCounted<CrxCache>(std::nullopt), MakePingCallback(),
+      MakeStateCallback(), {},
       "30ab1a10edb5b33a63f61263f702b71c2ad3043773fef2a2122111ea542b765a",
       IsForeground(), patch_file,
       base::BindLambdaForTesting(
@@ -255,12 +248,8 @@ TEST_P(ZucchiniOperationTest, OutHashMismatch) {
                                                     UnpackerError> r) {
         ASSERT_TRUE(r.has_value());
         ZucchiniOperation(
-            cache,
-            base::MakeRefCounted<PatchChromiumFactory>(
-                base::BindRepeating(&patch::LaunchInProcessFilePatcher))
-                ->Create(),
-            MakePingCallback(), MakeStateCallback(), "hash1", "incorrecthash",
-            IsForeground(), patch_file,
+            config_, cache, MakePingCallback(), MakeStateCallback(), "hash1",
+            "incorrecthash", IsForeground(), patch_file,
             base::BindLambdaForTesting(
                 [&](base::expected<base::FilePath, CategorizedError> result) {
                   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

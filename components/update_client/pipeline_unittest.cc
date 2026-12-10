@@ -9,29 +9,38 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/task_traits.h"
+#include "base/task/thread_pool.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
 #include "components/crx_file/crx_verifier.h"
+#include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/update_client/cancellation.h"
 #include "components/update_client/crx_cache.h"
 #include "components/update_client/crx_downloader.h"
 #include "components/update_client/crx_downloader_factory.h"
+#include "components/update_client/patcher.h"
 #include "components/update_client/persisted_data.h"
 #include "components/update_client/protocol_parser.h"
 #include "components/update_client/test_configurator.h"
 #include "components/update_client/test_installer.h"
+#include "components/update_client/unzipper.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -40,6 +49,11 @@
 namespace update_client {
 
 namespace {
+
+constexpr std::string_view kDummyPayload = "dummy";
+// SHA-256 of `kDummyPayload`.
+constexpr char kDummyPayloadSha256[] =
+    "b5a2c96250612366ea272ffac6d9744aaf4b45aacd96aa7cfcb931ee3b558259";
 
 class DeferredActionHandler : public ActionHandler {
  public:
@@ -117,6 +131,167 @@ class RecordingDownloaderFactory : public CrxDownloaderFactory {
   scoped_refptr<RecordingDownloader> downloader_;
 };
 
+// Fails every unzip and xz decode operation without touching the filesystem.
+class FailingUnzipper final : public Unzipper {
+ public:
+  FailingUnzipper() = default;
+  FailingUnzipper(const FailingUnzipper&) = delete;
+  FailingUnzipper& operator=(const FailingUnzipper&) = delete;
+  ~FailingUnzipper() override = default;
+
+  // Unzipper:
+  void Unzip(const base::FilePath& /*zip_file*/,
+             const base::FilePath& /*destination*/,
+             UnzipCompleteCallback callback) override {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), false));
+  }
+
+  base::OnceClosure DecodeXz(const base::FilePath& /*xz_file*/,
+                             const base::FilePath& /*destination*/,
+                             UnzipCompleteCallback callback) override {
+    // `XzOperation` deletes the input file inside `callback`, so it must run on
+    // a sequence that allows blocking.
+    base::ThreadPool::PostTask(
+        FROM_HERE,
+        {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+        base::BindOnce(std::move(callback), false));
+    return base::DoNothing();
+  }
+};
+
+// Creates `FailingUnzipper` instances.
+class FailingUnzipperFactory final : public UnzipperFactory {
+ public:
+  FailingUnzipperFactory() = default;
+  FailingUnzipperFactory(const FailingUnzipperFactory&) = delete;
+  FailingUnzipperFactory& operator=(const FailingUnzipperFactory&) = delete;
+
+  // UnzipperFactory:
+  std::unique_ptr<Unzipper> Create() const override {
+    return std::make_unique<FailingUnzipper>();
+  }
+
+ private:
+  ~FailingUnzipperFactory() override = default;
+};
+
+// Completes each download with a dummy file inside a fresh subdirectory of
+// `root_dir_`.
+class FixedFileDownloader final : public CrxDownloader {
+ public:
+  explicit FixedFileDownloader(base::FilePath root_dir)
+      : root_dir_(std::move(root_dir)) {}
+  FixedFileDownloader(const FixedFileDownloader&) = delete;
+  FixedFileDownloader& operator=(const FixedFileDownloader&) = delete;
+
+ private:
+  ~FixedFileDownloader() override = default;
+
+  // CrxDownloader:
+  CancelCallback DoStartDownload(const GURL& url) override {
+    base::FilePath download_dir;
+    EXPECT_TRUE(base::CreateTemporaryDirInDir(
+        root_dir_, FILE_PATH_LITERAL("dl_"), &download_dir));
+    base::FilePath file_path = download_dir.AppendASCII("payload");
+    EXPECT_TRUE(base::WriteFile(file_path, kDummyPayload));
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&FixedFileDownloader::FinishDownload, this,
+                                  url, file_path));
+    return base::DoNothing();
+  }
+
+  void FinishDownload(const GURL& url, const base::FilePath& file_path) {
+    OnDownloadComplete(/*is_handled=*/true, Result{.response = file_path},
+                       DownloadMetrics{.url = url});
+  }
+
+  const base::FilePath root_dir_;
+};
+
+// Creates `FixedFileDownloader` instances rooted under `root_dir_`.
+class FixedFileDownloaderFactory final : public CrxDownloaderFactory {
+ public:
+  explicit FixedFileDownloaderFactory(base::FilePath root_dir)
+      : root_dir_(std::move(root_dir)) {}
+  FixedFileDownloaderFactory(const FixedFileDownloaderFactory&) = delete;
+  FixedFileDownloaderFactory& operator=(const FixedFileDownloaderFactory&) =
+      delete;
+
+  // CrxDownloaderFactory:
+  scoped_refptr<CrxDownloader> MakeCrxDownloader(
+      const std::string& /*prod_id*/,
+      bool /*background_download_enabled*/) const override {
+    return base::MakeRefCounted<FixedFileDownloader>(root_dir_);
+  }
+
+ private:
+  ~FixedFileDownloaderFactory() override = default;
+
+  const base::FilePath root_dir_;
+};
+
+// Counts calls to each operation factory getter.
+class CountingFactoryConfigurator final : public TestConfigurator {
+ public:
+  explicit CountingFactoryConfigurator(PrefService* pref_service)
+      : TestConfigurator(pref_service) {}
+  CountingFactoryConfigurator(const CountingFactoryConfigurator&) = delete;
+  CountingFactoryConfigurator& operator=(const CountingFactoryConfigurator&) =
+      delete;
+
+  // Configurator:
+  scoped_refptr<CrxDownloaderFactory> GetCrxDownloaderFactory() override {
+    ++downloader_factory_calls_;
+    return TestConfigurator::GetCrxDownloaderFactory();
+  }
+
+  scoped_refptr<UnzipperFactory> GetUnzipperFactory() override {
+    ++unzipper_factory_calls_;
+    // Call base to verify `sequence_checker_`.
+    TestConfigurator::GetUnzipperFactory();
+    return base::MakeRefCounted<FailingUnzipperFactory>();
+  }
+
+  scoped_refptr<PatcherFactory> GetPatcherFactory() override {
+    ++patcher_factory_calls_;
+    return TestConfigurator::GetPatcherFactory();
+  }
+
+  int downloader_factory_calls() const { return downloader_factory_calls_; }
+  int unzipper_factory_calls() const { return unzipper_factory_calls_; }
+  int patcher_factory_calls() const { return patcher_factory_calls_; }
+
+ private:
+  ~CountingFactoryConfigurator() override = default;
+
+  int downloader_factory_calls_ = 0;
+  int unzipper_factory_calls_ = 0;
+  int patcher_factory_calls_ = 0;
+};
+
+ProtocolParser::Pipeline MakeAllOpsPipeline(const std::string& pipeline_id,
+                                            const std::string& crx_hash) {
+  ProtocolParser::Pipeline pipeline;
+  pipeline.pipeline_id = pipeline_id;
+  pipeline.operations = {
+      {.type = "download",
+       .sha256_out = std::string(64, 'a'),
+       .size = 10,
+       .urls = {GURL("http://localhost/download/file.crx")}},
+      {.type = "puff",
+       .sha256_out = std::string(64, 'b'),
+       .sha256_previous = std::string(64, '0')},
+      {.type = "xz"},
+      {.type = "zucc",
+       .sha256_out = std::string(64, 'c'),
+       .sha256_previous = std::string(64, '0')},
+      {.type = "crx3", .sha256_in = crx_hash},
+      {.type = "run", .path = "action"},
+  };
+  return pipeline;
+}
+
 }  // namespace
 
 class PipelineTest : public testing::Test {
@@ -148,24 +323,33 @@ class PipelineTest : public testing::Test {
     app.status = "ok";
     app.pipelines = {std::move(pipeline_def)};
 
+    auto start_callback = BuildPipeline(
+        config_, base::MakeRefCounted<CrxCache>(std::nullopt), app,
+        /*is_foreground=*/true);
+    EXPECT_TRUE(start_callback.has_value());
+    return std::move(*start_callback).Run(std::move(done_callback));
+  }
+
+  base::expected<PipelineStartCallback, CategorizedError> BuildPipeline(
+      scoped_refptr<Configurator> config,
+      scoped_refptr<CrxCache> crx_cache,
+      const ProtocolParser::App& app,
+      bool is_foreground = false) {
     base::test::TestFuture<
         base::expected<PipelineStartCallback, CategorizedError>>
         pipeline_future;
     MakePipeline(
-        config_, base::BindRepeating([](const base::FilePath&) -> int64_t {
-          return 1 << 20;
-        }),
-        /*is_foreground=*/true, "session_id",
-        base::MakeRefCounted<CrxCache>(std::nullopt),
+        std::move(config),
+        base::BindRepeating(
+            [](const base::FilePath&) -> int64_t { return 1 << 20; }),
+        is_foreground, "session_id", std::move(crx_cache),
         crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
         /*install_data_index=*/"",
         base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
         base::DoNothing(), base::DoNothing(), base::DoNothing(),
         base::DoNothing(), base::DoNothing(), action_handler_, app,
         pipeline_future.GetCallback());
-    auto start_callback = pipeline_future.Take();
-    EXPECT_TRUE(start_callback.has_value());
-    return std::move(*start_callback).Run(std::move(done_callback));
+    return pipeline_future.Take();
   }
 
  protected:
@@ -212,6 +396,145 @@ TEST_F(PipelineTest, CancelWhileDownloadCacheCheckPending) {
   EXPECT_EQ(downloader_->cancelled_mode(), CancelMode::kKeepPartialDownload);
   EXPECT_EQ(error.category, ErrorCategory::kService);
   EXPECT_EQ(error.code, std::to_underlying(ServiceError::CANCELLED));
+}
+
+TEST_F(PipelineTest, MakePipelineDoesNotQueryOperationFactories) {
+  auto counting_config =
+      base::MakeRefCounted<CountingFactoryConfigurator>(pref_.get());
+
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {MakeAllOpsPipeline("primary", std::string(64, 'c')),
+                   MakeAllOpsPipeline("fallback", std::string(64, 'd'))};
+
+  auto start_callback = BuildPipeline(
+      counting_config, base::MakeRefCounted<CrxCache>(std::nullopt), app);
+  EXPECT_TRUE(start_callback.has_value());
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 0);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 0);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 0);
+}
+
+TEST_F(PipelineTest, UnusedFallbackPipelineDoesNotQueryOperationFactories) {
+  auto counting_config =
+      base::MakeRefCounted<CountingFactoryConfigurator>(pref_.get());
+
+  ProtocolParser::Pipeline primary;
+  primary.pipeline_id = "primary";
+  primary.operations = {{.type = "run", .path = "action"}};
+
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {std::move(primary),
+                   MakeAllOpsPipeline("fallback", std::string(64, 'c'))};
+
+  auto start_callback = BuildPipeline(
+      counting_config, base::MakeRefCounted<CrxCache>(std::nullopt), app);
+  ASSERT_TRUE(start_callback.has_value());
+
+  base::test::TestFuture<CategorizedError> done;
+  std::move(*start_callback).Run(done.GetCallback<const CategorizedError&>());
+  action_handler_->WaitForStart();
+  action_handler_->Complete();
+
+  EXPECT_EQ(done.Get().category, ErrorCategory::kNone);
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 0);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 0);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 0);
+}
+
+TEST_F(PipelineTest, CachedOperationsDoNotQueryOperationFactories) {
+  const std::string crx_hash(64, 'c');
+  base::FilePath src_dir = temp_dir_.GetPath().AppendASCII("src");
+  ASSERT_TRUE(base::CreateDirectory(src_dir));
+  base::FilePath src_file = src_dir.AppendASCII("cached.crx");
+  ASSERT_TRUE(base::WriteFile(src_file, "not a crx"));
+
+  auto crx_cache =
+      base::MakeRefCounted<CrxCache>(temp_dir_.GetPath().AppendASCII("cache"));
+  base::test::TestFuture<base::expected<base::FilePath, UnpackerError>>
+      put_future;
+  crx_cache->Put(src_file, "appid", crx_hash, put_future.GetCallback());
+  ASSERT_TRUE(put_future.Get().has_value());
+
+  auto counting_config =
+      base::MakeRefCounted<CountingFactoryConfigurator>(pref_.get());
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {MakeAllOpsPipeline("primary", crx_hash)};
+
+  auto start_callback = BuildPipeline(counting_config, crx_cache, app);
+  ASSERT_TRUE(start_callback.has_value());
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 0);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 0);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 0);
+
+  base::test::TestFuture<CategorizedError> done;
+  std::move(*start_callback).Run(done.GetCallback<const CategorizedError&>());
+  ASSERT_TRUE(done.Wait());
+
+  // `download`, `puff`, `xz`, and `zucc` were skipped via `CrxCache`, so only
+  // `crx3` queried `GetUnzipperFactory()`.
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 0);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 0);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 1);
+}
+
+TEST_F(PipelineTest, RunningOperationsQueryDeferredFactories) {
+  auto counting_config =
+      base::MakeRefCounted<CountingFactoryConfigurator>(pref_.get());
+  counting_config->SetCrxDownloaderFactory(
+      base::MakeRefCounted<FixedFileDownloaderFactory>(temp_dir_.GetPath()));
+
+  auto run_with_op = [&](ProtocolParser::Operation op) {
+    ProtocolParser::Pipeline pipeline;
+    pipeline.pipeline_id = "p1";
+    pipeline.operations = {
+        {.type = "download",
+         .sha256_out = kDummyPayloadSha256,
+         .size = static_cast<int64_t>(kDummyPayload.size()),
+         .urls = {GURL("http://localhost/download/file.crx")}},
+        std::move(op),
+    };
+    ProtocolParser::App app;
+    app.status = "ok";
+    app.pipelines = {std::move(pipeline)};
+
+    auto start_callback = BuildPipeline(
+        counting_config, base::MakeRefCounted<CrxCache>(std::nullopt), app);
+    ASSERT_TRUE(start_callback.has_value());
+    base::test::TestFuture<CategorizedError> done;
+    std::move(*start_callback).Run(done.GetCallback<const CategorizedError&>());
+    ASSERT_TRUE(done.Wait());
+    EXPECT_NE(done.Get().category, ErrorCategory::kDownload);
+  };
+
+  ASSERT_NO_FATAL_FAILURE(
+      run_with_op({.type = "puff",
+                   .sha256_out = std::string(64, 'b'),
+                   .sha256_previous = std::string(64, '0')}));
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 1);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 1);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 0);
+
+  ASSERT_NO_FATAL_FAILURE(run_with_op({.type = "xz"}));
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 2);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 1);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 1);
+
+  ASSERT_NO_FATAL_FAILURE(
+      run_with_op({.type = "zucc",
+                   .sha256_out = std::string(64, 'c'),
+                   .sha256_previous = std::string(64, '0')}));
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 3);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 2);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 1);
+
+  ASSERT_NO_FATAL_FAILURE(
+      run_with_op({.type = "crx3", .sha256_in = std::string(64, 'c')}));
+  EXPECT_EQ(counting_config->downloader_factory_calls(), 4);
+  EXPECT_EQ(counting_config->patcher_factory_calls(), 2);
+  EXPECT_EQ(counting_config->unzipper_factory_calls(), 2);
 }
 
 }  // namespace update_client

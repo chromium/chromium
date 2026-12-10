@@ -12,8 +12,10 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/types/expected.h"
 #include "base/values.h"
+#include "components/update_client/configurator.h"
 #include "components/update_client/crx_cache.h"
 #include "components/update_client/delta_patch_operation.h"
 #include "components/update_client/patcher.h"
@@ -24,8 +26,8 @@
 namespace update_client {
 
 base::OnceClosure ZucchiniOperation(
+    scoped_refptr<Configurator> config,
     scoped_refptr<CrxCache> crx_cache,
-    scoped_refptr<Patcher> patcher,
     base::RepeatingCallback<void(base::DictValue)> event_adder,
     base::RepeatingCallback<void(ComponentState)> state_tracker,
     const std::string& previous_hash,
@@ -42,8 +44,9 @@ base::OnceClosure ZucchiniOperation(
           base::File::FLAG_CAN_DELETE_ON_CLOSE | base::File::FLAG_NO_FOLLOW,
       output_hash, 0, patch_file, protocol_request::kEventZucchini,
       is_foreground, std::move(callback))
-      ->Operation(
-          base::BindOnce(&Patcher::PatchZucchini, patcher, is_foreground));
+      ->Operation(base::BindOnce(&Patcher::PatchZucchini,
+                                 config->GetPatcherFactory()->Create(),
+                                 is_foreground));
   return base::DoNothing();
 }
 

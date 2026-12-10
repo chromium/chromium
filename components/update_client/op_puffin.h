@@ -12,7 +12,6 @@
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "components/update_client/crx_cache.h"
-#include "components/update_client/patcher.h"
 #include "components/update_client/update_client.h"
 
 namespace base {
@@ -22,14 +21,15 @@ class FilePath;
 namespace update_client {
 
 struct CategorizedError;
+class Configurator;
 
 // Apply a puffin patch. `callback` is posted to the sequence PuffOperation was
 // called on, with a file path containing the result of the patch, if
 // successful. If unsuccessful, `callback` is posted with an error. In either
 // case, `patch_file` is deleted. Returns a cancellation callback.
 base::OnceClosure PuffOperation(
+    scoped_refptr<Configurator> config,
     scoped_refptr<CrxCache> crx_cache,
-    scoped_refptr<Patcher> patcher,
     base::RepeatingCallback<void(base::DictValue)> event_adder,
     base::RepeatingCallback<void(ComponentState)> state_tracker,
     const std::string& old_hash,

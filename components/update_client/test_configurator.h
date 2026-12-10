@@ -143,10 +143,10 @@ class TestConfigurator : public Configurator {
     return &test_url_loader_factory_;
   }
 
- private:
-  friend class base::RefCountedThreadSafe<TestConfigurator>;
+ protected:
   ~TestConfigurator() override;
 
+ private:
   class TestPatchService;
 
   SEQUENCE_CHECKER(sequence_checker_);

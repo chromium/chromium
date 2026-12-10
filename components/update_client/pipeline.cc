@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <optional>
 #include <queue>
 #include <ranges>
@@ -24,6 +25,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "base/values.h"
+#include "components/crx_file/crx_verifier.h"
 #include "components/update_client/action_runner.h"
 #include "components/update_client/cancellation.h"
 #include "components/update_client/component.h"
@@ -38,7 +40,7 @@
 #include "components/update_client/pipeline_util.h"
 #include "components/update_client/protocol_definition.h"
 #include "components/update_client/protocol_parser.h"
-#include "components/update_client/unzipper.h"
+#include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/update_engine.h"
 
@@ -269,6 +271,9 @@ std::queue<Operation> MakeOperations(
   ops.push(SkipIfCached(cache_check, IgnoreCancelMode(base::BindOnce(
                                          &SpaceCheckOperation, pipeline,
                                          get_available_space, event_adder))));
+  // Operations query `config` for downloader, patcher, and unzipper factories
+  // only when they run, not here: some embedders disable updates and leave
+  // those factories unimplemented (e.g. `ActivityReporterConfigurator`).
   for (const ProtocolParser::Operation& operation : pipeline.operations) {
     if (operation.type == "download") {
       // expects: `urls` (list of url objects), `size`, and `out` (hash object)
@@ -291,18 +296,16 @@ std::queue<Operation> MakeOperations(
                                    kInvalidOperationAttributesError,
                                    protocol_request::kEventPuff);
       }
-      ops.push(SkipIfCached(
-          cache_check,
-          IgnoreCancelMode(base::BindOnce(
-              &PuffOperation, crx_cache, config->GetPatcherFactory()->Create(),
-              event_adder, state_tracker, operation.sha256_previous,
-              operation.sha256_out, is_foreground))));
+      ops.push(SkipIfCached(cache_check,
+                            IgnoreCancelMode(base::BindOnce(
+                                &PuffOperation, config, crx_cache, event_adder,
+                                state_tracker, operation.sha256_previous,
+                                operation.sha256_out, is_foreground))));
     } else if (operation.type == "xz") {
       // expects no extra fields.
-      ops.push(SkipIfCached(
-          cache_check, IgnoreCancelMode(base::BindOnce(
-                           &XzOperation, config->GetUnzipperFactory()->Create(),
-                           event_adder, state_tracker, is_foreground))));
+      ops.push(SkipIfCached(cache_check, IgnoreCancelMode(base::BindOnce(
+                                             &XzOperation, config, event_adder,
+                                             state_tracker, is_foreground))));
     } else if (operation.type == "zucc") {
       // expects: `previous` (hash object) and `out` (hash object)
       if (operation.sha256_previous.empty() || operation.sha256_out.empty()) {
@@ -312,8 +315,7 @@ std::queue<Operation> MakeOperations(
       }
       ops.push(SkipIfCached(
           cache_check, IgnoreCancelMode(base::BindOnce(
-                           &ZucchiniOperation, crx_cache,
-                           config->GetPatcherFactory()->Create(), event_adder,
+                           &ZucchiniOperation, config, crx_cache, event_adder,
                            state_tracker, operation.sha256_previous,
                            operation.sha256_out, is_foreground))));
     } else if (operation.type == "crx3") {
@@ -325,9 +327,8 @@ std::queue<Operation> MakeOperations(
                                    protocol_request::kEventCrx3);
       }
       ops.push(IgnoreCancelMode(base::BindOnce(
-          &InstallOperation, crx_cache, config->GetUnzipperFactory()->Create(),
-          crx_format, id, config->GetProdId(), operation.sha256_in, pk_hash,
-          installer,
+          &InstallOperation, config, crx_cache, crx_format, id,
+          operation.sha256_in, pk_hash, installer,
           operation.path.empty()
               ? nullptr
               : std::make_unique<CrxInstaller::InstallParams>(

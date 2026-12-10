@@ -10,15 +10,17 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/sequence_checker.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/types/expected.h"
+#include "components/prefs/testing_pref_service.h"
+#include "components/update_client/persisted_data.h"
 #include "components/update_client/protocol_definition.h"
+#include "components/update_client/test_configurator.h"
 #include "components/update_client/test_utils.h"
-#include "components/update_client/unzip/in_process_unzipper.h"
-#include "components/update_client/unzipper.h"
 #include "components/update_client/update_client_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -26,6 +28,8 @@ namespace update_client {
 
 class XzOperationTest : public ::testing::TestWithParam<bool> {
  public:
+  XzOperationTest() { RegisterPersistedDataPrefs(pref_.registry()); }
+
   bool IsForeground() const { return GetParam(); }
 
  private:
@@ -33,7 +37,10 @@ class XzOperationTest : public ::testing::TestWithParam<bool> {
   base::test::TaskEnvironment env_;
 
  protected:
-  void SetUp() override { ASSERT_TRUE(temp_dir_.CreateUniqueTempDir()); }
+  void SetUp() override {
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    config_ = base::MakeRefCounted<TestConfigurator>(&pref_);
+  }
 
   base::FilePath TempPath(base::FilePath basename) {
     return temp_dir_.GetPath().Append(basename);
@@ -58,6 +65,8 @@ class XzOperationTest : public ::testing::TestWithParam<bool> {
   }
 
   SEQUENCE_CHECKER(sequence_checker_);
+  TestingPrefServiceSimple pref_;
+  scoped_refptr<TestConfigurator> config_;
   base::RunLoop loop_;
   std::vector<base::DictValue> pings_;
 
@@ -71,10 +80,8 @@ INSTANTIATE_TEST_SUITE_P(ForegroundAndBackground,
 
 TEST_P(XzOperationTest, Success) {
   base::FilePath in_file = CopyToTemp("file1.xz");
-  XzOperation(base::MakeRefCounted<InProcessUnzipperFactory>(
-                  InProcessUnzipperFactory::SymlinkOption::DONT_PRESERVE)
-                  ->Create(),
-              MakePingCallback(), MakeStateCallback(), IsForeground(), in_file,
+  XzOperation(config_, MakePingCallback(), MakeStateCallback(), IsForeground(),
+              in_file,
               base::BindLambdaForTesting(
                   [&](base::expected<base::FilePath, CategorizedError> result) {
                     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -92,10 +99,8 @@ TEST_P(XzOperationTest, Success) {
 
 TEST_P(XzOperationTest, BadPatch) {
   base::FilePath in_file = CopyToTemp("file1");
-  XzOperation(base::MakeRefCounted<InProcessUnzipperFactory>(
-                  InProcessUnzipperFactory::SymlinkOption::DONT_PRESERVE)
-                  ->Create(),
-              MakePingCallback(), MakeStateCallback(), IsForeground(), in_file,
+  XzOperation(config_, MakePingCallback(), MakeStateCallback(), IsForeground(),
+              in_file,
               base::BindLambdaForTesting(
                   [&](base::expected<base::FilePath, CategorizedError> result) {
                     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -112,10 +117,7 @@ TEST_P(XzOperationTest, BadPatch) {
 TEST_P(XzOperationTest, Cancel) {
   base::FilePath in_file = CopyToTemp("file1.xz");
   base::OnceClosure cancel = XzOperation(
-      base::MakeRefCounted<InProcessUnzipperFactory>(
-          InProcessUnzipperFactory::SymlinkOption::DONT_PRESERVE)
-          ->Create(),
-      MakePingCallback(), MakeStateCallback(), IsForeground(), in_file,
+      config_, MakePingCallback(), MakeStateCallback(), IsForeground(), in_file,
       base::BindLambdaForTesting(
           [&](base::expected<base::FilePath, CategorizedError> result) {
             DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

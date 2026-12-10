@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "components/update_client/op_xz.h"
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -11,12 +13,13 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/types/expected.h"
 #include "base/values.h"
-#include "components/update_client/op_zucchini.h"
+#include "components/update_client/configurator.h"
 #include "components/update_client/pipeline_util.h"
 #include "components/update_client/protocol_definition.h"
 #include "components/update_client/task_traits.h"
@@ -71,7 +74,7 @@ void Done(base::OnceCallback<
 }  // namespace
 
 base::OnceClosure XzOperation(
-    std::unique_ptr<Unzipper> unzipper,
+    scoped_refptr<Configurator> config,
     base::RepeatingCallback<void(base::DictValue)> event_adder,
     base::RepeatingCallback<void(ComponentState)> state_tracker,
     bool /*is_foreground*/,
@@ -84,6 +87,7 @@ base::OnceClosure XzOperation(
   // unzipper component.
   state_tracker.Run(ComponentState::kDecompressing);
   base::FilePath dest_file = in_file.DirName().AppendUTF8("decoded_xz");
+  std::unique_ptr<Unzipper> unzipper = config->GetUnzipperFactory()->Create();
   Unzipper* unzipper_raw = unzipper.get();
   return unzipper_raw->DecodeXz(
       in_file, dest_file,
