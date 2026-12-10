@@ -4,6 +4,8 @@
 
 #include "crypto/tpm_parser.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -377,11 +379,34 @@ TEST(TpmCppParserTest, VerifySignature_EcdsaSha256_Success) {
 
   ASSERT_OK_AND_ASSIGN(std::vector<uint8_t> raw_sig,
                        ConvertEcdsaDerSignatureToRaw(ec_pub, sig_bytes));
-  ASSERT_EQ(raw_sig.size(), 64u);
+  // A raw signature is two P-256 field elements.
+  static constexpr size_t kFieldSize = 32;
+  ASSERT_EQ(raw_sig.size(), 2 * kFieldSize);
 
-  auto [r_span, s_span] = base::span<const uint8_t, 64>(raw_sig).split_at<32>();
+  auto [r_span, s_span] = base::span(raw_sig).split_at(kFieldSize);
 
   auto sig_blob = BuildTpmEcdsaSignature(TPM_ALG_SHA256, r_span, s_span);
+  EXPECT_OK(VerifySignature(spki, kStatement, sig_blob));
+}
+
+TEST(TpmCppParserTest, VerifySignature_EcdsaSha384_Success) {
+  auto ec_priv = keypair::PrivateKey::GenerateEcP384();
+  auto ec_pub = keypair::PublicKey::FromPrivateKey(ec_priv);
+  std::vector<uint8_t> spki = ec_pub.ToSubjectPublicKeyInfo();
+
+  static constexpr auto kStatement = ToByteArray({1, 2, 3, 4});
+  auto sig_bytes =
+      sign::Sign(sign::SignatureKind::ECDSA_SHA384, ec_priv, kStatement);
+
+  ASSERT_OK_AND_ASSIGN(std::vector<uint8_t> raw_sig,
+                       ConvertEcdsaDerSignatureToRaw(ec_pub, sig_bytes));
+  // A raw signature is two P-384 field elements.
+  static constexpr size_t kFieldSize = 48;
+  ASSERT_EQ(raw_sig.size(), 2 * kFieldSize);
+
+  auto [r_span, s_span] = base::span(raw_sig).split_at(kFieldSize);
+
+  auto sig_blob = BuildTpmEcdsaSignature(TPM_ALG_SHA384, r_span, s_span);
   EXPECT_OK(VerifySignature(spki, kStatement, sig_blob));
 }
 
@@ -514,7 +539,6 @@ TEST(TpmCppParserTest, GetSignatureAlgorithms_UnsupportedHashAlgorithm) {
           .hash_alg = TPM_ALG_SHA384,
       }));
 }
-
 
 TEST(TpmCppParserTest, BuildHashCommand) {
   static constexpr auto kData = ToByteArray({1, 2, 3, 4});

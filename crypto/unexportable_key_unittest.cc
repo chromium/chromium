@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <limits>
 #include <optional>
 #include <tuple>
@@ -92,6 +93,7 @@ const Provider kAllProviders[] = {
 
 const sign::SignatureKind kAllAlgorithms[] = {
     sign::ECDSA_SHA256,
+    sign::ECDSA_SHA384,
     sign::RSA_PKCS1_SHA256,
 };
 
@@ -145,6 +147,8 @@ class UnexportableKeyTest
       case sign::ECDSA_SHA256:
       case sign::RSA_PKCS1_SHA256:
         return hash::kSha256;
+      case sign::ECDSA_SHA384:
+        return hash::kSha384;
       default:
         NOTREACHED();
     }
@@ -170,6 +174,9 @@ TEST_P(UnexportableKeyTest, RoundTrip) {
   switch (algorithm()) {
     case sign::ECDSA_SHA256:
       LOG(INFO) << "ECDSA P-256, provider=" << ToString(provider_type());
+      break;
+    case sign::ECDSA_SHA384:
+      LOG(INFO) << "ECDSA P-384, provider=" << ToString(provider_type());
       break;
     case sign::RSA_PKCS1_SHA256:
       LOG(INFO) << "RSA, provider=" << ToString(provider_type());
@@ -237,9 +244,10 @@ TEST_P(UnexportableKeyTest, RoundTrip) {
         << "Importing wrapped key failed (see https://crbug.com/41494935).";
   }
   LOG(INFO) << "Import took " << (base::TimeTicks::Now() - import2_start);
+  EXPECT_EQ(key2->Algorithm(), algorithm());
 
   const base::TimeTicks sign2_start = base::TimeTicks::Now();
-  const std::optional<std::vector<uint8_t>> sig2 = key->SignSlowly(msg);
+  const std::optional<std::vector<uint8_t>> sig2 = key2->SignSlowly(msg);
   LOG(INFO) << "Signing took " << (base::TimeTicks::Now() - sign2_start);
   ASSERT_TRUE(sig2);
 
@@ -293,7 +301,9 @@ TEST_P(UnexportableKeyTest, AttestationKeyCannotSign) {
   auto ncrypt_key = crypto::DuplicatePlatformKeyHandle(*key);
   ASSERT_TRUE(ncrypt_key.is_valid());
 
-  std::vector<uint8_t> dummy_hash(32, 0x01);
+  // A digest of the wrong size would make signing fail for that reason alone.
+  std::vector<uint8_t> dummy_hash(hash::DigestSizeForHashKind(hash_kind()),
+                                  0x01);
   DWORD cb_signature = 0;
 
   BCRYPT_PKCS1_PADDING_INFO pkcs1_padding_info = {0};
@@ -526,6 +536,11 @@ TEST_P(UnexportableKeyTest, AttestationKeyCanSignArbitraryPayloadSizes) {
 }
 
 TEST_P(UnexportableKeyTest, AttestationKeyMock) {
+  auto software_provider = crypto::GetSoftwareUnsecureUnexportableKeyProvider();
+  if (!CurrentAlgorithmSupported(software_provider.get())) {
+    GTEST_SKIP() << "Algorithm not supported by software provider.";
+  }
+
   crypto::ScopedMockUnexportableKeyProvider mock_provider;
 
   auto mock_attestation_key =
@@ -549,7 +564,6 @@ TEST_P(UnexportableKeyTest, AttestationKeyMock) {
   auto attestation_key = provider->GenerateAttestationKeySlowly(algorithms);
   ASSERT_TRUE(attestation_key);
 
-  auto software_provider = crypto::GetSoftwareUnsecureUnexportableKeyProvider();
   auto signing_key = software_provider->GenerateSigningKeySlowly(algorithms);
   ASSERT_TRUE(signing_key);
 
@@ -660,13 +674,16 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
   ASSERT_TRUE(reader.Skip(8u));
 
   // TPMS_CERTIFY_INFO: name (TPM2B_NAME)
+  // The name algorithm belongs to the certified signing key, not to the
+  // attestation key. Signing keys use SHA-256 for it regardless of their
+  // curve.
   ASSERT_OK_AND_ASSIGN(auto name, ReadTpm2b(reader));
   base::SpanReader name_reader(name);
   EXPECT_EQ(
       name_reader.ReadEnumBigEndian<tpm::TpmAlgHash>().and_then(ToHashKind),
-      hash_kind());
+      hash::kSha256);
   EXPECT_EQ(name_reader.remaining_span(),
-            hash::Hash(hash_kind(), statement.subject_key));
+            hash::Hash(hash::kSha256, statement.subject_key));
 
   // TPMS_CERTIFY_INFO: qualifiedName (TPM2B_NAME)
   ASSERT_TRUE(ReadTpm2b(reader));
@@ -690,7 +707,7 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
                        public_reader.ReadEnumBigEndian<tpm::TpmAlgPublic>());
   EXPECT_EQ(
       public_reader.ReadEnumBigEndian<tpm::TpmAlgHash>().and_then(ToHashKind),
-      hash_kind());
+      hash::kSha256);
 
   // objectAttributes (uint32_t)
   ASSERT_TRUE(public_reader.Skip(4u));
@@ -725,7 +742,9 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
       break;
     }
     case tpm::TPM_ALG_ECC: {
-      EXPECT_TRUE(public_key.IsEcP256());
+      const bool is_p384 = algorithm() == sign::ECDSA_SHA384;
+      const size_t field_size = is_p384 ? 48u : 32u;
+      EXPECT_TRUE(is_p384 ? public_key.IsEcP384() : public_key.IsEcP256());
 
       // symmetric: TPMI_ALG_SYM_OBJECT
       EXPECT_EQ(public_reader.ReadEnumBigEndian<tpm::TpmAlgSigScheme>(),
@@ -737,7 +756,7 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
 
       // curveID: TPMI_ECC_CURVE
       EXPECT_EQ(public_reader.ReadEnumBigEndian<tpm::TpmEccCurve>(),
-                tpm::TPM_ECC_NIST_P256);
+                is_p384 ? tpm::TPM_ECC_NIST_P384 : tpm::TPM_ECC_NIST_P256);
 
       // kdf: TPMT_KDF_SCHEME
       EXPECT_EQ(public_reader.ReadEnumBigEndian<tpm::TpmAlgSigScheme>(),
@@ -751,8 +770,8 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
       base::SpanReader<const uint8_t> ec_point_reader(ec_point);
       EXPECT_EQ(ec_point_reader.ReadU8BigEndian(),
                 POINT_CONVERSION_UNCOMPRESSED);
-      EXPECT_EQ(ec_point_reader.Read(32u), x);
-      EXPECT_EQ(ec_point_reader.Read(32u), y);
+      EXPECT_EQ(ec_point_reader.Read(field_size), x);
+      EXPECT_EQ(ec_point_reader.Read(field_size), y);
       EXPECT_EQ(ec_point_reader.remaining(), 0u);
       break;
     }

@@ -9,6 +9,8 @@
 
 #include <array>
 #include <concepts>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -232,8 +234,50 @@ std::optional<LPCWSTR> BCryptAlgorithmFor(sign::SignatureKind algo) {
     case sign::ECDSA_SHA256:
       return BCRYPT_ECDSA_P256_ALGORITHM;
 
+    case sign::ECDSA_SHA384:
+      return BCRYPT_ECDSA_P384_ALGORITHM;
+
     default:
       return std::nullopt;
+  }
+}
+
+// The curve-specific constants of an ECDSA signing algorithm.
+struct EcdsaCurve {
+  // `dwMagic` of a `BCRYPT_ECCKEY_BLOB` holding a public key on this curve.
+  uint32_t public_magic = 0;
+  // Value of `NCRYPT_ECC_CURVE_NAME_PROPERTY` for keys on this curve.
+  std::wstring_view curve_name;
+  // Size of a field element in bytes.
+  size_t field_size = 0;
+  // The hash that the signing algorithm pairs with this curve.
+  hash::HashKind hash = hash::kSha256;
+  // The same hash as a TPM algorithm ID.
+  tpm::TpmAlgHash tpm_hash = tpm::TPM_ALG_SHA256;
+  // Imports an X9.62 point on this curve.
+  std::optional<keypair::PublicKey> (*from_x962_point)(
+      base::span<const uint8_t>) = nullptr;
+};
+
+// `algo` must be an ECDSA algorithm that `BCryptAlgorithmFor()` maps.
+EcdsaCurve EcdsaCurveFor(sign::SignatureKind algo) {
+  switch (algo) {
+    case sign::ECDSA_SHA256:
+      return {.public_magic = BCRYPT_ECDSA_PUBLIC_P256_MAGIC,
+              .curve_name = BCRYPT_ECC_CURVE_NISTP256,
+              .field_size = 32,
+              .hash = hash::kSha256,
+              .tpm_hash = tpm::TPM_ALG_SHA256,
+              .from_x962_point = &keypair::PublicKey::FromEcP256Point};
+    case sign::ECDSA_SHA384:
+      return {.public_magic = BCRYPT_ECDSA_PUBLIC_P384_MAGIC,
+              .curve_name = BCRYPT_ECC_CURVE_NISTP384,
+              .field_size = 48,
+              .hash = hash::kSha384,
+              .tpm_hash = tpm::TPM_ALG_SHA384,
+              .from_x962_point = &keypair::PublicKey::FromEcP384Point};
+    default:
+      NOTREACHED();
   }
 }
 
@@ -410,40 +454,54 @@ internal::WinMldsaSupport ProbeMldsaSupport(ProviderType provider_type,
              : WinMldsaSupport::kVerificationFailed;
 }
 
-std::optional<std::vector<uint8_t>> GetP256ECDSASPKI(NCRYPT_KEY_HANDLE key) {
-  ASSIGN_OR_RETURN(const std::vector<uint8_t> pub_key,
-                   ExportKey(key, BCRYPT_ECCPUBLIC_BLOB), std::nullopt);
+// Returns the SPKI of the public key in `blob`, the `BCRYPT_ECCPUBLIC_BLOB`
+// exported from `key`, or nullopt if it is not on the curve of `algo`.
+std::optional<std::vector<uint8_t>> EcdsaSpkiFromBlob(
+    NCRYPT_KEY_HANDLE key,
+    base::span<const uint8_t> blob,
+    sign::SignatureKind algo) {
+  const EcdsaCurve curve = EcdsaCurveFor(algo);
 
   // The exported key is a `BCRYPT_ECCKEY_BLOB` followed by the bytes of the
   // public key itself.
   // https://docs.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_ecckey_blob
-  base::SpanReader reader(base::span{pub_key});
+  base::SpanReader reader(blob);
   ASSIGN_OR_RETURN(const auto header,
                    reader.ReadNativeEndian<BCRYPT_ECCKEY_BLOB>());
   base::span key_bytes = reader.remaining_span();
   // |cbKey| is documented[1] as "the length, in bytes, of the key". It is
   // not. For ECDSA public keys it is the length of a field element.
-  if ((header.dwMagic != BCRYPT_ECDSA_PUBLIC_P256_MAGIC &&
+  if ((header.dwMagic != curve.public_magic &&
        header.dwMagic != BCRYPT_ECDSA_PUBLIC_GENERIC_MAGIC) ||
-      header.cbKey != 256 / 8 || key_bytes.size() != 64) {
+      header.cbKey != curve.field_size ||
+      key_bytes.size() != 2 * curve.field_size) {
     return std::nullopt;
   }
 
-  // Sometimes NCrypt will return a generic dwMagic even when asked for a P-256
-  // key. In that case, do extra validation to make sure that `key` is in fact
-  // a P-256 key.
+  // Sometimes NCrypt will return a generic dwMagic even when asked for a
+  // specific curve. In that case, do extra validation to make sure that `key`
+  // is in fact on the expected curve.
   if (header.dwMagic == BCRYPT_ECDSA_PUBLIC_GENERIC_MAGIC) {
     if (GetKeyStringProperty(key, NCRYPT_ECC_CURVE_NAME_PROPERTY) !=
-        BCRYPT_ECC_CURVE_NISTP256) {
+        curve.curve_name) {
       return std::nullopt;
     }
   }
 
-  std::array<uint8_t, 1 + 32 + 32> x962 = {POINT_CONVERSION_UNCOMPRESSED};
-  base::span(x962).last<64>().copy_from(key_bytes);
+  std::vector<uint8_t> x962 = {POINT_CONVERSION_UNCOMPRESSED};
+  x962.append_range(key_bytes);
 
-  return keypair::PublicKey::FromEcP256Point(x962).transform(
+  return curve.from_x962_point(x962).transform(
       [](const auto& key) { return key.ToSubjectPublicKeyInfo(); });
+}
+
+// Returns the SPKI of `key`, or nullopt if it is not an ECDSA key on the curve
+// of `algo`.
+std::optional<std::vector<uint8_t>> GetECDSASPKI(NCRYPT_KEY_HANDLE key,
+                                                 sign::SignatureKind algo) {
+  ASSIGN_OR_RETURN(const std::vector<uint8_t> blob,
+                   ExportKey(key, BCRYPT_ECCPUBLIC_BLOB), std::nullopt);
+  return EcdsaSpkiFromBlob(key, blob, algo);
 }
 
 std::optional<std::vector<uint8_t>> GetRSASPKI(NCRYPT_KEY_HANDLE key) {
@@ -475,14 +533,15 @@ std::optional<std::vector<uint8_t>> GetRSASPKI(NCRYPT_KEY_HANDLE key) {
 
 SecurityStatusOr<std::vector<uint8_t>> SignECDSA(
     NCRYPT_KEY_HANDLE key,
+    sign::SignatureKind algo,
     base::span<const uint8_t> data) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::WILL_BLOCK);
 
-  std::array<uint8_t, hash::kSha256Size> digest = hash::Sha256(data);
-  // The signature is written as a pair of big-endian field elements for P-256
-  // ECDSA.
-  std::vector<uint8_t> sig(64);
+  const EcdsaCurve curve = EcdsaCurveFor(algo);
+  std::vector<uint8_t> digest = hash::Hash(curve.hash, data);
+  // The signature is written as a pair of big-endian field elements.
+  std::vector<uint8_t> sig(2 * curve.field_size);
   DWORD sig_size;
   {
     SCOPED_MAY_LOAD_LIBRARY_AT_BACKGROUND_PRIORITY();
@@ -495,7 +554,7 @@ SecurityStatusOr<std::vector<uint8_t>> SignECDSA(
   }
   CHECK_EQ(sig.size(), sig_size);
 
-  auto [r_bytes, s_bytes] = base::span(sig).split_at<32>();
+  auto [r_bytes, s_bytes] = base::span(sig).split_at(curve.field_size);
   return base::OptionalToExpected(
       ConvertEcdsaRawComponentsToDer(r_bytes, s_bytes), NTE_FAIL);
 }
@@ -620,7 +679,8 @@ std::vector<uint8_t> BuildWrappedAttestationKey(
   return wrapped_key;
 }
 
-// ECDSASigningKey wraps a P-256 ECDSA key stored in the given provider.
+// ECDSASigningKey wraps a P-256 or P-384 ECDSA key stored in the given
+// provider.
 class ECDSASigningKey : public WinKeyImpl<UnexportableSigningKey> {
  public:
   ECDSASigningKey(ProviderType provider_type, KeyDetails details)
@@ -629,7 +689,7 @@ class ECDSASigningKey : public WinKeyImpl<UnexportableSigningKey> {
   std::optional<std::vector<uint8_t>> SignSlowly(
       base::span<const uint8_t> data) override {
     return base::OptionalFromExpected(
-        SignECDSA(key_.get(), data)
+        SignECDSA(key_.get(), Algorithm(), data)
             .transform_error([&](SECURITY_STATUS status) {
               LogTPMOperationError(TPMOperation::kMessageSigning, status,
                                    Algorithm());
@@ -1015,19 +1075,18 @@ std::optional<std::vector<uint8_t>> ConvertRawToTpmtSignature(
     sign::SignatureKind alg,
     base::span<const uint8_t> raw_sig) {
   switch (alg) {
-    case sign::ECDSA_SHA256: {
-      static constexpr size_t kPrimeSize = 32;
-      if (raw_sig.size() != kPrimeSize * 2) {
+    case sign::ECDSA_SHA256:
+    case sign::ECDSA_SHA384: {
+      const EcdsaCurve curve = EcdsaCurveFor(alg);
+      if (raw_sig.size() != 2 * curve.field_size) {
         return std::nullopt;
       }
-      auto sig_span = base::span<const uint8_t, kPrimeSize * 2>(raw_sig);
-      auto [r_bytes, s_bytes] = sig_span.split_at<kPrimeSize>();
+      auto [r_bytes, s_bytes] = raw_sig.split_at(curve.field_size);
 
-      constexpr size_t kEcdsaTpmSigSize = 2 + 2 + 2 * (2 + kPrimeSize);
-      std::vector<uint8_t> signature(kEcdsaTpmSigSize);
+      std::vector<uint8_t> signature(2 + 2 + 2 * (2 + curve.field_size));
       base::SpanWriter<uint8_t> sig_writer(signature);
       sig_writer.WriteEnumBigEndian(tpm::TPM_ALG_ECDSA);
-      sig_writer.WriteEnumBigEndian(tpm::TPM_ALG_SHA256);
+      sig_writer.WriteEnumBigEndian(curve.tpm_hash);
       WriteTpm2b(sig_writer, r_bytes);
       WriteTpm2b(sig_writer, s_bytes);
       CHECK_EQ(sig_writer.remaining(), 0u);
@@ -1167,8 +1226,8 @@ class AttestationKeyWin : public WinKeyImpl<UnexportableAttestationKey> {
     };
 
     // Pre-allocate a 1024-byte buffer which is sufficient for ECDSA P-256
-    // (~330 bytes) and RSA 2048 (~730 bytes) attestation statements. This
-    // avoids an extra TPM transaction for size querying.
+    // (~330 bytes), ECDSA P-384 and RSA 2048 (~730 bytes) attestation
+    // statements. This avoids an extra TPM transaction for size querying.
     std::vector<uint8_t> claim_blob(1024);
     DWORD bytes_written = 0;
     SECURITY_STATUS status = NCryptCreateClaim(
@@ -1347,6 +1406,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
 
     switch (algo) {
       case sign::ECDSA_SHA256:
+      case sign::ECDSA_SHA384:
         return std::make_unique<ECDSASigningKey>(provider_type_,
                                                  std::move(key_details));
       case sign::RSA_PKCS1_SHA256:
@@ -1402,12 +1462,13 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
 
     switch (algo) {
       case sign::ECDSA_SHA256:
+      case sign::ECDSA_SHA384:
         return GenerateAttestationKeyECDSA(provider.get(), algo);
       case sign::RSA_PKCS1_SHA256:
         return GenerateAttestationKeyRSA(provider.get(), algo);
       default:
         // `GetBestSupported()` only returns algorithms that
-        // `BCryptAlgorithmFor()` maps, which is exactly these two.
+        // `BCryptAlgorithmFor()` maps, which is exactly these three.
         NOTREACHED();
     }
   }
@@ -1571,7 +1632,8 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
                      [&]() -> std::optional<std::vector<uint8_t>> {
                        switch (algo) {
                          case sign::ECDSA_SHA256:
-                           return GetP256ECDSASPKI(key.get());
+                         case sign::ECDSA_SHA384:
+                           return GetECDSASPKI(key.get(), algo);
                          case sign::RSA_PKCS1_SHA256:
                            return GetRSASPKI(key.get());
                          default:
@@ -1597,18 +1659,30 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
       return std::nullopt;
     }
 
-    // The documentation suggests that |NCRYPT_ALGORITHM_PROPERTY| should return
-    // the original algorithm, i.e. |BCRYPT_ECDSA_P256_ALGORITHM| for ECDSA. But
+    // The documentation suggests that `NCRYPT_ALGORITHM_PROPERTY` should return
+    // the original algorithm, e.g. `BCRYPT_ECDSA_P256_ALGORITHM` for ECDSA. But
     // it actually returns just "ECDSA" for keys backed by the TPM.
     ASSIGN_OR_RETURN(
         std::wstring algorithm,
         GetKeyStringProperty(key.get(), NCRYPT_ALGORITHM_PROPERTY));
 
     if (algorithm == BCRYPT_ECDSA_P256_ALGORITHM ||
+        algorithm == BCRYPT_ECDSA_P384_ALGORITHM ||
         algorithm == BCRYPT_ECDSA_ALGORITHM) {
-      ASSIGN_OR_RETURN(std::vector<uint8_t> spki, GetP256ECDSASPKI(key.get()));
-      return KeyDetails{std::move(key), base::ToVector(wrapped),
-                        std::move(spki), sign::ECDSA_SHA256};
+      // Export the public key once: `EcdsaSpkiFromBlob()` checks the curve, so
+      // try each in turn.
+      ASSIGN_OR_RETURN(const std::vector<uint8_t> blob,
+                       ExportKey(key.get(), BCRYPT_ECCPUBLIC_BLOB),
+                       std::nullopt);
+      for (sign::SignatureKind algo :
+           {sign::ECDSA_SHA256, sign::ECDSA_SHA384}) {
+        if (std::optional<std::vector<uint8_t>> spki =
+                EcdsaSpkiFromBlob(key.get(), blob, algo)) {
+          return KeyDetails{std::move(key), base::ToVector(wrapped),
+                            std::move(*spki), algo};
+        }
+      }
+      return std::nullopt;
     }
 
     if (algorithm == BCRYPT_RSA_ALGORITHM) {
@@ -1627,6 +1701,7 @@ class UnexportableKeyProviderWin : public UnexportableKeyProvider {
 
     switch (key.algo) {
       case sign::ECDSA_SHA256:
+      case sign::ECDSA_SHA384:
         return std::make_unique<ECDSASigningKey>(provider_type_,
                                                  std::move(key));
       case sign::RSA_PKCS1_SHA256:

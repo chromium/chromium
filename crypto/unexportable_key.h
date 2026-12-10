@@ -35,7 +35,8 @@ class StatefulUnexportableKeyProvider;
 
 // UnexportableSigningKey provides a hardware-backed signing oracle on platforms
 // that support it. Current support is:
-//   Windows: RSA_PKCS1_SHA256 via TPM 1.2+ and ECDSA_SHA256 via TPM 2.0.
+//   Windows: RSA_PKCS1_SHA256 via TPM 1.2+, ECDSA_SHA256 and ECDSA_SHA384
+//            (P-384, where the TPM supports the curve) via TPM 2.0.
 //   macOS and iOS: ECDSA_SHA256 via the Secure Enclave.
 //   Tests: ECDSA_SHA256 via ScopedMockUnexportableSigningKeyForTesting.
 //

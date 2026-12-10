@@ -94,6 +94,7 @@ SignatureErrorOr<sign::SignatureKind> ToSignatureKind(TpmAlgSigScheme alg,
         case TPM_ALG_SHA256:
           return sign::ECDSA_SHA256;
         case TPM_ALG_SHA384:
+          return sign::ECDSA_SHA384;
         case TPM_ALG_SHA512:
           return base::unexpected(SignatureError::kUnsupportedHashAlgorithm);
       }

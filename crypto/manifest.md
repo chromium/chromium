@@ -372,8 +372,9 @@ Each section is structured like so:
 
 * Implementations: [boringssl][boringssl], Android JCA
   ([source](../net/ssl/ssl_platform_key_android.cc)), Apple Security framework
-  ([source](../net/ssl/ssl_platform_key_mac.cc)), Windows CNG
-  ([source](../net/ssl/ssl_platform_key_win.cc)), NSS
+  ([source](../net/ssl/ssl_platform_key_mac.cc)), Windows CNG (used in
+  [ssl_platform_key_win.cc](../net/ssl/ssl_platform_key_win.cc) and
+  [unexportable_key_win.cc](unexportable_key_win.cc)), NSS
   ([source](../net/ssl/ssl_platform_key_nss.cc))
 * Aliases: ES384, ECDSA-P384, secp384r1, SHA384withECDSA
 * Used: TLS, X.509 certificates, WebCrypto
