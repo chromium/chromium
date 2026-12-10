@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
@@ -76,6 +77,12 @@ const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
   if (IsLaunchpadWidgetEnabled(is_managed_profile, profile)) {
     details.emplace_back(ntp_modules::kLaunchpadModuleId,
                          IDS_NTP_MODULES_LAUNCHPAD_TITLE);
+  }
+
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+      ntp_features::kNtpRecentlyClosedWidgetParam.Get()) {
+    details.emplace_back(ntp_modules::kRecentlyClosedModuleId,
+                         IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE);
   }
 
   return details;

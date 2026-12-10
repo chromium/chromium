@@ -593,6 +593,15 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       {"browseWidgetsDismissedToast",
        IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_DISMISSED_TOAST},
 
+      // Recently closed widget.
+      {"widgetsRecentlyClosedTitle", IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE},
+      {"widgetsRecentlyClosedZeroStateHeading",
+       IDS_NTP_WIDGET_RECENTLY_CLOSED_ZERO_STATE_BODY_HEADING},
+      {"widgetsRecentlyClosedZeroStateDescription",
+       IDS_NTP_WIDGET_RECENTLY_CLOSED_ZERO_STATE_BODY_DESCRIPTION},
+      {"widgetsRecentlyClosedOpenHistory",
+       IDS_NTP_WIDGET_RECENTLY_CLOSED_OPEN_HISTORY},
+
       {"mobilePromoDescription", IDS_NTP_MOBILE_PROMO_DESCRIPTION},
       {"mobilePromoHeader", IDS_NTP_MOBILE_PROMO_HEADER},
       {"mobilePromoQrCode", IDS_NTP_MOBILE_PROMO_QR_CODE_LABEL},

@@ -5,6 +5,7 @@
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -357,4 +358,46 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_MicrosoftCardsDisabled) {
       ntp::MakeModuleIdDetails(/*is_managed_profile=*/true,
                                /*profile=*/&profile());
   ASSERT_EQ(0u, module_id_details.size());
+}
+
+TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_RecentlyClosedWidgetEnabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{ntp_features::kNtpWidgetPlatform},
+      /*disabled_features=*/ntp::kAllModuleFeatures);
+
+  const std::vector<ntp::ModuleIdDetail> module_id_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  ASSERT_EQ(1u, module_id_details.size());
+  EXPECT_EQ(ntp_modules::kRecentlyClosedModuleId, module_id_details[0].id_);
+  EXPECT_EQ(IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE,
+            module_id_details[0].name_message_id_);
+  EXPECT_EQ(std::nullopt, module_id_details[0].description_message_id_);
+}
+
+TEST_F(NewTabPageModulesTest,
+       MakeModuleIdDetails_RecentlyClosedWidgetDisabled) {
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeaturesAndParameters(
+        /*enabled_features=*/{{ntp_features::kNtpWidgetPlatform,
+                               {{ntp_features::kNtpRecentlyClosedWidgetParam
+                                     .name,
+                                 "false"}}}},
+        /*disabled_features=*/ntp::kAllModuleFeatures);
+    EXPECT_TRUE(ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                                         /*profile=*/&profile())
+                    .empty());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    std::vector<base::test::FeatureRef> disabled_features =
+        ntp::kAllModuleFeatures;
+    disabled_features.push_back(ntp_features::kNtpWidgetPlatform);
+    features.InitWithFeatures(/*enabled_features=*/{}, disabled_features);
+    EXPECT_TRUE(ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                                         /*profile=*/&profile())
+                    .empty());
+  }
 }

@@ -599,6 +599,9 @@ const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam{
 const base::FeatureParam<std::string> kNtpLaunchpadFeedbackUrlParam{
     &ntp_features::kNtpLaunchpadWidget, "NtpLaunchpadFeedbackUrl", ""};
 
+const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam{
+    &ntp_features::kNtpWidgetPlatform, "NtpRecentlyClosedWidgetParam", true};
+
 base::TimeDelta GetModulesLoadTimeout() {
   std::string param_value = base::GetFieldTrialParamValueByFeature(
       kNtpModulesLoadTimeoutMilliseconds,

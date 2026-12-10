@@ -319,6 +319,10 @@ extern const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam;
 // the NTP Launchpad widget. When empty or invalid, the link is hidden.
 extern const base::FeatureParam<std::string> kNtpLaunchpadFeedbackUrlParam;
 
+// Parameter determining whether the Recently Closed widget is shown when
+// `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam;
+
 // Returns the timeout after which the load of a module should be aborted.
 base::TimeDelta GetModulesLoadTimeout();
 

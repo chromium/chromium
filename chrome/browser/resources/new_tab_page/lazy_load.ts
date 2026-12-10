@@ -110,6 +110,7 @@ export {GRID_GAP_WIDTH, GRID_NARROW_COLUMN_WIDTH, GRID_ROW_HEIGHT, WidgetPlatfor
 export type {WidgetOrderChangedEvent} from './modules/widget_platform/widget_platform.js';
 export {WidgetPlatformProxy} from './modules/widget_platform/widget_platform_proxy.js';
 export type {PresetDetailsListener, WidgetPlatformStateListener} from './modules/widget_platform/widget_platform_proxy.js';
+export {recentlyClosedDescriptor, RecentlyClosedWidgetElement} from './modules/widget_platform/widgets/recently_closed/recently_closed_widget.js';
 export {calculateSnappedSpan} from './modules/widget_resize_controller.js';
 export {NtpComposeboxElement} from './ntp_composebox.js';
 export {IndividualPromosElement} from './ntp_promo/individual_promos.js';

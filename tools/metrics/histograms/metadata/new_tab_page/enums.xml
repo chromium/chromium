@@ -631,6 +631,7 @@ chromium-metrics-reviews@google.com.
   <int value="-350308324" label="outlook_calendar"/>
   <int value="86617696" label="history_clusters (deprecated)"/>
   <int value="301684683" label="kaleidoscope (deprecated)"/>
+  <int value="809632120" label="recently_closed"/>
   <int value="1482516488" label="google_calendar"/>
   <int value="1976054971" label="dummy"/>
 </enum>

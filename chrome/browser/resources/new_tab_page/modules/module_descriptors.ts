@@ -18,6 +18,7 @@ import {launchpadDescriptor} from './launchpad/launchpad_widget.js';
 import type {ModuleDescriptor} from './module_descriptor.js';
 import {mostRelevantTabResumptionDescriptor} from './most_relevant_tab_resumption/module.js';
 import {tabGroupsDescriptor} from './tab_groups/module.js';
+import {recentlyClosedDescriptor} from './widget_platform/widgets/recently_closed/recently_closed_widget.js';
 
 export const descriptors: ModuleDescriptor[] = [];
 descriptors.push(mostRelevantTabResumptionDescriptor);
@@ -28,6 +29,7 @@ descriptors.push(outlookCalendarDescriptor);
 descriptors.push(microsoftFilesModuleDescriptor);
 descriptors.push(tabGroupsDescriptor);
 descriptors.push(launchpadDescriptor);
+descriptors.push(recentlyClosedDescriptor);
 
 // <if expr="not is_official_build">
 descriptors.push(dummyV2Descriptor);

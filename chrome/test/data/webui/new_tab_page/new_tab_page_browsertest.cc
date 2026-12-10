@@ -365,6 +365,13 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, OnboardingBanner) {
           "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, RecentlyClosedWidget) {
+  RunTest(
+      "new_tab_page/modules/widget_platform/widgets/recently_closed/"
+      "recently_closed_widget_test.js",
+      "mocha.run()");
+}
+
 using NewTabPageAppTest = NewTabPageBrowserTest;
 
 IN_PROC_BROWSER_TEST_F(NewTabPageAppTest, Misc) {
