@@ -358,8 +358,7 @@ TEST_F(EnclaveProtocolUtilsTest, BuildGetAssertionRequest_Success) {
 }
 
 // The enclave has no CBOR null, so `toCbor` crashes on one rather than sending
-// a request the enclave would reject outright. The killswitch restores the
-// legacy encoding of an empty byte string.
+// a request the enclave would reject outright.
 TEST_F(EnclaveProtocolUtilsTest, BuildGetAssertionRequest_JsonNull) {
   static constexpr char kJsonWithNull[] = R"({
       "extensions":{"appid":null},
@@ -369,28 +368,11 @@ TEST_F(EnclaveProtocolUtilsTest, BuildGetAssertionRequest_JsonNull) {
   ASSERT_TRUE(parsed_json);
   auto json_request =
       base::MakeRefCounted<JSONRequest>(std::move(*parsed_json));
-  auto build = [&] {
-    return BuildGetAssertionCommand(PasskeyEntity(), json_request,
-                                    kClientDataJson, /*claimed_pin=*/nullptr,
-                                    wrapped_secret(), /*secret=*/std::nullopt,
-                                    /*cmtg_device_keys=*/std::nullopt);
-  };
 
-  EXPECT_NOTREACHED_DEATH(build());
-
-  // The feature is defined in an anonymous namespace, so name it by string.
-  base::test::ScopedFeatureList killswitch;
-  killswitch.InitFromCommandLine(
-      /*enable_features=*/"",
-      /*disable_features=*/"WebAuthnEnclaveAssertNoJsonNull");
-
-  const cbor::Value command = build();
-  const cbor::Value::MapValue& request =
-      command.GetMap().find(cbor::Value("request"))->second.GetMap();
-  const cbor::Value::MapValue& extensions =
-      request.find(cbor::Value("extensions"))->second.GetMap();
-  EXPECT_THAT(extensions.find(cbor::Value("appid"))->second.GetBytestring(),
-              testing::IsEmpty());
+  EXPECT_NOTREACHED_DEATH(BuildGetAssertionCommand(
+      PasskeyEntity(), json_request, kClientDataJson, /*claimed_pin=*/nullptr,
+      wrapped_secret(), /*secret=*/std::nullopt,
+      /*cmtg_device_keys=*/std::nullopt));
 }
 
 TEST_F(EnclaveProtocolUtilsTest, BuildGetAssertionRequest_WithPIN) {
