@@ -16,6 +16,14 @@ struct UpdateInfo {
   string update_channel;
 };
 
+// Result of an app update operation.
+union UpdateResult {
+  // The app was updated to this version (e.g., "2.0.0").
+  string updated_version;
+  // The app is already at the latest version.
+  mojo_base.mojom.Empty no_update_found;
+};
+
 // Runtime options for checking updates on a manifest-installed dev mode IWA.
 struct UpdateManifestOptions {
   bool allow_downgrades = false;
@@ -24,9 +32,9 @@ struct UpdateManifestOptions {
 
 // Represents the installation source and configuration of a dev mode IWA.
 union IwaDevModeSource {
-  url.mojom.Origin proxy_origin;         // Local proxy install source
+  url.mojom.Origin proxy_origin;  // Local proxy install source
   mojo_base.mojom.FilePath bundle_path;  // Local bundle file install source
-  UpdateInfo update_info;                // Manifest install source
+  UpdateInfo update_info;  // Manifest install source
 };
 
 // Represents a sub-app installed under a parent dev mode IWA.
@@ -73,8 +81,8 @@ interface PageHandler {
       => result<mojo_base.mojom.Empty, mojo_base.mojom.Error>;
 
   // Installs an IWA from an update manifest URL.
-  InstallAppFromUpdateManifest(url.mojom.Url web_bundle_url,
-                               UpdateInfo update_info)
+  InstallAppFromUpdateManifest(
+      url.mojom.Url web_bundle_url, UpdateInfo update_info)
       => result<mojo_base.mojom.Empty, mojo_base.mojom.Error>;
 
   // Launches a dev mode IWA or its sub-app with a given ID.
@@ -90,7 +98,7 @@ interface PageHandler {
   // Opens a file picker for the user to select a Web Bundle and
   // updates the app.
   SelectAndUpdateAppFromLocalWebBundle(string app_id)
-      => result<mojo_base.mojom.Empty, mojo_base.mojom.Error>;
+      => result<UpdateResult, mojo_base.mojom.Error>;
 
   // Enables or disables the Isolated Web App Developer Mode feature flag.
   // Requires a browser restart to take effect.
@@ -105,22 +113,20 @@ interface PageHandler {
 
   // Triggers an update for an app installed through dev proxy.
   UpdateDevProxyInstalledApp(string app_id)
-      => result<mojo_base.mojom.Empty, mojo_base.mojom.Error>;
+      => result<UpdateResult, mojo_base.mojom.Error>;
 
   // Triggers an update for a manifest-installed dev mode app.
   UpdateManifestInstalledApp(string app_id, UpdateManifestOptions options)
-      => result<mojo_base.mojom.Empty, mojo_base.mojom.Error>;
+      => result<UpdateResult, mojo_base.mojom.Error>;
 
   // Opens a file picker for the user to select a Web Bundle and stages it in
   // the browser process. Returns the display filename if a valid bundle was
   // selected, or an error if invalid or canceled.
-  SelectLocalWebBundle()
-      => result<string, mojo_base.mojom.Error>;
+  SelectLocalWebBundle() => result<string, mojo_base.mojom.Error>;
 
   // Stages a Web Bundle dropped onto the page/dropzone. Returns the display
   // filename if a valid bundle was dropped, or an error if invalid.
-  StageDroppedLocalWebBundle()
-      => result<string, mojo_base.mojom.Error>;
+  StageDroppedLocalWebBundle() => result<string, mojo_base.mojom.Error>;
 
   // Installs the currently staged local Web Bundle. Fails with
   // kFailedPrecondition if no bundle is currently staged.
@@ -155,6 +161,6 @@ interface Page {
 // Factory interface to create the handler.
 interface PageHandlerFactory {
   // Creates a PageHandler and binds it to the given receiver.
-  CreatePageHandler(pending_remote<Page> page,
-                    pending_receiver<PageHandler> handler);
+  CreatePageHandler(
+      pending_remote<Page> page, pending_receiver<PageHandler> handler);
 };

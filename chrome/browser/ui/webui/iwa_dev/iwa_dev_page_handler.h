@@ -129,8 +129,8 @@ class IwaDevPageHandler
   void ApplyDevModeUpdate(
       const std::string& app_id,
       base::optional_ref<const web_app::IwaSourceDevModeWithFileOp> location,
-      base::OnceCallback<
-          void(base::expected<std::monostate, mojo_base::mojom::ErrorPtr>)>
+      base::OnceCallback<void(base::expected<iwa_dev::mojom::UpdateResultPtr,
+                                             mojo_base::mojom::ErrorPtr>)>
           callback);
 
   std::optional<UpdateManifestInstalledAppCallback> TakeManifestUpdateRequest(

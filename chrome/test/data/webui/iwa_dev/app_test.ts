@@ -4,15 +4,17 @@
 
 import 'chrome://iwa-dev/app.js';
 
-import {getStoredUpdateOptions, getUpdateOptionsStorageKey, MIN_UPDATE_DELAY_MS, saveStoredUpdateOptions} from 'chrome://iwa-dev/app.js';
+import {ERROR_TOAST_DURATION_MS, getStoredUpdateOptions, getUpdateOptionsStorageKey, MIN_UPDATE_DELAY_MS, saveStoredUpdateOptions, TOAST_DURATION_MS} from 'chrome://iwa-dev/app.js';
 import type {IwaDevAppElement} from 'chrome://iwa-dev/app.js';
 import type {InstalledAppListItemElement} from 'chrome://iwa-dev/installed_app_list_item.js';
-import type {IwaDevModeAppInfo, PageCallbackRouter, UpdateManifest, UpdateManifestOptions} from 'chrome://iwa-dev/iwa_dev.mojom-webui.js';
+import type {IwaDevModeAppInfo, PageCallbackRouter, UpdateManifest, UpdateManifestOptions, UpdateResult} from 'chrome://iwa-dev/iwa_dev.mojom-webui.js';
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://iwa-dev/iwa_dev.mojom-webui.js';
 import type {IwaDevUpdateOptionsDialogElement} from 'chrome://iwa-dev/update_options_dialog.js';
 import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {Code} from 'chrome://resources/mojo/mojo/public/mojom/base/error.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -78,6 +80,10 @@ suite('<iwa-dev-app>', () => {
     const toast = app.shadowRoot.querySelector('cr-toast');
     assertTrue(!!toast);
     return toast;
+  }
+
+  function getToastCloseButton(): HTMLElement|null {
+    return app.shadowRoot.querySelector<HTMLElement>('#toast-close-btn');
   }
 
   function getInstallDialog() {
@@ -244,8 +250,13 @@ suite('<iwa-dev-app>', () => {
         await microtasksFinished();
         assertTrue(toggle.checked);
         assertTrue(relaunchBanner.hasAttribute('show'));
-        assertFalse(
-            !!app.shadowRoot.querySelector('#feature-disabled-message'));
+        assertFalse(!!app.shadowRoot.querySelector('#content'));
+        const relaunchMessage =
+            app.shadowRoot.querySelector('#feature-disabled-message');
+        assertTrue(!!relaunchMessage);
+        assertEquals(
+            'Relaunch Chrome to finish enabling Developer mode.',
+            relaunchMessage.textContent.trim());
 
         handler.resetResolver('setIwaDevModeEnabled');
         toggle.click();
@@ -253,7 +264,11 @@ suite('<iwa-dev-app>', () => {
         await microtasksFinished();
         assertFalse(toggle.checked);
         assertFalse(relaunchBanner.hasAttribute('show'));
-        assertTrue(!!app.shadowRoot.querySelector('#feature-disabled-message'));
+        const disabledMessage =
+            app.shadowRoot.querySelector('#feature-disabled-message');
+        assertTrue(!!disabledMessage);
+        assertTrue(disabledMessage.textContent.includes(
+            'Turn on Developer mode to install and manage Isolated Web Apps.'));
 
         handler.resetResolver('setIwaDevModeEnabled');
         toggle.click();
@@ -473,7 +488,8 @@ suite('<iwa-dev-app>', () => {
         handler.setResultFor(
             'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
         handler.setResultFor(
-            'selectAndUpdateAppFromLocalWebBundle', Promise.resolve());
+            'selectAndUpdateAppFromLocalWebBundle',
+            Promise.resolve({updatedVersion: '2.0.0'}));
         createApp(/*devModeEnabled=*/ true);
 
         await handler.whenCalled('getInstalledAppsInfo');
@@ -489,7 +505,38 @@ suite('<iwa-dev-app>', () => {
 
         await waitForUpdateCompletion();
         assertTrue(getToast().open);
-        assertEquals('Update successful!', getToast().textContent?.trim());
+        assertEquals(TOAST_DURATION_MS, getToast().duration);
+        assertEquals(
+            'Updated Test Bundle App to v2.0.0.',
+            getToast().textContent?.trim());
+      });
+
+  test(
+      'silently ignores cancelled local bundle update without delay',
+      async () => {
+        const appInfo = createBundleInstalledAppInfo();
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor(
+            'selectAndUpdateAppFromLocalWebBundle',
+            Promise.reject(
+                {code: Code.kCancelled, message: 'No file selected'}));
+        createApp(/*devModeEnabled=*/ true);
+
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        assertEquals(1, getListItems().length);
+
+        clickUpdateButton();
+
+        await handler.whenCalled('selectAndUpdateAppFromLocalWebBundle');
+        await microtasksFinished();
+
+        assertFalse(
+            getUpdateButton().disabled,
+            'Button should re-enable immediately without MIN_UPDATE_DELAY_MS');
+        assertFalse(getToast().open);
       });
 
   test(
@@ -501,7 +548,8 @@ suite('<iwa-dev-app>', () => {
             'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
         handler.setResultFor(
             'selectAndUpdateAppFromLocalWebBundle',
-            Promise.reject({message: 'User cancelled'}));
+            Promise.reject(
+                {code: Code.kInvalidArgument, message: 'Invalid bundle'}));
         createApp(/*devModeEnabled=*/ true);
 
         await handler.whenCalled('getInstalledAppsInfo');
@@ -515,8 +563,9 @@ suite('<iwa-dev-app>', () => {
         await waitForUpdateCompletion();
 
         assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
         assertEquals(
-            'Update failed: User cancelled', getToast().textContent?.trim());
+            'Update failed: Invalid bundle', getToast().textContent?.trim());
       });
 
   test(
@@ -526,7 +575,9 @@ suite('<iwa-dev-app>', () => {
         const appInfo = createProxyInstalledAppInfo();
         handler.setResultFor(
             'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
-        handler.setResultFor('updateDevProxyInstalledApp', Promise.resolve());
+        handler.setResultFor(
+            'updateDevProxyInstalledApp',
+            Promise.resolve({updatedVersion: '2.0.0'}));
         createApp(/*devModeEnabled=*/ true);
 
         await handler.whenCalled('getInstalledAppsInfo');
@@ -541,7 +592,9 @@ suite('<iwa-dev-app>', () => {
 
         await waitForUpdateCompletion();
         assertTrue(getToast().open);
-        assertEquals('Update successful!', getToast().textContent?.trim());
+        assertEquals(TOAST_DURATION_MS, getToast().duration);
+        assertEquals(
+            'Updated Test App to v2.0.0.', getToast().textContent?.trim());
       });
 
   test(
@@ -553,7 +606,8 @@ suite('<iwa-dev-app>', () => {
             'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
         handler.setResultFor(
             'updateDevProxyInstalledApp',
-            Promise.reject({message: 'Network error'}));
+            Promise.reject(
+                {code: Code.kInvalidArgument, message: 'Network error'}));
         createApp(/*devModeEnabled=*/ true);
 
         await handler.whenCalled('getInstalledAppsInfo');
@@ -567,6 +621,7 @@ suite('<iwa-dev-app>', () => {
         await waitForUpdateCompletion();
 
         assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
         assertEquals(
             'Update failed: Network error', getToast().textContent?.trim());
       });
@@ -575,7 +630,9 @@ suite('<iwa-dev-app>', () => {
       'calls updateManifestInstalledApp on update click for ' +
           'manifest app (success)',
       async () => {
-        handler.setResultFor('updateManifestInstalledApp', Promise.resolve());
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({updatedVersion: '2.0.0'}));
         await setupManifestInstalledApp();
 
         assertEquals(1, getListItems().length);
@@ -590,15 +647,34 @@ suite('<iwa-dev-app>', () => {
 
         await waitForUpdateCompletion();
         assertTrue(getToast().open);
-        assertEquals('Update successful!', getToast().textContent?.trim());
+        assertEquals(TOAST_DURATION_MS, getToast().duration);
+        assertEquals(
+            'Updated Test Manifest App to v2.0.0.',
+            getToast().textContent?.trim());
       });
+
+  test('shows neutral toast when manifest update finds no update', async () => {
+    handler.setResultFor(
+        'updateManifestInstalledApp', Promise.resolve({noUpdateFound: {}}));
+    await setupManifestInstalledApp();
+
+    clickUpdateButton();
+
+    await handler.whenCalled('updateManifestInstalledApp');
+    await waitForUpdateCompletion();
+
+    assertTrue(getToast().open);
+    assertEquals(TOAST_DURATION_MS, getToast().duration);
+    assertEquals('App is already up to date.', getToast().textContent?.trim());
+  });
 
   test(
       'calls updateManifestInstalledApp on update click for ' +
           'manifest app (error)',
       async () => {
         handler.setResultFor('updateManifestInstalledApp', Promise.reject({
-          message: 'App is already on the latest version.',
+          code: Code.kInvalidArgument,
+          message: 'Manifest download failed.',
         }));
         await setupManifestInstalledApp();
 
@@ -610,14 +686,142 @@ suite('<iwa-dev-app>', () => {
         await waitForUpdateCompletion();
 
         assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
         assertEquals(
-            'Update failed: App is already on the latest version.',
+            'Update failed: Manifest download failed.',
             getToast().textContent?.trim());
       });
 
+  test('error toast can be dismissed via close button', async () => {
+    const appInfo = createProxyInstalledAppInfo();
+    handler.setResultFor(
+        'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+    handler.setResultFor(
+        'updateDevProxyInstalledApp',
+        Promise.reject(
+            {code: Code.kInvalidArgument, message: 'Proxy unreachable'}));
+    createApp(/*devModeEnabled=*/ true);
+
+    await handler.whenCalled('getInstalledAppsInfo');
+    await microtasksFinished();
+
+    clickUpdateButton();
+    await handler.whenCalled('updateDevProxyInstalledApp');
+    await waitForUpdateCompletion();
+
+    assertTrue(getToast().open);
+    assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
+    const closeBtn = getToastCloseButton();
+    assertTrue(!!closeBtn);
+    assertEquals('cr:close', closeBtn.getAttribute('iron-icon'));
+    assertEquals('Close', closeBtn.getAttribute('aria-label'));
+
+    closeBtn.click();
+    await microtasksFinished();
+    assertFalse(getToast().open);
+  });
+
+  test(
+      'success toast after error toast resets duration and can be dismissed',
+      async () => {
+        const appInfo = createProxyInstalledAppInfo();
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor(
+            'updateDevProxyInstalledApp',
+            Promise.reject(
+                {code: Code.kInvalidArgument, message: 'Temporary error'}));
+        createApp(/*devModeEnabled=*/ true);
+
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        clickUpdateButton();
+        await handler.whenCalled('updateDevProxyInstalledApp');
+        await waitForUpdateCompletion();
+
+        assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
+        assertTrue(!!getToastCloseButton());
+
+        handler.resetResolver('updateDevProxyInstalledApp');
+        handler.setResultFor(
+            'updateDevProxyInstalledApp',
+            Promise.resolve({updatedVersion: '2.0.0'}));
+        clickUpdateButton();
+        await handler.whenCalled('updateDevProxyInstalledApp');
+        await waitForUpdateCompletion();
+
+        assertTrue(getToast().open);
+        assertEquals(TOAST_DURATION_MS, getToast().duration);
+        assertEquals(
+            'Updated Test App to v2.0.0.', getToast().textContent?.trim());
+        const closeBtn = getToastCloseButton();
+        assertTrue(!!closeBtn);
+        closeBtn.click();
+        await microtasksFinished();
+        assertFalse(getToast().open);
+      });
+
+  test(
+      'focusing toast message pauses auto-hide without adding a tab stop',
+      async () => {
+        await setupManifestInstalledApp();
+        handler.setResultFor('launchApp', Promise.resolve({success: false}));
+
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+        try {
+          clickAppIcon();
+          await handler.whenCalled('launchApp');
+          await app.updateComplete;
+          const toast = getToast();
+          await toast.updateComplete;
+
+          const toastMessage =
+              app.shadowRoot.querySelector<HTMLElement>('#toast-message');
+          assertTrue(!!toastMessage);
+          assertEquals(-1, toastMessage.tabIndex);
+          assertTrue(toast.open);
+
+          let focusinFired = false;
+          toast.addEventListener('focusin', () => {
+            focusinFired = true;
+          });
+
+          toastMessage.focus();
+          assertEquals(toastMessage, app.shadowRoot.activeElement);
+          if (!focusinFired) {
+            // Parallel browser_tests shards may run without OS window focus, so
+            // focus() updates activeElement without firing focusin.
+            toastMessage.dispatchEvent(
+                new FocusEvent('focusin', {bubbles: true, composed: true}));
+          }
+          assertTrue(focusinFired);
+          mockTimer.tick(ERROR_TOAST_DURATION_MS);
+          await toast.updateComplete;
+          assertTrue(toast.open);
+
+          let focusoutFired = false;
+          toast.addEventListener('focusout', () => {
+            focusoutFired = true;
+          });
+          toastMessage.blur();
+          if (!focusoutFired) {
+            toastMessage.dispatchEvent(
+                new FocusEvent('focusout', {bubbles: true, composed: true}));
+          }
+          mockTimer.tick(ERROR_TOAST_DURATION_MS);
+          await toast.updateComplete;
+          assertFalse(toast.open);
+        } finally {
+          mockTimer.uninstall();
+        }
+      });
+
   test('disables update button while update is in progress', async () => {
-    let resolveUpdate!: () => void;
-    const updatePromise = new Promise<void>(resolve => {
+    let resolveUpdate!: (result: UpdateResult) => void;
+    const updatePromise = new Promise<UpdateResult>(resolve => {
       resolveUpdate = resolve;
     });
     handler.setResultFor('updateManifestInstalledApp', updatePromise);
@@ -632,7 +836,7 @@ suite('<iwa-dev-app>', () => {
     assertTrue(
         getUpdateButton().disabled, 'Button should be disabled after click');
 
-    resolveUpdate();
+    resolveUpdate({updatedVersion: '2.0.0'});
     await waitForUpdateCompletion();
 
     assertFalse(
@@ -934,7 +1138,8 @@ suite('<iwa-dev-app>', () => {
   });
 
   async function testSetUpdateChannel(
-      mojoResult: Promise<void>, expectedToast: string) {
+      mojoResult: Promise<void>, expectedToast: string,
+      isError: boolean = false) {
     const appInfo = createManifestInstalledAppInfo();
     handler.setResultFor(
         'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
@@ -964,6 +1169,9 @@ suite('<iwa-dev-app>', () => {
 
     await microtasksFinished();
     assertTrue(getToast().open);
+    assertEquals(
+        isError ? ERROR_TOAST_DURATION_MS : TOAST_DURATION_MS,
+        getToast().duration);
     assertEquals(expectedToast, getToast().textContent?.trim());
   }
 
@@ -974,7 +1182,7 @@ suite('<iwa-dev-app>', () => {
   test('shows error toast when setUpdateChannel fails', async () => {
     await testSetUpdateChannel(
         Promise.reject({message: 'Channel not found'}),
-        'Failed to set update channel: Channel not found');
+        'Failed to set update channel: Channel not found', /*isError=*/ true);
   });
 
   test('shows toast when only pinned version is saved', async () => {
@@ -1057,7 +1265,9 @@ suite('<iwa-dev-app>', () => {
       async () => {
         const appInfo = await setupManifestInstalledApp(
             {allowDowngrades: false, pinnedVersion: '2.5.0'});
-        handler.setResultFor('updateManifestInstalledApp', Promise.resolve());
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({updatedVersion: '2.5.0'}));
 
         clickUpdateButton();
 
@@ -1164,6 +1374,7 @@ suite('<iwa-dev-app>', () => {
           await handler.whenCalled('launchApp');
           await microtasksFinished();
           assertTrue(getToast().open);
+          assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
           assertEquals('Failed to launch app.', getToast().textContent?.trim());
         });
   }

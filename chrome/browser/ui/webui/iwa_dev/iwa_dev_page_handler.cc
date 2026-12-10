@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -14,7 +15,9 @@
 #include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "build/build_config.h"
 #include "chrome/browser/about_flags.h"
@@ -133,6 +136,16 @@ MapToMojomEmptyResult(base::expected<T, std::string> result) {
   return std::monostate();
 }
 
+base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
+MapToMojomUpdateResult(
+    base::expected<web_app::IwaVersion, std::string> result) {
+  if (!result.has_value()) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument, result.error()));
+  }
+  return iwa_dev::mojom::UpdateResult::NewUpdatedVersion(result->GetString());
+}
+
 iwa_dev::mojom::UpdateManifestPtr MapToMojomUpdateManifest(
     const web_app::UpdateManifest& update_manifest) {
   auto update_manifest_ptr = iwa_dev::mojom::UpdateManifest::New();
@@ -155,22 +168,6 @@ iwa_dev::mojom::UpdateManifestPtr MapToMojomUpdateManifest(
       });
 
   return update_manifest_ptr;
-}
-
-bool UpdateFound(web_app::IwaUpdateCheckAndPrepareSuccess status) {
-  switch (status) {
-    case web_app::IwaUpdateCheckAndPrepareSuccess::
-        kUpdateFoundAndSavedInDatabase:
-    case web_app::IwaUpdateCheckAndPrepareSuccess::
-        kPinnedVersionUpdateFoundAndSavedInDatabase:
-    case web_app::IwaUpdateCheckAndPrepareSuccess::
-        kDowngradeVersionFoundAndSavedInDatabase:
-    case web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateAlreadyPending:
-      return true;
-    case web_app::IwaUpdateCheckAndPrepareSuccess::kNoUpdateFound:
-    case web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateFound:
-      return false;
-  }
 }
 
 }  // namespace
@@ -667,15 +664,26 @@ void IwaDevPageHandler::OnUpdateDiscoverAndPrepareTaskCompleted(
         }
       });
 
-  if (UpdateFound(status)) {
-    return;
-  }
-
-  auto callback = TakeManifestUpdateRequest(app_id);
-  if (callback) {
-    std::move(*callback).Run(base::unexpected(
-        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
-                                     "App is already on the latest version.")));
+  switch (status) {
+    case web_app::IwaUpdateCheckAndPrepareSuccess::
+        kUpdateFoundAndSavedInDatabase:
+    case web_app::IwaUpdateCheckAndPrepareSuccess::
+        kPinnedVersionUpdateFoundAndSavedInDatabase:
+    case web_app::IwaUpdateCheckAndPrepareSuccess::
+        kDowngradeVersionFoundAndSavedInDatabase:
+    case web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateAlreadyPending:
+      return;
+    case web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateFound:
+      // `kUpdateFound` is only produced for `update_manifest_check_only`
+      // tasks, which `IsolatedWebAppUpdateManager` excludes from this
+      // callback.
+      NOTREACHED();
+    case web_app::IwaUpdateCheckAndPrepareSuccess::kNoUpdateFound:
+      if (auto callback = TakeManifestUpdateRequest(app_id)) {
+        std::move(*callback).Run(
+            iwa_dev::mojom::UpdateResult::NewNoUpdateFound(std::monostate{}));
+      }
+      return;
   }
 }
 
@@ -687,13 +695,14 @@ void IwaDevPageHandler::OnUpdateApplyTaskCompleted(
     return;
   }
 
-  RETURN_IF_ERROR(
-      GetInstalledAppById(app_id), [&](mojo_base::mojom::ErrorPtr error) {
-        std::move(*callback).Run(base::unexpected(std::move(error)));
-      });
-
   if (status.has_value()) {
-    std::move(*callback).Run(std::monostate());
+    ASSIGN_OR_RETURN(
+        const web_app::WebApp* app, GetInstalledAppById(app_id),
+        [&](mojo_base::mojom::ErrorPtr error) {
+          std::move(*callback).Run(base::unexpected(std::move(error)));
+        });
+    std::move(*callback).Run(iwa_dev::mojom::UpdateResult::NewUpdatedVersion(
+        app->isolation_data()->version().GetString()));
   } else {
     std::move(*callback).Run(base::unexpected(mojo_base::mojom::Error::New(
         mojo_base::mojom::Code::kInvalidArgument, status.error().message)));
@@ -769,8 +778,9 @@ const web_app::WebApp& IwaDevPageHandler::GetParentApp(
 void IwaDevPageHandler::ApplyDevModeUpdate(
     const std::string& app_id,
     base::optional_ref<const web_app::IwaSourceDevModeWithFileOp> location,
-    base::OnceCallback<void(
-        base::expected<std::monostate, mojo_base::mojom::ErrorPtr>)> callback) {
+    base::OnceCallback<void(base::expected<iwa_dev::mojom::UpdateResultPtr,
+                                           mojo_base::mojom::ErrorPtr>)>
+        callback) {
   ASSIGN_OR_RETURN(
       const web_app::WebApp* iwa, GetInstalledAppById(app_id),
       [&](mojo_base::mojom::ErrorPtr error) {
@@ -802,8 +812,7 @@ void IwaDevPageHandler::ApplyDevModeUpdate(
               : web_app::IwaSourceDevModeWithFileOp(source.WithFileOp(
                     web_app::IwaSourceBundleDevFileOp::kCopy)),
           *url_info,
-          base::BindOnce(&MapToMojomEmptyResult<web_app::IwaVersion>)
-              .Then(std::move(callback)));
+          base::BindOnce(&MapToMojomUpdateResult).Then(std::move(callback)));
 }
 
 void IwaDevPageHandler::OnWebAppInstalled(const webapps::AppId& app_id) {

@@ -117,8 +117,37 @@ suite('<iwa-dev-install-dialog>', () => {
           assertEquals('', input.value);
           assertTrue(installButton.disabled);
 
-          input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab'}));
+          const tabEvent =
+              new KeyboardEvent('keydown', {key: 'Tab', cancelable: true});
+          input.dispatchEvent(tabEvent);
           await microtasksFinished();
+          assertTrue(tabEvent.defaultPrevented);
+          assertEquals(PROXY_PLACEHOLDER_URL, input.value);
+          assertFalse(installButton.disabled);
+        });
+
+    test(
+        'does not auto-complete placeholder url on modifier+Tab keydown',
+        async () => {
+          assertEquals('', input.value);
+          assertTrue(installButton.disabled);
+
+          for (const modifier of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'] as
+               const) {
+            const modifierTabEvent = new KeyboardEvent(
+                'keydown', {key: 'Tab', [modifier]: true, cancelable: true});
+            input.dispatchEvent(modifierTabEvent);
+            await microtasksFinished();
+            assertFalse(modifierTabEvent.defaultPrevented);
+            assertEquals('', input.value);
+            assertTrue(installButton.disabled);
+          }
+
+          const tabEvent =
+              new KeyboardEvent('keydown', {key: 'Tab', cancelable: true});
+          input.dispatchEvent(tabEvent);
+          await microtasksFinished();
+          assertTrue(tabEvent.defaultPrevented);
           assertEquals(PROXY_PLACEHOLDER_URL, input.value);
           assertFalse(installButton.disabled);
         });

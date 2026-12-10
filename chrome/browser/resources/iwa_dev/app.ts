@@ -8,26 +8,30 @@ import './install_dialog.js';
 import './update_options_dialog.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
+import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/icons.html.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
 import '//resources/cr_elements/cr_toggle/cr_toggle.js';
 
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
-import {assertNotReached} from '//resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Empty} from '//resources/mojo/mojo/public/mojom/base/empty.mojom-webui.js';
+import {Code} from '//resources/mojo/mojo/public/mojom/base/error.mojom-webui.js';
 import type {Url} from '//resources/mojo/url/mojom/url.mojom-webui.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 import type {IwaDevInstallDialogElement} from './install_dialog.js';
-import type {BrowserProxy, IwaDevModeAppInfo, UpdateInfo, UpdateManifest, UpdateManifestOptions} from './iwa_dev.mojom-webui.js';
-import {browserProxyFactory} from './iwa_dev.mojom-webui.js';
+import type {BrowserProxy, IwaDevModeAppInfo, UpdateInfo, UpdateManifest, UpdateManifestOptions, UpdateResult} from './iwa_dev.mojom-webui.js';
+import {browserProxyFactory, UpdateResultFieldTags, whichUpdateResult} from './iwa_dev.mojom-webui.js';
 import {getCss as getSharedCss} from './shared_style.css.js';
 import type {UpdateOptionsSavedEventDetail} from './update_options_dialog.js';
 
 export const MIN_UPDATE_DELAY_MS = 750;
+export const TOAST_DURATION_MS = 3000;
+export const ERROR_TOAST_DURATION_MS = 10000;
 
 export const DEFAULT_UPDATE_OPTIONS: UpdateManifestOptions = {
   allowDowngrades: false,
@@ -84,7 +88,7 @@ export class IwaDevAppElement extends CrLitElement {
       installedApps_: {type: Array},
       hasFetchedApps_: {type: Boolean, state: true},
       updatingAppIds_: {type: Array, state: true},
-      toastMessage_: {type: String},
+      toastMessage_: {type: String, state: true},
       selectedAppForUpdateOptions_: {type: Object, state: true},
     };
   }
@@ -108,45 +112,89 @@ export class IwaDevAppElement extends CrLitElement {
 
   protected async onRequestUpdate_(e: CustomEvent<{app: IwaDevModeAppInfo}>) {
     const app = e.detail.app;
-    let updatePromise: Promise<unknown>;
-
     this.updatingAppIds_ = [...this.updatingAppIds_, app.appId];
-
-    if (app.source.proxyOrigin) {
-      updatePromise =
-          this.browserProxy_.handler.updateDevProxyInstalledApp(app.appId);
-    } else if (app.source.bundlePath) {
-      updatePromise =
-          this.browserProxy_.handler.selectAndUpdateAppFromLocalWebBundle(
-              app.appId);
-    } else if (app.source.updateInfo) {
-      updatePromise = this.browserProxy_.handler.updateManifestInstalledApp(
-          app.appId, getStoredUpdateOptions(app.appId));
-    } else {
-      assertNotReached();
-    }
-
-    const timerPromise =
-        new Promise(resolve => setTimeout(resolve, MIN_UPDATE_DELAY_MS));
+    const startTime = Date.now();
     try {
-      await updatePromise;
-      this.toastMessage_ = 'Update successful!';
-    } catch (err) {
-      const errorMsg = (err as {message?: string})?.message || String(err);
-      this.toastMessage_ = `Update failed: ${errorMsg}`;
+      const outcome = await this.runAppUpdate_(app);
+      if (!outcome) {
+        return;
+      }
+
+      const remainingDelayMs = MIN_UPDATE_DELAY_MS - (Date.now() - startTime);
+      if (remainingDelayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, remainingDelayMs));
+      }
+      this.showToast_(outcome.message, outcome.isError);
     } finally {
-      await timerPromise;
-      this.shadowRoot.querySelector<CrToastElement>('#toast')!.show();
       this.updatingAppIds_ =
           this.updatingAppIds_.filter(id => id !== app.appId);
     }
   }
 
+  private triggerAppUpdate_(app: IwaDevModeAppInfo): Promise<UpdateResult> {
+    if (app.source.proxyOrigin) {
+      return this.browserProxy_.handler.updateDevProxyInstalledApp(app.appId);
+    }
+    if (app.source.bundlePath) {
+      return this.browserProxy_.handler.selectAndUpdateAppFromLocalWebBundle(
+          app.appId);
+    }
+    if (app.source.updateInfo) {
+      return this.browserProxy_.handler.updateManifestInstalledApp(
+          app.appId, getStoredUpdateOptions(app.appId));
+    }
+    assertNotReached();
+  }
+
+  private async runAppUpdate_(app: IwaDevModeAppInfo):
+      Promise<{message: string, isError: boolean}|null> {
+    const updatePromise = this.triggerAppUpdate_(app);
+    let result: UpdateResult;
+    try {
+      result = await updatePromise;
+    } catch (err: unknown) {
+      if (app.source.bundlePath &&
+          (err as {code?: Code})?.code === Code.kCancelled) {
+        return null;
+      }
+      const errorMsg = (err as {message?: string})?.message || String(err);
+      return {
+        message: `Update failed: ${errorMsg}`,
+        isError: true,
+      };
+    }
+    const tag = whichUpdateResult(result);
+    switch (tag) {
+      case UpdateResultFieldTags.UPDATED_VERSION:
+        return {
+          message: `Updated ${app.name} to v${result.updatedVersion!}.`,
+          isError: false,
+        };
+      case UpdateResultFieldTags.NO_UPDATE_FOUND:
+        return {
+          message: 'App is already up to date.',
+          isError: false,
+        };
+      default:
+        assertNotReachedCase(tag);
+    }
+  }
+
+  protected onCloseToastClick_() {
+    this.shadowRoot.querySelector<CrToastElement>('#toast')!.hide();
+  }
+
+  private showToast_(message: string, isError: boolean = false) {
+    this.toastMessage_ = message;
+    const toast = this.shadowRoot.querySelector<CrToastElement>('#toast')!;
+    toast.duration = isError ? ERROR_TOAST_DURATION_MS : TOAST_DURATION_MS;
+    toast.show();
+  }
+
   protected async onRequestLaunch_(e: CustomEvent<{appId: string}>) {
     const result = await this.browserProxy_.handler.launchApp(e.detail.appId);
     if (!result.success) {
-      this.toastMessage_ = 'Failed to launch app.';
-      this.shadowRoot.querySelector<CrToastElement>('#toast')!.show();
+      this.showToast_('Failed to launch app.', /*isError=*/ true);
     }
   }
 
@@ -194,12 +242,11 @@ export class IwaDevAppElement extends CrLitElement {
         await this.browserProxy_.handler.setUpdateChannel(
             app.appId, selectedChannel);
       }
-      this.toastMessage_ = 'Update options saved';
+      this.showToast_('Update options saved');
     } catch (err) {
       const errorMsg = (err as {message?: string})?.message || String(err);
-      this.toastMessage_ = `Failed to set update channel: ${errorMsg}`;
-    } finally {
-      this.shadowRoot.querySelector<CrToastElement>('#toast')!.show();
+      this.showToast_(
+          `Failed to set update channel: ${errorMsg}`, /*isError=*/ true);
     }
   }
 
@@ -261,8 +308,7 @@ export class IwaDevAppElement extends CrLitElement {
     return installPromise
         .then(() => {
           dialog.onInstallationFinished(null);
-          this.toastMessage_ = 'Installation successful!';
-          this.shadowRoot.querySelector<CrToastElement>('#toast')!.show();
+          this.showToast_('Installation successful!');
         })
         .catch(err => {
           const errorMessage =

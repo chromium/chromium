@@ -54,6 +54,7 @@ a:hover {
 
 #relaunch-banner {
   align-items: center;
+  anchor-name: --relaunch-banner;
   background-color: var(--cr-card-background-color);
   bottom: 0;
   box-shadow: 0 -2px 2px 0 rgba(0, 0, 0, 0.1);
@@ -113,4 +114,31 @@ h2 {
   margin-inline-end: 21px;
   min-width: 81px;
   gap: 4px;
+}
+
+#toast {
+  --cr-toast-max-width: min(568px, calc(100vw - 48px));
+  padding: 8px 16px;
+}
+
+#relaunch-banner[show] ~ #content #toast {
+  bottom: anchor(--relaunch-banner top);
+}
+
+#toast-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+#toast-message:focus {
+  outline: none;
+}
+
+#toast-close-btn {
+  --cr-icon-button-fill-color: currentColor;
+  --cr-icon-button-hover-background-color:
+      var(--cr-hover-on-prominent-background-color);
+  --cr-icon-button-margin-start: 8px;
 }

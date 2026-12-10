@@ -58,7 +58,9 @@ export class IwaDevInstallDevProxyTabElement extends IwaDevInstallTabElement {
   }
 
   protected onInputKeydown_(e: KeyboardEvent) {
-    if (e.key === 'Tab' && !this.url_) {
+    // Allow plain Tab on an empty input to quick-fill the placeholder URL.
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey &&
+        !e.metaKey && !this.url_) {
       e.preventDefault();
       this.url_ = PLACEHOLDER_URL;
       this.urlError_ = '';

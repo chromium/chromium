@@ -46,27 +46,29 @@ export function getHtml(this: IwaDevAppElement) {
   </cr-button>
 </div>
 ${!this.devModeEnabled_ ? html`
-  ${!this.devModeToggleChecked_ ? html`
-    <div id="feature-disabled-message">
-      ${this.devToolsRestrictedByAdmin_ ? html`
+  <div id="feature-disabled-message">
+    ${this.devToolsRestrictedByAdmin_ ? html`
+      <p>
+        Isolated Web App Developer Mode is disabled by your administrator.
+      </p>
+    ` : html`
+      ${!this.iwaEnabled_ ? html`
         <p>
-          Isolated Web App Developer Mode is disabled by your administrator.
+          To use this page, please enable the
+          <a href="chrome://flags#enable-isolated-web-apps" target="_blank">
+            Isolated Web Apps
+          </a>
+          flag.
         </p>
       ` : html`
-        ${!this.iwaEnabled_ ? html`
-          <p>
-            To use this page, please enable the
-            <a href="chrome://flags#enable-isolated-web-apps" target="_blank">
-              Isolated Web Apps
-            </a>
-            flag.
-          </p>
+        ${this.devModeToggleChecked_ ? html`
+          <p>Relaunch Chrome to finish enabling Developer mode.</p>
         ` : html`
           <p>Turn on Developer mode to install and manage Isolated Web Apps.</p>
         `}
       `}
-    </div>
-  ` : ''}
+    `}
+  </div>
 ` : html`
   <div id="content">
     ${this.hasFetchedApps_ ? html`
@@ -125,8 +127,12 @@ ${!this.devModeEnabled_ ? html`
             @update-options-saved="${this.onUpdateOptionsSaved_}">
         </iwa-dev-update-options-dialog>
       ` : ''}
-      <cr-toast id="toast" duration="3000">
-        <div>${this.toastMessage_}</div>
+      <cr-toast id="toast">
+        <span id="toast-message" tabindex="-1">${this.toastMessage_}</span>
+        <cr-icon-button id="toast-close-btn" iron-icon="cr:close"
+            aria-label="Close" title="Close"
+            @click="${this.onCloseToastClick_}">
+        </cr-icon-button>
       </cr-toast>
     ` : ''}
   </div>

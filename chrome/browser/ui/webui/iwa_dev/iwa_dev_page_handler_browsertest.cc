@@ -198,10 +198,10 @@ class IwaDevHandlerBrowserTest
     return future.Take();
   }
 
-  base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
+  base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
   CallUpdateDevProxyInstalledApp(const std::string& app_id) {
-    base::test::TestFuture<
-        base::expected<std::monostate, mojo_base::mojom::ErrorPtr>>
+    base::test::TestFuture<base::expected<iwa_dev::mojom::UpdateResultPtr,
+                                          mojo_base::mojom::ErrorPtr>>
         future;
     GetHandler()->UpdateDevProxyInstalledApp(app_id, future.GetCallback());
     return future.Take();
@@ -384,7 +384,7 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
     return future.Take();
   }
 
-  base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
+  base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
   CallSelectAndUpdateAppFromLocalWebBundle(const std::string& app_id,
                                            std::optional<base::FilePath> path) {
     ui::FakeSelectFileDialog::ScopedFactory factory;
@@ -392,8 +392,8 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
     base::test::TestFuture<void> dialog_opened_future;
     factory.SetOpenCallback(dialog_opened_future.GetRepeatingCallback());
 
-    base::test::TestFuture<
-        base::expected<std::monostate, mojo_base::mojom::ErrorPtr>>
+    base::test::TestFuture<base::expected<iwa_dev::mojom::UpdateResultPtr,
+                                          mojo_base::mojom::ErrorPtr>>
         future;
     GetHandler()->SelectAndUpdateAppFromLocalWebBundle(app_id,
                                                        future.GetCallback());
@@ -663,7 +663,9 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerLocalBundleBrowserTest,
 
   auto result = CallSelectAndUpdateAppFromLocalWebBundle(
       install_result->app_id(), updated_app->path());
-  EXPECT_TRUE(result.has_value());
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_updated_version());
+  EXPECT_EQ((*result)->get_updated_version(), "2.0.0");
 
   auto apps = GetInstalledAppsInfo();
   ASSERT_EQ(apps.size(), 1u);
@@ -680,6 +682,7 @@ IN_PROC_BROWSER_TEST_F(
   auto result =
       CallSelectAndUpdateAppFromLocalWebBundle(app.app_id(), std::nullopt);
   ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojo_base::mojom::Code::kCancelled);
   EXPECT_EQ(result.error()->message, "No file selected");
 }
 
@@ -845,19 +848,19 @@ class IwaDevHandlerUpdateManifestBrowserTest : public IwaDevHandlerBrowserTest {
     return future.Take();
   }
 
-  base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
+  base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
   CallUpdateManifestInstalledApp(
       const std::string& app_id,
       iwa_dev::mojom::UpdateManifestOptionsPtr options) {
-    base::test::TestFuture<
-        base::expected<std::monostate, mojo_base::mojom::ErrorPtr>>
+    base::test::TestFuture<base::expected<iwa_dev::mojom::UpdateResultPtr,
+                                          mojo_base::mojom::ErrorPtr>>
         future;
     GetHandler()->UpdateManifestInstalledApp(app_id, std::move(options),
                                              future.GetCallback());
     return future.Take();
   }
 
-  base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
+  base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
   CallUpdateManifestInstalledApp(
       const std::string& app_id,
       std::optional<std::string> pinned_version = std::nullopt,
@@ -1073,7 +1076,9 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerUpdateManifestBrowserTest,
   SetUpdateInfo(app.app_id(), manifest_server->GetURL("/update_manifest.json"));
 
   auto result = CallUpdateManifestInstalledApp(app.app_id());
-  EXPECT_TRUE(result.has_value());
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_updated_version());
+  EXPECT_EQ((*result)->get_updated_version(), "2.0.0");
 
   auto apps = GetInstalledAppsInfo();
   ASSERT_EQ(apps.size(), 1u);
@@ -1135,7 +1140,9 @@ IN_PROC_BROWSER_TEST_F(
 
   // First update: from 1.0.0 to 2.0.0.
   auto result_v2 = CallUpdateManifestInstalledApp(app.app_id());
-  EXPECT_TRUE(result_v2.has_value());
+  ASSERT_TRUE(result_v2.has_value());
+  ASSERT_TRUE((*result_v2)->is_updated_version());
+  EXPECT_EQ((*result_v2)->get_updated_version(), "2.0.0");
 
   auto apps = GetInstalledAppsInfo();
   ASSERT_EQ(apps.size(), 1u);
@@ -1151,7 +1158,9 @@ IN_PROC_BROWSER_TEST_F(
   // Second update: despite Cache-Control: max-age=3600, the manifest must be
   // re-fetched and the app updated to 3.0.0.
   auto result_v3 = CallUpdateManifestInstalledApp(app.app_id());
-  EXPECT_TRUE(result_v3.has_value());
+  ASSERT_TRUE(result_v3.has_value());
+  ASSERT_TRUE((*result_v3)->is_updated_version());
+  EXPECT_EQ((*result_v3)->get_updated_version(), "3.0.0");
 
   apps = GetInstalledAppsInfo();
   ASSERT_EQ(apps.size(), 1u);
@@ -1174,7 +1183,9 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerUpdateManifestBrowserTest,
       .DiscoverAndPrepareUpdatesNow();
 
   auto result = CallUpdateManifestInstalledApp(app.app_id());
-  EXPECT_TRUE(result.has_value());
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_updated_version());
+  EXPECT_EQ((*result)->get_updated_version(), "2.0.0");
 
   auto apps = GetInstalledAppsInfo();
   ASSERT_EQ(apps.size(), 1u);
@@ -1197,8 +1208,8 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerUpdateManifestBrowserTest,
   SetUpdateInfo(app.app_id(), manifest_server->GetURL("/update_manifest.json"));
 
   auto result = CallUpdateManifestInstalledApp(app.app_id());
-  ASSERT_FALSE(result.has_value());
-  EXPECT_EQ(result.error()->message, "App is already on the latest version.");
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE((*result)->is_no_update_found());
 }
 
 IN_PROC_BROWSER_TEST_F(IwaDevHandlerUpdateManifestBrowserTest,
@@ -1222,8 +1233,10 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerUpdateManifestBrowserTest,
                          bundle_server3->GetURL("/app.swbn").spec().c_str()));
   SetUpdateInfo(app.app_id(), manifest_server->GetURL("/update_manifest.json"));
 
-  EXPECT_TRUE(
-      CallUpdateManifestInstalledApp(app.app_id(), "2.0.0").has_value());
+  auto result = CallUpdateManifestInstalledApp(app.app_id(), "2.0.0");
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_updated_version());
+  EXPECT_EQ((*result)->get_updated_version(), "2.0.0");
 
   auto apps = GetInstalledAppsInfo();
   ASSERT_EQ(apps.size(), 1u);
@@ -1266,9 +1279,11 @@ IN_PROC_BROWSER_TEST_F(
       ServeUpdateManifest("1.0.0", bundle_server1->GetURL("/app.swbn"));
   SetUpdateInfo(app.app_id(), manifest_server->GetURL("/update_manifest.json"));
 
-  EXPECT_TRUE(CallUpdateManifestInstalledApp(app.app_id(), "1.0.0",
-                                             /*allow_downgrades=*/true)
-                  .has_value());
+  auto result = CallUpdateManifestInstalledApp(app.app_id(), "1.0.0",
+                                               /*allow_downgrades=*/true);
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_updated_version());
+  EXPECT_EQ((*result)->get_updated_version(), "1.0.0");
 
   auto apps = GetInstalledAppsInfo();
   ASSERT_EQ(apps.size(), 1u);
