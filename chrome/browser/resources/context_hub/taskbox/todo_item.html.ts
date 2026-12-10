@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
 
@@ -12,25 +12,33 @@ export function getHtml(this: TodoItemElement) {
   return html`
 <div class="todo-content">
   <div class="todo-main">
-    ${this.status !== TaskStatus.kDismissed ? html`
+    ${this.model.status !== TaskStatus.kDismissed ? html`
       <cr-icon-button id="check-circle"
           class="no-overlap${
-              this.status === TaskStatus.kCompleted ? ' completed' : ''}"
+              this.model.status === TaskStatus.kCompleted ? ' completed' : ''}"
           ?disabled="${this.disable_state_mgmt || this.isUpdatingStatus_}"
           iron-icon="${this.getCheckCircleIcon_()}"
-          title="${this.status === TaskStatus.kCompleted ? 'Mark active' :
-                                                           'Mark completed'}"
-          aria-label="${this.status === TaskStatus.kCompleted ?
+          title="${this.model.status === TaskStatus.kCompleted ?
+              'Mark active' :
+              'Mark completed'}"
+          aria-label="${this.model.status === TaskStatus.kCompleted ?
               'Mark active' :
               'Mark completed'}"
           @click="${this.onCheckCircleClick_}">
       </cr-icon-button>
     ` : ''}
     <div class="todo-info">
-      <h3>${this.heading}</h3>
-      <p class="description">${this.description}</p>
+      <div class="todo-title-row">
+        <h3>${this.model.title}</h3>
+        ${this.model.deadlineLabel ? html`
+          <span class="deadline-chip" title="${this.model.deadlineLabel}">
+            ${this.model.deadlineLabel}
+          </span>
+        ` : nothing}
+      </div>
+      <p class="description">${this.model.description}</p>
       ${this.references_.length > 0 ||
-              (this.feedbackMode && this.score != null) ?
+              (this.feedbackMode && this.model.score != null) ?
           html`
         <div class="todo-metadata">
           <div class="todo-metadata-row">
@@ -45,8 +53,10 @@ export function getHtml(this: TodoItemElement) {
                 </cr-icon>
               </button>
             ` : ''}
-            ${this.feedbackMode && this.score != null ? html`
-              <span class="score-badge">Score: ${this.score.toFixed(2)}</span>
+            ${this.feedbackMode && this.model.score != null ? html`
+              <span class="score-badge">
+                Score: ${this.model.score.toFixed(2)}
+              </span>
             ` : ''}
           </div>
           ${this.references_.length > 0 ? html`
@@ -109,7 +119,7 @@ export function getHtml(this: TodoItemElement) {
   </div>
 </div>
 <cr-action-menu id="menu">
-  ${this.status === TaskStatus.kDismissed ? html`
+  ${this.model.status === TaskStatus.kDismissed ? html`
     <button class="dropdown-item" id="menuMarkActiveButton"
         ?disabled="${this.disable_state_mgmt || this.isUpdatingStatus_}"
         @click="${this.onMenuMarkActiveButtonClick_}">

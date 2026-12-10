@@ -20,7 +20,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {browserProxyFactory} from '../context_hub.mojom-webui.js';
 import {browserProxyFactory as launchpadBrowserProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP} from '../launchpad.mojom-webui.js';
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
-import type {LaunchpadAction, SourceReference} from '../launchpad_types.mojom-webui.js';
+import type {LaunchpadTask, SourceReference} from '../launchpad_types.mojom-webui.js';
 
 import {getCss} from './todo_item.css.js';
 import {getHtml} from './todo_item.html.js';
@@ -108,13 +108,7 @@ export class TodoItemElement extends CrLitElement {
 
   static override get properties() {
     return {
-      id: {type: String},
-      heading: {type: String},
-      description: {type: String},
-      status: {type: Number},
-      actions: {type: Array},
-      sourceReferences: {type: Array},
-      score: {type: Number},
+      model: {type: Object},
       liked: {type: Boolean},
       feedbackMode: {type: Boolean},
       disable_state_mgmt: {type: Boolean},
@@ -129,13 +123,16 @@ export class TodoItemElement extends CrLitElement {
     };
   }
 
-  override accessor id: string = '';
-  accessor heading: string = '';
-  accessor description: string = '';
-  accessor status: TaskStatus = TaskStatus.kActive;
-  accessor actions: LaunchpadAction[] = [];
-  accessor sourceReferences: SourceReference[] = [];
-  accessor score: number|null|undefined = null;
+  accessor model: LaunchpadTask = {
+    id: '',
+    title: '',
+    description: '',
+    status: TaskStatus.kActive,
+    score: 0,
+    sourceReferences: [],
+    actions: [],
+    deadlineLabel: '',
+  };
   accessor liked: boolean|null = null;
   accessor feedbackMode: boolean = false;
   accessor disable_state_mgmt: boolean = false;
@@ -159,25 +156,26 @@ export class TodoItemElement extends CrLitElement {
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
+    const modelChanged = changedProperties.has('model');
     let referencesChanged = false;
-    if (changedProperties.has('sourceReferences')) {
+    if (modelChanged) {
       const nextReferences = this.computeReferences_();
       referencesChanged =
           !areReferencesEqual(this.references_, nextReferences);
       if (referencesChanged) {
         this.references_ = nextReferences;
       }
-    }
-    if (changedProperties.has('id') || referencesChanged) {
-      this.isReferencesExpanded_ = false;
-    }
-    if (changedProperties.has('actions')) {
       this.updateActions_();
+    }
+    const previousModel = changedProperties.get('model');
+    if ((modelChanged && previousModel?.id !== this.model.id) ||
+        referencesChanged) {
+      this.isReferencesExpanded_ = false;
     }
   }
 
   protected getCheckCircleIcon_(): string {
-    return this.status === TaskStatus.kCompleted ?
+    return this.model.status === TaskStatus.kCompleted ?
         'cr:check-circle' :
         'context-hub:radio-button-unchecked';
   }
@@ -209,33 +207,34 @@ export class TodoItemElement extends CrLitElement {
       this.liked = null;
       try {
         await browserProxyFactory.getInstance().handler.deleteTodoFeedback(
-            this.id);
+            this.model.id);
       } catch (err) {
         console.error('Failed to delete todo feedback:', err);
       }
-      this.fire('feedback-changed', {todoId: this.id, liked: null});
+      this.fire('feedback-changed', {todoId: this.model.id, liked: null});
       return;
     }
 
     this.liked = like;
     try {
       await browserProxyFactory.getInstance().handler.setTodoFeedback({
-        todoId: this.id,
+        todoId: this.model.id,
         liked: like,
       });
     } catch (err) {
       console.error('Failed to set todo feedback:', err);
     }
-    this.fire('feedback-changed', {todoId: this.id, liked: like});
+    this.fire('feedback-changed', {todoId: this.model.id, liked: like});
 
-    const scoreStr = this.score !== null && this.score !== undefined ?
-        this.score.toFixed(2) :
+    const scoreStr =
+        this.model.score !== null && this.model.score !== undefined ?
+        this.model.score.toFixed(2) :
         '';
     const actionUrl =
         this.openTabAction_?.kind === 'url' ? this.openTabAction_.url : '';
     const details = [
-      this.heading,
-      this.description,
+      this.model.title,
+      this.model.description,
       actionUrl,
       scoreStr,
     ].join(' / ');
@@ -250,7 +249,7 @@ export class TodoItemElement extends CrLitElement {
 
   protected async onCheckCircleClick_(e: Event) {
     e.stopPropagation();
-    const nextStatus = this.status === TaskStatus.kCompleted ?
+    const nextStatus = this.model.status === TaskStatus.kCompleted ?
         TaskStatus.kActive :
         TaskStatus.kCompleted;
     await this.updateTaskStatus_(nextStatus);
@@ -282,14 +281,14 @@ export class TodoItemElement extends CrLitElement {
   }
 
   private async updateTaskStatus_(status: TaskStatus) {
-    if (!this.launchpadEnabled_ || !this.id || this.disable_state_mgmt ||
+    if (!this.launchpadEnabled_ || !this.model.id || this.disable_state_mgmt ||
         this.isUpdatingStatus_) {
       return;
     }
     this.isUpdatingStatus_ = true;
     try {
       const {success} = await launchpadBrowserProxyFactory.getInstance()
-                            .handler.updateTaskStatus(this.id, status);
+                            .handler.updateTaskStatus(this.model.id, status);
       if (!success) {
         console.error('Failed to update task status.');
       }
@@ -350,7 +349,7 @@ export class TodoItemElement extends CrLitElement {
     }
 
     if (this.launchpadEnabled_) {
-      const groupLabel = this.heading || 'Related Tabs';
+      const groupLabel = this.model.title || 'Related Tabs';
       try {
         const {success} = await launchpadBrowserProxyFactory.getInstance()
                               .handler.openUrlsInTabGroup(groupLabel, urls);
@@ -374,7 +373,7 @@ export class TodoItemElement extends CrLitElement {
 
     // The server emits at most one action per task, so only inspect the first
     // entry.
-    const action = this.actions?.[0];
+    const action = this.model.actions?.[0];
     if (action) {
       const label = action.label.trim();
       if (action.payload.humanAction) {
@@ -421,11 +420,11 @@ export class TodoItemElement extends CrLitElement {
   }
 
   private computeReferences_(): SourceReferenceItem[] {
-    if (!this.sourceReferences) {
+    if (!this.model.sourceReferences) {
       return [];
     }
     const references: SourceReferenceItem[] = [];
-    for (const item of this.sourceReferences) {
+    for (const item of this.model.sourceReferences) {
       let label = '';
       let url = '';
       if (item.gmail) {

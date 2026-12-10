@@ -58,11 +58,19 @@ cr-icon-button {
   white-space: nowrap;
 }
 
+#titleRow {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
 #title {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: var(--ntp-module-text-size, 13px);
   font-weight: 400;
   line-height: var(--ntp-module-line-height, 20px);
+  min-width: 0;
 }
 
 #description {
@@ -70,6 +78,23 @@ cr-icon-button {
   font-size: var(--ntp-module-secondary-text-size, 11px);
   font-weight: 400;
   line-height: var(--ntp-module-secondary-line-height, 16px);
+}
+
+#deadlineChip {
+  background-color: var(--color-new-tab-page-control-background-hovered);
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-primary-foreground);
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 14px;
+  max-width: 50%;
+  overflow: hidden;
+  padding: 1px 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #taskActions {
@@ -213,5 +238,9 @@ cr-icon-button {
   :host(:not(:first-of-type)),
   #actionMenuDivider {
     border-top-color: CanvasText;
+  }
+
+  #deadlineChip {
+    border-color: CanvasText;
   }
 }

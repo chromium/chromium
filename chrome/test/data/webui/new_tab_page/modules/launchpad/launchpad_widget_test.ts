@@ -3259,4 +3259,84 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     assertEquals(launchpadDescriptor, module.descriptor);
     assertEquals(1, module.elements.length);
   });
+
+  test('renders deadline chip when deadlineLabel is set', async () => {
+    const module = await createLaunchpadWidget();
+    const taskWithDeadline = createTask({
+      id: 'with-deadline',
+      title: 'With Deadline',
+      deadlineLabel: 'Due today',
+    });
+    const taskWithoutDeadline = createTask({
+      id: 'without-deadline',
+      title: 'Without Deadline',
+      deadlineLabel: '',
+    });
+
+    await pushTasks([taskWithDeadline, taskWithoutDeadline]);
+
+    assertEquals(
+        '2 to-dos',
+        normalizeText(module.$.greeting.querySelector('#todoCount')!));
+    const items = module.$.taskList.shadowRoot.querySelectorAll(
+        'ntp-launchpad-task-item');
+    assertEquals(2, items.length);
+    const chip = items[0]!.shadowRoot.querySelector('#deadlineChip');
+    assertTrue(!!chip);
+    assertEquals('Due today', chip.textContent.trim());
+    assertEquals('Due today', chip.getAttribute('title'));
+    assertEquals(null, items[1]!.shadowRoot.querySelector('#deadlineChip'));
+
+    // Updating and clearing deadlineLabel via onTasksChanged updates the chip.
+    await pushTasks([
+      createTask({
+        id: 'with-deadline',
+        title: 'With Deadline',
+        deadlineLabel: 'Due in 1 min',
+      }),
+    ]);
+    const updatedItems = module.$.taskList.shadowRoot.querySelectorAll(
+        'ntp-launchpad-task-item');
+    assertEquals(1, updatedItems.length);
+    const updatedChip =
+        updatedItems[0]!.shadowRoot.querySelector('#deadlineChip');
+    assertTrue(!!updatedChip);
+    assertEquals('Due in 1 min', updatedChip.textContent.trim());
+    assertEquals('Due in 1 min', updatedChip.getAttribute('title'));
+
+    await pushTasks([
+      createTask({
+        id: 'with-deadline',
+        title: 'With Deadline',
+        deadlineLabel: '',
+      }),
+    ]);
+    const clearedItems = module.$.taskList.shadowRoot.querySelectorAll(
+        'ntp-launchpad-task-item');
+    assertEquals(1, clearedItems.length);
+    assertEquals(
+        null, clearedItems[0]!.shadowRoot.querySelector('#deadlineChip'));
+
+    // In a narrow 312px card, a long title truncates inline beside the chip
+    // without overflowing the card.
+    module.style.width = '312px';
+    await pushTasks([
+      createTask({
+        id: 'long-deadline',
+        title: 'Very long task title that truncates beside the deadline chip',
+        deadlineLabel: 'Due in 23 hours 59 minutes',
+      }),
+    ]);
+    const narrowItem =
+        module.$.taskList.shadowRoot.querySelector('ntp-launchpad-task-item')!;
+    const narrowChip =
+        narrowItem.shadowRoot.querySelector<HTMLElement>('#deadlineChip')!;
+    assertTrue(!!narrowChip);
+    const cardRect = narrowItem.$.taskCard.getBoundingClientRect();
+    const titleRect = narrowItem.$.title.getBoundingClientRect();
+    const chipRect = narrowChip.getBoundingClientRect();
+    assertTrue(chipRect.right <= cardRect.right + 1);
+    assertTrue(titleRect.right <= chipRect.left + 1);
+    assertTrue(narrowItem.$.title.scrollWidth > narrowItem.$.title.clientWidth);
+  });
 });

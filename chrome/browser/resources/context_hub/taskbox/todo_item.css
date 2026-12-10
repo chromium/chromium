@@ -61,6 +61,14 @@
   overflow-wrap: anywhere;
 }
 
+.todo-title-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
 .todo-info h3 {
   color: var(--cr-primary-text-color);
   font-size: 15px;
@@ -176,6 +184,23 @@
   flex-shrink: 0;
 }
 
+.deadline-chip {
+  background-color: var(--cr-hover-background-color);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: var(--cr-primary-text-color);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .todo-actions {
   align-items: center;
   display: flex;
@@ -241,5 +266,11 @@
   .todo-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+}
+
+@media (forced-colors: active) {
+  .deadline-chip {
+    border-color: CanvasText;
   }
 }

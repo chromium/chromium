@@ -18,7 +18,14 @@ export function getHtml(this: LaunchpadTaskItemElement) {
       @click="${this.onCompleteButtonClick_}">
   </cr-icon-button>
   <div id="taskInfo">
-    <div id="title" title="${this.task.title}">${this.task.title}</div>
+    <div id="titleRow">
+      <div id="title" title="${this.task.title}">${this.task.title}</div>
+      ${this.task.deadlineLabel ? html`
+        <div id="deadlineChip" title="${this.task.deadlineLabel}">
+          ${this.task.deadlineLabel}
+        </div>
+      ` : nothing}
+    </div>
     <div id="description" title="${this.task.description}">
       ${this.task.description}
     </div>

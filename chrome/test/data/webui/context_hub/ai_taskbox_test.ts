@@ -172,12 +172,12 @@ suite('AiTaskboxLaunchpad', () => {
     const items = activeItems();
     assertDeepEquals(
         ['High Priority Mail', 'Resume Trip Research', 'Low Priority Mail'],
-        items.map(el => el.heading));
+        items.map(el => el.model.title));
     for (const item of items) {
       assertFalse(item.disable_state_mgmt);
       assertFalse(item.disableRunTask);
       assertTrue(item.disable_feedback);
-      assertEquals(1, item.actions.length);
+      assertEquals(1, item.model.actions.length);
     }
     assertEquals(
         'Open link',
@@ -194,7 +194,7 @@ suite('AiTaskboxLaunchpad', () => {
     const completedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
         '.completed-todo-list todo-item')!;
     assertFalse(completedItem.disable_state_mgmt);
-    assertEquals(1, completedItem.actions.length);
+    assertEquals(1, completedItem.model.actions.length);
     assertEquals(
         'Open link',
         completedItem.shadowRoot.querySelector(
@@ -203,7 +203,7 @@ suite('AiTaskboxLaunchpad', () => {
     const dismissedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
         '.dismissed-todo-list todo-item')!;
     assertFalse(dismissedItem.disable_state_mgmt);
-    assertEquals(1, dismissedItem.actions.length);
+    assertEquals(1, dismissedItem.model.actions.length);
     assertEquals(
         'Open dismissed',
         dismissedItem.shadowRoot.querySelector(
@@ -247,7 +247,8 @@ suite('AiTaskboxLaunchpad', () => {
 
     assertFalse(refreshButton.disabled);
     assertEquals('Last updated just now', statusText.textContent.trim());
-    assertDeepEquals(['Generated Task'], activeItems().map(el => el.heading));
+    assertDeepEquals(
+        ['Generated Task'], activeItems().map(el => el.model.title));
   });
 
   test(
@@ -335,7 +336,8 @@ suite('AiTaskboxLaunchpad', () => {
         generateResolver.resolve({success: true});
         await microtasksFinished();
         assertDeepEquals(
-            ['Freshly Generated Task'], activeItems().map(el => el.heading));
+            ['Freshly Generated Task'],
+            activeItems().map(el => el.model.title));
 
         // Late resolution of initial `getTasks()` must not clobber fresh tasks.
         getTasksResolver.resolve({
@@ -351,7 +353,8 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertDeepEquals(
-            ['Freshly Generated Task'], activeItems().map(el => el.heading));
+            ['Freshly Generated Task'],
+            activeItems().map(el => el.model.title));
       });
 
   test(
@@ -435,7 +438,8 @@ suite('AiTaskboxLaunchpad', () => {
       metadata: createMetadata(),
     });
     await microtasksFinished();
-    assertDeepEquals(['Reconnected Task'], activeItems().map(el => el.heading));
+    assertDeepEquals(
+        ['Reconnected Task'], activeItems().map(el => el.model.title));
 
     // Late resolution from the prior connection must not overwrite tasks.
     firstLoadResolver.resolve({
@@ -449,7 +453,8 @@ suite('AiTaskboxLaunchpad', () => {
       metadata: createMetadata(),
     });
     await microtasksFinished();
-    assertDeepEquals(['Reconnected Task'], activeItems().map(el => el.heading));
+    assertDeepEquals(
+        ['Reconnected Task'], activeItems().map(el => el.model.title));
   });
 
   test(
@@ -510,7 +515,8 @@ suite('AiTaskboxLaunchpad', () => {
             'Last updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
-            ['Fresh Reconnected Task'], activeItems().map(el => el.heading));
+            ['Fresh Reconnected Task'],
+            activeItems().map(el => el.model.title));
       });
 
   test(
@@ -627,7 +633,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertFalse(refreshButton.disabled);
         assertEquals('Last updated just now', statusText.textContent.trim());
         assertDeepEquals(
-            ['Remote Generated Task'], activeItems().map(el => el.heading));
+            ['Remote Generated Task'], activeItems().map(el => el.model.title));
         assertFalse(activeItems()[0]!.disable_state_mgmt);
         assertFalse(activeItems()[0]!.disableRunTask);
 
@@ -650,7 +656,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertFalse(activeItems()[0]!.disableRunTask);
         assertEquals('Failed to generate', statusText.textContent.trim());
         assertDeepEquals(
-            ['Remote Generated Task'], activeItems().map(el => el.heading));
+            ['Remote Generated Task'], activeItems().map(el => el.model.title));
       });
 
   test('removes observer listeners on disconnect', async () => {
@@ -675,7 +681,7 @@ suite('AiTaskboxLaunchpad', () => {
     assertFalse(refreshButton.disabled);
     assertEquals('Last updated just now', statusText.textContent.trim());
     assertDeepEquals(
-        ['Before Disconnect Task'], activeItems().map(el => el.heading));
+        ['Before Disconnect Task'], activeItems().map(el => el.model.title));
 
     taskbox.remove();
     callbackRemote.onTasksChanged([
@@ -693,7 +699,7 @@ suite('AiTaskboxLaunchpad', () => {
     assertFalse(refreshButton.disabled);
     assertEquals('Last updated just now', statusText.textContent.trim());
     assertDeepEquals(
-        ['Before Disconnect Task'], activeItems().map(el => el.heading));
+        ['Before Disconnect Task'], activeItems().map(el => el.model.title));
   });
 
   test(
@@ -728,7 +734,8 @@ suite('AiTaskboxLaunchpad', () => {
         assertTrue(refreshButton.disabled);
         assertEquals(
             'Generating...', $('.last-updated-text')!.textContent.trim());
-        assertDeepEquals(['Cached Task'], activeItems().map(el => el.heading));
+        assertDeepEquals(
+            ['Cached Task'], activeItems().map(el => el.model.title));
       });
 
   test(
@@ -763,7 +770,8 @@ suite('AiTaskboxLaunchpad', () => {
         assertTrue(refreshButton.disabled);
         assertEquals(
             'Generating...', $('.last-updated-text')!.textContent.trim());
-        assertDeepEquals(['Cached Task'], activeItems().map(el => el.heading));
+        assertDeepEquals(
+            ['Cached Task'], activeItems().map(el => el.model.title));
 
         generateResolver.resolve({success: true});
         await microtasksFinished();
@@ -789,7 +797,7 @@ suite('AiTaskboxLaunchpad', () => {
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
         assertDeepEquals(
-            ['Fresh Observer Task'], activeItems().map(el => el.heading));
+            ['Fresh Observer Task'], activeItems().map(el => el.model.title));
 
         getTasksResolver.resolve({
           tasks: [
@@ -804,7 +812,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertDeepEquals(
-            ['Fresh Observer Task'], activeItems().map(el => el.heading));
+            ['Fresh Observer Task'], activeItems().map(el => el.model.title));
       });
 
   test(
@@ -842,7 +850,8 @@ suite('AiTaskboxLaunchpad', () => {
         });
         await microtasksFinished();
 
-        assertDeepEquals(['Cached Task'], activeItems().map(el => el.heading));
+        assertDeepEquals(
+            ['Cached Task'], activeItems().map(el => el.model.title));
         assertEquals(
             'Failed to generate', $('.last-updated-text')!.textContent.trim());
       });
@@ -881,7 +890,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
         assertDeepEquals(
-            ['Generated Task'], activeItems().map(el => el.heading));
+            ['Generated Task'], activeItems().map(el => el.model.title));
       });
 
   test(
@@ -1000,7 +1009,7 @@ suite('AiTaskboxLaunchpad', () => {
             'Last updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
-            ['Generation 2 Task'], activeItems().map(el => el.heading));
+            ['Generation 2 Task'], activeItems().map(el => el.model.title));
       });
 
   test(
@@ -1043,7 +1052,7 @@ suite('AiTaskboxLaunchpad', () => {
             'Last updated 5 minutes ago',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
-            ['Observer Task'], activeItems().map(el => el.heading));
+            ['Observer Task'], activeItems().map(el => el.model.title));
       });
 
   test(
@@ -1077,7 +1086,8 @@ suite('AiTaskboxLaunchpad', () => {
             'Click the refresh icon to generate',
             $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(
-            ['Task Without Timestamp'], activeItems().map(el => el.heading));
+            ['Task Without Timestamp'],
+            activeItems().map(el => el.model.title));
 
         // When an observer update arrives with `lastGenerationTime: null`, the
         // status remains unset.
@@ -1251,7 +1261,7 @@ suite('AiTaskboxLaunchpad', () => {
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
 
-        assertDeepEquals(['Task 2'], activeItems().map(el => el.heading));
+        assertDeepEquals(['Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
             'Completed To-dos (1)',
             $('.completed-expand-button h2')!.textContent.trim());
@@ -1273,7 +1283,7 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertDeepEquals(
-            ['Task 1', 'Task 2'], activeItems().map(el => el.heading));
+            ['Task 1', 'Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
             'Completed To-dos (0)',
             $('.completed-expand-button h2')!.textContent.trim());
@@ -1299,7 +1309,7 @@ suite('AiTaskboxLaunchpad', () => {
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
 
-        assertDeepEquals(['Task 1'], activeItems().map(el => el.heading));
+        assertDeepEquals(['Task 1'], activeItems().map(el => el.model.title));
         assertEquals(
             'Dismissed To-dos (1)',
             $('.dismissed-expand-button h2')!.textContent.trim());
@@ -1324,9 +1334,67 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         assertDeepEquals(
-            ['Task 1', 'Task 2'], activeItems().map(el => el.heading));
+            ['Task 1', 'Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
             'Dismissed To-dos (0)',
             $('.dismissed-expand-button h2')!.textContent.trim());
+      });
+
+  test(
+      'renders active deadlineLabel chip and updates via onTasksChanged',
+      async () => {
+        const taskWithDeadline = createLaunchpadTask({
+          id: 'task-with-deadline',
+          title: 'Task With Deadline',
+          deadlineLabel: 'Due today',
+        });
+        const taskWithoutDeadline = createLaunchpadTask({
+          id: 'task-without-deadline',
+          title: 'Task Without Deadline',
+          deadlineLabel: '',
+        });
+        const completedTask = createLaunchpadTask({
+          id: 'completed-task',
+          title: 'Completed Task',
+          status: TaskStatus.kCompleted,
+          deadlineLabel: '',
+        });
+
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [taskWithDeadline, taskWithoutDeadline, completedTask],
+          metadata: createMetadata(),
+        }));
+        await createTaskbox();
+
+        const items = activeItems();
+        assertEquals(2, items.length);
+        const firstChip = items[0]!.shadowRoot.querySelector('.deadline-chip');
+        assertTrue(!!firstChip);
+        assertEquals('Due today', firstChip.textContent.trim());
+        assertNull(items[1]!.shadowRoot.querySelector('.deadline-chip'));
+
+        const completedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
+            '.completed-todo-list todo-item');
+        assertTrue(!!completedItem);
+        assertNull(completedItem.shadowRoot.querySelector('.deadline-chip'));
+
+        // Backend pushes updated label and drops expired tasks via
+        // onTasksChanged.
+        callbackRemote.onTasksChanged([
+          createLaunchpadTask({
+            id: 'task-with-deadline',
+            title: 'Task With Deadline',
+            deadlineLabel: 'Due in 1 min',
+          }),
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        const updatedItems = activeItems();
+        assertEquals(1, updatedItems.length);
+        assertEquals(
+            'Due in 1 min',
+            updatedItems[0]!.shadowRoot.querySelector('.deadline-chip')!
+                .textContent.trim());
       });
 });

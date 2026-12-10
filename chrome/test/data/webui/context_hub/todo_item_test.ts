@@ -7,7 +7,7 @@ import 'chrome://context-hub/taskbox/todo_item.js';
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
 import {browserProxyFactory as launchpadBrowserProxyFactory, PageHandlerRemote as LaunchpadPageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
-import type {LaunchpadAction, SourceReference} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
+import type {LaunchpadAction, LaunchpadTask, SourceReference} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
@@ -99,27 +99,25 @@ suite('TodoItem', () => {
     OpenWindowProxyImpl.setInstance(openWindowProxy);
   });
 
-  async function createItem({
-    id = 'task-1',
-    status = TaskStatus.kActive,
-    actions = [],
-    sourceReferences = [],
-    heading = 'Plan trip',
-  }: {
-    id?: string,
-    status?: TaskStatus,
-    actions?: LaunchpadAction[],
-    sourceReferences?: SourceReference[],
-    heading?: string,
-  } = {}) {
+  async function createItem(overrides: Partial<LaunchpadTask> = {}) {
     item = document.createElement('todo-item');
-    item.id = id;
-    item.status = status;
-    item.heading = heading;
-    item.actions = actions;
-    item.sourceReferences = sourceReferences;
+    item.model = {
+      id: 'task-1',
+      title: 'Plan trip',
+      description: '',
+      status: TaskStatus.kActive,
+      score: 0,
+      sourceReferences: [],
+      actions: [],
+      deadlineLabel: '',
+      ...overrides,
+    };
     document.body.appendChild(item);
     await microtasksFinished();
+  }
+
+  function updateModel(overrides: Partial<LaunchpadTask>) {
+    item.model = {...item.model, ...overrides};
   }
 
   function query<T extends HTMLElement = HTMLElement>(selector: string): T|
@@ -133,7 +131,7 @@ suite('TodoItem', () => {
       async () => {
         loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: true});
         await createItem({
-          heading: 'Utility bill',
+          title: 'Utility bill',
           actions: [createHumanAction('https://example.com/pay', 'Pay bill')],
         });
 
@@ -148,7 +146,8 @@ suite('TodoItem', () => {
         assertEquals(0, launchpadHandler.getCallCount('openUrlsInTabGroup'));
 
         // Empty label falls back to 'Open tab'.
-        item.actions = [createHumanAction('https://example.com/default')];
+        updateModel(
+            {actions: [createHumanAction('https://example.com/default')]});
         await microtasksFinished();
         assertEquals('Open tab', openTabButton.textContent.trim());
       });
@@ -184,15 +183,19 @@ suite('TodoItem', () => {
 
         // Empty label falls back to 'Open tab' for 1 URL and 'Open tabs' for
         // multiple URLs.
-        item.actions = [createViewReferencesAction(
-            [createHistoryRef('https://example.com/a')])];
+        updateModel({
+          actions: [createViewReferencesAction(
+              [createHistoryRef('https://example.com/a')])],
+        });
         await microtasksFinished();
         assertEquals('Open tab', openTabButton.textContent.trim());
 
-        item.actions = [createViewReferencesAction([
-          createHistoryRef('https://example.com/a'),
-          createHistoryRef('https://example.com/b'),
-        ])];
+        updateModel({
+          actions: [createViewReferencesAction([
+            createHistoryRef('https://example.com/a'),
+            createHistoryRef('https://example.com/b'),
+          ])],
+        });
         await microtasksFinished();
         assertEquals('Open tabs', openTabButton.textContent.trim());
       });
@@ -201,7 +204,7 @@ suite('TodoItem', () => {
       'view references action uses fallback group label when heading is empty',
       async () => {
         await createItem({
-          heading: '',
+          title: '',
           actions: [createViewReferencesAction(
               [createHistoryRef('https://example.com/a')])],
         });
@@ -263,7 +266,7 @@ suite('TodoItem', () => {
       async () => {
         loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: true});
         await createItem({
-          heading: 'RSVP',
+          title: 'RSVP',
           actions: [createBrowserTaskAction(
               'https://example.com/rsvp', 'Complete the RSVP form.',
               'Fill RSVP')],
@@ -298,9 +301,11 @@ suite('TodoItem', () => {
         launchpadHandler.resetResolver('runTask');
         launchpadHandler.setResultFor(
             'runTask', Promise.resolve({success: true}));
-        item.actions = [createBrowserTaskAction(
-            'https://example.com/confirm',
-            'Confirm at https://example.com/confirm.')];
+        updateModel({
+          actions: [createBrowserTaskAction(
+              'https://example.com/confirm',
+              'Confirm at https://example.com/confirm.')],
+        });
         await microtasksFinished();
 
         const runTaskButton = query<CrButtonElement>('#runTaskButton')!;
@@ -320,7 +325,7 @@ suite('TodoItem', () => {
         const resolver = new PromiseResolver<{success: boolean}>();
         launchpadHandler.setResultFor('runTask', resolver.promise);
         await createItem({
-          heading: 'Book tour',
+          title: 'Book tour',
           actions: [
             createBrowserTaskAction('https://example.com/a', 'Book tour.'),
           ],
@@ -366,7 +371,7 @@ suite('TodoItem', () => {
             'Fill RSVP')];
 
         loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: false});
-        await createItem({heading: 'RSVP', actions});
+        await createItem({title: 'RSVP', actions});
         assertNull(query('#runTaskButton'));
         let openTabButton = query<CrButtonElement>('#openTabButton')!;
         assertEquals('Fill RSVP', openTabButton.textContent.trim());
@@ -377,7 +382,7 @@ suite('TodoItem', () => {
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
         openWindowProxy.reset();
         loadTimeData.overrideValues({kLaunchpad: false, can_act_on_web: true});
-        await createItem({heading: 'RSVP', actions});
+        await createItem({title: 'RSVP', actions});
         assertNull(query('#runTaskButton'));
         openTabButton = query<CrButtonElement>('#openTabButton')!;
         assertEquals('Fill RSVP', openTabButton.textContent.trim());
@@ -394,7 +399,7 @@ suite('TodoItem', () => {
         const validActions = [createBrowserTaskAction(
             'https://example.com/ok', 'Run task', 'Do it')];
         await createItem({
-          heading: 'Read memo',
+          title: 'Read memo',
           sourceReferences:
               [createGmailRef('https://mail.google.com/1', 'Memo')],
           actions: validActions,
@@ -411,12 +416,12 @@ suite('TodoItem', () => {
               'javascript:alert(1)', 'Run task', 'Bad URL')],
         ];
         for (const actions of invalidActionLists) {
-          item.actions = validActions;
+          updateModel({actions: validActions});
           await microtasksFinished();
           assertTrue(!!query('#openTabButton'));
           assertTrue(!!query('#runTaskButton'));
 
-          item.actions = actions;
+          updateModel({actions: actions});
           await microtasksFinished();
           assertNull(query('#openTabButton'));
           assertNull(query('#runTaskButton'));
@@ -431,7 +436,7 @@ suite('TodoItem', () => {
   test('feedback mode toggles thumbs and score visibility', async () => {
     await createItem(
         {sourceReferences: [createGmailRef('https://mail.google.com/1')]});
-    item.score = 0.85;
+    updateModel({score: 0.85});
     await microtasksFinished();
 
     assertNull(query('.thumb-group'));
@@ -446,12 +451,12 @@ suite('TodoItem', () => {
     assertEquals('Score: 0.85', query('.score-badge')!.textContent.trim());
 
     // Undefined score should not render a score badge or throw during render.
-    item.score = undefined;
+    updateModel({score: undefined!});
     await microtasksFinished();
     assertNull(query('.score-badge'));
 
     // Score of 0 should still render.
-    item.score = 0;
+    updateModel({score: 0});
     await microtasksFinished();
     assertEquals('Score: 0.00', query('.score-badge')!.textContent.trim());
   });
@@ -466,7 +471,7 @@ suite('TodoItem', () => {
         checkCircle.getAttribute('iron-icon'));
     assertFalse(checkCircle.classList.contains('completed'));
 
-    item.status = TaskStatus.kCompleted;
+    updateModel({status: TaskStatus.kCompleted});
     await microtasksFinished();
 
     assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
@@ -558,17 +563,21 @@ suite('TodoItem', () => {
 
         // Passing a new array with identical reference URLs and labels under
         // the same id preserves the expanded state.
-        item.sourceReferences = [
-          createGmailRef('https://mail.google.com/1', 'Flight itinerary'),
-        ];
+        updateModel({
+          sourceReferences: [
+            createGmailRef('https://mail.google.com/1', 'Flight itinerary'),
+          ],
+        });
         await microtasksFinished();
         assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
 
         // Changing a reference label or URL under the same id collapses the
         // section.
-        item.sourceReferences = [
-          createGmailRef('https://mail.google.com/1', 'Updated itinerary'),
-        ];
+        updateModel({
+          sourceReferences: [
+            createGmailRef('https://mail.google.com/1', 'Updated itinerary'),
+          ],
+        });
         await microtasksFinished();
         assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
 
@@ -576,9 +585,11 @@ suite('TodoItem', () => {
         await microtasksFinished();
         assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
 
-        item.sourceReferences = [
-          createHistoryRef('https://example.com/flight', 'Flight itinerary'),
-        ];
+        updateModel({
+          sourceReferences: [
+            createHistoryRef('https://example.com/flight', 'Flight itinerary'),
+          ],
+        });
         await microtasksFinished();
         assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
 
@@ -586,7 +597,7 @@ suite('TodoItem', () => {
         await microtasksFinished();
         assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
 
-        item.id = 'task-2';
+        updateModel({id: 'task-2'});
         await microtasksFinished();
         assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
         assertEquals(
@@ -598,13 +609,15 @@ suite('TodoItem', () => {
         await microtasksFinished();
         assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
 
-        item.sourceReferences = [];
+        updateModel({sourceReferences: []});
         await microtasksFinished();
         assertNull(query('.todo-metadata'));
 
-        item.sourceReferences = [
-          createHistoryRef('https://example.com/hotel', 'Hotel'),
-        ];
+        updateModel({
+          sourceReferences: [
+            createHistoryRef('https://example.com/hotel', 'Hotel'),
+          ],
+        });
         await microtasksFinished();
         assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
       });
@@ -635,7 +648,7 @@ suite('TodoItem', () => {
     launchpadHandler.setResultFor(
         'updateTaskStatus', Promise.resolve({success: true}));
 
-    item.status = TaskStatus.kDismissed;
+    updateModel({status: TaskStatus.kDismissed});
     await microtasksFinished();
 
     assertNull(query('#check-circle'));
@@ -668,7 +681,7 @@ suite('TodoItem', () => {
         launchpadHandler.setResultFor(
             'updateTaskStatus', Promise.resolve({success: true}));
 
-        item.status = TaskStatus.kCompleted;
+        updateModel({status: TaskStatus.kCompleted});
         await microtasksFinished();
 
         checkCircle.click();
@@ -736,7 +749,7 @@ suite('TodoItem', () => {
 
         // Empty id skips Mojo calls.
         item.disable_state_mgmt = false;
-        item.id = '';
+        updateModel({id: ''});
         await microtasksFinished();
         checkCircle.click();
         query<HTMLButtonElement>('#dismissButton')!.click();
@@ -764,15 +777,14 @@ suite('TodoItem', () => {
         assertTrue(query<CrIconButtonElement>('#moreButton')!.disabled);
         assertTrue(query<HTMLButtonElement>('#dismissButton')!.disabled);
 
-        item.status = TaskStatus.kDismissed;
+        updateModel({status: TaskStatus.kDismissed});
         await microtasksFinished();
         assertTrue(query<HTMLButtonElement>('#menuMarkActiveButton')!.disabled);
       });
 
   test('disable_feedback disables thumb buttons', async () => {
     item = document.createElement('todo-item');
-    item.id = 'task-1';
-    item.heading = 'Review doc';
+    updateModel({id: 'task-1', title: 'Review doc'});
     item.feedbackMode = true;
     let feedbackChangedCount = 0;
     item.addEventListener('feedback-changed', () => {
@@ -815,11 +827,13 @@ suite('TodoItem', () => {
 
     try {
       item = document.createElement('todo-item');
-      item.id = 'task-1';
-      item.heading = 'Review doc';
-      item.description = 'Read Q4 summary';
-      item.actions = [createHumanAction('https://docs.google.com/doc/1')];
-      item.score = 0.85;
+      updateModel({
+        id: 'task-1',
+        title: 'Review doc',
+        description: 'Read Q4 summary',
+        actions: [createHumanAction('https://docs.google.com/doc/1')],
+        score: 0.85,
+      });
       item.feedbackMode = true;
       const events: Array<{todoId: string, liked: boolean | null}> = [];
       item.addEventListener('feedback-changed', (e: Event) => {
@@ -880,5 +894,27 @@ suite('TodoItem', () => {
     } finally {
       window.open = origOpen;
     }
+  });
+
+  test('renders deadline chip when deadlineLabel is set', async () => {
+    await createItem();
+    assertNull(item.shadowRoot.querySelector('.deadline-chip'));
+
+    updateModel({deadlineLabel: 'Due today'});
+    await microtasksFinished();
+    const todayChip = item.shadowRoot.querySelector('.deadline-chip');
+    assertTrue(!!todayChip);
+    assertEquals('Due today', todayChip.textContent.trim());
+    assertEquals('Due today', todayChip.getAttribute('title'));
+
+    updateModel({deadlineLabel: 'Due in 2 hours'});
+    await microtasksFinished();
+    const updatedChip = item.shadowRoot.querySelector('.deadline-chip')!;
+    assertEquals('Due in 2 hours', updatedChip.textContent.trim());
+    assertEquals('Due in 2 hours', updatedChip.getAttribute('title'));
+
+    updateModel({deadlineLabel: ''});
+    await microtasksFinished();
+    assertNull(item.shadowRoot.querySelector('.deadline-chip'));
   });
 });
