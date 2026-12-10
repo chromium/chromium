@@ -15,6 +15,7 @@
 #include "base/base64.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -22,6 +23,8 @@
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/page_content_annotations/content/annotate_page_content_request.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
+#include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_cache.h"
 #include "components/page_content_annotations/core/page_content_cache_handler.h"
@@ -221,10 +224,18 @@ void PageContentExtractionService::OnPageContentExtracted(
     const std::vector<uint8_t>& screenshot_data,
     std::optional<int64_t> tab_id,
     base::Time extraction_time) {
+  base::WeakPtr<LogicalPageHandle> logical_page =
+      GetOrCreateLogicalPageHandle(page).GetWeakPtr();
   for (auto& observer : observers_) {
     observer.OnPageContentExtracted(page, page_content);
+    if (!logical_page) {
+      return;
+    }
   }
-  subscriber_registry_.Notify(page, page_content);
+  subscriber_registry_.Notify(*logical_page, page_content);
+  if (!logical_page) {
+    return;
+  }
 
   if (!is_page_content_cache_enabled_) {
     return;
@@ -445,6 +456,11 @@ void PageContentExtractionService::GetOnDiskCachedTabIds(
   } else {
     std::move(callback).Run({});
   }
+}
+
+LogicalPageHandle& PageContentExtractionService::GetOrCreateLogicalPageHandle(
+    content::Page& page) {
+  return PageContext::GetOrCreateLogicalPageHandle(page);
 }
 
 AnnotatedPageContentRequest*

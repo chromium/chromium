@@ -13,9 +13,7 @@
 #include "base/callback_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
-#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "components/optimization_guide/core/delivery/model_info.h"
 #include "components/optimization_guide/core/delivery/model_provider_registry.h"
@@ -23,6 +21,8 @@
 #include "components/optimization_guide/core/optimization_guide_proto_util.h"
 #include "components/optimization_guide/proto/category_classifier_metadata.pb.h"
 #include "components/optimization_guide/proto/models.pb.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
+#include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/producer.h"
 #include "components/page_content_annotations/core/on_device_category_classifier.h"
 #include "components/page_content_annotations/core/page_content_annotation_type.h"
@@ -32,7 +32,6 @@
 #include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -58,14 +57,14 @@ class FakeProducer : public Producer<T> {
 
   bool HasSubscribers() const { return !callbacks_.empty(); }
 
-  void Notify(content::Page& page, const T& payload) {
-    callbacks_.Notify(page, payload);
+  void Notify(LogicalPageHandle& logical_page, const T& payload) {
+    callbacks_.Notify(logical_page, payload);
   }
 
  private:
   void OnSubscribersChanged() override {}
 
-  base::RepeatingCallbackList<void(content::Page&, const T&)> callbacks_;
+  base::RepeatingCallbackList<void(LogicalPageHandle&, const T&)> callbacks_;
 };
 
 passage_embeddings::Embedding MakeUnitEmbedding(size_t one_hot_index) {
@@ -86,11 +85,6 @@ std::vector<PassageEmbedding> CreateTestEmbeddings() {
 class PageCategoryClassifierBridgeImplTest
     : public content::RenderViewHostTestHarness {
  public:
-  PageCategoryClassifierBridgeImplTest() {
-    content::InitBackForwardCacheFeature(&feature_list_,
-                                         /*enable_back_forward_cache=*/true);
-  }
-
   void SetUp() override {
     content::RenderViewHostTestHarness::SetUp();
 
@@ -133,7 +127,6 @@ class PageCategoryClassifierBridgeImplTest
   }
 
  protected:
-  base::test::ScopedFeatureList feature_list_;
   FakeProducer<std::vector<PassageEmbedding>> embeddings_producer_;
   passage_embeddings::TestEmbedderMetadataProvider embedder_metadata_provider_;
   OptimizationGuideLogger optimization_guide_logger_;
@@ -159,7 +152,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest, EndToEndSubscriptionAndDelivery) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
                                                              kUrl);
 
-  embeddings_producer_.Notify(web_contents()->GetPrimaryPage(),
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
 
   auto [url, source_id, categories] = future.Take();
@@ -188,7 +182,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   // Without a kTitleAndUrl embedding, non-kTitleAndUrl passages do not satisfy
   // the title-URL requirement and classification produces no categories.
   embeddings_producer_.Notify(
-      web_contents()->GetPrimaryPage(),
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage()),
       {
           {{"title only", EmbeddingPassageType::kTitle}, MakeUnitEmbedding(0)},
           {{"body passage", EmbeddingPassageType::kPageContent},
@@ -201,7 +196,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   // With kTitleAndUrl (and an ignored kTitle passage), classification executes
   // with zero-padded passage embeddings.
   embeddings_producer_.Notify(
-      web_contents()->GetPrimaryPage(),
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage()),
       {
           {{"title and url", EmbeddingPassageType::kTitleAndUrl},
            MakeUnitEmbedding(0)},
@@ -215,7 +211,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   // Adding a kPageContent passage forwards it into `passage_embeddings`,
   // changing the concatenated classifier input and resulting score.
   embeddings_producer_.Notify(
-      web_contents()->GetPrimaryPage(),
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage()),
       {
           {{"title and url", EmbeddingPassageType::kTitleAndUrl},
            MakeUnitEmbedding(0)},
@@ -252,13 +249,15 @@ TEST_F(PageCategoryClassifierBridgeImplTest, SubscriptionTogglesPipeline) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
                                                              kUrl);
 
-  embeddings_producer_.Notify(web_contents()->GetPrimaryPage(),
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
   EXPECT_EQ(0, notification_count);
 
   // Re-subscribing resumes pipeline delivery.
   sub1 = bridge_->Subscribe(make_callback());
-  embeddings_producer_.Notify(web_contents()->GetPrimaryPage(),
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
   EXPECT_EQ(1, notification_count);
 }
@@ -276,7 +275,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   const GURL kFirstUrl("https://example.com/first");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
                                                              kFirstUrl);
-  embeddings_producer_.Notify(web_contents()->GetPrimaryPage(),
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
 
   // Dropping the last subscriber while inference is in flight invalidates
@@ -292,7 +292,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   const GURL kSecondUrl("https://example.com/second");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
                                                              kSecondUrl);
-  embeddings_producer_.Notify(web_contents()->GetPrimaryPage(),
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
 
   auto [url, source_id, categories] = second_future.Take();
@@ -316,7 +317,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   const ukm::SourceId initial_source_id =
       web_contents()->GetPrimaryPage().GetMainDocument().GetPageUkmSourceId();
 
-  embeddings_producer_.Notify(web_contents()->GetPrimaryPage(),
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
 
   // Commit a same-document navigation while background TFLite inference is in
@@ -336,35 +338,38 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
 }
 
 TEST_F(PageCategoryClassifierBridgeImplTest,
-       SuppressesNotificationWhenPageBecomesNonPrimary) {
+       PostInferenceLogicalPageInvalidationSuppressesCallback) {
   PushEduModelWithConcatenation();
 
   base::test::TestFuture<const GURL&, ukm::SourceId,
                          const std::vector<Category>&>
-      future;
+      classified_future;
   base::CallbackListSubscription subscription =
-      bridge_->Subscribe(future.GetRepeatingCallback());
+      bridge_->Subscribe(classified_future.GetRepeatingCallback());
 
-  const GURL kFirstUrl("https://example.com/first");
+  const GURL kStaleUrl("https://example.com/stale-in-flight");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
-                                                             kFirstUrl);
-  base::WeakPtr<content::Page> first_page =
-      web_contents()->GetPrimaryPage().GetWeakPtr();
-  embeddings_producer_.Notify(*first_page, CreateTestEmbeddings());
+                                                             kStaleUrl);
 
-  // Cross-site navigation moves `first_page` into BackForwardCache so its
-  // WeakPtr remains valid while `IsPrimary()` becomes false.
-  const GURL kSecondUrl("https://other.com/second");
+  // Start async classifier inference on the background sequence, then
+  // immediately invalidate the logical page handle before
+  // OnCategoriesClassified runs on the main thread.
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
+                              CreateTestEmbeddings());
+  PageContext::ClearLogicalPageHandle(web_contents()->GetPrimaryPage());
+
+  // Queue a second classification on the same FIFO background sequence for a
+  // fresh navigation; when its callback arrives, the first in-flight inference
+  // has already completed and been suppressed.
+  const GURL kFreshUrl("https://example.com/fresh-after-in-flight");
   content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
-                                                             kSecondUrl);
-  ASSERT_TRUE(first_page);
-  ASSERT_FALSE(first_page->IsPrimary());
-
-  embeddings_producer_.Notify(web_contents()->GetPrimaryPage(),
+                                                             kFreshUrl);
+  embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
+                                  web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
 
-  auto [url, source_id, categories] = future.Take();
-  EXPECT_EQ(kSecondUrl, url);
+  EXPECT_EQ(kFreshUrl, classified_future.Get<0>());
 }
 
 }  // namespace

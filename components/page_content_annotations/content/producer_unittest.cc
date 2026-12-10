@@ -11,7 +11,8 @@
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/test/bind.h"
-#include "content/public/browser/page.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
+#include "components/page_content_annotations/content/page_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -45,13 +46,13 @@ TEST_F(SubscriberRegistryTest, TracksDemandAndSubscriberCount) {
 
   EXPECT_CALL(producer, OnSubscribersChanged());
   std::optional<base::CallbackListSubscription> sub1 = registry.Subscribe(
-      base::BindRepeating([](content::Page&, const int&) {}));
+      base::BindRepeating([](LogicalPageHandle&, const int&) {}));
   EXPECT_TRUE(registry.HasSubscribers());
   EXPECT_EQ(1u, registry.GetSubscriberCount());
 
   EXPECT_CALL(producer, OnSubscribersChanged());
   std::optional<base::CallbackListSubscription> sub2 = registry.Subscribe(
-      base::BindRepeating([](content::Page&, const int&) {}));
+      base::BindRepeating([](LogicalPageHandle&, const int&) {}));
   EXPECT_TRUE(registry.HasSubscribers());
   EXPECT_EQ(2u, registry.GetSubscriberCount());
 
@@ -74,7 +75,7 @@ TEST_F(SubscriberRegistryTest,
     std::optional<SubscriberRegistry<int>> registry(producer);
     EXPECT_CALL(producer, OnSubscribersChanged());
     sub = registry->Subscribe(
-        base::BindRepeating([](content::Page&, const int&) {}));
+        base::BindRepeating([](LogicalPageHandle&, const int&) {}));
     EXPECT_TRUE(registry->HasSubscribers());
 
     // Destroying `registry` while `sub` is still alive must not invoke
@@ -97,16 +98,18 @@ TEST_F(SubscriberRegistryTest,
 
   EXPECT_CALL(producer, OnSubscribersChanged()).Times(2);
   sub1 = registry.Subscribe(
-      base::BindLambdaForTesting([&](content::Page&, const int&) {
+      base::BindLambdaForTesting([&](LogicalPageHandle&, const int&) {
         sub1.reset();
         sub2.reset();
       }));
-  sub2 = registry.Subscribe(
-      base::BindRepeating([](content::Page&, const int&) { ADD_FAILURE(); }));
+  sub2 = registry.Subscribe(base::BindRepeating(
+      [](LogicalPageHandle&, const int&) { ADD_FAILURE(); }));
   EXPECT_EQ(2u, registry.GetSubscriberCount());
 
+  LogicalPageHandle& logical_page = PageContext::GetOrCreateLogicalPageHandle(
+      web_contents()->GetPrimaryPage());
   EXPECT_CALL(producer, OnSubscribersChanged()).Times(2);
-  registry.Notify(web_contents()->GetPrimaryPage(), 42);
+  registry.Notify(logical_page, 42);
   EXPECT_FALSE(registry.HasSubscribers());
   EXPECT_EQ(0u, registry.GetSubscriberCount());
 }
@@ -120,25 +123,55 @@ TEST_F(SubscriberRegistryTest, BroadcastsPayloadsToActiveSubscribers) {
 
   std::optional<base::CallbackListSubscription> sub1 =
       registry.Subscribe(base::BindLambdaForTesting(
-          [&](content::Page& page, const std::string& payload) {
-            EXPECT_EQ(&web_contents()->GetPrimaryPage(), &page);
+          [&](LogicalPageHandle& logical_page, const std::string& payload) {
+            EXPECT_EQ(&web_contents()->GetPrimaryPage(), &logical_page.page());
             sub1_received.push_back(payload);
           }));
   std::optional<base::CallbackListSubscription> sub2 =
       registry.Subscribe(base::BindLambdaForTesting(
-          [&](content::Page& page, const std::string& payload) {
-            EXPECT_EQ(&web_contents()->GetPrimaryPage(), &page);
+          [&](LogicalPageHandle& logical_page, const std::string& payload) {
+            EXPECT_EQ(&web_contents()->GetPrimaryPage(), &logical_page.page());
             sub2_received.push_back(payload);
           }));
 
-  registry.Notify(web_contents()->GetPrimaryPage(), "first");
+  LogicalPageHandle& logical_page = PageContext::GetOrCreateLogicalPageHandle(
+      web_contents()->GetPrimaryPage());
+  registry.Notify(logical_page, "first");
   EXPECT_THAT(sub1_received, ElementsAre("first"));
   EXPECT_THAT(sub2_received, ElementsAre("first"));
 
   sub1.reset();
-  registry.Notify(web_contents()->GetPrimaryPage(), "second");
+  registry.Notify(logical_page, "second");
   EXPECT_THAT(sub1_received, ElementsAre("first"));
   EXPECT_THAT(sub2_received, ElementsAre("first", "second"));
+
+  sub2.reset();
+  registry.Notify(logical_page, "ignored");
+  EXPECT_THAT(sub2_received, ElementsAre("first", "second"));
+}
+
+TEST_F(SubscriberRegistryTest,
+       SubscriberInvalidatingHandleDuringNotifySuppressesTrailingSubscribers) {
+  NiceMock<MockProducer<int>> producer;
+  SubscriberRegistry<int> registry(producer);
+
+  bool first_called = false;
+  base::CallbackListSubscription sub1 =
+      registry.Subscribe(base::BindLambdaForTesting(
+          [&](LogicalPageHandle& logical_page, const int&) {
+            first_called = true;
+            PageContext::ClearLogicalPageHandle(logical_page.page());
+          }));
+  base::CallbackListSubscription sub2 = registry.Subscribe(
+      base::BindRepeating([](LogicalPageHandle&, const int&) {
+        ADD_FAILURE() << "Trailing subscriber should not receive invalidated "
+                         "LogicalPageHandle";
+      }));
+
+  LogicalPageHandle& logical_page = PageContext::GetOrCreateLogicalPageHandle(
+      web_contents()->GetPrimaryPage());
+  registry.Notify(logical_page, 7);
+  EXPECT_TRUE(first_called);
 }
 
 }  // namespace

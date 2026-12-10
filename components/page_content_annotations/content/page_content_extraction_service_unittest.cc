@@ -32,12 +32,15 @@
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/page_content_annotations/content/annotate_page_content_request.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
+#include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_annotations_switches.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
@@ -290,9 +293,9 @@ TEST_F(PageContentExtractionServiceTest, OnNewNavigation_Metrics) {
     TestObserver observer;
     service.AddObserver(&observer);
     std::optional<base::CallbackListSubscription> sub1 = service.Subscribe(
-        base::BindRepeating([](content::Page&, const PageContent&) {}));
+        base::BindRepeating([](LogicalPageHandle&, const PageContent&) {}));
     std::optional<base::CallbackListSubscription> sub2 = service.Subscribe(
-        base::BindRepeating([](content::Page&, const PageContent&) {}));
+        base::BindRepeating([](LogicalPageHandle&, const PageContent&) {}));
 
     EXPECT_TRUE(service.ShouldEnablePageContentExtraction(false));
 
@@ -322,14 +325,16 @@ TEST_F(PageContentExtractionServiceTest,
                                            temp_dir_.GetPath(), &mock_tracker_);
   EXPECT_FALSE(service.ShouldEnablePageContentExtraction(false));
 
+  LogicalPageHandle* notified_handle = nullptr;
   content::Page* notified_page = nullptr;
   PageContent notified_content;
   int notification_count = 0;
 
   std::optional<base::CallbackListSubscription> sub =
       service.Subscribe(base::BindLambdaForTesting(
-          [&](content::Page& page, const PageContent& content) {
-            notified_page = &page;
+          [&](LogicalPageHandle& logical_page, const PageContent& content) {
+            notified_handle = &logical_page;
+            notified_page = &logical_page.page();
             notified_content = content;
             ++notification_count;
           }));
@@ -353,6 +358,8 @@ TEST_F(PageContentExtractionServiceTest,
                                  /*tab_id=*/std::nullopt, base::Time::Now());
 
   EXPECT_EQ(1, notification_count);
+  EXPECT_EQ(notified_handle, &service.GetOrCreateLogicalPageHandle(
+                                 web_contents()->GetPrimaryPage()));
   EXPECT_EQ(&web_contents()->GetPrimaryPage(), notified_page);
   ASSERT_TRUE(IsAnnotatedPageContentPtr(notified_content));
   EXPECT_EQ("Extracted title",
@@ -367,6 +374,78 @@ TEST_F(PageContentExtractionServiceTest,
                                  /*screenshot_data=*/{},
                                  /*tab_id=*/std::nullopt, base::Time::Now());
   EXPECT_EQ(1, notification_count);
+}
+
+TEST_F(PageContentExtractionServiceTest,
+       ObserverInvalidatingHandleDuringCallbackSuppressesSubscriberNotify) {
+  TestPageContentExtractionService service(os_crypt_async_.get(),
+                                           temp_dir_.GetPath(), &mock_tracker_);
+
+  class InvalidatingObserver : public PageContentExtractionService::Observer {
+   public:
+    void OnPageContentExtracted(content::Page& page,
+                                PageContent page_content) override {
+      PageContext::ClearLogicalPageHandle(page);
+    }
+  };
+
+  class RecordingObserver : public PageContentExtractionService::Observer {
+   public:
+    void OnPageContentExtracted(content::Page& page,
+                                PageContent page_content) override {
+      notified = true;
+    }
+
+    bool notified = false;
+  };
+
+  InvalidatingObserver observer;
+  RecordingObserver trailing_observer;
+  service.AddObserver(&observer);
+  service.AddObserver(&trailing_observer);
+
+  bool subscriber_notified = false;
+  base::CallbackListSubscription sub = service.Subscribe(
+      base::BindRepeating([](bool* notified, LogicalPageHandle&,
+                             const PageContent&) { *notified = true; },
+                          &subscriber_notified));
+
+  auto apc = base::MakeRefCounted<RefCountedAnnotatedPageContent>();
+  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
+                                 /*screenshot_data=*/{},
+                                 /*tab_id=*/std::nullopt, base::Time::Now());
+  EXPECT_FALSE(trailing_observer.notified);
+  EXPECT_FALSE(subscriber_notified);
+
+  service.RemoveObserver(&trailing_observer);
+  service.RemoveObserver(&observer);
+}
+
+TEST_F(PageContentExtractionServiceTest,
+       SubscriberInvalidatingHandleDuringNotifySuppressesOnDiskCacheWrite) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kPageContentCache,
+      {{"page_content_cache_use_user_engagement", "false"}});
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/page1"));
+
+  TestPageContentExtractionService service(os_crypt_async_.get(),
+                                           temp_dir_.GetPath(), &mock_tracker_);
+  ASSERT_TRUE(service.IsOnDiskCacheEnabled());
+
+  base::CallbackListSubscription sub = service.Subscribe(base::BindRepeating(
+      [](LogicalPageHandle& logical_page, const PageContent&) {
+        PageContext::ClearLogicalPageHandle(logical_page.page());
+      }));
+
+  base::HistogramTester histogram_tester;
+  auto apc = base::MakeRefCounted<RefCountedAnnotatedPageContent>();
+  service.OnPageContentExtracted(web_contents()->GetPrimaryPage(), apc,
+                                 /*screenshot_data=*/{},
+                                 /*tab_id=*/1, base::Time::Now());
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentCache.ExtractionAndCachingStatus", 0);
 }
 
 class PageContentExtractionServiceCacheTest
@@ -536,7 +615,7 @@ TEST_F(PageContentExtractionServiceCacheTest,
   // `OnPageContentExtracted` to verify we match the cached timestamp rather
   // than calling `base::Time::Now()`.
   base::CallbackListSubscription sub = service_->Subscribe(
-      base::BindLambdaForTesting([&](content::Page&, const PageContent&) {
+      base::BindLambdaForTesting([&](LogicalPageHandle&, const PageContent&) {
         task_environment()->AdvanceClock(base::Seconds(1));
       }));
   next_title_ = "bg title";

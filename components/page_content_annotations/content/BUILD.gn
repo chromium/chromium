@@ -15,7 +15,13 @@ source_set("metrics") {
 }
 
 source_set("producer") {
-  sources = [ "producer.h" ]
+  sources = [
+    "logical_page_handle.cc",
+    "logical_page_handle.h",
+    "page_context.cc",
+    "page_context.h",
+    "producer.h",
+  ]
   public_deps = [
     "//base",
     "//content/public/browser",
@@ -139,13 +145,18 @@ source_set("test_support") {
 
 source_set("producer_unit_tests") {
   testonly = true
-  sources = [ "producer_unittest.cc" ]
+  sources = [
+    "logical_page_handle_unittest.cc",
+    "page_context_unittest.cc",
+    "producer_unittest.cc",
+  ]
   deps = [
     ":producer",
     "//base/test:test_support",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
   ]
 }
 
@@ -185,6 +196,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
+    "//url",
   ]
   if (enable_pdf) {
     deps += [

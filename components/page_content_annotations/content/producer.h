@@ -10,12 +10,14 @@
 #include <utility>
 
 #include "base/callback_list.h"
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
 
 // OVERVIEW:
 //
@@ -50,20 +52,22 @@
 //     }
 //   }
 //
-//   void OnUpstreamArtifact(content::Page& page,
+//   void OnUpstreamArtifact(LogicalPageHandle& logical_page,
 //                           const UpstreamArtifact& upstream_artifact) {
 //     ComputeArtifactAsync(
 //         upstream_artifact,
 //         base::BindOnce(&MyStageService::OnArtifactComputed,
-//                        weak_ptr_factory_.GetWeakPtr(), page.GetWeakPtr()));
+//                        weak_ptr_factory_.GetWeakPtr(),
+//                        logical_page.GetWeakPtr()));
 //   }
 //
-//   void OnArtifactComputed(base::WeakPtr<content::Page> page,
-//                           MyArtifact artifact) {
-//     if (!page) {
+//   void OnArtifactComputed(
+//       base::WeakPtr<LogicalPageHandle> logical_page,
+//       MyArtifact artifact) {
+//     if (!logical_page) {
 //       return;
 //     }
-//     subscriber_registry_.Notify(*page, artifact);
+//     subscriber_registry_.Notify(*logical_page, artifact);
 //   }
 //
 //   const raw_ref<Producer<UpstreamArtifact>> upstream_;
@@ -72,21 +76,19 @@
 //   base::WeakPtrFactory<MyStageService> weak_ptr_factory_{this};
 // };
 
-namespace content {
-class Page;
-}  // namespace content
-
 namespace page_content_annotations {
 
 template <typename T>
 class SubscriberRegistry;
 
 // Callback invoked by `SubscriberRegistry<T>::Notify()` when a `Producer<T>`
-// produces a per-page artifact of type `T` for `page`. Callers may rely on
-// this being a `base::RepeatingCallback` and use standard callback utilities.
+// produces a per-page artifact of type `T` for `logical_page`. Callers may
+// rely on this being a `base::RepeatingCallback` and use standard callback
+// utilities.
 template <typename T>
 using ConsumerCallback =
-    base::RepeatingCallback<void(content::Page& page, const T& payload)>;
+    base::RepeatingCallback<void(LogicalPageHandle& logical_page,
+                                 const T& payload)>;
 
 // Interface for a pipeline stage or service that asynchronously produces
 // per-page artifacts of type `T` (for example, extracted `PageContent` or
@@ -127,16 +129,23 @@ class SubscriberRegistry {
   ~SubscriberRegistry() = default;
 
   base::CallbackListSubscription Subscribe(ConsumerCallback<T> callback) {
+    CHECK(callback);
     ++subscriber_count_;
     // Run `OnSubscriptionRemoved()` when the subscription is destroyed.
     base::ScopedClosureRunner on_removed_runner(
         base::BindOnce(&SubscriberRegistry::OnSubscriptionRemoved,
                        weak_ptr_factory_.GetWeakPtr()));
-    callback = std::move(callback).Then(
-        base::RepeatingClosure(base::DoNothingWithBoundArgs(
-            base::OwnedRef(std::move(on_removed_runner)))));
     base::CallbackListSubscription subscription =
-        callback_list_.Add(std::move(callback));
+        callback_list_.Add(base::BindRepeating(
+            [](const ConsumerCallback<T>& consumer_callback,
+               const base::ScopedClosureRunner&,
+               base::WeakPtr<LogicalPageHandle> logical_page,
+               const T& payload) {
+              if (logical_page) {
+                consumer_callback.Run(*logical_page, payload);
+              }
+            },
+            std::move(callback), base::OwnedRef(std::move(on_removed_runner))));
     producer_->OnSubscribersChanged();
     return subscription;
   }
@@ -144,8 +153,8 @@ class SubscriberRegistry {
   bool HasSubscribers() const { return subscriber_count_ > 0; }
   size_t GetSubscriberCount() const { return subscriber_count_; }
 
-  void Notify(content::Page& page, const T& payload) {
-    callback_list_.Notify(page, payload);
+  void Notify(LogicalPageHandle& logical_page, const T& payload) {
+    callback_list_.Notify(logical_page.GetWeakPtr(), payload);
   }
 
  private:
@@ -156,7 +165,8 @@ class SubscriberRegistry {
   }
 
   size_t subscriber_count_ = 0;
-  base::RepeatingCallbackList<void(content::Page&, const T&)> callback_list_;
+  base::RepeatingCallbackList<void(base::WeakPtr<LogicalPageHandle>, const T&)>
+      callback_list_;
   const raw_ref<Producer<T>> producer_;
   base::WeakPtrFactory<SubscriberRegistry<T>> weak_ptr_factory_{this};
 };

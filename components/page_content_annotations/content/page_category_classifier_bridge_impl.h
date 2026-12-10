@@ -17,12 +17,9 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/gurl.h"
 
-namespace content {
-class Page;
-}  // namespace content
-
 namespace page_content_annotations {
 
+class LogicalPageHandle;
 class OnDeviceCategoryClassifier;
 
 // A bridge that subscribes to a passage-embeddings producer, classifies
@@ -46,9 +43,9 @@ class PageCategoryClassifierBridgeImpl : public PageCategoryClassifierBridge {
  private:
   void UpdateDemand();
   void OnPageEmbeddingsAvailable(
-      content::Page& page,
+      LogicalPageHandle& logical_page,
       const std::vector<PassageEmbedding>& embeddings);
-  void OnCategoriesClassified(base::WeakPtr<content::Page> page,
+  void OnCategoriesClassified(base::WeakPtr<LogicalPageHandle> logical_page,
                               const GURL& url,
                               ukm::SourceId source_id,
                               std::vector<Category> categories);

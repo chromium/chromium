@@ -34,6 +34,10 @@ namespace base {
 class ScopedClosureRunner;
 }
 
+namespace content {
+class Page;
+}  // namespace content
+
 namespace tabs {
 class TabInterface;
 }  // namespace tabs
@@ -157,6 +161,7 @@ class AnnotatedPageContentRequest : public content::WebContentsObserver {
   friend class AnnotatePageContentRequestTest;
 
   // content::WebContentsObserver:
+  void PrimaryPageWillBeDeactivated(content::Page& page) override;
   void PrimaryPageChanged(content::Page& page) override;
   void DidStartNavigation(
       content::NavigationHandle* navigation_handle) override;
@@ -181,6 +186,7 @@ class AnnotatedPageContentRequest : public content::WebContentsObserver {
   // complete, or false if it should return immediately (with cached content or
   // nullopt).
   bool ShouldAsyncWaitForExtraction() const;
+  void ResetOutgoingPageState();
   void ResetForNewNavigation(bool is_same_document);
 
   // `on_hide` should be true iff this extraction is being triggered
@@ -316,6 +322,8 @@ class AnnotatedPageContentRequest : public content::WebContentsObserver {
   // The active monitor used to determine when the page has settled upon a
   // committed navigation. Only non-null if `use_page_settled_monitor_` is true.
   std::unique_ptr<PageSettledMonitor> active_page_settled_monitor_;
+
+  base::WeakPtr<content::Page> primary_page_;
 
   FetchPageContextCallback fetch_page_context_callback_;
   GetTabIdCallback get_tab_id_callback_;

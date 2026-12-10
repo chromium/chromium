@@ -32,6 +32,7 @@ class WebContents;
 
 namespace page_content_annotations {
 
+class LogicalPageHandle;
 class PageContentExtractionService;
 
 class PageEmbeddingsService : public KeyedService,
@@ -172,29 +173,31 @@ class PageEmbeddingsService : public KeyedService,
   // Producer<std::vector<PassageEmbedding>>:
   void OnSubscribersChanged() override;
 
-  void OnPageContentExtracted(content::Page& page,
+  void OnPageContentDelivered(LogicalPageHandle& logical_page,
                               const PageContent& page_content);
-
+  void SetLogicalPageHandle(WebContentsState& state,
+                            LogicalPageHandle& logical_page);
+  void OnLogicalPageWillInvalidate(
+      base::WeakPtr<LogicalPageHandle> logical_page);
   void UpdatePageContentExtractionRegistration();
   void UpdateUsageMode();
 
-  // Computes embeddings for the page. Expects that the embeddings state is
-  // Pending, i.e. we have already received passages for the page.
-  void ComputeEmbeddings(content::Page& page);
-  void ComputeEmbeddingsOnHide(content::Page& page);
+  // Computes embeddings for `state`. Expects that
+  // `state.logical_page` is valid and `state.embeddings_state` is
+  // `Pending`.
+  void ComputeEmbeddings(WebContentsState& state);
+  void ComputeEmbeddingsOnHide(content::WebContents* web_contents);
 
   void OnEmbeddingsComputed(
       std::vector<EmbeddingPassageType> passage_types,
-      base::WeakPtr<content::WebContents> web_contents,
-      base::WeakPtr<content::Page> page,
+      base::WeakPtr<LogicalPageHandle> logical_page,
       std::vector<std::string> passage_strings,
       std::vector<passage_embeddings::Embedding> embeddings,
       uint64_t job_id,
       passage_embeddings::ComputeEmbeddingsStatus status);
 
   void OnRestoredPageContentFetched(
-      base::WeakPtr<content::WebContents> web_contents,
-      base::WeakPtr<content::Page> page,
+      base::WeakPtr<LogicalPageHandle> logical_page,
       std::optional<optimization_guide::proto::PageContext> page_context);
 
   static Priority GetActivePriority(

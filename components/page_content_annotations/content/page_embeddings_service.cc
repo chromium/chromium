@@ -6,18 +6,23 @@
 
 #include <algorithm>
 #include <numeric>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <utility>
 #include <variant>
 
+#include "base/callback_list.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "components/page_content_annotations/content/embeddings_candidate_generator.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 #include "components/passage_embeddings/core/passage_embeddings_features.h"
 #include "content/public/browser/page.h"
@@ -107,9 +112,16 @@ struct PageEmbeddingsService::WebContentsState {
   WebContentsState() = default;
   ~WebContentsState() = default;
 
+  void ResetPageState() {
+    logical_page = nullptr;
+    will_invalidate_subscription.reset();
+    embeddings_state = Unavailable{};
+  }
+
   std::unique_ptr<WebContentsEventsObserver> observer;
 
-  base::WeakPtr<content::Page> page;
+  base::WeakPtr<LogicalPageHandle> logical_page;
+  std::optional<base::CallbackListSubscription> will_invalidate_subscription;
   EmbeddingsState embeddings_state = Unavailable{};
 };
 
@@ -124,17 +136,7 @@ class PageEmbeddingsService::WebContentsEventsObserver
 
   void OnVisibilityChanged(content::Visibility visibility) override {
     if (visibility == content::Visibility::HIDDEN) {
-      page_embeddings_service_->ComputeEmbeddingsOnHide(
-          web_contents()->GetPrimaryPage());
-    }
-  }
-
-  void PrimaryPageChanged(content::Page& page) override {
-    auto loc =
-        page_embeddings_service_->web_contents_states_.find(web_contents());
-    if (loc != page_embeddings_service_->web_contents_states_.end()) {
-      loc->second.page = nullptr;
-      loc->second.embeddings_state = Unavailable{};
+      page_embeddings_service_->ComputeEmbeddingsOnHide(web_contents());
     }
   }
 
@@ -265,13 +267,10 @@ void PageEmbeddingsService::ProcessEmbeddingsOnDemand() {
 
   // Force the computation of embeddings for all visible tabs, which are
   // otherwise only lazily computed on being hidden.
-  for (const auto& [web_contents, web_contents_state] : web_contents_states_) {
-    if (!web_contents_state.page) {
-      continue;
-    }
+  for (auto& [web_contents, web_contents_state] : web_contents_states_) {
     auto* pending = std::get_if<Pending>(&web_contents_state.embeddings_state);
     if (pending && !web_contents_state.observer->IsWebContentsHidden()) {
-      ComputeEmbeddings(*web_contents_state.page);
+      ComputeEmbeddings(web_contents_state);
     }
   }
 }
@@ -279,7 +278,8 @@ void PageEmbeddingsService::ProcessEmbeddingsOnDemand() {
 void PageEmbeddingsService::WarmupEmbeddingsForRestoredTab(
     content::WebContents* web_contents,
     int64_t tab_id) {
-  if (!web_contents || !page_content_extraction_service_) {
+  if (!web_contents || !page_content_extraction_service_ ||
+      !page_content_extraction_service_->IsOnDiskCacheEnabled()) {
     return;
   }
   auto loc = web_contents_states_.find(web_contents);
@@ -295,14 +295,15 @@ void PageEmbeddingsService::WarmupEmbeddingsForRestoredTab(
   }
 
   content::Page& page = web_contents->GetPrimaryPage();
-  loc->second.page = page.GetWeakPtr();
+  SetLogicalPageHandle(
+      loc->second,
+      page_content_extraction_service_->GetOrCreateLogicalPageHandle(page));
   loc->second.embeddings_state = Restoring{};
 
   page_content_extraction_service_->GetPageContentFromOnDiskCache(
-      tab_id, base::BindOnce(
-                  &PageEmbeddingsService::OnRestoredPageContentFetched,
-                  weak_ptr_factory_.GetWeakPtr(), web_contents->GetWeakPtr(),
-                  page.GetWeakPtr()));
+      tab_id,
+      base::BindOnce(&PageEmbeddingsService::OnRestoredPageContentFetched,
+                     weak_ptr_factory_.GetWeakPtr(), loc->second.logical_page));
 }
 
 std::vector<PassageEmbedding> PageEmbeddingsService::GetEmbeddings(
@@ -310,7 +311,8 @@ std::vector<PassageEmbedding> PageEmbeddingsService::GetEmbeddings(
   auto* const web_contents =
       content::WebContents::FromRenderFrameHost(&page.GetMainDocument());
   const auto loc = web_contents_states_.find(web_contents);
-  if (loc == web_contents_states_.end() || loc->second.page.get() != &page) {
+  if (loc == web_contents_states_.end() || !loc->second.logical_page ||
+      &loc->second.logical_page->page() != &page) {
     return {};
   }
   if (auto* available = std::get_if<Available>(&loc->second.embeddings_state)) {
@@ -329,13 +331,14 @@ void PageEmbeddingsService::OnSubscribersChanged() {
   UpdateUsageMode();
 }
 
-void PageEmbeddingsService::OnPageContentExtracted(
-    content::Page& page,
+void PageEmbeddingsService::OnPageContentDelivered(
+    LogicalPageHandle& logical_page,
     const PageContent& page_content) {
   if (!IsPageContentValid(page_content)) {
     return;
   }
 
+  content::Page& page = logical_page.page();
   auto* const web_contents =
       content::WebContents::FromRenderFrameHost(&page.GetMainDocument());
 
@@ -350,8 +353,6 @@ void PageEmbeddingsService::OnPageContentExtracted(
   if (std::holds_alternative<Computing>(state.embeddings_state)) {
     state.embeddings_state = Unavailable{};
   }
-
-  state.page = page.GetWeakPtr();
 
   std::vector<std::pair<std::string, EmbeddingPassageType>> pending_passages =
       candidates_generator_.Run(
@@ -368,17 +369,39 @@ void PageEmbeddingsService::OnPageContentExtracted(
           web_contents->GetLastCommittedURL().spec());
 
   if (!pending_passages.empty()) {
+    SetLogicalPageHandle(state, logical_page);
     state.embeddings_state = Pending{.passages = std::move(pending_passages)};
 
     if (current_usage_mode_ == kContinuous ||
         state.observer->IsWebContentsHidden()) {
       // The WebContents may have transitioned from visible to hidden by the
       // time we received the passages, so compute embeddings.
-      ComputeEmbeddings(page);
+      ComputeEmbeddings(state);
     }
   } else {
-    state.embeddings_state = Unavailable{};
+    state.ResetPageState();
   }
+}
+
+void PageEmbeddingsService::SetLogicalPageHandle(
+    WebContentsState& state,
+    LogicalPageHandle& logical_page) {
+  state.logical_page = logical_page.GetWeakPtr();
+  state.will_invalidate_subscription =
+      logical_page.RegisterWillInvalidateCallback(
+          base::BindOnce(&PageEmbeddingsService::OnLogicalPageWillInvalidate,
+                         weak_ptr_factory_.GetWeakPtr(), state.logical_page));
+}
+
+void PageEmbeddingsService::OnLogicalPageWillInvalidate(
+    base::WeakPtr<LogicalPageHandle> logical_page) {
+  CHECK(logical_page);
+  auto* const web_contents = content::WebContents::FromRenderFrameHost(
+      &logical_page->page().GetMainDocument());
+  auto loc = web_contents_states_.find(web_contents);
+  CHECK(loc != web_contents_states_.end());
+  CHECK_EQ(loc->second.logical_page.get(), logical_page.get());
+  loc->second.ResetPageState();
 }
 
 void PageEmbeddingsService::UpdatePageContentExtractionRegistration() {
@@ -389,7 +412,7 @@ void PageEmbeddingsService::UpdatePageContentExtractionRegistration() {
     if (!page_content_extraction_subscription_) {
       page_content_extraction_subscription_ =
           page_content_extraction_service_->Subscribe(base::BindRepeating(
-              &PageEmbeddingsService::OnPageContentExtracted,
+              &PageEmbeddingsService::OnPageContentDelivered,
               base::Unretained(this)));
     }
   } else {
@@ -403,28 +426,19 @@ void PageEmbeddingsService::UpdateUsageMode() {
   if (next_usage_mode > current_usage_mode_ && next_usage_mode == kContinuous) {
     // Compute embeddings eagerly for all foreground tabs, to ensure that they
     // are available.
-    for (const auto& [web_contents, web_contents_state] :
-         web_contents_states_) {
-      if (web_contents_state.page &&
-          !web_contents_state.observer->IsWebContentsHidden() &&
+    for (auto& [web_contents, web_contents_state] : web_contents_states_) {
+      if (!web_contents_state.observer->IsWebContentsHidden() &&
           std::holds_alternative<Pending>(
               web_contents_state.embeddings_state)) {
-        ComputeEmbeddings(*web_contents_state.page);
+        ComputeEmbeddings(web_contents_state);
       }
     }
   }
   current_usage_mode_ = next_usage_mode;
 }
 
-void PageEmbeddingsService::ComputeEmbeddings(content::Page& page) {
-  auto* const web_contents =
-      content::WebContents::FromRenderFrameHost(&page.GetMainDocument());
-  auto loc = web_contents_states_.find(web_contents);
-  if (loc == web_contents_states_.end() || loc->second.page.get() != &page) {
-    return;
-  }
-
-  WebContentsState& state = loc->second;
+void PageEmbeddingsService::ComputeEmbeddings(WebContentsState& state) {
+  CHECK(state.logical_page);
   auto* pending = std::get_if<Pending>(&state.embeddings_state);
   CHECK(pending);
 
@@ -441,59 +455,50 @@ void PageEmbeddingsService::ComputeEmbeddings(content::Page& page) {
     passage_types.push_back(passage.second);
   }
 
-  state.embeddings_state =
-      Computing{.job = embedder_->ComputePassagesEmbeddings(
-                    ConvertToPassagePriority(current_priority_),
-                    std::move(string_passages),
-                    base::BindOnce(&PageEmbeddingsService::OnEmbeddingsComputed,
-                                   weak_ptr_factory_.GetWeakPtr(),
-                                   std::move(passage_types),
-                                   web_contents->GetWeakPtr(), state.page)),
-                .queue_time = queue_time,
-                .priority = current_priority_};
+  state.embeddings_state = Computing{
+      .job = embedder_->ComputePassagesEmbeddings(
+          ConvertToPassagePriority(current_priority_),
+          std::move(string_passages),
+          base::BindOnce(&PageEmbeddingsService::OnEmbeddingsComputed,
+                         weak_ptr_factory_.GetWeakPtr(),
+                         std::move(passage_types), state.logical_page)),
+      .queue_time = queue_time,
+      .priority = current_priority_};
 }
 
-void PageEmbeddingsService::ComputeEmbeddingsOnHide(content::Page& page) {
+void PageEmbeddingsService::ComputeEmbeddingsOnHide(
+    content::WebContents* web_contents) {
   if (current_usage_mode_ != kOnDemand) {
     return;
   }
 
-  auto* const web_contents =
-      content::WebContents::FromRenderFrameHost(&page.GetMainDocument());
-  const auto loc = web_contents_states_.find(web_contents);
-  if (loc != web_contents_states_.end() && loc->second.page.get() == &page &&
+  auto loc = web_contents_states_.find(web_contents);
+  if (loc != web_contents_states_.end() &&
       std::holds_alternative<Pending>(loc->second.embeddings_state)) {
-    ComputeEmbeddings(page);
+    ComputeEmbeddings(loc->second);
   }
 }
 
 void PageEmbeddingsService::OnEmbeddingsComputed(
     std::vector<EmbeddingPassageType> passage_types,
-    base::WeakPtr<content::WebContents> web_contents,
-    base::WeakPtr<content::Page> page,
+    base::WeakPtr<LogicalPageHandle> logical_page,
     std::vector<std::string> passage_strings,
     std::vector<passage_embeddings::Embedding> embeddings,
     uint64_t job_id,
     passage_embeddings::ComputeEmbeddingsStatus status) {
-  if (!web_contents) {
-    // The web contents was destroyed while computing the embeddings.
+  if (!logical_page) {
+    // The page was destroyed or its logical page handle was invalidated while
+    // computing the embeddings.
     return;
   }
 
-  if (!page) {
-    // The page was destroyed while computing the embeddings.
-    const auto loc = web_contents_states_.find(web_contents.get());
-    if (loc != web_contents_states_.end() && !loc->second.page) {
-      loc->second.embeddings_state = Unavailable{};
-    }
-    return;
-  }
-
-  const auto loc = web_contents_states_.find(web_contents.get());
-  DCHECK(loc != web_contents_states_.end());
+  auto* const web_contents = content::WebContents::FromRenderFrameHost(
+      &logical_page->page().GetMainDocument());
+  const auto loc = web_contents_states_.find(web_contents);
+  CHECK(loc != web_contents_states_.end());
 
   // Ignore stale embeddings from previously cancelled jobs or old pages.
-  if (loc->second.page.get() != page.get()) {
+  if (loc->second.logical_page.get() != logical_page.get()) {
     return;
   }
 
@@ -503,7 +508,7 @@ void PageEmbeddingsService::OnEmbeddingsComputed(
   }
 
   if (status != passage_embeddings::ComputeEmbeddingsStatus::kSuccess) {
-    loc->second.embeddings_state = Unavailable{};
+    loc->second.ResetPageState();
     return;
   }
 
@@ -524,25 +529,42 @@ void PageEmbeddingsService::OnEmbeddingsComputed(
                        std::move(passage_types[i])),
         std::move(embeddings[i]));
   }
-  const Available& available = loc->second.embeddings_state.emplace<Available>(
+  auto* available = &loc->second.embeddings_state.emplace<Available>(
       Available{.embeddings = std::move(passage_embeddings)});
 
   for (Observer& observer : observers_) {
-    observer.OnPageEmbeddingsAvailable(*page);
+    observer.OnPageEmbeddingsAvailable(logical_page->page());
+    if (!logical_page) {
+      return;
+    }
+    const auto current_loc = web_contents_states_.find(web_contents);
+    if (current_loc == web_contents_states_.end() ||
+        current_loc->second.logical_page.get() != logical_page.get()) {
+      return;
+    }
+    available = std::get_if<Available>(&current_loc->second.embeddings_state);
+    if (!available) {
+      return;
+    }
   }
-  subscriber_registry_.Notify(*page, available.embeddings);
+
+  if (subscriber_registry_.HasSubscribers()) {
+    const std::vector<PassageEmbedding> embeddings_copy = available->embeddings;
+    subscriber_registry_.Notify(*logical_page, embeddings_copy);
+  }
 }
 
 void PageEmbeddingsService::OnRestoredPageContentFetched(
-    base::WeakPtr<content::WebContents> web_contents,
-    base::WeakPtr<content::Page> page,
+    base::WeakPtr<LogicalPageHandle> logical_page,
     std::optional<optimization_guide::proto::PageContext> page_context) {
-  if (!web_contents || !page) {
+  if (!logical_page) {
     return;
   }
-  auto loc = web_contents_states_.find(web_contents.get());
+  auto* const web_contents = content::WebContents::FromRenderFrameHost(
+      &logical_page->page().GetMainDocument());
+  auto loc = web_contents_states_.find(web_contents);
   if (loc == web_contents_states_.end() ||
-      loc->second.page.get() != page.get()) {
+      loc->second.logical_page.get() != logical_page.get()) {
     return;
   }
   WebContentsState& state = loc->second;
@@ -552,7 +574,7 @@ void PageEmbeddingsService::OnRestoredPageContentFetched(
 
   if (!page_context.has_value() ||
       !page_context->has_annotated_page_content()) {
-    state.embeddings_state = Unavailable{};
+    state.ResetPageState();
     return;
   }
 
@@ -567,9 +589,9 @@ void PageEmbeddingsService::OnRestoredPageContentFetched(
     state.embeddings_state = Pending{
         .passages = std::move(pending_passages),
     };
-    ComputeEmbeddings(*state.page);
+    ComputeEmbeddings(state);
   } else {
-    state.embeddings_state = Unavailable{};
+    state.ResetPageState();
   }
 }
 

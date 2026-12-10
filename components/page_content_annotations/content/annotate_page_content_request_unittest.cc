@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/files/file_path.h"
@@ -19,6 +20,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -33,7 +35,9 @@
 #include "components/feature_engagement/test/mock_tracker.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/page_content_annotations/content/annotate_page_content_request_metrics.h"
+#include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
+#include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/page_context_fetcher_metrics.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_extraction_types.h"
@@ -45,6 +49,8 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
@@ -2138,8 +2144,297 @@ TEST_P(AnnotatePageContentRequestTest,
   }
 }
 
+namespace {
+
+// Registers an invalidation callback on `handle` that records whether
+// `service` still holds cached extraction content for `web_contents`'s primary
+// page when invalidation runs.
+base::CallbackListSubscription RegisterCacheCheckOnInvalidation(
+    LogicalPageHandle& handle,
+    PageContentExtractionService& service,
+    content::WebContents& web_contents,
+    std::optional<bool>& out_has_cache) {
+  return handle.RegisterWillInvalidateCallback(base::BindOnce(
+      [](PageContentExtractionService* service, content::WebContents* contents,
+         std::optional<bool>* out_has_cache) {
+        *out_has_cache = service
+                             ->GetExtractedPageContentAndEligibilityForPage(
+                                 contents->GetPrimaryPage())
+                             .has_value();
+      },
+      &service, &web_contents, &out_has_cache));
+}
+
+}  // namespace
+
+TEST_P(AnnotatePageContentRequestTest,
+       LogicalPageHandlePreservedOnNonHistorySameDocumentNavigation) {
+  SimulateNavigation(GURL("https://example.com/page1"));
+
+  base::WeakPtr<LogicalPageHandle> handle =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(handle);
+
+  // Renderer-initiated same-document navigation to the same URL without a user
+  // gesture does not update history and preserves the logical page handle.
+  auto nav = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/page1"), main_rfh());
+  nav->SetHasUserGesture(false);
+  nav->CommitSameDocument();
+
+  EXPECT_TRUE(handle);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       LogicalPageHandleInvalidatedOnHistorySameDocumentNavigation) {
+  SimulateNavigation(GURL("https://example.com/page1"));
+
+  base::WeakPtr<LogicalPageHandle> handle1 =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(handle1);
+
+  auto same_doc_nav = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/page1#section2"), main_rfh());
+  same_doc_nav->CommitSameDocument();
+
+  EXPECT_FALSE(handle1);
+  base::WeakPtr<LogicalPageHandle> handle2 =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(handle2);
+}
+
+TEST_P(
+    AnnotatePageContentRequestTest,
+    LogicalPageHandleInvalidatedBeforePrimaryPageChangedAndPreservesNewHandle) {
+  class PrimaryPageChangedHandleObserver : public content::WebContentsObserver {
+   public:
+    PrimaryPageChangedHandleObserver(
+        content::WebContents* web_contents,
+        const bool* outgoing_invalidated_flag,
+        bool* observed_outgoing_invalidated,
+        base::WeakPtr<LogicalPageHandle>* new_page_handle)
+        : content::WebContentsObserver(web_contents),
+          outgoing_invalidated_flag_(outgoing_invalidated_flag),
+          observed_outgoing_invalidated_(observed_outgoing_invalidated),
+          new_page_handle_(new_page_handle) {}
+
+    void PrimaryPageChanged(content::Page& page) override {
+      *observed_outgoing_invalidated_ = *outgoing_invalidated_flag_;
+      *new_page_handle_ =
+          PageContext::GetOrCreateLogicalPageHandle(page).GetWeakPtr();
+    }
+
+   private:
+    raw_ptr<const bool> outgoing_invalidated_flag_;
+    raw_ptr<bool> observed_outgoing_invalidated_;
+    raw_ptr<base::WeakPtr<LogicalPageHandle>> new_page_handle_;
+  };
+
+  SimulateNavigation(GURL("https://example.com/page1"));
+
+  // Register `pre_observer` before `RecreateRequest()` and `post_observer`
+  // after so handles created on the incoming page on either side of
+  // `AnnotatedPageContentRequest::PrimaryPageChanged()` are preserved, and
+  // both observe the outgoing handle already invalidated in
+  // `PrimaryPageWillBeDeactivated()`.
+  bool outgoing_invalidated = false;
+  bool pre_observed_outgoing_invalidated = false;
+  bool post_observed_outgoing_invalidated = false;
+  base::WeakPtr<LogicalPageHandle> pre_request_handle;
+  base::WeakPtr<LogicalPageHandle> post_request_handle;
+
+  PrimaryPageChangedHandleObserver pre_observer(
+      web_contents(), &outgoing_invalidated, &pre_observed_outgoing_invalidated,
+      &pre_request_handle);
+  RecreateRequest();
+
+  base::WeakPtr<LogicalPageHandle> outgoing_handle =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(outgoing_handle);
+  base::CallbackListSubscription outgoing_sub =
+      outgoing_handle->RegisterWillInvalidateCallback(base::BindOnce(
+          [](bool* flag) { *flag = true; }, &outgoing_invalidated));
+
+  PrimaryPageChangedHandleObserver post_observer(
+      web_contents(), &outgoing_invalidated,
+      &post_observed_outgoing_invalidated, &post_request_handle);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://other.com/page2"));
+
+  EXPECT_TRUE(pre_observed_outgoing_invalidated);
+  EXPECT_TRUE(post_observed_outgoing_invalidated);
+  EXPECT_FALSE(outgoing_handle);
+  ASSERT_TRUE(pre_request_handle);
+  ASSERT_TRUE(post_request_handle);
+  EXPECT_EQ(pre_request_handle.get(), post_request_handle.get());
+}
+
+class AnnotatePageContentRequestBackForwardCacheTest
+    : public AnnotatePageContentRequestTest {
+ public:
+  AnnotatePageContentRequestBackForwardCacheTest() {
+    bfcache_feature_list_.InitWithFeaturesAndParameters(
+        content::GetDefaultEnabledBackForwardCacheFeaturesForTesting(),
+        content::GetDefaultDisabledBackForwardCacheFeaturesForTesting());
+  }
+
+ private:
+  base::test::ScopedFeatureList bfcache_feature_list_;
+};
+
+TEST_P(AnnotatePageContentRequestBackForwardCacheTest,
+       LogicalPageHandleInvalidatedOnBackNavigationAndRecreatedOnRestore) {
+  SimulateNavigation(GURL("https://example.com/page1"));
+  base::WeakPtr<content::Page> page1_weak =
+      web_contents()->GetPrimaryPage().GetWeakPtr();
+  base::WeakPtr<LogicalPageHandle> page1_handle =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(page1_handle);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://other.com/page2"));
+  ASSERT_TRUE(page1_weak);
+  ASSERT_FALSE(page1_weak->IsPrimary());
+  EXPECT_FALSE(page1_handle);
+  base::WeakPtr<LogicalPageHandle> page2_handle =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(page2_handle);
+
+  content::NavigationSimulator::GoBack(web_contents());
+  EXPECT_FALSE(page2_handle);
+  EXPECT_FALSE(page1_handle);
+  base::WeakPtr<LogicalPageHandle> restored_handle =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(restored_handle);
+  ASSERT_TRUE(page1_weak);
+  EXPECT_EQ(page1_weak.get(), &restored_handle->page());
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       LogicalPageHandleInvalidatedOnRequestDestruction) {
+  SimulateNavigation(GURL("https://example.com/page1"));
+  base::WeakPtr<LogicalPageHandle> handle =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(handle);
+
+  request_.reset();
+  EXPECT_FALSE(handle);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       LogicalPageHandleInvalidatedOnWebContentsDestruction) {
+  SimulateNavigation(GURL("https://example.com/page1"));
+  request_.reset();
+  base::WeakPtr<LogicalPageHandle> handle =
+      PageContext::GetOrCreateLogicalPageHandle(
+          web_contents()->GetPrimaryPage())
+          .GetWeakPtr();
+  ASSERT_TRUE(handle);
+
+  DeleteContents();
+  EXPECT_FALSE(handle);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       InvalidationCallbackObservesClearedExtractionCacheOnSameDocumentNav) {
+  SetTriggeringMode("on_load");
+  SimulatePageLoad(GURL("https://example.com/page1"));
+  TriggerDidStopLoading();
+  WaitForExtraction();
+  ASSERT_TRUE(extraction_service()
+                  .GetExtractedPageContentAndEligibilityForPage(
+                      web_contents()->GetPrimaryPage())
+                  .has_value());
+
+  LogicalPageHandle& handle = PageContext::GetOrCreateLogicalPageHandle(
+      web_contents()->GetPrimaryPage());
+  std::optional<bool> cache_populated_during_invalidation;
+  base::CallbackListSubscription sub = RegisterCacheCheckOnInvalidation(
+      handle, extraction_service(), *web_contents(),
+      cache_populated_during_invalidation);
+
+  auto same_doc_nav = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/page1#section2"), main_rfh());
+  same_doc_nav->CommitSameDocument();
+
+  EXPECT_EQ(false, cache_populated_during_invalidation);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       InvalidationCallbackObservesClearedExtractionCacheOnCrossDocumentNav) {
+  SetTriggeringMode("on_load");
+  SimulatePageLoad(GURL("https://example.com/page1"));
+  TriggerDidStopLoading();
+  WaitForExtraction();
+  ASSERT_TRUE(extraction_service()
+                  .GetExtractedPageContentAndEligibilityForPage(
+                      web_contents()->GetPrimaryPage())
+                  .has_value());
+
+  LogicalPageHandle& handle = PageContext::GetOrCreateLogicalPageHandle(
+      web_contents()->GetPrimaryPage());
+  std::optional<bool> cache_populated_during_invalidation;
+  base::CallbackListSubscription sub = RegisterCacheCheckOnInvalidation(
+      handle, extraction_service(), *web_contents(),
+      cache_populated_during_invalidation);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://other.com/page2"));
+
+  EXPECT_EQ(false, cache_populated_during_invalidation);
+}
+
+TEST_P(AnnotatePageContentRequestTest,
+       InvalidationCallbackObservesClearedExtractionCacheOnReload) {
+  SetTriggeringMode("on_load");
+  SimulatePageLoad(GURL("https://example.com/page1"));
+  TriggerDidStopLoading();
+  WaitForExtraction();
+  ASSERT_TRUE(extraction_service()
+                  .GetExtractedPageContentAndEligibilityForPage(
+                      web_contents()->GetPrimaryPage())
+                  .has_value());
+
+  LogicalPageHandle& handle = PageContext::GetOrCreateLogicalPageHandle(
+      web_contents()->GetPrimaryPage());
+  std::optional<bool> cache_populated_during_invalidation;
+  base::CallbackListSubscription sub = RegisterCacheCheckOnInvalidation(
+      handle, extraction_service(), *web_contents(),
+      cache_populated_during_invalidation);
+
+  // Under default RenderDocument, a cross-document reload swaps frames and
+  // synchronously destroys the outgoing `content::Page` at commit before
+  // `PrimaryPageChanged()` runs; `PrimaryPageWillBeDeactivated()` must clear
+  // cached state before invalidation callbacks execute.
+  content::NavigationSimulator::Reload(web_contents());
+
+  EXPECT_EQ(false, cache_populated_during_invalidation);
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          AnnotatePageContentRequestTest,
+                         ::testing::Combine(::testing::Bool(),
+                                            ::testing::Bool()),
+                         &AnnotatePageContentRequestTest::DescribeParams);
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         AnnotatePageContentRequestBackForwardCacheTest,
                          ::testing::Combine(::testing::Bool(),
                                             ::testing::Bool()),
                          &AnnotatePageContentRequestTest::DescribeParams);

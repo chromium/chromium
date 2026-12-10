@@ -18,6 +18,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/strcat.h"
@@ -35,6 +36,7 @@
 #include "components/page_content_annotations/content/annotate_page_content_request_metrics.h"
 #include "components/page_content_annotations/content/browser/page_settled_monitor.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
+#include "components/page_content_annotations/content/page_context.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_annotations_switches.h"
@@ -201,6 +203,7 @@ AnnotatedPageContentRequest::AnnotatedPageContentRequest(
           features::kAnnotatedPageContentPDFTextExtraction)),
       use_page_settled_monitor_(base::FeatureList::IsEnabled(
           features::kPageContentExtractionUsingPageSettledMonitor)),
+      primary_page_(web_contents->GetPrimaryPage().GetWeakPtr()),
       fetch_page_context_callback_(std::move(fetch_page_context_callback)),
       get_tab_id_callback_(std::move(get_tab_id_callback)),
       scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
@@ -210,7 +213,17 @@ AnnotatedPageContentRequest::AnnotatedPageContentRequest(
 }
 
 AnnotatedPageContentRequest::~AnnotatedPageContentRequest() {
-  ResolveAllCallbacksWith(std::nullopt);
+  ResetOutgoingPageState();
+  if (primary_page_) {
+    PageContext::ClearLogicalPageHandle(*primary_page_);
+  }
+  if (web_contents()) {
+    CHECK(!web_contents()->IsBeingDestroyed());
+    content::Page& current_page = web_contents()->GetPrimaryPage();
+    if (primary_page_.get() != &current_page) {
+      PageContext::ClearLogicalPageHandle(current_page);
+    }
+  }
 }
 
 // static
@@ -227,8 +240,34 @@ AnnotatedPageContentRequest* AnnotatedPageContentRequest::FromWebContents(
              : nullptr;
 }
 
+void AnnotatedPageContentRequest::PrimaryPageWillBeDeactivated(
+    content::Page& page) {
+  // Reset extraction state before the outgoing `content::Page` is swapped out
+  // or destroyed at commit (e.g., same-site RenderDocument swaps or
+  // same-RenderFrameHost commits that destroy `page` before
+  // `PrimaryPageChanged()` runs). Keep `primary_page_` pointing at `page` so
+  // `PrimaryPageChanged()` can still clear any handle created on `page` by a
+  // later `PrimaryPageWillBeDeactivated()` observer if `page` survives (e.g.,
+  // in BFCache or pending deletion).
+  primary_page_ = page.GetWeakPtr();
+  ResetOutgoingPageState();
+  PageContext::ClearLogicalPageHandle(page);
+}
+
 void AnnotatedPageContentRequest::PrimaryPageChanged(content::Page& page) {
   if (use_page_settled_monitor_) {
+    // Track the new primary page without clearing its handle so handles
+    // created by earlier `WebContentsObserver::PrimaryPageChanged()` observers
+    // are preserved. Still reset outgoing state and clear any surviving
+    // `old_page` handle (covering crash-recovery RFH reuse that bypasses
+    // `PrimaryPageWillBeDeactivated()`, as well as handles created by later
+    // `PrimaryPageWillBeDeactivated()` observers).
+    base::WeakPtr<content::Page> old_page =
+        std::exchange(primary_page_, page.GetWeakPtr());
+    ResetOutgoingPageState();
+    if (old_page && old_page.get() != &page) {
+      PageContext::ClearLogicalPageHandle(*old_page);
+    }
     return;
   }
 
@@ -414,7 +453,31 @@ void AnnotatedPageContentRequest::OnPageSettled() {
   }
 }
 
+void AnnotatedPageContentRequest::ResetOutgoingPageState() {
+  lifecycle_ = Lifecycle::kInitial;
+  waiting_for_fcp_ = false;
+  waiting_for_load_ = false;
+  waiting_for_page_settled_ = false;
+  navigation_commit_timer_ = std::nullopt;
+  active_page_settled_monitor_.reset();
+  cached_content_ = std::nullopt;
+
+  // Drop pending extraction request for the previous page, if any.
+  weak_factory_.InvalidateWeakPtrs();
+
+  stop_loading_timer_ = std::nullopt;
+  extraction_timer_ = std::nullopt;
+
+  ResolveAllCallbacksWith(std::nullopt);
+}
+
 void AnnotatedPageContentRequest::ResetForNewNavigation(bool is_same_document) {
+  content::Page& current_page = web_contents()->GetPrimaryPage();
+  base::WeakPtr<content::Page> old_page =
+      std::exchange(primary_page_, current_page.GetWeakPtr());
+
+  ResetOutgoingPageState();
+
   lifecycle_ = Lifecycle::kNavigated;
 
   // We don't have reliable load and FCP signals for same-document navigations.
@@ -425,17 +488,12 @@ void AnnotatedPageContentRequest::ResetForNewNavigation(bool is_same_document) {
   waiting_for_page_settled_ = true;
   is_same_document_navigation_ = is_same_document;
   navigation_commit_timer_ = base::ElapsedTimer();
-  active_page_settled_monitor_.reset();
 
-  cached_content_ = std::nullopt;
-
-  ResolveAllCallbacksWith(std::nullopt);
-
-  // Drop pending extraction request for the previous page, if any.
-  weak_factory_.InvalidateWeakPtrs();
-
-  stop_loading_timer_ = std::nullopt;
-  extraction_timer_ = std::nullopt;
+  if (is_same_document) {
+    PageContext::ClearLogicalPageHandle(current_page);
+  } else if (old_page && old_page.get() != &current_page) {
+    PageContext::ClearLogicalPageHandle(*old_page);
+  }
 
   page_content_extraction_service_->OnNewNavigation(
       get_tab_id_callback_.Run(web_contents()), web_contents(),

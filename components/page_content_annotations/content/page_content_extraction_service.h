@@ -94,6 +94,7 @@ enum class PageContentExtractionEnablementReason {
 
 class AnnotatedPageContentRequest;
 struct ExtractedPageContentResult;
+class LogicalPageHandle;
 class PageContentCacheHandler;
 
 // A Profile-keyed service that manages the extraction, caching, and retrieval
@@ -282,10 +283,17 @@ class PageContentExtractionService : public KeyedService,
                                      GetPageContentCallback callback);
 
   // Asynchronously retrieves all tab IDs that have cached page content on-disk.
-  // Queries metadata only without validating the cached `PageContext` (e.g.
-  // its `AnnotatedPageContent` version), so `GetPageContentFromOnDiskCache()`
-  // may still return `std::nullopt`.
+  // Queries metadata only without validating the cached
+  // `optimization_guide::proto::PageContext` (e.g. its `AnnotatedPageContent`
+  // version), so `GetPageContentFromOnDiskCache()` may still return
+  // `std::nullopt`.
   void GetOnDiskCachedTabIds(GetAllTabIdsCallback callback);
+
+  // Returns a handle to the current logical page load for `page`.
+  // `page.IsPrimary()` must be true, and this must not be called re-entrantly
+  // for `page` while an invalidation callback on `page`'s outgoing handle is
+  // running.
+  LogicalPageHandle& GetOrCreateLogicalPageHandle(content::Page& page);
 
  protected:
   // Invoked when `page_content` (either the APC for a non-PDF page or the PDF
