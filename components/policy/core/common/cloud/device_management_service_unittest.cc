@@ -7,11 +7,14 @@
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/metrics/field_trial.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/run_loop.h"
 #include "base/strings/escape.h"
@@ -19,19 +22,24 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "components/enterprise/common/proto/upload_request_response.pb.h"
+#include "components/policy/core/common/cloud/cloud_policy_client.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/dm_auth.h"
 #include "components/policy/core/common/cloud/mock_device_management_service.h"
+#include "components/policy/core/common/cloud/realtime_reporting_job_configuration.h"
 #include "components/policy/core/common/features.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
 #include "net/base/proxy_chain.h"
 #include "net/base/proxy_server.h"
+#include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
@@ -1598,6 +1606,960 @@ TEST_F(DeviceManagementServiceTestWithTimeManipulation,
 
   // fast forward 30+ seconds
   task_environment_.FastForwardBy(GetTimeoutDuration() + base::Seconds(1));
+}
+
+class DeviceManagementServiceQueueTest : public ::testing::Test {
+ protected:
+  DeviceManagementServiceQueueTest()
+      : task_environment_(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
+    shared_url_loader_factory_ =
+        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+            &url_loader_factory_);
+    ResetService(/*initialize=*/true);
+  }
+
+  ~DeviceManagementServiceQueueTest() override {
+    DeviceManagementService::SetRetryDelayForTesting(0);
+    service_.reset();
+    task_environment_.FastForwardBy(base::TimeDelta());
+  }
+
+  void ResetService(bool initialize) {
+    auto configuration =
+        std::make_unique<MockDeviceManagementServiceConfiguration>(kServiceUrl);
+    service_ =
+        std::make_unique<DeviceManagementService>(std::move(configuration));
+    if (initialize) {
+      service_->ScheduleInitialization(0);
+      task_environment_.FastForwardBy(base::TimeDelta());
+    }
+  }
+
+  std::unique_ptr<DMServerJobConfiguration> MakeConfig(
+      DeviceManagementService::JobConfiguration::JobType type,
+      const std::string& client_id,
+      std::optional<std::string> profile_id = std::nullopt,
+      DMServerJobConfiguration::Callback callback = base::DoNothing()) {
+    auto params = DMServerJobConfiguration::CreateParams::WithoutClient(
+        type, service_.get(), client_id, shared_url_loader_factory_);
+    params.auth_data = DMAuth::FromDMToken(kDMToken);
+    params.profile_id = std::move(profile_id);
+    params.callback = std::move(callback);
+    return std::make_unique<DMServerJobConfiguration>(std::move(params));
+  }
+
+  static constexpr char kRealtimeReportingUrl[] =
+      "https://realtime.example.com/events";
+
+  std::unique_ptr<RealtimeReportingJobConfiguration> MakeRealtimeConfig(
+      const std::string& client_id,
+      std::optional<std::string> profile_id = std::nullopt,
+      const std::string& event_id = "event-1",
+      RealtimeReportingJobConfiguration::UploadCompleteCallback callback =
+          base::DoNothing()) {
+    auto client = profile_id ? std::make_unique<CloudPolicyClient>(
+                                   *profile_id, service_.get(),
+                                   shared_url_loader_factory_,
+                                   CloudPolicyClient::DeviceDMTokenCallback())
+                             : std::make_unique<CloudPolicyClient>(
+                                   service_.get(), shared_url_loader_factory_,
+                                   CloudPolicyClient::DeviceDMTokenCallback());
+    client->SetupRegistration(kDMToken, client_id, {});
+    auto config = std::make_unique<RealtimeReportingJobConfiguration>(
+        client.get(), kRealtimeReportingUrl,
+        /*include_device_info=*/!profile_id.has_value(), std::move(callback));
+    ::chrome::cros::reporting::proto::UploadEventsRequest request;
+    auto* event = request.add_events();
+    event->set_event_id(event_id);
+    event->mutable_browser_extension_install_event()->set_id("ext-id");
+    config->AddRequest(std::move(request));
+    return config;
+  }
+
+  void CompletePendingRequest(size_t index,
+                              net::Error net_error = net::OK,
+                              int http_status = 200,
+                              const std::string& body = std::string()) {
+    ASSERT_LT(index, url_loader_factory_.pending_requests()->size());
+    const GURL url =
+        (*url_loader_factory_.pending_requests())[index].request.url;
+    auto head = network::mojom::URLResponseHead::New();
+    std::string headers = base::StringPrintf(
+        "HTTP/1.1 %d OK\nContent-Type: application/x-protobuffer\n\n",
+        http_status);
+    head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+        net::HttpUtil::AssembleRawHeaders(headers));
+    head->mime_type = "application/x-protobuffer";
+    url_loader_factory_.SimulateResponseForPendingRequest(
+        url, network::URLLoaderCompletionStatus(net_error), std::move(head),
+        body);
+  }
+
+  std::string GetPendingRequestParam(size_t index, const std::string& key) {
+    if (index >= url_loader_factory_.pending_requests()->size()) {
+      return std::string();
+    }
+    std::string value;
+    net::GetValueForKeyInQuery(
+        (*url_loader_factory_.pending_requests())[index].request.url, key,
+        &value);
+    return value;
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_{
+      features::kQueueContendingDMServerRequests};
+  base::test::SingleThreadTaskEnvironment task_environment_;
+  network::TestURLLoaderFactory url_loader_factory_;
+  scoped_refptr<network::WeakWrapperSharedURLLoaderFactory>
+      shared_url_loader_factory_;
+  std::unique_ptr<DeviceManagementService> service_;
+  base::HistogramTester histogram_tester_;
+};
+
+TEST_F(DeviceManagementServiceQueueTest, FeatureDisabledDoesNotQueue) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(
+      features::kQueueContendingDMServerRequests);
+
+  auto job1 = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  auto job2 = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+
+  EXPECT_EQ(2u, url_loader_factory_.pending_requests()->size());
+  EXPECT_TRUE(
+      histogram_tester_
+          .GetTotalCountsForPrefix("Enterprise.DMServerRequestQueueWaitTime.")
+          .empty());
+  EXPECT_TRUE(histogram_tester_
+                  .GetTotalCountsForPrefix(
+                      "Enterprise.DMServerRequestQueueWatchdogEvicted.")
+                  .empty());
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       SerializesContendingRequestsInSameBrowserScope) {
+  bool job1_done = false;
+  bool job2_done = false;
+  auto job1 = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID,
+      std::nullopt,
+      base::BindOnce([](bool* done, DMServerJobResult) { *done = true; },
+                     &job1_done)));
+  auto job2 = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID, std::nullopt,
+      base::BindOnce([](bool* done, DMServerJobResult) { *done = true; },
+                     &job2_done)));
+
+  // Only the first request starts; the second waits in the scope queue.
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Enterprise.DMServerRequestQueueWaitTime.PolicyFetch", base::TimeDelta(),
+      1);
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  CompletePendingRequest(0);
+  EXPECT_TRUE(job1_done);
+  EXPECT_FALSE(job2_done);
+
+  // Pumping the queue starts the report with a 2s wait time.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.PolicyFetch", false, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Enterprise.DMServerRequestQueueWaitTime.ChromeDesktopReport",
+      base::Seconds(2), 1);
+
+  CompletePendingRequest(0);
+  EXPECT_TRUE(job2_done);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.ChromeDesktopReport",
+      false, 1);
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       ReentrantCallbackCreatesAndCancelsJobsWhilePendingExists) {
+  std::unique_ptr<DeviceManagementService::Job> canceled_pending;
+  std::unique_ptr<DeviceManagementService::Job> reentrant_low;
+  bool active_done = false;
+  bool canceled_done = false;
+  bool surviving_done = false;
+  bool reentrant_done = false;
+
+  auto active_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID,
+      std::nullopt,
+      base::BindLambdaForTesting([this, &active_done, &canceled_pending,
+                                  &reentrant_low,
+                                  &reentrant_done](DMServerJobResult) {
+        active_done = true;
+        // Synchronously cancel one pending job and create another job in the
+        // same scope while `PumpScopeQueue` is still pending and
+        // `surviving_pending` remains queued.
+        canceled_pending.reset();
+        reentrant_low = service_->CreateJob(MakeConfig(
+            DeviceManagementService::JobConfiguration::
+                TYPE_UPLOAD_FM_REGISTRATION_TOKEN,
+            kClientID, std::nullopt,
+            base::BindLambdaForTesting([&reentrant_done](DMServerJobResult) {
+              reentrant_done = true;
+            })));
+        // `reentrant_low` must queue behind `surviving_pending` rather than
+        // starting synchronously while `active_job` is null.
+        EXPECT_EQ(0u, url_loader_factory_.pending_requests()->size());
+      })));
+  canceled_pending = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID,
+      std::nullopt,
+      base::BindLambdaForTesting(
+          [&canceled_done](DMServerJobResult) { canceled_done = true; })));
+  auto surviving_pending = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID, std::nullopt,
+      base::BindLambdaForTesting(
+          [&surviving_done](DMServerJobResult) { surviving_done = true; })));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Completing `active_job` releases the lease, runs the re-entrant callback
+  // synchronously, and then `SimulateResponseForPendingRequest()` pumps posted
+  // `PumpScopeQueue` tasks, starting only the higher-priority
+  // `surviving_pending` report (skipping `canceled_pending` and ignoring any
+  // duplicate `PumpScopeQueue` task).
+  CompletePendingRequest(0);
+  EXPECT_TRUE(active_done);
+  EXPECT_TRUE(reentrant_low);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+
+  CompletePendingRequest(0);
+  EXPECT_TRUE(surviving_done);
+  EXPECT_FALSE(canceled_done);
+  EXPECT_FALSE(reentrant_done);
+
+  // Completing `surviving_pending` releases the slot for `reentrant_low`.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestFmRegistrationTokenUpload,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  CompletePendingRequest(0);
+  EXPECT_TRUE(reentrant_done);
+}
+
+TEST_F(DeviceManagementServiceQueueTest, IndependentScopesRunConcurrently) {
+  auto browser_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      "browser-client-id"));
+  auto profile_a_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_PROFILE_REPORT,
+      "profile-a-client", "profile-a"));
+  auto profile_b_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_PROFILE_REPORT,
+      "profile-b-client", "profile-b"));
+  // Jobs with an empty `client_id` fall back to keying on `profile_id`,
+  // running concurrently with `client_id`-scoped jobs while serializing
+  // within that `profile_id`.
+  auto profile_only_job1 = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH,
+                 /*client_id=*/"", "profile-only"));
+  auto profile_only_job2 = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_PROFILE_REPORT,
+      /*client_id=*/"", "profile-only"));
+
+  EXPECT_EQ(4u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest, PriorityOrderingAndFifoWithinTier) {
+  using JobConfiguration = DeviceManagementService::JobConfiguration;
+
+  // Initial job holds the slot while we enqueue jobs across all three tiers
+  // (low, then medium, then high) so dispatch order proves both tier priority
+  // and FIFO ordering within each tier.
+  auto holder = service_->CreateJob(
+      MakeConfig(JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  const std::vector<JobConfiguration::JobType> queued_types = {
+      // kLow
+      JobConfiguration::TYPE_UPLOAD_FM_REGISTRATION_TOKEN,
+      JobConfiguration::TYPE_UPLOAD_POLICY_VALIDATION_REPORT,
+      JobConfiguration::TYPE_DETERMINE_PROMOTION_ELIGIBILITY,
+      // kMedium
+      JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      JobConfiguration::TYPE_REMOTE_COMMANDS,
+      JobConfiguration::TYPE_BROWSER_UPLOAD_PUBLIC_KEY,
+      JobConfiguration::TYPE_CERT_PROVISIONING_REQUEST,
+      JobConfiguration::TYPE_UPLOAD_CERTIFICATE,
+      JobConfiguration::TYPE_GENERATE_CHROME_PROFILE_CHALLENGE,
+      JobConfiguration::TYPE_REQUEST_SAML_URL,
+      JobConfiguration::TYPE_ATTRIBUTE_UPDATE_PERMISSION,
+      JobConfiguration::TYPE_ATTRIBUTE_UPDATE,
+      JobConfiguration::TYPE_API_AUTH_CODE_FETCH,
+      // kHigh
+      JobConfiguration::TYPE_POLICY_FETCH,
+      JobConfiguration::TYPE_RENEW_DM_TOKEN,
+      JobConfiguration::TYPE_TOKEN_BASED_DEVICE_REGISTRATION,
+      JobConfiguration::TYPE_POLICY_AGENT_REGISTRATION,
+      JobConfiguration::TYPE_USER_MANAGEMENT_STATUS_AND_POLICIES,
+  };
+  std::vector<std::unique_ptr<DeviceManagementService::Job>> jobs;
+  jobs.reserve(queued_types.size());
+  for (JobConfiguration::JobType type : queued_types) {
+    jobs.push_back(service_->CreateJob(MakeConfig(type, kClientID)));
+  }
+
+  // Still only the holder is in flight.
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  const std::vector<const char*> expected_order = {
+      // kHigh (FIFO)
+      dm_protocol::kValueRequestPolicy,
+      dm_protocol::kValueRequestRenewDmToken,
+      dm_protocol::kValueRequestTokenBasedRegister,
+      dm_protocol::kValueRequestRegisterPolicyAgent,
+      dm_protocol::kValueRequestUserManagementStatusAndPolicies,
+      // kMedium (FIFO)
+      dm_protocol::kValueRequestChromeDesktopReport,
+      dm_protocol::kValueRequestRemoteCommands,
+      dm_protocol::kValueBrowserUploadPublicKey,
+      dm_protocol::kValueRequestCertProvisioningRequest,
+      dm_protocol::kValueRequestUploadCertificate,
+      dm_protocol::kValueRequestGenerateChromeProfileChallenge,
+      dm_protocol::kValueRequestPublicSamlUser,
+      dm_protocol::kValueRequestDeviceAttributeUpdatePermission,
+      dm_protocol::kValueRequestDeviceAttributeUpdate,
+      dm_protocol::kValueRequestApiAuthorization,
+      // kLow (FIFO)
+      dm_protocol::kValueRequestFmRegistrationTokenUpload,
+      dm_protocol::kValueRequestUploadPolicyValidationReport,
+      dm_protocol::kValueRequestDeterminePromotionEligibility,
+  };
+
+  for (const char* expected_request : expected_order) {
+    CompletePendingRequest(0);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+    EXPECT_EQ(expected_request,
+              GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  }
+  CompletePendingRequest(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(0u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest, StartupBufferedJobsOrderedByPriority) {
+  ResetService(/*initialize=*/false);
+  auto fm_token =
+      service_->CreateJob(MakeConfig(DeviceManagementService::JobConfiguration::
+                                         TYPE_UPLOAD_FM_REGISTRATION_TOKEN,
+                                     kClientID));
+  auto report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  auto commands = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_REMOTE_COMMANDS,
+      kClientID));
+  auto policy_fetch = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+
+  EXPECT_EQ(0u, url_loader_factory_.pending_requests()->size());
+
+  service_->ScheduleInitialization(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // Policy fetch (high) acquires the slot ahead of report and commands
+  // (medium, FIFO) and FM token upload (low), even though FM token was
+  // buffered first.
+  const std::vector<const char*> expected_order = {
+      dm_protocol::kValueRequestPolicy,
+      dm_protocol::kValueRequestChromeDesktopReport,
+      dm_protocol::kValueRequestRemoteCommands,
+      dm_protocol::kValueRequestFmRegistrationTokenUpload,
+  };
+  for (const char* expected_request : expected_order) {
+    ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+    EXPECT_EQ(expected_request,
+              GetPendingRequestParam(0, dm_protocol::kParamRequest));
+    CompletePendingRequest(0);
+    task_environment_.FastForwardBy(base::TimeDelta());
+  }
+  EXPECT_EQ(0u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       AllScopedDMServerRequestsQueueByPriorityAndUnscopedBypass) {
+  // Hold the profile scope slot with a policy fetch.
+  auto holder = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH,
+                 kClientID, kProfileID));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Promotion eligibility, signals-only profile report, cert provisioning,
+  // attestation challenge, and extension-install policy fetches all queue in
+  // the same profile scope rather than bypassing.
+  auto promotion_eligibility_job =
+      service_->CreateJob(MakeConfig(DeviceManagementService::JobConfiguration::
+                                         TYPE_DETERMINE_PROMOTION_ELIGIBILITY,
+                                     kClientID, kProfileID));
+
+  auto signals_config = MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_PROFILE_REPORT,
+      kClientID, kProfileID);
+  signals_config->request()
+      ->mutable_chrome_profile_report_request()
+      ->set_report_type(
+          em::ChromeProfileReportRequest::PROFILE_SECURITY_SIGNALS);
+  auto signals_job = service_->CreateJob(std::move(signals_config));
+
+  auto certificate_config = MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_BROWSER_UPLOAD_PUBLIC_KEY,
+      kClientID, kProfileID);
+  certificate_config->request()
+      ->mutable_browser_public_key_upload_request()
+      ->set_provision_certificate(true);
+  auto certificate_job = service_->CreateJob(std::move(certificate_config));
+
+  auto challenge_job =
+      service_->CreateJob(MakeConfig(DeviceManagementService::JobConfiguration::
+                                         TYPE_GENERATE_CHROME_PROFILE_CHALLENGE,
+                                     kClientID, kProfileID));
+
+  // Extension-install policy fetches omit `profile_id` in production (copying
+  // the profile's `client_id`), and must still queue in the same scope as
+  // requests that pass `profile_id`.
+  auto extension_policy_config = MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID);
+  extension_policy_config->request()
+      ->mutable_policy_request()
+      ->add_requests()
+      ->set_policy_type(
+          dm_protocol::kChromeExtensionInstallUserCloudPolicyType);
+  auto extension_policy_job =
+      service_->CreateJob(std::move(extension_policy_config));
+
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Unscoped DMServer jobs (empty `client_id`, no `profile_id`) bypass the
+  // queue even for normally queued job types.
+  auto unscoped_job = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH,
+                 /*client_id=*/""));
+  ASSERT_EQ(2u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(1, dm_protocol::kParamRequest));
+  CompletePendingRequest(1);
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Ephemeral-ID pre-enrollment and account-check types bypass the queue even
+  // when a non-empty `client_id` is passed.
+  auto account_check_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHECK_USER_ACCOUNT,
+      kClientID));
+  auto android_check_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_ANDROID_MANAGEMENT_CHECK,
+      kClientID));
+  auto psm_job =
+      service_->CreateJob(MakeConfig(DeviceManagementService::JobConfiguration::
+                                         TYPE_PSM_HAS_DEVICE_STATE_REQUEST,
+                                     kClientID));
+  auto state_retrieval_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_DEVICE_STATE_RETRIEVAL,
+      kClientID));
+  auto auto_enrollment_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_AUTO_ENROLLMENT,
+      kClientID));
+  auto initial_enrollment_job = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::
+                     TYPE_INITIAL_ENROLLMENT_STATE_RETRIEVAL,
+                 kClientID));
+  ASSERT_EQ(7u, url_loader_factory_.pending_requests()->size());
+  CompletePendingRequest(6);
+  CompletePendingRequest(5);
+  CompletePendingRequest(4);
+  CompletePendingRequest(3);
+  CompletePendingRequest(2);
+  CompletePendingRequest(1);
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Remaining scoped jobs dispatch in priority order: extension-install policy
+  // fetch (`kHigh`), then signals-only profile report, cert provisioning, and
+  // profile challenge (`kMedium`, FIFO), then promotion eligibility (`kLow`).
+  const std::vector<const char*> expected_order = {
+      dm_protocol::kValueRequestPolicy,
+      dm_protocol::kValueRequestChromeProfileReport,
+      dm_protocol::kValueBrowserUploadPublicKey,
+      dm_protocol::kValueRequestGenerateChromeProfileChallenge,
+      dm_protocol::kValueRequestDeterminePromotionEligibility,
+  };
+  for (const char* expected_request : expected_order) {
+    CompletePendingRequest(0);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+    EXPECT_EQ(expected_request,
+              GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  }
+  CompletePendingRequest(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(0u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       WatchdogEvictsLeaseWithoutCancelingSlowJob) {
+  bool slow_done = false;
+  bool next_done = false;
+  auto slow_report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID, std::nullopt,
+      base::BindOnce(
+          [](bool* done, DMServerJobResult result) {
+            EXPECT_EQ(DM_STATUS_SUCCESS, result.dm_status);
+            *done = true;
+          },
+          &slow_done)));
+  auto queued_policy = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID,
+      std::nullopt,
+      base::BindOnce([](bool* done, DMServerJobResult) { *done = true; },
+                     &next_done)));
+  auto third_commands = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_REMOTE_COMMANDS,
+      kClientID));
+
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Before the 15s default watchdog expires, queued jobs still wait.
+  task_environment_.FastForwardBy(base::Seconds(14));
+  EXPECT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // At 15s, watchdog releases the slot for policy fetch without canceling
+  // the slow report.
+  task_environment_.FastForwardBy(base::Seconds(1));
+  ASSERT_EQ(2u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(1, dm_protocol::kParamRequest));
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.ChromeDesktopReport",
+      true, 1);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Enterprise.DMServerRequestQueueWaitTime.PolicyFetch", base::Seconds(15),
+      1);
+
+  // Completing the slow report afterwards still succeeds and does NOT release
+  // the policy fetch's lease (so `third_commands` stays queued).
+  CompletePendingRequest(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_TRUE(slow_done);
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+
+  // Completing policy fetch releases its lease and starts `third_commands`.
+  CompletePendingRequest(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_TRUE(next_done);
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestRemoteCommands,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       WatchdogEvictedImmediateRetryRequeuesBehindActiveLease) {
+  bool policy_done = false;
+  bool report_done = false;
+  auto policy_fetch = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID,
+      std::nullopt,
+      base::BindLambdaForTesting([&policy_done](DMServerJobResult result) {
+        EXPECT_EQ(DM_STATUS_SUCCESS, result.dm_status);
+        policy_done = true;
+      })));
+  auto report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID, std::nullopt,
+      base::BindLambdaForTesting([&report_done](DMServerJobResult result) {
+        EXPECT_EQ(DM_STATUS_SUCCESS, result.dm_status);
+        report_done = true;
+      })));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // After the 15s watchdog evicts `policy_fetch`, `report` acquires the slot.
+  task_environment_.FastForwardBy(base::Seconds(15));
+  ASSERT_EQ(2u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(1, dm_protocol::kParamRequest));
+
+  // Connection error on the evicted `policy_fetch` triggers `RETRY_IMMEDIATELY`
+  // (0ms), but because its lease was cleared on eviction it must re-queue
+  // behind `report` rather than running concurrently.
+  CompletePendingRequest(0, net::ERR_NETWORK_CHANGED, 0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  EXPECT_FALSE(policy_done);
+
+  // Completing `report` after 2s releases the slot so the retried
+  // `policy_fetch` acquires a fresh lease and finishes.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  CompletePendingRequest(0);
+  EXPECT_TRUE(report_done);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+
+  CompletePendingRequest(0);
+  EXPECT_TRUE(policy_done);
+  histogram_tester_.ExpectBucketCount(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.PolicyFetch", true, 1);
+  histogram_tester_.ExpectBucketCount(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.PolicyFetch", false, 1);
+  histogram_tester_.ExpectTimeBucketCount(
+      "Enterprise.DMServerRequestQueueWaitTime.PolicyFetch", base::TimeDelta(),
+      1);
+  histogram_tester_.ExpectTimeBucketCount(
+      "Enterprise.DMServerRequestQueueWaitTime.PolicyFetch", base::Seconds(2),
+      1);
+}
+
+TEST_F(DeviceManagementServiceQueueTest, CustomWatchdogParamRespected) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kQueueContendingDMServerRequests, {{"slot_timeout", "5s"}});
+
+  auto slow_report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  auto queued_policy = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+
+  task_environment_.FastForwardBy(base::Seconds(4));
+  EXPECT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(2u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       DelayedRetryReleasesSlotAndRequeuesAfterBackoff) {
+  DeviceManagementService::SetRetryDelayForTesting(10000);
+
+  auto report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  auto policy_fetch = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Connection error triggers `RETRY_WITH_DELAY` (10s backoff) and immediately
+  // releases the slot so `policy_fetch` can run.
+  CompletePendingRequest(0, net::ERR_NETWORK_CHANGED, 0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.ChromeDesktopReport",
+      false, 1);
+
+  // When the 10s retry backoff fires while `policy_fetch` is still active,
+  // `report` re-enters the queue rather than overlapping `policy_fetch`.
+  task_environment_.FastForwardBy(base::Seconds(10));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+
+  // Completing `policy_fetch` lets the retrying report acquire the slot.
+  CompletePendingRequest(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+}
+
+TEST_F(DeviceManagementServiceQueueTest, CancelActiveAndPendingJobs) {
+  bool active_done = false;
+  bool canceled_done = false;
+  bool surviving_done = false;
+  auto mark_done = [](bool* flag, DMServerJobResult) { *flag = true; };
+  auto active_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID,
+      std::nullopt, base::BindOnce(mark_done, &active_done)));
+  auto canceled_pending = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_REMOTE_COMMANDS,
+      kClientID, std::nullopt, base::BindOnce(mark_done, &canceled_done)));
+  auto surviving_pending = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID, std::nullopt, base::BindOnce(mark_done, &surviving_done)));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  // Cancel the medium-priority pending job before `active_job` releases.
+  canceled_pending.reset();
+
+  // Cancel the active job; the surviving report should acquire the slot while
+  // the canceled medium-priority job is skipped. `TestURLLoaderFactory` retains
+  // the canceled loader entry at index 0, so the newly started report appears
+  // at index 1.
+  active_job.reset();
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(2u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(1, dm_protocol::kParamRequest));
+  CompletePendingRequest(1);
+  EXPECT_FALSE(active_done);
+  EXPECT_FALSE(canceled_done);
+  EXPECT_TRUE(surviving_done);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Enterprise.DMServerRequestQueueWaitTime.PolicyFetch", base::TimeDelta(),
+      1);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.PolicyFetch", false, 1);
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.DMServerRequestQueueWaitTime.RemoteCommands", 0);
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.RemoteCommands", 0);
+  histogram_tester_.ExpectUniqueTimeSample(
+      "Enterprise.DMServerRequestQueueWaitTime.ChromeDesktopReport",
+      base::TimeDelta(), 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.ChromeDesktopReport",
+      false, 1);
+
+  // Destroying service while an active job and queued waiter exist must remain
+  // safe when those jobs are destroyed afterwards.
+  auto shutdown_active = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  auto shutdown_queued = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  service_.reset();
+  shutdown_queued.reset();
+  shutdown_active.reset();
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       ImmediateRetryKeepsLeaseAndPreventsOverlap) {
+  auto policy_fetch = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  auto report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+
+  // Connection error on `TYPE_POLICY_FETCH` triggers `RETRY_IMMEDIATELY` and
+  // keeps the scope lease instead of letting the report overlap.
+  CompletePendingRequest(0, net::ERR_NETWORK_CHANGED, 0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestPolicy,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.PolicyFetch", 0);
+
+  // Completing the retried fetch releases the lease and starts the report.
+  CompletePendingRequest(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  EXPECT_EQ(dm_protocol::kValueRequestChromeDesktopReport,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.PolicyFetch", false, 1);
+}
+
+TEST_F(DeviceManagementServiceQueueTest, NonPositiveWatchdogParamFallsBack) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kQueueContendingDMServerRequests, {{"slot_timeout", "0s"}});
+  ASSERT_TRUE(features::kDMServerRequestQueueSlotTimeout.Get().is_zero());
+
+  auto slow_report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  auto queued_policy = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+
+  task_environment_.FastForwardBy(base::Seconds(14));
+  EXPECT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(2u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest, InfiniteWatchdogParamFallsBack) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kQueueContendingDMServerRequests, {{"slot_timeout", "inf"}});
+  ASSERT_TRUE(features::kDMServerRequestQueueSlotTimeout.Get().is_inf());
+
+  auto slow_report = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  auto queued_policy = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+
+  task_environment_.FastForwardBy(base::Seconds(14));
+  EXPECT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_EQ(2u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       ShutdownClearsScopeQueuesAndStopsWatchdog) {
+  // Pre-initialization `Shutdown()` clears startup-buffered jobs so a later
+  // `ScheduleInitialization()` does not grant leases to pre-shutdown jobs.
+  ResetService(/*initialize=*/false);
+  auto pre_init_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  service_->Shutdown();
+  service_->ScheduleInitialization(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(0u, url_loader_factory_.pending_requests()->size());
+  pre_init_job.reset();
+
+  ResetService(/*initialize=*/true);
+  auto active_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  auto queued_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT,
+      kClientID));
+  ASSERT_EQ(1u, url_loader_factory_.pending_requests()->size());
+
+  service_->Shutdown();
+  task_environment_.FastForwardBy(base::Seconds(20));
+
+  EXPECT_EQ(1u, url_loader_factory_.pending_requests()->size());
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.PolicyFetch", 0);
+
+  // Scope queues were cleared on `Shutdown()`, so a post-shutdown job in the
+  // same scope is not blocked behind the stale `active_job` entry.
+  auto post_shutdown_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  EXPECT_EQ(2u, url_loader_factory_.pending_requests()->size());
+}
+
+TEST_F(DeviceManagementServiceQueueTest, RealtimeEventsBypassQueue) {
+  // Hold both browser and profile scope slots with contending DMServer jobs.
+  auto browser_holder = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH,
+                 "browser-client-id"));
+  auto profile_holder = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH,
+                 "profile-client-id", kProfileID));
+  ASSERT_EQ(2u, url_loader_factory_.pending_requests()->size());
+
+  // Real-time event uploads bypass the queue and start immediately without
+  // recording queue UMA.
+  auto browser_realtime = service_->CreateJob(
+      MakeRealtimeConfig("browser-client-id", std::nullopt, "evt-b"));
+  auto profile_realtime = service_->CreateJob(
+      MakeRealtimeConfig("profile-client-id", kProfileID, "evt-p"));
+  ASSERT_EQ(4u, url_loader_factory_.pending_requests()->size());
+  EXPECT_TRUE((*url_loader_factory_.pending_requests())[2]
+                  .request.url.spec()
+                  .starts_with(kRealtimeReportingUrl));
+  EXPECT_TRUE((*url_loader_factory_.pending_requests())[3]
+                  .request.url.spec()
+                  .starts_with(kRealtimeReportingUrl));
+
+  CompletePendingRequest(3, net::OK, 200, R"({"uploadedEventIds":["evt-p"]})");
+  CompletePendingRequest(2, net::OK, 200, R"({"uploadedEventIds":["evt-b"]})");
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.DMServerRequestQueueWaitTime.UploadrealtimeReport", 0);
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.DMServerRequestQueueWatchdogEvicted.UploadrealtimeReport", 0);
+}
+
+TEST_F(DeviceManagementServiceQueueTest,
+       DoesNotActivateFeatureForEmptyInitOrUnscopedJobs) {
+  scoped_feature_list_.Reset();
+  constexpr char kTrialName[] = "QueueContendingDMServerRequestsTrial";
+  base::test::ScopedFeatureList isolated_trial_scope;
+  isolated_trial_scope.Init();
+  base::FieldTrial* trial =
+      base::FieldTrialList::CreateFieldTrial(kTrialName, "Enabled");
+  auto feature_list = std::make_unique<base::FeatureList>();
+  feature_list->RegisterFieldTrialOverride(
+      features::kQueueContendingDMServerRequests.name,
+      base::FeatureList::OVERRIDE_ENABLE_FEATURE, trial);
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+
+  // Empty initialization does not query the feature.
+  ResetService(/*initialize=*/false);
+  service_->ScheduleInitialization(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // Startup drain with unscoped jobs (empty `client_id`, no `profile_id`) and
+  // ephemeral-ID pre-enrollment/account-check jobs (non-empty `client_id`) does
+  // not query the feature.
+  ResetService(/*initialize=*/false);
+  auto unscoped_buffered_1 = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::
+                     TYPE_USER_MANAGEMENT_STATUS_AND_POLICIES,
+                 /*client_id=*/""));
+  auto unscoped_buffered_2 = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_CHECK_USER_ACCOUNT,
+      "ephemeral-account-check-id"));
+  auto ephemeral_android_check = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_ANDROID_MANAGEMENT_CHECK,
+      "ephemeral-android-check-id"));
+  auto ephemeral_psm =
+      service_->CreateJob(MakeConfig(DeviceManagementService::JobConfiguration::
+                                         TYPE_PSM_HAS_DEVICE_STATE_REQUEST,
+                                     "ephemeral-psm-id"));
+  auto ephemeral_state_retrieval = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_DEVICE_STATE_RETRIEVAL,
+      "ephemeral-state-id"));
+  auto ephemeral_auto_enrollment = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_AUTO_ENROLLMENT,
+      "ephemeral-auto-enrollment-id"));
+  auto ephemeral_initial_enrollment = service_->CreateJob(
+      MakeConfig(DeviceManagementService::JobConfiguration::
+                     TYPE_INITIAL_ENROLLMENT_STATE_RETRIEVAL,
+                 "ephemeral-initial-enrollment-id"));
+  service_->ScheduleInitialization(0);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+  ASSERT_EQ(7u, url_loader_factory_.pending_requests()->size());
+
+  // Retrying both an unscoped job and an ephemeral-ID job does not query the
+  // feature.
+  DeviceManagementService::SetRetryDelayForTesting(1000);
+  EXPECT_EQ(dm_protocol::kValueRequestUserManagementStatusAndPolicies,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  CompletePendingRequest(0, net::ERR_NETWORK_CHANGED, 0);
+  EXPECT_EQ(dm_protocol::kValueCheckUserAccount,
+            GetPendingRequestParam(0, dm_protocol::kParamRequest));
+  CompletePendingRequest(0, net::ERR_NETWORK_CHANGED, 0);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // Real-time reporting jobs (no queueing info) do not query the feature.
+  auto realtime_job =
+      service_->CreateJob(MakeRealtimeConfig(kClientID, std::nullopt, "evt-1"));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  // A scoped DMServer job activates the feature on query.
+  auto scoped_job = service_->CreateJob(MakeConfig(
+      DeviceManagementService::JobConfiguration::TYPE_POLICY_FETCH, kClientID));
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
 }
 
 }  // namespace policy

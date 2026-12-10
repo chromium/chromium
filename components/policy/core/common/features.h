@@ -152,6 +152,14 @@ POLICY_EXPORT BASE_DECLARE_FEATURE(kRemoteCommandsRetryOnPolicyKeyChange);
 // once enabled on Stable for a milestone without issues.
 POLICY_EXPORT BASE_DECLARE_FEATURE(kCentralizeCloudPolicyRefreshes);
 
+// When enabled, serializes scoped DMServer requests per browser or profile
+// scope in `DeviceManagementService` using a priority queue with a bounded slot
+// lease.
+// TODO(crbug.com/590865466): Remove once launched and verified on Stable.
+POLICY_EXPORT BASE_DECLARE_FEATURE(kQueueContendingDMServerRequests);
+POLICY_EXPORT extern const base::FeatureParam<base::TimeDelta>
+    kDMServerRequestQueueSlotTimeout;
+
 }  // namespace policy::features
 
 #endif  // COMPONENTS_POLICY_CORE_COMMON_FEATURES_H_

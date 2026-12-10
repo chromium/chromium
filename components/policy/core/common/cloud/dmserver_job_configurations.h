@@ -145,11 +145,13 @@ class POLICY_EXPORT DMServerJobConfiguration : public JobConfigurationBase {
                          int net_error,
                          int response_code,
                          const std::string& response_body) override;
+  std::optional<QueueingInfo> GetQueueingInfo() const override;
 
   // JobConfigurationBase overrides.
   GURL GetURL(int last_error) const override;
 
   std::string server_url_;
+  std::string scope_key_;
   enterprise_management::DeviceManagementRequest request_;
   Callback callback_;
 };

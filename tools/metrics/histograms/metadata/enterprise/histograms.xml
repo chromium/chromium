@@ -266,6 +266,11 @@ chromium-metrics-reviews@google.com.
     <owner>rbock@google.com</owner>
     <owner>zmin@chromium.org</owner>
   </variant>
+  <variant name=".DeterminePromotionEligibility"
+      summary="Determine Promotion Eligibility.">
+    <owner>pleblanc@google.com</owner>
+    <owner>cbe-eng@google.com</owner>
+  </variant>
   <variant name=".DeviceStateRetrieval" summary="Device State Retrieval.">
     <owner>rbock@google.com</owner>
     <owner>zmin@chromium.org</owner>
@@ -292,6 +297,10 @@ chromium-metrics-reviews@google.com.
     <owner>xzonghan@google.com</owner>
     <owner>zmin@chromium.org</owner>
   </variant>
+  <variant name=".PolicyAgentRegistration" summary="Policy Agent Registration.">
+    <owner>pleblanc@google.com</owner>
+    <owner>cbe-eng@google.com</owner>
+  </variant>
   <variant name=".PolicyFetch" summary="Policy Fetch.">
     <owner>rbock@google.com</owner>
     <owner>zmin@chromium.org</owner>
@@ -314,6 +323,11 @@ chromium-metrics-reviews@google.com.
   </variant>
   <variant name=".RenewDmToken" summary="Renew DM Token.">
     <owner>lizquierdo@google.com</owner>
+    <owner>cbe-eng@google.com</owner>
+  </variant>
+  <variant name=".TokenBasedDeviceRegistration"
+      summary="Token Based Device Registration.">
+    <owner>pleblanc@google.com</owner>
     <owner>cbe-eng@google.com</owner>
   </variant>
   <variant name=".TokenEnrollment" summary="Token Enrollment.">
@@ -3083,6 +3097,39 @@ chromium-metrics-reviews@google.com.
         summary="Machine level policy"/>
     <variant name=".UserPolicy" summary="User policy"/>
   </token>
+</histogram>
+
+<histogram
+    name="Enterprise.DMServerRequestQueueWaitTime{EnterpriseDMServerRequest}"
+    units="ms" expires_after="2027-11-26">
+  <owner>pleblanc@google.com</owner>
+  <owner>cbe-eng@google.com</owner>
+  <summary>
+    Duration a scoped DMServer request spent waiting in the per-scope priority
+    queue in DeviceManagementService before starting its network request.
+    Recorded only when the QueueContendingDMServerRequests feature is enabled
+    (excluding unscoped or bypassed requests), logging each time a queued
+    request acquires a slot (including 0ms when uncontended).
+    {EnterpriseDMServerRequest}
+  </summary>
+  <token key="EnterpriseDMServerRequest" variants="EnterpriseDMServerRequest"/>
+</histogram>
+
+<histogram
+    name="Enterprise.DMServerRequestQueueWatchdogEvicted{EnterpriseDMServerRequest}"
+    enum="Boolean" expires_after="2027-11-26">
+  <owner>pleblanc@google.com</owner>
+  <owner>cbe-eng@google.com</owner>
+  <summary>
+    Recorded only when the QueueContendingDMServerRequests feature is enabled
+    (excluding unscoped or bypassed requests), when a scoped DMServer request
+    releases its per-scope queue slot. Logs true if the slot lease was evicted
+    by the watchdog timeout while the request was still in flight (even if no
+    other request is queued yet), and false if the request completed, entered
+    delayed retry backoff, or was canceled before the watchdog expired.
+    {EnterpriseDMServerRequest}
+  </summary>
+  <token key="EnterpriseDMServerRequest" variants="EnterpriseDMServerRequest"/>
 </histogram>
 
 <histogram name="Enterprise.DMServerRequestSuccess{EnterpriseDMServerRequest}"

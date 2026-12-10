@@ -5,8 +5,11 @@
 #include "components/policy/core/common/cloud/dmserver_job_configurations.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/feature_list.h"
+#include "base/notreached.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
@@ -211,6 +214,15 @@ DMServerJobConfiguration::DMServerJobConfiguration(CreateParams params)
     AddParameter(dm_protocol::kParamProfileID, *params.profile_id);
   }
 
+  // Prefer `client_id` over `profile_id` so profile callers that omit
+  // `profile_id` (such as extension-install policy fetches) still share the
+  // profile's queue.
+  if (!params.client_id.empty()) {
+    scope_key_ = base::StrCat({"c:", params.client_id});
+  } else if (params.profile_id && !params.profile_id->empty()) {
+    scope_key_ = base::StrCat({"p:", *params.profile_id});
+  }
+
   if (params.critical) {
     AddParameter(dm_protocol::kParamCritical, "true");
   }
@@ -397,6 +409,68 @@ GURL DMServerJobConfiguration::GetURL(int last_error) const {
   }
 
   return url;
+}
+
+std::optional<DeviceManagementService::JobConfiguration::QueueingInfo>
+DMServerJobConfiguration::GetQueueingInfo() const {
+  if (scope_key_.empty()) {
+    return std::nullopt;
+  }
+
+  switch (type()) {
+    // Separate-endpoint reporting, ephemeral-ID pre-enrollment/account-check,
+    // and deprecated Active Directory types bypass the queue.
+    case TYPE_INVALID:
+    case TYPE_UPLOAD_REAL_TIME_REPORT:
+    case TYPE_UPLOAD_ENCRYPTED_REPORT:
+    case TYPE_CHECK_USER_ACCOUNT:
+    case TYPE_ANDROID_MANAGEMENT_CHECK:
+    case TYPE_PSM_HAS_DEVICE_STATE_REQUEST:
+    case TYPE_DEVICE_STATE_RETRIEVAL:
+    case TYPE_AUTO_ENROLLMENT:
+    case TYPE_INITIAL_ENROLLMENT_STATE_RETRIEVAL:
+    case TYPE_ACTIVE_DIRECTORY_ENROLL_PLAY_USER:
+    case TYPE_ACTIVE_DIRECTORY_PLAY_ACTIVITY:
+      return std::nullopt;
+    // Latency-sensitive registration, token lifecycle, and policy fetches.
+    case TYPE_REGISTRATION:
+    case TYPE_BROWSER_REGISTRATION:
+    case TYPE_OIDC_REGISTRATION:
+    case TYPE_CERT_BASED_REGISTRATION:
+    case TYPE_TOKEN_BASED_DEVICE_REGISTRATION:
+    case TYPE_POLICY_AGENT_REGISTRATION:
+    case TYPE_RENEW_DM_TOKEN:
+    case TYPE_UNREGISTRATION:
+    case TYPE_POLICY_FETCH:
+    case TYPE_USER_MANAGEMENT_STATUS_AND_POLICIES:
+      return QueueingInfo{scope_key_, QueuePriority::kHigh};
+    // Status reports, remote commands, certificates, challenges, API auth code
+    // fetches (including ChromeOS enrollment/ARC sign-in and desktop CBCM robot
+    // auth), and interactive shared-scope ChromeOS calls.
+    case TYPE_API_AUTH_CODE_FETCH:
+    case TYPE_CHROME_DESKTOP_REPORT:
+    case TYPE_CHROME_PROFILE_REPORT:
+    case TYPE_CHROME_OS_USER_REPORT:
+    case TYPE_UPLOAD_STATUS:
+    case TYPE_REMOTE_COMMANDS:
+    case TYPE_BROWSER_UPLOAD_PUBLIC_KEY:
+    case TYPE_CERT_PROVISIONING_REQUEST:
+    case TYPE_UPLOAD_CERTIFICATE:
+    case TYPE_GENERATE_CHROME_PROFILE_CHALLENGE:
+    case TYPE_REQUEST_SAML_URL:
+    case TYPE_ATTRIBUTE_UPDATE_PERMISSION:
+    case TYPE_ATTRIBUTE_UPDATE:
+      return QueueingInfo{scope_key_, QueuePriority::kMedium};
+    // Background invalidation token/ID updates, validation reports, and
+    // eligibility/EUICC uploads.
+    case TYPE_GCM_ID_UPDATE:
+    case TYPE_UPLOAD_POLICY_VALIDATION_REPORT:
+    case TYPE_UPLOAD_EUICC_INFO:
+    case TYPE_UPLOAD_FM_REGISTRATION_TOKEN:
+    case TYPE_DETERMINE_PROMOTION_ELIGIBILITY:
+      return QueueingInfo{scope_key_, QueuePriority::kLow};
+  }
+  NOTREACHED();
 }
 
 RegistrationJobConfiguration::RegistrationJobConfiguration(CreateParams params)

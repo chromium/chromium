@@ -135,4 +135,9 @@ BASE_FEATURE(kCentralizeCloudPolicyRefreshes,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
+BASE_FEATURE(kQueueContendingDMServerRequests,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const base::FeatureParam<base::TimeDelta> kDMServerRequestQueueSlotTimeout{
+    &kQueueContendingDMServerRequests, "slot_timeout", base::Seconds(15)};
+
 }  // namespace policy::features

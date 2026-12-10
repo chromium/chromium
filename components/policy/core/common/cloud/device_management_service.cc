@@ -4,10 +4,15 @@
 
 #include "components/policy/core/common/cloud/device_management_service.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/metrics/histogram_functions.h"
@@ -15,8 +20,11 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "components/policy/core/common/cloud/network_name_cache.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "net/base/load_flags.h"
@@ -159,6 +167,35 @@ std::string ResponseCodeToString(int response_code) {
   }
 
   return base::NumberToString(response_code);
+}
+
+base::TimeDelta GetQueueSlotTimeout() {
+  base::TimeDelta timeout = features::kDMServerRequestQueueSlotTimeout.Get();
+  return (timeout.is_positive() && !timeout.is_inf())
+             ? timeout
+             : features::kDMServerRequestQueueSlotTimeout.default_value;
+}
+
+void RecordQueueWaitTime(
+    DeviceManagementService::JobConfiguration::JobType type,
+    base::TimeDelta wait_time) {
+  base::UmaHistogramMediumTimes(
+      base::StrCat(
+          {"Enterprise.DMServerRequestQueueWaitTime.",
+           DeviceManagementService::JobConfiguration::GetJobTypeAsString(
+               type)}),
+      wait_time);
+}
+
+void RecordQueueWatchdogEvicted(
+    DeviceManagementService::JobConfiguration::JobType type,
+    bool evicted) {
+  base::UmaHistogramBoolean(
+      base::StrCat(
+          {"Enterprise.DMServerRequestQueueWatchdogEvicted.",
+           DeviceManagementService::JobConfiguration::GetJobTypeAsString(
+               type)}),
+      evicted);
 }
 
 }  // namespace
@@ -306,6 +343,11 @@ std::string DeviceManagementService::JobConfiguration::GetJobTypeAsString(
   }
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/histograms.xml:EnterpriseDMServerRequest)
+
+std::optional<DeviceManagementService::JobConfiguration::QueueingInfo>
+DeviceManagementService::JobConfiguration::GetQueueingInfo() const {
+  return std::nullopt;
+}
 
 JobConfigurationBase::JobConfigurationBase(
     JobType type,
@@ -690,19 +732,41 @@ std::optional<base::TimeDelta> JobConfigurationBase::GetTimeoutDuration() {
 class DeviceManagementService::JobImpl : public Job {
  public:
   JobImpl(const scoped_refptr<base::SequencedTaskRunner>& task_runner,
-          std::unique_ptr<JobConfiguration> config)
-      : config_(std::move(config)), task_runner_(task_runner) {}
+          std::unique_ptr<JobConfiguration> config,
+          base::WeakPtr<DeviceManagementService> service)
+      : config_(std::move(config)),
+        task_runner_(task_runner),
+        service_(std::move(service)) {}
   JobImpl(const JobImpl&) = delete;
   JobImpl& operator=(const JobImpl&) = delete;
-  ~JobImpl() override = default;
+  ~JobImpl() override;
 
   void Start();
   base::WeakPtr<JobImpl> GetWeakPtr() { return weak_ptr_factory_.GetWeakPtr(); }
+
+  std::optional<JobConfiguration::QueueingInfo> GetQueueingInfo() const {
+    return config_->GetQueueingInfo();
+  }
+  JobConfiguration::JobType GetJobType() const { return config_->GetType(); }
+  void SetActiveLease(std::string scope_key, uint64_t lease_id) {
+    active_lease_scope_ = std::move(scope_key);
+    active_lease_id_ = lease_id;
+  }
+  void ClearActiveLease() {
+    active_lease_scope_.reset();
+    active_lease_id_ = 0;
+  }
+  void SetPendingQueueScope(std::string scope_key) {
+    pending_queue_scope_ = std::move(scope_key);
+  }
+  void ClearPendingQueueScope() { pending_queue_scope_.reset(); }
 
  private:
   friend class JobForTesting;
 
   void CreateUrlLoader();
+  void ReleaseLeaseIfHeld();
+  void OnRetryTimerFired();
 
   // Callback for `SimpleURLLoader`. Extracts data from |response_body| and
   // |url_loader_| and passes it on to |OnURLLoaderCompleteInternal|.
@@ -741,9 +805,50 @@ class DeviceManagementService::JobImpl : public Job {
 
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
+  base::WeakPtr<DeviceManagementService> service_;
+  // Scope key and lease ID for the slot currently held by this job.
+  // `active_lease_id_` is 0 when no lease is held (valid lease IDs start at 1)
+  // and is non-zero if and only if `active_lease_scope_` is populated.
+  std::optional<std::string> active_lease_scope_;
+  uint64_t active_lease_id_ = 0;
+  std::optional<std::string> pending_queue_scope_;
   SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<JobImpl> weak_ptr_factory_{this};
 };
+
+DeviceManagementService::JobImpl::~JobImpl() {
+  ReleaseLeaseIfHeld();
+  if (pending_queue_scope_ && service_) {
+    std::string scope = std::move(*pending_queue_scope_);
+    pending_queue_scope_.reset();
+    service_->RemovePendingQueuedJob(scope, this);
+  }
+}
+
+void DeviceManagementService::JobImpl::ReleaseLeaseIfHeld() {
+  if (!active_lease_scope_) {
+    return;
+  }
+  std::string scope = std::move(*active_lease_scope_);
+  uint64_t lease_id = active_lease_id_;
+  active_lease_scope_.reset();
+  active_lease_id_ = 0;
+  if (service_) {
+    service_->ReleaseScopeLease(scope, lease_id, config_->GetType());
+  }
+}
+
+void DeviceManagementService::JobImpl::OnRetryTimerFired() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!service_) {
+    return;
+  }
+  if (active_lease_scope_) {
+    Start();
+  } else {
+    service_->OnJobRetryReady(this);
+  }
+}
 
 void DeviceManagementService::JobImpl::CreateUrlLoader() {
   auto rr = config_->GetResourceRequest(bypass_proxy_, last_error_);
@@ -790,6 +895,9 @@ DeviceManagementService::JobImpl::OnURLLoaderCompleteInternal(
                   was_fetched_via_proxy);
 
   if (retry_method == Job::NO_RETRY) {
+    // Release the slot before invoking the completion callback so re-entrant
+    // jobs do not see this finishing job as still holding the lease.
+    ReleaseLeaseIfHeld();
     HandleResponseData(response_body, mime_type, net_error, response_code,
                        was_fetched_via_proxy);
     return retry_method;
@@ -805,6 +913,22 @@ DeviceManagementService::JobImpl::OnURLLoaderCompleteInternal(
       << "), response_code = " << ResponseCodeToString(response_code) << "( "
       << response_code << ")), retrying in " << retry_delay << "ms.";
   if (!is_test) {
+    // Release the slot during delayed backoff so waiting jobs can proceed.
+    // Immediate retries retain their active lease (if not watchdog-evicted) so
+    // they are not preempted before retrying.
+    if (retry_method == Job::RETRY_WITH_DELAY) {
+      ReleaseLeaseIfHeld();
+    }
+    if (GetQueueingInfo().has_value() &&
+        base::FeatureList::IsEnabled(
+            features::kQueueContendingDMServerRequests)) {
+      task_runner_->PostDelayedTask(
+          FROM_HERE,
+          base::BindOnce(&DeviceManagementService::JobImpl::OnRetryTimerFired,
+                         GetWeakPtr()),
+          base::Milliseconds(retry_delay));
+      return retry_method;
+    }
     task_runner_->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&DeviceManagementService::JobImpl::Start, GetWeakPtr()),
@@ -916,6 +1040,35 @@ int DeviceManagementService::JobImpl::GetRetryDelay(RetryMethod method) {
   }
 }
 
+// Per-scope serialization state owned by `DeviceManagementService` for a single
+// browser or profile scope key: tracks the active lease holder, its watchdog
+// timer, and queued waiters awaiting dispatch.
+struct DeviceManagementService::ScopeQueue {
+  // Metadata for a job waiting in `pending`, ordered by `(priority,
+  // sequence_number)`.
+  struct PendingQueueEntry {
+    base::WeakPtr<JobImpl> job;
+    JobConfiguration::QueuePriority priority;
+    uint64_t sequence_number = 0;
+    base::TimeTicks enqueue_time;
+  };
+
+  ScopeQueue() = default;
+  ScopeQueue(const ScopeQueue&) = delete;
+  ScopeQueue& operator=(const ScopeQueue&) = delete;
+  ScopeQueue(ScopeQueue&&) = delete;
+  ScopeQueue& operator=(ScopeQueue&&) = delete;
+  ~ScopeQueue() = default;
+
+  // Current slot holder and its lease ID. `active_lease_id` is 0 when no lease
+  // is active (valid lease IDs start at 1) and is non-zero while a lease is
+  // held for `active_job`.
+  base::WeakPtr<JobImpl> active_job;
+  uint64_t active_lease_id = 0;
+  base::OneShotTimer watchdog_timer;
+  std::vector<PendingQueueEntry> pending;
+};
+
 DeviceManagementService::~DeviceManagementService() = default;
 
 DeviceManagementService::JobForTesting::JobForTesting() = default;
@@ -965,7 +1118,8 @@ std::pair<std::unique_ptr<DeviceManagementService::Job>,
 DeviceManagementService::CreateJobForTesting(
     std::unique_ptr<JobConfiguration> config) {
   CHECK(config);
-  auto job = std::make_unique<JobImpl>(task_runner_, std::move(config));
+  auto job =
+      std::make_unique<JobImpl>(task_runner_, std::move(config), GetWeakPtr());
   JobForTesting job_for_testing(job.get());  // IN-TEST
   return std::make_pair(std::move(job), std::move(job_for_testing));
 }
@@ -978,7 +1132,7 @@ std::unique_ptr<DeviceManagementService::Job>
 DeviceManagementService::CreateJob(std::unique_ptr<JobConfiguration> config) {
   CHECK(config);
   std::unique_ptr<JobImpl> job =
-      std::make_unique<JobImpl>(task_runner_, std::move(config));
+      std::make_unique<JobImpl>(task_runner_, std::move(config), GetWeakPtr());
   AddJob(job.get());
   return job;
 }
@@ -1010,6 +1164,8 @@ void DeviceManagementService::Initialize() {
 void DeviceManagementService::Shutdown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   weak_ptr_factory_.InvalidateWeakPtrs();
+  queued_jobs_.clear();
+  scope_queues_.clear();
 }
 
 void DeviceManagementService::SetNetworkNameCache(
@@ -1044,7 +1200,7 @@ void DeviceManagementService::SetRetryDelayForTesting(long retry_delay_ms) {
 
 void DeviceManagementService::AddJob(JobImpl* job) {
   if (initialized_) {
-    job->Start();
+    EnqueueOrStartJob(job);
   } else {
     queued_jobs_.push_back(job->GetWeakPtr());
   }
@@ -1056,12 +1212,222 @@ base::WeakPtr<DeviceManagementService> DeviceManagementService::GetWeakPtr() {
 
 void DeviceManagementService::StartQueuedJobs() {
   DCHECK(initialized_);
-  for (auto& job : queued_jobs_) {
+  JobQueue jobs_to_start;
+  jobs_to_start.swap(queued_jobs_);
+  auto has_queueing_info = [](const base::WeakPtr<JobImpl>& job) {
+    return job && job->GetQueueingInfo().has_value();
+  };
+  // Sort startup-buffered jobs by priority before dispatching so a
+  // higher-priority job buffered later acquires the scope slot first. Only
+  // query the feature when at least one scoped job is buffered to avoid
+  // activating Finch studies on unmanaged clients.
+  if (jobs_to_start.size() >= 2 &&
+      std::ranges::any_of(jobs_to_start, has_queueing_info) &&
+      base::FeatureList::IsEnabled(
+          features::kQueueContendingDMServerRequests)) {
+    auto priority_rank = [](const base::WeakPtr<JobImpl>& job) -> int {
+      if (!job) {
+        return std::numeric_limits<int>::max();
+      }
+      std::optional<JobConfiguration::QueueingInfo> info =
+          job->GetQueueingInfo();
+      if (!info) {
+        return -1;
+      }
+      return static_cast<int>(info->priority);
+    };
+    std::stable_sort(jobs_to_start.begin(), jobs_to_start.end(),
+                     [&priority_rank](const base::WeakPtr<JobImpl>& a,
+                                      const base::WeakPtr<JobImpl>& b) {
+                       return priority_rank(a) < priority_rank(b);
+                     });
+  }
+  for (auto& job : jobs_to_start) {
     if (job.get()) {
-      job.get()->Start();
+      EnqueueOrStartJob(job.get());
     }
   }
-  queued_jobs_.clear();
+}
+
+void DeviceManagementService::EnqueueOrStartJob(JobImpl* job) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::optional<JobConfiguration::QueueingInfo> info = job->GetQueueingInfo();
+  if (!info || !base::FeatureList::IsEnabled(
+                   features::kQueueContendingDMServerRequests)) {
+    job->Start();
+    return;
+  }
+
+  std::unique_ptr<ScopeQueue>& scope_queue_ptr = scope_queues_[info->scope_key];
+  if (!scope_queue_ptr) {
+    scope_queue_ptr = std::make_unique<ScopeQueue>();
+  }
+  ScopeQueue& scope_queue = *scope_queue_ptr;
+  // Start immediately only if the scope is idle and has no queued waiters;
+  // otherwise enqueue so re-entrant jobs arriving before a posted
+  // `PumpScopeQueue` cannot jump ahead of existing waiters.
+  if (!scope_queue.active_job && scope_queue.pending.empty()) {
+    GrantScopeLeaseAndStart(info->scope_key, scope_queue, job,
+                            /*wait_time=*/base::TimeDelta());
+    return;
+  }
+
+  job->SetPendingQueueScope(info->scope_key);
+  scope_queue.pending.push_back(ScopeQueue::PendingQueueEntry{
+      job->GetWeakPtr(), info->priority, ++next_sequence_number_,
+      base::TimeTicks::Now()});
+  if (!scope_queue.active_job) {
+    // Schedule a pump in case the active job was already cleared while waiters
+    // remain queued.
+    task_runner_->PostTask(
+        FROM_HERE,
+        base::BindOnce(&DeviceManagementService::PumpScopeQueue,
+                       weak_ptr_factory_.GetWeakPtr(), info->scope_key));
+  }
+}
+
+void DeviceManagementService::OnJobRetryReady(JobImpl* job) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(initialized_);
+  EnqueueOrStartJob(job);
+}
+
+void DeviceManagementService::GrantScopeLeaseAndStart(
+    const std::string& scope_key,
+    ScopeQueue& scope_queue,
+    JobImpl* job,
+    base::TimeDelta wait_time) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (job->GetJobType() != JobConfiguration::TYPE_INVALID) {
+    RecordQueueWaitTime(job->GetJobType(), wait_time);
+  }
+
+  const uint64_t lease_id = ++next_lease_id_;
+  scope_queue.active_job = job->GetWeakPtr();
+  scope_queue.active_lease_id = lease_id;
+  job->SetActiveLease(scope_key, lease_id);
+  scope_queue.watchdog_timer.Start(
+      FROM_HERE, GetQueueSlotTimeout(),
+      base::BindOnce(&DeviceManagementService::OnScopeWatchdogTimeout,
+                     weak_ptr_factory_.GetWeakPtr(), scope_key, lease_id));
+  job->Start();
+}
+
+void DeviceManagementService::ReleaseScopeLease(
+    const std::string& scope_key,
+    uint64_t lease_id,
+    JobConfiguration::JobType job_type) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = scope_queues_.find(scope_key);
+  // Defensive guard: ignore a release whose lease ID is no longer active
+  // (watchdog eviction already clears the evicted job's lease).
+  if (it == scope_queues_.end() || it->second->active_lease_id != lease_id) {
+    return;
+  }
+
+  ScopeQueue& scope_queue = *it->second;
+  scope_queue.watchdog_timer.Stop();
+  scope_queue.active_job.reset();
+  scope_queue.active_lease_id = 0;
+
+  if (job_type != JobConfiguration::TYPE_INVALID) {
+    RecordQueueWatchdogEvicted(job_type, /*evicted=*/false);
+  }
+
+  if (scope_queue.pending.empty()) {
+    scope_queues_.erase(it);
+    return;
+  }
+
+  // Post rather than starting inline to avoid re-entering job callbacks from
+  // inside completion or job destruction.
+  task_runner_->PostTask(
+      FROM_HERE, base::BindOnce(&DeviceManagementService::PumpScopeQueue,
+                                weak_ptr_factory_.GetWeakPtr(), scope_key));
+}
+
+void DeviceManagementService::RemovePendingQueuedJob(
+    const std::string& scope_key,
+    JobImpl* job) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = scope_queues_.find(scope_key);
+  if (it == scope_queues_.end()) {
+    return;
+  }
+
+  ScopeQueue& scope_queue = *it->second;
+  std::erase_if(scope_queue.pending,
+                [job](const ScopeQueue::PendingQueueEntry& entry) {
+                  return !entry.job || entry.job.get() == job;
+                });
+  if (!scope_queue.active_job && scope_queue.pending.empty()) {
+    scope_queues_.erase(it);
+  }
+}
+
+void DeviceManagementService::OnScopeWatchdogTimeout(
+    const std::string& scope_key,
+    uint64_t lease_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = scope_queues_.find(scope_key);
+  if (it == scope_queues_.end() || it->second->active_lease_id != lease_id) {
+    return;
+  }
+
+  // Evict the lease without canceling the slow in-flight request; clearing the
+  // job's lease ensures its eventual completion cannot release a newer holder.
+  ScopeQueue& scope_queue = *it->second;
+  if (JobImpl* evicted_job = scope_queue.active_job.get()) {
+    if (evicted_job->GetJobType() != JobConfiguration::TYPE_INVALID) {
+      RecordQueueWatchdogEvicted(evicted_job->GetJobType(), /*evicted=*/true);
+    }
+    evicted_job->ClearActiveLease();
+  }
+  scope_queue.active_job.reset();
+  scope_queue.active_lease_id = 0;
+
+  PumpScopeQueue(scope_key);
+}
+
+void DeviceManagementService::PumpScopeQueue(const std::string& scope_key) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = scope_queues_.find(scope_key);
+  if (it == scope_queues_.end()) {
+    return;
+  }
+
+  ScopeQueue& scope_queue = *it->second;
+  if (scope_queue.active_job) {
+    return;
+  }
+
+  std::erase_if(
+      scope_queue.pending,
+      [](const ScopeQueue::PendingQueueEntry& entry) { return !entry.job; });
+  if (scope_queue.pending.empty()) {
+    scope_queues_.erase(it);
+    return;
+  }
+
+  // Pick the highest-priority pending job (smallest enum value), breaking ties
+  // in FIFO order by `sequence_number`.
+  auto best_it =
+      std::min_element(scope_queue.pending.begin(), scope_queue.pending.end(),
+                       [](const ScopeQueue::PendingQueueEntry& a,
+                          const ScopeQueue::PendingQueueEntry& b) {
+                         if (a.priority != b.priority) {
+                           return a.priority < b.priority;
+                         }
+                         return a.sequence_number < b.sequence_number;
+                       });
+
+  ScopeQueue::PendingQueueEntry next_entry = std::move(*best_it);
+  scope_queue.pending.erase(best_it);
+
+  JobImpl* next_job = next_entry.job.get();
+  next_job->ClearPendingQueueScope();
+  GrantScopeLeaseAndStart(scope_key, scope_queue, next_job,
+                          base::TimeTicks::Now() - next_entry.enqueue_time);
 }
 
 }  // namespace policy
