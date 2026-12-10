@@ -14,8 +14,8 @@
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "components/autofill/core/browser/ml_model/field_classification_model_encoder.h"
-#include "third_party/tflite/src/tensorflow/lite/core/c/common.h"
-#include "third_party/tflite/src/tensorflow/lite/kernels/internal/tensor_ctypes.h"
+#include "third_party/litert/src/tflite/core/c/common.h"
+#include "third_party/litert/src/tflite/kernels/internal/tensor_ctypes.h"
 
 namespace autofill {
 

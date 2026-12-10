@@ -59,8 +59,8 @@ include_rules = [
   "+third_party/jni_zero",
   "+third_party/libaddressinput", # For address i18n.
   "+third_party/libphonenumber",  # For phone number i18n.
+  "+third_party/litert/src/tflite",
   "+third_party/re2",
-  "+third_party/tflite",
   "+ui/accessibility",
   "+ui/base",
   "+ui/gfx",
