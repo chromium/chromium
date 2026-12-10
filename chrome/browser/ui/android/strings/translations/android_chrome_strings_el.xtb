@@ -176,6 +176,7 @@
 <translation id="164269334534774161">Βλέπετε ένα αντίγραφο εκτός σύνδεσης αυτής της σελίδας από <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">Ιστορικό</translation>
 <translation id="1645262572857218659">Σύνδεση με <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Το Chrome χρειάζεται άδεια για τη χρήση της κάμεράς σας, ώστε να μπορείτε να τραβάτε φωτογραφίες και να τις κοινοποιείτε στο Gemini. Μπορείτε επίσης να διαχειριστείτε αυτή την επιλογή στις <ph name="BEGIN_LINK" />ρυθμίσεις<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Καταργήθηκαν οι προτιμήσεις εμφάνισης</translation>
 <translation id="1671236975893690980">Λήψη σε εκκρεμότητα…</translation>
 <translation id="1672586136351118594">Να μην εμφανιστεί ξανά</translation>
@@ -1130,6 +1131,7 @@
 <translation id="5342314432463739672">Αιτήματα για άδειες</translation>
 <translation id="534580735623577507">Δεν υπάρχουν ιστότοποι από: <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">Η Βελτιωμένη προστασία είναι ενεργή</translation>
+<translation id="536615642738399091">Το Gemini θέλει να χρησιμοποιήσει την κάμερά σας</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, Καρφιτσωμένη καρτέλα ανώνυμης περιήγησης που κοινοποιεί περιεχόμενο</translation>
 <translation id="5375374982898812658">Θα χάσετε αμέσως την πρόσβαση στην ομάδα καρτελών <ph name="GROUP_NAME" /> και θα διαγραφεί από όλες τις συσκευές σας</translation>
 <translation id="537865165090710757">Αποθήκευση και κοινή χρήση</translation>

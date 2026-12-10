@@ -407,6 +407,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="144518587530125858">'<ph name="IMAGE_PATH" />' for temaet kunne ikke indlæses.</translation>
 <translation id="1447895950459090752">Fanens infokort</translation>
 <translation id="1450484535522155181">Åbn gæsteprofil</translation>
+<translation id="1450831951450934841">Få flere oplysninger om Automatisk browsing i Gemini Enterprise</translation>
 <translation id="1451375123200651445">Webside, enkelt fil</translation>
 <translation id="1452651021404174820">Vælg en enhed</translation>
 <translation id="1453561711872398978">Send <ph name="BEGIN_LINK" />
@@ -1151,6 +1152,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2241634353105152135">Kun én gang</translation>
 <translation id="2242687258748107519">Filoplysninger</translation>
 <translation id="2243452222143104807">Inaktiv fane</translation>
+<translation id="2243830411213202683">Det sideindhold og de webadresser, som Gemini Enterprise bruger under en opgave, deles med Google og gennemgås muligvis af sikkerhedsmæssige årsager.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Skift adgangskoder automatisk</translation>
 <translation id="2246549592927364792">Vil du hente billedbeskrivelser fra Google?</translation>
@@ -3362,6 +3364,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4610022258080608778">Genvej til redigering af valg</translation>
 <translation id="4610493438923139095">Upålidelig</translation>
 <translation id="4610637590575890427">Ville du gå til <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise bruger Automatisk browsing til at arbejde på dine faner og udføre de opgaver, du giver den. <ph name="LINK_BEGIN" />Få flere oplysninger<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Træk og slip filer her</translation>
 <translation id="461613135510474570">Sætning</translation>
 <translation id="4617001782309103936">For kort</translation>
@@ -3728,6 +3731,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4994754230098574403">Konfigurerer</translation>
 <translation id="4995676741161760215">Til, udvidelsen er aktiveret</translation>
 <translation id="4997086284911172121">Der er ingen internetforbindelse.</translation>
+<translation id="4999850761179946438">Spørg Gemini om dette billede</translation>
 <translation id="5001526427543320409">Tredjepartscookies</translation>
 <translation id="5003993274120026347">Næste sætning</translation>
 <translation id="5005498671520578047">Kopiér adgangskode</translation>
@@ -5644,6 +5648,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7130680050151101667">Vis ikke dette kort</translation>
 <translation id="7131040479572660648">Læs dine data på <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> og <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Tilføj side...</translation>
+<translation id="7133176876277573225">Gemini Enterprise kan hjælpe dig med at navigere på websites, udfylde formularer eller udføre andre opgaver, du giver den.</translation>
 <translation id="7134227297966612037">Stil spørgsmål om denne side</translation>
 <translation id="7134951043985383439">En skadelig fil er blevet downloadet</translation>
 <translation id="7135729336746831607">Vil du aktivere Bluetooth?</translation>
@@ -5818,6 +5823,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7312040805247765153">Appen kan ikke installeres</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 hændelse kunne ikke dateres og vises ikke}one{# hændelse kunne ikke dateres og vises ikke}other{# hændelser kunne ikke dateres og vises ikke}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise viser sin fremgangsmåde og forsøger at få din bekræftelse, inden den foretager følsomme handlinger. Du kan til enhver tid stoppe den eller overtage opgaven.</translation>
 <translation id="7314989823816739632">Romantisk</translation>
 <translation id="7317342082064136423">Verificer din konto</translation>
 <translation id="731827437403763009">AI-innovationer</translation>
@@ -6080,6 +6086,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7605594153474022051">Synkronisering fungerer ikke</translation>
 <translation id="7606802863538485839">Afspil effekter</translation>
 <translation id="7607002721634913082">Sat på pause</translation>
+<translation id="7611951270190687683">Brug Gemini Enterprise med omtanke. Den kan begå fejl og producere uventede resultater.</translation>
 <translation id="7612050744024016345">Alle udvidelser</translation>
 <translation id="7612497353238585898">Aktivt website</translation>
 <translation id="7612989789287281429">Logger dig ind…</translation>

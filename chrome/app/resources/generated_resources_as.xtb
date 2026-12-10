@@ -407,6 +407,7 @@
 <translation id="144518587530125858">থীমটোৰ ’<ph name="IMAGE_PATH" />’ ল‘ড কৰিব পৰা নগ‘ল</translation>
 <translation id="1447895950459090752">এটা টেবৰ ওপৰত লৰচৰ কৰোঁতে পূৰ্বদৰ্শন দেখুওৱা কাৰ্ড</translation>
 <translation id="1450484535522155181">অতিথিৰ প্ৰ’ফাইল খোলক</translation>
+<translation id="1450831951450934841">Gemini Enterpriseৰ স্বয়ংক্ৰিয় ব্ৰাউজৰ বিষয়ে অধিক জানক</translation>
 <translation id="1451375123200651445">ৱেবপৃষ্ঠা, একক ফাইল</translation>
 <translation id="1452651021404174820">এটা ডিভাইচ বাছনি কৰক</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
@@ -1150,6 +1151,7 @@
 <translation id="2241634353105152135">মাত্ৰ এবাৰ</translation>
 <translation id="2242687258748107519">ফাইলৰ তথ্য</translation>
 <translation id="2243452222143104807">নিষ্ক্ৰিয় টেব</translation>
+<translation id="2243830411213202683">কোনো কাৰ্য কৰাৰ সময়ত Gemini Enterpriseএ ব্যৱহাৰ কৰা পৃষ্ঠাৰ সমল আৰু URLসমূহ Googleৰ সৈতে শ্বেয়াৰ কৰা আৰু সেয়া সুৰক্ষাৰ বাবে পৰ্যালোচনা কৰা হ’ব পাৰে।</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">পাছৱৰ্ড স্বয়ংক্ৰিয়ভাৱে সলনি কৰক</translation>
 <translation id="2246549592927364792">Googleৰ পৰা প্ৰতিচ্ছবিৰ বিৱৰণ পালেনে?</translation>
@@ -3360,6 +3362,7 @@
 <translation id="4610022258080608778">বাছনি সম্পাদনা কৰাৰ শ্বৰ্টকাট</translation>
 <translation id="4610493438923139095">অবিশ্বাসী</translation>
 <translation id="4610637590575890427">আপুনি <ph name="SITE" />লৈ যাব বিচাৰিছিল নেকি?</translation>
+<translation id="4611391350618233018">Gemini Enterpriseএ আপোনাৰ টেবসমূহত কাম কৰিবলৈ আৰু আপুনি ইয়াক দিয়া কাৰ্যসমূহ সম্পূৰ্ণ কৰিবলৈ স্বয়ংক্ৰিয় ব্ৰাউজ ব্যৱহাৰ কৰে। <ph name="LINK_BEGIN" />অধিক জানক<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">ফাইলসমূহ টানি আনি ইয়াত এৰক</translation>
 <translation id="461613135510474570">বাক্য</translation>
 <translation id="4617001782309103936">অতি চমু</translation>
@@ -3726,6 +3729,7 @@
 <translation id="4994754230098574403">ছেট আপ কৰি থকা হৈছে</translation>
 <translation id="4995676741161760215">অন আছে, এক্সটেনশ্বন সক্ষম কৰা হৈছে</translation>
 <translation id="4997086284911172121">ইণ্টাৰনেট সংযোগ নাই।</translation>
+<translation id="4999850761179946438">এই প্ৰতিচ্ছবিখনৰ বিষয়ে Geminiক সোধক</translation>
 <translation id="5001526427543320409">তৃতীয় পক্ষৰ কুকি</translation>
 <translation id="5003993274120026347">পৰৱৰ্তী বাক্য</translation>
 <translation id="5005498671520578047">পাছৱর্ডটোৰ প্ৰতিলিপি কৰক</translation>
@@ -5641,6 +5645,7 @@
 <translation id="7130680050151101667">এই কাৰ্ডখন নেদেখুৱাব</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> আৰু <ph name="WEBSITE_3" />ত আপোনাৰ ডেটা পঢ়ক</translation>
 <translation id="713122686776214250">পৃ&amp;ষ্ঠা যোগ কৰক...</translation>
+<translation id="7133176876277573225">Gemini Enterpriseএ আপোনাক ছাইট নেভিগে’ট কৰা, ফৰ্ম পূৰণ কৰা বা আপুনি ইয়াক দিয়া অন্য কাৰ্য কৰাত সহায় কৰিব পাৰে।</translation>
 <translation id="7134227297966612037">এই পৃষ্ঠা সম্পৰ্কে সোধক</translation>
 <translation id="7134951043985383439">ডাউনল’ড কৰা বিপজ্জনক ফাইল</translation>
 <translation id="7135729336746831607">ব্লুটুথ অন কৰিবনে?</translation>
@@ -5815,6 +5820,7 @@
 <translation id="7312040805247765153">এপ্‌টো ইনষ্টল কৰিব নোৱাৰি</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{১ টা অনুষ্ঠানৰ তাৰিখ নিৰ্ধাৰণ কৰিব পৰা নগ’ল আৰু সেইটো দেখুওৱা হোৱা নাই}one{# টা অনুষ্ঠানৰ তাৰিখ নিৰ্ধাৰণ কৰিব পৰা নগ’ল আৰু সেইসমূহ দেখুওৱা হোৱা নাই}other{# টা অনুষ্ঠানৰ তাৰিখ নিৰ্ধাৰণ কৰিব পৰা নগ’ল আৰু সেইসমূহ দেখুওৱা হোৱা নাই}}</translation>
+<translation id="7314814439604294185">Gemini Enterpriseএ ইয়াৰ পদক্ষেপসমূহ দেখুৱায় আৰু সংবেদনশীল পদক্ষেপ লোৱাৰ আগতে সেয়া নিশ্চিত কৰিবলৈ চেষ্টা কৰে। আপুনি যিকোনো সময়তে বন্ধ কৰিব বা নিয়ন্ত্ৰণ নিজৰ হাতলৈ আনিব পাৰে।</translation>
 <translation id="7314989823816739632">ৰোমাণ্টিক</translation>
 <translation id="7317342082064136423">আপোনাৰ একাউণ্ট সত্যাপন কৰক</translation>
 <translation id="731827437403763009">AIৰ অভিনৱত্ব</translation>
@@ -6077,6 +6083,7 @@
 <translation id="7605594153474022051">ছিংক কৰিব পৰা নাই</translation>
 <translation id="7606802863538485839">ইফেক্ট প্লে’ কৰক</translation>
 <translation id="7607002721634913082">পজ হৈ আছে</translation>
+<translation id="7611951270190687683">Gemini Enterprise সাৱধানে ব্যৱহাৰ কৰক। ই ভুল কৰিব পাৰে আৰু অপ্ৰত্যাশিত ফলাফল দিব পাৰে।</translation>
 <translation id="7612050744024016345">আটাইবোৰ এক্সটেনশ্বন</translation>
 <translation id="7612497353238585898">সক্ৰিয় ছাইট</translation>
 <translation id="7612989789287281429">আপোনাক ছাইন ইন কৰাই থকা হৈছে…</translation>

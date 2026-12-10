@@ -163,11 +163,11 @@ Per informazioni dettagliate sui pattern URL validi, visita la pagina https://ch
 <translation id="1087707496788636333">L'elenco delle policy di Chrome Enterprise è in fase di trasferimento. Aggiorna i tuoi preferiti con l'URL <ph name="POLICY_DOCUMENTATION_URL" />.</translation>
 <translation id="1089035308341363573">Questa policy è deprecata. Utilizza <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />. Se è impostata la policy <ph name="WINDOW_MANAGEMENT_ALLOWED_FOR_URLS_POLICY_NAME" />, questa policy viene ignorata.
 
-Consente di impostare un elenco di pattern URL per i siti che specifica i siti a cui l'autorizzazione per il posizionamento delle finestre viene automaticamente concessa. Ciò estenderà la capacità dei siti di vedere le informazioni sulle schermate del dispositivo e di utilizzare quelle informazioni per aprire e posizionare finestre oppure per richiedere lo schermo intero su schermate specifiche.
+Consente di impostare un elenco di pattern URL per i siti a cui viene concessa automaticamente l'autorizzazione per il posizionamento delle finestre. Ciò estenderà la capacità dei siti di vedere le informazioni sugli schermi del dispositivo e di utilizzare quelle informazioni per aprire e posizionare finestre oppure per richiedere lo schermo intero su schermi specifici.
 
-Per informazioni dettagliate sui pattern URL di siti validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti. Questa policy ha corrispondenze basate soltanto sull'origine, pertanto qualsiasi percorso nel pattern URL viene ignorato.
+Per informazioni dettagliate sui pattern URL validi per i siti, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti. Questa policy ha corrispondenze basate soltanto sull'origine, pertanto qualsiasi percorso nel pattern URL viene ignorato.
 
-Se la policy non viene impostata per un sito, la policy di <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> (o la policy deprecata <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />, se <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> non è impostata) viene applicata al sito, se impostata, in caso contrario l'autorizzazione seguirà le impostazioni predefinite del browser e consentirà agli utenti di scegliere se concedere o meno l'autorizzazione per ciascun sito.</translation>
+Se la policy non viene impostata per un sito, la policy di <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> (o la policy deprecata <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" /> se <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> non è impostata) viene applicata al sito, se impostata, in caso contrario l'autorizzazione seguirà le impostazioni predefinite del browser e consentirà agli utenti di scegliere se concedere o meno l'autorizzazione per ciascun sito.</translation>
 <translation id="1089150222292592899">Compila automaticamente il nome utente sulla pagina dell'IdP SAML</translation>
 <translation id="1090430607214486535">Limitata</translation>
 <translation id="1091765729282771296">Consenti ai siti di chiedere all'utente l'autorizzazione di accesso a un dispositivo HID</translation>
@@ -9862,7 +9862,7 @@ Se questa policy viene impostata su <ph name="PROVISION_MANAGED_CLIENT_CERTIFICA
 <translation id="7014427417852575165">Gli utenti registrati al programma di protezione avanzata riceveranno protezioni aggiuntive</translation>
 <translation id="7015932415645227254">Consente di specificare un elenco di pattern URL e filtri di certificati per i quali <ph name="PRODUCT_OS_NAME" /> seleziona automaticamente un certificato client a livello di dispositivo durante le richieste di rete di sistema (ad esempio l'autenticazione a un proxy HTTPS mTLS durante le richieste di servizio di sistema), se il server o il proxy richiede un certificato client.
 
-Questa policy viene soppressa durante le sessioni Ospite consumatore e le sessioni utente non affiliato. Indipendentemente dal filtro configurato, vengono selezionati solo i certificati client a livello di dispositivo che corrispondono alla richiesta di certificato del server o del proxy. Evita di utilizzare pattern con caratteri jolly generici come <ph name="WILDCARD_VALUE" />, che potrebbero esporre i certificati client del dispositivo a server non previsti su reti pubbliche o non attendibili; limita i pattern a host attendibili specifici, come il proxy aziendale.
+Questa policy non viene applicata durante le sessioni Ospite consumer e le sessioni utente non affiliato. Indipendentemente dal filtro configurato, vengono selezionati solo i certificati client a livello di dispositivo che corrispondono alla richiesta di certificato del server o del proxy. Evita di utilizzare pattern con caratteri jolly generici come <ph name="WILDCARD_VALUE" />, che potrebbero esporre i certificati client del dispositivo a server non previsti su reti pubbliche o non attendibili; limita i pattern a host attendibili specifici, come il proxy aziendale.
 
 Esempi di utilizzo del dizionario <ph name="FILTER_PLACEHOLDER" />:
 
@@ -9874,7 +9874,7 @@ Esempi di utilizzo del dizionario <ph name="FILTER_PLACEHOLDER" />:
 
 * Quando <ph name="FILTER_PLACEHOLDER" /> contiene una sezione <ph name="SUBJECT_STRING_VALUE" /> con un valore <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, un certificato richiede almeno un'unità organizzativa corrispondente al valore specificato per essere selezionato.
 
-* Quando <ph name="FILTER_PLACEHOLDER" /> è impostato su <ph name="EMPTY_DICTIONARY" />, la selezione dei certificati client non viene limitata ulteriormente oltre la richiesta di certificato del server o del proxy.
+* Quando <ph name="FILTER_PLACEHOLDER" /> è impostato su <ph name="EMPTY_DICTIONARY" />, la selezione dei certificati client non subisce ulteriori limitazioni oltre alla richiesta di certificato del server o del proxy.
 
 Se questa policy non viene impostata o se viene impostata su un elenco vuoto, non viene selezionato automaticamente nessun certificato client per le richieste di rete di sistema.
 
@@ -9950,11 +9950,11 @@ Su <ph name="MS_WIN_NAME" />, questa policy è disponibile soltanto per le istan
 Su <ph name="MAC_OS_NAME" />, questa policy è disponibile soltanto per le istanze che sono gestite tramite MDM, aggiunte a un dominio tramite MCX o registrate in <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="7054215949625146346">Questa policy è deprecata. Utilizza <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" />. Se è impostata la policy <ph name="WINDOW_MANAGEMENT_BLOCKED_FOR_URLS_POLICY_NAME" />, questa policy viene ignorata.
 
-Consente di impostare un elenco di pattern URL per i siti che specifica i siti a cui l'autorizzazione per il posizionamento delle finestre viene automaticamente negata. Ciò limiterà la capacità dei siti di vedere le informazioni sulle schermate del dispositivo e di utilizzare quelle informazioni per aprire e posizionare finestre oppure per richiedere lo schermo intero su schermate specifiche.
+Consente di impostare un elenco di pattern URL per i siti a cui viene negata automaticamente l'autorizzazione per il posizionamento delle finestre. Ciò limiterà la capacità dei siti di vedere le informazioni sugli schermi del dispositivo e di utilizzare quelle informazioni per aprire e posizionare finestre oppure per richiedere lo schermo intero su schermi specifici.
 
-Per informazioni dettagliate sui pattern URL di siti validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti. Questa policy ha corrispondenze basate soltanto sull'origine, pertanto qualsiasi percorso nel pattern URL viene ignorato.
+Per informazioni dettagliate sui pattern URL validi per i siti, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti. Questa policy ha corrispondenze basate soltanto sull'origine, pertanto qualsiasi percorso nel pattern URL viene ignorato.
 
-Se la policy non viene impostata per un sito, la policy di <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> (o la policy deprecata <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" />, se <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> non è impostata) viene applicata al sito, se impostata, in caso contrario l'autorizzazione seguirà le impostazioni predefinite del browser e consentirà agli utenti di scegliere se concedere o meno l'autorizzazione per ciascun sito.</translation>
+Se la policy non viene impostata per un sito, la policy di <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> (o la policy deprecata <ph name="DEFAULT_WINDOW_PLACEMENT_SETTING_POLICY_NAME" /> se <ph name="DEFAULT_WINDOW_MANAGEMENT_SETTING_POLICY_NAME" /> non è impostata) viene applicata al sito, se impostata, in caso contrario l'autorizzazione seguirà le impostazioni predefinite del browser e consentirà agli utenti di scegliere se concedere o meno l'autorizzazione per ciascun sito.</translation>
 <translation id="7054840304131108563">Disattiva le funzioni di accessibilità del renderer</translation>
 <translation id="7055022222176591388">Non consentire il plug-in <ph name="FLASH_PLUGIN_NAME" /> obsoleto</translation>
 <translation id="7056040036973126753">I dati relativi all'attendibilità dei domini potrebbero essere inviati a Google in base alla policy Metriche utente di Chrome (UMA)</translation>
@@ -11982,19 +11982,19 @@ Se la policy non viene configurata, inizialmente i controlli con il volto sono d
 <translation id="8339420913453596618">Autenticazione a due fattori disattivata</translation>
 <translation id="8341175887542205077">Disattiva backup e ripristino della macchina virtuale Linux</translation>
 <translation id="8344454543174932833">Importa Preferiti dal browser predefinito alla prima esecuzione</translation>
-<translation id="8346800453980727307">Consente di controllare se una pagina che utilizza tecnologie precedenti verrà inclusa nel report in base al relativo URL.
+<translation id="8346800453980727307">Consente di controllare se una pagina che utilizza tecnologie legacy verrà inclusa nel report in base al suo URL.
 
-Se la policy viene configurata, gli URL il cui prefisso corrisponde a una voce della lista consentita verranno utilizzati per generare il report e caricarlo. Gli URL senza corrispondenza verranno ignorati.
+Se la policy viene impostata, gli URL il cui prefisso corrisponde a una voce della lista consentita verranno utilizzati per generare il report e caricarlo. Gli URL senza corrispondenza verranno ignorati.
 Se la policy non viene impostata o se viene impostata su un elenco vuoto, non verrà generato alcun report.
 
 Per i pattern corrispondenti viene usato un formato simile a quello utilizzato per i pattern della policy "<ph name="URL_BLOCKLIST_POLICY_NAME" />", documentati all'indirizzo https://support.google.com/chrome/a?p=url_blocklist_filter_format. Con alcune eccezioni riportate di seguito:
  * Nessun supporto del carattere jolly "*".
  * Schema, porta e query vengono ignorati.
- * Puoi aggiungere al massimo 1000 URL nella lista consentita.
+ * Puoi aggiungere al massimo 1000 URL alla lista consentita.
 
 Per <ph name="PRODUCT_NAME" />, questa policy viene applicata soltanto se la macchina viene registrata con <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" />.
 
-Per maggiori informazioni sulle tecnologie precedenti, visita la pagina all'indirizzo https://chromestatus.com/features.</translation>
+Per maggiori informazioni sulle tecnologie legacy, visita la pagina all'indirizzo https://chromestatus.com/features.</translation>
 <translation id="8347993687936322631">Tieni presente che questa policy è obsoleta e verrà rimossa nella versione 85 di <ph name="PRODUCT_OS_NAME" />. Usa la policy <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />.
 
           Questa policy consente di fornire un valore di riserva per le policy più specifiche <ph name="IDLE_ACTION_AC_POLICY_NAME" /> e <ph name="IDLE_ACTION_BATTERY_POLICY_NAME" />. Se questa policy viene impostata, il suo valore viene utilizzato se non viene impostata la rispettiva policy più specifica.
@@ -12395,7 +12395,7 @@ A partire dalla versione 147 di <ph name="PRODUCT_NAME" />, questa policy verrà
 <translation id="8600280933078435582">Applicazioni per Linux</translation>
 <translation id="8602170250942247815">Questa policy consente di ripristinare il comportamento precedente per l'ambito dei cookie.
 
-Ciò significa che i cookie impostati su un protocollo (ad es. HTTPS) o una porta in particolare possono essere accessibili da un altro protocollo o da un'altra porta.
+Ciò significa che i cookie impostati su un protocollo (ad es. HTTPS) o una porta specifica sono accessibili da un altro protocollo o da un'altra porta.
 
 Se la policy viene impostata su 1, i cookie non verranno associati allo schema e alla porta di origine.
 
@@ -13103,7 +13103,7 @@ Questa policy è una misura temporanea e verrà rimossa nella versione M176.</tr
 <translation id="904090524252041302">Una policy per controllare se il motore di accessibilità è autorizzato a calcolare dinamicamente un filtro per l'albero dell'accessibilità in <ph name="PRODUCT_NAME" /> per migliorare le prestazioni.
 Se la policy viene attivata o se non viene configurata, il motore di accessibilità può calcolare dinamicamente le modalità di filtro per l'albero dell'accessibilità in <ph name="PRODUCT_NAME" />, il che potrebbe portare a un miglioramento delle prestazioni.
 Se viene disattivata, il motore di accessibilità non può calcolare dinamicamente le modalità di filtro per l'albero dell'accessibilità.</translation>
-<translation id="9045831045345316780">Se la policy viene impostata su 0 (valore predefinito), è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" /> e alla console JavaScript, ma non se ci sono estensioni installate in base alla policy aziendale o, dalla versione 114 e se si tratta di un utente gestito, estensioni integrate nel browser. Se la policy viene impostata su 1, è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" /> e alla console JavaScript in ogni caso, anche se ci sono estensioni installate in base alla policy aziendale. Se la policy viene impostata su 2, non è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" />, né esaminare gli elementi dei siti web.
+<translation id="9045831045345316780">Se la policy viene impostata su 0 (valore predefinito), è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" /> e alla console JavaScript, ma non nel contesto delle estensioni installate in base alla policy aziendale o, dalla versione 114 e se si tratta di un utente gestito, delle estensioni integrate nel browser. Se la policy viene impostata su 1, è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" /> e alla console JavaScript in tutti i contesti, incluso quello delle estensioni installate in base alla policy aziendale. Se la policy viene impostata su 2, non è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" />, né esaminare gli elementi dei siti web.
 
 Questa impostazione disattiva anche le scorciatoie da tastiera e le voci dei menu o dei menu contestuali per aprire <ph name="CHROME_DEVTOOLS_NAME" /> o la console JavaScript.
 
@@ -13116,6 +13116,7 @@ A partire dalla versione 128 di <ph name="PRODUCT_NAME" />, questa impostazione 
 Questa policy influisce su <ph name="CHROME_DEVTOOLS_NAME" />, sull'accesso diretto a Chrome DevTools Protocol (CDP) (ad esempio, quando viene lanciato con --remote-debugging-port o --remote-debugging-pipe) e sull'accesso a Chrome DevTools Protocol (CDP) tramite le API chrome.debugger. Vengono applicate sia questa policy sia la policy <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" />: <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> controlla se è possibile avviare il debug remoto, mentre questa policy limita la possibilità di ispezionare i singoli target anche quando il debug remoto è in esecuzione.
 
 Le policy <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> e <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> hanno la precedenza su questa policy. La disponibilità di <ph name="CHROME_DEVTOOLS_NAME" /> è determinata nel seguente ordine di precedenza:
+
 1. Se un URL corrisponde a un pattern nella policy <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />, <ph name="CHROME_DEVTOOLS_NAME" /> è consentito.
 2. Se <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> è impostata e <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> non lo è, qualsiasi URL non presente nella lista consentita viene bloccato.
 3. Se un URL corrisponde a un pattern nella policy <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />, <ph name="CHROME_DEVTOOLS_NAME" /> vengono bloccati.

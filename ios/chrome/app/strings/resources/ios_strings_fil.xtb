@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 grupo ng tab ang isinara at na-save}one{{count} grupo ng tab ang isinara at na-save}other{{count} na grupo ng tab ang isinara at na-save}}</translation>
 <translation id="4180726336228139707">Sa device lang na ito</translation>
 <translation id="4181841719683918333">Mga Wika</translation>
+<translation id="4182186201916145900">Kung isasara mo ang tab na ito, matatapos ang iyong gawain. Para mapanatiling tuloy-tuloy ang gawaing ito habang bumibisita ka sa iba pang site, magbukas ng bagong tab.</translation>
 <translation id="4183350924949589798">Higit pang seguridad?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} mahinang password}one{{count} mahinang password}other{{count} na mahinang password}}</translation>
 <translation id="4196758674971560031">Sine-save ang mga grupo ng tab na ginawa mo sa seksyon ng grupo ng tab at ina-update ang mga ito sa lahat ng iyong device.</translation>
@@ -2062,6 +2063,7 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="741204030948306876">Oo, sali ako</translation>
 <translation id="7419565702166471774">Palaging gumamit ng mga secure na koneksyon</translation>
 <translation id="7423098979219808738">Magtanong muna</translation>
+<translation id="7424722281312397605">Tapusin ang gawaing ito</translation>
 <translation id="7425053386765766120">Magdagdag ng paraan ng pagbabayad…</translation>
 <translation id="7425346204213733349">Hindi na masi-sync sa Google Account mo ang mga pagbabago sa iyong mga bookmark, history, password, at iba pang setting. Gayunpaman, mananatiling naka-store sa Google account mo ang iyong kasalukuyang data.</translation>
 <translation id="742664698522525515">Panatilihin ang grupo?</translation>
@@ -2704,6 +2706,7 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="973788791897303708">Puno na ang grupo ng tab na ito</translation>
 <translation id="981498610235328462">Pinapayagan ka lang ng iyong organisasyon na mag-sign in gamit ang ilang partikular na account. Nakatago ang mga account na hindi pinapayagan.</translation>
 <translation id="984275831282074731">Mga paraan ng pagbabayad</translation>
+<translation id="98469283110283864">Isara ang tab at tapusin ang gawain?</translation>
 <translation id="985379595344853742">Isara ang lahat ng tab na Incognito</translation>
 <translation id="988141524645182168">Iba Pang Device</translation>
 <translation id="994184244350700431">Sa Google Wallet para sa <ph name="USER_EMAIL" /></translation>

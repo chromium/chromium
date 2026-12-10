@@ -176,6 +176,7 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="164269334534774161">तपाईं यस पृष्ठको <ph name="CREATION_TIME" /> को अफलाइन प्रतिलिपि हेर्दै हुनुहुन्छ</translation>
 <translation id="1644574205037202324">इतिहास</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> मार्फत साइन इन गर्नुहोस्</translation>
+<translation id="1649481188309591322">तपाईं फोटोहरू खिच्न र Gemini सँग ती फोटो सेयर गर्न सक्नुहोस् भन्नाका लागि Chrome लाई तपाईंको क्यामेरा प्रयोग गर्ने अनुमति दिनु पर्ने हुन्छ। तपाईं <ph name="BEGIN_LINK" />सेटिङ<ph name="END_LINK" />मा गई यसलाई व्यवस्थापन गर्न पनि सक्नुहुन्छ।</translation>
 <translation id="1650979352027263879">स्वरूपसम्बन्धी तपाईंका प्राथमिकताहरू हटाइएका छन्</translation>
 <translation id="1671236975893690980">डाउनलोड हुन बाँकी छ…</translation>
 <translation id="1672586136351118594">फेरि नदेखाउनुहोस्</translation>
@@ -1129,6 +1130,7 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="5342314432463739672">अनुमतिसम्बन्धी अनुरोधहरू</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" /> मा कुनै पनि साइट खोलिएको छैन</translation>
 <translation id="5355191726083956201">'उन्नत सुरक्षा' सक्रिय छ</translation>
+<translation id="536615642738399091">Gemini ले तपाईंको क्यामेरा प्रयोग गर्ने अनुमति माग्दै छ</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, पिन गरिएको सेयरिङ इन्कोग्निटो ट्याब</translation>
 <translation id="5375374982898812658">तपाईं तत्कालै "<ph name="GROUP_NAME" />" ट्याब समूहको एक्सेस गुमाउनु हुने छ र यसलाई सबै डिभाइसहरूबाट मेटाइने छ</translation>
 <translation id="537865165090710757">सेभ गर्नुहोस् र सेयर गर्नुहोस्</translation>

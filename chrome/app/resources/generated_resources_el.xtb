@@ -407,6 +407,7 @@
 <translation id="144518587530125858">Δεν ήταν δυνατή η φόρτωση του "<ph name="IMAGE_PATH" />" για το θέμα.</translation>
 <translation id="1447895950459090752">Κάρτα προεπισκόπησης κατά την τοποθέτηση του δείκτη στην καρτέλα</translation>
 <translation id="1450484535522155181">Άνοιγμα προφίλ επισκέπτη</translation>
+<translation id="1450831951450934841">Μάθετε περισσότερα σχετικά με την αυτόματη περιήγηση του Gemini Enterprise</translation>
 <translation id="1451375123200651445">Ιστοσελίδα, μεμονωμένο αρχείο</translation>
 <translation id="1452651021404174820">Επιλέξτε μια συσκευή</translation>
 <translation id="1453561711872398978">Αποστολή <ph name="BEGIN_LINK" />
@@ -1150,6 +1151,7 @@
 <translation id="2241634353105152135">Μόνο μία φορά</translation>
 <translation id="2242687258748107519">Πληροφορίες αρχείου</translation>
 <translation id="2243452222143104807">Ανενεργή καρτέλα</translation>
+<translation id="2243830411213202683">Το περιεχόμενο και τα URL των σελίδων που χρησιμοποιεί το Gemini Enterprise κατά τη διάρκεια μιας εργασίας θα κοινοποιούνται στην Google και ενδέχεται να ελέγχονται για λόγους ασφάλειας.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Αυτόματη αλλαγή κωδικών πρόσβασης</translation>
 <translation id="2246549592927364792">Να λαμβάνονται περιγραφές εικόνων από την Google;</translation>
@@ -3361,6 +3363,7 @@
 <translation id="4610022258080608778">Επεξεργασία συντόμευσης επιλογής</translation>
 <translation id="4610493438923139095">Αναξιόπιστο</translation>
 <translation id="4610637590575890427">Μήπως θέλετε να μεταβείτε στο <ph name="SITE" />;</translation>
+<translation id="4611391350618233018">Το Gemini Enterprise χρησιμοποιεί την αυτόματη περιήγηση για να εργάζεται στις καρτέλες σας και να ολοκληρώνει τις εργασίες που του αναθέτετε. <ph name="LINK_BEGIN" />Μάθετε περισσότερα<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Μεταφέρετε και αποθέστε αρχεία εδώ</translation>
 <translation id="461613135510474570">Πρόταση</translation>
 <translation id="4617001782309103936">Υπερβολικά μικρό</translation>
@@ -3727,6 +3730,7 @@
 <translation id="4994754230098574403">Γίνεται ρύθμιση</translation>
 <translation id="4995676741161760215">Ενεργοποιημένη, η επέκταση ενεργοποιήθηκε</translation>
 <translation id="4997086284911172121">Δεν υπάρχει σύνδεση στο διαδίκτυο.</translation>
+<translation id="4999850761179946438">Ρωτήστε το Gemini σχετικά με αυτή την εικόνα</translation>
 <translation id="5001526427543320409">Cookie τρίτου μέρους</translation>
 <translation id="5003993274120026347">Επόμενη πρόταση</translation>
 <translation id="5005498671520578047">Αντιγραφή κωδικού πρόσβασης</translation>
@@ -5642,6 +5646,7 @@
 <translation id="7130680050151101667">Να μην εμφανίζεται αυτή η κάρτα</translation>
 <translation id="7131040479572660648">Ανάγνωση των δεδομένων σας στο <ph name="WEBSITE_1" />, στο <ph name="WEBSITE_2" /> και στο <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Προσθήκη σελί&amp;δας...</translation>
+<translation id="7133176876277573225">Το Gemini Enterprise μπορεί να σας βοηθήσει με την πλοήγηση σε ιστοτόπους, τη συμπλήρωση φορμών ή την εκτέλεση άλλων εργασιών που του αναθέτετε.</translation>
 <translation id="7134227297966612037">Ερώτηση σχετικά με αυτή τη σελίδα</translation>
 <translation id="7134951043985383439">Έγινε λήψη επικίνδυνου αρχείου</translation>
 <translation id="7135729336746831607">Ενεργοποίηση Bluetooth;</translation>
@@ -5816,6 +5821,7 @@
 <translation id="7312040805247765153">Δεν είναι δυνατή η εγκατάσταση της εφαρμογής</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Δεν ήταν δυνατή η καταγραφή ημερομηνίας για 1 συμβάν και αυτό δεν εμφανίζεται}other{Δεν ήταν δυνατή η καταγραφή ημερομηνίας για # συμβάντα και αυτά δεν εμφανίζονται}}</translation>
+<translation id="7314814439604294185">Το Gemini Enterprise εμφανίζει τα βήματα που ακολούθησε και προσπαθεί να λάβει επιβεβαίωση πριν κάνει ευαίσθητες ενέργειες. Μπορείτε να διακόψετε ή να αναλάβετε τον έλεγχο της διαδικασίας ανά πάσα στιγμή.</translation>
 <translation id="7314989823816739632">Ρομαντική</translation>
 <translation id="7317342082064136423">Επαλήθευση του λογαριασμού σας</translation>
 <translation id="731827437403763009">Καινοτομίες AI</translation>
@@ -6078,6 +6084,7 @@
 <translation id="7605594153474022051">Ο συγχρονισμός δεν λειτουργεί</translation>
 <translation id="7606802863538485839">Αναπαραγωγή εφέ</translation>
 <translation id="7607002721634913082">Έγινε παύση</translation>
+<translation id="7611951270190687683">Χρησιμοποιήστε το Gemini Enterprise με προσοχή. Μπορεί να κάνει λάθη και να παράγει μη αναμενόμενα αποτελέσματα.</translation>
 <translation id="7612050744024016345">Όλες οι επεκτάσεις</translation>
 <translation id="7612497353238585898">Ενεργός ιστότοπος</translation>
 <translation id="7612989789287281429">Γίνεται σύνδεση…</translation>

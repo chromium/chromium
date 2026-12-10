@@ -407,6 +407,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="144518587530125858">Ni bilo mogoče naložiti slike »<ph name="IMAGE_PATH" />« za temo.</translation>
 <translation id="1447895950459090752">Lebdeča kartica za predogled zavihka</translation>
 <translation id="1450484535522155181">Odpiranje profila gosta</translation>
+<translation id="1450831951450934841">Preberite več o samodejnem brskanju v Geminiju Enterprise</translation>
 <translation id="1451375123200651445">Spletna stran, ena datoteka</translation>
 <translation id="1452651021404174820">Izbira naprave</translation>
 <translation id="1453561711872398978">Pošiljanje <ph name="BEGIN_LINK" />
@@ -1149,6 +1150,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2241634353105152135">Samo enkrat</translation>
 <translation id="2242687258748107519">Podatki o datoteki</translation>
 <translation id="2243452222143104807">Neaktiven zavihek</translation>
+<translation id="2243830411213202683">Vsebina strani in URL-ji, ki jih Gemini Enterprise uporablja med opravilom, se delijo z Googlom in se lahko pregledajo zaradi varnosti.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Samodejna sprememba gesel</translation>
 <translation id="2246549592927364792">Želite pridobivati opise slik iz Googla?</translation>
@@ -3360,6 +3362,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4610022258080608778">Urejanje bližnjice za izbiro</translation>
 <translation id="4610493438923139095">Ni zaupanja vredno</translation>
 <translation id="4610637590575890427">Ali ste nameravali obiskati <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise uporablja samodejno brskanje za delo na vaših zavihkih in dokončanje opravil, ki mu jih dodelite. <ph name="LINK_BEGIN" />Več o tem<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Povlecite datoteke in jih spustite tukaj</translation>
 <translation id="461613135510474570">Stavčna</translation>
 <translation id="4617001782309103936">Prekratko</translation>
@@ -3726,6 +3729,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4994754230098574403">Nastavljanje</translation>
 <translation id="4995676741161760215">Vklopljeno, razširitev omogočena</translation>
 <translation id="4997086284911172121">Ni internetne povezave.</translation>
+<translation id="4999850761179946438">Vprašajte Geminija o tej sliki</translation>
 <translation id="5001526427543320409">Piškotki tretjih oseb</translation>
 <translation id="5003993274120026347">Naslednji stavek</translation>
 <translation id="5005498671520578047">Kopiranje gesla</translation>
@@ -5647,6 +5651,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7130680050151101667">Ne prikazuj te kartice</translation>
 <translation id="7131040479572660648">Branje vaših podatkov na spletnih mestih <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> in <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Dodaj str&amp;an ...</translation>
+<translation id="7133176876277573225">Gemini Enterprise vam lahko pomaga pri krmarjenju po spletnih mestih, izpolnjevanju obrazcev ali izvajanju drugih opravil, ki mu jih dodelite.</translation>
 <translation id="7134227297966612037">Vprašajte o tej strani</translation>
 <translation id="7134951043985383439">Prenesena je nevarna datoteka</translation>
 <translation id="7135729336746831607">Želite vklopiti Bluetooth?</translation>
@@ -5821,6 +5826,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7312040805247765153">Aplikacije ni mogoče namestiti</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 dogodku ni bilo mogoče določiti datuma in ni prikazan}one{# dogodku ni bilo mogoče določiti datuma in ni prikazan}two{# dogodkoma ni bilo mogoče določiti datuma in nista prikazana}few{# dogodkom ni bilo mogoče določiti datuma in niso prikazani}other{# dogodkom ni bilo mogoče določiti datuma in niso prikazani}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise prikaže svoje korake in preden izvede občutljive korake, poskusi potrditi. Kadar koli lahko ustavite ali prevzamete nadzor.</translation>
 <translation id="7314989823816739632">Romantično</translation>
 <translation id="7317342082064136423">Preverite račun</translation>
 <translation id="731827437403763009">Inovacije umetne inteligence</translation>
@@ -6083,6 +6089,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7605594153474022051">Sync isn't working</translation>
 <translation id="7606802863538485839">Predvajaj učinke</translation>
 <translation id="7607002721634913082">Začasno ustavljeno</translation>
+<translation id="7611951270190687683">Pri uporabi Geminija Enterprise bodite previdni. Lahko se zmoti in ustvari nepričakovane rezultate.</translation>
 <translation id="7612050744024016345">Vse razširitve</translation>
 <translation id="7612497353238585898">Aktivno spletno mesto</translation>
 <translation id="7612989789287281429">Prijavljamo vas …</translation>

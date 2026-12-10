@@ -409,6 +409,7 @@
 <translation id="144518587530125858">থিমের জন্য '<ph name="IMAGE_PATH" />' লোড করা যায়নি৷</translation>
 <translation id="1447895950459090752">ট্যাবের উপরে কার্সর নিয়ে যাওয়ার সময় প্রিভিউ দেখার কার্ড</translation>
 <translation id="1450484535522155181">অতিথি প্রোফাইল খুলুন</translation>
+<translation id="1450831951450934841">Gemini Enterprise-এর অটো ব্রাউজ সম্পর্কে আরও জানুন</translation>
 <translation id="1451375123200651445">Webpage, Single File</translation>
 <translation id="1452651021404174820">একটি ডিভাইস বেছে নিন</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
@@ -1153,6 +1154,7 @@
 <translation id="2241634353105152135">শুধুমাত্র একবার</translation>
 <translation id="2242687258748107519">ফাইল তথ্য</translation>
 <translation id="2243452222143104807">ট্যাব বন্ধ করা আছে</translation>
+<translation id="2243830411213202683">কোনও টাস্ক চলাকালীন Gemini Enterprise যেসব পেজের কন্টেন্ট ও URL ব্যবহার করে, তা Google-এর সাথে শেয়ার করা হবে এবং নিরাপত্তার জন্য পর্যালোচনা করা হতে পারে।</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">পাসওয়ার্ড অটোমেটিক পরিবর্তন করুন</translation>
 <translation id="2246549592927364792">Google থেকে ছবির বিবরণ পেতে চান?</translation>
@@ -3367,6 +3369,7 @@
 <translation id="4610022258080608778">সিলেক্ট করার শর্টকাট এডিট করুন</translation>
 <translation id="4610493438923139095">অবিশ্বস্ত</translation>
 <translation id="4610637590575890427">আপনি <ph name="SITE" />-এ যাওয়ার কথা বলছেন কি?</translation>
+<translation id="4611391350618233018">Gemini Enterprise আপনার ট্যাবে কাজ করতে ও আপনি যে টাস্ক দেন তা সম্পূর্ণ করতে অটো ব্রাউজ ব্যবহার করে। <ph name="LINK_BEGIN" />আরও জানুন<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">এখানে ফাইল টেনে নিয়ে রাখুন</translation>
 <translation id="461613135510474570">বাক্য</translation>
 <translation id="4617001782309103936">খুবই ছোট</translation>
@@ -3733,6 +3736,7 @@
 <translation id="4994754230098574403">সেট-আপ করা হচ্ছে</translation>
 <translation id="4995676741161760215">চালু, এক্সটেনশন চালু আছে</translation>
 <translation id="4997086284911172121">কোনও ইন্টারনেট সংযোগ নেই।</translation>
+<translation id="4999850761179946438">এই ছবি সম্পর্কে Gemini-কে জিজ্ঞাসা করুন</translation>
 <translation id="5001526427543320409">থার্ড-পার্টি কুকি</translation>
 <translation id="5003993274120026347">পরের বাক্য</translation>
 <translation id="5005498671520578047">পাসওয়ার্ড কপি করুন</translation>
@@ -5653,6 +5657,7 @@
 <translation id="7130680050151101667">এই কার্ড দেখতে চাই না</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, এবং <ph name="WEBSITE_3" />-এ আপনার ডেটা পড়ে</translation>
 <translation id="713122686776214250">&amp;পৃষ্ঠা জুড়ুন...</translation>
+<translation id="7133176876277573225">Gemini Enterprise আপনাকে সাইট নেভিগেট করা, ফর্ম পূরণ করা অথবা আপনার দেওয়া অন্যান্য টাস্ক করার ব্যাপারে সাহায্য করতে পারে।</translation>
 <translation id="7134227297966612037">এই পৃষ্ঠা সম্পর্কে জিজ্ঞাসা করুন</translation>
 <translation id="7134951043985383439">ভয়ঙ্কর ফাইল ডাউনলোড করা হয়েছে</translation>
 <translation id="7135729336746831607">ব্লুটুথ চালু করবেন?</translation>
@@ -5827,6 +5832,7 @@
 <translation id="7312040805247765153">অ্যাপ ইনস্টল করা যাচ্ছে না</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{১টি ইভেন্টের তারিখ পাওয়া যায়নি, তাই সেটি দেখানো হয়নি}one{#টি ইভেন্টের তারিখ পাওয়া যায়নি, তাই সেগুলি দেখানো হয়নি}other{#টি ইভেন্টের তারিখ পাওয়া যায়নি, তাই সেগুলি দেখানো হয়নি}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise এর ধাপগুলি দেখায় এবং সংবেদনশীল অ্যাকশন নেওয়ার আগে বিষয়টি কনফার্ম করার চেষ্টা করে। আপনি যেকোনও সময় এটি বন্ধ করতে বা নিজে কন্ট্রোল করতে পারবেন।</translation>
 <translation id="7314989823816739632">রোম্যান্টিক</translation>
 <translation id="7317342082064136423">আপনার অ্যাকাউন্ট যাচাই করুন</translation>
 <translation id="731827437403763009">AI উদ্ভাবন</translation>
@@ -6090,6 +6096,7 @@
 <translation id="7605594153474022051">সিঙ্ক কাজ করছে না</translation>
 <translation id="7606802863538485839">এফেক্ট প্লে করুন</translation>
 <translation id="7607002721634913082">বিরত রয়েছে</translation>
+<translation id="7611951270190687683">Gemini Enterprise সাবধানে ব্যবহার করুন। এটি ভুল করতে পারে এবং অপ্রত্যাশিত ফলাফল দেখাতে পারে।</translation>
 <translation id="7612050744024016345">সব এক্সটেনশন</translation>
 <translation id="7612497353238585898">সাইট চালু আছে</translation>
 <translation id="7612989789287281429">আপনাকে সাইন-ইন করানো হচ্ছে…</translation>

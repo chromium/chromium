@@ -176,6 +176,7 @@ Chrome тәжірибесін жақсарту үшін деректерді қ�
 <translation id="164269334534774161">Осы беттің <ph name="CREATION_TIME" /> күнгі офлайн көшірмесі шығарылды</translation>
 <translation id="1644574205037202324">Тарих</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> арқылы кіру</translation>
+<translation id="1649481188309591322">Суретке түсіріп, фотосуреттерді Gemini-мен бөлісуіңіз үшін, Chrome-ға камераңызды пайдалануға рұқсат беруіңіз керек. Мұны <ph name="BEGIN_LINK" />Параметрлер<ph name="END_LINK" /> бөлімінен де реттей аласыз.</translation>
 <translation id="1650979352027263879">Көрініс параметрлері өшірілді.</translation>
 <translation id="1671236975893690980">Жүктеу күтілуде…</translation>
 <translation id="1672586136351118594">Қайта көрсетілмесін</translation>
@@ -1130,6 +1131,7 @@ Google аккаунтының шолу тарихы басқа Google қызме
 <translation id="5342314432463739672">Рұқсат сұраулары</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" /> ауқымында сайттар жоқ</translation>
 <translation id="5355191726083956201">Жақсартылған қорғаныс қосулы.</translation>
+<translation id="536615642738399091">Gemini камераңызды пайдалануға рұқсат сұрайды</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, бөлісудің бекітілген инкогнито қойындысы</translation>
 <translation id="5375374982898812658">"<ph name="GROUP_NAME" />" қойындылар тобын пайдалану рұқсатынан бірден айырылып қаласыз. Бұл топ барлық құрылғыңыздан жойылады.</translation>
 <translation id="537865165090710757">Сақтау және бөлісу</translation>

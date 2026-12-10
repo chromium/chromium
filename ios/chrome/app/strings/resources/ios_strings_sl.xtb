@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 skupina zavihkov je zaprta in shranjena}one{{count} skupina zavihkov je zaprta in shranjena}two{{count} skupini zavihkov sta zaprti in shranjeni}few{{count} skupine zavihkov so zaprte in shranjene}other{{count} skupin zavihkov je zaprtih in shranjenih}}</translation>
 <translation id="4180726336228139707">Samo v tej napravi</translation>
 <translation id="4181841719683918333">Jeziki</translation>
+<translation id="4182186201916145900">Če zaprete ta zavihek, se bo opravilo končalo. Če želite, da se to opravilo nadaljuje, medtem ko ste na drugih spletnih mestih, odprite nov zavihek.</translation>
 <translation id="4183350924949589798">Več varnosti?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} šibko geslo}one{{count} šibko geslo}two{{count} šibki gesli}few{{count} šibka gesla}other{{count} šibkih gesel}}</translation>
 <translation id="4196758674971560031">Skupine zavihkov, ki ste jih ustvarili, so shranjene v razdelku skupine zavihkov in se posodabljajo v vseh napravah.</translation>
@@ -2062,6 +2063,7 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="741204030948306876">Da, sem za</translation>
 <translation id="7419565702166471774">Vedno dovoli varne povezave</translation>
 <translation id="7423098979219808738">Najprej vprašaj</translation>
+<translation id="7424722281312397605">Končaj to opravilo</translation>
 <translation id="7425053386765766120">Dodajanje plačilnega sredstva …</translation>
 <translation id="7425346204213733349">Spremembe zaznamkov, zgodovine, gesel in drugih nastavitev ne bodo več sinhronizirane z Google Računom. Obstoječi podatki bodo še naprej shranjeni v Google Računu.</translation>
 <translation id="742664698522525515">Želite ohraniti skupino?</translation>
@@ -2703,6 +2705,7 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="973788791897303708">Ta skupina zavihkov je polna</translation>
 <translation id="981498610235328462">Organizacija dovoli prijavo samo z nekaterimi računi. Nedovoljeni računi so skriti.</translation>
 <translation id="984275831282074731">Plačilna sredstva</translation>
+<translation id="98469283110283864">Želite zapreti zavihek in končati opravilo?</translation>
 <translation id="985379595344853742">Zapri vse anonimne zavihke</translation>
 <translation id="988141524645182168">Druge naprave</translation>
 <translation id="994184244350700431">V Google Denarnici za uporabnika <ph name="USER_EMAIL" /></translation>
