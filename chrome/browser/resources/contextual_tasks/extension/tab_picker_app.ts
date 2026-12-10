@@ -114,6 +114,8 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   protected accessor singleTabIndex_: number = -1;
   protected accessor singleTab_: TabInfo|null = null;
 
+  protected readonly showContextMenuHeaders_: boolean =
+      loadTimeData.getBoolean('ShowContextMenuHeaders');
   private singleTabMenuItemEnabled_: boolean =
       this.isSingleTabMenuItemEnabled_();
   private resizeObserver_: ResizeObserver|null = null;

@@ -211,6 +211,8 @@ suite('TabPickerTest', () => {
       stsMegaplusShareRelevantOpenTabs: 'Share relevant tabs',
       contextualTasksUnboundedMenuEnabled: true,
       contextualTasksSingleTabMenuItemEnabled: false,
+      ShowContextMenuHeaders: true,
+      tabsHeader: 'Tabs',
     });
 
     extensionBrowserProxy = new TestExtensionBrowserProxy();
@@ -2229,6 +2231,37 @@ suite('TabPickerTest', () => {
       assertEquals(3, flyoutItems.length);
     });
 
+    test('Tabs header rendered above item when enabled', async () => {
+      await createSingleTabApp(/*enabled=*/ true);
+
+      const header = app.shadowRoot.querySelector<HTMLElement>('#tabHeader');
+      assertTrue(isVisible(header));
+      assert(header);
+      assertEquals('Tabs', header.textContent.trim());
+      assertEquals('true', header.getAttribute('aria-hidden'));
+      const headerStyle = window.getComputedStyle(header);
+      assertEquals('Arial, sans-serif', headerStyle.fontFamily);
+      assertEquals('11px', headerStyle.fontSize);
+      assertEquals('700', headerStyle.fontWeight);
+
+      const item =
+          app.shadowRoot.querySelector<HTMLButtonElement>('#singleTabItem');
+      assert(item);
+      assertTrue(Boolean(
+          header.compareDocumentPosition(item) &
+          Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+
+    test('Tabs header hidden when headers are disabled', async () => {
+      loadTimeData.overrideValues({ShowContextMenuHeaders: false});
+      await createSingleTabApp(/*enabled=*/ true);
+
+      assertTrue(isVisible(
+          app.shadowRoot.querySelector<HTMLElement>('#singleTabItem')));
+      assertFalse(
+          isVisible(app.shadowRoot.querySelector<HTMLElement>('#tabHeader')));
+    });
+
     test('Item hidden when recentTabId is not a suggestion', async () => {
       await createSingleTabApp(/*enabled=*/ true);
       app.recentTabId = 999;
@@ -2280,6 +2313,8 @@ suite('TabPickerTest', () => {
       await microtasksFinished();
       assertFalse(isVisible(
           app.shadowRoot.querySelector<HTMLElement>('#singleTabItem')));
+      assertFalse(
+          isVisible(app.shadowRoot.querySelector<HTMLElement>('#tabHeader')));
       assertTrue(isVisible(app.$.shareTabsTrigger));
 
       // Active but not visible (feature unavailable) keeps the item shown,

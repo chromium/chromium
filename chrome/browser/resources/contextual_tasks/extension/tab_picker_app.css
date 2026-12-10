@@ -80,6 +80,17 @@
       Roboto, sans-serif);
 }
 
+#tabHeader {
+  color: var(--tab-picker-item-color);
+  font-family: var(--tab-picker-font-family);
+  font-size: 11px;
+  /* WebUI's 500 would render as regular, since Arial has no medium face. */
+  font-weight: 700;
+  line-height: 16px;
+  margin: 0;
+  padding: 8px 14px 4px 14px;
+}
+
 #singleTabItem,
 #shareTabsTrigger {
   --iron-icon-height: 20px;

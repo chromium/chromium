@@ -9,6 +9,11 @@ import type {TabPickerAppElement} from './tab_picker_app.js';
 export function getHtml(this: TabPickerAppElement) {
   return html`<!--_html_template_start_-->
 ${this.shouldShowSingleTabItem_() ? html`
+  ${this.showContextMenuHeaders_ ? html`
+    <h4 id="tabHeader" aria-hidden="true">
+      ${this.i18n('tabsHeader')}
+    </h4>
+  ` : ''}
   <button id="singleTabItem" class="dropdown-item"
       ?disabled="${this.isTabDisabled_(this.singleTab_!)}"
       role="menuitemcheckbox"
