@@ -1612,6 +1612,10 @@ TEST_F(ActionAppMenuTest, ZoomFullscreenButtonDestroyingMenuOnClose) {
   views::Widget* menu_widget = zoom_view->GetWidget();
   ASSERT_TRUE(menu_widget);
   menu_widget->LayoutRootViewIfNecessary();
+  // Scrolling away from the top reveals the scroll-up button and shrinks the
+  // viewport on layout, so scroll once more into the post-layout viewport.
+  zoom_item->ScrollViewToVisible();
+  menu_widget->LayoutRootViewIfNecessary();
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   EXPECT_CALL(mock_action_invoked_,
@@ -2194,6 +2198,10 @@ AppMenuChipView* AttachChipToPrintRow(ActionAppMenu& menu) {
       menu.root_menu_item_for_testing()->GetMenuItemByID(kActionPrint);
   CHECK(print_item);
   AppMenuChipView::AttachTo(print_item, u"New");
+  print_item->ScrollRectToVisible(print_item->GetLocalBounds());
+  print_item->GetWidget()->LayoutRootViewIfNecessary();
+  // Scrolling away from the top reveals the scroll-up button and shrinks the
+  // viewport on layout, so scroll once more into the post-layout viewport.
   print_item->ScrollRectToVisible(print_item->GetLocalBounds());
   print_item->GetWidget()->LayoutRootViewIfNecessary();
   const auto chip = std::ranges::find_if(print_item->children(),
@@ -5779,6 +5787,10 @@ TEST_F(ActionAppMenuTest, ZoomButtonDestroyingMenuDuringEventDispatch) {
 
   views::Widget* menu_widget = zoom_view->GetWidget();
   ASSERT_TRUE(menu_widget);
+  menu_widget->LayoutRootViewIfNecessary();
+  // Scrolling away from the top reveals the scroll-up button and shrinks the
+  // viewport on layout, so scroll once more into the post-layout viewport.
+  zoom_item->ScrollViewToVisible();
   menu_widget->LayoutRootViewIfNecessary();
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);

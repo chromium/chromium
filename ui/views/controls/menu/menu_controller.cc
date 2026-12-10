@@ -153,13 +153,7 @@ void CollectWidgets(views::MenuItemView* item,
   }
 }
 
-enum class MenuPartType {
-  kNone,
-  kMenuItem,
-  kScrollUp,
-  kScrollDown,
-  kScrollBar
-};
+enum class MenuPartType { kNone, kMenuItem, kScrollUp, kScrollDown };
 
 // The menu controller manages the AX index attributes inside menu items. This
 // property maintains a vector of menu children that were last assigned such
@@ -301,10 +295,6 @@ MenuPartType GetScrollButtonAt(SubmenuView* source,
     }
     if (child_under_mouse == scroll_view->scroll_down_button()) {
       return MenuPartType::kScrollDown;
-    }
-    if (scroll_view->scroll_bar() && scroll_view->scroll_bar()->GetVisible() &&
-        scroll_view->scroll_bar()->Contains(child_under_mouse)) {
-      return MenuPartType::kScrollBar;
     }
   }
   return MenuPartType::kNone;
@@ -2452,7 +2442,7 @@ void MenuController::SetSelectionOnPointerDown(SubmenuView* source,
   DCHECK(!active_mouse_view_tracker_.view());
 
   MenuPart part = GetMenuPart(source, event->location());
-  if (part.is_scroll() || part.type == MenuPartType::kScrollBar) {
+  if (part.is_scroll()) {
     return;  // Ignore presses on scroll buttons.
   }
 

@@ -210,12 +210,6 @@ class VIEWS_EXPORT SubmenuView : public View,
   MenuHost* host() { return host_; }
   const MenuHost* host() const { return host_; }
 
-  void set_use_scroll_bar(bool use_scroll_bar) {
-    CHECK(!scroll_view_container_);
-    use_scroll_bar_ = use_scroll_bar;
-  }
-  bool use_scroll_bar() const { return use_scroll_bar_; }
-
   void SetBorderColorId(std::optional<ui::ColorId> color_id);
 
  protected:
@@ -310,8 +304,6 @@ class VIEWS_EXPORT SubmenuView : public View,
   PrefixSelector prefix_selector_{this, this};
 
   std::optional<ui::ColorId> border_color_id_;
-
-  bool use_scroll_bar_ = false;
 
   // The visible children in the order `Layout()` stacked them top to bottom,
   // for O(log N) hit-testing in large menus. Empty if any visible child has a

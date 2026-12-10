@@ -451,13 +451,11 @@ views::View::DropCallback SubmenuView::GetDropCallback(
 
 bool SubmenuView::OnMouseWheel(const ui::MouseWheelEvent& e) {
   gfx::Rect vis_bounds = GetVisibleBounds();
-  const auto menu_items = GetMenuItems();
+  const auto menu_items =
+      GetMenuItemsImpl<MenuItemView>(children(), nullptr, false);
   if (vis_bounds.height() == height() || menu_items.empty()) {
     // All menu items are visible, nothing to scroll.
     return true;
-  }
-  if (use_scroll_bar_) {
-    return OnScroll(0, e.y_offset());
   }
 
   auto i = std::ranges::lower_bound(menu_items, vis_bounds.y(), {},

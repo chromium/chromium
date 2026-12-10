@@ -274,7 +274,6 @@ void ActionAppMenu::RunMenu(views::Widget* parent,
 
   root_->CreateSubmenu();
   PopulateMenu(root_, menu_manager_->GetAppMenuRoot());
-  root_->GetSubmenu()->set_use_scroll_bar(true);
 
   int32_t types = views::MenuRunner::HAS_MNEMONICS;
   // Forward the keyboard-related flags, so that whenever the menu is opened

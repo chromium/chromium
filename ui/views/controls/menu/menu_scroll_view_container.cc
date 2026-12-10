@@ -39,7 +39,6 @@
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/submenu_view.h"
-#include "ui/views/controls/scrollbar/base_scroll_bar_thumb.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/round_rect_painter.h"
@@ -188,88 +187,6 @@ class MenuScrollButton : public View {
 BEGIN_METADATA(MenuScrollButton)
 END_METADATA
 
-class MenuScrollBar : public ScrollBar {
-  METADATA_HEADER(MenuScrollBar, ScrollBar)
-
- public:
-  MenuScrollBar() : ScrollBar(Orientation::kVertical) {
-    auto thumb = std::make_unique<Thumb>(this);
-    thumb->SetX(kScrollBarHorizontalPadding);
-    SetThumb(thumb.release());
-  }
-  MenuScrollBar(const MenuScrollBar&) = delete;
-  MenuScrollBar& operator=(const MenuScrollBar&) = delete;
-  ~MenuScrollBar() override = default;
-
-  // ScrollBar:
-  gfx::Insets GetInsets() const override {
-    return gfx::Insets::VH(0, kScrollBarHorizontalPadding);
-  }
-  int GetThickness() const override { return kScrollBarThickness; }
-  bool OverlapsContent() const override { return true; }
-  gfx::Rect GetTrackBounds() const override { return GetContentsBounds(); }
-
-  // Whether the thumb is drawn while it isn't being dragged. Set by the owning
-  // MenuScrollViewContainer based on hover and keyboard navigation.
-  void SetThumbVisible(bool visible) {
-    if (thumb_visible_ == visible) {
-      return;
-    }
-    thumb_visible_ = visible;
-    SchedulePaint();
-  }
-  bool thumb_visible() const { return thumb_visible_; }
-
- private:
-  static constexpr int kScrollBarThickness = 12;
-  static constexpr int kScrollBarThumbWidth = 4;
-  static constexpr int kScrollBarThumbMinHeight = 24;
-  static constexpr int kScrollBarHorizontalPadding =
-      (kScrollBarThickness - kScrollBarThumbWidth) / 2;
-
-  bool thumb_visible_ = false;
-
-  class Thumb : public BaseScrollBarThumb {
-    METADATA_HEADER(Thumb, BaseScrollBarThumb)
-
-   public:
-    explicit Thumb(ScrollBar* scroll_bar) : BaseScrollBarThumb(scroll_bar) {}
-    Thumb(const Thumb&) = delete;
-    Thumb& operator=(const Thumb&) = delete;
-    ~Thumb() override = default;
-
-   protected:
-    gfx::Size CalculatePreferredSize(
-        const SizeBounds& /*available_size*/) const override {
-      return gfx::Size(kScrollBarThumbWidth, kScrollBarThumbMinHeight);
-    }
-
-    void OnPaint(gfx::Canvas* canvas) override {
-      if (GetState() != Button::STATE_PRESSED &&
-          !static_cast<const MenuScrollBar*>(scroll_bar())->thumb_visible()) {
-        return;
-      }
-      cc::PaintFlags flags;
-      flags.setStyle(cc::PaintFlags::kFill_Style);
-      flags.setAntiAlias(true);
-      flags.setColor(GetColorProvider()->GetColor(
-          GetState() == Button::STATE_HOVERED ||
-                  GetState() == Button::STATE_PRESSED
-              ? ui::kColorSysOnSurfaceVariant
-              : ui::kColorSysOutline));
-      const gfx::RectF thumb_bounds(GetLocalBounds());
-      const float corner_radius = thumb_bounds.width() / 2.0f;
-      canvas->DrawRoundRect(thumb_bounds, corner_radius, flags);
-    }
-  };
-};
-
-BEGIN_METADATA(MenuScrollBar, Thumb)
-END_METADATA
-
-BEGIN_METADATA(MenuScrollBar)
-END_METADATA
-
 }  // namespace
 
 // MenuScrollView --------------------------------------------------------------
@@ -292,36 +209,8 @@ class MenuScrollViewContainer::MenuScrollView : public View {
   MenuScrollView(const MenuScrollView&) = delete;
   MenuScrollView& operator=(const MenuScrollView&) = delete;
 
-  void Layout(PassKey) override {
-    View* const contents = GetContents();
-    ScrollBar* const scroll_bar = owner_->scroll_bar();
-
-    // MenuScrollView has no layout manager, so the default layout lays out
-    // every child (the contents and the scroll bar).
-    LayoutSuperclass<View>(this);
-
-    // Size and place the scroll bar before laying out children. The contents'
-    // size is set by the owner, so it is already known here.
-    if (scroll_bar) {
-      const bool show_scrollbar = contents->height() > height();
-      scroll_bar->SetVisible(show_scrollbar);
-      if (show_scrollbar) {
-        const int sb_width = scroll_bar->GetThickness();
-        scroll_bar->SetBounds(width() - sb_width, 0, sb_width, height());
-      }
-    }
-
-    if (scroll_bar && scroll_bar->GetVisible()) {
-      scroll_bar->Update(height(), contents->height(), -contents->y());
-    }
-  }
-
   void ScrollRectToVisible(const gfx::Rect& rect) override {
     // NOTE: this assumes we only want to scroll in the y direction.
-
-    // Selecting an item scrolls it into view, so show the thumb while the user
-    // navigates the menu, e.g. with the keyboard.
-    owner_->SetScrollBarThumbVisible(true);
 
     // If the rect is already visible, do not scroll.
     if (GetLocalBounds().Contains(rect)) {
@@ -344,15 +233,8 @@ class MenuScrollViewContainer::MenuScrollView : public View {
         0, std::min(child->height() - this->height(), dy - child->y()));
     child->SetY(y);
 
-    if (ScrollBar* scroll_bar = owner_->scroll_bar()) {
-      if (scroll_bar->GetVisible()) {
-        scroll_bar->Update(this->height(), child->height(), -y);
-      }
-      return;
-    }
-
     const int min_y = 0;
-    const int max_y = -(child->GetPreferredSize({}).height() - this->height());
+    const int max_y = -(child->height() - this->height());
 
     if (old_y == min_y && old_y != y) {
       owner_->DidScrollAwayFromTop();
@@ -408,63 +290,45 @@ MenuScrollViewContainer::MenuScrollViewContainer(SubmenuView* content_view)
       background_view_->SetLayoutManager(std::make_unique<views::FlexLayout>());
   layout->SetOrientation(views::LayoutOrientation::kVertical);
 
-  if (content_view_->use_scroll_bar()) {
     header_container_ = background_view_->AddChildView(CreatePinnedContainer());
     header_container_->GetViewAccessibility().SetIsIgnored(true);
-  }
 
-  scroll_up_button_ = background_view_->AddChildView(
-      std::make_unique<MenuScrollButton>(content_view, true));
-  scroll_up_button_->SetVisible(false);
+    scroll_up_button_ = background_view_->AddChildView(
+        std::make_unique<MenuScrollButton>(content_view, true));
+    scroll_up_button_->SetVisible(false);
 
-  scroll_view_ = background_view_->AddChildView(
-      std::make_unique<MenuScrollView>(content_view_, this));
-  scroll_view_->SetProperty(
-      views::kFlexBehaviorKey,
-      views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToMinimum,
-                               views::MaximumFlexSizeRule::kUnbounded));
+    scroll_view_ = background_view_->AddChildView(
+        std::make_unique<MenuScrollView>(content_view_, this));
+    scroll_view_->SetProperty(
+        views::kFlexBehaviorKey,
+        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToMinimum,
+                                 views::MaximumFlexSizeRule::kUnbounded));
 
-  scroll_view_->GetViewAccessibility().SetIsIgnored(true);
+    scroll_view_->GetViewAccessibility().SetIsIgnored(true);
 
-  if (content_view_->use_scroll_bar()) {
-    scroll_bar_ = scroll_view_->AddChildView(std::make_unique<MenuScrollBar>());
-    scroll_bar_->SetVisible(false);
-    scroll_bar_->set_controller(this);
-    scroll_bar_->set_context_menu_controller(nullptr);
-    for (View* child : scroll_bar_->children()) {
-      child->set_context_menu_controller(nullptr);
-    }
-    scroll_bar_->GetViewAccessibility().SetIsIgnored(true);
-    scroll_bar_->GetViewAccessibility().SetIsLeaf(true);
-    // Show the thumb while the mouse is anywhere over the menu.
-    SetNotifyEnterExitOnChild(true);
-  }
+    scroll_down_button_ = background_view_->AddChildView(
+        std::make_unique<MenuScrollButton>(content_view, false));
+    scroll_down_button_->SetVisible(false);
 
-  scroll_down_button_ = background_view_->AddChildView(
-      std::make_unique<MenuScrollButton>(content_view, false));
-  scroll_down_button_->SetVisible(false);
-
-  if (content_view_->use_scroll_bar()) {
     footer_container_ = background_view_->AddChildView(CreatePinnedContainer());
     footer_container_->GetViewAccessibility().SetIsIgnored(true);
-  }
 
-  UpdatePinnedItems();
+    UpdatePinnedItems();
 
-  arrow_ = BubbleBorderTypeFromAnchor(
-      content_view_->GetMenuItem()->GetMenuController()->GetAnchorPosition());
+    arrow_ = BubbleBorderTypeFromAnchor(
+        content_view_->GetMenuItem()->GetMenuController()->GetAnchorPosition());
 
-  // The correct insets must be set before returning, since the menu creation
-  // code needs to know the final size of the menu.  Calling CreateBorder() is
-  // the easiest way to do that.
-  CreateBorder();
+    // The correct insets must be set before returning, since the menu creation
+    // code needs to know the final size of the menu.  Calling CreateBorder() is
+    // the easiest way to do that.
+    CreateBorder();
 
-  GetViewAccessibility().SetRole(ax::mojom::Role::kMenuBar);
-  GetViewAccessibility().SetIsVertical(true);
-  // On macOS, NSMenus are not supposed to have anything wrapped around them. To
-  // allow VoiceOver to recognize this as a menu and to read aloud the total
-  // number of items inside it, we ignore the MenuScrollViewContainer (which
-  // holds the menu itself: the SubmenuView).
+    GetViewAccessibility().SetRole(ax::mojom::Role::kMenuBar);
+    GetViewAccessibility().SetIsVertical(true);
+    // On macOS, NSMenus are not supposed to have anything wrapped around them.
+    // To allow VoiceOver to recognize this as a menu and to read aloud the
+    // total number of items inside it, we ignore the MenuScrollViewContainer
+    // (which holds the menu itself: the SubmenuView).
 #if BUILDFLAG(IS_MAC)
   GetViewAccessibility().SetIsIgnored(true);
 #endif
@@ -655,60 +519,37 @@ void MenuScrollViewContainer::OnThemeChanged() {
   CreateBorder();
 }
 
-void MenuScrollViewContainer::ScrollToPosition(ScrollBar* source,
-                                               int position) {
-  if (source != scroll_bar_) {
-    return;
-  }
-  View* contents = scroll_view_->GetContents();
-  const int max_pos = std::max(0, contents->height() - scroll_view_->height());
-  const int y = -std::clamp(position, 0, max_pos);
-  if (contents->y() != y) {
-    contents->SetY(y);
-  }
-}
-
-int MenuScrollViewContainer::GetScrollIncrement(ScrollBar* source,
-                                                bool is_page,
-                                                bool is_positive) {
-  return is_page ? scroll_view_->height()
-                 : content_view_->GetPreferredItemHeight();
-}
-
-void MenuScrollViewContainer::OnMouseEntered(const ui::MouseEvent& event) {
-  SetScrollBarThumbVisible(true);
-}
-
-void MenuScrollViewContainer::OnMouseExited(const ui::MouseEvent& event) {
-  SetScrollBarThumbVisible(false);
-}
-
-void MenuScrollViewContainer::SetScrollBarThumbVisible(bool visible) {
-  if (scroll_bar_) {
-    static_cast<MenuScrollBar*>(scroll_bar_.get())->SetThumbVisible(visible);
-  }
-}
-
 void MenuScrollViewContainer::OnBoundsChanged(
     const gfx::Rect& previous_bounds) {
   // When the bounds on the MenuScrollViewContainer itself change, the scroll
   // offset is always reset to 0, so always hide the scroll-up control, and only
   // show the scroll-down control if it's going to be useful.
   scroll_up_button_->SetVisible(false);
-  scroll_down_button_->SetVisible(!scroll_bar_ &&
-                                  content_view_->GetPreferredSize({}).height() >
-                                      GetContentsBounds().height());
+  gfx::Rect contents_bounds = GetContentsBounds();
+  int available_height = contents_bounds.height();
+  if (header_container_ && !header_container_->children().empty()) {
+    available_height -=
+        header_container_->GetHeightForWidth(contents_bounds.width());
+  }
+  if (footer_container_ && !footer_container_->children().empty()) {
+    available_height -=
+        footer_container_->GetHeightForWidth(contents_bounds.width());
+  }
+  scroll_down_button_->SetVisible(content_view_->GetPreferredSize({}).height() >
+                                  available_height);
 
   const bool any_scroll_button_visible =
       scroll_up_button_->GetVisible() || scroll_down_button_->GetVisible();
 
   MenuItemView* const footnote = GetFootnote();
   if (footnote) {
+    // A pinned footer sits below `scroll_down_button_` at the bottom edge of
+    // the menu, so it keeps its rounded bottom corners even when overflowing.
+    const bool round_bottom_corners =
+        !any_scroll_button_visible || footnote->IsPinned();
     footnote->SetBottomCornersRadius(
-        any_scroll_button_visible ? 0
-                                  : background_rounded_corners_.lower_left(),
-        any_scroll_button_visible ? 0
-                                  : background_rounded_corners_.lower_right());
+        round_bottom_corners ? background_rounded_corners_.lower_left() : 0,
+        round_bottom_corners ? background_rounded_corners_.lower_right() : 0);
   }
 }
 
