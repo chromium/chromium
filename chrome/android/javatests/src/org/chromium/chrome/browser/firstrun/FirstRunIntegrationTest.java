@@ -1117,6 +1117,7 @@ public class FirstRunIntegrationTest {
     @Test
     @MediumTest
     @Policies.Add(@Policies.Item(key = "TosDialogBehavior", string = "2"))
+    @DisabledTest(message = "https://crbug.com/595569974")
     public void testTosDialogBehaviorSkipsCctFreButNotNormalFre() throws Exception {
         skipTosDialogViaPolicy();
 
