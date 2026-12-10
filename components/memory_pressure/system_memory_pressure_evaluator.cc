@@ -15,6 +15,8 @@
 #elif BUILDFLAG(IS_APPLE)
 #include "components/memory_pressure/disk_space_memory_pressure_evaluator_mac.h"
 #include "components/memory_pressure/system_memory_pressure_evaluator_mac.h"
+#elif BUILDFLAG(IS_ANDROID)
+#include "components/memory_pressure/system_memory_pressure_evaluator_android.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -56,6 +58,12 @@ SystemMemoryPressureEvaluator::CreateDefaultSystemEvaluator(
 #elif BUILDFLAG(IS_WIN)
   return ThresholdMemoryPressureEvaluator::CreateWithWinDefaults(
       monitor->CreateVoter(MemoryPressureVoterType::kAvailableMemory));
+#elif BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(features::kAndroidMemoryPressureEvaluator)) {
+    return SystemMemoryPressureEvaluatorAndroid::CreateWithDefaults(
+        monitor->CreateVoter(MemoryPressureVoterType::kAvailableMemory));
+  }
+  return nullptr;
 #else
   // Chrome OS and Chromecast evaluators are created in separate components.
   return nullptr;

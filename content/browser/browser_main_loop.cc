@@ -196,6 +196,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_android.h"
 #include "components/input/android/input_token_forwarder.h"
+#include "components/memory_pressure/system_memory_pressure_evaluator_android.h"
 #include "components/tracing/common/graphics_memory_dump_provider_android.h"
 #include "content/browser/android/browser_startup_controller.h"
 #include "content/browser/android/input_token_forwarder_manager.h"
@@ -403,9 +404,12 @@ CreateMemoryPressureMonitor(const base::CommandLine& command_line) {
     monitor->MaybeStartPlatformVoter();
 
 #if BUILDFLAG(IS_ANDROID)
-  if (auto evaluator = UserLevelMemoryPressureSignalGenerator::MaybeCreate(
-          monitor->CreateVoter())) {
-    monitor->SetSystemEvaluator(std::move(evaluator));
+  if (!base::FeatureList::IsEnabled(
+          memory_pressure::features::kAndroidMemoryPressureEvaluator)) {
+    if (auto evaluator = UserLevelMemoryPressureSignalGenerator::MaybeCreate(
+            monitor->CreateVoter())) {
+      monitor->SetSystemEvaluator(std::move(evaluator));
+    }
   }
 #endif
 

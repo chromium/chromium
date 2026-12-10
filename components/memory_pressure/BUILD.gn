@@ -23,6 +23,13 @@ source_set("memory_pressure") {
 
   deps = [ "//base" ]
 
+  if (is_android) {
+    sources += [
+      "system_memory_pressure_evaluator_android.cc",
+      "system_memory_pressure_evaluator_android.h",
+    ]
+  }
+
   if (is_apple) {
     sources += [
       "disk_space_memory_pressure_evaluator_mac.cc",
@@ -72,6 +79,10 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (is_android) {
+    sources += [ "system_memory_pressure_evaluator_android_unittest.cc" ]
+  }
 
   if (is_mac) {
     sources += [
