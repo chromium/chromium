@@ -6,7 +6,6 @@
 
 #import <optional>
 #import <utility>
-#import <variant>
 
 #import "base/check.h"
 #import "base/functional/bind.h"
@@ -40,7 +39,6 @@
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
-#import "third_party/abseil-cpp/absl/functional/overload.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -95,76 +93,6 @@ void LogActionsProto(
 }
 
 }  // namespace
-
-#pragma mark - ActorService::TaskEntry
-
-ActorService::TaskEntry::TaskEntry(std::unique_ptr<ActorTask> task)
-    : task_(std::move(task)) {
-  CHECK(task_);
-}
-
-ActorService::TaskEntry::TaskEntry(TaskEntry&&) noexcept = default;
-
-ActorService::TaskEntry& ActorService::TaskEntry::operator=(TaskEntry&&) =
-    default;
-
-ActorService::TaskEntry::~TaskEntry() = default;
-
-bool ActorService::TaskEntry::EnqueueActive(base::OnceClosure command) {
-  if (stopping_) {
-    return false;
-  }
-  pending_commands_.push_back(std::move(command));
-  return true;
-}
-
-bool ActorService::TaskEntry::EnqueueReply(ReplyCommand command) {
-  if (stopping_) {
-    cancelled_replies_.push_back(std::move(command));
-    return false;
-  }
-  pending_commands_.push_back(std::move(command));
-  return true;
-}
-
-void ActorService::TaskEntry::RunNextCommand() {
-  if (stopping_) {
-    // Tasks posted before the stop find an empty queue.
-    return;
-  }
-  CHECK(!pending_commands_.empty());
-  QueuedCommand command = std::move(pending_commands_.front());
-  pending_commands_.pop_front();
-  std::visit(
-      absl::Overload{[](base::OnceClosure&& active_command) {
-                       std::move(active_command).Run();
-                     },
-                     [](ReplyCommand&& reply_command) {
-                       std::move(reply_command).Run(CommandStatus::kActive);
-                     }},
-      std::move(command));
-}
-
-bool ActorService::TaskEntry::MarkStopping() {
-  if (stopping_) {
-    return false;
-  }
-  stopping_ = true;
-  while (!pending_commands_.empty()) {
-    QueuedCommand command = std::move(pending_commands_.front());
-    pending_commands_.pop_front();
-    if (auto* reply_command = std::get_if<ReplyCommand>(&command)) {
-      cancelled_replies_.push_back(std::move(*reply_command));
-    }
-  }
-  return true;
-}
-
-base::circular_deque<ActorService::ReplyCommand>
-ActorService::TaskEntry::TakeCancelledReplies() {
-  CHECK(stopping_);
-  return std::exchange(cancelled_replies_, {});
-}
 
 #pragma mark - ActorService
 
@@ -232,7 +160,7 @@ ActorTaskId ActorService::CreateTask(ActorTaskOptions options) {
       std::move(options.policy_checker),
       base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id));
 
-  active_tasks_.emplace(task_id, TaskEntry(std::move(task)));
+  active_tasks_.emplace(task_id, ActorTaskEntry(std::move(task)));
   task_policy_subscriptions_[task_id] = std::move(policy_subscription);
   // Extracted so the posted block captures only `TaskSourceInfo` instead of
   // the full `options` struct.
@@ -426,12 +354,13 @@ void ActorService::EnqueueActiveCommand(ActorTaskId task_id,
 }
 
 void ActorService::EnqueueReplyCommand(ActorTaskId task_id,
-                                       ReplyCommand command,
+                                       ActorTaskEntry::ReplyCommand command,
                                        const base::Location& location) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = active_tasks_.find(task_id);
   if (it == active_tasks_.end()) {
-    PostReply(base::BindOnce(std::move(command), CommandStatus::kCancelled),
+    PostReply(base::BindOnce(std::move(command),
+                             ActorTaskEntry::CommandStatus::kCancelled),
               location);
     return;
   }
@@ -488,9 +417,9 @@ void ActorService::DoPerformActions(
     std::string task_update,
     const absl::flat_hash_set<url::Origin>& added_writable_mainframe_origins,
     PerformActionsCallback callback,
-    CommandStatus status) {
+    ActorTaskEntry::CommandStatus status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (status == CommandStatus::kCancelled) {
+  if (status == ActorTaskEntry::CommandStatus::kCancelled) {
     // Already posted via `PostReply()`; invoke directly to keep FIFO order.
     std::move(callback).Run(
         MakePerformActionsResult(mojom::ActionResultCode::kTaskWentAway));
@@ -557,9 +486,9 @@ void ActorService::DoInterruptTask(
     ActorTaskId task_id,
     InterruptRequest request,
     InterventionResultCallback<InterruptTaskResult> callback,
-    CommandStatus status) {
+    ActorTaskEntry::CommandStatus status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (status == CommandStatus::kCancelled) {
+  if (status == ActorTaskEntry::CommandStatus::kCancelled) {
     // Already posted via `PostReply()`; invoke directly to keep FIFO order.
     std::move(callback).Run(base::unexpected(InterventionError::kTaskWentAway));
     return;
@@ -618,7 +547,7 @@ void ActorService::DoStopTask(ActorTaskId task_id,
 }
 
 void ActorService::CancelAndStopTask(ActorTaskId task_id,
-                                     TaskEntry& entry,
+                                     ActorTaskEntry& entry,
                                      ActorTaskStoppedReason reason,
                                      base::OnceClosure callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -656,11 +585,12 @@ void ActorService::OnTaskStopped(ActorTaskId task_id) {
   task_policy_subscriptions_.erase(task_id);
   auto node = active_tasks_.extract(task_id);
   CHECK(!node.empty());
-  TaskEntry& entry = node.mapped();
+  ActorTaskEntry& entry = node.mapped();
   // Cancel queued replies if the task stopped on its own.
   entry.MarkStopping();
-  for (ReplyCommand& command : entry.TakeCancelledReplies()) {
-    PostReply(base::BindOnce(std::move(command), CommandStatus::kCancelled));
+  for (ActorTaskEntry::ReplyCommand& command : entry.TakeCancelledReplies()) {
+    PostReply(base::BindOnce(std::move(command),
+                             ActorTaskEntry::CommandStatus::kCancelled));
   }
   const ActorTask& task = *entry.task();
   NotifyTaskStopped(task);

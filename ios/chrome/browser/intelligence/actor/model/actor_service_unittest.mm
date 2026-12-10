@@ -37,6 +37,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_task_entry.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
@@ -378,8 +379,8 @@ class ActorServiceTest : public PlatformTest {
   void SwapTask(ActorService* service,
                 ActorTaskId task_id,
                 std::unique_ptr<ActorTask> task) {
-    service->active_tasks_.insert_or_assign(
-        task_id, ActorService::TaskEntry(std::move(task)));
+    service->active_tasks_.insert_or_assign(task_id,
+                                            ActorTaskEntry(std::move(task)));
   }
 
   // Returns the hook `ActorService::CreateTask` gives to the task `task_id`.
