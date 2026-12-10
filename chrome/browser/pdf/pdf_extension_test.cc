@@ -927,7 +927,7 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionTest, EnsureCrossOriginRepliesBlocked) {
   TestGetSelectedTextReply(extension_host, false);
   EXPECT_EQ("",
             content::EvalJs(extension_host,
-                            "viewer.currentController.getSelectedText().then("
+                            "viewer.pluginController.getSelectedText().then("
                             "    result => result.selectedText);"));
 }
 

@@ -179,7 +179,7 @@ void PDFExtensionTestBase::TestGetSelectedTextReply(
     window.addEventListener('message', async function onMessage(event) {
       if (event.data?.type === 'getSelectedText') {
         window.removeEventListener('message', onMessage);
-        await viewer.currentController.getSelectedText();
+        await viewer.pluginController.getSelectedText();
         event.source.postMessage('flush', '*');
       }
     });

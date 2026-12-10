@@ -1727,7 +1727,7 @@ export class Viewport {
   }
 
   /**
-   * Handles a navigation request to a destination from the current controller.
+   * Handles a navigation request to a destination from the plugin controller.
    * @param x The in-screen x coordinate for the destination.
    *     If `x` is undefined, retain current x coordinate value.
    * @param y The in-screen y coordinate for the destination.
@@ -2077,11 +2077,6 @@ class ScrollContent {
    * @param content The new contents.
    */
   private attachContent_(content: Node) {
-    // We don't actually replace the content in the DOM, as the controller
-    // implementations take care of "removal" in controller-specific ways:
-    //
-    // 1. Plugin content gets added once, then hidden and revealed using CSS.
-    // 2. Ink content gets removed directly from the DOM on unload.
     if (!content.parentNode) {
       this.content_.appendChild(content);
     }

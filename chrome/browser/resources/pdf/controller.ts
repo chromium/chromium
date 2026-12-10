@@ -29,10 +29,14 @@ export interface SaveAttachmentMessageData {
   dataToSave: ArrayBuffer;
 }
 
-interface SaveDataMessageData {
-  dataToSave: ArrayBuffer;
-  token: string;
+interface SaveDataResult {
   fileName: string;
+  dataToSave: ArrayBuffer;
+  bypassSaveFileForTesting?: boolean;
+}
+
+interface SaveDataMessageData extends SaveDataResult {
+  token: string;
 }
 
 interface SaveDataBlockMessageData {
@@ -327,45 +331,6 @@ function createToken(): string {
   return Array.from(randomBytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export interface ContentController {
-  getEventTarget(): EventTarget;
-  beforeZoom(): void;
-  afterZoom(): void;
-  viewportChanged(): void;
-  rotateClockwise(): void;
-  rotateCounterclockwise(): void;
-  setDisplayAnnotations(displayAnnotations: boolean): void;
-  setTwoUpView(enableTwoUpView: boolean): void;
-
-  /** Triggers printing of the current document. */
-  print(): void;
-
-  /** Undo an annotation mode edit action. */
-  undo(): void;
-
-  /** Redo an annotation mode edit action. */
-  redo(): void;
-
-  /**
-   * Requests that the current document be saved.
-   * @param requestType The type of save request. If ANNOTATION, a response is
-   *     required, otherwise the controller may save the document to disk
-   *     internally.
-   */
-  save(requestType: SaveRequestType): Promise<{
-    fileName: string,
-    dataToSave: ArrayBuffer,
-    bypassSaveFileForTesting?: boolean,
-    editModeForTesting?: boolean,
-  }|null>;
-
-  /**
-   * Requests that the attachment at a certain index be saved.
-   * @param index The index of the attachment to be saved.
-   */
-  saveAttachment(index: number): Promise<SaveAttachmentMessageData>;
-}
-
 /** Event types dispatched by the plugin controller. */
 export enum PluginControllerEventType {
   // <if expr="enable_pdf_ink2">
@@ -383,7 +348,7 @@ export enum PluginControllerEventType {
  * `PluginControllerEventType.PLUGIN_MESSAGE` event containing the message from
  * the plugin, if a message type not handled by this controller is received.
  */
-export class PluginController implements ContentController {
+export class PluginController {
   private eventTarget_: EventTarget = new EventTarget();
   private isActive_: boolean = false;
   private plugin_?: PdfPluginElement;
@@ -392,9 +357,7 @@ export class PluginController implements ContentController {
   private viewport_?: Viewport;
   private getIsUserInitiatedCallback_: () => boolean = () => false;
   private pendingSaveTokens_:
-      Map<string,
-          PromiseResolver<{fileName: string, dataToSave: ArrayBuffer}|null>> =
-          new Map();
+      Map<string, PromiseResolver<SaveDataResult|null>> = new Map();
   private pendingSaveDataBlockTokens_:
       Map<string,
           PromiseResolver<{dataToSave: ArrayBuffer, totalFileSize: number}>> =
@@ -458,8 +421,6 @@ export class PluginController implements ContentController {
   getEventTarget() {
     return this.eventTarget_;
   }
-
-  viewportChanged() {}
 
   // <if expr="enable_pdf_ink2">
   setAnnotationMode(mode: AnnotationMode) {
@@ -545,19 +506,15 @@ export class PluginController implements ContentController {
     }
     return this.postMessageWithReply_(message);
   }
-  // </if>
 
   redo() {
-    // <if expr="enable_pdf_ink2">
     this.postMessage_({type: 'annotationRedo'});
-    // </if>
   }
 
   undo() {
-    // <if expr="enable_pdf_ink2">
     this.postMessage_({type: 'annotationUndo'});
-    // </if>
   }
+  // </if>
 
   /**
    * Notify the plugin to stop reacting to scroll events while zoom is taking
@@ -761,8 +718,7 @@ export class PluginController implements ContentController {
   }
 
   save(requestType: SaveRequestType) {
-    const resolver =
-        new PromiseResolver<{fileName: string, dataToSave: ArrayBuffer}|null>();
+    const resolver = new PromiseResolver<SaveDataResult|null>();
     const newToken = createToken();
     this.pendingSaveTokens_.set(newToken, resolver);
     this.postMessage_({
