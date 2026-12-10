@@ -2919,7 +2919,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                 }
 
                 // Register PrefChangeRegistrar using the current profile (regular or incognito).
-                mPrefChangeRegistrar = new PrefChangeRegistrar(UserPrefs.get(profile));
+                mPrefChangeRegistrar = UserPrefs.get(profile).createPrefChangeRegistrar();
                 mPrefChangeRegistrar.addObserver(
                         GlicPrefNames.GLIC_PINNED_TO_TABSTRIP,
                         () -> {

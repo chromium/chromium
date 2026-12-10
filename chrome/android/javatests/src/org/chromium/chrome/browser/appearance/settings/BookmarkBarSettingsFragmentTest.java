@@ -48,7 +48,6 @@ import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -69,7 +68,7 @@ public class BookmarkBarSettingsFragmentTest {
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private PrefService mPrefService;
     @Mock private Profile mProfile;
     @Mock private Tracker mTracker;
@@ -85,10 +84,10 @@ public class BookmarkBarSettingsFragmentTest {
         // Set up mocks.
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         TrackerFactory.setTrackerForTests(mTracker);
 
         // Set up natives.
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(true);
 
@@ -118,7 +117,6 @@ public class BookmarkBarSettingsFragmentTest {
 
     @AfterClass
     public static void tearDown() {
-        PrefChangeRegistrarJni.setInstanceForTesting(null);
         UserPrefsJni.setInstanceForTesting(null);
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(null);
         TrackerFactory.setTrackerForTests(null);

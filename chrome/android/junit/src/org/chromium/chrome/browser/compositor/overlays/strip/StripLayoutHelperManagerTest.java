@@ -135,7 +135,6 @@ import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.ServiceStatus;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tabs.TabAlert;
@@ -211,8 +210,8 @@ public class StripLayoutHelperManagerTest {
     @Mock private ActivityResultTracker mActivityResultTracker;
     @Mock private ActorKeyedService mActorKeyedService;
     @Mock private PrefService mPrefService;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJniMock;
     @Mock private NtbWebUiCoordinator.Natives mNtbWebUiCoordinatorJniMock;
     @Mock private WebContents mWebContents;
     @Mock private EventForwarder mEventForwarder;
@@ -264,8 +263,7 @@ public class StripLayoutHelperManagerTest {
 
         UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
         when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
-        when(mPrefChangeRegistrarJniMock.init(any(), any())).thenReturn(1L);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         mNtbWebUiNativePtr = JniUniquePtr.createForTesting(1L);
         NtbWebUiCoordinatorJni.setInstanceForTesting(mNtbWebUiCoordinatorJniMock);
         when(mNtbWebUiCoordinatorJniMock.init(any(), any(), anyLong()))

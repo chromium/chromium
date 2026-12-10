@@ -2732,7 +2732,7 @@ class TabImpl implements Tab {
         if (prefs == null) {
             return;
         }
-        mPrefChangeRegistrar = new PrefChangeRegistrar(prefs);
+        mPrefChangeRegistrar = prefs.createPrefChangeRegistrar();
         mPrefChangeRegistrar.addObserver(
                 AUTOFILL_PREF_USES_VIRTUAL_STRUCTURE, this::updateAutofillProviderState);
     }

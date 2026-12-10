@@ -62,7 +62,6 @@ import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.web_distiller.core.DistilledPagePrefs;
@@ -102,8 +101,8 @@ public class AccessibilitySettingsTest {
     @Mock private DistilledPagePrefs mDistilledPagePrefsMock;
 
     @Mock private HostZoomMapImpl.Natives mHostZoomMapBridgeMock;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJniMock;
     @Mock private PrefService mPrefServiceMock;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrarMock;
 
     @Rule // initialize mocks
     public MockitoRule rule = MockitoJUnit.rule();
@@ -135,7 +134,6 @@ public class AccessibilitySettingsTest {
                 .edit()
                 .remove(AccessibilityConstants.PAGE_ZOOM_INCLUDE_OS_ADJUSTMENT)
                 .commit();
-        PrefChangeRegistrarJni.setInstanceForTesting(null);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> AccessibilityStateTestHelper.setIsKnownScreenReaderEnabledForTesting(false));
         when(mDelegate.shouldShowImageDescriptionsSetting()).thenReturn(false);
@@ -486,8 +484,8 @@ public class AccessibilitySettingsTest {
     @SmallTest
     @Feature({"Accessibility"})
     public void testCaretBrowsingSplitScreenSync() {
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
         UserPrefs.setPrefServiceForTesting(mContextHandleMock, mPrefServiceMock);
+        when(mPrefServiceMock.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrarMock);
         when(mDelegate.getCaretBrowsingPreferenceKey())
                 .thenReturn(AccessibilitySettings.PREF_CARET_BROWSING);
         when(mDelegate.isCaretBrowsingEnabled()).thenReturn(false);

@@ -38,8 +38,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
-import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -62,7 +60,6 @@ public class SafetyHubMagicStackBuilderTest {
     @Mock private ModuleDelegate mModuleDelegate;
     @Mock private Callback<ModuleProvider> mBuildCallback;
     @Mock private PrefService mPrefService;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJniMock;
 
     private final OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier =
             new OneshotSupplierImpl<>();
@@ -93,7 +90,6 @@ public class SafetyHubMagicStackBuilderTest {
     @Test
     public void testBuild_UsesModuleDelegateProfile() {
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
         when(mModuleDelegate.getProfile()).thenReturn(mProfile);
         // The ProfileProvider supplier is never set, so build() must get the profile from the
         // ModuleDelegate.

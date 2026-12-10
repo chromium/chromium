@@ -74,8 +74,6 @@ import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
-import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -110,7 +108,6 @@ public class GlicSettingsUnitTest {
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
     @Mock private PrefService mPrefServiceMock;
     @Mock private CustomTabLauncher mCustomTabLauncher;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJniMock;
     @Mock private GlicKeyedService mGlicKeyedServiceMock;
     @Mock private GlicEnabling.Natives mGlicEnablingJniMock;
     @Mock private SettingsIndexData mSearchIndexDataMock;
@@ -122,7 +119,6 @@ public class GlicSettingsUnitTest {
     public void setUp() {
         mUserActionTester = new UserActionTester();
         UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedServiceMock);
         SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigation);
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);

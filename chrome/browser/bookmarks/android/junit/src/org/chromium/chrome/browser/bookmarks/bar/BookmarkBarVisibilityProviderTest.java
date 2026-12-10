@@ -52,7 +52,6 @@ import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -73,8 +72,8 @@ public class BookmarkBarVisibilityProviderTest {
 
     @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     @Mock private Configuration mConfig;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
     @Mock private PrefService mPrefService;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private Profile mProfile;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private BookmarkBarVisibilityObserver mObserver;
@@ -101,10 +100,11 @@ public class BookmarkBarVisibilityProviderTest {
 
         // Set up mocks.
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
+        // Also used for the profiles that the profile change tests switch to.
+        when(mUserPrefsJni.get(any())).thenReturn(mPrefService);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
 
         // Set up natives.
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
 
         // Cache configuration change observers.
@@ -121,7 +121,6 @@ public class BookmarkBarVisibilityProviderTest {
 
     @AfterClass
     public static void tearDown() {
-        PrefChangeRegistrarJni.setInstanceForTesting(null);
         UserPrefsJni.setInstanceForTesting(null);
     }
 
@@ -517,10 +516,10 @@ public class BookmarkBarVisibilityProviderTest {
         clearInvocations(mObserver);
         Profile newProfile = Mockito.mock(Profile.class);
         when(newProfile.getOriginalProfile()).thenReturn(newProfile);
-        PrefService newPrefService = Mockito.mock(PrefService.class);
+        PrefService newPrefService = PrefService.createForTesting();
         when(mUserPrefsJni.get(newProfile)).thenReturn(newPrefService);
-        when(newPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        newPrefService.setInteger(
+                Pref.BOOKMARK_BAR_VISIBILITY_STATE, BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
 
         mProfileSupplier.set(newProfile);
         verify(mObserver, times(1))

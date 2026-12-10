@@ -217,7 +217,7 @@ import java.util.Set;
         if (mPrefChangeRegistrar != null) return;
         PrefService prefService = UserPrefs.get(profile);
         mPrefService = prefService;
-        mPrefChangeRegistrar = new PrefChangeRegistrar(prefService);
+        mPrefChangeRegistrar = prefService.createPrefChangeRegistrar();
         mPrefChangeRegistrar.addObserver(
                 Pref.RESTORE_ON_STARTUP, this::updateCachedRestoreOnStartupPref);
         mPrefChangeRegistrar.addObserver(

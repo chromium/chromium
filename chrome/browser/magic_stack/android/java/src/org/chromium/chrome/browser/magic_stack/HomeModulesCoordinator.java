@@ -142,7 +142,7 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
                         mModuleDelegateHost,
                         mHomeModulesConfigManager);
 
-        mPrefChangeRegistrar = new PrefChangeRegistrar(UserPrefs.get(profile));
+        mPrefChangeRegistrar = UserPrefs.get(profile).createPrefChangeRegistrar();
         mPrefChangeRegistrar.addObserver(Pref.NTP_MODULES_VISIBLE, this::onCardsPolicyChanged);
     }
 

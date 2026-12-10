@@ -74,7 +74,6 @@ import org.chromium.components.omnibox.AutocompleteMatch;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -96,7 +95,6 @@ import java.util.concurrent.ExecutionException;
 public class VoiceRecognitionHandlerUnitTest {
     private static final GURL DEFAULT_URL = JUnitTestGURLs.URL_1;
     private static final GURL DEFAULT_SEARCH_URL = JUnitTestGURLs.SEARCH_URL;
-    private static final long FAKE_PREF_REGISTRAR = 1L;
 
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
@@ -114,7 +112,7 @@ public class VoiceRecognitionHandlerUnitTest {
     @Mock private Profile mProfile;
     @Mock private Profile mProfile2;
     @Mock private PrefService mPrefs;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private Runnable mOnCanceled;
     @Mock private VoicePlateIntegration mVoicePlateIntegration;
@@ -144,8 +142,7 @@ public class VoiceRecognitionHandlerUnitTest {
                 .getForProfile(any());
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
         UserPrefs.setPrefServiceForTesting(mProfile2, mPrefs);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
-        lenient().doReturn(FAKE_PREF_REGISTRAR).when(mPrefChangeRegistrarJni).init(any(), any());
+        lenient().doReturn(mPrefChangeRegistrar).when(mPrefs).createPrefChangeRegistrar();
         lenient().doReturn(mProfile).when(mProfile).getOriginalProfile();
         lenient().doReturn(mProfile2).when(mProfile2).getOriginalProfile();
         lenient().doReturn(true).when(mPrefs).getBoolean(Pref.AUDIO_CAPTURE_ALLOWED);
@@ -277,7 +274,7 @@ public class VoiceRecognitionHandlerUnitTest {
 
     @Test
     public void testIsVoiceSearchEnabled_UpdateAfterProfileSet() {
-        clearInvocations(mPrefChangeRegistrarJni, mObserver);
+        clearInvocations(mPrefChangeRegistrar, mObserver);
         SettableMonotonicObservableSupplier<Profile> profileSupplier =
                 ObservableSuppliers.createMonotonic();
         var intentHandler = new VoiceRecognitionIntentHandler(mWindowAndroid, profileSupplier);
@@ -297,24 +294,24 @@ public class VoiceRecognitionHandlerUnitTest {
 
         profileSupplier.set(mProfile);
         assertFalse(handler.isVoiceSearchEnabled());
-        verify(mPrefChangeRegistrarJni).add(FAKE_PREF_REGISTRAR, Pref.AUDIO_CAPTURE_ALLOWED);
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.AUDIO_CAPTURE_ALLOWED), any());
         verify(mObserver).onVoiceAvailabilityImpacted();
         handler.destroy();
     }
 
     @Test
     public void testOnProfileUpdated_recreatesPrefChangeRegistrarAndCleansUpOnDestroy() {
-        verify(mPrefChangeRegistrarJni).add(FAKE_PREF_REGISTRAR, Pref.AUDIO_CAPTURE_ALLOWED);
-        clearInvocations(mPrefChangeRegistrarJni, mObserver);
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.AUDIO_CAPTURE_ALLOWED), any());
+        clearInvocations(mPrefChangeRegistrar, mObserver);
 
         mProfileSupplier.set(mProfile2);
-        verify(mPrefChangeRegistrarJni).destroy(FAKE_PREF_REGISTRAR);
-        verify(mPrefChangeRegistrarJni).add(FAKE_PREF_REGISTRAR, Pref.AUDIO_CAPTURE_ALLOWED);
+        verify(mPrefChangeRegistrar).destroy();
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.AUDIO_CAPTURE_ALLOWED), any());
         verify(mObserver).onVoiceAvailabilityImpacted();
-        clearInvocations(mPrefChangeRegistrarJni, mObserver);
+        clearInvocations(mPrefChangeRegistrar, mObserver);
 
         mHandler.destroy();
-        verify(mPrefChangeRegistrarJni).destroy(FAKE_PREF_REGISTRAR);
+        verify(mPrefChangeRegistrar).destroy();
     }
 
     @Test

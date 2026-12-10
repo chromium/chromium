@@ -210,7 +210,6 @@ import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.SigninFeatures;
@@ -327,8 +326,8 @@ public class ToolbarManagerUnitTest {
     @Mock private ActorKeyedService mActorKeyedService;
     @Mock private GlicKeyedService mGlicKeyedService;
     @Mock private TabBottomSheetManager mTabBottomSheetManager;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
     @Mock private PrefService mPrefService;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private TabModel mIncognitoTabModel;
     @Mock private Profile mIncognitoProfile;
     @Mock private SubscriptionEligibilityService mSubscriptionEligibilityService;
@@ -380,8 +379,8 @@ public class ToolbarManagerUnitTest {
                 .thenReturn(null);
         LocationBarModelJni.setInstanceForTesting(mLocationBarModelNatives);
         when(mLocationBarModelNatives.init(any())).thenReturn(mNativeLocationBarModelAndroid);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         UserPrefs.setPrefServiceForTesting(mIncognitoProfile, mPrefService);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         SceneLayerJni.setInstanceForTesting(mSceneLayerNatives);

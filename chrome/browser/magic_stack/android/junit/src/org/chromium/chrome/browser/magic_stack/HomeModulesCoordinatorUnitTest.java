@@ -65,7 +65,6 @@ import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig.DisplayStyle;
 import org.chromium.components.browser_ui.widget.displaystyle.VerticalDisplayStyle;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.segmentation_platform.ClassificationResult;
 import org.chromium.components.segmentation_platform.prediction_status.PredictionStatus;
@@ -120,7 +119,7 @@ public class HomeModulesCoordinatorUnitTest {
     @Mock private ModuleProvider mModuleProvider;
     @Mock private HomeModulesRankingHelper.Natives mHomeModulesRankingHelperJniMock;
     @Mock private PrefService mPrefService;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJniMock;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
 
     @Captor private ArgumentCaptor<DisplayStyleObserver> mDisplayStyleObserver;
     @Captor private ArgumentCaptor<Callback<ClassificationResult>> mClassificationResultCaptor;
@@ -157,7 +156,7 @@ public class HomeModulesCoordinatorUnitTest {
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         HomeModulesRankingHelperJni.setInstanceForTesting(mHomeModulesRankingHelperJniMock);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJniMock);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
 
         FeatureOverrides.newBuilder()
                 .enable(ChromeFeatureList.SEGMENTATION_PLATFORM_EPHEMERAL_CARD_RANKER)
@@ -223,13 +222,9 @@ public class HomeModulesCoordinatorUnitTest {
 
     @Test
     public void testOnCardsPolicyChanged() {
-        long nativePrefChangeRegistrar = 1L;
-        when(mPrefChangeRegistrarJniMock.init(any(), eq(mPrefService)))
-                .thenReturn(nativePrefChangeRegistrar);
         mCoordinator = createCoordinator();
         mCoordinator.setMediatorForTesting(mMediator);
-        verify(mPrefChangeRegistrarJniMock)
-                .add(nativePrefChangeRegistrar, Pref.NTP_MODULES_VISIBLE);
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.NTP_MODULES_VISIBLE), any());
 
         // Verifies that the modules aren't hidden when the policy enables the cards.
         when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
@@ -245,7 +240,7 @@ public class HomeModulesCoordinatorUnitTest {
         assertNotNull(mRecyclerView.getAdapter());
 
         mCoordinator.destroy();
-        verify(mPrefChangeRegistrarJniMock).destroy(nativePrefChangeRegistrar);
+        verify(mPrefChangeRegistrar).destroy();
     }
 
     @Test

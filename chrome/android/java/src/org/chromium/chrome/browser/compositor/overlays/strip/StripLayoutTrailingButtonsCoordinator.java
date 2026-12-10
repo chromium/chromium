@@ -647,7 +647,7 @@ public class StripLayoutTrailingButtonsCoordinator {
             mPrefChangeRegistrar.destroy();
             mPrefChangeRegistrar = null;
         }
-        mPrefChangeRegistrar = new PrefChangeRegistrar(UserPrefs.get(profile));
+        mPrefChangeRegistrar = UserPrefs.get(profile).createPrefChangeRegistrar();
         mPrefChangeRegistrar.addObserver(
                 GlicPrefNames.GLIC_PINNED_TO_TABSTRIP, this::onGlicPrefChanged);
     }

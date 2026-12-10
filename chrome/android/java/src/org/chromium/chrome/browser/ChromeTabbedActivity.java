@@ -2729,9 +2729,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                 }
 
                                 mPrefChangeRegistrar =
-                                        new PrefChangeRegistrar(
-                                                UserPrefs.get(
-                                                        profileProvider.getOriginalProfile()));
+                                        UserPrefs.get(profileProvider.getOriginalProfile())
+                                                .createPrefChangeRegistrar();
                                 mPrefChangeRegistrar.addObserver(
                                         Pref.INCOGNITO_MODE_AVAILABILITY,
                                         this::onIncognitoModeAvailabilityChanged);

@@ -10,8 +10,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -61,8 +59,6 @@ import org.chromium.chrome.browser.ui.actions.ActionId;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarHostManager.Host;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.GlicIneligibilityReason;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
-import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -86,7 +82,6 @@ public class BottomBarMediatorUnitTest {
     @Mock private BottomBarEducationCoordinator mEducationCoordinator;
     @Mock private BottomBarLongPressMenuHandler mLongPressMenuHandler;
     @Mock private Tab mTab;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
 
     private final PrefService mPrefService = PrefService.createForTesting();
     private SettableNullableObservableSupplier<Tab> mTabSupplier;
@@ -122,7 +117,6 @@ public class BottomBarMediatorUnitTest {
         // Registered default of prefs::kBottomBarGlicButtonEnabled.
         mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
 
         DisplayMetrics displayMetrics = new DisplayMetrics();
         displayMetrics.density = 1.0f;
@@ -137,13 +131,6 @@ public class BottomBarMediatorUnitTest {
         if (mMediator != null) {
             mMediator.destroy();
         }
-    }
-
-    /** Sets the GLIC button pref and simulates the resulting native pref change notification. */
-    private void setGlicButtonEnabled(boolean enabled) {
-        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, enabled);
-        assertNotNull(mMediator);
-        mMediator.notifyGlicButtonEnabledChangedForTesting();
     }
 
     @Test
@@ -238,7 +225,7 @@ public class BottomBarMediatorUnitTest {
 
         // Disabling via prefs should hide the button (confirming listener was registered on
         // candidate promotion).
-        setGlicButtonEnabled(false);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
         verify(mButtonManager, times(2)).setButtonVisibility(ActionId.GLIC, false);
     }
 
@@ -251,14 +238,13 @@ public class BottomBarMediatorUnitTest {
 
         assertNotNull(mMediator);
         verify(mButtonManager).setButtonVisibility(ActionId.GLIC, true);
-        verify(mPrefChangeRegistrarJni).add(anyLong(), eq(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED));
 
         // Toggle GLIC button OFF via prefs.
-        setGlicButtonEnabled(false);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
         verify(mButtonManager).setButtonVisibility(ActionId.GLIC, false);
 
         // Toggle GLIC button ON via prefs.
-        setGlicButtonEnabled(true);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, true);
         verify(mButtonManager, times(2)).setButtonVisibility(ActionId.GLIC, true);
     }
 

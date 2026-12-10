@@ -69,7 +69,7 @@ import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelega
 import org.chromium.components.critical_actions.ActionType;
 import org.chromium.components.critical_actions.OpenConversationResult;
 import org.chromium.components.favicon.LargeIconBridgeJni;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
@@ -99,7 +99,6 @@ import java.util.function.Supplier;
 @RunWith(ParameterizedRobolectricTestRunner.class)
 public class HistoryContentManagerUnitTest {
     private static final long FAKE_LARGE_ICON_BRIDGE_NATIVE_PTR = 1L;
-    private static final long FAKE_PREF_CHANGE_REGISTRAR_NATIVE_PTR = 2L;
 
     @Rule(order = Rule.DEFAULT_ORDER - 1)
     public final BaseRobolectricTestRule mBaseRule = new BaseRobolectricTestRule();
@@ -149,7 +148,7 @@ public class HistoryContentManagerUnitTest {
     @Mock private SyncService mSyncService;
     @Mock private UserPrefsJni mUserPrefsJni;
     @Mock private PrefService mPrefService;
-    @Mock private PrefChangeRegistrarJni mPrefChangeRegistrarJni;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private BrowsingHistoryBridge.Natives mBrowsingHistoryBridgeJni;
     @Captor private ArgumentCaptor<SyncService.SyncStateChangedListener> mSyncListenerCaptor;
     private final boolean mIsIdentityManagerSourceOfAccounts;
@@ -175,9 +174,7 @@ public class HistoryContentManagerUnitTest {
         IdentityServicesProviderJni.setInstanceForTesting(mIdentityServicesProviderJni);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
-        when(mPrefChangeRegistrarJni.init(any(), eq(mPrefService)))
-                .thenReturn(FAKE_PREF_CHANGE_REGISTRAR_NATIVE_PTR);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         BrowsingHistoryBridgeJni.setInstanceForTesting(mBrowsingHistoryBridgeJni);
         when(mSigninAndHistorySyncActivityLauncher
                         .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
@@ -417,7 +414,7 @@ public class HistoryContentManagerUnitTest {
         Supplier<BottomSheetController> bottomSheetController =
                 SupplierUtils.of(mBottomSheetController);
         Runnable hideSoftKeyboard = () -> {};
-        clearInvocations(mSigninManager, mLargeIconBridgeJni, mPrefChangeRegistrarJni);
+        clearInvocations(mSigninManager, mLargeIconBridgeJni, mPrefService);
 
         assertThrows(
                 AssertionError.class,
@@ -454,13 +451,13 @@ public class HistoryContentManagerUnitTest {
         verify(mUnusedHistoryProvider, never()).setObserver(any());
         verify(mSigninManager, never()).addSignInStateObserver(any());
         verify(mLargeIconBridgeJni, never()).init();
-        verify(mPrefChangeRegistrarJni, never()).init(any(), any());
+        verify(mPrefService, never()).createPrefChangeRegistrar();
     }
 
     @Test
     public void testCreateForPageInfo_offTheRecordProfile_asserts() {
         when(mOtrProfile.isOffTheRecord()).thenReturn(true);
-        clearInvocations(mSigninManager, mLargeIconBridgeJni, mPrefChangeRegistrarJni);
+        clearInvocations(mSigninManager, mLargeIconBridgeJni, mPrefService);
 
         assertThrows(
                 AssertionError.class,
@@ -480,7 +477,7 @@ public class HistoryContentManagerUnitTest {
         verify(mUnusedHistoryProvider, never()).setObserver(any());
         verify(mSigninManager, never()).addSignInStateObserver(any());
         verify(mLargeIconBridgeJni, never()).init();
-        verify(mPrefChangeRegistrarJni, never()).init(any(), any());
+        verify(mPrefService, never()).createPrefChangeRegistrar();
     }
 
     @Test
@@ -495,7 +492,7 @@ public class HistoryContentManagerUnitTest {
         verify(mLargeIconBridgeJni).destroy(FAKE_LARGE_ICON_BRIDGE_NATIVE_PTR);
         assertNull(mHistoryContentManager.getLargeIconBridge());
         verify(mSigninManager).removeSignInStateObserver(mHistoryContentManager);
-        verify(mPrefChangeRegistrarJni).destroy(FAKE_PREF_CHANGE_REGISTRAR_NATIVE_PTR);
+        verify(mPrefChangeRegistrar).destroy();
         verify(mSyncService).removeSyncStateChangedListener(mSyncListenerCaptor.getValue());
     }
 

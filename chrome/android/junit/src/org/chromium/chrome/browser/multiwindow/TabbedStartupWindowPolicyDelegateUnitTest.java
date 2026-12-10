@@ -51,7 +51,6 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.SyncService;
@@ -73,7 +72,7 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
     @Mock private Profile mProfile;
     @Mock private PrefService mPrefService;
     @Mock private SyncService mSyncService;
-    @Mock private PrefChangeRegistrar.Natives mMockPrefChangeRegistrarNatives;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private TabbedStartupWindowPolicyDelegate.Natives mMockDelegateNatives;
 
     private TabbedStartupWindowPolicyDelegate mDelegate;
@@ -84,11 +83,10 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
         TabbedStartupWindowPolicyDelegate.setInstanceForTesting(null);
         TabbedStartupWindowPolicyDelegateJni.setInstanceForTesting(mMockDelegateNatives);
         when(mMockDelegateNatives.getSessionStartupUrls(any())).thenReturn(List.of());
-        PrefChangeRegistrarJni.setInstanceForTesting(mMockPrefChangeRegistrarNatives);
-        when(mMockPrefChangeRegistrarNatives.init(any(), any())).thenReturn(117L);
         when(mSyncService.getAccountInfo()).thenReturn(TestAccounts.ACCOUNT1);
         when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.HISTORY));
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         ChromeMultiInstancePersistentStore.ensureInitialized();
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
@@ -676,7 +674,7 @@ public class TabbedStartupWindowPolicyDelegateUnitTest {
         assertTrue(ChromeMultiInstancePersistentStore.readRestoreOnStartupUrls().isEmpty());
 
         // Verify that we never register preference observer.
-        verify(mMockPrefChangeRegistrarNatives, never()).init(any(), any());
+        verify(mPrefService, never()).createPrefChangeRegistrar();
         verify(mMockDelegateNatives, never()).getSessionStartupUrls(any());
         verify(mSyncService, never()).addSyncStateChangedListener(any());
     }

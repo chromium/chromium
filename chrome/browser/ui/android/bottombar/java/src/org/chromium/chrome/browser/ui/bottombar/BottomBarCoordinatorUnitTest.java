@@ -62,8 +62,6 @@ import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
-import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.TestActivity;
@@ -86,7 +84,6 @@ public class BottomBarCoordinatorUnitTest {
     @Mock private ThemeColorProvider mThemeColorProvider;
     @Mock private BottomBarMediator.VisibilityDelegate mVisibilityDelegate;
     @Mock private Profile mProfile;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
 
     private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private Tracker mTracker;
@@ -124,7 +121,6 @@ public class BottomBarCoordinatorUnitTest {
         // Registered default of prefs::kBottomBarGlicButtonEnabled.
         mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         when(mActionRegistry.get(ActionId.NEW_TAB)).thenReturn(mActionSupplier);
         when(mActionRegistry.get(ActionId.HOME_BUTTON)).thenReturn(mHomeActionSupplier);
@@ -411,14 +407,12 @@ public class BottomBarCoordinatorUnitTest {
 
         // Toggle GLIC button OFF via prefs.
         BottomBarConfigUtils.setGlicButtonEnabled(mProfile, /* enabled= */ false);
-        mCoordinator.getMediatorForTesting().notifyGlicButtonEnabledChangedForTesting();
 
         // Extra button should be GONE.
         assertEquals(View.GONE, extraContainer.getVisibility());
 
         // Toggle GLIC button ON via prefs.
         BottomBarConfigUtils.setGlicButtonEnabled(mProfile, /* enabled= */ true);
-        mCoordinator.getMediatorForTesting().notifyGlicButtonEnabledChangedForTesting();
 
         // Extra button should be VISIBLE again with GLIC.
         assertEquals(View.VISIBLE, extraContainer.getVisibility());

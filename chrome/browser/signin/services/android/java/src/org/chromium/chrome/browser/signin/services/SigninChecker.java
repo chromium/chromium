@@ -57,7 +57,7 @@ public class SigninChecker implements Destroyable {
         mIdentityManager = signinManager.getIdentityManager();
         mAccountManagerFacade = AccountManagerFacadeProvider.getInstance();
         mPrefService = prefService;
-        mPrefChangeRegistrar = new PrefChangeRegistrar(mPrefService);
+        mPrefChangeRegistrar = mPrefService.createPrefChangeRegistrar();
         mPrefChangeRegistrar.addObserver(
                 Pref.SIGNIN_ALLOWED,
                 () -> maybeSignOutIfSigninNotAllowed(SignoutReason.PREF_CHANGED));

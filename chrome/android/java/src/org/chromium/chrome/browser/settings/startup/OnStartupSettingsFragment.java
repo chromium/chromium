@@ -144,7 +144,7 @@ public class OnStartupSettingsFragment extends ChromeBaseSettingsFragment {
         if (mPrefChangeRegistrar != null) {
             mPrefChangeRegistrar.destroy();
         }
-        mPrefChangeRegistrar = new PrefChangeRegistrar(prefService);
+        mPrefChangeRegistrar = prefService.createPrefChangeRegistrar();
         mPrefChangeRegistrar.addObserver(
                 Pref.RESTORE_ON_STARTUP,
                 () -> {

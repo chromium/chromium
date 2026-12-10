@@ -79,7 +79,7 @@ public class FeedbackPolicyManager {
         mPrefChangeRegistrar =
                 (sPrefChangeRegistrarForTesting != null)
                         ? sPrefChangeRegistrarForTesting
-                        : new PrefChangeRegistrar(UserPrefs.get(mProfile));
+                        : UserPrefs.get(mProfile).createPrefChangeRegistrar();
 
         mPrefChangeRegistrar.addObserver(Pref.USER_FEEDBACK_ALLOWED, this::onPreferenceChange);
         onPreferenceChange();

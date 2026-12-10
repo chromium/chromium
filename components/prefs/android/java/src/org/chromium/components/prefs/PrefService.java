@@ -12,7 +12,9 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** PrefService provides read and write access to native PrefService. */
@@ -46,10 +48,11 @@ public class PrefService {
      * <p>The returned instance stores preferences in an in-memory map rather than native prefs, so
      * it does not consult native {@code PrefRegistry} defaults or enforce registered pref types.
      * Unset keys default to type zero-values ({@code false}, {@code 0}, {@code 0.0}, {@code 0L},
-     * {@code ""}), and policy/recommendation queries return {@code false}.
+     * {@code ""}), and policy/recommendation queries return {@code false}. {@link
+     * PrefChangeRegistrar} observers are notified when a value changes.
      */
     public static PrefService createForTesting() {
-        return new FakePrefService();
+        return new FakePrefServiceForTesting();
     }
 
     /**
@@ -189,16 +192,42 @@ public class PrefService {
         return PrefServiceJni.get().isDefaultValuePreference(mNativePrefServiceAndroid, preference);
     }
 
-    private static class FakePrefService extends PrefService {
-        private final Map<String, Object> mValues = new HashMap<>();
+    /** Returns a new {@link PrefChangeRegistrar} observing this PrefService. */
+    public PrefChangeRegistrar createPrefChangeRegistrar() {
+        return new PrefChangeRegistrar(this);
+    }
 
-        private FakePrefService() {
+    private static class FakePrefServiceForTesting extends PrefService {
+        private final Map<String, Object> mValues = new HashMap<>();
+        private final List<FakePrefChangeRegistrarForTesting> mRegistrars = new ArrayList<>();
+
+        private FakePrefServiceForTesting() {
             super(0);
         }
 
         @Override
+        public PrefChangeRegistrar createPrefChangeRegistrar() {
+            FakePrefChangeRegistrarForTesting registrar = new FakePrefChangeRegistrarForTesting();
+            mRegistrars.add(registrar);
+            return registrar;
+        }
+
+        private void setValue(String preference, Object value) {
+            if (value.equals(mValues.put(preference, value))) return;
+            notifyRegistrars(preference);
+        }
+
+        private void notifyRegistrars(String preference) {
+            for (FakePrefChangeRegistrarForTesting registrar : new ArrayList<>(mRegistrars)) {
+                PrefChangeRegistrar.PrefObserver observer = registrar.mObservers.get(preference);
+                if (observer != null) observer.onPreferenceChange();
+            }
+        }
+
+        @Override
         public void clearPref(String preference) {
-            mValues.remove(preference);
+            if (mValues.remove(preference) == null) return;
+            notifyRegistrars(preference);
         }
 
         @Override
@@ -213,7 +242,7 @@ public class PrefService {
 
         @Override
         public void setBoolean(String preference, boolean value) {
-            mValues.put(preference, value);
+            setValue(preference, value);
         }
 
         @Override
@@ -223,7 +252,7 @@ public class PrefService {
 
         @Override
         public void setInteger(String preference, int value) {
-            mValues.put(preference, value);
+            setValue(preference, value);
         }
 
         @Override
@@ -233,7 +262,7 @@ public class PrefService {
 
         @Override
         public void setDouble(String preference, double value) {
-            mValues.put(preference, value);
+            setValue(preference, value);
         }
 
         @Override
@@ -243,7 +272,7 @@ public class PrefService {
 
         @Override
         public void setLong(String preference, long value) {
-            mValues.put(preference, value);
+            setValue(preference, value);
         }
 
         @Override
@@ -253,7 +282,7 @@ public class PrefService {
 
         @Override
         public void setString(String preference, String value) {
-            mValues.put(preference, value);
+            setValue(preference, value);
         }
 
         @Override
@@ -279,6 +308,29 @@ public class PrefService {
         @Override
         public boolean isDefaultValuePreference(String preference) {
             return !mValues.containsKey(preference);
+        }
+
+        /** Notifies observers of changes to this fake's values, as native would. */
+        private class FakePrefChangeRegistrarForTesting extends PrefChangeRegistrar {
+            private final Map<String, PrefObserver> mObservers = new HashMap<>();
+
+            @Override
+            public void addObserver(String preference, PrefObserver observer) {
+                assert !mObservers.containsKey(preference)
+                        : "Only one observer should be added to each preference.";
+                mObservers.put(preference, observer);
+            }
+
+            @Override
+            public void removeObserver(String preference) {
+                mObservers.remove(preference);
+            }
+
+            @Override
+            public void destroy() {
+                mRegistrars.remove(this);
+                mObservers.clear();
+            }
         }
     }
 

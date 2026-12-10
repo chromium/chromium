@@ -56,7 +56,6 @@ import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -80,7 +79,7 @@ public class SearchActivityPreferencesManagerTest {
     @Mock private TemplateUrl mTemplateUrlMock;
     @Mock private Profile mProfile;
     @Mock private PrefService mPrefs;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private LensController mLensController;
     @Mock private IdentityManager mIdentityManager;
 
@@ -107,9 +106,8 @@ public class SearchActivityPreferencesManagerTest {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlServiceMock);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
+        lenient().when(mPrefs.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         lenient().doReturn(mProfile).when(mProfile).getOriginalProfile();
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
-        lenient().doReturn(FAKE_PREF_REGISTRAR).when(mPrefChangeRegistrarJni).init(any(), any());
         lenient().doReturn(true).when(mPrefs).getBoolean(Pref.AUDIO_CAPTURE_ALLOWED);
         VoiceRecognitionUtil.setHasRecognitionIntentHandlerForTesting(true);
         IdentityServicesProvider.setIdentityManagerForTesting(mIdentityManager);

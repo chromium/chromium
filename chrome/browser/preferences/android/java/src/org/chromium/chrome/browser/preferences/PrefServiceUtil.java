@@ -14,6 +14,6 @@ import org.chromium.components.user_prefs.UserPrefs;
 public class PrefServiceUtil {
     /** Create a PrefChangeRegistrar watching the UserPrefs of a Profile. */
     public static PrefChangeRegistrar createFor(Profile profile) {
-        return new PrefChangeRegistrar(UserPrefs.get(profile.getOriginalProfile()));
+        return UserPrefs.get(profile.getOriginalProfile()).createPrefChangeRegistrar();
     }
 }

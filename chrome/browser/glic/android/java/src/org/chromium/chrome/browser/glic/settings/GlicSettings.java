@@ -198,7 +198,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
         CustomTabLauncher customTabLauncher = getCustomTabLauncher();
 
         PrefService prefService = UserPrefs.get(getProfile());
-        mPrefChangeRegistrar = new PrefChangeRegistrar(prefService);
+        mPrefChangeRegistrar = prefService.createPrefChangeRegistrar();
 
         GlicKeyedService glicService = GlicKeyedServiceFactory.getForProfile(getProfile());
 

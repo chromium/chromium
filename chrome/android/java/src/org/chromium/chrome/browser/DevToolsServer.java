@@ -47,7 +47,7 @@ public class DevToolsServer {
     }
 
     public DevToolsServer(String socketNamePrefix, PrefService prefService) {
-        this(socketNamePrefix, prefService, new PrefChangeRegistrar(prefService));
+        this(socketNamePrefix, prefService, prefService.createPrefChangeRegistrar());
     }
 
     @VisibleForTesting

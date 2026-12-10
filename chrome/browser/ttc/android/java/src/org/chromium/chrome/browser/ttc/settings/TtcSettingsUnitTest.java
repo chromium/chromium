@@ -58,7 +58,6 @@ import org.chromium.chrome.browser.ttc.TtcKeyedServiceFactory;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -78,7 +77,7 @@ public class TtcSettingsUnitTest {
     @Mock private Profile mOffTheRecordProfile;
     @Mock private PrefService mPrefService;
     @Mock private UserPrefs.Natives mUserPrefsJni;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private TtcKeyedService mService;
     @Mock private SettingsIndexData mSettingsIndexData;
     @Mock private TtcShortcutUtils.Natives mShortcutUtilsJni;
@@ -88,7 +87,7 @@ public class TtcSettingsUnitTest {
     @Before
     public void setUp() {
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
         TtcShortcutUtilsJni.setInstanceForTesting(mShortcutUtilsJni);
         when(mShortcutUtilsJni.getKeyLabels(anyString())).thenReturn(new String[] {"Key"});
         when(mShortcutUtilsJni.canonicalize(anyString())).thenReturn("");
@@ -369,11 +368,10 @@ public class TtcSettingsUnitTest {
     public void testShortcutsFollowPrefsWithoutKeyboard() {
         // The rows follow their prefs even while hidden, for when a keyboard is connected.
         setHardKeyboardConnected(false);
-        when(mPrefChangeRegistrarJni.init(any(), eq(mPrefService))).thenReturn(1L);
         launchFragment(mProfile);
 
-        verify(mPrefChangeRegistrarJni).add(1L, Pref.TTC_KEYBOARD_SHORTCUT);
-        verify(mPrefChangeRegistrarJni).add(1L, Pref.TTC_HOLD_TO_SPEAK_SHORTCUT);
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.TTC_KEYBOARD_SHORTCUT), any());
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.TTC_HOLD_TO_SPEAK_SHORTCUT), any());
     }
 
     @Test
@@ -498,14 +496,13 @@ public class TtcSettingsUnitTest {
 
     @Test
     public void testSwitchesFollowPrefsUntilDestroyed() {
-        when(mPrefChangeRegistrarJni.init(any(), eq(mPrefService))).thenReturn(1L);
         TtcSettings fragment = launchFragment(mProfile);
-        verify(mPrefChangeRegistrarJni).add(1L, Pref.TTC_MICROPHONE_CHIME_ENABLED);
-        verify(mPrefChangeRegistrarJni).add(1L, Pref.TTC_CAPTIONS_ENABLED);
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.TTC_MICROPHONE_CHIME_ENABLED), any());
+        verify(mPrefChangeRegistrar).addObserver(eq(Pref.TTC_CAPTIONS_ENABLED), any());
 
         FragmentManager fragmentManager = mActivity.getSupportFragmentManager();
         fragmentManager.beginTransaction().remove(fragment).commitNow();
-        verify(mPrefChangeRegistrarJni).destroy(1L);
+        verify(mPrefChangeRegistrar).destroy();
     }
 
     @Test

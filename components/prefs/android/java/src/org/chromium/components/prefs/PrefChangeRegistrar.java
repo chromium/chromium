@@ -18,7 +18,8 @@ import java.util.Map;
  * This class is the Java implementation of native PrefChangeRegistrar. It receives notification for
  * changes of one or more preferences from native PrefService.
  *
- * <p>Note that {@link #destroy} should be called to destroy the native PrefChangeRegistrar.
+ * <p>Create one with {@link PrefService#createPrefChangeRegistrar()}. Note that {@link #destroy}
+ * should be called to destroy the native PrefChangeRegistrar.
  */
 @NullMarked
 public class PrefChangeRegistrar {
@@ -34,9 +35,12 @@ public class PrefChangeRegistrar {
     private long mNativeRegistrar;
 
     /** Initialize native PrefChangeRegistrar. */
-    public PrefChangeRegistrar(PrefService prefs) {
+    PrefChangeRegistrar(PrefService prefs) {
         mNativeRegistrar = PrefChangeRegistrarJni.get().init(this, prefs);
     }
+
+    /** For subclasses that don't use native, such as the in-memory test PrefService's. */
+    PrefChangeRegistrar() {}
 
     /**
      * Add an observer to be notified of changes to the specified preference.

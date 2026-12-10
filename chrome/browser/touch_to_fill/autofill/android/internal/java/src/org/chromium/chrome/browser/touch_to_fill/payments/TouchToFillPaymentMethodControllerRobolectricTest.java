@@ -219,8 +219,6 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.payments.ui.InputProtector;
 import org.chromium.components.payments.ui.test_support.FakeClock;
-import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -593,8 +591,7 @@ public class TouchToFillPaymentMethodControllerRobolectricTest {
     @Mock private TouchToFillResourceProvider mResourceProvider;
     @Mock private Profile mProfile;
     @Mock private PersonalDataManager mPersonalDataManager;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
-    @Mock private PrefService mPrefService;
+    private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private UserPrefs.Natives mUserPrefsJni;
 
     public TouchToFillPaymentMethodControllerRobolectricTest() {
@@ -614,9 +611,9 @@ public class TouchToFillPaymentMethodControllerRobolectricTest {
                 .thenReturn(R.drawable.google_pay);
         when(mResourceProvider.getBnplIssuerDrawableId(anyString(), anyBoolean()))
                 .thenReturn(R.drawable.bnpl_icon_generic);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
         PersonalDataManagerFactory.setInstanceForTesting(mPersonalDataManager);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
         mCoordinator =
                 new TouchToFillPaymentMethodCoordinator(
@@ -636,7 +633,6 @@ public class TouchToFillPaymentMethodControllerRobolectricTest {
     @After
     public void tearDown() {
         mCoordinator.hideSheet();
-        PrefChangeRegistrarJni.setInstanceForTesting(null);
         UserPrefsJni.setInstanceForTesting(null);
         BNPL_SUGGESTION.getPaymentsPayload().setExtractedAmount(null);
         mActionTester.tearDown();

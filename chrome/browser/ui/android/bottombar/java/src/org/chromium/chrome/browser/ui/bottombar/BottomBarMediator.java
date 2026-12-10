@@ -420,7 +420,7 @@ public class BottomBarMediator
         if (isGlicCandidate) {
             if (mGlicButtonPrefChangeRegistrar == null) {
                 mGlicButtonPrefChangeRegistrar =
-                        new PrefChangeRegistrar(UserPrefs.get(mOriginalProfile));
+                        UserPrefs.get(mOriginalProfile).createPrefChangeRegistrar();
                 mGlicButtonPrefChangeRegistrar.addObserver(
                         Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, this::onGlicButtonEnabledChanged);
             }
@@ -450,13 +450,6 @@ public class BottomBarMediator
     private void onGlicButtonEnabledChanged() {
         if (mOriginalProfile != null) {
             updateGlicVisibility(mOriginalProfile);
-        }
-    }
-
-    /** Simulates a change notification for the observed GLIC button pref, if it is observed. */
-    /*package*/ void notifyGlicButtonEnabledChangedForTesting() {
-        if (mGlicButtonPrefChangeRegistrar != null) {
-            onGlicButtonEnabledChanged();
         }
     }
 

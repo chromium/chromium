@@ -220,7 +220,7 @@ public class AccessibilitySettings extends PreferenceFragmentCompat
         String caretBrowsingKey = mDelegate.getCaretBrowsingPreferenceKey();
         if (caretBrowsingKey != null) {
             mPrefChangeRegistrar =
-                    new PrefChangeRegistrar(UserPrefs.get(mDelegate.getBrowserContextHandle()));
+                    UserPrefs.get(mDelegate.getBrowserContextHandle()).createPrefChangeRegistrar();
             mPrefObserver = this::updateCaretBrowsingPref;
             mPrefChangeRegistrar.addObserver(caretBrowsingKey, mPrefObserver);
         }

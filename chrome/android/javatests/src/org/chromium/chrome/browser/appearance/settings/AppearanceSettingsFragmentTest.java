@@ -93,7 +93,6 @@ import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -115,7 +114,7 @@ public class AppearanceSettingsFragmentTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private GlicEnabling.Natives mGlicEnablingJni;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private PrefService mPrefService;
     @Mock private Profile mProfile;
     @Mock private SettingsIndexData mIndexData;
@@ -140,12 +139,12 @@ public class AppearanceSettingsFragmentTest {
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
+        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
 
         // Set up natives.
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJni);
         // Settings may resolve and cache the bottom bar candidate; reset it after every test.
         BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(null);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
 
         // Cache bookmark bar setting observers.
@@ -212,7 +211,6 @@ public class AppearanceSettingsFragmentTest {
     @AfterClass
     public static void tearDown() {
         GlicEnablingJni.setInstanceForTesting(null);
-        PrefChangeRegistrarJni.setInstanceForTesting(null);
         UserPrefsJni.setInstanceForTesting(null);
     }
 

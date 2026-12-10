@@ -121,8 +121,6 @@ import org.chromium.components.critical_actions.OpenConversationResult;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridgeJni;
-import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.SigninFeatures;
@@ -216,7 +214,6 @@ public class HistoryUiTest {
     @Mock private SigninManager mSigninManager;
     @Mock private IdentityManager mIdentityManager;
     @Mock private SyncService mSyncService;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarJni;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private PackageManager mPackageManager;
     @Mock private FilterSheetCoordinator<String> mAppFilterSheet;
@@ -253,6 +250,7 @@ public class HistoryUiTest {
         LargeIconBridgeJni.setInstanceForTesting(mMockLargeIconBridgeJni);
         doReturn(1L).when(mMockLargeIconBridgeJni).init();
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
+        doReturn(mProfile).when(mProfile).getOriginalProfile();
         doReturn(mPrefService).when(mUserPrefsJni).get(mProfile);
         mPrefService.setBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY, true);
         mPrefService.setBoolean(HistoryManager.HISTORY_CLUSTERS_VISIBLE_PREF, true);
@@ -261,7 +259,6 @@ public class HistoryUiTest {
         doReturn(mSigninManager).when(mIdentityService).getSigninManager(mProfile);
         doReturn(mIdentityManager).when(mIdentityService).getIdentityManager(mProfile);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
         IncognitoUtils.setEnabledForTesting(true);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         // The actor filter is only shown when Glic web actuation is available for the profile.
@@ -611,6 +608,7 @@ public class HistoryUiTest {
     @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
     public void testCriticalActions_DeletionDisabled_EndPadding() {
         // Deleting history is disabled by policy, so rows have no remove button.
+        // Also hides the clear browsing data header, so rows start one position earlier.
         mPrefService.setBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY, false);
         mAdapter.setSelectionActive(false);
         HistoryItem itemWithActions = createItemWithCriticalActions();
@@ -628,7 +626,7 @@ public class HistoryUiTest {
                 mActivity.getResources().getDimensionPixelSize(R.dimen.default_list_row_padding);
 
         // The chevron is the row's end button, so no extra end padding is added.
-        HistoryItemView viewWithActions = (HistoryItemView) getItemView(4);
+        HistoryItemView viewWithActions = (HistoryItemView) getItemView(3);
         Assert.assertEquals(itemWithActions, viewWithActions.getItem());
         Assert.assertEquals(View.GONE, viewWithActions.getRemoveButtonForTests().getVisibility());
         Assert.assertEquals(
@@ -636,19 +634,19 @@ public class HistoryUiTest {
         Assert.assertEquals(0, getContentEndPadding(viewWithActions));
 
         // Without any end button, the end padding keeps the text off the edge.
-        HistoryItemView viewWithoutActions = (HistoryItemView) getItemView(5);
+        HistoryItemView viewWithoutActions = (HistoryItemView) getItemView(4);
         Assert.assertEquals(itemWithoutActions, viewWithoutActions.getItem());
         Assert.assertEquals(defaultEndPadding, getContentEndPadding(viewWithoutActions));
 
         // Selection mode hides the chevron, so the row has no end button and gets the padding.
-        toggleItemSelection(2);
+        toggleItemSelection(1);
         Assert.assertEquals(View.GONE, viewWithActions.getRemoveButtonForTests().getVisibility());
         Assert.assertEquals(
                 View.GONE, viewWithActions.getCriticalActionsExpandIcon().getVisibility());
         Assert.assertEquals(defaultEndPadding, getContentEndPadding(viewWithActions));
 
         // Leaving selection mode shows the chevron again, so the padding is removed.
-        toggleItemSelection(2);
+        toggleItemSelection(1);
         Assert.assertEquals(
                 View.VISIBLE, viewWithActions.getCriticalActionsExpandIcon().getVisibility());
         Assert.assertEquals(0, getContentEndPadding(viewWithActions));

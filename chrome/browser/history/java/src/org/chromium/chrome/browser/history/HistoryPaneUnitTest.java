@@ -50,7 +50,6 @@ import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.prefs.PrefChangeRegistrar;
-import org.chromium.components.prefs.PrefChangeRegistrarJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
@@ -105,13 +104,13 @@ public class HistoryPaneUnitTest {
     @Mock private PaneHubController mPaneHubController;
     @Mock private BrowsingHistoryBridge.Natives mBrowsingHistoryBridgeNatives;
     @Mock private PrefService mPrefService;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Mock private UserPrefs.Natives mUserPrefsNatives;
     @Mock private LargeIconBridge.Natives mLargeIconBridgeNatives;
     @Mock private SigninManager mSigninManager;
     @Mock private IdentityServicesProvider mIdentityService;
     @Mock private IdentityManager mIdentityManager;
     @Mock private SyncService mSyncService;
-    @Mock private PrefChangeRegistrar.Natives mPrefChangeRegistrarNatives;
     @Mock private IncognitoUtils.Natives mIncognitoUtilsNatives;
     @Mock private AsyncTabLauncher mRegularAsyncTabLauncher;
     @Mock private AsyncTabLauncher mIncognitoAsyncTabLauncher;
@@ -140,13 +139,13 @@ public class HistoryPaneUnitTest {
                 .when(mBrowsingHistoryBridgeNatives)
                 .init(any(), any());
         doReturn(mPrefService).when(mUserPrefsNatives).get(any());
+        doReturn(mPrefChangeRegistrar).when(mPrefService).createPrefChangeRegistrar();
         UserPrefsJni.setInstanceForTesting(mUserPrefsNatives);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNatives);
         IdentityServicesProvider.setInstanceForTests(mIdentityService);
         doReturn(mSigninManager).when(mIdentityService).getSigninManager(mProfile);
         doReturn(mIdentityManager).when(mIdentityService).getIdentityManager(mProfile);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
-        PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarNatives);
         IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsNatives);
         doReturn(mSigninCoordinator)
                 .when(mSigninAndHistorySyncActivityLauncher)
