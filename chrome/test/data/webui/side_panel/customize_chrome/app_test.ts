@@ -154,6 +154,9 @@ suite('AppTest', () => {
 
   test('app has no side panel header', () => {
     assertFalse(!!customizeChromeApp.shadowRoot.querySelector('#header'));
+    const container =
+        customizeChromeApp.shadowRoot.querySelector<HTMLElement>('#container')!;
+    assertEquals('8px', getComputedStyle(container).paddingTop);
   });
 
   suite('SidePanelHeader', () => {
@@ -169,15 +172,25 @@ suite('AppTest', () => {
       loadTimeData.overrideValues({sidePanelHeaderEnabled: originalEnabled});
     });
 
-    function getHeaderTitle(): string {
-      const heading = customizeChromeApp.shadowRoot.querySelector('#header h1');
+    function getHeaderHeading(): HTMLElement {
+      const heading = customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+          '#header h1');
       assertTrue(!!heading);
-      return heading.textContent.trim();
+      return heading;
+    }
+
+    function getHeaderTitle(): string {
+      return getHeaderHeading().textContent.trim();
     }
 
     function getHeaderBackButton(): HTMLElement|null {
       return customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
           '#header #backButton');
+    }
+
+    function getHeaderIcon(): HTMLElement|null {
+      return customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+          '#header #headerIcon');
     }
 
     async function openCategories(): Promise<Element> {
@@ -209,22 +222,58 @@ suite('AppTest', () => {
     test('header shows the side panel title', () => {
       assertEquals(loadTimeData.getString('title'), getHeaderTitle());
       assertFalse(!!getHeaderBackButton());
-      // Like the title of the Android side panel's own header.
-      const heading =
-          customizeChromeApp.shadowRoot.querySelector('#header h1')!;
-      assertEquals(
-          12,
-          heading.getBoundingClientRect().left -
-              customizeChromeApp.getBoundingClientRect().left);
+      const heading = getHeaderHeading();
+      assertEquals('400', getComputedStyle(heading).fontWeight);
       // Announces the title of a subpage while focus stays on the back button.
       assertEquals('polite', heading.getAttribute('aria-live'));
     });
 
+    test('header shows a decorative edit icon on the overview', () => {
+      const icon = getHeaderIcon();
+      assertTrue(!!icon);
+      assertEquals('true', icon.getAttribute('aria-hidden'));
+      const iconStyle = getComputedStyle(icon);
+      assertTrue(iconStyle.webkitMaskImage.includes('icon_edit'));
+      assertTrue(
+          iconStyle.getPropertyValue('-webkit-mask-size').startsWith('20px'));
+      // Colored like the title. The test page doesn't define the title color,
+      // so set one.
+      customizeChromeApp.style.setProperty(
+          '--cr-primary-text-color', 'rgb(1, 2, 3)');
+      assertEquals('rgb(1, 2, 3)', getComputedStyle(getHeaderHeading()).color);
+      assertEquals('rgb(1, 2, 3)', iconStyle.backgroundColor);
+      const appLeft = customizeChromeApp.getBoundingClientRect().left;
+      const iconRect = icon.getBoundingClientRect();
+      assertEquals(24, iconRect.width);
+      assertEquals(24, iconRect.height);
+      assertEquals(12, iconRect.left - appLeft);
+      assertEquals(
+          48, getHeaderHeading().getBoundingClientRect().left - appLeft);
+    });
+
+    test('content starts 16px below the header', () => {
+      const header =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>('#header')!;
+      const firstCard =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+              '#appearance')!;
+      assertEquals(
+          16,
+          firstCard.getBoundingClientRect().top -
+              header.getBoundingClientRect().bottom);
+      // The scrollbar starts there too.
+      const container =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+              '#container')!;
+      assertEquals(
+          '16px',
+          getComputedStyle(container, '::-webkit-scrollbar-track').marginTop);
+    });
+
     test('close button stays in view when the title does not fit', () => {
-      const heading = customizeChromeApp.shadowRoot.querySelector('#header h1');
+      const heading = getHeaderHeading();
       const closeButton =
           customizeChromeApp.shadowRoot.querySelector('#closeButton');
-      assertTrue(!!heading);
       assertTrue(!!closeButton);
 
       customizeChromeApp.style.width = '100px';
@@ -241,18 +290,19 @@ suite('AppTest', () => {
       const categoriesPage = await openCategories();
       assertEquals(
           loadTimeData.getString('categoriesHeader'), getHeaderTitle());
+      assertFalse(!!getHeaderIcon());
       const backButton = getHeaderBackButton();
       assertTrue(!!backButton);
       assertEquals(loadTimeData.getString('backButton'), backButton.ariaLabel);
       assertEquals(loadTimeData.getString('backButton'), backButton.title);
-      // The back button is as large as the close button, with its icon 12px
-      // from the edge like the title on the overview.
+      // The back button is as large as the close button, keeping the title at
+      // 48px like on the overview.
+      const appLeft = customizeChromeApp.getBoundingClientRect().left;
       assertEquals(44, backButton.getBoundingClientRect().width);
       assertEquals(44, backButton.getBoundingClientRect().height);
+      assertEquals(2, backButton.getBoundingClientRect().left - appLeft);
       assertEquals(
-          2,
-          backButton.getBoundingClientRect().left -
-              customizeChromeApp.getBoundingClientRect().left);
+          48, getHeaderHeading().getBoundingClientRect().left - appLeft);
       const categoriesHeading =
           categoriesPage.shadowRoot!.querySelector<HTMLElement>('#heading');
       assertTrue(!!categoriesHeading);
@@ -284,6 +334,12 @@ suite('AppTest', () => {
       assertTrue(toolbarPage.classList.contains('selected'));
       assertEquals(loadTimeData.getString('title'), getHeaderTitle());
       assertFalse(!!getHeaderBackButton());
+      // The title stays where the overview has it.
+      assertTrue(!!getHeaderIcon());
+      assertEquals(
+          48,
+          getHeaderHeading().getBoundingClientRect().left -
+              customizeChromeApp.getBoundingClientRect().left);
       const toolbarHeading = toolbarPage.shadowRoot!.querySelector('#heading');
       assertTrue(isVisible(toolbarHeading));
       assertTrue(
@@ -303,6 +359,7 @@ suite('AppTest', () => {
           customizeChromeApp.$.overviewPage.classList.contains('selected'));
       assertEquals(loadTimeData.getString('title'), getHeaderTitle());
       assertFalse(!!getHeaderBackButton());
+      assertTrue(!!getHeaderIcon());
     });
 
     test('header back button goes back one page', async () => {
@@ -324,6 +381,7 @@ suite('AppTest', () => {
           customizeChromeApp.$.overviewPage.classList.contains('selected'));
       assertEquals(loadTimeData.getString('title'), getHeaderTitle());
       assertFalse(!!getHeaderBackButton());
+      assertTrue(!!getHeaderIcon());
     });
 
     test('opening a subpage focuses the header back button', async () => {
@@ -382,8 +440,7 @@ suite('AppTest', () => {
       const themesPage = await openThemes('x'.repeat(200));
 
       assertTrue(themesPage.classList.contains('selected'));
-      const heading =
-          customizeChromeApp.shadowRoot.querySelector('#header h1')!;
+      const heading = getHeaderHeading();
       assertGT(heading.scrollWidth, heading.clientWidth);
       const appRect = customizeChromeApp.getBoundingClientRect();
       const backRect = getHeaderBackButton()!.getBoundingClientRect();
@@ -400,12 +457,18 @@ suite('AppTest', () => {
       const originalDir = document.documentElement.dir;
       document.documentElement.dir = 'rtl';
       try {
+        const iconRect = getHeaderIcon()!.getBoundingClientRect();
+        const overviewTitleRect = getHeaderHeading().getBoundingClientRect();
+        const overviewCloseRect =
+            customizeChromeApp.shadowRoot.querySelector('#closeButton')!
+                .getBoundingClientRect();
+        assertGE(iconRect.left, overviewTitleRect.right);
+        assertGE(overviewTitleRect.left, overviewCloseRect.right);
+
         await openCategories();
 
         const backRect = getHeaderBackButton()!.getBoundingClientRect();
-        const titleRect =
-            customizeChromeApp.shadowRoot.querySelector('#header h1')!
-                .getBoundingClientRect();
+        const titleRect = getHeaderHeading().getBoundingClientRect();
         const closeRect =
             customizeChromeApp.shadowRoot.querySelector('#closeButton')!
                 .getBoundingClientRect();

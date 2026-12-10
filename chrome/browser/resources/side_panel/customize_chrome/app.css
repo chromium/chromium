@@ -49,22 +49,28 @@
   min-height: 44px;
 }
 
+#headerIcon {
+  --cr-icon-color: var(--cr-primary-text-color);
+  /* 20px glyph inside a 24px box, matching the Android refresh spec. */
+  --cr-icon-size: 20px;
+  height: 24px;
+  /* 24px + 2 * 12px = 48px, like #backButton, so the title does not shift on
+   * subpages. */
+  margin: 0 12px;
+  width: 24px;
+}
+
 #header h1 {
   color: var(--cr-primary-text-color);
   flex: 1;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 24px;
   margin: 0;
-  margin-inline-start: 12px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-#backButton + h1 {
-  margin-inline-start: 0;
 }
 
 #header cr-icon-button {
@@ -88,6 +94,13 @@
   flex: 1;
   height: auto;
   min-height: 0;
+  /* Spacing between the header and the content in the Android spec. */
+  padding-block-start: 16px;
+}
+
+/* Matches the padding above, overriding .sp-scroller-top-of-page. */
+:host([side-panel-header-enabled_]) #container::-webkit-scrollbar-track {
+  margin-block-start: 16px;
 }
 
 .section {

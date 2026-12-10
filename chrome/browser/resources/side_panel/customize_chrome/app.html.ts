@@ -15,7 +15,9 @@ ${this.sidePanelHeaderEnabled_ ? html`
           aria-label="$i18n{backButton}" title="$i18n{backButton}"
           @click="${this.onBackClick_}">
       </cr-icon-button>
-    ` : ''}
+    ` : html`
+      <div id="headerIcon" class="cr-icon icon-edit" aria-hidden="true"></div>
+    `}
     <h1 aria-live="polite">${this.getHeaderTitle_()}</h1>
     <cr-icon-button id="closeButton" iron-icon="cr:close"
         aria-label="$i18n{close}" title="$i18n{close}"
