@@ -8,12 +8,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/flat_set.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
@@ -40,6 +42,31 @@ bool DropOversizedConversationAnchorId(CriticalActionEntry& entry) {
   // `navigation_cache_`.
   entry.conversation_anchor_id = std::string();
   return true;
+}
+
+template <typename Cache, typename Predicate>
+void ErasePendingNavigationActionsIf(Cache& cache, Predicate predicate) {
+  for (auto it = cache.begin(); it != cache.end();) {
+    std::erase_if(it->second.pending_actions, predicate);
+    if (!it->second.visit_id.has_value() &&
+        it->second.pending_actions.empty()) {
+      it = cache.Erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+template <typename Cache, typename Predicate>
+void ErasePendingConversationIdsIf(Cache& cache, Predicate predicate) {
+  for (auto it = cache.begin(); it != cache.end();) {
+    std::erase_if(it->second, predicate);
+    if (it->second.empty()) {
+      it = cache.Erase(it);
+    } else {
+      ++it;
+    }
+  }
 }
 
 }  // namespace
@@ -96,11 +123,6 @@ void CriticalActionService::Shutdown() {
     DropPendingActions(state,
                        VisitIdResolutionOutcome::kEvictedServiceShutdown);
   }
-  navigation_cache_.Clear();
-  redirect_metrics_recorder_.Clear();
-  task_to_conversation_cache_.Clear();
-  task_to_anchor_cache_.Clear();
-
   for (const auto& [_, actions] : task_to_critical_action_ids_cache_) {
     for (const auto& pending_action : actions) {
       RecordConversationIdDeferredResolutionOutcome(
@@ -108,7 +130,7 @@ void CriticalActionService::Shutdown() {
           ConversationIdDeferredResolutionOutcome::kEvictedServiceShutdown);
     }
   }
-  task_to_critical_action_ids_cache_.Clear();
+  ClearAllCaches();
   backend_.Reset();
 }
 
@@ -135,9 +157,9 @@ void CriticalActionService::OnHistoryDeletions(
   // Always clean up by `deleted_visit_ids()` as well, since an action's
   // `timestamp` can fall outside `time_range()` even when its visit is inside.
   if (!deletion_info.deleted_visit_ids().empty()) {
-    std::vector<int64_t> visit_ids(deletion_info.deleted_visit_ids().begin(),
-                                   deletion_info.deleted_visit_ids().end());
-    DeleteCriticalActionsByVisitIds(visit_ids);
+    DeleteCriticalActionsByVisitIds(
+        base::flat_set<int64_t>(std::from_range, base::sorted_unique,
+                                deletion_info.deleted_visit_ids()));
   }
 }
 
@@ -359,6 +381,16 @@ void CriticalActionService::DeleteCriticalAction(
   if (!backend_) {
     return;
   }
+  ErasePendingNavigationActionsIf(
+      navigation_cache_,
+      [critical_action_id](const CriticalActionEntry& entry) {
+        return entry.critical_action_id == critical_action_id;
+      });
+  ErasePendingConversationIdsIf(
+      task_to_critical_action_ids_cache_,
+      [critical_action_id](const PendingCriticalAction& pending) {
+        return pending.critical_action_id == critical_action_id;
+      });
   backend_.AsyncCall(&CriticalActionBackend::DeleteCriticalAction)
       .WithArgs(std::string(critical_action_id));
 }
@@ -370,18 +402,42 @@ void CriticalActionService::DeleteCriticalActionsInTimeRange(
   if (!backend_) {
     return;
   }
+  ErasePendingNavigationActionsIf(
+      navigation_cache_,
+      [start_time, end_time](const CriticalActionEntry& entry) {
+        return entry.timestamp >= start_time && entry.timestamp < end_time;
+      });
+  ErasePendingConversationIdsIf(
+      task_to_critical_action_ids_cache_,
+      [start_time, end_time](const PendingCriticalAction& pending) {
+        return pending.timestamp >= start_time && pending.timestamp < end_time;
+      });
   backend_.AsyncCall(&CriticalActionBackend::DeleteCriticalActionsInTimeRange)
       .WithArgs(start_time, end_time);
 }
 
 void CriticalActionService::DeleteCriticalActionsByVisitIds(
-    const std::vector<int64_t>& visit_ids) {
+    base::flat_set<int64_t> visit_ids) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!backend_) {
+  if (!backend_ || visit_ids.empty()) {
     return;
   }
+  for (auto it = navigation_cache_.begin(); it != navigation_cache_.end();) {
+    if (it->second.visit_id.has_value() &&
+        visit_ids.contains(*it->second.visit_id)) {
+      it = navigation_cache_.Erase(it);
+    } else {
+      ++it;
+    }
+  }
+  ErasePendingConversationIdsIf(
+      task_to_critical_action_ids_cache_,
+      [&visit_ids](const PendingCriticalAction& pending) {
+        return pending.visit_id > 0 && visit_ids.contains(pending.visit_id);
+      });
+  redirect_metrics_recorder_.RemoveVisits(visit_ids);
   backend_.AsyncCall(&CriticalActionBackend::DeleteCriticalActionsByVisitIds)
-      .WithArgs(visit_ids);
+      .WithArgs(std::move(visit_ids).extract());
 }
 
 void CriticalActionService::DeleteAllCriticalActions() {
@@ -389,7 +445,17 @@ void CriticalActionService::DeleteAllCriticalActions() {
   if (!backend_) {
     return;
   }
+  ClearAllCaches();
   backend_.AsyncCall(&CriticalActionBackend::DeleteAllCriticalActions);
+}
+
+void CriticalActionService::ClearAllCaches() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  navigation_cache_.Clear();
+  redirect_metrics_recorder_.Clear();
+  task_to_conversation_cache_.Clear();
+  task_to_critical_action_ids_cache_.Clear();
+  task_to_anchor_cache_.Clear();
 }
 
 void CriticalActionService::DropPendingActions(
@@ -478,7 +544,8 @@ ConversationIdResolutionOutcome CriticalActionService::MaybeSetConversationId(
       task_to_critical_action_ids_cache_.Get(entry.actor_task_id);
   if (critical_action_it != task_to_critical_action_ids_cache_.end()) {
     critical_action_it->second.push_back(
-        PendingCriticalAction{entry.critical_action_id, entry.action_source});
+        PendingCriticalAction{entry.critical_action_id, entry.action_source,
+                              entry.timestamp, entry.visit_id});
     return ConversationIdResolutionOutcome::kDeferredCacheMiss;
   }
 
@@ -493,9 +560,9 @@ ConversationIdResolutionOutcome CriticalActionService::MaybeSetConversationId(
     }
   }
   task_to_critical_action_ids_cache_.Put(
-      entry.actor_task_id,
-      std::vector<PendingCriticalAction>{
-          {entry.critical_action_id, entry.action_source}});
+      entry.actor_task_id, std::vector<PendingCriticalAction>{
+                               {entry.critical_action_id, entry.action_source,
+                                entry.timestamp, entry.visit_id}});
 
   return ConversationIdResolutionOutcome::kDeferredCacheMiss;
 }

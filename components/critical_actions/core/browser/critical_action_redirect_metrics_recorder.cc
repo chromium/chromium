@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/check.h"
+#include "base/containers/flat_set.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "components/critical_actions/core/browser/critical_action_metrics.h"
@@ -89,6 +90,29 @@ void CriticalActionRedirectMetricsRecorder::OnActionResolvedToVisit(
     it = visits_to_actions_cache_.Put(visit_id, std::vector<VisitAction>());
   }
   it->second.push_back(VisitAction{source, action_type});
+}
+
+void CriticalActionRedirectMetricsRecorder::RemoveVisits(
+    const base::flat_set<int64_t>& visit_ids) {
+  if (visit_ids.empty()) {
+    return;
+  }
+  for (auto it = visits_to_actions_cache_.begin();
+       it != visits_to_actions_cache_.end();) {
+    if (visit_ids.contains(it->first)) {
+      it = visits_to_actions_cache_.Erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto it = visit_redirect_types_.begin();
+       it != visit_redirect_types_.end();) {
+    if (visit_ids.contains(it->first)) {
+      it = visit_redirect_types_.Erase(it);
+    } else {
+      ++it;
+    }
+  }
 }
 
 void CriticalActionRedirectMetricsRecorder::Clear() {

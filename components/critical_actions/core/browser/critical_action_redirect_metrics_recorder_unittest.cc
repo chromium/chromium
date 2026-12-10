@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "base/containers/flat_set.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 #include "components/history/core/browser/history_types.h"
@@ -172,6 +173,35 @@ TEST_F(CriticalActionRedirectMetricsRecorderTest,
   // Only the redirect seen after Clear() is remembered: visit 10 is now known
   // redirected, but its action was dropped. Visit 20's redirect was forgotten.
   histogram_tester_.ExpectTotalCount(kClientInRedirectActor, 0);
+}
+
+TEST_F(CriticalActionRedirectMetricsRecorderTest,
+       RemoveVisitsDropsOnlyMatchingVisits) {
+  recorder_.OnActionResolvedToVisit(10, ActionSource::kActor,
+                                    ActionType::kFormFill);
+  recorder_.OnActionResolvedToVisit(12, ActionSource::kActor,
+                                    ActionType::kDownload);
+  recorder_.OnURLVisited(MakeVisit(21, kClientRedirectChainEnd, 20));
+  recorder_.OnURLVisited(MakeVisit(23, kServerRedirectChainEnd, 22));
+
+  recorder_.RemoveVisits(base::flat_set<int64_t>{10, 20, 999});
+
+  // Removed visits no longer record histograms.
+  recorder_.OnURLVisited(MakeVisit(11, kClientRedirectChainEnd, 10));
+  recorder_.OnActionResolvedToVisit(20, ActionSource::kActor,
+                                    ActionType::kFormFill);
+  histogram_tester_.ExpectTotalCount(kClientInRedirectActor, 0);
+  histogram_tester_.ExpectTotalCount(kServerInRedirectActor, 0);
+
+  // Unrelated visits remain intact. Check visit 22 before visit 12's redirect
+  // fills `visit_redirect_types_` (capacity 2) and evicts visit 22.
+  recorder_.OnActionResolvedToVisit(22, ActionSource::kActor,
+                                    ActionType::kSettingChange);
+  recorder_.OnURLVisited(MakeVisit(13, kClientRedirectChainEnd, 12));
+  histogram_tester_.ExpectUniqueSample(kClientInRedirectActor,
+                                       ActionType::kDownload, 1);
+  histogram_tester_.ExpectUniqueSample(kServerInRedirectActor,
+                                       ActionType::kSettingChange, 1);
 }
 
 }  // namespace

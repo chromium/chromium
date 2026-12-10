@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/lru_cache.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
@@ -131,7 +132,7 @@ class CriticalActionService : public KeyedService,
 
   // UI thread entry point to delete all critical action records associated with
   // the given visit IDs.
-  void DeleteCriticalActionsByVisitIds(const std::vector<int64_t>& visit_ids);
+  void DeleteCriticalActionsByVisitIds(base::flat_set<int64_t> visit_ids);
 
   // UI thread entry point to delete all critical action records.
   void DeleteAllCriticalActions();
@@ -148,6 +149,9 @@ class CriticalActionService : public KeyedService,
     std::string anchor_id;
     bool was_dropped_too_long = false;
   };
+
+  // Clears all UI-thread in-memory caches without recording eviction metrics.
+  void ClearAllCaches();
 
   void DropPendingActions(NavigationState& state,
                           VisitIdResolutionOutcome reason);
@@ -199,6 +203,8 @@ class CriticalActionService : public KeyedService,
   struct PendingCriticalAction {
     std::string critical_action_id;
     ActionSource action_source;
+    base::Time timestamp;
+    int64_t visit_id = 0;
   };
 
   // Capacity-limited LRU cache mapping actor_task_id to pending critical
@@ -210,7 +216,7 @@ class CriticalActionService : public KeyedService,
 
   // Capacity-limited LRU cache mapping actor_task_id to its current
   // conversation anchor state. Only populated when action-level chat linkouts
-  // are enabled. Cleared on Shutdown().
+  // are enabled. Cleared on full deletion and `Shutdown()`.
   base::LRUCache<std::string, CachedAnchor, std::less<>> task_to_anchor_cache_;
 
   // Checks on destruction that all observers were removed.
