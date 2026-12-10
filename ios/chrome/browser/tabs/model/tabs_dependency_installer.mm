@@ -23,7 +23,8 @@ class TabsDependencyInstallationHelper : public WebStateListObserver,
  public:
   TabsDependencyInstallationHelper(
       Browser& browser,
-      TabsDependencyInstaller& dependency_installer);
+      TabsDependencyInstaller& dependency_installer,
+      TabsDependencyInstaller::Policy policy);
   ~TabsDependencyInstallationHelper() override;
 
   // WebStateListObserver:
@@ -46,6 +47,11 @@ class TabsDependencyInstallationHelper : public WebStateListObserver,
   void OnWebStateAdded(web::WebState* web_state);
   void OnWebStateRemoved(web::WebState* web_state);
 
+  // Returns the `TabsDependencyInstallerManager` to register with according to
+  // `policy_`, or `nullptr` if registration is skipped or no manager is
+  // attached to `browser_`.
+  TabsDependencyInstallerManager* GetDependencyInstallerManager();
+
   // Original browser that is being observed.
   const raw_ref<Browser> browser_;
   // The WebStateList being observed for addition, replacement, and detachment
@@ -60,22 +66,24 @@ class TabsDependencyInstallationHelper : public WebStateListObserver,
   // Observation of the unrealized WebStates in the list.
   base::ScopedMultiSourceObservation<web::WebState, web::WebStateObserver>
       web_state_observations_{this};
+  // Policy controlling which WebStates are observed.
+  const TabsDependencyInstaller::Policy policy_;
 };
 
 TabsDependencyInstallationHelper::TabsDependencyInstallationHelper(
     Browser& browser,
-    TabsDependencyInstaller& dependency_installer)
+    TabsDependencyInstaller& dependency_installer,
+    TabsDependencyInstaller::Policy policy)
     : browser_(browser),
       web_state_list_(CHECK_DEREF(browser.GetWebStateList())),
-      dependency_installer_(dependency_installer) {
+      dependency_installer_(dependency_installer),
+      policy_(policy) {
   web_state_list_observation_.Observe(&(web_state_list_.get()));
   for (int i = 0; i < web_state_list_->count(); i++) {
     OnWebStateAdded(web_state_list_->GetWebStateAt(i));
   }
-  // Start tracking TabsDependencyInstaller.
-  TabsDependencyInstallerManager* manager =
-      TabsDependencyInstallerManager::FromBrowser(&*browser_);
-  if (manager) {
+  if (TabsDependencyInstallerManager* manager =
+          GetDependencyInstallerManager()) {
     manager->AddInstaller(&*dependency_installer_);
   }
 }
@@ -84,10 +92,8 @@ TabsDependencyInstallationHelper::~TabsDependencyInstallationHelper() {
   for (int i = 0; i < web_state_list_->count(); i++) {
     OnWebStateRemoved(web_state_list_->GetWebStateAt(i));
   }
-  // Stop tracking TabsDependencyInstaller.
-  TabsDependencyInstallerManager* manager =
-      TabsDependencyInstallerManager::FromBrowser(&*browser_);
-  if (manager) {
+  if (TabsDependencyInstallerManager* manager =
+          GetDependencyInstallerManager()) {
     manager->RemoveInstaller(&*dependency_installer_);
   }
 }
@@ -200,6 +206,16 @@ void TabsDependencyInstallationHelper::OnWebStateRemoved(
   }
 }
 
+TabsDependencyInstallerManager*
+TabsDependencyInstallationHelper::GetDependencyInstallerManager() {
+  switch (policy_) {
+    case TabsDependencyInstaller::Policy::kAllWebStates:
+      return TabsDependencyInstallerManager::FromBrowser(&*browser_);
+    case TabsDependencyInstaller::Policy::kWebStateListOnly:
+      return nullptr;
+  }
+}
+
 #pragma mark - TabsDependencyInstaller
 
 // Note: as the vtable is initialized as part of the constructor (and cleaned
@@ -218,9 +234,9 @@ TabsDependencyInstaller::~TabsDependencyInstaller() {
                                   "destroying a TabsDependencyInstaller.";
 }
 
-void TabsDependencyInstaller::StartObserving(Browser* browser) {
+void TabsDependencyInstaller::StartObserving(Browser* browser, Policy policy) {
   installation_helper_ = std::make_unique<TabsDependencyInstallationHelper>(
-      CHECK_DEREF(browser), *this);
+      CHECK_DEREF(browser), *this, policy);
 }
 
 void TabsDependencyInstaller::StopObserving() {

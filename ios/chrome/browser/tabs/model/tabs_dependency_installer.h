@@ -21,12 +21,27 @@ class WebState;
 // a Browser's WebStateList.
 class TabsDependencyInstaller : public base::CheckedObserver {
  public:
+  // Policy controlling which WebStates this installer observes.
+  enum class Policy {
+    // Observes WebStates in the `Browser`'s `WebStateList` as well as WebStates
+    // not in a `WebStateList` that are tracked by
+    // `TabsDependencyInstallerManager` (e.g. Reader mode).
+    kAllWebStates,
+
+    // Observes only WebStates in the `Browser`'s `WebStateList`, skipping
+    // registration with `TabsDependencyInstallerManager`. Intended for
+    // installers that forward WebStates not in a `WebStateList` to
+    // `TabsDependencyInstallerManager` to avoid re-entrant notifications.
+    kWebStateListOnly,
+  };
+
   TabsDependencyInstaller();
   ~TabsDependencyInstaller() override;
 
-  // Starts observing the Browser's WebStateList and installing the
-  // dependencies.
-  void StartObserving(Browser* browser);
+  // Starts observing the `Browser`'s `WebStateList` and installing the
+  // dependencies. When `policy` is `kAllWebStates`, also registers with
+  // `TabsDependencyInstallerManager`.
+  void StartObserving(Browser* browser, Policy policy = Policy::kAllWebStates);
 
   // Stops observing the Browser's WebStateList (and if there are still
   // WebStates with installed dependencies, uninstall them). Must be called

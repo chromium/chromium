@@ -99,7 +99,11 @@ class ReaderModeBrowserAgentTest : public ReaderModeTest {
     DCHECK(success);
   }
 
-  void TearDown() override { GetReaderModeBrowserAgent()->SetDelegate(nil); }
+  void TearDown() override {
+    if (ReaderModeBrowserAgent* agent = GetReaderModeBrowserAgent()) {
+      agent->SetDelegate(nil);
+    }
+  }
 
   // Inserts a FakeWebState with a ReaderModeTabHelper in the WebStateList.
   void InsertWebState() {
@@ -526,4 +530,15 @@ TEST_F(ReaderModeBrowserAgentTest,
   EXPECT_CALL(installer, OnWebStateRemoved(host_web_state_0));
   EXPECT_CALL(installer, OnWebStateRemoved(host_web_state_2));
   installer.StopObserving();
+}
+
+// Tests that destroying `ReaderModeBrowserAgent` after
+// `TabsDependencyInstallerManager` has already been cleared while tabs with
+// active Reader mode remain in the `WebStateList` does not crash.
+TEST_F(ReaderModeBrowserAgentTest,
+       DestroyAfterDependencyManagerClearedDoesNotCrash) {
+  GetReaderModeBrowserAgent()->SetDelegate(nil);
+  test_browser_->RemoveUserData(TabsDependencyInstallerManager::UserDataKey());
+  test_browser_->RemoveUserData(ReaderModeBrowserAgent::UserDataKey());
+  EXPECT_EQ(nullptr, GetReaderModeBrowserAgent());
 }

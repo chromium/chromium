@@ -359,3 +359,50 @@ TEST_F(TabsDependencyInstallerTest, UninstallForManagerAfterDisconnect) {
   // installer already stopped observing.
   EXPECT_EQ(1u, installer_.UninstallCount(web_state_id));
 }
+
+// Tests that `Policy::kWebStateListOnly` observes `WebStateList` changes while
+// ignoring events from `TabsDependencyInstallerManager`.
+TEST_F(TabsDependencyInstallerTest, WebStateListOnlyIgnoresManagerEvents) {
+  TabsDependencyInstallerManager::CreateForBrowser(browser_.get());
+  TabsDependencyInstallerManager* manager =
+      TabsDependencyInstallerManager::FromBrowser(browser_.get());
+  ASSERT_TRUE(manager);
+
+  auto preexisting_managed_web_state = std::make_unique<web::FakeWebState>();
+  const web::WebStateID preexisting_managed_id =
+      preexisting_managed_web_state->GetUniqueIdentifier();
+  manager->InstallDependencies(preexisting_managed_web_state.get());
+
+  installer_.StartObserving(browser_.get(),
+                            TabsDependencyInstaller::Policy::kWebStateListOnly);
+  EXPECT_FALSE(installer_.WasInstalled(preexisting_managed_id));
+
+  auto list_web_state = std::make_unique<web::FakeWebState>();
+  const web::WebStateID list_web_state_id =
+      list_web_state->GetUniqueIdentifier();
+  const int index = web_state_list_->InsertWebState(
+      std::move(list_web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+  EXPECT_TRUE(installer_.WasInstalled(list_web_state_id));
+
+  auto managed_web_state = std::make_unique<web::FakeWebState>();
+  const web::WebStateID managed_web_state_id =
+      managed_web_state->GetUniqueIdentifier();
+  manager->InstallDependencies(managed_web_state.get());
+  manager->UninstallDependencies(managed_web_state.get());
+  manager->PurgeDependencies(managed_web_state.get());
+  EXPECT_FALSE(installer_.WasInstalled(managed_web_state_id));
+  EXPECT_FALSE(installer_.WasUninstalled(managed_web_state_id));
+  EXPECT_FALSE(installer_.WasDeleted(managed_web_state_id));
+
+  web_state_list_->CloseWebStateAt(index,
+                                   WebStateList::ClosingReason::kUserAction);
+  EXPECT_TRUE(installer_.WasDeleted(list_web_state_id));
+  EXPECT_TRUE(installer_.WasUninstalled(list_web_state_id));
+
+  installer_.StopObserving();
+  EXPECT_FALSE(installer_.WasUninstalled(preexisting_managed_id));
+
+  manager->UninstallDependencies(preexisting_managed_web_state.get());
+  EXPECT_FALSE(installer_.WasUninstalled(preexisting_managed_id));
+}

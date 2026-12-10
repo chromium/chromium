@@ -7,27 +7,20 @@
 
 #import "base/observer_list.h"
 #import "base/scoped_multi_source_observation.h"
-#import "base/scoped_observation.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_delegate.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_dependency_bridge.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
 #import "ios/chrome/browser/shared/model/browser/browser_user_data.h"
-#import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer.h"
-#import "ios/web/public/web_state_observer.h"
-
-@protocol ReaderModeCommands;
-@protocol ReaderModeChipCommands;
-class ReaderModeTabHelper;
-class WebStateList;
+#import "ios/chrome/browser/tabs/model/tabs_dependency_installer.h"
 
 // Observes the WebStateList of the associated browser and ensures the Reader
 // mode UI is presented and dismissed accordingly when there is a new active
 // WebState or when Reader mode content becomes available/unavailable in the
 // currently active WebState.
-class ReaderModeBrowserAgent : public BrowserUserData<ReaderModeBrowserAgent>,
-                               public WebStateListObserver,
-                               public web::WebStateObserver,
-                               public ReaderModeTabHelper::Observer {
+class ReaderModeBrowserAgent final
+    : public BrowserUserData<ReaderModeBrowserAgent>,
+      public TabsDependencyInstaller,
+      public ReaderModeTabHelper::Observer {
  public:
   class Observer : public base::CheckedObserver {
    public:
@@ -43,7 +36,7 @@ class ReaderModeBrowserAgent : public BrowserUserData<ReaderModeBrowserAgent>,
   ReaderModeBrowserAgent(const ReaderModeBrowserAgent&) = delete;
   ReaderModeBrowserAgent& operator=(const ReaderModeBrowserAgent&) = delete;
 
-  ~ReaderModeBrowserAgent() override;
+  ~ReaderModeBrowserAgent() final;
 
   // Adds and removes observers.
   void AddObserver(Observer* observer);
@@ -59,16 +52,8 @@ class ReaderModeBrowserAgent : public BrowserUserData<ReaderModeBrowserAgent>,
 
   // Helper returning the active WebState in the browser.
   web::WebState* GetActiveWebState();
-  // Attaches a WebState to this browser agent.
-  void AttachWebState(web::WebState* web_state);
-  // Detaches a WebState from this browser agent.
-  void DetachWebState(web::WebState* web_state);
   // Returns the ReaderModeTabHelper of the active WebState.
   ReaderModeTabHelper* GetActiveReaderModeTabHelper();
-  // Attaches a ReaderModeTabHelper to this browser agent.
-  void AttachReaderModeTabHelper(ReaderModeTabHelper* tab_helper);
-  // Detaches a ReaderModeTabHelper from this browser agent.
-  void DetachReaderModeTabHelper(ReaderModeTabHelper* tab_helper);
 
   // Show/hide the Reader mode UI.
   void ShowReaderModeUI(BOOL animated);
@@ -78,34 +63,24 @@ class ReaderModeBrowserAgent : public BrowserUserData<ReaderModeBrowserAgent>,
   // Reading mode web state has changed.
   void UpdateHandlersOnActiveWebState();
 
-  // WebStateListObserver methods.
-  void WebStateListWillChange(WebStateList* web_state_list,
-                              const WebStateListChangeDetach& detach_change,
-                              const WebStateListStatus& status) override;
-  void WebStateListDidChange(WebStateList* web_state_list,
-                             const WebStateListChange& change,
-                             const WebStateListStatus& status) override;
-  void WebStateListDestroyed(WebStateList* web_state_list) override;
-
-  // web::WebStateObserver methods.
-  void WebStateRealized(web::WebState* web_state) override;
-  void WebStateDestroyed(web::WebState* web_state) override;
+  // TabsDependencyInstaller methods.
+  void OnWebStateInserted(web::WebState* web_state) final;
+  void OnWebStateRemoved(web::WebState* web_state) final;
+  void OnWebStateDeleted(web::WebState* web_state) final;
+  void OnActiveWebStateChanged(web::WebState* old_active,
+                               web::WebState* new_active) final;
 
   // ReaderModeTabHelper::Observer methods.
   void ReaderModeWebStateDidLoadContent(ReaderModeTabHelper* tab_helper,
-                                        web::WebState* web_state) override;
+                                        web::WebState* web_state) final;
   void ReaderModeWebStateWillBecomeUnavailable(
       ReaderModeTabHelper* tab_helper,
       web::WebState* web_state,
-      ReaderModeDeactivationReason reason) override;
-  void ReaderModeDistillationFailed(ReaderModeTabHelper* tab_helper) override;
+      ReaderModeDeactivationReason reason) final;
+  void ReaderModeDistillationFailed(ReaderModeTabHelper* tab_helper) final;
   void ReaderModeTabHelperDestroyed(ReaderModeTabHelper* tab_helper,
-                                    web::WebState* web_state) override;
+                                    web::WebState* web_state) final;
 
-  base::ScopedObservation<WebStateList, WebStateListObserver>
-      web_state_list_scoped_observation_{this};
-  base::ScopedMultiSourceObservation<web::WebState, web::WebStateObserver>
-      web_state_scoped_observation_{this};
   base::ScopedMultiSourceObservation<ReaderModeTabHelper,
                                      ReaderModeTabHelper::Observer>
       reader_mode_tab_helper_scoped_observation_{this};

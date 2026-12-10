@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/crash_report/model/crash_keys_helper.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_side_swipe_commands.h"
@@ -27,6 +28,7 @@
 #pragma mark - Public
 
 ReaderModeBrowserAgent::~ReaderModeBrowserAgent() {
+  StopObserving();
   observers_.Notify(&Observer::ReaderModeBrowserAgentDestroyed, this);
 }
 
@@ -47,49 +49,15 @@ void ReaderModeBrowserAgent::SetDelegate(
 
 ReaderModeBrowserAgent::ReaderModeBrowserAgent(Browser* browser)
     : BrowserUserData(browser), bridge_(browser) {
-  web_state_list_scoped_observation_.Observe(browser->GetWebStateList());
+  StartObserving(browser, Policy::kWebStateListOnly);
 }
 
 web::WebState* ReaderModeBrowserAgent::GetActiveWebState() {
   return browser_->GetWebStateList()->GetActiveWebState();
 }
 
-void ReaderModeBrowserAgent::AttachWebState(web::WebState* web_state) {
-  if (web_state->IsRealized()) {
-    AttachReaderModeTabHelper(ReaderModeTabHelper::FromWebState(web_state));
-  } else {
-    web_state_scoped_observation_.AddObservation(web_state);
-  }
-}
-
-void ReaderModeBrowserAgent::DetachWebState(web::WebState* web_state) {
-  if (web_state->IsRealized()) {
-    DetachReaderModeTabHelper(ReaderModeTabHelper::FromWebState(web_state));
-  } else {
-    web_state_scoped_observation_.RemoveObservation(web_state);
-  }
-}
-
 ReaderModeTabHelper* ReaderModeBrowserAgent::GetActiveReaderModeTabHelper() {
   return ReaderModeTabHelper::FromWebState(GetActiveWebState());
-}
-
-void ReaderModeBrowserAgent::AttachReaderModeTabHelper(
-    ReaderModeTabHelper* tab_helper) {
-  reader_mode_tab_helper_scoped_observation_.AddObservation(tab_helper);
-  if (tab_helper->GetReaderModeWebState()) {
-    bridge_.ReaderModeWebStateDidLoadContent(
-        tab_helper->GetReaderModeWebState());
-  }
-}
-
-void ReaderModeBrowserAgent::DetachReaderModeTabHelper(
-    ReaderModeTabHelper* tab_helper) {
-  if (tab_helper->GetReaderModeWebState()) {
-    bridge_.ReaderModeWebStateWillBecomeUnavailable(
-        tab_helper->GetReaderModeWebState());
-  }
-  reader_mode_tab_helper_scoped_observation_.RemoveObservation(tab_helper);
 }
 
 void ReaderModeBrowserAgent::ShowReaderModeUI(BOOL animated) {
@@ -132,21 +100,31 @@ void ReaderModeBrowserAgent::UpdateHandlersOnActiveWebState() {
   [pageSideSwipeHandler updateEdgeSwipePrecedenceForActiveWebState];
 }
 
-#pragma mark - WebStateListObserver
+#pragma mark - TabsDependencyInstaller
 
-void ReaderModeBrowserAgent::WebStateListWillChange(
-    WebStateList* web_state_list,
-    const WebStateListChangeDetach& detach_change,
-    const WebStateListStatus& status) {
-  if (!detach_change.is_closing()) {
-    return;
+void ReaderModeBrowserAgent::OnWebStateInserted(web::WebState* web_state) {
+  ReaderModeTabHelper* tab_helper =
+      ReaderModeTabHelper::FromWebState(web_state);
+  CHECK(tab_helper);
+  reader_mode_tab_helper_scoped_observation_.AddObservation(tab_helper);
+  if (web::WebState* reader_mode_web_state =
+          tab_helper->GetReaderModeWebState()) {
+    bridge_.ReaderModeWebStateDidLoadContent(reader_mode_web_state);
   }
+}
 
-  if (!detach_change.is_user_action() && !detach_change.is_tabs_cleanup()) {
-    return;
+void ReaderModeBrowserAgent::OnWebStateRemoved(web::WebState* web_state) {
+  ReaderModeTabHelper* tab_helper =
+      ReaderModeTabHelper::FromWebState(web_state);
+  CHECK(tab_helper);
+  if (web::WebState* reader_mode_web_state =
+          tab_helper->GetReaderModeWebState()) {
+    bridge_.ReaderModeWebStateWillBecomeUnavailable(reader_mode_web_state);
   }
+  reader_mode_tab_helper_scoped_observation_.RemoveObservation(tab_helper);
+}
 
-  web::WebState* web_state = detach_change.detached_web_state();
+void ReaderModeBrowserAgent::OnWebStateDeleted(web::WebState* web_state) {
   if (!web_state->IsRealized()) {
     return;
   }
@@ -162,55 +140,13 @@ void ReaderModeBrowserAgent::WebStateListWillChange(
   }
 }
 
-void ReaderModeBrowserAgent::WebStateListDidChange(
-    WebStateList* web_state_list,
-    const WebStateListChange& change,
-    const WebStateListStatus& status) {
-  switch (change.type()) {
-    case WebStateListChange::Type::kStatusOnly:
-      // Change in active WebState is handled after switch.
-      break;
-    case WebStateListChange::Type::kDetach: {
-      const WebStateListChangeDetach& detach_change =
-          change.As<WebStateListChangeDetach>();
-      DetachWebState(detach_change.detached_web_state());
-      break;
-    }
-    case WebStateListChange::Type::kMove:
-      break;
-    case WebStateListChange::Type::kReplace: {
-      const WebStateListChangeReplace& replace_change =
-          change.As<WebStateListChangeReplace>();
-      DetachWebState(replace_change.replaced_web_state());
-      AttachWebState(replace_change.inserted_web_state());
-      break;
-    }
-    case WebStateListChange::Type::kInsert: {
-      const WebStateListChangeInsert& insert_change =
-          change.As<WebStateListChangeInsert>();
-      AttachWebState(insert_change.inserted_web_state());
-      break;
-    }
-    case WebStateListChange::Type::kGroupCreate:
-    case WebStateListChange::Type::kGroupVisualDataUpdate:
-    case WebStateListChange::Type::kGroupMove:
-    case WebStateListChange::Type::kGroupDelete:
-      break;
-  }
-
-  if (!status.active_web_state_change()) {
-    // If there is no change in active WebState, do nothing.
-    return;
-  }
-
+void ReaderModeBrowserAgent::OnActiveWebStateChanged(
+    web::WebState* old_active,
+    web::WebState* new_active) {
   ReaderModeTabHelper* const old_tab_helper =
-      status.old_active_web_state
-          ? ReaderModeTabHelper::FromWebState(status.old_active_web_state)
-          : nullptr;
+      old_active ? ReaderModeTabHelper::FromWebState(old_active) : nullptr;
   ReaderModeTabHelper* const new_tab_helper =
-      status.new_active_web_state
-          ? ReaderModeTabHelper::FromWebState(status.new_active_web_state)
-          : nullptr;
+      new_active ? ReaderModeTabHelper::FromWebState(new_active) : nullptr;
 
   // Show or hide the Reader mode UI if necessary.
   const bool old_reader_mode_web_state_available =
@@ -224,23 +160,6 @@ void ReaderModeBrowserAgent::WebStateListDidChange(
              !new_reader_mode_web_state_available) {
     HideReaderModeUI(/* animated= */ NO);
   }
-}
-
-void ReaderModeBrowserAgent::WebStateListDestroyed(
-    WebStateList* web_state_list) {
-  // If the WebStateList is destroyed, stop observing it.
-  web_state_list_scoped_observation_.Reset();
-}
-
-#pragma mark - web::WebStateObserver
-
-void ReaderModeBrowserAgent::WebStateRealized(web::WebState* web_state) {
-  web_state_scoped_observation_.RemoveObservation(web_state);
-  AttachReaderModeTabHelper(ReaderModeTabHelper::FromWebState(web_state));
-}
-
-void ReaderModeBrowserAgent::WebStateDestroyed(web::WebState* web_state) {
-  NOTREACHED();
 }
 
 #pragma mark - ReaderModeTabHelper::Observer
