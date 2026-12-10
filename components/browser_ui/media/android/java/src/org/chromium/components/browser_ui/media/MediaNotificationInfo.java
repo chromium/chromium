@@ -43,6 +43,7 @@ public class MediaNotificationInfo {
         private int mInstanceId = INVALID_ID;
         private boolean mIsPrivate = true;
         private int mNotificationSmallIcon;
+        private @Nullable Bitmap mNotificationSmallIconBitmap;
         private @Nullable Bitmap mNotificationLargeIcon;
         private @Nullable Bitmap mMediaSessionImage;
         private int mActions = ACTION_PLAY_PAUSE | ACTION_SWIPEAWAY | ACTION_STOP;
@@ -63,6 +64,7 @@ public class MediaNotificationInfo {
             mInstanceId = info.instanceId;
             mIsPrivate = info.isPrivate;
             mNotificationSmallIcon = info.notificationSmallIcon;
+            mNotificationSmallIconBitmap = info.notificationSmallIconBitmap;
             mNotificationLargeIcon = info.notificationLargeIcon;
             mMediaSessionImage = info.mediaSessionImage;
             mActions = info.mActions;
@@ -85,6 +87,7 @@ public class MediaNotificationInfo {
                     mInstanceId,
                     mIsPrivate,
                     mNotificationSmallIcon,
+                    mNotificationSmallIconBitmap,
                     mNotificationLargeIcon,
                     mMediaSessionImage,
                     mActions,
@@ -123,6 +126,15 @@ public class MediaNotificationInfo {
         public Builder setNotificationSmallIcon(int icon) {
             mNotificationSmallIcon = icon;
             return this;
+        }
+
+        public Builder setNotificationSmallIconBitmap(@Nullable Bitmap icon) {
+            mNotificationSmallIconBitmap = icon;
+            return this;
+        }
+
+        public @Nullable Bitmap getNotificationSmallIconBitmap() {
+            return mNotificationSmallIconBitmap;
         }
 
         public Builder setNotificationLargeIcon(@Nullable Bitmap icon) {
@@ -192,6 +204,12 @@ public class MediaNotificationInfo {
     /** The id of the notification small icon from R.drawable. */
     public final int notificationSmallIcon;
 
+    /**
+     * The monochrome Bitmap resource used as the notification small icon when representing an
+     * external client app (such as a TWA or WebAPK), or null to use {@link #notificationSmallIcon}.
+     */
+    public final @Nullable Bitmap notificationSmallIconBitmap;
+
     /** The Bitmap resource used as the notification large icon. */
     public final @Nullable Bitmap notificationLargeIcon;
 
@@ -236,17 +254,20 @@ public class MediaNotificationInfo {
 
     /**
      * Create a new MediaNotificationInfo.
+     *
      * @param metadata The metadata associated with the media.
      * @param isPaused The current state of the media, paused or not.
      * @param origin The origin of the tab containing the media.
      * @param instanceId The id of the tab containing the media.
      * @param isPrivate Whether the media notification should be considered as private.
      * @param notificationSmallIcon The small icon used in the notification.
+     * @param notificationSmallIconBitmap The monochrome Bitmap small icon used for external client
+     *     apps, or null.
      * @param notificationLargeIcon The large icon used in the notification.
      * @param mediaSessionImage The artwork image to be used in Android MediaSession.
      * @param actions The actions supported in this notification.
      * @param id The id of this notification, which is used for distinguishing media playback, cast
-     *        and media remote.
+     *     and media remote.
      * @param contentIntent The intent to send when the notification is selected.
      * @param listener The listener for the control events.
      * @param mediaSessionActions The actions supported by the page.
@@ -259,6 +280,7 @@ public class MediaNotificationInfo {
             int instanceId,
             boolean isPrivate,
             int notificationSmallIcon,
+            @Nullable Bitmap notificationSmallIconBitmap,
             @Nullable Bitmap notificationLargeIcon,
             @Nullable Bitmap mediaSessionImage,
             int actions,
@@ -274,6 +296,7 @@ public class MediaNotificationInfo {
         this.instanceId = instanceId;
         this.isPrivate = isPrivate;
         this.notificationSmallIcon = notificationSmallIcon;
+        this.notificationSmallIconBitmap = notificationSmallIconBitmap;
         this.notificationLargeIcon = notificationLargeIcon;
         this.mediaSessionImage = mediaSessionImage;
         this.mActions = actions;
@@ -296,6 +319,10 @@ public class MediaNotificationInfo {
                 && isPrivate == other.isPrivate
                 && instanceId == other.instanceId
                 && notificationSmallIcon == other.notificationSmallIcon
+                && (notificationSmallIconBitmap == other.notificationSmallIconBitmap
+                        || (notificationSmallIconBitmap != null
+                                && notificationSmallIconBitmap.sameAs(
+                                        other.notificationSmallIconBitmap)))
                 && (notificationLargeIcon == other.notificationLargeIcon
                         || (notificationLargeIcon != null
                                 && notificationLargeIcon.sameAs(other.notificationLargeIcon)))
@@ -324,15 +351,24 @@ public class MediaNotificationInfo {
         result = 31 * result + (contentIntent == null ? 0 : contentIntent.hashCode());
         result = 31 * result + instanceId;
         result = 31 * result + notificationSmallIcon;
-        result =
-                31 * result
-                        + (notificationLargeIcon == null ? 0 : notificationLargeIcon.hashCode());
+        result = 31 * result + bitmapHashCode(notificationSmallIconBitmap);
+        result = 31 * result + bitmapHashCode(notificationLargeIcon);
         result = 31 * result + (mediaSessionImage == null ? 0 : mediaSessionImage.hashCode());
         result = 31 * result + mActions;
         result = 31 * result + id;
         result = 31 * result + listener.hashCode();
         result = 31 * result + (mediaSessionActions == null ? 0 : mediaSessionActions.hashCode());
         result = 31 * result + (mediaPosition == null ? 0 : mediaPosition.hashCode());
+        return result;
+    }
+
+    // Hash dimensions and config so equal bitmaps under Bitmap#sameAs produce equal hash codes.
+    private static int bitmapHashCode(@Nullable Bitmap bitmap) {
+        if (bitmap == null) return 0;
+        int result = bitmap.getWidth();
+        result = 31 * result + bitmap.getHeight();
+        Bitmap.Config config = bitmap.getConfig();
+        result = 31 * result + (config == null ? 0 : config.hashCode());
         return result;
     }
 }

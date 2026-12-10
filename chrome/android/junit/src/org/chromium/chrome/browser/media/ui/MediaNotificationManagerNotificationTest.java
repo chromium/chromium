@@ -14,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Notification;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.drawable.Icon;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 
@@ -133,6 +134,55 @@ public class MediaNotificationManagerNotificationTest extends MediaNotificationT
         Notification notification = updateNotificationBuilderAndBuild(info);
 
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility);
+    }
+
+    @Test
+    public void updateNotificationBuilderDisplaysSmallIconBitmap_Public() {
+        Bitmap smallIconBitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        smallIconBitmap.eraseColor(0xFFFFFFFF);
+        mMediaNotificationInfoBuilder
+                .setPrivate(false)
+                .setNotificationSmallIcon(/* icon= */ 1)
+                .setNotificationSmallIconBitmap(smallIconBitmap);
+
+        MediaNotificationInfo info = mMediaNotificationInfoBuilder.build();
+        Notification notification = updateNotificationBuilderAndBuild(info);
+
+        assertNotNull(notification.getSmallIcon());
+        assertEquals(Icon.TYPE_BITMAP, notification.getSmallIcon().getType());
+        assertTrue(smallIconBitmap.sameAs(iconToBitmap(notification.getSmallIcon())));
+    }
+
+    @Test
+    public void updateNotificationBuilderOmitsSmallIconBitmap_Private() {
+        Bitmap smallIconBitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        smallIconBitmap.eraseColor(0xFFFFFFFF);
+        mMediaNotificationInfoBuilder
+                .setPrivate(true)
+                .setNotificationSmallIcon(/* icon= */ 1)
+                .setNotificationSmallIconBitmap(smallIconBitmap);
+
+        MediaNotificationInfo info = mMediaNotificationInfoBuilder.build();
+        Notification notification = updateNotificationBuilderAndBuild(info);
+
+        assertNotNull(notification.getSmallIcon());
+        assertEquals(Icon.TYPE_RESOURCE, notification.getSmallIcon().getType());
+        assertEquals(1, notification.getSmallIcon().getResId());
+    }
+
+    @Test
+    public void updateNotificationBuilderUsesResourceSmallIcon_NullBitmap() {
+        mMediaNotificationInfoBuilder
+                .setPrivate(false)
+                .setNotificationSmallIcon(/* icon= */ 1)
+                .setNotificationSmallIconBitmap(null);
+
+        MediaNotificationInfo info = mMediaNotificationInfoBuilder.build();
+        Notification notification = updateNotificationBuilderAndBuild(info);
+
+        assertNotNull(notification.getSmallIcon());
+        assertEquals(Icon.TYPE_RESOURCE, notification.getSmallIcon().getType());
+        assertEquals(1, notification.getSmallIcon().getResId());
     }
 
     @Test

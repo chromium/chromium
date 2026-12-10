@@ -226,11 +226,21 @@ public class MediaNotificationManager {
                             .build();
         }
 
+        MediaNotificationController controller = sControllers.get(notificationId);
+        // In single-notification mode, multiple tabs share one controller and notificationId.
+        // Ignore paused updates that the shared controller will drop (such as another tab's
+        // attribution refresh) before handleFallbackOnPause() can demote the active tab's FGS.
+        if (controller != null
+                && !isMultipleMediaNotificationsEnabled()
+                && infoToShow.isPaused
+                && controller.shouldIgnoreMediaNotificationInfo(infoToShow)) {
+            return;
+        }
+
         // Create the final delegate with the resolved notificationId and mediaTypeId.
         MediaNotificationController.Delegate delegate =
                 delegateFactory.apply(notificationId, notificationInfo.id);
 
-        MediaNotificationController controller = sControllers.get(notificationId);
         boolean wasPaused = (controller == null) || controller.isPaused();
 
         if (controller == null) {

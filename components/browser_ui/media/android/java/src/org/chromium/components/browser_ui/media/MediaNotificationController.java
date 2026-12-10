@@ -14,6 +14,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.graphics.drawable.Icon;
 import android.os.Handler;
 import android.os.MessageQueue;
 import android.support.v4.media.MediaMetadataCompat;
@@ -174,13 +175,7 @@ public class MediaNotificationController {
         public void queueNotification(MediaNotificationInfo mediaNotificationInfo) {
             assert mediaNotificationInfo != null;
             mController.schedulePendingIntentConstructionIfNeeded();
-            MediaNotificationInfo latestMediaNotificationInfo =
-                    mLastPendingInfo != null
-                            ? mLastPendingInfo
-                            : mController.mMediaNotificationInfo;
-
-            if (shouldIgnoreMediaNotificationInfo(
-                    latestMediaNotificationInfo, mediaNotificationInfo)) {
+            if (mController.shouldIgnoreMediaNotificationInfo(mediaNotificationInfo)) {
                 return;
             }
 
@@ -827,6 +822,14 @@ public class MediaNotificationController {
         }
     }
 
+    boolean shouldIgnoreMediaNotificationInfo(MediaNotificationInfo newInfo) {
+        MediaNotificationInfo latestInfo =
+                mThrottler.mLastPendingInfo != null
+                        ? mThrottler.mLastPendingInfo
+                        : mMediaNotificationInfo;
+        return shouldIgnoreMediaNotificationInfo(latestInfo, newInfo);
+    }
+
     private static boolean shouldIgnoreMediaNotificationInfo(
             @Nullable MediaNotificationInfo oldInfo, MediaNotificationInfo newInfo) {
         // If this is a web MediaSession notification, but we haven't yet gotten actions, then we
@@ -1075,7 +1078,13 @@ public class MediaNotificationController {
         setMediaStyleLayoutForNotificationBuilder(mNotificationBuilder);
 
         mNotificationBuilder.setShowWhen(false);
-        mNotificationBuilder.setSmallIcon(mMediaNotificationInfo.notificationSmallIcon);
+        if (mMediaNotificationInfo.notificationSmallIconBitmap != null
+                && !mMediaNotificationInfo.isPrivate) {
+            mNotificationBuilder.setSmallIcon(
+                    Icon.createWithBitmap(mMediaNotificationInfo.notificationSmallIconBitmap));
+        } else {
+            mNotificationBuilder.setSmallIcon(mMediaNotificationInfo.notificationSmallIcon);
+        }
         mNotificationBuilder.setAutoCancel(false);
         mNotificationBuilder.setLocalOnly(true);
         // Do not group notifications when multiple media notifications are enabled.

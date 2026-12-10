@@ -5,8 +5,14 @@
 package org.chromium.components.browser_ui.media;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.fail;
+
+import android.graphics.Bitmap;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -102,6 +108,8 @@ public class MediaNotificationInfoTest {
         builder.setPaused(true);
         builder.setPrivate(false);
         builder.setNotificationSmallIcon(1);
+        Bitmap smallIconBitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        builder.setNotificationSmallIconBitmap(smallIconBitmap);
 
         builder.setActions(
                 MediaNotificationInfo.ACTION_PLAY_PAUSE | MediaNotificationInfo.ACTION_STOP);
@@ -114,6 +122,7 @@ public class MediaNotificationInfoTest {
         MediaNotificationInfo copy = new MediaNotificationInfo.Builder(original).build();
 
         assertNotNull(copy);
+        assertEquals(original, copy);
         assertEquals(original.origin, copy.origin);
         assertEquals(original.metadata.getTitle(), copy.metadata.getTitle());
         assertEquals(original.metadata.getArtist(), copy.metadata.getArtist());
@@ -124,10 +133,56 @@ public class MediaNotificationInfoTest {
         assertEquals(original.isPaused, copy.isPaused);
         assertEquals(original.isPrivate, copy.isPrivate);
         assertEquals(original.notificationSmallIcon, copy.notificationSmallIcon);
+        assertSame(smallIconBitmap, copy.notificationSmallIconBitmap);
 
         assertEquals(original.supportsPlayPause(), copy.supportsPlayPause());
         assertEquals(original.supportsStop(), copy.supportsStop());
         assertEquals(original.mediaSessionActions, copy.mediaSessionActions);
+    }
+
+    @Test
+    public void testSmallIconBitmapBuilderGetterAndEquality() {
+        Bitmap iconA = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        Bitmap iconACopy = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        assertNotSame(iconA, iconACopy);
+        Bitmap iconB = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        iconB.eraseColor(0xFFFFFFFF);
+
+        MediaNotificationInfo.Builder builder =
+                new MediaNotificationInfo.Builder()
+                        .setOrigin("https://example.com")
+                        .setMetadata(new MediaMetadata("title", "artist", "album"))
+                        .setListener(mListener)
+                        .setInstanceId(1)
+                        .setId(1);
+        assertNull(builder.getNotificationSmallIconBitmap());
+
+        builder.setNotificationSmallIconBitmap(iconA);
+        assertSame(iconA, builder.getNotificationSmallIconBitmap());
+
+        MediaNotificationInfo info1 = builder.build();
+        MediaNotificationInfo info2 = new MediaNotificationInfo.Builder(info1).build();
+        assertEquals(info1, info2);
+        assertEquals(info1.hashCode(), info2.hashCode());
+
+        MediaNotificationInfo identicalPixelsBitmap =
+                new MediaNotificationInfo.Builder(info1)
+                        .setNotificationSmallIconBitmap(iconACopy)
+                        .build();
+        assertEquals(info1, identicalPixelsBitmap);
+        assertEquals(info1.hashCode(), identicalPixelsBitmap.hashCode());
+
+        MediaNotificationInfo differentBitmap =
+                new MediaNotificationInfo.Builder(info1)
+                        .setNotificationSmallIconBitmap(iconB)
+                        .build();
+        assertNotEquals(info1, differentBitmap);
+
+        MediaNotificationInfo nullBitmap =
+                new MediaNotificationInfo.Builder(info1)
+                        .setNotificationSmallIconBitmap(null)
+                        .build();
+        assertNotEquals(info1, nullBitmap);
     }
 
     @Test
