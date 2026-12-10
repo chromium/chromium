@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.TabCreator.NeedsTabModel;
 import org.chromium.chrome.browser.tabmodel.TabCreator.NeedsTabModelOrderController;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -441,7 +442,7 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
         }
 
         // Hide tabs that shouldn't be shown.
-        List<Tab> tabsToShow = tab == null ? Collections.emptyList() : List.of(tab);
+        List<Tab> tabsToShow = getAllTabsToShow(tab);
         for (Tab visibleTab : new ArrayList<>(mVisibleTabs)) {
             if (!tabsToShow.contains(visibleTab)) {
                 mVisibleTabs.remove(visibleTab);
@@ -455,8 +456,8 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
 
         // Show the requested tabs.
         for (Tab tabToShow : tabsToShow) {
-            // We hit this case when the user enters tab switcher and comes back to the current tab
-            // without actual tab switch.
+            // We hit this case when returning from the tab switcher without a tab switch, or when
+            // switching focus between panes of the same Split View.
             if (mVisibleTabs.contains(tabToShow) && !tabToShow.isHidden()) {
                 // The current tab might have been killed by the os while in tab switcher.
                 tabToShow.loadIfNeeded(/* forceBackingSize= */ false);
@@ -484,6 +485,30 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
         return offTheRecord
                 ? profileProvider.getOffTheRecordProfile()
                 : profileProvider.getOriginalProfile();
+    }
+
+    /**
+     * Returns all tabs that should be shown together with {@code tab} (including {@code tab} itself
+     * and all panes of its Split View, if any), or an empty list if {@code tab} is {@code null}.
+     */
+    private List<Tab> getAllTabsToShow(@Nullable Tab tab) {
+        if (tab == null) {
+            return Collections.emptyList();
+        }
+
+        SplitTabId splitTabId = tab.getSplitTabId();
+        if (splitTabId == null) {
+            return List.of(tab);
+        }
+
+        TabModel model = getModel(tab.isOffTheRecord());
+        SplitTabData splitTabData = model.getSplitTabData(splitTabId);
+        if (splitTabData == null) {
+            return List.of(tab);
+        }
+
+        assert splitTabData.tabs.contains(tab);
+        return splitTabData.tabs;
     }
 
     private void hideTab(Tab tab, @ThumbnailCaptureMode int thumbnailCaptureMode) {
