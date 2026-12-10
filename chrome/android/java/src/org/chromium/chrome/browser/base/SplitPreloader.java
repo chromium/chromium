@@ -6,13 +6,11 @@ package org.chromium.chrome.browser.base;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.os.SystemClock;
 
 import androidx.collection.SimpleArrayMap;
 
 import org.chromium.base.BundleUtils;
 import org.chromium.base.TraceEvent;
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -142,12 +140,8 @@ public class SplitPreloader {
                 task = mPreloadTasks.remove(name);
             }
             if (task != null) {
-                long startTime = SystemClock.uptimeMillis();
                 // Make sure the task is finished and onComplete has run.
                 task.finish();
-                RecordHistogram.recordTimesHistogram(
-                        "Android.IsolatedSplits.PreloadWaitTime." + name,
-                        SystemClock.uptimeMillis() - startTime);
             }
         }
     }

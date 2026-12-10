@@ -3754,19 +3754,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram
-    name="Android.IsolatedSplits.PreloadWaitTime.{AndroidFeatureModuleName}"
-    units="ms" expires_after="2025-12-07">
-  <owner>cduvall@chromium.org</owner>
-  <owner>agrieve@chromium.org</owner>
-  <owner>smaier@google.com</owner>
-  <summary>
-    Amount of time spent waiting for a split preload task to finish. This will
-    only be recorded if isolated splits are enabled. This histogram was expired
-    between 2023-11-12 and 2024-08-23. {AndroidFeatureModuleName}
-  </summary>
-</histogram>
-
 <histogram name="Android.KernelVersion" enum="AndroidKernelVersion"
     expires_after="2027-05-23">
   <owner>rsesek@chromium.org</owner>
