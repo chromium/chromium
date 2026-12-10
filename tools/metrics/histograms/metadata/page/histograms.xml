@@ -859,6 +859,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".actor-overlay"/>
   <variant name=".actor-task-side-panel.top-chrome"/>
   <variant name=".add-supervision"/>
+  <variant name=".agent-permission-prompt"/>
   <variant name=".agents-flyout.top-chrome"/>
   <variant name=".ai-overlay-dialog"/>
   <variant name=".app-disabled"/>

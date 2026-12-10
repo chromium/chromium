@@ -398,6 +398,10 @@ inline constexpr char kChromeUIActorTaskSidePanelHost[] =
     "actor-task-side-panel.top-chrome";
 inline constexpr char kChromeUIActorTaskSidePanelURL[] =
     "chrome://actor-task-side-panel.top-chrome/";
+inline constexpr char kChromeUIAgentPermissionPromptHost[] =
+    "agent-permission-prompt";
+inline constexpr char kChromeUIAgentPermissionPromptURL[] =
+    "chrome://agent-permission-prompt/";
 inline constexpr char kChromeUIAgentsFlyoutHost[] = "agents-flyout.top-chrome";
 inline constexpr char kChromeUIAppServiceInternalsHost[] =
     "app-service-internals";

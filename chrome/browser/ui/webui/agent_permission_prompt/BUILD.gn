@@ -1,0 +1,48 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(!is_android)
+
+source_set("agent_permission_prompt") {
+  visibility = [ "//chrome/browser/*" ]
+
+  public = [ "agent_permission_prompt_ui.h" ]
+
+  sources = [ "agent_permission_prompt_ui.cc" ]
+
+  public_deps = [
+    "//content/public/browser",
+    "//ui/webui",
+  ]
+
+  deps = [
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/agent_permission_prompt:resources",
+    "//chrome/common",
+    "//content/public/common",
+  ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+  sources = [ "agent_permission_prompt_ui_browsertest.cc" ]
+
+  deps = [
+    ":agent_permission_prompt",
+    "//base/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/common",
+    "//chrome/test/base:in_process_browser_test",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+}

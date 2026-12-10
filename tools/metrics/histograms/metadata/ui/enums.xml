@@ -1127,6 +1127,7 @@ chromium-metrics-reviews@google.com.
       label="(Obsolete) chrome://personal-context-internals/"/>
   <int value="520299179" label="chrome://media-engagement/"/>
   <int value="543723090" label="chrome://traces-internals/"/>
+  <int value="553398897" label="chrome://agent-permission-prompt/"/>
   <int value="554090510" label="chrome://first-run/"/>
   <int value="581234974" label="chrome://tcmalloc/"/>
   <int value="584098160" label="chrome://profile-picker/"/>
