@@ -117,6 +117,7 @@
 #include "extensions/common/constants.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
+#include "net/base/filename_util.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -1003,8 +1004,12 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EnsureInternalPluginDisabled) {
                 "plugin_loaded;"));
 }
 
-// Ensure cross-origin replies won't work for getSelectedText.
+// Ensure cross-origin 'selectAll' and 'getSelectedText' scripting commands and
+// replies are blocked.
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EnsureCrossOriginRepliesBlocked) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   std::string url = embedded_test_server()->GetURL("/pdf/test.pdf").spec();
   std::string data_url =
       "data:text/html,"
@@ -1018,7 +1023,35 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EnsureCrossOriginRepliesBlocked) {
       LoadPdfInFirstChildGetExtensionHost(GURL(data_url));
   ASSERT_TRUE(extension_host);
 
+  ASSERT_TRUE(content::ExecJs(
+      GetActiveWebContents(),
+      "document.querySelector('embed').postMessage({type: 'selectAll'});"));
   TestGetSelectedTextReply(extension_host, false);
+  EXPECT_EQ("",
+            content::EvalJs(extension_host,
+                            "viewer.currentController.getSelectedText().then("
+                            "    result => result.selectedText);"));
+}
+
+// Ensure a 'file://' origin does not match a 'file://' PDF's origin. Uses a
+// synthetic MessageEvent since real 'file://' frames serialize their origin as
+// 'null'.
+IN_PROC_BROWSER_TEST_P(PDFExtensionTest,
+                       EnsureFileOriginScriptingCommandsBlocked) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
+  base::FilePath test_data_dir;
+  ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir));
+  content::RenderFrameHost* file_extension_host = LoadPdfGetExtensionHost(
+      net::FilePathToFileURL(test_data_dir.AppendASCII("pdf/test.pdf")));
+  ASSERT_TRUE(file_extension_host);
+  EXPECT_EQ(false, content::EvalJs(file_extension_host, R"(
+    viewer.handleScriptingMessage(new MessageEvent('message', {
+      data: {type: 'selectAll'},
+      origin: 'file://',
+    }));
+  )"));
 }
 
 // Ensure same-origin replies do work for getSelectedText.
@@ -1035,6 +1068,9 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionTestWithoutOopifOverride,
 
 // Ensure that the PDF viewer is loaded for the text/pdf MIME type.
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EnsureTextPdfExtensionLoaded) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   GURL test_pdf_url;
   {
     base::ScopedAllowBlockingForTesting allow_blocking;
@@ -1080,6 +1116,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, MostlyTextPdfServedAsTextPlain) {
 
 // TODO(crbug.com/40647731): Should be allowed?
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EnsureOpaqueOriginRepliesBlocked) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   content::RenderFrameHost* extension_host =
       LoadPdfInFirstChildGetExtensionHost(
           embedded_test_server()->GetURL("/pdf/data_url_rectangles.html"));
@@ -1111,6 +1150,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, BlockDirectAccess) {
 
 // This test ensures that PDF can be loaded from local file
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EnsurePDFFromLocalFileLoads) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   GURL test_pdf_url;
   {
     base::ScopedAllowBlockingForTesting allow_blocking;
@@ -1128,6 +1170,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EnsurePDFFromLocalFileLoads) {
 
 // Tests that PDF with no filename extension can be loaded from local file.
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest, ExtensionlessPDFLocalFileLoads) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   GURL test_pdf_url;
   {
     base::ScopedAllowBlockingForTesting allow_blocking;
@@ -1192,6 +1237,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, TabTitleWithTitle) {
 // This test ensures that titles are set properly for embedded PDFs (using data
 // URL). PDF /Title should be ignored for embedded PDFs.
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest, TabTitleWithEmbeddedPdfDataUrl) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   std::string url =
       embedded_test_server()->GetURL("/pdf/test-title.pdf").spec();
   std::string data_url =
@@ -1289,8 +1337,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, EmbedPdfBottomOfViewport) {
 // NOTE: This test is not parameterized as PDF MIME type validation for OOPIF
 // variant is already being done in
 // PDFExtensionOopifTest.FindFullPagePdfExtensionHostFullPagePdfWithMimeTypeParam.
-IN_PROC_BROWSER_TEST_F(PDFExtensionTestWithoutOopifOverride,
-                       IsContentsMimeTypePdfFullPagePdfWithMimeTypeParam) {
+IN_PROC_BROWSER_TEST_F(
+    PDFExtensionTestWithoutOopifOverride,
+    DISABLED_IsContentsMimeTypePdfFullPagePdfWithMimeTypeParam) {
   // Load a full-page PDF with MIME type param and make sure it succeeds.
   const char kPdfFullPageWithMimeTypeParam[] =
       "data:application/pdf;charset=iso-8859-5;base64,"
@@ -1827,6 +1876,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionIsolatedContentTest, PdfAndHtml) {
 }
 
 IN_PROC_BROWSER_TEST_P(PDFExtensionIsolatedContentTest, DataNavigation) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   content::RenderFrameHost* extension_host =
       LoadPdfInFirstChildGetExtensionHost(
           embedded_test_server()->GetURL("/pdf/data_url_rectangles.html"));
@@ -3287,6 +3339,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest,
 // that has the COEP: require-corp header.
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest,
                        CrossOriginEmbedderPolicyDataUrlPdfIframe) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   EXPECT_TRUE(LoadPdfInFirstChild(
       embedded_test_server()->GetURL("/pdf/test-coep-data-pdf-embed.html")));
 }

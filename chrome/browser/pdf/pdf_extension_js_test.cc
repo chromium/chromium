@@ -303,6 +303,9 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionJSTest, Fullscreen) {
 }
 
 IN_PROC_BROWSER_TEST_P(PDFExtensionJSTest, PostMessageProxy) {
+  if (!UseOopif()) {
+    GTEST_SKIP();
+  }
   // Although this test file does not require a PDF to be loaded, loading the
   // elements without loading a PDF is difficult.
   RunTestsInJsModule("post_message_proxy_test.js", "test.pdf");

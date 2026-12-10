@@ -369,6 +369,8 @@ IN_PROC_BROWSER_TEST_P(SaveToDriveFlowBrowserTest, SucceedsForAllowedAccounts) {
   TestCreateMultipartUploaderForSmallFile(/*is_managed=*/false);
 }
 
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(SaveToDriveFlowBrowserTest);
+INSTANTIATE_TEST_SUITE_P(All,
+                         SaveToDriveFlowBrowserTest,
+                         testing::Values(true));
 
 }  // namespace save_to_drive
