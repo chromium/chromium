@@ -110,10 +110,10 @@ void RecordCacheStorageSchedulerUMA(CacheStorageSchedulerUMA uma_type,
   CHECK(uma_type == CacheStorageSchedulerUMA::kOperationDuration ||
             uma_type == CacheStorageSchedulerUMA::kQueueDuration,
         base::NotFatalUntil::M158);
-  std::string histogram_name = GetClientHistogramName(uma_type, client_type);
-  base::UmaHistogramLongTimes(histogram_name, value);
-  if (!ShouldRecordOpUMA(op_type))
+  if (!ShouldRecordOpUMA(op_type)) {
     return;
+  }
+  std::string histogram_name = GetClientHistogramName(uma_type, client_type);
   histogram_name.append(OpToName(op_type));
   base::UmaHistogramLongTimes(histogram_name, value);
 }
