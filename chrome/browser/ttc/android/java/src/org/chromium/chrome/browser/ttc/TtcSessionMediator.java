@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.Activit
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
@@ -54,12 +55,17 @@ class TtcSessionMediator
      */
     static final long ERROR_DISPLAY_MS = 3000;
 
+    // TODO(crbug.com/588446594): Link to TTC's own help article once there is one.
+    static final String FRE_LEARN_MORE_URL = "https://example.com";
+
     private final PropertyModel mModel;
     private final WindowAndroid mWindowAndroid;
     private final MonotonicObservableSupplier<Profile> mProfileSupplier;
     private final ActivityLifecycleDispatcher mLifecycleDispatcher;
     // The window's toolbar entry point, kept in sync with the session.
     private final TtcEntryPoint mEntryPoint;
+    // Opens the page the first run dialog's "Learn more" link points to.
+    private final CustomTabLauncher mCustomTabLauncher;
     private final Callback<Profile> mProfileObserver = this::onProfileAvailable;
     private final Handler mHandler = ThreadUtils.getUiThreadHandler();
     private final Runnable mHideAfterErrorTask = this::hideAfterError;
@@ -99,18 +105,21 @@ class TtcSessionMediator
      *     microphone capture can't continue in the background.
      * @param entryPoint The window's toolbar entry point, which this publishes the session state to
      *     and takes clicks from. Whether the toolbar shows it is up to the toolbar.
+     * @param customTabLauncher Opens the page the first run dialog's "Learn more" link points to.
      */
     TtcSessionMediator(
             PropertyModel model,
             WindowAndroid windowAndroid,
             MonotonicObservableSupplier<Profile> profileSupplier,
             ActivityLifecycleDispatcher lifecycleDispatcher,
-            TtcEntryPoint entryPoint) {
+            TtcEntryPoint entryPoint,
+            CustomTabLauncher customTabLauncher) {
         mModel = model;
         mWindowAndroid = windowAndroid;
         mProfileSupplier = profileSupplier;
         mLifecycleDispatcher = lifecycleDispatcher;
         mEntryPoint = entryPoint;
+        mCustomTabLauncher = customTabLauncher;
         // Tapping the pill ends the session. TtcKeyedService#endSession() is a no-op when no
         // session is active.
         mModel.set(
@@ -185,7 +194,10 @@ class TtcSessionMediator
         Context context = assumeNonNull(mWindowAndroid.getContext().get());
         mFreDialog =
                 TtcFreDialog.show(
-                        modalDialogManager, context.getResources(), this::onFreDialogDismissed);
+                        modalDialogManager,
+                        context,
+                        () -> mCustomTabLauncher.openUrlInCct(context, FRE_LEARN_MORE_URL),
+                        this::onFreDialogDismissed);
     }
 
     private void onFreDialogDismissed(boolean accepted) {

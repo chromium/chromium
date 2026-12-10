@@ -22,7 +22,13 @@ import static org.mockito.Mockito.when;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.pm.PackageManager;
+import android.text.Spanned;
+import android.text.method.LinkMovementMethod;
+import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.widget.TextView;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -49,6 +55,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -58,6 +65,7 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.permissions.PermissionCallback;
+import org.chromium.ui.text.ChromeClickableSpan;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -92,10 +100,13 @@ public class TtcSessionMediatorTest {
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private PrefService mPrefService;
     @Mock private TtcShortcutHandler.Natives mShortcutHandlerJni;
+    @Mock private CustomTabLauncher mCustomTabLauncher;
 
     private PropertyModel mModel;
     private SettableMonotonicObservableSupplier<Profile> mProfileSupplier;
     private TtcEntryPoint mEntryPoint;
+    // Held here because WindowAndroid only keeps a weak reference to its context.
+    private Context mContext;
 
     @Before
     public void setUp() {
@@ -115,11 +126,15 @@ public class TtcSessionMediatorTest {
                 .thenReturn(ActivityState.RESUMED_WITH_NATIVE);
         when(mOtherLifecycleDispatcher.getCurrentActivityState())
                 .thenReturn(ActivityState.RESUMED_WITH_NATIVE);
+        // The FRE dialog inflates a layout, which needs a themed context.
+        mContext =
+                new ContextThemeWrapper(
+                        ApplicationProvider.getApplicationContext(),
+                        R.style.Theme_BrowserUI_DayNight);
         for (WindowAndroid window : List.of(mWindowAndroid, mOtherWindowAndroid)) {
             when(window.hasPermission(Manifest.permission.RECORD_AUDIO)).thenReturn(true);
             when(window.getModalDialogManager()).thenReturn(mModalDialogManager);
-            when(window.getContext())
-                    .thenReturn(new WeakReference<>(ApplicationProvider.getApplicationContext()));
+            when(window.getContext()).thenReturn(new WeakReference<>(mContext));
             when(window.getActivity())
                     .thenReturn(
                             new WeakReference<>(Robolectric.buildActivity(Activity.class).get()));
@@ -137,7 +152,12 @@ public class TtcSessionMediatorTest {
     private TtcSessionMediator createMediator(boolean profileAvailable) {
         if (profileAvailable) mProfileSupplier.set(mProfile);
         return new TtcSessionMediator(
-                mModel, mWindowAndroid, mProfileSupplier, mLifecycleDispatcher, mEntryPoint);
+                mModel,
+                mWindowAndroid,
+                mProfileSupplier,
+                mLifecycleDispatcher,
+                mEntryPoint,
+                mCustomTabLauncher);
     }
 
     private TtcSessionMediator createMediator() {
@@ -156,7 +176,8 @@ public class TtcSessionMediatorTest {
                 mOtherWindowAndroid,
                 profileSupplier,
                 mOtherLifecycleDispatcher,
-                new TtcEntryPoint());
+                new TtcEntryPoint(),
+                mCustomTabLauncher);
     }
 
     private TtcSessionMediator createOtherWindowMediator(
@@ -513,6 +534,11 @@ public class TtcSessionMediatorTest {
         controller.onDismiss(dialog, cause);
     }
 
+    /** Returns the text of the view with {@code id} in the FRE dialog's {@code content}. */
+    private static String getFreDialogText(View content, int id) {
+        return ((TextView) content.findViewById(id)).getText().toString();
+    }
+
     @Test
     @EnableFeatures(ChromeFeatureList.TTC_FRE)
     public void testFreDialogShownWhenFreNotCompleted() {
@@ -522,8 +548,43 @@ public class TtcSessionMediatorTest {
         mediator.toggleSession();
         verify(mService, never()).startSession();
         PropertyModel dialog = getShownFreDialog();
-        assertEquals("Placeholder", dialog.get(ModalDialogProperties.TITLE));
-        assertEquals("Enable TTC?", dialog.get(ModalDialogProperties.MESSAGE_PARAGRAPH_1));
+        View content = dialog.get(ModalDialogProperties.CUSTOM_VIEW);
+        // The custom view's title stands in for the dialog's own, so it is the heading.
+        assertTrue(content.findViewById(R.id.ttc_fre_dialog_title).isAccessibilityHeading());
+        assertEquals("[Placeholder]", getFreDialogText(content, R.id.ttc_fre_dialog_title));
+        assertEquals("[Placeholder]", getFreDialogText(content, R.id.ttc_fre_dialog_actions));
+        assertEquals("[Placeholder]", getFreDialogText(content, R.id.ttc_fre_dialog_data_sharing));
+        assertEquals("[Placeholder]", getFreDialogText(content, R.id.ttc_fre_dialog_microphone));
+        assertEquals(
+                "[Placeholder] Learn more",
+                getFreDialogText(content, R.id.ttc_fre_dialog_disclaimer));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TTC_FRE)
+    public void testFreDialogLearnMoreOpensHelpPageAndKeepsDialog() {
+        when(mPrefService.getBoolean(Pref.TTC_FRE_COMPLETED)).thenReturn(false);
+        TtcSessionMediator mediator = createMediator();
+
+        mediator.toggleSession();
+        View content = getShownFreDialog().get(ModalDialogProperties.CUSTOM_VIEW);
+        TextView disclaimer = content.findViewById(R.id.ttc_fre_dialog_disclaimer);
+        Spanned text = (Spanned) disclaimer.getText();
+        ChromeClickableSpan[] links = text.getSpans(0, text.length(), ChromeClickableSpan.class);
+        assertEquals(1, links.length);
+        assertEquals(
+                "Learn more",
+                text.subSequence(text.getSpanStart(links[0]), text.getSpanEnd(links[0]))
+                        .toString());
+        // Without a movement method the link would not respond to touch.
+        assertTrue(disclaimer.getMovementMethod() instanceof LinkMovementMethod);
+
+        links[0].onClick(disclaimer);
+        verify(mCustomTabLauncher).openUrlInCct(mContext, TtcSessionMediator.FRE_LEARN_MORE_URL);
+        // The dialog stays up, still waiting for an answer.
+        verify(mModalDialogManager, never()).dismissDialog(any(), anyInt());
+        verify(mPrefService, never()).setBoolean(eq(Pref.TTC_FRE_COMPLETED), anyBoolean());
+        verify(mService, never()).startSession();
     }
 
     @Test
@@ -783,7 +844,8 @@ public class TtcSessionMediatorTest {
                 incognitoWindowAndroid,
                 incognitoProfileSupplier,
                 mOtherLifecycleDispatcher,
-                new TtcEntryPoint());
+                new TtcEntryPoint(),
+                mCustomTabLauncher);
 
         mediator.onStopWithNative();
         verify(mService).endSession();

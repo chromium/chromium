@@ -15,6 +15,19 @@ found in the LICENSE file.
     <dimen name="ttc_session_pill_margin_horizontal">16dp</dimen>
     <dimen name="ttc_session_pill_margin_bottom">16dp</dimen>
 
+    <dimen name="ttc_fre_icon_size">64dp</dimen>
+    <dimen name="ttc_fre_title_padding_top">16dp</dimen>
+    <dimen name="ttc_fre_card_margin_top">12dp</dimen>
+    <dimen name="ttc_fre_card_corner_radius">12dp</dimen>
+    <dimen name="ttc_fre_row_spacing">2dp</dimen>
+    <dimen name="ttc_fre_row_padding_horizontal">16dp</dimen>
+    <dimen name="ttc_fre_row_padding_vertical">12dp</dimen>
+    <!-- The width the row icons are drawn at; TtcFreRowIcon sets their
+         height. -->
+    <dimen name="ttc_fre_row_icon_size">20dp</dimen>
+    <dimen name="ttc_fre_row_text_margin">12dp</dimen>
+    <dimen name="ttc_fre_disclaimer_padding_vertical">12dp</dimen>
+
     <!-- Large-screen voice plate, a floating pill. -->
     <dimen name="ttc_voice_plate_padding_start">16dp</dimen>
     <dimen name="ttc_voice_plate_padding_end">8dp</dimen>

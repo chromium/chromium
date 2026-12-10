@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<resources>
+    <!-- One row of the card in the TTC first run dialog: an icon with text
+         beside it. -->
+    <style name="TtcFreRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@macro/default_card_bg_color</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">
+            @dimen/ttc_fre_row_padding_horizontal
+        </item>
+        <item name="android:paddingEnd">
+            @dimen/ttc_fre_row_padding_horizontal
+        </item>
+        <item name="android:paddingTop">
+            @dimen/ttc_fre_row_padding_vertical
+        </item>
+        <item name="android:paddingBottom">
+            @dimen/ttc_fre_row_padding_vertical
+        </item>
+    </style>
+
+    <!-- As tall as a line of the row's text, so the icon stays centered on the
+         first line at any font scale. Each icon sets
+         android:importantForAccessibility itself, because lint does not look
+         for it in a style. -->
+    <style name="TtcFreRowIcon">
+        <item name="android:layout_width">@dimen/ttc_fre_row_icon_size</item>
+        <item name="android:layout_height">
+            @dimen/text_size_medium_leading
+        </item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="tint">@macro/default_icon_color_accent1</item>
+    </style>
+
+    <style name="TtcFreRowText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">
+            @dimen/ttc_fre_row_text_margin
+        </item>
+        <item name="android:textAlignment">viewStart</item>
+        <item name="android:textAppearance">
+            @style/TextAppearance.TextMedium.Primary
+        </item>
+    </style>
+</resources>

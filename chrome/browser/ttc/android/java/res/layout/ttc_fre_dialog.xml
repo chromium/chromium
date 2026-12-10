@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<!-- Content of the TTC first run dialog: an icon, the title, a card with one
+     row per thing the user is consenting to, and a disclaimer that ends in a
+     "Learn more" link. The modal dialog's own title slot can't show an image
+     above the title, so the whole content is a custom view. Its side padding
+     is the button bar's, so the card and the buttons share their edges. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/modal_dialog_control_horizontal_padding_filled"
+    android:paddingEnd="@dimen/modal_dialog_control_horizontal_padding_filled"
+    android:paddingTop="@dimen/dialog_padding_top">
+
+    <ImageView
+        android:id="@+id/ttc_fre_dialog_icon"
+        android:layout_width="@dimen/ttc_fre_icon_size"
+        android:layout_height="@dimen/ttc_fre_icon_size"
+        android:layout_gravity="center_horizontal"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_mic_white_24dp"
+        app:tint="@macro/default_icon_color_accent1" />
+
+    <org.chromium.ui.widget.TextViewWithLeading
+        android:id="@+id/ttc_fre_dialog_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/ttc_fre_title_padding_top"
+        android:accessibilityHeading="true"
+        android:text="@string/ttc_fre_dialog_title"
+        android:textAlignment="viewStart"
+        android:textAppearance="@style/TextAppearance.Headline.Primary" />
+
+    <!-- Each row paints its own background, and the gaps between rows show the
+         dialog behind them. TtcFreDialog clips the rows to the card's rounded
+         corners. -->
+    <LinearLayout
+        android:id="@+id/ttc_fre_dialog_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ttc_fre_card_margin_top"
+        android:orientation="vertical">
+
+        <LinearLayout style="@style/TtcFreRow">
+
+            <ImageView
+                style="@style/TtcFreRowIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_arrow_selector_spark_24dp" />
+
+            <org.chromium.ui.widget.TextViewWithLeading
+                android:id="@+id/ttc_fre_dialog_actions"
+                style="@style/TtcFreRowText"
+                android:text="@string/ttc_fre_dialog_actions" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/TtcFreRow"
+            android:layout_marginTop="@dimen/ttc_fre_row_spacing">
+
+            <ImageView
+                style="@style/TtcFreRowIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_screensaver_auto_24dp" />
+
+            <org.chromium.ui.widget.TextViewWithLeading
+                android:id="@+id/ttc_fre_dialog_data_sharing"
+                style="@style/TtcFreRowText"
+                android:text="@string/ttc_fre_dialog_data_sharing" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/TtcFreRow"
+            android:layout_marginTop="@dimen/ttc_fre_row_spacing">
+
+            <ImageView
+                style="@style/TtcFreRowIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mic_white_24dp" />
+
+            <org.chromium.ui.widget.TextViewWithLeading
+                android:id="@+id/ttc_fre_dialog_microphone"
+                style="@style/TtcFreRowText"
+                android:text="@string/ttc_fre_dialog_microphone" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- The text and its link are set in TtcFreDialog. -->
+    <org.chromium.ui.widget.TextViewWithClickableSpans
+        android:id="@+id/ttc_fre_dialog_disclaimer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/min_touch_target_size"
+        android:paddingVertical="@dimen/ttc_fre_disclaimer_padding_vertical"
+        android:gravity="center"
+        android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
+
+</LinearLayout>

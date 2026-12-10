@@ -8332,10 +8332,19 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
         TTC
       </message>
       <message name="IDS_TTC_FRE_DIALOG_TITLE" desc="Placeholder title of the TTC first run dialog that asks for the user's consent." translateable="false">
-        Placeholder
+        [Placeholder]
       </message>
-      <message name="IDS_TTC_FRE_DIALOG_BODY" desc="Placeholder body of the TTC first run dialog that asks for the user's consent." translateable="false">
-        Enable TTC?
+      <message name="IDS_TTC_FRE_DIALOG_ACTIONS" desc="Placeholder text for the first item in the TTC first run dialog, about TTC taking actions on the user's behalf." translateable="false">
+        [Placeholder]
+      </message>
+      <message name="IDS_TTC_FRE_DIALOG_DATA_SHARING" desc="Placeholder text for the second item in the TTC first run dialog, about the data that is sent to Google." translateable="false">
+        [Placeholder]
+      </message>
+      <message name="IDS_TTC_FRE_DIALOG_MICROPHONE" desc="Placeholder text for the third item in the TTC first run dialog, about the use of the microphone." translateable="false">
+        [Placeholder]
+      </message>
+      <message name="IDS_TTC_FRE_DIALOG_DISCLAIMER" desc="Placeholder disclaimer at the bottom of the TTC first run dialog, followed by a link to learn more." translateable="false">
+        [Placeholder] <ph name="BEGIN_LINK">&lt;link&gt;</ph>Learn more<ph name="END_LINK">&lt;/link&gt;</ph>
       </message>
       <message name="IDS_TTC_FRE_DIALOG_ALLOW" desc="Label of the button in the TTC first run dialog that gives consent." translateable="false">
         Allow

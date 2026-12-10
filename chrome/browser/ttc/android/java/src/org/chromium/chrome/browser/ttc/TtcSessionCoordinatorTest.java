@@ -48,6 +48,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.Activit
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer.PillType;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.lang.ref.WeakReference;
@@ -66,6 +67,7 @@ public class TtcSessionCoordinatorTest {
     @Mock private ActivityLifecycleDispatcher mLifecycleDispatcher;
     @Mock private FloatingPillLayer mFloatingPillLayer;
     @Mock private TtcShortcutHandler.Natives mShortcutHandlerJni;
+    @Mock private CustomTabLauncher mCustomTabLauncher;
     @Captor private ArgumentCaptor<View> mPillCaptor;
     @Captor private ArgumentCaptor<TtcKeyedService.Observer> mServiceObserverCaptor;
 
@@ -110,7 +112,8 @@ public class TtcSessionCoordinatorTest {
                         mFloatingPillLayer,
                         mWindowAndroid,
                         mProfileSupplier,
-                        mLifecycleDispatcher);
+                        mLifecycleDispatcher,
+                        mCustomTabLauncher);
     }
 
     @Test

@@ -16,6 +16,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer.PillType;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.ui.ViewProvider;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
@@ -77,13 +78,15 @@ public class TtcSessionCoordinator {
      * @param lifecycleDispatcher Used to report this window's visibility to the profile's {@link
      *     TtcSessionWindowTracker}, which ends the session once no window is visible, since
      *     microphone capture can't continue in the background.
+     * @param customTabLauncher Opens the page the first run dialog's "Learn more" link points to.
      */
     public TtcSessionCoordinator(
             View anchorView,
             FloatingPillLayer floatingPillLayer,
             WindowAndroid windowAndroid,
             MonotonicObservableSupplier<Profile> profileSupplier,
-            ActivityLifecycleDispatcher lifecycleDispatcher) {
+            ActivityLifecycleDispatcher lifecycleDispatcher,
+            CustomTabLauncher customTabLauncher) {
         mAnchorView = anchorView;
         mFloatingPillLayer = floatingPillLayer;
         PropertyModel model =
@@ -125,7 +128,8 @@ public class TtcSessionCoordinator {
                         windowAndroid,
                         profileSupplier,
                         lifecycleDispatcher,
-                        TtcEntryPoint.from(windowAndroid));
+                        TtcEntryPoint.from(windowAndroid),
+                        customTabLauncher);
     }
 
     public void destroy() {

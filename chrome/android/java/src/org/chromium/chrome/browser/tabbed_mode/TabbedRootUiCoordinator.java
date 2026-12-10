@@ -1570,7 +1570,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             getFloatingPillLayer(),
                             mWindowAndroid,
                             mProfileSupplier,
-                            mActivityLifecycleDispatcher);
+                            mActivityLifecycleDispatcher,
+                            new CustomTabLauncherImpl());
         }
 
         if (ChromeFeatureList.isEnabled(ChromeFeatureList.ANDROID_DEVICE_SIGNALS_DISCLAIMER)) {
