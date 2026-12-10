@@ -376,7 +376,7 @@ inline constexpr char kDarkModeParameterDarkValue[] = "1";
     [self.delegate
          lensResultPageMediator:self
         didOpenNewTabFromSource:lens::LensOverlayNewTabSource::kWebNavigation];
-  } else if (lens::IsLensAIMSRP(URL) &&
+  } else if (requestInfo.target_frame_is_main && lens::IsLensAIMSRP(URL) &&
              !base::FeatureList::IsEnabled(kLensLoadAIMInLensResultPage)) {
     decisionHandler(web::WebStatePolicyDecider::PolicyDecision::Cancel());
 

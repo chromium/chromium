@@ -125,13 +125,13 @@ class LensResultPageMediatorTest : public PlatformTest {
 
   // Tests whether the navigation is allowed by the policy provider.
   [[nodiscard]] bool TestShouldAllowRequest(NSString* url_string,
-                                            bool target_frame_is_main) {
+                                            bool target_frame_is_main,
+                                            bool is_user_initiated = true) {
     NSURL* url = [NSURL URLWithString:url_string];
     const web::WebStatePolicyDecider::RequestInfo request_info(
         ui::PageTransition::PAGE_TRANSITION_LINK, target_frame_is_main,
         /*target_frame_is_cross_origin=*/false,
-        /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/true,
+        /*target_window_is_cross_origin=*/false, is_user_initiated,
         /*user_tapped_recently=*/false);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
@@ -443,6 +443,43 @@ TEST_F(LensResultPageMediatorTest, ShouldAllowAnyNavigationNotInMainFrame) {
                                      /*target_frame_is_main=*/false));
   EXPECT_TRUE(TestShouldAllowRequest(@"https://www.google.com",
                                      /*target_frame_is_main=*/false));
+}
+
+// Tests that subframe navigations to AI-Mode SRP URLs are allowed in-frame
+// without opening a new tab.
+TEST_F(LensResultPageMediatorTest, ShouldAllowAIMSRPNavigationInSubframe) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kLensLoadAIMInLensResultPage);
+  NSArray<NSString*>* urls = @[
+    @"https://www.google.com/search?udm=50",
+    @"https://www.google.com/search?udm=50&vsrid=123",
+  ];
+
+  for (NSString* url in urls) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(url));
+    fake_delegate_.openInNewTabRequested = NO;
+
+    bool allowed = TestShouldAllowRequest(url, /*target_frame_is_main=*/false,
+                                          /*is_user_initiated=*/false);
+
+    EXPECT_TRUE(allowed);
+    EXPECT_FALSE(fake_delegate_.openInNewTabRequested);
+  }
+}
+
+// Tests that main-frame navigations to AI-Mode SRP URLs are cancelled and
+// opened in a new tab when `kLensLoadAIMInLensResultPage` is disabled.
+TEST_F(LensResultPageMediatorTest,
+       ShouldOpenAIMSRPNavigationInNewTabForMainFrame) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kLensLoadAIMInLensResultPage);
+
+  bool allowed = TestShouldAllowRequest(
+      @"https://www.google.com/search?udm=50&vsrid=123",
+      /*target_frame_is_main=*/true, /*is_user_initiated=*/true);
+
+  EXPECT_FALSE(allowed);
+  EXPECT_TRUE(fake_delegate_.openInNewTabRequested);
 }
 
 // Tests that search bar is reshown when navigating away from AIM overlay
