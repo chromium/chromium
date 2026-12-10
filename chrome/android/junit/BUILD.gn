@@ -878,11 +878,9 @@ if (is_android) {
       "src/org/chromium/chrome/browser/download/DownloadForegroundServiceManagerTest.java",
       "src/org/chromium/chrome/browser/download/DownloadForegroundServiceTest.java",
       "src/org/chromium/chrome/browser/download/DownloadNotificationServiceTest.java",
-      "src/org/chromium/chrome/browser/download/DownloadOpenRequestTest.java",
       "src/org/chromium/chrome/browser/download/DownloadSharedPreferenceEntryTest.java",
       "src/org/chromium/chrome/browser/download/DownloadUserInitiatedTaskManagerTest.java",
       "src/org/chromium/chrome/browser/download/DownloadUtilsUnitTest.java",
-      "src/org/chromium/chrome/browser/download/OfflineContentAvailabilityStatusProviderTest.java",
       "src/org/chromium/chrome/browser/download/items/OfflineContentAggregatorNotificationBridgeUiTest.java",
       "src/org/chromium/chrome/browser/download/service/DownloadBackgroundTaskTest.java",
     ]

@@ -212,6 +212,8 @@ generate_jni("jni_headers") {
 }
 
 robolectric_library("junit_tests") {
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
+
   sources = [
     "java/src/org/chromium/chrome/browser/download/DownloadDialogBridgeUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadDirectoryProviderUnitTest.java",
@@ -219,9 +221,11 @@ robolectric_library("junit_tests") {
     "java/src/org/chromium/chrome/browser/download/DownloadFileProviderUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadIconUtilsTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadIntentUtilsUnitTest.java",
+    "java/src/org/chromium/chrome/browser/download/DownloadOpenRequestTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadStateModelTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadToolbarButtonControllerTest.java",
     "java/src/org/chromium/chrome/browser/download/MimeUtilsUnitTest.java",
+    "java/src/org/chromium/chrome/browser/download/OfflineContentAvailabilityStatusProviderTest.java",
     "java/src/org/chromium/chrome/browser/download/StringUtilsUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/dialogs/DangerousDownloadDialogTest.java",
     "java/src/org/chromium/chrome/browser/download/dialogs/DownloadDialogUtilsUnitTest.java",
@@ -249,7 +253,6 @@ robolectric_library("junit_tests") {
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tabmodel:java",
-    "//chrome/test/android:chrome_java_unit_test_support",
     "//components/browser_ui/styles/android:java",
     "//components/browser_ui/util/android:java",
     "//components/download/public/common:public_java",
