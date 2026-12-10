@@ -76,8 +76,9 @@ class BundleJsTest(unittest.TestCase):
       'some-fake-scheme://bar|%s' % os.path.abspath(custom_dir_bar),
     ]
 
-  def _run_bundle(self, custom_args):
-    input_path = os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'src')
+  def _run_bundle(self, custom_args, input_path=None):
+    if input_path is None:
+      input_path = os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'src')
 
     args = (
       [
@@ -651,6 +652,102 @@ class BundleJsTest(unittest.TestCase):
       )
     self.assertIn(
       "Root-relative import '/strings.m.js'", str(context.exception)
+    )
+
+  def testBundleWithEntryPointImportFails(self):
+    src_dir = os.path.join(self._out_folder, 'entry_import_src')
+    os.makedirs(src_dir)
+
+    # 1. Single-entry self-import (entry.js -> dep.js -> ./entry.js).
+    self._write_file(
+      os.path.join(src_dir, 'self_entry.js'),
+      "import './self_dep.js';\nexport const A = 1;\n",
+    )
+    self._write_file(
+      os.path.join(src_dir, 'self_dep.js'),
+      "import {A} from './self_entry.js';\nconsole.log(A);\n",
+    )
+    with self.assertRaises(RuntimeError) as context:
+      self._run_bundle(
+        ['--host', 'fake-host', '--js_module_in_files', 'self_entry.js'],
+        input_path=src_dir,
+      )
+    self.assertIn(
+      "Invalid import of bundle entry point 'self_entry.js' from 'self_dep.js'",
+      str(context.exception),
+    )
+
+    # 2. Multi-entry cross-import (lazy.js -> sub/dep.js -> ../main.js).
+    self._write_file(
+      os.path.join(src_dir, 'main.js'), "export {X} from './leaf.js';\n"
+    )
+    self._write_file(os.path.join(src_dir, 'leaf.js'), 'export const X = 42;\n')
+    self._write_file(
+      os.path.join(src_dir, 'lazy.js'), "import './sub/dep.js';\n"
+    )
+    self._write_file(
+      os.path.join(src_dir, 'sub', 'dep.js'),
+      "import {X} from '../main.js';\nconsole.log(X);\n",
+    )
+    with self.assertRaises(RuntimeError) as context:
+      self._run_bundle(
+        [
+          '--host',
+          'fake-host',
+          '--js_module_in_files',
+          'main.js',
+          'lazy.js',
+        ],
+        input_path=src_dir,
+      )
+    self.assertIn(
+      "Invalid import of bundle entry point 'main.js' from 'sub/dep.js'",
+      str(context.exception),
+    )
+
+    # 3. Root-relative cross-import (lazy_abs.js -> /main.js).
+    self._write_file(
+      os.path.join(src_dir, 'lazy_abs.js'),
+      "import {X} from '/main.js';\nconsole.log(X);\n",
+    )
+    with self.assertRaises(RuntimeError) as context:
+      self._run_bundle(
+        [
+          '--host',
+          'fake-host',
+          '--js_module_in_files',
+          'main.js',
+          'lazy_abs.js',
+        ],
+        input_path=src_dir,
+      )
+    self.assertIn(
+      "Invalid import of bundle entry point 'main.js' from 'lazy_abs.js'",
+      str(context.exception),
+    )
+
+    # 4. External-path URL cross-import
+    # (lazy_ext.js -> chrome://fake-host/main.js mapped via --external_paths).
+    self._write_file(
+      os.path.join(src_dir, 'lazy_ext.js'),
+      "import {X} from 'chrome://fake-host/main.js';\nconsole.log(X);\n",
+    )
+    with self.assertRaises(RuntimeError) as context:
+      self._run_bundle(
+        [
+          '--host',
+          'fake-host',
+          '--js_module_in_files',
+          'main.js',
+          'lazy_ext.js',
+          '--external_paths',
+          'chrome://fake-host|%s' % os.path.relpath(src_dir, _CWD),
+        ],
+        input_path=src_dir,
+      )
+    self.assertIn(
+      "Invalid import of bundle entry point 'main.js' from 'lazy_ext.js'",
+      str(context.exception),
     )
 
 

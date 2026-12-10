@@ -176,9 +176,13 @@ function getPathForPrefix(source, origin, entry, rootPath) {
  * @param externalPaths Array of mappings from URLs or bare module specifiers
  *     to paths where the imported files can be found, e.g.
  *     chrome://resources|gen/ui/webui/resources/tsc/
+ * @param entryPoints Relative paths of bundle entry points
+ *     (js_module_in_files) that must not be imported by bundled modules.
  */
 export default function plugin(
-    rootPath, bundlePath, hostUrl, excludes, externalPaths) {
+    rootPath, bundlePath, hostUrl, excludes, externalPaths, entryPoints = []) {
+  const entryPointPaths = new Map(entryPoints.map(
+      p => [normalizeSlashes(path.resolve(rootPath, p)), p]));
   // Exact full-file mappings (e.g. from external_paths_manifests or exact
   // file URLs like 'chrome://resources/mojo/mojo/public/js/bindings.js') to
   // their resolved absolute file paths. Stored separately from `prefixPaths`
@@ -312,9 +316,20 @@ export default function plugin(
         return null;
       }
 
-      // Phase 2: Single unified exclusion check using the canonical path.
+      // Phase 2: Single unified exclusion and entry-point check using the
+      // canonical path.
       if (isCss || excludedPaths.has(resolved.normalizedPath)) {
         return resolved.getExternal();
+      }
+      if (origin && entryPointPaths.has(resolved.normalizedPath)) {
+        const entryPoint = entryPointPaths.get(resolved.normalizedPath);
+        const originPath = origin.startsWith(rootPath + '/') ?
+            relativePath(rootPath, origin) :
+            origin;
+        this.error(
+            `Invalid import of bundle entry point '${entryPoint}' from ` +
+            `'${originPath}'. Import from the underlying module directly ` +
+            `instead.`);
       }
       return resolved.resolvedPath;
     },

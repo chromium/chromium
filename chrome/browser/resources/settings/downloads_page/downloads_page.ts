@@ -12,13 +12,13 @@ import '../controls/controlled_button.js';
 import '../controls/settings_toggle_button.js';
 import '../settings_page/settings_section.js';
 
+import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
 import {getSearchManager} from '../search_settings.js';
-import {PrefServiceObserverMixinLit} from '../settings.js';
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 
 import type {DownloadsBrowserProxy} from './downloads_browser_proxy.js';

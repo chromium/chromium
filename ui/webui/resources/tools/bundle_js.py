@@ -76,8 +76,15 @@ def _update_dep_file(in_folder, args, out_file_path, manifest):
 # external_paths: Path mappings for import paths that are outside of
 #                 |in_path|. For example:
 #                 chrome://resources/|gen/ui/webui/resources/tsc
+# entry_points: Relative paths of bundle entry points (js_module_in_files).
 def _generate_rollup_config(
-  out_dir, in_path, bundle_dir_path, host_url, excludes, external_paths
+  out_dir,
+  in_path,
+  bundle_dir_path,
+  host_url,
+  excludes,
+  external_paths,
+  entry_points,
 ):
   rollup_config_file = os.path.join(out_dir, 'rollup.config.mjs')
   path_to_plugin = os.path.join(
@@ -95,7 +102,7 @@ def _generate_rollup_config(
     export default ({{
       plugins: [
         plugin(in_path_abs, '{bundle_dir_path}', '{host_url}', {exclude_list},
-               {external_path_list}) ]
+               {external_path_list}, {entry_point_list}) ]
     }});
     '''.format(
     plugin_path=path_to_plugin.replace('\\', '/'),
@@ -104,6 +111,7 @@ def _generate_rollup_config(
     host_url=host_url,
     exclude_list=json.dumps(excludes),
     external_path_list=json.dumps(external_paths),
+    entry_point_list=json.dumps([p.replace('\\', '/') for p in entry_points]),
   )
   with open(rollup_config_file, 'w', newline='', encoding='utf-8') as f:
     f.write(config_content)
@@ -284,6 +292,7 @@ def _optimize(in_folder, args):
       args.host_url,
       excludes,
       external_paths,
+      args.js_module_in_files,
     )
 
   js_module_out_files = _bundle(

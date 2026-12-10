@@ -10,9 +10,9 @@ import {setSeaPenStore} from 'chrome://resources/ash/common/sea_pen/sea_pen_stor
 import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
 import type {DeferredAction, StoreObserver} from 'chrome://resources/js/store.js';
 
-import {beginLoadSelectedImageAction, setFullscreenStateAction} from './personalization_app.js';
 import type {PersonalizationState} from './personalization_state.js';
 import {PersonalizationStore} from './personalization_store.js';
+import {beginLoadSelectedImageAction, setFullscreenStateAction} from './wallpaper/wallpaper_actions.js';
 
 /**
  * An adapter class that implements all of the public methods/properties of
