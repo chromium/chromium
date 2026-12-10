@@ -2554,14 +2554,13 @@ String InspectorCSSAgent::ResolvePercentagesValues(
   }
 
   ElementResolveContext element_resolve_context(*element);
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_conversion_data(
       element->ComputedStyleRef(), element_resolve_context.ParentStyle(),
       element_resolve_context.RootElementStyle(),
-      CSSToLengthConversionData::ViewportSize(),
-      CSSToLengthConversionData::ContainerSizes(),
-      CSSToLengthConversionData::AnchorData(),
-      element->GetComputedStyle()->EffectiveZoom(), ignored_flags, element);
+      {
+          .zoom = element->GetComputedStyle()->EffectiveZoom(),
+          .element = element,
+      });
   Length length_value =
       primitive_value->ConvertToLength(length_conversion_data);
   if (!length_value.HasPercent()) {

@@ -99,12 +99,8 @@ TEST(CSSCalculationValue, AccumulatePixelsAndPercent) {
   ComputedStyleBuilder builder(ComputedStyle::GetInitialStyleSingleton());
   builder.SetEffectiveZoom(5);
   const ComputedStyle* style = builder.TakeStyle();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
-  CSSToLengthConversionData conversion_data(
-      *style, style, style, CSSToLengthConversionData::ViewportSize(nullptr),
-      CSSToLengthConversionData::ContainerSizes(),
-      CSSToLengthConversionData::AnchorData(), style->EffectiveZoom(),
-      ignored_flags, /*element=*/nullptr);
+  CSSToLengthConversionData conversion_data(*style, style, style,
+                                            {.zoom = style->EffectiveZoom()});
 
   TestAccumulatePixelsAndPercent(
       conversion_data,

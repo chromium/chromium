@@ -310,68 +310,44 @@ CSSToLengthConversionData::CSSToLengthConversionData(
     WritingMode writing_mode,
     const FontSizes& font_sizes,
     const LineHeightSize& line_height_size,
-    const ViewportSize& viewport_size,
-    const ContainerSizes& container_sizes,
-    const AnchorData& anchor_data,
-    float zoom,
-    Flags& flags,
-    const Element* element)
+    const Params& params)
     : CSSLengthResolver(
-          ClampTo<float>(zoom, std::numeric_limits<float>::denorm_min())),
+          ClampTo<float>(params.zoom,
+                         std::numeric_limits<float>::denorm_min())),
       writing_mode_(writing_mode),
       font_sizes_(font_sizes),
       line_height_size_(line_height_size),
-      viewport_size_(viewport_size),
-      container_sizes_(container_sizes),
-      anchor_data_(anchor_data),
-      flags_(&flags),
-      element_(element) {}
+      viewport_size_(params.viewport_size),
+      container_sizes_(params.container_sizes),
+      anchor_data_(params.anchor_data),
+      flags_(params.flags),
+      element_(params.element) {}
 
 CSSToLengthConversionData::CSSToLengthConversionData(
     const ComputedStyle& element_style,
     const ComputedStyle* parent_style,
     const ComputedStyle* root_style,
-    const ViewportSize& viewport_size,
-    const ContainerSizes& container_sizes,
-    const AnchorData& anchor_data,
-    float zoom,
-    Flags& flags,
-    const Element* element)
+    const Params& params)
     : CSSToLengthConversionData(
           element_style.GetWritingMode(),
           FontSizes(element_style.GetFontSizeStyle(), root_style),
           LineHeightSize(parent_style ? parent_style->GetFontSizeStyle()
                                       : element_style.GetFontSizeStyle(),
                          root_style),
-          viewport_size,
-          container_sizes,
-          anchor_data,
-          zoom,
-          flags,
-          element) {}
+          params) {}
 
 CSSToLengthConversionData::CSSToLengthConversionData(
     const ComputedStyleBuilder& element_style,
     const ComputedStyle* parent_style,
     const ComputedStyle* root_style,
-    const ViewportSize& viewport_size,
-    const ContainerSizes& container_sizes,
-    const AnchorData& anchor_data,
-    float zoom,
-    Flags& flags,
-    const Element* element)
+    const Params& params)
     : CSSToLengthConversionData(
           element_style.GetWritingMode(),
           FontSizes(element_style.GetFontSizeStyle(), root_style),
           LineHeightSize(parent_style ? parent_style->GetFontSizeStyle()
                                       : element_style.GetFontSizeStyle(),
                          root_style),
-          viewport_size,
-          container_sizes,
-          anchor_data,
-          zoom,
-          flags,
-          element) {}
+          params) {}
 
 float CSSToLengthConversionData::EmFontSize(float zoom) const {
   SetFlag(Flag::kEm);

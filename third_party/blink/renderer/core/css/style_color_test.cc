@@ -99,13 +99,15 @@ TEST_F(StyleColorTest, Equality) {
   CSSIdentifierValue* b = CSSIdentifierValue::Create(CSSValueID::kB);
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
   StyleColor unresolved_relative_1(
       MakeGarbageCollected<StyleColor::UnresolvedRelativeColor>(
           currentcolor_1, Color::ColorSpace::kSRGB, *r, *r, *r, nullptr,
@@ -186,13 +188,15 @@ TEST_F(StyleColorTest, UnresolvedRelativeColor_Equality) {
 
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
   using UnresolvedRelativeColor = StyleColor::UnresolvedRelativeColor;
   UnresolvedRelativeColor* relative_1 =
       MakeGarbageCollected<UnresolvedRelativeColor>(
@@ -311,13 +315,15 @@ TEST_F(StyleColorTest, UnresolvedRelativeColor_ToCSSValue) {
 
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
   using UnresolvedRelativeColor = StyleColor::UnresolvedRelativeColor;
   UnresolvedRelativeColor* relative_1 =
       MakeGarbageCollected<UnresolvedRelativeColor>(
@@ -347,13 +353,15 @@ TEST_F(StyleColorTest, UnresolvedRelativeColor_Resolve) {
 
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
   using UnresolvedRelativeColor = StyleColor::UnresolvedRelativeColor;
   UnresolvedRelativeColor* rgb = MakeGarbageCollected<UnresolvedRelativeColor>(
       currentcolor, Color::ColorSpace::kSRGB,
@@ -441,13 +449,15 @@ TEST_F(StyleColorTest, UnresolvedAlphaColor_Equality) {
 
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
 
   using UnresolvedAlphaColor = StyleColor::UnresolvedAlphaColor;
 
@@ -494,13 +504,15 @@ TEST_F(StyleColorTest, UnresolvedAlphaColor_ToCSSValue) {
 
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
 
   using UnresolvedAlphaColor = StyleColor::UnresolvedAlphaColor;
   UnresolvedAlphaColor* alpha = MakeGarbageCollected<UnresolvedAlphaColor>(
@@ -521,13 +533,15 @@ TEST_F(StyleColorTest, UnresolvedAlphaColor_Resolve) {
 
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
 
   using UnresolvedAlphaColor = StyleColor::UnresolvedAlphaColor;
 
@@ -635,13 +649,15 @@ TEST_F(StyleColorTest, UnresolvedAlphaColor_EqualityInStyleColor) {
 
   UpdateAllLifecyclePhasesForTest();
   Element* element = GetDocument().documentElement();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData length_resolver(
       element->ComputedStyleRef(), element->GetComputedStyle(),
       element->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(), 1., ignored_flags, element);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .element = element,
+      });
 
   using UnresolvedAlphaColor = StyleColor::UnresolvedAlphaColor;
 

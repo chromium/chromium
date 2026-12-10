@@ -100,16 +100,19 @@ class CSSToLengthConversionDataTest : public PageTestBase {
     return CSSToLengthConversionData(
         div->ComputedStyleRef(), GetDocument().body()->GetComputedStyle(),
         GetDocument().documentElement()->GetComputedStyle(),
-        CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-        CSSToLengthConversionData::ContainerSizes(),
-        CSSToLengthConversionData::AnchorData(
-            options.anchor_evaluator,
-            DefaultAnchorData(
-                StylePositionAnchor(StylePositionAnchor::Type::kNormal),
-                PositionArea()),
-            /* position_area_offsets */ std::nullopt),
-        options.data_zoom.value_or(div->GetComputedStyle()->EffectiveZoom()),
-        options.flags ? *options.flags : ignored_flags_, /*element=*/nullptr);
+        {
+            .viewport_size = CSSToLengthConversionData::ViewportSize(
+                GetDocument().GetLayoutView()),
+            .anchor_data = CSSToLengthConversionData::AnchorData(
+                options.anchor_evaluator,
+                DefaultAnchorData(
+                    StylePositionAnchor(StylePositionAnchor::Type::kNormal),
+                    PositionArea()),
+                /*position_area_offsets=*/std::nullopt),
+            .zoom = options.data_zoom.value_or(
+                div->GetComputedStyle()->EffectiveZoom()),
+            .flags = options.flags,
+        });
   }
 
   CSSToLengthConversionData ConversionData() {
@@ -155,9 +158,6 @@ class CSSToLengthConversionDataTest : public PageTestBase {
         element.ComputedStyleRef().GetFontSizeStyle(),
         element.GetDocument().documentElement()->GetComputedStyle()));
   }
-
- private:
-  CSSToLengthConversionData::Flags ignored_flags_ = 0;
 };
 
 TEST_F(CSSToLengthConversionDataTest, Normal) {
@@ -541,14 +541,15 @@ TEST_F(CSSToLengthConversionDataTest, ContainerUnitsWithContainerName) {
   container->AppendChild(child);
   UpdateAllLifecyclePhasesForTest();
 
-  CSSToLengthConversionData::Flags flags = 0;
   CSSToLengthConversionData length_resolver(
       child->ComputedStyleRef(), GetDocument().body()->GetComputedStyle(),
       GetDocument().documentElement()->GetComputedStyle(),
-      CSSToLengthConversionData::ViewportSize(GetDocument().GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(child),
-      CSSToLengthConversionData::AnchorData(),
-      child->GetComputedStyle()->EffectiveZoom(), flags, /*element=*/nullptr);
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(child),
+          .zoom = child->GetComputedStyle()->EffectiveZoom(),
+      });
 
   ScopedCSSName* name = MakeGarbageCollected<ScopedCSSName>(
       AtomicString("root_container"), nullptr);

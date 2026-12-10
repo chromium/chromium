@@ -207,14 +207,17 @@ Length InsetValueToLength(const CSSValue* inset_value,
     Document& document = subject->GetDocument();
     // Flags can be ignored, because we re-resolve any value that's not px or
     // percentage, see IsStyleDependent.
-    CSSToLengthConversionData::Flags ignored_flags = 0;
     CSSToLengthConversionData length_conversion_data(
         subject->ComputedStyleRef(), element_resolve_context.ParentStyle(),
         element_resolve_context.RootElementStyle(),
-        CSSToLengthConversionData::ViewportSize(document.GetLayoutView()),
-        CSSToLengthConversionData::ContainerSizes(subject),
-        CSSToLengthConversionData::AnchorData(),
-        subject->GetComputedStyle()->EffectiveZoom(), ignored_flags, subject);
+        {
+            .viewport_size = CSSToLengthConversionData::ViewportSize(
+                document.GetLayoutView()),
+            .container_sizes =
+                CSSToLengthConversionData::ContainerSizes(subject),
+            .zoom = subject->GetComputedStyle()->EffectiveZoom(),
+            .element = subject,
+        });
 
     return DynamicTo<CSSPrimitiveValue>(inset_value)
         ->ConvertToLength(length_conversion_data);

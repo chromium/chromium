@@ -72,9 +72,6 @@ class SVGLengthConversionData : public CSSToLengthConversionData {
   explicit SVGLengthConversionData(const LayoutObject& object);
 
   const CSSValue* MaybeResolveUnparsedValue(const CSSValue& value) const;
-
- private:
-  CSSToLengthConversionData::Flags ignored_flags_ = 0;
 };
 
 }  // namespace blink

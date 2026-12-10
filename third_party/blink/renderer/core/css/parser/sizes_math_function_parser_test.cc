@@ -55,17 +55,14 @@ static void VerifyCSSCalc(String text,
   ASSERT_TRUE(valid) << text;
 
   Font* font = MakeGarbageCollected<Font>();
-  CSSToLengthConversionData::FontSizes font_sizes(font_size, font_size, font,
-                                                  1);
-  CSSToLengthConversionData::LineHeightSize line_height_size;
-  CSSToLengthConversionData::ViewportSize viewport_size(viewport_width,
-                                                        viewport_height);
-  CSSToLengthConversionData::ContainerSizes container_sizes;
-  CSSToLengthConversionData::AnchorData anchor_data;
-  CSSToLengthConversionData::Flags ignored_flags = 0;
   CSSToLengthConversionData conversion_data(
-      WritingMode::kHorizontalTb, font_sizes, line_height_size, viewport_size,
-      container_sizes, anchor_data, 1.0, ignored_flags, /*element=*/nullptr);
+      WritingMode::kHorizontalTb,
+      CSSToLengthConversionData::FontSizes(font_size, font_size, font, 1),
+      CSSToLengthConversionData::LineHeightSize(),
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              viewport_width, viewport_height),
+      });
   EXPECT_APPROX_EQ(value, math_value->ComputeLength<float>(conversion_data));
 }
 

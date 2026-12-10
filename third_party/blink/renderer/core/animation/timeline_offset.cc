@@ -302,7 +302,6 @@ Length TimelineOffset::ResolveLength(Element* element, const CSSValue* value) {
     return Length::Fixed();
   }
   Document& document = element->GetDocument();
-  CSSToLengthConversionData::Flags ignored_flags = 0;
 
   // Use zoom=1.0 to produce CSS pixel values, consistent with the early returns
   // above for plain px/percentage values. Using EffectiveZoom() here would
@@ -312,10 +311,13 @@ Length TimelineOffset::ResolveLength(Element* element, const CSSValue* value) {
   CSSToLengthConversionData length_conversion_data(
       element->ComputedStyleRef(), element_resolve_context.ParentStyle(),
       element_resolve_context.RootElementStyle(),
-      CSSToLengthConversionData::ViewportSize(document.GetLayoutView()),
-      CSSToLengthConversionData::ContainerSizes(element),
-      CSSToLengthConversionData::AnchorData(),
-      /*zoom=*/1.0f, ignored_flags, element);
+      {
+          .viewport_size =
+              CSSToLengthConversionData::ViewportSize(document.GetLayoutView()),
+          .container_sizes = CSSToLengthConversionData::ContainerSizes(element),
+          .zoom = 1.0f,
+          .element = element,
+      });
 
   return To<CSSPrimitiveValue>(*value).ConvertToLength(length_conversion_data);
 }

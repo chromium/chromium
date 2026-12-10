@@ -92,19 +92,20 @@ const CSSValue* MaybeResolveUnparsedValueInternal(const Element* context,
 
 SVGLengthConversionData::SVGLengthConversionData(const Element& context,
                                                  const ComputedStyle& style)
-    : CSSToLengthConversionData(style,
-                                &style,
-                                RootElementStyle(context),
-                                CSSToLengthConversionData::ViewportSize(
-                                    context.GetDocument().GetLayoutView()),
-                                CSSToLengthConversionData::ContainerSizes(
-                                    context.ParentOrShadowHostElement()),
-                                CSSToLengthConversionData::AnchorData(),
-                                RuntimeEnabledFeatures::SvgNewZoomEnabled()
-                                    ? style.EffectiveZoom()
-                                    : 1.0f,
-                                ignored_flags_,
-                                &context) {}
+    : CSSToLengthConversionData(
+          style,
+          &style,
+          RootElementStyle(context),
+          {
+              .viewport_size = CSSToLengthConversionData::ViewportSize(
+                  context.GetDocument().GetLayoutView()),
+              .container_sizes = CSSToLengthConversionData::ContainerSizes(
+                  context.ParentOrShadowHostElement()),
+              .zoom = RuntimeEnabledFeatures::SvgNewZoomEnabled()
+                          ? style.EffectiveZoom()
+                          : 1.0f,
+              .element = &context,
+          }) {}
 
 SVGLengthConversionData::SVGLengthConversionData(const LayoutObject& object)
     : SVGLengthConversionData(To<Element>(*object.GetNode()), object.Style()) {}

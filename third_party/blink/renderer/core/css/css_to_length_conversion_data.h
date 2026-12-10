@@ -31,6 +31,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_TO_LENGTH_CONVERSION_DATA_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_TO_LENGTH_CONVERSION_DATA_H_
 
+#include <limits>
 #include <optional>
 
 #include "third_party/blink/renderer/core/core_export.h"
@@ -49,6 +50,7 @@ namespace blink {
 
 class AnchorEvaluator;
 class ComputedStyle;
+class ComputedStyleBuilder;
 class Element;
 class FontSizeStyle;
 class LayoutView;
@@ -344,35 +346,34 @@ class CORE_EXPORT CSSToLengthConversionData : public CSSLengthResolver {
     // Adjust the Flags type above if adding more bits below.
   };
 
+  // Parameter bag for optional context passed to `CSSToLengthConversionData`
+  // constructors.
+  struct Params {
+    STACK_ALLOCATED();
+
+   public:
+    ViewportSize viewport_size;
+    ContainerSizes container_sizes;
+    AnchorData anchor_data;
+    float zoom = 1.0f;
+    Flags* flags = nullptr;
+    const Element* element = nullptr;
+  };
+
   explicit CSSToLengthConversionData(const Element* element)
       : CSSLengthResolver(1 /* zoom */), element_(element) {}
   CSSToLengthConversionData(WritingMode,
                             const FontSizes&,
                             const LineHeightSize&,
-                            const ViewportSize&,
-                            const ContainerSizes&,
-                            const AnchorData&,
-                            float zoom,
-                            Flags&,
-                            const Element*);
+                            const Params&);
   CSSToLengthConversionData(const ComputedStyle& element_style,
                             const ComputedStyle* parent_style,
                             const ComputedStyle* root_style,
-                            const ViewportSize& viewport_size,
-                            const ContainerSizes& container_sizes,
-                            const AnchorData& anchor_data,
-                            float zoom,
-                            Flags& flags,
-                            const Element* element);
+                            const Params&);
   CSSToLengthConversionData(const ComputedStyleBuilder& element_style,
                             const ComputedStyle* parent_style,
                             const ComputedStyle* root_style,
-                            const ViewportSize& viewport_size,
-                            const ContainerSizes& container_sizes,
-                            const AnchorData& anchor_data,
-                            float zoom,
-                            Flags& flags,
-                            const Element* element);
+                            const Params&);
 
   float EmFontSize(float zoom) const override;
   float RemFontSize(float zoom) const override;
@@ -438,10 +439,10 @@ class CORE_EXPORT CSSToLengthConversionData : public CSSLengthResolver {
   ContainerSizes PreCachedContainerSizesCopy() const;
 
   CSSToLengthConversionData CopyWithAdjustedZoom(float new_zoom) const {
-    DCHECK(flags_);
-    return CSSToLengthConversionData(
-        writing_mode_, font_sizes_, line_height_size_, viewport_size_,
-        container_sizes_, anchor_data_, new_zoom, *flags_, element_);
+    CSSToLengthConversionData copy = *this;
+    copy.SetZoom(
+        ClampTo<float>(new_zoom, std::numeric_limits<float>::denorm_min()));
+    return copy;
   }
   CSSToLengthConversionData Unzoomed() const {
     return CopyWithAdjustedZoom(1.0f);
@@ -472,7 +473,7 @@ class CORE_EXPORT CSSToLengthConversionData : public CSSLengthResolver {
   ContainerSizes container_sizes_;
   AnchorData anchor_data_;
   mutable Flags* flags_ = nullptr;
-  const Element* element_;
+  const Element* element_ = nullptr;
 };
 
 }  // namespace blink

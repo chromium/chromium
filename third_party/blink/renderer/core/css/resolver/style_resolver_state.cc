@@ -230,12 +230,17 @@ void StyleResolverState::UpdateLengthConversionData() const {
   }
   css_to_length_conversion_data_ = CSSToLengthConversionData(
       *style_builder_, ParentStyle(), RootElementStyle(),
-      GetDocument().GetStyleEngine().GetViewportSize(),
-      CSSToLengthConversionData::ContainerSizes(ContainerUnitContext()),
-      CSSToLengthConversionData::AnchorData(
-          GetAnchorEvaluator(), StyleBuilder().GetDefaultAnchorData(),
-          StyleBuilder().PositionAreaOffsets()),
-      StyleBuilder().EffectiveZoom(), length_conversion_flags_, &GetElement());
+      {
+          .viewport_size = GetDocument().GetStyleEngine().GetViewportSize(),
+          .container_sizes =
+              CSSToLengthConversionData::ContainerSizes(ContainerUnitContext()),
+          .anchor_data = CSSToLengthConversionData::AnchorData(
+              GetAnchorEvaluator(), StyleBuilder().GetDefaultAnchorData(),
+              StyleBuilder().PositionAreaOffsets()),
+          .zoom = StyleBuilder().EffectiveZoom(),
+          .flags = &length_conversion_flags_,
+          .element = &GetElement(),
+      });
   if (should_update_line_height_) {
     css_to_length_conversion_data_.SetLineHeightSize(
         CSSToLengthConversionData::LineHeightSize(
@@ -251,23 +256,24 @@ void StyleResolverState::UpdateLengthConversionData() const {
 CSSToLengthConversionData StyleResolverState::UnzoomedLengthConversionData(
     const FontSizeStyle& font_size_style) {
   const ComputedStyle* root_font_style = RootElementStyle();
-  CSSToLengthConversionData::FontSizes font_sizes(font_size_style,
-                                                  root_font_style);
-  CSSToLengthConversionData::LineHeightSize line_height_size(
-      ParentStyle() ? ParentStyle()->GetFontSizeStyle()
-                    : style_builder_->GetFontSizeStyle(),
-      root_font_style);
-  CSSToLengthConversionData::ViewportSize viewport_size(
-      GetDocument().GetLayoutView());
-  CSSToLengthConversionData::ContainerSizes container_sizes(
-      ContainerUnitContext());
-  CSSToLengthConversionData::AnchorData anchor_data(
-      GetAnchorEvaluator(), StyleBuilder().GetDefaultAnchorData(),
-      StyleBuilder().PositionAreaOffsets());
-  return CSSToLengthConversionData(StyleBuilder().GetWritingMode(), font_sizes,
-                                   line_height_size, viewport_size,
-                                   container_sizes, anchor_data, 1,
-                                   length_conversion_flags_, &GetElement());
+  return CSSToLengthConversionData(
+      StyleBuilder().GetWritingMode(),
+      CSSToLengthConversionData::FontSizes(font_size_style, root_font_style),
+      CSSToLengthConversionData::LineHeightSize(
+          ParentStyle() ? ParentStyle()->GetFontSizeStyle()
+                        : style_builder_->GetFontSizeStyle(),
+          root_font_style),
+      {
+          .viewport_size = CSSToLengthConversionData::ViewportSize(
+              GetDocument().GetLayoutView()),
+          .container_sizes =
+              CSSToLengthConversionData::ContainerSizes(ContainerUnitContext()),
+          .anchor_data = CSSToLengthConversionData::AnchorData(
+              GetAnchorEvaluator(), StyleBuilder().GetDefaultAnchorData(),
+              StyleBuilder().PositionAreaOffsets()),
+          .flags = &length_conversion_flags_,
+          .element = &GetElement(),
+      });
 }
 
 CSSToLengthConversionData StyleResolverState::FontSizeConversionData() {
