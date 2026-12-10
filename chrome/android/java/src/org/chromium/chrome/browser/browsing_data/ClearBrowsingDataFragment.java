@@ -542,20 +542,23 @@ public class ClearBrowsingDataFragment extends ChromeBaseSettingsFragment
             dismissProgressDialog();
         } else {
             dismissProgressDialog();
-            // Return to the page this one was opened from, or else to Privacy, where it lives. Name
-            // the page rather than going back: the deletion can have deleted the entries before
-            // this one. In SettingsActivity, which pops the fragment back stack, it is ignored.
-            SettingsNavigation navigation =
-                    SettingsNavigationFactory.createSettingsNavigation(requireActivity());
-            if (mOpenerUrl != null) {
-                navigation.finishCurrentSettings(
-                        this,
-                        SettingsFragmentRegistry.getFragmentClassForUrl(mOpenerUrl),
-                        SettingsFragmentRegistry.parseUrlArguments(mOpenerUrl));
-            } else {
-                navigation.finishCurrentSettings(
-                        this, PrivacySettings.class, /* parentArgs= */ null);
-            }
+            finishClearBrowsingData();
+        }
+    }
+
+    private void finishClearBrowsingData() {
+        // Return to the page this one was opened from, or else to Privacy, where it lives. Name
+        // the page rather than going back: the deletion can have deleted the entries before
+        // this one. In SettingsActivity, which pops the fragment back stack, it is ignored.
+        SettingsNavigation navigation =
+                SettingsNavigationFactory.createSettingsNavigation(requireActivity());
+        if (mOpenerUrl != null) {
+            navigation.finishCurrentSettings(
+                    this,
+                    SettingsFragmentRegistry.getFragmentClassForUrl(mOpenerUrl),
+                    SettingsFragmentRegistry.parseUrlArguments(mOpenerUrl));
+        } else {
+            navigation.finishCurrentSettings(this, PrivacySettings.class, /* parentArgs= */ null);
         }
     }
 
@@ -664,6 +667,11 @@ public class ClearBrowsingDataFragment extends ChromeBaseSettingsFragment
                         ConfirmImportantSitesDialogFragment.REQUEST_KEY,
                         this,
                         (String requestKey, Bundle result) -> onImportantSitesConfirmed(result));
+        getChildFragmentManager()
+                .setFragmentResultListener(
+                        OtherFormsOfHistoryDialogFragment.REQUEST_KEY,
+                        this,
+                        (String requestKey, Bundle result) -> finishClearBrowsingData());
     }
 
     @Override

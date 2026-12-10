@@ -36,6 +36,12 @@ public class OtherFormsOfHistoryDialogFragment extends DialogFragment
         implements DialogInterface.OnClickListener, ProfileDependentSetting {
     private static final String TAG = "OtherFormsOfHistoryDialogFragment";
 
+    /**
+     * The key under which dismissal via the positive button is posted as a fragment result to the
+     * {@link FragmentManager} showing this dialog.
+     */
+    static final String REQUEST_KEY = "OtherFormsOfHistoryDialogFragment.RequestKey";
+
     private @Nullable Profile mProfile;
 
     /**
@@ -98,8 +104,9 @@ public class OtherFormsOfHistoryDialogFragment extends DialogFragment
         // to the user.
         if (mProfile != null) recordDialogWasShown(mProfile, true);
 
-        // Finishes the ClearBrowsingDataPreferences activity that created this dialog.
-        getActivity().finish();
+        // Notify the parent ClearBrowsingDataFragment to finish the settings page rather than
+        // finishing the host activity directly (which would close the browser under SettingsInTab).
+        getParentFragmentManager().setFragmentResult(REQUEST_KEY, Bundle.EMPTY);
     }
 
     /**
