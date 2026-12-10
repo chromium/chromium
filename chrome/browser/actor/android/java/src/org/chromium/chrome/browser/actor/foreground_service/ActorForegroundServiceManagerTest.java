@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.actor.foreground_service;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -545,23 +547,48 @@ public class ActorForegroundServiceManagerTest {
 
     @Test
     public void testOnPiPToTabTransition_UpdateForegroundServiceSkipped() {
-        mManager.setKeyedServiceForTesting(mKeyedService);
+        MockNotificationManagerProxy mockNotificationManager = new MockNotificationManagerProxy();
+        BaseNotificationManagerProxyFactory.setInstanceForTesting(mockNotificationManager);
+        ActorNotificationService realNotificationService =
+                new ActorNotificationService(mKeyedService);
+        try {
+            mManager.setNotificationServiceForTesting(realNotificationService);
+            Set<Integer> tabIds = Collections.singleton(10);
+            when(mTask.getTabs()).thenReturn(tabIds);
+            when(mTask.getTitle()).thenReturn("Test Task");
 
-        when(mServiceController.isActivityVisibleForTabs(any())).thenReturn(false);
-        mManager.onTaskStateChanged(1, ActorTaskState.ACTING);
-        ShadowLooper.idleMainLooper();
+            mManager.onTaskStateChanged(1, ActorTaskState.ACTING);
+            ShadowLooper.idleMainLooper();
 
-        verify(mServiceController).startOrUpdateForegroundService(eq(1), eq(mNotification));
+            assertFalse(
+                    "Task tabs should not be visible initially.",
+                    mManager.isActivityVisibleForTask(1));
+            ArgumentCaptor<Notification> notificationCaptor =
+                    ArgumentCaptor.forClass(Notification.class);
+            verify(mServiceController)
+                    .startOrUpdateForegroundService(eq(1), notificationCaptor.capture());
+            Notification initialNotification = notificationCaptor.getValue();
+            assertNotNull(initialNotification);
 
-        clearInvocations(mServiceController);
-        when(mServiceController.isConnected()).thenReturn(true);
+            clearInvocations(mServiceController);
 
-        when(mServiceController.isActivityVisibleForTabs(any())).thenReturn(true);
-        mManager.onTaskStateChanged(1, ActorTaskState.ACTING);
-        ShadowLooper.idleMainLooper();
+            when(mServiceController.isActivityVisibleForTabs(tabIds)).thenReturn(true);
+            mManager.onTaskStateChanged(1, ActorTaskState.ACTING);
+            ShadowLooper.idleMainLooper();
 
-        // Should skip updating foreground service when notification state doesn't change.
-        verify(mServiceController, never()).startOrUpdateForegroundService(anyInt(), any());
+            verify(mServiceController, atLeastOnce()).isActivityVisibleForTabs(tabIds);
+            assertTrue(
+                    "Task tabs should be visible after returning to the tab.",
+                    mManager.isActivityVisibleForTask(1));
+            assertSame(
+                    initialNotification,
+                    realNotificationService.getForegroundNotification(
+                            mTask, /* isTabVisible= */ true, /* isWarning= */ false));
+            verify(mServiceController, never()).startOrUpdateForegroundService(anyInt(), any());
+        } finally {
+            realNotificationService.clearAll();
+            BaseNotificationManagerProxyFactory.setInstanceForTesting(null);
+        }
     }
 
     @Test
