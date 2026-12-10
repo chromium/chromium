@@ -25,6 +25,8 @@
 #include "third_party/blink/public/platform/file_path_conversion.h"
 #include "third_party/blink/public/strings/grit/blink_strings.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
+#include "third_party/blink/renderer/core/clipboard/data_object.h"
+#include "third_party/blink/renderer/core/clipboard/data_object_item.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
@@ -544,14 +546,15 @@ void FileInputType::SetFilesFromPaths(const Vector<String>& paths) {
   FileChooserFileInfoList files;
   for (const auto& path : paths)
     files.push_back(CreateFileChooserFileInfoNative(path));
+  SetNativeFiles(std::move(files));
+}
 
-  if (input.FastHasAttribute(html_names::kMultipleAttr)) {
-    FilesChosen(std::move(files), base::FilePath());
-  } else {
-    FileChooserFileInfoList first_file_only;
-    first_file_only.push_back(std::move(files[0]));
-    FilesChosen(std::move(first_file_only), base::FilePath());
+void FileInputType::SetNativeFiles(FileChooserFileInfoList files) {
+  CHECK(!files.empty());
+  if (!GetElement().FastHasAttribute(html_names::kMultipleAttr)) {
+    files.Shrink(1);
   }
+  FilesChosen(std::move(files), base::FilePath());
 }
 
 bool FileInputType::ReceiveDroppedFiles(const DragData* drag_data) {
@@ -560,10 +563,35 @@ bool FileInputType::ReceiveDroppedFiles(const DragData* drag_data) {
   if (paths.empty())
     return false;
 
-  if (!GetElement().FastHasAttribute(html_names::kWebkitdirectoryAttr)) {
+  const bool is_directory =
+      GetElement().FastHasAttribute(html_names::kWebkitdirectoryAttr);
+  if (!is_directory) {
     dropped_file_system_id_ = drag_data->DroppedFileSystemId();
   }
-  SetFilesFromPaths(paths);
+  if (is_directory ||
+      !RuntimeEnabledFeatures::FileInputDropUsesDisplayNameEnabled()) {
+    SetFilesFromPaths(paths);
+    return true;
+  }
+
+  // Keep each dropped file's display name, as DataTransfer.files does. A
+  // path's basename is not always the file's name: on Android, a dropped
+  // file's path is a content URI, which often ends in a document ID.
+  FileChooserFileInfoList files;
+  DataObject* data_object = drag_data->PlatformData();
+  for (uint32_t i = 0; i < data_object->length(); ++i) {
+    DataObjectItem* item = data_object->Item(i);
+    if (!item->IsFilename()) {
+      continue;
+    }
+    File* file = item->GetAsFile();
+    if (file->GetPath().empty()) {
+      continue;
+    }
+    files.push_back(
+        CreateFileChooserFileInfoNative(file->GetPath(), file->name()));
+  }
+  SetNativeFiles(std::move(files));
   return true;
 }
 

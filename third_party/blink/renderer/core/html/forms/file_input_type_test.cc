@@ -25,6 +25,7 @@
 #include "third_party/blink/renderer/platform/file_metadata.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/date_math.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -167,6 +168,61 @@ TEST(FileInputTypeTest, ignoreDroppedNonNativeFiles) {
   EXPECT_EQ("fileSystemId", file_input->DroppedFileSystemId());
   ASSERT_EQ(1u, file_input->Files()->length());
   EXPECT_EQ(String("/native/path"), file_input->Files()->item(0)->GetPath());
+}
+
+TEST(FileInputTypeTest, DroppedFilesKeepTheirDisplayNames) {
+  test::TaskEnvironment task_environment;
+  ScopedNullExecutionContext execution_context;
+  auto* document =
+      Document::CreateForTest(execution_context.GetExecutionContext());
+  auto* input = MakeGarbageCollected<HTMLInputElement>(*document);
+  input->SetBooleanAttribute(html_names::kMultipleAttr, true);
+  InputType* file_input = MakeGarbageCollected<FileInputType>(*input);
+
+  const String content_uri =
+      "content://com.android.providers.downloads.documents/document/msf%3A35";
+  DataObject* data_object = DataObject::Create();
+  data_object->AddFilename(&execution_context.GetExecutionContext(),
+                           content_uri, "image.png", String());
+  data_object->AddFilename(&execution_context.GetExecutionContext(),
+                           "/native/path/file.txt", String(), String());
+  data_object->SetFilesystemId("fileSystemId");
+  const DragData drag_data(data_object, gfx::PointF(), gfx::PointF(),
+                           kDragOperationCopy, false);
+  ASSERT_TRUE(file_input->ReceiveDroppedFiles(&drag_data));
+
+  ASSERT_EQ(2u, file_input->Files()->length());
+  EXPECT_EQ(content_uri, file_input->Files()->item(0)->GetPath());
+  EXPECT_EQ("image.png", file_input->Files()->item(0)->name());
+  EXPECT_EQ("/native/path/file.txt", file_input->Files()->item(1)->GetPath());
+  EXPECT_EQ("file.txt", file_input->Files()->item(1)->name());
+
+  input->SetBooleanAttribute(html_names::kMultipleAttr, false);
+  ASSERT_TRUE(file_input->ReceiveDroppedFiles(&drag_data));
+  ASSERT_EQ(1u, file_input->Files()->length());
+  EXPECT_EQ("image.png", file_input->Files()->item(0)->name());
+}
+
+TEST(FileInputTypeTest, DroppedFilesNamedByPathWithoutDisplayNameFeature) {
+  test::TaskEnvironment task_environment;
+  ScopedFileInputDropUsesDisplayNameForTest feature(false);
+  ScopedNullExecutionContext execution_context;
+  auto* document =
+      Document::CreateForTest(execution_context.GetExecutionContext());
+  auto* input = MakeGarbageCollected<HTMLInputElement>(*document);
+  InputType* file_input = MakeGarbageCollected<FileInputType>(*input);
+
+  DataObject* data_object = DataObject::Create();
+  data_object->AddFilename(&execution_context.GetExecutionContext(),
+                           "content://authority/document/msf%3A35", "image.png",
+                           String());
+  data_object->SetFilesystemId("fileSystemId");
+  const DragData drag_data(data_object, gfx::PointF(), gfx::PointF(),
+                           kDragOperationCopy, false);
+  ASSERT_TRUE(file_input->ReceiveDroppedFiles(&drag_data));
+
+  ASSERT_EQ(1u, file_input->Files()->length());
+  EXPECT_EQ("msf%3A35", file_input->Files()->item(0)->name());
 }
 
 TEST(FileInputTypeTest, setFilesFromPaths) {

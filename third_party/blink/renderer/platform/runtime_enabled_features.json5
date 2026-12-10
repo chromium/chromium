@@ -3412,6 +3412,12 @@
       base_feature: "FileHandlingAPI",
     },
     {
+      // For <input type=file>, names files dropped on the input by their
+      // display names instead of their paths' basenames.
+      name: "FileInputDropUsesDisplayName",
+      status: "stable",
+    },
+    {
       // For <input type=file>, fires change event when same file is chosen
       // again, and retains files when cancel is pressed.
       name: "FilePickerEventsFix",

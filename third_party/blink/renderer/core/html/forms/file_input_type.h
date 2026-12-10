@@ -111,6 +111,9 @@ class CORE_EXPORT FileInputType final : public InputType,
   void WillOpenPopup() override;
 
   void SetFilesFromDirectory(const String&);
+  // Sets the given native files, or only the first one unless the input
+  // allows multiple files. `files` must not be empty.
+  void SetNativeFiles(FileChooserFileInfoList files);
   Node* FileStatusElement() const;
 
   Member<FileList> file_list_;
