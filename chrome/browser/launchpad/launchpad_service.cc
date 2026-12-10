@@ -14,6 +14,8 @@
 
 #include "base/check_deref.h"
 #include "base/check_op.h"
+#include "base/containers/extend.h"
+#include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -278,6 +280,17 @@ void FetchAutoTodos(
       personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
       request_metadata, /*options=*/{}, std::move(callback));
 }
+
+void RunCallbacks(base::WeakPtr<LaunchpadService> weak_service,
+                  std::vector<TasksStore::OperationCallback> callbacks,
+                  bool success) {
+  for (auto& callback : callbacks) {
+    if (!weak_service) {
+      return;
+    }
+    std::move(callback).Run(success);
+  }
+}
 }  // namespace
 
 void LaunchpadService::RunFilteredTaskCallback(
@@ -300,6 +313,19 @@ void LaunchpadService::RunFetchCallbacks(
   }
 }
 
+LaunchpadService::InFlightTaskMutation::InFlightTaskMutation(
+    LaunchpadTask::Status confirmed_status)
+    : confirmed_status(confirmed_status) {}
+
+LaunchpadService::InFlightTaskMutation::InFlightTaskMutation(
+    InFlightTaskMutation&&) noexcept = default;
+
+LaunchpadService::InFlightTaskMutation&
+LaunchpadService::InFlightTaskMutation::operator=(
+    InFlightTaskMutation&&) noexcept = default;
+
+LaunchpadService::InFlightTaskMutation::~InFlightTaskMutation() = default;
+
 LaunchpadService::LaunchpadService(
     Profile* profile,
     personal_context::PersonalContextService* personal_context_service)
@@ -317,12 +343,17 @@ void LaunchpadService::Shutdown() {
   deadline_timer_.Stop();
   next_deadline_expiration_ = base::Time();
   fetch_weak_factory_.InvalidateWeakPtrs();
+  mutation_weak_factory_.InvalidateWeakPtrs();
   weak_factory_.InvalidateWeakPtrs();
   ClearTaskFeedbacks();
   std::vector<GenerateTasksCallback> generate_callbacks =
       std::exchange(pending_generate_callbacks_, {});
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       std::exchange(pending_fetch_callbacks_, {});
+  base::flat_map<std::string, InFlightTaskMutation> status_mutations =
+      std::exchange(in_flight_status_mutations_, {});
+  std::vector<TasksStore::OperationCallback> stale_status_callbacks =
+      std::exchange(stale_status_callbacks_, {});
 }
 
 void LaunchpadService::AddObserver(Observer* observer) {
@@ -599,6 +630,18 @@ bool LaunchpadService::UpdateTasksFromResult(
 
   last_fetch_time_ = base::TimeTicks::Now();
 
+  // Invalidate any in-flight status mutations against the previous task set
+  // before replacing the cache so stale responses cannot roll back fresh server
+  // state, and defer failing their callbacks until the new tasks are stored.
+  mutation_weak_factory_.InvalidateWeakPtrs();
+  base::flat_map<std::string, InFlightTaskMutation> stale_mutations =
+      std::exchange(in_flight_status_mutations_, {});
+  for (auto& [task_id, mutation] : stale_mutations) {
+    base::Extend(stale_status_callbacks_, std::move(mutation.active_callbacks));
+    base::Extend(stale_status_callbacks_,
+                 std::move(mutation.pending_callbacks));
+  }
+
   // Clear previously cached tasks as we perform a fresh replacement on each
   // fetch.
   tasks_store_.Clear(base::DoNothing());
@@ -625,6 +668,8 @@ void LaunchpadService::OnFetchedTasksStored(
     std::vector<LaunchpadTask> stored_tasks) {
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       TakePendingFetchCallbacks();
+  std::vector<TasksStore::OperationCallback> stale_callbacks =
+      std::exchange(stale_status_callbacks_, {});
   const bool metadata_changed =
       generation_metadata_.last_generation_time != last_generation_time ||
       generation_metadata_.has_error;
@@ -643,6 +688,7 @@ void LaunchpadService::OnFetchedTasksStored(
   if (weak_this) {
     RunFetchCallbacks(std::move(fetch_callbacks), std::move(stored_tasks));
   }
+  RunCallbacks(std::move(weak_this), std::move(stale_callbacks), false);
 }
 
 void LaunchpadService::CompleteTaskGeneration(
@@ -652,6 +698,8 @@ void LaunchpadService::CompleteTaskGeneration(
       std::exchange(pending_generate_callbacks_, {});
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       std::exchange(pending_fetch_callbacks_, {});
+  std::vector<TasksStore::OperationCallback> stale_callbacks =
+      std::exchange(stale_status_callbacks_, {});
   base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
   if (request_state_ == RequestState::kGenerating) {
     request_state_ = RequestState::kIdle;
@@ -687,6 +735,7 @@ void LaunchpadService::CompleteTaskGeneration(
     }
     std::move(callback).Run(result);
   }
+  RunCallbacks(std::move(weak_this), std::move(stale_callbacks), false);
 }
 
 void LaunchpadService::OnTaskStatusUpdated(
@@ -699,55 +748,147 @@ void LaunchpadService::OnTaskStatusUpdated(
     return;
   }
   if (*previous_status == status) {
+    if (auto it = in_flight_status_mutations_.find(task_id);
+        it != in_flight_status_mutations_.end()) {
+      if (it->second.pending_status.has_value()) {
+        it->second.pending_callbacks.push_back(std::move(callback));
+      } else {
+        it->second.active_callbacks.push_back(std::move(callback));
+      }
+      return;
+    }
     std::move(callback).Run(true);
     return;
   }
 
+  auto [it, inserted] =
+      in_flight_status_mutations_.try_emplace(task_id, *previous_status);
+  it->second.pending_status = status;
+  it->second.pending_callbacks.push_back(std::move(callback));
+
   ++tasks_epoch_;
-  base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
-  tasks_store_.GetAllTasks(base::BindOnce(
-      &LaunchpadService::OnTasksRetrievedAfterStatusUpdate, weak_this,
-      base::BindOnce(&LaunchpadService::SendTaskStatusMutation, weak_this,
-                     std::move(task_id), status, *previous_status,
-                     std::move(callback))));
+  base::OnceClosure on_notified =
+      inserted ? base::BindOnce(
+                     &LaunchpadService::SendPendingTaskStatusMutation,
+                     mutation_weak_factory_.GetWeakPtr(), std::move(task_id))
+               : base::DoNothing();
+  tasks_store_.GetAllTasks(
+      base::BindOnce(&LaunchpadService::OnTasksRetrievedAfterStatusUpdate,
+                     weak_factory_.GetWeakPtr(), std::move(on_notified)));
 }
 
-void LaunchpadService::SendTaskStatusMutation(
-    std::string task_id,
-    LaunchpadTask::Status status,
-    LaunchpadTask::Status previous_status,
-    TasksStore::OperationCallback callback) {
-  // TODO(b/594386247): Serialize concurrent per-task CMS mutations and guard
-  // against GenerateTasks() and GetAllTasks() fetch races.
+void LaunchpadService::SendPendingTaskStatusMutation(std::string task_id) {
+  auto it = in_flight_status_mutations_.find(task_id);
+  if (it == in_flight_status_mutations_.end() ||
+      !it->second.pending_status.has_value()) {
+    return;
+  }
+
+  const LaunchpadTask::Status next_status = *it->second.pending_status;
+  if (next_status == it->second.confirmed_status) {
+    std::vector<TasksStore::OperationCallback> next_callbacks =
+        std::exchange(it->second.pending_callbacks, {});
+    in_flight_status_mutations_.erase(it);
+    RunCallbacks(weak_factory_.GetWeakPtr(), std::move(next_callbacks), true);
+    return;
+  }
+
+  it->second.pending_status.reset();
+  base::Extend(it->second.active_callbacks,
+               std::move(it->second.pending_callbacks));
   personal_context::proto::MutateAutoTodosRequest request;
   personal_context::proto::TaskStatusMutation* status_mutation =
       request.add_status_mutations();
   status_mutation->set_task_id(task_id);
-  status_mutation->set_status(ToAutoTodoItemStatus(status));
+  status_mutation->set_status(ToAutoTodoItemStatus(next_status));
 
+  base::ScopedClosureRunner dropped_cleanup(
+      base::BindOnce(&LaunchpadService::OnTaskStatusMutationDropped,
+                     mutation_weak_factory_.GetWeakPtr(), task_id));
   personal_context_service_->MutateContext(
       personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, request,
       /*options=*/{},
       base::BindOnce(&LaunchpadService::OnTaskStatusMutated,
-                     weak_factory_.GetWeakPtr(), std::move(task_id),
-                     previous_status, std::move(callback)));
+                     mutation_weak_factory_.GetWeakPtr(),
+                     std::move(dropped_cleanup), std::move(task_id),
+                     next_status));
 }
 
 void LaunchpadService::OnTaskStatusMutated(
+    base::ScopedClosureRunner dropped_cleanup,
     std::string task_id,
-    LaunchpadTask::Status previous_status,
-    TasksStore::OperationCallback callback,
+    LaunchpadTask::Status attempted_status,
     personal_context::MutateContextResult result) {
-  if (result.response.has_value()) {
-    std::move(callback).Run(true);
+  std::ignore = dropped_cleanup.Release();
+  auto it = in_flight_status_mutations_.find(task_id);
+  if (it == in_flight_status_mutations_.end()) {
     return;
   }
 
-  tasks_store_.UpdateTaskStatus(task_id, previous_status, base::DoNothing());
+  const bool success = result.response.has_value();
+  if (success) {
+    it->second.confirmed_status = attempted_status;
+  }
+
+  std::vector<TasksStore::OperationCallback> callbacks =
+      std::exchange(it->second.active_callbacks, {});
+  if (it->second.pending_status.has_value()) {
+    base::WeakPtr<LaunchpadService> mutation_weak_this =
+        mutation_weak_factory_.GetWeakPtr();
+    RunCallbacks(weak_factory_.GetWeakPtr(), std::move(callbacks), success);
+    if (mutation_weak_this) {
+      SendPendingTaskStatusMutation(std::move(task_id));
+    }
+    return;
+  }
+
+  if (success) {
+    base::Extend(callbacks, std::move(it->second.pending_callbacks));
+    in_flight_status_mutations_.erase(it);
+    RunCallbacks(weak_factory_.GetWeakPtr(), std::move(callbacks), true);
+    return;
+  }
+  FailAndRollbackTaskMutation(it, task_id, std::move(callbacks));
+}
+
+void LaunchpadService::OnTaskStatusMutationDropped(std::string task_id) {
+  auto it = in_flight_status_mutations_.find(task_id);
+  if (it == in_flight_status_mutations_.end()) {
+    return;
+  }
+
+  std::vector<TasksStore::OperationCallback> callbacks =
+      std::exchange(it->second.active_callbacks, {});
+  FailAndRollbackTaskMutation(it, task_id, std::move(callbacks));
+}
+
+void LaunchpadService::FailAndRollbackTaskMutation(
+    base::flat_map<std::string, InFlightTaskMutation>::iterator it,
+    std::string_view task_id,
+    std::vector<TasksStore::OperationCallback> callbacks) {
+  base::Extend(callbacks, std::move(it->second.pending_callbacks));
+  const LaunchpadTask::Status confirmed_status = it->second.confirmed_status;
+  in_flight_status_mutations_.erase(it);
+  tasks_store_.UpdateTaskStatus(
+      task_id, confirmed_status,
+      base::BindOnce(&LaunchpadService::OnTaskStatusRolledBack,
+                     weak_factory_.GetWeakPtr(), confirmed_status,
+                     std::move(callbacks)));
+}
+
+void LaunchpadService::OnTaskStatusRolledBack(
+    LaunchpadTask::Status target_status,
+    std::vector<TasksStore::OperationCallback> callbacks,
+    std::optional<LaunchpadTask::Status> previous_status) {
+  if (!previous_status.has_value() || *previous_status == target_status) {
+    RunCallbacks(weak_factory_.GetWeakPtr(), std::move(callbacks), false);
+    return;
+  }
   ++tasks_epoch_;
+  base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
   tasks_store_.GetAllTasks(base::BindOnce(
-      &LaunchpadService::OnTasksRetrievedAfterStatusUpdate,
-      weak_factory_.GetWeakPtr(), base::BindOnce(std::move(callback), false)));
+      &LaunchpadService::OnTasksRetrievedAfterStatusUpdate, weak_this,
+      base::BindOnce(&RunCallbacks, weak_this, std::move(callbacks), false)));
 }
 
 void LaunchpadService::OnTasksRetrievedAfterStatusUpdate(
