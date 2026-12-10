@@ -8,16 +8,6 @@ if (is_android) {
   import("//build/config/android/rules.gni")
 }
 
-component("features") {
-  output_name = "components_webrtc_features"
-  sources = [
-    "features.cc",
-    "features.h",
-  ]
-  defines = [ "IS_COMPONENTS_WEBRTC_FEATURES_IMPL" ]
-  deps = [ "//base" ]
-}
-
 if (use_blink) {
   component("media_capture_dispatcher") {
     output_name = "components_webrtc_media_capture_dispatcher"

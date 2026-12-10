@@ -520,8 +520,7 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
 
   // Raises the type of the thread the network service runs on (the IO thread
   // of the network utility process) while there is at least one active
-  // peer-to-peer connection. Only engaged when
-  // webrtc::features::kWebRTCBoostMediaIOThreads is enabled.
+  // peer-to-peer connection.
   std::optional<base::PlatformThread::RaiseThreadTypeLease>
       io_thread_type_lease_;
 

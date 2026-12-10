@@ -34,7 +34,6 @@
 #include "base/threading/platform_thread.h"
 #include "build/build_config.h"
 #include "components/os_crypt/async/browser/test_utils.h"
-#include "components/webrtc/features.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "net/base/features.h"
 #include "net/base/ip_address.h"
@@ -184,74 +183,43 @@ TEST_F(NetworkServiceTest, DestroyingServiceDestroysContext) {
   run_loop.Run();
 }
 
-class NetworkServiceBoostIOThreadTest : public testing::Test {
- public:
-  void InitializeService(bool enable_feature) {
-    std::vector<base::test::FeatureRef> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
-    (enable_feature ? enabled_features : disabled_features)
-        .push_back(webrtc::features::kWebRTCBoostMediaIOThreads);
-    // The feature list must be initialized before TaskEnvironment starts
-    // ThreadPool threads that may query it.
-    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
-    task_environment_.emplace(base::test::TaskEnvironment::MainThreadType::IO);
-    // A non-null registry makes the service consider itself out-of-process,
-    // which is required for the boost to engage.
-    service_ = std::make_unique<NetworkService>(
-        std::make_unique<service_manager::BinderRegistry>(),
-        network_service_.BindNewPipeAndPassReceiver(),
-        /*delay_initialization_until_set_client=*/true);
-    service_->Initialize(mojom::NetworkServiceParams::New(),
-                         /*mock_network_change_notifier=*/true);
-  }
+// The network service should hold a thread type lease on the thread it runs
+// on while there are active peer-to-peer connections.
+TEST_F(NetworkServiceTest, BoostsIOThreadWithActiveP2PConnections) {
+  // Destroy the default in-process service before creating an out-of-process
+  // one, since NetworkService enforces a single instance per process.
+  DestroyService();
 
-  NetworkService* service() { return service_.get(); }
-
- private:
   // Constructing an out-of-process NetworkService installs a global Mojo
   // default process error handler; save and restore the previous handler so it
   // does not leak across tests in the same batch.
-  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler_{
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler{
       base::DoNothing()};
-  base::test::ScopedFeatureList scoped_feature_list_;
-  std::optional<base::test::TaskEnvironment> task_environment_;
-  mojo::Remote<mojom::NetworkService> network_service_;
-  std::unique_ptr<NetworkService> service_;
-};
+  mojo::Remote<mojom::NetworkService> network_service;
+  // A non-null registry makes the service consider itself out-of-process,
+  // which is required for the boost to engage.
+  auto service = std::make_unique<NetworkService>(
+      std::make_unique<service_manager::BinderRegistry>(),
+      network_service.BindNewPipeAndPassReceiver(),
+      /*delay_initialization_until_set_client=*/true);
+  service->Initialize(mojom::NetworkServiceParams::New(),
+                      /*mock_network_change_notifier=*/true);
 
-// The network service should hold a thread type lease on the thread it runs
-// on while there are active peer-to-peer connections, when
-// webrtc::features::kWebRTCBoostMediaIOThreads is enabled.
-TEST_F(NetworkServiceBoostIOThreadTest,
-       BoostsIOThreadWithActiveP2PConnections) {
-  InitializeService(/*enable_feature=*/true);
   EXPECT_FALSE(base::PlatformThread::CurrentThreadHasLeases());
 
-  service()->OnPeerToPeerConnectionsCountChange(1);
+  service->OnPeerToPeerConnectionsCountChange(1);
   EXPECT_TRUE(base::PlatformThread::CurrentThreadHasLeases());
   EXPECT_EQ(base::PlatformThread::GetCurrentThreadType(),
             base::ThreadType::kAudioProcessing);
 
   // The lease persists across non-zero count changes.
-  service()->OnPeerToPeerConnectionsCountChange(2);
+  service->OnPeerToPeerConnectionsCountChange(2);
   EXPECT_TRUE(base::PlatformThread::CurrentThreadHasLeases());
 
-  service()->OnPeerToPeerConnectionsCountChange(0);
+  service->OnPeerToPeerConnectionsCountChange(0);
   EXPECT_FALSE(base::PlatformThread::CurrentThreadHasLeases());
   EXPECT_EQ(base::PlatformThread::GetCurrentThreadType(),
             base::ThreadType::kDefault);
-}
-
-TEST_F(NetworkServiceBoostIOThreadTest, DoesNotBoostIOThreadWhenFeatureIsOff) {
-  InitializeService(/*enable_feature=*/false);
-
-  service()->OnPeerToPeerConnectionsCountChange(1);
-  EXPECT_FALSE(base::PlatformThread::CurrentThreadHasLeases());
-  EXPECT_EQ(base::PlatformThread::GetCurrentThreadType(),
-            base::ThreadType::kDefault);
-
-  service()->OnPeerToPeerConnectionsCountChange(0);
-  EXPECT_FALSE(base::PlatformThread::CurrentThreadHasLeases());
 }
 
 #if BUILDFLAG(IS_ANDROID)

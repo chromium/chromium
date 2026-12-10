@@ -38,7 +38,6 @@ source_set("utility") {
     "//components/on_device_translation/buildflags",
     "//components/services/storage",
     "//components/services/storage/public/mojom",
-    "//components/webrtc:features",
     "//content:export",
     "//content/child",
     "//content/public/child:child_sources",

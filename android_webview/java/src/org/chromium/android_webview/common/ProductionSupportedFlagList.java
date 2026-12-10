@@ -1402,10 +1402,6 @@ public final class ProductionSupportedFlagList {
                 "Enable the JavaScript PaymentRequest API for launching payment apps through"
                         + " Android intents."),
         Flag.baseFeature(
-                "WebRTCBoostMediaIOThreads",
-                "Boosts the thread types of IO threads in the video capture and network utility"
-                        + " processes on the WebRTC media path."),
-        Flag.baseFeature(
                 BlinkFeatures.WEB_RTC_PQC_FOR_DTLS, "Enable Post-Quantum Cryptography in WebRTC"),
         Flag.baseFeature(
                 NetFeatures.WEB_SOCKET_EXTENSION_PARSER_IN_RUST,

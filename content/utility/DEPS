@@ -3,7 +3,6 @@ include_rules = [
   "+chromeos/ash/services/ime",
   "+components/services/storage",
   "+components/on_device_translation",
-  "+components/webrtc/features.h",
   "+content/child",
   "+content/public/utility",
   "+content/services",
