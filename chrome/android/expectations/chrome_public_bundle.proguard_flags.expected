@@ -541,14 +541,6 @@
     boolean isLookaheadAnimationVisualDebuggingEnabledDefault return false;
 }
 
--assumenosideeffects class * {
-    static androidx.compose.animation.LookaheadAnimationVisualDebugConfig *(...) return null;
-}
-
--assumenosideeffects class androidx.compose.animation.LookaheadAnimationVisualDebugHelperKt {
-    public static void LookaheadAnimationVisualDebugging(...);
-}
-
 # File: obj/third_party/androidx/androidx_compose_animation_animation_core_android_java/proguard.txt
 # Copyright (C) 2020 The Android Open Source Project
 #
@@ -724,6 +716,12 @@
 # functional interface and comparing classes allows us to do that.
 -keepnames class androidx.compose.ui.input.pointer.PointerInputEventHandler {
     *;
+}
+
+# In builds optimized by R8, currentTestMode() always returns null, so R8 removes test-only code.
+# Builds that run Compose UI tests can keep TestMode with the rule in its KDoc.
+-assumevalues class androidx.compose.ui.platform.TestModeKt {
+    boolean isTestModeEnabledDefault return false;
 }
 
 # File: obj/third_party/androidx/androidx_compose_ui_ui_graphics_android_java/proguard.txt
@@ -1073,7 +1071,7 @@
 
 # When layoutManager xml attribute is used, RecyclerView inflates
 #LayoutManagers' constructors using reflection.
--keep class * extends androidx.recyclerview.widget.RecyclerView$LayoutManager {
+-keep public class * extends androidx.recyclerview.widget.RecyclerView$LayoutManager {
     public <init>(android.content.Context, android.util.AttributeSet, int, int);
     public <init>();
 }
