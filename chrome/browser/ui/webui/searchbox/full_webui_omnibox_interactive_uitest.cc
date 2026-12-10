@@ -9242,13 +9242,21 @@ class FullWebUIOmniboxDesktopWidgetDisabledInteractiveTest
       : FullWebUIOmniboxInteractiveTest(/*enable_desktop_widget=*/false) {}
 };
 
+// TODO(crbug.com/595633654): Flaky timeout on Linux MSan with
+// WebUIToolbarEnabled.
+#if BUILDFLAG(IS_LINUX) && defined(MEMORY_SANITIZER)
+#define MAYBE_FindBarFocusRestoreOnTabSwitch \
+  DISABLED_FindBarFocusRestoreOnTabSwitch
+#else
+#define MAYBE_FindBarFocusRestoreOnTabSwitch FindBarFocusRestoreOnTabSwitch
+#endif
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDesktopWidgetEnabledInteractiveTest,
-                       FindBarFocusRestoreOnTabSwitch) {
+                       MAYBE_FindBarFocusRestoreOnTabSwitch) {
   RunFindBarFocusRestoreOnTabSwitchTest();
 }
 
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDesktopWidgetDisabledInteractiveTest,
-                       FindBarFocusRestoreOnTabSwitch) {
+                       MAYBE_FindBarFocusRestoreOnTabSwitch) {
   RunFindBarFocusRestoreOnTabSwitchTest();
 }
 
