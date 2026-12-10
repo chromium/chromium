@@ -73,8 +73,17 @@
 #include "ui/views/interaction/view_focus_observer.h"
 #include "ui/views/view_decoration.h"
 #include "ui/views/view_tracker.h"
+#include "ui/views/window/non_client_view.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
+
+#if defined(USE_AURA)
+#include "ui/aura/window.h"
+#include "ui/aura/window_event_dispatcher.h"
+#include "ui/aura/window_tree_host.h"
+#include "ui/events/event.h"
+#include "ui/events/event_targeter.h"
+#endif  // defined(USE_AURA)
 
 namespace {
 constexpr int kBrowserWindowWidth = 1400;
@@ -818,6 +827,97 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
                        ->NonClientHitTest(point_in_ncv) == HTCLIENT;
           }),
       CloseOrganizerPanel());
+}
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
+                       DragRegionInVerticalTabsTargetsFrame) {
+  const DeepQuery kDragRegionQuery{"organizer-panel-app", "#dragRegion"};
+  const DeepQuery kSearchFieldQuery{"organizer-panel-app", "#searchField"};
+
+  gfx::Point drag_point_in_screen;
+  gfx::Point search_point_in_screen;
+  content::WebContents* panel_contents = nullptr;
+
+  RunTestSequence(
+      SetVerticalTabsEnabled(true), OpenOrganizerPanel(),
+      ExpectPanelLocation(OrganizerPanelLocation::kVerticalTabStrip),
+      WaitForPanelLoad(),
+      WaitForElementVisible(kWebContentsId, kDragRegionQuery),
+      WaitForElementVisible(kWebContentsId, kSearchFieldQuery),
+      WithElement(
+          kWebContentsId,
+          [&](ui::TrackedElement* el) {
+            auto* const contents = el->AsA<TrackedElementWebContents>();
+            ASSERT_TRUE(contents);
+            panel_contents = contents->owner()->web_contents();
+            const gfx::Rect drag_bounds =
+                contents->owner()->GetElementBoundsInScreen(kDragRegionQuery);
+            const gfx::Rect search_bounds =
+                contents->owner()->GetElementBoundsInScreen(kSearchFieldQuery);
+            ASSERT_FALSE(drag_bounds.IsEmpty());
+            ASSERT_FALSE(search_bounds.IsEmpty());
+            drag_point_in_screen = drag_bounds.CenterPoint();
+            search_point_in_screen = search_bounds.CenterPoint();
+          }),
+      PollUntil(
+          [this, &drag_point_in_screen]() {
+            auto* const ncv = browser_view()->GetWidget()->non_client_view();
+            gfx::Point point_in_ncv = drag_point_in_screen;
+            views::View::ConvertPointFromScreen(ncv, &point_in_ncv);
+            return ncv->NonClientHitTest(point_in_ncv) == HTCAPTION;
+          },
+          "WaitForDragRegionCaptionHitTest"));
+
+  ASSERT_TRUE(panel_contents);
+  auto* const widget = browser_view()->GetWidget();
+  auto* const ncv = widget->non_client_view();
+  auto* const root_view = widget->GetRootView();
+  gfx::NativeView panel_native_view = panel_contents->GetContentNativeView();
+  ASSERT_TRUE(panel_native_view);
+
+  gfx::Point drag_point_in_root_view = drag_point_in_screen;
+  views::View::ConvertPointFromScreen(root_view, &drag_point_in_root_view);
+  EXPECT_FALSE(browser_view()->ShouldDescendIntoChildForEventHandling(
+      panel_native_view, drag_point_in_root_view));
+
+  gfx::Point search_point_in_ncv = search_point_in_screen;
+  views::View::ConvertPointFromScreen(ncv, &search_point_in_ncv);
+  EXPECT_EQ(ncv->NonClientHitTest(search_point_in_ncv), HTCLIENT);
+
+  gfx::Point search_point_in_root_view = search_point_in_screen;
+  views::View::ConvertPointFromScreen(root_view, &search_point_in_root_view);
+  EXPECT_TRUE(browser_view()->ShouldDescendIntoChildForEventHandling(
+      panel_native_view, search_point_in_root_view));
+
+#if defined(USE_AURA)
+  aura::Window* const browser_window = widget->GetNativeView();
+  aura::Window* const root_window = browser_window->GetRootWindow();
+  ASSERT_TRUE(root_window);
+  ui::EventTargeter* const targeter =
+      root_window->GetHost()->dispatcher()->GetDefaultEventTargeter();
+  ASSERT_TRUE(targeter);
+
+  gfx::Point drag_point_in_root_window = drag_point_in_root_view;
+  aura::Window::ConvertPointToTarget(browser_window, root_window,
+                                     &drag_point_in_root_window);
+  ui::MouseEvent drag_press(ui::EventType::kMousePressed,
+                            drag_point_in_root_view, drag_point_in_root_window,
+                            base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
+                            ui::EF_LEFT_MOUSE_BUTTON);
+  EXPECT_EQ(targeter->FindTargetForEvent(browser_window, &drag_press),
+            browser_window);
+
+  gfx::Point search_point_in_root_window = search_point_in_root_view;
+  aura::Window::ConvertPointToTarget(browser_window, root_window,
+                                     &search_point_in_root_window);
+  ui::MouseEvent search_press(
+      ui::EventType::kMousePressed, search_point_in_root_view,
+      search_point_in_root_window, base::TimeTicks::Now(),
+      ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
+  auto* const search_target = static_cast<aura::Window*>(
+      targeter->FindTargetForEvent(browser_window, &search_press));
+  EXPECT_TRUE(panel_native_view->Contains(search_target));
+#endif  // defined(USE_AURA)
 }
 
 IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,

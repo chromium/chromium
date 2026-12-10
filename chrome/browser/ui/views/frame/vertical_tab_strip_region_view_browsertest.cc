@@ -57,6 +57,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -74,7 +75,9 @@
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/mock_activation_controller.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
@@ -512,6 +515,28 @@ class VerticalTabStripRegionViewOrganizerPanelTest
     enabled_features.push_back({organizer_panel::kOrganizerPanel, {}});
     return enabled_features;
   }
+
+  views::WebView* GetOrganizerPanelWebView() {
+    views::View* organizer_panel =
+        BrowserElementsViews::From(browser())->GetView(
+            kOrganizerPanelElementId);
+    if (!organizer_panel || organizer_panel->children().empty()) {
+      return nullptr;
+    }
+    return views::AsViewClass<views::WebView>(organizer_panel->children()[0]);
+  }
+
+  void SetOrganizerPanelDraggableRegion(views::WebView* web_view,
+                                        const gfx::Rect& bounds) {
+    content::WebContents* web_contents = web_view->GetWebContents();
+    ASSERT_NE(web_contents, nullptr);
+    std::vector<blink::mojom::DraggableRegionPtr> regions;
+    auto region = blink::mojom::DraggableRegion::New();
+    region->bounds = bounds;
+    region->draggable = true;
+    regions.push_back(std::move(region));
+    web_contents->GetDelegate()->DraggableRegionsChanged(regions, web_contents);
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(VerticalTabStripRegionViewOrganizerPanelTest,
@@ -568,22 +593,9 @@ IN_PROC_BROWSER_TEST_F(VerticalTabStripRegionViewOrganizerPanelTest,
   // When the organizer panel defines a draggable region covering its bounds,
   // the hidden `content_area_view_` (tab view, new tab button) and
   // `resize_area_` should not block caption hit tests on the organizer panel.
-  views::View* organizer_panel =
-      BrowserElementsViews::From(browser())->GetView(kOrganizerPanelElementId);
-  ASSERT_NE(organizer_panel, nullptr);
-  ASSERT_FALSE(organizer_panel->children().empty());
-  auto* web_view =
-      views::AsViewClass<views::WebView>(organizer_panel->children()[0]);
+  views::WebView* web_view = GetOrganizerPanelWebView();
   ASSERT_NE(web_view, nullptr);
-  content::WebContents* web_contents = web_view->GetWebContents();
-  ASSERT_NE(web_contents, nullptr);
-
-  std::vector<blink::mojom::DraggableRegionPtr> regions;
-  auto region = blink::mojom::DraggableRegion::New();
-  region->bounds = web_view->GetLocalBounds();
-  region->draggable = true;
-  regions.push_back(std::move(region));
-  web_contents->GetDelegate()->DraggableRegionsChanged(regions, web_contents);
+  SetOrganizerPanelDraggableRegion(web_view, web_view->GetLocalBounds());
 
   EXPECT_TRUE(region_view()->IsPositionInWindowCaption(point_in_tab));
   EXPECT_TRUE(
@@ -591,6 +603,68 @@ IN_PROC_BROWSER_TEST_F(VerticalTabStripRegionViewOrganizerPanelTest,
   EXPECT_TRUE(
       region_view()->IsPositionInWindowCaption(point_in_bottom_container));
   EXPECT_TRUE(region_view()->IsPositionInWindowCaption(point_in_resize_area));
+}
+
+IN_PROC_BROWSER_TEST_F(VerticalTabStripRegionViewOrganizerPanelTest,
+                       DragRegionBlocksChildEventDescentUnlessOverOwnedWidget) {
+  RunScheduledLayouts();
+
+  OrganizerPanelController::From(browser())->SetOrganizerVisible(
+      true, /*immediate=*/true);
+  RunScheduledLayouts();
+
+  views::WebView* web_view = GetOrganizerPanelWebView();
+  ASSERT_NE(web_view, nullptr);
+  content::WebContents* web_contents = web_view->GetWebContents();
+  ASSERT_NE(web_contents, nullptr);
+  // Wait for navigation to finish before injecting synthetic regions so an
+  // in-flight load does not reset `draggable_region_` while the run loop spins.
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
+  gfx::NativeView panel_native_view = web_contents->GetContentNativeView();
+  ASSERT_TRUE(panel_native_view);
+
+  // Configure a draggable region in the bottom half of the organizer panel.
+  const gfx::Rect web_view_bounds = web_view->GetLocalBounds();
+  ASSERT_GT(web_view_bounds.height(), 20);
+  const gfx::Rect draggable_bounds(0, web_view_bounds.height() / 2,
+                                   web_view_bounds.width(),
+                                   web_view_bounds.height() / 2);
+  SetOrganizerPanelDraggableRegion(web_view, draggable_bounds);
+
+  auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  auto* const root_view = browser_view->GetWidget()->GetRootView();
+
+  gfx::Point drag_point_in_root_view = draggable_bounds.CenterPoint();
+  views::View::ConvertPointToTarget(web_view, root_view,
+                                    &drag_point_in_root_view);
+  EXPECT_FALSE(browser_view->ShouldDescendIntoChildForEventHandling(
+      panel_native_view, drag_point_in_root_view));
+
+  if (!views::test::IsOzoneBubblesUsingPlatformWidgets()) {
+    gfx::Point drag_point_in_screen = drag_point_in_root_view;
+    views::View::ConvertPointToScreen(root_view, &drag_point_in_screen);
+
+    views::Widget::InitParams params(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+        views::Widget::InitParams::TYPE_POPUP);
+    params.parent = browser_view->GetWidgetForAnchoring()->GetNativeView();
+    params.bounds = gfx::Rect(drag_point_in_screen - gfx::Vector2d(25, 25),
+                              gfx::Size(50, 50));
+    views::UniqueWidgetPtr owned_widget =
+        std::make_unique<views::Widget>(std::move(params));
+    owned_widget->Show();
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return owned_widget->IsVisible(); }));
+    ASSERT_TRUE(
+        owned_widget->GetWindowBoundsInScreen().Contains(drag_point_in_screen));
+
+    EXPECT_TRUE(browser_view->ShouldDescendIntoChildForEventHandling(
+        panel_native_view, drag_point_in_root_view));
+
+    owned_widget.reset();
+    EXPECT_FALSE(browser_view->ShouldDescendIntoChildForEventHandling(
+        panel_native_view, drag_point_in_root_view));
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(VerticalTabStripRegionViewTest,
