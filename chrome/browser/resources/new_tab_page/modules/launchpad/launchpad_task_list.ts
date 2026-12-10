@@ -37,11 +37,14 @@ export class LaunchpadTaskListElement extends CrLitElement {
 
   static override get properties() {
     return {
+      controlsDisabled: {type: Boolean},
       isRefreshing: {type: Boolean},
       tasks: {type: Array},
     };
   }
 
+  // Disables all interactive task controls (e.g. when rendering sample tasks).
+  accessor controlsDisabled: boolean = false;
   // Forwarded to task items to disable agent actuation and status mutations
   // while the parent widget is refreshing tasks.
   accessor isRefreshing: boolean = false;

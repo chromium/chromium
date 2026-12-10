@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -79,6 +80,7 @@
 #include "url/url_util.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/launchpad/features.h"           // nogncheck
 #include "chrome/browser/launchpad/launchpad_service.h"  // nogncheck
 #include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -123,13 +125,14 @@ bool IsThreadsRailEnabled(bool aim_eligible, bool has_lhs_rail_config) {
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 }
 
-std::string GetLaunchpadFeedbackUrl(
-    const std::vector<ModuleIdDetail>& module_id_details) {
+std::string GetLaunchpadUrl(
+    const std::vector<ModuleIdDetail>& module_id_details,
+    const base::FeatureParam<std::string>& param) {
   if (!std::ranges::contains(module_id_details, ntp_modules::kLaunchpadModuleId,
                              &ModuleIdDetail::id_)) {
     return std::string();
   }
-  const GURL url(ntp_features::kNtpLaunchpadFeedbackUrlParam.Get());
+  const GURL url(param.Get());
   if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme)) {
     return std::string();
   }
@@ -893,11 +896,16 @@ base::DictValue BuildNavigationLoadTimeData(
 #if !BUILDFLAG(IS_ANDROID)
   update.Set("launchpadCanActOnWeb",
              launchpad::LaunchpadService::CanActOnWeb(profile));
+  update.Set("launchpadDebuggingDocUrl",
+             GetLaunchpadUrl(module_id_details,
+                             launchpad::features::kDebuggingDocUrl));
 #else
   update.Set("launchpadCanActOnWeb", false);
+  update.Set("launchpadDebuggingDocUrl", "");
 #endif  // !BUILDFLAG(IS_ANDROID)
   update.Set("launchpadFeedbackUrl",
-             GetLaunchpadFeedbackUrl(module_id_details));
+             GetLaunchpadUrl(module_id_details,
+                             ntp_features::kNtpLaunchpadFeedbackUrlParam));
   update.Set("userGivenName", GetUserGivenName(profile));
 
   return update;

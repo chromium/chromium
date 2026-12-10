@@ -102,6 +102,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
 
   static override get properties() {
     return {
+      controlsDisabled: {type: Boolean},
       isRefreshing: {type: Boolean},
       task: {type: Object},
       browserTaskPrompt_: {type: String},
@@ -113,6 +114,8 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     };
   }
 
+  // Disables all interactive task controls (e.g. when rendering sample tasks).
+  accessor controlsDisabled: boolean = false;
   // Disables agent actuation and status mutations while the parent widget is
   // refreshing tasks.
   accessor isRefreshing: boolean = false;
@@ -176,7 +179,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   }
 
   protected isStatusMutationDisabled_(): boolean {
-    return this.isRefreshing || this.isUpdatingStatus_;
+    return this.controlsDisabled || this.isRefreshing || this.isUpdatingStatus_;
   }
 
   protected async onCompleteButtonClick_(e: Event) {
@@ -235,7 +238,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   // duplicate tab groups from rapid double-clicks.
   protected async onCtaClick_(e: Event) {
     e.stopPropagation();
-    if (!this.openTabAction_ || this.isOpeningTabs_) {
+    if (this.controlsDisabled || !this.openTabAction_ || this.isOpeningTabs_) {
       return;
     }
     this.fire('usage');
@@ -262,8 +265,8 @@ export class LaunchpadTaskItemElement extends CrLitElement {
   // duplicate invocations from rapid double-clicks.
   protected async onAgentActuationClick_(e: Event) {
     e.stopPropagation();
-    if (!canActOnWeb() || !this.browserTaskPrompt_ || this.isRefreshing ||
-        this.isInvokingTask_) {
+    if (this.controlsDisabled || !canActOnWeb() || !this.browserTaskPrompt_ ||
+        this.isRefreshing || this.isInvokingTask_) {
       return;
     }
     this.fire('usage');

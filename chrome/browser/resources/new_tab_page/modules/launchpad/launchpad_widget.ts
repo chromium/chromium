@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/icons.html.js';
@@ -10,6 +11,7 @@ import './icons.html.js';
 import './launchpad_task_list.js';
 
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
+import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -34,11 +36,11 @@ const MAX_VISIBLE_TASKS = 3;
 const INITIAL_LOAD_SHIMMER_DELAY_MS = 400;
 const RELATIVE_TIME_UPDATE_INTERVAL_MS = 60_000;
 
-function getFeedbackFormUrl(): string {
-  if (!loadTimeData.valueExists('launchpadFeedbackUrl')) {
+function getValidatedLaunchpadHttpsUrl(key: string): string {
+  if (!loadTimeData.valueExists(key)) {
     return '';
   }
-  const rawUrl = loadTimeData.getString('launchpadFeedbackUrl').trim();
+  const rawUrl = loadTimeData.getString(key).trim();
   if (!rawUrl) {
     return '';
   }
@@ -50,6 +52,50 @@ function getFeedbackFormUrl(): string {
   }
 }
 
+// Sample tasks displayed with disabled controls when the user clicks
+// "Show sample to-dos" in the empty state.
+// TODO(b/585642638): Localize sample task strings once UX copy is finalized.
+const SAMPLE_TASKS: LaunchpadTask[] = [
+  {
+    id: 'sample-1',
+    title: 'Review Q2 launch readiness doc',
+    description: 'Comment on open action items before Friday’s sync',
+    status: TaskStatus.kActive,
+    score: 0.9,
+    sourceReferences: [],
+    actions: [{
+      label: 'Open doc',
+      payload: {humanAction: {targetUrl: 'https://docs.google.com/'}},
+    }],
+    deadlineLabel: '',
+  },
+  {
+    id: 'sample-2',
+    title: 'Reply to Alex’s design feedback',
+    description: 'From Gmail · 2 unread replies on the mockups thread',
+    status: TaskStatus.kActive,
+    score: 0.8,
+    sourceReferences: [],
+    actions: [{
+      label: 'Open thread',
+      payload: {humanAction: {targetUrl: 'https://mail.google.com/'}},
+    }],
+    deadlineLabel: '',
+  },
+  {
+    id: 'sample-3',
+    title: 'Check in for tomorrow’s flight',
+    description: 'Online check-in is open for your morning departure',
+    status: TaskStatus.kActive,
+    score: 0.7,
+    sourceReferences: [],
+    actions: [{
+      label: 'Check in',
+      payload: {humanAction: {targetUrl: 'https://www.google.com/'}},
+    }],
+    deadlineLabel: '',
+  },
+];
 // Converts a Mojo `Time` (microseconds since the Windows epoch)
 // to a JS `Date`, returning `null` for unset or out-of-range values.
 // TODO(b/585642152): Move to a shared location so Context Hub and NTP can
@@ -102,6 +148,8 @@ function formatRelativeTime(date: Date, nowMs: number): string {
 
 export interface LaunchpadWidgetElement {
   $: {
+    debuggingDocButton: CrButtonElement,
+    emptyStateActions: HTMLElement,
     emptyStateCard: HTMLElement,
     emptyStateDescription: HTMLElement,
     emptyStateTitle: HTMLElement,
@@ -118,6 +166,7 @@ export interface LaunchpadWidgetElement {
     refreshSpinner: HTMLElement,
     refreshingStatus: HTMLElement,
     refreshingText: HTMLElement,
+    showSampleTodosButton: CrButtonElement,
     taskList: LaunchpadTaskListElement,
     updatedText: HTMLElement,
   };
@@ -149,6 +198,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
       isRefreshing_: {type: Boolean},
       isRunningInitialGeneration_: {type: Boolean},
       lastUpdatedText_: {type: String},
+      showSampleTasks_: {type: Boolean},
       totalActiveTaskCount_: {type: Number},
       visibleTasks_: {type: Array},
     };
@@ -163,9 +213,13 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   // and body with the full-card shimmer state.
   protected accessor isRunningInitialGeneration_: boolean = false;
   protected accessor lastUpdatedText_: string = '';
+  private accessor showSampleTasks_: boolean = false;
   protected accessor totalActiveTaskCount_: number = 0;
-  protected accessor visibleTasks_: LaunchpadTask[] = [];
-  protected readonly feedbackFormUrl_: string = getFeedbackFormUrl();
+  private accessor visibleTasks_: LaunchpadTask[] = [];
+  protected readonly debuggingDocUrl_: string =
+      getValidatedLaunchpadHttpsUrl('launchpadDebuggingDocUrl');
+  protected readonly feedbackFormUrl_: string =
+      getValidatedLaunchpadHttpsUrl('launchpadFeedbackUrl');
   protected readonly userName_: string =
       (loadTimeData.valueExists('userGivenName') ?
            loadTimeData.getString('userGivenName') :
@@ -241,6 +295,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.generationState_ = 'idle';
     this.hasGenerationError_ = false;
     this.restoreRefreshFocus_ = false;
+    this.showSampleTasks_ = false;
     this.syncGenerationState_();
     if (this.listenerIds_.length > 0) {
       const {callbackRouter} = launchpadProxyFactory.getInstance();
@@ -287,6 +342,14 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     return this.isAwaitingInitialLoad_ || this.isRunningInitialGeneration_;
   }
 
+  protected isShowingSampleTasks_(): boolean {
+    return this.visibleTasks_.length === 0 && this.showSampleTasks_;
+  }
+
+  protected getDisplayedTasks_(): LaunchpadTask[] {
+    return this.isShowingSampleTasks_() ? SAMPLE_TASKS : this.visibleTasks_;
+  }
+
   protected getMenuItems_(): MenuItem[] {
     return [
       {
@@ -319,6 +382,28 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.fire('usage');
   }
 
+  protected onShowSampleTodosClick_() {
+    this.fire('usage');
+    this.showSampleTasks_ = true;
+    // TODO(b/585642638): Localize status announcement once UX copy is
+    // finalized.
+    getAnnouncerInstance().announce('Showing sample to-dos');
+    void this.updateComplete.then(() => this.$.taskList.updateComplete)
+        .then(() => {
+          if (this.isConnected && this.isShowingSampleTasks_()) {
+            this.$.taskList.$.seeMoreLink.focus({preventScroll: true});
+          }
+        });
+  }
+
+  protected onDebuggingDocButtonClick_() {
+    if (!this.debuggingDocUrl_) {
+      return;
+    }
+    this.fire('usage');
+    WindowProxy.getInstance().open(this.debuggingDocUrl_);
+  }
+
   // Fires `usage` and triggers a manual task refresh, ignoring clicks while a
   // generation cycle is already in progress and tracking `generateEpoch_` /
   // `generationState_` so late RPC replies do not overwrite observer-completed
@@ -331,6 +416,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
         this.shadowRoot.activeElement === this.$.refreshButton;
     const generateEpoch = ++this.generateEpoch_;
     this.finishInitialLoad_();
+    this.showSampleTasks_ = false;
     this.generationState_ = 'local-pending';
     this.generationStateEpoch_++;
     this.syncGenerationState_();
@@ -416,6 +502,9 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.hasLoadedTasks_ = true;
     this.totalActiveTaskCount_ = activeTasks.length;
     this.visibleTasks_ = activeTasks.slice(0, MAX_VISIBLE_TASKS);
+    if (activeTasks.length > 0) {
+      this.showSampleTasks_ = false;
+    }
   }
 
   // Applies browser generation metadata, advancing `generationState_`, managing

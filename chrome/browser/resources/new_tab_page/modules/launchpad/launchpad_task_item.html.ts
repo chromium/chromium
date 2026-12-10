@@ -35,15 +35,16 @@ export function getHtml(this: LaunchpadTaskItemElement) {
       <cr-button id="autoBrowseButton" class="tonal-button"
           title="Complete this task agentically"
           aria-label="Complete ${this.task.title} agentically"
-          ?disabled="${this.isRefreshing || this.isInvokingTask_}"
+          ?disabled="${this.controlsDisabled || this.isRefreshing ||
+              this.isInvokingTask_}"
           @click="${this.onAgentActuationClick_}">
         <cr-icon icon="launchpad:cursor-spark" aria-hidden="true"></cr-icon>
       </cr-button>
     ` : nothing}
     <cr-button id="ctaButton" class="tonal-button" aria-describedby="title"
         title="${this.openTabAction_?.label ?? ''}"
-        ?disabled="${this.isOpeningTabs_}" ?hidden="${!this.openTabAction_}"
-        @click="${this.onCtaClick_}">
+        ?disabled="${this.controlsDisabled || this.isOpeningTabs_}"
+        ?hidden="${!this.openTabAction_}" @click="${this.onCtaClick_}">
       <span id="ctaLabel">${this.openTabAction_?.label ?? ''}</span>
     </cr-button>
   </div>

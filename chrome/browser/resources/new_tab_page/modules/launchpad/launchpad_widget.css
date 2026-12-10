@@ -291,9 +291,9 @@ ntp-module-header {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   margin: 0 8px 8px;
-  padding: 28px 24px;
+  padding: 14px 24px;
   text-align: center;
 }
 
@@ -304,6 +304,7 @@ ntp-module-header {
   border-radius: 50%;
   color: var(--color-new-tab-page-module-launchpad-success-foreground);
   display: flex;
+  flex-shrink: 0;
   height: 40px;
   justify-content: center;
   width: 40px;
@@ -329,6 +330,20 @@ ntp-module-header {
   line-height: var(--ntp-module-line-height, 20px);
   margin: 0;
   max-width: 440px;
+}
+
+#emptyStateActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+#emptyStateActions cr-button {
+  font-size: var(--ntp-module-text-size, 13px);
+  height: 32px;
+  line-height: var(--ntp-module-line-height, 20px);
 }
 
 #taskList {
@@ -380,7 +395,7 @@ ntp-module-header {
   }
 
   #emptyStateCard {
-    padding: 16px 24px;
+    padding: 12px 24px;
   }
 
   #taskList {

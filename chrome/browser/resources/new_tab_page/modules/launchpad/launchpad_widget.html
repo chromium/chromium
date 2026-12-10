@@ -65,7 +65,7 @@
   </div>
 </div>
 <div id="emptyStateCard"
-    ?hidden="${this.isBodyHidden_() || this.visibleTasks_.length > 0}">
+    ?hidden="${this.isBodyHidden_() || this.getDisplayedTasks_().length > 0}">
   <div id="emptyStateIconContainer" aria-hidden="true">
     <cr-icon id="emptyStateIcon" icon="cr:check-circle"></cr-icon>
   </div>
@@ -74,9 +74,21 @@
     Chrome Launchpad will surface new tasks from your connected apps as they
     come up.
   </p>
+  <div id="emptyStateActions">
+    <cr-button id="showSampleTodosButton" class="tonal-button"
+        @click="${this.onShowSampleTodosClick_}">
+      Show sample to-dos
+    </cr-button>
+    <cr-button id="debuggingDocButton" class="tonal-button"
+        ?hidden="${!this.debuggingDocUrl_}"
+        @click="${this.onDebuggingDocButtonClick_}">
+      Debugging doc
+    </cr-button>
+  </div>
 </div>
 <ntp-launchpad-task-list id="taskList"
-    .tasks="${this.visibleTasks_}"
+    .tasks="${this.getDisplayedTasks_()}"
     .isRefreshing="${this.isRefreshing_}"
-    ?hidden="${this.isBodyHidden_() || this.visibleTasks_.length === 0}">
+    .controlsDisabled="${this.isShowingSampleTasks_()}"
+    ?hidden="${this.isBodyHidden_() || this.getDisplayedTasks_().length === 0}">
 </ntp-launchpad-task-list>

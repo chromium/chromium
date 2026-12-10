@@ -110,6 +110,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       launchpadCanActOnWeb: false,
+      launchpadDebuggingDocUrl: '',
       launchpadFeedbackUrl: '',
       userGivenName: '',
     });
@@ -2948,6 +2949,197 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             loadTimeData.getString('modulesLaunchpadTitle')),
         event.detail.message);
   });
+
+  test(
+      'empty state debugging doc button respects launchpadDebuggingDocUrl',
+      async () => {
+        const moduleHidden = await createLaunchpadWidget();
+        assertTrue(isVisible(moduleHidden.$.emptyStateCard));
+        assertFalse(isVisible(moduleHidden.$.debuggingDocButton));
+
+        for (const invalidUrl
+                 of ['javascript:alert(1)',
+                     'http://docs.google.com/document/d/example',
+                     '   ',
+        ]) {
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          loadTimeData.overrideValues({launchpadDebuggingDocUrl: invalidUrl});
+          const moduleInvalid = await createLaunchpadWidget();
+          assertFalse(isVisible(moduleInvalid.$.debuggingDocButton));
+        }
+
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          launchpadDebuggingDocUrl:
+              '  https://docs.google.com/document/d/example  ',
+        });
+        const module = await createLaunchpadWidget();
+        assertTrue(isVisible(module.$.debuggingDocButton));
+        assertEquals(
+            'Debugging doc', module.$.debuggingDocButton.textContent.trim());
+        const usageFired = eventToPromise('usage', module);
+        module.$.debuggingDocButton.click();
+        await usageFired;
+        assertEquals(
+            'https://docs.google.com/document/d/example',
+            await windowProxy.whenCalled('open'));
+      });
+
+  test(
+      'empty state show sample to-dos renders disabled sample tasks',
+      async () => {
+        const module = await createLaunchpadWidget();
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertTrue(isVisible(module.$.showSampleTodosButton));
+        assertEquals(
+            'Show sample to-dos',
+            module.$.showSampleTodosButton.textContent.trim());
+        assertFalse(isVisible(module.$.taskList));
+
+        const usageFired = eventToPromise('usage', module);
+        module.$.showSampleTodosButton.click();
+        await usageFired;
+        await microtasksFinished();
+
+        assertFalse(isVisible(module.$.emptyStateCard));
+        assertTrue(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.taskList.$.seeMore));
+
+        const items = module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item');
+        assertEquals(3, items.length);
+
+        const firstItem = items[0]!;
+        assertTrue(firstItem.controlsDisabled);
+        assertTrue(firstItem.$.completeButton.disabled);
+        assertTrue(firstItem.$.ctaButton.disabled);
+        assertTrue(firstItem.$.moreActionsButton.disabled);
+
+        // Clicking disabled controls does not trigger IPCs or open tabs.
+        firstItem.$.completeButton.click();
+        firstItem.$.ctaButton.click();
+        firstItem.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+        assertEquals(0, windowProxy.getCallCount('open'));
+        assertFalse(firstItem.$.menu.open);
+
+        // Receiving real active tasks exits sample mode and re-enables
+        // controls.
+        await pushTasks([createTask({id: 'real-1'})]);
+        assertTrue(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.taskList.$.seeMore));
+        const realItems = module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item');
+        assertEquals(1, realItems.length);
+        assertFalse(realItems[0]!.controlsDisabled);
+        assertFalse(realItems[0]!.$.completeButton.disabled);
+        assertFalse(realItems[0]!.$.ctaButton.disabled);
+        assertFalse(realItems[0]!.$.moreActionsButton.disabled);
+      });
+
+  test(
+      'task item controlsDisabled disables actuation and dismiss actions',
+      async () => {
+        loadTimeData.overrideValues({launchpadCanActOnWeb: true});
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [createTask({
+            id: 'task-disabled',
+            actions: [createBrowserTaskAction(
+                'https://example.com', 'Do the thing')],
+          })],
+          metadata: createMetadata(),
+        }));
+        const module = await createLaunchpadWidget();
+        const item = module.$.taskList.shadowRoot.querySelector(
+            'ntp-launchpad-task-item')!;
+
+        // Open the menu before disabling controls to verify `willUpdate`
+        // closes it.
+        item.$.moreActionsButton.click();
+        await microtasksFinished();
+        assertTrue(item.$.menu.open);
+
+        // Setting `controlsDisabled` guards handlers synchronously before Lit
+        // flushes `disabled` onto the controls.
+        item.controlsDisabled = true;
+        const autoBrowseButton = item.shadowRoot.querySelector<CrButtonElement>(
+            '#autoBrowseButton')!;
+        autoBrowseButton.click();
+        item.$.ctaButton.click();
+        item.$.dismissButton.click();
+        await microtasksFinished();
+        assertFalse(item.$.menu.open);
+        assertTrue(autoBrowseButton.disabled);
+        assertTrue(item.$.ctaButton.disabled);
+        assertTrue(item.$.dismissButton.disabled);
+        assertEquals(0, handler.getCallCount('runTask'));
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+        assertEquals(0, windowProxy.getCallCount('open'));
+      });
+
+  test(
+      'sample mode announces, moves focus, resets on disconnect, and clears ' +
+          'after real tasks',
+      async () => {
+        const module = await createLaunchpadWidget();
+        const announced =
+            eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+        module.$.showSampleTodosButton.focus();
+        module.$.showSampleTodosButton.click();
+        const event: CrA11yAnnouncerMessagesSentEvent = await announced;
+        assertTrue(event.detail.messages.includes('Showing sample to-dos'));
+        await microtasksFinished();
+        assertEquals(
+            module.$.taskList.$.seeMoreLink,
+            module.$.taskList.shadowRoot.activeElement);
+
+        // Reconnecting resets sample mode back to the empty state.
+        module.remove();
+        document.body.append(module);
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertFalse(isVisible(module.$.taskList));
+
+        // Real tasks clear `showSampleTasks_`, so a subsequent empty update
+        // returns to the empty state instead of showing sample tasks again.
+        module.$.showSampleTodosButton.click();
+        await microtasksFinished();
+        await pushTasks([createTask({id: 'real-1'})]);
+        assertTrue(isVisible(module.$.taskList));
+
+        await pushTasks([]);
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertFalse(isVisible(module.$.taskList));
+
+        // Clicking refresh while in sample mode clears sample mode so an empty
+        // refresh result returns to the empty state.
+        module.$.showSampleTodosButton.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.taskList));
+        handler.setResultFor('generateTasks', Promise.resolve({success: true}));
+        module.$.refreshButton.click();
+        await handler.whenCalled('generateTasks');
+        await pushTasks([]);
+        await pushMetadata({isGenerating: false});
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertFalse(isVisible(module.$.taskList));
+
+        // Exiting sample mode before `updateComplete` settles does not focus
+        // `#seeMoreLink`.
+        module.$.showSampleTodosButton.click();
+        module.$.refreshButton.click();
+        await handler.whenCalled('generateTasks');
+        await pushMetadata({isGenerating: false});
+        assertEquals(null, module.$.taskList.shadowRoot.activeElement);
+
+        // Disconnecting before `updateComplete` settles does not focus
+        // `#seeMoreLink`.
+        module.$.showSampleTodosButton.click();
+        module.remove();
+        await microtasksFinished();
+        assertEquals(null, module.$.taskList.shadowRoot.activeElement);
+      });
 
   test('registers descriptor in module registry', async () => {
     const module =
