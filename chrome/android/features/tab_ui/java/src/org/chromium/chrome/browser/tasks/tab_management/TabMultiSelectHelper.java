@@ -7,9 +7,11 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import android.view.KeyEvent;
 
 import org.chromium.base.Callback;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -96,7 +98,11 @@ public class TabMultiSelectHelper {
      * @param clickedTabId The ID of the tab that was clicked.
      */
     private void handleCtrlClick(int clickedTabId) {
-        if (toggleTabMultiSelection(clickedTabId)) {
+        TabModel tabModel = getValidTabModel(clickedTabId);
+        if (tabModel == null) return;
+
+        RecordUserAction.record("TabMultiSelect_ToggleSelected");
+        if (toggleTabMultiSelection(tabModel, clickedTabId)) {
             // Select clicked tab.
             mSelectTabCallback.onResult(clickedTabId);
             // Clear anchor tab.
@@ -114,11 +120,13 @@ public class TabMultiSelectHelper {
      *     selected. If false, the new range is added to the existing selection.
      */
     private void handleShiftClick(int clickedTabId, boolean isDestructive) {
-        TabModel tabModel = mTabModelSupplier.get();
-        if (tabModel == null
-                || clickedTabId == Tab.INVALID_TAB_ID
-                || tabModel.getTabById(clickedTabId) == null) {
-            return;
+        TabModel tabModel = getValidTabModel(clickedTabId);
+        if (tabModel == null) return;
+
+        if (isDestructive) {
+            RecordUserAction.record("TabMultiSelect_ExtendSelectionTo");
+        } else {
+            RecordUserAction.record("TabMultiSelect_AddSelectionFromAnchorTo");
         }
 
         // Validate mAnchorTabId before clearing multi-selection on destructive Shift+Click. If an
@@ -205,7 +213,11 @@ public class TabMultiSelectHelper {
      * @param tabId The ID of the tab that currently has keyboard focus.
      */
     public void multiselectKeyboardFocusedItem(int tabId) {
-        toggleTabMultiSelection(tabId);
+        TabModel tabModel = getValidTabModel(tabId);
+        if (tabModel == null) return;
+
+        RecordUserAction.record("TabMultiSelect_KeyboardToggleSelected");
+        toggleTabMultiSelection(tabModel, tabId);
     }
 
     /**
@@ -213,19 +225,15 @@ public class TabMultiSelectHelper {
      * deselected (handing off active status if it is the current tab). Otherwise, it is added to
      * the multi-selection alongside the currently active tab.
      *
+     * @param tabModel The active {@link TabModel}.
      * @param tabId The ID of the tab to toggle.
      * @return True if the tab was newly added to the multi-selection, false otherwise.
      */
-    private boolean toggleTabMultiSelection(int tabId) {
-        TabModel tabModel = mTabModelSupplier.get();
-        if (tabModel == null || tabId == Tab.INVALID_TAB_ID || tabModel.getTabById(tabId) == null) {
-            return false;
-        }
-
+    private boolean toggleTabMultiSelection(TabModel tabModel, @TabId int tabId) {
         // If the tab is already multi-selected, unselect it.
         if (tabModel.isTabMultiSelected(tabId)) {
             if (tabId == TabModelUtils.getCurrentTabId(tabModel)) {
-                deselectActiveTab(tabId);
+                deselectActiveTab(tabModel, tabId);
                 return false;
             }
             tabModel.setTabsMultiSelected(Set.of(tabId), /* isSelected= */ false);
@@ -250,13 +258,11 @@ public class TabMultiSelectHelper {
      * the earliest index tab in the current selection. If the active tab is the only one selected,
      * this method does nothing to prevent a state with no active tab.
      *
+     * @param tabModel The active {@link TabModel}.
      * @param tabId The ID of the currently active tab being deselected.
      */
-    private void deselectActiveTab(int tabId) {
-        TabModel tabModel = mTabModelSupplier.get();
-        if (tabModel == null
-                || tabModel.getMultiSelectedTabsCount() <= 1
-                || tabModel.getCount() <= 1) {
+    private void deselectActiveTab(TabModel tabModel, @TabId int tabId) {
+        if (tabModel.getMultiSelectedTabsCount() <= 1 || tabModel.getCount() <= 1) {
             // Can't deselect the only tab.
             return;
         }
@@ -271,6 +277,18 @@ public class TabMultiSelectHelper {
                 break;
             }
         }
+    }
+
+    /**
+     * Returns the current {@link TabModel} if it is non-null and contains {@code tabId}, or null
+     * otherwise.
+     */
+    private @Nullable TabModel getValidTabModel(@TabId int tabId) {
+        TabModel tabModel = mTabModelSupplier.get();
+        if (tabModel == null || tabId == Tab.INVALID_TAB_ID || tabModel.getTabById(tabId) == null) {
+            return null;
+        }
+        return tabModel;
     }
 
     /** Returns the current anchor tab ID for Shift+Click range selection. */

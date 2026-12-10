@@ -41476,6 +41476,16 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="TabMultiSelect_KeyboardToggleSelected">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when a user uses a keyboard shortcut (e.g. Ctrl+Shift+H)
+    to toggle the multi-selection state of a keyboard-focused tab in the tab
+    strip.
+  </description>
+</action>
+
 <action name="TabMultiSelect_ToggleSelected">
   <owner>agale@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>

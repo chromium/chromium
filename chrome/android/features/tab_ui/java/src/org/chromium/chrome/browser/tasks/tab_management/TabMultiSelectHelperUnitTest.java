@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 
 import android.view.KeyEvent;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -28,6 +29,7 @@ import org.mockito.MockitoAnnotations;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -52,10 +54,12 @@ public class TabMultiSelectHelperUnitTest {
     private static final TabGroupId GROUP_ID = TabGroupId.generateNew();
 
     private TabMultiSelectHelper mHelper;
+    private UserActionTester mUserActionTester;
 
     @Before
     public void setUp() {
         MockitoAnnotations.openMocks(this);
+        mUserActionTester = new UserActionTester();
 
         when(mTab1.getId()).thenReturn(TAB1_ID);
         when(mTab2.getId()).thenReturn(TAB2_ID);
@@ -77,6 +81,11 @@ public class TabMultiSelectHelperUnitTest {
         when(mTabModel.isTabMultiSelected(TAB1_ID)).thenReturn(true);
 
         mHelper = new TabMultiSelectHelper(() -> mTabModel, mSelectTabCallback);
+    }
+
+    @After
+    public void tearDown() {
+        mUserActionTester.tearDown();
     }
 
     @Test
@@ -125,6 +134,7 @@ public class TabMultiSelectHelperUnitTest {
 
         verify(mTabModel).setTabsMultiSelected(Set.of(TAB2_ID), /* isSelected= */ false);
         verify(mTabModel, never()).clearMultiSelection(anyBoolean());
+        assertEquals(List.of("TabMultiSelect_ToggleSelected"), mUserActionTester.getActions());
     }
 
     @Test
@@ -152,6 +162,7 @@ public class TabMultiSelectHelperUnitTest {
 
         verify(mTabModel).setTabsMultiSelected(Set.of(TAB2_ID), /* isSelected= */ false);
         verify(mTabModel, never()).clearMultiSelection(anyBoolean());
+        assertEquals(List.of("TabMultiSelect_ToggleSelected"), mUserActionTester.getActions());
     }
 
     @Test
@@ -321,6 +332,7 @@ public class TabMultiSelectHelperUnitTest {
         assertFalse(mHelper.handleTabClick(TAB2_ID, 0));
         assertEquals(Tab.INVALID_TAB_ID, mHelper.getAnchorTabIdForTesting());
         verify(mTabModel).clearMultiSelection(/* notifyObservers= */ true);
+        assertTrue(mUserActionTester.getActions().isEmpty());
     }
 
     @Test
@@ -333,6 +345,7 @@ public class TabMultiSelectHelperUnitTest {
 
         verify(mSelectTabCallback).onResult(TAB2_ID);
         verify(mTabModel).setTabsMultiSelected(Set.of(TAB2_ID, TAB1_ID), /* isSelected= */ true);
+        assertEquals(List.of("TabMultiSelect_ToggleSelected"), mUserActionTester.getActions());
     }
 
     @Test
@@ -346,6 +359,7 @@ public class TabMultiSelectHelperUnitTest {
         verify(mTabModel).clearMultiSelection(/* notifyObservers= */ false);
         verify(mTabModel)
                 .setTabsMultiSelected(Set.of(TAB1_ID, TAB2_ID, TAB3_ID), /* isSelected= */ true);
+        assertEquals(List.of("TabMultiSelect_ExtendSelectionTo"), mUserActionTester.getActions());
     }
 
     @Test
@@ -359,6 +373,8 @@ public class TabMultiSelectHelperUnitTest {
         verify(mTabModel, never()).clearMultiSelection(anyBoolean());
         verify(mTabModel)
                 .setTabsMultiSelected(Set.of(TAB1_ID, TAB2_ID, TAB3_ID), /* isSelected= */ true);
+        assertEquals(
+                List.of("TabMultiSelect_AddSelectionFromAnchorTo"), mUserActionTester.getActions());
     }
 
     @Test
@@ -369,6 +385,8 @@ public class TabMultiSelectHelperUnitTest {
 
         verify(mTabModel).setTabsMultiSelected(mTabIdsCaptor.capture(), eq(true));
         assertEquals(List.of(TAB1_ID, TAB2_ID), new ArrayList<>(mTabIdsCaptor.getValue()));
+        assertEquals(
+                List.of("TabMultiSelect_KeyboardToggleSelected"), mUserActionTester.getActions());
     }
 
     @Test
@@ -378,6 +396,25 @@ public class TabMultiSelectHelperUnitTest {
         mHelper.multiselectKeyboardFocusedItem(TAB2_ID);
 
         verify(mTabModel).setTabsMultiSelected(Set.of(TAB2_ID), /* isSelected= */ false);
+        assertEquals(
+                List.of("TabMultiSelect_KeyboardToggleSelected"), mUserActionTester.getActions());
+    }
+
+    @Test
+    public void testUserActions_InvalidTabOrNullModel_NotRecorded() {
+        mHelper.handleTabClick(Tab.INVALID_TAB_ID, KeyEvent.META_CTRL_ON);
+        mHelper.handleTabClick(999, KeyEvent.META_SHIFT_ON);
+        mHelper.handleTabClick(999, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON);
+        mHelper.multiselectKeyboardFocusedItem(Tab.INVALID_TAB_ID);
+
+        TabMultiSelectHelper nullModelHelper =
+                new TabMultiSelectHelper(() -> null, mSelectTabCallback);
+        nullModelHelper.handleTabClick(TAB1_ID, KeyEvent.META_CTRL_ON);
+        nullModelHelper.handleTabClick(TAB1_ID, KeyEvent.META_SHIFT_ON);
+        nullModelHelper.handleTabClick(TAB1_ID, KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON);
+        nullModelHelper.multiselectKeyboardFocusedItem(TAB1_ID);
+
+        assertTrue(mUserActionTester.getActions().isEmpty());
     }
 
     @Test
