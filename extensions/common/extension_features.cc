@@ -46,6 +46,12 @@ const base::FeatureParam<std::string> kGlicTabSharingUploadScottyUrlParam(
     /*name=*/"upload_scotty_url",
     /*default_value=*/"https://push.clients6.google.com/upload/");
 
+const base::FeatureParam<std::string>
+    kGlicTabSharingDisableContextSharingListParam(
+        &kApiGlicPrivateTabSharing,
+        /*name=*/"disable_context_sharing_list",
+        /*default_value=*/"");
+
 BASE_FEATURE(kApiEnterpriseReportingPrivateOnDataMaskingRulesTriggered,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

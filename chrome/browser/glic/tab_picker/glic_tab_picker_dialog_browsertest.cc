@@ -17,6 +17,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
@@ -25,9 +26,11 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/tab_picker/glic_tab_picker_ui.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/glic/test_support/scoped_page_context_eligibility.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -35,6 +38,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/enterprise/data_controls/core/browser/prefs.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -174,9 +178,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleTestPageRequest(
 class GlicTabPickerDialogBrowserTest : public InProcessBrowserTest {
  public:
   GlicTabPickerDialogBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {features::kTabHoverCardImages,
-         extensions_features::kApiGlicPrivateTabSharing},
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kTabHoverCardImages, {}},
+         {extensions_features::kApiGlicPrivateTabSharing,
+          {{"disable_context_sharing_list",
+            "blocked-denylist.test, /secret-denied/"}}}},
         {});
   }
   ~GlicTabPickerDialogBrowserTest() override = default;
@@ -1314,5 +1320,184 @@ IN_PROC_BROWSER_TEST_F(GlicTabPickerDialogBrowserTest,
   EXPECT_TRUE(closed_future.Wait());
 }
 
+class GlicTabPickerEligibilityBrowserTest
+    : public GlicTabPickerDialogBrowserTest {
+ private:
+  // Installed before browser startup so every tab's
+  // `PageContextEligibilityObserver` uses the test stub deterministically.
+  ScopedPageContextEligibilityForTesting scoped_eligibility_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicTabPickerEligibilityBrowserTest,
+    ExcludesDenylistAndIneligiblePageContextTabsAndUpdatesLive) {
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.SetCertHostnames({"gemini.google.com", "docs.google.com",
+                                 "eligible.test", "blocked-denylist.test",
+                                 "example.com", "ineligible.test"});
+  https_server.RegisterRequestHandler(
+      base::BindRepeating(&HandleTestPageRequest));
+  ASSERT_TRUE(https_server.Start());
+
+  tabs::TabInterface* host_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(host_tab);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(),
+      https_server.GetURL("gemini.google.com", "/page?title=Gemini+App")));
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  auto open_url = [&](const GURL& url) -> tabs::TabInterface* {
+    const int idx = tab_list->GetTabCount();
+    if (!AddTabAtIndexToBrowser(browser(), idx, url,
+                                ui::PAGE_TRANSITION_LINK)) {
+      return nullptr;
+    }
+    return tab_list->GetTab(idx);
+  };
+
+  // Eligible control tabs.
+  tabs::TabInterface* allowed_docs_tab = open_url(https_server.GetURL(
+      "docs.google.com", "/document/d/123/edit?title=Allowed+Doc"));
+  ASSERT_TRUE(allowed_docs_tab);
+  tabs::TabInterface* dynamic_tab = open_url(
+      https_server.GetURL("eligible.test", "/page?title=Initially+Eligible"));
+  ASSERT_TRUE(dynamic_tab);
+
+  // Blocked by `disable_context_sharing_list` feature parameter.
+  tabs::TabInterface* denylist_tab = open_url(https_server.GetURL(
+      "blocked-denylist.test", "/page?title=Denylisted+Host"));
+  ASSERT_TRUE(denylist_tab);
+  ASSERT_TRUE(open_url(https_server.GetURL(
+      "example.com", "/secret-denied/report?title=Denylisted+Path")));
+
+  // Blocked by `PageContextEligibilityHelper::IsPageContextEligible() ==
+  // kNotEligible`. Activate briefly so the tab helper resolves eligibility.
+  tabs::TabInterface* ineligible_tab = open_url(
+      https_server.GetURL("ineligible.test", "/page?title=Ineligible+Tab"));
+  ASSERT_TRUE(ineligible_tab);
+  tab_list->ActivateTab(ineligible_tab->GetHandle());
+  auto* ineligible_helper =
+      tabs::PageContextEligibilityHelper::From(ineligible_tab);
+  ASSERT_TRUE(ineligible_helper);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return ineligible_helper->IsPageContextEligible() ==
+           optimization_guide::PageContextEligibilityStatus::kNotEligible;
+  }));
+
+  tab_list->ActivateTab(host_tab->GetHandle());
+
+  // Seed a cached thumbnail on `dynamic_tab` and pre-pin `ineligible_tab`
+  // (simulating an earlier-pinned tab that became ineligible) with
+  // `max_pinned = 2` so we verify:
+  // 1) `ineligible_tab` does NOT steal a `max_selectable_tabs` slot.
+  // 2) Hovering `dynamic_tab` shows its preview, and navigating `dynamic_tab`
+  //    to `ineligible.test` asynchronously removes the row AND clears the stale
+  //    preview thumbnail via `OnTabEligibilityChanged`!
+  // 3) Clicking Share unpins the stale `ineligible_tab` cleanly.
+  ThumbnailTabHelper* dynamic_thumb_helper =
+      ThumbnailTabHelper::From(dynamic_tab);
+  ASSERT_TRUE(dynamic_thumb_helper);
+  ASSERT_TRUE(dynamic_thumb_helper->thumbnail());
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(160, 100);
+  bitmap.eraseColor(SK_ColorGREEN);
+  dynamic_thumb_helper->thumbnail()->AssignSkBitmap(bitmap);
+
+  FakeTabPickerStore store;
+  store.SetMaxSelectedTabs(2);
+  store.SeedSelectedTabs({ineligible_tab->GetHandle()});
+
+  base::test::TestFuture<void> closed_future;
+  std::unique_ptr<GlicModal> modal = ShowGlicTabPickerModal(
+      *host_tab, store.CreateModel(), {host_tab->GetHandle()},
+      closed_future.GetCallback());
+  ASSERT_TRUE(modal);
+
+  // Only the 2 eligible tabs (`allowed_docs_tab` and `dynamic_tab`) appear!
+  content::WebContents* wc = WaitForPickerReady(modal.get(), 2);
+  ASSERT_TRUE(wc);
+  EXPECT_EQ(true,
+            EvalAppJs(wc, content::JsReplace(
+                              "return Boolean(root.querySelector("
+                              "`[data-tab-id=\"$1\"]`));",
+                              allowed_docs_tab->GetHandle().raw_value())));
+  EXPECT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                    "return Boolean(root.querySelector("
+                                    "`[data-tab-id=\"$1\"]`));",
+                                    dynamic_tab->GetHandle().raw_value())));
+
+  // Both eligible tabs can be checked simultaneously (`max_selectable_tabs` is
+  // 2, NOT reduced to 1 by the ineligible pre-pinned `ineligible_tab`).
+  ClickTabCheckbox(wc, allowed_docs_tab->GetHandle());
+  ClickTabCheckbox(wc, dynamic_tab->GetHandle());
+  EXPECT_TRUE(IsTabCheckboxChecked(wc, allowed_docs_tab->GetHandle()));
+  EXPECT_TRUE(IsTabCheckboxChecked(wc, dynamic_tab->GetHandle()));
+
+  // Hover `dynamic_tab` so its thumbnail preview is displayed.
+  EXPECT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                    R"js(
+                                const row = root.querySelector(
+                                    `[data-tab-id="$1"]`);
+                                row.dispatchEvent(new Event('pointerenter'));
+                                await app.updateComplete;
+                                return true;
+                              )js",
+                                    dynamic_tab->GetHandle().raw_value())));
+  EXPECT_TRUE(WaitForAppCondition(wc,
+                                  R"js(
+        const img = root.getElementById('previewImage');
+        return Boolean(img && img.src.startsWith('blob:'));
+      )js"));
+  EXPECT_TRUE(WaitForDecodedPreviewImage(wc));
+
+  // Navigate `dynamic_tab` to `ineligible.test` while the modal is open: async
+  // `PageContextEligibilityHelper` (`OnTabEligibilityChanged`) removes
+  // `dynamic_tab` AND switches the preview away from `"Initially Eligible"` to
+  // the remaining `"Allowed Doc"`!
+  EXPECT_EQ(
+      "Initially Eligible",
+      EvalAppJs(
+          wc,
+          "return root.querySelector('.preview-caption-title')?.textContent"
+          "?.trim() ?? '';"));
+  // Record `onTabThumbnailUpdated` notifications so we verify
+  // `PushWindowsUpdate()` explicitly cancels and clears `dynamic_tab`'s
+  // thumbnail (`null`) when it becomes ineligible.
+  EXPECT_EQ(true, EvalAppJs(wc, R"js(
+    const {BrowserProxyImpl} = await import('/browser_proxy.js');
+    window.__thumbUpdates = [];
+    BrowserProxyImpl.getInstance().callbackRouter.onTabThumbnailUpdated
+        .addListener((tabId, jpegData) => {
+          window.__thumbUpdates.push({tabId, hasData: Boolean(jpegData)});
+        });
+    return true;
+  )js"));
+
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(
+      dynamic_tab->GetContents(),
+      https_server.GetURL("ineligible.test", "/page?title=Now+Ineligible")));
+  EXPECT_TRUE(WaitForAppCondition(wc,
+                                  R"js(
+        return root.querySelectorAll('.tab-row').length === 1 &&
+               root.querySelector('.preview-caption-title')?.textContent
+                   ?.trim() === 'Allowed Doc';
+      )js"));
+  EXPECT_EQ(true, EvalAppJs(wc, content::JsReplace(
+                                    R"js(
+                                return window.__thumbUpdates.some(
+                                    u => u.tabId === $1 && !u.hasData);
+                              )js",
+                                    dynamic_tab->GetHandle().raw_value())));
+
+  ClickButton(wc, "shareButton");
+  EXPECT_TRUE(closed_future.Wait());
+  modal.reset();
+
+  // ConfirmSelection selected `allowed_docs_tab` AND evicted the stale
+  // `ineligible_tab`!
+  EXPECT_THAT(store.selected_handles(),
+              testing::ElementsAre(allowed_docs_tab->GetHandle()));
+}
 }  // namespace
 }  // namespace glic

@@ -201,6 +201,7 @@ GlicPrivateApiStatusCodeHistogramValue ConvertStatusCodeToHistogramValue(
     // Tab-sharing error codes are not emitted by `glicPrivate.invoke`.
     case extensions::api::glic_private::ErrorCode::kTabNotPinned:
     case extensions::api::glic_private::ErrorCode::kTabNotEligible:
+    case extensions::api::glic_private::ErrorCode::kTabEligibilityUnknown:
       NOTREACHED();
   }
 }

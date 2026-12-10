@@ -159,6 +159,7 @@ source_set("glic") {
     "//components/variations",
     "//content/public/browser",
     "//google_apis/common",
+    "//third_party/blink/public/common",
     "//ui/base/unowned_user_data",
     "//ui/events:events_base",
     "//ui/webui",
@@ -985,6 +986,10 @@ source_set("impl") {
     deps += [ "//chrome/browser/ui/webui:theme_source" ]
   }
 
+  if (enable_extensions_core) {
+    deps += [ "//extensions/common:extension_features" ]
+  }
+
   if (enable_guest_view && !enable_extensions_core) {
     deps += [ "//chrome/browser/resources/guest_view_shared:resources" ]
   }
@@ -1182,6 +1187,7 @@ source_set("unit_tests") {
     "//chrome/browser/tab_list:test_support",
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/tabs:page_context_eligibility_helper",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:chrome_test_scoped_utils",
     "//chrome/test/base:testing_browser_process",
@@ -1222,6 +1228,7 @@ source_set("unit_tests") {
     "//components/tabs:test_support",
     "//components/ukm:test_support",
     "//content/test:test_support",
+    "//extensions/buildflags",
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/test_support:test_utils",
     "//pdf:buildflags",
@@ -1232,6 +1239,9 @@ source_set("unit_tests") {
     "//ui/events:events_base",
     "//url",
   ]
+  if (enable_extensions_core) {
+    deps += [ "//extensions/common:extension_features" ]
+  }
   if (!is_android) {
     sources += [
       "common/local_hotkey_manager_unittest.cc",

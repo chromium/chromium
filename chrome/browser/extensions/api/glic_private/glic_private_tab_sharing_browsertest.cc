@@ -14,6 +14,7 @@
 #include "base/base64.h"
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -41,6 +42,7 @@
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/glic/test_support/scoped_page_context_eligibility.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
@@ -48,9 +50,13 @@
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/extension_constants.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility_api.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -113,7 +119,10 @@ class GlicPrivateTabSharingBaseFixture : public GlicPrivateApiTestBase {
         features::kGlicLocaleFiltering,
     };
     if (enable_tab_sharing) {
-      enabled.push_back({extensions_features::kApiGlicPrivateTabSharing, {}});
+      enabled.push_back(
+          {extensions_features::kApiGlicPrivateTabSharing,
+           {{"disable_context_sharing_list",
+             "blocked-denylist.example.com, /forbidden-context/"}}});
     } else {
       disabled.push_back(extensions_features::kApiGlicPrivateTabSharing);
     }
@@ -126,7 +135,9 @@ class GlicPrivateTabSharingBaseFixture : public GlicPrivateApiTestBase {
         {"gemini.google.com", "gemini-autopush.corp.google.com",
          "gemini-staging.corp.google.com", "gemini-evil.prod.google.com",
          "www.google.com", "example.com", "other-origin.test",
-         "geminiweb-pa.googleapis.com", "push.clients6.google.com"});
+         "geminiweb-pa.googleapis.com", "push.clients6.google.com",
+         "docs.google.com", "ineligible.example.com",
+         "blocked-denylist.example.com"});
     https_server_.RegisterRequestHandler(base::BindRepeating(
         &GlicPrivateTabSharingBaseFixture::HandleHttpsRequest,
         base::Unretained(this)));
@@ -295,7 +306,7 @@ class GlicPrivateTabSharingBaseFixture : public GlicPrivateApiTestBase {
     }
 
     const GURL req_url = request.GetURL();
-    if (base::StartsWith(req_url.path(), "/test_doc")) {
+    if (req_url.path().find("/test_doc") != std::string::npos) {
       auto response = std::make_unique<net::test_server::BasicHttpResponse>();
       response->set_code(net::HTTP_OK);
       response->set_content_type("text/html");
@@ -325,6 +336,51 @@ class GlicPrivateTabSharingBaseFixture : public GlicPrivateApiTestBase {
       return response;
     }
 
+    if (base::StartsWith(req_url.path(), "/meta_tag_doc")) {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      std::string head_tags;
+      // Place 25 filler `<meta>` tags ahead of `test-elig-tag` so callers
+      // passing `maxMetaTags: 1` still enforce
+      // `kMinGlicSharingEligibilityMetaTags`.
+      for (int i = 0; i < 25; ++i) {
+        head_tags.append(
+            base::StringPrintf("<meta name='filler-%d' content='val'>", i));
+      }
+      if (req_url.query().find("deny=1") != std::string::npos) {
+        head_tags.append("<meta name='test-elig-tag' content='deny'>");
+      }
+      response->set_content(base::StrCat(
+          {"<!doctype html><html><head>"
+           "<link rel='icon' href='data:image/png;base64,"
+           "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQV"
+           "R42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='>",
+           head_tags,
+           "<title>Meta Eligibility Doc</title></head><body>"
+           "<p>MetaEligibilityPayloadMarker77</p></body></html>"}));
+      return response;
+    }
+
+    if (base::StartsWith(req_url.path(), "/subframe_host_doc")) {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      const std::string iframe_src =
+          req_url.query().find("denylist=1") != std::string::npos
+              ? "https://blocked-denylist.example.com/test_doc"
+              : "https://ineligible.example.com/test_doc";
+      response->set_content(base::StrCat(
+          {"<!doctype html><html><head>"
+           "<link rel='icon' href='data:image/png;base64,"
+           "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDw"
+           "AEhQGAhKmMIQAAAABJRU5ErkJggg=='>"
+           "<title>Subframe Host Doc</title></head><body>"
+           "<p>ParentBody</p><iframe id='elig_sub' src='",
+           iframe_src, "'></iframe></body></html>"}));
+      return response;
+    }
+
     if (base::StartsWith(req_url.path(), "/untitled_doc")) {
       auto response = std::make_unique<net::test_server::BasicHttpResponse>();
       response->set_code(net::HTTP_OK);
@@ -348,6 +404,7 @@ class GlicPrivateTabSharingBaseFixture : public GlicPrivateApiTestBase {
     return nullptr;
   }
 
+  glic::ScopedPageContextEligibilityForTesting scoped_eligibility_;
   glic::GlicTestEnvironment glic_test_environment_{
       glic::GlicTestEnvironmentConfig{.force_signin_and_glic_capability =
                                           false}};
@@ -1476,6 +1533,507 @@ IN_PROC_BROWSER_TEST_F(GlicPrivateTabSharingBrowserTest,
           .ExtractString(),
       testing::HasSubstr("\"status\":\"empty\""));
   EXPECT_EQ(get_session_cache_key_count(), 0);
+}
+
+// 9. `PageContextEligibility` & `disable_context_sharing_list` enforcement:
+// - Blocks `disable_context_sharing_list` hosts/paths (main frame and subframe)
+//   and `PageContextEligibility` ineligible hosts/subframes across
+//   `getPinnedTabs`, `onPinnedTabsChanged`, `getTabFaviconById`,
+//   `getContextFromTab`, `preuploadBrowserContext`, and `createBrowserContext`
+//   with zero title/favicon leaks or `ProcessFile` uploads.
+// - Re-delivers both `pinnedTabsChanged` and `tabFaviconChanged` when an
+//   ineligible tab transitions back to eligible in place (removing an
+//   ineligible iframe without navigating).
+// - Enforces `kMinGlicSharingEligibilityMetaTags` (>= 256) in post-extraction
+//   `PageContextEligibility` checks even when callers pass `maxMetaTags: 1` or
+//   `annotatedPageContent: false`.
+// - Allows benign same-document SPA `history.pushState`/`#hash` updates while
+//   blocking `pushState` to a denylisted path.
+IN_PROC_BROWSER_TEST_F(
+    GlicPrivateTabSharingBrowserTest,
+    ContextEligibilityParity_BlocksDenylistIneligibleAndHandlesTransitions) {
+  tabs::TabInterface* gemini_tab = GetActiveTab();
+  ASSERT_TRUE(gemini_tab);
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
+                            GURL("https://gemini.google.com/gemini_host")));
+
+  ASSERT_TRUE(content::ExecJs(GetActiveWebContents(),
+                              content::JsReplace(
+                                  R"js(
+          window.__eligPortEvents = [];
+          window.__eligPort = chrome.runtime.connect(
+              $1, {name: 'glicPrivate.tabSharing'});
+          window.__eligPort.onMessage.addListener(msg => {
+            window.__eligPortEvents.push(msg);
+          });
+          )js",
+                                  extension_misc::kGlicExtensionId)));
+
+  EXPECT_THAT(SendExternalMessage(GetActiveWebContents(),
+                                  "glicPrivate.switchConversation",
+                                  R"({"conversationId":"conv_elig"})")
+                  .ExtractString(),
+              testing::HasSubstr("\"ok\":true"));
+  glic::GlicInstance* instance =
+      coordinator()->GetInstanceForConversationId("conv_elig");
+  ASSERT_TRUE(instance);
+
+  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                 GetActiveWebContents()->GetPrimaryMainFrame())
+                                 .ToString();
+
+  tabs::TabInterface* tab =
+      OpenNewTab(GURL("https://example.com/test_doc?initial=1"));
+  ASSERT_TRUE(tab);
+  ActivateTabHandle(gemini_tab->GetHandle());
+  ASSERT_TRUE(instance->GetSharingManager()->PinTabs(
+      {tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
+  const std::string tab_id_str =
+      base::NumberToString(tab->GetHandle().raw_value());
+
+  // Initially eligible: `getPinnedTabs` lists `tab` once eligibility settles.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return SendExternalMessage(GetActiveWebContents(),
+                               "glicPrivate.tabSharing.getPinnedTabs")
+               .ExtractString()
+               .find("Alpha Spec Document") != std::string::npos;
+  }));
+
+  const GURL main_frame_blocked_urls[] = {
+      GURL("https://blocked-denylist.example.com/test_doc"),
+      GURL("https://example.com/forbidden-context/test_doc"),
+      GURL("https://ineligible.example.com/test_doc"),
+  };
+
+  for (const GURL& blocked_url : main_frame_blocked_urls) {
+    SCOPED_TRACE(blocked_url.spec());
+    ASSERT_TRUE(NavigateToURL(tab->GetContents(),
+                              GURL("https://example.com/test_doc?reset=1")));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return SendExternalMessage(GetActiveWebContents(),
+                                 "glicPrivate.tabSharing.getPinnedTabs")
+                     .ExtractString()
+                     .find("Alpha Spec Document") != std::string::npos &&
+             content::EvalJs(
+                 GetActiveWebContents(),
+                 "(() => {"
+                 "  const pinned = window.__eligPortEvents.filter("
+                 "      e => e.type === 'pinnedTabsChanged');"
+                 "  return pinned.length > 0 && "
+                 "      JSON.stringify(pinned[pinned.length - 1].tabs)"
+                 "          .includes('Alpha Spec Document');"
+                 "})()")
+                 .ExtractBool();
+    }));
+    ASSERT_TRUE(content::ExecJs(GetActiveWebContents(),
+                                "window.__eligPortEvents = [];"));
+
+    ASSERT_TRUE(NavigateToURL(tab->GetContents(), blocked_url));
+
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return SendExternalMessage(GetActiveWebContents(),
+                                 "glicPrivate.tabSharing.getPinnedTabs")
+                 .ExtractString() == R"({"tabs":[]})";
+    }));
+    EXPECT_THAT(
+        SendExternalMessage(
+            GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
+            base::StringPrintf(R"({"tabId":"%s"})", tab_id_str.c_str()))
+            .ExtractString(),
+        testing::HasSubstr("tab-not-eligible"));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return content::EvalJs(
+                 GetActiveWebContents(),
+                 "(() => {"
+                 "  const pinned = window.__eligPortEvents.filter("
+                 "      e => e.type === 'pinnedTabsChanged');"
+                 "  return pinned.length > 0 && "
+                 "      pinned[pinned.length - 1].tabs.length === 0;"
+                 "})()")
+          .ExtractBool();
+    }));
+    // Every port event at or after the blocked navigation drops `tab_id_str`
+    // (`pinnedTabsChanged` with `tabs: []`) must omit `tab_id_str` and never
+    // leak `tabFaviconChanged`. An async `tabFaviconChanged` from the prior
+    // eligible `example.com/test_doc?reset=1` load may legitimately arrive
+    // before the blocked navigation commits.
+    EXPECT_EQ(true,
+              content::EvalJs(
+                  GetActiveWebContents(),
+                  content::JsReplace(
+                      "(() => {"
+                      "  const idx = window.__eligPortEvents.findIndex("
+                      "      e => e.type === 'pinnedTabsChanged' && "
+                      "           e.tabs.length === 0);"
+                      "  return idx !== -1 && "
+                      "      window.__eligPortEvents.slice(idx).every(e => "
+                      "          (e.type === 'pinnedTabsChanged' && "
+                      "           !e.tabs.some(t => t.tabId === $1)) || "
+                      "          (e.type !== 'pinnedTabsChanged' && "
+                      "           e.type !== 'tabFaviconChanged'));"
+                      "})()",
+                      tab_id_str))
+                  .ExtractBool())
+        << content::EvalJs(GetActiveWebContents(),
+                           "JSON.stringify(window.__eligPortEvents)")
+               .ExtractString();
+
+    base::Value sw_res = BackgroundScriptExecutor::ExecuteScript(
+        profile(), extension_misc::kGlicExtensionId,
+        base::StringPrintf(
+            R"((async () => {
+              try {
+                await chrome.glicPrivate.getContextFromTab(
+                    '%s', '%s', {annotatedPageContent: true, maxMetaTags: 1});
+                chrome.test.sendScriptResult('unexpected_ok');
+              } catch (e) {
+                chrome.test.sendScriptResult(String(e));
+              }
+            })())",
+            doc_id.c_str(), tab_id_str.c_str()),
+        BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+    EXPECT_THAT(sw_res.GetString(), testing::HasSubstr("tab-not-eligible"));
+
+    EXPECT_THAT(
+        SendExternalMessage(GetActiveWebContents(),
+                            "glicPrivate.tabSharing.preuploadBrowserContext",
+                            R"({"forceUpload":true})")
+            .ExtractString(),
+        testing::HasSubstr("\"status\":\"empty\""));
+    EXPECT_EQ(
+        SendExternalMessage(GetActiveWebContents(),
+                            "glicPrivate.tabSharing.createBrowserContext", "{}")
+            .ExtractString(),
+        "{}");
+    EXPECT_TRUE(GetRecordedProcessFileRequests().empty());
+  }
+
+  // Subframe blocking (denylist subframe + `PageContextEligibility` ineligible
+  // subframe) AND in-place `kNotEligible -> kEligible` favicon re-delivery
+  // without a new navigation when the ineligible iframe is removed.
+  ASSERT_TRUE(
+      NavigateToURL(tab->GetContents(),
+                    GURL("https://example.com/subframe_host_doc?denylist=1")));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return SendExternalMessage(GetActiveWebContents(),
+                               "glicPrivate.tabSharing.getPinnedTabs")
+               .ExtractString() == R"({"tabs":[]})";
+  }));
+
+  ASSERT_TRUE(NavigateToURL(tab->GetContents(),
+                            GURL("https://example.com/subframe_host_doc")));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return SendExternalMessage(GetActiveWebContents(),
+                               "glicPrivate.tabSharing.getPinnedTabs")
+               .ExtractString() == R"({"tabs":[]})";
+  }));
+  // Navigate the ineligible iframe in place to an eligible URL (no main-frame
+  // navigation or favicon reload): `PageContextEligibilityHelper` transitions
+  // `kNotEligible -> kEligible` and the router must push both
+  // `pinnedTabsChanged` and `tabFaviconChanged` with the tab's PNG favicon!
+  ASSERT_TRUE(
+      content::ExecJs(GetActiveWebContents(), "window.__eligPortEvents = [];"));
+  ASSERT_TRUE(content::ExecJs(tab->GetContents(),
+                              "document.getElementById('elig_sub').src = "
+                              "'https://example.com/test_doc';"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               GetActiveWebContents(),
+               content::JsReplace(
+                   "window.__eligPortEvents.some(e => e.type === "
+                   "'pinnedTabsChanged' && e.tabs.some(t => t.tabId === $1)) "
+                   "&& window.__eligPortEvents.some(e => e.type === "
+                   "'tabFaviconChanged' && e.tabId === $1 && "
+                   "typeof e.faviconDataUrl === 'string' && "
+                   "e.faviconDataUrl.startsWith('data:image/png;base64,'))",
+                   tab_id_str))
+        .ExtractBool();
+  })) << "helper_status="
+      << static_cast<int>(tabs::PageContextEligibilityHelper::From(tab)
+                              ->IsPageContextEligible())
+      << " last_known="
+      << static_cast<int>(tabs::PageContextEligibilityHelper::From(tab)
+                              ->GetLastKnownPageContextEligibility())
+      << " pinned="
+      << SendExternalMessage(GetActiveWebContents(),
+                             "glicPrivate.tabSharing.getPinnedTabs")
+             .ExtractString()
+      << " events="
+      << content::EvalJs(GetActiveWebContents(),
+                         "JSON.stringify(window.__eligPortEvents)")
+             .ExtractString();
+
+  // Post-extraction `kMinGlicSharingEligibilityMetaTags` (>= 256) proof:
+  // install a temporary stub `PageContextEligibility` whose
+  // `CheckPageEligibility` returns `kEligible` (so `Run()` passes) while
+  // `IsPageContextEligibleWithAccount` rejects `<meta name="test-elig-tag"
+  // content="deny">` placed after 25 filler `<meta>` tags. Both
+  // `annotatedPageContent: true` and `false` with `maxMetaTags: 1` must fail
+  // closed with `tab-not-eligible`.
+  {
+    static constexpr optimization_guide::PageContextEligibilityAPI
+        kMetaTagDenyApi = {
+            .IsPageContextEligible =
+                +[](const std::string&, const std::string&,
+                    const std::vector<optimization_guide::FrameMetadata>&) {
+                  return true;
+                },
+            .IsPageContextEligibleWithAccount =
+                +[](const std::string&, const std::string&, const std::string&,
+                    const std::vector<optimization_guide::FrameMetadata>&
+                        frames) {
+                  for (const auto& frame : frames) {
+                    for (const auto& tag : frame.meta_tags) {
+                      if (tag.name == "test-elig-tag" &&
+                          tag.content == "deny") {
+                        return false;
+                      }
+                    }
+                  }
+                  return true;
+                },
+            .ShouldReextractPageContext =
+                +[](const std::string&, const std::string&,
+                    const std::vector<std::string>&) { return false; },
+            .GetMetaTagNamesAffectingEligibility =
+                +[](std::string_view, std::string_view,
+                    const std::vector<optimization_guide::FrameMetadata>&) {
+                  return optimization_guide::StringViewSpan{.data = nullptr,
+                                                            .size = 0};
+                },
+            .CheckPageEligibility =
+                +[](const std::vector<optimization_guide::FrameUrl>&) {
+                  return optimization_guide::PageEligibilityResult{
+                      .status = optimization_guide::PageEligibility::kEligible,
+                      .meta_tag_names_affecting_eligibility = {.data = nullptr,
+                                                               .size = 0}};
+                },
+        };
+    optimization_guide::PageContextEligibility* previous_api =
+        optimization_guide::PageContextEligibility::Get();
+    optimization_guide::PageContextEligibility meta_deny_holder(
+        &kMetaTagDenyApi);
+    optimization_guide::PageContextEligibility::SetForTesting(
+        &meta_deny_holder);
+    base::ScopedClosureRunner restore_eligibility_api(base::BindOnce(
+        &optimization_guide::PageContextEligibility::SetForTesting,
+        previous_api));
+
+    ASSERT_TRUE(
+        NavigateToURL(tab->GetContents(),
+                      GURL("https://docs.google.com/meta_tag_doc?deny=1")));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      auto* helper = tabs::PageContextEligibilityHelper::From(tab);
+      return helper &&
+             helper->IsPageContextEligible() ==
+                 optimization_guide::PageContextEligibilityStatus::kEligible;
+    }));
+    for (bool include_apc : {true, false}) {
+      SCOPED_TRACE(include_apc ? "apc=true" : "apc=false");
+      base::Value meta_res = BackgroundScriptExecutor::ExecuteScript(
+          profile(), extension_misc::kGlicExtensionId,
+          base::StringPrintf(
+              R"((async () => {
+                try {
+                  await chrome.glicPrivate.getContextFromTab(
+                      '%s', '%s', {annotatedPageContent: %s, maxMetaTags: 1});
+                  chrome.test.sendScriptResult('unexpected_ok');
+                } catch (e) {
+                  chrome.test.sendScriptResult(String(e));
+                }
+              })())",
+              doc_id.c_str(), tab_id_str.c_str(),
+              include_apc ? "true" : "false"),
+          BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+      EXPECT_THAT(meta_res.GetString(), testing::HasSubstr("tab-not-eligible"));
+    }
+  }
+
+  // Positive control + same-document SPA `history.pushState`/`#hash`:
+  // benign same-origin `pushState` updates (including mid-extraction) succeed,
+  // `annotatedPageContent: false` omits `annotatedPageData`, and `pushState` to
+  // a denylisted path fails closed with `tab-not-eligible`.
+  ASSERT_TRUE(NavigateToURL(tab->GetContents(),
+                            GURL("https://example.com/meta_tag_doc?ok=1")));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* helper = tabs::PageContextEligibilityHelper::From(tab);
+    return helper &&
+           helper->IsPageContextEligible() ==
+               optimization_guide::PageContextEligibilityStatus::kEligible &&
+           SendExternalMessage(GetActiveWebContents(),
+                               "glicPrivate.tabSharing.getPinnedTabs")
+                   .ExtractString()
+                   .find("Meta Eligibility Doc") != std::string::npos;
+  }));
+  // Mutate the URL via `history.pushState` repeatedly in the pinned tab while
+  // `getContextFromTab` is in flight so `ValidatePostAsyncState()` observes a
+  // different same-origin path than `snapshot_.initial_url`.
+  ASSERT_TRUE(content::ExecJs(tab->GetContents(),
+                              "window.__spaStep = 0;"
+                              "window.__spaTimer = setInterval(() => {"
+                              "  window.__spaStep++;"
+                              "  history.pushState({}, '', "
+                              "'/meta_tag_doc/spa/' + window.__spaStep + '#h');"
+                              "}, 1);"));
+  base::Value no_apc_res = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      base::StringPrintf(
+          R"((async () => {
+            const res = await chrome.glicPrivate.getContextFromTab(
+                '%s', '%s', {annotatedPageContent: false});
+            chrome.test.sendScriptResult(
+                res && res.tabData && !res.annotatedPageData ? 'ok_no_apc'
+                                                             : 'bad');
+          })())",
+          doc_id.c_str(), tab_id_str.c_str()),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  ASSERT_TRUE(
+      content::ExecJs(tab->GetContents(), "clearInterval(window.__spaTimer);"));
+  EXPECT_EQ(no_apc_res.GetString(), "ok_no_apc");
+
+  const std::string ok_ctx =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.createBrowserContext", "{}")
+          .ExtractString();
+  EXPECT_THAT(ok_ctx, testing::HasSubstr("ref_token_1"));
+  ASSERT_EQ(GetRecordedProcessFileRequests().size(), 1u);
+
+  // Same-document `pushState` into a denylisted path must immediately fail
+  // closed with `tab-not-eligible`.
+  ASSERT_TRUE(content::ExecJs(
+      tab->GetContents(),
+      "history.pushState({}, '', '/forbidden-context/spa_secret');"));
+  base::Value spa_blocked_res = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      base::StringPrintf(
+          R"((async () => {
+            try {
+              await chrome.glicPrivate.getContextFromTab(
+                  '%s', '%s', {annotatedPageContent: true});
+              chrome.test.sendScriptResult('unexpected_ok');
+            } catch (e) {
+              chrome.test.sendScriptResult(String(e));
+            }
+          })())",
+          doc_id.c_str(), tab_id_str.c_str()),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_THAT(spa_blocked_res.GetString(),
+              testing::HasSubstr("tab-not-eligible"));
+}
+
+// 10. Verifies Memory Saver tab discard (`kUnknown`):
+// - A discarded previously-eligible pinned tab remains visible in
+//   `getPinnedTabs` (surfacing blocks only `kNotEligible`), while a discarded
+//   `kNotEligible` tab stays hidden.
+// - `getContextFromTab` rejects a discarded tab with retryable
+//   `"tab-eligibility-unknown"` (not terminal `"tab-not-eligible"`), and
+//   `createBrowserContext` fails open to the `baseEntry` (no `content`, zero
+//   `ProcessFile` uploads).
+IN_PROC_BROWSER_TEST_F(
+    GlicPrivateTabSharingBrowserTest,
+    DiscardedPinnedTabRemainsVisibleAndFailsOpenAtExtraction) {
+  tabs::TabInterface* gemini_tab = GetActiveTab();
+  ASSERT_TRUE(gemini_tab);
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
+                            GURL("https://gemini.google.com/gemini_host")));
+
+  tabs::TabInterface* eligible_tab =
+      OpenNewTab(GURL("https://example.com/test_doc?discard=1"));
+  ASSERT_TRUE(eligible_tab);
+  tabs::TabInterface* ineligible_tab =
+      OpenNewTab(GURL("https://ineligible.example.com/test_doc?discard=1"));
+  ASSERT_TRUE(ineligible_tab);
+  ActivateTabHandle(gemini_tab->GetHandle());
+
+  EXPECT_THAT(SendExternalMessage(GetActiveWebContents(),
+                                  "glicPrivate.switchConversation",
+                                  R"({"conversationId":"conv_discard"})")
+                  .ExtractString(),
+              testing::HasSubstr("\"ok\":true"));
+  glic::GlicInstance* instance =
+      coordinator()->GetInstanceForConversationId("conv_discard");
+  ASSERT_TRUE(instance);
+  ASSERT_TRUE(instance->GetSharingManager()->PinTabs(
+      {eligible_tab->GetHandle(), ineligible_tab->GetHandle()},
+      glic::GlicPinTrigger::kTabPicker));
+
+  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                 GetActiveWebContents()->GetPrimaryMainFrame())
+                                 .ToString();
+  const std::string eligible_id =
+      base::NumberToString(eligible_tab->GetHandle().raw_value());
+  const std::string ineligible_id =
+      base::NumberToString(ineligible_tab->GetHandle().raw_value());
+
+  auto* eligible_helper =
+      tabs::PageContextEligibilityHelper::From(eligible_tab);
+  auto* ineligible_helper =
+      tabs::PageContextEligibilityHelper::From(ineligible_tab);
+  ASSERT_TRUE(eligible_helper);
+  ASSERT_TRUE(ineligible_helper);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return eligible_helper->IsPageContextEligible() ==
+               optimization_guide::PageContextEligibilityStatus::kEligible &&
+           ineligible_helper->IsPageContextEligible() ==
+               optimization_guide::PageContextEligibilityStatus::kNotEligible;
+  }));
+
+  // Discard both background tabs.
+  TabListInterface* tab_list =
+      TabListInterface::From(browser_window_interface());
+  ASSERT_TRUE(tab_list);
+  ASSERT_TRUE(tab_list->DiscardTab(eligible_tab->GetHandle()));
+  ASSERT_TRUE(tab_list->DiscardTab(ineligible_tab->GetHandle()));
+  ASSERT_TRUE(eligible_tab->GetContents()->WasDiscarded());
+  EXPECT_EQ(eligible_helper->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kUnknown);
+
+  // Surfacing keeps `eligible_tab` visible and continues hiding
+  // `ineligible_tab` (via `GetLastKnownPageContextEligibility()`).
+  const std::string pinned_raw =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.getPinnedTabs")
+          .ExtractString();
+  EXPECT_THAT(pinned_raw, testing::HasSubstr(eligible_id));
+  EXPECT_THAT(pinned_raw, testing::Not(testing::HasSubstr(ineligible_id)));
+
+  // Direct `getContextFromTab` rejects the discarded tab with retryable
+  // `"tab-eligibility-unknown"`.
+  base::Value sw_res = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      base::StringPrintf(
+          R"((async () => {
+            try {
+              await chrome.glicPrivate.getContextFromTab(
+                  '%s', '%s', {annotatedPageContent: true});
+              chrome.test.sendScriptResult('unexpected_ok');
+            } catch (e) {
+              chrome.test.sendScriptResult(String(e));
+            }
+          })())",
+          doc_id.c_str(), eligible_id.c_str()),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_THAT(sw_res.GetString(),
+              testing::HasSubstr("tab-eligibility-unknown"));
+
+  // `createBrowserContext` fails open to `baseEntry` (no `content`, zero
+  // uploads) instead of dropping the discarded pinned tab.
+  const std::string ctx_raw =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.createBrowserContext", "{}")
+          .ExtractString();
+  std::optional<base::Value> ctx =
+      base::JSONReader::Read(ctx_raw, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  ASSERT_TRUE(ctx.has_value());
+  const base::ListValue* shared_tabs =
+      ctx->GetDict().FindListByDottedPath("browserContext.sharedTabs");
+  ASSERT_TRUE(shared_tabs);
+  ASSERT_EQ(shared_tabs->size(), 1u);
+  EXPECT_EQ((*shared_tabs)[0].GetDict().FindStr("tabId"), eligible_id);
+  EXPECT_EQ((*shared_tabs)[0].GetDict().FindStr("title"),
+            "Alpha Spec Document");
+  EXPECT_EQ((*shared_tabs)[0].GetDict().FindDict("content"), nullptr);
+  EXPECT_TRUE(GetRecordedProcessFileRequests().empty());
 }
 
 }  // namespace

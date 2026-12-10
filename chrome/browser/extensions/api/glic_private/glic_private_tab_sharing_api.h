@@ -5,12 +5,25 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_GLIC_PRIVATE_GLIC_PRIVATE_TAB_SHARING_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_GLIC_PRIVATE_GLIC_PRIVATE_TAB_SHARING_API_H_
 
+#include <memory>
+#include <optional>
 #include <string>
 
+#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_function_base.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "url/gurl.h"
+
+namespace optimization_guide {
+class PageContextEligibility;
+}  // namespace optimization_guide
 
 namespace extensions {
 
@@ -112,12 +125,43 @@ class GlicPrivateGetContextFromTabFunction
  protected:
   ~GlicPrivateGetContextFromTabFunction() override;
   ResponseAction Run() override;
+  void OnBrowserContextShutdown() override;
 
  private:
-  void OnContextFetched(std::string document_id,
-                        glic::InstanceId expected_instance_id,
-                        tabs::TabHandle tab_handle,
-                        glic::GlicGetContextResult result);
+  struct RequestSnapshot {
+    RequestSnapshot();
+    ~RequestSnapshot();
+    RequestSnapshot(RequestSnapshot&&);
+    RequestSnapshot& operator=(RequestSnapshot&&);
+
+    std::string document_id;
+    glic::InstanceId expected_instance_id;
+    CoreAccountId expected_account_id;
+    tabs::TabHandle tab_handle;
+    content::WeakDocumentPtr expected_document;
+    GURL initial_url;
+    bool include_annotated_page_content = true;
+  };
+
+  base::expected<tabs::TabInterface*, std::string> ValidatePostAsyncState()
+      const;
+  void ClearPendingAsyncState();
+
+  void OnContextFetched(glic::GlicGetContextResult result);
+  void OnPageContextEligibilityLoaded(
+      optimization_guide::PageContextEligibility* eligibility_api);
+  void OnPageContextEligibilityCallbackDropped();
+  void MaybeCompleteRequest();
+
+  RequestSnapshot snapshot_;
+  std::optional<glic::GlicGetContextResult> pending_result_;
+  bool context_fetched_ = false;
+  bool eligibility_loaded_ = false;
+  raw_ptr<optimization_guide::PageContextEligibility> eligibility_api_ =
+      nullptr;
+  scoped_refptr<GlicPrivateGetContextFromTabFunction> async_keep_alive_;
+  base::WeakPtrFactory<GlicPrivateGetContextFromTabFunction> weak_ptr_factory_{
+      this};
 };
 
 }  // namespace extensions

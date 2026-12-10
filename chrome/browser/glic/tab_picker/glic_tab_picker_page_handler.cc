@@ -13,8 +13,10 @@
 
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/glic/host/context/glic_sharing_utils.h"
 #include "chrome/browser/glic/tab_picker/glic_tab_picker_ui.h"
 #include "chrome/browser/glic/tab_picker/glic_tab_preview_provider.h"
@@ -23,6 +25,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -76,6 +79,16 @@ std::string FormatShareButtonLabel(uint32_t count) {
 
 }  // namespace
 
+GlicTabPickerPageHandler::EligibilitySubscriptionEntry::
+    EligibilitySubscriptionEntry() = default;
+GlicTabPickerPageHandler::EligibilitySubscriptionEntry::
+    ~EligibilitySubscriptionEntry() = default;
+GlicTabPickerPageHandler::EligibilitySubscriptionEntry::
+    EligibilitySubscriptionEntry(EligibilitySubscriptionEntry&&) = default;
+GlicTabPickerPageHandler::EligibilitySubscriptionEntry&
+GlicTabPickerPageHandler::EligibilitySubscriptionEntry::operator=(
+    EligibilitySubscriptionEntry&&) = default;
+
 GlicTabPickerPageHandler::GlicTabPickerPageHandler(
     Profile* profile,
     base::WeakPtr<GlicTabPickerDelegate> delegate,
@@ -117,6 +130,8 @@ void GlicTabPickerPageHandler::StartObserving() {
     browser_collection_observation_.Observe(collection);
   }
 
+  SyncTabEligibilitySubscriptions();
+
   selection_changed_subscription_ = delegate_->AddSelectionChangedCallback(
       base::BindRepeating(&GlicTabPickerPageHandler::OnSelectedTabsChanged,
                           base::Unretained(this)));
@@ -124,9 +139,11 @@ void GlicTabPickerPageHandler::StartObserving() {
 
 void GlicTabPickerPageHandler::StopObserving() {
   weak_ptr_factory_.InvalidateWeakPtrs();
+  windows_update_scheduled_ = false;
   if (preview_provider_) {
     preview_provider_->Cancel();
   }
+  tab_eligibility_subscriptions_.clear();
   selection_changed_subscription_ = {};
   tab_observer_.reset();
   browser_collection_observation_.Reset();
@@ -135,6 +152,85 @@ void GlicTabPickerPageHandler::StopObserving() {
 void GlicTabPickerPageHandler::OnDisconnected() {
   is_closing_ = true;
   StopObserving();
+}
+
+void GlicTabPickerPageHandler::SyncTabEligibilitySubscriptions() {
+  if (!profile_ || is_closing_) {
+    tab_eligibility_subscriptions_.clear();
+    return;
+  }
+
+  ProfileBrowserCollection* collection =
+      ProfileBrowserCollection::GetForProfile(profile_);
+  if (!collection) {
+    tab_eligibility_subscriptions_.clear();
+    return;
+  }
+
+  std::vector<tabs::TabHandle> live_handles_vec;
+  collection->ForEach(
+      [&](BrowserWindowInterface* browser) {
+        if (!browser ||
+            browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL ||
+            browser->IsDeleteScheduled()) {
+          return true;
+        }
+        TabListInterface* tab_list = TabListInterface::From(browser);
+        if (!tab_list) {
+          return true;
+        }
+        for (tabs::TabInterface* tab : tab_list->GetAllTabs()) {
+          if (!tab) {
+            continue;
+          }
+          const tabs::TabHandle handle = tab->GetHandle();
+          live_handles_vec.push_back(handle);
+          content::WebContents* contents = tab->GetContents();
+          auto* current_helper = tabs::PageContextEligibilityHelper::From(tab);
+          auto it = tab_eligibility_subscriptions_.find(handle);
+          if (it != tab_eligibility_subscriptions_.end() &&
+              it->second.observed_contents.get() == contents &&
+              (static_cast<bool>(it->second.subscription) ==
+               (current_helper != nullptr))) {
+            continue;
+          }
+          if (!current_helper) {
+            if (it != tab_eligibility_subscriptions_.end()) {
+              tab_eligibility_subscriptions_.erase(it);
+            }
+            continue;
+          }
+          EligibilitySubscriptionEntry entry;
+          entry.observed_contents = contents ? contents->GetWeakPtr() : nullptr;
+          entry.last_status = current_helper->IsPageContextEligible();
+          entry.subscription =
+              current_helper->RegisterEligibilityChangeCallback(
+                  base::BindRepeating(
+                      &GlicTabPickerPageHandler::OnTabEligibilityChanged,
+                      weak_ptr_factory_.GetWeakPtr(), handle));
+          tab_eligibility_subscriptions_[handle] = std::move(entry);
+        }
+        return true;
+      },
+      BrowserCollection::Order::kActivation);
+
+  base::flat_set<tabs::TabHandle> live_handles(std::move(live_handles_vec));
+  base::EraseIf(tab_eligibility_subscriptions_, [&](const auto& pair) {
+    return !live_handles.contains(pair.first);
+  });
+}
+
+void GlicTabPickerPageHandler::OnTabEligibilityChanged(
+    tabs::TabHandle handle,
+    optimization_guide::PageContextEligibilityStatus status) {
+  auto it = tab_eligibility_subscriptions_.find(handle);
+  if (it != tab_eligibility_subscriptions_.end()) {
+    if (it->second.last_status == status) {
+      return;
+    }
+    it->second.last_status = status;
+  }
+  ScheduleWindowsUpdate();
 }
 
 void GlicTabPickerPageHandler::GetInitialState(
@@ -217,7 +313,7 @@ void GlicTabPickerPageHandler::ConfirmSelection(
   base::flat_set<tabs::TabHandle> currently_selected;
   for (const tabs::TabHandle& handle : delegate_->GetSelectedTabs()) {
     if (tabs::TabInterface* tab = handle.Get();
-        tab && IsEligiblePickerTab(tab)) {
+        tab && IsPickerManagedTab(tab)) {
       currently_selected.insert(handle);
     }
   }
@@ -281,7 +377,8 @@ void GlicTabPickerPageHandler::OnBrowserCreated(
       browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
     return;
   }
-  PushWindowsUpdate();
+  SyncTabEligibilitySubscriptions();
+  ScheduleWindowsUpdate();
 }
 
 void GlicTabPickerPageHandler::OnBrowserClosed(
@@ -290,14 +387,16 @@ void GlicTabPickerPageHandler::OnBrowserClosed(
       browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
     return;
   }
-  PushWindowsUpdate();
+  SyncTabEligibilitySubscriptions();
+  ScheduleWindowsUpdate();
 }
 
 void GlicTabPickerPageHandler::OnTabEvent(const GlicTabEvent& event) {
   if (std::holds_alternative<TabActivationEvent>(event)) {
     return;
   }
-  PushWindowsUpdate();
+  SyncTabEligibilitySubscriptions();
+  ScheduleWindowsUpdate();
 }
 
 void GlicTabPickerPageHandler::OnSelectedTabsChanged() {
@@ -307,8 +406,39 @@ void GlicTabPickerPageHandler::OnSelectedTabsChanged() {
   page_->OnSharedTabsUpdated(BuildSharedTabIds(), ComputeMaxSelectableTabs());
 }
 
+void GlicTabPickerPageHandler::ScheduleWindowsUpdate() {
+  if (is_closing_ || windows_update_scheduled_) {
+    return;
+  }
+  windows_update_scheduled_ = true;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&GlicTabPickerPageHandler::FlushScheduledWindowsUpdate,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void GlicTabPickerPageHandler::FlushScheduledWindowsUpdate() {
+  windows_update_scheduled_ = false;
+  PushWindowsUpdate();
+}
+
 void GlicTabPickerPageHandler::PushWindowsUpdate() {
-  if (is_closing_ || !initial_state_sent_ || !page_) {
+  windows_update_scheduled_ = false;
+  if (is_closing_) {
+    return;
+  }
+  if (preview_tab_id_.has_value() && !ResolveEligibleTab(*preview_tab_id_)) {
+    const int32_t stale_tab_id = *preview_tab_id_;
+    if (preview_provider_) {
+      preview_provider_->Cancel();
+    }
+    ++preview_request_id_;
+    preview_tab_id_.reset();
+    if (page_) {
+      page_->OnTabThumbnailUpdated(stale_tab_id, std::nullopt);
+    }
+  }
+  if (!initial_state_sent_ || !page_) {
     return;
   }
   page_->OnWindowsUpdated(BuildWindowGroups(), ComputeMaxSelectableTabs());
@@ -330,7 +460,7 @@ void GlicTabPickerPageHandler::OnPreviewUpdated(
   page_->OnTabThumbnailUpdated(tab_id, std::move(jpeg_data));
 }
 
-bool GlicTabPickerPageHandler::IsEligiblePickerTab(
+bool GlicTabPickerPageHandler::IsPickerManagedTab(
     tabs::TabInterface* tab) const {
   if (!delegate_ || !IsTabValidForPinningInProfile(tab, profile_)) {
     return false;
@@ -348,7 +478,15 @@ bool GlicTabPickerPageHandler::IsEligiblePickerTab(
   if (delegate_->GetExcludedTabs().contains(tab->GetHandle())) {
     return false;
   }
-  return IsTabValidForSharing(tab);
+  if (!IsTabValidForSharing(tab)) {
+    return false;
+  }
+  return true;
+}
+
+bool GlicTabPickerPageHandler::IsEligiblePickerTab(
+    tabs::TabInterface* tab) const {
+  return IsPickerManagedTab(tab) && IsTabEligibleForGlicContextSharing(tab);
 }
 
 tabs::TabInterface* GlicTabPickerPageHandler::ResolveEligibleTab(
@@ -365,7 +503,7 @@ uint32_t GlicTabPickerPageHandler::ComputeMaxSelectableTabs() const {
   uint32_t non_picker_selected_count = 0;
   for (const tabs::TabHandle& handle : delegate_->GetSelectedTabs()) {
     if (tabs::TabInterface* tab = handle.Get();
-        tab && !IsEligiblePickerTab(tab)) {
+        tab && !IsPickerManagedTab(tab)) {
       ++non_picker_selected_count;
     }
   }

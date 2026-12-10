@@ -902,7 +902,7 @@ async function uploadOrReuseSingleTab(
   const startEpoch = getOrInitDocumentEpoch(documentId);
   const startTabGeneration = getOrInitTabGeneration(documentId, tabId);
   const contextResult = await chrome.glicPrivate.getContextFromTab(
-      documentId, tabId, {annotatedPageContent: true, maxMetaTags: 20});
+      documentId, tabId, {annotatedPageContent: true, maxMetaTags: 256});
   if (!isTabStateCurrent(documentId, tabId, startEpoch, startTabGeneration)) {
     return {kind: 'invalidated'};
   }

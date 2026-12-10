@@ -96,6 +96,7 @@ declare namespace chrome {
       LOCAL_INVALID_TARGET_URL = 'local-invalid-target-url',
       TAB_NOT_PINNED = 'tab-not-pinned',
       TAB_NOT_ELIGIBLE = 'tab-not-eligible',
+      TAB_ELIGIBILITY_UNKNOWN = 'tab-eligibility-unknown',
     }
 
     export function getState(documentId: string, params?: GetStateParams):

@@ -18,6 +18,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "components/tabs/public/tab_interface.h"
@@ -28,6 +29,7 @@ class SkBitmap;
 
 namespace content {
 class BrowserContext;
+class WebContents;
 }  // namespace content
 
 namespace glic {
@@ -74,7 +76,25 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
                            FaviconSubscriberEvictionDuringCallbackIsSafe);
 
   class PinnedTabFaviconSubscriber;
+#if BUILDFLAG(IS_ANDROID)
+  class AndroidTabWebContentsInitObserver;
+#endif
 
+  struct PinnedTabEligibilityTracker {
+    PinnedTabEligibilityTracker();
+    ~PinnedTabEligibilityTracker();
+
+    base::WeakPtr<content::WebContents> observed_contents;
+    std::optional<bool> last_was_eligible;
+    bool refresh_posted = false;
+    bool pending_favicon_resend = false;
+    base::CallbackListSubscription eligibility_subscription;
+    base::CallbackListSubscription will_discard_subscription;
+    base::CallbackListSubscription will_detach_subscription;
+#if BUILDFLAG(IS_ANDROID)
+    std::unique_ptr<AndroidTabWebContentsInitObserver> android_init_observer;
+#endif
+  };
   struct ObservedSession {
     ObservedSession();
     ~ObservedSession();
@@ -111,6 +131,14 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
       const std::string& document_id,
       tabs::TabHandle tab_handle,
       mojo::PendingReceiver<glic::mojom::TabFaviconHandler> receiver);
+  void SyncPinnedTabEligibilityTrackers();
+  void RegisterEligibilitySubscriptionForTab(
+      tabs::TabHandle handle,
+      tabs::TabInterface* tab,
+      PinnedTabEligibilityTracker& tracker);
+  void OnTrackedPinnedTabEligibilityChanged(tabs::TabHandle handle);
+  void MaybeBroadcastEligibilityChange(tabs::TabHandle handle);
+  void BroadcastPinnedTabsRefreshForTab(tabs::TabHandle handle);
   void OnSessionInstanceChanged(const std::string& document_id,
                                 bool is_attached);
   void OnPinnedTabsChanged(
@@ -130,6 +158,8 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
   const raw_ptr<content::BrowserContext> browser_context_;
   bool is_shut_down_ = false;
   base::flat_map<std::string, std::unique_ptr<ObservedSession>> sessions_;
+  base::flat_map<tabs::TabHandle, std::unique_ptr<PinnedTabEligibilityTracker>>
+      pinned_tab_trackers_;
   base::RepeatingCallback<
       void(const std::string&, tabs::TabHandle, const SkBitmap&)>
       on_favicon_updated_for_testing_;

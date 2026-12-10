@@ -226,7 +226,8 @@ enum ErrorCode {
   "local-missing-user-gesture",
   "local-invalid-target-url",
   "tab-not-pinned",
-  "tab-not-eligible"
+  "tab-not-eligible",
+  "tab-eligibility-unknown"
 };
 
 // Private API for Gemini (Glic) synchronization.
