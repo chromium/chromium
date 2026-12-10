@@ -4959,17 +4959,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Blink.SpeculationRules.FetchTime" units="ms"
-    expires_after="2025-06-29">
-  <owner>jbroman@chromium.org</owner>
-  <owner>src/third_party/blink/renderer/core/speculation_rules/OWNERS</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    The amount of time between when a fetch of speculation rules is started and
-    when it is finished. Recorded each time such a fetch occurs.
-  </summary>
-</histogram>
-
 <histogram name="Blink.SpeculationRules.LoadOutcome"
     enum="SpeculationRulesLoadOutcome" expires_after="2025-06-29">
   <owner>jbroman@chromium.org</owner>

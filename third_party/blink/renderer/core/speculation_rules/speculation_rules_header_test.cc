@@ -267,7 +267,6 @@ TEST(SpeculationRulesHeaderTest, ValidURL) {
       WebFeature::kSpeculationRulesHeader));
   histogram_tester.ExpectUniqueSample("Blink.SpeculationRules.LoadOutcome",
                                       SpeculationRulesLoadOutcome::kSuccess, 1);
-  histogram_tester.ExpectTotalCount("Blink.SpeculationRules.FetchTime", 1);
   EXPECT_THAT(chrome_client->ConsoleMessages(),
               Not(Contains(ResultOf([](const auto& m) { return m.Utf8(); },
                                     HasSubstr("Speculation-Rules")))));
@@ -297,7 +296,6 @@ TEST(SpeculationRulesHeaderTest, InvalidNvsHintError) {
       WebFeature::kSpeculationRulesHeader));
   histogram_tester.ExpectUniqueSample("Blink.SpeculationRules.LoadOutcome",
                                       SpeculationRulesLoadOutcome::kSuccess, 1);
-  histogram_tester.ExpectTotalCount("Blink.SpeculationRules.FetchTime", 1);
 
   EXPECT_THAT(
       chrome_client->ConsoleMessages(),
@@ -329,7 +327,6 @@ TEST(SpeculationRulesHeaderTest, InvalidNvsHintWarning) {
       WebFeature::kSpeculationRulesHeader));
   histogram_tester.ExpectUniqueSample("Blink.SpeculationRules.LoadOutcome",
                                       SpeculationRulesLoadOutcome::kSuccess, 1);
-  histogram_tester.ExpectTotalCount("Blink.SpeculationRules.FetchTime", 1);
 
   EXPECT_THAT(chrome_client->ConsoleMessages(),
               Contains(ResultOf(
@@ -361,7 +358,6 @@ TEST(SpeculationRulesHeaderTest, UsesResponseURLAsBaseURL) {
       WebFeature::kSpeculationRulesHeader));
   histogram_tester.ExpectUniqueSample("Blink.SpeculationRules.LoadOutcome",
                                       SpeculationRulesLoadOutcome::kSuccess, 1);
-  histogram_tester.ExpectTotalCount("Blink.SpeculationRules.FetchTime", 1);
   EXPECT_THAT(chrome_client->ConsoleMessages(),
               Not(Contains(ResultOf([](const auto& m) { return m.Utf8(); },
                                     HasSubstr("Speculation-Rules")))));
@@ -399,7 +395,6 @@ TEST(SpeculationRulesHeaderTest, InvalidStatusCode) {
   histogram_tester.ExpectUniqueSample(
       "Blink.SpeculationRules.LoadOutcome",
       SpeculationRulesLoadOutcome::kLoadFailedOrCanceled, 1);
-  histogram_tester.ExpectTotalCount("Blink.SpeculationRules.FetchTime", 1);
   EXPECT_THAT(chrome_client->ConsoleMessages(),
               Contains(ResultOf(
                   [](const auto& m) { return m.Utf8(); },
@@ -433,7 +428,6 @@ TEST(SpeculationRulesHeaderTest, NetError) {
   histogram_tester.ExpectUniqueSample(
       "Blink.SpeculationRules.LoadOutcome",
       SpeculationRulesLoadOutcome::kLoadFailedOrCanceled, 1);
-  histogram_tester.ExpectTotalCount("Blink.SpeculationRules.FetchTime", 1);
   EXPECT_THAT(chrome_client->ConsoleMessages(),
               Contains(ResultOf([](const auto& m) { return m.Utf8(); },
                                 AllOf(HasSubstr("Speculation-Rules"),
@@ -476,7 +470,6 @@ TEST(SpeculationRulesHeaderTest, DocumentDetached) {
 
   histogram_tester.ExpectUniqueSample("Blink.SpeculationRules.LoadOutcome",
                                       SpeculationRulesLoadOutcome::kSuccess, 0);
-  histogram_tester.ExpectTotalCount("Blink.SpeculationRules.FetchTime", 1);
   EXPECT_THAT(chrome_client->ConsoleMessages(),
               Not(Contains(ResultOf([](const auto& m) { return m.Utf8(); },
                                     HasSubstr("Speculation-Rules")))));

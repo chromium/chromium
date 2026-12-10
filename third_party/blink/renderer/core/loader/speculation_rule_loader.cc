@@ -4,7 +4,6 @@
 
 #include "third_party/blink/renderer/core/loader/speculation_rule_loader.h"
 
-#include "base/metrics/histogram_macros.h"
 #include "services/network/public/cpp/header_util.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
@@ -28,15 +27,11 @@ void SpeculationRuleLoader::LoadResource(SpeculationRulesResource* resource) {
   resource_ = resource;
   resource_->AddFinishObserver(
       this, document_->GetTaskRunner(TaskType::kNetworking).get());
-  start_time_ = base::TimeTicks::Now();
   DocumentSpeculationRules::From(*document_).AddSpeculationRuleLoader(this);
 }
 
 void SpeculationRuleLoader::NotifyFinished() {
   DCHECK(resource_);
-
-  DEPRECATED_UMA_HISTOGRAM_MEDIUM_TIMES("Blink.SpeculationRules.FetchTime",
-                                        base::TimeTicks::Now() - start_time_);
 
   const ResourceResponse& response = resource_->GetResponse();
   if (resource_->LoadFailedOrCanceled()) {
