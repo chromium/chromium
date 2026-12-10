@@ -610,7 +610,8 @@ public class TabBottomSheetCoordinator {
 
             @Override
             public boolean onSingleTapUp(MotionEvent e) {
-                if (mBottomSheetController.getSheetState() == SheetState.FULL) {
+                @SheetState int state = mBottomSheetController.getSheetState();
+                if (state == SheetState.HALF || state == SheetState.FULL) {
                     collapseSheet();
                     return true;
                 }

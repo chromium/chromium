@@ -582,11 +582,19 @@ public class TabBottomSheetCoordinatorUnitTest {
 
     @Test
     public void testTouchEventObserver_OnInterceptTouchEvent() {
+        verifyTouchEventObserverSingleTapCollapses(SheetState.FULL);
+    }
+
+    @Test
+    public void testTouchEventObserver_OnInterceptTouchEvent_HalfState() {
+        verifyTouchEventObserverSingleTapCollapses(SheetState.HALF);
+    }
+
+    private void verifyTouchEventObserverSingleTapCollapses(@SheetState int state) {
         BottomSheetObserver observer = simulateShowSuccessAndGetObserver();
 
-        // State FULL should add observer
-        when(mMockBottomSheetController.getSheetState()).thenReturn(SheetState.FULL);
-        observer.onSheetStateChanged(SheetState.FULL, StateChangeReason.NONE);
+        when(mMockBottomSheetController.getSheetState()).thenReturn(state);
+        observer.onSheetStateChanged(state, StateChangeReason.NONE);
         verify(mMockTouchEventProvider)
                 .addTouchEventObserver(mTouchEventObserverArgumentCaptor.capture());
         TouchEventObserver touchEventObserver = mTouchEventObserverArgumentCaptor.getValue();
@@ -699,15 +707,25 @@ public class TabBottomSheetCoordinatorUnitTest {
 
         MotionEvent upEvent = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, 0, 0, 0);
 
-        // Single tap in HALF state should not collapse the sheet.
+        // Single tap in HALF state should collapse the sheet.
         when(mMockBottomSheetController.getSheetState()).thenReturn(SheetState.HALF);
-        assertFalse(listener.onSingleTapUp(upEvent));
-        verify(mMockBottomSheetController, never()).collapseSheet(anyBoolean());
+        assertTrue(listener.onSingleTapUp(upEvent));
+        verify(mMockBottomSheetController).collapseSheet(true);
+        clearInvocations(mMockBottomSheetController);
 
         // Single tap in FULL state should collapse the sheet.
         when(mMockBottomSheetController.getSheetState()).thenReturn(SheetState.FULL);
         assertTrue(listener.onSingleTapUp(upEvent));
         verify(mMockBottomSheetController).collapseSheet(true);
+        clearInvocations(mMockBottomSheetController);
+
+        // Single tap in non-expanded states should not collapse the sheet.
+        for (@SheetState
+        int state : new int[] {SheetState.PEEK, SheetState.SCROLLING, SheetState.HIDDEN}) {
+            when(mMockBottomSheetController.getSheetState()).thenReturn(state);
+            assertFalse(listener.onSingleTapUp(upEvent));
+            verify(mMockBottomSheetController, never()).collapseSheet(anyBoolean());
+        }
     }
 
     @Test
