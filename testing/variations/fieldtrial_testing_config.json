@@ -590,6 +590,21 @@
             ]
         }
     ],
+    "AndroidAutofillDisablePrefillKeyboardSuppression": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "AndroidAutofillDisablePrefillKeyboardSuppression"
+                    ]
+                }
+            ]
+        }
+    ],
     "AndroidAutofillFetchServiceInfoAsync": [
         {
             "platforms": [
