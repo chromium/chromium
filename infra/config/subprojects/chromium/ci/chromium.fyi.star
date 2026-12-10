@@ -2446,7 +2446,8 @@ ci.builder(
         per_test_modifications = {
             "android_browsertests": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 12,
+                    hard_timeout_sec = 7200,
+                    shards = 4,
                 ),
             ),
             "content_browsertests": targets.mixin(
@@ -2454,7 +2455,8 @@ ci.builder(
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_15.content_browsertests.filter",
                 ],
                 swarming = targets.swarming(
-                    shards = 40,
+                    hard_timeout_sec = 7200,
+                    shards = 9,
                 ),
             ),
         },
