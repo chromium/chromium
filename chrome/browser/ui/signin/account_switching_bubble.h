@@ -53,9 +53,37 @@ struct AccountSwitchingBubbleData {
 };
 
 DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleIntroDescriptionElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleArmDescriptionElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(kAccountSwitchingBubblePrimaryHeaderElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(kAccountSwitchingBubbleTargetHeaderElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleRecommendedTooltipElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubblePrimaryAccountNameElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleTargetAccountNameElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
     kAccountSwitchingBubblePrimaryAccountEmailElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(
     kAccountSwitchingBubbleTargetAccountEmailElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubblePrimaryDeviceLabelElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleTargetDeviceLabelElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubblePrimaryPasswordsCountElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubblePrimaryBookmarksCountElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubblePrimaryAutofillCountElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleTargetPasswordsCountElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleTargetBookmarksCountElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kAccountSwitchingBubbleTargetAutofillCountElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kAccountSwitchingBubbleAcceptButtonElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kAccountSwitchingBubbleDeclineButtonElementId);
 

@@ -11,6 +11,7 @@
 #include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/number_formatting.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -52,6 +53,7 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/data_type.h"
+#include "components/sync/protocol/sync_enums.pb.h"
 #include "components/sync/test/test_sync_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_test.h"
@@ -62,11 +64,16 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/themes.mojom.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/events/test/test_event.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/bubble/tooltip_icon.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/button_test_api.h"
@@ -110,7 +117,21 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
   void SetUpEligibleAccounts() {
     primary_account_ = identity_test_env()->MakePrimaryAccountAvailable(
         kPrimaryEmail, signin::ConsentLevel::kSignin);
+    primary_account_ = AccountInfo::Builder(primary_account_)
+                           .SetFullName("Primary User")
+                           .SetGivenName("Primary")
+                           .Build();
+    identity_test_env()->UpdateAccountInfoForAccount(primary_account_);
+
     target_account_ = identity_test_env()->MakeAccountAvailable(kTargetEmail);
+    target_account_ =
+        AccountInfo::Builder(target_account_)
+            .SetFullName("Target User")
+            .SetGivenName("Target")
+            .SetAvatarImage(gfx::test::CreateImage(64, 64, SK_ColorBLUE))
+            .Build();
+    identity_test_env()->UpdateAccountInfoForAccount(target_account_);
+
     third_account_ = identity_test_env()->MakeAccountAvailable(kThirdEmail);
 
     const base::Time past_grace_period =
@@ -124,15 +145,21 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
     pref.gaia_id = target_account_.GetGaiaId();
     pref.preferred_data_types.push_back(
         {syncer::PASSWORDS, signin::SyncDataQuartile::kAboveQ3});
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
     GetTestAccountPreviewDataService()->SetPreferredAccountForSwitching(pref);
 
     signin::AccountPreviewData primary_preview;
     primary_preview.counts[syncer::PASSWORDS] = 1;
+    primary_preview.counts[syncer::BOOKMARKS] = 5;
+    primary_preview.counts[syncer::AUTOFILL] = 2;
     GetTestAccountPreviewDataService()->SetPreviewDataForAccount(
         primary_account_.GetGaiaId(), primary_preview);
 
     signin::AccountPreviewData target_preview;
     target_preview.counts[syncer::PASSWORDS] = 36;
+    target_preview.counts[syncer::BOOKMARKS] = 1234;
+    target_preview.counts[syncer::AUTOFILL] = 15;
     GetTestAccountPreviewDataService()->SetPreviewDataForAccount(
         target_account_.GetGaiaId(), target_preview);
 
@@ -253,33 +280,149 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
 
   ui::ElementContext context =
       views::ElementTrackerViews::GetContextForWidget(bubble_widget);
-  auto* primary_email_label = views::AsViewClass<views::Label>(
-      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+  auto* tracker = views::ElementTrackerViews::GetInstance();
+
+  auto* intro_desc = views::AsViewClass<views::Label>(tracker->GetUniqueView(
+      kAccountSwitchingBubbleIntroDescriptionElementId, context));
+  ASSERT_TRUE(intro_desc);
+  EXPECT_EQ(intro_desc->GetText(),
+            l10n_util::GetStringUTF16(IDS_ACCOUNT_SWITCHING_BUBBLE_INTRO_DESC));
+
+  auto* arm_desc = views::AsViewClass<views::Label>(tracker->GetUniqueView(
+      kAccountSwitchingBubbleArmDescriptionElementId, context));
+  ASSERT_TRUE(arm_desc);
+  EXPECT_EQ(arm_desc->GetText(),
+            l10n_util::GetStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_DESC, kTargetEmail16));
+
+  auto* primary_header =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubblePrimaryHeaderElementId, context));
+  ASSERT_TRUE(primary_header);
+  EXPECT_EQ(primary_header->GetText(),
+            l10n_util::GetStringUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_EXISTING_ACCOUNT_HEADER));
+
+  auto* target_header = views::AsViewClass<views::Label>(tracker->GetUniqueView(
+      kAccountSwitchingBubbleTargetHeaderElementId, context));
+  ASSERT_TRUE(target_header);
+  EXPECT_EQ(target_header->GetText(),
+            l10n_util::GetStringUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_RECOMMENDED_ACCOUNT_HEADER));
+
+  auto* tooltip_icon =
+      views::AsViewClass<views::TooltipIcon>(tracker->GetUniqueView(
+          kAccountSwitchingBubbleRecommendedTooltipElementId, context));
+  ASSERT_TRUE(tooltip_icon);
+  EXPECT_EQ(
+      tooltip_icon->GetViewAccessibility().GetCachedName(),
+      l10n_util::GetStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_BUBBLE_RECOMMENDED_TOOLTIP, kTargetEmail16));
+
+  auto* primary_name_label =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubblePrimaryAccountNameElementId, context));
+  ASSERT_TRUE(primary_name_label);
+  EXPECT_EQ(primary_name_label->GetText(), u"Primary User");
+
+  auto* target_name_label =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubbleTargetAccountNameElementId, context));
+  ASSERT_TRUE(target_name_label);
+  EXPECT_EQ(target_name_label->GetText(), u"Target User");
+
+  auto* primary_email_label =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
           kAccountSwitchingBubblePrimaryAccountEmailElementId, context));
   ASSERT_TRUE(primary_email_label);
   EXPECT_EQ(primary_email_label->GetText(), kPrimaryEmail16);
 
-  auto* target_email_label = views::AsViewClass<views::Label>(
-      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+  auto* target_email_label =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
           kAccountSwitchingBubbleTargetAccountEmailElementId, context));
   ASSERT_TRUE(target_email_label);
   EXPECT_EQ(target_email_label->GetText(), kTargetEmail16);
 
-  auto* accept_button = views::AsViewClass<views::LabelButton>(
-      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+  auto* primary_device_label =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubblePrimaryDeviceLabelElementId, context));
+  ASSERT_TRUE(primary_device_label);
+  EXPECT_EQ(
+      primary_device_label->GetText(),
+      l10n_util::GetStringUTF16(IDS_ACCOUNT_SWITCHING_BUBBLE_ON_THIS_COMPUTER));
+
+  auto* target_device_label =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubbleTargetDeviceLabelElementId, context));
+  ASSERT_TRUE(target_device_label);
+  EXPECT_EQ(target_device_label->GetText(),
+            l10n_util::GetStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE,
+                l10n_util::GetStringUTF16(IDS_ACCOUNT_PREVIEW_DEVICE_PHONE)));
+
+  auto* primary_passwords =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubblePrimaryPasswordsCountElementId, context));
+  auto* primary_bookmarks =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubblePrimaryBookmarksCountElementId, context));
+  auto* primary_autofill =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubblePrimaryAutofillCountElementId, context));
+  auto* target_passwords =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubbleTargetPasswordsCountElementId, context));
+  auto* target_bookmarks =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubbleTargetBookmarksCountElementId, context));
+  auto* target_autofill =
+      views::AsViewClass<views::Label>(tracker->GetUniqueView(
+          kAccountSwitchingBubbleTargetAutofillCountElementId, context));
+  ASSERT_TRUE(primary_passwords);
+  ASSERT_TRUE(primary_bookmarks);
+  ASSERT_TRUE(primary_autofill);
+  ASSERT_TRUE(target_passwords);
+  ASSERT_TRUE(target_bookmarks);
+  ASSERT_TRUE(target_autofill);
+
+  EXPECT_EQ(primary_passwords->GetText(), base::FormatNumber(1));
+  EXPECT_EQ(primary_bookmarks->GetText(), base::FormatNumber(5));
+  EXPECT_EQ(primary_autofill->GetText(), base::FormatNumber(2));
+  EXPECT_EQ(target_passwords->GetText(), base::FormatNumber(36));
+  EXPECT_EQ(target_bookmarks->GetText(), base::FormatNumber(1234));
+  EXPECT_EQ(target_autofill->GetText(), base::FormatNumber(15));
+
+  // Verify every card section and count row laid out with non-empty bounds.
+  EXPECT_GT(primary_header->height(), 0);
+  EXPECT_GT(target_header->height(), 0);
+  EXPECT_GT(primary_email_label->height(), 0);
+  EXPECT_GT(target_email_label->height(), 0);
+  EXPECT_GT(primary_device_label->height(), 0);
+  EXPECT_GT(target_device_label->height(), 0);
+  EXPECT_GT(primary_passwords->height(), 0);
+  EXPECT_GT(primary_bookmarks->height(), 0);
+  EXPECT_GT(primary_autofill->height(), 0);
+  EXPECT_GT(target_passwords->height(), 0);
+  EXPECT_GT(target_bookmarks->height(), 0);
+  EXPECT_GT(target_autofill->height(), 0);
+
+  auto* accept_button =
+      views::AsViewClass<views::MdTextButton>(tracker->GetUniqueView(
           kAccountSwitchingBubbleAcceptButtonElementId, context));
   ASSERT_TRUE(accept_button);
   EXPECT_EQ(accept_button->GetText(),
             l10n_util::GetStringUTF16(
                 IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL));
+  EXPECT_EQ(accept_button->GetStyle(), ui::ButtonStyle::kProminent);
 
-  auto* decline_button = views::AsViewClass<views::LabelButton>(
-      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+  auto* decline_button =
+      views::AsViewClass<views::MdTextButton>(tracker->GetUniqueView(
           kAccountSwitchingBubbleDeclineButtonElementId, context));
   ASSERT_TRUE(decline_button);
   EXPECT_EQ(decline_button->GetText(),
             l10n_util::GetStringUTF16(
                 IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL));
+  EXPECT_EQ(decline_button->GetStyle(), ui::ButtonStyle::kTonal);
 
   views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
   SigninViewController::From(browser())->CloseBubbleSignin();
@@ -287,8 +430,120 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   ExpectAvatarPillExpanded(false);
 }
 
+IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
+                       RendersZeroCountsMissingFullNameAndDeviceFormFactors) {
+  SetUpEligibleAccounts();
+  AccountInfo primary_without_name =
+      AccountInfo::Builder(primary_account_.GetGaiaId(),
+                           primary_account_.GetEmail())
+          .SetAccountId(primary_account_.GetAccountId())
+          .Build();
+
+  struct DeviceCase {
+    sync_pb::SyncEnums_DeviceFormFactor form_factor;
+    std::optional<int> expected_device_string_id;
+  };
+  for (const DeviceCase& test_case :
+       {DeviceCase{
+            sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET,
+            IDS_ACCOUNT_PREVIEW_DEVICE_TABLET},
+        DeviceCase{
+            sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP,
+            IDS_ACCOUNT_PREVIEW_DEVICE_COMPUTER},
+        DeviceCase{
+            sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED,
+            std::nullopt}}) {
+    AccountSwitchingBubbleData bubble_data;
+    bubble_data.primary.account_info = primary_without_name;
+    bubble_data.primary.passwords_count = 0;
+    bubble_data.primary.bookmarks_count = 0;
+    bubble_data.primary.autofill_count = 0;
+    bubble_data.target.account_info = target_account_;
+    bubble_data.target.passwords_count = 10;
+    bubble_data.target.bookmarks_count = 0;
+    bubble_data.target.autofill_count = 0;
+    bubble_data.target_preference.gaia_id = target_account_.GetGaiaId();
+    bubble_data.target_preference.other_device_info.form_factor =
+        test_case.form_factor;
+
+    views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                         kBubbleWidgetName);
+    base::ScopedClosureRunner close_handle =
+        SigninViewController::From(browser())->ShowAccountSwitchingBubble(
+            bubble_data, base::DoNothing());
+    views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
+    ASSERT_TRUE(bubble_widget);
+
+    ui::ElementContext context =
+        views::ElementTrackerViews::GetContextForWidget(bubble_widget);
+    auto* tracker = views::ElementTrackerViews::GetInstance();
+
+    // Missing full name omits the name label rather than rendering empty text.
+    EXPECT_EQ(tracker->GetFirstMatchingView(
+                  kAccountSwitchingBubblePrimaryAccountNameElementId, context),
+              nullptr);
+    EXPECT_NE(tracker->GetFirstMatchingView(
+                  kAccountSwitchingBubbleTargetAccountNameElementId, context),
+              nullptr);
+
+    // Zero counts are always displayed across all three rows.
+    auto* primary_passwords =
+        views::AsViewClass<views::Label>(tracker->GetUniqueView(
+            kAccountSwitchingBubblePrimaryPasswordsCountElementId, context));
+    auto* primary_bookmarks =
+        views::AsViewClass<views::Label>(tracker->GetUniqueView(
+            kAccountSwitchingBubblePrimaryBookmarksCountElementId, context));
+    auto* primary_autofill =
+        views::AsViewClass<views::Label>(tracker->GetUniqueView(
+            kAccountSwitchingBubblePrimaryAutofillCountElementId, context));
+    auto* target_passwords =
+        views::AsViewClass<views::Label>(tracker->GetUniqueView(
+            kAccountSwitchingBubbleTargetPasswordsCountElementId, context));
+    auto* target_bookmarks =
+        views::AsViewClass<views::Label>(tracker->GetUniqueView(
+            kAccountSwitchingBubbleTargetBookmarksCountElementId, context));
+    auto* target_autofill =
+        views::AsViewClass<views::Label>(tracker->GetUniqueView(
+            kAccountSwitchingBubbleTargetAutofillCountElementId, context));
+    ASSERT_TRUE(primary_passwords);
+    ASSERT_TRUE(primary_bookmarks);
+    ASSERT_TRUE(primary_autofill);
+    ASSERT_TRUE(target_passwords);
+    ASSERT_TRUE(target_bookmarks);
+    ASSERT_TRUE(target_autofill);
+
+    EXPECT_EQ(primary_passwords->GetText(), base::FormatNumber(0));
+    EXPECT_EQ(primary_bookmarks->GetText(), base::FormatNumber(0));
+    EXPECT_EQ(primary_autofill->GetText(), base::FormatNumber(0));
+    EXPECT_EQ(target_bookmarks->GetText(), base::FormatNumber(0));
+    EXPECT_EQ(target_autofill->GetText(), base::FormatNumber(0));
+    EXPECT_EQ(primary_passwords->GetBoundsInScreen().y(),
+              target_passwords->GetBoundsInScreen().y());
+
+    views::View* target_device_view = tracker->GetFirstMatchingView(
+        kAccountSwitchingBubbleTargetDeviceLabelElementId, context);
+    if (test_case.expected_device_string_id.has_value()) {
+      ASSERT_NE(target_device_view, nullptr);
+      auto* target_device_label =
+          views::AsViewClass<views::Label>(target_device_view);
+      ASSERT_TRUE(target_device_label);
+      EXPECT_EQ(
+          target_device_label->GetText(),
+          l10n_util::GetStringFUTF16(
+              IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE,
+              l10n_util::GetStringUTF16(*test_case.expected_device_string_id)));
+    } else {
+      EXPECT_EQ(target_device_view, nullptr);
+    }
+
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    close_handle.RunAndReset();
+    destroyed_waiter.Wait();
+  }
+}
+
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
-                       NewProfileArmUsesArmSpecificTitleAndAcceptButtonLabel) {
+                       NewProfileArmUsesArmSpecificDescriptionAndPill) {
   SetUpEligibleAccounts();
 
   views::Widget* bubble_widget = ShowPromoViaManagerAndWaitForBubble();
@@ -302,6 +557,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmBrowserTest,
 
   ui::ElementContext context =
       views::ElementTrackerViews::GetContextForWidget(bubble_widget);
+  auto* arm_desc = views::AsViewClass<views::Label>(
+      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+          kAccountSwitchingBubbleArmDescriptionElementId, context));
+  ASSERT_TRUE(arm_desc);
+  EXPECT_EQ(arm_desc->GetText(),
+            l10n_util::GetStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_DESC, kTargetEmail16));
+
   auto* accept_button = views::AsViewClass<views::LabelButton>(
       views::ElementTrackerViews::GetInstance()->GetUniqueView(
           kAccountSwitchingBubbleAcceptButtonElementId, context));

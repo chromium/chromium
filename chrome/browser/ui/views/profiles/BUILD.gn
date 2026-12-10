@@ -712,16 +712,30 @@ if (enable_dice_support) {
     sources = [ "account_switching_bubble_views.cc" ]
     deps = [
       "//base",
+      "//base:i18n",
+      "//cc/paint",
       "//chrome/app:branded_strings",
       "//chrome/app:generated_resources",
+      "//chrome/app/vector_icons",
+      "//chrome/browser/profiles:profile_util",
       "//chrome/browser/signin",
       "//chrome/browser/ui/signin",
       "//chrome/browser/ui/views/toolbar",
       "//components/signin/public/base",
       "//components/signin/public/base:signin_switches",
       "//components/signin/public/identity_manager",
+      "//components/sync/protocol",
       "//google_apis",
+      "//skia",
+      "//ui/accessibility",
       "//ui/base",
+      "//ui/base:features",
+      "//ui/base:types",
+      "//ui/base/interaction",
+      "//ui/color:color_headers",
+      "//ui/gfx",
+      "//ui/gfx/geometry",
+      "//ui/native_theme",
       "//ui/views",
     ]
   }
@@ -1489,8 +1503,11 @@ source_set("browser_tests") {
       ":profile_menu_coordinator",
       ":profile_picker_glic_flow_controller",
       ":profile_picker_reauth_provider",
+      "//base:i18n",
       "//chrome/app:branded_strings",
+      "//components/sync/protocol",
       "//ui/events:test_support",
+      "//ui/gfx:test_support",
     ]
     if (is_win || is_linux) {
       sources += [
