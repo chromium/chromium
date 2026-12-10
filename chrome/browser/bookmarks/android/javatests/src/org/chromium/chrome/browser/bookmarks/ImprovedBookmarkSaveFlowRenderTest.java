@@ -20,8 +20,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseActivityTestRule;
@@ -45,15 +43,13 @@ import org.chromium.ui.test.util.NightModeTestUtils.NightModeParams;
 import java.io.IOException;
 import java.util.List;
 
-/** Render tests for the improved bookmark row. */
+/** Render tests for {@link ImprovedBookmarkSaveFlowView}. */
 @RunWith(ParameterizedRunner.class)
 @ParameterAnnotations.UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 @Batch(Batch.PER_CLASS)
 public class ImprovedBookmarkSaveFlowRenderTest {
     @ClassParameter
     private static final List<ParameterSet> sClassParams = new NightModeParams().getParameters();
-
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
     public BaseActivityTestRule<BlankUiTestActivity> mActivityTestRule =
@@ -244,7 +240,6 @@ public class ImprovedBookmarkSaveFlowRenderTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 
         mRenderTestRule.render(mContentView, "rtl_chevron");
-        ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(true));
     }
 
     @Test
@@ -268,6 +263,5 @@ public class ImprovedBookmarkSaveFlowRenderTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 
         mRenderTestRule.render(mContentView, "rtl_with_account_bookmark_subtitle");
-        ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(true));
     }
 }

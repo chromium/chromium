@@ -177,8 +177,9 @@ public class BookmarkFolderPickerRenderTest {
                 .when(mBookmarkImageFetcher)
                 .fetchFirstTwoImagesForFolder(any(), anyInt(), any());
 
-        // Setup BookmarkUiPrefs. Desktop ignores the visual pref and always falls back to compact
-        // rows, see BookmarkUiPrefs#getBookmarkRowDisplayPref().
+        // Setup BookmarkUiPrefs. Desktop defaults to BookmarkRowDisplayPref#COMPACT in
+        // BookmarkUiPrefs#getBookmarkRowDisplayPref(), and the desktop dialog render tests cover
+        // compact rows.
         boolean useVisualRow =
                 mUseVisualRowLayout && !BookmarkUtils.isDesktopBookmarksDialogEnabled();
         doReturn(useVisualRow ? BookmarkRowDisplayPref.VISUAL : BookmarkRowDisplayPref.COMPACT)
@@ -215,8 +216,9 @@ public class BookmarkFolderPickerRenderTest {
     }
 
     /**
-     * Desktop always falls back to {@link BookmarkRowDisplayPref#COMPACT}, so the visual row layout
-     * is unreachable there. Skip that parameterization so the desktop goldens aren't duplicated.
+     * Desktop defaults to {@link BookmarkRowDisplayPref#COMPACT}, and the desktop dialog render
+     * tests cover compact rows. Skip the visual row parameterization to avoid duplicating desktop
+     * goldens.
      */
     private void assumeDesktopUsesCompactRows() {
         assumeFalse(mUseVisualRowLayout);

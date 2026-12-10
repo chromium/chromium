@@ -55,7 +55,7 @@ import org.chromium.ui.test.util.NightModeTestUtils.NightModeParams;
 import java.io.IOException;
 import java.util.List;
 
-/** Render tests for the improved bookmark row. */
+/** Render tests for {@link ImprovedBookmarkFolderView}. */
 @RunWith(ParameterizedRunner.class)
 @UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})

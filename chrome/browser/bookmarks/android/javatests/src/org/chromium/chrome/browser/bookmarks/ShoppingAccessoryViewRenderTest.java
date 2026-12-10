@@ -15,8 +15,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.LocaleUtils;
 import org.chromium.base.ThreadUtils;
@@ -43,7 +41,7 @@ import org.chromium.url.GURLJavaTestHelper;
 import java.io.IOException;
 import java.util.List;
 
-/** Render tests for the improved bookmark row. */
+/** Render tests for {@link ShoppingAccessoryView}. */
 @RunWith(ParameterizedRunner.class)
 @ParameterAnnotations.UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 @Batch(Batch.PER_CLASS)
@@ -53,8 +51,6 @@ public class ShoppingAccessoryViewRenderTest {
 
     @ClassParameter
     private static final List<ParameterSet> sClassParams = new NightModeParams().getParameters();
-
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
     public BaseActivityTestRule<BlankUiTestActivity> mActivityTestRule =
