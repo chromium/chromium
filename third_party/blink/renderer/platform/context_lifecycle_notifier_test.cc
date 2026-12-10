@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/platform/context_lifecycle_notifier.h"
 
+#include <memory>
+
+#include "base/compiler_specific.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/context_lifecycle_observer.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -43,6 +46,24 @@ class CallbackContextLifecycleObserver final
   base::OnceClosure on_destroyed_;
 };
 
+// Registers the second observer in a separate stack frame and stores its
+// `WeakPersistent` off-stack so conservative stack scanning does not pin the
+// observer on the test's stack frame during `NotifyContextDestroyed()`.
+NOINLINE void RegisterSecondObserver(
+    MockContextLifecycleNotifier* notifier,
+    Persistent<CallbackContextLifecycleObserver>* second_observer,
+    std::unique_ptr<WeakPersistent<CallbackContextLifecycleObserver>>*
+        weak_second,
+    bool* second_notified) {
+  auto* observer = MakeGarbageCollected<CallbackContextLifecycleObserver>(
+      notifier, blink::BindOnce([](bool* flag) { *flag = true; },
+                                blink::Unretained(second_notified)));
+  *second_observer = observer;
+  *weak_second =
+      std::make_unique<WeakPersistent<CallbackContextLifecycleObserver>>(
+          observer);
+}
+
 class ContextLifecycleNotifierTest : public TestSupportingGC {};
 
 TEST_F(ContextLifecycleNotifierTest,
@@ -51,6 +72,7 @@ TEST_F(ContextLifecycleNotifierTest,
       MakeGarbageCollected<MockContextLifecycleNotifier>();
 
   Persistent<CallbackContextLifecycleObserver> second_observer;
+  std::unique_ptr<WeakPersistent<CallbackContextLifecycleObserver>> weak_second;
 
   // Register `first_observer` first so its `ContextDestroyed()` runs before
   // `second_observer` is notified. Simulate an observer whose
@@ -59,23 +81,25 @@ TEST_F(ContextLifecycleNotifierTest,
   // drop their strong references to remaining observers).
   Persistent<CallbackContextLifecycleObserver> first_observer =
       MakeGarbageCollected<CallbackContextLifecycleObserver>(
-          notifier, blink::BindOnce(
-                        [](MockContextLifecycleNotifier* notifier,
-                           Persistent<CallbackContextLifecycleObserver>*
-                               second_keep_alive) {
-                          EXPECT_TRUE(notifier->IsContextDestroyed());
-                          second_keep_alive->Clear();
-                          TestSupportingGC::ConservativelyCollectGarbage();
-                        },
-                        WrapWeakPersistent(notifier.Get()),
-                        blink::Unretained(&second_observer)));
+          notifier,
+          blink::BindOnce(
+              [](MockContextLifecycleNotifier* notifier,
+                 Persistent<CallbackContextLifecycleObserver>*
+                     second_keep_alive,
+                 std::unique_ptr<WeakPersistent<
+                     CallbackContextLifecycleObserver>>* weak_second) {
+                EXPECT_TRUE(notifier->IsContextDestroyed());
+                second_keep_alive->Clear();
+                TestSupportingGC::ConservativelyCollectGarbage();
+                EXPECT_NE((*weak_second)->Get(), nullptr);
+              },
+              WrapWeakPersistent(notifier.Get()),
+              blink::Unretained(&second_observer),
+              blink::Unretained(&weak_second)));
 
   bool second_notified = false;
-  second_observer = MakeGarbageCollected<CallbackContextLifecycleObserver>(
-      notifier, blink::BindOnce([](bool* flag) { *flag = true; },
-                                blink::Unretained(&second_notified)));
-  WeakPersistent<CallbackContextLifecycleObserver> weak_second =
-      second_observer.Get();
+  RegisterSecondObserver(notifier.Get(), &second_observer, &weak_second,
+                         &second_notified);
 
   notifier->NotifyContextDestroyed();
 
@@ -84,7 +108,7 @@ TEST_F(ContextLifecycleNotifierTest,
   EXPECT_EQ(second_observer.Get(), nullptr);
 
   PreciselyCollectGarbage();
-  EXPECT_EQ(weak_second.Get(), nullptr);
+  EXPECT_EQ(weak_second->Get(), nullptr);
 }
 
 }  // namespace
