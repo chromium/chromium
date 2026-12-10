@@ -12,6 +12,7 @@
 
 #include "base/command_line.h"
 #include "base/containers/circular_deque.h"
+#include "base/feature_list.h"
 #include "base/no_destructor.h"
 #include "base/trace_event/trace_event.h"
 #include "components/viz/common/features.h"
@@ -26,6 +27,13 @@
 #include "ui/gfx/geometry/size_conversions.h"
 
 namespace content {
+
+// When enabled, BrowserCompositorMac decouples compositor attachment from
+// DelegatedFrameHost visibility (matching Aura): attaching a hidden view to a
+// parent ui::Layer does not call WasShown(), and DelegatedFrameHostIsVisible()
+// returns false while the RenderWidgetHost is hidden.
+BASE_FEATURE(kBrowserCompositorMacRespectHiddenState,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 namespace {
 
@@ -288,8 +296,11 @@ void BrowserCompositorMac::TransitionToState(State new_state) {
   }
   CHECK_EQ(state_, new_state, base::NotFatalUntil::M152);
   delegated_frame_host_->AttachToCompositor(GetCompositor());
-  delegated_frame_host_->WasShown(GetRendererLocalSurfaceId(), dfh_size_dip_,
-                                  {} /* record_tab_switch_time_request */);
+  if (!render_widget_host_is_hidden_ ||
+      !base::FeatureList::IsEnabled(kBrowserCompositorMacRespectHiddenState)) {
+    delegated_frame_host_->WasShown(GetRendererLocalSurfaceId(), dfh_size_dip_,
+                                    {} /* record_tab_switch_time_request */);
+  }
 }
 
 // static
@@ -317,6 +328,9 @@ ui::LayerSurface* BrowserCompositorMac::GetDelegatedFrameHostLayer() const {
 }
 
 bool BrowserCompositorMac::DelegatedFrameHostIsVisible() const {
+  if (base::FeatureList::IsEnabled(kBrowserCompositorMacRespectHiddenState)) {
+    return state_ != HasNoCompositor && !render_widget_host_is_hidden_;
+  }
   return state_ != HasNoCompositor;
 }
 

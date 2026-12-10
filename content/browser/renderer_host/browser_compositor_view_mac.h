@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "components/viz/client/frame_evictor.h"
@@ -29,6 +30,8 @@ class RecyclableCompositorMac;
 }  // namespace ui
 
 namespace content {
+
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kBrowserCompositorMacRespectHiddenState);
 
 class BrowserCompositorMacClient {
  public:

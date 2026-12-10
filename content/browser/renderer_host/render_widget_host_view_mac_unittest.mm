@@ -42,10 +42,13 @@
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "components/viz/client/frame_eviction_manager.h"
+#include "components/viz/common/features.h"
 #include "components/viz/common/surfaces/child_local_surface_id_allocator.h"
 #import "content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h"
 #include "content/browser/compositor/image_transport_factory.h"
 #include "content/browser/gpu/compositor_util.h"
+#include "content/browser/renderer_host/browser_compositor_view_mac.h"
 #include "content/browser/renderer_host/frame_token_message_queue.h"
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/input/motion_event_web.h"
@@ -3374,6 +3377,206 @@ TEST_F(RenderWidgetHostViewMacTest, GetFirstRectForRangeClamped) {
 
   // Restore default delegate.
   TextInputClientMac::GetInstance()->SetAsyncRequestDelegateForTesting(nullptr);
+}
+
+class RenderWidgetHostViewMacFrameEvictionTest
+    : public RenderWidgetHostViewMacTest {
+ public:
+  RenderWidgetHostViewMacFrameEvictionTest() {
+    feature_list_.InitWithFeatures({::features::kHideDelegatedFrameHostMac,
+                                    kBrowserCompositorMacRespectHiddenState},
+                                   {});
+  }
+
+  void SetUp() override {
+    RenderWidgetHostViewMacTest::SetUp();
+
+    compositor_ = std::make_unique<ui::RecyclableCompositorMac>(
+        ImageTransportFactory::GetInstance()->GetContextFactory());
+    root_layer_ = std::make_unique<ui::LayerSolidColor>();
+    parent_layer_ = std::make_unique<ui::LayerSolidColor>();
+    compositor_->compositor()->SetRootLayer(root_layer_.get());
+    root_layer_->Add(parent_layer_.get());
+
+    rwhv_mac_->SetParentUiLayer(parent_layer_.get());
+    rwhv_mac_->SetBounds(gfx::Rect(0, 0, 400, 300));
+    ASSERT_TRUE(rwhv_mac_->HasSavedCompositorFrame());
+  }
+
+  void TearDown() override {
+    if (rwhv_mac_) {
+      rwhv_mac_->SetParentUiLayer(nullptr);
+    }
+    parent_layer_.reset();
+    root_layer_.reset();
+    compositor_.reset();
+    RenderWidgetHostViewMacTest::TearDown();
+  }
+
+ protected:
+  void PurgeUnlockedFrames() {
+    // `mock_owner_delegate_` is a StubRenderWidgetHostOwnerDelegate, not a
+    // RenderViewHostImpl, so clear it while FrameEvictionManager queries
+    // RenderWidgetHostImpl::CollectSurfaceIdsForEviction().
+    host_->set_owner_delegate(nullptr);
+    viz::FrameEvictionManager::GetInstance()->PurgeAllUnlockedFrames();
+    host_->set_owner_delegate(&mock_owner_delegate_);
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<ui::RecyclableCompositorMac> compositor_;
+  std::unique_ptr<ui::LayerSolidColor> root_layer_;
+  std::unique_ptr<ui::LayerSolidColor> parent_layer_;
+};
+
+TEST_F(RenderWidgetHostViewMacFrameEvictionTest,
+       HiddenViewStaysUnlockedOnParentLayerReattach) {
+  auto* eviction_manager = viz::FrameEvictionManager::GetInstance();
+  const size_t locked_before =
+      eviction_manager->GetLockedFramesCountForTesting();
+  const size_t unlocked_before =
+      eviction_manager->GetUnlockedFramesCountForTesting();
+  ASSERT_GE(locked_before, 1u);
+
+  rwhv_mac_->Hide();
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_before - 1);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before + 1);
+
+  // Detaching and reattaching the parent layer (as happens to hidden BFCache
+  // views on tab switch away and back) must not re-lock the frame.
+  rwhv_mac_->SetParentUiLayer(nullptr);
+  rwhv_mac_->SetParentUiLayer(parent_layer_.get());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_before - 1);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before + 1);
+
+  rwhv_mac_->ShowWithVisibility(PageVisibilityState::kVisible);
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(), locked_before);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before);
+}
+
+TEST_F(RenderWidgetHostViewMacFrameEvictionTest,
+       EvictedHiddenViewNotResurrectedOnParentLayerReattach) {
+  auto* dfh = rwhv_mac_->BrowserCompositor()->GetDelegatedFrameHost();
+  auto* eviction_manager = viz::FrameEvictionManager::GetInstance();
+
+  rwhv_mac_->Hide();
+  rwhv_mac_->SetParentUiLayer(nullptr);
+  PurgeUnlockedFrames();
+  ASSERT_FALSE(rwhv_mac_->HasSavedCompositorFrame());
+  ASSERT_FALSE(dfh->HasPrimarySurface());
+
+  const size_t locked_after_evict =
+      eviction_manager->GetLockedFramesCountForTesting();
+  const size_t unlocked_after_evict =
+      eviction_manager->GetUnlockedFramesCountForTesting();
+
+  rwhv_mac_->SetParentUiLayer(parent_layer_.get());
+  EXPECT_FALSE(rwhv_mac_->HasSavedCompositorFrame());
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_after_evict);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_after_evict);
+
+  // Showing the view re-embeds and locks a new frame.
+  rwhv_mac_->ShowWithVisibility(PageVisibilityState::kVisible);
+  EXPECT_TRUE(rwhv_mac_->HasSavedCompositorFrame());
+  EXPECT_TRUE(dfh->HasPrimarySurface());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_after_evict + 1);
+}
+
+TEST_F(RenderWidgetHostViewMacFrameEvictionTest,
+       ResizeWhileHiddenDoesNotResurrectEvictedFrame) {
+  auto* dfh = rwhv_mac_->BrowserCompositor()->GetDelegatedFrameHost();
+  auto* eviction_manager = viz::FrameEvictionManager::GetInstance();
+
+  rwhv_mac_->Hide();
+  PurgeUnlockedFrames();
+  ASSERT_FALSE(rwhv_mac_->HasSavedCompositorFrame());
+  ASSERT_FALSE(dfh->HasPrimarySurface());
+
+  const size_t locked_after_evict =
+      eviction_manager->GetLockedFramesCountForTesting();
+  const size_t unlocked_after_evict =
+      eviction_manager->GetUnlockedFramesCountForTesting();
+
+  rwhv_mac_->SetBounds(gfx::Rect(0, 0, 500, 400));
+  ASSERT_EQ(rwhv_mac_->BrowserCompositor()->GetRendererSize(),
+            gfx::Size(500, 400));
+  EXPECT_FALSE(rwhv_mac_->HasSavedCompositorFrame());
+  EXPECT_FALSE(dfh->HasPrimarySurface());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_after_evict);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_after_evict);
+
+  // Showing the view after a hidden resize re-embeds at the new size.
+  rwhv_mac_->ShowWithVisibility(PageVisibilityState::kVisible);
+  EXPECT_TRUE(rwhv_mac_->HasSavedCompositorFrame());
+  EXPECT_TRUE(dfh->HasPrimarySurface());
+  EXPECT_EQ(rwhv_mac_->BrowserCompositor()->GetRendererSize(),
+            gfx::Size(500, 400));
+}
+
+TEST_F(RenderWidgetHostViewMacFrameEvictionTest,
+       ResizeWhileHiddenAdvancesFallbackAndStaysUnlocked) {
+  auto* eviction_manager = viz::FrameEvictionManager::GetInstance();
+  auto* layer = rwhv_mac_->BrowserCompositor()->GetDelegatedFrameHostLayer();
+  const size_t locked_before =
+      eviction_manager->GetLockedFramesCountForTesting();
+  const size_t unlocked_before =
+      eviction_manager->GetUnlockedFramesCountForTesting();
+  ASSERT_GE(locked_before, 1u);
+
+  rwhv_mac_->Hide();
+  const viz::LocalSurfaceId lsi_before =
+      rwhv_mac_->BrowserCompositor()->GetRendererLocalSurfaceId();
+
+  // Resizing an un-evicted hidden view takes EmbedSurface()'s hidden-resize
+  // branch: advancing oldest_acceptable_fallback while keeping it unlocked.
+  rwhv_mac_->SetBounds(gfx::Rect(0, 0, 500, 400));
+  ASSERT_EQ(rwhv_mac_->BrowserCompositor()->GetRendererSize(),
+            gfx::Size(500, 400));
+  const viz::SurfaceId* fallback = layer->GetOldestAcceptableFallback();
+  ASSERT_TRUE(fallback);
+  EXPECT_TRUE(fallback->local_surface_id().IsNewerThan(lsi_before));
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_before - 1);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before + 1);
+}
+
+TEST_F(RenderWidgetHostViewMacFrameEvictionTest,
+       OccludedThenHiddenStaysUnlockedOnReattach) {
+  auto* eviction_manager = viz::FrameEvictionManager::GetInstance();
+  const size_t locked_before =
+      eviction_manager->GetLockedFramesCountForTesting();
+  const size_t unlocked_before =
+      eviction_manager->GetUnlockedFramesCountForTesting();
+  ASSERT_GE(locked_before, 1u);
+
+  // Occlusion keeps the frame locked.
+  rwhv_mac_->WasOccluded();
+  EXPECT_TRUE(rwhv_mac_->HasSavedCompositorFrame());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(), locked_before);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before);
+
+  // Hiding an already-occluded view unlocks it, and reattaching keeps it
+  // unlocked.
+  rwhv_mac_->Hide();
+  rwhv_mac_->SetParentUiLayer(nullptr);
+  rwhv_mac_->SetParentUiLayer(parent_layer_.get());
+  EXPECT_EQ(eviction_manager->GetLockedFramesCountForTesting(),
+            locked_before - 1);
+  EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
+            unlocked_before + 1);
 }
 
 }  // namespace content
