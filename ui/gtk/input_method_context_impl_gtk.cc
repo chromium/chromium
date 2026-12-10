@@ -96,14 +96,14 @@ GdkEventKey* GdkEventFromImeKeyEvent(const ui::KeyEvent& key_event) {
 
   // Get keyval and state
   GdkModifierType state = GetGdkKeyEventState(key_event);
+  // `keyval` may legitimately end up as GDK_KEY_VoidSymbol, e.g. for keys
+  // disabled in the keymap (XKB option caps:none). GTK delivers such keys to
+  // the IM context as-is, so do the same.
   guint keyval = GDK_KEY_VoidSymbol;
   GdkModifierType consumed;
   gdk_keymap_translate_keyboard_state(keymap, hw_code, state, group, &keyval,
                                       nullptr, nullptr, &consumed);
   gdk_keymap_add_virtual_modifiers(keymap, &state);
-  // TODO(crbug.com/594927923): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK_NE(keyval, static_cast<guint>(GDK_KEY_VoidSymbol));
 
   // Build GdkEvent
   GdkEvent* gdk_event = gdk_event_new(event_type);
