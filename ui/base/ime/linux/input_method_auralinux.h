@@ -105,6 +105,7 @@ class COMPONENT_EXPORT(UI_BASE_IME_LINUX) InputMethodAuraLinux
   std::optional<std::u16string> result_text_;
   std::optional<std::u16string> surrounding_text_;
   gfx::Range text_range_;
+  gfx::Range composition_range_;
   gfx::Range selection_range_;
 
   ui::CompositionText composition_;

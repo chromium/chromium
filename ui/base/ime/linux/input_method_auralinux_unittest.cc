@@ -1225,6 +1225,48 @@ TEST_F(InputMethodAuraLinuxTest, SurroundingText_CompositionTest) {
   RemoveLastClient(client.get());
 }
 
+// Committing the composition internally (e.g. by a mouse click in the text
+// field) leaves the text and selection unchanged but clears the composition.
+// The surrounding text must be sent again, since the input method context
+// treats composition text differently (crbug.com/353915732).
+TEST_F(InputMethodAuraLinuxTest, SurroundingText_CompositionCanceled) {
+  auto client =
+      std::make_unique<TextInputClientForTesting>(TEXT_INPUT_TYPE_TEXT);
+  InstallFirstClient(client.get());
+
+  client->surrounding_text = u"abc";
+  client->text_range = gfx::Range(0, 3);
+  client->composition_range = gfx::Range(0, 3);
+  client->selection_range = gfx::Range(3, 3);
+  input_method_auralinux_->OnCaretBoundsChanged(client.get());
+
+  test_result_->ExpectAction("surroundingtext:abc");
+  test_result_->ExpectAction("textrangestart:0");
+  test_result_->ExpectAction("textrangeend:3");
+  test_result_->ExpectAction("compositionrangestart:0");
+  test_result_->ExpectAction("compositionrangeend:3");
+  test_result_->ExpectAction("selectionrangestart:3");
+  test_result_->ExpectAction("selectionrangeend:3");
+  test_result_->Verify();
+
+  input_method_auralinux_->CancelComposition(client.get());
+  client->composition_range = gfx::Range::InvalidRange();
+  input_method_auralinux_->OnCaretBoundsChanged(client.get());
+
+  test_result_->ExpectAction("surroundingtext:abc");
+  test_result_->ExpectAction("textrangestart:0");
+  test_result_->ExpectAction("textrangeend:3");
+  test_result_->ExpectAction(base::StringPrintf(
+      "compositionrangestart:%zu", gfx::Range::InvalidRange().start()));
+  test_result_->ExpectAction(base::StringPrintf(
+      "compositionrangeend:%zu", gfx::Range::InvalidRange().end()));
+  test_result_->ExpectAction("selectionrangestart:3");
+  test_result_->ExpectAction("selectionrangeend:3");
+  test_result_->Verify();
+
+  RemoveLastClient(client.get());
+}
+
 TEST_F(InputMethodAuraLinuxTest, SurroundingText_PartialText) {
   auto client =
       std::make_unique<TextInputClientForTesting>(TEXT_INPUT_TYPE_TEXT);
