@@ -369,7 +369,10 @@ void BookmarkEditorView::BookmarkNodeRemoved(const BookmarkNode* parent,
        details_.existing_node->HasAncestor(node));
   if (selected_node_removed ||
       (details_.parent_node && details_.parent_node->HasAncestor(node))) {
-    // A node, or its parent was removed. Close the dialog.
+    // A node, or its parent was removed. Stop observing before closing so
+    // follow-up notifications (e.g. permanent folder visibility changes) do not
+    // reset a closing dialog with detached node pointers.
+    bb_model_->RemoveObserver(this);
     GetWidget()->Close();
   } else {
     Reset();
@@ -392,6 +395,11 @@ void BookmarkEditorView::BookmarkAllUserNodesRemoved(
 
 void BookmarkEditorView::BookmarkNodeChildrenReordered(
     const BookmarkNode* node) {
+  Reset();
+}
+
+void BookmarkEditorView::BookmarkPermanentNodeVisibilityChanged(
+    const bookmarks::BookmarkPermanentNode* node) {
   Reset();
 }
 
@@ -567,14 +575,16 @@ void BookmarkEditorView::ExpandAndSelect() {
   EditorNode* b_node =
       FindNodeWithID(tree_model_->GetRoot(), folder_id_to_select);
   if (!b_node) {
-    // Default to the bookmark bar folder.
-    bool has_title_node = EditorTreeModel::AsNode(
-                              tree_model_->GetRoot()->children().front().get())
-                              ->value.type == EditorNodeData::Type::kTitle;
-    b_node = FindNodeWithID(tree_model_->GetRoot(),
-                            has_title_node
-                                ? bb_model_->account_bookmark_bar_node()->id()
-                                : bb_model_->bookmark_bar_node()->id());
+    // Default to the account bookmark bar if it is in the tree, otherwise fall
+    // back to the local bookmark bar.
+    if (bb_model_->account_bookmark_bar_node()) {
+      b_node = FindNodeWithID(tree_model_->GetRoot(),
+                              bb_model_->account_bookmark_bar_node()->id());
+    }
+    if (!b_node) {
+      b_node = FindNodeWithID(tree_model_->GetRoot(),
+                              bb_model_->bookmark_bar_node()->id());
+    }
     CHECK(b_node);
   }
   tree_view_->SetSelectedNode(b_node);

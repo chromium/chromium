@@ -66,6 +66,19 @@ MATCHER_P(IsCreatedEventForNode, node, "") {
              result_listener);
 }
 
+// Matches an `Event` that is an `OnCreated` event for the given `node` at the
+// given `expected_index`.
+MATCHER_P2(IsCreatedEventForNodeWithIndex, node, expected_index, "") {
+  if (!ExplainMatchResult(IsCreatedEventForNode(node), arg, result_listener)) {
+    return false;
+  }
+  std::optional<api::bookmarks::BookmarkTreeNode> tree_node =
+      api::bookmarks::BookmarkTreeNode::FromValue(arg->args()[1]);
+  return tree_node.has_value() &&
+         ExplainMatchResult(testing::Optional(expected_index), tree_node->index,
+                            result_listener);
+}
+
 // Matches an `Event` that is an `OnMoved` event. The args are:
 //
 // long node_id
@@ -432,23 +445,24 @@ IN_PROC_BROWSER_TEST_F(BookmarksApiEventsTest,
 
   // Check that observers were notified of the changes in the following order:
   //
+  // - Created: Account Bookmark bar (index 2)
+  // - Created: Account Other (index 3)
   // - Removed: Bookmark bar (index 0)
   // - Removed: Other (index 0)
-  // - Created: Account Bookmark bar (index 0)
-  // - Created: Account Other (index 1)
-  EXPECT_EQ(event_observer()->all_events().size(), 4u);
+  ASSERT_EQ(event_observer()->all_events().size(), 4u);
   api::bookmarks::OnRemoved::RemoveInfo bookmark_bar_info =
       GetRemoveInfo(*model()->bookmark_bar_node(), 0);
   api::bookmarks::OnRemoved::RemoveInfo other_info =
       GetRemoveInfo(*model()->other_node(), 0);
-  EXPECT_THAT(event_observer()->all_events()[0].get(),
-              IsRemoveEventForNodeWithIndex(&bookmark_bar_info));
+  EXPECT_THAT(
+      event_observer()->all_events()[0].get(),
+      IsCreatedEventForNodeWithIndex(model()->account_bookmark_bar_node(), 2));
   EXPECT_THAT(event_observer()->all_events()[1].get(),
-              IsRemoveEventForNodeWithIndex(&other_info));
+              IsCreatedEventForNodeWithIndex(model()->account_other_node(), 3));
   EXPECT_THAT(event_observer()->all_events()[2].get(),
-              IsCreatedEventForNode(model()->account_bookmark_bar_node()));
+              IsRemoveEventForNodeWithIndex(&bookmark_bar_info));
   EXPECT_THAT(event_observer()->all_events()[3].get(),
-              IsCreatedEventForNode(model()->account_other_node()));
+              IsRemoveEventForNodeWithIndex(&other_info));
   event_observer()->ClearEvents();
 
   // Store info about the visible permanent folders before they are removed.

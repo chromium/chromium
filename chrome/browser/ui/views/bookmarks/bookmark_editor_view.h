@@ -175,6 +175,8 @@ class BookmarkEditorView : public BookmarkEditor,
   void BookmarkNodeChanged(const bookmarks::BookmarkNode* node) override;
   void BookmarkNodeChildrenReordered(
       const bookmarks::BookmarkNode* node) override;
+  void BookmarkPermanentNodeVisibilityChanged(
+      const bookmarks::BookmarkPermanentNode* node) override;
   void BookmarkNodeFaviconChanged(
       const bookmarks::BookmarkNode* node) override {}
 

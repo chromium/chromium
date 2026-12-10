@@ -1422,8 +1422,13 @@ BookmarkNode* BookmarkModel::AddNode(
   }
 
   // This operation may have changed the visibility of permanent folders other
-  // than `parent` (if `node` is the first local bookmark).
-  RefreshPermanentFolderVisibility(/*notify_observers=*/true);
+  // than `parent` (if `node` is the first local bookmark). Callers adding
+  // permanent folders directly under `root_` (i.e.
+  // `CreateAccountPermanentFolders()`) must call
+  // `RefreshPermanentFolderVisibility()` after adding all of them.
+  if (!is_root_node(parent)) {
+    RefreshPermanentFolderVisibility(/*notify_observers=*/true);
+  }
 
   return node_ptr;
 }
@@ -1677,23 +1682,11 @@ void BookmarkModel::CreateAccountPermanentFolders() {
   CHECK(!account_other_node_);
   CHECK(!account_mobile_node_);
 
-  // Creating account permanent folders may cause local permanent folders to
-  // become invisible. Start by triggering the visibility change
-  // notifications, otherwise they will be triggered by AddNode() below in an
-  // interleaved order.
-  for (const BookmarkNode* local_permanent_folder : root_->children()) {
-    const bool new_visibility = DetermineIfNodeShouldBeVisible(
-        *local_permanent_folder, /*account_folders_exist=*/true,
-        HasLocalOrSyncableBookmarks(this));
-    UpdateNodeVisibilityIfNeeded(*AsMutable(local_permanent_folder),
-                                 new_visibility,
-                                 /*notify_observers=*/true);
-  }
-
   // Set the nodes' `date_added` to the same time so that there is no inherent
   // hierarchy in terms of their added time between them. This is relevant for
   // deciding which folder should be the default parent for new nodes.
   const base::Time current_timestamp = base::Time::Now();
+  const bool has_local_bookmarks = HasLocalOrSyncableBookmarks(this);
   {
     std::unique_ptr<BookmarkPermanentNode> account_bookmark_bar_node =
         BookmarkPermanentNode::CreateBookmarkBar(next_node_id_++,
@@ -1702,7 +1695,7 @@ void BookmarkModel::CreateAccountPermanentFolders() {
     account_bookmark_bar_node_->set_date_added(current_timestamp);
     account_bookmark_bar_node_->set_visibility(DetermineIfNodeShouldBeVisible(
         *account_bookmark_bar_node, /*account_folders_exist=*/true,
-        HasLocalOrSyncableBookmarks(this)));
+        has_local_bookmarks));
     AddNode(root_, root_->children().size(),
             std::move(account_bookmark_bar_node),
             /*added_by_user=*/false, NodeTypeForUuidLookup::kAccountNodes);
@@ -1715,7 +1708,7 @@ void BookmarkModel::CreateAccountPermanentFolders() {
     account_other_node_->set_date_added(current_timestamp);
     account_other_node_->set_visibility(DetermineIfNodeShouldBeVisible(
         *account_other_node,
-        /*account_folders_exist=*/true, HasLocalOrSyncableBookmarks(this)));
+        /*account_folders_exist=*/true, has_local_bookmarks));
     AddNode(root_, root_->children().size(), std::move(account_other_node),
             /*added_by_user=*/false, NodeTypeForUuidLookup::kAccountNodes);
   }
@@ -1727,10 +1720,20 @@ void BookmarkModel::CreateAccountPermanentFolders() {
     account_mobile_node_->set_date_added(current_timestamp);
     account_mobile_node_->set_visibility(DetermineIfNodeShouldBeVisible(
         *account_mobile_node,
-        /*account_folders_exist=*/true, HasLocalOrSyncableBookmarks(this)));
+        /*account_folders_exist=*/true, has_local_bookmarks));
     AddNode(root_, root_->children().size(), std::move(account_mobile_node),
             /*added_by_user=*/false, NodeTypeForUuidLookup::kAccountNodes);
   }
+
+  // Hide empty local permanent folders only after the replacement account
+  // permanent folders have been added, mirroring
+  // `RemoveAccountPermanentFoldersImpl()` so observers never see zero visible
+  // permanent folders.
+  // TODO(crbug.com/478831695): Revisit whether `BaseBookmarkModelObserver`
+  // should override `BookmarkPermanentNodeVisibilityChanged()` (or update its
+  // comment), since visibility changes now occur after the preceding
+  // `BookmarkNodeAdded()` notifications.
+  RefreshPermanentFolderVisibility(/*notify_observers=*/true);
 }
 
 void BookmarkModel::RemoveAccountPermanentFolders() {

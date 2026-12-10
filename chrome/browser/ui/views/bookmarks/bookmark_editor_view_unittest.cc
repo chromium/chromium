@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -995,6 +996,52 @@ TEST_P(BookmarkEditorViewTest, UrlTextfiledPasteNotTruncated) {
   // Verify no truncation and exact equality with the clipboard text.
   const BookmarkNode* new_node = bookmark_bar_node->children().front();
   EXPECT_EQ(base::UTF16ToUTF8(text), new_node->url().spec());
+}
+
+TEST_P(BookmarkEditorViewTest,
+       ResetsTreeWhenLocalPermanentFoldersBecomeHidden) {
+  if (!SyncEnableBookmarksInTransportModeEnabled()) {
+    GTEST_SKIP();
+  }
+
+  model()->RemoveAccountPermanentFolders();
+  model()->RemoveAllUserBookmarks(FROM_HERE);
+  ASSERT_TRUE(model()->bookmark_bar_node()->IsVisible());
+  ASSERT_TRUE(model()->other_node()->IsVisible());
+
+  CreateEditor(profile_.get(),
+               BookmarkEditor::EditDetails::AddNodeInFolder(
+                   model()->bookmark_bar_node(), 0, GURL(), std::u16string()),
+               BookmarkEditorView::SHOW_TREE);
+  ExpandAndSelect();
+  ASSERT_EQ(selected_editor_node()->value.bookmark_node_id,
+            model()->bookmark_bar_node()->id());
+
+  // Creating account permanent folders with no local bookmarks hides the local
+  // permanent folders after adding the account ones. The editor tree must drop
+  // the hidden local folders and fall back to selecting the account bookmark
+  // bar.
+  model()->CreateAccountPermanentFolders();
+
+  ASSERT_EQ(2u, editor_root()->children().size());
+  const BookmarkEditorView::EditorNode* first_child =
+      BookmarkEditorView::EditorTreeModel::AsNode(
+          editor_root()->children()[0].get());
+  const BookmarkEditorView::EditorNode* second_child =
+      BookmarkEditorView::EditorTreeModel::AsNode(
+          editor_root()->children()[1].get());
+  EXPECT_EQ(BookmarkEditorView::EditorNodeData::Type::kFolder,
+            first_child->value.type);
+  EXPECT_EQ(model()->account_bookmark_bar_node()->id(),
+            first_child->value.bookmark_node_id);
+  EXPECT_EQ(BookmarkEditorView::EditorNodeData::Type::kFolder,
+            second_child->value.type);
+  EXPECT_EQ(model()->account_other_node()->id(),
+            second_child->value.bookmark_node_id);
+
+  ExpandAndSelect();
+  EXPECT_EQ(model()->account_bookmark_bar_node()->id(),
+            selected_editor_node()->value.bookmark_node_id);
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(BookmarkEditorViewTest);

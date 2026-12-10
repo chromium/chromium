@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "content/public/test/browser_test.h"
 
@@ -168,5 +169,34 @@ IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTestMoveDialog,
   ASSERT_FALSE(editor_raw->GetWidget()->IsClosed());
   bookmark_model()->Remove(
       nodes[0], bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
+  EXPECT_TRUE(editor_raw->GetWidget()->IsClosed());
+}
+
+IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTest,
+                       DeleteLastBookmarkInHiddenWhenEmptyFolderDuringEdit) {
+  bookmarks::BookmarkModel* const bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+  const bookmarks::BookmarkNode* const bookmark =
+      bookmark_model->AddURL(bookmark_model->mobile_node(), 0,
+                             u"mobile bookmark", GURL("http://www.google.com"));
+  ASSERT_TRUE(bookmark_model->mobile_node()->IsVisible());
+
+  auto editor = std::make_unique<BookmarkEditorView>(
+      browser()->GetProfile(), BookmarkEditor::EditDetails::EditNode(bookmark),
+      BookmarkEditor::SHOW_TREE, base::DoNothing());
+  raw_ptr<BookmarkEditorView> editor_raw = editor.get();
+  editor->Show(browser()->GetWindow()->GetNativeWindow());
+
+  // `BookmarkEditorView` is self-deleting.
+  editor.release();
+
+  ASSERT_FALSE(editor_raw->GetWidget()->IsClosed());
+  // Removing the last bookmark in `mobile_node()` hides `mobile_node()` right
+  // after `BookmarkNodeRemoved()` schedules an async widget close. The closing
+  // dialog must ignore the subsequent visibility notification.
+  bookmark_model->Remove(
+      bookmark, bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
+  EXPECT_FALSE(bookmark_model->mobile_node()->IsVisible());
   EXPECT_TRUE(editor_raw->GetWidget()->IsClosed());
 }

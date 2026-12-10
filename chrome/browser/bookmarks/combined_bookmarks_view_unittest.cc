@@ -296,6 +296,63 @@ TEST_F(CombinedBookmarksViewTest,
   view().RemoveObserver(&observer);
 }
 
+TEST_F(CombinedBookmarksViewTest,
+       AccountPermanentFoldersSignInWithNoLocalBookmarks) {
+  const base::Uuid root_uuid = view().GetUuid(view().GetRootNode());
+  const base::Uuid local_bb_uuid = view().GetUuid(model().bookmark_bar_node());
+  const base::Uuid local_other_uuid = view().GetUuid(model().other_node());
+
+  RecordingBookmarksViewObserver observer;
+  view().AddObserver(&observer);
+
+  model().CreateAccountPermanentFolders();
+
+  const base::Uuid account_bb_uuid =
+      view().GetUuid(model().account_bookmark_bar_node());
+  const base::Uuid account_other_uuid =
+      view().GetUuid(model().account_other_node());
+  const base::Uuid account_mobile_uuid =
+      view().GetUuid(model().account_mobile_node());
+
+  if (bookmarks::TestBookmarkClient::IsDesktopFormFactorByDefault()) {
+    ASSERT_EQ(observer.events().size(), 4u);
+    ASSERT_TRUE(observer.events()[0]->is_added());
+    EXPECT_EQ(observer.events()[0]->get_added()->parent_id, root_uuid);
+    EXPECT_EQ(observer.events()[0]->get_added()->index, 2);
+    EXPECT_EQ(observer.events()[0]->get_added()->node->get_folder()->id,
+              account_bb_uuid);
+
+    ASSERT_TRUE(observer.events()[1]->is_added());
+    EXPECT_EQ(observer.events()[1]->get_added()->parent_id, root_uuid);
+    EXPECT_EQ(observer.events()[1]->get_added()->index, 3);
+    EXPECT_EQ(observer.events()[1]->get_added()->node->get_folder()->id,
+              account_other_uuid);
+
+    ASSERT_TRUE(observer.events()[2]->is_removed());
+    EXPECT_EQ(observer.events()[2]->get_removed()->id, local_bb_uuid);
+
+    ASSERT_TRUE(observer.events()[3]->is_removed());
+    EXPECT_EQ(observer.events()[3]->get_removed()->id, local_other_uuid);
+
+    EXPECT_THAT(view().GetChildren(view().GetRootNode()),
+                testing::ElementsAre(model().account_bookmark_bar_node(),
+                                     model().account_other_node()));
+  } else {
+    ASSERT_EQ(observer.events().size(), 1u);
+    ASSERT_TRUE(observer.events()[0]->is_added());
+    EXPECT_EQ(observer.events()[0]->get_added()->parent_id, root_uuid);
+    EXPECT_EQ(observer.events()[0]->get_added()->index, 1);
+    EXPECT_EQ(observer.events()[0]->get_added()->node->get_folder()->id,
+              account_mobile_uuid);
+
+    EXPECT_THAT(view().GetChildren(view().GetRootNode()),
+                testing::ElementsAre(model().mobile_node(),
+                                     model().account_mobile_node()));
+  }
+
+  view().RemoveObserver(&observer);
+}
+
 TEST_F(CombinedBookmarksViewTest, ChangedInvisiblePermanentNodeIgnored) {
   auto client = std::make_unique<bookmarks::TestBookmarkClient>();
   bookmarks::BookmarkPermanentNode* managed_node = client->EnableManagedNode();

@@ -2078,28 +2078,18 @@ TEST_F(BookmarkModelTest, NodeVisibility_CreateAccountPermanentFolders) {
   observation.Observe(model());
   testing::InSequence seq;
 
-  // First expect callbacks for the previously-visible local permanent folders.
-  EXPECT_CALL(observer, BookmarkPermanentNodeVisibilityChanged(
-                            model()->bookmark_bar_node()))
-      .WillOnce([&](const BookmarkPermanentNode* node) {
-        EXPECT_THAT(GetVisiblePermanentNodes(),
-                    ElementsAre(model()->other_node()));
-      });
-  EXPECT_CALL(observer,
-              BookmarkPermanentNodeVisibilityChanged(model()->other_node()))
-      .WillOnce([&](const BookmarkPermanentNode* node) {
-        EXPECT_THAT(GetVisiblePermanentNodes(), IsEmpty());
-      });
-
-  // Now expect callbacks for the newly-visible account permanent folders.
+  // First expect callbacks for the newly-added account permanent folders so the
+  // model never enters a transient state with zero visible permanent folders.
   EXPECT_CALL(observer, BookmarkNodeAdded(_, 3, _))
       .WillOnce(
           WithArgs<0, 1>([this](const BookmarkNode* parent, size_t index) {
             const BookmarkNode* node = parent->children()[index];
             EXPECT_EQ(node, model()->account_bookmark_bar_node());
             EXPECT_TRUE(node->IsVisible());
-            EXPECT_THAT(GetVisiblePermanentNodes(),
-                        ElementsAre(model()->account_bookmark_bar_node()));
+            EXPECT_THAT(
+                GetVisiblePermanentNodes(),
+                ElementsAre(model()->bookmark_bar_node(), model()->other_node(),
+                            model()->account_bookmark_bar_node()));
           }));
 
   EXPECT_CALL(observer, BookmarkNodeAdded(_, 4, _))
@@ -2108,9 +2098,11 @@ TEST_F(BookmarkModelTest, NodeVisibility_CreateAccountPermanentFolders) {
             const BookmarkNode* node = parent->children()[index];
             EXPECT_EQ(node, model()->account_other_node());
             EXPECT_TRUE(node->IsVisible());
-            EXPECT_THAT(GetVisiblePermanentNodes(),
-                        ElementsAre(model()->account_bookmark_bar_node(),
-                                    model()->account_other_node()));
+            EXPECT_THAT(
+                GetVisiblePermanentNodes(),
+                ElementsAre(model()->bookmark_bar_node(), model()->other_node(),
+                            model()->account_bookmark_bar_node(),
+                            model()->account_other_node()));
           }));
 
   EXPECT_CALL(observer, BookmarkNodeAdded(_, 5, _))
@@ -2119,10 +2111,31 @@ TEST_F(BookmarkModelTest, NodeVisibility_CreateAccountPermanentFolders) {
             const BookmarkNode* node = parent->children()[index];
             EXPECT_EQ(node, model()->account_mobile_node());
             EXPECT_FALSE(node->IsVisible());
-            EXPECT_THAT(GetVisiblePermanentNodes(),
-                        ElementsAre(model()->account_bookmark_bar_node(),
-                                    model()->account_other_node()));
+            EXPECT_THAT(
+                GetVisiblePermanentNodes(),
+                ElementsAre(model()->bookmark_bar_node(), model()->other_node(),
+                            model()->account_bookmark_bar_node(),
+                            model()->account_other_node()));
           }));
+
+  // Now expect callbacks hiding the empty local permanent folders.
+  EXPECT_CALL(observer, BookmarkPermanentNodeVisibilityChanged(
+                            model()->bookmark_bar_node()))
+      .WillOnce([this](const BookmarkPermanentNode* node) {
+        EXPECT_FALSE(node->IsVisible());
+        EXPECT_THAT(GetVisiblePermanentNodes(),
+                    ElementsAre(model()->other_node(),
+                                model()->account_bookmark_bar_node(),
+                                model()->account_other_node()));
+      });
+  EXPECT_CALL(observer,
+              BookmarkPermanentNodeVisibilityChanged(model()->other_node()))
+      .WillOnce([this](const BookmarkPermanentNode* node) {
+        EXPECT_FALSE(node->IsVisible());
+        EXPECT_THAT(GetVisiblePermanentNodes(),
+                    ElementsAre(model()->account_bookmark_bar_node(),
+                                model()->account_other_node()));
+      });
 
   // Create empty account folders.
   model()->CreateAccountPermanentFolders();

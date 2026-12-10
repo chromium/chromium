@@ -495,6 +495,9 @@ class BookmarkModel : public BookmarkUndoProvider,
   // Adds the `node` at `parent` in the specified `index` and notifies its
   // observers. `added_by_user` is true when a new bookmark was added by the
   // user and false when a node is added by sync or duplicated.
+  // When `parent` is `root_`, this does not call
+  // `RefreshPermanentFolderVisibility()`; callers adding permanent folders
+  // directly under `root_` must call it after adding all of them.
   BookmarkNode* AddNode(BookmarkNode* parent,
                         size_t index,
                         std::unique_ptr<BookmarkNode> node,
