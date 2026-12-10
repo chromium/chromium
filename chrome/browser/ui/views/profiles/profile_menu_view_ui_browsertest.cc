@@ -4,7 +4,13 @@
 
 #include <array>
 #include <memory>
+#include <string>
+#include <vector>
 
+#include "base/functional/bind.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
@@ -28,10 +34,13 @@
 #include "chrome/browser/ui/views/profiles/profiles_pixel_test_utils.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
+#include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -47,12 +56,36 @@
 #include "components/user_education/common/user_education_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/events/event_utils.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/any_widget_observer.h"
+#include "url/gurl.h"
 
 namespace {
+
+constexpr char kCustomEnterpriseLogoPath[] = "/custom_enterprise_logo.png";
+
+std::unique_ptr<net::test_server::HttpResponse>
+HandleCustomEnterpriseLogoRequest(
+    const net::test_server::HttpRequest& request) {
+  if (request.relative_url != kCustomEnterpriseLogoPath) {
+    return nullptr;
+  }
+  auto http_response = std::make_unique<net::test_server::BasicHttpResponse>();
+  http_response->set_code(net::HTTP_OK);
+  http_response->set_content_type("image/png");
+  scoped_refptr<base::RefCountedMemory> png_bytes =
+      gfx::test::CreatePNGBytes(/*edge_size=*/48, SK_ColorBLUE);
+  http_response->set_content(base::as_string_view(*png_bytes));
+  return http_response;
+}
 
 enum class ProfileTypePixelTestParam {
   kRegular,
@@ -94,6 +127,7 @@ struct ProfileMenuViewPixelTestParam {
   SigninStatusPixelTestParam signin_status =
       SigninStatusPixelTestParam::kSignedOut;
   ManagementStatus management_status = ManagementStatus::kNonManaged;
+  bool with_custom_enterprise_logo = false;
   bool use_multiple_profiles = false;
   bool account_image_available = true;
   bool sync_disabled = false;
@@ -199,6 +233,13 @@ auto GetPixelTestParams() {
           .pixel_test_param = {.test_suffix = "SignedIn_AccountManaged"},
           .signin_status = SigninStatusPixelTestParam::kSignedInNoSync,
           .management_status = ManagementStatus::kAccountManaged,
+      },
+      {
+          .pixel_test_param = {.test_suffix =
+                                   "SignedIn_AccountManaged_CustomLogo"},
+          .signin_status = SigninStatusPixelTestParam::kSignedInNoSync,
+          .management_status = ManagementStatus::kAccountManaged,
+          .with_custom_enterprise_logo = true,
       },
       {
           .pixel_test_param = {.test_suffix = "SignedIn_BrowserManaged",
@@ -659,6 +700,27 @@ class ProfileMenuViewPixelTest
               account_info, identity_manager, true);
           break;
         }
+    }
+
+    if (GetParam().with_custom_enterprise_logo) {
+      ASSERT_EQ(GetManagementStatus(), ManagementStatus::kAccountManaged);
+      Profile* original_profile = GetProfile()->GetOriginalProfile();
+      ASSERT_EQ(
+          policy::ManagementServiceFactory::GetForProfile(original_profile)
+              ->GetManagementIconForProfile(),
+          nullptr);
+
+      embedded_test_server()->RegisterRequestHandler(
+          base::BindRepeating(&HandleCustomEnterpriseLogoRequest));
+      ASSERT_TRUE(embedded_test_server()->Start());
+
+      original_profile->GetPrefs()->SetString(
+          prefs::kEnterpriseLogoUrlForProfile,
+          embedded_test_server()->GetURL(kCustomEnterpriseLogoPath).spec());
+      ASSERT_TRUE(base::test::RunUntil([original_profile]() {
+        return policy::ManagementServiceFactory::GetForProfile(original_profile)
+                   ->GetManagementIconForProfile() != nullptr;
+      }));
     }
 
     if (ShouldUseMultipleProfiles()) {
