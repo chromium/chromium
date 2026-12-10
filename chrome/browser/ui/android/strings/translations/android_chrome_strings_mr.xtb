@@ -941,6 +941,7 @@
 <translation id="4628972300801601502">३६०° त्रिमितीय</translation>
 <translation id="4634124774493850572">पासवर्ड वापरा</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{१ पासवर्ड आणि इतर आयटम फक्त या डिव्हाइसवर सेव्ह केले आहेत. तो तुमच्या इतर डिव्हाइसवर वापरण्यासाठी, तुमच्या Google खाते मध्ये सेव्ह करा.}other{# पासवर्ड आणि इतर आयटम फक्त या डिव्हाइसवर सेव्ह केले आहेत. ते तुमच्या इतर डिव्हाइसवर वापरण्यासाठी, तुमच्या Google खाते मध्ये सेव्ह करा.}}</translation>
+<translation id="4634967805680719927">Gemini आणि Chrome ला तुमचा कॅमेरा वापरण्याची परवानगी हवी आहे</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{एक धोक्यात असलेला पासवर्ड}other{# धोक्यात असलेले पासवर्ड}}</translation>
 <translation id="4641919525231168205">पुढील पेजवर जा</translation>
 <translation id="4642472735733036929">किमतीचा माग ठेवणे थांबले आहे</translation>
@@ -1043,6 +1044,7 @@
 <translation id="4996042648402406470">मिळवा</translation>
 <translation id="4996095658297597226">सुचवलेला पासवर्ड वापरायचा आहे का?</translation>
 <translation id="4996275162531289114">Google चा सर्वात सुरक्षित ब्राउझिंग अनुभव</translation>
+<translation id="4999530514893182271">प्रोफाइल फोटो बदला</translation>
 <translation id="5007392906805964215">पुनरावलोकन करा</translation>
 <translation id="5010886807652684893">व्हिज्युअल दृश्य</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> कनेक्ट करू इच्छिते</translation>

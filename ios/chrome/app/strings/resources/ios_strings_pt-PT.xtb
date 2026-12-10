@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 grupo de separadores fechado e guardado}other{{count} grupos de separadores fechados e guardados}}</translation>
 <translation id="4180726336228139707">Apenas neste dispositivo</translation>
 <translation id="4181841719683918333">Idiomas</translation>
+<translation id="4182186201916145900">Se fechar este separador, a sua tarefa termina. Para manter esta tarefa enquanto visita outros sites, abra um novo separador.</translation>
 <translation id="4183350924949589798">Mais segurança?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} palavra-passe fraca}other{{count} palavras-passe fracas}}</translation>
 <translation id="4196758674971560031">Os grupos de separadores que criou são guardados na secção de grupos de separadores e atualizados em todos os seus dispositivos.</translation>
@@ -2062,6 +2063,7 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="741204030948306876">Sim, aceito</translation>
 <translation id="7419565702166471774">Usar sempre ligações seguras</translation>
 <translation id="7423098979219808738">Perguntar primeiro</translation>
+<translation id="7424722281312397605">Terminar esta tarefa</translation>
 <translation id="7425053386765766120">Adicionar método de pagamento…</translation>
 <translation id="7425346204213733349">As alterações aos marcadores, ao histórico, às palavras-passe e a outras definições deixam de ser sincronizadas com a Conta Google. Contudo, os dados existentes permanecem armazenados na Conta Google.</translation>
 <translation id="742664698522525515">Manter o grupo?</translation>
@@ -2652,7 +2654,6 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="9144230693397287797">Receba atualizações para os lembretes que definiu e separadores de outros dispositivos</translation>
 <translation id="914781932147356857">Marcar tudo…</translation>
 <translation id="9148126808321036104">Iniciar sessão novamente</translation>
-<translation id="914964947703922647">Reveja a tarefa</translation>
 <translation id="9149866541089851383">Editar...</translation>
 <translation id="9152637745605628097">Escolha entre temas, cores ou carregue uma imagem</translation>
 <translation id="9153159728062222866">Evite copiar e colar</translation>
@@ -2703,6 +2704,7 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="973788791897303708">Este grupo de separadores está cheio</translation>
 <translation id="981498610235328462">A sua organização permite-lhe iniciar sessão apenas com determinadas contas. As contas que não estão autorizadas estão ocultas.</translation>
 <translation id="984275831282074731">Métodos de pagamento</translation>
+<translation id="98469283110283864">Fechar o separador e terminar a tarefa?</translation>
 <translation id="985379595344853742">Fechar todos os separadores de navegação anónima</translation>
 <translation id="988141524645182168">Outros Dispositivos</translation>
 <translation id="994184244350700431">Na Carteira do Google de <ph name="USER_EMAIL" /></translation>

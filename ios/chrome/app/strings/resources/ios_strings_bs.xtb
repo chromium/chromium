@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 grupa kartica je zatvorena i sačuvana}one{{count} grupa kartica je zatvorena i sačuvana}few{{count} grupe kartica su zatvorene i sačuvane}other{{count} grupa kartica je zatvoreno i sačuvano}}</translation>
 <translation id="4180726336228139707">Samo na ovaj uređaj</translation>
 <translation id="4181841719683918333">Jezici</translation>
+<translation id="4182186201916145900">Ako zatvorite ovu karticu, vaš će se zadatak završiti. Da biste zadržali zadatak dok posjećujete druge web-lokacije, otvorite novu karticu.</translation>
 <translation id="4183350924949589798">Više sigurnosti?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} slaba lozinka}one{{count} slaba lozinka}few{{count} slabe lozinke}other{{count} slabih lozinki}}</translation>
 <translation id="4196758674971560031">Grupe kartica koje ste kreirali se pohranjuju u odjeljak grupe kartica i ažuriraju na svim uređajima.</translation>
@@ -2062,6 +2063,7 @@ Možete ponovo pokrenuti bilo kada.</translation>
 <translation id="741204030948306876">Da, želim</translation>
 <translation id="7419565702166471774">Uvijek koristite sigurne veze</translation>
 <translation id="7423098979219808738">Prvo pitaj</translation>
+<translation id="7424722281312397605">Završi ovaj zadatak</translation>
 <translation id="7425053386765766120">Dodavanje načina plaćanja…</translation>
 <translation id="7425346204213733349">Promjene vaših oznaka, historije, lozinki i drugih postavki neće se više sinhronizirati s vašim Google računom. Međutim, vaši postojeći podaci će ostati pohranjeni na vašem Google računu.</translation>
 <translation id="742664698522525515">Zadržati grupu?</translation>
@@ -2652,7 +2654,6 @@ Možete ponovo pokrenuti bilo kada.</translation>
 <translation id="9144230693397287797">Primajte novosti za podsjetnike koje postavite i kartice s drugih uređaja</translation>
 <translation id="914781932147356857">Označavanje svega…</translation>
 <translation id="9148126808321036104">Prijavi se ponovo</translation>
-<translation id="914964947703922647">Pregledajte zadatak</translation>
 <translation id="9149866541089851383">Uredi…</translation>
 <translation id="9152637745605628097">Odaberite teme, boje ili otpremite sliku</translation>
 <translation id="9153159728062222866">Preskočite kopiranje i lijepljenje</translation>
@@ -2703,6 +2704,7 @@ Možete ponovo pokrenuti bilo kada.</translation>
 <translation id="973788791897303708">Grupa kartica je puna</translation>
 <translation id="981498610235328462">Vaša organizacija vam dozvoljava da se prijavite samo s određenim računima. Računi koji nisu dozvoljeni su skriveni.</translation>
 <translation id="984275831282074731">Načini plaćanja</translation>
+<translation id="98469283110283864">Želite li zatvoriti karticu i završiti zadatak?</translation>
 <translation id="985379595344853742">Zatvori sve anonimne kartice</translation>
 <translation id="988141524645182168">Drugi uređaji</translation>
 <translation id="994184244350700431">U Google Novčaniku za <ph name="USER_EMAIL" /></translation>

@@ -407,6 +407,7 @@
 <translation id="144518587530125858">«<ph name="IMAGE_PATH" />»ን ለገጽታ መጫን አልተቻለም።</translation>
 <translation id="1447895950459090752">የትር ማንዣበብ ቅድመ እይታ ካርድ</translation>
 <translation id="1450484535522155181">የእንግዳ መገለጫን ይይክፈቱ</translation>
+<translation id="1450831951450934841">ስለ Gemini Enterprise ራስ-ሰር ማሰስ የበለጠ ይወቁ</translation>
 <translation id="1451375123200651445">ድረ-ገፅ፣ ነጠላ ፋይል</translation>
 <translation id="1452651021404174820">መሣሪያ ይምረጡ</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />የስህተት እርማት<ph name="END_LINK" /> ምዝግብ ማስታወሻዎችን ላክ (የሚመከር)</translation>
@@ -1147,6 +1148,7 @@
 <translation id="2241634353105152135">አንድ ጊዜ ብቻ</translation>
 <translation id="2242687258748107519">የፋይል መረጃ</translation>
 <translation id="2243452222143104807">የቦዘነ ትር</translation>
+<translation id="2243830411213202683">Gemini Enterprise በተግባር ወቅት የሚጠቀምባቸው የገጽ ይዘት እና ዩአርኤሎች ለGoogle ይጋራሉ እና ለደኅንነት ሊገመገሙ ይችላሉ።</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">የይለፍ ቃላትን በራስ-ሰር ይለውጡ</translation>
 <translation id="2246549592927364792">የምስል ዝርዝሮችን ከGoogle ይገኝ?</translation>
@@ -3354,6 +3356,7 @@
 <translation id="4610022258080608778">የምርጫ አቋራጭን አርትዕ</translation>
 <translation id="4610493438923139095">ያልታመነ</translation>
 <translation id="4610637590575890427"><ph name="SITE" />ን ማለትዎ ይሆን?</translation>
+<translation id="4611391350618233018">Gemini Enterprise በትሮችዎ ውስጥ ለመሥራት እና እርስዎ የሚሰጡትን ተግባራት ለማጠናቀቅ ራስ-ሰር ማሰስን ይጠቀማል። <ph name="LINK_BEGIN" />የበለጠ ለመረዳት<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">ፋይሎችን ጎትተው እዚህ ያኑሩ</translation>
 <translation id="461613135510474570">አረፍተ ነገር</translation>
 <translation id="4617001782309103936">በጣም አጭር</translation>
@@ -3720,6 +3723,7 @@
 <translation id="4994754230098574403">በማዋቀር ላይ</translation>
 <translation id="4995676741161760215">በርቷል፣ ቅጥያ ነቅቷል</translation>
 <translation id="4997086284911172121">ምንም የበይነመረብ ግንኙነት የለም።</translation>
+<translation id="4999850761179946438">ስለዚህ ምስል Geminiን ይጠይቁ</translation>
 <translation id="5001526427543320409">የሦስተኛ ወገን ኩኪዎች</translation>
 <translation id="5003993274120026347">ቀጣይ ዓረፍተ ነገር</translation>
 <translation id="5005498671520578047">የይለፍ ቃል ቅዳ</translation>
@@ -5636,6 +5640,7 @@
 <translation id="7130680050151101667">ይህን ካርድ አታሳይ</translation>
 <translation id="7131040479572660648">የእርስዎን ውሂብ በ<ph name="WEBSITE_1" />፣ በ<ph name="WEBSITE_2" />፣ እና በ<ph name="WEBSITE_3" /> ላይ ያንብቡ</translation>
 <translation id="713122686776214250">&amp;ገጽ አክል...</translation>
+<translation id="7133176876277573225">Gemini Enterprise ጣቢያዎችን እንዲያስሱ፣ ቅጾችን እንዲሞሉ ወይም የሚሰጡትን ሌሎች ተግባራት እንዲያከናውኑ ሊያግዝዎት ይችላል።</translation>
 <translation id="7134227297966612037">ስለዚህ ገጽ ይጠይቁ</translation>
 <translation id="7134951043985383439">አደገኛ ፋይል ወርዷል</translation>
 <translation id="7135729336746831607">ብሉቱዝ ይብራ?</translation>
@@ -5810,6 +5815,7 @@
 <translation id="7312040805247765153">መተግበሪያን መጫን አልተቻለም</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 ክስተት ቀን ሊሰጠው አልቻለም እና አይታይም}one{# ክስተት ቀን ሊሰጠው አልቻለም እና አይታይም}other{# ክስተቶች ቀን ሊሰጣቸው አልተቻለም እና አይታዩም}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise እርምጃዎቹን ያሳያል እና ልዩ ጥንቃቄ የሚያስፈልጋቸውን ከመውሰዱ በፊት ለማረጋገጥ ይሞክራል። በማንኛውም ጊዜ ማቆም ወይም መቆጣጠር ይችላሉ።</translation>
 <translation id="7314989823816739632">የፍቅር ስሜት የሚሰጥ</translation>
 <translation id="7317342082064136423">መለያዎን ያረጋግጡ</translation>
 <translation id="731827437403763009">የሰው ሠራሽ አስተውሎት ፈጠራዎች</translation>
@@ -6072,6 +6078,7 @@
 <translation id="7605594153474022051">ስምረት እየሠራ አይደለም</translation>
 <translation id="7606802863538485839">የGoogle Play ተጽዕኖዎች</translation>
 <translation id="7607002721634913082">ለአፍታ ቆሟል</translation>
+<translation id="7611951270190687683">Gemini Enterpriseን በጥንቃቄ ይጠቀሙ። ስህተቶችን ሊሠራ እና ያልተጠበቁ ውጤቶችን ሊያመጣ ይችላል።</translation>
 <translation id="7612050744024016345">ሁሉም ቅጥያዎች</translation>
 <translation id="7612497353238585898">ገቢር ጣቢያ</translation>
 <translation id="7612989789287281429">እርስዎን በመለያ በማስገባት ላይ…</translation>

@@ -407,6 +407,7 @@
 <translation id="144518587530125858"> 無法載入主題的「<ph name="IMAGE_PATH" />」。</translation>
 <translation id="1447895950459090752">分頁懸停預覽資訊卡</translation>
 <translation id="1450484535522155181">開啟訪客設定檔</translation>
+<translation id="1450831951450934841">進一步瞭解 Gemini Enterprise 自動瀏覽功能</translation>
 <translation id="1451375123200651445">另存為單一檔案網頁</translation>
 <translation id="1452651021404174820">選擇裝置</translation>
 <translation id="1453561711872398978">傳送<ph name="BEGIN_LINK" />偵錯記錄<ph name="END_LINK" /> (建議)</translation>
@@ -1140,6 +1141,7 @@
 <translation id="2241634353105152135">只有這一次</translation>
 <translation id="2242687258748107519">檔案資訊</translation>
 <translation id="2243452222143104807">閒置分頁</translation>
+<translation id="2243830411213202683">系統會將 Gemini Enterprise 執行任務時所用的網頁內容和網址提供給 Google，並可能基於安全考量進行審查。</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">自動變更密碼</translation>
 <translation id="2246549592927364792">要取得 Google 提供的圖片說明嗎？</translation>
@@ -3342,6 +3344,7 @@
 <translation id="4610022258080608778">編輯選取範圍的快速鍵</translation>
 <translation id="4610493438923139095">不信任</translation>
 <translation id="4610637590575890427">你的意思是想瀏覽 <ph name="SITE" /> 嗎?</translation>
+<translation id="4611391350618233018">Gemini Enterprise 使用自動瀏覽功能，能在分頁中完成你交辦的任務。<ph name="LINK_BEGIN" />瞭解詳情<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">將檔案拖放到這裡</translation>
 <translation id="461613135510474570">句子</translation>
 <translation id="4617001782309103936">太短</translation>
@@ -3707,6 +3710,7 @@
 <translation id="4994754230098574403">設定中</translation>
 <translation id="4995676741161760215">開啟，擴充功能已啟用</translation>
 <translation id="4997086284911172121">沒有網際網路連線。</translation>
+<translation id="4999850761179946438">問問 Gemini 關於本圖片的問題</translation>
 <translation id="5001526427543320409">第三方 Cookie</translation>
 <translation id="5003993274120026347">下一句</translation>
 <translation id="5005498671520578047">複製密碼</translation>
@@ -5617,6 +5621,7 @@
 <translation id="7130680050151101667">不要顯示這張資訊卡</translation>
 <translation id="7131040479572660648">讀取你在 <ph name="WEBSITE_1" />、<ph name="WEBSITE_2" /> 和 <ph name="WEBSITE_3" /> 上產生的資料</translation>
 <translation id="713122686776214250">新增網頁(&amp;G)...</translation>
+<translation id="7133176876277573225">Gemini Enterprise 可協助你瀏覽網站、填寫表單，或執行你交辦的其他任務。</translation>
 <translation id="7134227297966612037">詢問關於本頁的問題</translation>
 <translation id="7134951043985383439">下載的檔案有危險</translation>
 <translation id="7135729336746831607">要開啟藍牙功能嗎？</translation>
@@ -5791,6 +5796,7 @@
 <translation id="7312040805247765153">無法安裝應用程式</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{無法為 1 個事件設定日期，因此未顯示}other{無法為 # 個事件設定日期，因此未顯示}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise 會顯示步驟，並在執行敏感操作前請你確認。你隨時可以停止或接手操作。</translation>
 <translation id="7314989823816739632">浪漫</translation>
 <translation id="7317342082064136423">驗證帳戶</translation>
 <translation id="731827437403763009">AI 創新功能</translation>
@@ -6053,6 +6059,7 @@
 <translation id="7605594153474022051">同步處理功能無法正常運作</translation>
 <translation id="7606802863538485839">播放特效</translation>
 <translation id="7607002721634913082">已暫停</translation>
+<translation id="7611951270190687683">請謹慎使用 Gemini Enterprise。系統可能會出錯，並產生不符預期的結果。</translation>
 <translation id="7612050744024016345">所有擴充功能</translation>
 <translation id="7612497353238585898">使用中的網站</translation>
 <translation id="7612989789287281429">正在登入…</translation>

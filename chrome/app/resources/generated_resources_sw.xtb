@@ -407,6 +407,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="144518587530125858">'<ph name="IMAGE_PATH" />' haikuweza kupakiwa kwa mandhari.</translation>
 <translation id="1447895950459090752">Onyesho la kukagua kadi ya muhtasari kwenye kichupo</translation>
 <translation id="1450484535522155181">Fungua Wasifu wa Mgeni</translation>
+<translation id="1450831951450934841">Pata maelezo zaidi kuhusu kipengele cha kuvinjari kiotomatiki kwenye Gemini Enterprise</translation>
 <translation id="1451375123200651445">Ukurasa wa wavuti, Faili Moja</translation>
 <translation id="1452651021404174820">Chagua kifaa</translation>
 <translation id="1453561711872398978">Tuma <ph name="BEGIN_LINK" />
@@ -1149,6 +1150,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="2241634353105152135">Mara moja tu</translation>
 <translation id="2242687258748107519">Maelezo ya Faili</translation>
 <translation id="2243452222143104807">Kichupo hakitumiki</translation>
+<translation id="2243830411213202683">URL na maudhui ya ukurasa ambayo Gemini Enterprise hutumia wakati wa kutekeleza jukumu yatatumwa kwa Google na yanaweza kukaguliwa ili kuhakikisha usalama.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Badilisha manenosiri kiotomatiki</translation>
 <translation id="2246549592927364792">Ungependa kupata ufafanuzi wa picha kutoka Google?</translation>
@@ -3358,6 +3360,7 @@ Ungependa kuanza <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4610022258080608778">Badilisha njia ya mkato ya uteuzi</translation>
 <translation id="4610493438923139095">Hakiaminiwi</translation>
 <translation id="4610637590575890427">Je, ulitaka kwenda <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise hutumia kipengele cha kuvinjari kiotomatiki kufanya kazi katika vichupo vyako na kukamilisha majukumu unayoipa. <ph name="LINK_BEGIN" />Pata maelezo zaidi<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Buruta na udondoshe faili hapa</translation>
 <translation id="461613135510474570">Sentensi</translation>
 <translation id="4617001782309103936">Ni fupi mno</translation>
@@ -3724,6 +3727,7 @@ Ungependa kuanza <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4994754230098574403">Inaweka mipangilio</translation>
 <translation id="4995676741161760215">Kimewaka, kiendelezi kimewashwa</translation>
 <translation id="4997086284911172121">Hakuna muunganisho wa Intaneti.</translation>
+<translation id="4999850761179946438">Uliza Gemini kuhusu picha hii</translation>
 <translation id="5001526427543320409">Vidakuzi vya washirika wengine</translation>
 <translation id="5003993274120026347">Sentensi inayofuata</translation>
 <translation id="5005498671520578047">Nakili nenosiri</translation>
@@ -5638,6 +5642,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="7130680050151101667">Usionyeshe kadi hii</translation>
 <translation id="7131040479572660648">Soma data yako kwenye <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, na <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ongeza ukura&amp;sa...</translation>
+<translation id="7133176876277573225">Gemini Enterprise inaweza kukusaidia kuvinjari tovuti, kujaza fomu au kutekeleza majukumu mengine unayoipa.</translation>
 <translation id="7134227297966612037">Uliza Kuhusu Ukurasa Huu</translation>
 <translation id="7134951043985383439">Imepakua faili hatari</translation>
 <translation id="7135729336746831607">Je, ungependa kuwasha Bluetooth?</translation>
@@ -5812,6 +5817,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="7312040805247765153">Imeshindwa kuweka programu kwenye kifaa</translation>
 <translation id="731239254927333251">Alt pamoja na L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Tukio 1 halikuweza kuwekewa tarehe na halionyeshwi}other{Matukio # hayakuweza kuwekewa tarehe na hayaonyeshwi}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise huonyesha hatua inazopiga na kujaribu kuthibitisha kabla ya kuchukua hatua nyeti. Unaweza kukomesha au kuendeleza hatua hizo wakati wowote.</translation>
 <translation id="7314989823816739632">Mahaba</translation>
 <translation id="7317342082064136423">Thibitisha akaunti yako</translation>
 <translation id="731827437403763009">Uvumbuzi wa AI</translation>
@@ -6074,6 +6080,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="7605594153474022051">Kipengele cha usawazishaji hakifanyi kazi</translation>
 <translation id="7606802863538485839">Cheza madoido</translation>
 <translation id="7607002721634913082">Imepumzishwa</translation>
+<translation id="7611951270190687683">Tumia Gemini Enterprise kwa uangalifu. Inaweza kukosea na kutoa matokeo yasiyotarajiwa.</translation>
 <translation id="7612050744024016345">Viendelezi vyote</translation>
 <translation id="7612497353238585898">Tovuti inayotumika</translation>
 <translation id="7612989789287281429">Unaingia katika akaunti…</translation>

@@ -4355,6 +4355,11 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 <translation id="3762520180381586267">如果將這項政策設為啟用，當使用者關閉裝置時，<ph name="PRODUCT_OS_NAME" />會觸發重新啟動。<ph name="PRODUCT_OS_NAME" />會將使用者介面中的所有關機按鈕替換為重新啟動按鈕。如果使用者透過電源按鈕關閉裝置，則裝置不會自動重新啟動，即使啟用這項政策也一樣。
 
       如果將這項政策設為停用或不設定，<ph name="PRODUCT_OS_NAME" />會允許使用者關閉裝置。</translation>
+<translation id="3762607777646064718">將這項政策設為 True 後，透過企業政策安裝的擴充功能就能使用 Enterprise Hardware Platform API。
+
+      如果將這項政策設為 False 或不設定，擴充功能將無法使用這個 API。
+
+      注意：這項政策也適用於元件擴充功能。</translation>
 <translation id="376375951585423504">停用永久配額。</translation>
 <translation id="3765260570442823273">閒置登出時間警告訊息</translation>
 <translation id="3766695867369523703">預設允許使用第三方儲存空間分區。</translation>
@@ -10706,6 +10711,11 @@ Gemini 啟動功能僅支援部分國家/地區和語言。設定這項政策無
       注意：如要控管哪些網站可執行 <ph name="FLASH_PLUGIN_NAME" />，請參閱這些政策：<ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />、<ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" /> 和 <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" />。</translation>
 <translation id="7801163363326128751">變更記憶體節省模式的節省量</translation>
 <translation id="7802903687499576891">允許含有 WebSocket 的網頁使用往返快取 (進入快取時中斷連線)。</translation>
+<translation id="7803746915083973120">這項政策可確保瀏覽器絕不會捨棄任何符合其指定模式 (使用 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 篩選器格式) 的網址。
+      這項政策適用於因記憶體壓力或高效率模式而觸發的分頁捨棄機制。
+      系統會卸載遭捨棄的網頁，並完整收回其資源。與該網頁相關聯的分頁仍會保留在分頁列中，但切換回該分頁時，將會觸發完整重新載入。
+      在 Android 裝置上，當裝置記憶體不足時，作業系統仍可能會終止相符網頁的程序。這項政策可防止瀏覽器捨棄相符的網頁，並提高其背景程序的優先順序。這項政策的變更會立即套用至瀏覽器啟動的捨棄作業；至於已開啟分頁的背景程序優先順序，則須等到該分頁顯示、經過瀏覽、重新載入，或是瀏覽器重新啟動後才會生效。
+      </translation>
 <translation id="7804859754080118507">回報已註冊裝置上的網路連線和訊號強度事件。
 
       如果將這項政策設為 False 或未設定，系統不會回報這項資訊。

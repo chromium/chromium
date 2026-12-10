@@ -182,12 +182,14 @@
 <translation id="1176471985365269981">तुमच्या डिव्हाइसवरील फाइल किंवा फोल्डर संपादित करण्याची अनुमती नाही</translation>
 <translation id="1177548198167638471">पुन्हा विचारू नका</translation>
 <translation id="1177863135347784049">कस्टम</translation>
+<translation id="1177936198506050342">कनेक्ट करता आले नाही (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">ही साइट वाचण्याची आणि तिच्यामध्ये बदल करण्याची अनुमती दिली आहे</translation>
 <translation id="1178581264944972037">विराम द्या</translation>
 <translation id="117916940443676133">तुमची सिक्युरिटी की पिनने संरक्षित केलेली नाही. साइन इन डेटा व्यवस्थापित करण्यासाठी, प्रथम पिन तयार करा.</translation>
 <translation id="1179400851034021914">IBAN चुकीचा आहे</translation>
 <translation id="118057123461613219">खूप मोठ्या प्रमाणातील बचती</translation>
 <translation id="1181037720776840403">काढून टाका</translation>
+<translation id="1182836053331840193">लपविले. Chrome कस्टमाइझ करा मध्ये विजेट शोधा</translation>
 <translation id="1184037892196730210">स्क्रीन कास्ट करता आली नाही</translation>
 <translation id="1187214683155615962">परफॉर्मन्ससंबंधित समस्येची सूचना</translation>
 <translation id="1187722533808055681">निष्क्रियता समाप्त करणे</translation>
@@ -976,6 +978,7 @@
 <translation id="2051669996101374349">शक्य असेल, तेव्ह HTTPS वापरा आणि त्याला सपोर्ट न करणारी साइट लोड करण्यापूर्वी चेतावणी मिळवा. प्रगत संरक्षण सुरू केल्यामुळे, तुम्ही हे सेटिंग बदलू शकत नाही.</translation>
 <translation id="2052353138844549871">व्यवस्थापित न केलेल्या प्रोफाइलसह Gemini Enterprise वापरण्याची शिफारस केली जात नाही</translation>
 <translation id="2052723746739622752">Gemini अनपिन करा</translation>
+<translation id="2054657007637467767">सेवा उपलब्ध नाही; नंतर पुन्हा प्रयत्न करा.</translation>
 <translation id="2061366302742593739">दाखवण्यासाठी काहीही नाही</translation>
 <translation id="2061589908388230480">Chromium ला सार्वजनिक डेटा भंगामध्ये तुमचा एखादा पासवर्ड आढळला, तर तुम्ही साइन इन केले असल्यास Google Password Manager तुमचा पासवर्ड बदलण्याची ऑफर देऊ शकते. <ph name="BEGIN_LINK" />ऑटोमेटेड पासवर्ड बदलाविषयी अधिक माहिती<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">तुम्ही सर्व विंडो बंद करता, तेव्हा डेटा हटवा. डेटा हा तुम्ही पाहत असलेल्या साइटप्रमाणेच हाताळला जातो</translation>
@@ -1945,6 +1948,7 @@
 <translation id="3109161228145689140">खाजगी, निनावी, गुप्तता, गुपित, सुरक्षितता, ट्रॅकिंगपासून संरक्षण, कुकी, साफ करा, कॅशे, गुप्त विंडो उघडा</translation>
 <translation id="3109206895301430738">सेव्ह केलेले टॅब गट</translation>
 <translation id="3109724472072898302">संकुचित केलेले</translation>
+<translation id="3111160012329776038">हे पेज तुमच्या आवडीनुसार तयार करा</translation>
 <translation id="3112378005171663295">संक्षिप्त करा</translation>
 <translation id="3112532142993641404">तुमच्या इतर डिव्हाइसवरील तुमचे टॅब मिळवण्यासाठी, साइन इन करून इतिहास सिंक करा. तुम्हाला तुमच्या सर्व डिव्हाइसवर तुमचे बुकमार्क आणि आणखी बऱ्याच गोष्टीदेखील मिळतील. तुम्ही सेटिंग्जमध्ये सिंक करणे कधीही थांबवू शकता. Google तुमच्या इतिहासाच्या आधारे शोधा आणि इतर सेवा पर्सनलाइझ करू शकते.</translation>
 <translation id="311347022006935575">हा टॅब जोडला आहे</translation>
@@ -2485,6 +2489,7 @@
 <translation id="3666196264870170605">Intel वायफाय NICs डीबग डंप</translation>
 <translation id="3666971425390608309">डाउनलोड थांबले: <ph name="FILE_NAME" /></translation>
 <translation id="3667189852455120515">तुमच्या <ph name="DEVICE_TYPE" /> वर तुमचे टॅब गट वापरा</translation>
+<translation id="3668645023570871543">तुमचे संशोधन, प्लॅन आणि टिपा एका दृष्टिक्षेपात ठेवा.</translation>
 <translation id="3668703890943804691">टास्क थांबवली आहे</translation>
 <translation id="3670113805793654926">कोणत्याही विक्रेत्याकडील डिव्हाइस</translation>
 <translation id="3670159164851218963">AI मोड इतिहास</translation>
@@ -2902,6 +2907,7 @@
 <translation id="4086790464420017258">तुमची टास्क सुरू करण्याची तयारी करत आहे…</translation>
 <translation id="4087089424473531098">एक्स्टेंशन तयार केले: <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">सेटिंग्ज सेव्ह केल्या. सिंक सुरू केले.</translation>
+<translation id="4091346685368677743">सिस्टीम ऑडिओसह शेअर करा. फीडबॅक रोखण्यासाठी हे डिव्हाइस म्यूट केले जाईल.</translation>
 <translation id="4092709865241032354">Google Password Manager ला तुमची साइन-इनसंबंधित माहिती सेव्ह करण्यात मदत करण्यासाठी, या साइटवर तुमचे वापरकर्ता नाव जोडा</translation>
 <translation id="4093955363990068916">स्थानिक फाईल:</translation>
 <translation id="4095425503313512126">ब्राउझिंग आणि शोधणे आणखी जलद आहे</translation>
@@ -4200,6 +4206,7 @@
 <translation id="5541091577812545428">पासवर्ड बदलला नव्हता</translation>
 <translation id="5542132724887566711">प्रोफाइल</translation>
 <translation id="5543983818738093899">स्थिती तपासत आहे...</translation>
+<translation id="5544910982070988770">कार्डमधील तुमचा दिवस</translation>
 <translation id="554517701842997186">रेंडरर</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{गटामध्ये टॅब जोडा}other{गटामध्ये टॅब जोडा}}</translation>
 <translation id="554535686826424776">कूपन शोधा</translation>
@@ -5143,6 +5150,7 @@ I feel - विटांची इमारत</translation>
 <translation id="6602937173026466876">तुमचे प्रिंटर ॲक्सेस करा</translation>
 <translation id="6603185457265641428">इतिहास सिंक करायचा की नाही ते निवडा</translation>
 <translation id="6605847144724004692">कोणत्याही वापरकर्त्यांनी अजून रेट केलेले नाही.</translation>
+<translation id="6607616419565585433">चुकीची क्रेडेंशियल (सर्व्हरने क्रेडेंशियल नाकारली आहेत).</translation>
 <translation id="6607831829715835317">अधिक साध&amp;ने</translation>
 <translation id="6608725880745776452"><ph name="DEVICE" /> वरून तुमचे पासवर्ड आणि आणखी बरेच काही मिळवा</translation>
 <translation id="6609478180749378879">तुम्ही गुप्त मोड यामधून बाहेर पडल्यानंतर साइन इन डेटा या डिव्हाइसवर सेव्ह केला जाईल. तुम्हाला नंतर पुन्हा तुमचे डिव्हाइस वापरून या वेबसाइटवर साइन करता येईल.</translation>
@@ -5499,6 +5507,7 @@ I feel - विटांची इमारत</translation>
 <translation id="697312151395002334">पॉप-अप पाठवण्याची आणि रीडिरेक्‍ट वापरण्याची अनुमती आहे</translation>
 <translation id="69739764870135975">Google देखील तुमचे डीफॉल्ट शोध इंजीन असल्यास, तुम्हाला आणखी चांगल्या, संदर्भानुसार उपयुक्त सूचना दिसतील</translation>
 <translation id="6975703659587052829">महत्त्वाचे सुरक्षा अपडेट</translation>
+<translation id="6977072448896632778">विनंती रद्द केली आहे.</translation>
 <translation id="6978121630131642226">शोध इंजिने</translation>
 <translation id="6979041727349121225">एनर्जी सेव्हर</translation>
 <translation id="6979044105893951891">लाँच करा आणि व्यवस्थापित केलेल्या अतिथी सत्रांमधून बाहेर पडा</translation>
@@ -6000,6 +6009,7 @@ I feel - विटांची इमारत</translation>
 <translation id="749028671485790643">व्यक्ती <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">शिल्लक पासवर्ड तपासा</translation>
 <translation id="7493355200491857618">संरक्षित आशय आयडेंटिफायर नाकारले आहेत</translation>
+<translation id="7496914811650928195">शोध आणि शॉर्टकट</translation>
 <translation id="7497981768003291373">तुमच्याकडे नुकतेच कॅप्चर केलेले कोणतेही WebRTC मजकूर लॉग नाहीत.</translation>
 <translation id="7502220299952823578">"या साइट नेहमी अ‍ॅक्टिव्ह ठेवा" सूचीमध्ये जोडा</translation>
 <translation id="7502528909759062987"><ph name="DEVICE_NAME" /> वर टॅब कास्ट करणे थांबवा</translation>
@@ -6961,6 +6971,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8564894539416715395">नवीन टॅब पेज</translation>
 <translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME" /> यांना काढून टाकायचे आहे का?</translation>
 <translation id="8566916288687510520">नवीन पासवर्ड मिळाला आहे</translation>
+<translation id="8567071953506976243">विजेट ब्राउझ करा</translation>
 <translation id="8569682776816196752">कोणतीही गंतव्ये आढळली नाहीत</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" /> धोरणे</translation>
 <translation id="8571213806525832805">मागील 4 आठवड्यांमधील</translation>

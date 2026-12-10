@@ -407,6 +407,7 @@
 <translation id="144518587530125858">Не вдалося завантажити "<ph name="IMAGE_PATH" />" для теми.</translation>
 <translation id="1447895950459090752">Картка попереднього перегляду вкладки</translation>
 <translation id="1450484535522155181">Відкрити профіль гостя</translation>
+<translation id="1450831951450934841">Докладніше про функцію автоматичного вебперегляду в Gemini Enterprise</translation>
 <translation id="1451375123200651445">Веб-сторінка в одному файлі</translation>
 <translation id="1452651021404174820">Виберіть пристрій</translation>
 <translation id="1453561711872398978">Надіслати <ph name="BEGIN_LINK" />
@@ -1150,6 +1151,7 @@
 <translation id="2241634353105152135">Лише цього разу</translation>
 <translation id="2242687258748107519">Інформація про файл</translation>
 <translation id="2243452222143104807">Неактивна вкладка</translation>
+<translation id="2243830411213202683">Вміст сторінок і URL-адреси, які Gemini Enterprise використовує під час виконання завдання, надсилаються в Google і можуть перевірятися на відповідність вимогам безпеки.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Автоматично змінювати паролі</translation>
 <translation id="2246549592927364792">Отримувати описи зображень від Google?</translation>
@@ -3361,6 +3363,7 @@
 <translation id="4610022258080608778">Змінити комбінацію клавіш для вибору</translation>
 <translation id="4610493438923139095">Ненадійний</translation>
 <translation id="4610637590575890427">Ви мали на увазі перейти до <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise використовує функцію автоматичного вебперегляду, щоб шукати інформацію на ваших вкладках і виконувати для вас завдання. <ph name="LINK_BEGIN" />Докладніше.<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Перетягніть файли сюди</translation>
 <translation id="461613135510474570">Речення</translation>
 <translation id="4617001782309103936">Закороткий</translation>
@@ -3726,6 +3729,7 @@
 <translation id="4994754230098574403">Налаштування</translation>
 <translation id="4995676741161760215">Розширення ввімкнено</translation>
 <translation id="4997086284911172121">Немає з’єднання з Інтернетом.</translation>
+<translation id="4999850761179946438">Запитати Gemini про це зображення</translation>
 <translation id="5001526427543320409">Сторонні файли cookie</translation>
 <translation id="5003993274120026347">Наступне речення</translation>
 <translation id="5005498671520578047">Копіювати пароль</translation>
@@ -5642,6 +5646,7 @@
 <translation id="7130680050151101667">Не показувати цю картку</translation>
 <translation id="7131040479572660648">Переглядати ваші дані на веб-сайтах <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> і <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Додати стор&amp;інку...</translation>
+<translation id="7133176876277573225">Gemini Enterprise може допомагати вам переходити між сайтами, заповнювати форми або виконувати інші завдання.</translation>
 <translation id="7134227297966612037">Запитати про цю сторінку</translation>
 <translation id="7134951043985383439">Завантажено небезпечний файл</translation>
 <translation id="7135729336746831607">Увімкнути Bluetooth?</translation>
@@ -5816,6 +5821,7 @@
 <translation id="7312040805247765153">Не вдається встановити додаток</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Не вдалося визначити дату 1 події, тому вона не показується}one{Не вдалося визначити дату # події, тому вони не показуються}few{Не вдалося визначити дату # подій, тому вони не показуються}many{Не вдалося визначити дату # подій, тому вони не показуються}other{Не вдалося визначити дату # події, тому вони не показуються}}</translation>
+<translation id="7314814439604294185">Перш ніж виконувати чутливі завдання, Gemini Enterprise показуватиме вам свої дії і запитуватиме відповідний дозвіл. Ви можете будь-коли зупинити роботу сервісу.</translation>
 <translation id="7314989823816739632">Романтичний</translation>
 <translation id="7317342082064136423">Підтвердьте свій обліковий запис</translation>
 <translation id="731827437403763009">Інновації на основі ШІ</translation>
@@ -6078,6 +6084,7 @@
 <translation id="7605594153474022051">Синхронізація не працює</translation>
 <translation id="7606802863538485839">Відтворити ефекти</translation>
 <translation id="7607002721634913082">Призупинено</translation>
+<translation id="7611951270190687683">Використовуйте Gemini Enterprise обережно. ШІ може помилятися, а його дії – призводити до неочікуваних результатів.</translation>
 <translation id="7612050744024016345">Усі розширення</translation>
 <translation id="7612497353238585898">Активний сайт</translation>
 <translation id="7612989789287281429">Виконується вхід…</translation>

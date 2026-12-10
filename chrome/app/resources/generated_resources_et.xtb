@@ -407,6 +407,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="144518587530125858">Teemale ei õnnestunud laadida üksust <ph name="IMAGE_PATH" />.</translation>
 <translation id="1447895950459090752">Vahelehe kohal kursori hõljutamisel kuvatav eelvaatekaart</translation>
 <translation id="1450484535522155181">Ava külalise profiil</translation>
+<translation id="1450831951450934841">Lisateave Gemini Enterprise'i automaatse sirvimise kohta</translation>
 <translation id="1451375123200651445">Veebileht, üks fail</translation>
 <translation id="1452651021404174820">Valige seade</translation>
 <translation id="1453561711872398978">Saada <ph name="BEGIN_LINK" />
@@ -1141,6 +1142,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2241634353105152135">Ainult ühe korra</translation>
 <translation id="2242687258748107519">Faili teave</translation>
 <translation id="2243452222143104807">Inaktiivne vaheleht</translation>
+<translation id="2243830411213202683">Google'iga jagatakse lehe sisu ja URL-e, mida Gemini Enterprise ülesande täitmisel kasutab, ning need võidakse turvalisuse huvides üle vaadata.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Paroolide automaatne muutmine</translation>
 <translation id="2246549592927364792">Kas hankida Google'ist piltide kirjeldused?</translation>
@@ -3352,6 +3354,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4610022258080608778">Valiku otsetee muutmine</translation>
 <translation id="4610493438923139095">Ebausaldusväärne</translation>
 <translation id="4610637590575890427">Kas soovisite minna aadressile <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise kasutab teie vahelehtedel töötamiseks ja antud ülesannete täitmiseks automaatset sirvimist. <ph name="LINK_BEGIN" />Lisateave<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Pukseerige failid siia</translation>
 <translation id="461613135510474570">Lause</translation>
 <translation id="4617001782309103936">Liiga lühike</translation>
@@ -3718,6 +3721,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4994754230098574403">Seadistamine</translation>
 <translation id="4995676741161760215">Sees, laiendus on lubatud</translation>
 <translation id="4997086284911172121">Interneti-ühendus puudub.</translation>
+<translation id="4999850761179946438">Küsige Geminilt selle pildi kohta</translation>
 <translation id="5001526427543320409">Kolmanda osapoole küpsisefailid</translation>
 <translation id="5003993274120026347">Järgmine lause</translation>
 <translation id="5005498671520578047">Parooli kopeerimine</translation>
@@ -5632,6 +5636,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7130680050151101667">Ära kuva seda kaarti</translation>
 <translation id="7131040479572660648">Lugege oma andmeid veebisaitidel <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> ja <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Lisa le&amp;ht ...</translation>
+<translation id="7133176876277573225">Gemini Enterprise saab aidata teil saitidel navigeerida, vorme täita või muid teie antud ülesandeid teha.</translation>
 <translation id="7134227297966612037">Esitage selle lehe kohta küsimus</translation>
 <translation id="7134951043985383439">Laaditi alla ohtlik fail</translation>
 <translation id="7135729336746831607">Kas lülitada Bluetooth sisse?</translation>
@@ -5806,6 +5811,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7312040805247765153">Rakendust ei saa installida</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Ühele sündmusele ei saanud kuupäeva määrata ja seda ei kuvata}other{# sündmusele ei saanud kuupäeva määrata ja neid ei kuvata}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise kuvab oma toimingud ja püüab enne delikaatsete toimingute tegemist kinnitust saada. Saate igal ajal katkestada või ise üle võtta.</translation>
 <translation id="7314989823816739632">Romantiline</translation>
 <translation id="7317342082064136423">Kinnitage oma konto</translation>
 <translation id="731827437403763009">AI-uuendused</translation>
@@ -6068,6 +6074,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7605594153474022051">Sünkroonimine ei tööta</translation>
 <translation id="7606802863538485839">Esita efekte</translation>
 <translation id="7607002721634913082">Peatatud</translation>
+<translation id="7611951270190687683">Kasutage Gemini Enterprise'i tähelepanelikult. See võib teha vigu ja anda ootamatuid tulemusi.</translation>
 <translation id="7612050744024016345">Kõik laiendid</translation>
 <translation id="7612497353238585898">Aktiivne sait</translation>
 <translation id="7612989789287281429">Sisselogimine …</translation>

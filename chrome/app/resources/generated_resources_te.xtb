@@ -407,6 +407,7 @@
 <translation id="144518587530125858">థీమ్ కోసం '<ph name="IMAGE_PATH" />'ను లోడ్ చేయడం సాధ్యపడలేదు.</translation>
 <translation id="1447895950459090752">ట్యాబ్ హోవర్ ప్రివ్యూ కార్డ్</translation>
 <translation id="1450484535522155181">గెస్ట్ ప్రొఫైల్‌ను తెరవండి</translation>
+<translation id="1450831951450934841">Gemini Enterprise ఆటోమేటిక్ బ్రౌజింగ్ గురించి మరింత తెలుసుకోండి</translation>
 <translation id="1451375123200651445">వెబ్ పేజీ, ఒకే ఫైల్</translation>
 <translation id="1452651021404174820">డివైజ్‌ను ఎంచుకోండి</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
@@ -1148,6 +1149,7 @@
 <translation id="2241634353105152135">ఒకసారి మాత్రమే</translation>
 <translation id="2242687258748107519">ఫైల్ సమాచారం</translation>
 <translation id="2243452222143104807">ఇన్‌యాక్టివ్ ట్యాబ్</translation>
+<translation id="2243830411213202683">టాస్క్ సమయంలో Gemini Enterprise ఉపయోగించే పేజీ కంటెంట్ &amp; URLలు Googleకు షేర్ అవుతాయి. అలాగే భద్రతా కారణాల దృష్ట్యా వాటిని రివ్యూ చేసే అవకాశం ఉంది.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">పాస్‌వర్డ్‌లను ఆటోమేటిక్‌గా మార్చండి</translation>
 <translation id="2246549592927364792">Google నుండి చిత్ర వివరణలను పొందాలా?</translation>
@@ -3359,6 +3361,7 @@
 <translation id="4610022258080608778">'ఎంపికను ఎడిట్ చేయండి' షార్ట్‌కట్</translation>
 <translation id="4610493438923139095">ట్రస్ట్ చేయలేనిది</translation>
 <translation id="4610637590575890427">మీరు <ph name="SITE" />కు వెళ్లాలనుకుంటున్నారా?</translation>
+<translation id="4611391350618233018">Gemini Enterprise మీ ట్యాబ్‌లలో పని చేయడానికి, మీరు ఇచ్చిన టాస్క్‌లను పూర్తి చేయడానికి ఆటోమేటిక్ బ్రౌజ్‌ను ఉపయోగిస్తుంది. <ph name="LINK_BEGIN" />మరింత తెలుసుకోండి<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">ఫైళ్లను ఇక్కడకు లాగి, వదలండి</translation>
 <translation id="461613135510474570">వాక్యం</translation>
 <translation id="4617001782309103936">ఇది మరీ చిన్నది</translation>
@@ -3725,6 +3728,7 @@
 <translation id="4994754230098574403">సెటప్ చేస్తోంది</translation>
 <translation id="4995676741161760215">ఆన్‌లో ఉంది, ఎక్స్‌టెన్షన్ ఎనేబుల్ చేయబడింది</translation>
 <translation id="4997086284911172121">ఇంటర్నెట్ కనెక్షన్ లేదు.</translation>
+<translation id="4999850761179946438">ఈ ఇమేజ్ గురించి Geminiని అడగండి</translation>
 <translation id="5001526427543320409">థర్డ్-పార్టీ కుక్కీలు</translation>
 <translation id="5003993274120026347">తర్వాతి వాక్యం</translation>
 <translation id="5005498671520578047">పాస్‌వర్డ్ కాపీచేయడం</translation>
@@ -5638,6 +5642,7 @@
 <translation id="7130680050151101667">ఈ కార్డ్‌ను చూపవద్దు</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> మరియు <ph name="WEBSITE_3" />లోని మీ డేటాను చదవండి</translation>
 <translation id="713122686776214250">పే&amp;జీని జోడించండి...</translation>
+<translation id="7133176876277573225">Gemini Enterprise మీకు సైట్‌లను నావిగేట్ చేయడంలో, ఫారమ్‌లను ఫిల్ చేయడంలో లేదా మీరు ఇచ్చే ఇతర టాస్క్‌లను చేయడంలో సహాయపడుతుంది.</translation>
 <translation id="7134227297966612037">ఈ పేజీ వివరాల గురించి అడగండి</translation>
 <translation id="7134951043985383439">ప్రమాదకరమైన ఫైల్‌ను డౌన్‌లోడ్ చేశారు</translation>
 <translation id="7135729336746831607">బ్లూటూత్ ఆన్ చేయాలా?</translation>
@@ -5812,6 +5817,7 @@
 <translation id="7312040805247765153">యాప్‌ను ఇన్‌స్టాల్ చేయడం సాధ్యపడలేదు</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 ఈవెంట్ తేదీని నిర్ణయించడం సాధ్యపడలేదు, అది చూపబడదు}other{# ఈవెంట్‌లకు తేదీని కేటాయించడం సాధ్యపడలేదు, అవి చూపబడవు}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise ప్రతి చర్యకు దాని దశలను చూపుతుంది, ఇంకా ఏదైనా సున్నితమైన చర్య తీసుకునే ముందు మీ అనుమతిని తీసుకుంటుంది. మీరు ఎప్పుడైనా ఆపివేయవచ్చు లేదా టేక్ ఓవర్ చేయవచ్చు.</translation>
 <translation id="7314989823816739632">శృంగారమైన</translation>
 <translation id="7317342082064136423">మీ ఖాతాను వెరిఫై చేయండి</translation>
 <translation id="731827437403763009">AI ఇన్నోవేషన్‌లు</translation>
@@ -6074,6 +6080,7 @@
 <translation id="7605594153474022051">సింక్‌ పని చేయడం లేదు</translation>
 <translation id="7606802863538485839">ఎఫెక్ట్‌లను ప్లే చేయండి</translation>
 <translation id="7607002721634913082">పాజ్ చేయబడింది</translation>
+<translation id="7611951270190687683">Gemini Enterpriseను జాగ్రత్తగా ఉపయోగించండి. ఇది పొరపాట్లు చేయవచ్చు, అలాగే ఊహించని ఫలితాలకు దారితీయవచ్చు.</translation>
 <translation id="7612050744024016345">అన్ని ఎక్స్‌టెన్షన్‌లు</translation>
 <translation id="7612497353238585898">యాక్టివ్‌గా ఉన్న సైట్</translation>
 <translation id="7612989789287281429">మిమ్మల్ని సైన్ ఇన్ చేస్తోంది…</translation>

@@ -407,6 +407,7 @@
 <translation id="144518587530125858">تھیم کیلئے '<ph name="IMAGE_PATH" />' کو لوڈ نہیں کیا جا سکا۔</translation>
 <translation id="1447895950459090752">ٹیب ہوور پیش منظر کارڈ</translation>
 <translation id="1450484535522155181">مہمان پروفائل کھولیں</translation>
+<translation id="1450831951450934841">‏‫Gemini Enterprise کے آٹو براؤز کے بارے میں مزید جانیں</translation>
 <translation id="1451375123200651445">ویب صفحہ، واحد فائل</translation>
 <translation id="1452651021404174820">کوئی آلہ منتخب کریں</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />ڈیبگ لاگز<ph name="END_LINK" /> بھیجیں (تجویز کردہ)</translation>
@@ -1140,6 +1141,7 @@
 <translation id="2241634353105152135">بس ایک بار</translation>
 <translation id="2242687258748107519">فائل کی معلومات</translation>
 <translation id="2243452222143104807">غیر فعال ٹیب</translation>
+<translation id="2243830411213202683">‏صفحے کا وہ مواد اور URLs جو Gemini Enterprise کسی ٹاسک کے دوران استعمال کرتا ہے، ان کا اشتراک Google کے ساتھ کیا جائے گا اور حفاظت کے لیے ان کا جائزہ لیا جا سکتا ہے۔</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">پاس ورڈز کو خودکار طور پر تبدیل کریں</translation>
 <translation id="2246549592927364792">‏Google سے تصویر کی تفصیلات حاصل کریں؟</translation>
@@ -3346,6 +3348,7 @@
 <translation id="4610022258080608778">انتخاب کے شارٹ کٹ میں ترمیم کریں</translation>
 <translation id="4610493438923139095">غیر ٹرسٹ شدہ</translation>
 <translation id="4610637590575890427">کیا آپ کا مطلب <ph name="SITE" /> پر جانے سے ہے؟</translation>
+<translation id="4611391350618233018">‏‫Gemini Enterprise آپ کے ٹیبز میں کام کرنے اور آپ کے دیے گئے ٹاسکس کو مکمل کرنے کے لیے آٹو براؤز کا استعمال کرتا ہے۔ <ph name="LINK_BEGIN" />مزید جانیں<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">فائلز کو کھینچ کر یہاں ڈالیں</translation>
 <translation id="461613135510474570">جملہ</translation>
 <translation id="4617001782309103936">بہت چھوٹا</translation>
@@ -3711,6 +3714,7 @@
 <translation id="4994754230098574403">ترتیب دیا جا رہا ہے</translation>
 <translation id="4995676741161760215">آن، ایکسٹینشن فعال ہے</translation>
 <translation id="4997086284911172121">کوئی انٹرنیٹ کنکشن نہیں ہے۔</translation>
+<translation id="4999850761179946438">‏اس تصویر کے بارے میں Gemini سے پوچھیں</translation>
 <translation id="5001526427543320409">فریق ثالث کوکیز</translation>
 <translation id="5003993274120026347">اگلا جملہ</translation>
 <translation id="5005498671520578047">پاس ورڈ کاپی کریں</translation>
@@ -5623,6 +5627,7 @@
 <translation id="7130680050151101667">اس کارڈ کو نہ دکھائیں</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> اور <ph name="WEBSITE_3" /> پر اپنا ڈیٹا پڑھیں</translation>
 <translation id="713122686776214250">&amp;صفحہ شامل کریں…</translation>
+<translation id="7133176876277573225">‏‫Gemini Enterprise سائٹس نیویگیٹ کرنے، فارمز پُر کرنے یا آپ کے دیے گئے دیگر ٹاسکس کو انجام دینے میں آپ کی مدد کر سکتا ہے۔</translation>
 <translation id="7134227297966612037">اس صفحہ کے بارے میں پوچھیں</translation>
 <translation id="7134951043985383439">خطرناک فائل ڈاؤن لوڈ ہو گئی</translation>
 <translation id="7135729336746831607">بلوٹوتھ آن کریں؟</translation>
@@ -5797,6 +5802,7 @@
 <translation id="7312040805247765153">ایپ کو انسٹال نہیں کیا جا سکا</translation>
 <translation id="731239254927333251">‫Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{‫1 ایونٹ کی تاریخ نہیں دی جا سکی اور اسے نہیں دکھایا گیا ہے}other{‫# ایونٹس کی تاریخ نہیں دی جا سکی اور انہیں نہیں دکھایا گیا}}</translation>
+<translation id="7314814439604294185">‏‫Gemini Enterprise اپنے اقدامات دکھاتا ہے اور حساس اقدامات کرنے سے پہلے تصدیق کرنے کی کوشش کرتا ہے۔ آپ اسے کسی بھی وقت روک سکتے ہیں یا کنٹرول کر سکتے ہیں۔</translation>
 <translation id="7314989823816739632">رومانی</translation>
 <translation id="7317342082064136423">اپنے اکاؤنٹ کی توثیق کریں</translation>
 <translation id="731827437403763009">‏‫AI اختراعات</translation>
@@ -6059,6 +6065,7 @@
 <translation id="7605594153474022051">مطابقت پذیری کام نہیں کر رہی ہے</translation>
 <translation id="7606802863538485839">اثرات چلائیں</translation>
 <translation id="7607002721634913082">موقوف</translation>
+<translation id="7611951270190687683">‏‫Gemini Enterprise کو احتیاط سے استعمال کریں۔ اس سے غلطیاں ہو سکتی ہیں اور یہ غیر متوقع نتائج پیدا کر سکتا ہے۔</translation>
 <translation id="7612050744024016345">تمام ایکسٹینشنز</translation>
 <translation id="7612497353238585898">فعال سائٹ</translation>
 <translation id="7612989789287281429">آپ کو سائن ان کیا جا رہا ہے…</translation>

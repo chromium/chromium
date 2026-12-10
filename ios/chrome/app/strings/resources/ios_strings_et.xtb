@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 vahelehegrupp on salvestatud ja suletud}other{{count} vahelehegruppi on salvestatud ja suletud}}</translation>
 <translation id="4180726336228139707">Ainult selles seadmes</translation>
 <translation id="4181841719683918333">Keeled</translation>
+<translation id="4182186201916145900">Kui sulgete selle vahelehe, siis teie toiming lõpeb. Avage uus vaheleht, et külastada muid saite ja jätta toiming alles.</translation>
 <translation id="4183350924949589798">Kas soovite paremat turvalisust?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} nõrk parool}other{{count} nõrka parooli}}</translation>
 <translation id="4196758674971560031">Teie loodud vahelehegrupid salvestatakse vahelehegruppide jaotisse ja neid värskendatakse kõigis teie seadmetes.</translation>
@@ -2062,6 +2063,7 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="741204030948306876">Jah, sobib</translation>
 <translation id="7419565702166471774">Kasuta alati turvalist ühendust</translation>
 <translation id="7423098979219808738">Esmalt küsib</translation>
+<translation id="7424722281312397605">Lõpeta see toiming</translation>
 <translation id="7425053386765766120">Makseviisi lisamine …</translation>
 <translation id="7425346204213733349">Järjehoidjates, ajaloos, paroolides ja muudes seadetes tehtud muudatusi ei sünkroonita enam teie Google'i kontoga. Teie olemasolevad andmed jäävad siiski teie Google'i kontole.</translation>
 <translation id="742664698522525515">Kas soovite grupi säilitada?</translation>
@@ -2652,7 +2654,6 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="9144230693397287797">Värskenduste saamine teie seatud meeldetuletuste ja muudest seadmetest pärinevate vahelehtede kohta</translation>
 <translation id="914781932147356857">Märgi kõik …</translation>
 <translation id="9148126808321036104">Logige uuesti sisse</translation>
-<translation id="914964947703922647">Ülesande ülevaatamine</translation>
 <translation id="9149866541089851383">Muuda...</translation>
 <translation id="9152637745605628097">Valige teemade ja värvide hulgast või laadige üles pilt.</translation>
 <translation id="9153159728062222866">Jätke kopeerimine ja kleepimine vahele</translation>
@@ -2703,6 +2704,7 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="973788791897303708">See vahelehegrupp on täis</translation>
 <translation id="981498610235328462">Teie organisatsioon lubab sisse logida vaid teatud kontodega. Kontod, mis pole lubatud, on peidetud.</translation>
 <translation id="984275831282074731">Makseviisid</translation>
+<translation id="98469283110283864">Kas sulgeda vaheleht ja lõpetada toiming?</translation>
 <translation id="985379595344853742">Sule kõik inkognito vahelehed</translation>
 <translation id="988141524645182168">Muud seadmed</translation>
 <translation id="994184244350700431">Google Walletis: <ph name="USER_EMAIL" />.</translation>

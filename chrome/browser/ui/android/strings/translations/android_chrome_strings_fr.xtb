@@ -176,6 +176,7 @@ Seule une personne connaissant votre phrase secrète peut lire vos données chif
 <translation id="164269334534774161">Vous regardez une copie hors connexion de cette page depuis le <ph name="CREATION_TIME" />.</translation>
 <translation id="1644574205037202324">Historique</translation>
 <translation id="1645262572857218659">Se connecter avec <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Chrome a besoin de l'autorisation d'utiliser votre appareil photo pour que vous puissiez prendre des photos et les partager avec Gemini. Vous pouvez aussi gérer cela dans les <ph name="BEGIN_LINK" />Paramètres<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Vos préférences d'apparence ont été supprimées</translation>
 <translation id="1671236975893690980">Téléchargement en attente…</translation>
 <translation id="1672586136351118594">Ne plus afficher</translation>
@@ -1130,6 +1131,7 @@ Votre compte Google conserve peut-être d'autres contenus d'historique de naviga
 <translation id="5342314432463739672">Demandes d'autorisation</translation>
 <translation id="534580735623577507">Aucun site sur la période (<ph name="TIME_PERIOD" />)</translation>
 <translation id="5355191726083956201">La protection renforcée est activée</translation>
+<translation id="536615642738399091">Gemini souhaite utiliser votre appareil photo</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, onglet de navigation privée épinglé avec partage en cours</translation>
 <translation id="5375374982898812658">Vous perdrez immédiatement l'accès au groupe d'onglets "<ph name="GROUP_NAME" />", qui sera supprimé de tous vos appareils</translation>
 <translation id="537865165090710757">Enregistrer et partager</translation>

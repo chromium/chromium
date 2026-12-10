@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">हा सर्व्हर हे <ph name="DOMAIN" /> असल्याचे सिद्ध करू शकला नाही; त्याचे सुरक्षितता सर्टिफिकेट कदाचित रद्द केले असू शकते. हे कदाचित एका चुकीच्या कॉंफिगरेशनमुळे किंवा हल्लेखोराने तुमचे कनेक्शन इंटरसेप्ट केल्यामुळे झाले असू शकते.</translation>
 <translation id="2414676293664737497">मार्कडाउन</translation>
 <translation id="2414886740292270097">गडद</translation>
+<translation id="2425492359998362660">साइन न केलेले</translation>
 <translation id="2429702686644080813">तुमचा व्हिडिओ सेव्ह करण्यासाठी साइन इन करा</translation>
 <translation id="2429716554270894715">फॅब्रिक (वॉटरप्रूफ)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> ला सर्व <ph name="PROTOCOL" /> लिंक उघडण्याची अनुमती द्यायची?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">तुमची माहिती तुमच्या डिव्हाइसवर सेव्ह केली जाते</translation>
 <translation id="2683195745483370038">इतर परिणाम सापडले आहेत</translation>
 <translation id="2686919536310834199">मला लिहिण्यात मदत करा यासाठी फीडबॅक पाठवा.</translation>
+<translation id="2687416458665007743">अधिक जाणून घ्या आणि सेटिंग्जमध्ये व्यवस्थापित करा</translation>
 <translation id="2687555958734450033">सर्वोत्तम फिट</translation>
 <translation id="2688186765492306706">५०० x ७६० मिमी</translation>
 <translation id="2688969097326701645">होय, सुरू ठेवा</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 in</translation>
 <translation id="2965779286557330949">फक्त आणखी काही सेकंद...</translation>
 <translation id="2967098518029543669">तो तुमच्या Google खाते मध्ये सेव्ह करा</translation>
+<translation id="2970246374182665350">तुम्ही साइन इन केलेले असताना, सपोर्ट असलेल्या साइटवर <ph name="DOMAIN" /> हे <ph name="EMAIL" /> कन्फर्म करू शकते, जेणेकरून तुम्हाला तुमचा इनबॉक्स तपासावा लागणार नाही. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;पुन्हा करा</translation>
 <translation id="2974468223369775963">हा IBAN तुमच्या Google खाते मध्ये सेव्ह करता आला नाही. त्याऐवजी तो या डिव्हाइसवरील Chrome मध्ये सेव्ह केला आहे. तुम्ही पुढील वेळी हा IBAN वापराल, तेव्हा Chrome तुम्हाला पुन्हा विचारेल.</translation>
 <translation id="297667759942911166">टॅब गटांमध्ये सहयोग करा</translation>
