@@ -1532,7 +1532,7 @@ UIImage* SendButtonImage(BOOL highlighted,
 - (void)updateToolbarVisibility {
   using enum ComposeboxInputPlateControls;
   ComposeboxInputPlateControls requiredControlsForVisibility =
-      (kPlus | kVoice | kLens | kSend | kAskAboutThisPage);
+      (kPlus | kVoice | kLens | kQRScanner | kSend | kAskAboutThisPage);
   _toolbarView.hidden = !(_visibleControls & requiredControlsForVisibility);
 
   if (!self.compact) {
