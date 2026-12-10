@@ -455,6 +455,11 @@ constexpr int IDC_SPELLCHECK_LANGUAGES_LAST =
 
 constexpr int kTabMenuIconSize = 16;
 
+// If enabled, restricts sending of paste commands to the frame the menu was
+// opened on.
+BASE_FEATURE(kContextMenuPasteRequiresFocusedSourceFrame,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 base::OnceCallback<void(RenderViewContextMenu*)>* GetMenuShownCallback() {
   static base::NoDestructor<base::OnceCallback<void(RenderViewContextMenu*)>>
       callback;
@@ -4419,11 +4424,15 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
       break;
 
     case IDC_CONTENT_CONTEXT_PASTE:
-      source_web_contents_->Paste();
+      if (CanPasteIntoSourceFrame()) {
+        source_web_contents_->Paste();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE:
-      source_web_contents_->PasteAndMatchStyle();
+      if (CanPasteIntoSourceFrame()) {
+        source_web_contents_->PasteAndMatchStyle();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_DELETE:
@@ -4881,6 +4890,19 @@ bool RenderViewContextMenu::IsPasteAndMatchStyleEnabled() const {
   }
 
   return is_paste_and_match_style_enabled_;
+}
+
+bool RenderViewContextMenu::CanPasteIntoSourceFrame() const {
+  if (!base::FeatureList::IsEnabled(
+          kContextMenuPasteRequiresFocusedSourceFrame)) {
+    return true;
+  }
+
+  content::RenderFrameHost* source_frame =
+      source_document_at_menu_open_.AsRenderFrameHostIfValid();
+  // Ensure the target frame is the same frame the menu was opened on.
+  return source_frame && source_frame->IsActive() &&
+         source_web_contents_->GetFocusedFrame() == source_frame;
 }
 
 bool RenderViewContextMenu::IsPrintPreviewEnabled() const {

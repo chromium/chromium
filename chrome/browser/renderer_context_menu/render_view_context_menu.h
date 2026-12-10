@@ -436,6 +436,10 @@ class RenderViewContextMenu
   bool IsAddANoteEnabled() const;
   bool IsVideoFrameItemEnabled(int id) const;
 
+  // Whether this menu can send a paste command. This will return false if the
+  // document it was opened on is no longer the focused frame, true otherwise.
+  bool CanPasteIntoSourceFrame() const;
+
   // Command execution functions.
   void ExecOpenWebApp();
   void ExecProtocolHandler(int event_flags, int handler_index);
@@ -676,8 +680,7 @@ class RenderViewContextMenu
   bool glic_share_image_item_shown_ = false;
   bool glic_share_image_item_executed_ = false;
 
-  // Tracks the originating document at menu-open time so Glic actions can bail
-  // out if the tab navigated while the menu was open.
+  // The document the menu was opened on. It can go away while the menu is open.
   const content::WeakDocumentPtr source_document_at_menu_open_;
 
   base::WeakPtrFactory<RenderViewContextMenu> weak_pointer_factory_{this};
