@@ -254,7 +254,7 @@ class BlobURLTest : public testing::Test {
 
   std::string BuildComplicatedData() {
     std::string expected_result(kTestData1.substr(1, 2));
-    blob_data_->AppendData(expected_result);
+    blob_data_->AppendDataForTesting(expected_result);
 
     blob_data_->AppendFile(temp_file1_, 2, 3, temp_file_modification_time1_);
     expected_result += kTestFileData1.substr(2, 3);
@@ -270,7 +270,7 @@ class BlobURLTest : public testing::Test {
     expected_result += kTestFileSystemFileData1.substr(3, 4);
 
     auto str2 = kTestData2.substr(4, 5);
-    blob_data_->AppendData(str2);
+    blob_data_->AppendDataForTesting(str2);
     expected_result += str2;
 
     blob_data_->AppendFile(temp_file2_, 5, 6, temp_file_modification_time2_);
@@ -343,7 +343,7 @@ class BlobURLTest : public testing::Test {
 };
 
 TEST_F(BlobURLTest, TestGetSimpleDataRequest) {
-  blob_data_->AppendData(kTestData1);
+  blob_data_->AppendDataForTesting(kTestData1);
   TestSuccessNonrangeRequest(kTestData1);
 }
 
@@ -519,7 +519,7 @@ TEST_F(BlobURLTest, TestGetRangeRequest3) {
 
 TEST_F(BlobURLTest, TestExtraHeaders) {
   blob_data_->set_content_type(kTestContentType);
-  blob_data_->AppendData(kTestData1);
+  blob_data_->AppendDataForTesting(kTestData1);
   expected_status_code_ = 200;
   expected_response_ = kTestData1;
   TestRequest("GET", net::HttpRequestHeaders());
@@ -541,7 +541,7 @@ TEST_F(BlobURLTest, BrokenBlob) {
 TEST_F(BlobURLTest, InvalidRangeHeaderReturnsNetworkError) {
   base::test::ScopedFeatureList feature_list(
       features::kBlobURLFetchRangeHeaderValidation);
-  blob_data_->AppendData(kTestData1);
+  blob_data_->AppendDataForTesting(kTestData1);
   static constexpr const char* kInvalidRanges[] = {
       "", "bytes", "bytes=-", "bytes=10-5", "bytes=0-5,15-", "bytes=-0",
   };
@@ -561,7 +561,7 @@ TEST_F(BlobURLTest, InvalidRangeHeaderReturnsNetworkError) {
 TEST_F(BlobURLTest, ValidRangeHeaderWithWhitespace) {
   base::test::ScopedFeatureList feature_list(
       features::kBlobURLFetchRangeHeaderValidation);
-  blob_data_->AppendData(std::string("0123456789ABCDEF"));
+  blob_data_->AppendDataForTesting(std::string("0123456789ABCDEF"));
   net::HttpRequestHeaders extra_headers;
   extra_headers.SetHeader(net::HttpRequestHeaders::kRange, "bytes=5 - 10");
   expected_error_code_ = net::OK;
@@ -583,7 +583,7 @@ TEST_F(BlobURLTest, InvalidRangeHeaderServesFullBlobWhenValidationDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(
       features::kBlobURLFetchRangeHeaderValidation);
-  blob_data_->AppendData(kTestData1);
+  blob_data_->AppendDataForTesting(kTestData1);
   net::HttpRequestHeaders extra_headers;
   extra_headers.SetHeader(net::HttpRequestHeaders::kRange, "bytes=abc");
   expected_error_code_ = net::OK;

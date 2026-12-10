@@ -724,7 +724,7 @@ TEST_F(BlobStorageContextMojoTest, WriteBlobUnexpectedSize) {
 
   std::unique_ptr<BlobDataBuilder> builder =
       std::make_unique<BlobDataBuilder>("1234");
-  builder->AppendData(kData);
+  builder->AppendDataForTesting(kData);
   std::unique_ptr<BlobDataHandle> blob_handle =
       context_->AddFinishedBlob(std::move(builder));
 

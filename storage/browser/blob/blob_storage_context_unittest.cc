@@ -102,7 +102,7 @@ class BlobStorageContextTest : public testing::Test {
 
   std::unique_ptr<BlobDataHandle> SetupBasicBlob(const std::string& id) {
     auto builder = std::make_unique<BlobDataBuilder>(id);
-    builder->AppendData(std::string("1"));
+    builder->AppendDataForTesting(std::string("1"));
     builder->set_content_type("text/plain");
     return context_->AddFinishedBlob(std::move(builder));
   }
@@ -398,7 +398,7 @@ TEST_F(BlobStorageContextTest, MemoryUsage) {
   const std::string kId2("id2");
 
   auto builder1 = std::make_unique<BlobDataBuilder>(kId1);
-  builder1->AppendData("Data1Data2");
+  builder1->AppendDataForTesting("Data1Data2");
   EXPECT_EQ(0lu, context_->memory_controller().memory_usage());
 
   std::unique_ptr<BlobDataHandle> blob_data_handle =
@@ -437,17 +437,17 @@ TEST_F(BlobStorageContextTest, AddFinishedBlob) {
   const std::string kId3("id3");
 
   auto builder1 = std::make_unique<BlobDataBuilder>(kId1);
-  builder1->AppendData("Data1Data2");
+  builder1->AppendDataForTesting("Data1Data2");
   std::unique_ptr<BlobDataSnapshot> builder1_data = builder1->CreateSnapshot();
   std::unique_ptr<BlobDataHandle> blob_data_handle =
       context_->AddFinishedBlob(std::move(builder1));
 
   auto builder2 = std::make_unique<BlobDataBuilder>(kId2);
   builder2->AppendBlob(kId1, 5, 5, context_->registry());
-  builder2->AppendData(" is the best");
+  builder2->AppendDataForTesting(" is the best");
   BlobDataBuilder canonicalized_blob_data2(kId2);
-  canonicalized_blob_data2.AppendData("Data2");
-  canonicalized_blob_data2.AppendData(" is the best");
+  canonicalized_blob_data2.AppendDataForTesting("Data2");
+  canonicalized_blob_data2.AppendDataForTesting(" is the best");
   std::unique_ptr<BlobDataHandle> blob_data_handle2 =
       context_->AddFinishedBlob(std::move(builder2));
 
@@ -490,10 +490,10 @@ TEST_F(BlobStorageContextTest, AddFinishedBlob) {
   std::unique_ptr<BlobDataSnapshot> data3 = blob_data_handle3->CreateSnapshot();
 
   BlobDataBuilder canonicalized_blob_data3(kId3);
-  canonicalized_blob_data3.AppendData("Data2");
-  canonicalized_blob_data3.AppendData(" is the best");
-  canonicalized_blob_data3.AppendData("Data2");
-  canonicalized_blob_data3.AppendData(" is the best");
+  canonicalized_blob_data3.AppendDataForTesting("Data2");
+  canonicalized_blob_data3.AppendDataForTesting(" is the best");
+  canonicalized_blob_data3.AppendDataForTesting("Data2");
+  canonicalized_blob_data3.AppendDataForTesting(" is the best");
   EXPECT_EQ(*data3, canonicalized_blob_data3);
 
   blob_data_handle.reset();
@@ -636,8 +636,8 @@ TEST_F(BlobStorageContextTest, CompoundBlobs) {
   ASSERT_TRUE(base::Time::FromString("Mon, 14 Nov 1994, 11:30:49 GMT", &time2));
 
   auto blob_data1_builder = std::make_unique<BlobDataBuilder>(kId1);
-  blob_data1_builder->AppendData("Data1");
-  blob_data1_builder->AppendData("Data2");
+  blob_data1_builder->AppendDataForTesting("Data1");
+  blob_data1_builder->AppendDataForTesting("Data2");
   blob_data1_builder->AppendFile(base::FilePath(FILE_PATH_LITERAL("File1.txt")),
                                  10, 1024, time1);
   std::unique_ptr<BlobDataSnapshot> blob_data1 =
@@ -653,20 +653,20 @@ TEST_F(BlobStorageContextTest, CompoundBlobs) {
   EXPECT_EQ(*data, *blob_data1);
 
   auto blob_data2 = std::make_unique<BlobDataBuilder>(kId2);
-  blob_data2->AppendData("Data3");
+  blob_data2->AppendDataForTesting("Data3");
   blob_data2->AppendBlob(kId1, 8, 100, context_->registry());
   blob_data2->AppendFile(base::FilePath(FILE_PATH_LITERAL("File2.txt")), 0, 20,
                          time2);
 
   auto blob_data3_builder = std::make_unique<BlobDataBuilder>(kId3);
-  blob_data3_builder->AppendData("Data4");
+  blob_data3_builder->AppendDataForTesting("Data4");
   blob_data3_builder->AppendMojoDataItem(CreateBlobDataItemFromString("Data5"));
   std::unique_ptr<BlobDataSnapshot> blob_data3 =
       blob_data3_builder->CreateSnapshot();
 
   BlobDataBuilder canonicalized_blob_data2(kId2);
-  canonicalized_blob_data2.AppendData("Data3");
-  canonicalized_blob_data2.AppendData("a2");
+  canonicalized_blob_data2.AppendDataForTesting("Data3");
+  canonicalized_blob_data2.AppendDataForTesting("a2");
   canonicalized_blob_data2.AppendFile(
       base::FilePath(FILE_PATH_LITERAL("File1.txt")), 10, 98, time1);
   canonicalized_blob_data2.AppendFile(
@@ -703,7 +703,7 @@ TEST_F(BlobStorageContextTest, TestUnknownBrokenAndBuildingBlobReference) {
 
   // Try to create a blob with a reference to an unknown blob.
   auto builder = std::make_unique<BlobDataBuilder>(kReferencingId);
-  builder->AppendData("data");
+  builder->AppendDataForTesting("data");
   builder->AppendBlob(kUnknownId, context_->registry());
   std::unique_ptr<BlobDataHandle> handle =
       context_->AddFinishedBlob(std::move(builder));
@@ -715,7 +715,7 @@ TEST_F(BlobStorageContextTest, TestUnknownBrokenAndBuildingBlobReference) {
 
   // Try to create a blob with a reference to the broken blob.
   auto builder2 = std::make_unique<BlobDataBuilder>(kReferencingId);
-  builder2->AppendData("data");
+  builder2->AppendDataForTesting("data");
   builder2->AppendBlob(kBrokenId, context_->registry());
   handle = context_->AddFinishedBlob(std::move(builder2));
   EXPECT_TRUE(handle->IsBroken());
@@ -726,7 +726,7 @@ TEST_F(BlobStorageContextTest, TestUnknownBrokenAndBuildingBlobReference) {
 
   // Try to create a blob with a reference to the building blob.
   auto builder3 = std::make_unique<BlobDataBuilder>(kReferencingId);
-  builder3->AppendData("data");
+  builder3->AppendDataForTesting("data");
   builder3->AppendBlob(kBuildingId, context_->registry());
   handle = context_->AddFinishedBlob(std::move(builder3));
   EXPECT_TRUE(handle->IsBroken());
@@ -755,7 +755,7 @@ size_t AppendDataInBuilder(
     future_datas->emplace_back(builder->AppendFutureData(5u));
     size += 5u;
     if (index % 3 == 1) {
-      builder->AppendData("abcd");
+      builder->AppendDataForTesting("abcd");
       size += 4u;
     }
     if (index % 3 == 0) {
@@ -939,7 +939,7 @@ TEST_F(BlobStorageContextTest, MemoryUsageByCreatorIdentity) {
       base::MakeRefCounted<base::RefCountedString>("https://example.com/");
   auto builder1 = std::make_unique<BlobDataBuilder>("blob1");
   builder1->set_creator_identity(creator1);
-  builder1->AppendData("0123456789");  // 10 bytes
+  builder1->AppendDataForTesting("0123456789");  // 10 bytes
   std::unique_ptr<BlobDataHandle> handle1 =
       context_->AddFinishedBlob(std::move(builder1));
 
@@ -948,7 +948,7 @@ TEST_F(BlobStorageContextTest, MemoryUsageByCreatorIdentity) {
       base::MakeRefCounted<base::RefCountedString>("https://example.com/");
   auto builder1_dup = std::make_unique<BlobDataBuilder>("blob1_dup");
   builder1_dup->set_creator_identity(creator1_dup);
-  builder1_dup->AppendData("abcde");  // 5 bytes
+  builder1_dup->AppendDataForTesting("abcde");  // 5 bytes
   std::unique_ptr<BlobDataHandle> handle1_dup =
       context_->AddFinishedBlob(std::move(builder1_dup));
 
@@ -956,13 +956,13 @@ TEST_F(BlobStorageContextTest, MemoryUsageByCreatorIdentity) {
       base::MakeRefCounted<base::RefCountedString>("https://google.com/");
   auto builder2 = std::make_unique<BlobDataBuilder>("blob2");
   builder2->set_creator_identity(creator2);
-  builder2->AppendData("0123456789abcdef");  // 16 bytes
+  builder2->AppendDataForTesting("0123456789abcdef");  // 16 bytes
   std::unique_ptr<BlobDataHandle> handle2 =
       context_->AddFinishedBlob(std::move(builder2));
 
   auto builder3 = std::make_unique<BlobDataBuilder>("blob3");
   // Null creator identity (Unknown Creator)
-  builder3->AppendData("0123");  // 4 bytes
+  builder3->AppendDataForTesting("0123");  // 4 bytes
   std::unique_ptr<BlobDataHandle> handle3 =
       context_->AddFinishedBlob(std::move(builder3));
 

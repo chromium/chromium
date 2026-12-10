@@ -84,7 +84,7 @@ class BlobImplTest : public testing::Test {
       const std::string& contents) {
     auto builder = std::make_unique<BlobDataBuilder>(uuid);
     builder->set_content_type("text/plain");
-    builder->AppendData(contents);
+    builder->AppendDataForTesting(contents);
     return context_->AddFinishedBlob(std::move(builder));
   }
 

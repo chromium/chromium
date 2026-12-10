@@ -18,7 +18,7 @@ ScopedTextBlob::ScopedTextBlob(BlobStorageContext* context,
   DCHECK(context_);
   auto blob_builder = std::make_unique<BlobDataBuilder>(blob_id_);
   if (!data.empty())
-    blob_builder->AppendData(data);
+    blob_builder->AppendDataForTesting(data);
   handle_ = context_->AddFinishedBlob(std::move(blob_builder));
 }
 

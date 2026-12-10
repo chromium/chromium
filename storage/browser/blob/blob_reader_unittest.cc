@@ -316,7 +316,7 @@ TEST_F(BlobReaderTest, BasicMemory) {
   auto b = std::make_unique<BlobDataBuilder>("uuid");
   const std::string kData("Hello!!!");
   const size_t kDataSize = 8ul;
-  b->AppendData(kData);
+  b->AppendDataForTesting(kData);
   this->InitializeReader(std::move(b));
 
   int size_result = -1;
@@ -437,7 +437,7 @@ TEST_F(BlobReaderTest, BufferLargerThanMemory) {
   const std::string kData("Hello!!!");
   const size_t kDataSize = 8ul;
   const size_t kBufferSize = 10ul;
-  b->AppendData(kData);
+  b->AppendDataForTesting(kData);
   this->InitializeReader(std::move(b));
 
   int size_result = -1;
@@ -465,7 +465,7 @@ TEST_F(BlobReaderTest, MemoryRange) {
   const size_t kDataSize = 8ul;
   const size_t kSeekOffset = 2ul;
   const uint64_t kReadLength = 4ull;
-  b->AppendData(kData);
+  b->AppendDataForTesting(kData);
   this->InitializeReader(std::move(b));
 
   int size_result = -1;
@@ -492,7 +492,7 @@ TEST_F(BlobReaderTest, BufferSmallerThanMemory) {
   auto b = std::make_unique<BlobDataBuilder>("uuid");
   const std::string kData("Hello!!!");
   const size_t kBufferSize = 4ul;
-  b->AppendData(kData);
+  b->AppendDataForTesting(kData);
   this->InitializeReader(std::move(b));
 
   int size_result = -1;
@@ -535,7 +535,7 @@ TEST_F(BlobReaderTest, SegmentedBufferAndMemory) {
     for (size_t j = 0; j < kItemSize; j++) {
       buf[j] = current_value++;
     }
-    b->AppendData(std::string(buf.data(), kItemSize));
+    b->AppendDataForTesting(std::string(buf.data(), kItemSize));
   }
   this->InitializeReader(std::move(b));
 
@@ -938,9 +938,9 @@ TEST_F(BlobReaderTest, MixedContent) {
   const FilePath kData1Path = FilePath::FromUTF8Unsafe("/fake/file.txt");
 
   b->AppendFile(kData1Path, 0, kData1.size(), kTime);
-  b->AppendData(kData2);
+  b->AppendDataForTesting(kData2);
   b->AppendMojoDataItem(CreateBlobDataItemFromString(kData3));
-  b->AppendData(kData4);
+  b->AppendDataForTesting(kData4);
 
   this->InitializeReader(std::move(b));
 
@@ -998,7 +998,7 @@ TEST_F(BlobReaderTest, StateErrors) {
 
   // Case: Not calling CalculateSize before SetReadRange.
   auto builder1 = std::make_unique<BlobDataBuilder>("uuid1");
-  builder1->AppendData(kData);
+  builder1->AppendDataForTesting(kData);
   InitializeReader(std::move(builder1));
   EXPECT_EQ(BlobReader::Status::NET_ERROR, reader_->SetReadRange(0, 10));
   EXPECT_EQ(net::ERR_UNEXPECTED, reader_->net_error());
@@ -1008,7 +1008,7 @@ TEST_F(BlobReaderTest, StateErrors) {
 
   // Case: Not calling CalculateSize before Read.
   auto builder2 = std::make_unique<BlobDataBuilder>("uuid2");
-  builder2->AppendData(kData);
+  builder2->AppendDataForTesting(kData);
   InitializeReader(std::move(builder2));
   EXPECT_EQ(BlobReader::Status::NET_ERROR,
             reader_->Read(buffer.get(), 10, &bytes_read,
@@ -1108,7 +1108,7 @@ TEST_F(BlobReaderTest, RangeError) {
 
   // Case: offset too high.
   auto b = std::make_unique<BlobDataBuilder>("uuid1");
-  b->AppendData(kData);
+  b->AppendDataForTesting(kData);
   this->InitializeReader(std::move(b));
   int size_result = -1;
   EXPECT_EQ(BlobReader::Status::DONE, reader_->CalculateSize(base::BindOnce(
@@ -1120,7 +1120,7 @@ TEST_F(BlobReaderTest, RangeError) {
 
   // Case: length too long.
   auto b2 = std::make_unique<BlobDataBuilder>("uuid2");
-  b2->AppendData(kData);
+  b2->AppendDataForTesting(kData);
   this->InitializeReader(std::move(b2));
   size_result = -1;
   EXPECT_EQ(BlobReader::Status::DONE, reader_->CalculateSize(base::BindOnce(

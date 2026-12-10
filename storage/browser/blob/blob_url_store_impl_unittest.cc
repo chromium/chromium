@@ -99,7 +99,7 @@ class BlobURLStoreImplTestP
     std::string uuid = base::Uuid::GenerateRandomV4().AsLowercaseString();
     auto builder = std::make_unique<BlobDataBuilder>(uuid);
     builder->set_content_type("text/plain");
-    builder->AppendData(contents);
+    builder->AppendDataForTesting(contents);
     mojo::PendingRemote<blink::mojom::Blob> blob;
     BlobImpl::Create(context_->AddFinishedBlob(std::move(builder)),
                      blob.InitWithNewPipeAndPassReceiver());

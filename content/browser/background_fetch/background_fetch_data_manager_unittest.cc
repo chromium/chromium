@@ -851,7 +851,7 @@ class BackgroundFetchDataManagerTest
   blink::mojom::SerializedBlobPtr BuildBlob(const std::string data) {
     auto blob_data = std::make_unique<storage::BlobDataBuilder>(
         "blob-id:" + base::Uuid::GenerateRandomV4().AsLowercaseString());
-    blob_data->AppendData(data);
+    blob_data->AppendDataForTesting(data);
     std::unique_ptr<storage::BlobDataHandle> blob_handle =
         background_fetch_data_manager_->blob_storage_context_->context()
             ->AddFinishedBlob(std::move(blob_data));
