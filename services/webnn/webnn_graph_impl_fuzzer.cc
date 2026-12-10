@@ -15,6 +15,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "base/check.h"
 #include "base/clang_profiling_buildflags.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
@@ -3070,42 +3071,35 @@ void BuildAndCompute(
     mojo::Remote<mojom::WebNNGraphBuilder> graph_builder_remote,
     mojom::GraphInfoPtr graph_info,
     base::flat_map<std::string, base::span<const uint8_t>> named_inputs) {
-  // Create input tensors.
-  std::vector<std::pair<std::string, TensorRemoteAndHandle>>
-      named_input_remotes_and_handles;
-  named_input_remotes_and_handles.reserve(graph_info->input_operands.size());
-
+  // Collect tensor metadata before moving `graph_info` into CreateGraph().
+  std::vector<std::pair<std::string, mojom::TensorInfoPtr>> input_tensor_infos;
+  input_tensor_infos.reserve(graph_info->input_operands.size());
   for (OperandId operand_id : graph_info->input_operands) {
     const mojom::Operand& operand =
         *graph_info->operands.at(operand_id.value());
     ASSERT_TRUE(operand.name.has_value());
-
-    auto it = named_inputs.find(*operand.name);
-    ASSERT_TRUE(it != named_inputs.end());
-
-    auto tensor_info = mojom::TensorInfo::New(
-        operand.descriptor, MLTensorUsage{MLTensorUsageFlags::kWrite});
-    named_input_remotes_and_handles.emplace_back(
-        *operand.name, CreateTensorWithValues(
-                           context_remote, std::move(tensor_info), it->second));
+    ASSERT_TRUE(named_inputs.contains(*operand.name));
+    input_tensor_infos.emplace_back(
+        *operand.name,
+        mojom::TensorInfo::New(operand.descriptor,
+                               MLTensorUsage{MLTensorUsageFlags::kWrite}));
   }
 
-  // Create output tensors.
-  std::vector<std::pair<std::string, TensorRemoteAndHandle>>
-      named_output_remotes_and_handles;
-  named_output_remotes_and_handles.reserve(graph_info->output_operands.size());
-
+  std::vector<std::pair<std::string, mojom::TensorInfoPtr>> output_tensor_infos;
+  output_tensor_infos.reserve(graph_info->output_operands.size());
   for (OperandId operand_id : graph_info->output_operands) {
     const mojom::Operand& operand =
         *graph_info->operands.at(operand_id.value());
     ASSERT_TRUE(operand.name.has_value());
-
-    auto tensor_info = mojom::TensorInfo::New(
-        operand.descriptor, MLTensorUsage{MLTensorUsageFlags::kRead});
-    named_output_remotes_and_handles.emplace_back(
-        *operand.name, CreateTensor(context_remote, std::move(tensor_info)));
+    output_tensor_infos.emplace_back(
+        *operand.name,
+        mojom::TensorInfo::New(operand.descriptor,
+                               MLTensorUsage{MLTensorUsageFlags::kRead}));
   }
 
+  // Compile the graph before creating tensors so input/output tensor buffers do
+  // not overlap with temporary model compilation memory, and skip tensor
+  // allocation entirely when graph creation fails.
   base::test::TestFuture<
       base::expected<mojom::CreateGraphSuccessPtr, mojom::ErrorPtr>>
       create_graph_future;
@@ -3119,6 +3113,28 @@ void BuildAndCompute(
   graph_builder_remote.reset();
 
   blink::WebNNGraphToken graph_token = create_graph_result.value()->graph_token;
+
+  // Create input tensors.
+  std::vector<std::pair<std::string, TensorRemoteAndHandle>>
+      named_input_remotes_and_handles;
+  named_input_remotes_and_handles.reserve(input_tensor_infos.size());
+  for (auto& [name, tensor_info] : input_tensor_infos) {
+    auto it = named_inputs.find(name);
+    CHECK(it != named_inputs.end());
+    base::span<const uint8_t> data = it->second;
+    named_input_remotes_and_handles.emplace_back(
+        std::move(name),
+        CreateTensorWithValues(context_remote, std::move(tensor_info), data));
+  }
+
+  // Create output tensors.
+  std::vector<std::pair<std::string, TensorRemoteAndHandle>>
+      named_output_remotes_and_handles;
+  named_output_remotes_and_handles.reserve(output_tensor_infos.size());
+  for (auto& [name, tensor_info] : output_tensor_infos) {
+    named_output_remotes_and_handles.emplace_back(
+        std::move(name), CreateTensor(context_remote, std::move(tensor_info)));
+  }
 
   std::vector<std::pair<std::string, blink::WebNNTensorToken>>
       named_input_handles;
