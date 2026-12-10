@@ -36,11 +36,13 @@ class WebRequestPermissions {
     // No host permission check. Requests initiated by policy or user blocked
     // hosts are still denied.
     DO_NOT_CHECK_HOST = 0,
-    // Permission needed for given request URL.
+    // Permission needed for given request URL. Sub-resource requests to
+    // withheld hosts are allowed if the extension has access to the request
+    // initiator (excluding the extension's own origin).
     // TODO(karandeepb): Remove this checking mode.
     REQUIRE_HOST_PERMISSION_FOR_URL,
     // Same as REQUIRE_HOST_PERMISSION_FOR_URL but sub-resource requests will
-    // also need access to the request initiator.
+    // also need access to the request initiator when present and non-opaque.
     REQUIRE_HOST_PERMISSION_FOR_URL_AND_INITIATOR,
     // Permission needed for <all_urls>.
     REQUIRE_ALL_URLS

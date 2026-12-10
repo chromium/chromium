@@ -427,10 +427,14 @@ TEST_F(ExtensionWebRequestPermissionsTest,
   const GURL chromium_org("https://chromium.org");
   const url::Origin example_com_origin(url::Origin::Create(example_com));
   const url::Origin chromium_org_origin(url::Origin::Create(chromium_org));
+  const url::Origin extension_origin = extension->origin();
+  const url::Origin sandboxed_extension_origin =
+      extension_origin.DeriveNewOpaqueOrigin();
 
   GURL urls[] = {example_com, chromium_org};
-  std::optional<url::Origin> initiators[] = {std::nullopt, example_com_origin,
-                                             chromium_org_origin};
+  std::optional<url::Origin> initiators[] = {
+      std::nullopt, example_com_origin, chromium_org_origin, extension_origin,
+      sandboxed_extension_origin};
   WebRequestResourceType types[] = {WebRequestResourceType::OTHER,
                                     WebRequestResourceType::MAIN_FRAME};
 
@@ -456,11 +460,18 @@ TEST_F(ExtensionWebRequestPermissionsTest,
                                       ManifestPermissionSet(), all_urls.Clone(),
                                       URLPatternSet()));
 
-  // example.com isn't granted, so without an initiator or with an initiator
-  // that the extension doesn't have access to, access is withheld.
+  // example.com isn't granted, so without an initiator, with an initiator that
+  // the extension doesn't have access to, or when initiated by the extension
+  // itself, access is withheld.
   EXPECT_EQ(
       PermissionsData::PageAccess::kWithheld,
       get_access(example_com, std::nullopt, WebRequestResourceType::OTHER));
+  EXPECT_EQ(
+      PermissionsData::PageAccess::kWithheld,
+      get_access(example_com, extension_origin, WebRequestResourceType::OTHER));
+  EXPECT_EQ(PermissionsData::PageAccess::kWithheld,
+            get_access(example_com, sandboxed_extension_origin,
+                       WebRequestResourceType::OTHER));
   EXPECT_EQ(PermissionsData::PageAccess::kWithheld,
             get_access(example_com, example_com_origin,
                        WebRequestResourceType::MAIN_FRAME));
@@ -537,10 +548,16 @@ TEST_F(ExtensionWebRequestPermissionsTest,
   const GURL kAllowedUrl(kGoogleCom);
   const GURL kWithheldUrl(kExampleCom);
   const GURL kDeniedUrl(kYahooCom);
+  const GURL kExtensionUrl = extension->GetResourceURL("page.html");
   const url::Origin kAllowedOrigin(url::Origin::Create(kAllowedUrl));
   const url::Origin kWithheldOrigin(url::Origin::Create(kWithheldUrl));
   const url::Origin kDeniedOrigin(url::Origin::Create(kDeniedUrl));
   const url::Origin kOpaqueOrigin;
+  const url::Origin kExtensionOrigin = extension->origin();
+  const url::Origin kSandboxedExtensionOrigin =
+      kExtensionOrigin.DeriveNewOpaqueOrigin();
+  const url::Origin kOtherExtensionOrigin =
+      ExtensionBuilder("other_ext").Build()->origin();
   struct {
     std::optional<url::Origin> initiator;
     GURL url;
@@ -556,6 +573,39 @@ TEST_F(ExtensionWebRequestPermissionsTest,
       {kOpaqueOrigin, kWithheldUrl, PageAccess::kWithheld,
        PageAccess::kWithheld},
       {kOpaqueOrigin, kDeniedUrl, PageAccess::kDenied, PageAccess::kDenied},
+
+      // Regression tests for crbug.com/589473287 and crbug.com/575038662:
+      // The extension's own origin is implicitly allowed by
+      // GetHostAccessForURL(), so it must not upgrade withheld target URLs;
+      // access follows the target URL (allowed for granted hosts and the
+      // extension's own resources, withheld for withheld hosts, denied for
+      // unrequested hosts).
+      {kExtensionOrigin, kAllowedUrl, PageAccess::kAllowed,
+       PageAccess::kAllowed},
+      {kExtensionOrigin, kWithheldUrl, PageAccess::kWithheld,
+       PageAccess::kWithheld},
+      {kExtensionOrigin, kDeniedUrl, PageAccess::kDenied, PageAccess::kDenied},
+      {kExtensionOrigin, kExtensionUrl, PageAccess::kAllowed,
+       PageAccess::kAllowed},
+
+      // Sandboxed extension pages have an opaque initiator, so access also
+      // follows the target URL (withheld targets stay withheld).
+      {kSandboxedExtensionOrigin, kAllowedUrl, PageAccess::kAllowed,
+       PageAccess::kAllowed},
+      {kSandboxedExtensionOrigin, kWithheldUrl, PageAccess::kWithheld,
+       PageAccess::kWithheld},
+      {kSandboxedExtensionOrigin, kDeniedUrl, PageAccess::kDenied,
+       PageAccess::kDenied},
+
+      // Another extension's origin is never accessible, so sub-resources it
+      // initiates are always denied (while navigations depend only on the
+      // target URL).
+      {kOtherExtensionOrigin, kAllowedUrl, PageAccess::kDenied,
+       PageAccess::kAllowed},
+      {kOtherExtensionOrigin, kWithheldUrl, PageAccess::kDenied,
+       PageAccess::kWithheld},
+      {kOtherExtensionOrigin, kDeniedUrl, PageAccess::kDenied,
+       PageAccess::kDenied},
 
       {kDeniedOrigin, kAllowedUrl, PageAccess::kDenied, PageAccess::kAllowed},
       {kDeniedOrigin, kWithheldUrl, PageAccess::kDenied, PageAccess::kWithheld},

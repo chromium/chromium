@@ -110,6 +110,7 @@
 #include "extensions/browser/lazy_context_id.h"
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
+#include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/service_worker/service_worker_task_queue.h"
 #include "extensions/browser/service_worker/service_worker_test_utils.h"
@@ -120,6 +121,7 @@
 #include "extensions/common/mojom/event_router.mojom-test-utils.h"
 #include "extensions/common/switches.h"
 #include "extensions/test/extension_test_message_listener.h"
+#include "extensions/test/permissions_manager_waiter.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
 #include "google_apis/gaia/gaia_switches.h"
@@ -2407,6 +2409,78 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
 
   EXPECT_TRUE(HasSeenWebRequestInBackgroundScript(extension, profile(),
                                                   kCrossSiteHost));
+}
+
+// Tests that an extension with withheld host permissions does not observe
+// webRequest events for requests initiated by the extension itself to withheld
+// hosts, while still observing them for granted hosts.
+IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
+                       WebRequestWithheldPermissionsExtensionInitiated) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Web Request Withheld Extension Initiated",
+    "manifest_version": 3,
+    "version": "1.0",
+    "permissions": ["webRequest"],
+    "host_permissions": ["<all_urls>"],
+    "background": {"service_worker": "sw.js"}
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("sw.js"), R"(
+    const seenHosts = [];
+    let resolveBarrier = null;
+    chrome.webRequest.onBeforeSendHeaders.addListener(
+        (details) => {
+          const host = new URL(details.url).hostname;
+          seenHosts.push(host);
+          if (host === 'allowed.com' && resolveBarrier) {
+            resolveBarrier();
+          }
+        },
+        {urls: ['<all_urls>']},
+        ['requestHeaders', 'extraHeaders']);
+    self.runFetches = async (withheldUrl, allowedUrl) => {
+      const barrier = new Promise((resolve) => { resolveBarrier = resolve; });
+      await fetch(withheldUrl, {mode: 'no-cors', cache: 'no-store'});
+      await fetch(allowedUrl, {cache: 'no-store'});
+      await barrier;
+      return seenHosts;
+    };
+    chrome.test.sendMessage('ready');
+  )");
+
+  ExtensionTestMessageListener ready_listener("ready");
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  ScriptingPermissionsModifier modifier(profile(),
+                                        base::WrapRefCounted(extension));
+  {
+    PermissionsManagerWaiter waiter(PermissionsManager::Get(profile()));
+    modifier.SetWithholdHostPermissions(true);
+    waiter.WaitForExtensionPermissionsUpdate();
+  }
+  {
+    PermissionsManagerWaiter waiter(PermissionsManager::Get(profile()));
+    modifier.GrantHostPermission(GURL("http://allowed.com/"));
+    waiter.WaitForExtensionPermissionsUpdate();
+  }
+
+  const GURL withheld_url =
+      embedded_test_server()->GetURL("example.com", "/empty.html");
+  const GURL allowed_url =
+      embedded_test_server()->GetURL("allowed.com", "/empty.html");
+  base::Value result = ExecuteScriptAndReturnValue(
+      extension->id(), profile(),
+      content::JsReplace(
+          "self.runFetches($1, $2).then("
+          "    hosts => chrome.test.sendScriptResult(hosts),"
+          "    err => chrome.test.sendScriptResult(String(err)));",
+          withheld_url, allowed_url));
+  ASSERT_TRUE(result.is_list()) << result;
+  EXPECT_EQ(base::ListValue().Append("allowed.com"), result.GetList());
 }
 
 // Tests behavior when an extension has withheld access to a request's URL, but
