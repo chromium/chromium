@@ -3636,6 +3636,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
 
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kOk, 1);
+  histograms.ExpectUniqueSample("Ttc.GetPointer.AnswerSource",
+                                GetPointerAnswerSource::kPress, 1);
   // The actor's tool, which answered, records how it went about it.
   histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 1);
   histograms.ExpectTotalCount("Ttc.GetPointer.TotalLatency", 1);
@@ -3668,10 +3670,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, NoActivePointer) {
             base::DictValue().Set("status", "no_active_pointer"));
   EXPECT_FALSE(response.visual_content());
 
-  // The outcome and the latency are recorded for a call that is not answered
-  // with an image, but no count of locations.
+  // The outcome and latency are recorded for a call that is not answered with
+  // an image, but no answer source and no count of locations.
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kNoActivePointer, 1);
+  histograms.ExpectTotalCount("Ttc.GetPointer.AnswerSource", 0);
   histograms.ExpectTotalCount("Ttc.GetPointer.TotalLatency", 1);
   histograms.ExpectTotalCount("Ttc.GetPointer.LocationCount", 0);
   // The page was captured, to see whether the user had selected something.
@@ -3709,6 +3712,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
 
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kOk, 1);
+  histograms.ExpectUniqueSample("Ttc.GetPointer.AnswerSource",
+                                GetPointerAnswerSource::kSelection, 1);
   histograms.ExpectUniqueSample("Ttc.GetPointer.LocationCount", 0, 1);
 }
 
@@ -3726,6 +3731,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, DisallowedUrl) {
                     actor::mojom::ActionResultCode::kActionsBlockedForScheme);
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kPageNotAllowed, 1);
+  histograms.ExpectTotalCount("Ttc.GetPointer.AnswerSource", 0);
 }
 
 // Whether the user is pointing or not: the page would have to be captured to
@@ -3744,6 +3750,69 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
                     actor::mojom::ActionResultCode::kActionsBlockedForScheme);
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kPageNotAllowed, 1);
+}
+
+// An answer that comes from where the pointer rests is recorded as a dwell.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
+                       RecordsDwellAnswerSource) {
+  SessionControllerImpl* controller = StartSessionAt(PageWithText());
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "document.body.innerHTML = \"<button style='position: fixed; left: 0; "
+      "top: 0; width: 100%; height: 100%'>Buy</button>\";"));
+
+  // A pointer resting longer than min_dwell_duration (300 ms) is a dwell.
+  base::HistogramTester histograms;
+  controller->pointer_tracker()->Clear();
+  controller->pointer_tracker()->RecordSample(
+      base::TimeTicks::Now() - base::Milliseconds(500), gfx::PointF(30, 18));
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+  histograms.ExpectUniqueSample("Ttc.GetPointer.AnswerSource",
+                                GetPointerAnswerSource::kDwell, 1);
+}
+
+// A session in which the pointer has to rest for an hour to dwell, so that a
+// pointer that has stopped is still taken to be moving however slow the test
+// runs.
+class ToolControllerGetPointerNoDwellBrowserTest
+    : public ToolControllerGetPointerBrowserTest {
+ public:
+  ToolControllerGetPointerNoDwellBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        actor::kActorGetPointerTool,
+        {{"min_dwell_duration", "1h"},
+         {"capture_timeout", CaptureTimeoutParam()}});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// An answer that comes from where the pointer just moved, without a dwell or
+// a press, is recorded as moving.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerNoDwellBrowserTest,
+                       RecordsMovingAnswerSource) {
+  SessionControllerImpl* controller = StartSessionAt(PageWithText());
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "document.body.innerHTML = \"<button style='position: fixed; left: 0; "
+      "top: 0; width: 100%; height: 100%'>Buy</button>\";"));
+
+  base::HistogramTester histograms;
+  controller->pointer_tracker()->Clear();
+  controller->pointer_tracker()->RecordSample(
+      base::TimeTicks::Now() - base::Milliseconds(10), gfx::PointF(40, 24));
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+  histograms.ExpectUniqueSample("Ttc.GetPointer.AnswerSource",
+                                GetPointerAnswerSource::kMoving, 1);
 }
 
 // What the user points at is found on a page that is zoomed in too: the
@@ -3964,6 +4033,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   ASSERT_TRUE(response.visual_content());
   EXPECT_FALSE(
       gfx::JPEGCodec::Decode(response.visual_content()->image_data).isNull());
+  histograms.ExpectUniqueSample("Ttc.GetPointer.AnswerSource",
+                                GetPointerAnswerSource::kWord, 1);
   histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
 }
 
@@ -4147,6 +4218,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
 // interrupts the model, which continues the request.
 IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
                        ModelFinishingTurnClearsSnapshots) {
+  base::HistogramTester histograms;
   raw_ptr<FakeSpeechSource> source = nullptr;
   SessionControllerImpl* controller = StartSpeechSession(&source);
   ASSERT_TRUE(controller);
@@ -4170,11 +4242,15 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   controller->OnModelInterrupted();
   controller->OnModelTurnComplete();
   EXPECT_EQ(cache->snapshot_count_for_testing(), 2u);
+  histograms.ExpectTotalCount("Ttc.GetPointer.Speech.WordsDetectedPerTurn", 0);
 
-  // The model answers and finishes its turn, which ends the request.
+  // The model answers and finishes its turn, which ends the request. The
+  // words of the whole request are counted as one turn's.
   controller->OnSpeakerChanged(Speaker::kModel);
   controller->OnSpeakerChanged(Speaker::kIdle);
   EXPECT_EQ(cache->snapshot_count_for_testing(), 0u);
+  histograms.ExpectUniqueSample("Ttc.GetPointer.Speech.WordsDetectedPerTurn", 2,
+                                1);
 }
 
 // A get_pointer call that arrives while the capture for a word is still under

@@ -47,6 +47,28 @@ enum class GetPointerOutcome {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ttc/enums.xml:TtcGetPointerOutcome)
 
+// Where a get_pointer call that was answered with an image got what it shows,
+// for the Ttc.GetPointer.AnswerSource histogram.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(TtcGetPointerAnswerSource)
+enum class GetPointerAnswerSource {
+  // Answered from one or more speech-triggered snapshots.
+  kWord = 0,
+  // Answered from a press during the turn.
+  kPress = 1,
+  // Answered from a dwell during the turn.
+  kDwell = 2,
+  // Answered from a moving pointer (no dwell or press).
+  kMoving = 3,
+  // Answered with what the user had selected.
+  kSelection = 4,
+  kMaxValue = kSelection,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ttc/enums.xml:TtcGetPointerAnswerSource)
+
 // Returns where the user pointed during their turn in `session_controller`'s
 // session, most recent first, for the request to the actor's tool. The session
 // must track the pointer (see SessionControllerImpl::pointer_tracker()), as it

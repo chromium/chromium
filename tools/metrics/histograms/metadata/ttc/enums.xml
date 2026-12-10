@@ -18,6 +18,18 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
 
 <enums>
 
+<!-- LINT.IfChange(TtcGetPointerAnswerSource) -->
+
+<enum name="TtcGetPointerAnswerSource">
+  <int value="0" label="Word"/>
+  <int value="1" label="Press"/>
+  <int value="2" label="Dwell"/>
+  <int value="3" label="Moving"/>
+  <int value="4" label="Selection"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ttc/core/get_pointer_tool.h:TtcGetPointerAnswerSource) -->
+
 <!-- LINT.IfChange(TtcGetPointerOutcome) -->
 
 <enum name="TtcGetPointerOutcome">

@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/ttc/core/speech/fake_speech_source.h"
@@ -256,6 +257,94 @@ TEST_F(SessionSpeechMonitorTest, WordCallbackMayStopOrDestroyMonitor) {
   source->EmitHypothesis("compare this with that", /*is_final=*/false);
   EXPECT_EQ(detected_.size(), 1u);
   EXPECT_FALSE(monitor_);
+}
+
+TEST_F(SessionSpeechMonitorTest, RecordsWordsDetectedAndRetractedPerTurn) {
+  base::HistogramTester turn_histograms;
+  CreateMonitor();
+
+  // Turn 1: the user speaks with no deictic words, and the model answers.
+  monitor_->OnSpeakerChanged(Speaker::kUser);
+  source_->EmitHypothesis("open a new tab", /*is_final=*/true);
+  monitor_->OnSpeakerChanged(Speaker::kIdle);
+  monitor_->OnSpeakerChanged(Speaker::kModel);
+  monitor_->OnSpeakerChanged(Speaker::kIdle);
+  // A change of speaker does not end the turn by itself.
+  turn_histograms.ExpectTotalCount("Ttc.GetPointer.Speech.WordsDetectedPerTurn",
+                                   0);
+  monitor_->OnTurnEnded();
+  turn_histograms.ExpectBucketCount(
+      "Ttc.GetPointer.Speech.WordsDetectedPerTurn", 0, 1);
+  turn_histograms.ExpectBucketCount(
+      "Ttc.GetPointer.Speech.WordsRetractedPerTurn", 0, 1);
+
+  // Turn 2: two words detected, one retracted. The user then interrupts the
+  // model, which continues the turn, and says one more word.
+  monitor_->OnSpeakerChanged(Speaker::kUser);
+  source_->EmitHypothesis("look at this and that", /*is_final=*/false);
+  source_->EmitHypothesis("look at this and the", /*is_final=*/true);
+  monitor_->OnSpeakerChanged(Speaker::kModel);
+  // Echo while model speaks is not counted.
+  source_->EmitHypothesis("this is a button", /*is_final=*/true);
+  monitor_->OnSpeakerChanged(Speaker::kUser);
+  source_->EmitHypothesis("click here", /*is_final=*/true);
+  monitor_->OnSpeakerChanged(Speaker::kModel);
+  monitor_->OnSpeakerChanged(Speaker::kIdle);
+  turn_histograms.ExpectTotalCount("Ttc.GetPointer.Speech.WordsDetectedPerTurn",
+                                   1);
+  monitor_->OnTurnEnded();
+  turn_histograms.ExpectBucketCount(
+      "Ttc.GetPointer.Speech.WordsDetectedPerTurn", 3, 1);
+  turn_histograms.ExpectBucketCount(
+      "Ttc.GetPointer.Speech.WordsRetractedPerTurn", 1, 1);
+
+  // Turn 3: a word is heard before the user is reported to be speaking, then
+  // the session stops mid-turn, which records the turn.
+  source_->EmitHypothesis("and this one", /*is_final=*/false);
+  monitor_->Stop();
+  turn_histograms.ExpectBucketCount(
+      "Ttc.GetPointer.Speech.WordsDetectedPerTurn", 1, 1);
+  turn_histograms.ExpectBucketCount(
+      "Ttc.GetPointer.Speech.WordsRetractedPerTurn", 0, 2);
+  turn_histograms.ExpectTotalCount("Ttc.GetPointer.Speech.WordsDetectedPerTurn",
+                                   3);
+  turn_histograms.ExpectTotalCount(
+      "Ttc.GetPointer.Speech.WordsRetractedPerTurn", 3);
+}
+
+TEST_F(SessionSpeechMonitorTest,
+       SkipsTurnWordMetricsWithoutActiveUserTurnAndStopsOnce) {
+  base::HistogramTester turn_histograms;
+
+  // A session with no user turn (including a model greeting) records nothing.
+  CreateMonitor();
+  monitor_->OnSpeakerChanged(Speaker::kModel);
+  monitor_->OnSpeakerChanged(Speaker::kIdle);
+  monitor_->OnTurnEnded();
+  monitor_->Stop();
+  turn_histograms.ExpectTotalCount("Ttc.GetPointer.Speech.WordsDetectedPerTurn",
+                                   0);
+
+  // Turns after the recognizer becomes unavailable do not record synthetic
+  // 0-word turns.
+  CreateMonitor();
+  source_->EmitUnavailable();
+  monitor_->OnSpeakerChanged(Speaker::kUser);
+  monitor_->OnSpeakerChanged(Speaker::kModel);
+  monitor_->OnSpeakerChanged(Speaker::kIdle);
+  monitor_->OnTurnEnded();
+  turn_histograms.ExpectTotalCount("Ttc.GetPointer.Speech.WordsDetectedPerTurn",
+                                   0);
+
+  // Stopping synchronously inside a word callback records only the words
+  // reported up to that point, and does not double-flush on destruction.
+  CreateMonitor();
+  on_detected_ = base::BindLambdaForTesting([this]() { monitor_->Stop(); });
+  source_->EmitHypothesis("compare this with that", /*is_final=*/false);
+  source_ = nullptr;
+  monitor_.reset();
+  turn_histograms.ExpectUniqueSample(
+      "Ttc.GetPointer.Speech.WordsDetectedPerTurn", 1, 1);
 }
 
 }  // namespace

@@ -65,6 +65,12 @@ class SessionSpeechMonitor {
   // do not fire word callbacks.
   void OnSpeakerChanged(Speaker speaker);
 
+  // Tells the monitor that the user's turn has ended: the model has finished
+  // its answer to it. Records how many words were detected and retracted
+  // during the turn, if the user spoke in it. A turn that the user continues
+  // by interrupting the model does not end until the model finishes.
+  void OnTurnEnded();
+
  private:
   void OnCapturedAudio(base::span<const int16_t> pcm_data,
                        const media::AudioParameters& params);
@@ -81,6 +87,11 @@ class SessionSpeechMonitor {
   // False once stopped.
   bool active_ = true;
   Speaker speaker_ = Speaker::kIdle;
+  // Whether the user has spoken, or a word was heard, since the last turn
+  // ended. The counts below are recorded only for such a turn.
+  bool in_turn_ = false;
+  int words_detected_in_turn_ = 0;
+  int words_retracted_in_turn_ = 0;
   base::TimeDelta total_audio_pushed_;
   base::TimeTicks last_audio_push_time_;
 

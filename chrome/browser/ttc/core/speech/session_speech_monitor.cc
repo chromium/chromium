@@ -18,6 +18,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/ttc/core/speech/deictic_word_detector.h"
@@ -74,6 +75,8 @@ void SessionSpeechMonitor::Stop() {
     return;
   }
   active_ = false;
+  // The counts of a turn that is under way are recorded now.
+  OnTurnEnded();
   // If a word callback led here, OnHypothesis() reports nothing more.
   weak_factory_.InvalidateWeakPtrs();
   conversation_->SetAudioCaptureTap(base::NullCallback());
@@ -81,7 +84,26 @@ void SessionSpeechMonitor::Stop() {
 }
 
 void SessionSpeechMonitor::OnSpeakerChanged(Speaker speaker) {
+  if (!active_) {
+    return;
+  }
   speaker_ = speaker;
+  if (speaker_ == Speaker::kUser) {
+    in_turn_ = true;
+  }
+}
+
+void SessionSpeechMonitor::OnTurnEnded() {
+  if (!in_turn_) {
+    return;
+  }
+  base::UmaHistogramExactLinear("Ttc.GetPointer.Speech.WordsDetectedPerTurn",
+                                words_detected_in_turn_, 20);
+  base::UmaHistogramExactLinear("Ttc.GetPointer.Speech.WordsRetractedPerTurn",
+                                words_retracted_in_turn_, 20);
+  in_turn_ = false;
+  words_detected_in_turn_ = 0;
+  words_retracted_in_turn_ = 0;
 }
 
 void SessionSpeechMonitor::OnCapturedAudio(
@@ -121,11 +143,18 @@ void SessionSpeechMonitor::OnHypothesis(
     return;
   }
 
+  // The server's report that the user is speaking can arrive after the
+  // recognizer has heard a word, so OnSpeakerChanged() may not have opened the
+  // turn yet. A word opens it too; otherwise it would not be counted.
+  if (!update.retracted_slot_ids.empty() || !update.detected.empty()) {
+    in_turn_ = true;
+  }
   // A word callback may stop or destroy this monitor, e.g. by ending the
   // session. Nothing more is reported after that.
   const base::WeakPtr<SessionSpeechMonitor> weak_this =
       weak_factory_.GetWeakPtr();
   for (uint64_t slot_id : update.retracted_slot_ids) {
+    ++words_retracted_in_turn_;
     on_word_retracted_.Run(slot_id);
     if (!weak_this) {
       return;
@@ -146,6 +175,7 @@ void SessionSpeechMonitor::OnHypothesis(
     word_time = base::TimeTicks::Now() - speech_lag_;
   }
   for (const DeicticWordDetector::Detection& detection : update.detected) {
+    ++words_detected_in_turn_;
     on_word_detected_.Run(detection.slot_id, detection.word, word_time);
     if (!weak_this) {
       return;

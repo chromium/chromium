@@ -472,6 +472,10 @@ void SessionControllerImpl::OnSpeakerChanged(Speaker speaker) {
     if (pointer_snapshot_cache_) {
       pointer_snapshot_cache_->OnTurnEnded();
     }
+    // The words that the user spoke are counted for the same turn.
+    if (speech_monitor_) {
+      speech_monitor_->OnTurnEnded();
+    }
   } else if (speaker_ == Speaker::kUser && !awaiting_model_turn_) {
     user_turn_start_ = base::TimeTicks::Now();
     awaiting_model_turn_ = true;

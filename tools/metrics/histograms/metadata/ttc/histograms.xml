@@ -18,6 +18,20 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
 
 <histograms>
 
+<histogram name="Ttc.GetPointer.AnswerSource" enum="TtcGetPointerAnswerSource"
+    expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    Where a call of the get_pointer tool in a TTC session that was answered with
+    an image got what it shows: a speech-triggered word snapshot, a press, a
+    dwell, a moving pointer, or the text selection. If the answer has several
+    points, this is the source of the most recent one. Recorded once for each
+    call that is answered with an image. Not recorded for a call that is
+    answered that the user is not pointing, nor for one that fails.
+  </summary>
+</histogram>
+
 <histogram name="Ttc.GetPointer.LocationCount" units="locations"
     expires_after="2027-02-13">
   <owner>jamescook@chromium.org</owner>
@@ -63,6 +77,39 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
     flight and had to wait for it. Not recorded for calls with an empty snapshot
     cache, calls rejected before tool invocation, or overlapping calls that
     arrive while another call is already waiting.
+  </summary>
+</histogram>
+
+<histogram name="Ttc.GetPointer.Speech.WordsDetectedPerTurn" units="words"
+    expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    How many deictic words (such as this, that or here) were detected in the
+    user's speech during one turn of a TTC session while a speech monitor is
+    active (speech capture enabled on a supported platform and locale). A turn
+    starts when the user speaks and ends when the model finishes its answer; a
+    user who interrupts the model continues the same turn. Recorded when the
+    turn ends, or when the speech monitor stops during a turn. Not recorded for
+    a turn in which the user did not speak. Counts of 0 to 19 are recorded
+    exactly; a count of 20 or more goes in the overflow bucket.
+  </summary>
+</histogram>
+
+<histogram name="Ttc.GetPointer.Speech.WordsRetractedPerTurn" units="words"
+    expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    How many detected deictic words (such as this, that or here) were later
+    retracted, because a revised speech hypothesis no longer had them, during
+    one turn of a TTC session while a speech monitor is active (speech capture
+    enabled on a supported platform and locale). A turn starts when the user
+    speaks and ends when the model finishes its answer; a user who interrupts
+    the model continues the same turn. Recorded when the turn ends, or when the
+    speech monitor stops during a turn. Not recorded for a turn in which the
+    user did not speak. Counts of 0 to 19 are recorded exactly; a count of 20 or
+    more goes in the overflow bucket.
   </summary>
 </histogram>
 
