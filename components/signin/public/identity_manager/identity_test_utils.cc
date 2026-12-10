@@ -422,10 +422,13 @@ AccountInfo MakeAccountAvailable(IdentityManager* identity_manager,
 
   if (options.consent_level.has_value()) {
     CoreAccountInfo primary_account_info =
-        identity_manager->GetPrimaryAccountInfo(options.consent_level.value());
+        identity_manager->GetPrimaryAccountInfo(ConsentLevel::kSignin);
     CHECK(primary_account_info.IsEmpty() ||
-          (primary_account_info.email != options.email &&
-           options.consent_level.value() == ConsentLevel::kSignin));
+          (options.consent_level.value() == ConsentLevel::kSync &&
+           !identity_manager->HasPrimaryAccount(ConsentLevel::kSync) &&
+           gaia::AreEmailsSame(primary_account_info.email, options.email)))
+        << "Call ClearPrimaryAccount() or RemovePrimaryAccountButKeepTokens() "
+           "before setting a different primary account.";
   }
 
   if (account_tracker_service->FindAccountInfoByEmail(options.email)

@@ -65,14 +65,15 @@ class PrimaryAccountMutator {
   // TODO(crbug.com/41470280): Investigate adding all the extra
   // requirements on ChromeOS as well.
   //
-  // For ConsentLevel::kSignin -
-  // Sets the account with `account_id` as the unconsented primary account
-  // (i.e. without implying browser sync consent). Requires that the account
-  // is known by the IdentityManager. See README.md for details on the meaning
-  // of "unconsented". Returns whether the operation succeeded or not.
-  // On non-ChromeOS platforms, this additionally requires that:
-  //    - setting the primary account is allowed,
-  //    - there is not already a managed primary account set.
+  // For `ConsentLevel::kSignin` -
+  // Sets the account with `account_id` as the primary account (without
+  // implying browser sync consent). Requires that the account is known by the
+  // `IdentityManager` and that a different primary account is not already set
+  // (violating this triggers `NOTREACHED()`). See README.md for details.
+  // Returns whether the operation succeeded or not.
+  // On non-ChromeOS platforms, setting the primary account must also be
+  // allowed, and switching accounts requires first calling
+  // `ClearPrimaryAccount()` or `RemovePrimaryAccountButKeepTokens()`.
   //
   // The account state changes will be recorded in UMA, attributed to the
   // provided `access_point`.

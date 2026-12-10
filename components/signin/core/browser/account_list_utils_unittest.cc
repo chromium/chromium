@@ -17,9 +17,11 @@
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -291,6 +293,11 @@ TEST_F(AccountPreviewOrderedAccountsTest,
   ASSERT_EQ(seeded.size(), 4u);
 
   identity_test_env_.SetPrimaryAccount(kEmail3, ConsentLevel::kSignin);
+  ASSERT_TRUE(
+      identity_manager()
+          ->GetPrimaryAccountMutator()
+          ->RemovePrimaryAccountButKeepTokens(
+              signin_metrics::ProfileSignout::kSignoutForAccountSwitching));
   identity_test_env_.SetPrimaryAccount(kEmail1, ConsentLevel::kSignin);
 
   EXPECT_THAT(

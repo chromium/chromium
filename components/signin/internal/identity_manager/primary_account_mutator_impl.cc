@@ -9,13 +9,13 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
-#include "base/logging.h"
+#include "base/not_fatal_until.h"
+#include "base/notreached.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/internal/identity_manager/account_tracker_service.h"
 #include "components/signin/internal/identity_manager/primary_account_manager.h"
 #include "components/signin/public/base/signin_buildflags.h"
-#include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -26,16 +26,13 @@ namespace signin {
 PrimaryAccountMutatorImpl::PrimaryAccountMutatorImpl(
     AccountTrackerService* account_tracker,
     PrimaryAccountManager* primary_account_manager,
-    PrefService* pref_service,
-    SigninClient* signin_client)
+    PrefService* pref_service)
     : account_tracker_(account_tracker),
       primary_account_manager_(primary_account_manager),
-      pref_service_(pref_service),
-      signin_client_(signin_client) {
+      pref_service_(pref_service) {
   DCHECK(account_tracker_);
   DCHECK(primary_account_manager_);
   DCHECK(pref_service_);
-  DCHECK(signin_client_);
 }
 
 PrimaryAccountMutatorImpl::~PrimaryAccountMutatorImpl() = default;
@@ -94,9 +91,10 @@ PrimaryAccountMutatorImpl::SetPrimaryAccount(
           signin::ConsentLevel::kSignin) &&
       account_info.GetAccountId() !=
           primary_account_manager_->GetPrimaryAccountId(
-              signin::ConsentLevel::kSignin) &&
-      !signin_client_->IsClearPrimaryAccountAllowed()) {
-    DVLOG(1) << "Changing the primary account is not allowed.";
+              signin::ConsentLevel::kSignin)) {
+    NOTREACHED(base::NotFatalUntil::M165)
+        << "Changing the primary account without signing out first is not "
+           "allowed.";
     return PrimaryAccountError::kPrimaryAccountChangeNotAllowed;
   }
 

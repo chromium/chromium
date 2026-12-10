@@ -15,7 +15,6 @@
 class AccountTrackerService;
 class PrefService;
 class PrimaryAccountManager;
-class SigninClient;
 
 namespace signin {
 
@@ -25,8 +24,7 @@ class PrimaryAccountMutatorImpl : public PrimaryAccountMutator {
  public:
   PrimaryAccountMutatorImpl(AccountTrackerService* account_tracker,
                             PrimaryAccountManager* primary_account_manager,
-                            PrefService* pref_service,
-                            SigninClient* signin_client);
+                            PrefService* pref_service);
   ~PrimaryAccountMutatorImpl() override;
 
   // PrimaryAccountMutator implementation.
@@ -57,7 +55,6 @@ class PrimaryAccountMutatorImpl : public PrimaryAccountMutator {
   raw_ptr<AccountTrackerService> account_tracker_ = nullptr;
   raw_ptr<PrimaryAccountManager> primary_account_manager_ = nullptr;
   raw_ptr<PrefService> pref_service_ = nullptr;
-  raw_ptr<SigninClient> signin_client_ = nullptr;
 };
 
 }  // namespace signin

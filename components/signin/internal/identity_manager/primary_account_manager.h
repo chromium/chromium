@@ -152,10 +152,11 @@ class PrimaryAccountManager : public ProfileOAuth2TokenServiceObserver {
   // convenience wrapper over GetPrimaryAccountInfo().account_id.
   CoreAccountId GetPrimaryAccountId(signin::ConsentLevel consent_level) const;
 
-  // Sets the primary account with the required consent level. The primary
-  // account can only be changed if the user has not consented for sync. If the
-  // user has consented for sync already, then use ClearPrimaryAccount() or
-  // RevokeSync() instead.
+  // Sets the primary account with the required consent level. Changing the
+  // primary account to a different account without clearing it first via
+  // `ClearPrimaryAccount()` or `RemovePrimaryAccountButKeepTokens()` is not
+  // allowed. Upgrading an existing primary account from
+  // `ConsentLevel::kSignin` to `ConsentLevel::kSync` is permitted.
   // `prefs_committed_callback` is called once the primary account preferences
   // are written to the persistent storage.
   void SetPrimaryAccountInfo(

@@ -1,6 +1,6 @@
 # Identity Manager Public API
 
-Freshness: 2026-09-02
+Freshness: 2026-12-07
 
 ## Overview
 This directory defines the core public C++ API surfaces and data models for querying and mutating Google identities across Chromium. `IdentityManager` is the primary entry point for managing Gaia accounts, tracking the primary authenticated account, requesting OAuth2 access tokens, synchronizing the Gaia cookie jar, and observing account state lifecycle changes.
@@ -142,6 +142,7 @@ Account mutators ([`PrimaryAccountMutator`](./primary_account_mutator.h), [`Acco
 - **KeyedService Lifecycle**: `IdentityManager` is tied to the lifecycle of its associated `Profile` / `BrowserState`. Observers must detach prior to destruction or during `OnIdentityManagerShutdown()`.
 - **Observer Notification Safety**: Observers receiving `OnPrimaryAccountChanged()` must not mutate the primary account synchronously within the callback to avoid corrupting event state for subsequent observers.
 - **Platform Sign-Out Restrictions**: Modifying or clearing the primary account via `PrimaryAccountMutator` is strictly constrained by platform policies (e.g. clearing primary accounts is disallowed on ChromeOS).
+- **Sign-Out Required Before Switching Primary Account**: The primary account cannot be switched directly from one account to another. Callers must clear the existing primary account first (signing out or removing the primary account while keeping tokens) before setting a different one, so observers always receive a cleared event before a new account is set.
 - **Asynchronous Token Completion**: `AccessTokenFetcher` and `PrimaryAccountAccessTokenFetcher` invoke `TokenCallback` at most once per request; callers may safely delete the fetcher object directly inside the completion callback.
 - **Undefined Sign-In/Out Ordering**: The relative order between `OnPrimaryAccountChanged` and refresh token observer callbacks (`OnRefreshTokenUpdatedForAccount` / `OnRefreshTokenRemovedForAccount`) is undefined. Consumers requiring coordinated state should use `PrimaryAccountAccessTokenFetcher`.
 

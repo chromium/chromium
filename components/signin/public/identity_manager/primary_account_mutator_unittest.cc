@@ -6,6 +6,7 @@
 
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
+#include "base/not_fatal_until.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/gtest_util.h"
@@ -539,8 +540,8 @@ TEST_F(PrimaryAccountMutatorTest, SetPrimaryAccount_AlreadyHasPrimaryAccount) {
             primary_account_info.GetAccountId());
 }
 
-// Checks that trying to set the primary account works when there is already a
-// primary account without sync.
+// Checks that trying to set a different primary account without signing out
+// first is disallowed even when the current account does not have sync consent.
 TEST_F(PrimaryAccountMutatorTest,
        SetPrimaryAccount_AlreadyHasNonSyncPrimaryAccount) {
   base::test::TaskEnvironment task_environment;
@@ -572,62 +573,46 @@ TEST_F(PrimaryAccountMutatorTest,
 
   EXPECT_TRUE(
       identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-  setPrimaryAccountResult = primary_account_mutator->SetPrimaryAccount(
-      another_account_info.GetAccountId(), signin::ConsentLevel::kSignin,
-      signin_metrics::AccessPoint::kStartPage);
-  EXPECT_EQ(signin::PrimaryAccountMutator::PrimaryAccountError::kNoError,
-            setPrimaryAccountResult);
-
-  EXPECT_EQ(
-      identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
-      another_account_info.GetAccountId());
-}
-
-// Checks that trying to set the primary account works when there is already a
-// managed primary account without sync.
-TEST_F(PrimaryAccountMutatorTest,
-       SetPrimaryAccount_AlreadyHasNonSyncPrimaryAccountChangeNotAllowed) {
-  base::test::TaskEnvironment task_environment;
-  signin::IdentityTestEnvironment environment;
-
-  signin::IdentityManager* identity_manager = environment.identity_manager();
-  environment.signin_client()->set_is_clear_primary_account_allowed_for_testing(
-      SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
-  signin::PrimaryAccountMutator* primary_account_mutator =
-      identity_manager->GetPrimaryAccountMutator();
-
-  // Abort the test if the current platform does not support mutation of the
-  // primary account (the returned PrimaryAccountMutator* will be null).
-  if (!primary_account_mutator) {
-    return;
-  }
-
-  AccountInfo primary_account_info =
-      environment.MakeAccountAvailable(kPrimaryAccountEmail);
-  AccountInfo another_account_info =
-      environment.MakeAccountAvailable(kAnotherAccountEmail);
-
-  EXPECT_FALSE(
-      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-  signin::PrimaryAccountMutator::PrimaryAccountError setPrimaryAccountResult =
+  EXPECT_CHECK_DEATH_WITH(
       primary_account_mutator->SetPrimaryAccount(
-          primary_account_info.GetAccountId(), signin::ConsentLevel::kSignin,
-          signin_metrics::AccessPoint::kStartPage);
-  EXPECT_EQ(signin::PrimaryAccountMutator::PrimaryAccountError::kNoError,
-            setPrimaryAccountResult);
-
-  EXPECT_TRUE(
-      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-  setPrimaryAccountResult = primary_account_mutator->SetPrimaryAccount(
-      another_account_info.GetAccountId(), signin::ConsentLevel::kSignin,
-      signin_metrics::AccessPoint::kStartPage);
-  EXPECT_EQ(signin::PrimaryAccountMutator::PrimaryAccountError::
-                kPrimaryAccountChangeNotAllowed,
-            setPrimaryAccountResult);
+          another_account_info.GetAccountId(), signin::ConsentLevel::kSignin,
+          signin_metrics::AccessPoint::kStartPage),
+      "Changing the primary account without signing out first is not allowed.",
+      base::NotFatalUntil::M165, UNTIL_THEN({
+        setPrimaryAccountResult = primary_account_mutator->SetPrimaryAccount(
+            another_account_info.GetAccountId(), signin::ConsentLevel::kSignin,
+            signin_metrics::AccessPoint::kStartPage);
+        EXPECT_EQ(signin::PrimaryAccountMutator::PrimaryAccountError::
+                      kPrimaryAccountChangeNotAllowed,
+                  setPrimaryAccountResult);
+        EXPECT_EQ(identity_manager->GetPrimaryAccountId(
+                      signin::ConsentLevel::kSignin),
+                  primary_account_info.GetAccountId());
+      }));
+  EXPECT_CHECK_DEATH_WITH(
+      primary_account_mutator->SetPrimaryAccount(
+          another_account_info.GetAccountId(), signin::ConsentLevel::kSync,
+          signin_metrics::AccessPoint::kStartPage),
+      "Changing the primary account without signing out first is not allowed.",
+      base::NotFatalUntil::M165, UNTIL_THEN({
+        setPrimaryAccountResult = primary_account_mutator->SetPrimaryAccount(
+            another_account_info.GetAccountId(), signin::ConsentLevel::kSync,
+            signin_metrics::AccessPoint::kStartPage);
+        EXPECT_EQ(signin::PrimaryAccountMutator::PrimaryAccountError::
+                      kPrimaryAccountChangeNotAllowed,
+                  setPrimaryAccountResult);
+        EXPECT_EQ(identity_manager->GetPrimaryAccountId(
+                      signin::ConsentLevel::kSignin),
+                  primary_account_info.GetAccountId());
+        EXPECT_FALSE(
+            identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync));
+      }));
 
   EXPECT_EQ(
       identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin),
       primary_account_info.GetAccountId());
+  EXPECT_FALSE(
+      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync));
 }
 
 // Checks that trying to set the primary account fails if setting the primary
