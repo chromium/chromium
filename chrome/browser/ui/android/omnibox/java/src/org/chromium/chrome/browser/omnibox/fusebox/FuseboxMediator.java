@@ -47,6 +47,7 @@ import org.chromium.build.annotations.RequiresNonNull;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.omnibox.FulfillmentMode;
 import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxLayoutMode;
@@ -132,6 +133,8 @@ class FuseboxMediator implements BackPressHandler {
             (state) -> updateFuseboxState();
     private final Callback<@DisplayState Integer> mOnDisplayStateChanged =
             (state) -> updateFuseboxState();
+    private final Callback<@FulfillmentMode Integer> mOnFulfillmentModeChanged =
+            _ -> onFulfillmentModeChanged();
     private final Callback<InputState> mOnInputStateChanged = this::onInputStateChange;
     private final Callback<List<SuggestedTabInfo>> mOnSuggestedTabsChanged =
             this::reconcileSuggestedTabs;
@@ -156,6 +159,7 @@ class FuseboxMediator implements BackPressHandler {
     private @BrandedColorScheme int mBrandedColorScheme = BrandedColorScheme.APP_DEFAULT;
     private @Nullable Profile mProfile;
     private @Nullable AutocompleteInput mInput;
+    private @Nullable NonNullObservableSupplier<@FulfillmentMode Integer> mFulfillmentModeSupplier;
     private @Nullable FuseboxAttachmentModelList mModelList;
     private @Nullable ComposeboxQueryControllerBridge mComposeboxQueryControllerBridge;
     private @Nullable FuseboxMetrics mMetrics;
@@ -341,6 +345,37 @@ class FuseboxMediator implements BackPressHandler {
         return mInput == null ? DisplayState.WEBSITE : mInput.getDisplayState();
     }
 
+    private boolean isFulfillingInAim() {
+        return mFulfillmentModeSupplier != null
+                && mFulfillmentModeSupplier.get() == FulfillmentMode.AIM;
+    }
+
+    /**
+     * Observes the active session's {@link FulfillmentMode} supplier for fulfillment transitions.
+     *
+     * @param fulfillmentModeSupplier The session supplier to observe, or {@code null} to detach.
+     */
+    private void setFulfillmentModeSupplier(
+            @Nullable NonNullObservableSupplier<@FulfillmentMode Integer> fulfillmentModeSupplier) {
+        if (mFulfillmentModeSupplier != null) {
+            mFulfillmentModeSupplier.removeObserver(mOnFulfillmentModeChanged);
+        }
+        mFulfillmentModeSupplier = fulfillmentModeSupplier;
+        if (mFulfillmentModeSupplier != null) {
+            mFulfillmentModeSupplier.addSyncObserver(mOnFulfillmentModeChanged);
+        }
+    }
+
+    private void onFulfillmentModeChanged() {
+        updateFuseboxState();
+        if (mModel.get(FuseboxProperties.POPUP_STATE) != PopupState.HIDDEN
+                && mComposeboxQueryControllerBridge != null) {
+            // Re-evaluate open popup checkmarks when fulfillment flips mid-session.
+            updateModelForPopupInputState(
+                    mComposeboxQueryControllerBridge.getInputStateSupplier().get());
+        }
+    }
+
     private void setController(@Nullable ComposeboxQueryControllerBridge controller) {
         if (mComposeboxQueryControllerBridge != null) {
             mComposeboxQueryControllerBridge
@@ -406,6 +441,7 @@ class FuseboxMediator implements BackPressHandler {
         mIsPickerPending = false;
         mMetrics = session.getMetrics();
         mProfile = assertNonNull(session.getProfile());
+        setFulfillmentModeSupplier(session.getFulfillmentModeSupplier());
         setController(session.getComposeboxQueryControllerBridge());
         setModelList(session.getFuseboxAttachmentModelList());
         setAutocompleteInput(session.getAutocompleteInput());
@@ -419,6 +455,7 @@ class FuseboxMediator implements BackPressHandler {
         dismissPopup();
         setModelList(null);
         setController(null);
+        setFulfillmentModeSupplier(null);
         setAutocompleteInput(null);
         mProfile = null;
         mMetrics = null;
@@ -578,12 +615,12 @@ class FuseboxMediator implements BackPressHandler {
             @AiModeActivationSource int activationReason) {
         assert ToolModeUtils.isAimRequest(requestType);
         if (!isInInputSession() || !hidePopup()) return;
-        if (mInput.getRequestType() == requestType) return;
-        boolean wasConventional = ToolModeUtils.isConventionalRequest(mInput.getRequestType());
         if (activationReason == AiModeActivationSource.TOOL_MENU
                 && requestType == AutocompleteRequestType.AI_MODE) {
             mComposeboxQueryControllerBridge.enterExplicitAimMode();
         }
+        if (mInput.getRequestType() == requestType) return;
+        boolean wasConventional = ToolModeUtils.isConventionalRequest(mInput.getRequestType());
         mInput.setRequestType(requestType);
         if (wasConventional) {
             FuseboxMetrics.notifyAiModeActivated(activationReason);
@@ -681,8 +718,9 @@ class FuseboxMediator implements BackPressHandler {
             // Never show mode button if in Search mode.
             return false;
         } else if (mInput.getRequestType() == AutocompleteRequestType.AI_MODE
-                && mIsDesktopPlatform) {
-            // Special Desktop case -> AI Mode only changes the status icon.
+                && (mIsDesktopPlatform || !isFulfillingInAim())) {
+            // Desktop AI Mode only changes the status icon. On mobile, hide the AI Mode chip when
+            // dynamic fulfillment still routes implicit AI Mode (e.g. a single image) to SRP.
             return false;
         }
 
@@ -1277,7 +1315,9 @@ class FuseboxMediator implements BackPressHandler {
 
     private PopupButtonData createAiModeToolButtonData() {
         boolean selected =
-                mInput != null && mInput.getRequestType() == AutocompleteRequestType.AI_MODE;
+                mInput != null
+                        && mInput.getRequestType() == AutocompleteRequestType.AI_MODE
+                        && isFulfillingInAim();
         return new PopupButtonData.Builder()
                 .setType(PopupButtonType.TOOL)
                 .setOnClicked(this::onDynamicButtonClicked)
@@ -1811,19 +1851,14 @@ class FuseboxMediator implements BackPressHandler {
                 FuseboxProperties.POPUP_PINNED_SECTION_BOTTOM_DIVIDER_VISIBLE,
                 showPinnedSection && !OmniboxFeatures.shouldShowBottomSheetPopup());
 
-        // The InputState is always targeting an AI Mode request and what would be possible, but the
-        // user might not have activate AI Mode yet, in which case we do not want to show any
-        // selected model, even if we're going to automatically selected a default model as soon as
-        // we transition to AI Mode.
-        boolean isAimRequest =
-                mInput != null && ToolModeUtils.isAimRequest(mInput.getRequestType());
-
         List<PopupButtonData> modelButtonDataList = new ArrayList<>();
         if (inputState != null) {
             // inputState.activeModel stays set so the user's model resumes after leaving the tool.
             // Hide the selection checkmark while an incompatible tool is active.
             boolean modelSelectionAllowed = isModelSelectionAllowed(inputState);
-            boolean showActiveModel = isAimRequest && modelSelectionAllowed;
+            // InputState models an AI Mode request even during Search or SRP-routed implicit AI
+            // Mode, so only show a selected model checkmark when actually fulfilling in AI Mode.
+            boolean showActiveModel = isFulfillingInAim() && modelSelectionAllowed;
             for (ModelConfig modelConfig : inputState.getModelConfigs()) {
                 int modelMode = modelConfig.getModelValue();
                 if (inputState.isModelVisible(modelMode)) {

@@ -57,6 +57,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.omnibox.FulfillmentMode;
 import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.CurrentTabPlacement;
@@ -180,6 +181,9 @@ public class FuseboxCoordinatorUnitTest {
         lenient().doReturn(mAutocompleteInput).when(mSession).getAutocompleteInput();
         lenient().doReturn(mComposebox).when(mSession).getComposeboxQueryControllerBridge();
         lenient().doReturn(mMetrics).when(mSession).getMetrics();
+        SettableNonNullObservableSupplier<@FulfillmentMode Integer> fulfillmentModeSupplier =
+                ObservableSuppliers.createNonNull(FulfillmentMode.SRP);
+        lenient().doReturn(fulfillmentModeSupplier).when(mSession).getFulfillmentModeSupplier();
 
         mCoordinator = createCoordinator(/* isForcedPhoneStyleOmnibox= */ false);
     }
