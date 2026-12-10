@@ -12,6 +12,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
+#include "base/test/repeating_test_future.h"
 #include "base/test/test_future.h"
 #include "base/thread_annotations.h"
 #include "chrome/browser/about_flags.h"
@@ -24,6 +25,7 @@
 #include "chrome/browser/web_applications/isolated_web_apps/update/isolated_web_app_update_manager.h"
 #include "chrome/browser/web_applications/isolated_web_apps/update_manifest/update_manifest_fetcher.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
+#include "chrome/browser/web_applications/test/web_app_test_observers.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_install_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -42,9 +44,11 @@
 #include "mojo/public/mojom/base/error.mojom.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/base_window.h"
 #include "ui/base/clipboard/file_info.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -70,11 +74,16 @@ class MockPage : public iwa_dev::mojom::Page {
   }
 
   void OnAppUpdated(iwa_dev::mojom::IwaDevModeAppInfoPtr app_info) override {
-    updated_future_.SetValue(std::move(app_info));
+    updated_future_.AddValue(std::move(app_info));
   }
 
   void OnAppUninstalled(const std::string& app_id) override {
     uninstalled_future_.SetValue(app_id);
+  }
+
+  void OnUpdateApplyFailed(const std::string& app_id,
+                           const std::string& error_message) override {
+    update_apply_failed_future_.SetValue(app_id, error_message);
   }
 
   base::test::TestFuture<iwa_dev::mojom::IwaDevModeAppInfoPtr>&
@@ -82,7 +91,7 @@ class MockPage : public iwa_dev::mojom::Page {
     return installed_future_;
   }
 
-  base::test::TestFuture<iwa_dev::mojom::IwaDevModeAppInfoPtr>&
+  base::test::RepeatingTestFuture<iwa_dev::mojom::IwaDevModeAppInfoPtr>&
   updated_future() {
     return updated_future_;
   }
@@ -91,12 +100,19 @@ class MockPage : public iwa_dev::mojom::Page {
     return uninstalled_future_;
   }
 
+  base::test::TestFuture<std::string, std::string>&
+  update_apply_failed_future() {
+    return update_apply_failed_future_;
+  }
+
  private:
   mojo::Receiver<iwa_dev::mojom::Page> receiver_{this};
   base::test::TestFuture<iwa_dev::mojom::IwaDevModeAppInfoPtr>
       installed_future_;
-  base::test::TestFuture<iwa_dev::mojom::IwaDevModeAppInfoPtr> updated_future_;
+  base::test::RepeatingTestFuture<iwa_dev::mojom::IwaDevModeAppInfoPtr>
+      updated_future_;
   base::test::TestFuture<std::string> uninstalled_future_;
+  base::test::TestFuture<std::string, std::string> update_apply_failed_future_;
 };
 
 }  // namespace
@@ -168,10 +184,12 @@ class IwaDevHandlerBrowserTest
     return handler;
   }
 
-  std::vector<iwa_dev::mojom::IwaDevModeAppInfoPtr> GetInstalledAppsInfo() {
+  std::vector<iwa_dev::mojom::IwaDevModeAppInfoPtr> GetInstalledAppsInfo(
+      IwaDevPageHandler* handler = nullptr) {
     base::test::TestFuture<std::vector<iwa_dev::mojom::IwaDevModeAppInfoPtr>>
         future;
-    GetHandler()->GetInstalledAppsInfo(future.GetCallback());
+    (handler ? handler : GetHandler())
+        ->GetInstalledAppsInfo(future.GetCallback());
     return future.Take();
   }
 
@@ -204,6 +222,17 @@ class IwaDevHandlerBrowserTest
                                           mojo_base::mojom::ErrorPtr>>
         future;
     GetHandler()->UpdateDevProxyInstalledApp(app_id, future.GetCallback());
+    return future.Take();
+  }
+
+  base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
+  CallApplyPendingUpdate(const std::string& app_id,
+                         IwaDevPageHandler* handler = nullptr) {
+    base::test::TestFuture<
+        base::expected<std::monostate, mojo_base::mojom::ErrorPtr>>
+        future;
+    (handler ? handler : GetHandler())
+        ->ApplyPendingUpdate(app_id, future.GetCallback());
     return future.Take();
   }
 
@@ -385,8 +414,10 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
   }
 
   base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
-  CallSelectAndUpdateAppFromLocalWebBundle(const std::string& app_id,
-                                           std::optional<base::FilePath> path) {
+  CallSelectAndUpdateAppFromLocalWebBundle(
+      const std::string& app_id,
+      std::optional<base::FilePath> path,
+      IwaDevPageHandler* handler = nullptr) {
     ui::FakeSelectFileDialog::ScopedFactory factory;
 
     base::test::TestFuture<void> dialog_opened_future;
@@ -395,8 +426,8 @@ class IwaDevHandlerLocalBundleBrowserTest : public IwaDevHandlerBrowserTest {
     base::test::TestFuture<base::expected<iwa_dev::mojom::UpdateResultPtr,
                                           mojo_base::mojom::ErrorPtr>>
         future;
-    GetHandler()->SelectAndUpdateAppFromLocalWebBundle(app_id,
-                                                       future.GetCallback());
+    (handler ? handler : GetHandler())
+        ->SelectAndUpdateAppFromLocalWebBundle(app_id, future.GetCallback());
 
     if (!dialog_opened_future.Wait()) {
       ADD_FAILURE() << "Timed out waiting for file dialog to open.";
@@ -676,6 +707,42 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerLocalBundleBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(
     IwaDevHandlerLocalBundleBrowserTest,
+    SelectAndUpdateAppFromLocalWebBundle_NoWindowDoesNotEmitPendingUpdate) {
+  MockPage mock_page;
+  mojo::Remote<iwa_dev::mojom::PageHandler> remote;
+  auto handler = std::make_unique<IwaDevPageHandler>(
+      browser()->GetTabStripModel()->GetActiveWebContents()->GetWebUI(),
+      mock_page.BindAndGetRemote(), remote.BindNewPipeAndPassReceiver());
+
+  web_package::test::Ed25519KeyPair key_pair =
+      web_package::test::Ed25519KeyPair::CreateRandom();
+  auto app = BuildBundle(kLocalBundleName, kAppBaseVersion, key_pair);
+  auto install_result = app->InstallWithSource(
+      profile(), &web_app::IsolatedWebAppInstallSource::FromDevUi);
+  ASSERT_TRUE(install_result.has_value());
+  const webapps::AppId app_id = install_result->app_id();
+  ASSERT_EQ(mock_page.installed_future().Take()->app_id, app_id);
+
+  auto updated_app = BuildBundle(kLocalBundleName, "2.0.0", key_pair);
+
+  auto result = CallSelectAndUpdateAppFromLocalWebBundle(
+      app_id, updated_app->path(), handler.get());
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_updated_version());
+  EXPECT_EQ((*result)->get_updated_version(), "2.0.0");
+
+  auto final_info = mock_page.updated_future().Take();
+  ASSERT_TRUE(final_info);
+  EXPECT_EQ(final_info->app_id, app_id);
+  EXPECT_EQ(final_info->installed_version, "2.0.0");
+  EXPECT_FALSE(final_info->pending_update_version.has_value());
+
+  mock_page.FlushForTesting();
+  EXPECT_TRUE(mock_page.updated_future().IsEmpty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    IwaDevHandlerLocalBundleBrowserTest,
     SelectAndUpdateAppFromLocalWebBundle_Error_NoFileSelected) {
   web_app::IsolatedWebAppUrlInfo app = InstallBundleApp();
 
@@ -708,6 +775,241 @@ IN_PROC_BROWSER_TEST_F(
       CallSelectAndUpdateAppFromLocalWebBundle("invalid_app_id", app->path());
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error()->message, "App not found.");
+}
+
+IN_PROC_BROWSER_TEST_F(
+    IwaDevHandlerLocalBundleBrowserTest,
+    SelectAndUpdateAppFromLocalWebBundle_PendingWhenWindowOpenAndApplyPendingUpdate) {
+  web_package::test::Ed25519KeyPair key_pair =
+      web_package::test::Ed25519KeyPair::CreateRandom();
+  auto app = BuildBundle(kLocalBundleName, kAppBaseVersion, key_pair);
+  auto install_result = app->InstallWithSource(
+      profile(), &web_app::IsolatedWebAppInstallSource::FromDevUi);
+  ASSERT_TRUE(install_result.has_value());
+  const webapps::AppId app_id = install_result->app_id();
+
+  auto updated_app_v2 = BuildBundle(kLocalBundleName, "2.0.0", key_pair);
+  auto updated_app_v3 = BuildBundle(kLocalBundleName, "3.0.0", key_pair);
+
+  // Open an app window so updates are blocked until windows close.
+  ASSERT_TRUE(OpenApp(app_id));
+
+  auto apps_open = GetInstalledAppsInfo();
+  ASSERT_EQ(apps_open.size(), 1u);
+  EXPECT_FALSE(apps_open[0]->pending_update_version.has_value());
+
+  // First local bundle update resolves with pending_update_version.
+  auto result_v2 =
+      CallSelectAndUpdateAppFromLocalWebBundle(app_id, updated_app_v2->path());
+  ASSERT_TRUE(result_v2.has_value());
+  ASSERT_TRUE((*result_v2)->is_pending_update_version());
+  EXPECT_EQ((*result_v2)->get_pending_update_version(), "2.0.0");
+
+  auto apps_pending_v2 = GetInstalledAppsInfo();
+  ASSERT_EQ(apps_pending_v2.size(), 1u);
+  EXPECT_EQ(apps_pending_v2[0]->installed_version, kAppBaseVersion);
+  EXPECT_EQ(apps_pending_v2[0]->pending_update_version, "2.0.0");
+
+  // Second local bundle update while window is still open must not drop the
+  // Mojo callback even though an apply waiter already exists.
+  auto result_v3 =
+      CallSelectAndUpdateAppFromLocalWebBundle(app_id, updated_app_v3->path());
+  ASSERT_TRUE(result_v3.has_value());
+  ASSERT_TRUE((*result_v3)->is_pending_update_version());
+  EXPECT_EQ((*result_v3)->get_pending_update_version(), "3.0.0");
+
+  auto apps_pending_v3 = GetInstalledAppsInfo();
+  ASSERT_EQ(apps_pending_v3.size(), 1u);
+  EXPECT_EQ(apps_pending_v3[0]->installed_version, kAppBaseVersion);
+  EXPECT_EQ(apps_pending_v3[0]->pending_update_version, "3.0.0");
+
+  // Calling ApplyPendingUpdate closes the app window and applies v3.0.0.
+  web_app::WebAppTestManifestUpdatedObserver manifest_updated_observer(
+      &provider().install_manager());
+  manifest_updated_observer.BeginListening({app_id});
+
+  auto apply_result = CallApplyPendingUpdate(app_id);
+  ASSERT_TRUE(apply_result.has_value());
+
+  manifest_updated_observer.Wait();
+
+  auto apps_after = GetInstalledAppsInfo();
+  ASSERT_EQ(apps_after.size(), 1u);
+  EXPECT_EQ(apps_after[0]->installed_version, "3.0.0");
+  EXPECT_FALSE(apps_after[0]->pending_update_version.has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    IwaDevHandlerLocalBundleBrowserTest,
+    ApplyPendingUpdate_FailureNotifiesPageWithOnUpdateApplyFailed) {
+  MockPage mock_page;
+  mojo::Remote<iwa_dev::mojom::PageHandler> remote;
+  auto handler = std::make_unique<IwaDevPageHandler>(
+      browser()->GetTabStripModel()->GetActiveWebContents()->GetWebUI(),
+      mock_page.BindAndGetRemote(), remote.BindNewPipeAndPassReceiver());
+
+  web_package::test::Ed25519KeyPair key_pair =
+      web_package::test::Ed25519KeyPair::CreateRandom();
+  auto app = BuildBundle(kLocalBundleName, kAppBaseVersion, key_pair);
+  auto install_result = app->InstallWithSource(
+      profile(), &web_app::IsolatedWebAppInstallSource::FromDevUi);
+  ASSERT_TRUE(install_result.has_value());
+  const webapps::AppId app_id = install_result->app_id();
+  ASSERT_EQ(mock_page.installed_future().Take()->app_id, app_id);
+
+  auto updated_app_v2 = BuildBundle(kLocalBundleName, "2.0.0", key_pair);
+
+  ASSERT_TRUE(OpenApp(app_id));
+
+  auto result = CallSelectAndUpdateAppFromLocalWebBundle(
+      app_id, updated_app_v2->path(), handler.get());
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_pending_update_version());
+  EXPECT_EQ((*result)->get_pending_update_version(), "2.0.0");
+
+  auto pending_update = mock_page.updated_future().Take();
+  EXPECT_EQ(pending_update->pending_update_version, "2.0.0");
+
+  // Point the staged pending bundle at a nonexistent owned-bundle path so
+  // applying it fails asynchronously once the window closes (without deleting
+  // an open bundle file on disk, which Windows disallows).
+  {
+    web_app::ScopedRegistryUpdate update =
+        provider().sync_bridge_unsafe().BeginUpdate();
+    web_app::WebApp* web_app = update->UpdateApp(app_id);
+    ASSERT_TRUE(web_app && web_app->isolation_data() &&
+                web_app->isolation_data()->pending_update_info());
+    web_app::IsolationData::PendingUpdateInfo broken_pending_update =
+        *web_app->isolation_data()->pending_update_info();
+    broken_pending_update.location = web_app::IsolatedWebAppStorageLocation(
+        web_app::IwaStorageOwnedBundle("nonexistent-dir", /*dev_mode=*/true));
+    web_app->SetIsolationData(
+        web_app::IsolationData::Builder(*web_app->isolation_data())
+            .SetPendingUpdateInfo(std::move(broken_pending_update))
+            .Build());
+  }
+
+  auto apply_result = CallApplyPendingUpdate(app_id, handler.get());
+  ASSERT_TRUE(apply_result.has_value());
+
+  auto [failed_app_id, error_message] =
+      mock_page.update_apply_failed_future().Take();
+  EXPECT_EQ(failed_app_id, app_id);
+  EXPECT_FALSE(error_message.empty());
+
+  auto apps_after = GetInstalledAppsInfo(handler.get());
+  ASSERT_EQ(apps_after.size(), 1u);
+  EXPECT_EQ(apps_after[0]->installed_version, kAppBaseVersion);
+  EXPECT_FALSE(apps_after[0]->pending_update_version.has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(IwaDevHandlerLocalBundleBrowserTest,
+                       ApplyPendingUpdate_TimesOutWhenWindowFailsToClose) {
+  web_package::test::Ed25519KeyPair key_pair =
+      web_package::test::Ed25519KeyPair::CreateRandom();
+  auto app = BuildBundle(kLocalBundleName, kAppBaseVersion, key_pair);
+  auto install_result = app->InstallWithSource(
+      profile(), &web_app::IsolatedWebAppInstallSource::FromDevUi);
+  ASSERT_TRUE(install_result.has_value());
+  const webapps::AppId app_id = install_result->app_id();
+
+  auto updated_app_v2 = BuildBundle(kLocalBundleName, "2.0.0", key_pair);
+
+  content::RenderFrameHost* app_frame = OpenApp(app_id);
+  ASSERT_TRUE(app_frame);
+  BrowserWindowInterface* app_browser = GetBrowserFromFrame(app_frame);
+  ASSERT_TRUE(app_browser);
+  views::Widget* app_widget = views::Widget::GetWidgetForNativeWindow(
+      app_browser->GetWindow()->GetNativeWindow());
+  ASSERT_TRUE(app_widget);
+
+  auto stage_result =
+      CallSelectAndUpdateAppFromLocalWebBundle(app_id, updated_app_v2->path());
+  ASSERT_TRUE(stage_result.has_value());
+  ASSERT_TRUE((*stage_result)->is_pending_update_version());
+  EXPECT_EQ((*stage_result)->get_pending_update_version(), "2.0.0");
+
+  // Block the app window from closing and trigger an immediate timeout.
+  app_widget->SetBlockCloseForTesting(true);
+  GetHandler()->SetWindowCloseTimeoutForTesting(base::TimeDelta());
+
+  auto timeout_result = CallApplyPendingUpdate(app_id);
+  ASSERT_FALSE(timeout_result.has_value());
+  EXPECT_EQ(timeout_result.error()->code,
+            mojo_base::mojom::Code::kDeadlineExceeded);
+  EXPECT_EQ(timeout_result.error()->message,
+            "Timed out waiting for app windows to close.");
+  EXPECT_EQ(provider().ui_manager().GetNumWindowsForApp(app_id), 1u);
+
+  auto apps_after_timeout = GetInstalledAppsInfo();
+  ASSERT_EQ(apps_after_timeout.size(), 1u);
+  EXPECT_EQ(apps_after_timeout[0]->installed_version, kAppBaseVersion);
+  EXPECT_EQ(apps_after_timeout[0]->pending_update_version, "2.0.0");
+
+  // Unblocking window close allows retrying ApplyPendingUpdate cleanly.
+  app_widget->SetBlockCloseForTesting(false);
+  GetHandler()->SetWindowCloseTimeoutForTesting(
+      IwaDevPageHandler::kDefaultWindowCloseTimeout);
+
+  web_app::WebAppTestManifestUpdatedObserver manifest_updated_observer(
+      &provider().install_manager());
+  manifest_updated_observer.BeginListening({app_id});
+
+  auto retry_result = CallApplyPendingUpdate(app_id);
+  ASSERT_TRUE(retry_result.has_value());
+  EXPECT_EQ(provider().ui_manager().GetNumWindowsForApp(app_id), 0u);
+
+  manifest_updated_observer.Wait();
+
+  auto apps_after_retry = GetInstalledAppsInfo();
+  ASSERT_EQ(apps_after_retry.size(), 1u);
+  EXPECT_EQ(apps_after_retry[0]->installed_version, "2.0.0");
+  EXPECT_FALSE(apps_after_retry[0]->pending_update_version.has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(IwaDevHandlerLocalBundleBrowserTest,
+                       ApplyPendingUpdate_AbortsWhenAppUninstalled) {
+  web_package::test::Ed25519KeyPair key_pair =
+      web_package::test::Ed25519KeyPair::CreateRandom();
+  auto app = BuildBundle(kLocalBundleName, kAppBaseVersion, key_pair);
+  auto install_result = app->InstallWithSource(
+      profile(), &web_app::IsolatedWebAppInstallSource::FromDevUi);
+  ASSERT_TRUE(install_result.has_value());
+  const webapps::AppId app_id = install_result->app_id();
+
+  auto updated_app_v2 = BuildBundle(kLocalBundleName, "2.0.0", key_pair);
+
+  content::RenderFrameHost* app_frame = OpenApp(app_id);
+  ASSERT_TRUE(app_frame);
+  BrowserWindowInterface* app_browser = GetBrowserFromFrame(app_frame);
+  ASSERT_TRUE(app_browser);
+  views::Widget* app_widget = views::Widget::GetWidgetForNativeWindow(
+      app_browser->GetWindow()->GetNativeWindow());
+  ASSERT_TRUE(app_widget);
+
+  auto stage_result =
+      CallSelectAndUpdateAppFromLocalWebBundle(app_id, updated_app_v2->path());
+  ASSERT_TRUE(stage_result.has_value());
+  ASSERT_TRUE((*stage_result)->is_pending_update_version());
+  EXPECT_EQ((*stage_result)->get_pending_update_version(), "2.0.0");
+
+  // Block the app window from closing so `ApplyPendingUpdate` stays waiting
+  // while the app is uninstalled.
+  app_widget->SetBlockCloseForTesting(true);
+
+  base::test::TestFuture<
+      base::expected<std::monostate, mojo_base::mojom::ErrorPtr>>
+      apply_future;
+  GetHandler()->ApplyPendingUpdate(app_id, apply_future.GetCallback());
+
+  EXPECT_TRUE(UninstallApp(app_id));
+
+  auto apply_result = apply_future.Take();
+  app_widget->SetBlockCloseForTesting(false);
+
+  ASSERT_FALSE(apply_result.has_value());
+  EXPECT_EQ(apply_result.error()->code, mojo_base::mojom::Code::kAborted);
+  EXPECT_EQ(apply_result.error()->message, "App was uninstalled.");
 }
 
 IN_PROC_BROWSER_TEST_F(IwaDevHandlerBrowserTest,
@@ -851,12 +1153,14 @@ class IwaDevHandlerUpdateManifestBrowserTest : public IwaDevHandlerBrowserTest {
   base::expected<iwa_dev::mojom::UpdateResultPtr, mojo_base::mojom::ErrorPtr>
   CallUpdateManifestInstalledApp(
       const std::string& app_id,
-      iwa_dev::mojom::UpdateManifestOptionsPtr options) {
+      iwa_dev::mojom::UpdateManifestOptionsPtr options,
+      IwaDevPageHandler* handler = nullptr) {
     base::test::TestFuture<base::expected<iwa_dev::mojom::UpdateResultPtr,
                                           mojo_base::mojom::ErrorPtr>>
         future;
-    GetHandler()->UpdateManifestInstalledApp(app_id, std::move(options),
-                                             future.GetCallback());
+    (handler ? handler : GetHandler())
+        ->UpdateManifestInstalledApp(app_id, std::move(options),
+                                     future.GetCallback());
     return future.Take();
   }
 
@@ -864,10 +1168,13 @@ class IwaDevHandlerUpdateManifestBrowserTest : public IwaDevHandlerBrowserTest {
   CallUpdateManifestInstalledApp(
       const std::string& app_id,
       std::optional<std::string> pinned_version = std::nullopt,
-      bool allow_downgrades = false) {
+      bool allow_downgrades = false,
+      IwaDevPageHandler* handler = nullptr) {
     return CallUpdateManifestInstalledApp(
-        app_id, iwa_dev::mojom::UpdateManifestOptions::New(
-                    allow_downgrades, std::move(pinned_version)));
+        app_id,
+        iwa_dev::mojom::UpdateManifestOptions::New(allow_downgrades,
+                                                   std::move(pinned_version)),
+        handler);
   }
 
   base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
@@ -1331,6 +1638,104 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerUpdateManifestBrowserTest,
   EXPECT_EQ(result.error()->message, "App not found.");
 }
 
+IN_PROC_BROWSER_TEST_F(
+    IwaDevHandlerUpdateManifestBrowserTest,
+    UpdateManifestInstalledApp_PendingWhenWindowOpenAndApplyPendingUpdate) {
+  MockPage mock_page;
+  mojo::Remote<iwa_dev::mojom::PageHandler> remote;
+  auto handler = std::make_unique<IwaDevPageHandler>(
+      browser()->GetTabStripModel()->GetActiveWebContents()->GetWebUI(),
+      mock_page.BindAndGetRemote(), remote.BindNewPipeAndPassReceiver());
+
+  web_package::test::Ed25519KeyPair key_pair =
+      web_package::test::Ed25519KeyPair::CreateRandom();
+  web_app::IsolatedWebAppUrlInfo app =
+      BuildAndInstallBundle(kManifestAppName, kAppBaseVersion, key_pair);
+  ASSERT_EQ(mock_page.installed_future().Take()->app_id, app.app_id());
+
+  auto bundle_server = BuildAndServeBundle("2.0.0", key_pair);
+  auto manifest_server =
+      ServeUpdateManifest("2.0.0", bundle_server->GetURL("/app.swbn"));
+  SetUpdateInfo(app.app_id(), manifest_server->GetURL("/update_manifest.json"));
+
+  // Open an app window so updates are blocked until windows close.
+  ASSERT_TRUE(OpenApp(app.app_id()));
+
+  // Triggering a manifest update while the app window is open resolves
+  // immediately with pending_update_version and pushes the updated app info.
+  auto first_result = CallUpdateManifestInstalledApp(
+      app.app_id(), /*pinned_version=*/std::nullopt,
+      /*allow_downgrades=*/false, handler.get());
+  ASSERT_TRUE(first_result.has_value());
+  ASSERT_TRUE((*first_result)->is_pending_update_version());
+  EXPECT_EQ((*first_result)->get_pending_update_version(), "2.0.0");
+
+  auto pending_info = mock_page.updated_future().Take();
+  EXPECT_EQ(pending_info->app_id, app.app_id());
+  EXPECT_EQ(pending_info->installed_version, kAppBaseVersion);
+  EXPECT_EQ(pending_info->pending_update_version, "2.0.0");
+
+  // Triggering UpdateManifestInstalledApp a second time while already pending
+  // also resolves cleanly with pending_update_version without hanging.
+  auto second_result = CallUpdateManifestInstalledApp(
+      app.app_id(), /*pinned_version=*/std::nullopt,
+      /*allow_downgrades=*/false, handler.get());
+  ASSERT_TRUE(second_result.has_value());
+  ASSERT_TRUE((*second_result)->is_pending_update_version());
+  EXPECT_EQ((*second_result)->get_pending_update_version(), "2.0.0");
+
+  auto already_pending_info = mock_page.updated_future().Take();
+  EXPECT_EQ(already_pending_info->pending_update_version, "2.0.0");
+
+  // Calling ApplyPendingUpdate closes the app window and completes the update.
+  ASSERT_TRUE(CallApplyPendingUpdate(app.app_id(), handler.get()).has_value());
+
+  auto final_info = mock_page.updated_future().Take();
+  ASSERT_TRUE(final_info);
+  EXPECT_EQ(final_info->installed_version, "2.0.0");
+  EXPECT_FALSE(final_info->pending_update_version.has_value());
+  EXPECT_FALSE(mock_page.update_apply_failed_future().IsReady());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    IwaDevHandlerUpdateManifestBrowserTest,
+    UpdateManifestInstalledApp_NoWindowDoesNotEmitPendingUpdate) {
+  MockPage mock_page;
+  mojo::Remote<iwa_dev::mojom::PageHandler> remote;
+  auto handler = std::make_unique<IwaDevPageHandler>(
+      browser()->GetTabStripModel()->GetActiveWebContents()->GetWebUI(),
+      mock_page.BindAndGetRemote(), remote.BindNewPipeAndPassReceiver());
+
+  web_package::test::Ed25519KeyPair key_pair =
+      web_package::test::Ed25519KeyPair::CreateRandom();
+  web_app::IsolatedWebAppUrlInfo app =
+      BuildAndInstallBundle(kManifestAppName, kAppBaseVersion, key_pair);
+  ASSERT_EQ(mock_page.installed_future().Take()->app_id, app.app_id());
+
+  auto bundle_server = BuildAndServeBundle("2.0.0", key_pair);
+  auto manifest_server =
+      ServeUpdateManifest("2.0.0", bundle_server->GetURL("/app.swbn"));
+  SetUpdateInfo(app.app_id(), manifest_server->GetURL("/update_manifest.json"));
+
+  // With 0 open windows, updating resolves with updated_version and only emits
+  // the final OnAppUpdated without flashing pending_update_version.
+  auto result = CallUpdateManifestInstalledApp(
+      app.app_id(), /*pinned_version=*/std::nullopt,
+      /*allow_downgrades=*/false, handler.get());
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE((*result)->is_updated_version());
+  EXPECT_EQ((*result)->get_updated_version(), "2.0.0");
+
+  auto final_info = mock_page.updated_future().Take();
+  ASSERT_TRUE(final_info);
+  EXPECT_EQ(final_info->app_id, app.app_id());
+  EXPECT_EQ(final_info->installed_version, "2.0.0");
+  EXPECT_FALSE(final_info->pending_update_version.has_value());
+
+  mock_page.FlushForTesting();
+  EXPECT_TRUE(mock_page.updated_future().IsEmpty());
+}
+
 IN_PROC_BROWSER_TEST_F(IwaDevHandlerUpdateManifestBrowserTest,
                        SetUpdateChannel_ExistingChannel_Success) {
   web_package::test::Ed25519KeyPair key_pair =
@@ -1497,7 +1902,7 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerObserverBrowserTest, IgnoresNormalWebApps) {
 
   provider().install_manager().NotifyWebAppManifestUpdated(normal_app_id);
   mock_page().FlushForTesting();
-  EXPECT_FALSE(mock_page().updated_future().IsReady());
+  EXPECT_TRUE(mock_page().updated_future().IsEmpty());
 
   provider().install_manager().NotifyWebAppWillBeUninstalled(normal_app_id);
   mock_page().FlushForTesting();
@@ -1545,7 +1950,7 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerObserverBrowserTest,
   web_app::test::UninstallWebApp(profile(), parent_app.app_id());
   EXPECT_EQ(mock_page().uninstalled_future().Take(), parent_app.app_id());
   mock_page().FlushForTesting();
-  EXPECT_FALSE(mock_page().updated_future().IsReady());
+  EXPECT_TRUE(mock_page().updated_future().IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_F(IwaDevHandlerObserverBrowserTest,
@@ -1556,16 +1961,28 @@ IN_PROC_BROWSER_TEST_F(IwaDevHandlerObserverBrowserTest,
 
   mock_page().FlushForTesting();
   EXPECT_FALSE(mock_page().installed_future().IsReady());
-  EXPECT_FALSE(mock_page().updated_future().IsReady());
+  EXPECT_TRUE(mock_page().updated_future().IsEmpty());
 
   provider().install_manager().NotifyWebAppManifestUpdated(sub_app_id);
   mock_page().FlushForTesting();
-  EXPECT_FALSE(mock_page().updated_future().IsReady());
+  EXPECT_TRUE(mock_page().updated_future().IsEmpty());
 
   web_app::test::UninstallWebApp(profile(), sub_app_id);
   mock_page().FlushForTesting();
-  EXPECT_FALSE(mock_page().updated_future().IsReady());
+  EXPECT_TRUE(mock_page().updated_future().IsEmpty());
   EXPECT_FALSE(mock_page().uninstalled_future().IsReady());
+}
+
+IN_PROC_BROWSER_TEST_F(IwaDevHandlerBrowserTest, ApplyPendingUpdate_Errors) {
+  auto not_found = CallApplyPendingUpdate("non-existent-app-id");
+  ASSERT_FALSE(not_found.has_value());
+  EXPECT_EQ(not_found.error()->code, mojo_base::mojom::Code::kNotFound);
+
+  web_app::IsolatedWebAppUrlInfo app = InstallBundleApp();
+  auto no_pending = CallApplyPendingUpdate(app.app_id());
+  ASSERT_FALSE(no_pending.has_value());
+  EXPECT_EQ(no_pending.error()->code,
+            mojo_base::mojom::Code::kFailedPrecondition);
 }
 
 struct IwaDevAppTestCase {

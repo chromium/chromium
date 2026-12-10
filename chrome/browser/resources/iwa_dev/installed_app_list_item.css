@@ -24,7 +24,7 @@
 #main-row {
   align-items: center;
   display: flex;
-  gap: 16px;
+  gap: 12px 16px;
   justify-content: space-between;
 }
 
@@ -37,12 +37,21 @@
   justify-content: flex-end;
 }
 
-/* Allow action buttons to wrap when the viewport becomes narrower than the
-   main container's max-width (defined in app.css). */
+/* Allow the action bar to wrap cleanly below details on narrow viewports. */
 @media (max-width: 800px) {
+  #main-row {
+    flex-wrap: wrap;
+  }
+
+  #details {
+    flex-basis: min(240px, calc(100% - 64px));
+  }
+
   #actions {
     flex-shrink: 1;
     flex-wrap: wrap;
+    margin-inline-start: auto;
+    max-width: 100%;
   }
 }
 
@@ -103,7 +112,7 @@
   flex-grow: 1;
   font-size: 0.85rem;
   gap: 4px;
-  overflow: hidden;
+  min-width: 0;
 }
 
 #header {
@@ -118,6 +127,8 @@
   cursor: pointer;
   font-size: 1rem;
   font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .app-name:hover {
@@ -134,6 +145,56 @@
   border-radius: 4px;
   font-weight: 500;
   padding: 2px 6px;
+}
+
+#pending-update-notice {
+  align-items: center;
+  background-color: color-mix(
+      in srgb,
+      var(--cr-fallback-color-tonal-container) 35%,
+      var(--cr-card-background-color));
+  border: 1px solid color-mix(
+      in srgb,
+      var(--cr-fallback-color-tonal-outline) 50%,
+      transparent);
+  border-radius: var(--cr-card-border-radius);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+.pending-update-message {
+  align-items: center;
+  color: var(--cr-primary-text-color);
+  display: flex;
+  flex: 1 1 220px;
+  gap: 8px;
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.pending-update-message cr-icon {
+  color: var(--cr-link-color);
+  flex-shrink: 0;
+}
+
+.pending-update-message strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+#apply-pending-update-btn {
+  --cr-button-background-color: var(--cr-card-background-color);
+  --cr-button-height: 32px;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  #pending-update-notice {
+    border: 1px solid CanvasText;
+  }
 }
 
 #source {

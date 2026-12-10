@@ -32,6 +32,7 @@ suite('<iwa-dev-update-options-dialog>', () => {
         },
       } as unknown as IwaDevModeAppInfo['source'],
       subApps: [],
+      pendingUpdateVersion: null,
     };
   }
 

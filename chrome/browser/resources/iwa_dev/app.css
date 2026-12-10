@@ -136,6 +136,13 @@ h2 {
   outline: none;
 }
 
+#toast-action-btn {
+  --cr-button-ripple-color: var(--cr-hover-on-prominent-background-color);
+  --cr-hover-background-color: var(--cr-hover-on-prominent-background-color);
+  margin-inline-end: 0;
+  white-space: nowrap;
+}
+
 #toast-close-btn {
   --cr-icon-button-fill-color: currentColor;
   --cr-icon-button-hover-background-color:

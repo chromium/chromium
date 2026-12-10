@@ -5,10 +5,18 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_IWA_DEV_IWA_DEV_PAGE_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_IWA_DEV_IWA_DEV_PAGE_HANDLER_H_
 
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <variant>
+
+#include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/types/expected.h"
 #include "base/types/optional_ref.h"
 #include "chrome/browser/ui/webui/iwa_dev/iwa_dev.mojom.h"
@@ -42,6 +50,9 @@ class IwaDevPageHandler
       public web_app::WebAppInstallManagerObserver,
       public web_app::IsolatedWebAppUpdateManager::Observer {
  public:
+  static constexpr base::TimeDelta kDefaultWindowCloseTimeout =
+      base::Seconds(5);
+
   IwaDevPageHandler(
       content::WebUI* web_ui,
       mojo::PendingRemote<iwa_dev::mojom::Page> page,
@@ -51,6 +62,10 @@ class IwaDevPageHandler
   IwaDevPageHandler& operator=(const IwaDevPageHandler&) = delete;
 
   ~IwaDevPageHandler() override;
+
+  void SetWindowCloseTimeoutForTesting(base::TimeDelta timeout) {
+    window_close_timeout_ = timeout;
+  }
 
   // iwa_dev::mojom::PageHandler:
   void GetInstalledAppsInfo(GetInstalledAppsInfoCallback callback) override;
@@ -91,6 +106,8 @@ class IwaDevPageHandler
       const std::string& app_id,
       iwa_dev::mojom::UpdateManifestOptionsPtr options,
       UpdateManifestInstalledAppCallback callback) override;
+  void ApplyPendingUpdate(const std::string& app_id,
+                          ApplyPendingUpdateCallback callback) override;
 
   // web_app::WebAppInstallManagerObserver:
   void OnWebAppInstalled(const webapps::AppId& app_id) override;
@@ -102,6 +119,7 @@ class IwaDevPageHandler
   void OnUpdateDiscoverAndPrepareTaskCompleted(
       const webapps::AppId& app_id,
       web_app::IwaUpdateCheckAndPrepareResult status) override;
+  void OnPendingUpdatePrepared(const webapps::AppId& app_id) override;
   void OnUpdateApplyTaskCompleted(
       const webapps::AppId& app_id,
       web_app::IsolatedWebAppApplyUpdateCommandResult status) override;
@@ -133,11 +151,31 @@ class IwaDevPageHandler
                                              mojo_base::mojom::ErrorPtr>)>
           callback);
 
+  void OnLocalDevModeUpdateCompleted(
+      const webapps::AppId& app_id,
+      base::OnceCallback<void(base::expected<iwa_dev::mojom::UpdateResultPtr,
+                                             mojo_base::mojom::ErrorPtr>)>
+          callback,
+      base::expected<
+          web_app::IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess,
+          std::string> result);
+
+  void OnPendingUpdateWindowsClosed(const webapps::AppId& app_id,
+                                    uint64_t wait_id);
+  void OnPendingUpdateWindowCloseTimeout(const webapps::AppId& app_id,
+                                         uint64_t wait_id);
+  void CompletePendingWindowCloseWait(
+      const webapps::AppId& app_id,
+      base::expected<std::monostate, mojo_base::mojom::ErrorPtr> result,
+      std::optional<uint64_t> expected_wait_id = std::nullopt);
+
   std::optional<UpdateManifestInstalledAppCallback> TakeManifestUpdateRequest(
       const webapps::AppId& app_id);
 
   base::expected<const web_app::WebApp*, mojo_base::mojom::ErrorPtr>
   GetInstalledAppById(const std::string& app_id);
+
+  bool NotifyAppUpdated(const webapps::AppId& app_id);
 
   bool IsDevModeAppOrSubApp(const webapps::AppId& app_id) const;
 
@@ -161,11 +199,37 @@ class IwaDevPageHandler
                           web_app::IsolatedWebAppUpdateManager::Observer>
       update_observation_{this};
 
+  struct PendingManifestUpdateRequest {
+    UpdateManifestInstalledAppCallback callback;
+    bool waiting_for_apply = false;
+  };
+
   // Maps in-flight update requests for manifest-installed apps by AppId to
-  // their Mojo completion callbacks. Multiple parallel requests for the same
-  // app are rejected.
-  base::flat_map<webapps::AppId, UpdateManifestInstalledAppCallback>
+  // their Mojo completion callbacks and lifecycle state. Multiple parallel
+  // requests for the same app are rejected.
+  base::flat_map<webapps::AppId, PendingManifestUpdateRequest>
       manifest_update_requests_;
+
+  struct PendingWindowCloseWait {
+    PendingWindowCloseWait(uint64_t id, ApplyPendingUpdateCallback callback);
+    ~PendingWindowCloseWait();
+
+    uint64_t id;
+    ApplyPendingUpdateCallback callback;
+    base::OneShotTimer timeout_timer;
+  };
+
+  // Maps in-flight `ApplyPendingUpdate()` requests waiting for app windows to
+  // close by AppId to their Mojo callback and timeout timer.
+  base::flat_map<webapps::AppId, std::unique_ptr<PendingWindowCloseWait>>
+      pending_window_close_waits_;
+  uint64_t next_window_close_wait_id_ = 0;
+  base::TimeDelta window_close_timeout_ = kDefaultWindowCloseTimeout;
+
+  // Counts in-flight synchronous local dev-mode update RPCs per AppId so
+  // `OnUpdateApplyTaskCompleted` avoids duplicating errors already returned to
+  // the calling RPC.
+  base::flat_map<webapps::AppId, int> in_flight_local_update_counts_;
 
   // The path of a selected or dropped bundle that is currently staged and ready
   // to be installed via `InstallStagedLocalWebBundle()`.

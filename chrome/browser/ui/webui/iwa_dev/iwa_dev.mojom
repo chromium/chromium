@@ -22,6 +22,9 @@ union UpdateResult {
   string updated_version;
   // The app is already at the latest version.
   mojo_base.mojom.Empty no_update_found;
+  // The update to this version was prepared and will be applied once all app
+  // windows are closed.
+  string pending_update_version;
 };
 
 // Runtime options for checking updates on a manifest-installed dev mode IWA.
@@ -50,6 +53,8 @@ struct IwaDevModeAppInfo {
   IwaDevModeSource source;
   string installed_version;
   array<SubAppInfo> sub_apps;
+  // Version of a staged update waiting for open app windows to close, if any.
+  string? pending_update_version;
 };
 
 // Mimics web_app::UpdateManifest::VersionEntry.
@@ -119,6 +124,11 @@ interface PageHandler {
   UpdateManifestInstalledApp(string app_id, UpdateManifestOptions options)
       => result<UpdateResult, mojo_base.mojom.Error>;
 
+  // Closes open windows for a dev mode IWA with a pending update and waits for
+  // all windows to close so the update can be applied.
+  ApplyPendingUpdate(string app_id)
+      => result<mojo_base.mojom.Empty, mojo_base.mojom.Error>;
+
   // Opens a file picker for the user to select a Web Bundle and stages it in
   // the browser process. Returns the display filename if a valid bundle was
   // selected, or an error if invalid or canceled.
@@ -156,6 +166,9 @@ interface Page {
 
   // Notifies the page that an app has been uninstalled.
   OnAppUninstalled(string app_id);
+
+  // Notifies the page that applying a pending update failed asynchronously.
+  OnUpdateApplyFailed(string app_id, string error_message);
 };
 
 // Factory interface to create the handler.

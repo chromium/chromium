@@ -70,6 +70,7 @@ export class InstalledAppListItemElement extends CrLitElement {
       app: {type: Object},
       sourceMetadata: {type: Object},
       isUpdating: {type: Boolean},
+      isApplyingPendingUpdate: {type: Boolean},
       copied_: {type: Boolean, state: true},
       subAppsExpanded_: {type: Boolean, state: true},
     };
@@ -89,9 +90,11 @@ export class InstalledAppListItemElement extends CrLitElement {
     },
     installedVersion: '',
     subApps: [],
+    pendingUpdateVersion: null,
   };
 
   accessor isUpdating: boolean = false;
+  accessor isApplyingPendingUpdate: boolean = false;
 
   protected accessor sourceMetadata: SourceMetadata = {
     label: '',
@@ -147,6 +150,18 @@ export class InstalledAppListItemElement extends CrLitElement {
     const appId =
         (e.currentTarget as HTMLElement).dataset['appId'] ?? this.app.appId;
     this.fire('request-uninstall', {appId});
+  }
+
+  protected getApplyPendingUpdateLabel_(): string {
+    if (this.isApplyingPendingUpdate) {
+      return `Applying v${this.app.pendingUpdateVersion} for ${this.app.name}`;
+    }
+    return `Close windows to apply v${this.app.pendingUpdateVersion} for ` +
+        this.app.name;
+  }
+
+  protected onApplyPendingUpdateClick_() {
+    this.fire('apply-pending-update', {appId: this.app.appId});
   }
 
   protected onToggleSubAppsClick() {

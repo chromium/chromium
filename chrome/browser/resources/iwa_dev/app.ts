@@ -96,8 +96,9 @@ export class IwaDevAppElement extends CrLitElement {
       devModeToggleChecked_: {type: Boolean, state: true},
       installedApps_: {type: Array},
       hasFetchedApps_: {type: Boolean, state: true},
-      updatingAppIds_: {type: Array, state: true},
+      inFlightAppActions_: {type: Object, state: true},
       toastMessage_: {type: String, state: true},
+      toastActionAppId_: {type: String, state: true},
       selectedAppForUpdateOptions_: {type: Object, state: true},
     };
   }
@@ -113,15 +114,23 @@ export class IwaDevAppElement extends CrLitElement {
   protected accessor installedApps_: IwaDevModeAppInfo[] = [];
   protected accessor hasFetchedApps_: boolean = false;
   protected accessor toastMessage_: string = '';
-  protected accessor updatingAppIds_: string[] = [];
+  protected accessor toastActionAppId_: string|null = null;
+  protected accessor inFlightAppActions_: Map<string, 'updating'|'applying'> =
+      new Map();
   protected accessor selectedAppForUpdateOptions_: IwaDevModeAppInfo|null =
       null;
   private browserProxy_: BrowserProxy = browserProxyFactory.getInstance();
   private listenerIds_: number[] = [];
+  private applyFailedDuringUpdateAppIds_: Set<string> = new Set();
 
   protected async onRequestUpdate_(e: CustomEvent<{app: IwaDevModeAppInfo}>) {
     const app = e.detail.app;
-    this.updatingAppIds_ = [...this.updatingAppIds_, app.appId];
+    if (this.inFlightAppActions_.has(app.appId)) {
+      return;
+    }
+    this.dismissStaleToastActionForApp_(app.appId);
+    this.applyFailedDuringUpdateAppIds_.delete(app.appId);
+    this.setInFlightAppAction_(app.appId, 'updating');
     const startTime = Date.now();
     try {
       const outcome = await this.runAppUpdate_(app);
@@ -133,10 +142,17 @@ export class IwaDevAppElement extends CrLitElement {
       if (remainingDelayMs > 0) {
         await new Promise(resolve => setTimeout(resolve, remainingDelayMs));
       }
-      this.showToast_(outcome.message, outcome.isError);
+
+      const applyFailedDuringUpdate =
+          this.applyFailedDuringUpdateAppIds_.delete(app.appId);
+      if ('error' in outcome) {
+        this.showToast_(outcome.error, /*isError=*/ true);
+        return;
+      }
+      this.showUpdateResultToast_(app, outcome.result, applyFailedDuringUpdate);
     } finally {
-      this.updatingAppIds_ =
-          this.updatingAppIds_.filter(id => id !== app.appId);
+      this.applyFailedDuringUpdateAppIds_.delete(app.appId);
+      this.clearInFlightAppAction_(app.appId, 'updating');
     }
   }
 
@@ -156,48 +172,114 @@ export class IwaDevAppElement extends CrLitElement {
   }
 
   private async runAppUpdate_(app: IwaDevModeAppInfo):
-      Promise<{message: string, isError: boolean}|null> {
+      Promise<{result: UpdateResult}|{error: string}|null> {
     const updatePromise = this.triggerAppUpdate_(app);
-    let result: UpdateResult;
     try {
-      result = await updatePromise;
+      return {result: await updatePromise};
     } catch (err: unknown) {
       if (app.source.bundlePath &&
           (err as {code?: Code})?.code === Code.kCancelled) {
         return null;
       }
       const errorMsg = (err as {message?: string})?.message || String(err);
-      return {
-        message: `Update failed: ${errorMsg}`,
-        isError: true,
-      };
+      return {error: `Update failed for ${app.name}: ${errorMsg}`};
     }
+  }
+
+  private showUpdateResultToast_(
+      app: IwaDevModeAppInfo, result: UpdateResult,
+      applyFailedDuringUpdate: boolean) {
     const tag = whichUpdateResult(result);
     switch (tag) {
       case UpdateResultFieldTags.UPDATED_VERSION:
-        return {
-          message: `Updated ${app.name} to v${result.updatedVersion!}.`,
-          isError: false,
-        };
+        this.showToast_(`Updated ${app.name} to v${result.updatedVersion!}.`);
+        return;
       case UpdateResultFieldTags.NO_UPDATE_FOUND:
-        return {
-          message: 'App is already up to date.',
-          isError: false,
-        };
+        this.showToast_('App is already up to date.');
+        return;
+      case UpdateResultFieldTags.PENDING_UPDATE_VERSION: {
+        const currentApp =
+            this.installedApps_.find(item => item.appId === app.appId);
+        if (!currentApp || applyFailedDuringUpdate) {
+          return;
+        }
+        const pendingVersion = result.pendingUpdateVersion!;
+        if (!currentApp.pendingUpdateVersion &&
+            currentApp.installedVersion === pendingVersion) {
+          this.showToast_(
+              `Updated ${currentApp.name} to v${currentApp.installedVersion}.`);
+          return;
+        }
+        this.showToast_(
+            `Update for ${currentApp.name} to v${pendingVersion} ready. ` +
+                'Close app windows to apply.',
+            /*isError=*/ false, ERROR_TOAST_DURATION_MS, app.appId);
+        return;
+      }
       default:
         assertNotReachedCase(tag);
     }
   }
 
   protected onCloseToastClick_() {
+    this.toastActionAppId_ = null;
     this.shadowRoot.querySelector<CrToastElement>('#toast')!.hide();
   }
 
-  private showToast_(message: string, isError: boolean = false) {
+  protected onToastActionClick_() {
+    const appId = this.toastActionAppId_;
+    this.toastActionAppId_ = null;
+    this.shadowRoot.querySelector<CrToastElement>('#toast')!.hide();
+    if (appId) {
+      void this.applyPendingUpdate_(appId);
+    }
+  }
+
+  private dismissStaleToastActionForApp_(appId: string) {
+    if (this.toastActionAppId_ !== appId) {
+      return;
+    }
+    this.toastActionAppId_ = null;
+    this.shadowRoot.querySelector<CrToastElement>('#toast')!.hide();
+  }
+
+  private showToast_(
+      message: string, isError: boolean = false, durationMs?: number,
+      actionAppId: string|null = null) {
     this.toastMessage_ = message;
+    this.toastActionAppId_ = actionAppId;
     const toast = this.shadowRoot.querySelector<CrToastElement>('#toast')!;
-    toast.duration = isError ? ERROR_TOAST_DURATION_MS : TOAST_DURATION_MS;
+    toast.duration =
+        durationMs ?? (isError ? ERROR_TOAST_DURATION_MS : TOAST_DURATION_MS);
     toast.show();
+  }
+
+  protected async onApplyPendingUpdate_(e: CustomEvent<{appId: string}>) {
+    await this.applyPendingUpdate_(e.detail.appId);
+  }
+
+  private async applyPendingUpdate_(appId: string) {
+    if (this.inFlightAppActions_.has(appId)) {
+      return;
+    }
+    this.dismissStaleToastActionForApp_(appId);
+    this.setInFlightAppAction_(appId, 'applying');
+    try {
+      await this.browserProxy_.handler.applyPendingUpdate(appId);
+    } catch (err: unknown) {
+      this.clearInFlightAppAction_(appId, 'applying');
+      if ((err as {code?: Code})?.code === Code.kAborted) {
+        return;
+      }
+      const app = this.installedApps_.find(item => item.appId === appId);
+      if (app) {
+        const errorMessage =
+            (err as {message?: string})?.message || String(err);
+        this.showToast_(
+            `Update failed for ${app.name}: ${errorMessage}`,
+            /*isError=*/ true);
+      }
+    }
   }
 
   protected async onRequestLaunch_(e: CustomEvent<{appId: string}>) {
@@ -338,6 +420,11 @@ export class IwaDevAppElement extends CrLitElement {
     this.listenerIds_.push(
         this.browserProxy_.callbackRouter.onAppUninstalled.addListener(
             (appId: string) => this.onAppUninstalled_(appId)));
+    this.listenerIds_.push(
+        this.browserProxy_.callbackRouter.onUpdateApplyFailed.addListener(
+            (appId: string, errorMessage: string) => {
+              this.onUpdateApplyFailed_(appId, errorMessage);
+            }));
 
     if (this.devModeEnabled_) {
       const {apps} = await this.browserProxy_.handler.getInstalledAppsInfo();
@@ -362,14 +449,71 @@ export class IwaDevAppElement extends CrLitElement {
   }
 
   private onAppUpdated_(appInfo: IwaDevModeAppInfo) {
+    const prevApp =
+        this.installedApps_.find(app => app.appId === appInfo.appId);
+    if (!appInfo.pendingUpdateVersion) {
+      this.clearInFlightAppAction_(appInfo.appId, 'applying');
+    }
     this.installedApps_ = this.installedApps_.map(
         app => app.appId === appInfo.appId ? appInfo : app);
+
+    if (appInfo.pendingUpdateVersion) {
+      return;
+    }
+
+    const isUpdating =
+        this.inFlightAppActions_.get(appInfo.appId) === 'updating';
+    if (prevApp?.pendingUpdateVersion &&
+        appInfo.installedVersion !== prevApp.installedVersion && !isUpdating) {
+      this.showToast_(
+          `Updated ${appInfo.name} to v${appInfo.installedVersion}.`);
+      return;
+    }
+
+    this.dismissStaleToastActionForApp_(appInfo.appId);
   }
 
   private onAppUninstalled_(appId: string) {
+    this.clearInFlightAppAction_(appId, 'applying');
+    this.dismissStaleToastActionForApp_(appId);
+    this.applyFailedDuringUpdateAppIds_.delete(appId);
     removeStoredUpdateOptions(appId);
     this.installedApps_ =
         this.installedApps_.filter(app => app.appId !== appId);
+  }
+
+  private onUpdateApplyFailed_(appId: string, errorMessage: string) {
+    this.clearInFlightAppAction_(appId, 'applying');
+    if (this.inFlightAppActions_.get(appId) === 'updating') {
+      this.applyFailedDuringUpdateAppIds_.add(appId);
+    }
+    const app = this.installedApps_.find(item => item.appId === appId);
+    if (app) {
+      this.showToast_(
+          `Update failed for ${app.name}: ${errorMessage}`, /*isError=*/ true);
+    } else {
+      this.dismissStaleToastActionForApp_(appId);
+    }
+  }
+
+  private setInFlightAppAction_(appId: string, action: 'updating'|'applying') {
+    if (this.inFlightAppActions_.get(appId) === action) {
+      return;
+    }
+    const next = new Map(this.inFlightAppActions_);
+    next.set(appId, action);
+    this.inFlightAppActions_ = next;
+  }
+
+  private clearInFlightAppAction_(
+      appId: string, action?: 'updating'|'applying') {
+    const current = this.inFlightAppActions_.get(appId);
+    if (!current || (action !== undefined && current !== action)) {
+      return;
+    }
+    const next = new Map(this.inFlightAppActions_);
+    next.delete(appId);
+    this.inFlightAppActions_ = next;
   }
 }
 

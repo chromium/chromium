@@ -145,8 +145,16 @@ MapToMojomUpdateResult(
     return base::unexpected(mojo_base::mojom::Error::New(
         mojo_base::mojom::Code::kInvalidArgument, result.error()));
   }
-  return iwa_dev::mojom::UpdateResult::NewUpdatedVersion(
-      result->version.GetString());
+  switch (result->status) {
+    case web_app::IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess::
+        Status::kApplied:
+      return iwa_dev::mojom::UpdateResult::NewUpdatedVersion(
+          result->version.GetString());
+    case web_app::IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess::
+        Status::kPendingWindowClose:
+      return iwa_dev::mojom::UpdateResult::NewPendingUpdateVersion(
+          result->version.GetString());
+  }
 }
 
 iwa_dev::mojom::UpdateManifestPtr MapToMojomUpdateManifest(
@@ -244,7 +252,18 @@ IwaDevPageHandler::IwaDevPageHandler(
       &web_app::IsolatedWebAppUpdateManager::From(*provider_));
 }
 
-IwaDevPageHandler::~IwaDevPageHandler() = default;
+IwaDevPageHandler::PendingWindowCloseWait::PendingWindowCloseWait(
+    uint64_t id,
+    ApplyPendingUpdateCallback callback)
+    : id(id), callback(std::move(callback)) {}
+
+IwaDevPageHandler::PendingWindowCloseWait::~PendingWindowCloseWait() = default;
+
+IwaDevPageHandler::~IwaDevPageHandler() {
+  // Close the Mojo receiver before destroying in-flight reply callbacks so
+  // Mojo does not DCHECK on uninvoked callbacks during page teardown.
+  receiver_.reset();
+}
 
 void IwaDevPageHandler::GetInstalledAppsInfo(
     GetInstalledAppsInfoCallback callback) {
@@ -638,7 +657,8 @@ void IwaDevPageHandler::UpdateManifestInstalledApp(
         });
   }
 
-  manifest_update_requests_.emplace(app_id, std::move(callback));
+  manifest_update_requests_.emplace(
+      app_id, PendingManifestUpdateRequest{.callback = std::move(callback)});
 
   web_app::IsolatedWebAppUpdateManager::From(*provider_)
       .DiscoverAndPrepareUpdate(
@@ -650,6 +670,93 @@ void IwaDevPageHandler::UpdateManifestInstalledApp(
           /*allow_downgrades=*/options->allow_downgrades,
           /*pinned_version=*/std::move(pinned_version),
           /*dev_mode=*/true);
+}
+
+void IwaDevPageHandler::ApplyPendingUpdate(
+    const std::string& app_id,
+    ApplyPendingUpdateCallback callback) {
+  if (pending_window_close_waits_.contains(app_id)) {
+    std::move(callback).Run(base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument,
+        "Please wait for the pending update request to resolve first.")));
+    return;
+  }
+
+  const web_app::WebApp* iwa = provider_->registrar_unsafe().GetAppById(
+      app_id, web_app::WebAppFilter::IsDevModeIsolatedApp());
+  if (!iwa) {
+    std::move(callback).Run(base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kNotFound, "App not found.")));
+    return;
+  }
+
+  if (!iwa->isolation_data()->pending_update_info().has_value()) {
+    std::move(callback).Run(base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kFailedPrecondition,
+        "No pending update for this app.")));
+    return;
+  }
+
+  auto url_info = web_app::IsolatedWebAppUrlInfo::Create(iwa->scope());
+  if (!url_info.has_value()) {
+    std::move(callback).Run(base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument,
+        "Unable to create UrlInfo from app scope.")));
+    return;
+  }
+
+  web_app::IsolatedWebAppUpdateManager::From(*provider_)
+      .EnsurePendingUpdateApplyScheduled(*url_info);
+  if (provider_->ui_manager().GetNumWindowsForApp(app_id) == 0) {
+    std::move(callback).Run(std::monostate());
+    return;
+  }
+
+  const uint64_t wait_id = ++next_window_close_wait_id_;
+  auto wait =
+      std::make_unique<PendingWindowCloseWait>(wait_id, std::move(callback));
+  wait->timeout_timer.Start(
+      FROM_HERE, window_close_timeout_,
+      base::BindOnce(&IwaDevPageHandler::OnPendingUpdateWindowCloseTimeout,
+                     weak_ptr_factory_.GetWeakPtr(), app_id, wait_id));
+  pending_window_close_waits_.emplace(app_id, std::move(wait));
+
+  provider_->ui_manager().NotifyOnAllAppWindowsClosed(
+      app_id, base::BindOnce(&IwaDevPageHandler::OnPendingUpdateWindowsClosed,
+                             weak_ptr_factory_.GetWeakPtr(), app_id, wait_id));
+  provider_->ui_manager().CloseAppWindows(app_id);
+}
+
+void IwaDevPageHandler::OnPendingUpdateWindowsClosed(
+    const webapps::AppId& app_id,
+    uint64_t wait_id) {
+  CompletePendingWindowCloseWait(app_id, std::monostate(), wait_id);
+}
+
+void IwaDevPageHandler::OnPendingUpdateWindowCloseTimeout(
+    const webapps::AppId& app_id,
+    uint64_t wait_id) {
+  CompletePendingWindowCloseWait(
+      app_id,
+      base::unexpected(mojo_base::mojom::Error::New(
+          mojo_base::mojom::Code::kDeadlineExceeded,
+          "Timed out waiting for app windows to close.")),
+      wait_id);
+}
+
+void IwaDevPageHandler::CompletePendingWindowCloseWait(
+    const webapps::AppId& app_id,
+    base::expected<std::monostate, mojo_base::mojom::ErrorPtr> result,
+    std::optional<uint64_t> expected_wait_id) {
+  auto it = pending_window_close_waits_.find(app_id);
+  if (it == pending_window_close_waits_.end() ||
+      (expected_wait_id.has_value() && it->second->id != *expected_wait_id)) {
+    return;
+  }
+  auto wait = std::move(it->second);
+  pending_window_close_waits_.erase(it);
+  wait->timeout_timer.Stop();
+  std::move(wait->callback).Run(std::move(result));
 }
 
 void IwaDevPageHandler::OnUpdateDiscoverAndPrepareTaskCompleted(
@@ -668,13 +775,40 @@ void IwaDevPageHandler::OnUpdateDiscoverAndPrepareTaskCompleted(
       });
 
   switch (status) {
+    case web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateAlreadyPending:
     case web_app::IwaUpdateCheckAndPrepareSuccess::
         kUpdateFoundAndSavedInDatabase:
     case web_app::IwaUpdateCheckAndPrepareSuccess::
         kPinnedVersionUpdateFoundAndSavedInDatabase:
     case web_app::IwaUpdateCheckAndPrepareSuccess::
         kDowngradeVersionFoundAndSavedInDatabase:
-    case web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateAlreadyPending:
+      if (provider_->ui_manager().GetNumWindowsForApp(app_id) > 0) {
+        if (status ==
+            web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateAlreadyPending) {
+          NotifyAppUpdated(app_id);
+        }
+        if (auto callback = TakeManifestUpdateRequest(app_id)) {
+          ASSIGN_OR_RETURN(
+              const web_app::WebApp* app, GetInstalledAppById(app_id),
+              [&](mojo_base::mojom::ErrorPtr error) {
+                std::move(*callback).Run(base::unexpected(std::move(error)));
+              });
+          if (!app->isolation_data()->pending_update_info().has_value()) {
+            std::move(*callback).Run(base::unexpected(
+                mojo_base::mojom::Error::New(mojo_base::mojom::Code::kNotFound,
+                                             "Pending update not found.")));
+            return;
+          }
+          std::move(*callback).Run(
+              iwa_dev::mojom::UpdateResult::NewPendingUpdateVersion(
+                  app->isolation_data()
+                      ->pending_update_info()
+                      ->version.GetString()));
+        }
+      } else if (auto it = manifest_update_requests_.find(app_id);
+                 it != manifest_update_requests_.end()) {
+        it->second.waiting_for_apply = true;
+      }
       return;
     case web_app::IwaUpdateCheckAndPrepareSuccess::kUpdateFound:
       // `kUpdateFound` is only produced for `update_manifest_check_only`
@@ -690,25 +824,52 @@ void IwaDevPageHandler::OnUpdateDiscoverAndPrepareTaskCompleted(
   }
 }
 
+// `PrepareAndStoreUpdateCommand` persists `pending_update_info` without firing
+// `NotifyWebAppManifestUpdated`, so this hook pushes `pending_update_version`
+// to open `chrome://iwa-dev` tabs for both manifest and local dev-mode updates
+// (including external triggers like `chrome://web-app-internals`). Skip
+// 0-window updates because they apply immediately and would otherwise flash the
+// pending update notice strip.
+void IwaDevPageHandler::OnPendingUpdatePrepared(const webapps::AppId& app_id) {
+  if (provider_->ui_manager().GetNumWindowsForApp(app_id) == 0) {
+    return;
+  }
+  NotifyAppUpdated(app_id);
+}
+
 void IwaDevPageHandler::OnUpdateApplyTaskCompleted(
     const webapps::AppId& app_id,
     web_app::IsolatedWebAppApplyUpdateCommandResult status) {
-  auto callback = TakeManifestUpdateRequest(app_id);
-  if (!callback) {
+  if (auto it = manifest_update_requests_.find(app_id);
+      it != manifest_update_requests_.end() && it->second.waiting_for_apply) {
+    auto callback = std::move(it->second.callback);
+    manifest_update_requests_.erase(it);
+
+    if (status.has_value()) {
+      ASSIGN_OR_RETURN(
+          const web_app::WebApp* app, GetInstalledAppById(app_id),
+          [&](mojo_base::mojom::ErrorPtr error) {
+            std::move(callback).Run(base::unexpected(std::move(error)));
+          });
+      std::move(callback).Run(iwa_dev::mojom::UpdateResult::NewUpdatedVersion(
+          app->isolation_data()->version().GetString()));
+    } else {
+      NotifyAppUpdated(app_id);
+      std::move(callback).Run(base::unexpected(mojo_base::mojom::Error::New(
+          mojo_base::mojom::Code::kInvalidArgument, status.error().message)));
+    }
     return;
   }
 
   if (status.has_value()) {
-    ASSIGN_OR_RETURN(
-        const web_app::WebApp* app, GetInstalledAppById(app_id),
-        [&](mojo_base::mojom::ErrorPtr error) {
-          std::move(*callback).Run(base::unexpected(std::move(error)));
-        });
-    std::move(*callback).Run(iwa_dev::mojom::UpdateResult::NewUpdatedVersion(
-        app->isolation_data()->version().GetString()));
-  } else {
-    std::move(*callback).Run(base::unexpected(mojo_base::mojom::Error::New(
-        mojo_base::mojom::Code::kInvalidArgument, status.error().message)));
+    return;
+  }
+
+  // Push OnAppUpdated first so pending_update_version is cleared in the UI
+  // before OnUpdateApplyFailed surfaces the error toast.
+  if (NotifyAppUpdated(app_id) &&
+      !in_flight_local_update_counts_.contains(app_id)) {
+    page_->OnUpdateApplyFailed(app_id, status.error().message);
   }
 }
 
@@ -718,7 +879,7 @@ IwaDevPageHandler::TakeManifestUpdateRequest(const webapps::AppId& app_id) {
   if (itr == manifest_update_requests_.end()) {
     return std::nullopt;
   }
-  auto callback = std::move(itr->second);
+  auto callback = std::move(itr->second.callback);
   manifest_update_requests_.erase(itr);
   return callback;
 }
@@ -732,6 +893,16 @@ IwaDevPageHandler::GetInstalledAppById(const std::string& app_id) {
         mojo_base::mojom::Code::kInvalidArgument, "App not found."));
   }
   return iwa;
+}
+
+bool IwaDevPageHandler::NotifyAppUpdated(const webapps::AppId& app_id) {
+  const web_app::WebApp* app = provider_->registrar_unsafe().GetAppById(
+      app_id, web_app::WebAppFilter::IsDevModeIsolatedApp());
+  if (!app) {
+    return false;
+  }
+  page_->OnAppUpdated(MapToMojomIwaDevModeAppInfo(*app));
+  return true;
 }
 
 bool IwaDevPageHandler::IsDevModeAppOrSubApp(
@@ -749,11 +920,16 @@ IwaDevPageHandler::MapToMojomIwaDevModeAppInfo(
 
   const web_app::IsolationData& isolation_data = app.isolation_data().value();
 
+  std::optional<std::string> pending_update_version;
+  if (const auto& pending_update = isolation_data.pending_update_info()) {
+    pending_update_version = pending_update->version.GetString();
+  }
+
   return iwa_dev::mojom::IwaDevModeAppInfo::New(
       app.app_id(), std::move(web_bundle_id), app.untranslated_name(),
       MapToMojomIwaDevModeSource(isolation_data),
-      isolation_data.version().GetString(),
-      GetDevModeSubAppsInfo(app.app_id()));
+      isolation_data.version().GetString(), GetDevModeSubAppsInfo(app.app_id()),
+      std::move(pending_update_version));
 }
 
 std::vector<iwa_dev::mojom::SubAppInfoPtr>
@@ -808,6 +984,7 @@ void IwaDevPageHandler::ApplyDevModeUpdate(
     return;
   }
 
+  ++in_flight_local_update_counts_[app_id];
   web_app::IsolatedWebAppUpdateManager::From(*provider_)
       .DiscoverApplyAndPrioritizeLocalDevModeUpdate(
           location.has_value()
@@ -815,7 +992,26 @@ void IwaDevPageHandler::ApplyDevModeUpdate(
               : web_app::IwaSourceDevModeWithFileOp(source.WithFileOp(
                     web_app::IwaSourceBundleDevFileOp::kCopy)),
           *url_info,
-          base::BindOnce(&MapToMojomUpdateResult).Then(std::move(callback)));
+          base::BindOnce(&IwaDevPageHandler::OnLocalDevModeUpdateCompleted,
+                         weak_ptr_factory_.GetWeakPtr(), app_id,
+                         std::move(callback)));
+}
+
+void IwaDevPageHandler::OnLocalDevModeUpdateCompleted(
+    const webapps::AppId& app_id,
+    base::OnceCallback<void(base::expected<iwa_dev::mojom::UpdateResultPtr,
+                                           mojo_base::mojom::ErrorPtr>)>
+        callback,
+    base::expected<
+        web_app::IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess,
+        std::string> result) {
+  if (auto it = in_flight_local_update_counts_.find(app_id);
+      it != in_flight_local_update_counts_.end()) {
+    if (--it->second == 0) {
+      in_flight_local_update_counts_.erase(it);
+    }
+  }
+  std::move(callback).Run(MapToMojomUpdateResult(std::move(result)));
 }
 
 void IwaDevPageHandler::OnWebAppInstalled(const webapps::AppId& app_id) {
@@ -830,18 +1026,25 @@ void IwaDevPageHandler::OnWebAppInstalled(const webapps::AppId& app_id) {
 }
 
 void IwaDevPageHandler::OnWebAppManifestUpdated(const webapps::AppId& app_id) {
-  const auto& registrar = provider_->registrar_unsafe();
-  if (const web_app::WebApp* app = registrar.GetAppById(
-          app_id, web_app::WebAppFilter::IsDevModeIsolatedApp())) {
-    page_->OnAppUpdated(MapToMojomIwaDevModeAppInfo(*app));
-  } else if (const web_app::WebApp* sub_app = registrar.GetAppById(
-                 app_id, web_app::WebAppFilter::IsDevModeIsolatedSubApp())) {
+  if (NotifyAppUpdated(app_id)) {
+    return;
+  }
+  if (const web_app::WebApp* sub_app = provider_->registrar_unsafe().GetAppById(
+          app_id, web_app::WebAppFilter::IsDevModeIsolatedSubApp())) {
     page_->OnAppUpdated(MapToMojomIwaDevModeAppInfo(GetParentApp(*sub_app)));
   }
 }
 
 void IwaDevPageHandler::OnWebAppWillBeUninstalled(
     const webapps::AppId& app_id) {
+  if (auto callback = TakeManifestUpdateRequest(app_id)) {
+    std::move(*callback).Run(base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kAborted, "App was uninstalled.")));
+  }
+  CompletePendingWindowCloseWait(
+      app_id, base::unexpected(mojo_base::mojom::Error::New(
+                  mojo_base::mojom::Code::kAborted, "App was uninstalled.")));
+
   const auto& registrar = provider_->registrar_unsafe();
   if (registrar.AppMatches(app_id,
                            web_app::WebAppFilter::IsDevModeIsolatedApp())) {

@@ -10,6 +10,7 @@ import type {InstalledAppListItemElement} from 'chrome://iwa-dev/installed_app_l
 import type {IwaDevModeAppInfo, PageCallbackRouter, UpdateManifest, UpdateManifestOptions, UpdateResult} from 'chrome://iwa-dev/iwa_dev.mojom-webui.js';
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://iwa-dev/iwa_dev.mojom-webui.js';
 import type {IwaDevUpdateOptionsDialogElement} from 'chrome://iwa-dev/update_options_dialog.js';
+import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {Code} from 'chrome://resources/mojo/mojo/public/mojom/base/error.mojom-webui.js';
@@ -27,6 +28,8 @@ suite('<iwa-dev-app>', () => {
   let updatedListener: ((appInfo: IwaDevModeAppInfo) => void)|undefined =
       undefined;
   let uninstalledListener: ((appId: string) => void)|undefined = undefined;
+  let updateApplyFailedListener:
+      ((appId: string, errorMessage: string) => void)|undefined = undefined;
 
   setup(() => {
     window.localStorage.clear();
@@ -53,6 +56,13 @@ suite('<iwa-dev-app>', () => {
             return 3;
           },
         },
+        onUpdateApplyFailed: {
+          addListener:
+              (listener: (appId: string, errorMessage: string) => void) => {
+                updateApplyFailedListener = listener;
+                return 4;
+              },
+        },
         removeListener: () => {},
       } as unknown as PageCallbackRouter,
     });
@@ -62,6 +72,7 @@ suite('<iwa-dev-app>', () => {
     installedListener = undefined;
     updatedListener = undefined;
     uninstalledListener = undefined;
+    updateApplyFailedListener = undefined;
   });
 
   function createApp(
@@ -80,6 +91,16 @@ suite('<iwa-dev-app>', () => {
     const toast = app.shadowRoot.querySelector('cr-toast');
     assertTrue(!!toast);
     return toast;
+  }
+
+  function getToastMessage(): string {
+    return app.shadowRoot.querySelector('#toast-message')
+               ?.textContent?.trim() ??
+        '';
+  }
+
+  function getToastActionButton(): HTMLElement|null {
+    return app.shadowRoot.querySelector<HTMLElement>('#toast-action-btn');
   }
 
   function getToastCloseButton(): HTMLElement|null {
@@ -111,6 +132,7 @@ suite('<iwa-dev-app>', () => {
         },
       } as unknown as IwaDevModeAppInfo['source'],
       subApps: [],
+      pendingUpdateVersion: null,
     };
   }
 
@@ -129,6 +151,7 @@ suite('<iwa-dev-app>', () => {
         },
       },
       subApps: [],
+      pendingUpdateVersion: null,
     };
   }
 
@@ -145,6 +168,7 @@ suite('<iwa-dev-app>', () => {
         },
       } as unknown as IwaDevModeAppInfo['source'],
       subApps: [],
+      pendingUpdateVersion: null,
     };
   }
 
@@ -205,6 +229,39 @@ suite('<iwa-dev-app>', () => {
 
   function clickUpdateButton(itemIndex: number = 0) {
     getUpdateButton(itemIndex).click();
+  }
+
+  function getUpdateOptionsButton(itemIndex: number = 0): CrButtonElement {
+    const items = getListItems();
+    assertTrue(items.length > itemIndex);
+    const optionsButton =
+        items[itemIndex]!.shadowRoot.querySelector<CrButtonElement>(
+            '#update-options-btn');
+    assertTrue(!!optionsButton);
+    return optionsButton;
+  }
+
+  function getPendingUpdateNotice(itemIndex: number = 0): HTMLElement|null {
+    const items = getListItems();
+    assertTrue(items.length > itemIndex);
+    return items[itemIndex]!.shadowRoot.querySelector<HTMLElement>(
+        '#pending-update-notice');
+  }
+
+  function getPendingUpdateNoticeMessage(itemIndex: number = 0): string {
+    return getPendingUpdateNotice(itemIndex)
+               ?.querySelector('.pending-update-message')
+               ?.textContent?.replace(/\s+/g, ' ')
+               .trim() ??
+        '';
+  }
+
+  function getApplyPendingUpdateButton(itemIndex: number = 0): CrButtonElement|
+      null {
+    const items = getListItems();
+    assertTrue(items.length > itemIndex);
+    return items[itemIndex]!.shadowRoot.querySelector<CrButtonElement>(
+        '#apply-pending-update-btn');
   }
 
   async function waitForUpdateCompletion() {
@@ -379,6 +436,7 @@ suite('<iwa-dev-app>', () => {
           },
         },
         subApps: [],
+        pendingUpdateVersion: null,
       },
     ];
 
@@ -565,7 +623,8 @@ suite('<iwa-dev-app>', () => {
         assertTrue(getToast().open);
         assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
         assertEquals(
-            'Update failed: Invalid bundle', getToast().textContent?.trim());
+            'Update failed for Test Bundle App: Invalid bundle',
+            getToast().textContent?.trim());
       });
 
   test(
@@ -623,7 +682,8 @@ suite('<iwa-dev-app>', () => {
         assertTrue(getToast().open);
         assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
         assertEquals(
-            'Update failed: Network error', getToast().textContent?.trim());
+            'Update failed for Test App: Network error',
+            getToast().textContent?.trim());
       });
 
   test(
@@ -688,7 +748,7 @@ suite('<iwa-dev-app>', () => {
         assertTrue(getToast().open);
         assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
         assertEquals(
-            'Update failed: Manifest download failed.',
+            'Update failed for Test Manifest App: Manifest download failed.',
             getToast().textContent?.trim());
       });
 
@@ -1546,6 +1606,602 @@ suite('<iwa-dev-app>', () => {
         item.shadowRoot.querySelector('#sub-apps-toggle')
             ?.getAttribute('aria-expanded'));
   });
+
+  test(
+      'renders pending update notice strip with Close windows button, ' +
+          'keeping version in header and updating on restage',
+      async () => {
+        const appInfo = await setupManifestInstalledApp();
+        const item = getListItems()[0]!;
+
+        // Normal version badge when no pending update.
+        assertEquals(
+            'v1.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+        assertFalse(!!getPendingUpdateNotice());
+        assertFalse(!!getApplyPendingUpdateButton());
+
+        // Pending update keeps #version in #header and shows the notice strip
+        // with Close windows button.
+        assertTrue(!!updatedListener);
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: '2.0.0',
+        });
+        await microtasksFinished();
+
+        assertEquals(
+            'v1.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+        const notice = getPendingUpdateNotice();
+        assertTrue(!!notice);
+        assertEquals(
+            'v2.0.0 ready — Close open app windows to apply.',
+            getPendingUpdateNoticeMessage());
+
+        const applyBtn = getApplyPendingUpdateButton();
+        assertTrue(!!applyBtn);
+        assertEquals('pending-update-notice', applyBtn.parentElement?.id);
+        assertEquals('Close windows', applyBtn.textContent?.trim());
+        assertEquals(
+            'Close windows to apply v2.0.0 for Test Manifest App',
+            applyBtn.title);
+        assertEquals(
+            'Close windows to apply v2.0.0 for Test Manifest App',
+            applyBtn.getAttribute('aria-label'));
+        assertFalse(applyBtn.disabled);
+
+        // Re-staging a newer build updates notice text and button labels.
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: '3.0.0',
+        });
+        await microtasksFinished();
+
+        assertEquals(
+            'v1.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+        assertEquals(
+            'v3.0.0 ready — Close open app windows to apply.',
+            getPendingUpdateNoticeMessage());
+        assertEquals('Close windows', applyBtn.textContent?.trim());
+        assertEquals(
+            'Close windows to apply v3.0.0 for Test Manifest App',
+            applyBtn.title);
+        assertEquals(
+            'Close windows to apply v3.0.0 for Test Manifest App',
+            applyBtn.getAttribute('aria-label'));
+
+        // Clearing pendingUpdateVersion (e.g. manual window close) removes the
+        // notice strip while keeping #version in #header.
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: null,
+        });
+        await microtasksFinished();
+
+        assertFalse(!!getPendingUpdateNotice());
+        assertFalse(!!getApplyPendingUpdateButton());
+        assertEquals(
+            'v1.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+      });
+
+  test(
+      'shows Close windows toast action on pendingUpdateVersion and ' +
+          'invokes applyPendingUpdate on click',
+      async () => {
+        const appInfo = await setupManifestInstalledApp();
+        const item = getListItems()[0]!;
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({pendingUpdateVersion: '2.0.0'}));
+        handler.setResultFor('applyPendingUpdate', Promise.resolve());
+
+        clickUpdateButton();
+        await handler.whenCalled('updateManifestInstalledApp');
+        assertTrue(!!updatedListener);
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: '2.0.0',
+        });
+        await waitForUpdateCompletion();
+
+        assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
+        assertEquals(
+            'Update for Test Manifest App to v2.0.0 ready. ' +
+                'Close app windows to apply.',
+            getToastMessage());
+
+        const actionBtn = getToastActionButton();
+        assertTrue(!!actionBtn);
+        assertEquals('Close windows', actionBtn.textContent?.trim());
+
+        actionBtn.click();
+        await microtasksFinished();
+
+        assertFalse(getToast().open);
+        assertFalse(!!getToastActionButton());
+        const calledAppId = await handler.whenCalled('applyPendingUpdate');
+        assertEquals(appInfo.appId, calledAppId);
+
+        assertEquals(
+            'v1.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+        assertTrue(!!getPendingUpdateNotice());
+        assertEquals(
+            'v2.0.0 ready — Close open app windows to apply.',
+            getPendingUpdateNoticeMessage());
+
+        const applyBtn = getApplyPendingUpdateButton();
+        assertTrue(!!applyBtn);
+        assertTrue(applyBtn.disabled);
+        assertEquals('Applying…', applyBtn.textContent?.trim());
+        assertEquals('Applying v2.0.0 for Test Manifest App', applyBtn.title);
+        assertEquals(
+            'Applying v2.0.0 for Test Manifest App',
+            applyBtn.getAttribute('aria-label'));
+        assertTrue(getUpdateButton().disabled);
+        assertTrue(getUpdateOptionsButton().disabled);
+      });
+
+  test(
+      'clears toast action on subsequent toast, update completion, and ' +
+          'uninstall',
+      async () => {
+        const appInfo = await setupManifestInstalledApp();
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({pendingUpdateVersion: '2.0.0'}));
+        handler.setResultFor('launchApp', Promise.resolve({success: false}));
+
+        // Trigger Close windows toast action.
+        clickUpdateButton();
+        await handler.whenCalled('updateManifestInstalledApp');
+        assertTrue(!!updatedListener);
+        updatedListener({...appInfo, pendingUpdateVersion: '2.0.0'});
+        await waitForUpdateCompletion();
+        assertTrue(getToast().open);
+        assertTrue(!!getToastActionButton());
+
+        // Subsequent toast without action clears the action button.
+        clickAppName();
+        await handler.whenCalled('launchApp');
+        await microtasksFinished();
+        assertTrue(getToast().open);
+        assertEquals('Failed to launch app.', getToastMessage());
+        assertFalse(!!getToastActionButton());
+
+        // Re-trigger Close windows toast action, then clear pending update
+        // without version bump -> hides stale toast and clears action.
+        handler.resetResolver('updateManifestInstalledApp');
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({pendingUpdateVersion: '2.0.0'}));
+        clickUpdateButton();
+        await handler.whenCalled('updateManifestInstalledApp');
+        await waitForUpdateCompletion();
+        assertTrue(getToast().open);
+        assertTrue(!!getToastActionButton());
+
+        updatedListener({...appInfo, pendingUpdateVersion: null});
+        await microtasksFinished();
+        assertFalse(getToast().open);
+        assertFalse(!!getToastActionButton());
+
+        // Re-trigger Close windows toast action, then uninstall app -> hides
+        // stale toast and clears action.
+        handler.resetResolver('updateManifestInstalledApp');
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({pendingUpdateVersion: '2.0.0'}));
+        clickUpdateButton();
+        await handler.whenCalled('updateManifestInstalledApp');
+        updatedListener({...appInfo, pendingUpdateVersion: '2.0.0'});
+        await waitForUpdateCompletion();
+        assertTrue(getToast().open);
+        assertTrue(!!getToastActionButton());
+
+        assertTrue(!!uninstalledListener);
+        uninstalledListener(appInfo.appId);
+        await microtasksFinished();
+        assertFalse(getToast().open);
+        assertFalse(!!getToastActionButton());
+      });
+
+  test(
+      'clicking Close windows in notice calls applyPendingUpdate, disables ' +
+          'update controls, and shows toast on async completion',
+      async () => {
+        const appInfo: IwaDevModeAppInfo = {
+          ...createManifestInstalledAppInfo(),
+          pendingUpdateVersion: '2.0.0',
+        };
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor('applyPendingUpdate', Promise.resolve());
+        createApp(/*devModeEnabled=*/ true);
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        const item = getListItems()[0]!;
+        assertEquals(
+            'v1.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+        assertTrue(!!getPendingUpdateNotice());
+        assertEquals(
+            'v2.0.0 ready — Close open app windows to apply.',
+            getPendingUpdateNoticeMessage());
+
+        const applyBtn = getApplyPendingUpdateButton();
+        assertTrue(!!applyBtn);
+        assertFalse(applyBtn.disabled);
+        assertEquals('Close windows', applyBtn.textContent?.trim());
+        assertFalse(getUpdateButton().disabled);
+        assertFalse(getUpdateOptionsButton().disabled);
+
+        applyBtn.click();
+        await microtasksFinished();
+
+        // Disables immediately, switches to Applying… state, and disables
+        // update controls so apply & update checks cannot race.
+        assertTrue(applyBtn.disabled);
+        assertEquals('Applying…', applyBtn.textContent?.trim());
+        assertEquals('Applying v2.0.0 for Test Manifest App', applyBtn.title);
+        assertEquals(
+            'Applying v2.0.0 for Test Manifest App',
+            applyBtn.getAttribute('aria-label'));
+        assertTrue(getUpdateButton().disabled);
+        assertTrue(getUpdateOptionsButton().disabled);
+        const calledAppId = await handler.whenCalled('applyPendingUpdate');
+        assertEquals(appInfo.appId, calledAppId);
+        assertEquals(1, handler.getCallCount('applyPendingUpdate'));
+
+        // Second click while applying does nothing.
+        applyBtn.click();
+        await microtasksFinished();
+        assertEquals(1, handler.getCallCount('applyPendingUpdate'));
+
+        // Async update completes -> notice strip disappears, #version updates,
+        // update controls re-enable, and toast shows.
+        assertTrue(!!updatedListener);
+        updatedListener({
+          ...appInfo,
+          installedVersion: '2.0.0',
+          pendingUpdateVersion: null,
+        });
+        await microtasksFinished();
+
+        assertFalse(!!getPendingUpdateNotice());
+        assertFalse(!!getApplyPendingUpdateButton());
+        assertFalse(getUpdateButton().disabled);
+        assertFalse(getUpdateOptionsButton().disabled);
+        assertEquals(
+            'v2.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+        assertTrue(getToast().open);
+        assertEquals(TOAST_DURATION_MS, getToast().duration);
+        assertFalse(!!getToastActionButton());
+        assertEquals('Updated Test Manifest App to v2.0.0.', getToastMessage());
+      });
+
+  test(
+      'disables Close windows button while update check is in progress',
+      async () => {
+        let resolveUpdate!: (result: UpdateResult) => void;
+        const updatePromise = new Promise<UpdateResult>(resolve => {
+          resolveUpdate = resolve;
+        });
+        const appInfo: IwaDevModeAppInfo = {
+          ...createManifestInstalledAppInfo(),
+          pendingUpdateVersion: '2.0.0',
+        };
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor('updateManifestInstalledApp', updatePromise);
+        createApp(/*devModeEnabled=*/ true);
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        const applyBtn = getApplyPendingUpdateButton();
+        assertTrue(!!applyBtn);
+        assertFalse(applyBtn.disabled);
+        assertFalse(getUpdateButton().disabled);
+        assertFalse(getUpdateOptionsButton().disabled);
+
+        clickUpdateButton();
+        await microtasksFinished();
+
+        assertTrue(applyBtn.disabled);
+        assertEquals('Close windows', applyBtn.textContent?.trim());
+        assertTrue(getUpdateButton().disabled);
+        assertTrue(getUpdateOptionsButton().disabled);
+
+        resolveUpdate({noUpdateFound: {}});
+        await waitForUpdateCompletion();
+
+        assertFalse(applyBtn.disabled);
+        assertFalse(getUpdateButton().disabled);
+        assertFalse(getUpdateOptionsButton().disabled);
+      });
+
+  test(
+      'dismisses stale Close windows toast and blocks apply while updating',
+      async () => {
+        const appInfo = await setupManifestInstalledApp();
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({pendingUpdateVersion: '2.0.0'}));
+        handler.setResultFor('applyPendingUpdate', Promise.resolve());
+
+        clickUpdateButton();
+        await waitForUpdateCompletion();
+        assertTrue(getToast().open);
+        assertEquals(
+            'Update for Test Manifest App to v2.0.0 ready. ' +
+                'Close app windows to apply.',
+            getToastMessage());
+        assertTrue(!!getToastActionButton());
+
+        assertTrue(!!updatedListener);
+        updatedListener({...appInfo, pendingUpdateVersion: '2.0.0'});
+        await microtasksFinished();
+
+        let resolveSecondUpdate!: (result: UpdateResult) => void;
+        handler.setResultFor(
+            'updateManifestInstalledApp', new Promise<UpdateResult>(resolve => {
+              resolveSecondUpdate = resolve;
+            }));
+
+        clickUpdateButton();
+        await microtasksFinished();
+
+        assertFalse(getToast().open);
+        assertFalse(!!getToastActionButton());
+
+        // Even if an apply-pending-update event fires while updating, it is
+        // ignored until the update check completes.
+        const item = getListItems()[0];
+        assertTrue(!!item);
+        item.fire('apply-pending-update', {appId: appInfo.appId});
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('applyPendingUpdate'));
+
+        resolveSecondUpdate({noUpdateFound: {}});
+        await waitForUpdateCompletion();
+      });
+
+  test(
+      'disables non-manifest update button while applying pending update',
+      async () => {
+        const appInfo: IwaDevModeAppInfo = {
+          ...createProxyInstalledAppInfo(),
+          pendingUpdateVersion: '2.0.0',
+        };
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor('applyPendingUpdate', Promise.resolve());
+        createApp(/*devModeEnabled=*/ true);
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        const applyBtn = getApplyPendingUpdateButton();
+        assertTrue(!!applyBtn);
+        assertFalse(getUpdateButton().disabled);
+
+        applyBtn.click();
+        await microtasksFinished();
+
+        assertTrue(applyBtn.disabled);
+        assertTrue(getUpdateButton().disabled);
+
+        assertTrue(!!updatedListener);
+        updatedListener({
+          ...appInfo,
+          installedVersion: '2.0.0',
+          pendingUpdateVersion: null,
+        });
+        await microtasksFinished();
+
+        assertFalse(!!getApplyPendingUpdateButton());
+        assertFalse(getUpdateButton().disabled);
+      });
+
+  test(
+      'shows error toast and re-enables buttons if applyPendingUpdate rejects',
+      async () => {
+        const appInfo: IwaDevModeAppInfo = {
+          ...createManifestInstalledAppInfo(),
+          pendingUpdateVersion: '2.0.0',
+        };
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor('applyPendingUpdate', Promise.reject({
+          code: Code.kFailedPrecondition,
+          message: 'No pending update for this app.',
+        }));
+        createApp(/*devModeEnabled=*/ true);
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        const applyBtn = getApplyPendingUpdateButton();
+        assertTrue(!!applyBtn);
+        applyBtn.click();
+
+        await handler.whenCalled('applyPendingUpdate');
+        await microtasksFinished();
+
+        assertFalse(applyBtn.disabled);
+        assertEquals('Close windows', applyBtn.textContent?.trim());
+        assertEquals(
+            'Close windows to apply v2.0.0 for Test Manifest App',
+            applyBtn.title);
+        assertEquals(
+            'Close windows to apply v2.0.0 for Test Manifest App',
+            applyBtn.getAttribute('aria-label'));
+        assertFalse(getUpdateButton().disabled);
+        assertFalse(getUpdateOptionsButton().disabled);
+        assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
+        assertFalse(!!getToastActionButton());
+        assertEquals(
+            'Update failed for Test Manifest App: ' +
+                'No pending update for this app.',
+            getToastMessage());
+      });
+
+  test(
+      'suppresses error toast and clears applying state when ' +
+          'applyPendingUpdate rejects with kAborted before onAppUninstalled',
+      async () => {
+        const appInfo: IwaDevModeAppInfo = {
+          ...createManifestInstalledAppInfo(),
+          pendingUpdateVersion: '2.0.0',
+        };
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor('applyPendingUpdate', Promise.reject({
+          code: Code.kAborted,
+          message: 'App was uninstalled.',
+        }));
+        createApp(/*devModeEnabled=*/ true);
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        const applyBtn = getApplyPendingUpdateButton();
+        assertTrue(!!applyBtn);
+        applyBtn.click();
+
+        await handler.whenCalled('applyPendingUpdate');
+        await microtasksFinished();
+
+        assertEquals(1, getListItems().length);
+        assertFalse(applyBtn.disabled);
+        assertEquals('Close windows', applyBtn.textContent?.trim());
+        assertFalse(getUpdateButton().disabled);
+        assertFalse(getUpdateOptionsButton().disabled);
+        assertFalse(getToast().open);
+      });
+
+  test(
+      'surfaces async onUpdateApplyFailed as dismissible error toast',
+      async () => {
+        const appInfo: IwaDevModeAppInfo = {
+          ...createManifestInstalledAppInfo(),
+          pendingUpdateVersion: '2.0.0',
+        };
+        handler.setResultFor(
+            'getInstalledAppsInfo', Promise.resolve({apps: [appInfo]}));
+        handler.setResultFor('applyPendingUpdate', Promise.resolve());
+        createApp(/*devModeEnabled=*/ true);
+        await handler.whenCalled('getInstalledAppsInfo');
+        await microtasksFinished();
+
+        const item = getListItems()[0]!;
+        const applyBtn = getApplyPendingUpdateButton()!;
+        applyBtn.click();
+        await handler.whenCalled('applyPendingUpdate');
+        await microtasksFinished();
+
+        // Backend clears pendingUpdateVersion on failure via onAppUpdated, then
+        // pushes onUpdateApplyFailed.
+        assertTrue(!!updatedListener);
+        assertTrue(!!updateApplyFailedListener);
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: null,
+        });
+        updateApplyFailedListener(appInfo.appId, 'Corrupted web bundle');
+        await microtasksFinished();
+
+        assertFalse(!!getPendingUpdateNotice());
+        assertFalse(!!getApplyPendingUpdateButton());
+        assertFalse(getUpdateButton().disabled);
+        assertFalse(getUpdateOptionsButton().disabled);
+        assertEquals(
+            'v1.0.0',
+            item.shadowRoot.querySelector('#version')?.textContent?.trim());
+        assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
+        assertFalse(!!getToastActionButton());
+        assertEquals(
+            'Update failed for Test Manifest App: Corrupted web bundle',
+            getToastMessage());
+        const closeBtn = getToastCloseButton();
+        assertTrue(!!closeBtn);
+        closeBtn.click();
+        await microtasksFinished();
+        assertFalse(getToast().open);
+      });
+
+  test(
+      'apply failure during MIN_UPDATE_DELAY_MS does not show stale ' +
+          'pending window close toast',
+      async () => {
+        const appInfo = await setupManifestInstalledApp();
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({pendingUpdateVersion: '2.0.0'}));
+
+        clickUpdateButton();
+        await handler.whenCalled('updateManifestInstalledApp');
+
+        assertTrue(!!updatedListener);
+        assertTrue(!!updateApplyFailedListener);
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: '2.0.0',
+        });
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: null,
+        });
+        updateApplyFailedListener(appInfo.appId, 'Corrupted web bundle');
+        await microtasksFinished();
+
+        await waitForUpdateCompletion();
+        assertTrue(getToast().open);
+        assertEquals(ERROR_TOAST_DURATION_MS, getToast().duration);
+        assertFalse(!!getToastActionButton());
+        assertEquals(
+            'Update failed for Test Manifest App: Corrupted web bundle',
+            getToastMessage());
+      });
+
+  test(
+      'app finishing update during MIN_UPDATE_DELAY_MS does not show stale ' +
+          'pending window close toast',
+      async () => {
+        const appInfo = await setupManifestInstalledApp();
+        handler.setResultFor(
+            'updateManifestInstalledApp',
+            Promise.resolve({pendingUpdateVersion: '2.0.0'}));
+
+        clickUpdateButton();
+        await handler.whenCalled('updateManifestInstalledApp');
+
+        // Pending update is prepared and finishes applying before
+        // MIN_UPDATE_DELAY_MS elapses.
+        assertTrue(!!updatedListener);
+        updatedListener({
+          ...appInfo,
+          pendingUpdateVersion: '2.0.0',
+        });
+        updatedListener({
+          ...appInfo,
+          installedVersion: '2.0.0',
+          pendingUpdateVersion: null,
+        });
+        await microtasksFinished();
+
+        await waitForUpdateCompletion();
+        assertTrue(getToast().open);
+        assertEquals('Updated Test Manifest App to v2.0.0.', getToastMessage());
+        assertFalse(!!getToastActionButton());
+        assertFalse(!!getPendingUpdateNotice());
+        assertFalse(!!getApplyPendingUpdateButton());
+      });
 });
 
 suite('storage helpers', () => {

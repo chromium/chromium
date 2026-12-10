@@ -81,6 +81,7 @@ export class IwaDevUpdateOptionsDialogElement extends CrLitElement {
     source: {},
     installedVersion: '',
     subApps: [],
+    pendingUpdateVersion: null,
   };
 
   accessor currentPinnedVersion: string|null = null;

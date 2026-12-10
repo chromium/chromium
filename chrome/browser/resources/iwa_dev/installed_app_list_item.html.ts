@@ -44,18 +44,21 @@ export function getHtml(this: InstalledAppListItemElement) {
   <div id="actions">
     ${this.isManifestApp_() ? html`
       <div id="split-button">
-        <cr-button id="update-btn" ?disabled="${this.isUpdating}"
+        <cr-button id="update-btn"
+            ?disabled="${this.isUpdating || this.isApplyingPendingUpdate}"
             @click="${this.onUpdateClick}">
           Update
         </cr-button>
         <cr-button id="update-options-btn" aria-label="Update options"
-            title="Update options" ?disabled="${this.isUpdating}"
+            title="Update options"
+            ?disabled="${this.isUpdating || this.isApplyingPendingUpdate}"
             @click="${this.onUpdateOptionsClick}">
           <cr-icon class="icon-16" icon="cr:settings-filled"></cr-icon>
         </cr-button>
       </div>
     ` : html`
-      <cr-button id="update-btn" ?disabled="${this.isUpdating}"
+      <cr-button id="update-btn"
+          ?disabled="${this.isUpdating || this.isApplyingPendingUpdate}"
           @click="${this.onUpdateClick}">
         Update
       </cr-button>
@@ -65,6 +68,24 @@ export function getHtml(this: InstalledAppListItemElement) {
     </cr-button>
   </div>
 </div>
+${this.app.pendingUpdateVersion ? html`
+  <div id="pending-update-notice">
+    <div class="pending-update-message">
+      <cr-icon class="icon-16" icon="cr:info" aria-hidden="true"></cr-icon>
+      <span>
+        <strong>v${this.app.pendingUpdateVersion} ready</strong> &#x2014; Close open
+        app windows to apply.
+      </span>
+    </div>
+    <cr-button id="apply-pending-update-btn"
+        ?disabled="${this.isApplyingPendingUpdate || this.isUpdating}"
+        title="${this.getApplyPendingUpdateLabel_()}"
+        aria-label="${this.getApplyPendingUpdateLabel_()}"
+        @click="${this.onApplyPendingUpdateClick_}">
+      ${this.isApplyingPendingUpdate ? 'Applying…' : 'Close windows'}
+    </cr-button>
+  </div>
+` : ''}
 ${this.app.subApps.length > 0 ? html`
   <div id="sub-apps-section">
     <button id="sub-apps-toggle" type="button"
