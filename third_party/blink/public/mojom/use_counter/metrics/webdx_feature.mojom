@@ -523,6 +523,20 @@ enum WebDXFeature {
   kAbortsignalTimeout = 459,
   kLightDarkImage = 460,
   kAlpha = 461,
+  kCreateimagebitmap = 462,
+  kLoadingLazy = 463,
+  kModulepreload = 464,
+  kPreloadingResponsiveImages = 465,
+  kStorageManager = 466,
+  kUserActivation = 467,
+  kZoom = 468,
+  kArianotify = 469,
+  kBaselineShift = 470,
+  kDevicepixelratio = 471,
+  kOpenPseudo = 472,
+  kOverflowAnchor = 473,
+  kSharedWorkers = 474,
+  kWasmJspi = 475,
 
   // Add new features immediately above this line. Don't change assigned
   // numbers of any item, and don't reuse removed slots.

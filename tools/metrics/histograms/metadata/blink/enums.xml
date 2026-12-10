@@ -9469,6 +9469,20 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="459" label="AbortsignalTimeout"/>
   <int value="460" label="LightDarkImage"/>
   <int value="461" label="Alpha"/>
+  <int value="462" label="Createimagebitmap"/>
+  <int value="463" label="LoadingLazy"/>
+  <int value="464" label="Modulepreload"/>
+  <int value="465" label="PreloadingResponsiveImages"/>
+  <int value="466" label="StorageManager"/>
+  <int value="467" label="UserActivation"/>
+  <int value="468" label="Zoom"/>
+  <int value="469" label="Arianotify"/>
+  <int value="470" label="BaselineShift"/>
+  <int value="471" label="Devicepixelratio"/>
+  <int value="472" label="OpenPseudo"/>
+  <int value="473" label="OverflowAnchor"/>
+  <int value="474" label="SharedWorkers"/>
+  <int value="475" label="WasmJspi"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->

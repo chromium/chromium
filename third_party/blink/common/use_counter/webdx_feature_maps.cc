@@ -477,6 +477,27 @@ std::optional<WebDXFeature> MapWebFeatureToWebDXFeature(WebFeature feature) {
        WebDXFeature::kDRAFT_GeolocationAccuracyModeApproximate},
       {WebFeature::kAudioVideoTracks, WebDXFeature::kAudioVideoTracks},
       {WebFeature::kCSSLightDarkImage, WebDXFeature::kLightDarkImage},
+      {WebFeature::kCreateImageBitmap, WebDXFeature::kCreateimagebitmap},
+      {WebFeature::kLazyLoadImageLoadingAttributeLazy,
+       WebDXFeature::kLoadingLazy},
+      {WebFeature::kLazyLoadFrameLoadingAttributeLazy,
+       WebDXFeature::kLoadingLazy},
+      {WebFeature::kLinkRelModulePreload, WebDXFeature::kModulepreload},
+      {WebFeature::kLinkRelPreloadImageSrcset,
+       WebDXFeature::kPreloadingResponsiveImages},
+      {WebFeature::kPersistentStoragePersist, WebDXFeature::kStorageManager},
+      {WebFeature::kPersistentStoragePersisted, WebDXFeature::kStorageManager},
+      {WebFeature::kPersistentStorageEstimate, WebDXFeature::kStorageManager},
+      {WebFeature::kV8UserActivation_HasBeenActive_AttributeGetter,
+       WebDXFeature::kUserActivation},
+      {WebFeature::kV8UserActivation_IsActive_AttributeGetter,
+       WebDXFeature::kUserActivation},
+      {WebFeature::kAriaNotify, WebDXFeature::kArianotify},
+      {WebFeature::kWindowDevicePixelRatio, WebDXFeature::kDevicepixelratio},
+      {WebFeature::kCSSPseudoOpen, WebDXFeature::kOpenPseudo},
+      {WebFeature::kSharedWorkerStart, WebDXFeature::kSharedWorkers},
+      {WebFeature::kV8WasmJavaScriptPromiseIntegration,
+       WebDXFeature::kWasmJspi},
       // Add new features above this line.
   });
 
@@ -617,6 +638,9 @@ std::optional<WebDXFeature> MapCSSPropertyToWebDXFeature(
       {CSSSampleId::kLineBreak, WebDXFeature::kLineBreak},
       {CSSSampleId::kFontLanguageOverride, WebDXFeature::kFontLanguageOverride},
       {CSSSampleId::kTextJustify, WebDXFeature::kTextJustify},
+      {CSSSampleId::kZoom, WebDXFeature::kZoom},
+      {CSSSampleId::kBaselineShift, WebDXFeature::kBaselineShift},
+      {CSSSampleId::kOverflowAnchor, WebDXFeature::kOverflowAnchor},
       // Add new features above this line.
   });
 
