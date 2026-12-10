@@ -165,11 +165,15 @@ id<GREYMatcher> SearchCopiedImageMenuButton() {
 // Tests that Search Copied Image menu button is shown with an image in the
 // clipboard and is starting an image search.
 - (void)testOmniboxMenuSearchCopiedImage {
-  [OmniboxInttestEarlGrey focusOmnibox];
-
+  // Copy the image before focusing the omnibox. Focusing starts an async
+  // clipboard check in `OmniboxViewController`, which ignores
+  // `UIPasteboardChangedNotification` while in flight. Copying after focus can
+  // be dropped, leaving the menu without the Search Copied Image item.
   UIImage* image = ui::test::uiimage_utils::UIImageWithSizeAndSolidColor(
       CGSizeMake(10, 10), [UIColor greenColor]);
   [ChromeEarlGrey copyImageToPasteboard:image];
+
+  [OmniboxInttestEarlGrey focusOmnibox];
 
   [[EarlGrey selectElementWithMatcher:chrome_test_util::Omnibox()]
       performAction:grey_longPress()];
