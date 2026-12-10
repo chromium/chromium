@@ -181,20 +181,8 @@ void TransportServiceImpl::Shutdown() {
 void TransportServiceImpl::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const signin::PrimaryAccountChangeEvent::Type event_type =
-      event_details.GetEventTypeFor(signin::ConsentLevel::kSignin);
-  if (event_type == signin::PrimaryAccountChangeEvent::Type::kCleared) {
-    ResetForAccountChange();
-    return;
-  }
-  // `TransportService` is not expected to be used while the user is not signed
-  // in, so signing in from a logged-out state (`previous_state` empty) has no
-  // prior session state to clear. Only reset when switching directly from one
-  // signed-in primary account to another.
-  if (event_type == signin::PrimaryAccountChangeEvent::Type::kSet &&
-      !event_details.GetPreviousState().primary_account.IsEmpty() &&
-      event_details.GetPreviousState().primary_account.account_id !=
-          event_details.GetCurrentState().primary_account.account_id) {
+  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
+      signin::PrimaryAccountChangeEvent::Type::kCleared) {
     ResetForAccountChange();
   }
 }
