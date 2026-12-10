@@ -22,6 +22,8 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.RequiresRestart;
+import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTask;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
@@ -480,6 +482,319 @@ public class TabModelSelectorTest {
                 () -> {
                     tab0.removeObserver(observer0);
                     tab1.removeObserver(observer1);
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testSplitViewVisibility_CreateSplitWithActiveTab_PartnerTabShown() {
+        // Arrange: keep tab1 active and tab0 hidden in background.
+        Tab tab0 = mInitialPageStation.getTab();
+        RegularNewTabPageStation page1 = mInitialPageStation.openNewTabFast();
+        Tab tab1 = page1.getTab();
+        assertTrue(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), getForegroundTabs());
+
+        var observer0 = new TestTabObserver();
+        var observer1 = new TestTabObserver();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab0.addObserver(observer0);
+                    tab1.addObserver(observer1);
+                });
+
+        // Act: create a Split View containing active tab1 and hidden tab0.
+        assertNotNull(createSplit(mRegularModel, List.of(tab0, tab1)));
+
+        // Assert: partner tab0 is shown while active tab1 stays shown without flicker.
+        assertFalse(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertEquals(1, observer0.mShownCount);
+        assertEquals(0, observer0.mHiddenCount);
+        assertEquals(0, observer1.mShownCount);
+        assertEquals(0, observer1.mHiddenCount);
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), getForegroundTabs());
+
+        // Cleanup: remove attached observers.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab0.removeObserver(observer0);
+                    tab1.removeObserver(observer1);
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void
+            testSplitViewVisibility_CreateSplitWithActiveTab_ActiveTabHidden_PartnerTabNotShown() {
+        // Arrange: hide active tab1 (e.g. app backgrounded / Tab Switcher) with tab0 hidden.
+        Tab tab0 = mInitialPageStation.getTab();
+        RegularNewTabPageStation page1 = mInitialPageStation.openNewTabFast();
+        Tab tab1 = page1.getTab();
+        ThreadUtils.runOnUiThreadBlocking(() -> tab1.hide(TabHidingType.ACTIVITY_HIDDEN));
+        assertTrue(isTabHidden(tab0));
+        assertTrue(isTabHidden(tab1));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), getForegroundTabs());
+
+        // Act & Assert: creating a Split View while active tab1 is hidden does not show tab0.
+        assertNotNull(createSplit(mRegularModel, List.of(tab0, tab1)));
+        assertTrue(isTabHidden(tab0));
+        assertTrue(isTabHidden(tab1));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), getForegroundTabs());
+
+        // Act & Assert: returning to active tab1 later shows both panes together.
+        selectTab(mRegularModel, tab1);
+        assertFalse(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), getForegroundTabs());
+    }
+
+    @Test
+    @MediumTest
+    public void testSplitViewVisibility_CreateSplitWithInactiveTabs_KeepBothTabsHidden() {
+        // Arrange: tab2 active and shown; tab0 and tab1 hidden in background.
+        Tab tab0 = mInitialPageStation.getTab();
+        RegularNewTabPageStation page1 = mInitialPageStation.openNewTabFast();
+        Tab tab1 = page1.getTab();
+        RegularNewTabPageStation page2 = page1.openNewTabFast();
+        Tab tab2 = page2.getTab();
+        assertTrue(isTabHidden(tab0));
+        assertTrue(isTabHidden(tab1));
+        assertFalse(isTabHidden(tab2));
+        assertEquals(tab2, getCurrentTab());
+        assertEquals(List.of(tab2), getForegroundTabs());
+
+        // Act: create a Split View on background tabs (tab0, tab1).
+        assertNotNull(createSplit(mRegularModel, List.of(tab0, tab1)));
+
+        // Assert: both background panes remain hidden and active tab2 stays shown.
+        assertTrue(isTabHidden(tab0));
+        assertTrue(isTabHidden(tab1));
+        assertFalse(isTabHidden(tab2));
+        assertEquals(tab2, getCurrentTab());
+        assertEquals(List.of(tab2), getForegroundTabs());
+    }
+
+    @Test
+    @MediumTest
+    public void testSplitViewVisibility_UnsplitActiveSplitView_HideExPartnerTab() {
+        // Arrange: create an active visible Split View (tab0, tab1) with tab1 active.
+        Tab tab0 = mInitialPageStation.getTab();
+        RegularNewTabPageStation page1 = mInitialPageStation.openNewTabFast();
+        Tab tab1 = page1.getTab();
+        SplitTabId splitId = createSplit(mRegularModel, List.of(tab0, tab1));
+        assertNotNull(splitId);
+        assertFalse(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), getForegroundTabs());
+
+        var observer0 = new TestTabObserver();
+        var observer1 = new TestTabObserver();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab0.addObserver(observer0);
+                    tab1.addObserver(observer1);
+                });
+
+        // Act: unsplit the active Split View in place.
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.unsplit(splitId));
+
+        // Assert: ex-partner tab0 is hidden and active tab1 stays shown without flicker.
+        assertTrue(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertEquals(0, observer0.mShownCount);
+        assertEquals(1, observer0.mHiddenCount);
+        assertEquals(0, observer1.mShownCount);
+        assertEquals(0, observer1.mHiddenCount);
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), getForegroundTabs());
+
+        // Cleanup: remove attached observers.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab0.removeObserver(observer0);
+                    tab1.removeObserver(observer1);
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testSplitViewVisibility_CloseInactivePane_HideClosedPane() {
+        // Arrange: create an active visible Split View (tab0, tab1) with tab1 active.
+        Tab tab0 = mInitialPageStation.getTab();
+        RegularNewTabPageStation page1 = mInitialPageStation.openNewTabFast();
+        Tab tab1 = page1.getTab();
+        assertNotNull(createSplit(mRegularModel, List.of(tab0, tab1)));
+        assertFalse(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), getForegroundTabs());
+
+        var observer1 = new TestTabObserver();
+        ThreadUtils.runOnUiThreadBlocking(() -> tab1.addObserver(observer1));
+
+        // Act: close inactive pane tab0.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab0)
+                                                .allowUndo(/* allowUndo= */ false)
+                                                .build(),
+                                        /* allowDialog= */ false));
+
+        // Assert: closed pane tab0 is hidden and active tab1 stays shown without flicker.
+        assertTrue(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertEquals(0, observer1.mShownCount);
+        assertEquals(0, observer1.mHiddenCount);
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), getForegroundTabs());
+
+        // Cleanup: remove attached observer.
+        ThreadUtils.runOnUiThreadBlocking(() -> tab1.removeObserver(observer1));
+    }
+
+    @Test
+    @MediumTest
+    @RequiresRestart("enterReparentingMode() sets irreversible reparenting state on the selector.")
+    public void testSplitViewVisibility_DetachInactivePaneForReparenting() {
+        // Arrange: show Split View (tab1, tab2) with tab2 active and tab0 hidden.
+        Tab tab0 = mInitialPageStation.getTab();
+        WebPageStation page1 = mInitialPageStation.openWebPageInNewTab("about:blank");
+        Tab tab1 = page1.getTab();
+        WebPageStation page2 = page1.openWebPageInNewTab("about:blank");
+        Tab tab2 = page2.getTab();
+        assertNotNull(createSplit(mRegularModel, List.of(tab1, tab2)));
+        assertTrue(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertFalse(isTabHidden(tab2));
+        assertEquals(tab2, getCurrentTab());
+        assertEquals(List.of(tab1, tab2), getForegroundTabs());
+
+        var observer1 = new TestTabObserver();
+        var observer2 = new TestTabObserver();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab1.addObserver(observer1);
+                    tab2.addObserver(observer2);
+                });
+
+        // Act & Assert: simulate reparenting inactive pane tab1 out of the current Activity
+        // (enterReparentingMode() prevents window detachment from removing the tab,
+        // ReparentingTask#detach() detaches it from WindowAndroid, and ReparentingTask#finish()
+        // re-attaches it to a WindowAndroid before its finalizeCallback calls
+        // detachTabForReparenting() silently). Keeping tab1 attached ensures the tab switch below
+        // actually exercises mTabsRequestedToShow.remove(tab1) rather than hideTab()'s !attached
+        // guard. Neither pane should be hidden.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var windowAndroid = tab1.getWindowAndroidChecked();
+                    mTabModelSelector.enterReparentingMode();
+                    ReparentingTask.from(tab1).detach();
+                    ReparentingTask.from(tab1)
+                            .finish(
+                                    /* compositorViewHolder= */ null,
+                                    windowAndroid,
+                                    /* tabDelegateFactory= */ null,
+                                    /* finalizeCallback= */ () ->
+                                            mTabModelSelector.detachTabForReparenting(tab1));
+                    assertNotNull(tab1.getWebContents());
+                    assertNotNull(tab1.getWebContents().getTopLevelNativeWindow());
+                });
+        assertFalse(isTabHidden(tab1));
+        assertFalse(isTabHidden(tab2));
+        assertEquals(0, observer1.mHiddenCount);
+        assertEquals(0, observer2.mHiddenCount);
+        assertEquals(tab2, getCurrentTab());
+        assertEquals(List.of(tab2), getForegroundTabs());
+
+        // Act & Assert: switching to tab0 hides tab2 while detached tab1 remains shown.
+        selectTab(mRegularModel, tab0);
+        assertFalse(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertTrue(isTabHidden(tab2));
+        assertEquals(0, observer1.mHiddenCount);
+        assertEquals(1, observer2.mHiddenCount);
+        assertEquals(tab0, getCurrentTab());
+        assertEquals(List.of(tab0), getForegroundTabs());
+
+        // Cleanup: remove observers and destroy the detached tab.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab1.removeObserver(observer1);
+                    tab2.removeObserver(observer2);
+                    tab1.destroy();
+                });
+    }
+
+    @Test
+    @MediumTest
+    @RequiresRestart("enterReparentingMode() sets irreversible reparenting state on the selector.")
+    public void testSplitViewVisibility_DetachActivePaneForReparenting_HidePartnerTab() {
+        // Arrange: show Split View (tab1, tab2) with tab2 active and tab0 hidden.
+        Tab tab0 = mInitialPageStation.getTab();
+        WebPageStation page1 = mInitialPageStation.openWebPageInNewTab("about:blank");
+        Tab tab1 = page1.getTab();
+        WebPageStation page2 = page1.openWebPageInNewTab("about:blank");
+        Tab tab2 = page2.getTab();
+        assertNotNull(createSplit(mRegularModel, List.of(tab1, tab2)));
+        assertTrue(isTabHidden(tab0));
+        assertFalse(isTabHidden(tab1));
+        assertFalse(isTabHidden(tab2));
+        assertEquals(tab2, getCurrentTab());
+        assertEquals(List.of(tab1, tab2), getForegroundTabs());
+
+        var observer1 = new TestTabObserver();
+        var observer2 = new TestTabObserver();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab1.addObserver(observer1);
+                    tab2.addObserver(observer2);
+                });
+
+        // Act: simulate reparenting active pane tab2 out of the current Activity.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var windowAndroid = tab2.getWindowAndroidChecked();
+                    mTabModelSelector.enterReparentingMode();
+                    ReparentingTask.from(tab2).detach();
+                    ReparentingTask.from(tab2)
+                            .finish(
+                                    /* compositorViewHolder= */ null,
+                                    windowAndroid,
+                                    /* tabDelegateFactory= */ null,
+                                    /* finalizeCallback= */ () ->
+                                            mTabModelSelector.detachTabForReparenting(tab2));
+                    assertNotNull(tab2.getWebContents());
+                    assertNotNull(tab2.getWebContents().getTopLevelNativeWindow());
+                });
+
+        // Assert: detached tab2 stays shown while remaining attached partner tab1 is hidden.
+        assertFalse(isTabHidden(tab2));
+        assertTrue(isTabHidden(tab1));
+        assertEquals(0, observer2.mHiddenCount);
+        assertEquals(1, observer1.mHiddenCount);
+        // detachTabForReparenting() intentionally does not select a replacement active tab when
+        // the active tab is detached, leaving currentTab null and foregroundTabs empty.
+        assertNull(getCurrentTab());
+        assertEquals(Collections.emptyList(), getForegroundTabs());
+
+        // Cleanup: remove observers, restore an active tab, and destroy the detached tab.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    tab1.removeObserver(observer1);
+                    tab2.removeObserver(observer2);
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab0), TabSelectionType.FROM_USER);
+                    tab2.destroy();
                 });
     }
 

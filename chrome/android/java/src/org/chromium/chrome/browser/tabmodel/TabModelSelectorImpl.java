@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.TabCreator.NeedsTabModel;
 import org.chromium.chrome.browser.tabmodel.TabCreator.NeedsTabModelOrderController;
 import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -276,6 +277,73 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
                             mTabContentManager.invalidateIfChanged(tab.getId(), tab.getUrl());
                         }
                     }
+
+                    @Override
+                    public void onSplitTabAdded(
+                            SplitTabId splitId, List<Tab> tabs, SplitTabVisualData visualData) {
+                        // Creating a Split View does not change the active tab, so
+                        // requestToShowTab() is not called to sync the new Split View tabs'
+                        // visibility.
+                        //
+                        // To fix this, we check if both the new Split View and mTabsRequestedToShow
+                        // contain the active tab. If so, we add the active tab's new Split View
+                        // partner to mTabsRequestedToShow and prepare the partner tab to be shown.
+                        //
+                        // Note that new Split Views not involving the active tab are ignored since
+                        // requestToShowTab() will handle them when a tab in those Split Views
+                        // becomes active.
+                        Tab currentTab = getCurrentTab();
+                        if (currentTab == null
+                                || !mTabsRequestedToShow.contains(currentTab)
+                                || !tabs.contains(currentTab)) {
+                            return;
+                        }
+
+                        for (Tab tab : tabs) {
+                            if (tab == currentTab) {
+                                continue;
+                            }
+
+                            // At this point, the current (active) tab is in mTabsRequestedToShow,
+                            // so its partner tab should also be there.
+                            //
+                            // However, if the current tab is hidden, we shouldn't prepare the
+                            // partner tab to be shown by calling showTab(). Instead, only add the
+                            // partner tab to mTabsRequestedToShow. See the javadoc of
+                            // mTabsRequestedToShow for when this case can happen.
+                            if (currentTab.isHidden()) {
+                                mTabsRequestedToShow.add(tab);
+                            } else {
+                                showTab(tab, TabSelectionType.FROM_USER);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {
+                        // Dissolving a Split View in place ("unsplit" or closing/removing the
+                        // inactive pane) does not change the active tab, so requestToShowTab() is
+                        // not called to sync the removed Split View tabs' visibility.
+                        //
+                        // To fix this, we check if both the removed Split View and
+                        // mTabsRequestedToShow contain the active tab. If so, we hide the active
+                        // tab's ex-partner tab (which also removes it from mTabsRequestedToShow).
+                        //
+                        // Note that removed Split Views not involving the active tab are ignored
+                        // since their tabs are not in mTabsRequestedToShow.
+                        Tab currentTab = getCurrentTab();
+                        if (currentTab == null
+                                || !mTabsRequestedToShow.contains(currentTab)
+                                || !tabs.contains(currentTab)) {
+                            return;
+                        }
+
+                        for (Tab tab : tabs) {
+                            if (tab != currentTab) {
+                                hideTab(tab, ThumbnailCaptureMode.DEFERRED);
+                            }
+                        }
+                    }
                 };
 
         assert mTabModelSelectorTabObserver == null;
@@ -433,6 +501,23 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
     }
 
     @Override
+    public void detachTabForReparenting(Tab tab) {
+        @Nullable Tab splitPartner = tab == getCurrentTab() ? getSplitViewPartner(tab) : null;
+
+        super.detachTabForReparenting(tab);
+
+        // Detaching a tab for reparenting intentionally keeps TabModelObservers silent and does
+        // not call requestToShowTab() to sync tabs' visibility.
+        //
+        // So if the detached tab was the active tab and part of a Split View, we need to hide its
+        // partner.
+        mTabsRequestedToShow.remove(tab);
+        if (splitPartner != null) {
+            hideTab(splitPartner, ThumbnailCaptureMode.IMMEDIATE);
+        }
+    }
+
+    @Override
     public void requestToShowTab(@Nullable Tab tab, @TabSelectionType int type) {
         // Determine how to capture thumbnails for tabs that will be hidden below.
         //
@@ -475,26 +560,37 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
 
     /**
      * Returns all tabs that should be shown together with {@code tab} (including {@code tab} itself
-     * and all panes of its Split View, if any), or an empty list if {@code tab} is {@code null}.
+     * and its Split View partner, if any), or an empty list if {@code tab} is {@code null}.
      */
     private List<Tab> getAllTabsToShow(@Nullable Tab tab) {
         if (tab == null) {
             return Collections.emptyList();
         }
 
+        @Nullable Tab partnerTab = getSplitViewPartner(tab);
+        return partnerTab == null ? List.of(tab) : List.of(tab, partnerTab);
+    }
+
+    /**
+     * Returns the Split View partner of {@code tab}, or {@code null} if {@code tab} is not in a
+     * Split View.
+     */
+    private @Nullable Tab getSplitViewPartner(Tab tab) {
         SplitTabId splitTabId = tab.getSplitTabId();
         if (splitTabId == null) {
-            return List.of(tab);
+            return null;
         }
 
         TabModel model = getModel(tab.isOffTheRecord());
         SplitTabData splitTabData = model.getSplitTabData(splitTabId);
         if (splitTabData == null) {
-            return List.of(tab);
+            return null;
         }
 
-        assert splitTabData.tabs.contains(tab);
-        return splitTabData.tabs;
+        assert splitTabData.tabs.size() == 2 && splitTabData.tabs.contains(tab);
+        return splitTabData.tabs.get(0) == tab
+                ? splitTabData.tabs.get(1)
+                : splitTabData.tabs.get(0);
     }
 
     /**
