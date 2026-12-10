@@ -7,6 +7,7 @@
 #include "base/check_is_test.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/notreached.h"
 #include "content/browser/loader/navigation_loader_interceptor.h"
 #include "content/browser/loader/url_loader_factory_utils.h"
 #include "content/browser/preloading/prefetch/prefetch_features.h"
@@ -257,7 +258,17 @@ void PrefetchURLLoaderInterceptor::OnGetPrefetchComplete(
 
   PrefetchRequestHandler request_handler;
   base::WeakPtr<ServiceWorkerClient> client_for_prefetch;
-  if (serving_handle) {
+  const bool can_create_request_handler = [&]() {
+    switch (expected_service_worker_state_) {
+      case PrefetchServiceWorkerState::kDisallowed:
+        return true;
+      case PrefetchServiceWorkerState::kControlled:
+        return static_cast<bool>(service_worker_handle_for_navigation_);
+      case PrefetchServiceWorkerState::kAllowed:
+        NOTREACHED();
+    }
+  }();
+  if (serving_handle && can_create_request_handler) {
     std::tie(request_handler, client_for_prefetch) =
         serving_handle.CreateRequestHandler();
   }

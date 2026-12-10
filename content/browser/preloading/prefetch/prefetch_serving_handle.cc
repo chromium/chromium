@@ -137,6 +137,14 @@ PrefetchServingHandle::CreateRequestHandler() {
   // Advance the current `PrefetchSingleRedirectHop` position.
   AdvanceCurrentURLToServe();
 
+  // `PrefetchContainer::OnStale()` is normally triggered on `LoadState`
+  // transitions or destruction. For single-consumer `PrefetchResponseReader`s,
+  // handing off the response body above inside `CreateRequestHandler()` can
+  // transition the container to stale without changing `LoadState`, so update
+  // staleness immediately here.
+  GetPrefetchContainer()->UpdateStalenessIfNeeded(
+      base::PassKey<PrefetchServingHandle>());
+
   return handler;
 }
 

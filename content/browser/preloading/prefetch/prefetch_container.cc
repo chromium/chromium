@@ -742,6 +742,13 @@ void PrefetchContainer::SetProbeResult(base::PassKey<PrefetchServingHandle>,
   probe_result_ = probe_result;
 }
 
+void PrefetchContainer::UpdateStalenessIfNeeded(
+    base::PassKey<PrefetchServingHandle>) {
+  if (IsPrefetchStale()) {
+    OnStale();
+  }
+}
+
 std::optional<PreloadingTriggeringOutcome>
 PrefetchContainer::TriggeringOutcomeFromStatusForServingHandle(
     base::PassKey<PrefetchServingHandle>,
@@ -1575,7 +1582,14 @@ PrefetchMatchResolverAction PrefetchContainer::GetMatchResolverAction() const {
           PrefetchMatchResolverAction::ActionKind::kWait, load_state_,
           std::nullopt);
     case LoadState::kDeterminedHead: {
-      const bool is_expired = false;
+      CHECK(!redirect_chain_.empty());
+      CHECK_EQ(redirect_chain_.back()->response_reader().load_state(),
+               PrefetchResponseReader::LoadState::kResponseReceived);
+      // In `kResponseReceived`, `Servable()` ignores `cacheable_duration` and
+      // only checks whether a single-consumer body has already been consumed.
+      CHECK(GetNonRedirectResponseReader());
+      const bool is_expired =
+          !GetNonRedirectResponseReader()->Servable(cacheable_duration);
       return PrefetchMatchResolverAction(
           PrefetchMatchResolverAction::ActionKind::kMaybeServe, load_state_,
           is_expired);

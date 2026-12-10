@@ -607,6 +607,7 @@ class CONTENT_EXPORT PrefetchContainer
       base::PassKey<PrefetchServingHandle>) const;
   void SetProbeResult(base::PassKey<PrefetchServingHandle>,
                       PrefetchProbeResult probe_result);
+  void UpdateStalenessIfNeeded(base::PassKey<PrefetchServingHandle>);
   static std::optional<PreloadingTriggeringOutcome>
   TriggeringOutcomeFromStatusForServingHandle(
       base::PassKey<PrefetchServingHandle>,
