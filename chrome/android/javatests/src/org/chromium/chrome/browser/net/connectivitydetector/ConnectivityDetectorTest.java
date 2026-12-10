@@ -16,12 +16,11 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.net.test.EmbeddedTestServerRule;
 
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /** Tests for {@link ConnectivityDetector}. */
@@ -33,9 +32,7 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
     @ClassRule public static EmbeddedTestServerRule sTestServerRule = new EmbeddedTestServerRule();
 
     private ConnectivityDetector mConnectivityDetector;
-    private @ConnectivityDetector.ConnectionState int mConnectionState =
-            ConnectivityDetector.ConnectionState.NONE;
-    private final Semaphore mSemaphore = new Semaphore(0);
+    private final LinkedBlockingQueue<Integer> mConnectionStateQueue = new LinkedBlockingQueue<>();
     // This test focuses on testing ConnectivityDetector functionalities, including http probes.
     // So don't skip http probes here.
     private final ConnectivityDetectorDelegateStub mConnectivityDetectorDelegate =
@@ -45,6 +42,10 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
     @Before
     public void setUp() throws Exception {
         NativeLibraryTestUtils.loadNativeLibraryNoBrowserProcess();
+        // Point both probe URLs at the local test server so probes never hit live external hosts.
+        // Returning 500 leaves the connection state unchanged if an un-overridden fallback probe
+        // runs.
+        String serverErrorUrl = sTestServerRule.getServer().getURL("/echo?status=500");
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     if (!NetworkChangeNotifier.isInitialized()) {
@@ -52,6 +53,8 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
                     }
                     NetworkChangeNotifier.forceConnectivityState(true);
                     ConnectivityDetector.overrideConnectivityCheckInitialDelayMs(1000);
+                    ConnectivityDetector.overrideDefaultProbeUrlForTesting(serverErrorUrl);
+                    ConnectivityDetector.overrideFallbackProbeUrlForTesting(serverErrorUrl);
                     ConnectivityDetector.setDelegateForTesting(mConnectivityDetectorDelegate);
                     mConnectivityDetector = new ConnectivityDetector(this);
                     mConnectivityDetectorDelegate.setConnectionStateFromSystem(
@@ -60,77 +63,71 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
 
         // Wait until the initial detection logic finishes to give all tests the same starting
         // point.
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.NO_INTERNET, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.NO_INTERNET);
     }
 
     @After
     public void tearDown() {
-        ConnectivityDetector.resetDefaultProbeUrlForTesting();
-        ConnectivityDetector.resetFallbackProbeUrlForTesting();
-        ConnectivityDetector.resetProbeMethodForTesting();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mConnectivityDetector.destroy();
+                    ConnectivityDetector.resetDefaultProbeUrlForTesting();
+                    ConnectivityDetector.resetFallbackProbeUrlForTesting();
+                    ConnectivityDetector.resetProbeMethodForTesting();
+                });
     }
 
     @Override
     public void onConnectionStateChanged(
             @ConnectivityDetector.ConnectionState int connectionState) {
-        mConnectionState = connectionState;
-        mSemaphore.release();
+        mConnectionStateQueue.add(connectionState);
     }
 
     @Test
     @MediumTest
     public void testEvaulateConnectionStateBySystem() throws Exception {
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
 
         mConnectivityDetectorDelegate.setConnectionStateFromSystem(
                 ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         setNetworkConnectivity(true);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
     }
 
     @Test
     @MediumTest
     public void testReevaulateConnectionStateBySystem() throws Exception {
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
 
         mConnectivityDetectorDelegate.setConnectionStateFromSystem(
                 ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         setNetworkConnectivity(true);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
 
         // detect() should get the connection info from the system again.
         mConnectivityDetectorDelegate.setConnectionStateFromSystem(
                 ConnectivityDetector.ConnectionState.VALIDATED);
         mConnectivityDetector.detect();
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
     }
 
     @Test
     @MediumTest
     public void testReevaulateConnectionStateBySystemAfterBackoff() throws Exception {
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
 
         mConnectivityDetectorDelegate.setConnectionStateFromSystem(
                 ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         setNetworkConnectivity(true);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
 
         // We should get the connection info from the system again after some delay.
         mConnectivityDetectorDelegate.setConnectionStateFromSystem(
                 ConnectivityDetector.ConnectionState.VALIDATED);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
     }
 
     @Test
@@ -140,7 +137,7 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
 
         ConnectivityDetector.overrideDefaultProbeUrlForTesting(testUrl);
         checkConnectivityViaDefaultUrl();
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
     }
 
     @Test
@@ -152,18 +149,17 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
         // This will make the test sever return empty content.
         ConnectivityDetector.overrideProbeMethodForTesting("POST");
         checkConnectivityViaDefaultUrl();
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
     }
 
     @Test
     @MediumTest
-    @DisabledTest(message = "b/343926825")
     public void testProbeDefaultUrlReturning200WithContent() throws Exception {
         String testUrl = sTestServerRule.getServer().getURL("/echo?status=200");
 
         ConnectivityDetector.overrideDefaultProbeUrlForTesting(testUrl);
         checkConnectivityViaDefaultUrl();
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
     }
 
     @Test
@@ -173,7 +169,7 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
 
         ConnectivityDetector.overrideDefaultProbeUrlForTesting(testUrl);
         checkConnectivityViaDefaultUrl();
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
     }
 
     @Test
@@ -187,7 +183,7 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
         checkConnectivityViaDefaultUrl();
         // Probing default URL gets back 500 which should cause no change to connection state but
         // probing fallback URL immediately. We should then trigger VALIDATED state.
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
         Assert.assertFalse(hasScheduledRetry());
     }
 
@@ -198,7 +194,7 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
 
         ConnectivityDetector.overrideFallbackProbeUrlForTesting(testUrl);
         checkConnectivityViaFallbackUrl();
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
         Assert.assertFalse(hasScheduledRetry());
     }
 
@@ -209,7 +205,7 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
 
         ConnectivityDetector.overrideFallbackProbeUrlForTesting(testUrl);
         checkConnectivityViaFallbackUrl();
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         Assert.assertTrue(hasScheduledRetry());
     }
 
@@ -217,8 +213,7 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
     @MediumTest
     public void testDetectDisconnectedState() throws Exception {
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
     }
 
     @Test
@@ -228,11 +223,9 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
         ConnectivityDetector.overrideDefaultProbeUrlForTesting(testUrl);
 
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
         setNetworkConnectivity(true);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
     }
 
     @Test
@@ -244,16 +237,13 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
         ConnectivityDetector.overrideFallbackProbeUrlForTesting(noContentUrl);
 
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
         setNetworkConnectivity(true);
         // Probing default URL gets back 200 which should trigger CAPTIVE_PORTAL state.
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         // Probing fallback URL immediately after default URL gets back "204 no content" which
         // should trigger VALIDATED state.
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
     }
 
     @Test
@@ -265,19 +255,16 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
         ConnectivityDetector.overrideFallbackProbeUrlForTesting(hasContentUrl2);
 
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
         setNetworkConnectivity(true);
         // Probing default URL gets back 200 which should trigger CAPTIVE_PORTAL state.
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         // Twist the connection state to one different from CAPTIVE_PORTAL in order to get the
         // callback called with 2nd probe.
         setConnectionState(ConnectivityDetector.ConnectionState.NONE);
         // Probing fallback URL immediately after default URL gets back 304 should keep
         // CAPTIVE_PORTAL state.
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
     }
 
     @Test
@@ -289,25 +276,29 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
         ConnectivityDetector.overrideFallbackProbeUrlForTesting(hasContentUrl);
 
         setNetworkConnectivity(false);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.DISCONNECTED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.DISCONNECTED);
         setNetworkConnectivity(true);
         // Probing default URL gets back 200 which should trigger CAPTIVE_PORTAL state.
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         // Twist the connection state to one different from CAPTIVE_PORTAL in order to get the
         // callback called with 2nd probe. This is because the callback will not be called if
         // connection state does not change based on the result from 2nd probe.
         setConnectionState(ConnectivityDetector.ConnectionState.NONE);
         // Probing fallback URL immediately after default URL gets back 200 which should trigger
         // CAPTIVE_PORTAL state.
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.CAPTIVE_PORTAL);
         // After backoff, 2nd probe of default URL gets back "204 no content" which should trigger
         // VALIDATED state.
         ConnectivityDetector.overrideDefaultProbeUrlForTesting(noContentUrl);
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        Assert.assertEquals(ConnectivityDetector.ConnectionState.VALIDATED, mConnectionState);
+        waitForConnectionState(ConnectivityDetector.ConnectionState.VALIDATED);
+    }
+
+    private void waitForConnectionState(@ConnectivityDetector.ConnectionState int expectedState)
+            throws InterruptedException {
+        Integer actualState = mConnectionStateQueue.poll(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        Assert.assertNotNull(
+                "Timed out waiting for connection state " + expectedState, actualState);
+        Assert.assertEquals(expectedState, actualState.intValue());
     }
 
     private static void setNetworkConnectivity(boolean connected) {
@@ -326,22 +317,20 @@ public class ConnectivityDetectorTest implements ConnectivityDetector.Observer {
         return result[0];
     }
 
-    private void checkConnectivityViaDefaultUrl() throws Exception {
+    private void checkConnectivityViaDefaultUrl() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mConnectivityDetector.setUseDefaultUrlForTesting(true);
                     mConnectivityDetector.checkConnectivityViaHttpProbe();
                 });
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
     }
 
-    private void checkConnectivityViaFallbackUrl() throws Exception {
+    private void checkConnectivityViaFallbackUrl() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mConnectivityDetector.setUseDefaultUrlForTesting(false);
                     mConnectivityDetector.checkConnectivityViaHttpProbe();
                 });
-        Assert.assertTrue(mSemaphore.tryAcquire(TIMEOUT_MS, TimeUnit.MILLISECONDS));
     }
 
     private void setConnectionState(@ConnectivityDetector.ConnectionState int connectionState) {
