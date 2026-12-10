@@ -13,7 +13,7 @@ import {initLoadTimeDataWithDefaults} from './tab_search_test_helper.js';
 suite('TabSearchItemTest', () => {
   let tabSearchItem: TabSearchItemElement;
 
-  function setupTest(
+  async function setupTest(
       data: TabData,
       loadTimeOverriddenData?: {[key: string]: number|string|boolean}) {
     initLoadTimeDataWithDefaults(loadTimeOverriddenData);
@@ -21,9 +21,10 @@ suite('TabSearchItemTest', () => {
     tabSearchItem.data = data;
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     document.body.appendChild(tabSearchItem);
+    await microtasksFinished();
   }
 
-  function assertTabSearchItemHighlights(
+  async function assertTabSearchItemHighlights(
       text: string,
       fieldHighlightRanges: Array<{start: number, length: number}>|null,
       expected: string[]) {
@@ -41,7 +42,7 @@ suite('TabSearchItemTest', () => {
         hostname: fieldHighlightRanges,
       };
     }
-    setupTest(data);
+    await setupTest(data);
 
     assertHighlight(tabSearchItem.$['primaryText'], expected);
     assertHighlight(tabSearchItem.$['secondaryText'], expected);
@@ -56,20 +57,22 @@ suite('TabSearchItemTest', () => {
     }
   }
 
-  test('Highlight', () => {
+  test('Highlight', async () => {
     const text = 'Make work better';
-    assertTabSearchItemHighlights(text, null, []);
-    assertTabSearchItemHighlights(
+    await assertTabSearchItemHighlights(text, null, []);
+    await assertTabSearchItemHighlights(
         text, [{start: 0, length: text.length}], ['Make work better']);
-    assertTabSearchItemHighlights(text, [{start: 0, length: 4}], ['Make']);
-    assertTabSearchItemHighlights(
+    await assertTabSearchItemHighlights(
+        text, [{start: 0, length: 4}], ['Make']);
+    await assertTabSearchItemHighlights(
         text, [{start: 0, length: 4}, {start: 10, length: 6}],
         ['Make', 'better']);
-    assertTabSearchItemHighlights(text, [{start: 5, length: 4}], ['work']);
+    await assertTabSearchItemHighlights(
+        text, [{start: 5, length: 4}], ['work']);
   });
 
-  test('CloseButtonPresence', () => {
-    setupTest(new TabData(
+  test('CloseButtonPresence', async () => {
+    await setupTest(new TabData(
         createTab({
           active: true,
           isDefaultFavicon: true,
@@ -91,9 +94,10 @@ suite('TabSearchItemTest', () => {
 
     // Test that the tooltip is shown when the close button is focused.
     tabSearchItemCloseButton!.focus();
+    await microtasksFinished();
     assertNotEquals('none', getComputedStyle(innerTooltip).display);
 
-    setupTest(new TabData(
+    await setupTest(new TabData(
         {
           tabId: 0,
           title: 'Example.com site',
@@ -125,8 +129,7 @@ suite('TabSearchItemTest', () => {
 
     const tabData = new TabData(tab, TabItemType.OPEN_TAB, 'example');
     tabData.tabGroup = tabGroup;
-    setupTest(tabData);
-    await microtasksFinished();
+    await setupTest(tabData);
 
     const groupDotElement =
         tabSearchItem.shadowRoot.querySelector('#groupDot')!;
@@ -141,7 +144,7 @@ suite('TabSearchItemTest', () => {
         null, tabSearchItem.shadowRoot.querySelector('#groupTitle'));
   });
 
-  test('MediaAlertIndicatorPresence', () => {
+  test('MediaAlertIndicatorPresence', async () => {
     const token = sampleToken(1n, 1n);
     const tab: Tab = createTab({
       active: true,
@@ -151,7 +154,7 @@ suite('TabSearchItemTest', () => {
       groupId: token,
     });
 
-    setupTest(new TabData(tab, TabItemType.OPEN_TAB, 'example'));
+    await setupTest(new TabData(tab, TabItemType.OPEN_TAB, 'example'));
 
     const recordingMediaAlert =
         tabSearchItem.shadowRoot.querySelector<HTMLElement>('#mediaAlert');
@@ -175,8 +178,7 @@ suite('TabSearchItemTest', () => {
       return tabData;
     }
 
-    setupTest(createTabInTabGroup('Group1'));
-    await microtasksFinished();
+    await setupTest(createTabInTabGroup('Group1'));
 
     tabSearchItem.data = createTabInTabGroup('Group2');
     try {
@@ -190,7 +192,15 @@ suite('TabSearchItemTest', () => {
   });
 
   // Regression test for crbug.com/504594425
-  test('SecondaryTextDirection', () => {
+  test('SecondaryTextDirection', async () => {
+    await setupTest(new TabData(
+        createTab({
+          active: true,
+          isDefaultFavicon: true,
+          showIcon: true,
+        }),
+        TabItemType.OPEN_TAB, 'example'));
+
     const secondaryTextInner = tabSearchItem.$.secondaryTextInner;
     assertEquals(
         'ltr',
