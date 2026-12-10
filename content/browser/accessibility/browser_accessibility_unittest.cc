@@ -1662,4 +1662,30 @@ TEST_F(BrowserAccessibilityTest, NativeAdaptedWebContentsMode) {
   EXPECT_TRUE(root_obj->IsPlatformDocument());
 }
 
+TEST_F(BrowserAccessibilityTest, TestIsLeafIgnoredButtonWithChildren) {
+  ui::AXNodeData child;
+  child.id = 12;
+  child.role = ax::mojom::Role::kStaticText;
+  child.SetName("Click me");
+
+  ui::AXNodeData button;
+  button.id = 11;
+  button.role = ax::mojom::Role::kButton;
+  button.AddState(ax::mojom::State::kIgnored);
+  button.child_ids = {child.id};
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {button.id};
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager(
+      CreateBrowserAccessibilityManager(
+          MakeAXTreeUpdateForTesting(root, button, child), node_id_delegate_,
+          test_browser_accessibility_delegate_.get()));
+  ui::BrowserAccessibility* node = manager->GetFromID(button.id);
+  ASSERT_NE(nullptr, node);
+  EXPECT_FALSE(node->IsLeaf());
+}
+
 }  // namespace content

@@ -205,6 +205,9 @@ BrowserAccessibility* BrowserAccessibilityMac::PlatformGetChild(
 }
 
 bool BrowserAccessibilityMac::IsLeaf() const {
+  if (IsIgnored()) {
+    return BrowserAccessibility::IsLeaf();
+  }
   if (BrowserAccessibility::IsLeaf()) {
     return true;
   }

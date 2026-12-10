@@ -2585,7 +2585,8 @@ TEST_F(BrowserAccessibilityAndroidTest, TestIsLeafIgnoredWithChildren) {
           MakeAXTreeUpdateForTesting(root, parent, child1, child2),
           node_id_delegate_, test_browser_accessibility_delegate_.get()));
   ui::BrowserAccessibility* node = manager->GetFromID(kParentId);
-  EXPECT_TRUE(node->IsLeaf());
+  EXPECT_FALSE(node->IsLeaf());
+  EXPECT_TRUE(manager->GetFromID(child1.id)->IsLeaf());
 }
 
 TEST_F(BrowserAccessibilityAndroidTest, TestIsNodeLikelyKnownFilter) {
@@ -4495,4 +4496,30 @@ TEST_F(BrowserAccessibilityAndroidTest, TestFireFocusEventSkipsIgnoredNodes) {
   testing::Mock::VerifyAndClearExpectations(&mock_wcax);
 }
 
+// Check that `BrowserAccessibilityAndroid::IsLeaf()` can be called on an
+// ignored listbox with children without hitting unignored-child DCHECKs.
+TEST_F(BrowserAccessibilityAndroidTest, TestIsLeafIgnoredListBoxWithChildren) {
+  ui::AXNodeData option;
+  option.id = 12;
+  option.role = ax::mojom::Role::kListBoxOption;
+  option.SetName("Option 1");
+
+  ui::AXNodeData listbox;
+  listbox.id = 11;
+  listbox.role = ax::mojom::Role::kListBox;
+  listbox.AddState(ax::mojom::State::kIgnored);
+  listbox.child_ids = {option.id};
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {listbox.id};
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager(
+      BrowserAccessibilityManagerAndroid::Create(
+          MakeAXTreeUpdateForTesting(root, listbox, option), node_id_delegate_,
+          test_browser_accessibility_delegate_.get()));
+  ui::BrowserAccessibility* node = manager->GetFromID(listbox.id);
+  EXPECT_FALSE(node->IsLeaf());
+}
 }  // namespace content

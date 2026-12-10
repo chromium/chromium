@@ -1105,6 +1105,10 @@ gfx::NativeViewAccessible BrowserAccessibility::GetPreviousSibling() const {
 }
 
 bool BrowserAccessibility::IsLeaf() const {
+  if (IsIgnored()) {
+    return node()->IsLeaf();
+  }
+
   // According to the ARIA and Core-AAM specs:
   // https://w3c.github.io/aria/#button,
   // https://www.w3.org/TR/core-aam-1.1/#exclude_elements
