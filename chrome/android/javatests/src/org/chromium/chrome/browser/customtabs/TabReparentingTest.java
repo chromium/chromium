@@ -8,9 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.SmallTest;
@@ -81,18 +79,6 @@ public class TabReparentingTest {
         }
     }
 
-    private static class TestContext extends ContextWrapper {
-        public TestContext(Context baseContext) {
-            super(baseContext);
-        }
-
-        @Override
-        public PackageManager getPackageManager() {
-            return CustomTabsTestUtils.getDefaultBrowserOverridingPackageManager(
-                    getPackageName(), super.getPackageManager());
-        }
-    }
-
     private String mTestPage;
     private EmbeddedTestServer mTestServer;
 
@@ -107,8 +93,9 @@ public class TabReparentingTest {
         mTestServer = EmbeddedTestServer.createAndStartServer(appContext);
         mTestPage = mTestServer.getURL(TEST_PAGE);
         LibraryLoader.getInstance().ensureInitialized();
-        TestContext testContext = new TestContext(ContextUtils.getApplicationContext());
-        ContextUtils.initApplicationContextForTests(testContext);
+        ContextUtils.initApplicationContextForTests(
+                CustomTabsTestUtils.createDefaultBrowserOverridingContext(
+                        ContextUtils.getApplicationContext()));
     }
 
     @After

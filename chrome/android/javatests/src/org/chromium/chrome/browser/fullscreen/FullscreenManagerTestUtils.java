@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.fullscreen;
 
+import android.graphics.RectF;
 import android.os.SystemClock;
 
 import org.hamcrest.Matchers;
@@ -19,6 +20,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
+import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.content_public.browser.RenderCoordinates;
 import org.chromium.content_public.browser.test.util.TouchCommon;
@@ -30,6 +32,44 @@ import java.util.concurrent.TimeoutException;
 public class FullscreenManagerTestUtils {
     private static final long DRAG_DURATION_MS = 500;
     private static final int DRAG_DISPATCH_INTERVAL_MS = 16;
+
+    /**
+     * Performs a vertical wall-clock drag inside the visible web-content viewport.
+     *
+     * <p>Coordinates are derived from {@link CompositorViewHolder#getVisibleViewport(RectF)} so the
+     * drag stays below the status bar, display cutout, and shown top controls, and above bottom
+     * controls and system navigation bars.
+     *
+     * @param activity The ChromeActivity to drag in.
+     * @param dragDown True to drag downward (top to bottom); false to drag upward (bottom to top).
+     */
+    public static void dragVerticallyInVisibleViewport(ChromeActivity activity, boolean dragDown) {
+        CompositorViewHolder compositorViewHolder = activity.getCompositorViewHolderForTesting();
+        RectF visibleViewport = new RectF();
+        int[] location = new int[2];
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    compositorViewHolder.getVisibleViewport(visibleViewport);
+                    compositorViewHolder.getLocationOnScreen(location);
+                });
+        float x = location[0] + visibleViewport.centerX();
+        float margin = visibleViewport.height() * 0.1f;
+        float topY = location[1] + visibleViewport.top + margin;
+        float bottomY = location[1] + visibleViewport.bottom - margin;
+        float fromY = dragDown ? topY : bottomY;
+        float toY = dragDown ? bottomY : topY;
+        // Drag in real wall-clock time so renderer scroll resampling and DidOverscroll callbacks
+        // process incremental MOVE events instead of coalescing simulated-time bursts.
+        TouchCommon.performWallClockDrag(
+                activity,
+                x,
+                x,
+                fromY,
+                toY,
+                DRAG_DURATION_MS,
+                DRAG_DISPATCH_INTERVAL_MS,
+                /* preventFling= */ true);
+    }
 
     /**
      * Scrolls the underlying web page to show or hide the browser controls.

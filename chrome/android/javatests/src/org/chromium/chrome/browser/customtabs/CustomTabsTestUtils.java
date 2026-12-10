@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.customtabs;
 import static org.junit.Assert.assertEquals;
 
 import android.content.ComponentName;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
@@ -197,6 +199,20 @@ public class CustomTabsTestUtils {
             }
         }
         return items.toString();
+    }
+
+    /**
+     * Wraps {@code baseContext} with a {@link PackageManager} that reports this app as the default
+     * browser so Custom Tabs "open in browser" reparenting targets Chrome under test.
+     */
+    public static Context createDefaultBrowserOverridingContext(Context baseContext) {
+        return new ContextWrapper(baseContext) {
+            @Override
+            public PackageManager getPackageManager() {
+                return getDefaultBrowserOverridingPackageManager(
+                        getPackageName(), super.getPackageManager());
+            }
+        };
     }
 
     public static PackageManagerWrapper getDefaultBrowserOverridingPackageManager(
