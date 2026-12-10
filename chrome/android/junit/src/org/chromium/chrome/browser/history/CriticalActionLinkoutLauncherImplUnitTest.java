@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,6 +28,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -68,7 +68,8 @@ public class CriticalActionLinkoutLauncherImplUnitTest {
     private static final GURL VISIT_URL = new GURL("https://www.example.com/checkout");
     private static final String CLICK_HISTOGRAM = "HistoryPage.CriticalAction.Click";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private Profile mOtrProfile;
@@ -228,11 +229,10 @@ public class CriticalActionLinkoutLauncherImplUnitTest {
         // E.g. the Hub's History pane shows the original profile's history while its current tab
         // may be Incognito. DownloadUtils would open the Downloads of the tab's profile.
         when(mTab.getProfile()).thenReturn(mOtrProfile);
-        lenient().when(mOtrProfile.getOtrProfileId()).thenReturn(mOtrProfileId);
-        lenient().when(mProfile.hasOffTheRecordProfile(mOtrProfileId)).thenReturn(true);
 
         createLauncher(mProfile, () -> mTab).open(ActionType.DOWNLOAD, VISIT_URL);
 
+        verify(mOtrProfile, never()).getOtrProfileId();
         assertDownloadsOpened(/* otrProfileId= */ null);
     }
 
