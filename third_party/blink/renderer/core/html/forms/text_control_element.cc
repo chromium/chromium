@@ -1484,6 +1484,10 @@ void TextControlElement::CloneNonAttributePropertiesFrom(
       static_cast<const TextControlElement&>(source);
   last_change_was_user_edit_ = source_element.last_change_was_user_edit_;
   interacted_state_ = source_element.interacted_state_;
+  if (source_element.has_been_heuristic_custom_password_js_) {
+    has_been_heuristic_custom_password_js_ = true;
+    UpdatePasswordTracking();
+  }
   HTMLFormControlElementWithState::CloneNonAttributePropertiesFrom(source,
                                                                    data);
 }

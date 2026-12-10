@@ -998,7 +998,7 @@ class CORE_EXPORT Element : public ContainerNode {
 
   // Step 5 of https://dom.spec.whatwg.org/#concept-node-clone
   virtual void CloneNonAttributePropertiesFrom(const Element&,
-                                               NodeCloningData&) {}
+                                               NodeCloningData&);
 
   const ComputedStyle* GetComputedStyle() const {
     return computed_style_.Get();

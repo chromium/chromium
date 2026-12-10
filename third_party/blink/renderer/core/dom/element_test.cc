@@ -2149,6 +2149,26 @@ TEST_F(ElementTest, TrackPasswordTrackingElementRectCSSHeuristic) {
   EXPECT_TRUE(div->GetTrackedElementSubRect(tracking_feature));
 }
 
+TEST_F(ElementTest, CloneKeepsPasswordTrackingCSSHeuristic) {
+  ScopedAIPageContentTrackedElementsPasswordForTest scoped_feature(true);
+
+  viz::TrackedElementFeature tracking_feature =
+      viz::TrackedElementFeature::kPasswordTracking;
+
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(
+      "<div id=test>abc</div><template id=tmpl></template>");
+  auto* div = To<Element>(GetElementById("test"));
+  auto* tmpl = To<Element>(GetElementById("tmpl"));
+  div->SetHasBeenHeuristicCustomPasswordCSS();
+  tmpl->SetHasBeenHeuristicCustomPasswordCSS();
+
+  for (Element* source : {div, tmpl}) {
+    Element& clone = source->CloneWithoutChildren();
+    EXPECT_TRUE(clone.HasBeenHeuristicCustomPasswordCSS());
+    EXPECT_TRUE(clone.GetTrackedElementSubRect(tracking_feature));
+  }
+}
+
 TEST_F(ElementTest, OverscrollBackdropPseudoElement) {
   {
     ScopedOverscrollAreasForTest enabled(true);

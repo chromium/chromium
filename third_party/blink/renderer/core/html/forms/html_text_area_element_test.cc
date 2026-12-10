@@ -10,6 +10,7 @@
 
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
+#include "components/viz/common/surfaces/tracked_element_rects.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
@@ -20,6 +21,7 @@
 #include "third_party/blink/renderer/core/testing/mock_clipboard_host.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/skia/include/core/SkFontTypes.h"
 
@@ -720,6 +722,33 @@ TEST_F(HTMLTextAreaElementTest, HeuristicCustomPasswordDetectionJSBetweenTag) {
   auto& textarea = TestElement();
 
   EXPECT_TRUE(textarea.HasBeenHeuristicCustomPasswordJS());
+}
+
+TEST_F(HTMLTextAreaElementTest, CloneKeepsHeuristicCustomPasswordLatches) {
+  ScopedAIPageContentTrackedElementsPasswordForTest scoped_feature(true);
+  viz::TrackedElementFeature tracking_feature =
+      viz::TrackedElementFeature::kPasswordTracking;
+  SetBodyContent("<textarea id=test></textarea>");
+  auto& textarea = TestElement();
+  textarea.SetValue("****a");
+  textarea.SetValue("secret");
+  ASSERT_TRUE(textarea.HasBeenHeuristicCustomPasswordJS());
+  auto& js_clone = To<HTMLTextAreaElement>(textarea.CloneWithoutChildren());
+  EXPECT_TRUE(js_clone.HasBeenHeuristicCustomPasswordJS());
+  EXPECT_TRUE(js_clone.GetTrackedElementSubRect(tracking_feature));
+
+  SetBodyContent("<textarea id=test>secret</textarea>");
+  auto& css_textarea = TestElement();
+  css_textarea.setAttribute(html_names::kStyleAttr,
+                            AtomicString("-webkit-text-security: disc;"));
+  UpdateAllLifecyclePhasesForTest();
+  css_textarea.removeAttribute(html_names::kStyleAttr);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(css_textarea.HasBeenHeuristicCustomPasswordCSS());
+  auto& css_clone =
+      To<HTMLTextAreaElement>(css_textarea.CloneWithoutChildren());
+  EXPECT_TRUE(css_clone.HasBeenHeuristicCustomPasswordCSS());
+  EXPECT_TRUE(css_clone.GetTrackedElementSubRect(tracking_feature));
 }
 
 // crbug.com/506163510

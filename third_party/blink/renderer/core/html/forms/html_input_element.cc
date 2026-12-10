@@ -1324,6 +1324,12 @@ void HTMLInputElement::CloneNonAttributePropertiesFrom(const Element& source,
 
   TextControlElement::CloneNonAttributePropertiesFrom(source, data);
 
+  // Preserve history of being a password field even if the current type is not
+  // "password".
+  if (source_element.has_been_password_field_) {
+    MaybeSetHasBeenPasswordField();
+  }
+
   needs_to_update_view_value_ = true;
   input_type_view_->UpdateView();
 }

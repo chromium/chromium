@@ -1359,6 +1359,15 @@ Element& Element::CloneWithoutChildren(NodeCloningData& data,
   return clone;
 }
 
+void Element::CloneNonAttributePropertiesFrom(const Element& source,
+                                              NodeCloningData&) {
+  // The CSS password latch is sticky and applies to any element, so a clone
+  // must stay tracked even though the style that set it is not copied.
+  if (source.HasBeenHeuristicCustomPasswordCSS()) {
+    SetHasBeenHeuristicCustomPasswordCSS();
+  }
+}
+
 Element& Element::CloneWithoutAttributesAndChildren(
     Document& factory,
     CustomElementRegistry* registry) const {

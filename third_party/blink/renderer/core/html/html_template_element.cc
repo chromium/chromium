@@ -84,6 +84,7 @@ DocumentFragment* HTMLTemplateElement::content() const {
 void HTMLTemplateElement::CloneNonAttributePropertiesFrom(
     const Element& source,
     NodeCloningData& data) {
+  HTMLElement::CloneNonAttributePropertiesFrom(source, data);
   if (!data.Has(CloneOption::kIncludeDescendants) || !GetExecutionContext()) {
     return;
   }
