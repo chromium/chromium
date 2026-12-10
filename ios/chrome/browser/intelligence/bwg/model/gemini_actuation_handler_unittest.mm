@@ -842,6 +842,7 @@ TEST_F(GeminiActuationHandlerTest,
 // controlled tab, leaving no tab to observe.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_CloseControlledTab_ReturnsTabWentAway) {
+  fake_web_state_->SetCurrentURL(GURL("https://example.com"));
   GeminiActuationHandler* handler = CreateHandler();
   CreateTask(handler);
 
@@ -2165,9 +2166,6 @@ TEST_F(GeminiActuationHandlerTest, FollowUpAfterCompletedAct_Accepted) {
 // `addedWritableMainframeOrigins` and grants them on the task's controlled tab.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_GrantsWritableMainframeOrigins) {
-  base::test::ScopedFeatureList origin_gating_feature;
-  origin_gating_feature.InitAndEnableFeature(kActorOriginGating);
-
   fake_web_state_->SetBrowserState(profile_.get());
   fake_web_state_->SetCurrentURL(GURL("https://safe.com"));
 
@@ -2223,7 +2221,6 @@ TEST_F(GeminiActuationHandlerTest,
 // `AuthenticationService` and conversation ID, and caches approved origins.
 TEST_F(GeminiActuationHandlerTest,
        NavigationConfirmation_EvaluatesAndCachesCrossOriginNavigations) {
-  base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
   GeminiActuationHandler* handler = CreateHandler();
@@ -2313,7 +2310,6 @@ TEST_F(GeminiActuationHandlerTest,
 // Gemini provider with the conversation ID.
 TEST_F(GeminiActuationHandlerTest,
        NavigationConfirmation_AppliesToReplacementTasks) {
-  base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
   GeminiActuationHandler* handler = CreateHandler();
@@ -2378,7 +2374,6 @@ TEST_F(GeminiActuationHandlerTest,
 // uses its default behavior or when `AuthenticationService` is null.
 TEST_F(GeminiActuationHandlerTest,
        NavigationConfirmation_DefaultAndNullAuthenticationServiceFailClosed) {
-  base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
   web::WebStatePolicyDecider::ResponseInfo response_info(
@@ -2439,7 +2434,6 @@ TEST_F(GeminiActuationHandlerTest,
 // completion block without invoking it.
 TEST_F(GeminiActuationHandlerTest,
        NavigationConfirmation_DroppedCompletionFailsClosed) {
-  base::test::ScopedFeatureList feature_list(kActorOriginGating);
   fake_web_state_->SetCurrentURL(GURL("https://www.google.com"));
 
   GeminiActuationHandler* handler = CreateHandler();

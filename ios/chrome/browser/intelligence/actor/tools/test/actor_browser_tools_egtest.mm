@@ -184,8 +184,10 @@
 
 // Tests that the activate tab tool successfully switches the active tab.
 - (void)testActivateTabTool {
-  // Create a new tab so we have at least 2 tabs open.
+  // Create a new tab and load a web page so origin gating allows acting on it.
   [ChromeEarlGrey openNewTab];
+  [ChromeEarlGrey loadURL:[self URLForHTML:"Tab1"]];
+  [ChromeEarlGrey waitForWebStateContainingText:"Tab1"];
   GREYAssertEqual([ChromeEarlGrey mainTabCount], 2u, @"Expected 2 tabs");
 
   // Get the IDs of the current active tab (1) and the first tab (0).
@@ -214,7 +216,10 @@
 
 // Tests that the close tab tool successfully closes a tab.
 - (void)testCloseTabTool_success {
+  // Open a new tab and load a web page so origin gating allows acting on it.
   [ChromeEarlGrey openNewTab];
+  [ChromeEarlGrey loadURL:[self URLForHTML:"TabToClose"]];
+  [ChromeEarlGrey waitForWebStateContainingText:"TabToClose"];
   int initialTabCount = [ChromeEarlGrey mainTabCount];
   int targetTabID = [ChromeEarlGrey currentTabID].intValue;
 

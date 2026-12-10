@@ -57,11 +57,6 @@ class MimeCapturingOriginGatingDelegate
 }  // namespace
 
 class ActorWebStatePolicyDeciderTest : public PlatformTest {
- public:
-  ActorWebStatePolicyDeciderTest() {
-    scoped_feature_list_.InitAndEnableFeature(kActorOriginGating);
-  }
-
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
@@ -96,7 +91,6 @@ class ActorWebStatePolicyDeciderTest : public PlatformTest {
         /*for_main_frame=*/for_main_frame);
   }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<origin_gating::OriginGatingService> gating_service_ =
       origin_gating::OriginGatingService::CreateForTesting();
@@ -152,10 +146,10 @@ TEST_F(ActorWebStatePolicyDeciderTest, CancelsBlockedNavigationAndReportsCode) {
             mojom::ActionResultCode::kTriggeredNavigationBlocked);
 }
 
-// Test that navigation are allowed when the experiment feature flag is
-// disabled (default).
+// Tests that navigations are allowed when `kActorOriginGating` is disabled.
 TEST_F(ActorWebStatePolicyDeciderTest, AllowsNavigationWhenFeatureDisabled) {
-  scoped_feature_list_.Reset();
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kActorOriginGating);
 
   // Even if the delegate would block, disabling the feature bypasses the check.
   FakeOriginGatingCheckerDelegate delegate(/*is_allowed=*/false);

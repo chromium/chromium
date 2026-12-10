@@ -364,8 +364,8 @@ TEST_F(GeminiGatewayManagerTest,
 TEST_F(GeminiGatewayManagerTest,
        ActuationHandlerForwardsAuthenticationServiceForNavigationConfirmation) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {kPageActionMenu, kActorTools, kGeminiActor, kActorOriginGating}, {});
+  feature_list.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                                {});
   if (!IsGeminiActorEnabled()) {
     GTEST_SKIP() << "Gemini actor is not supported on this form factor.";
   }

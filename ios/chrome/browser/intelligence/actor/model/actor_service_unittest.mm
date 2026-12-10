@@ -3199,9 +3199,6 @@ TEST_F(ActorServiceTest, PerformActionsFailsClosedWhenPolicyCheckerDestroyed) {
 // cross-origin navigation responses to granted origins are allowed while
 // ungranted origins remain blocked.
 TEST_F(ActorServiceTest, PerformActions_GrantsWritableMainframeOrigins) {
-  base::test::ScopedFeatureList origin_gating_feature;
-  origin_gating_feature.InitAndEnableFeature(kActorOriginGating);
-
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 

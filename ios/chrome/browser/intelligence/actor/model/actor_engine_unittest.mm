@@ -625,6 +625,9 @@ TEST_F(ActorEngineTest, FailCurrentToolWhenNotInToolInvoke) {
 // Test that IsAcceptableNavigationDestination returns Ok when
 // kActorOriginGating is disabled.
 TEST_F(ActorEngineTest, IsAcceptableNavigationDestination_FeatureDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(kActorOriginGating);
+
   base::test::TestFuture<ToolExecutionResult> future;
   engine_->IsAcceptableNavigationDestination(GURL("https://example.com"),
                                              future.GetCallback());
@@ -1075,9 +1078,6 @@ class ActorEngineOriginGatingTest : public ActorEngineTest {
  public:
   void SetUp() override {
     ActorEngineTest::SetUp();
-    scoped_feature_list_.Reset();
-    scoped_feature_list_.InitWithFeatures({kActorTools, kActorOriginGating},
-                                          {});
     checker_ = engine_->GetOriginGatingChecker();
     ASSERT_NE(checker_, nullptr);
   }
@@ -2719,9 +2719,7 @@ class ActorEngineOptimizationGuideTest : public ActorEngineOriginGatingTest {
     // constructs `TestOptimizationGuideService`.
     scoped_feature_list_.Reset();
     scoped_feature_list_.InitWithFeatures(
-        {kActorTools, kActorOriginGating,
-         optimization_guide::features::kOptimizationHints},
-        {});
+        {kActorTools, optimization_guide::features::kOptimizationHints}, {});
     ActorEngineOriginGatingTest::SetUp();
     optimization_guide_service_ = static_cast<TestOptimizationGuideService*>(
         OptimizationGuideServiceFactory::GetForProfile(profile_.get()));
@@ -3177,7 +3175,6 @@ TEST_F(ActorEngineFollowupTest,
 // Tests that a follow-up page action targeting a tab on a blocked URL fails in
 // `kPreExecutionChecks` with `kUrlBlocked` and merges into the parent result.
 TEST_F(ActorEngineFollowupTest, FollowupPageActionBlockedByOriginGating) {
-  base::test::ScopedFeatureList origin_gating_feature(kActorOriginGating);
   const std::string mock_rules_json = R"json({
     "navigation_blocked": [
       {"from": "https://malicious.com", "to": "https://malicious.com"}

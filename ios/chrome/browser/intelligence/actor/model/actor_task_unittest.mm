@@ -348,7 +348,7 @@ class ActorTaskTest : public PlatformTest {
     // Backgrounding is disabled by default so that general tests do not start
     // the repeating heartbeat timer. `ActorTaskBackgroundingTest` enables it.
     scoped_feature_list_.InitWithFeatures(
-        {kPageActionMenu, kActorTools, kActorOriginGating, kGeminiActor},
+        {kPageActionMenu, kActorTools, kGeminiActor},
         {kEnableBackgroundContinuedProcessing});
     profile_ = TestProfileIOS::Builder().Build();
     journal_ = std::make_unique<AggregatedJournal>();

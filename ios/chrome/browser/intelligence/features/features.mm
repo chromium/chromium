@@ -664,7 +664,7 @@ BASE_FEATURE_PARAM(bool,
                    kActorSuppressDialogsPermissionsParam,
                    true);
 
-BASE_FEATURE(kActorOriginGating, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kActorOriginGating, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsActorOriginGatingEnabled() {
   return base::FeatureList::IsEnabled(kActorOriginGating);
