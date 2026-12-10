@@ -928,7 +928,7 @@ class TabStrip::TabDragContextImpl : public TabDragContext,
    public:
     ResetDraggingStateDelegate(TabContainer& tab_container,
                                TabSlotView& slot_view)
-        : tab_container_(tab_container), slot_view_(slot_view) {
+        : tab_container_(tab_container), slot_view_(&slot_view) {
       slot_view_->set_animating(true);
     }
     ResetDraggingStateDelegate(const ResetDraggingStateDelegate&) = delete;
@@ -937,15 +937,14 @@ class TabStrip::TabDragContextImpl : public TabDragContext,
     ~ResetDraggingStateDelegate() override = default;
 
     void AnimationProgressed(const gfx::Animation* animation) override {
-      tab_container_->OnTabSlotAnimationProgressed(
-          base::to_address(slot_view_));
+      tab_container_->OnTabSlotAnimationProgressed(slot_view_);
     }
 
     void AnimationEnded(const gfx::Animation* animation) override {
       AnimationProgressed(animation);
       slot_view_->set_animating(false);
       slot_view_->set_dragging(false);
-      tab_container_->ReturnTabSlotView(base::to_address(slot_view_));
+      tab_container_->ReturnTabSlotView(slot_view_.ExtractAsDangling());
     }
 
     void AnimationCanceled(const gfx::Animation* animation) override {
@@ -954,7 +953,7 @@ class TabStrip::TabDragContextImpl : public TabDragContext,
 
    private:
     const raw_ref<TabContainer> tab_container_;
-    const raw_ref<TabSlotView, DanglingUntriaged> slot_view_;
+    raw_ptr<TabSlotView> slot_view_;
   };
 
   // Returns a map of all the tabgroups and the headers that are fully selected

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/tabs/tab_slot_animation_delegate.h"
 
+#include <utility>
+
 TabSlotAnimationDelegate::TabSlotAnimationDelegate(TabContainer* tab_container,
                                                    TabSlotView* slot_view)
     : tab_container_(tab_container), slot_view_(slot_view) {
@@ -38,9 +40,11 @@ void TabSlotAnimationDelegate::OnViewIsDeleting(views::View* observed_view) {
   // is deleted, the animation stops tracking it, and will not Layout on
   // completion.
   CHECK_EQ(slot_view_, observed_view);
+  view_observation_.Reset();
   slot_view_ = nullptr;
 }
 
-void TabSlotAnimationDelegate::StopObserving() {
+TabSlotView* TabSlotAnimationDelegate::ReleaseSlotView() {
   view_observation_.Reset();
+  return std::exchange(slot_view_, nullptr);
 }

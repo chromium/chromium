@@ -31,15 +31,14 @@ class TabSlotAnimationDelegate : public gfx::AnimationDelegate,
   // views::ViewObserver:
   void OnViewIsDeleting(views::View* observed_view) override;
 
-  void StopObserving();
-
  protected:
   TabContainer* tab_container() { return tab_container_; }
   TabSlotView* slot_view() { return slot_view_; }
+  TabSlotView* ReleaseSlotView();
 
  private:
   const raw_ptr<TabContainer> tab_container_;
-  raw_ptr<TabSlotView, AcrossTasksDanglingUntriaged> slot_view_;
+  raw_ptr<TabSlotView> slot_view_;
   base::ScopedObservation<views::View, views::ViewObserver> view_observation_{
       this};
 };

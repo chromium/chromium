@@ -95,9 +95,9 @@ TabContainer::RemoveTabDelegate::RemoveTabDelegate(TabContainer* tab_container,
 
 void TabContainer::RemoveTabDelegate::AnimationEnded(
     const gfx::Animation* animation) {
-  StopObserving();
-  tab_container()->OnTabCloseAnimationCompleted(
-      views::AsViewClass<Tab>(slot_view()));
+  if (Tab* tab = views::AsViewClass<Tab>(ReleaseSlotView())) {
+    tab_container()->OnTabCloseAnimationCompleted(tab);
+  }
 }
 
 void TabContainer::RemoveTabDelegate::AnimationCanceled(
