@@ -478,19 +478,16 @@ TEST(GlicProviderSpecImplTest, PdfSummarizeFeatureParams) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       features::kPdfGlicSummarize,
-      {{features::kPdfGlicSummarizeArmParam, "2"},
-       {features::kPdfGlicSummarizeUseLongButtonTextParam, "true"}});
+      {{features::kPdfGlicSummarizeUseLongButtonTextParam, "true"}});
 
   GlicPdfSummarizeFeatureParams gemini_params =
       CreateGlicProviderSpec(GlicProvider::kGemini, {})
           ->GetPdfSummarizeFeatureParams();
-  EXPECT_EQ(gemini_params.arm, 2);
   EXPECT_TRUE(gemini_params.use_long_button_text);
 
   GlicPdfSummarizeFeatureParams geic_params =
       CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
           ->GetPdfSummarizeFeatureParams();
-  EXPECT_EQ(geic_params.arm, 3);
   EXPECT_FALSE(geic_params.use_long_button_text);
 }
 #else
@@ -498,7 +495,6 @@ TEST(GlicProviderSpecImplTest, PdfSummarizeFeatureParamsWithoutPdf) {
   GlicPdfSummarizeFeatureParams gemini_params =
       CreateGlicProviderSpec(GlicProvider::kGemini, {})
           ->GetPdfSummarizeFeatureParams();
-  EXPECT_EQ(gemini_params.arm, 3);
   EXPECT_FALSE(gemini_params.use_long_button_text);
 }
 #endif  // BUILDFLAG(ENABLE_PDF)

@@ -16,7 +16,6 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/pdf/pdf_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/pdf/edit_pdf_cuj_controller.h"
@@ -357,32 +356,18 @@ ExtensionFunction::ResponseAction PdfViewerPrivateGlicSummarizeFunction::Run() {
           contents->GetBrowserContext());
   CHECK(glic_service);
 
-  int arm =
-      glic::GetGlicProviderSpec(profile).GetPdfSummarizeFeatureParams().arm;
-  bool has_consented = glic::GlicEnabling::HasConsentedForProfile(
-      Profile::FromBrowserContext(contents->GetBrowserContext()));
-
   glic::GlicInvokeOptions options(
       glic::Target(*tab_interface, glic::NewConversation()),
       glic::mojom::InvocationSource::kPdfSummarizeButton);
   options.prompts.push_back(
       l10n_util::GetStringUTF8(IDS_PDF_GLIC_SUMMARIZE_PROMPT));
 
-  if (has_consented) {
-    glic_service->InvokeWithAutoSubmit(
-        glic::InvokeWithAutoSubmitPasskeyProvider::GetPassKey(),
-        std::move(options));
-  } else {
-    if (arm == 3) {
-      options.fre_override = glic::mojom::FreOverride::kTrustFirstInline;
-      glic_service->InvokeWithAutoSubmit(
-          glic::InvokeWithAutoSubmitPasskeyProvider::GetPassKey(),
-          std::move(options));
-    } else {
-      options.fre_override = glic::mojom::FreOverride::kTrustFirstText;
-      glic_service->Invoke(std::move(options));
-    }
+  if (!glic::GlicEnabling::HasConsentedForProfile(profile)) {
+    options.fre_override = glic::mojom::FreOverride::kTrustFirstInline;
   }
+  glic_service->InvokeWithAutoSubmit(
+      glic::InvokeWithAutoSubmitPasskeyProvider::GetPassKey(),
+      std::move(options));
 
   if (auto* user_education =
           BrowserUserEducationInterface::MaybeGetForWebContentsInTab(

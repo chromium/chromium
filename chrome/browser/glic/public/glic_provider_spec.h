@@ -43,7 +43,6 @@ struct GlicExperimentalTriggeringFeatureParams {
 };
 
 struct GlicPdfSummarizeFeatureParams {
-  int arm = 3;
   bool use_long_button_text = false;
 };
 

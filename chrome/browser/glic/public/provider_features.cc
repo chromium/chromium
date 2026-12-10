@@ -40,8 +40,6 @@ glic::GlicPdfSummarizeFeatureParams PopulatePdfSummarizeFeatureParams(
     const base::Feature& feature) {
   glic::GlicPdfSummarizeFeatureParams defaults;
   return {
-      .arm = base::GetFieldTrialParamByFeatureAsInt(
-          feature, kPdfGlicSummarizeArmParam, defaults.arm),
       .use_long_button_text = base::GetFieldTrialParamByFeatureAsBool(
           feature, kPdfGlicSummarizeUseLongButtonTextParam,
           defaults.use_long_button_text),

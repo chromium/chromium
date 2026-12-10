@@ -42,7 +42,6 @@ BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringScreenshot);
 // The PDF viewer's summarize button and its API. See
 // GlicFeature::kPdfSummarize.
 BASE_DECLARE_FEATURE(kPdfGlicSummarize);
-inline constexpr char kPdfGlicSummarizeArmParam[] = "arm";
 inline constexpr char kPdfGlicSummarizeUseLongButtonTextParam[] =
     "use_long_button_text";
 glic::GlicPdfSummarizeFeatureParams PopulatePdfSummarizeFeatureParams(
