@@ -12,6 +12,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
@@ -28,6 +29,7 @@
 #include "build/chromecast_buildflags.h"
 #include "cc/trees/layer_tree_settings.h"
 #include "components/viz/common/features.h"
+#include "content/common/features.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/renderer/content_renderer_client.h"
@@ -164,6 +166,30 @@ void PostContextProviderToCallback(
     scoped_refptr<base::SingleThreadTaskRunner> main_task_runner,
     scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
     blink::WebSubmitterConfigurationCallback set_context_provider_callback) {
+  if (base::FeatureList::IsEnabled(
+          features::kAsyncVideoFrameCompositorContextProvider)) {
+    // Video frame compositor providers set `default_task_runner_` to the
+    // video frame compositor thread at creation, so any final release on the
+    // main thread bounces destruction back via DeleteSoon.
+    main_task_runner->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](scoped_refptr<viz::RasterContextProvider>
+                              unwanted_context_provider,
+                          blink::WebSubmitterConfigurationCallback cb) {
+                         auto* rti = content::RenderThreadImpl::current();
+                         if (!rti) {
+                           return;
+                         }
+                         rti->RequestVideoFrameCompositorContextProviderAsync(
+                             std::move(unwanted_context_provider),
+                             std::move(cb));
+                       },
+                       std::move(unwanted_context_provider),
+                       base::BindPostTaskToCurrentDefault(
+                           std::move(set_context_provider_callback))));
+    return;
+  }
+
   // |unwanted_context_provider| needs to be destroyed on the current thread.
   // Therefore, post a reply-callback that retains a reference to it, so that it
   // doesn't get destroyed on the main thread.

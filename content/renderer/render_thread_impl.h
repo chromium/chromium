@@ -19,15 +19,19 @@
 #include "base/cancelable_callback.h"
 #include "base/clang_profiling_buildflags.h"
 #include "base/containers/unique_ptr_adapters.h"
+#include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/discardable_memory_allocator.h"
 #include "base/memory/memory_pressure_level.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/structured_shared_memory.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/observer_list.h"
 #include "base/process/process.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_session_observer.h"
@@ -256,13 +260,30 @@ class CONTENT_EXPORT RenderThreadImpl
   // called on the renderer's main thread.
   scoped_refptr<base::SequencedTaskRunner> GetMediaSequencedTaskRunner();
 
-  // Creates a ContextProvider if yet created, and returns it to be used for
-  // video frame compositing. The ContextProvider given as an argument is
-  // one that has been lost, and is a hint to the RenderThreadImpl to clear
-  // it's |video_frame_compositor_context_provider_| if it matches.
+  using VideoFrameCompositorContextCallback = base::OnceCallback<void(
+      bool use_gpu_compositing,
+      scoped_refptr<viz::RasterContextProvider> context_provider,
+      scoped_refptr<gpu::SharedImageInterface> shared_image_interface)>;
+
+  // Creates a ContextProvider if not yet created, and returns it to be used for
+  // video frame compositing. The ContextProvider given as an argument is one
+  // that has been lost, and is a hint to clear the cached provider if it
+  // matches.
   scoped_refptr<viz::RasterContextProvider>
       GetVideoFrameCompositorContextProvider(
           scoped_refptr<viz::RasterContextProvider>);
+
+  // Asynchronously resolves the video-frame compositor RasterContextProvider
+  // (or software SharedImageInterface when GPU compositing is disabled) using
+  // EstablishGpuChannel(). If `unwanted_context_provider` matches the cached
+  // provider, the cache entry is cleared before establishing a new channel.
+  // Invokes `callback` on the renderer main thread with `use_gpu_compositing`
+  // and the resolved provider or interface (or null on GPU channel failure).
+  // If RenderThreadImpl is destroyed while a request is in flight, `callback`
+  // is dropped without running.
+  void RequestVideoFrameCompositorContextProviderAsync(
+      scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+      VideoFrameCompositorContextCallback callback);
 
   scoped_refptr<gpu::SharedImageInterface>
   GetRenderThreadSharedImageInterface();
@@ -367,6 +388,57 @@ class CONTENT_EXPORT RenderThreadImpl
                            TransferSharedLastForegroundTime);
   friend class RenderThreadImplBrowserTest;
   friend class AgentSchedulingGroup;
+  friend class VideoFrameCompositorContextCacheTest;
+
+  // Caches the video-frame compositor RasterContextProvider and software
+  // SharedImageInterface, resolving async requests via EstablishGpuChannel()
+  // without blocking the renderer main thread. All methods and destruction
+  // must run on the creation sequence (renderer main thread).
+  class CONTENT_EXPORT VideoFrameCompositorContextCache {
+   public:
+    VideoFrameCompositorContextCache(
+        base::RepeatingCallback<void(EstablishGpuChannelCallback)>
+            establish_gpu_channel_cb,
+        base::RepeatingCallback<bool()> is_gpu_compositing_disabled_cb,
+        base::RepeatingCallback<scoped_refptr<base::SingleThreadTaskRunner>()>
+            compositor_task_runner_cb);
+    VideoFrameCompositorContextCache(const VideoFrameCompositorContextCache&) =
+        delete;
+    VideoFrameCompositorContextCache& operator=(
+        const VideoFrameCompositorContextCache&) = delete;
+    ~VideoFrameCompositorContextCache();
+
+    scoped_refptr<viz::RasterContextProvider> GetContextProviderSync(
+        scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+        base::FunctionRef<scoped_refptr<gpu::GpuChannelHost>()>
+            establish_gpu_channel_sync_cb);
+
+    scoped_refptr<gpu::SharedImageInterface> GetSharedImageInterfaceSync(
+        base::FunctionRef<scoped_refptr<gpu::GpuChannelHost>()>
+            establish_gpu_channel_sync_cb);
+
+    void RequestAsync(
+        scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+        VideoFrameCompositorContextCallback callback);
+
+   private:
+    void OnGpuChannelEstablished(
+        scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+        VideoFrameCompositorContextCallback callback,
+        scoped_refptr<gpu::GpuChannelHost> gpu_channel_host);
+
+    base::RepeatingCallback<void(EstablishGpuChannelCallback)>
+        establish_gpu_channel_cb_;
+    base::RepeatingCallback<bool()> is_gpu_compositing_disabled_cb_;
+    base::RepeatingCallback<scoped_refptr<base::SingleThreadTaskRunner>()>
+        compositor_task_runner_cb_;
+
+    scoped_refptr<viz::RasterContextProvider> context_provider_;
+    scoped_refptr<gpu::SharedImageInterface> shared_image_interface_;
+
+    SEQUENCE_CHECKER(sequence_checker_);
+    base::WeakPtrFactory<VideoFrameCompositorContextCache> weak_factory_{this};
+  };
 
   void OnProcessFinalRelease() override;
   // IPC::Listener
@@ -458,6 +530,8 @@ class CONTENT_EXPORT RenderThreadImpl
   void PopulateFrameRoutingCacheWithItems(
       std::vector<mojom::FrameRoutingInfoPtr> infos);
 
+  VideoFrameCompositorContextCache& EnsureVideoFrameCompositorContextCache();
+
   scoped_refptr<viz::RasterContextProvider>
   BindMediaContextProviderOnMediaThread(
       scoped_refptr<viz::RasterContextProvider> rcp);
@@ -520,9 +594,6 @@ class CONTENT_EXPORT RenderThreadImpl
   // regardless of whether |compositor_thread_| is overriden.
   scoped_refptr<base::SingleThreadTaskRunner> compositor_task_runner_;
 
-  // Thread to run the VideoFrameCompositor on.
-  std::unique_ptr<base::Thread> video_frame_compositor_thread_;
-
 #if BUILDFLAG(IS_WIN)
   scoped_refptr<DCOMPTextureFactory> dcomp_texture_factory_;
 #endif
@@ -531,14 +602,9 @@ class CONTENT_EXPORT RenderThreadImpl
 
   base::ObserverList<RenderThreadObserver>::Unchecked observers_;
 
-  scoped_refptr<viz::RasterContextProvider>
-      video_frame_compositor_context_provider_;
-
   scoped_refptr<viz::RasterContextProvider> shared_worker_context_provider_;
 
   scoped_refptr<viz::RasterContextProvider> shared_media_context_provider_;
-
-  scoped_refptr<gpu::SharedImageInterface> shared_image_interface_;
 
   HistogramCustomizer histogram_customizer_;
 
@@ -606,6 +672,13 @@ class CONTENT_EXPORT RenderThreadImpl
 
   std::optional<base::ThreadPoolInstance::ScopedRestrictedTasks>
       restrict_thread_pool_;
+
+  // Declared after `blink_platform_impl_` (so the video frame compositor thread
+  // stays alive for ContextProviderCommandBuffer::Release() DeleteSoon cleanup)
+  // and after `gpu_` (so pending EstablishGpuChannel WeakPtr callbacks
+  // invalidate before ~Gpu() runs default-invoke handlers).
+  std::optional<VideoFrameCompositorContextCache>
+      video_frame_compositor_context_cache_;
 
   base::WeakPtrFactory<RenderThreadImpl> weak_factory_{this};
 };

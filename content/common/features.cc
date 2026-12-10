@@ -82,6 +82,12 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    "AsyncBeforeUnloadTimeout",
                    base::Milliseconds(500));
 
+// Establishes the GPU channel asynchronously when creating the
+// RasterContextProvider (or software SharedImageInterface) for video frame
+// compositing instead of blocking the renderer main thread synchronously.
+BASE_FEATURE(kAsyncVideoFrameCompositorContextProvider,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Uses drag session IDs to prevent stale Aura drag callbacks and cleanup from
 // modifying a newer drag.
 BASE_FEATURE(kAuraDragDropSessionId,
