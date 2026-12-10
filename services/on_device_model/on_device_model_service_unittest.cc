@@ -2811,6 +2811,119 @@ TEST_F(OnDeviceModelServiceTest, MultipleDeclaredToolsAndMultipleValidBatches) {
   EXPECT_EQ(response.tool_calls()[1]->name, "tool_b");
 }
 
+TEST_F(OnDeviceModelServiceTest, MixedTextThoughtAndToolCallChunks) {
+  class OrderedResponseRecorder
+      : public BaseTestResponseHolder<mojom::StreamingResponder> {
+   public:
+    const std::vector<std::string>& events() const { return events_; }
+    bool complete() const { return complete_; }
+
+    void OnResponse(mojom::ResponseChunkPtr chunk) override {
+      if (chunk->thought.has_value()) {
+        events_.push_back("thought:" + *chunk->thought);
+      }
+      if (!chunk->text.empty()) {
+        events_.push_back("text:" + chunk->text);
+      }
+    }
+    void OnToolCalls(std::vector<mojom::ToolCallPtr> tool_calls) override {
+      for (const auto& tc : tool_calls) {
+        events_.push_back("tool:" + tc->call_id);
+      }
+    }
+    void OnComplete(mojom::ResponseSummaryPtr summary) override {
+      complete_ = true;
+      events_.push_back("complete");
+      OnCompleted();
+    }
+
+   private:
+    std::vector<std::string> events_;
+    bool complete_ = false;
+  };
+
+  auto model = LoadModel();
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  std::vector<fake_ml::FakeToolCallBatch> batches;
+  batches.emplace_back(std::vector<fake_ml::FakeToolCall>{fake_ml::FakeToolCall(
+                           "call_1", fake_ml::kFakeToolName)},
+                       /*text=*/std::nullopt, /*thought=*/"thinking first");
+  batches.emplace_back(std::vector<fake_ml::FakeToolCall>{fake_ml::FakeToolCall(
+                           "call_2", fake_ml::kFakeToolName)},
+                       /*text=*/"calling tool", /*thought=*/"thinking second");
+  fake_ml::ScopedFakeToolCalls override(std::move(batches));
+
+  OrderedResponseRecorder response;
+  session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+  response.WaitForCompletion();
+
+  EXPECT_TRUE(response.complete());
+  // Each mixed chunk delivers its thought/text via OnResponse() before its
+  // tool calls via OnToolCalls().
+  const auto& events = response.events();
+  ASSERT_GE(events.size(), 6u);
+  EXPECT_THAT(std::vector<std::string>(events.end() - 6, events.end()),
+              ElementsAre("thought:thinking first", "tool:call_1",
+                          "thought:thinking second", "text:calling tool",
+                          "tool:call_2", "complete"));
+}
+
+TEST_F(OnDeviceModelServiceTest, InvalidMixedToolCallChunkDropsTextAndThought) {
+  auto model = LoadModel();
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  // Invalid JSON on the model thread must fail without emitting accompanying
+  // text or thought from the same chunk.
+  {
+    std::vector<fake_ml::FakeToolCallBatch> batches;
+    batches.emplace_back(
+        std::vector<fake_ml::FakeToolCall>{fake_ml::FakeToolCall(
+            "call_bad_json", fake_ml::kFakeToolName, "not json")},
+        /*text=*/"dropped text", /*thought=*/"dropped thought");
+    fake_ml::ScopedFakeToolCalls override(std::move(batches));
+
+    TestResponseHolder response;
+    session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+    response.WaitForCompletion();
+
+    EXPECT_TRUE(response.disconnected());
+    EXPECT_EQ(response.error(), mojom::GenerateError::kUnknown);
+    EXPECT_FALSE(response.complete());
+    EXPECT_FALSE(response.has_tool_calls());
+    EXPECT_THAT(response.thoughts(), IsEmpty());
+    EXPECT_THAT(response.responses(),
+                testing::Not(testing::Contains("dropped text")));
+  }
+
+  // Duplicate call_id on the owning sequence must likewise fail without
+  // emitting accompanying text or thought from the same chunk.
+  {
+    std::vector<fake_ml::FakeToolCallBatch> batches;
+    batches.emplace_back(
+        std::vector<fake_ml::FakeToolCall>{
+            fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName),
+            fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName),
+        },
+        /*text=*/"dropped dup text", /*thought=*/"dropped dup thought");
+    fake_ml::ScopedFakeToolCalls override(std::move(batches));
+
+    TestResponseHolder response;
+    session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+    response.WaitForCompletion();
+
+    EXPECT_TRUE(response.disconnected());
+    EXPECT_EQ(response.error(), mojom::GenerateError::kUnknown);
+    EXPECT_FALSE(response.complete());
+    EXPECT_FALSE(response.has_tool_calls());
+    EXPECT_THAT(response.thoughts(), IsEmpty());
+    EXPECT_THAT(response.responses(),
+                testing::Not(testing::Contains("dropped dup text")));
+  }
+}
+
 #if defined(ENABLE_ON_DEVICE_CONSTRAINTS)
 TEST_F(OnDeviceModelServiceTest, JSONSchemaConstraint) {
   auto model = LoadModel();

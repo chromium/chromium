@@ -87,12 +87,31 @@ struct COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE) FakeToolCall {
   std::string arguments_json;
 };
 
+// Describes a single `ChromeMLExecutionOutput` callback carrying tool calls and
+// optional accompanying `text` / `thought` emitted from `SessionGenerate()`.
+struct COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE) FakeToolCallBatch {
+  FakeToolCallBatch();
+  explicit FakeToolCallBatch(std::vector<FakeToolCall> tool_calls,
+                             std::optional<std::string> text = std::nullopt,
+                             std::optional<std::string> thought = std::nullopt);
+  FakeToolCallBatch(const FakeToolCallBatch&);
+  FakeToolCallBatch(FakeToolCallBatch&&);
+  FakeToolCallBatch& operator=(const FakeToolCallBatch&);
+  FakeToolCallBatch& operator=(FakeToolCallBatch&&);
+  ~FakeToolCallBatch();
+
+  std::vector<FakeToolCall> tool_calls;
+  std::optional<std::string> text;
+  std::optional<std::string> thought;
+};
+
 // Overrides the tool calls emitted by `SessionGenerate()` while alive. Each
-// outer vector in `batches` is emitted via a separate `ChromeMLExecutionOutput`
-// callback when tool declarations have been appended to the session.
+// batch is emitted via a separate `ChromeMLExecutionOutput` callback when tool
+// declarations have been appended to the session.
 class COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE) ScopedFakeToolCalls {
  public:
   explicit ScopedFakeToolCalls(std::vector<std::vector<FakeToolCall>> batches);
+  explicit ScopedFakeToolCalls(std::vector<FakeToolCallBatch> batches);
   ScopedFakeToolCalls(const ScopedFakeToolCalls&) = delete;
   ScopedFakeToolCalls& operator=(const ScopedFakeToolCalls&) = delete;
   ~ScopedFakeToolCalls();

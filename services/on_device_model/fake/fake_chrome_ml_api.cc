@@ -147,7 +147,7 @@ size_t TokenizeBytes(const void* user_data,
 bool g_calculate_tokens_decoded = false;
 
 struct FakeToolCallsOverride {
-  std::vector<std::vector<FakeToolCall>> batches;
+  std::vector<FakeToolCallBatch> batches;
 };
 
 struct FakeToolCallsOverrideState {
@@ -164,6 +164,16 @@ std::optional<FakeToolCallsOverride> GetFakeToolCallsOverride() {
   auto& state = GetFakeToolCallsOverrideState();
   base::AutoLock auto_lock(state.lock);
   return state.override;
+}
+
+std::vector<FakeToolCallBatch> WrapBatches(
+    std::vector<std::vector<FakeToolCall>> batches) {
+  std::vector<FakeToolCallBatch> wrapped;
+  wrapped.reserve(batches.size());
+  for (auto& batch : batches) {
+    wrapped.emplace_back(std::move(batch));
+  }
+  return wrapped;
 }
 
 }  // namespace
@@ -465,8 +475,8 @@ bool SessionGenerate(ChromeMLSession session,
       override.has_value() && instance->has_tool_declarations) {
     for (const auto& batch : override->batches) {
       std::vector<ChromeMLToolCall> c_calls;
-      c_calls.reserve(batch.size());
-      for (const auto& tc : batch) {
+      c_calls.reserve(batch.tool_calls.size());
+      for (const auto& tc : batch.tool_calls) {
         c_calls.push_back(ChromeMLToolCall{
             .call_id = tc.call_id.c_str(),
             .name = tc.name.c_str(),
@@ -475,6 +485,8 @@ bool SessionGenerate(ChromeMLSession session,
       }
       ChromeMLExecutionOutput tool_output = {};
       tool_output.status = ChromeMLExecutionStatus::kInProgress;
+      tool_output.text = batch.text ? batch.text->c_str() : nullptr;
+      tool_output.thought = batch.thought ? batch.thought->c_str() : nullptr;
       tool_output.tool_calls = c_calls.empty() ? nullptr : c_calls.data();
       tool_output.tool_calls_size = c_calls.size();
       (*options->output_fn)(&tool_output);
@@ -815,8 +827,26 @@ FakeToolCall& FakeToolCall::operator=(const FakeToolCall&) = default;
 FakeToolCall& FakeToolCall::operator=(FakeToolCall&&) = default;
 FakeToolCall::~FakeToolCall() = default;
 
+FakeToolCallBatch::FakeToolCallBatch() = default;
+FakeToolCallBatch::FakeToolCallBatch(std::vector<FakeToolCall> tool_calls,
+                                     std::optional<std::string> text,
+                                     std::optional<std::string> thought)
+    : tool_calls(std::move(tool_calls)),
+      text(std::move(text)),
+      thought(std::move(thought)) {}
+FakeToolCallBatch::FakeToolCallBatch(const FakeToolCallBatch&) = default;
+FakeToolCallBatch::FakeToolCallBatch(FakeToolCallBatch&&) = default;
+FakeToolCallBatch& FakeToolCallBatch::operator=(const FakeToolCallBatch&) =
+    default;
+FakeToolCallBatch& FakeToolCallBatch::operator=(FakeToolCallBatch&&) = default;
+FakeToolCallBatch::~FakeToolCallBatch() = default;
+
 ScopedFakeToolCalls::ScopedFakeToolCalls(
-    std::vector<std::vector<FakeToolCall>> batches) {
+    std::vector<std::vector<FakeToolCall>> batches)
+    : ScopedFakeToolCalls(WrapBatches(std::move(batches))) {}
+
+ScopedFakeToolCalls::ScopedFakeToolCalls(
+    std::vector<FakeToolCallBatch> batches) {
   auto& state = GetFakeToolCallsOverrideState();
   base::AutoLock auto_lock(state.lock);
   CHECK(!state.override.has_value());

@@ -180,11 +180,12 @@ class Responder final {
 
   ChromeMLCancelFn* GetCancelFn() { return &cancel_; }
 
-  // Converts tool calls from the ChromeML C API output to Mojo and posts
-  // them to the owning sequence. Called on the model thread.
-  static void HandleToolCallOutput(base::WeakPtr<Responder> weak_ptr,
-                                   base::SequencedTaskRunner* task_runner,
-                                   const ChromeMLExecutionOutput* output) {
+  // Converts tool calls from the ChromeML C API output to Mojo. Returns
+  // std::nullopt if any tool call has invalid arguments JSON. Called on the
+  // model thread.
+  static std::optional<std::vector<on_device_model::mojom::ToolCallPtr>>
+  ParseToolCalls(const ChromeMLExecutionOutput* output) {
+    CHECK(output->tool_calls);
     // SAFETY: `tool_calls_size` describes the size of `tool_calls`.
     auto tool_calls_span =
         UNSAFE_BUFFERS(base::span(output->tool_calls, output->tool_calls_size));
@@ -195,48 +196,49 @@ class Responder final {
       CHECK(call.name);
       CHECK(call.name[0] != '\0');
       CHECK(call.arguments_json);
-      auto tc = on_device_model::mojom::ToolCall::New();
-      tc->call_id = call.call_id;
-      tc->name = call.name;
       auto parsed =
           base::JSONReader::Read(call.arguments_json, base::JSON_PARSE_RFC);
       if (!parsed.has_value() || !parsed->is_dict()) {
         LOG(ERROR) << "Invalid tool call arguments JSON.";
-        task_runner->PostTask(
-            FROM_HERE,
-            base::BindOnce(&Responder::OnError, weak_ptr,
-                           on_device_model::mojom::GenerateError::kUnknown));
-        return;
+        return std::nullopt;
       }
+      auto tc = on_device_model::mojom::ToolCall::New();
+      tc->call_id = call.call_id;
+      tc->name = call.name;
       tc->arguments = std::move(parsed->GetDict());
       mojo_tool_calls.push_back(std::move(tc));
     }
-    // Post to the owning sequence since this runs on the model thread.
-    task_runner->PostTask(FROM_HERE,
-                          base::BindOnce(&Responder::OnToolCalls, weak_ptr,
-                                         std::move(mojo_tool_calls)));
+    return mojo_tool_calls;
   }
 
   ChromeMLExecutionOutputFn CreateOutputFn() {
     return [weak_ptr = weak_ptr_factory_.GetWeakPtr(),
             task_runner = base::SequencedTaskRunner::GetCurrentDefault()](
                const ChromeMLExecutionOutput* output) {
-      std::optional<std::string> text;
-      std::optional<std::string> thought;
       switch (output->status) {
-        case ChromeMLExecutionStatus::kInProgress:
-          if (output->tool_calls_size > 0) {
-            DCHECK(!output->text);
-            HandleToolCallOutput(weak_ptr, task_runner.get(), output);
-            return;
-          }
+        case ChromeMLExecutionStatus::kInProgress: {
+          std::optional<std::string> text;
+          std::optional<std::string> thought;
           if (output->thought) {
             thought.emplace(output->thought);
           }
           if (output->text) {
             text.emplace(output->text);
           }
-          if (!text && !thought) {
+          std::vector<on_device_model::mojom::ToolCallPtr> tool_calls;
+          if (output->tool_calls_size > 0) {
+            auto parsed = ParseToolCalls(output);
+            if (!parsed.has_value()) {
+              task_runner->PostTask(
+                  FROM_HERE,
+                  base::BindOnce(
+                      &Responder::OnError, weak_ptr,
+                      on_device_model::mojom::GenerateError::kUnknown));
+              return;
+            }
+            tool_calls = std::move(*parsed);
+          }
+          if (!text && !thought && tool_calls.empty()) {
             // Notification for non-text output (e.g. the 2nd token of a tool
             // call streamed via the tool call channel) to record TTFT.
             task_runner->PostTask(
@@ -244,10 +246,18 @@ class Responder final {
                 base::BindOnce(&Responder::RecordFirstToken, weak_ptr));
             return;
           }
-          break;
+          task_runner->PostTask(
+              FROM_HERE,
+              base::BindOnce(&Responder::OnChunk, weak_ptr, std::move(text),
+                             std::move(thought), std::move(tool_calls)));
+          return;
+        }
         case ChromeMLExecutionStatus::kComplete:
           DCHECK(!output->text);
-          break;
+          task_runner->PostTask(FROM_HERE,
+                                base::BindOnce(&Responder::OnComplete, weak_ptr,
+                                               output->tokens_decoded));
+          return;
         case ChromeMLExecutionStatus::kInvalidConstraint:
           DCHECK(!output->text);
           task_runner->PostTask(
@@ -264,11 +274,6 @@ class Responder final {
                                             kContextWindowExceeded));
           return;
       }
-
-      task_runner->PostTask(
-          FROM_HERE,
-          base::BindOnce(&Responder::OnOutput, weak_ptr, std::move(text),
-                         std::move(thought), output->tokens_decoded));
     };
   }
 
@@ -291,39 +296,35 @@ class Responder final {
     }
   }
 
-  // Validates and forwards tool calls emitted by the model.
-  void OnToolCalls(
-      std::vector<on_device_model::mojom::ToolCallPtr> tool_calls) {
+  // Validates and forwards an in-progress output chunk containing any
+  // combination of text, thought, and tool calls.
+  void OnChunk(std::optional<std::string> text,
+               std::optional<std::string> thought,
+               std::vector<on_device_model::mojom::ToolCallPtr> tool_calls) {
     CHECK(responder_);
     CHECK(session_);
-    CHECK(!tool_calls.empty());
-    const absl::flat_hash_set<std::string>& declared_tool_names =
-        owning_session_impl_->declared_tool_names_;
-    absl::flat_hash_set<std::string_view> batch_call_ids;
-    batch_call_ids.reserve(tool_calls.size());
-    for (const auto& tc : tool_calls) {
-      // Tool-use models use constrained decoding over declared tool names.
-      CHECK(declared_tool_names.contains(tc->name));
-      if (emitted_tool_call_ids_.contains(tc->call_id) ||
-          !batch_call_ids.insert(tc->call_id).second) {
-        LOG(ERROR) << "Invalid tool call: duplicate call_id '" << tc->call_id
-                   << "'.";
-        OnError(on_device_model::mojom::GenerateError::kUnknown);
-        return;
+    // Validate tool calls before emitting accompanying text or thought so an
+    // invalid mixed chunk fails without forwarding partial output.
+    if (!tool_calls.empty()) {
+      const absl::flat_hash_set<std::string>& declared_tool_names =
+          owning_session_impl_->declared_tool_names_;
+      absl::flat_hash_set<std::string_view> batch_call_ids;
+      batch_call_ids.reserve(tool_calls.size());
+      for (const auto& tc : tool_calls) {
+        // Tool-use models use constrained decoding over declared tool names.
+        CHECK(declared_tool_names.contains(tc->name));
+        if (emitted_tool_call_ids_.contains(tc->call_id) ||
+            !batch_call_ids.insert(tc->call_id).second) {
+          LOG(ERROR) << "Invalid tool call: duplicate call_id '" << tc->call_id
+                     << "'.";
+          OnError(on_device_model::mojom::GenerateError::kUnknown);
+          return;
+        }
+      }
+      for (std::string_view call_id : batch_call_ids) {
+        emitted_tool_call_ids_.emplace(call_id);
       }
     }
-    for (std::string_view call_id : batch_call_ids) {
-      emitted_tool_call_ids_.emplace(call_id);
-    }
-    RecordFirstToken();
-    responder_->OnToolCalls(std::move(tool_calls));
-  }
-
-  void OnOutput(std::optional<std::string> text,
-                std::optional<std::string> thought,
-                int tokens_decoded) {
-    CHECK(responder_);
-    CHECK(session_);
     if (text || thought) {
       auto chunk = on_device_model::mojom::ResponseChunk::New();
       if (text) {
@@ -337,56 +338,62 @@ class Responder final {
       }
       chunk->execution_duration = TakeElapsedSinceLastReport();
       responder_->OnResponse(std::move(chunk));
-    } else {
-      if (first_token_time_ == base::TimeTicks()) {
-        // Ends the `TTFT` trace if no visible text or tool call token was ever
-        // emitted.
-        TRACE_EVENT_END("optimization_guide", perfetto_id());
-      }
-      // Ends the `Decode` trace.
+    }
+    if (!tool_calls.empty()) {
+      RecordFirstToken();
+      responder_->OnToolCalls(std::move(tool_calls));
+    }
+  }
+
+  void OnComplete(int tokens_decoded) {
+    CHECK(responder_);
+    CHECK(session_);
+    if (first_token_time_ == base::TimeTicks()) {
+      // Ends the `TTFT` trace if no visible text or tool call token was ever
+      // emitted.
       TRACE_EVENT_END("optimization_guide", perfetto_id());
+    }
+    // Ends the `Decode` trace.
+    TRACE_EVENT_END("optimization_guide", perfetto_id());
 
-      // Empty text means the output is finished.
-      if (add_output_tokens_to_context_) {
-        // The context of `session_` contains all the tokens of the original
-        // session it was cloned from, plus the newly-generated output tokens.
-        // "Add" the generated tokens to the `SessionImpl` by swapping out its
-        // original session with ours.
-        owning_session_impl_->ReplaceSession(std::move(session_),
-                                             base::PassKey<Responder>());
-      } else {
-        // Delete the session immediately to free up any resources.
-        session_ = nullptr;
-      }
+    if (add_output_tokens_to_context_) {
+      // The context of `session_` contains all the tokens of the original
+      // session it was cloned from, plus the newly-generated output tokens.
+      // "Add" the generated tokens to the `SessionImpl` by swapping out its
+      // original session with ours.
+      owning_session_impl_->ReplaceSession(std::move(session_),
+                                           base::PassKey<Responder>());
+    } else {
+      // Delete the session immediately to free up any resources.
+      session_ = nullptr;
+    }
 
-      if (!emitted_tool_call_ids_.empty()) {
-        owning_session_impl_->awaiting_tool_responses_ = true;
-      }
+    if (!emitted_tool_call_ids_.empty()) {
+      owning_session_impl_->awaiting_tool_responses_ = true;
+    }
 
-      auto summary = on_device_model::mojom::ResponseSummary::New();
-      summary->output_token_count = num_output_tokens_ + 1;
-      if (tokens_decoded >= 0) {
-        summary->output_token_count = tokens_decoded;
-      }
+    auto summary = on_device_model::mojom::ResponseSummary::New();
+    summary->output_token_count = num_output_tokens_ + 1;
+    if (tokens_decoded >= 0) {
+      summary->output_token_count = tokens_decoded;
+    }
 
-      base::UmaHistogramCounts10000("OnDeviceModel.TokenCount.Output",
-                                    summary->output_token_count);
-      if (summary->output_token_count > 1 &&
-          first_token_time_ != base::TimeTicks()) {
-        // Time starts at the first token to avoid counting input processing
-        // time, so calculate using summary->output_token_count - 1.
-        base::UmaHistogramCounts1000(
-            "OnDeviceModel.TokensPerSecond.Output",
-            CalculateTokensPerSecond(
-                summary->output_token_count - 1,
-                base::TimeTicks::Now() - first_token_time_));
-      }
+    base::UmaHistogramCounts10000("OnDeviceModel.TokenCount.Output",
+                                  summary->output_token_count);
+    if (summary->output_token_count > 1 &&
+        first_token_time_ != base::TimeTicks()) {
+      // Time starts at the first token to avoid counting input processing
+      // time, so calculate using summary->output_token_count - 1.
+      base::UmaHistogramCounts1000(
+          "OnDeviceModel.TokensPerSecond.Output",
+          CalculateTokensPerSecond(summary->output_token_count - 1,
+                                   base::TimeTicks::Now() - first_token_time_));
+    }
 
-      summary->execution_duration = TakeElapsedSinceLastReport();
-      responder_->OnComplete(std::move(summary));
-      if (!on_complete_.is_null()) {
-        std::move(on_complete_).Run();
-      }
+    summary->execution_duration = TakeElapsedSinceLastReport();
+    responder_->OnComplete(std::move(summary));
+    if (!on_complete_.is_null()) {
+      std::move(on_complete_).Run();
     }
   }
 
