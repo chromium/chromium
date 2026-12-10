@@ -20,9 +20,11 @@
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/platform/graphics/flush_for_image_listener.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_image.h"
 #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
+#include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_compositing_test_platform.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
 #include "third_party/blink/renderer/platform/graphics/test/test_webgraphics_shared_image_interface_provider.h"
@@ -376,6 +378,32 @@ TEST_F(CanvasNon2DResourceProviderTest,
   EXPECT_EQ(generator->frames_decoded().size(), 1u);
   EXPECT_TRUE(
       cc::ScopedSubnormalFloatDisabler::IsUnsupportedOrInactiveForTesting());
+}
+
+TEST_F(CanvasNon2DResourceProviderTest,
+       OnFlushForImageReleasesCachedSnapshotOnMatchingContentId) {
+  auto provider = CanvasNon2DResourceProvider::Create(
+      gfx::Size(10, 10), GetN32FormatForCanvas(), kPremul_SkAlphaType,
+      gfx::ColorSpace::CreateSRGB(), gfx::HDRMetadata(),
+      gpu::SharedImageUsageSet());
+  ASSERT_TRUE(provider && provider->IsValid());
+
+  scoped_refptr<StaticBitmapImage> snapshot = provider->Snapshot();
+  ASSERT_TRUE(snapshot);
+  EXPECT_FALSE(snapshot->HasOneRef());
+
+  const cc::PaintImage::ContentId content_id =
+      snapshot->PaintImageForCurrentFrame().GetContentIdForFrame(0u);
+  ASSERT_NE(content_id, cc::PaintImage::kInvalidContentId);
+
+  // An unrelated flush notification must leave `cached_snapshot_` intact.
+  FlushForImageListener::Get()->NotifyFlushForImage(
+      cc::PaintImage::GetNextContentId());
+  EXPECT_FALSE(snapshot->HasOneRef());
+
+  // A matching flush notification must drop `cached_snapshot_`.
+  FlushForImageListener::Get()->NotifyFlushForImage(content_id);
+  EXPECT_TRUE(snapshot->HasOneRef());
 }
 
 }  // namespace blink
