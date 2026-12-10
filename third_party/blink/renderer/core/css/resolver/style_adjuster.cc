@@ -1693,8 +1693,8 @@ bool StyleAdjuster::IsCacheCompatible(
     return true;
   }
   if (layout_parent_style_a.Display() != layout_parent_style_b.Display() ||
-      layout_parent_style_a.IsInBlockifyingDisplay() !=
-          layout_parent_style_b.IsInBlockifyingDisplay() ||
+      layout_parent_style_a.BlockifiesChildren() !=
+          layout_parent_style_b.BlockifiesChildren() ||
       layout_parent_style_a.IsInInlinifyingDisplay() !=
           layout_parent_style_b.IsInInlinifyingDisplay() ||
       layout_parent_style_a.IsInZIndexAllowingDisplay() !=
