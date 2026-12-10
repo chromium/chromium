@@ -150,11 +150,6 @@ COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnWinPrfOnCreate);
 #endif  // BUILDFLAG(IS_WIN)
 
-// Enables appending Google account session index (authuser=[index]) to the
-// GPM PIN reset URL.
-COMPONENT_EXPORT(FIDO_PUBLIC)
-BASE_DECLARE_FEATURE(kWebAuthnGpmPinResetUsesAccountIndex);
-
 // Enables the new embedded recovery URL for GPM keychain recovery.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeyEmbeddedRecoveryUrl);

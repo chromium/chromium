@@ -267,12 +267,9 @@ class AuthenticatorRequestWindow
         break;
 
       case AuthenticatorRequestDialogModel::Step::kGPMReauthForPinReset:
-        url = GetGpmMagicArchUrl().Resolve(kGpmPasskeyPinResetPath);
-        if (base::FeatureList::IsEnabled(
-                device::kWebAuthnGpmPinResetUsesAccountIndex)) {
-          url = net::AppendQueryParameter(url, "authuser",
-                                          base::NumberToString(account_index));
-        }
+        url = net::AppendQueryParameter(
+            GetGpmMagicArchUrl().Resolve(kGpmPasskeyPinResetPath), "authuser",
+            base::NumberToString(account_index));
         reauth_observer_ = std::make_unique<ReauthWebContentsObserver>(
             web_contents.get(),
             base::BindOnce(&AuthenticatorRequestWindow::OnHaveToken,
