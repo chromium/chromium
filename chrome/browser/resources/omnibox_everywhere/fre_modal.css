@@ -5,7 +5,9 @@
 /* #css_wrapper_metadata_start
  * #type=style-lit
  * #import=//resources/cr_elements/cr_shared_vars.css.js
+ * #import=./fre_shortcut_shared.css.js
  * #scheme=relative
+ * #include=fre-shortcut-shared
  * #css_wrapper_metadata_end */
 
 :host {
@@ -19,6 +21,13 @@
   user-select: none;
   -webkit-app-region: drag;
   -webkit-font-smoothing: antialiased;
+}
+
+:host(:not([is-google-dse])) {
+  margin-inline: auto;
+  max-width: 100%;
+  /* 480px card + 2px transparent border-inline on each side. */
+  width: 484px;
 }
 
 img {
@@ -159,7 +168,7 @@ img {
   border-bottom-right-radius: 12px;
 }
 
-.mac-row {
+.list-item.mac-row {
   align-items: center;
   display: flex;
   flex-direction: row;
@@ -199,12 +208,51 @@ img {
   width: 166px;
 }
 
-.windows-row {
+:host(:not([is-google-dse])) .mac-illustration {
+  width: 157px;
+}
+
+:host(:not([is-google-dse])) .mac-menubar-img {
+  height: 40px;
+  top: -9px;
+  width: 157px;
+}
+
+.list-item.windows-row {
   align-items: stretch;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding-bottom: 0;
+}
+
+.list-item.windows-row:not(:last-child) {
+  padding-bottom: 12px;
+}
+
+.list-item.shortcut-row {
+  align-items: center;
+  gap: 12px;
+}
+
+.shortcut-row .dropdown-trigger:not(:hover) {
+  background-color: var(--color-sys-surface);
+}
+
+.shortcut-row .text-container {
+  flex: 1;
+}
+
+.shortcut-row .dropdown-wrapper {
+  flex-shrink: 0;
+}
+
+.shortcut-row .to-search-label {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .windows-illustrations {

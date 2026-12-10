@@ -30,6 +30,13 @@ export class OmniboxEverywhereFreModalElement extends
 
   static override get properties() {
     return {
+      isGoogleDse: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'is-google-dse',
+      },
+      hotkeyTokens: {type: Array},
+      dropdownOpen: {type: Boolean},
       smallLoomnibox: {
         type: Boolean,
         reflect: true,
@@ -39,6 +46,9 @@ export class OmniboxEverywhereFreModalElement extends
     };
   }
 
+  accessor isGoogleDse: boolean = true;
+  accessor hotkeyTokens: string[] = [];
+  accessor dropdownOpen: boolean = false;
   accessor smallLoomnibox: boolean = false;
   accessor isFuseboxEnabled: boolean = false;
 
@@ -47,8 +57,16 @@ export class OmniboxEverywhereFreModalElement extends
   }
 
   protected getMacMenubarImgSrc_(): string {
+    if (!this.isGoogleDse) {
+      return 'images/mac_menu_bar_loupe.png';
+    }
     return this.smallLoomnibox ? 'images/mac_menu_bar_small.png' :
                                  'images/mac_menu_bar.png';
+  }
+
+  protected getWindowsTaskbarExpandedImgSrc_(): string {
+    return this.isGoogleDse ? 'images/windows_taskbar_expanded.png' :
+                              'images/windows_taskbar_expanded_loupe.png';
   }
 
   protected onCloseClick_() {

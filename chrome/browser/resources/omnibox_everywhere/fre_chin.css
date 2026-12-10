@@ -23,6 +23,19 @@
   -webkit-font-smoothing: antialiased;
 }
 
+:host(:not([is-google-dse])[mode='shortcut-setup']) {
+  margin-inline: auto;
+  max-width: 100%;
+  /* 516px (Mac) / 490px (Windows) card + 2px transparent border-inline on
+   * each side. */
+<if expr="is_macosx">
+  width: 520px;
+</if>
+<if expr="not is_macosx">
+  width: 494px;
+</if>
+}
+
 .chin-container {
   align-items: center;
   background-color: var(--color-new-tab-page-background);

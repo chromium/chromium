@@ -141,6 +141,7 @@ export class OmniboxEverywhereAppElement extends
         attribute: 'small-font',
       },
       freStage_: {type: Number},
+      isGoogleDse_: {type: Boolean},
       hotkeyTokens_: {type: Array},
       isHotkeyDropdownOpen_: {type: Boolean},
       isActive_: {
@@ -197,6 +198,10 @@ export class OmniboxEverywhereAppElement extends
       (loadTimeData.valueExists('initialFreStage') ?
            loadTimeData.getInteger('initialFreStage') :
            FreStage.kNone) as FreStage;
+  protected accessor isGoogleDse_: boolean =
+      loadTimeData.valueExists('initialFreIsGoogleDse') ?
+      loadTimeData.getBoolean('initialFreIsGoogleDse') :
+      true;
   protected accessor hotkeyTokens_: string[] =
       loadTimeData.valueExists('initialHotkeyTokens') ?
       loadTimeData.getValue('initialHotkeyTokens') :
@@ -343,12 +348,15 @@ export class OmniboxEverywhereAppElement extends
 
     this.searchboxListenerIds_.push(
         this.callbackRouter_.setFreState.addListener((state: FreState) => {
-          if (this.freStage_ !== state.stage) {
+          if (this.freStage_ !== state.stage ||
+              (state.stage === FreStage.kIntroModal && !this.isGoogleDse_ &&
+               state.isGoogleDse)) {
             this.impressionRecordedForSession_ = false;
             this.pendingFreDismissal_ = null;
           }
           this.freStage_ = state.stage;
           this.hotkeyTokens_ = state.currentHotkeyTokens;
+          this.isGoogleDse_ = state.isGoogleDse;
           const freElement =
               this.shadowRoot?.querySelector('fre-modal, fre-chin');
           if (freElement) {

@@ -34,9 +34,17 @@ export class OmniboxEverywhereFreChinElement extends
 
   static override get properties() {
     return {
-      mode: {type: String},
+      mode: {
+        type: String,
+        reflect: true,
+      },
       hotkeyTokens: {type: Array},
       dropdownOpen: {type: Boolean},
+      isGoogleDse: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'is-google-dse',
+      },
       smallLoomnibox: {
         type: Boolean,
         reflect: true,
@@ -48,6 +56,7 @@ export class OmniboxEverywhereFreChinElement extends
   accessor mode: FreChinMode = FreChinMode.SHORTCUT_SETUP;
   accessor hotkeyTokens: string[] = [];
   accessor dropdownOpen: boolean = false;
+  accessor isGoogleDse: boolean = true;
   accessor smallLoomnibox: boolean = false;
 
   protected isSetupMode_(): boolean {

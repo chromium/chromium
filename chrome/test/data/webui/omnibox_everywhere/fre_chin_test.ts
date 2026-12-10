@@ -8,6 +8,7 @@ import {FreChinMode} from 'chrome://omnibox-everywhere.top-chrome/fre_chin.js';
 import type {FreChinElement} from 'chrome://omnibox-everywhere.top-chrome/fre_chin.js';
 import type {ShowHotkeyDropdownDetail} from 'chrome://omnibox-everywhere.top-chrome/fre_shortcut_shared.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {isMac} from 'chrome://resources/js/platform.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible} from 'chrome://webui-test/test_util.js';
 
@@ -249,5 +250,28 @@ suite('FreChinTest', () => {
     } finally {
       darkTokens.forEach(([k]) => rootStyle.removeProperty(k));
     }
+  });
+
+  test('applies non-Google DSE width in shortcut setup mode only', async () => {
+    freChin.isGoogleDse = false;
+    freChin.mode = FreChinMode.SHORTCUT_SETUP;
+    await freChin.updateComplete;
+
+    assertFalse(freChin.hasAttribute('is-google-dse'));
+    assertEquals(FreChinMode.SHORTCUT_SETUP, freChin.getAttribute('mode'));
+    const chinContainer =
+        freChin.shadowRoot.querySelector<HTMLElement>('.chin-container')!;
+    const expectedSetupWidth = isMac ? 516 : 490;
+    assertEquals(
+        expectedSetupWidth,
+        Math.round(chinContainer.getBoundingClientRect().width));
+
+    // Stage 3 (reminder) keeps full container width.
+    freChin.mode = FreChinMode.SHORTCUT_REMINDER;
+    await freChin.updateComplete;
+    assertEquals(FreChinMode.SHORTCUT_REMINDER, freChin.getAttribute('mode'));
+    assertNotEquals(
+        expectedSetupWidth,
+        Math.round(chinContainer.getBoundingClientRect().width));
   });
 });

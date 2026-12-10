@@ -5957,6 +5957,53 @@ suite('OmniboxEverywhereAppTest', () => {
         assertEquals(
             2, freModal.shadowRoot.querySelectorAll('.list-item').length);
       });
+
+  test(
+      'passes non-Google DSE FRE state and wires modal shortcut events',
+      async () => {
+        testProxy.handler.resetResolver('recordFreImpression');
+        testProxy.page.setFreState({
+          stage: FreStage.kIntroModal,
+          currentHotkeyTokens: ['Alt', 'Space'],
+          isGoogleDse: false,
+        });
+        await testProxy.page.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
+
+        const freModal = app.shadowRoot.querySelector('fre-modal')!;
+        assertTrue(!!freModal);
+        assertFalse(freModal.isGoogleDse);
+        assertDeepEquals(['Alt', 'Space'], freModal.hotkeyTokens);
+
+        const dropdownTrigger =
+            freModal.shadowRoot?.querySelector<HTMLButtonElement>(
+                '.dropdown-trigger')!;
+        assertTrue(!!dropdownTrigger);
+        dropdownTrigger.click();
+        await testProxy.handler.whenCalled('showHotkeyDropdown');
+
+        const settingsLink =
+            freModal.shadowRoot?.querySelector<HTMLAnchorElement>(
+                '.settings-link')!;
+        assertTrue(!!settingsLink);
+        settingsLink.click();
+        await testProxy.handler.whenCalled('openHotkeySettings');
+
+        // Switching to Google DSE updates Stage 1 live and records a new
+        // impression for the reset Google Stage 1.
+        testProxy.page.setFreState({
+          stage: FreStage.kIntroModal,
+          currentHotkeyTokens: ['Alt', 'Space'],
+          isGoogleDse: true,
+        });
+        await testProxy.page.$.flushForTesting();
+        await microtasksFinished();
+        assertTrue(freModal.isGoogleDse);
+        assertEquals(
+            null, freModal.shadowRoot?.querySelector('.dropdown-trigger'));
+        assertEquals(2, testProxy.handler.getCallCount('recordFreImpression'));
+      });
 });
 
 suite('OmniboxEverywhereProfileIconTest', () => {

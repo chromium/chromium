@@ -5,6 +5,7 @@
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {FreModalElement} from './fre_modal.js';
+import {renderShortcutSetupControls} from './fre_shortcut_shared.js';
 
 export function getHtml(this: FreModalElement) {
   return html`
@@ -19,7 +20,7 @@ export function getHtml(this: FreModalElement) {
 
       <div class="containers">
         <div class="second-container">
-          ${this.isFuseboxEnabled ? html`
+          ${this.isGoogleDse && this.isFuseboxEnabled ? html`
             <div class="list-item">
               <div class="icon lens-icon"></div>
               <div class="item-text">
@@ -60,10 +61,17 @@ export function getHtml(this: FreModalElement) {
                 <img class="windows-taskbar-img"
                     src="images/windows_taskbar_collapsed.png" alt="">
                 <img class="windows-taskbar-img"
-                    src="images/windows_taskbar_expanded.png" alt="">
+                    src="${this.getWindowsTaskbarExpandedImgSrc_()}" alt="">
               </div>
             </div>
           `}
+
+          ${!this.isGoogleDse ? html`
+            <div class="list-item shortcut-row">
+              <div class="keyboard-icon" aria-hidden="true"></div>
+              ${renderShortcutSetupControls(this)}
+            </div>
+          ` : ''}
         </div>
       </div>
     </div>
