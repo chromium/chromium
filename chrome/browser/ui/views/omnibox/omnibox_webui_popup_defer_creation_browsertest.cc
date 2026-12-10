@@ -303,7 +303,7 @@ class OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest
 
  protected:
   void VerifyDefersUntilActiveTabFirstPaint() {
-    BrowserWindowInterface* new_browser = CreateBrowserWindow(
+    BrowserWindowInterface* new_browser = CreateBrowserWindowForTesting(
         BrowserWindowCreateParams(browser()->GetProfile(),
                                   /*from_user_gesture=*/true));
     std::unique_ptr<content::WebContents> pending_tab =
@@ -368,7 +368,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest,
 // demand, and the prewarm after the tab paints keeps that content.
 IN_PROC_BROWSER_TEST_F(OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest,
                        KeepsContentCreatedBeforeFirstTabPaint) {
-  BrowserWindowInterface* new_browser = CreateBrowserWindow(
+  BrowserWindowInterface* new_browser = CreateBrowserWindowForTesting(
       BrowserWindowCreateParams(browser()->GetProfile(),
                                 /*from_user_gesture=*/true));
   std::unique_ptr<content::WebContents> pending_tab =
@@ -449,7 +449,7 @@ class OmniboxWebUIPopupDeferUntilFirstTabPaintAndFocusBrowserTest
 IN_PROC_BROWSER_TEST_F(
     OmniboxWebUIPopupDeferUntilFirstTabPaintAndFocusBrowserTest,
     CreatesContentOnlyOnceTabPaintedAndOmniboxFocused) {
-  BrowserWindowInterface* new_browser = CreateBrowserWindow(
+  BrowserWindowInterface* new_browser = CreateBrowserWindowForTesting(
       BrowserWindowCreateParams(browser()->GetProfile(),
                                 /*from_user_gesture=*/true));
   chrome::AddSelectedTabWithURL(new_browser, GURL("data:text/html,page"),
