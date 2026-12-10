@@ -6659,15 +6659,34 @@ public class TabListMediatorUnitTest {
 
         // Verify the selection properties and click listener logic.
         assertThat(mModelList.get(0).model.get(TabProperties.IS_SELECTED), equalTo(false));
-        mModelList
-                .get(0)
-                .model
-                .get(TabProperties.TAB_CLICK_LISTENER)
-                .run(
-                        mItemView1,
-                        mModelList.get(0).model.get(TabProperties.TAB_GROUP_SYNC_ID),
-                        /* triggeringMotion= */ null);
-        assertThat(mModelList.get(0).model.get(TabProperties.IS_SELECTED), equalTo(true));
+        var userActionTester = new UserActionTester();
+        try {
+            mModelList
+                    .get(0)
+                    .model
+                    .get(TabProperties.TAB_CLICK_LISTENER)
+                    .run(
+                            mItemView1,
+                            mModelList.get(0).model.get(TabProperties.TAB_GROUP_SYNC_ID),
+                            /* triggeringMotion= */ null);
+            assertThat(mModelList.get(0).model.get(TabProperties.IS_SELECTED), equalTo(true));
+            assertEquals(1, userActionTester.getActionCount("TabMultiSelectV2.TabSelected"));
+            assertEquals(0, userActionTester.getActionCount("TabMultiSelectV2.TabUnselected"));
+
+            mModelList
+                    .get(0)
+                    .model
+                    .get(TabProperties.TAB_CLICK_LISTENER)
+                    .run(
+                            mItemView1,
+                            mModelList.get(0).model.get(TabProperties.TAB_GROUP_SYNC_ID),
+                            /* triggeringMotion= */ null);
+            assertThat(mModelList.get(0).model.get(TabProperties.IS_SELECTED), equalTo(false));
+            assertEquals(1, userActionTester.getActionCount("TabMultiSelectV2.TabSelected"));
+            assertEquals(1, userActionTester.getActionCount("TabMultiSelectV2.TabUnselected"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     @Test

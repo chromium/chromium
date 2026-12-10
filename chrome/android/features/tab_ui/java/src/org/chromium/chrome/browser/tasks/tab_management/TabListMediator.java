@@ -525,6 +525,10 @@ public class TabListMediator implements TabListNotificationHandler {
 
                     boolean wasSelected = model.get(TabProperties.IS_SELECTED);
                     model.set(TabProperties.IS_SELECTED, !wasSelected);
+                    TabUiMetricsHelper.recordSelectionEditorActionMetrics(
+                            wasSelected
+                                    ? TabListEditorActionMetricGroups.UNSELECTED
+                                    : TabListEditorActionMetricGroups.SELECTED);
 
                     assumeNonNull(mTabGroupSyncService);
                     SavedTabGroup tabGroup = mTabGroupSyncService.getGroup(syncId);
