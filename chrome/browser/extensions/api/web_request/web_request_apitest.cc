@@ -6224,6 +6224,57 @@ IN_PROC_BROWSER_TEST_P(RedirectInfoWebRequestApiTest,
       errors[1]->message());
 }
 
+// Tests that a blocking response that fails validation is dropped as a whole,
+// including its valid fields.
+IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest, InvalidResponseIsDropped) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  const GURL url =
+      embedded_test_server()->GetURL("example.com", "/simple.html");
+  const GURL redirect_url =
+      embedded_test_server()->GetURL("redirect.test", "/simple.html");
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+        "name": "Invalid response",
+        "manifest_version": 2,
+        "version": "0.1",
+        "background": {"scripts": ["background.js"], "persistent": true},
+        "permissions": ["<all_urls>", "webRequest", "webRequestBlocking"]
+      })");
+  // The redirect URL is valid, but the response isn't: it can't have both
+  // request and response headers.
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"),
+                     content::JsReplace(R"(
+        chrome.webRequest.onBeforeRequest.addListener(() => {
+          return {redirectUrl: $1, requestHeaders: [], responseHeaders: []};
+        }, {urls: ['*://example.com/*'], types: ['main_frame']}, ['blocking']);
+        chrome.test.sendMessage('ready');
+      )",
+                                        redirect_url));
+
+  ErrorConsoleTestObserver error_observer(2u, profile());
+  error_observer.EnableErrorCollection();
+
+  ExtensionTestMessageListener listener("ready");
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(listener.WaitUntilSatisfied());
+
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(web_contents, url));
+  // The navigation is not redirected.
+  EXPECT_EQ(url, web_contents->GetLastCommittedURL());
+
+  error_observer.WaitForErrors();
+  const ErrorList& errors =
+      ErrorConsole::Get(profile())->GetErrorsForExtension(extension->id());
+  ASSERT_EQ(2u, errors.size());
+  EXPECT_EQ(
+      u"Unchecked runtime.lastError: requestHeaders and responseHeaders "
+      u"cannot both be present.",
+      errors[1]->message());
+}
+
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // Depends on LoginHandler, which doesn't work on android.
 class ProxyCORSWebRequestApiTest

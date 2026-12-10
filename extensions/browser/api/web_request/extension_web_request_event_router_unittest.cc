@@ -451,14 +451,14 @@ class WebRequestEventRouterContextDispatchTest : public ExtensionsTest {
   // concrete IDs.
   void RespondWithCancel(uint64_t request_id,
                          const std::string& event_name = kEventName) {
-    auto response = std::make_unique<WebRequestEventRouter::EventResponse>(
-        extension_id(), base::Time::Now());
-    response->cancel = true;
+    WebRequestEventRouter::EventResponse response(extension_id(),
+                                                  base::Time::Now());
+    response.cancel = true;
     router()->OnEventHandledForTarget(
         browser_context(), extension_id(), event_name, request_id,
         render_process_host_->GetID(), /*web_view_instance_id=*/0,
         kWorkerThreadId, kServiceWorkerVersionId, ExtraInfoSpec::BLOCKING,
-        std::move(response));
+        response);
   }
 
   // Simulates the target's completion signal, sent after all matching

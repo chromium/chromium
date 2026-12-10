@@ -528,17 +528,6 @@ class WebRequestInternalEventHandledFunction
   ~WebRequestInternalEventHandledFunction() override = default;
 
  private:
-  // Forwards a blocking response to
-  // `WebRequestEventRouter::OnEventHandledForTarget()`, carrying the
-  // responding listener's `extra_info_spec`.
-  void RouteEventResponse(
-      const std::string& event_name,
-      uint64_t request_id,
-      int render_process_id,
-      int web_view_instance_id,
-      int extra_info_spec,
-      std::unique_ptr<WebRequestEventRouter::EventResponse> response);
-
   // ExtensionFunction:
   ResponseAction Run() override;
 };

@@ -693,34 +693,34 @@ namespace {
 
 helpers::EventResponseDelta CalculateDelta(
     WebRequestEventRouter::BlockedRequest* blocked_request,
-    WebRequestEventRouter::EventResponse* response,
+    const WebRequestEventRouter::EventResponse& response,
     int extra_info_spec) {
   switch (blocked_request->event) {
     case WebRequestEventRouter::EventTypes::kOnBeforeRequest:
       return helpers::CalculateOnBeforeRequestDelta(
-          response->extension_id, response->extension_install_time,
-          response->cancel, response->new_url);
+          response.extension_id, response.extension_install_time,
+          response.cancel, response.new_url);
     case WebRequestEventRouter::EventTypes::kOnBeforeSendHeaders: {
       net::HttpRequestHeaders* old_headers = blocked_request->request_headers;
-      net::HttpRequestHeaders* new_headers = response->request_headers.get();
+      net::HttpRequestHeaders* new_headers = response.request_headers.get();
       return helpers::CalculateOnBeforeSendHeadersDelta(
-          blocked_request->browser_context, response->extension_id,
-          response->extension_install_time, response->cancel, old_headers,
+          blocked_request->browser_context, response.extension_id,
+          response.extension_install_time, response.cancel, old_headers,
           new_headers, extra_info_spec);
     }
     case WebRequestEventRouter::EventTypes::kOnHeadersReceived: {
       const net::HttpResponseHeaders* old_headers =
           blocked_request->original_response_headers.get();
-      helpers::ResponseHeaders* new_headers = response->response_headers.get();
+      helpers::ResponseHeaders* new_headers = response.response_headers.get();
       return helpers::CalculateOnHeadersReceivedDelta(
-          response->extension_id, response->extension_install_time,
-          response->cancel, blocked_request->request->url, response->new_url,
+          response.extension_id, response.extension_install_time,
+          response.cancel, blocked_request->request->url, response.new_url,
           old_headers, new_headers, extra_info_spec);
     }
     case WebRequestEventRouter::EventTypes::kOnAuthRequired:
       return helpers::CalculateOnAuthRequiredDelta(
-          response->extension_id, response->extension_install_time,
-          response->cancel, response->auth_credentials);
+          response.extension_id, response.extension_install_time,
+          response.cancel, response.auth_credentials);
     default:
       NOTREACHED();
   }
@@ -1804,7 +1804,7 @@ void WebRequestEventRouter::OnEventHandledForTarget(
     int worker_thread_id,
     int64_t service_worker_version_id,
     int extra_info_spec,
-    std::unique_ptr<EventResponse> response) {
+    const EventResponse& response) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   std::optional<RespondingTarget> responding_target = FindTargetForResponse(
       *browser_context, extension_id, event_name, request_id, render_process_id,
@@ -1820,10 +1820,8 @@ void WebRequestEventRouter::OnEventHandledForTarget(
     return;
   }
 
-  if (response) {
-    AppendResponseDelta(*responding_target->blocked_request, extension_id,
-                        event_name, *response, extra_info_spec);
-  }
+  AppendResponseDelta(*responding_target->blocked_request, extension_id,
+                      event_name, response, extra_info_spec);
   // Do not resolve the target here; `OnEventHandlingDone()` will resolve it
   // once all matching listeners in the target context have handled the event.
 }
@@ -1984,21 +1982,20 @@ void WebRequestEventRouter::ResolvePendingTarget(
   DecrementBlockCount(event_name, request_id);
 }
 
-void WebRequestEventRouter::AppendResponseDelta(
-    BlockedRequest& blocked_request,
-    const ExtensionId& extension_id,
-    const std::string& event_name,
-    EventResponse& response,
-    int extra_info_spec) {
+void WebRequestEventRouter::AppendResponseDelta(BlockedRequest& blocked_request,
+                                                const ExtensionId& extension_id,
+                                                const std::string& event_name,
+                                                const EventResponse& response,
+                                                int extra_info_spec) {
+  helpers::EventResponseDelta delta =
+      CalculateDelta(&blocked_request, response, extra_info_spec);
+
   // Extensions may not redirect to a file:// URL without explicit local file
   // access.
-  if (response.new_url.SchemeIsFile() &&
+  if (delta.new_url.SchemeIsFile() &&
       !util::AllowFileAccess(extension_id, blocked_request.browser_context)) {
-    response.new_url = GURL();
+    delta.new_url = GURL();
   }
-
-  helpers::EventResponseDelta delta =
-      CalculateDelta(&blocked_request, &response, extra_info_spec);
 
   activity_monitor::OnWebRequestApiUsed(
       blocked_request.browser_context, extension_id,

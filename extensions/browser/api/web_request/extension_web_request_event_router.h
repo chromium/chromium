@@ -288,7 +288,7 @@ class WebRequestEventRouter : public KeyedService,
                                int worker_thread_id,
                                int64_t service_worker_version_id,
                                int extra_info_spec,
-                               std::unique_ptr<EventResponse> response);
+                               const EventResponse& response);
 
   // Called when a renderer context has finished handling a blocking event
   // for `request_id`, after all of its matching listeners have settled.
@@ -792,7 +792,7 @@ class WebRequestEventRouter : public KeyedService,
   void AppendResponseDelta(BlockedRequest& blocked_request,
                            const ExtensionId& extension_id,
                            const std::string& event_name,
-                           EventResponse& response,
+                           const EventResponse& response,
                            int extra_info_spec);
 
   // ProcessManagerObserver:

@@ -1331,25 +1331,6 @@ void ClearCacheQuotaHeuristic::OnPageLoad(Bucket* bucket) {
   bucket->DeductToken();
 }
 
-void WebRequestInternalEventHandledFunction::RouteEventResponse(
-    const std::string& event_name,
-    uint64_t request_id,
-    int render_process_id,
-    int web_view_instance_id,
-    int extra_info_spec,
-    std::unique_ptr<WebRequestEventRouter::EventResponse> response) {
-  // Append this listener's response to the pending dispatch target without
-  // resolving it; the target is resolved by a separate completion signal
-  // (`WebRequestHost.EventHandlingDone`).
-  // TODO(crbug.com/379869738): Remove FromUnsafeValue.
-  WebRequestEventRouter::Get(browser_context())
-      ->OnEventHandledForTarget(
-          browser_context(), extension_id_safe(), event_name, request_id,
-          content::ChildProcessId::FromUnsafeValue(render_process_id),
-          web_view_instance_id, worker_thread_id(), service_worker_version_id(),
-          extra_info_spec, std::move(response));
-}
-
 ExtensionFunction::ResponseAction
 WebRequestInternalEventHandledFunction::Run() {
   EXTENSION_FUNCTION_VALIDATE(args().size() == 5);
@@ -1378,16 +1359,19 @@ WebRequestInternalEventHandledFunction::Run() {
   EXTENSION_FUNCTION_VALIDATE(
       ExtraInfoSpec::InitFromValue(args()[4], &extra_info_spec));
 
-  std::unique_ptr<WebRequestEventRouter::EventResponse> response;
   EXTENSION_FUNCTION_VALIDATE(args()[3].is_dict());
   const base::DictValue& dict_value = args()[3].GetDict();
-
-  if (!dict_value.empty()) {
-    base::Time install_time = GetLastUpdateTime(
-        ExtensionPrefs::Get(browser_context()), extension_id_safe());
-    response = std::make_unique<WebRequestEventRouter::EventResponse>(
-        extension_id_safe(), install_time);
+  if (dict_value.empty()) {
+    // Nothing to apply. The completion signal unblocks the request.
+    return RespondNow(NoArguments());
   }
+
+  // A response that fails validation is dropped as a whole, including any
+  // valid fields. The request is still unblocked by the completion signal.
+  base::Time install_time = GetLastUpdateTime(
+      ExtensionPrefs::Get(browser_context()), extension_id_safe());
+  WebRequestEventRouter::EventResponse response(extension_id_safe(),
+                                                install_time);
 
   const base::Value* redirect_url_value = dict_value.Find("redirectUrl");
   const base::Value* auth_credentials_value =
@@ -1400,32 +1384,22 @@ WebRequestInternalEventHandledFunction::Run() {
   if (cancel_value) {
     // Don't allow cancel mixed with other keys.
     if (dict_value.size() != 1) {
-      RouteEventResponse(event_name, request_id, render_process_id,
-                         web_view_instance_id, extra_info_spec,
-                         std::move(response));
       return RespondNow(Error(keys::kInvalidBlockingResponse));
     }
 
     EXTENSION_FUNCTION_VALIDATE(cancel_value->is_bool());
-    response->cancel = cancel_value->GetBool();
+    response.cancel = cancel_value->GetBool();
   }
 
   if (redirect_url_value) {
     EXTENSION_FUNCTION_VALIDATE(redirect_url_value->is_string());
     std::string new_url_str = redirect_url_value->GetString();
-    response->new_url = GURL(new_url_str);
-    if (!response->new_url.is_valid()) {
-      RouteEventResponse(event_name, request_id, render_process_id,
-                         web_view_instance_id, extra_info_spec,
-                         std::move(response));
+    response.new_url = GURL(new_url_str);
+    if (!response.new_url.is_valid()) {
       return RespondNow(Error(keys::kInvalidRedirectUrl, new_url_str));
     }
-    if (response->new_url.SchemeIsFile() &&
+    if (response.new_url.SchemeIsFile() &&
         !util::AllowFileAccess(extension_id_safe(), browser_context())) {
-      response->new_url = GURL();
-      RouteEventResponse(event_name, request_id, render_process_id,
-                         web_view_instance_id, extra_info_spec,
-                         std::move(response));
       return RespondNow(Error(keys::kFileUrlRedirectDisallowed));
     }
   }
@@ -1435,9 +1409,6 @@ WebRequestInternalEventHandledFunction::Run() {
   if (has_request_headers || has_response_headers) {
     if (has_request_headers && has_response_headers) {
       // Allow only one of the keys, not both.
-      RouteEventResponse(event_name, request_id, render_process_id,
-                         web_view_instance_id, extra_info_spec,
-                         std::move(response));
       return RespondNow(Error(keys::kInvalidHeaderKeyCombination));
     }
 
@@ -1461,21 +1432,12 @@ WebRequestInternalEventHandledFunction::Run() {
       if (!FromHeaderDictionary(header_value, &name, &value)) {
         std::string serialized_header =
             base::WriteJson(header_value).value_or("");
-        RouteEventResponse(event_name, request_id, render_process_id,
-                           web_view_instance_id, extra_info_spec,
-                           std::move(response));
         return RespondNow(Error(keys::kInvalidHeader, serialized_header));
       }
       if (!net::HttpUtil::IsValidHeaderName(name)) {
-        RouteEventResponse(event_name, request_id, render_process_id,
-                           web_view_instance_id, extra_info_spec,
-                           std::move(response));
         return RespondNow(Error(keys::kInvalidHeaderName));
       }
       if (!net::HttpUtil::IsValidHeaderValue(value)) {
-        RouteEventResponse(event_name, request_id, render_process_id,
-                           web_view_instance_id, extra_info_spec,
-                           std::move(response));
         return RespondNow(Error(keys::kInvalidHeaderValue, name));
       }
       if (has_request_headers) {
@@ -1485,9 +1447,9 @@ WebRequestInternalEventHandledFunction::Run() {
       }
     }
     if (has_request_headers) {
-      response->request_headers = std::move(request_headers);
+      response.request_headers = std::move(request_headers);
     } else {
-      response->response_headers = std::move(response_headers);
+      response.response_headers = std::move(response_headers);
     }
   }
 
@@ -1501,13 +1463,20 @@ WebRequestInternalEventHandledFunction::Run() {
         credentials_value->FindString(keys::kPasswordKey);
     EXTENSION_FUNCTION_VALIDATE(username);
     EXTENSION_FUNCTION_VALIDATE(password);
-    response->auth_credentials = net::AuthCredentials(
+    response.auth_credentials = net::AuthCredentials(
         base::UTF8ToUTF16(*username), base::UTF8ToUTF16(*password));
   }
 
-  RouteEventResponse(event_name, request_id, render_process_id,
-                     web_view_instance_id, extra_info_spec,
-                     std::move(response));
+  // Append this listener's response to the pending dispatch target without
+  // resolving it; the target is resolved by a separate completion signal
+  // (`WebRequestHost.EventHandlingDone`).
+  // TODO(crbug.com/379869738): Remove FromUnsafeValue.
+  WebRequestEventRouter::Get(browser_context())
+      ->OnEventHandledForTarget(
+          browser_context(), extension_id_safe(), event_name, request_id,
+          content::ChildProcessId::FromUnsafeValue(render_process_id),
+          web_view_instance_id, worker_thread_id(), service_worker_version_id(),
+          extra_info_spec, response);
   return RespondNow(NoArguments());
 }
 
