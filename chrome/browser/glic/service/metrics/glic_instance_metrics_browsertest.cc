@@ -201,7 +201,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(user_action_tester.GetActionCount("Glic.Instance.Open"), 1);
   EXPECT_EQ(user_action_tester.GetActionCount("Glic.Instance.Toggle"), 1);
 
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
+  ASSERT_OK(WaitForGlicClient());
 
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return histogram_tester.GetBucketCount(
@@ -236,7 +236,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
   glic_service->ToggleUI(PlatformBrowserTest::browser(),
                          /*prevent_close=*/false,
                          mojom::InvocationSource::kOsButton);
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
+  ASSERT_OK(WaitForGlicClient());
 
   tabs::TabInterface* tab =
       PlatformBrowserTest::browser()->GetActiveTabInterface();
@@ -268,7 +268,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
   glic_service->ToggleUI(PlatformBrowserTest::browser(),
                          /*prevent_close=*/false,
                          mojom::InvocationSource::kOsButton);
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
+  ASSERT_OK(WaitForGlicClient());
 
   tabs::TabInterface* tab =
       PlatformBrowserTest::browser()->GetActiveTabInterface();

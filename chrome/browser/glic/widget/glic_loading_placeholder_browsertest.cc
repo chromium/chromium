@@ -56,10 +56,9 @@ GlicView* GetGlicViewForInstance(GlicInstanceImpl* instance) {
   return static_cast<GlicView*>(instance->GetActiveEmbedder()->GetView().get());
 }
 
-class GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest
-    : public GlicBrowserTest {
+class GlicNativeLoadingPlaceholderDesktopBrowserTest : public GlicBrowserTest {
  public:
-  GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest() {
+  GlicNativeLoadingPlaceholderDesktopBrowserTest() {
     SetGlicPagePath("/glic/test_data/page.html");
     // These tests check the placeholder while the guest is loading. kGlicSsr
     // ends loading at guest onload, so disable it.
@@ -71,7 +70,7 @@ class GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
                        SidePanelShowsPlaceholderAndSwitchesToOverlayOnError) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   auto* manager = GetContentsManager(instance);
@@ -92,7 +91,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
   ASSERT_OK(RunUntilNull([&]() { return manager->overlay_contents(); }));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
                        NativePlaceholderCloseButtonClosesPanel) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   GlicView* glic_view = GetGlicViewForInstance(instance);
@@ -110,7 +109,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
   ASSERT_OK(WaitForGlicClose(instance));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
                        NativePlaceholderSurfaceClickNotifiesHostObservers) {
   class PanelInteractionObserver : public Host::Observer {
    public:
@@ -163,7 +162,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
   EXPECT_EQ(observer.interaction_count(), 2);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
                        DetachedFloatingPanelShowsFloatingNativePlaceholder) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * detached_instance,
                        OpenGlicForActiveTabAndDetach());
@@ -184,7 +183,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(
-    GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+    GlicNativeLoadingPlaceholderDesktopBrowserTest,
     DelayedColdLoadPreservesFocusWithoutCloseRingAndTransfersToGuest) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   auto* manager = GetContentsManager(instance);
@@ -217,7 +216,7 @@ IN_PROC_BROWSER_TEST_F(
                                   "document.hasFocus()"));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
                        EscapeHotkeyClosesSidePanelWhileNativeLoading) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_TRUE(instance->host().IsShowingNativeLoading());
@@ -228,7 +227,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(
-    GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
+    GlicNativeLoadingPlaceholderDesktopBrowserTest,
     MidLoadDetachAndReattachSwitchesModeWithoutPrematureMetricOrFocusRing) {
   base::HistogramTester histogram_tester;
 
@@ -291,10 +290,10 @@ IN_PROC_BROWSER_TEST_F(
       "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 0);
 }
 
-class GlicNoWebviewReadyNativeLoadingPlaceholderDesktopBrowserTest
+class GlicReadyNativeLoadingPlaceholderDesktopBrowserTest
     : public GlicBrowserTest {
  public:
-  GlicNoWebviewReadyNativeLoadingPlaceholderDesktopBrowserTest() {
+  GlicReadyNativeLoadingPlaceholderDesktopBrowserTest() {
     feature_list_.InitWithFeatures({features::kGlicNativeLoadingPlaceholder},
                                    {});
   }
@@ -303,9 +302,8 @@ class GlicNoWebviewReadyNativeLoadingPlaceholderDesktopBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(
-    GlicNoWebviewReadyNativeLoadingPlaceholderDesktopBrowserTest,
-    TransitionsFromNativeLoadingToGuestHidesPlaceholder) {
+IN_PROC_BROWSER_TEST_F(GlicReadyNativeLoadingPlaceholderDesktopBrowserTest,
+                       TransitionsFromNativeLoadingToGuestHidesPlaceholder) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
 
@@ -315,9 +313,9 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(glic_view->holder()->GetVisible());
 }
 
-class GlicNoWebviewNoWebUiLoaderDesktopBrowserTest : public GlicBrowserTest {
+class GlicNoWebUiLoaderDesktopBrowserTest : public GlicBrowserTest {
  public:
-  GlicNoWebviewNoWebUiLoaderDesktopBrowserTest() {
+  GlicNoWebUiLoaderDesktopBrowserTest() {
     SetGlicPagePath("/glic/test_data/page.html");
     // kGlicSsr would also hide the placeholder at guest onload, which could
     // make these checks pass without kGlicNoWebUiLoader.
@@ -330,7 +328,7 @@ class GlicNoWebviewNoWebUiLoaderDesktopBrowserTest : public GlicBrowserTest {
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewNoWebUiLoaderDesktopBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicNoWebUiLoaderDesktopBrowserTest,
                        NoWebUiLoaderSuppressesNativePlaceholderOnView) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
 

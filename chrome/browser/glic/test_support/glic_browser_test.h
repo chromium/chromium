@@ -1042,14 +1042,6 @@ class GlicBrowserTestMixin : public T {
     }
   }
 
-  [[nodiscard]] TestResult<> WaitForWebUiState(mojom::WebUiState state) {
-    if (state == mojom::WebUiState::kReady) {
-      return WaitForGlicClient();
-    }
-    return base::unexpected(
-        "WaitForWebUiState does not work with GlicNoWebview");
-  }
-
   [[nodiscard]] TestResult<> WaitForErrorPanelType(
       std::optional<mojom::ErrorPanelType> expected_type,
       GlicInstance* instance = nullptr) {

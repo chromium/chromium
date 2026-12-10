@@ -8,7 +8,6 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider.h"
@@ -65,10 +64,8 @@ IN_PROC_BROWSER_TEST_F(GlicMarketingPageTabHelperBrowserTest,
   // Wait for the instance to be bound/invoked.
   GlicInstanceImpl* instance = GetInstanceImpl();
   EXPECT_TRUE(instance);
-  EXPECT_TRUE(WaitForGlicClient(instance).has_value());
-
   // Checking that Glic UI became visible!
-  EXPECT_TRUE(WaitForWebUiState(mojom::WebUiState::kReady).has_value());
+  EXPECT_TRUE(WaitForGlicClient(instance).has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicMarketingPageTabHelperBrowserTest,
@@ -98,7 +95,6 @@ IN_PROC_BROWSER_TEST_F(GlicMarketingPageTabHelperBrowserTest,
   GlicInstanceImpl* instance = GetInstanceImpl();
   EXPECT_TRUE(instance);
   EXPECT_TRUE(WaitForGlicClient(instance).has_value());
-  EXPECT_TRUE(WaitForWebUiState(mojom::WebUiState::kReady).has_value());
 
   // Check pref was updated
   EXPECT_EQ(1, prefs->GetInteger(prefs::kGlicMarketingAutoOpenCount));
@@ -178,7 +174,6 @@ class GlicMarketingPageTabHelperDisableDaisyChainingBrowserTest
     GlicInstanceImpl* instance = GetInstanceImpl();
     ASSERT_TRUE(instance);
     ASSERT_OK(WaitForGlicClient(instance));
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
 
     // Auto-opened panel must not follow to a new tab or link click before
     // `unlock_action`.

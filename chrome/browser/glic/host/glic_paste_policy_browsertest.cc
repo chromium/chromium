@@ -1895,19 +1895,7 @@ IN_PROC_BROWSER_TEST_F(GlicPastePolicyBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return ReadCurrentClipboardText() == u"warned secret"; }));
 
-  if (content::WebContents* outer_contents =
-          glic_guest->GetOuterWebContents()) {
-    outer_contents->Focus();
-    ASSERT_TRUE(content::ExecJs(outer_contents, R"js(
-      const webview = document.getElementById('guestFrame');
-      if (webview) {
-        webview.focus();
-        webview.shadowRoot?.querySelector('iframe')?.focus();
-      }
-    )js"));
-  } else {
-    glic_guest->Focus();
-  }
+  glic_guest->Focus();
   ASSERT_TRUE(content::ExecJs(glic_guest, R"js(
     const target = document.createElement('textarea');
     target.id = 'glic-paste-target';

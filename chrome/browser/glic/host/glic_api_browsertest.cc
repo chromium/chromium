@@ -2431,14 +2431,14 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithWebContentsWarming,
       coordinator().GetWebContentsWarmingPoolForTesting().TakeContainer();
   ASSERT_TRUE(container);
 
-  auto* no_webview_manager =
+  auto* contents_manager =
       static_cast<GlicWebContentsManagerImpl*>(container.get());
-  ASSERT_TRUE(no_webview_manager->guest_contents());
+  ASSERT_TRUE(contents_manager->guest_contents());
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return no_webview_manager->web_client_manager()
+    return contents_manager->web_client_manager()
         .has_pending_web_client_receiver_for_testing();
   }));
-  ASSERT_TRUE(content::WaitForLoadStop(no_webview_manager->guest_contents()));
+  ASSERT_TRUE(content::WaitForLoadStop(contents_manager->guest_contents()));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testCreateTabSimple) {

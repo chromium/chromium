@@ -75,7 +75,7 @@ const ping = () => {
       source: window
     }));
   } catch (e) {
-    console.error('[GlicNoWebview Bootstrap Error]', e);
+    console.error('[Glic Bootstrap Error]', e);
   }
   if (!window.__glic_bootstrap_active) return;
   setTimeout(ping, 50);

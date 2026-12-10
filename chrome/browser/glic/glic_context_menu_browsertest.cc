@@ -1291,11 +1291,11 @@ IN_PROC_BROWSER_TEST_F(
 // Runs with the native loading placeholder disabled and enabled. With the
 // placeholder, the overlay only exists while it shows an error or another
 // state.
-class GlicNoWebviewOverlayContextMenuBrowserTest
+class GlicOverlayContextMenuBrowserTest
     : public GlicBrowserTest,
       public testing::WithParamInterface<bool> {
  public:
-  GlicNoWebviewOverlayContextMenuBrowserTest() {
+  GlicOverlayContextMenuBrowserTest() {
     scoped_feature_list_.InitWithFeatureStates(
         {{features::kGlic, true},
          {features::kGlicNativeLoadingPlaceholder, GetParam()},
@@ -1307,14 +1307,14 @@ class GlicNoWebviewOverlayContextMenuBrowserTest
 };
 
 INSTANTIATE_TEST_SUITE_P(,
-                         GlicNoWebviewOverlayContextMenuBrowserTest,
+                         GlicOverlayContextMenuBrowserTest,
                          testing::Bool(),
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "NativePlaceholder"
                                              : "WebUiLoader";
                          });
 
-IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayContextMenuBrowserTest,
+IN_PROC_BROWSER_TEST_P(GlicOverlayContextMenuBrowserTest,
                        OverlayContextMenuShowsReloadAndSuppressesPageItems) {
   GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
                                      /*initially_hidden=*/false);

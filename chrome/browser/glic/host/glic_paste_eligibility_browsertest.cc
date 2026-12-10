@@ -681,23 +681,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // Focus a rich-text contenteditable target in the Glic guest so a single
   // renderer Paste() triggers multiple per-format ClipboardHost read RPCs
-  // (ReadHtml followed by ReadText fallback). When the guest is embedded in
-  // an outer WebUI WebContents (kGlicNoWebview disabled), first focus the
-  // <webview> and its internal <iframe> (SlimWebview on Android renders the
-  // guest <iframe> inside an open shadow root without delegating focus()) so
-  // the outer WebContents's focused frame tree points to the guest before
-  // focusing #paste_target inside the guest.
-  if (content::WebContents* outer_contents =
-          glic_guest->GetOuterWebContents()) {
-    outer_contents->Focus();
-    ASSERT_TRUE(content::ExecJs(outer_contents, R"js(
-      const webview = document.getElementById('guestFrame');
-      if (webview) {
-        webview.focus();
-        webview.shadowRoot?.querySelector('iframe')?.focus();
-      }
-    )js"));
-  }
+  // (ReadHtml followed by ReadText fallback).
+  glic_guest->Focus();
   ASSERT_TRUE(content::ExecJs(glic_guest, R"js(
     const target = document.createElement('div');
     target.id = 'paste_target';

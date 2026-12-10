@@ -592,11 +592,11 @@ TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
 }
 
 TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
-       NoWebviewGuestNotCountedAsWebUIOrDoubleCounted) {
+       GuestNotCountedAsWebUIOrDoubleCounted) {
   auto client_wc1 = CreateWebContentsWithFootprint(MiB(70));
   auto client_wc2 = CreateWebContentsWithFootprint(MiB(90));
 
-  // Instance 1 has null webui_contents (NoWebview with no overlay).
+  // Instance 1 has null webui_contents (no overlay).
   // Instance 2 defensively tests webui_contents == web_client_contents.
   EXPECT_CALL(provider_, GetAllUnhibernatedWebContents())
       .WillOnce(Return(std::vector<GlicInstanceCoordinatorMetrics::
