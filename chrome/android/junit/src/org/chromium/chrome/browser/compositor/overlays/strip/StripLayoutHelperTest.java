@@ -353,6 +353,7 @@ public class StripLayoutHelperTest {
         }
         mTabStripDragHandler = null;
         DeviceInfo.resetIsDesktopForTesting();
+        DragDropGlobalState.clearForTesting();
     }
 
     /**
