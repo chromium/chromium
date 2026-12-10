@@ -2186,7 +2186,7 @@
       // https://drafts.csswg.org/css-pseudo-4/#dom-csspseudoelement-selectortext
       name: "CSSPseudoElementSelectorText",
       depends_on: ["CSSPseudoElementInterface"],
-      status: "experimental",
+      status: "stable",
     },
     {
       name: "CSSPseudoElementViewTransitions",
