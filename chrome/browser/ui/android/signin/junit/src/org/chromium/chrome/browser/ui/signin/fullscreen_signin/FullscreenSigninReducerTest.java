@@ -5,28 +5,26 @@
 package org.chromium.chrome.browser.ui.signin.fullscreen_signin;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.when;
 
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.CheckSigninSupport;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.CreateProfileDataCache;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.NotifyInitialLoadCompleted;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordLoadCompleted;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordNativeInitialized;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordSigninFunnelEvent;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.AccountsUpdated;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.ChildAccountStatusLoaded;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MediatorCreated;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.NativeReady;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.SigninSupportChecked;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninReducer.Result;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninState.Phase;
-import org.chromium.components.signin.metrics.SigninFunnelEvent;
-import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.PoliciesLoaded;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninReducer.ExternalState;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninReducer.Phase;
 
 import java.util.List;
 
@@ -39,70 +37,28 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 @NullMarked
 public class FullscreenSigninReducerTest {
-    @Test
-    public void testNativeReady_recordsNativeInitializedThenCreatesProfileDataCache() {
-        // Native is only subscribed to once construction has finished.
-        FullscreenSigninState state =
-                new FullscreenSigninState().buildUpon().setConstructionFinished().build();
-        assertFalse(state.isNativeLoaded());
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
-        Result result = FullscreenSigninReducer.reduce(state, new NativeReady());
+    @Mock private ExternalState mExternalState;
+    private FullscreenSigninReducer mReducer;
 
-        assertTrue(result.getState().isNativeLoaded());
-        // The native-initialized histogram must be recorded before the cache is created.
-        assertEquals(
-                List.of(RecordNativeInitialized.INSTANCE, CreateProfileDataCache.INSTANCE),
-                result.getEffects());
+    @Before
+    public void setUp() {
+        mReducer = new FullscreenSigninReducer(mExternalState);
     }
 
     @Test
-    public void testAccountsUpdated_selectsFirstAccount() {
-        Result result =
-                FullscreenSigninReducer.reduce(
-                        new FullscreenSigninState(),
-                        new AccountsUpdated(
-                                List.of(
-                                        TestAccounts.ACCOUNT1.getId(),
-                                        TestAccounts.ACCOUNT2.getId())));
+    public void testLoadEventsAfterReady_areIgnored() {
+        when(mExternalState.getAccountIdsIfLoaded()).thenReturn(List.of());
+        when(mExternalState.isChildAccountStatusLoaded()).thenReturn(true);
+        when(mExternalState.arePoliciesLoaded()).thenReturn(true);
+        mReducer.handle(new MediatorCreated());
+        assertEquals(Phase.READY, mReducer.getPhase());
 
-        assertEquals(TestAccounts.ACCOUNT1.getId(), result.getState().getSelectedAccountId());
-        assertTrue(result.getEffects().isEmpty());
-    }
-
-    @Test
-    public void testAccountsUpdatedWhileFinalizingLoad_checksSigninSupportOnceWithLatestAccount() {
-        // SigninSupportChecked is queued behind any pending events, so an account update can be
-        // handled first. The mediator tests can't set this up.
-        FullscreenSigninState state =
-                new FullscreenSigninState()
-                        .buildUpon()
-                        .setConstructionFinished()
-                        .setNativeLoaded()
-                        .setPoliciesLoaded()
-                        .setChildStatusLoaded()
-                        .build();
-
-        Result request = FullscreenSigninReducer.reduce(state, new AccountsUpdated(List.of()));
-        assertEquals(Phase.FINALIZING_LOAD, request.getState().getPhase());
-        assertEquals(List.of(CheckSigninSupport.INSTANCE), request.getEffects());
-
-        Result update =
-                FullscreenSigninReducer.reduce(
-                        request.getState(),
-                        new AccountsUpdated(List.of(TestAccounts.ACCOUNT1.getId())));
-        assertEquals(Phase.FINALIZING_LOAD, update.getState().getPhase());
-        assertTrue(update.getEffects().isEmpty());
-
-        Result response =
-                FullscreenSigninReducer.reduce(update.getState(), new SigninSupportChecked(true));
-        assertEquals(Phase.READY, response.getState().getPhase());
-        assertEquals(3, response.getEffects().size());
-        assertEquals(
-                SigninFunnelEvent.PROMO_SHOWN_WITH_ACCOUNT,
-                ((RecordSigninFunnelEvent) response.getEffects().get(0)).getFunnelEvent());
-        assertSame(NotifyInitialLoadCompleted.INSTANCE, response.getEffects().get(1));
-        assertEquals(
-                FullscreenSigninLoadPoint.ACCOUNT_FETCHING,
-                ((RecordLoadCompleted) response.getEffects().get(2)).getSlowestLoadPoint());
+        assertTrue(mReducer.handle(new NativeReady()).isEmpty());
+        assertTrue(mReducer.handle(new PoliciesLoaded()).isEmpty());
+        assertTrue(mReducer.handle(new ChildAccountStatusLoaded()).isEmpty());
+        assertEquals(Phase.READY, mReducer.getPhase());
     }
 }

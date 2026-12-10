@@ -14,66 +14,19 @@ import org.chromium.components.signin.metrics.SigninFunnelEvent;
  */
 @NullMarked
 sealed interface FullscreenSigninEffect {
-    /** Calls {@code Delegate.recordNativeInitializedHistogram()}. */
-    final class RecordNativeInitialized implements FullscreenSigninEffect {
-        static final RecordNativeInitialized INSTANCE = new RecordNativeInitialized();
-
-        private RecordNativeInitialized() {}
-    }
-
-    /**
-     * Creates the {@link org.chromium.chrome.browser.signin.services.ProfileDataCache}, then
-     * dispatches {@link FullscreenSigninEvent.ProfileDataCacheCreated}.
-     */
-    final class CreateProfileDataCache implements FullscreenSigninEffect {
-        static final CreateProfileDataCache INSTANCE = new CreateProfileDataCache();
-
-        private CreateProfileDataCache() {}
-    }
-
-    /**
-     * Subscribes to native initialization, and to the policies and child account status as
-     * requested.
-     */
+    /** Subscribes to native initialization, the policies and the child account status. */
     final class SubscribeToLoadInputs implements FullscreenSigninEffect {
-        private final boolean mIncludePolicies;
-        private final boolean mIncludeChildStatus;
+        static final SubscribeToLoadInputs INSTANCE = new SubscribeToLoadInputs();
 
-        SubscribeToLoadInputs(boolean includePolicies, boolean includeChildStatus) {
-            mIncludePolicies = includePolicies;
-            mIncludeChildStatus = includeChildStatus;
-        }
-
-        boolean includesPolicies() {
-            return mIncludePolicies;
-        }
-
-        boolean includesChildStatus() {
-            return mIncludeChildStatus;
-        }
-    }
-
-    /**
-     * Checks whether sign-in is supported, then dispatches {@link
-     * FullscreenSigninEvent.SigninSupportChecked} synchronously.
-     */
-    final class CheckSigninSupport implements FullscreenSigninEffect {
-        static final CheckSigninSupport INSTANCE = new CheckSigninSupport();
-
-        private CheckSigninSupport() {}
+        private SubscribeToLoadInputs() {}
     }
 
     /** Calls {@code SigninMetricsUtils.logSigninFunnelEvent(accessPoint, funnelEvent)}. */
     final class RecordSigninFunnelEvent implements FullscreenSigninEffect {
-        private final @SigninFunnelEvent int mFunnelEvent;
+        public final @SigninFunnelEvent int funnelEvent;
 
         RecordSigninFunnelEvent(@SigninFunnelEvent int funnelEvent) {
-            mFunnelEvent = funnelEvent;
-        }
-
-        @SigninFunnelEvent
-        int getFunnelEvent() {
-            return mFunnelEvent;
+            this.funnelEvent = funnelEvent;
         }
     }
 
@@ -86,15 +39,10 @@ sealed interface FullscreenSigninEffect {
 
     /** Calls {@code Delegate.recordLoadCompletedHistograms(slowestLoadPoint)}. */
     final class RecordLoadCompleted implements FullscreenSigninEffect {
-        private final @FullscreenSigninLoadPoint int mSlowestLoadPoint;
+        public final @FullscreenSigninLoadPoint int slowestLoadPoint;
 
         RecordLoadCompleted(@FullscreenSigninLoadPoint int slowestLoadPoint) {
-            mSlowestLoadPoint = slowestLoadPoint;
-        }
-
-        @FullscreenSigninLoadPoint
-        int getSlowestLoadPoint() {
-            return mSlowestLoadPoint;
+            this.slowestLoadPoint = slowestLoadPoint;
         }
     }
 }
