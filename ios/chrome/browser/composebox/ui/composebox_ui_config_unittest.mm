@@ -6,6 +6,7 @@
 
 #import "base/strings/sys_string_conversions.h"
 #import "components/strings/grit/components_strings.h"
+#import "ios/chrome/browser/shared/ui/buildflags.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -221,4 +222,71 @@ TEST_F(ComposeboxUIConfigTest,
   ui_config.defaultSearchEngineName = @"TestEngine";
 
   EXPECT_NSEQ([ui_config hintTextForTool:ComposeboxMode::kRegularSearch], nil);
+}
+
+// Tests that `chipIconForTool:` returns the dedicated server chip icon when
+// both menu and chip icons are supplied.
+TEST_F(ComposeboxUIConfigTest, ChipIconForToolReturnsDedicatedServerChipIcon) {
+  UIImage* menu_icon = [[UIImage alloc] init];
+  UIImage* chip_icon = [[UIImage alloc] init];
+  std::unordered_map<ComposeboxMode, ComposeboxItemUIConfig*> tool_mapping;
+  tool_mapping[ComposeboxMode::kPTM] =
+      [[ComposeboxItemUIConfig alloc] initWithMenuLabel:@"Menu"
+                                              chipLabel:@"Chip"
+                                               hintText:@"Hint"
+                                                   icon:menu_icon
+                                               chipIcon:chip_icon];
+  ComposeboxUIConfig* ui_config =
+      [[ComposeboxUIConfig alloc] initWithToolMapping:tool_mapping
+                                   modelSectionHeader:nil
+                                   toolsSectionHeader:nil];
+
+  UIImage* resolved_menu_icon = [ui_config iconForTool:ComposeboxMode::kPTM];
+  UIImage* resolved_chip_icon =
+      [ui_config chipIconForTool:ComposeboxMode::kPTM];
+
+  EXPECT_EQ(resolved_menu_icon, menu_icon);
+  EXPECT_EQ(resolved_chip_icon, chip_icon);
+}
+
+// Tests that `chipIconForTool:` falls back to the server menu icon when no
+// separate chip icon is provided.
+TEST_F(ComposeboxUIConfigTest,
+       ChipIconForToolFallsBackToServerMenuIconWhenChipIconIsNil) {
+  UIImage* menu_icon = [[UIImage alloc] init];
+  std::unordered_map<ComposeboxMode, ComposeboxItemUIConfig*> tool_mapping;
+  tool_mapping[ComposeboxMode::kPTM] =
+      [[ComposeboxItemUIConfig alloc] initWithMenuLabel:@"Menu"
+                                              chipLabel:@"Chip"
+                                               hintText:@"Hint"
+                                                   icon:menu_icon];
+  ComposeboxUIConfig* ui_config =
+      [[ComposeboxUIConfig alloc] initWithToolMapping:tool_mapping
+                                   modelSectionHeader:nil
+                                   toolsSectionHeader:nil];
+
+  UIImage* resolved_chip_icon =
+      [ui_config chipIconForTool:ComposeboxMode::kPTM];
+
+  EXPECT_EQ(resolved_chip_icon, menu_icon);
+}
+
+// Tests that local fallback icons for `ComposeboxMode::kPTM` use untinted 20pt
+// menu and 16pt chip assets in branded builds, and remain non-nil otherwise.
+TEST_F(ComposeboxUIConfigTest, PtmFallbackIconsMatchMenuAndChipSizing) {
+  ComposeboxUIConfig* ui_config = [ComposeboxUIConfig localFallbackUIConfig];
+
+  UIImage* menu_icon = [ui_config iconForTool:ComposeboxMode::kPTM];
+  UIImage* chip_icon = [ui_config chipIconForTool:ComposeboxMode::kPTM];
+
+  ASSERT_NE(menu_icon, nil);
+  ASSERT_NE(chip_icon, nil);
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+  EXPECT_EQ(menu_icon.size.width, 20.0);
+  EXPECT_EQ(menu_icon.size.height, 20.0);
+  EXPECT_EQ(menu_icon.renderingMode, UIImageRenderingModeAlwaysOriginal);
+  EXPECT_EQ(chip_icon.size.width, 16.0);
+  EXPECT_EQ(chip_icon.size.height, 16.0);
+  EXPECT_EQ(chip_icon.renderingMode, UIImageRenderingModeAlwaysOriginal);
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
 }

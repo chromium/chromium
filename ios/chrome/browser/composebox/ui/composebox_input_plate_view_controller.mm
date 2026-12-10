@@ -2113,7 +2113,7 @@ UIImage* SendButtonImage(BOOL highlighted,
   config.attributedTitle =
       [[NSAttributedString alloc] initWithString:title
                                       attributes:@{NSFontAttributeName : font}];
-  config.image = [_state.uiConfig iconForTool:ComposeboxMode::kPTM];
+  config.image = [_state.uiConfig chipIconForTool:ComposeboxMode::kPTM];
   NSDirectionalEdgeInsets insets = kModeIndicatorButtonInsets;
   if (hasTitle) {
     insets.trailing += kXButtonWidthInButton;

@@ -9,6 +9,9 @@
 
 #import "third_party/omnibox_proto/icon_resource_ids.pb.h"
 
+// Default point size for active tool chip icons.
+inline constexpr CGFloat kComposeboxToolChipIconPointSize = 14.0;
+
 // Returns an image for the given icon resource ID with the given point size, or
 // nil if the ID is unspecified or unknown.
 UIImage* ImageForIconResourceId(omnibox::IconResourceIds icon_id,

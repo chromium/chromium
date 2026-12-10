@@ -30,6 +30,8 @@ NSString* const kGooglePasswordManagerWidgetPromoDisabledImage =
     @"google_password_manager_widget_promo_disabled";
 NSString* const kGoogleSettingsPasswordsInOtherAppsBannerImage =
     @"google_settings_passwords_in_other_apps_banner";
+NSString* const kPTMTool16ptImage = @"ptm_tool_16pt";
+NSString* const kPTMTool20ptImage = @"ptm_tool_20pt";
 #else
 NSString* const kChromiumDefaultBrowser1pBannerImage =
     @"chromium_default_browser_1p_banner";

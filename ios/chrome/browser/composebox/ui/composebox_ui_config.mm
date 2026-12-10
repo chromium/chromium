@@ -28,12 +28,25 @@
                         chipLabel:(NSString*)chipLabel
                          hintText:(NSString*)hintText
                              icon:(UIImage*)icon {
+  return [self initWithMenuLabel:menuLabel
+                       chipLabel:chipLabel
+                        hintText:hintText
+                            icon:icon
+                        chipIcon:nil];
+}
+
+- (instancetype)initWithMenuLabel:(NSString*)menuLabel
+                        chipLabel:(NSString*)chipLabel
+                         hintText:(NSString*)hintText
+                             icon:(UIImage*)icon
+                         chipIcon:(UIImage*)chipIcon {
   self = [super init];
   if (self) {
     _menuLabel = [menuLabel copy];
     _chipLabel = [chipLabel copy];
     _hintText = [hintText copy];
     _icon = icon;
+    _chipIcon = chipIcon;
   }
 
   return self;
@@ -135,7 +148,19 @@
   if (config.icon) {
     return config.icon;
   }
-  return [self localFallbackIconForTool:tool];
+  return [self localFallbackIconForTool:tool pointSize:kSymbolActionPointSize];
+}
+
+- (UIImage*)chipIconForTool:(ComposeboxMode)tool {
+  ComposeboxItemUIConfig* config = [self uiConfigForTool:tool];
+  if (config.chipIcon) {
+    return config.chipIcon;
+  }
+  if (config.icon) {
+    return config.icon;
+  }
+  return [self localFallbackIconForTool:tool
+                              pointSize:kComposeboxToolChipIconPointSize];
 }
 
 - (NSString*)stringForAttachmentOption:(ComposeboxAttachmentOption)option {
@@ -238,28 +263,26 @@
   }
 }
 
-// Returns the local fallback icon for the given tool.
-- (UIImage*)localFallbackIconForTool:(ComposeboxMode)tool {
+// Returns the local fallback icon for the given tool at `pointSize`.
+- (UIImage*)localFallbackIconForTool:(ComposeboxMode)tool
+                           pointSize:(CGFloat)pointSize {
   using enum ComposeboxMode;
   switch (tool) {
     case kAIM:
-      return SymbolWithPointSize(SymbolMagnifyingglassSpark,
-                                 kSymbolActionPointSize);
+      return SymbolWithPointSize(SymbolMagnifyingglassSpark, pointSize);
     case kImageGeneration:
-      return SymbolWithPointSize(SymbolImageCreate, kSymbolActionPointSize);
+      return SymbolWithPointSize(SymbolImageCreate, pointSize);
     case kDeepSearch:
-      return SymbolWithPointSize(SymbolDeepSearch, kSymbolActionPointSize);
+      return SymbolWithPointSize(SymbolDeepSearch, pointSize);
     case kCanvas:
-      return SymbolWithPointSize(SymbolDocumentBadgeSpark,
-                                 kSymbolActionPointSize);
+      return SymbolWithPointSize(SymbolDocumentBadgeSpark, pointSize);
     case kPTM:
       return ImageForIconResourceId(omnibox::IconResourceIds::PTM_TOOL,
-                                    kSymbolActionPointSize);
+                                    pointSize);
     case kRegularSearch:
       return nil;
     default:
-      return SymbolWithPointSize(SymbolMagnifyingglassSpark,
-                                 kSymbolActionPointSize);
+      return SymbolWithPointSize(SymbolMagnifyingglassSpark, pointSize);
   }
 }
 

@@ -25,6 +25,8 @@ extern NSString* const kGoogleSearchEngineLogoImage;
 extern NSString* const kGooglePasswordManagerWidgetPromoImage;
 extern NSString* const kGooglePasswordManagerWidgetPromoDisabledImage;
 extern NSString* const kGoogleSettingsPasswordsInOtherAppsBannerImage;
+extern NSString* const kPTMTool16ptImage;
+extern NSString* const kPTMTool20ptImage;
 #else
 extern NSString* const kChromiumDefaultBrowser1pBannerImage;
 extern NSString* const kChromiumDefaultBrowserIllustrationImage;
