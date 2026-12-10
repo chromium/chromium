@@ -802,12 +802,10 @@ void EmailVerificationRequest::OnTokenAndKeysFetchComplete(
       sdjwt::ExportPublicKey(private_key);
   CHECK(holder_pub_key);
 
-  sdjwt::Header header;
   // Matches what the browser conveyed in the Signature-Key header, and so what
   // the issuer echoes back in `cnf.jwk`.
   CHECK(holder_pub_key->GetAlg());
-  header.alg = std::string(*holder_pub_key->GetAlg());
-  header.typ = "kb+jwt";
+  sdjwt::Header header(*holder_pub_key->GetAlg(), "kb+jwt");
 
   sdjwt::Payload payload;
   CHECK(render_frame_host_);

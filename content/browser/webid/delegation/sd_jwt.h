@@ -17,6 +17,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
+#include "base/types/optional_ref.h"
 #include "base/types/strong_alias.h"
 #include "base/values.h"
 #include "content/common/content_export.h"
@@ -155,23 +156,43 @@ using JSONString = base::StrongAlias<class JSONStringTag, std::string>;
 using Base64String = base::StrongAlias<class Base64StringTag, std::string>;
 
 // https://datatracker.ietf.org/doc/html/rfc7519#section-5
-struct CONTENT_EXPORT Header {
-  std::string typ;
-  std::string alg;
-  std::string kid;
+class CONTENT_EXPORT Header {
+ public:
+  Header(std::string_view alg,
+         std::string_view typ,
+         std::optional<std::string_view> kid = std::nullopt,
+         base::optional_ref<const Jwk> jwk = std::nullopt);
+  Header(const Header& other);
+  Header& operator=(const Header& other);
+  Header(Header&& other) noexcept;
+  Header& operator=(Header&& other);
+  ~Header();
+
+  // Validates required parameters (`typ` and `alg`) and takes ownership of
+  // `dict` as-is (preserving any additional or unparsed fields on `ToJson()` /
+  // `Serialize()`, while `GetKid()` / `GetJwk()` return `std::nullopt` if
+  // absent or malformed).
+  // TODO(crbug.com/595335160): RFC 7515 Section 4.1.9 / RFC 7519 Section 5.1
+  // do not require `typ`; consider making it optional once callers are audited.
+  static std::optional<Header> From(base::DictValue dict);
+
+  // Always present on a valid Header.
+  std::string_view GetTyp() const LIFETIME_BOUND;
+  std::string_view GetAlg() const LIFETIME_BOUND;
+
+  std::optional<std::string_view> GetKid() const LIFETIME_BOUND;
   // The public key that corresponds to the key used to digitally
   // sign the JWS.
   // https://datatracker.ietf.org/doc/html/rfc7515#section-4.1.3
-  std::optional<Jwk> jwk;
-
-  Header();
-  ~Header();
-  Header(const Header& other);
-
-  static std::optional<Header> From(const base::DictValue& json);
+  std::optional<Jwk> GetJwk() const;
 
   std::optional<JSONString> ToJson() const;
   std::optional<Base64String> Serialize() const;
+
+ private:
+  explicit Header(base::DictValue dict);
+
+  base::DictValue dict_;
 };
 
 // This struct holds the JWK in the "cnf" [1] parameter in the

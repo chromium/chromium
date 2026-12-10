@@ -41,9 +41,7 @@ std::pair<SdJwtKb, Jwk> CreateTestSdJwtKb(const std::string aud,
 
   auto issuer_private_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
-  Header header;
-  header.typ = "jwt";
-  header.alg = "ES256";
+  Header header("ES256", "jwt");
 
   Payload payload;
   payload.iss = "https://issuer.example";

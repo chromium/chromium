@@ -6,6 +6,9 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <string_view>
+#include <utility>
 
 #include "base/base64url.h"
 #include "base/json/json_reader.h"
@@ -28,7 +31,7 @@ base::expected<void, Result> VerifyEVT(const sdjwt::SdJwt& sd_jwt,
                                        const url::Origin& issuer,
                                        const std::string& email,
                                        const sdjwt::Jwk& holder_pub_key) {
-  if (header.typ != "evt+jwt") {
+  if (header.GetTyp() != "evt+jwt") {
     return base::unexpected(Result::kSdJwtInvalidTyp);
   }
 
@@ -40,10 +43,10 @@ base::expected<void, Result> VerifyEVT(const sdjwt::SdJwt& sd_jwt,
   // TODO(crbug.com/593520518, crbug.com/593520521): Deprecate and remove
   // classical signing algorithms (Ed25519, RS256, ES256) once issuers have
   // migrated to post-quantum algorithms.
-  if (header.alg != "Ed25519" && header.alg != "EdDSA" &&
-      header.alg != "RS256" && header.alg != "ES256" &&
-      header.alg != "ML-DSA-44" && header.alg != "ML-DSA-65" &&
-      header.alg != "ML-DSA-87") {
+  if (header.GetAlg() != "Ed25519" && header.GetAlg() != "EdDSA" &&
+      header.GetAlg() != "RS256" && header.GetAlg() != "ES256" &&
+      header.GetAlg() != "ML-DSA-44" && header.GetAlg() != "ML-DSA-65" &&
+      header.GetAlg() != "ML-DSA-87") {
     return base::unexpected(Result::kSdJwtUnsupportedHeaderAlg);
   }
 
@@ -88,8 +91,9 @@ base::expected<void, Result> VerifyEVT(const sdjwt::SdJwt& sd_jwt,
 
     const std::string* key_id = key_dict->FindString("kid");
 
-    if (!header.kid.empty()) {
-      if (!key_id || *key_id != header.kid) {
+    if (std::optional<std::string_view> header_kid = header.GetKid();
+        header_kid && !header_kid->empty()) {
+      if (!key_id || *key_id != *header_kid) {
         continue;
       }
     }
@@ -130,7 +134,7 @@ base::expected<void, Result> VerifyKB(const sdjwt::Jwt& kb_jwt,
                                       const std::string& evt_string,
                                       const url::Origin& audience,
                                       const std::string& nonce) {
-  if (kb_header.typ != "kb+jwt") {
+  if (kb_header.GetTyp() != "kb+jwt") {
     return base::unexpected(Result::kKbInvalidTyp);
   }
 
@@ -215,9 +219,9 @@ EvtVerifier::Result EvtVerifier::Verify(const std::string& token,
     return Result::kInvalidSdJwtKb;
   }
 
-  auto header = sdjwt::Header::From(*header_dict);
+  auto header = sdjwt::Header::From(std::move(*header_dict));
   auto payload = sdjwt::Payload::From(*payload_dict);
-  auto kb_header = sdjwt::Header::From(*kb_header_dict);
+  auto kb_header = sdjwt::Header::From(std::move(*kb_header_dict));
   auto kb_payload = sdjwt::Payload::From(*kb_payload_dict);
 
   if (!header || !payload || !kb_header || !kb_payload) {

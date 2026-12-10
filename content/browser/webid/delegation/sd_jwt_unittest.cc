@@ -295,16 +295,12 @@ TEST_F(SdJwtTest, JwtVerification) {
 
   ASSERT_TRUE(token.Sign(sdjwt::CreateJwtSigner(std::move(key))));
 
-  sdjwt::Header header;
-  header.alg = "EdDSA";
-  header.typ = "JWT";
+  sdjwt::Header header("EdDSA", "JWT");
   EXPECT_TRUE(token.Verify(sdjwt::CreateJwtVerifier(jwk, header)));
 }
 
 TEST_F(SdJwtTest, HeaderParsingAndSerializing) {
-  Header header;
-  header.alg = "foo";
-  header.typ = "bar";
+  Header header("foo", "bar");
 
   EXPECT_EQ(header.ToJson(), JSONString(R"({"alg":"foo","typ":"bar"})"));
   // The serializion of the header is a base64 encoding of the JSON.
@@ -312,11 +308,39 @@ TEST_F(SdJwtTest, HeaderParsingAndSerializing) {
             Base64String("eyJhbGciOiJmb28iLCJ0eXAiOiJiYXIifQ"));
 
   // Test that we can go back from base64 to value.
-  auto parsed = Header::From(*base::JSONReader::ReadDict(
-      R"({"alg":"foo","typ":"bar"})", base::JSON_PARSE_CHROMIUM_EXTENSIONS));
+  auto parsed = Header::From(ParseJsonDict(R"({"alg":"foo","typ":"bar"})"));
   EXPECT_TRUE(parsed);
-  EXPECT_EQ(parsed->alg, "foo");
-  EXPECT_EQ(parsed->typ, "bar");
+  EXPECT_EQ(parsed->GetAlg(), "foo");
+  EXPECT_EQ(parsed->GetTyp(), "bar");
+  EXPECT_EQ(parsed->GetKid(), std::nullopt);
+  EXPECT_EQ(parsed->GetJwk(), std::nullopt);
+}
+
+TEST_F(SdJwtTest, HeaderOptionalFieldsAndValidation) {
+  Jwk jwk = Jwk::Ed25519(base::byte_span_from_cstring("x-value"));
+  Header header("Ed25519", "evt+jwt", "kid-1", jwk);
+
+  EXPECT_EQ(header.GetAlg(), "Ed25519");
+  EXPECT_EQ(header.GetTyp(), "evt+jwt");
+  EXPECT_EQ(header.GetKid(), "kid-1");
+  EXPECT_EQ(header.GetJwk(), jwk);
+
+  auto serialized = header.ToJson();
+  ASSERT_TRUE(serialized);
+  auto parsed = Header::From(ParseJsonDict(serialized->value()));
+  ASSERT_TRUE(parsed);
+  EXPECT_EQ(parsed->GetAlg(), "Ed25519");
+  EXPECT_EQ(parsed->GetTyp(), "evt+jwt");
+  EXPECT_EQ(parsed->GetKid(), "kid-1");
+  EXPECT_EQ(parsed->GetJwk(), jwk);
+
+  Header copy = *parsed;
+  EXPECT_EQ(copy.ToJson(), parsed->ToJson());
+
+  // Header::From requires both `typ` and `alg`.
+  EXPECT_FALSE(Header::From(ParseJsonDict(R"({})")));
+  EXPECT_FALSE(Header::From(ParseJsonDict(R"({"alg": "ES256"})")));
+  EXPECT_FALSE(Header::From(ParseJsonDict(R"({"typ": "JWT"})")));
 }
 
 TEST_F(SdJwtTest, PayloadParsingAndSerializing) {
@@ -397,8 +421,8 @@ TEST_F(SdJwtTest, JwtParsingRFC) {
       token->header.value(), base::JSON_PARSE_CHROMIUM_EXTENSIONS));
   EXPECT_TRUE(header);
 
-  EXPECT_EQ(header->typ, "example+sd-jwt");
-  EXPECT_EQ(header->alg, "ES256");
+  EXPECT_EQ(header->GetTyp(), "example+sd-jwt");
+  EXPECT_EQ(header->GetAlg(), "ES256");
 
   auto payload = Payload::From(*base::JSONReader::ReadDict(
       token->payload.value(), base::JSON_PARSE_CHROMIUM_EXTENSIONS));
@@ -620,8 +644,8 @@ TEST_F(SdJwtTest, SdJwtKb_Bind) {
       kb.header.value(), base::JSON_PARSE_CHROMIUM_EXTENSIONS));
   EXPECT_TRUE(header);
   // typ MUST be "kb+jwt".
-  EXPECT_EQ(header->typ, "kb+jwt");
-  EXPECT_EQ(header->alg, "ES256");
+  EXPECT_EQ(header->GetTyp(), "kb+jwt");
+  EXPECT_EQ(header->GetAlg(), "ES256");
 
   auto payload = Payload::From(*base::JSONReader::ReadDict(
       kb.payload.value(), base::JSON_PARSE_CHROMIUM_EXTENSIONS));

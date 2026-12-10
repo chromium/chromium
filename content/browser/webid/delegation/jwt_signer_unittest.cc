@@ -116,9 +116,7 @@ TEST_F(JwtSignerTest, CreateJwt) {
   auto private_key = crypto::keypair::PrivateKey::GenerateEcP256();
   std::vector<uint8_t> public_key = private_key.ToSubjectPublicKeyInfo();
 
-  Header header;
-  header.typ = "jwt";
-  header.alg = "ES256";
+  Header header("ES256", "jwt");
 
   Payload payload;
   payload.iss = "https://issuer.example";
@@ -165,9 +163,7 @@ TEST_F(JwtSignerTest, CreateSdJwtKb) {
 
   auto issuer_private_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
-  Header header;
-  header.typ = "jwt";
-  header.alg = "ES256";
+  Header header("ES256", "jwt");
 
   Payload payload;
   payload.iss = "https://issuer.example";
@@ -277,8 +273,7 @@ TEST_F(JwtSignerTest, JwtVerifierEdDsa) {
 
   ASSERT_TRUE(signature);
 
-  Header header;
-  header.alg = "EdDSA";
+  Header header("EdDSA", "jwt");
   auto verifier = CreateJwtVerifier(*jwk, header);
   EXPECT_TRUE(std::move(verifier).Run(message, base::as_byte_span(*signature)));
 }
@@ -294,8 +289,7 @@ TEST_F(JwtSignerTest, JwtVerifierEs256) {
 
   ASSERT_TRUE(signature);
 
-  Header header;
-  header.alg = "ES256";
+  Header header("ES256", "jwt");
   auto verifier = CreateJwtVerifier(*jwk, header);
   EXPECT_TRUE(std::move(verifier).Run(message, base::as_byte_span(*signature)));
 }
@@ -311,8 +305,7 @@ TEST_F(JwtSignerTest, JwtVerifierRs256) {
 
   ASSERT_TRUE(signature);
 
-  Header header;
-  header.alg = "RS256";
+  Header header("RS256", "jwt");
   auto verifier = CreateJwtVerifier(*jwk, header);
   EXPECT_TRUE(std::move(verifier).Run(message, base::as_byte_span(*signature)));
 }
@@ -326,8 +319,7 @@ TEST_F(JwtSignerTest, JwtVerificationUnsupported) {
   token.payload = JSONString("payload");
   token.signature = Base64String("signature");
 
-  Header header;
-  header.alg = "unknown";
+  Header header("unknown", "jwt");
   auto verifier = CreateJwtVerifier(*jwk, header);
   EXPECT_FALSE(token.Verify(std::move(verifier)));
 }
@@ -365,8 +357,7 @@ TEST_F(JwtSignerTest, JwtVerifierFullySpecifiedEd25519) {
 
   ASSERT_TRUE(signature);
 
-  Header header;
-  header.alg = "Ed25519";
+  Header header("Ed25519", "jwt");
   auto verifier = CreateJwtVerifier(*jwk, header);
   EXPECT_TRUE(std::move(verifier).Run(message, base::as_byte_span(*signature)));
 }
@@ -461,16 +452,14 @@ TEST_F(JwtSignerTest, JwtVerifierEnforcesAlgMatchesKey) {
 
     for (const std::string& alg : test_case.accepted) {
       SCOPED_TRACE(alg);
-      Header header;
-      header.alg = alg;
+      Header header(alg, "jwt");
       EXPECT_TRUE(CreateJwtVerifier(*jwk, header)
                       .Run(message, base::as_byte_span(*signature)));
     }
 
     for (const std::string& alg : test_case.rejected) {
       SCOPED_TRACE(alg);
-      Header header;
-      header.alg = alg;
+      Header header(alg, "jwt");
       EXPECT_FALSE(CreateJwtVerifier(*jwk, header)
                        .Run(message, base::as_byte_span(*signature)));
     }
@@ -516,8 +505,7 @@ TEST_F(JwtSignerTest, ExportSignAndVerifyMldsa) {
     EXPECT_TRUE(crypto::sign::Verify(test_case.kind, public_key,
                                      base::as_byte_span(message), *signature));
 
-    Header header;
-    header.alg = test_case.alg;
+    Header header(test_case.alg, "jwt");
     EXPECT_TRUE(CreateJwtVerifier(*jwk, header).Run(message, *signature));
 
     // Corrupting the signature or key material must fail verification.

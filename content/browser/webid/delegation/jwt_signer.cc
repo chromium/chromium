@@ -227,9 +227,9 @@ bool VerifyJwt(const Jwk& jwk,
     return false;
   }
 
-  // `header.alg` has to name the algorithm implied by the key's `kty`/`crv`,
-  // and is checked here rather than taken from `Jwk::GetAlg()`, which a key
-  // parsed off the network may omit or disagree with.
+  // `header.GetAlg()` has to name the algorithm implied by the key's
+  // `kty`/`crv`, and is checked here rather than taken from `Jwk::GetAlg()`,
+  // which a key parsed off the network may omit or disagree with.
   //
   // TODO(crbug.com/561405995): drop "EdDSA" once no deployed issuer sends it.
   // RFC 9864 deprecated it in favour of the fully-specified "Ed25519"; it is
@@ -237,21 +237,21 @@ bool VerifyJwt(const Jwk& jwk,
   // migrated yet. Nothing emits it.
   crypto::sign::SignatureKind kind;
   if (jwk.GetKty() == "OKP" && jwk.GetCrv() == "Ed25519" &&
-      (header.alg == "Ed25519" || header.alg == "EdDSA")) {
+      (header.GetAlg() == "Ed25519" || header.GetAlg() == "EdDSA")) {
     kind = crypto::sign::SignatureKind::ED25519;
   } else if (jwk.GetKty() == "EC" && jwk.GetCrv() == "P-256" &&
-             header.alg == "ES256") {
+             header.GetAlg() == "ES256") {
     kind = crypto::sign::SignatureKind::ECDSA_SHA256;
-  } else if (jwk.GetKty() == "RSA" && header.alg == "RS256") {
+  } else if (jwk.GetKty() == "RSA" && header.GetAlg() == "RS256") {
     kind = crypto::sign::SignatureKind::RSA_PKCS1_SHA256;
   } else if (jwk.GetKty() == "AKP" && jwk.GetAlg() == "ML-DSA-44" &&
-             header.alg == "ML-DSA-44") {
+             header.GetAlg() == "ML-DSA-44") {
     kind = crypto::sign::SignatureKind::MLDSA_44;
   } else if (jwk.GetKty() == "AKP" && jwk.GetAlg() == "ML-DSA-65" &&
-             header.alg == "ML-DSA-65") {
+             header.GetAlg() == "ML-DSA-65") {
     kind = crypto::sign::SignatureKind::MLDSA_65;
   } else if (jwk.GetKty() == "AKP" && jwk.GetAlg() == "ML-DSA-87" &&
-             header.alg == "ML-DSA-87") {
+             header.GetAlg() == "ML-DSA-87") {
     kind = crypto::sign::SignatureKind::MLDSA_87;
   } else {
     return false;

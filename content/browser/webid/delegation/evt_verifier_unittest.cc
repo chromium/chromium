@@ -81,12 +81,7 @@ TokenContext CreateTokenContext(const TokenOptions& options = TokenOptions()) {
 
   // 4. Construct and Sign EVT
   sdjwt::SdJwt token;
-  sdjwt::Header h;
-  h.typ = options.evt_typ;
-  h.alg = options.evt_alg;
-  if (options.evt_kid) {
-    h.kid = *options.evt_kid;
-  }
+  sdjwt::Header h(options.evt_alg, options.evt_typ, options.evt_kid);
 
   sdjwt::Payload p;
   p.iss = options.evt_iss;
@@ -105,9 +100,7 @@ TokenContext CreateTokenContext(const TokenOptions& options = TokenOptions()) {
   std::string evt_string = token.Serialize();
 
   // 5. Construct and Sign KB-JWT
-  sdjwt::Header kb_header;
-  kb_header.alg = options.kb_alg;
-  kb_header.typ = options.kb_typ;
+  sdjwt::Header kb_header(options.kb_alg, options.kb_typ);
 
   sdjwt::Payload kb_payload;
   kb_payload.aud = options.kb_aud;

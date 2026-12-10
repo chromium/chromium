@@ -589,10 +589,7 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
             ASSERT_TRUE(verified_public_key);
 
             sdjwt::SdJwt token;
-            sdjwt::Header h;
-            h.typ = "evt+jwt";
-            h.kid = "test_kid";
-            h.alg = evt_alg;
+            sdjwt::Header h(evt_alg, "evt+jwt", "test_kid");
             sdjwt::Payload p;
             p.iss = url::Origin::Create(kIssuerUrl).Serialize();
             p.email = kEmail;
@@ -646,7 +643,7 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
   auto kb_header = sdjwt::Header::From(*base::JSONReader::ReadDict(
       kb_jwt->header.value(), base::JSON_PARSE_CHROMIUM_EXTENSIONS));
   ASSERT_TRUE(kb_header);
-  *out_kb_jwt_alg = kb_header->alg;
+  *out_kb_jwt_alg = std::string(kb_header->GetAlg());
 }
 
 TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
@@ -761,10 +758,7 @@ TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
         ASSERT_TRUE(verified_public_key);
 
         sdjwt::SdJwt token;
-        sdjwt::Header h;
-        h.typ = "evt+jwt";
-        h.kid = "test_kid";
-        h.alg = "EdDSA";
+        sdjwt::Header h("EdDSA", "evt+jwt", "test_kid");
         sdjwt::Payload p;
         p.iss = url::Origin::Create(kIssuerUrl).Serialize();
         p.email = kEmail;
@@ -1631,9 +1625,7 @@ TEST_F(EmailVerificationRequestTest, CaseInsensitiveEmailMatch) {
         ASSERT_TRUE(verified_public_key);
 
         sdjwt::SdJwt token;
-        sdjwt::Header h;
-        h.typ = "evt+jwt";
-        h.alg = "RS256";
+        sdjwt::Header h("RS256", "evt+jwt");
         sdjwt::Payload p;
         p.iss = url::Origin::Create(kIssuerUrl).Serialize();
         p.email = kEmail;
@@ -2612,10 +2604,7 @@ TEST_P(EmailVerificationRequestJwksErrorTest, VerifyFailsOnJwksError) {
                     EmailVerifierNetworkRequestManager::TokenRequestCallback
                         callback) {
         auto issuer_key = crypto::keypair::PrivateKey::GenerateEd25519();
-        sdjwt::Header h;
-        h.typ = "evt+jwt";
-        h.kid = "test_kid";
-        h.alg = "EdDSA";
+        sdjwt::Header h("EdDSA", "evt+jwt", "test_kid");
         sdjwt::Payload p;
         p.iss = url::Origin::Create(kIssuerUrl).Serialize();
         p.email = "test@issuer.example.com";

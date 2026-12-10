@@ -15,6 +15,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/strings/string_split.h"
+#include "base/types/optional_ref.h"
 #include "base/values.h"
 #include "crypto/random.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -355,53 +356,70 @@ std::optional<base::ListValue> SdJwt::Parse(const std::string_view& sdjwt) {
   return result;
 }
 
-Header::Header() = default;
+Header::Header(std::string_view alg,
+               std::string_view typ,
+               std::optional<std::string_view> kid,
+               base::optional_ref<const Jwk> jwk) {
+  dict_.Set("alg", alg);
+  dict_.Set("typ", typ);
+  if (kid) {
+    dict_.Set("kid", *kid);
+  }
+  if (jwk) {
+    dict_.Set("jwk", jwk->ToDict());
+  }
+}
+Header::Header(base::DictValue dict) : dict_(std::move(dict)) {}
+Header::Header(const Header& other) : dict_(other.dict_.Clone()) {}
+Header& Header::operator=(const Header& other) {
+  if (this != &other) {
+    dict_ = other.dict_.Clone();
+  }
+  return *this;
+}
+Header::Header(Header&& other) noexcept = default;
+Header& Header::operator=(Header&& other) = default;
 Header::~Header() = default;
-Header::Header(const Header& other) = default;
 
 // static
-std::optional<Header> Header::From(const base::DictValue& json) {
-  Header result;
-
-  auto* typ = json.FindString("typ");
-  if (!typ) {
+std::optional<Header> Header::From(base::DictValue dict) {
+  if (!dict.FindStr("typ")) {
     return std::nullopt;
   }
-  result.typ = *typ;
 
-  auto* alg = json.FindString("alg");
-  if (!alg) {
+  if (!dict.FindStr("alg")) {
     return std::nullopt;
   }
-  result.alg = *alg;
 
-  auto* kid = json.FindString("kid");
-  if (kid) {
-    result.kid = *kid;
-  }
-  auto* jwk = json.FindDict("jwk");
-  if (jwk) {
-    // JWK is an optional parameter.
-    result.jwk = Jwk::From(jwk->Clone());
-  }
+  return Header(std::move(dict));
+}
 
-  return result;
+std::string_view Header::GetTyp() const {
+  std::optional<std::string_view> typ = dict_.FindStr("typ");
+  CHECK(typ);
+  return *typ;
+}
+
+std::string_view Header::GetAlg() const {
+  std::optional<std::string_view> alg = dict_.FindStr("alg");
+  CHECK(alg);
+  return *alg;
+}
+
+std::optional<std::string_view> Header::GetKid() const {
+  return dict_.FindStr("kid");
+}
+
+std::optional<Jwk> Header::GetJwk() const {
+  const base::DictValue* jwk = dict_.FindDict("jwk");
+  if (!jwk) {
+    return std::nullopt;
+  }
+  return Jwk::From(jwk->Clone());
 }
 
 std::optional<JSONString> Header::ToJson() const {
-  base::DictValue header_dict;
-
-  header_dict.Set("typ", typ);
-  header_dict.Set("alg", alg);
-
-  if (!kid.empty()) {
-    header_dict.Set("kid", kid);
-  }
-  if (jwk) {
-    header_dict.Set("jwk", jwk->ToDict());
-  }
-
-  auto result = base::WriteJson(header_dict);
+  auto result = base::WriteJson(dict_);
 
   if (!result) {
     return std::nullopt;
@@ -738,9 +756,7 @@ std::optional<SdJwtKb> SdJwtKb::Create(const SdJwt& presentation,
                                        Signer signer) {
   std::string serialization = presentation.Serialize();
 
-  Header header;
-  header.typ = "kb+jwt";
-  header.alg = "ES256";
+  Header header("ES256", "kb+jwt");
 
   Payload payload;
   payload.aud = aud;

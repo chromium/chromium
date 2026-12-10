@@ -19,7 +19,7 @@
 namespace content::sdjwt {
 
 class Jwk;
-struct Header;
+class Header;
 
 typedef base::OnceCallback<std::optional<std::vector<uint8_t>>(
     const std::string_view&)>

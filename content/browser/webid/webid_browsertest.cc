@@ -2042,7 +2042,7 @@ class WebIdDelegationBrowserTest : public WebIdBrowserTest {
           name.value = "Sam";
           name.salt = sdjwt::Disclosure::CreateSalt();
 
-          sdjwt::Header header;
+          sdjwt::Header header("ES256", "vc+sd-jwt");
           sdjwt::Payload payload;
 
           // Binds the holder's public key to the issued JWT.
