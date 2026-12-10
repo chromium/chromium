@@ -82,6 +82,8 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
     void SetModalDialogManager(
         base::android::ScopedJavaLocalRef<jobject> modal_dialog_manager);
 
+    void SetSoftKeyboardVisible(bool visible);
+
    private:
     raw_ptr<WindowAndroid> window_;
   };
@@ -208,6 +210,10 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   void ReleasePointerLock(ViewAndroid& view_android);
 
   bool SetHasKeyboardCapture(bool keyboard_capture);
+
+  // Returns whether the Android soft keyboard is currently visible for
+  // `view_android`, which must belong to this window.
+  bool IsSoftKeyboardVisible(ViewAndroid& view_android) const;
 
   // Returns bounds of this window in global dp coordinates (takes display
   // topology into account).

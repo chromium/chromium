@@ -56,6 +56,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ObserverList;
 import org.chromium.base.PackageManagerUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.UnownedUserDataHost;
@@ -1357,6 +1358,27 @@ public class WindowAndroid
         return mKeyboardVisibilityDelegate != null
                 ? mKeyboardVisibilityDelegate
                 : KeyboardVisibilityDelegate.getInstance();
+    }
+
+    @CalledByNative
+    @VisibleForTesting(otherwise = PRIVATE)
+    boolean isSoftKeyboardVisible(View view) {
+        return getKeyboardDelegate().isKeyboardVisible(view);
+    }
+
+    @CalledByNativeForTesting
+    private void setSoftKeyboardVisibleForTesting(boolean visible) {
+        KeyboardVisibilityDelegate oldDelegate = mKeyboardVisibilityDelegate;
+        // Assign directly instead of calling `setKeyboardDelegate()` to avoid
+        // mutating the process-wide `KeyboardVisibilityDelegate` singleton.
+        mKeyboardVisibilityDelegate =
+                new KeyboardVisibilityDelegate() {
+                    @Override
+                    public boolean isKeyboardVisible(View view) {
+                        return visible;
+                    }
+                };
+        ResettersForTesting.register(() -> mKeyboardVisibilityDelegate = oldDelegate);
     }
 
     /**

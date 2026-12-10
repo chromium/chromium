@@ -882,4 +882,30 @@ TEST(ViewAndroidTest, FrameInfoDefaultsToZero) {
   EXPECT_EQ(50.f, view.content_offset());
 }
 
+TEST(ViewAndroidTest, IsSoftKeyboardVisible) {
+  std::unique_ptr<WindowAndroid::ScopedWindowAndroidForTesting> window =
+      WindowAndroid::CreateForTesting();
+  ViewAndroid view;
+  window->get()->AddChild(&view);
+  window->SetSoftKeyboardVisible(true);
+
+  // Without a container view, `IsSoftKeyboardVisible()` returns false even
+  // when the window's delegate reports the keyboard as visible.
+  EXPECT_FALSE(window->get()->IsSoftKeyboardVisible(view));
+
+  // Once a container view is attached, visibility reflects the Java delegate.
+  TestViewAndroidDelegate delegate;
+  delegate.SetupTestDelegate(&view);
+  EXPECT_TRUE(window->get()->IsSoftKeyboardVisible(view));
+
+  window->SetSoftKeyboardVisible(false);
+  EXPECT_FALSE(window->get()->IsSoftKeyboardVisible(view));
+
+  // Clearing the container view falls back to false even if the delegate still
+  // reports visible.
+  window->SetSoftKeyboardVisible(true);
+  delegate.ClearContainerView();
+  EXPECT_FALSE(window->get()->IsSoftKeyboardVisible(view));
+}
+
 }  // namespace ui

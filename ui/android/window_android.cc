@@ -12,6 +12,7 @@
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/observer_list.h"
@@ -76,6 +77,13 @@ void WindowAndroid::ScopedWindowAndroidForTesting::SetModalDialogManager(
   JNIEnv* env = AttachCurrentThread();
   Java_WindowAndroid_setModalDialogManagerForTesting(  // IN-TEST
       env, window_->GetJavaObject(), modal_dialog_manager);
+}
+
+void WindowAndroid::ScopedWindowAndroidForTesting::SetSoftKeyboardVisible(
+    bool visible) {
+  JNIEnv* env = AttachCurrentThread();
+  window_->java_window_->setSoftKeyboardVisibleForTesting(  // IN-TEST
+      env, visible);
 }
 
 WindowAndroid::AdaptiveRefreshRateInfo::AdaptiveRefreshRateInfo() = default;
@@ -413,6 +421,16 @@ void WindowAndroid::OnWindowPositionChanged(JNIEnv* env) {
 bool WindowAndroid::SetHasKeyboardCapture(bool keyboard_capture) {
   JNIEnv* env = AttachCurrentThread();
   return java_window_->setHasKeyboardCapture(env, keyboard_capture);
+}
+
+bool WindowAndroid::IsSoftKeyboardVisible(ViewAndroid& view_android) const {
+  DCHECK_EQ(view_android.GetWindowAndroid(), this);
+  ScopedJavaLocalRef<jobject> container_view = view_android.GetContainerView();
+  if (!container_view) {
+    return false;
+  }
+  JNIEnv* env = AttachCurrentThread();
+  return java_window_->isSoftKeyboardVisible(env, container_view.As<JView>());
 }
 
 std::optional<gfx::Rect> WindowAndroid::GetBoundsInScreenCoordinates() {
