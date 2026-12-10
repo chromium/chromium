@@ -319,7 +319,7 @@ class CC_EXPORT SchedulerStateMachine {
   // the notification received updated the state for the current pending tree,
   // if any.
   bool NotifyReadyToActivate();
-  bool IsReadyToActivate();
+  bool IsReadyToActivate() const;
 
   // Indicates the active tree's visible tiles are ready to be drawn.
   void NotifyReadyToDraw();
@@ -404,9 +404,6 @@ class CC_EXPORT SchedulerStateMachine {
 
   void SetViewTransitionSnapshotCapturing(bool capturing) {
     view_transition_snapshot_state_.SetCapturing(capturing);
-  }
-  ViewTransitionSnapshotState& view_transition_snapshot_state() {
-    return view_transition_snapshot_state_;
   }
   const ViewTransitionSnapshotState& view_transition_snapshot_state() const {
     return view_transition_snapshot_state_;

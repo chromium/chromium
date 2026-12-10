@@ -133,7 +133,7 @@ class CC_EXPORT Scheduler : public viz::BeginFrameObserverBase {
   // pending_tree, call this method to notify that this pending tree is ready to
   // be activated, that is to be copied to the active tree.
   void NotifyReadyToActivate();
-  bool IsReadyToActivate();
+  bool IsReadyToActivate() const;
   void NotifyReadyToDraw();
   void SetBeginFrameSource(viz::BeginFrameSource* source);
 
@@ -298,9 +298,6 @@ class CC_EXPORT Scheduler : public viz::BeginFrameObserverBase {
   }
 
   void SetViewTransitionSnapshotCapturing(bool capturing);
-  ViewTransitionSnapshotState& view_transition_snapshot_state() {
-    return state_machine_->view_transition_snapshot_state();
-  }
   const ViewTransitionSnapshotState& view_transition_snapshot_state() const {
     return state_machine_->view_transition_snapshot_state();
   }

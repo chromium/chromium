@@ -141,7 +141,7 @@ void Scheduler::NotifyReadyToActivate() {
   ProcessScheduledActions();
 }
 
-bool Scheduler::IsReadyToActivate() {
+bool Scheduler::IsReadyToActivate() const {
   return state_machine_->IsReadyToActivate();
 }
 

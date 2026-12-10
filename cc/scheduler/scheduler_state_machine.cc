@@ -1748,7 +1748,7 @@ bool SchedulerStateMachine::NotifyReadyToActivate() {
   return true;
 }
 
-bool SchedulerStateMachine::IsReadyToActivate() {
+bool SchedulerStateMachine::IsReadyToActivate() const {
   return pending_tree_is_ready_for_activation_;
 }
 
