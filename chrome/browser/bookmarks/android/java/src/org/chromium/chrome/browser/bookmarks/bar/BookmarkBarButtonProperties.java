@@ -34,13 +34,6 @@ class BookmarkBarButtonProperties {
     public static final WritableObjectPropertyKey<ClickWithMetaStateCallback> CLICK_CALLBACK =
             new WritableObjectPropertyKey<>();
 
-    /**
-     * The callback to notify of keyboard events on the button. Used to handle key presses like
-     * Enter for navigation and actions.
-     */
-    public static final WritableObjectPropertyKey<View.OnKeyListener> KEY_LISTENER =
-            new WritableObjectPropertyKey<>();
-
     /** The supplier for the icon to render in the bookmark bar button. */
     public static final WritableObjectPropertyKey<LazyOneshotSupplier<Drawable>> ICON_SUPPLIER =
             new WritableObjectPropertyKey<>();
@@ -94,7 +87,6 @@ class BookmarkBarButtonProperties {
     public static final PropertyKey[] ALL_KEYS =
             new PropertyKey[] {
                 CLICK_CALLBACK,
-                KEY_LISTENER,
                 ICON_SUPPLIER,
                 ICON_TINT_LIST_ID,
                 TITLE,

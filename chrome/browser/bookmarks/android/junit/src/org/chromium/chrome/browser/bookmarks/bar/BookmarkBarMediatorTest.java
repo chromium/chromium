@@ -28,6 +28,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnTouchListener;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -45,6 +46,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
@@ -89,11 +91,13 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.ui.util.ClickWithMetaStateCallback;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({
@@ -1565,6 +1569,44 @@ public class BookmarkBarMediatorTest {
         runnableCaptor.getValue().run();
 
         verify(mockBookmarkModel, never()).addObserver(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testBookmarkItemEnterKey_DoesNotTriggerStrayContextMenu() {
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getDesktopFolderId(),
+                        /* index= */ 0,
+                        "Bookmark",
+                        JUnitTestGURLs.URL_1);
+        mMediator.onBookmarkItemAdded(
+                ObservationId.LOCAL, mBookmarkModel.getBookmarkById(bookmarkId), /* index= */ 0);
+        verify(mItemsModel).add(eq(/* index= */ 0), mListItemCaptor.capture());
+
+        BookmarkBarButton button =
+                (BookmarkBarButton)
+                        mActivity
+                                .getLayoutInflater()
+                                .inflate(
+                                        R.layout.bookmark_bar_button,
+                                        mBookmarkBarView,
+                                        /* attachToRoot= */ false);
+        PropertyModelChangeProcessor.create(
+                mListItemCaptor.getValue().model, button, BookmarkBarButtonViewBinder::bind);
+        mBookmarkBarView.addView(button);
+        button.layout(/* l= */ 0, /* t= */ 0, /* r= */ 100, /* b= */ 100);
+        button.setFocusableInTouchMode(/* focusableInTouchMode= */ true);
+        assertTrue(button.requestFocus());
+
+        button.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+        button.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+        ShadowLooper.idleMainLooper(
+                /* duration= */ ViewConfiguration.getLongPressTimeout() + 100L,
+                TimeUnit.MILLISECONDS);
+
+        verify(mBookmarkOpener).openBookmarkInCurrentTab(bookmarkId, /* incognito= */ false);
+        verify(mPopupCoordinator, never()).showContextMenuPopup(any(), any(), any(), anyBoolean());
     }
 
     private ClickWithMetaStateCallback captureClickCallbackForBarItem(BookmarkItem item) {

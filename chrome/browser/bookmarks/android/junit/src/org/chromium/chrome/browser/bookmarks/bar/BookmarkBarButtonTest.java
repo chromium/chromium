@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.bookmarks.bar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.graphics.Point;
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -32,6 +34,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -40,6 +43,8 @@ import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.ui.util.ClickWithMetaStateCallback;
+
+import java.util.concurrent.TimeUnit;
 
 /** Unit tests for the {@link BookmarkBarButton}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -62,8 +67,13 @@ public class BookmarkBarButtonTest {
         mActivityScenarioRule.getScenario().onActivity((activity) -> mActivity = activity);
         mButton =
                 (BookmarkBarButton)
-                        LayoutInflater.from(mActivity).inflate(R.layout.bookmark_bar_button, null);
+                        LayoutInflater.from(mActivity)
+                                .inflate(R.layout.bookmark_bar_button, /* root= */ null);
+        mActivity.setContentView(mButton);
         mButton.setClickCallback(mClickCallback);
+        ShadowLooper.idleMainLooper();
+        mButton.setFocusableInTouchMode(/* focusableInTouchMode= */ true);
+        assertTrue(mButton.requestFocus());
     }
 
     @Test
@@ -282,5 +292,92 @@ public class BookmarkBarButtonTest {
         when(moveEvent.getX()).thenReturn(10f + touchSlop + 1);
         mButton.onTouchEvent(moveEvent);
         verify(mDragStartCallback).onResult(mButton);
+    }
+
+    @Test
+    public void testOnKey_ConfirmKeys_ShortPressClicksWithoutStrayLongPress() {
+        mButton.setOnLongClickListener(mLongClickListener);
+        long delayMs = ViewConfiguration.getLongPressTimeout() + 100L;
+        for (int keyCode :
+                new int[] {
+                    KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER,
+                    KeyEvent.KEYCODE_SPACE,
+                    KeyEvent.KEYCODE_DPAD_CENTER,
+                }) {
+            Mockito.reset(mClickCallback);
+            assertTrue(dispatchKey(KeyEvent.ACTION_DOWN, keyCode, /* metaState= */ 0));
+            assertTrue(mButton.isPressed());
+            verify(mClickCallback, never()).onClickWithMeta(anyInt(), anyInt());
+
+            assertTrue(dispatchKey(KeyEvent.ACTION_UP, keyCode, /* metaState= */ 0));
+            assertFalse(mButton.isPressed());
+            ShadowLooper.idleMainLooper(/* duration= */ delayMs, TimeUnit.MILLISECONDS);
+            verify(mClickCallback).onClickWithMeta(/* metaState= */ 0, /* buttonState= */ 0);
+        }
+
+        // Alt+Enter must not activate, leave pressed state stuck, or schedule long-press.
+        Mockito.reset(mClickCallback);
+        assertFalse(
+                dispatchKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, KeyEvent.META_ALT_ON));
+        assertFalse(mButton.isPressed());
+        assertFalse(dispatchKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, KeyEvent.META_ALT_ON));
+        ShadowLooper.idleMainLooper(/* duration= */ delayMs, TimeUnit.MILLISECONDS);
+        verify(mClickCallback, never()).onClickWithMeta(anyInt(), anyInt());
+        verify(mLongClickListener, never()).onLongClick(any());
+    }
+
+    @Test
+    public void testOnKey_ConfirmKey_DeliberateLongPressTriggersLongClick() {
+        when(mLongClickListener.onLongClick(mButton)).thenReturn(true);
+        mButton.setOnLongClickListener(mLongClickListener);
+        long delayMs = ViewConfiguration.getLongPressTimeout() + 100L;
+
+        assertTrue(dispatchKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, /* metaState= */ 0));
+        ShadowLooper.idleMainLooper(/* duration= */ delayMs, TimeUnit.MILLISECONDS);
+        verify(mLongClickListener).onLongClick(mButton);
+
+        assertFalse(dispatchKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, /* metaState= */ 0));
+        assertFalse(mButton.isPressed());
+        verify(mClickCallback, never()).onClickWithMeta(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testOnKey_EnterModifiers_PropagateMetaStateAndClearButtonState() {
+        mButton.setOnLongClickListener(mLongClickListener);
+        MotionEvent release = Mockito.mock(MotionEvent.class);
+        when(release.getSource()).thenReturn(InputDevice.SOURCE_MOUSE);
+        when(release.getActionMasked()).thenReturn(MotionEvent.ACTION_BUTTON_RELEASE);
+        when(release.getActionButton()).thenReturn(MotionEvent.BUTTON_SECONDARY);
+
+        for (int metaState :
+                new int[] {
+                    0,
+                    KeyEvent.META_CTRL_ON,
+                    KeyEvent.META_SHIFT_ON,
+                    KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON,
+                }) {
+            assertTrue(mButton.onGenericMotionEvent(release));
+            Mockito.reset(mClickCallback);
+            assertTrue(dispatchKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, metaState));
+            assertTrue(dispatchKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, metaState));
+            verify(mClickCallback).onClickWithMeta(metaState, /* buttonState= */ 0);
+        }
+
+        // Unmodified down followed by modified up cancels the pending long-press callback.
+        Mockito.reset(mClickCallback);
+        assertTrue(dispatchKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, /* metaState= */ 0));
+        assertTrue(dispatchKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, KeyEvent.META_CTRL_ON));
+        ShadowLooper.idleMainLooper(
+                /* duration= */ ViewConfiguration.getLongPressTimeout() + 100L,
+                TimeUnit.MILLISECONDS);
+        verify(mClickCallback).onClickWithMeta(KeyEvent.META_CTRL_ON, /* buttonState= */ 0);
+        verify(mLongClickListener, never()).onLongClick(any());
+    }
+
+    private boolean dispatchKey(int action, int keyCode, int metaState) {
+        long now = SystemClock.uptimeMillis();
+        return mButton.dispatchKeyEvent(
+                new KeyEvent(now, now, action, keyCode, /* repeat= */ 0, metaState));
     }
 }

@@ -122,13 +122,63 @@ class BookmarkBarButton extends LinearLayout {
     }
 
     @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (isConfirmKey(keyCode)) {
+            if (event.hasNoModifiers()) {
+                return super.onKeyDown(keyCode, event);
+            }
+            if (isEnabled() && isClickable() && hasOnlyCtrlOrShiftModifiers(event)) {
+                if (event.getRepeatCount() == 0) {
+                    setPressed(/* pressed= */ true);
+                }
+                return true;
+            }
+            return false;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
-        mLastEventMetaState = event.getMetaState();
-        // Keyboard events do not have a mouse button state. Reset this to 0 to
-        // ensure that if this key event triggers a click, it does not use a
-        // stale button state from a previous mouse event.
-        mLastEventButtonState = 0;
+        if (isConfirmKey(keyCode)) {
+            if (event.hasNoModifiers()) {
+                mLastEventMetaState = event.getMetaState();
+                // Keyboard events do not have a mouse button state. Reset this to 0 to
+                // ensure that if this key event triggers a click, it does not use a
+                // stale button state from a previous mouse event.
+                mLastEventButtonState = 0;
+                return super.onKeyUp(keyCode, event);
+            }
+            boolean wasPressed = isPressed();
+            setPressed(/* pressed= */ false);
+            cancelLongPress();
+            if (isEnabled()
+                    && isClickable()
+                    && wasPressed
+                    && hasOnlyCtrlOrShiftModifiers(event)
+                    && !event.isCanceled()) {
+                mLastEventMetaState = event.getMetaState();
+                mLastEventButtonState = 0;
+                return performClick();
+            }
+            return false;
+        }
         return super.onKeyUp(keyCode, event);
+    }
+
+    private static boolean isConfirmKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_SPACE
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
+    }
+
+    private static boolean hasOnlyCtrlOrShiftModifiers(KeyEvent event) {
+        // On Android 13+ (API 33+), View#onKeyDown and View#onKeyUp require no modifiers for
+        // confirm keys; allow Ctrl and Shift here so Ctrl/Shift/Ctrl+Shift+Enter open bookmarks
+        // in new tabs or windows while rejecting other modifiers (e.g. Alt+Enter) on all APIs.
+        return KeyEvent.metaStateHasNoModifiers(
+                event.getMetaState() & ~(KeyEvent.META_CTRL_MASK | KeyEvent.META_SHIFT_MASK));
     }
 
     @Override

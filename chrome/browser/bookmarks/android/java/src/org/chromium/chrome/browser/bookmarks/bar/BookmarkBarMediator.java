@@ -1334,23 +1334,6 @@ class BookmarkBarMediator
             @ColorRes int iconTintRes,
             @StyleRes int textStyleRes,
             @DrawableRes int backgroundResId) {
-
-        View.OnKeyListener keyListener =
-                (v, keyCode, event) -> {
-                    // Check whether the Enter key is released.
-                    if (event.getAction() == KeyEvent.ACTION_UP
-                            && keyCode == KeyEvent.KEYCODE_ENTER) {
-                        // clickCallback is an object that represents
-                        // BookmarkBarMediator#onBookmarkItemClick.
-                        clickCallback.onClick(item, event.getMetaState(), /* buttonState= */ 0);
-                        // Returning true handles the event, avoids triggering a normal click
-                        // (double action).
-                        return true;
-                    }
-                    // We do not handle other keys.
-                    return false;
-                };
-
         PropertyModel.Builder modelBuilder =
                 new PropertyModel.Builder(BookmarkBarButtonProperties.ALL_KEYS)
                         .with(
@@ -1369,7 +1352,6 @@ class BookmarkBarMediator
                         .with(
                                 BookmarkBarButtonProperties.POINT_CALLBACK,
                                 point -> mLastTouchPoint.set(point.x, point.y))
-                        .with(BookmarkBarButtonProperties.KEY_LISTENER, keyListener)
                         .with(
                                 BookmarkBarButtonProperties.ICON_TINT_LIST_ID,
                                 item.isFolder() ? iconTintRes : Resources.ID_NULL)
