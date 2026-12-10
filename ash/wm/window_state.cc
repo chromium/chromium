@@ -26,7 +26,9 @@
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/wm/collision_detection/collision_detection_utils.h"
 #include "ash/wm/default_state.h"
+#include "ash/wm/drag_details.h"
 #include "ash/wm/float/float_controller.h"
+#include "ash/wm/multi_display/persistent_window_info.h"
 #include "ash/wm/pip/pip_controller.h"
 #include "ash/wm/pip/pip_positioner.h"
 #include "ash/wm/screen_pinning_controller.h"
@@ -405,6 +407,10 @@ void WindowState::SetDelegate(std::unique_ptr<WindowStateDelegate> delegate) {
   DCHECK((!delegate_.get() && !!delegate.get()) ||
          (!!delegate_.get() && !delegate.get()));
   delegate_ = std::move(delegate);
+}
+
+void WindowState::reset_persistent_window_info_of_display_removal() {
+  persistent_window_info_of_display_removal_.reset();
 }
 
 void WindowState::CreatePersistentWindowInfo(

@@ -11,8 +11,6 @@
 #include <vector>
 
 #include "ash/ash_export.h"
-#include "ash/wm/drag_details.h"
-#include "ash/wm/multi_display/persistent_window_info.h"
 #include "ash/wm/window_animations.h"
 #include "ash/wm/wm_metrics.h"
 #include "base/auto_reset.h"
@@ -28,6 +26,7 @@
 #include "ui/display/display.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/wm/public/window_move_client.h"
 
 namespace chromeos {
 enum class WindowPinType;
@@ -35,12 +34,15 @@ enum class WindowStateType;
 }  // namespace chromeos
 
 namespace gfx {
+class PointF;
 class Rect;
 }
 
 namespace ash {
 class ClientControlledState;
+struct DragDetails;
 class LockWindowState;
+class PersistentWindowInfo;
 class TabletModeWindowState;
 class WindowState;
 class WindowStateDelegate;
@@ -214,9 +216,7 @@ class ASH_EXPORT WindowState : public aura::WindowObserver {
   PersistentWindowInfo* persistent_window_info_of_display_removal() {
     return persistent_window_info_of_display_removal_.get();
   }
-  void reset_persistent_window_info_of_display_removal() {
-    persistent_window_info_of_display_removal_.reset();
-  }
+  void reset_persistent_window_info_of_display_removal();
 
   // Gets the persistent window info that is used to restore persistent
   // window bounds on screen rotation.
