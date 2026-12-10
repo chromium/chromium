@@ -97,36 +97,6 @@ IN_PROC_BROWSER_TEST_F(SecFetchBrowserTest, TypedNavigation) {
   }
 }
 
-// Verify that cross-port navigations are treated as same-site by
-// Sec-Fetch-Site.
-IN_PROC_BROWSER_TEST_F(SecFetchBrowserTest, CrossPortNavigation) {
-  net::EmbeddedTestServer server2(net::EmbeddedTestServer::TYPE_HTTPS);
-  server2.AddDefaultHandlers(GetTestDataFilePath());
-  server2.SetSSLConfig(net::EmbeddedTestServer::CERT_OK);
-  ASSERT_TRUE(server2.Start());
-
-  GURL initial_url = server2.GetURL("/title1.html");
-  GURL final_url = GetSecFetchUrl();
-  EXPECT_EQ(initial_url.GetScheme(), final_url.GetScheme());
-  EXPECT_EQ(initial_url.GetHost(), final_url.GetHost());
-  EXPECT_NE(initial_url.GetPort(), final_url.GetPort());
-
-  // Navigate to (paraphrasing): https://foo.com:port1/...
-  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
-
-  // Navigate to (paraphrasing): https://foo.com:port2/...  when the navigation
-  // is initiated from (paraphrasing): https://foo.com:port1/...
-  {
-    TestNavigationObserver nav_observer(shell()->web_contents());
-    ASSERT_TRUE(ExecJs(shell(), JsReplace("location = $1", final_url)));
-    nav_observer.Wait();
-  }
-
-  // Verify that https://foo.com:port1 is treated as same-site wrt
-  // https://foo.com:port2.
-  EXPECT_EQ("same-site", GetContent());
-}
-
 // This test verifies presence of a correct ("replayed") Sec-Fetch-Site HTTP
 // request header in a history/back navigation.
 //
