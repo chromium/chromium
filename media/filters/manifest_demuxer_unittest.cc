@@ -758,6 +758,83 @@ TEST_F(ManifestDemuxerTest, RejectsAdtsSegmentEndingMidFrame) {
   EXPECT_FALSE(manifest_demuxer_->AppendAndParseData(
       "test", base::Seconds(10), &offset, adts_bytes.first(20u)));
 }
+
+TEST_F(ManifestDemuxerTest, ForceConfigChangeEmitsConfigChangedOnSameConfig) {
+  EXPECT_CALL(*this, MockInitComplete(_)).Times(1);
+  EXPECT_CALL(*mock_engine_, OnTimeUpdate(_, _, _))
+      .WillOnce(RunOnceCallback<2>(kNoTimestamp));
+  EXPECT_CALL(*mock_engine_, FilterDemuxerStreams(_))
+      .WillRepeatedly(ReturnArg<0>());
+  EXPECT_CALL(*mock_engine_, Initialize(_, _))
+      .WillOnce(RunOnceCallback<1>(OkStatus()));
+
+  manifest_demuxer_->Initialize(
+      mock_host_.get(), base::BindOnce(&ManifestDemuxerTest::MockInitComplete,
+                                       base::Unretained(this)));
+
+  ASSERT_TRUE(
+      manifest_demuxer_->AddRole("test", RelaxedParserSupportedType::kMP4));
+  manifest_demuxer_->SetSequenceMode("test", true);
+
+  scoped_refptr<DecoderBuffer> frag_mp4 =
+      ReadTestDataFile("bear-1280x720-av_frag.mp4");
+  base::TimeDelta offset;
+  ASSERT_TRUE(manifest_demuxer_->AppendAndParseData("test", kInfiniteDuration,
+                                                    &offset, *frag_mp4));
+
+  // Find the video stream and read its first buffer under the initial config.
+  DemuxerStream* video_stream = nullptr;
+  for (DemuxerStream* stream : manifest_demuxer_->GetAllStreams()) {
+    if (stream->type() == DemuxerStream::VIDEO) {
+      video_stream = stream;
+      break;
+    }
+  }
+  ASSERT_NE(video_stream, nullptr);
+
+  auto read_one = [&](DemuxerStream::Status* out_status) {
+    base::RunLoop loop;
+    video_stream->Read(
+        1, base::BindOnce(
+               [](DemuxerStream::Status* out, base::OnceClosure quit,
+                  DemuxerStream::Status status,
+                  DemuxerStream::DecoderBufferVector) {
+                 *out = status;
+                 std::move(quit).Run();
+               },
+               out_status, loop.QuitClosure()));
+    loop.Run();
+  };
+
+  // Re-append the exact same init+media segment after ResetParserState and
+  // ForceConfigChange. Even though the VideoDecoderConfig matches, the stream
+  // must signal kConfigChanged at the boundary.
+  manifest_demuxer_->ResetParserState("test", kInfiniteDuration, &offset);
+  manifest_demuxer_->ForceConfigChange("test");
+  ASSERT_TRUE(manifest_demuxer_->AppendAndParseData("test", kInfiniteDuration,
+                                                    &offset, *frag_mp4));
+
+  bool saw_ok_before_change = false;
+  bool saw_config_changed = false;
+  for (int i = 0; i < 500; ++i) {
+    DemuxerStream::Status status = DemuxerStream::kError;
+    read_one(&status);
+    if (status == DemuxerStream::kConfigChanged) {
+      saw_config_changed = true;
+      break;
+    }
+    ASSERT_EQ(status, DemuxerStream::kOk);
+    saw_ok_before_change = true;
+  }
+  EXPECT_TRUE(saw_ok_before_change);
+  EXPECT_TRUE(saw_config_changed);
+
+  // Reading the updated config completes the config change so reads resume.
+  EXPECT_TRUE(video_stream->video_decoder_config().IsValidConfig());
+  DemuxerStream::Status post_change_status = DemuxerStream::kError;
+  read_one(&post_change_status);
+  EXPECT_EQ(post_change_status, DemuxerStream::kOk);
+}
 #endif  // BUILDFLAG(USE_PROPRIETARY_CODECS)
 
 }  // namespace media

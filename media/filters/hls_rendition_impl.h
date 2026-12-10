@@ -6,11 +6,14 @@
 #define MEDIA_FILTERS_HLS_RENDITION_IMPL_H_
 
 #include <array>
+#include <optional>
 
+#include "base/containers/flat_set.h"
 #include "base/sequence_checker.h"
 #include "crypto/aes_cbc.h"
 #include "media/filters/hls_rendition.h"
 #include "media/formats/hls/segment_stream.h"
+#include "url/origin.h"
 
 namespace media {
 
@@ -133,7 +136,17 @@ class MEDIA_EXPORT HlsRenditionImpl : public HlsRendition {
   bool requires_init_segment_ = true;
   bool requires_parser_reset_ = false;
 
+  struct SegmentSecurityState {
+    url::Origin manifest_origin;
+    base::flat_set<url::Origin> response_origins;
+    bool would_taint_origin = false;
+
+    friend bool operator==(const SegmentSecurityState&,
+                           const SegmentSecurityState&) = default;
+  };
+
   std::optional<hls::types::DecimalInteger> last_discontinuity_sequence_num_;
+  std::optional<SegmentSecurityState> last_segment_security_state_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

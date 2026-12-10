@@ -283,6 +283,16 @@ void SourceBufferState::ResetParserState(base::TimeDelta append_window_start,
   media_segment_has_data_for_track_.clear();
 }
 
+void SourceBufferState::ForceConfigChange() {
+  for (const auto& it : audio_streams_) {
+    it.second->ForceConfigChange();
+  }
+
+  for (const auto& it : video_streams_) {
+    it.second->ForceConfigChange();
+  }
+}
+
 void SourceBufferState::Remove(base::TimeDelta start,
                                base::TimeDelta end,
                                base::TimeDelta duration) {

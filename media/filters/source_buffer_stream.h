@@ -160,6 +160,11 @@ class MEDIA_EXPORT SourceBufferStream {
   bool UpdateVideoConfig(const VideoDecoderConfig& config,
                          bool allow_codec_change);
 
+  // Prevents subsequently appended buffers (and config updates) from reusing
+  // any config index created previously, and ensuring a kConfigChange is
+  // signaled across the boundary even if the decoder config matches
+  void ForceConfigChange();
+
   // Returns the largest distance between two adjacent buffers in this stream,
   // or an estimate if no two adjacent buffers have been appended to the stream
   // yet.
@@ -408,6 +413,11 @@ class MEDIA_EXPORT SourceBufferStream {
   // being appended. Each new buffer appended has its config ID set
   // to the value of this field.
   int append_config_index_ = 0;
+
+  // Lower bound for config deduplication in UpdateAudioConfig and
+  // UpdateVideoConfig. Set by ForceConfigChange to prevent buffers after a
+  // security/origin boundary from reusing earlier config IDs.
+  size_t reuse_config_minimum_ = 0;
 
   // Holds the audio/video configs for this stream. |current_config_index_|
   // and |append_config_index_| represent indexes into one of these vectors.

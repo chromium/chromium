@@ -493,9 +493,14 @@ void HlsRenditionImpl::FetchNext(base::OnceClosure cb,
 
   // If this segment has a different init segment than the segment before it,
   // we need to include the init segment before we fetch. Alternatively, if
-  // we've seeked somewhere and flushed old data, we'll need the init segment
-  // again.
+  // we've seeked somewhere and flushed old data, or switched to a different
+  // manifest origin (including via a live reload redirect), we'll need the
+  // init segment again.
   bool include_init = requires_init_segment_ || needs_init;
+  if (last_segment_security_state_) {
+    include_init |= (last_segment_security_state_->manifest_origin !=
+                     segment->GetManifestOrigin());
+  }
 
   bool is_fetching_new_key = false;
   if (auto enc = segment->GetEncryptionData()) {
@@ -546,11 +551,22 @@ void HlsRenditionImpl::OnSegmentData(
     return;
   }
 
+  SegmentSecurityState security_state{
+      segment->GetManifestOrigin(),
+      stream->SecurityInfo().response_origins,
+      stream->SecurityInfo().would_taint_origin,
+  };
+  const bool security_changed = last_segment_security_state_ &&
+                                *last_segment_security_state_ != security_state;
   const bool discontinuity_changed =
       last_discontinuity_sequence_num_.value_or(
           segment->GetDiscontinuitySequenceNumber()) !=
       segment->GetDiscontinuitySequenceNumber();
-  if (discontinuity_changed || requires_parser_reset_) {
+
+  if (security_changed) {
+    engine_host_->ResetParserState(role_, kInfiniteDuration, &parse_offset_);
+    engine_host_->ForceConfigChange(role_);
+  } else if (discontinuity_changed || requires_parser_reset_) {
     engine_host_->ResetParserState(role_, kInfiniteDuration, &parse_offset_);
   }
   requires_parser_reset_ = false;
@@ -562,6 +578,7 @@ void HlsRenditionImpl::OnSegmentData(
   }
 
   last_discontinuity_sequence_num_ = segment->GetDiscontinuitySequenceNumber();
+  last_segment_security_state_ = std::move(security_state);
 
   // Wince we've successfully parsed our data, we can mark that an init segment
   // is not required due to seeking.

@@ -1707,4 +1707,174 @@ TEST_F(HlsRenditionImplUnittest,
   EXPECT_EQ(second_check.Get(), base::Seconds(0));
 }
 
+TEST_F(HlsRenditionImplUnittest,
+       LiveReloadCrossOriginRedirectResetsParserAndForcesConfigChange) {
+  constexpr char kAttackerPlaylist[] =
+      "#EXTM3U\n"
+      "#EXT-X-VERSION:3\n"
+      "#EXT-X-TARGETDURATION:2\n"
+      "#EXT-X-MEDIA-SEQUENCE:0\n"
+      "#EXT-X-MAP:URI=\"init.mp4\"\n"
+      "#EXTINF:2.00000,\n"
+      "seg_0.m4s\n";
+
+  constexpr char kVictimPlaylist[] =
+      "#EXTM3U\n"
+      "#EXT-X-VERSION:3\n"
+      "#EXT-X-TARGETDURATION:2\n"
+      "#EXT-X-MEDIA-SEQUENCE:1\n"
+      "#EXT-X-MAP:URI=\"init.mp4\"\n"
+      "#EXTINF:2.00000,\n"
+      "seg_1.m4s\n"
+      "#EXTINF:2.00000,\n"
+      "seg_2.m4s\n";
+
+  GURL attacker_uri("https://attacker.example/live.m3u8");
+  auto rendition = MakeLiveRendition(attacker_uri, kAttackerPlaylist);
+  ASSERT_NE(rendition, nullptr);
+
+  const std::string seg0 = "attacker_seg0";
+  EXPECT_CALL(*mock_hrh_, UpdateNetworkSpeed(_)).Times(3);
+  EXPECT_CALL(*mock_hrh_,
+              ReadMediaSegment(
+                  MediaSegmentHasUrl("https://attacker.example/seg_0.m4s"),
+                  /*read_chunked=*/false, /*include_init_segment=*/true, _))
+      .WillOnce([&seg0](const hls::MediaSegment&, bool, bool,
+                        HlsDataSourceProvider::ReadCb cb) {
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            seg0, hls::SecurityMetadata::CreateForTesting(
+                      "https://attacker.example",
+                      /*would_taint_origin=*/false)));
+      });
+  EXPECT_CALL(*mock_mdeh_, ForceConfigChange(_)).Times(0);
+  RequireAppend(base::as_byte_span(seg0));
+  RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
+                        base::Seconds(2));
+
+  base::test::TestFuture<base::TimeDelta> first_check;
+  rendition->CheckState(base::Seconds(0), 1.0, first_check.GetCallback());
+  EXPECT_EQ(first_check.Get(), base::Seconds(0));
+
+  // Simulate a live reload redirect to a cross-origin playlist without calling
+  // UpdatePlaylistURI (matching UpdateMediaPlaylistForRole).
+  GURL victim_uri("https://victim.example/live.m3u8");
+  auto parsed_victim = hls::MediaPlaylist::Parse(
+      kVictimPlaylist, victim_uri, url::Origin::Create(victim_uri), 3, nullptr);
+  ASSERT_TRUE(parsed_victim.has_value());
+  rendition->UpdatePlaylist(std::move(parsed_victim).value());
+
+  const std::string seg1 = "victim_seg1";
+  EXPECT_CALL(*mock_hrh_,
+              ReadMediaSegment(
+                  MediaSegmentHasUrl("https://victim.example/seg_1.m4s"),
+                  /*read_chunked=*/false, /*include_init_segment=*/true, _))
+      .WillOnce([&seg1](const hls::MediaSegment&, bool, bool,
+                        HlsDataSourceProvider::ReadCb cb) {
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            seg1, hls::SecurityMetadata::CreateForTesting(
+                      "https://victim.example",
+                      /*would_taint_origin=*/true)));
+      });
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_mdeh_, ResetParserState("test", kInfiniteDuration, _));
+    EXPECT_CALL(*mock_mdeh_, ForceConfigChange("test"));
+    EXPECT_CALL(*mock_mdeh_,
+                AppendAndParseData("test", _, _, base::as_byte_span(seg1)))
+        .WillOnce(Return(true));
+  }
+  RespondWithRangeTwice(base::Seconds(0), base::Seconds(2), base::Seconds(0),
+                        base::Seconds(4));
+
+  base::test::TestFuture<base::TimeDelta> second_check;
+  rendition->CheckState(base::Seconds(1), 1.0, second_check.GetCallback());
+  EXPECT_EQ(second_check.Get(), base::Seconds(0));
+
+  // A subsequent segment from the same victim origin must not re-request the
+  // init segment or force another config change.
+  const std::string seg2 = "victim_seg2";
+  EXPECT_CALL(*mock_hrh_,
+              ReadMediaSegment(
+                  MediaSegmentHasUrl("https://victim.example/seg_2.m4s"),
+                  /*read_chunked=*/false, /*include_init_segment=*/false, _))
+      .WillOnce([&seg2](const hls::MediaSegment&, bool, bool,
+                        HlsDataSourceProvider::ReadCb cb) {
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            seg2, hls::SecurityMetadata::CreateForTesting(
+                      "https://victim.example",
+                      /*would_taint_origin=*/true)));
+      });
+  EXPECT_CALL(*mock_mdeh_, ResetParserState(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_mdeh_, ForceConfigChange(_)).Times(0);
+  RequireAppend(base::as_byte_span(seg2));
+  RespondWithRangeTwice(base::Seconds(0), base::Seconds(4), base::Seconds(0),
+                        base::Seconds(6));
+
+  base::test::TestFuture<base::TimeDelta> third_check;
+  rendition->CheckState(base::Seconds(2), 1.0, third_check.GetCallback());
+  EXPECT_EQ(third_check.Get(), base::Seconds(0));
+}
+
+TEST_F(HlsRenditionImplUnittest, TaintTransitionForcesConfigChange) {
+  constexpr char kPlaylist[] =
+      "#EXTM3U\n"
+      "#EXT-X-VERSION:3\n"
+      "#EXT-X-TARGETDURATION:2\n"
+      "#EXT-X-MEDIA-SEQUENCE:0\n"
+      "#EXTINF:2.00000,\n"
+      "seg_0.ts\n"
+      "#EXTINF:2.00000,\n"
+      "seg_1.ts\n"
+      "#EXT-X-ENDLIST\n";
+
+  auto rendition = MakeVodRendition(kPlaylist);
+  ASSERT_NE(rendition, nullptr);
+
+  const std::string seg0 = "untainted_seg0";
+  const std::string seg1 = "tainted_seg1";
+  EXPECT_CALL(*mock_hrh_, UpdateNetworkSpeed(_)).Times(2);
+  EXPECT_CALL(
+      *mock_hrh_,
+      ReadMediaSegment(MediaSegmentHasUrl("https://example.com/seg_0.ts"),
+                       false, true, _))
+      .WillOnce([&seg0](const hls::MediaSegment&, bool, bool,
+                        HlsDataSourceProvider::ReadCb cb) {
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            seg0, hls::SecurityMetadata::CreateForTesting(
+                      "https://example.com", /*would_taint_origin=*/false)));
+      });
+  RequireAppend(base::as_byte_span(seg0));
+  RespondWithRangeTwice(base::Seconds(0), base::Seconds(0), base::Seconds(0),
+                        base::Seconds(2));
+
+  base::test::TestFuture<base::TimeDelta> first_check;
+  rendition->CheckState(base::Seconds(0), 1.0, first_check.GetCallback());
+  EXPECT_EQ(first_check.Get(), base::Seconds(0));
+
+  EXPECT_CALL(
+      *mock_hrh_,
+      ReadMediaSegment(MediaSegmentHasUrl("https://example.com/seg_1.ts"),
+                       false, false, _))
+      .WillOnce([&seg1](const hls::MediaSegment&, bool, bool,
+                        HlsDataSourceProvider::ReadCb cb) {
+        std::move(cb).Run(StringHlsDataSourceStreamFactory::CreateStream(
+            seg1, hls::SecurityMetadata::CreateForTesting(
+                      "https://example.com", /*would_taint_origin=*/true)));
+      });
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_mdeh_, ResetParserState("test", kInfiniteDuration, _));
+    EXPECT_CALL(*mock_mdeh_, ForceConfigChange("test"));
+    EXPECT_CALL(*mock_mdeh_,
+                AppendAndParseData("test", _, _, base::as_byte_span(seg1)))
+        .WillOnce(Return(true));
+  }
+  RespondWithRangeTwice(base::Seconds(0), base::Seconds(2), base::Seconds(0),
+                        base::Seconds(4));
+
+  base::test::TestFuture<base::TimeDelta> second_check;
+  rendition->CheckState(base::Seconds(1), 1.0, second_check.GetCallback());
+  EXPECT_EQ(second_check.Get(), base::Seconds(0));
+}
+
 }  // namespace media

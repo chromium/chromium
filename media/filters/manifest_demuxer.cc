@@ -481,6 +481,11 @@ void ManifestDemuxer::ResetParserState(std::string_view role,
                                           end, offset);
 }
 
+void ManifestDemuxer::ForceConfigChange(std::string_view role) {
+  CHECK(chunk_demuxer_);
+  chunk_demuxer_->ForceConfigChange(std::string(role));
+}
+
 void ManifestDemuxer::OnError(PipelineStatus error) {
   DCHECK(media_task_runner_->RunsTasksInCurrentSequence());
   CHECK(host_);

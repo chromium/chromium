@@ -91,6 +91,11 @@ class MEDIA_EXPORT ManifestDemuxerEngineHost {
                                 base::TimeDelta end,
                                 base::TimeDelta* offset) = 0;
 
+  // Forces a kConfigChanged boundary before subsequently appended buffers so
+  // the downstream decoder flushes and reinitializes even if the config matches
+  // an earlier one.
+  virtual void ForceConfigChange(std::string_view role) = 0;
+
   // Allow seeking from within an implementation.
   virtual void RequestSeek(base::TimeDelta time) = 0;
 
@@ -240,6 +245,7 @@ class MEDIA_EXPORT ManifestDemuxer : public Demuxer, ManifestDemuxerEngineHost {
   void ResetParserState(std::string_view role,
                         base::TimeDelta end,
                         base::TimeDelta* offset) override;
+  void ForceConfigChange(std::string_view role) override;
   void OnError(PipelineStatus status) override;
   void RequestSeek(base::TimeDelta time) override;
   void SetGroupStartTimestamp(std::string_view role,

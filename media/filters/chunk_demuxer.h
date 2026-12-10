@@ -125,6 +125,10 @@ class MEDIA_EXPORT ChunkDemuxerStream : public DemuxerStream {
                          bool allow_codec_change,
                          MediaLog* media_log);
 
+  // Forces a kConfigChanged boundary before subsequently appended buffers,
+  // even if the decoder config is unchanged.
+  void ForceConfigChange();
+
   void MarkEndOfStream();
   void UnmarkEndOfStream();
 
@@ -422,6 +426,10 @@ class MEDIA_EXPORT ChunkDemuxer : public Demuxer {
   // Returns true if the source buffer associated with |id| has unparsed or
   // incomplete container units remaining in its StreamParser.
   bool HasUnparsedData(const std::string& id);
+
+  // Forces a kConfigChanged boundary before subsequently appended buffers for
+  // the source buffer associated with |id|, even if the decoder config matches.
+  void ForceConfigChange(const std::string& id);
 
   // Returns the 'Generate Timestamps Flag', as described in the MSE Byte Stream
   // Format Registry, for the source buffer associated with |id|.

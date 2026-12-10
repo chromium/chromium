@@ -5902,4 +5902,51 @@ TEST_F(SourceBufferStreamTest,
   CheckExpectedRangesByTimestamp("{ [25,35) }");
 }
 
+TEST_F(SourceBufferStreamTest, ForceConfigChangeWithAndWithoutConfigUpdate) {
+  NewCodedFrameGroupAppend("0K 10");
+  SeekToTimestampMs(0);
+
+  // Force a config change and pass the exact same config: must not reuse index
+  // 0, so a kConfigChange is emitted before timestamp 20.
+  stream_->ForceConfigChange();
+  EXPECT_TRUE(stream_->UpdateVideoConfig(video_config_, false));
+  NewCodedFrameGroupAppend("20K 30");
+
+  // Force another config change without calling UpdateVideoConfig (e.g. a
+  // container/append with no new init segment): SetConfigIds duplicates the
+  // active config and emits kConfigChange before timestamp 40.
+  stream_->ForceConfigChange();
+  // Calling ForceConfigChange twice before an append is idempotent.
+  stream_->ForceConfigChange();
+  NewCodedFrameGroupAppend("40D10K");
+
+  // Updating with the same config again without another ForceConfigChange
+  // reuses the current epoch's config index (no spurious kConfigChange).
+  EXPECT_TRUE(stream_->UpdateVideoConfig(video_config_, false));
+  NewCodedFrameGroupAppend("50D10K");
+
+  scoped_refptr<StreamParserBuffer> buffer;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buffer));
+  EXPECT_EQ(buffer->timestamp(), base::Milliseconds(0));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buffer));
+  EXPECT_EQ(buffer->timestamp(), base::Milliseconds(10));
+
+  EXPECT_TRUE(stream_->IsNextBufferConfigChanged());
+  EXPECT_STATUS_FOR_STREAM_OP(kConfigChange, GetNextBuffer(&buffer));
+  CheckVideoConfig(video_config_);
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buffer));
+  EXPECT_EQ(buffer->timestamp(), base::Milliseconds(20));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buffer));
+  EXPECT_EQ(buffer->timestamp(), base::Milliseconds(30));
+
+  EXPECT_TRUE(stream_->IsNextBufferConfigChanged());
+  EXPECT_STATUS_FOR_STREAM_OP(kConfigChange, GetNextBuffer(&buffer));
+  CheckVideoConfig(video_config_);
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buffer));
+  EXPECT_EQ(buffer->timestamp(), base::Milliseconds(40));
+  EXPECT_FALSE(stream_->IsNextBufferConfigChanged());
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buffer));
+  EXPECT_EQ(buffer->timestamp(), base::Milliseconds(50));
+}
+
 }  // namespace media

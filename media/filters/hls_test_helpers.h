@@ -122,6 +122,7 @@ class MockManifestDemuxerEngineHost : public ManifestDemuxerEngineHost {
               ResetParserState,
               (std::string_view, base::TimeDelta, base::TimeDelta*),
               (override));
+  MOCK_METHOD(void, ForceConfigChange, (std::string_view), (override));
   MOCK_METHOD(void, OnError, (PipelineStatus), (override));
   MOCK_METHOD(void, RequestSeek, (base::TimeDelta), (override));
   MOCK_METHOD(void,

@@ -91,6 +91,10 @@ class MEDIA_EXPORT SourceBufferState {
                         base::TimeDelta append_window_end,
                         base::TimeDelta* timestamp_offset);
 
+  // Forces a kConfigChanged boundary before any subsequently appended buffers
+  // on all streams managed by this object.
+  void ForceConfigChange();
+
   // Calls Remove(|start|, |end|, |duration|) on all
   // ChunkDemuxerStreams managed by this object.
   void Remove(base::TimeDelta start,

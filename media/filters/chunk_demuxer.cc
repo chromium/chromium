@@ -252,6 +252,13 @@ bool ChunkDemuxerStream::UpdateVideoConfig(const VideoDecoderConfig& config,
   return stream_->UpdateVideoConfig(config, allow_codec_change);
 }
 
+void ChunkDemuxerStream::ForceConfigChange() {
+  base::AutoLock auto_lock(lock_);
+  if (stream_) {
+    stream_->ForceConfigChange();
+  }
+}
+
 void ChunkDemuxerStream::MarkEndOfStream() {
   base::AutoLock auto_lock(lock_);
   stream_->MarkEndOfStream();
@@ -1269,6 +1276,15 @@ bool ChunkDemuxer::HasUnparsedData(const std::string& id) {
   CHECK(IsValidId_Locked(id));
 
   return source_state_map_[id]->HasUnparsedData();
+}
+
+void ChunkDemuxer::ForceConfigChange(const std::string& id) {
+  base::AutoLock auto_lock(lock_);
+  DVLOG(1) << "ForceConfigChange(" << id << ")";
+  DCHECK(!id.empty());
+  CHECK(IsValidId_Locked(id));
+
+  source_state_map_[id]->ForceConfigChange();
 }
 
 bool ChunkDemuxer::GetGenerateTimestampsFlag(const std::string& id) {

@@ -730,6 +730,23 @@ bool SourceBufferStream::UpdateMaxInterbufferDtsDistance(
 }
 
 void SourceBufferStream::SetConfigIds(const BufferQueue& buffers) {
+  // When a midstream config change is requested by HLS splicing media from two
+  // origins, it will update `reuse_config_minimum_`. This tells us to always
+  // inject a new config for the latest set of buffers as they are being
+  // appended. This will cause the decoder to ensure that no mixing of the data
+  // from separate origins can happen.
+  if (static_cast<size_t>(append_config_index_) < reuse_config_minimum_) {
+    if (!audio_configs_.empty()) {
+      const AudioDecoderConfig copy = audio_configs_[append_config_index_];
+      append_config_index_ = audio_configs_.size();
+      audio_configs_.push_back(copy);
+    } else {
+      DCHECK(!video_configs_.empty());
+      const VideoDecoderConfig copy = video_configs_[append_config_index_];
+      append_config_index_ = video_configs_.size();
+      video_configs_.push_back(copy);
+    }
+  }
   for (BufferQueue::const_iterator itr = buffers.begin();
        itr != buffers.end(); ++itr) {
     (*itr)->SetConfigId(append_config_index_);
@@ -1793,7 +1810,7 @@ bool SourceBufferStream::UpdateAudioConfig(const AudioDecoderConfig& config,
   }
 
   // Check to see if the new config matches an existing one.
-  for (size_t i = 0; i < audio_configs_.size(); ++i) {
+  for (size_t i = reuse_config_minimum_; i < audio_configs_.size(); ++i) {
     if (config.Matches(audio_configs_[i])) {
       append_config_index_ = i;
       return true;
@@ -1843,7 +1860,7 @@ bool SourceBufferStream::UpdateVideoConfig(const VideoDecoderConfig& config,
   }
 
   // Check to see if the new config matches an existing one.
-  for (size_t i = 0; i < video_configs_.size(); ++i) {
+  for (size_t i = reuse_config_minimum_; i < video_configs_.size(); ++i) {
     if (config.Matches(video_configs_[i])) {
       append_config_index_ = i;
       return true;
@@ -1873,6 +1890,11 @@ bool SourceBufferStream::UpdateVideoConfig(const VideoDecoderConfig& config,
   }
 
   return true;
+}
+
+void SourceBufferStream::ForceConfigChange() {
+  reuse_config_minimum_ =
+      !audio_configs_.empty() ? audio_configs_.size() : video_configs_.size();
 }
 
 void SourceBufferStream::CompleteConfigChange() {
