@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <ranges>
+#include <utility>
 
 #include "base/bits.h"
 #include "base/compiler_specific.h"
@@ -33,8 +34,15 @@ AudioBuffer::ExternalMemory::ExternalMemory() = default;
 AudioBuffer::ExternalMemory::ExternalMemory(base::span<uint8_t> span)
     : span_(span) {}
 AudioBuffer::ExternalMemory::~ExternalMemory() = default;
-AudioBuffer::ExternalMemory::ExternalMemory(const ExternalMemory&) = default;
-AudioBuffer::ExternalMemory::ExternalMemory(ExternalMemory&&) = default;
+AudioBuffer::ExternalMemory::ExternalMemory(ExternalMemory&& other)
+    : span_(std::exchange(other.span_, {})) {}
+AudioBuffer::ExternalMemory& AudioBuffer::ExternalMemory::operator=(
+    ExternalMemory&& other) {
+  if (this != &other) {
+    span_ = std::exchange(other.span_, {});
+  }
+  return *this;
+}
 
 namespace {
 
@@ -45,6 +53,8 @@ class SelfOwnedMemory : public AudioBuffer::ExternalMemory {
             base::AlignedUninit<uint8_t>(size, AudioBus::kChannelAlignment)) {
     span_ = heap_array_.as_span();
   }
+
+  ~SelfOwnedMemory() override { span_ = {}; }
 
  private:
   base::AlignedHeapArray<uint8_t> heap_array_;
@@ -105,6 +115,7 @@ AudioBufferMemoryPool::ExternalMemoryFromPool::~ExternalMemoryFromPool() {
     auto pool = std::move(pool_);
     pool->ReturnBuffer(std::move(*this));
   }
+  span_ = {};
 }
 
 size_t AudioBufferMemoryPool::GetPoolSizeForTesting() {

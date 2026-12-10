@@ -47,14 +47,19 @@ class MEDIA_EXPORT AudioBuffer
    public:
     explicit ExternalMemory(base::span<uint8_t> span);
     virtual ~ExternalMemory();
-    ExternalMemory(const ExternalMemory&);
-    ExternalMemory(ExternalMemory&&);
+    ExternalMemory(const ExternalMemory&) = delete;
+    ExternalMemory& operator=(const ExternalMemory&) = delete;
 
     base::span<uint8_t> span() { return span_; }
 
    protected:
     ExternalMemory();
-    base::raw_span<uint8_t, DanglingUntriaged> span_;
+    ExternalMemory(ExternalMemory&&);
+    ExternalMemory& operator=(ExternalMemory&&);
+
+    // Subclasses that own the backing storage must clear `span_` before
+    // destroying it.
+    base::raw_span<uint8_t> span_;
   };
 
 

@@ -294,6 +294,8 @@ class ArrayBufferContentsAsAudioExternalMemory
              UNSAFE_TODO(contents_data + contents_.DataLength()));
   }
 
+  ~ArrayBufferContentsAsAudioExternalMemory() override { span_ = {}; }
+
  private:
   ArrayBufferContents contents_;
 };

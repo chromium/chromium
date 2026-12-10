@@ -10,6 +10,7 @@
 #include <array>
 #include <limits>
 #include <memory>
+#include <type_traits>
 
 #include "base/bits.h"
 #include "base/compiler_specific.h"
@@ -49,13 +50,23 @@ class TestExternalMemory : public media::AudioBuffer::ExternalMemory {
  public:
   explicit TestExternalMemory(std::vector<uint8_t> contents)
       : contents_(std::move(contents)) {
-    span_ =
-        UNSAFE_TODO(base::span<uint8_t>(contents_.data(), contents_.size()));
+    span_ = base::span(contents_);
   }
+
+  ~TestExternalMemory() override { span_ = {}; }
 
  private:
   std::vector<uint8_t> contents_;
 };
+
+static_assert(!std::is_copy_constructible_v<AudioBuffer::ExternalMemory>);
+static_assert(!std::is_copy_assignable_v<AudioBuffer::ExternalMemory>);
+static_assert(!std::is_move_constructible_v<AudioBuffer::ExternalMemory>);
+static_assert(!std::is_move_assignable_v<AudioBuffer::ExternalMemory>);
+static_assert(!std::is_copy_constructible_v<
+              AudioBufferMemoryPool::ExternalMemoryFromPool>);
+static_assert(std::is_move_constructible_v<
+              AudioBufferMemoryPool::ExternalMemoryFromPool>);
 
 static std::vector<float*> WrapChannelsAsVector(AudioBus* bus) {
   std::vector<float*> channels(bus->channels());
