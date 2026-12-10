@@ -40,9 +40,9 @@ static inline bool TransformOriginIsFixed(const ComputedStyle& style) {
          style.GetTransformOrigin().Y().IsFixed();
 }
 
-// static
-void TransformHelper::UpdateOffsetPath(SVGElement& element,
-                                       const ComputedStyle* old_style) {
+namespace transform_helper {
+
+void UpdateOffsetPath(SVGElement& element, const ComputedStyle* old_style) {
   const ComputedStyle& new_style = element.ComputedStyleRef();
   OffsetPathOperation* new_offset = new_style.OffsetPath();
   OffsetPathOperation* old_offset =
@@ -63,7 +63,7 @@ void TransformHelper::UpdateOffsetPath(SVGElement& element,
   }
 }
 
-bool TransformHelper::DependsOnReferenceBox(const ComputedStyle& style) {
+bool DependsOnReferenceBox(const ComputedStyle& style) {
   // We're passing kExcludeMotionPath here because we're checking that
   // explicitly later.
   if (!TransformOriginIsFixed(style) &&
@@ -79,9 +79,8 @@ bool TransformHelper::DependsOnReferenceBox(const ComputedStyle& style) {
   return false;
 }
 
-bool TransformHelper::CheckReferenceBoxDependencies(
-    const ComputedStyle& old_style,
-    const ComputedStyle& style) {
+bool CheckReferenceBoxDependencies(const ComputedStyle& old_style,
+                                   const ComputedStyle& style) {
   const ETransformBox transform_box =
       style.UsedTransformBox(ComputedStyle::TransformBoxContext::kSvg);
   // Changes to fill-box and view-box are handled by the
@@ -92,8 +91,7 @@ bool TransformHelper::CheckReferenceBoxDependencies(
   return StrokeBoundingBoxMayHaveChanged(old_style, style);
 }
 
-gfx::RectF TransformHelper::ComputeReferenceBox(
-    const LayoutObject& layout_object) {
+gfx::RectF ComputeReferenceBox(const LayoutObject& layout_object) {
   const ComputedStyle& style = layout_object.Style();
   gfx::RectF reference_box;
   switch (style.UsedTransformBox(ComputedStyle::TransformBoxContext::kSvg)) {
@@ -118,7 +116,7 @@ gfx::RectF TransformHelper::ComputeReferenceBox(
   return reference_box;
 }
 
-bool TransformHelper::HasCss3DTransform(const LayoutObject& object) {
+bool HasCss3DTransform(const LayoutObject& object) {
   if (!RuntimeEnabledFeatures::SvgCss3dTransformsEnabled()) {
     return false;
   }
@@ -136,7 +134,7 @@ bool TransformHelper::HasCss3DTransform(const LayoutObject& object) {
   return style.Has3DTransformOperation() || style.Transform().Has3DOperation();
 }
 
-AffineTransform TransformHelper::ComputeTransform(
+AffineTransform ComputeTransform(
     UseCounter& use_counter,
     const ComputedStyle& style,
     const gfx::RectF& reference_box,
@@ -146,7 +144,7 @@ AffineTransform TransformHelper::ComputeTransform(
       use_counter, style, reference_box, apply_transform_origin));
 }
 
-gfx::Transform TransformHelper::ComputeTransform3D(
+gfx::Transform ComputeTransform3D(
     UseCounter& use_counter,
     const ComputedStyle& style,
     const gfx::RectF& reference_box,
@@ -178,8 +176,7 @@ gfx::Transform TransformHelper::ComputeTransform3D(
   return transform;
 }
 
-gfx::Transform TransformHelper::LocalToSVGParentTransform3D(
-    const LayoutObject& object) {
+gfx::Transform LocalToSVGParentTransform3D(const LayoutObject& object) {
   if (!HasCss3DTransform(object)) {
     return object.LocalToSVGParentTransform().ToTransform();
   }
@@ -192,7 +189,7 @@ gfx::Transform TransformHelper::LocalToSVGParentTransform3D(
                                            reference_box);
 }
 
-AffineTransform TransformHelper::ComputeTransformIncludingMotion(
+AffineTransform ComputeTransformIncludingMotion(
     const SVGElement& element,
     const gfx::RectF& reference_box) {
   // Flatten any 3D transform.
@@ -200,7 +197,7 @@ AffineTransform TransformHelper::ComputeTransformIncludingMotion(
       ComputeTransformIncludingMotion3D(element, reference_box));
 }
 
-gfx::Transform TransformHelper::ComputeTransformIncludingMotion3D(
+gfx::Transform ComputeTransformIncludingMotion3D(
     const SVGElement& element,
     const gfx::RectF& reference_box) {
   const LayoutObject& layout_object = *element.GetLayoutObject();
@@ -216,16 +213,14 @@ gfx::Transform TransformHelper::ComputeTransformIncludingMotion3D(
   return matrix;
 }
 
-AffineTransform TransformHelper::ComputeTransformIncludingMotion(
-    const SVGElement& element) {
+AffineTransform ComputeTransformIncludingMotion(const SVGElement& element) {
   const LayoutObject& layout_object = *element.GetLayoutObject();
   const gfx::RectF reference_box = ComputeReferenceBox(layout_object);
   return ComputeTransformIncludingMotion(element, reference_box);
 }
 
-gfx::PointF TransformHelper::ComputeTransformOrigin(
-    const ComputedStyle& style,
-    const gfx::RectF& reference_box) {
+gfx::PointF ComputeTransformOrigin(const ComputedStyle& style,
+                                   const gfx::RectF& reference_box) {
   gfx::PointF origin(FloatValueForLength(style.GetTransformOrigin().X(),
                                          reference_box.width()) +
                          reference_box.x(),
@@ -235,5 +230,7 @@ gfx::PointF TransformHelper::ComputeTransformOrigin(
   // See the comment in ComputeTransform() for the reason of scaling by 1/zoom.
   return gfx::ScalePoint(origin, 1 / style.EffectiveZoom());
 }
+
+}  // namespace transform_helper
 
 }  // namespace blink

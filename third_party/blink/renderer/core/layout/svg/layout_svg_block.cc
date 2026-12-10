@@ -92,7 +92,7 @@ void LayoutSVGBlock::UpdateTransformBeforeLayout() {
   if (!needs_transform_update_) {
     return;
   }
-  local_transform_ = TransformHelper::ComputeTransformIncludingMotion(
+  local_transform_ = transform_helper::ComputeTransformIncludingMotion(
       *GetElement(), gfx::RectF());
 }
 
@@ -110,8 +110,8 @@ bool LayoutSVGBlock::UpdateTransformAfterLayout(
   }
   if (!needs_transform_update_)
     return false;
-  const gfx::RectF reference_box = TransformHelper::ComputeReferenceBox(*this);
-  local_transform_ = TransformHelper::ComputeTransformIncludingMotion(
+  const gfx::RectF reference_box = transform_helper::ComputeReferenceBox(*this);
+  local_transform_ = transform_helper::ComputeTransformIncludingMotion(
       *GetElement(), reference_box);
   needs_transform_update_ = false;
   return true;
@@ -131,9 +131,9 @@ void LayoutSVGBlock::StyleDidChange(
   DCHECK_EQ(HasTransformRelatedProperty(),
             new_style.HasTransformRelatedPropertyForSVG());
 
-  TransformHelper::UpdateOffsetPath(*GetElement(), old_style);
+  transform_helper::UpdateOffsetPath(*GetElement(), old_style);
   transform_uses_reference_box_ =
-      TransformHelper::DependsOnReferenceBox(new_style);
+      transform_helper::DependsOnReferenceBox(new_style);
 
   if (diff.NeedsFullLayout()) {
     if (diff.transform_changed) {

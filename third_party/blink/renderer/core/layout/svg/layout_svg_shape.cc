@@ -99,9 +99,9 @@ void LayoutSVGShape::StyleDidChange(
     SetNeedsBoundariesUpdate();
   }
 
-  TransformHelper::UpdateOffsetPath(*GetElement(), old_style);
+  transform_helper::UpdateOffsetPath(*GetElement(), old_style);
   transform_uses_reference_box_ =
-      TransformHelper::DependsOnReferenceBox(new_style);
+      transform_helper::DependsOnReferenceBox(new_style);
   svg_resources::UpdatePaints(*this, old_style, new_style);
 
   if (old_style) {
@@ -119,8 +119,8 @@ void LayoutSVGShape::StyleDidChange(
     }
 
     if (transform_uses_reference_box_ && !needs_transform_update_) {
-      if (TransformHelper::CheckReferenceBoxDependencies(*old_style,
-                                                         new_style)) {
+      if (transform_helper::CheckReferenceBoxDependencies(*old_style,
+                                                          new_style)) {
         SetNeedsTransformUpdate();
         SetNeedsPaintPropertyUpdate();
       }
@@ -456,7 +456,7 @@ bool LayoutSVGShape::UpdateAfterSVGLayout(const SVGLayoutInfo& layout_info,
   bool updated_transform = false;
   if (needs_transform_update_) {
     local_transform_ =
-        TransformHelper::ComputeTransformIncludingMotion(*GetElement());
+        transform_helper::ComputeTransformIncludingMotion(*GetElement());
     needs_transform_update_ = false;
     updated_transform = true;
   }

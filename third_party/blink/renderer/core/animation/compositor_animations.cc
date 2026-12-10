@@ -1099,7 +1099,7 @@ void CompositorAnimations::GetAnimationOnCompositor(
             ComputedStyleUtils::ReferenceBoxForTransform(layout_object).size());
         // CSS transforms operate in zoomed pixels, while SVG child transform
         // nodes operate in unzoomed SVG user units because zoom is applied at
-        // the SVG root (see TransformHelper::ComputeTransform3D()).
+        // the SVG root (see transform_helper::ComputeTransform3D()).
         float zoom_factor = 1.0f;
         if (RuntimeEnabledFeatures::
                 CompositeZoomedSVGTransformAnimationsEnabled() &&

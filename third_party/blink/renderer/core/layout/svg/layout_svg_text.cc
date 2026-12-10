@@ -60,8 +60,8 @@ void LayoutSVGText::StyleDidChange(
 
   if (old_style) {
     if (transform_uses_reference_box_ && !needs_transform_update_) {
-      if (TransformHelper::CheckReferenceBoxDependencies(*old_style,
-                                                         new_style)) {
+      if (transform_helper::CheckReferenceBoxDependencies(*old_style,
+                                                          new_style)) {
         SetNeedsTransformUpdate();
         SetNeedsPaintPropertyUpdate();
       }

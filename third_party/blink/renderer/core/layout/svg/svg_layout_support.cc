@@ -109,8 +109,9 @@ static gfx::RectF MapToSVGRootIncludingFilter(
   const LayoutObject* parent = &object;
   for (; !parent->IsSVGRoot(); parent = parent->Parent()) {
     visual_rect = ApplyFiltersToRect(*parent, visual_rect);
-    visual_rect = TransformHelper::LocalToSVGParentTransform3D(*parent).MapRect(
-        visual_rect);
+    visual_rect =
+        transform_helper::LocalToSVGParentTransform3D(*parent).MapRect(
+            visual_rect);
   }
 
   return To<LayoutSVGRoot>(*parent).LocalToBorderBoxTransform3D().MapRect(
@@ -129,7 +130,7 @@ static const LayoutSVGRoot& ComputeTransformToSVGRoot(
       *filter_skipped = true;
     }
     root_border_box_transform.PostConcat(
-        TransformHelper::LocalToSVGParentTransform3D(*parent));
+        transform_helper::LocalToSVGParentTransform3D(*parent));
   }
 
   const auto& svg_root = To<LayoutSVGRoot>(*parent);
@@ -187,7 +188,7 @@ void MapLocalToAncestor(const LayoutObject& object,
   }
   LayoutObject* parent = object.Parent();
   gfx::Transform transform =
-      TransformHelper::LocalToSVGParentTransform3D(object);
+      transform_helper::LocalToSVGParentTransform3D(object);
 
   // At the SVG/HTML boundary (aka LayoutSVGRoot), we apply the
   // localToBorderBoxTransform to map an element from SVG viewport coordinates

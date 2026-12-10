@@ -19,69 +19,67 @@ namespace blink {
 class SVGElement;
 class LayoutObject;
 
-class TransformHelper {
-  STATIC_ONLY(TransformHelper);
+namespace transform_helper {
 
- public:
-  static void UpdateOffsetPath(SVGElement&, const ComputedStyle*);
-  // Returns true if the passed in ComputedStyle has a transform that needs to
-  // resolve against the reference box.
-  static bool DependsOnReferenceBox(const ComputedStyle&);
+void UpdateOffsetPath(SVGElement&, const ComputedStyle*);
+// Returns true if the passed in ComputedStyle has a transform that needs to
+// resolve against the reference box.
+bool DependsOnReferenceBox(const ComputedStyle&);
 
-  // Check if ComputedStyle has changed in a way that could be reflected in the
-  // transform reference box.
-  static bool CheckReferenceBoxDependencies(const ComputedStyle& old_style,
-                                            const ComputedStyle& style);
+// Check if ComputedStyle has changed in a way that could be reflected in the
+// transform reference box.
+bool CheckReferenceBoxDependencies(const ComputedStyle& old_style,
+                                   const ComputedStyle& style);
 
-  // Computes the reference box for the LayoutObject based on the
-  // 'transform-box'. Applies zoom if needed.
-  static gfx::RectF ComputeReferenceBox(const LayoutObject&);
+// Computes the reference box for the LayoutObject based on the
+// 'transform-box'. Applies zoom if needed.
+gfx::RectF ComputeReferenceBox(const LayoutObject&);
 
-  // True if the object's style has 3D transform components (including
-  // perspective()) that would be lost when flattening to an AffineTransform,
-  // and the object is on the SvgCss3dTransforms rendering path.
-  static bool HasCss3DTransform(const LayoutObject&);
+// True if the object's style has 3D transform components (including
+// perspective()) that would be lost when flattening to an AffineTransform,
+// and the object is on the SvgCss3dTransforms rendering path.
+bool HasCss3DTransform(const LayoutObject&);
 
-  // Compute the transform for the LayoutObject based on the various
-  // 'transform*' properties. Flattens any 3D components to 2D affine.
-  static AffineTransform ComputeTransform(UseCounter&,
-                                          const ComputedStyle&,
-                                          const gfx::RectF& reference_box,
-                                          ComputedStyle::ApplyTransformOrigin);
+// Compute the transform for the LayoutObject based on the various
+// 'transform*' properties. Flattens any 3D components to 2D affine.
+AffineTransform ComputeTransform(UseCounter&,
+                                 const ComputedStyle&,
+                                 const gfx::RectF& reference_box,
+                                 ComputedStyle::ApplyTransformOrigin);
 
-  // Like the above, but preserves 3D components (perspective(), rotateX/Y,
-  // translateZ, ...) of the transform.
-  static gfx::Transform ComputeTransform3D(UseCounter&,
-                                           const ComputedStyle&,
-                                           const gfx::RectF& reference_box,
-                                           ComputedStyle::ApplyTransformOrigin);
+// Like the above, but preserves 3D components (perspective(), rotateX/Y,
+// translateZ, ...) of the transform.
+gfx::Transform ComputeTransform3D(UseCounter&,
+                                  const ComputedStyle&,
+                                  const gfx::RectF& reference_box,
+                                  ComputedStyle::ApplyTransformOrigin);
 
-  // The object's complete local-to-parent transform (CSS transform, <use>
-  // x/y translation and motion transform), preserving 3D components.
-  // Returns the (flattened) LocalToSVGParentTransform() for objects without
-  // 3D transform components.
-  static gfx::Transform LocalToSVGParentTransform3D(const LayoutObject&);
+// The object's complete local-to-parent transform (CSS transform, <use>
+// x/y translation and motion transform), preserving 3D components.
+// Returns the (flattened) LocalToSVGParentTransform() for objects without
+// 3D transform components.
+gfx::Transform LocalToSVGParentTransform3D(const LayoutObject&);
 
-  // Compute the transform for the SVGElement (which is assumed to have an
-  // associated LayoutObject) based on the various 'transform*' properties,
-  // using the specified reference box. Will also include a motion transform
-  // (from <animateMotion>) if one has been specified.
-  static AffineTransform ComputeTransformIncludingMotion(
-      const SVGElement& element,
-      const gfx::RectF& reference_box);
+// Compute the transform for the SVGElement (which is assumed to have an
+// associated LayoutObject) based on the various 'transform*' properties,
+// using the specified reference box. Will also include a motion transform
+// (from <animateMotion>) if one has been specified.
+AffineTransform ComputeTransformIncludingMotion(
+    const SVGElement& element,
+    const gfx::RectF& reference_box);
 
-  // Like the above, but also computes the reference box.
-  static AffineTransform ComputeTransformIncludingMotion(
-      const SVGElement& element);
+// Like the above, but also computes the reference box.
+AffineTransform ComputeTransformIncludingMotion(const SVGElement& element);
 
-  // Like the above, but preserves 3D components of the transform.
-  static gfx::Transform ComputeTransformIncludingMotion3D(
-      const SVGElement& element,
-      const gfx::RectF& reference_box);
+// Like the above, but preserves 3D components of the transform.
+gfx::Transform ComputeTransformIncludingMotion3D(
+    const SVGElement& element,
+    const gfx::RectF& reference_box);
 
-  static gfx::PointF ComputeTransformOrigin(const ComputedStyle&,
-                                            const gfx::RectF& reference_box);
-};
+gfx::PointF ComputeTransformOrigin(const ComputedStyle&,
+                                   const gfx::RectF& reference_box);
+
+}  // namespace transform_helper
 
 // The following enumeration is used to optimize cases where the scale is known
 // to be invariant (see: LayoutSVGContainer::UpdateSVGLayout and

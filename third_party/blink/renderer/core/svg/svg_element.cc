@@ -276,8 +276,8 @@ AffineTransform SVGElement::CalculateTransform(
   AffineTransform matrix;
   if (layout_object && layout_object->HasTransform()) {
     const gfx::RectF reference_box =
-        TransformHelper::ComputeReferenceBox(*layout_object);
-    matrix = TransformHelper::ComputeTransform(
+        transform_helper::ComputeReferenceBox(*layout_object);
+    matrix = transform_helper::ComputeTransform(
         GetDocument(), layout_object->Style(), reference_box,
         ComputedStyle::kIncludeTransformOrigin);
   }

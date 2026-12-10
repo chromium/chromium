@@ -56,7 +56,7 @@ ClipStrategy ModifyStrategyForClipPath(const LayoutObject& layout_object,
   }
   // PathFromElement() would flatten a 3D transform.
   // TODO(crbug.com/41310059): Support 3D transforms on clip path content.
-  if (TransformHelper::HasCss3DTransform(layout_object)) {
+  if (transform_helper::HasCss3DTransform(layout_object)) {
     return ClipStrategy::kMask;
   }
   return strategy;

@@ -211,7 +211,7 @@ bool SVGContentContainer::UpdateBoundingBoxes() {
     if (!HasValidBoundingBoxForContainer(*current))
       continue;
     const gfx::Transform transform =
-        TransformHelper::LocalToSVGParentTransform3D(*current);
+        transform_helper::LocalToSVGParentTransform3D(*current);
     UpdateObjectBoundingBox(
         object_bounding_box, object_bounding_box_valid_,
         transform.MapRect(ObjectBoundsForPropagation(*current)));
@@ -236,7 +236,7 @@ gfx::RectF SVGContentContainer::ComputeVisualOverflowRect(
       continue;
     }
     const gfx::Transform transform =
-        TransformHelper::LocalToSVGParentTransform3D(*current);
+        transform_helper::LocalToSVGParentTransform3D(*current);
     gfx::RectF child_bounds =
         ::blink::ComputeVisualOverflowRect(*current, option);
     visual_overflow.Union(transform.MapRect(child_bounds));
@@ -267,7 +267,7 @@ gfx::RectF SVGContentContainer::ComputeStrokeBoundingBox() const {
       continue;
     }
     const gfx::Transform transform =
-        TransformHelper::LocalToSVGParentTransform3D(*child);
+        transform_helper::LocalToSVGParentTransform3D(*child);
     stroke_bbox.Union(transform.MapRect(child->StrokeBoundingBox()));
   }
   return stroke_bbox;

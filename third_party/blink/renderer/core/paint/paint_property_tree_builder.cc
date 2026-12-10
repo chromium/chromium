@@ -1335,7 +1335,7 @@ static bool NeedsTransformForSVGChild(
   }
   // A purely-3D transform (e.g. translateZ()) has an identity
   // LocalToSVGParentTransform().
-  if (TransformHelper::HasCss3DTransform(object)) {
+  if (transform_helper::HasCss3DTransform(object)) {
     return true;
   }
   return !object.LocalToSVGParentTransform().IsIdentity();
@@ -1346,31 +1346,31 @@ FragmentPaintPropertyTreeBuilder::TransformAndOriginForSVGChild() const {
   if (full_context_.direct_compositing_reasons.Has(
           CompositingReason::kActiveTransformAnimation)) {
     const gfx::RectF reference_box =
-        TransformHelper::ComputeReferenceBox(object_);
+        transform_helper::ComputeReferenceBox(object_);
     // Composited transform animation works only if
     // LocalToSVGParentTransform() reflects the CSS transform properties.
     // If this fails, we need to exclude the case in
     // CompositorAnimations::CanStartTransformAnimationOnCompositorForSVG().
-    DCHECK_EQ(TransformHelper::ComputeTransform(
+    DCHECK_EQ(transform_helper::ComputeTransform(
                   object_.GetDocument(), object_.Style(), reference_box,
                   ComputedStyle::kIncludeTransformOrigin),
               object_.LocalToSVGParentTransform());
     // For composited transform animation to work, we need to store transform
     // origin separately. It's baked in object_.LocalToSVGParentTransform().
     gfx::Transform matrix =
-        TransformHelper::HasCss3DTransform(object_)
-            ? TransformHelper::ComputeTransform3D(
+        transform_helper::HasCss3DTransform(object_)
+            ? transform_helper::ComputeTransform3D(
                   object_.GetDocument(), object_.Style(), reference_box,
                   ComputedStyle::kExcludeTransformOrigin)
-            : TransformHelper::ComputeTransform(
+            : transform_helper::ComputeTransform(
                   object_.GetDocument(), object_.Style(), reference_box,
                   ComputedStyle::kExcludeTransformOrigin)
                   .ToTransform();
-    return {matrix, gfx::Point3F(TransformHelper::ComputeTransformOrigin(
+    return {matrix, gfx::Point3F(transform_helper::ComputeTransformOrigin(
                         object_.Style(), reference_box))};
   }
-  if (TransformHelper::HasCss3DTransform(object_)) {
-    return {TransformHelper::LocalToSVGParentTransform3D(object_)};
+  if (transform_helper::HasCss3DTransform(object_)) {
+    return {transform_helper::LocalToSVGParentTransform3D(object_)};
   }
   return {object_.LocalToSVGParentTransform().ToTransform()};
 }

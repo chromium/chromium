@@ -113,7 +113,7 @@ bool LayoutSVGContainer::UpdateAfterSVGLayout(
   }
   if (needs_transform_update_) {
     const gfx::RectF reference_box =
-        TransformHelper::ComputeReferenceBox(*this);
+        transform_helper::ComputeReferenceBox(*this);
     transform_change =
         std::max(UpdateLocalTransform(reference_box), transform_change);
     needs_transform_update_ = false;

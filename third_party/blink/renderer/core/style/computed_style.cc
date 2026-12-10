@@ -1747,7 +1747,7 @@ void ComputedStyle::ApplyMotionPathTransform(float origin_x,
     // a display-locked subtree incorrectly use an empty (i.e., blocked by
     // display locking) offset-path. Supporting layout queries requires adding
     // a layout usage mode and plumbing the client LayoutObject/Node (including
-    // for SVG children, where TransformHelper passes a null box) to ensure
+    // for SVG children, where transform_helper passes a null box) to ensure
     // forced-layout updates on a locked subtree (e.g., lockedPath.getBBox())
     // don't let unlocked elements resolve a paint-locked offset-path during
     // layout and paint with it.

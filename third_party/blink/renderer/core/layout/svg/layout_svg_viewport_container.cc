@@ -71,7 +71,7 @@ SVGTransformChange LayoutSVGViewportContainer::UpdateLocalTransform(
 
   local_to_parent_transform_ = ComputeViewboxTransform();
 
-  local_transform_ = TransformHelper::ComputeTransformIncludingMotion(
+  local_transform_ = transform_helper::ComputeTransformIncludingMotion(
       *GetElement(), reference_box);
 
   // If both `transform` and `viewBox` are applied to an element two new

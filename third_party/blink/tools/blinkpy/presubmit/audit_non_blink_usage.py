@@ -904,6 +904,7 @@ _CONFIG = [
             'svg_resources::.+',
             'touch_action_util::.+',
             'trace_event::.+',
+            'transform_helper::.+',
             'uchar::.+',
             'unicode::.+',
             'v8_compile_hints::.+',

@@ -101,7 +101,7 @@ TransformedHitTestLocation::TransformedHitTestLocation(
     const HitTestLocation& location,
     const LayoutObject& object)
     : location_(nullptr) {
-  if (TransformHelper::HasCss3DTransform(object)) [[unlikely]] {
+  if (transform_helper::HasCss3DTransform(object)) [[unlikely]] {
     // TODO(crbug.com/41310059): This falls back to the flattened transform
     // below when paint properties are not available (e.g. for descendants of
     // a <clipPath>), but the spec defines how 3D transforms apply there.
