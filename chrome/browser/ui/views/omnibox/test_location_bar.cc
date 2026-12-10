@@ -54,7 +54,7 @@ LocationBarModel* TestLocationBar::GetLocationBarModel() {
 }
 
 content::WebContents* TestLocationBar::GetWebContents() {
-  return nullptr;
+  return web_contents_;
 }
 
 std::optional<bubble_anchor_util::AnchorConfiguration>

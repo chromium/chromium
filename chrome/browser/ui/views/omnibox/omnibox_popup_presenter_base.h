@@ -70,6 +70,9 @@ class OmniboxPopupPresenterBase
   enum class CreationReason {
     kEager,
     kAfterWindowPresentation,
+    // Deferred prewarming gated on the active tab's first paint (including
+    // when `kOnOmniboxFocus` was already satisfied before the tab painted).
+    kAfterFirstTabPaint,
     kShow,
     kContextMenu,
     kOmniboxFocus,
@@ -148,8 +151,9 @@ class OmniboxPopupPresenterBase
   // e.g. to show the popup. Use `GetWebUIContent()` to read the content
   // without creating it. If the popup is shared across windows, this adopts
   // an idle popup from another browser window of the profile instead, and
-  // skips prewarming (`kEager`, `kAfterWindowPresentation`) when another
-  // window already has a popup of this kind; it then returns null.
+  // skips prewarming (`kEager`, `kAfterWindowPresentation`,
+  // `kAfterFirstTabPaint`) when another window already has a popup of this
+  // kind; it then returns null.
   // Otherwise returns null only for unit-test presenters without WebUI
   // content.
   OmniboxPopupWebUIBaseContent* GetOrCreateWebUIContent(CreationReason reason);
@@ -188,12 +192,15 @@ class OmniboxPopupPresenterBase
   // does not exist yet, posts a task that creates it. Later calls do nothing.
   // With `kOnOmniboxFocus`, it posts the task only if the omnibox has already
   // been focused, and otherwise leaves creation to `OnOmniboxFocused()`.
+  // `ShouldDeferPrewarmUntilFirstTabPaint()` delays all this until the active
+  // tab's first paint.
   void OnBrowserWindowPresented();
 
   // Called when the omnibox of the window that hosts this popup gains focus.
   // When the presenter's creation strategy is `kOnOmniboxFocus`, creates the
-  // WebUI content once the browser window has presented its first frame, so
-  // the page loads while the user types without delaying window presentation.
+  // WebUI content once the browser window has presented its first frame (and
+  // its active tab has painted, if deferred until then), so the page loads
+  // while the user types without delaying window presentation.
   void OnOmniboxFocused() override;
 
   // Returns the per-popup content behavior this presenter was created with.
@@ -267,10 +274,12 @@ class OmniboxPopupPresenterBase
   enum class WebUIContentCreationStrategy {
     // In the constructor.
     kEager,
-    // After the browser window presents its first frame.
+    // After the browser window presents its first frame (and the active tab
+    // paints, if `ShouldDeferPrewarmUntilFirstTabPaint()` is true).
     kAfterWindowPresentation,
     // Once the omnibox has been focused and the browser window has presented
-    // its first frame.
+    // its first frame (and the active tab has painted, if
+    // `ShouldDeferPrewarmUntilFirstTabPaint()` is true).
     kOnOmniboxFocus,
     // Never ahead of time.
     kOnDemand,
@@ -318,6 +327,10 @@ class OmniboxPopupPresenterBase
   // override this.
   virtual WebUIContentCreationStrategy GetDeferredWebUIContentCreationStrategy()
       const;
+
+  // Returns whether prewarming after window presentation also waits for the
+  // active tab's first visually non-empty paint.
+  virtual bool ShouldDeferPrewarmUntilFirstTabPaint() const;
 
   // Applies the strategy for `defer_creation_feature`: the one from
   // `GetWebUIContentCreationStrategy()`, with
@@ -435,6 +448,11 @@ class OmniboxPopupPresenterBase
   void OnBrowserWidgetPresented();
   void StopObservingBrowserWidget();
 
+  class ActiveTabPaintObserver;
+  void OnActiveTabPainted();
+  void ScheduleDeferredPrewarm(CreationReason reason);
+  void RunDeferredPrewarm(CreationReason reason);
+
   base::ScopedObservation<permissions::PermissionRequestManager,
                           permissions::PermissionRequestManager::Observer>
       permission_observation_{this};
@@ -489,9 +507,6 @@ class OmniboxPopupPresenterBase
 
   // Whether the omnibox of the window that hosts this popup has gained focus.
   bool omnibox_focused_ = false;
-
-  // Whether `OnBrowserWindowPresented()` has posted the creation task.
-  bool deferred_creation_scheduled_ = false;
 
   BrowserWidgetObserver browser_widget_observer_{*this};
   base::ScopedObservation<views::Widget, views::WidgetObserver>
@@ -556,6 +571,10 @@ class OmniboxPopupPresenterBase
   // The number of active deactivation blockers currently registered. If this is
   // greater than zero, out-of-focus widget deactivations will be ignored.
   int deactivation_blockers_count_ = 0;
+
+  // Waits for the active tab's first paint when
+  // `ShouldDeferPrewarmUntilFirstTabPaint()` is true.
+  std::unique_ptr<ActiveTabPaintObserver> active_tab_paint_observer_;
 
   // Weak pointer factory for callbacks related to visual state.
   base::WeakPtrFactory<OmniboxPopupPresenterBase> visual_state_weak_factory_{

@@ -101,6 +101,14 @@ BASE_DECLARE_FEATURE(kOmniboxWebUIPopupDeferCreation);
 // omnibox is never focused never create it.
 inline constexpr base::FeatureParam<bool> kOmniboxWebUIPopupCreateOnFocus{
     &kOmniboxWebUIPopupDeferCreation, "create_on_focus", false};
+// When true, deferred suggestion popup prewarming also waits for the active
+// tab's first visually non-empty paint, so creating the popup WebUI does not
+// compete with the active tab's initial render. With
+// `kOmniboxWebUIPopupCreateOnFocus`, prewarming waits for both omnibox focus
+// and that first tab paint.
+inline constexpr base::FeatureParam<bool>
+    kOmniboxWebUIPopupDeferUntilFirstTabPaint{
+        &kOmniboxWebUIPopupDeferCreation, "defer_until_first_tab_paint", false};
 BASE_DECLARE_FEATURE(kOmniboxWebUIDebounceResize);
 BASE_DECLARE_FEATURE(kOmniboxAimDebounceResize);
 BASE_DECLARE_FEATURE(kOmniboxFullWebUIDebounceResize);

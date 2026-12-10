@@ -44,6 +44,7 @@ class OmniboxPopupPresenter : public OmniboxPopupPresenterBase {
       std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents) override;
   WebUIContentCreationStrategy GetDeferredWebUIContentCreationStrategy()
       const override;
+  bool ShouldDeferPrewarmUntilFirstTabPaint() const override;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_OMNIBOX_OMNIBOX_POPUP_PRESENTER_H_
