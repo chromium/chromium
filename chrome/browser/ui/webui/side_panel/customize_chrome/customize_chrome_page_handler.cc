@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/functional/callback.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -52,6 +54,7 @@
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
@@ -82,6 +85,35 @@ void OpenWebPage(Profile* profile, const GURL& url) {
   Navigate(&navigate_params);
 }
 
+// Holds the callback that closes the side panel a `WebContents` is shown in.
+// Stored as `WebContentsUserData` rather than a field on
+// `CustomizeChromePageHandler` because the embedder registers it when creating
+// the `WebContents`, before the WebUI commits or creates a page handler, and
+// the handler is recreated on reloads. This also scopes close permission to
+// that specific `WebContents`.
+class CloseSidePanelCallbackHolder
+    : public content::WebContentsUserData<CloseSidePanelCallbackHolder> {
+ public:
+  ~CloseSidePanelCallbackHolder() override = default;
+
+  const base::RepeatingClosure& callback() const { return callback_; }
+
+ private:
+  friend class content::WebContentsUserData<CloseSidePanelCallbackHolder>;
+
+  CloseSidePanelCallbackHolder(content::WebContents* web_contents,
+                               base::RepeatingClosure callback)
+      : content::WebContentsUserData<CloseSidePanelCallbackHolder>(
+            *web_contents),
+        callback_(std::move(callback)) {}
+
+  const base::RepeatingClosure callback_;
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(CloseSidePanelCallbackHolder);
+
 }  // namespace
 
 // static
@@ -101,6 +133,16 @@ bool CustomizeChromePageHandler::IsSupported(
   }
 
   return true;
+}
+
+// static
+void CustomizeChromePageHandler::SetCloseSidePanelCallback(
+    content::WebContents* web_contents,
+    base::RepeatingClosure callback) {
+  CHECK(callback);
+  CHECK(!CloseSidePanelCallbackHolder::FromWebContents(web_contents));
+  CloseSidePanelCallbackHolder::CreateForWebContents(web_contents,
+                                                     std::move(callback));
 }
 
 CustomizeChromePageHandler::CustomizeChromePageHandler(
@@ -738,6 +780,15 @@ void CustomizeChromePageHandler::UpdateNtpManagedByName() {
   }
 
   page_->NtpManagedByNameUpdated(name, description);
+}
+
+void CustomizeChromePageHandler::CloseSidePanel() {
+  // Only the embedder of a side panel sets this callback. The page can also be
+  // loaded elsewhere, e.g. in a tab, where there is no side panel to close.
+  if (auto* holder =
+          CloseSidePanelCallbackHolder::FromWebContents(web_contents_)) {
+    holder->callback().Run();
+  }
 }
 
 void CustomizeChromePageHandler::MaybeDisableExtensionOverridingNtp() {

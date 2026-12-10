@@ -82,6 +82,11 @@ class CustomizeChromeUI
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kChromeThemeCollectionElementId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kChromeThemeElementId);
 
+  // Whether the page draws the side panel header itself, in place of the
+  // side panel's common header. Only on Android, as part of the Customize
+  // Chrome refresh.
+  static bool IsSidePanelHeaderEnabled();
+
   // Passthrough that calls the CustomizeChromePage's ScrollToSection.
   void ScrollToSection(CustomizeChromeSection section);
 

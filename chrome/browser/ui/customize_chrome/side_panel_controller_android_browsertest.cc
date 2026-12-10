@@ -8,26 +8,33 @@
 #include <android/keycodes.h>
 
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/check.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/android/thin_webview/tab_thin_web_view_host.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/customize_chrome/side_panel_controller.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/test/android/side_panel_android_browser_test_base.h"
+#include "chrome/common/pref_names.h"
 #include "components/input/native_web_keyboard_event.h"
+#include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -35,6 +42,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -49,8 +57,30 @@ using ::thin_webview::android::TabThinWebViewHost;
 
 constexpr char kTestUrl[] = "about:blank";
 
+// Clicks the close button in the header of the Customize Chrome WebUI.
+constexpr char kClickCloseButtonJs[] = R"(
+    (async () => {
+      const app = document.querySelector('customize-chrome-app');
+      await app.updateComplete;
+      app.shadowRoot.querySelector('#closeButton').click();
+    })())";
+
+// Waits until the browser has handled the calls that the Customize Chrome
+// WebUI has made so far, e.g. for a close button click.
+constexpr char kWaitForBrowserToHandleCallsJs[] = R"(
+    (async () => {
+      const {browserProxyFactory} =
+          await import('./customize_chrome.mojom-webui.js');
+      await browserProxyFactory.getInstance().handler.$.flushForTesting();
+    })())";
+
 SidePanelEntryKey CustomizeChromeKey() {
   return SidePanelEntryKey(SidePanelEntryId::kCustomizeChrome);
+}
+
+SidePanelEntry* GetCustomizeChromeEntry(tabs::TabInterface* tab) {
+  SidePanelRegistry* registry = SidePanelRegistry::From(tab);
+  return registry ? registry->GetEntryForKey(CustomizeChromeKey()) : nullptr;
 }
 
 customize_chrome::SidePanelControllerAndroid* GetCustomizeChromeController(
@@ -99,8 +129,12 @@ class CustomizeChromeSidePanelAndroidBrowserTest
     : public SidePanelAndroidBrowserTestBase {
  protected:
   CustomizeChromeSidePanelAndroidBrowserTest() {
-    ntp_feature_list_.InitAndEnableFeature(
-        ntp_features::kNtpCustomizeWebUiAndroid);
+    // With the refresh, the WebUI draws the side panel header with the close
+    // button that most tests below use.
+    ntp_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{ntp_features::kNtpCustomizeWebUiAndroid,
+                              ntp_features::kCustomizeChromeRefresh},
+        /*disabled_features=*/{});
   }
 
   void SetUpOnMainThread() override {
@@ -144,6 +178,26 @@ class CustomizeChromeSidePanelAndroidBrowserTest
                          SidePanelOpenTrigger::kToolbarButton,
                          /*suppress_animations=*/true);
     WaitUntilCustomizeChromeShowing(side_panel_ui_);
+  }
+
+  // Shows Customize Chrome in `tab`, and returns its `WebContents` once its
+  // WebUI has loaded.
+  content::WebContents* ShowCustomizeChromeAndWaitForWebUI(
+      tabs::TabInterface* tab) {
+    ShowCustomizeChrome(tab);
+    content::WebContents* side_panel_contents =
+        GetCustomizeChromeController(tab)->GetWebContentsForTesting();
+    CHECK(side_panel_contents);
+    EXPECT_TRUE(content::WaitForLoadStop(side_panel_contents));
+    return side_panel_contents;
+  }
+
+  // Whether the side panel has started to close Customize Chrome on request
+  // of the user. Unlike the side panel no longer showing it, this is known as
+  // soon as the close starts.
+  bool HasStartedClosingCustomizeChrome() const {
+    return browser_->GetProfile()->GetPrefs()->GetBoolean(
+        prefs::kNtpCustomizeChromeExplicitlyClosed);
   }
 
   raw_ptr<BrowserWindowInterface> browser_ = nullptr;
@@ -305,4 +359,174 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
       delegate->PreHandleKeyboardEvent(side_panel_contents, ctrl_tab_event));
   ASSERT_NE(nullptr, tab_list_->GetActiveTab());
   EXPECT_NE(active_tab_before_switch, tab_list_->GetActiveTab()->GetHandle());
+}
+
+// With the refresh, Customize Chrome asks the side panel not to show its common
+// header, and the WebUI draws its own header above the scrolling content with a
+// close button that continues to work across reopens.
+IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
+                       WebUIHeader_ShowsAndClosesSidePanel) {
+  tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
+  SidePanelEntry* entry = GetCustomizeChromeEntry(tab);
+  ASSERT_NE(nullptr, entry);
+
+  content::WebContents* side_panel_contents =
+      ShowCustomizeChromeAndWaitForWebUI(tab);
+
+  EXPECT_FALSE(entry->should_show_header());
+  // The WebUI header shows the title that is announced for the side panel.
+  const std::u16string* title = entry->GetProperty(kSidePanelTitleKey);
+  ASSERT_NE(nullptr, title);
+  EXPECT_EQ(base::UTF16ToUTF8(*title), content::EvalJs(side_panel_contents, R"(
+      (async () => {
+        const app = document.querySelector('customize-chrome-app');
+        await app.updateComplete;
+        return app.shadowRoot.querySelector('#header h1').textContent.trim();
+      })())"));
+  // The header spans the top of the page, and the scrolling container fills
+  // the rest of it, so the header never scrolls out of view.
+  EXPECT_EQ("", content::EvalJs(side_panel_contents, R"(
+      (async () => {
+        // The side panel reports that it shows the entry before its view is
+        // laid out, which is when the page gets its size.
+        while (!window.innerHeight) {
+          await new Promise(
+              resolve => addEventListener('resize', resolve, {once: true}));
+        }
+        const root = document.querySelector('customize-chrome-app').shadowRoot;
+        const header = root.querySelector('#header').getBoundingClientRect();
+        const container =
+            root.querySelector('#container').getBoundingClientRect();
+        const near = (a, b) => Math.abs(a - b) < 1;
+        const laidOut = near(header.top, 0) && header.height >= 44 &&
+            near(header.width, window.innerWidth) &&
+            near(container.top, header.bottom) &&
+            near(container.bottom, window.innerHeight);
+        return laidOut ? '' : JSON.stringify({
+          header,
+          container,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+        });
+      })())"));
+
+  // Clicking the WebUI close button closes the side panel as an explicit close.
+  ASSERT_FALSE(HasStartedClosingCustomizeChrome());
+  ASSERT_TRUE(content::ExecJs(side_panel_contents, kClickCloseButtonJs));
+  EXPECT_TRUE(base::test::RunUntil([this]() {
+    return !side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey());
+  }));
+  EXPECT_TRUE(HasStartedClosingCustomizeChrome());
+
+  // The side panel `WebContents` stays loaded when closed; its close button
+  // must still work after Customize Chrome is shown again.
+  ASSERT_EQ(side_panel_contents, ShowCustomizeChromeAndWaitForWebUI(tab));
+  ASSERT_TRUE(content::ExecJs(side_panel_contents, kClickCloseButtonJs));
+  EXPECT_TRUE(base::test::RunUntil([this]() {
+    return !side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey());
+  }));
+}
+
+class CustomizeChromeSidePanelAndroidRefreshDisabledBrowserTest
+    : public CustomizeChromeSidePanelAndroidBrowserTest {
+ protected:
+  CustomizeChromeSidePanelAndroidRefreshDisabledBrowserTest() {
+    refresh_feature_list_.InitAndDisableFeature(
+        ntp_features::kCustomizeChromeRefresh);
+  }
+
+ private:
+  base::test::ScopedFeatureList refresh_feature_list_;
+};
+
+// Without the refresh, the side panel shows its common header, the WebUI
+// doesn't draw a second one, and calling CloseSidePanel() from it does nothing.
+IN_PROC_BROWSER_TEST_F(
+    CustomizeChromeSidePanelAndroidRefreshDisabledBrowserTest,
+    SidePanelDrawsHeaderAndPageCannotClose) {
+  tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
+  SidePanelEntry* entry = GetCustomizeChromeEntry(tab);
+  ASSERT_NE(nullptr, entry);
+
+  content::WebContents* side_panel_contents =
+      ShowCustomizeChromeAndWaitForWebUI(tab);
+
+  EXPECT_TRUE(entry->should_show_header());
+  EXPECT_EQ(false, content::EvalJs(side_panel_contents, R"(
+      (async () => {
+        const app = document.querySelector('customize-chrome-app');
+        await app.updateComplete;
+        return !!app.shadowRoot.querySelector('#header');
+      })())"));
+
+  ASSERT_TRUE(content::ExecJs(side_panel_contents, R"(
+      (async () => {
+        const {browserProxyFactory} =
+            await import('./customize_chrome.mojom-webui.js');
+        browserProxyFactory.getInstance().handler.closeSidePanel();
+      })())"));
+  ASSERT_TRUE(
+      content::ExecJs(side_panel_contents, kWaitForBrowserToHandleCallsJs));
+
+  EXPECT_FALSE(HasStartedClosingCustomizeChrome());
+  EXPECT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+}
+
+// A tab keeps its side panel `WebContents` when it moves to another window. The
+// close button must then close the side panel of that window.
+IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
+                       WebUICloseButton_ClosesSidePanelAfterReparenting) {
+  // A source window with 2 tabs, so that it stays alive after the reparenting.
+  OpenTabWithCustomizeChromeEntry();
+  tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
+  content::WebContents* side_panel_contents =
+      ShowCustomizeChromeAndWaitForWebUI(tab);
+  BrowserWindowInterface* dst_window =
+      CreateBrowserWindowAsync(browser_->GetProfile());
+  SidePanelUI* dst_side_panel_ui = SidePanelUI::From(dst_window);
+  DisableSidePanelTimingEffects(dst_side_panel_ui);
+  tab_list_->MoveTabToWindow(tab->GetHandle(), dst_window->GetSessionID(),
+                             /*destination_index=*/0);
+  WaitUntilCustomizeChromeShowing(dst_side_panel_ui);
+  ASSERT_EQ(side_panel_contents,
+            GetCustomizeChromeController(tab)->GetWebContentsForTesting());
+  ASSERT_FALSE(HasStartedClosingCustomizeChrome());
+
+  ASSERT_TRUE(content::ExecJs(side_panel_contents, kClickCloseButtonJs));
+
+  EXPECT_TRUE(base::test::RunUntil([dst_side_panel_ui]() {
+    return !dst_side_panel_ui->IsSidePanelEntryShowing(CustomizeChromeKey());
+  }));
+  EXPECT_TRUE(HasStartedClosingCustomizeChrome());
+}
+
+// The Customize Chrome WebUI loaded as a tab page, or belonging to a background
+// tab's side panel, must not be able to close the active tab's side panel.
+IN_PROC_BROWSER_TEST_F(
+    CustomizeChromeSidePanelAndroidBrowserTest,
+    WebUICloseButton_DoesNotCloseFromTabPageOrBackgroundTab) {
+  tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
+  content::WebContents* side_panel_contents =
+      ShowCustomizeChromeAndWaitForWebUI(tab);
+
+  // Loading the WebUI as the tab's own page must not close its side panel.
+  ASSERT_TRUE(content::NavigateToURL(
+      tab->GetContents(), side_panel_contents->GetLastCommittedURL()));
+  ASSERT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+  ASSERT_TRUE(content::ExecJs(tab->GetContents(), kClickCloseButtonJs));
+  ASSERT_TRUE(
+      content::ExecJs(tab->GetContents(), kWaitForBrowserToHandleCallsJs));
+  EXPECT_FALSE(HasStartedClosingCustomizeChrome());
+  EXPECT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+
+  // The previous tab's side panel `WebContents` stays loaded in the background
+  // and must not close the side panel showing for the new active tab.
+  tabs::TabInterface* active_tab = OpenTabWithCustomizeChromeEntry();
+  ShowCustomizeChromeAndWaitForWebUI(active_tab);
+  ASSERT_FALSE(tab->IsActivated());
+  ASSERT_TRUE(content::ExecJs(side_panel_contents, kClickCloseButtonJs));
+  ASSERT_TRUE(
+      content::ExecJs(side_panel_contents, kWaitForBrowserToHandleCallsJs));
+  EXPECT_FALSE(HasStartedClosingCustomizeChrome());
+  EXPECT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
 }

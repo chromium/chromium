@@ -40,6 +40,10 @@ class SidePanelControllerAndroid : public SidePanelControllerBase {
   SidePanelNativeView CreateCustomizeChromeView(
       SidePanelEntryScope& scope) override;
 
+  // Closes the side panel when the WebUI asks for it, e.g. from the close
+  // button that it draws in its header.
+  void OnCloseRequestedByWebUI();
+
   // `web_contents_host_` holds a raw pointer to `web_contents_`, so it must be
   // declared last in order to be destroyed first.
   std::unique_ptr<content::WebContents> web_contents_;

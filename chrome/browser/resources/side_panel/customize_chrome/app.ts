@@ -7,6 +7,7 @@ import 'chrome://resources/cr_components/help_bubble/new_badge.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_chip/cr_chip.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
 import 'chrome://resources/cr_elements/icons.html.js';
 import './appearance.js';
@@ -83,6 +84,11 @@ export class AppElement extends AppElementBase {
       showEditTheme_: {type: Boolean},
       showFooter_: {type: Boolean},
       showFooterForManagedBrowser_: {type: Boolean},
+
+      sidePanelHeaderEnabled_: {
+        type: Boolean,
+        reflect: true,
+      },
     };
   }
 
@@ -102,6 +108,10 @@ export class AppElement extends AppElementBase {
   protected accessor showEditTheme_: boolean = true;
   protected accessor showFooter_: boolean = false;
   private accessor showFooterForManagedBrowser_: boolean = false;
+  // Reactive only so that it is reflected to the host attribute that app.css
+  // keys on.
+  protected accessor sidePanelHeaderEnabled_: boolean =
+      loadTimeData.getBoolean('sidePanelHeaderEnabled');
   protected readonly toolbarCustomizationEnabled_: boolean =
       loadTimeData.getBoolean('toolbarCustomizationEnabled');
 
@@ -242,6 +252,10 @@ export class AppElement extends AppElementBase {
 
   protected isSourceTabFirstPartyNtp_(): boolean {
     return this.newTabPageType_ === NewTabPageType.kFirstPartyWebUI;
+  }
+
+  protected onCloseClick_() {
+    this.apiProxy_.handler.closeSidePanel();
   }
 
   protected async onBackClick_() {

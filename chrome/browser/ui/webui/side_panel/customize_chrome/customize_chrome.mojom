@@ -227,6 +227,12 @@ interface CustomizeChromePageHandler {
 
   // Triggers a call to |CustomizeChromePage.SetFooterSettings()|.
   UpdateFooterSettings();
+
+  // Closes the side panel showing this page. Does nothing if the page isn't
+  // shown in a side panel whose embedder allows it (e.g. when it is loaded in
+  // a tab), or if the embedder decides not to (e.g. when its tab isn't
+  // active).
+  CloseSidePanel();
 };
 
 // WebUI-side handler for requests from the browser.

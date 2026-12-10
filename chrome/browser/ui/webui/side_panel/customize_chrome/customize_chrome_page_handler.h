@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -90,6 +91,13 @@ class CustomizeChromePageHandler
       NtpCustomBackgroundService* ntp_custom_background_service,
       Profile* profile);
 
+  // Sets `callback` to be run when the page in `web_contents` calls
+  // `CloseSidePanel()`. Used by side panel embedders that don't set a
+  // `TopChromeWebUIController::Embedder` (Android). `web_contents` must be
+  // non-null, and the callback can be set at most once per `web_contents`.
+  static void SetCloseSidePanelCallback(content::WebContents* web_contents,
+                                        base::RepeatingClosure callback);
+
   CustomizeChromePageHandler(
       mojo::PendingReceiver<side_panel::mojom::CustomizeChromePageHandler>
           pending_page_handler,
@@ -158,6 +166,7 @@ class CustomizeChromePageHandler
   void UpdateScrollToSection() override;
   void UpdateAttachedTabState() override;
   void UpdateNtpManagedByName() override;
+  void CloseSidePanel() override;
 
  private:
   void MaybeDisableExtensionOverridingNtp();

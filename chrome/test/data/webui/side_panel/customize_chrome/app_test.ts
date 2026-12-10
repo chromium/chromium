@@ -10,7 +10,7 @@ import {browserProxyFactory as customizeChromeBrowserProxyFactory, CustomizeChro
 import {browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {CustomizeToolbarHandlerInterface} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertGE, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertGE, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -126,6 +126,85 @@ suite('AppTest', () => {
         sectionsScrolledTo[0]);
     assertTrue(
         customizeChromeApp.$.overviewPage.classList.contains('selected'));
+  });
+
+  test('app has no side panel header', () => {
+    assertFalse(!!customizeChromeApp.shadowRoot.querySelector('#header'));
+  });
+
+  suite('SidePanelHeader', () => {
+    let originalEnabled: boolean;
+
+    suiteSetup(() => {
+      originalEnabled = loadTimeData.getBoolean('sidePanelHeaderEnabled');
+      loadTimeData.overrideValues({sidePanelHeaderEnabled: true});
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues({sidePanelHeaderEnabled: originalEnabled});
+    });
+
+    test('header shows the side panel title', () => {
+      const heading = customizeChromeApp.shadowRoot.querySelector('#header h1');
+      assertTrue(!!heading);
+      assertEquals(loadTimeData.getString('title'), heading.textContent.trim());
+      // Like the title of the Android side panel's own header.
+      assertEquals(
+          12,
+          heading.getBoundingClientRect().left -
+              customizeChromeApp.getBoundingClientRect().left);
+    });
+
+    test('close button stays in view when the title does not fit', () => {
+      const heading = customizeChromeApp.shadowRoot.querySelector('#header h1');
+      const closeButton =
+          customizeChromeApp.shadowRoot.querySelector('#closeButton');
+      assertTrue(!!heading);
+      assertTrue(!!closeButton);
+
+      customizeChromeApp.style.width = '100px';
+
+      assertGT(heading.scrollWidth, heading.clientWidth);
+      const closeButtonRect = closeButton.getBoundingClientRect();
+      assertEquals(44, closeButtonRect.width);
+      assertGE(
+          customizeChromeApp.getBoundingClientRect().right,
+          closeButtonRect.right);
+    });
+
+    test('header stays above the scrolling container', () => {
+      const header =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>('#header');
+      const container =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+              '#container');
+      assertTrue(!!header);
+      assertTrue(!!container);
+      // Make the content taller than the app.
+      customizeChromeApp.style.height = '300px';
+      customizeChromeApp.$.overviewPage.style.minHeight = '600px';
+
+      container.scrollTop = container.scrollHeight;
+
+      assertGT(container.scrollTop, 0);
+      const appRect = customizeChromeApp.getBoundingClientRect();
+      const headerRect = header.getBoundingClientRect();
+      assertEquals(appRect.top, headerRect.top);
+      assertEquals(appRect.width, headerRect.width);
+      assertEquals(appRect.bottom, container.getBoundingClientRect().bottom);
+    });
+
+    test('clicking close button closes the side panel', () => {
+      const closeButton =
+          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
+              '#closeButton');
+      assertTrue(!!closeButton);
+      assertEquals(loadTimeData.getString('close'), closeButton.ariaLabel);
+
+      closeButton.click();
+
+      assertEquals(1, handler.getCallCount('closeSidePanel'));
+    });
   });
 
   suite('ExtensionCard', () => {

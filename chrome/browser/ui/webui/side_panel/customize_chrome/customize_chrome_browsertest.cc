@@ -274,6 +274,22 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshBrowserTest,
                                         "'customize-chrome-refresh')"));
 }
 
+// Desktop side panels draw their own header, so the page must not draw a
+// second one, with or without the refresh.
+IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshBrowserTest, PageDrawsNoHeader) {
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents, GURL(chrome::kChromeUICustomizeChromeSidePanelURL)));
+
+  EXPECT_EQ(false, content::EvalJs(web_contents, R"(
+      (async () => {
+        const app = document.querySelector('customize-chrome-app');
+        await app.updateComplete;
+        return !!app.shadowRoot.querySelector('#header');
+      })())"));
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          CustomizeChromeRefreshBrowserTest,
                          testing::Bool(),

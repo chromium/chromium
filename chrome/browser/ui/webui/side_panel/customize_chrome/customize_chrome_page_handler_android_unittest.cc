@@ -11,6 +11,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/mock_callback.h"
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -179,6 +180,29 @@ TEST_F(CustomizeChromePageHandlerAndroidTest,
   mock_page_.FlushForTesting();
   ASSERT_TRUE(theme);
   EXPECT_EQ(SkColorSetRGB(0x11, 0x22, 0x33), theme->background_color);
+}
+
+TEST_F(CustomizeChromePageHandlerAndroidTest, CloseSidePanel_RunsCallback) {
+  base::MockRepeatingClosure close_side_panel_callback;
+  CustomizeChromePageHandler::SetCloseSidePanelCallback(
+      web_contents_, close_side_panel_callback.Get());
+
+  EXPECT_CALL(close_side_panel_callback, Run());
+
+  handler_->CloseSidePanel();
+}
+
+// A page can only close the side panel of the WebContents that it is in.
+TEST_F(CustomizeChromePageHandlerAndroidTest,
+       CloseSidePanel_IgnoresCallbackOfOtherWebContents) {
+  base::MockRepeatingClosure close_side_panel_callback;
+  CustomizeChromePageHandler::SetCloseSidePanelCallback(
+      web_contents_factory_.CreateWebContents(profile_.get()),
+      close_side_panel_callback.Get());
+
+  EXPECT_CALL(close_side_panel_callback, Run()).Times(0);
+
+  handler_->CloseSidePanel();
 }
 
 }  // namespace

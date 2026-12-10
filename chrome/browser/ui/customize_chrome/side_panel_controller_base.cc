@@ -25,6 +25,10 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.h"
+#endif
+
 namespace customize_chrome {
 
 SidePanelControllerBase::SidePanelControllerBase(tabs::TabInterface& tab)
@@ -122,6 +126,9 @@ void SidePanelControllerBase::CreateAndRegisterEntry() {
                           base::Unretained(this)),
       /*default_content_width_callback=*/base::NullCallback());
 #if BUILDFLAG(IS_ANDROID)
+  // If the WebUI draws its own header, the title is still set because it is
+  // announced as the accessibility pane title.
+  entry->set_should_show_header(!CustomizeChromeUI::IsSidePanelHeaderEnabled());
   entry->SetProperty(
       kSidePanelTitleKey,
       l10n_util::GetStringUTF16(IDS_SIDE_PANEL_CUSTOMIZE_CHROME_TITLE));

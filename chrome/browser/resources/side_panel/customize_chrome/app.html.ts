@@ -8,6 +8,15 @@ import type {AppElement} from './app.js';
 
 export function getHtml(this: AppElement) {
   return html`<!--_html_template_start_-->
+${this.sidePanelHeaderEnabled_ ? html`
+  <header id="header">
+    <h1>$i18n{title}</h1>
+    <cr-icon-button id="closeButton" iron-icon="cr:close"
+        aria-label="$i18n{close}" title="$i18n{close}"
+        @click="${this.onCloseClick_}">
+    </cr-icon-button>
+  </header>
+` : ''}
 <cr-page-selector id="container"
     class="sp-scroller sp-scroller-top-of-page sp-scroller-bottom-of-page"
     selected="${this.page_}" attr-for-selected="page-name">
