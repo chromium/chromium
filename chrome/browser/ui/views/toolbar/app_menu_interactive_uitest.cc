@@ -874,7 +874,7 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   static constexpr char kSkipPixelTestsReason[] =
       "Should only run in pixel_tests.";
   static constexpr char kBaselineCl[] = "8712703";
-  static constexpr char kSignedOutBaselineCl[] = "8795809";
+  static constexpr char kSignedOutBaselineCl[] = "8946114";
   // Unlike keyboard input, opens submenus without later selecting their first
   // item, which keeps screenshots stable.
   static constexpr auto kMouse =
