@@ -14,6 +14,12 @@
 // content.
 BASE_DECLARE_FEATURE(kAutofillAllowDefaultPreventedSubmission);
 
+// Clears the last interacted form of every frame in a submitted form,
+// including frames nested in child frames, so that none of these frames
+// submits the form again. Acts as a killswitch where the feature is enabled by
+// default.
+BASE_DECLARE_FEATURE(kAutofillClearLastInteractedFormInAllFramesIos);
+
 // Record form submissions events that are detected in the renderer before they
 // are processed. Act as a killswitch where the feature is enabled by default.
 BASE_DECLARE_FEATURE(kAutofillCountFormSubmissionInRenderer);
