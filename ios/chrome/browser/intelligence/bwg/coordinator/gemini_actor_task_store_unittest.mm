@@ -297,14 +297,26 @@ class GeminiActorTaskStoreTest : public PlatformTest {
   }
 
   // Interrupts `task_id` for user takeover, replying to `result`, and delivers
-  // its updates.
-  void RequestTakeover(
+  // its updates (leaving the prompt at the "Take over task" step).
+  void InterruptForTakeover(
       actor::ActorTaskId task_id,
       base::test::TestFuture<
           actor::InterventionResult<actor::InterruptTaskResult>>& result) {
     actor_service_->InterruptTask(
         task_id, actor::TakeoverInterrupt{.message = kTakeoverMessage},
         result.GetCallback());
+    actor::FlushCurrentSequence();
+  }
+
+  // Interrupts `task_id` for user takeover like `InterruptForTakeover`, then
+  // taps "Take over task" and delivers the transition to `kPausedByActor`.
+  void RequestTakeover(
+      actor::ActorTaskId task_id,
+      base::test::TestFuture<
+          actor::InterventionResult<actor::InterruptTaskResult>>& result) {
+    InterruptForTakeover(task_id, result);
+    [store_ resolveInterventionWithAction:observer_.intervention.actions
+                                              .firstObject];
     actor::FlushCurrentSequence();
   }
 
@@ -1356,19 +1368,21 @@ TEST_F(GeminiActorTaskStoreTest, ActionForReplacedInterventionIsIgnored) {
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByUser);
 }
 
-// Tests that a takeover interrupt appends its message to the worklog, shows
-// a "Give back task" button, and tapping it resumes the task with
-// `kTakeoverCompleted`.
+// Tests that a takeover interrupt appends its message to the worklog, shows a
+// "Take over task" button in `kWaitingOnUser`, swaps to "Give back task" in
+// `kPausedByActor` when tapped, and resumes the task with `kTakeoverCompleted`.
 TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
   AttachAndRegister();
   base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
       result;
-  RequestTakeover(task_id_, result);
+  InterruptForTakeover(task_id_, result);
 
   EXPECT_FALSE(result.IsReady());
-  EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByActor);
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
   EXPECT_NSEQ(HeaderPrimaryItemIdentifier(),
-              kActuationHeaderCloseItemIdentifier);
+              kActuationHeaderPauseItemIdentifier);
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeMinimized).title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_INPUT_NEEDED));
   ActuationWorklogItem* message = observer_.items.lastObject;
   EXPECT_EQ(message.style, ActuationWorklogItemStyle::kLabeledFreeform);
   EXPECT_NSEQ(message.title, l10n_util::GetNSString(
@@ -1377,9 +1391,35 @@ TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
   ASSERT_NE(observer_.intervention, nil);
   EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
   ASSERT_EQ(observer_.intervention.actions.count, 1u);
-  EXPECT_NSEQ(observer_.intervention.actions[0].title, @"Give back task");
+  ActuationInterventionAction* take_over_action =
+      observer_.intervention.actions[0];
+  EXPECT_EQ(take_over_action.identifier,
+            InterventionActionIdentifier::kTakeOver);
+  EXPECT_NSEQ(take_over_action.title, @"Take over task");
 
-  [store_ resolveInterventionWithAction:observer_.intervention.actions[0]];
+  [store_ resolveInterventionWithAction:take_over_action];
+  EXPECT_EQ(observer_.items.lastObject, message);
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
+  ASSERT_EQ(observer_.intervention.actions.count, 1u);
+  ActuationInterventionAction* give_back_action =
+      observer_.intervention.actions[0];
+  EXPECT_EQ(give_back_action.identifier,
+            InterventionActionIdentifier::kContinue);
+  EXPECT_NSEQ(give_back_action.title, @"Give back task");
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return actor_service_->GetActiveTaskState() == kPausedByActor &&
+           [HeaderPrimaryItemIdentifier()
+               isEqualToString:kActuationHeaderCloseItemIdentifier];
+  }));
+  EXPECT_FALSE(result.IsReady());
+
+  // Tapping the stale "Take over task" action is a no-op during takeover.
+  [store_ resolveInterventionWithAction:take_over_action];
+  EXPECT_FALSE(result.IsReady());
+
+  [store_ resolveInterventionWithAction:give_back_action];
   EXPECT_EQ(observer_.intervention, nil);
   EXPECT_EQ(observer_.items.lastObject, message);
 
@@ -1387,6 +1427,58 @@ TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
   EXPECT_EQ(result.Get().value().reply.response(),
             actor::InterruptResponse::kTakeoverCompleted);
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
+}
+
+// Tests that pausing during the takeover prompt (`kWaitingOnUser`) replaces the
+// "Take over task" button with the paused card and resuming replies
+// `kPausedAndResumed`.
+TEST_F(GeminiActorTaskStoreTest, PauseDuringTakeoverPromptShowsResumeCard) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  InterruptForTakeover(task_id_, result);
+  ASSERT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.actions.firstObject.identifier,
+            InterventionActionIdentifier::kTakeOver);
+
+  [store_ pauseTask];
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return actor_service_->GetActiveTaskState() == kPausedByUser &&
+           observer_.intervention.type == ActuationInterventionType::kCard;
+  }));
+  EXPECT_NSEQ(observer_.intervention.title, @"Task paused");
+  EXPECT_FALSE(result.IsReady());
+
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
+  ASSERT_TRUE(result.Get().has_value());
+  EXPECT_EQ(result.Get().value().reply.response(),
+            actor::InterruptResponse::kPausedAndResumed);
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
+}
+
+// Tests that stopping the task during the takeover prompt drops the "Take over
+// task" button while keeping its message in the worklog.
+TEST_F(GeminiActorTaskStoreTest, StopDiscardsPendingTakeoverPrompt) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  InterruptForTakeover(task_id_, result);
+  ASSERT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
+  ASSERT_NE(observer_.intervention, nil);
+  const NSUInteger item_count = observer_.items.count;
+  ActuationWorklogItem* message = observer_.items.lastObject;
+
+  [store_ stopTask];
+  ASSERT_FALSE(result.Get().has_value());
+  EXPECT_EQ(result.Get().error(), actor::InterventionError::kTaskWentAway);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer_.intervention == nil; }));
+  ASSERT_EQ(observer_.items.count, item_count + 1);
+  EXPECT_EQ(observer_.items[item_count - 1], message);
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_ENDED));
 }
 
 // Tests that a task update repeating the step before a takeover is still

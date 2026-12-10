@@ -750,9 +750,12 @@ void TtcActuationHandler::OnTaskStopped(actor::ActorTaskId task_id) {
 
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestUserTakeoverWithMessage:(NSString*)message
-                          callback:(ActorTakeoverCallback)callback {
-  CHECK(callback);
-  callback(base::unexpected(actor::InterventionDelegateError::kUnsupported));
+                     startCallback:(ProceduralBlock)startCallback
+                completionCallback:(ActorTakeoverCallback)completionCallback {
+  CHECK(startCallback);
+  CHECK(completionCallback);
+  completionCallback(
+      base::unexpected(actor::InterventionDelegateError::kUnsupported));
 }
 
 @end

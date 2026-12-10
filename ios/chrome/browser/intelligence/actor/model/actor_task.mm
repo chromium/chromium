@@ -11,6 +11,7 @@
 #import "base/check_op.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/ios/block_types.h"
 #import "base/location.h"
 #import "base/notreached.h"
 #import "base/strings/string_number_conversions.h"
@@ -667,15 +668,33 @@ void ActorTask::InterruptFor(
 }
 
 void ActorTask::ShowInterruptTakeover(const TakeoverInterrupt& takeover) {
-  // Waits in `kPausedByActor` (the Actor Pause flow from Desktop), lifting the
-  // scrim (`kUserControlled`) until the user hands control back.
-  ActorTakeoverCallback callback =
+  // Waits in `kWaitingOnUser` until the user accepts takeover, then transitions
+  // to `kPausedByActor` to unlock controlled tabs until control is returned.
+  ActorTakeoverCallback completion_callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
-          ActorTaskState::kPausedByActor, ActorTaskState::kReflecting,
+          ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
           &ActorTask::OnInterruptTakeoverResolved));
+  // Post to avoid re-entering the task; bind to the operation weak factory to
+  // drop late calls after cancel or destruction.
+  ProceduralBlock start_callback =
+      base::CallbackToBlock(base::BindPostTaskToCurrentDefault(base::BindOnce(
+          &ActorTask::OnInterruptTakeoverStarted,
+          operation_weak_ptr_factory_.GetWeakPtr(), waiting_on_user_->id)));
   [intervention_delegate_ actorTask:task_id_
       requestUserTakeoverWithMessage:base::SysUTF8ToNSString(takeover.message)
-                            callback:callback];
+                       startCallback:start_callback
+                  completionCallback:completion_callback];
+}
+
+void ActorTask::OnInterruptTakeoverStarted(uint64_t wait_id) {
+  if (!waiting_on_user_ || waiting_on_user_->id != wait_id) {
+    return;
+  }
+  CHECK_EQ(state_, ActorTaskState::kWaitingOnUser);
+  CHECK_EQ(waiting_on_user_->waiting_state, ActorTaskState::kWaitingOnUser);
+  ClearObservedPageContentOnWebStates();
+  waiting_on_user_->waiting_state = ActorTaskState::kPausedByActor;
+  SetState(ActorTaskState::kPausedByActor);
 }
 
 void ActorTask::OnInterruptTakeoverResolved(

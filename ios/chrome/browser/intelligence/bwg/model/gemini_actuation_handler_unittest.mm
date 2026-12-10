@@ -1445,9 +1445,10 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
-// Tests that a `kUserTakeover` yield notifies the intervention delegate,
-// pauses the task by the actor, and resolves with `kOk`, a takeover user
-// response, and a tab observation once the delegate completes takeover.
+// Tests that a `kUserTakeover` yield notifies the intervention delegate, waits
+// in `kWaitingOnUser` until takeover starts (`kPausedByActor`), and resolves
+// with `kOk`, a takeover user response, and a tab observation once the
+// delegate completes takeover.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_UserTakeover) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -1459,8 +1460,15 @@ TEST_F(GeminiActuationHandlerTest,
                                           future, &delegate));
   ASSERT_TRUE(delegate.requestUserTakeoverCalled);
   EXPECT_NSEQ(kTakeoverMessage, delegate.userTakeoverMessage);
-  EXPECT_EQ(actor::ActorTaskState::kPausedByActor,
+  EXPECT_EQ(actor::ActorTaskState::kWaitingOnUser,
             actor_service_->GetActiveTaskState());
+  EXPECT_FALSE(future.IsReady());
+
+  [delegate runUserTakeoverStarted];
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return actor_service_->GetActiveTaskState() ==
+           actor::ActorTaskState::kPausedByActor;
+  }));
   EXPECT_FALSE(future.IsReady());
 
   [delegate runUserTakeoverCompletion];

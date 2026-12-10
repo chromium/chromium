@@ -7,6 +7,7 @@
 
 #import <Foundation/Foundation.h>
 
+#import "base/ios/block_types.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 
 @class ActorFormSuggestion;
@@ -92,13 +93,17 @@ using ActorTakeoverCallback = void (^)(actor::InterventionDelegateResult<void>);
     requestClarificationWithMessage:(NSString*)message
                            callback:(ActorClarificationCallback)callback;
 
-// Yields browser control to the user with `message` (corresponds to the Actor
-// Pause flow from Desktop). `callback` must be non-nil and runs at most once:
-// when the user hands control back to resume the task, or with an error if the
-// takeover cannot be presented. To abort, the user should stop the execution.
+// Asks the user to take over control with `message` (corresponds to the Actor
+// Pause flow from Desktop). Both callbacks must be non-nil and each runs at
+// most once: `startCallback` when the user accepts takeover (unlocking
+// controlled tabs, optional if completing directly or failing), and
+// `completionCallback` when the user hands control back to resume the task or
+// with an error if the takeover cannot be presented. To abort, the user should
+// stop the execution.
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestUserTakeoverWithMessage:(NSString*)message
-                          callback:(ActorTakeoverCallback)callback;
+                     startCallback:(ProceduralBlock)startCallback
+                completionCallback:(ActorTakeoverCallback)completionCallback;
 
 @end
 

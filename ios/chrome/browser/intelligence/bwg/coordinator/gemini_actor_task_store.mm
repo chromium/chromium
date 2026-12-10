@@ -8,6 +8,7 @@
 
 #import "base/check.h"
 #import "base/check_op.h"
+#import "base/ios/block_types.h"
 #import "base/ios/crb_protocol_observers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/not_fatal_until.h"
@@ -42,8 +43,17 @@ NSString* const kMaskedPassword = @"••••••••";
 NSString* const kTaskPausedCardTitle = @"Task paused";
 // Label of the intervention button resuming the task paused by the user.
 NSString* const kResumeTaskButtonText = @"Resume task";
+// Label of the intervention button starting user takeover.
+NSString* const kTakeOverTaskButtonText = @"Take over task";
 // Label of the intervention button returning control after user takeover.
 NSString* const kGiveBackTaskButtonText = @"Give back task";
+
+// Runs `completion` with `base::ok()`, asserting the `kContinue` action.
+void CompleteTakeover(ActorTakeoverCallback completion,
+                      InterventionActionIdentifier identifier) {
+  CHECK_EQ(identifier, InterventionActionIdentifier::kContinue);
+  completion(base::ok());
+}
 
 // Creates an `ActuationWorklogItem` card for a non-federated credential
 // `suggestion`.
@@ -220,6 +230,11 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   // Completion of a clarification `_intervention`, called with the user's
   // answer.
   ActorClarificationCallback _clarificationCompletion;
+  // Callback starting a pending takeover `_intervention` once the user accepts.
+  ProceduralBlock _takeoverStartCompletion;
+  // Completion of a pending takeover `_intervention`, held until takeover
+  // starts.
+  ActorTakeoverCallback _takeoverCompletion;
   // Suggestions selectable for `_suggestionsEntry`, if any.
   NSArray<ActorFormSuggestion*>* _suggestions;
   // Entry for which `_suggestions` are selectable.
@@ -343,6 +358,8 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   CHECK(!_interventionCompletion, base::NotFatalUntil::M165);
   CHECK(!_suggestionsCompletion, base::NotFatalUntil::M165);
   CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
+  CHECK(!_takeoverStartCompletion, base::NotFatalUntil::M165);
+  CHECK(!_takeoverCompletion, base::NotFatalUntil::M165);
 
   CHECK_GT(suggestions.count, 0u);
   ActorFormSuggestion* suggestion = suggestions.firstObject;
@@ -472,6 +489,8 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   CHECK(!_interventionCompletion, base::NotFatalUntil::M165);
   CHECK(!_suggestionsCompletion, base::NotFatalUntil::M165);
   CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
+  CHECK(!_takeoverStartCompletion, base::NotFatalUntil::M165);
+  CHECK(!_takeoverCompletion, base::NotFatalUntil::M165);
   [self appendHelpNeededMessage:message];
   _clarificationCompletion = callback;
   // TODO(crbug.com/573515833): Use a dedicated string for the button.
@@ -487,24 +506,25 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
 
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestUserTakeoverWithMessage:(NSString*)message
-                          callback:(ActorTakeoverCallback)callback {
-  CHECK(callback);
+                     startCallback:(ProceduralBlock)startCallback
+                completionCallback:(ActorTakeoverCallback)completionCallback {
+  CHECK(startCallback);
+  CHECK(completionCallback);
   CHECK_GT(message.length, 0u);
   CHECK(!_intervention, base::NotFatalUntil::M165);
   CHECK(!_interventionCompletion, base::NotFatalUntil::M165);
   CHECK(!_suggestionsCompletion, base::NotFatalUntil::M165);
   CHECK(!_clarificationCompletion, base::NotFatalUntil::M165);
+  CHECK(!_takeoverStartCompletion, base::NotFatalUntil::M165);
+  CHECK(!_takeoverCompletion, base::NotFatalUntil::M165);
 
   [self appendHelpNeededMessage:message];
 
-  _interventionCompletion = ^(InterventionActionIdentifier actionIdentifier) {
-    if (actionIdentifier == InterventionActionIdentifier::kContinue) {
-      callback(base::ok());
-    }
-  };
+  _takeoverStartCompletion = startCallback;
+  _takeoverCompletion = completionCallback;
   ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
-      initWithIdentifier:InterventionActionIdentifier::kContinue
-                   title:kGiveBackTaskButtonText];
+      initWithIdentifier:InterventionActionIdentifier::kTakeOver
+                   title:kTakeOverTaskButtonText];
   _intervention = [ActuationInterventionData rowItemWithActions:@[ action ]];
   [self publishState];
 }
@@ -516,18 +536,41 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
       [_intervention.actions indexOfObjectIdenticalTo:action] == NSNotFound) {
     return;
   }
+  const InterventionActionIdentifier identifier = action.identifier;
   // Reveals the input for the answer, keeping the clarification pending.
-  if (action.identifier == InterventionActionIdentifier::kAnswer) {
+  if (identifier == InterventionActionIdentifier::kAnswer) {
     CHECK(_clarificationCompletion);
     _intervention = [ActuationInterventionData inputItem];
     [self publishState];
+    return;
+  }
+  // Starts user takeover and swaps to the give-back action in place.
+  if (identifier == InterventionActionIdentifier::kTakeOver) {
+    CHECK(_takeoverStartCompletion);
+    CHECK(_takeoverCompletion);
+    ProceduralBlock startCompletion = _takeoverStartCompletion;
+    ActorTakeoverCallback completion = _takeoverCompletion;
+    _takeoverStartCompletion = nil;
+    _takeoverCompletion = nil;
+    _interventionCompletion = ^(InterventionActionIdentifier actionIdentifier) {
+      CompleteTakeover(completion, actionIdentifier);
+    };
+    ActuationInterventionAction* giveBackAction =
+        [[ActuationInterventionAction alloc]
+            initWithIdentifier:InterventionActionIdentifier::kContinue
+                         title:kGiveBackTaskButtonText];
+    _intervention =
+        [ActuationInterventionData rowItemWithActions:@[ giveBackAction ]];
+    [self publishState];
+    // Called last, as it may synchronously update the task.
+    startCompletion();
     return;
   }
   ActorSuggestionSelectionCallback suggestionsCompletion =
       _suggestionsCompletion;
   ActorFormSuggestion* selectedSuggestion = nil;
   if (suggestionsCompletion &&
-      action.identifier == InterventionActionIdentifier::kAllow) {
+      identifier == InterventionActionIdentifier::kAllow) {
     CHECK_GE(_selectedSuggestionIndex, 0);
     CHECK_LT(static_cast<NSUInteger>(_selectedSuggestionIndex),
              _suggestions.count);
@@ -544,7 +587,7 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
     suggestionsCompletion(
         actor::SuggestionSelection{.suggestion = selectedSuggestion});
   } else if (interventionCompletion) {
-    interventionCompletion(action.identifier);
+    interventionCompletion(identifier);
   }
 }
 
@@ -752,6 +795,8 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   _interventionCompletion = nil;
   _suggestionsCompletion = nil;
   _clarificationCompletion = nil;
+  _takeoverStartCompletion = nil;
+  _takeoverCompletion = nil;
   _intervention = nil;
   _suggestions = nil;
   _suggestionsEntry = nil;

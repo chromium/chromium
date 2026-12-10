@@ -2326,9 +2326,9 @@ TEST_F(ActorServiceTest,
             future.Get().value().observation->tab_id);
 }
 
-// Tests that a takeover interrupt pauses the task by the actor and replies
-// `kTakeoverCompleted` with an observation of the task's tab when completed
-// by the delegate.
+// Tests that a takeover interrupt waits in `kWaitingOnUser`, transitions to
+// `kPausedByActor` when started, and replies `kTakeoverCompleted` with an
+// observation of the task's tab when completed by the delegate.
 TEST_F(ActorServiceTest, InterruptTaskTakeoverCompletesWithObservation) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -2347,7 +2347,13 @@ TEST_F(ActorServiceTest, InterruptTaskTakeoverCompletesWithObservation) {
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.requestUserTakeoverCalled; }));
   EXPECT_NSEQ(@"Enter payment details", delegate.userTakeoverMessage);
-  EXPECT_EQ(ActorTaskState::kPausedByActor, service->GetActiveTaskState());
+  EXPECT_EQ(ActorTaskState::kWaitingOnUser, service->GetActiveTaskState());
+  EXPECT_FALSE(future.IsReady());
+
+  [delegate runUserTakeoverStarted];
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return service->GetActiveTaskState() == ActorTaskState::kPausedByActor;
+  }));
   EXPECT_FALSE(future.IsReady());
 
   [delegate runUserTakeoverCompletion];

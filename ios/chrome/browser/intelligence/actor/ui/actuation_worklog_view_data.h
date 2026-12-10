@@ -178,6 +178,8 @@ enum class InterventionActionIdentifier : NSInteger {
   kManuallyEnter,
   // "Answer" action, revealing the text input of a clarification.
   kAnswer,
+  // "Take over task" action, unlocking controlled tabs for user takeover.
+  kTakeOver,
 };
 
 // View data object describing an action of an `ActuationInterventionData`.

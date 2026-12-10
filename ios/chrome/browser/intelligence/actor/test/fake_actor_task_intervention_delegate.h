@@ -27,7 +27,7 @@
 // upon receiving a clarification request. Defaults to nil.
 @property(nonatomic, copy) NSString* autoClarificationAnswer;
 
-// When set to YES, automatically invokes the callback immediately upon
+// When set to YES, automatically starts and completes takeover immediately upon
 // receiving a takeover request. Defaults to NO.
 @property(nonatomic, assign) BOOL autoCompleteTakeover;
 
@@ -46,6 +46,10 @@
 // A callback invoked synchronously right after the clarification callback is
 // executed.
 @property(nonatomic, copy) ProceduralBlock onClarificationCompleted;
+
+// A callback invoked synchronously right after the takeover start callback is
+// executed.
+@property(nonatomic, copy) ProceduralBlock onUserTakeoverStarted;
 
 // A callback invoked synchronously right after the takeover callback is
 // executed.
@@ -94,13 +98,17 @@
 // Whether an unhandled clarification callback is currently pending.
 @property(nonatomic, readonly) BOOL hasPendingClarification;
 
-// Whether `actorTask:requestUserTakeoverWithMessage:callback:` was called.
+// Whether `actorTask:requestUserTakeoverWithMessage:startCallback:
+// completionCallback:` was called.
 @property(nonatomic, readonly) BOOL requestUserTakeoverCalled;
 
 // The message received in the last
-// `actorTask:requestUserTakeoverWithMessage:callback:` call, or nil if it was
-// never called.
+// `actorTask:requestUserTakeoverWithMessage:startCallback:completionCallback:`
+// call, or nil if it was never called.
 @property(nonatomic, copy, readonly) NSString* userTakeoverMessage;
+
+// Whether an unhandled user takeover start callback is currently pending.
+@property(nonatomic, readonly) BOOL hasPendingUserTakeoverStart;
 
 // Whether an unhandled user takeover callback is currently pending.
 @property(nonatomic, readonly) BOOL hasPendingUserTakeover;
@@ -139,6 +147,9 @@
 // it.
 - (void)failNavigationConfirmationWithError:
     (actor::InterventionDelegateError)error;
+
+// Invokes the stored takeover start callback and clears it.
+- (void)runUserTakeoverStarted;
 
 // Invokes the stored takeover callback and clears it.
 - (void)runUserTakeoverCompletion;

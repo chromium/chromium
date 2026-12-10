@@ -28,6 +28,7 @@
   ActorClarificationCallback _clarificationCallback;
   ActorSuggestionSelectionCallback _selectSuggestionCallback;
   ActorNavigationConfirmationCallback _navigationConfirmationCallback;
+  ProceduralBlock _takeoverStartCallback;
   ActorTakeoverCallback _takeoverCallback;
 }
 
@@ -47,6 +48,10 @@
 
 - (BOOL)hasPendingClarification {
   return _clarificationCallback != nil;
+}
+
+- (BOOL)hasPendingUserTakeoverStart {
+  return _takeoverStartCallback != nil;
 }
 
 - (BOOL)hasPendingUserTakeover {
@@ -147,6 +152,17 @@
   }
 }
 
+- (void)runUserTakeoverStarted {
+  ProceduralBlock callback = _takeoverStartCallback;
+  _takeoverStartCallback = nil;
+  if (callback) {
+    callback();
+    if (self.onUserTakeoverStarted) {
+      self.onUserTakeoverStarted();
+    }
+  }
+}
+
 - (void)runUserTakeoverCompletion {
   ActorTakeoverCallback callback = _takeoverCallback;
   _takeoverCallback = nil;
@@ -235,13 +251,17 @@
 
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestUserTakeoverWithMessage:(NSString*)message
-                          callback:(ActorTakeoverCallback)callback {
-  CHECK(callback);
+                     startCallback:(ProceduralBlock)startCallback
+                completionCallback:(ActorTakeoverCallback)completionCallback {
+  CHECK(startCallback);
+  CHECK(completionCallback);
   self.requestUserTakeoverCalled = YES;
   self.userTakeoverMessage = message;
-  _takeoverCallback = [callback copy];
+  _takeoverStartCallback = [startCallback copy];
+  _takeoverCallback = [completionCallback copy];
 
   if (self.autoCompleteTakeover) {
+    [self runUserTakeoverStarted];
     [self runUserTakeoverCompletion];
   }
 }

@@ -414,6 +414,10 @@ class ActorTask : public web::WebStateObserver,
   // Prompts the user to take over control via the intervention delegate.
   void ShowInterruptTakeover(const TakeoverInterrupt& takeover);
 
+  // Transitions the takeover wait to `kPausedByActor` once the user accepts
+  // takeover, unlocking controlled tabs.
+  void OnInterruptTakeoverStarted(uint64_t wait_id);
+
   // Handles the user handing control back, or the delegate failing with an
   // error.
   void OnInterruptTakeoverResolved(InterventionDelegateResult<void> result);

@@ -29,6 +29,7 @@ source_set("actor_task_ui_protocols") {
     "actor_task_lifecycle_observer.h",
     "actor_task_updates_observer.h",
   ]
+  public_deps = [ "//base" ]
   deps = [
     ":actor_types",
     "//components/optimization_guide/proto:optimization_guide_proto",
