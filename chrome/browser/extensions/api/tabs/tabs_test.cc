@@ -209,7 +209,7 @@ tabs::TabInterface* OpenTabWithHistory(TabListInterface* tab_list,
 
 struct TabListData {
   std::vector<int> tab_ids;
-  std::vector<raw_ptr<content::WebContents, DanglingUntriaged>> web_contentses;
+  std::vector<raw_ptr<content::WebContents>> web_contentses;
 };
 
 // Opens tabs in `tab_list` until there are `count` tabs, then returns the tab
@@ -3992,7 +3992,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
 
   TabListInterface* tab_list1 = GetTabListInterface();
   // original browser has 1 tab, add 4 to make 5.
-  auto [tab_ids1, web_contentses1] = CreateAndGetTabData(tab_list1, 5);
+  std::vector<int> tab_ids1 = CreateAndGetTabData(tab_list1, 5).tab_ids;
 
   constexpr int kNumTabs = 5;
   ASSERT_EQ(kNumTabs, tab_list1->GetTabCount());
@@ -4004,7 +4004,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
   TabListInterface* tab_list2 = TabListInterface::From(window_2);
 
   constexpr int kNumTabs2 = 3;
-  auto [tab_ids2, web_contentses2] = CreateAndGetTabData(tab_list2, kNumTabs2);
+  CreateAndGetTabData(tab_list2, kNumTabs2);
   ASSERT_EQ(kNumTabs2, tab_list2->GetTabCount());
 
   tab_list2->CreateTabGroup(
@@ -4318,7 +4318,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsGroupParamsError) {
   TabListInterface* tab_list = GetTabListInterface();
   // Add several web contents to the browser.
   constexpr int kNumTabs = 5;
-  auto [tab_ids, web_contentses] = CreateAndGetTabData(tab_list, kNumTabs);
+  std::vector<int> tab_ids = CreateAndGetTabData(tab_list, kNumTabs).tab_ids;
   ASSERT_EQ(kNumTabs, tab_list->GetTabCount());
 
   // Add a tab to a group to have an existing group ID.
@@ -4358,7 +4358,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsGroupAcrossWindows) {
   TabListInterface* tab_list2 = TabListInterface::From(bwi2);
 
   constexpr int kNumTabs2 = 3;
-  auto [tab_ids2, web_contentses2] = CreateAndGetTabData(tab_list2, kNumTabs2);
+  CreateAndGetTabData(tab_list2, kNumTabs2);
   ASSERT_EQ(kNumTabs2, tab_list2->GetTabCount());
 
   std::optional<tab_groups::TabGroupId> group2 =
@@ -4396,7 +4396,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsGroupForSavedTabGroupTab) {
   TabListInterface* tab_list = GetTabListInterface();
   // Create 2 tabs.
   constexpr int kNumTabs = 2;
-  auto [tab_ids, web_contentses] = CreateAndGetTabData(tab_list, kNumTabs);
+  std::vector<int> tab_ids = CreateAndGetTabData(tab_list, kNumTabs).tab_ids;
   ASSERT_EQ(kNumTabs, tab_list->GetTabCount());
 
   tab_groups::TabGroupSyncService* saved_service =
@@ -4437,7 +4437,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUngroupSingleGroup) {
   TabListInterface* tab_list = GetTabListInterface();
   // Add several web contents to the browser.
   constexpr int kNumTabs = 5;
-  auto [tab_ids, web_contentses] = CreateAndGetTabData(tab_list, kNumTabs);
+  std::vector<int> tab_ids = CreateAndGetTabData(tab_list, kNumTabs).tab_ids;
   ASSERT_EQ(kNumTabs, tab_list->GetTabCount());
 
   // Add tabs 1, 2, and 3 to a group.
@@ -4514,7 +4514,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUngroupFromMultipleGroups) {
   TabListInterface* tab_list = GetTabListInterface();
   // Add several web contents to the browser.
   constexpr int kNumTabs = 5;
-  auto [tab_ids, web_contentses] = CreateAndGetTabData(tab_list, kNumTabs);
+  std::vector<int> tab_ids = CreateAndGetTabData(tab_list, kNumTabs).tab_ids;
   ASSERT_EQ(kNumTabs, tab_list->GetTabCount());
 
   // Add tabs 1, 2, and 3 to `group1`, and tab 4 to `group2`.
@@ -4989,8 +4989,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, SplitViewAddedAndRemoved) {
   // Create the `TabsEventRouter`, which is required to get a tab update event.
   TabsWindowsAPI::Get(profile())->InitTabsEventRouter();
 
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 4);
+  CreateAndGetTabData(GetTabListInterface(), 4);
 
   TestEventRouterObserver event_observer(EventRouter::Get(profile()));
 
@@ -5014,8 +5013,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, SplitViewAddedAndRemoved) {
 
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, SplitTabsWithHighlightFunction) {
   // Add a couple of web contents to the browser and mark them as split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 2);
+  CreateAndGetTabData(GetTabListInterface(), 2);
 
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
@@ -5127,8 +5125,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, DuplicateSplitView) {
       ExtensionBuilder("TabsDuplicateSplitView").Build();
 
   // Add a couple of web contents to the browser and mark them as split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 2);
+  std::vector<int> tab_ids =
+      CreateAndGetTabData(GetTabListInterface(), 2).tab_ids;
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
@@ -5163,8 +5161,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, DiscardInactiveTabInActiveSplitView) {
       ExtensionBuilder("TabsDeleteFromSplitView").Build();
 
   // Add a couple of web contents to the browser and mark them as split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 2);
+  std::vector<int> tab_ids =
+      CreateAndGetTabData(GetTabListInterface(), 2).tab_ids;
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
@@ -5196,8 +5194,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, DeleteFromSplitView) {
       ExtensionBuilder("TabsDeleteFromSplitView").Build();
 
   // Add a couple of web contents to the browser and mark them as split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 2);
+  std::vector<int> tab_ids =
+      CreateAndGetTabData(GetTabListInterface(), 2).tab_ids;
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
@@ -5229,8 +5227,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, QueryWithSplitView) {
 
   // Add a couple of web contents to the browser and mark the first two as
   // split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 5);
+  CreateAndGetTabData(GetTabListInterface(), 5);
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
@@ -5265,8 +5262,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, UngroupSingleTabFromSplitView) {
 
   // Add a couple of web contents to the browser and mark the first two as
   // split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 5);
+  std::vector<int> tab_ids =
+      CreateAndGetTabData(GetTabListInterface(), 5).tab_ids;
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
@@ -5301,8 +5298,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, UngroupBothTabsFromSplitView) {
 
   // Add a couple of web contents to the browser and mark the first two as
   // split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 5);
+  std::vector<int> tab_ids =
+      CreateAndGetTabData(GetTabListInterface(), 5).tab_ids;
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
@@ -5337,8 +5334,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, GroupSingleTabInSplitView) {
       ExtensionBuilder("TabsGroupSingleTabInSplitView").Build();
 
   // Add a couple of web contents to the browser and mark them as split.
-  auto [tab_ids, web_contentses] =
-      CreateAndGetTabData(GetTabListInterface(), 2);
+  std::vector<int> tab_ids =
+      CreateAndGetTabData(GetTabListInterface(), 2).tab_ids;
   browser()->tab_strip_model()->ActivateTabAt(0);
   browser()->tab_strip_model()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
