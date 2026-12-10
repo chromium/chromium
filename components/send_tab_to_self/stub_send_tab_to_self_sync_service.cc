@@ -7,11 +7,11 @@
 #include <utility>
 
 #include "base/time/time.h"
+#include "base/types/optional_ref.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
-#include "url/gurl.h"
 
 namespace send_tab_to_self {
 
@@ -25,7 +25,7 @@ StubSendTabToSelfSyncService::~StubSendTabToSelfSyncService() = default;
 
 std::optional<EntryPointDisplayReason>
 StubSendTabToSelfSyncService::GetEntryPointDisplayReason(
-    const GURL& url_to_share) {
+    base::optional_ref<const GURL> url_to_share) {
   return entry_point_display_reason_;
 }
 

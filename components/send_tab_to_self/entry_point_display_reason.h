@@ -7,6 +7,8 @@
 
 #include <optional>
 
+#include "base/types/optional_ref.h"
+
 class GURL;
 class PrefService;
 
@@ -45,12 +47,15 @@ enum class EntryPointDisplayReason {
 
 namespace internal {
 
-// Use SendTabToSelfService::GetEntryPointDisplayReason() instead.
+// Use SendTabToSelfSyncService::GetEntryPointDisplayReason() instead.
 // `sync_service` and `send_tab_to_self_sync_model` can be null and that's
 // handled as if send-tab-to-self or the sync backbone aren't working, so the
-// entry point should be hidden (returns nullopt).
+// entry point should be hidden (returns nullopt). When `url_to_share` is
+// provided, also requires it to be a valid shareable URL; when `std::nullopt`,
+// evaluates account, sync, model readiness, and target-device eligibility
+// independent of any URL.
 std::optional<EntryPointDisplayReason> GetEntryPointDisplayReason(
-    const GURL& url_to_share,
+    base::optional_ref<const GURL> url_to_share,
     syncer::SyncService* sync_service,
     SendTabToSelfModel* send_tab_to_self_model,
     PrefService* pref_service);

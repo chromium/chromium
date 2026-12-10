@@ -8,6 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/time/default_clock.h"
+#include "base/types/optional_ref.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/send_tab_to_self/features.h"
 #include "components/send_tab_to_self/send_tab_to_self_bridge.h"
@@ -58,7 +59,8 @@ void SendTabToSelfSyncService::OnSyncServiceInitialized(
 }
 
 std::optional<EntryPointDisplayReason>
-SendTabToSelfSyncService::GetEntryPointDisplayReason(const GURL& url_to_share) {
+SendTabToSelfSyncService::GetEntryPointDisplayReason(
+    base::optional_ref<const GURL> url_to_share) {
   // `sync_service_` can be null in any of these cases. In all of them the
   // handling is correct because sync is not available (Yet? Anymore?).
   //   a) OnSyncServiceInitialized() didn't get called yet.

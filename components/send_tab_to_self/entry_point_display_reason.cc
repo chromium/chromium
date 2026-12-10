@@ -4,6 +4,7 @@
 
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 
+#include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_service.h"
 #include "components/send_tab_to_self/send_tab_to_self_entry.h"
@@ -93,11 +94,12 @@ bool HasUserActionableErrorBlockingSendTabToSelf(
 namespace internal {
 
 std::optional<EntryPointDisplayReason> GetEntryPointDisplayReason(
-    const GURL& url_to_share,
+    base::optional_ref<const GURL> url_to_share,
     syncer::SyncService* sync_service,
     SendTabToSelfModel* send_tab_to_self_model,
     PrefService* pref_service) {
-  if (!SendTabToSelfEntry::IsValidUrl(url_to_share)) {
+  if (url_to_share.has_value() &&
+      !SendTabToSelfEntry::IsValidUrl(*url_to_share)) {
     return std::nullopt;
   }
 

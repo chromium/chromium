@@ -5,6 +5,7 @@
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -241,6 +242,67 @@ TEST_F(EntryPointDisplayReasonTest, ShouldOnlyOfferFeatureIfHttpOrHttps) {
 
   EXPECT_FALSE(
       GetEntryPointDisplayReason(GURL("tel:07399999999"), sync_service(),
+                                 send_tab_to_self_model(), pref_service()));
+}
+
+// Verifies that passing `std::nullopt` skips URL validation while still
+// enforcing account, sync error, model readiness, and target-device checks,
+// whereas an empty `GURL()` is still rejected as an invalid URL.
+TEST_F(EntryPointDisplayReasonTest,
+       ShouldEvaluateEligibilityWithoutUrlWhenUrlOmitted) {
+  SignIn();
+  send_tab_to_self_model()->SetIsReady(true);
+  send_tab_to_self_model()->SetHasValidTargetDevice(true);
+
+  EXPECT_EQ(
+      EntryPointDisplayReason::kOfferFeature,
+      GetEntryPointDisplayReason(std::nullopt, sync_service(),
+                                 send_tab_to_self_model(), pref_service()));
+  EXPECT_FALSE(GetEntryPointDisplayReason(
+      GURL(), sync_service(), send_tab_to_self_model(), pref_service()));
+
+  send_tab_to_self_model()->SetHasValidTargetDevice(false);
+  EXPECT_EQ(
+      EntryPointDisplayReason::kInformNoTargetDevice,
+      GetEntryPointDisplayReason(std::nullopt, sync_service(),
+                                 send_tab_to_self_model(), pref_service()));
+
+  send_tab_to_self_model()->SetIsReady(false);
+  EXPECT_FALSE(GetEntryPointDisplayReason(
+      std::nullopt, sync_service(), send_tab_to_self_model(), pref_service()));
+
+  send_tab_to_self_model()->SetIsReady(true);
+  send_tab_to_self_model()->SetHasValidTargetDevice(true);
+  sync_service()->SetPassphraseRequired();
+  EXPECT_FALSE(GetEntryPointDisplayReason(
+      std::nullopt, sync_service(), send_tab_to_self_model(), pref_service()));
+
+  EXPECT_FALSE(GetEntryPointDisplayReason(
+      std::nullopt,
+      /*sync_service=*/nullptr, send_tab_to_self_model(), pref_service()));
+  EXPECT_FALSE(GetEntryPointDisplayReason(std::nullopt, sync_service(),
+                                          /*send_tab_to_self_model=*/nullptr,
+                                          pref_service()));
+}
+
+// Verifies that passing `std::nullopt` still produces the expected signed-out
+// and reauth display reasons.
+TEST_F(EntryPointDisplayReasonTest,
+       ShouldReturnSignedOutAndReauthReasonsWithoutUrl) {
+  EXPECT_EQ(
+      BUILDFLAG(IS_CHROMEOS)
+          ? std::nullopt
+          : std::optional(EntryPointDisplayReason::kOfferSignIn),
+      GetEntryPointDisplayReason(std::nullopt, sync_service(),
+                                 send_tab_to_self_model(), pref_service()));
+
+  SignIn();
+  sync_service()->SetPersistentAuthError();
+  EXPECT_EQ(
+      BUILDFLAG(ENABLE_DICE_SUPPORT)
+          ? std::optional(EntryPointDisplayReason::kOfferReauth)
+          : std::nullopt,
+      GetEntryPointDisplayReason(std::nullopt, sync_service(),
                                  send_tab_to_self_model(), pref_service()));
 }
 

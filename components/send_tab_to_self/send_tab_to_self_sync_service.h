@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/types/optional_ref.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 #include "components/send_tab_to_self/send_tab_to_self_model_observer.h"
@@ -63,9 +64,12 @@ class SendTabToSelfSyncService : public KeyedService,
   // Hooks the cyclic dependency.
   void OnSyncServiceInitialized(syncer::SyncService* sync_service);
 
-  // See EntryPointDisplayReason definition. Virtual for testing.
+  // See EntryPointDisplayReason definition. When `url_to_share` is provided,
+  // also verifies that the URL is shareable; pass `std::nullopt` to evaluate
+  // account, sync, model readiness, and target-device eligibility independent
+  // of a specific URL. Virtual for testing.
   virtual std::optional<EntryPointDisplayReason> GetEntryPointDisplayReason(
-      const GURL& url_to_share);
+      base::optional_ref<const GURL> url_to_share);
 
   // Never returns null.
   virtual SendTabToSelfModel* GetSendTabToSelfModel();

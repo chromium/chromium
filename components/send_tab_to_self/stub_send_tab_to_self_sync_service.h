@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "base/memory/weak_ptr.h"
+#include "base/types/optional_ref.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
@@ -30,7 +31,7 @@ class StubSendTabToSelfSyncService : public SendTabToSelfSyncService {
 
   // SendTabToSelfSyncService:
   std::optional<EntryPointDisplayReason> GetEntryPointDisplayReason(
-      const GURL& url_to_share) override;
+      base::optional_ref<const GURL> url_to_share) override;
   SendTabToSelfModel* GetSendTabToSelfModel() override;
   base::WeakPtr<syncer::DataTypeControllerDelegate> GetControllerDelegate()
       override;

@@ -14,6 +14,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
@@ -104,8 +105,9 @@ constexpr char16_t kTargetDeviceName16[] = u"Pixel 9";
 class TestSendTabToSelfSyncService : public StubSendTabToSelfSyncService {
  public:
   std::optional<EntryPointDisplayReason> GetEntryPointDisplayReason(
-      const GURL& url_to_share) override {
-    if (!SendTabToSelfEntry::IsValidUrl(url_to_share)) {
+      base::optional_ref<const GURL> url_to_share) override {
+    if (url_to_share.has_value() &&
+        !SendTabToSelfEntry::IsValidUrl(*url_to_share)) {
       return std::nullopt;
     }
     return StubSendTabToSelfSyncService::GetEntryPointDisplayReason(
