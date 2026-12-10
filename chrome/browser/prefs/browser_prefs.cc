@@ -1297,6 +1297,10 @@ constexpr char kPersonalContextAtMemoryNoticeImpressionCount[] =
 constexpr char kGlicWindowLastDismissedTime[] =
     "glic.window.last_dimissed_time";
 
+// Deprecated 12/2026.
+constexpr char kDefaultSearchProviderChoiceInvalidationTimestamp[] =
+    "default_search_provider.choice_invalidation_timestamp";
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1902,6 +1906,10 @@ void RegisterProfilePrefsForMigration(
 
   // Deprecated 12/2026.
   registry->RegisterTimePref(kGlicWindowLastDismissedTime, base::Time());
+
+  // Deprecated 12/2026.
+  registry->RegisterInt64Pref(kDefaultSearchProviderChoiceInvalidationTimestamp,
+                              0);
 }
 
 }  // namespace
@@ -3488,6 +3496,9 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 
   // Added 12/2026.
   profile_prefs->ClearPref(kGlicWindowLastDismissedTime);
+
+  // Added 12/2026.
+  profile_prefs->ClearPref(kDefaultSearchProviderChoiceInvalidationTimestamp);
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

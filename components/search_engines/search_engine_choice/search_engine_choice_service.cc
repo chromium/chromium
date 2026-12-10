@@ -305,39 +305,16 @@ void RecordLegacyStaticEligibilityInternal(
 }
 
 bool IsChoiceImported(const ChoiceCompletionMetadata& completion_metadata,
-                      SearchEngineChoiceService::Client& client,
-                      const PrefService& profile_prefs,
-                      bool include_previous_just_in_time_detection) {
+                      SearchEngineChoiceService::Client& client) {
   if (!switches::
           IsInvalidateSearchEngineChoiceOnDeviceRestoreDetectionEnabled()) {
     // Feature disabled, don't detect imported choices.
     return false;
   }
-  if (!client.DoesChoicePredateDeviceRestore(completion_metadata)) {
-    // The current choice happened on this device, it's not imported.
-    return false;
-  }
 
-  if (switches::IsInvalidateChoiceOnRestoreRetroactive()) {
-    // Retroactive detection is activated, report the choice as imported.
-    return true;
-  }
-
-  if (client.IsDeviceRestoreDetectedInCurrentSession()) {
-    // Restore was detected in this session, report the choice as imported for
-    // the "just-in-time" mode.
-    return true;
-  }
-
-  if (include_previous_just_in_time_detection &&
-      IsSearchEngineChoiceInvalid(profile_prefs)) {
-    // We're doing just-in-time invalidation, and observed the restore. The
-    // user however did not yet make a new choice since then, so the current
-    // one is still the imported one.
-    return true;
-  }
-
-  return false;
+  // A choice made before the device restore was imported from the previous
+  // device.
+  return client.DoesChoicePredateDeviceRestore(completion_metadata);
 }
 
 bool ManagementStatusEligibleForChoiceScreen(
@@ -547,22 +524,6 @@ void SearchEngineChoiceService::Init() {
   if (auto maybe_wipe_reason = CheckPrefsForWipeReason();
       maybe_wipe_reason.has_value()) {
     WipeSearchEngineChoicePrefs(*profile_prefs_, maybe_wipe_reason.value());
-  }
-
-  if (auto completion_metadata = GetChoiceCompletionMetadata(*profile_prefs_);
-      completion_metadata.has_value() &&
-      regional_capabilities_service_->GetChoiceScreenEligibilityConfig()
-          .has_value() &&
-      !regional_capabilities_service_->GetChoiceScreenEligibilityConfig()
-           ->should_preserve_imported_choice &&
-      IsChoiceImported(completion_metadata.value(), CHECK_DEREF(client_.get()),
-                       profile_prefs_.get(),
-                       /* include_previous_just_in_time_detection= */ false)) {
-    // Set this flag that will ensure we can keep considering the choice as
-    // imported in future sessions using the Just-in-time detection mode.
-    profile_prefs_->SetInt64(
-        prefs::kDefaultSearchProviderChoiceInvalidationTimestamp,
-        base::Time::Now().ToDeltaSinceWindowsEpoch().InSeconds());
   }
 
   RecordChoiceScreenCompletionDate(*profile_prefs_, *profile_metrics_service_);
@@ -846,8 +807,7 @@ void SearchEngineChoiceService::RecordChoiceMade(
     std::optional<SearchEngineChoiceWipeReason> record_wipe_reason =
         std::nullopt;
     if (IsChoiceImported(completion_metadata.value(),
-                         CHECK_DEREF(client_.get()), profile_prefs_.get(),
-                         /* include_previous_just_in_time_detection= */ true)) {
+                         CHECK_DEREF(client_.get()))) {
       // Clear sentinel data associated with the previous choice being renewed.
       record_wipe_reason =
           SearchEngineChoiceWipeReason::kChoiceRemadeAfterImport;
@@ -865,10 +825,6 @@ void SearchEngineChoiceService::RecordChoiceMade(
       should_keep_existing_choice_record = true;
     }
   }
-
-  // Note: this needs be done AFTER `IsChoiceImported()` is called, as it
-  // is part of that logic.
-  ClearSearchEngineChoiceInvalidation(*profile_prefs_);
 
   if (should_keep_existing_choice_record) {
     // There is an existing record AND we should keep it. In this case, being
@@ -1078,9 +1034,7 @@ SearchEngineChoiceService::GetChoiceRenewalReasons(
   ChoiceRenewalReasons reasons;
 
   if (!eligibility_config.should_preserve_imported_choice &&
-      IsChoiceImported(completion_metadata, CHECK_DEREF(client_.get()),
-                       profile_prefs_.get(),
-                       /* include_previous_just_in_time_detection= */ true)) {
+      IsChoiceImported(completion_metadata, CHECK_DEREF(client_.get()))) {
     reasons.Put(ChoiceRenewalReason::kOutdated);
   }
 
@@ -1114,10 +1068,7 @@ SearchEngineChoiceService::EvaluateSearchProviderChoice(
     if (renewal_reasons.empty()) {
       // The choice is not outdated and is also not made on an incompatible
       // program, so it's still valid.
-      if (IsChoiceImported(
-              *completion_metadata, CHECK_DEREF(client_.get()),
-              profile_prefs_.get(),
-              /* include_previous_just_in_time_detection= */ true)) {
+      if (IsChoiceImported(*completion_metadata, CHECK_DEREF(client_.get()))) {
         return ChoiceStatus::kValidAndImported;
       }
       return ChoiceStatus::kValid;
@@ -1249,8 +1200,6 @@ void SearchEngineChoiceService::RegisterProfilePrefs(
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, 0);
   registry->RegisterDictionaryPref(
       prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState);
-  registry->RegisterInt64Pref(
-      prefs::kDefaultSearchProviderChoiceInvalidationTimestamp, 0);
 
 #if BUILDFLAG(IS_IOS)
   registry->RegisterIntegerPref(

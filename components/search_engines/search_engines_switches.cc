@@ -4,7 +4,6 @@
 
 #include "components/search_engines/search_engines_switches.h"
 
-#include "base/check.h"
 #include "base/feature_list.h"
 
 namespace switches {
@@ -39,26 +38,11 @@ bool IsInvalidateSearchEngineChoiceOnDeviceRestoreDetectionEnabled() {
 #endif
 }
 
-bool IsInvalidateChoiceOnRestoreRetroactive() {
-  CHECK(IsInvalidateSearchEngineChoiceOnDeviceRestoreDetectionEnabled());
-#if BUILDFLAG(IS_IOS)
-  return true;
-#else
-  return kInvalidateChoiceOnRestoreIsRetroactive.Get();
-#endif
-}
-
 #if !BUILDFLAG(IS_IOS)
 // Invalidates old search engine choices when Chrome detects that it has been
 // transferred to a new device.
 BASE_FEATURE(kInvalidateSearchEngineChoiceOnDeviceRestoreDetection,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-const base::FeatureParam<bool> kInvalidateChoiceOnRestoreIsRetroactive{
-    /*feature=*/&kInvalidateSearchEngineChoiceOnDeviceRestoreDetection,
-    /*name=*/"is_retroactive",
-    /*default_value=*/false,
-};
 #endif  // !BUILDFLAG(IS_IOS)
 
 // Use an explicit "NO_REPROMPT" value as default to avoid reprompting users

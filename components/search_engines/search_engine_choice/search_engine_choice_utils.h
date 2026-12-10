@@ -332,10 +332,6 @@ void SetAllChoiceCompletionMetadata(
 std::optional<base::Time> GetChoiceScreenCompletionTimestamp(
     PrefService& prefs);
 
-void ClearSearchEngineChoiceInvalidation(PrefService& prefs);
-
-bool IsSearchEngineChoiceInvalid(const PrefService& prefs);
-
 }  // namespace search_engines
 
 #endif  // COMPONENTS_SEARCH_ENGINES_SEARCH_ENGINE_CHOICE_SEARCH_ENGINE_CHOICE_UTILS_H_

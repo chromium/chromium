@@ -38,7 +38,6 @@
 #include "components/search_engines/choice_made_location.h"
 #include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/search_engines_pref_names.h"
-#include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
@@ -235,8 +234,6 @@ void WipeSearchEngineChoicePrefs(PrefService& profile_prefs,
   ClearChoiceCompletionMetadataPrefs(profile_prefs);
   profile_prefs.ClearPref(
       prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState);
-  profile_prefs.ClearPref(
-      prefs::kDefaultSearchProviderChoiceInvalidationTimestamp);
 
 #if BUILDFLAG(IS_IOS)
   profile_prefs.ClearPref(
@@ -308,23 +305,6 @@ GetAllChoiceCompletionMetadata(const PrefService& prefs) {
   return std::vector<ChoiceCompletionMetadata>{*std::move(metadata)};
 }
 
-void ClearSearchEngineChoiceInvalidation(PrefService& prefs) {
-  prefs.ClearPref(prefs::kDefaultSearchProviderChoiceInvalidationTimestamp);
-}
-
-bool IsSearchEngineChoiceInvalid(const PrefService& prefs) {
-  if (!switches::
-          IsInvalidateSearchEngineChoiceOnDeviceRestoreDetectionEnabled()) {
-    // Ensure that we never consider a search engine choice invalid when the
-    // feature is disabled. This could happen if a user changes experiment
-    // groups for example.
-    return false;
-  }
-
-  return prefs.GetInt64(
-             prefs::kDefaultSearchProviderChoiceInvalidationTimestamp) > 0;
-}
-
 ChoiceCompletionMetadata CreateChoiceCompletionMetadataWithProgram(
     int serialized_program) {
   return ChoiceCompletionMetadata{
@@ -343,10 +323,6 @@ ChoiceCompletionMetadata CreateChoiceCompletionMetadataForCurrentState(
 
 void SetChoiceCompletionMetadata(PrefService& prefs,
                                  ChoiceCompletionMetadata metadata) {
-  // Verify that any invalidation has already been cleared. Otherwise the
-  // completion will be ignored.
-  CHECK(!IsSearchEngineChoiceInvalid(prefs));
-
   prefs.SetInt64(prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp,
                  metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
   prefs.SetString(prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,

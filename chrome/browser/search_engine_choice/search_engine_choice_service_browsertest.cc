@@ -90,8 +90,7 @@ IN_PROC_BROWSER_TEST_F(SearchEngineChoiceServiceBrowserTest,
 
 enum class FeatureState {
   kDisabled,
-  kEnabledJustInTime,
-  kEnabledRetroactive,
+  kEnabled,
 };
 
 struct RunExpectations {
@@ -122,6 +121,9 @@ struct RestoreTestParam {
   RunExpectations run_2_expectations;
 };
 
+// TODO(crbug.com/505648224): Revisit these tests; on desktop, pref-consistency
+// logic already wipes choice metadata with `kMissingDefaultSearchEngine`, so
+// the restore-invalidation feature currently has no effect here.
 class SearchEngineChoiceServiceRestoreBrowserTest
     : public SearchEngineChoiceServiceBrowserTest,
       public testing::WithParamInterface<RestoreTestParam> {
@@ -135,14 +137,9 @@ class SearchEngineChoiceServiceRestoreBrowserTest
         feature_list_.InitAndDisableFeature(
             switches::kInvalidateSearchEngineChoiceOnDeviceRestoreDetection);
         break;
-      case FeatureState::kEnabledJustInTime:
+      case FeatureState::kEnabled:
         feature_list_.InitAndEnableFeature(
             switches::kInvalidateSearchEngineChoiceOnDeviceRestoreDetection);
-        break;
-      case FeatureState::kEnabledRetroactive:
-        feature_list_.InitAndEnableFeatureWithParameters(
-            switches::kInvalidateSearchEngineChoiceOnDeviceRestoreDetection,
-            {{"is_retroactive", "true"}});
         break;
     }
 
@@ -182,39 +179,18 @@ const RestoreTestParam kTestParams[] = {
              .choice_status = ChoiceStatus::kValid},
     },
     {
-        .test_name = "FeatureEnabledJustInTime",
-        .feature_state = FeatureState::kEnabledJustInTime,
-        // Run 1: Ideally the search engine choice should be shown here, but it
-        // is technically infeasible on Desktop platforms. The clone detection
-        // happens on a low-priority background task, and it completes after we
-        // are done checking the choice screen eligibility status and declined
-        // initializing the dialog service.
+        .test_name = "FeatureEnabled",
+        .feature_state = FeatureState::kEnabled,
+        // Run 1: On desktop, pref-consistency logic already wipes the choice
+        // metadata with `kMissingDefaultSearchEngine` after a clone, so
+        // re-triggering happens regardless of whether the feature is enabled.
         .run_1_expectations =
             {.has_dialog_service = true,
              .expected_delayed_static_conditions =
                  SearchEngineChoiceScreenConditions::kEligible,
              .choice_status = ChoiceStatus::kNotMade},
-        // Run 2:  Since the choice was not flagged as imported in the session
-        // where the clone was detected, for the "JustInTime" mode, we don't
-        // wipe the choice timestamp later either. this makes this mode very
-        // limited on Desktop.
-        .run_2_expectations =
-            {.has_dialog_service = false,
-             .expected_delayed_static_conditions =
-                 SearchEngineChoiceScreenConditions::kAlreadyCompleted,
-             .choice_status = ChoiceStatus::kValid},
-    },
-    {
-        .test_name = "FeatureEnabledRetroactive",
-        .feature_state = FeatureState::kEnabledRetroactive,
-        // Run 1: Same as the "JustInTime" version.
-        .run_1_expectations =
-            {.has_dialog_service = true,
-             .expected_delayed_static_conditions =
-                 SearchEngineChoiceScreenConditions::kEligible,
-             .choice_status = ChoiceStatus::kNotMade},
-        // Run 2: We are able to wipe the choice timestamp and make remake the
-        // profile eligible to get the choice dialog.
+        // Run 2: Because the choice metadata was already wiped and re-recorded
+        // in Run 1, the feature does not change behavior here either.
         .run_2_expectations =
             {.has_dialog_service = false,
              .expected_delayed_static_conditions =

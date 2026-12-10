@@ -17,16 +17,6 @@ namespace prefs {
 inline constexpr char kDefaultSearchProviderGUID[] =
     "default_search_provider.guid";
 
-// Epoch timestamp in seconds of when the user's search engine choice was
-// invalidated.
-// While Chrome is processing detected restored installs on a just-in-time
-// basis, we use this pref to flag the detected installs and differentiate them
-// from the ones we missed.
-// TODO(crbug.com/434651685): Remove this pref and the associated code when we
-// fully transition to retroactive detection.
-inline constexpr char kDefaultSearchProviderChoiceInvalidationTimestamp[] =
-    "default_search_provider.choice_invalidation_timestamp";
-
 // Epoch timestamp in seconds of when the user chose a search engine in
 // the choice screen.
 // The timestamp and the version indicate that the user has already made a

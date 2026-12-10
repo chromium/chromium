@@ -118,8 +118,7 @@ class SearchEngineChoiceService : public KeyedService {
   ~SearchEngineChoiceService() override;
 
   // Runs the initialisation step for this service, checking consistency in the
-  // prefs and performing some tasks that might be needed following device state
-  // changes.
+  // prefs and processing any pending display state.
   void Init();
 
   // Additional call context for evaluating dynamic choice screen conditions.

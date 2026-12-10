@@ -228,6 +228,12 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kBoolean,
         .name = "ios.image_fetcher_should_clear_cache",
     },
+
+    // Deprecated 12/2026.
+    {
+        .kind = PreferenceKind::kInt64,
+        .name = "default_search_provider.choice_invalidation_timestamp",
+    },
 });
 
 }  // namespace
