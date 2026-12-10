@@ -8,6 +8,8 @@
 #include <atomic>
 #include <tuple>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -35,6 +37,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextlatencycategory_double.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextrendersizecategory_unsignedlong.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiosinkinfo_string.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
@@ -58,7 +61,9 @@
 #include "third_party/blink/renderer/platform/audio/vector_math.h"
 #include "third_party/blink/renderer/platform/bindings/exception_messages.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_deque.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/media/player_id_generator.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -314,22 +319,19 @@ void AudioContext::SetSinkIdResolver::Start() {
 void AudioContext::SetSinkIdResolver::Resolve() {
   DCHECK(IsMainThread());
   DCHECK(resolver_);
-  resolver_->Resolve();
-  resolver_ = nullptr;
+  resolver_.Release()->Resolve();
 }
 
 void AudioContext::SetSinkIdResolver::Reject(DOMException* exception) {
   DCHECK(IsMainThread());
   DCHECK(resolver_);
-  resolver_->Reject(exception);
-  resolver_ = nullptr;
+  resolver_.Release()->Reject(exception);
 }
 
 void AudioContext::SetSinkIdResolver::Reject(v8::Local<v8::Value> value) {
   DCHECK(IsMainThread());
   DCHECK(resolver_);
-  resolver_->Reject(value);
-  resolver_ = nullptr;
+  resolver_.Release()->Reject(value);
 }
 
 void AudioContext::SetSinkIdResolver::Detach() {
@@ -398,26 +400,38 @@ void AudioContext::SetSinkIdResolver::OnSetSinkIdComplete(
                "status", static_cast<int>(status));
   DCHECK(IsMainThread());
 
-  if (!resolver_) {
+  if (!resolver_ || !audio_context_) {
     return;
   }
 
-  auto* excecution_context = resolver_->GetExecutionContext();
-  if (!excecution_context || excecution_context->IsContextDestroyed()) {
+  ExecutionContext* execution_context = resolver_->GetExecutionContext();
+  if (!execution_context || execution_context->IsContextDestroyed()) {
     return;
+  }
+
+  auto& resolvers = audio_context_->GetSetSinkIdResolver();
+  CHECK(!resolvers.empty());
+  CHECK_EQ(resolvers.front(), this);
+  resolvers.pop_front();
+  SetSinkIdResolver* next_resolver = nullptr;
+  if (!resolvers.empty() && audio_context_->PendingDeviceListUpdates() == 0) {
+    next_resolver = resolvers.front();
   }
 
   HandleOutputDeviceStatus(status);
 
-  auto& resolvers = audio_context_->GetSetSinkIdResolver();
-  resolvers.pop_front();
-  if (!resolvers.empty() && (audio_context_->PendingDeviceListUpdates() == 0)) {
+  // Skip scheduling the next request if the context is no longer active.
+  if (!next_resolver || !audio_context_ || audio_context_->IsContextCleared()) {
+    return;
+  }
+
+  if (ExecutionContext* next_execution_context =
+          audio_context_->GetExecutionContext()) {
     // Prevent potential stack overflow under heavy load by scheduling the next
     // resolver start asynchronously instead of invoking it directly.
-    auto next_start_task = blink::BindOnce(
-        &SetSinkIdResolver::Start, WrapWeakPersistent(resolvers.front().Get()));
-    audio_context_->GetExecutionContext()
-        ->GetTaskRunner(TaskType::kInternalMediaRealTime)
+    auto next_start_task = blink::BindOnce(&SetSinkIdResolver::Start,
+                                           WrapWeakPersistent(next_resolver));
+    next_execution_context->GetTaskRunner(TaskType::kInternalMediaRealTime)
         ->PostTask(FROM_HERE, std::move(next_start_task));
   }
 }
@@ -1200,27 +1214,6 @@ void AudioContext::DidClose() {
 
   SetContextState(V8AudioContextState::Enum::kClosed);
 
-  if (close_resolver_) {
-    close_resolver_->Resolve();
-  }
-
-  // Reject all pending resolvers for setSinkId() before closing AudioContext.
-  for (auto& set_sink_id_resolver : set_sink_id_resolvers_) {
-    set_sink_id_resolver->Reject(MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kInvalidStateError,
-        "Cannot resolve pending promise from setSinkId(), AudioContext is "
-        "going away"));
-  }
-  set_sink_id_resolvers_.clear();
-
-  RejectPendingPromiseResolversWithException("AudioContext is closed.");
-
-  // Reject all resume() promises that are still deferred waiting for the
-  // frame's visibility to become known. They can never settle now that the
-  // context is closing.
-  RejectDeferredResumeResolversWithException(
-      "AudioContext closed before a pending resume() could complete.");
-
   if (auto* frame = GetLocalFrame()) {
     frame->RemoveVisibilityObserver(this);
   }
@@ -1233,6 +1226,28 @@ void AudioContext::DidClose() {
   if (media_player_host_.is_bound()) {
     OnMediaPlayerDisconnect();
   }
+
+  if (close_resolver_) {
+    close_resolver_->Resolve();
+  }
+
+  // Reject all pending resolvers for setSinkId() when closing AudioContext.
+  HeapDeque<Member<SetSinkIdResolver>> set_sink_id_resolvers;
+  set_sink_id_resolvers.Swap(set_sink_id_resolvers_);
+  for (SetSinkIdResolver* set_sink_id_resolver : set_sink_id_resolvers) {
+    set_sink_id_resolver->Reject(MakeGarbageCollected<DOMException>(
+        DOMExceptionCode::kInvalidStateError,
+        "Cannot resolve pending promise from setSinkId(), AudioContext is "
+        "going away"));
+  }
+
+  RejectPendingPromiseResolversWithException("AudioContext is closed.");
+
+  // Reject all resume() promises that are still deferred waiting for the
+  // frame's visibility to become known. They can never settle now that the
+  // context is closing.
+  RejectDeferredResumeResolversWithException(
+      "AudioContext closed before a pending resume() could complete.");
 }
 
 bool AudioContext::IsContextCleared() const {
