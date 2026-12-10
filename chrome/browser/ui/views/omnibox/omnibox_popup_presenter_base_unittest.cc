@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_delegate.h"
@@ -939,8 +940,30 @@ class TestCountingOmniboxPopupPresenter : public OmniboxPopupPresenter {
   int create_count_ = 0;
 };
 
-// Base fixture for testing `kOmniboxWebUIPopupDeferUntilFirstTabPaint` and its
-// composition with `kOmniboxWebUIPopupCreateOnFocus` using test `WebContents`.
+// Counting `OmniboxPopupAimPresenter`, as above, for
+// `omnibox::kOmniboxAimPopupDeferCreation`.
+class TestCountingOmniboxPopupAimPresenter : public OmniboxPopupAimPresenter {
+ public:
+  using OmniboxPopupAimPresenter::OmniboxPopupAimPresenter;
+
+  int create_count() const { return create_count_; }
+
+ protected:
+  std::unique_ptr<OmniboxPopupWebUIBaseContent> CreateWebUIContent(
+      std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents)
+      override {
+    ++create_count_;
+    return nullptr;
+  }
+
+ private:
+  int create_count_ = 0;
+};
+
+// Base fixture for testing `kOmniboxWebUIPopupDeferUntilFirstTabPaint` (and its
+// composition with `kOmniboxWebUIPopupCreateOnFocus`) and
+// `kOmniboxAimPopupDeferUntilFirstTabPaint` (via `CreateAimPresenter()`) using
+// test `WebContents`.
 class OmniboxPopupPresenterFirstTabPaintTestBase : public ChromeViewsTestBase {
  public:
   void SetUp() override {
@@ -970,6 +993,11 @@ class OmniboxPopupPresenterFirstTabPaintTestBase : public ChromeViewsTestBase {
   std::unique_ptr<TestCountingOmniboxPopupPresenter> CreatePresenter() {
     return std::make_unique<TestCountingOmniboxPopupPresenter>(
         &location_bar_, delegate_, controller_.get());
+  }
+
+  std::unique_ptr<TestCountingOmniboxPopupAimPresenter> CreateAimPresenter() {
+    return std::make_unique<TestCountingOmniboxPopupAimPresenter>(
+        &location_bar_, controller_.get(), delegate_);
   }
 
   content::WebContents* CreateTab() {
@@ -1189,4 +1217,77 @@ TEST_F(OmniboxPopupPresenterFirstTabPaintTestBase,
     presenter.reset();
     set_location_bar_widget(nullptr);
   }
+}
+
+// Tests `kOmniboxAimPopupDeferUntilFirstTabPaint` with the AIM popup's default
+// `create_on_first_presentation`.
+class OmniboxPopupAimPresenterFirstTabPaintTest
+    : public OmniboxPopupPresenterFirstTabPaintTestBase,
+      public testing::WithParamInterface<bool> {
+ public:
+  OmniboxPopupAimPresenterFirstTabPaintTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxAimPopupDeferCreation,
+        {{omnibox::kOmniboxAimPopupDeferUntilFirstTabPaint.name,
+          GetParam() ? "true" : "false"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         OmniboxPopupAimPresenterFirstTabPaintTest,
+                         testing::Bool());
+
+TEST_P(OmniboxPopupAimPresenterFirstTabPaintTest,
+       CreatesContentAfterFirstTabPaint) {
+  auto presenter = CreateAimPresenter();
+  presenter->OnBrowserWindowPresented();
+  RunPostedTasks();
+  if (!GetParam()) {
+    EXPECT_EQ(presenter->create_count(), 1);
+    return;
+  }
+  EXPECT_EQ(presenter->create_count(), 0);
+
+  PaintActiveTab();
+  EXPECT_EQ(presenter->create_count(), 0);
+  RunPostedTasks();
+  EXPECT_EQ(presenter->create_count(), 1);
+}
+
+// `kOmniboxAimPopupCreateOnFirstPresentation=false` takes precedence over
+// `kOmniboxAimPopupDeferUntilFirstTabPaint=true`: the AIM popup stays strictly
+// on-demand and never prewarms on browser window presentation or active tab
+// first paint, while still creating its content on `Show()`.
+TEST_F(OmniboxPopupPresenterFirstTabPaintTestBase,
+       AimCreateOnDemandTakesPrecedenceOverDeferUntilFirstTabPaint) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxAimPopupDeferCreation,
+      {{omnibox::kOmniboxAimPopupCreateOnFirstPresentation.name, "false"},
+       {omnibox::kOmniboxAimPopupDeferUntilFirstTabPaint.name, "true"}});
+
+  std::unique_ptr<views::Widget> location_bar_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  set_location_bar_widget(location_bar_widget.get());
+
+  auto presenter = CreateAimPresenter();
+  EXPECT_EQ(presenter->create_count(), 0);
+
+  location_bar_widget->Show();
+  ASSERT_TRUE(PaintAndWaitForPresentation(location_bar_widget.get()));
+  RunPostedTasks();
+  EXPECT_EQ(presenter->create_count(), 0);
+
+  PaintActiveTab();
+  RunPostedTasks();
+  EXPECT_EQ(presenter->create_count(), 0);
+
+  presenter->Show();
+  EXPECT_EQ(presenter->create_count(), 1);
+
+  presenter.reset();
+  set_location_bar_widget(nullptr);
 }

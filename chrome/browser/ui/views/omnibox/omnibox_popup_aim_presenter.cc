@@ -31,8 +31,12 @@ OmniboxPopupAimPresenter::OmniboxPopupAimPresenter(
                                 presenter_delegate,
                                 controller,
                                 OmniboxPopupContentConfig::ForAim()) {
-  // If the content is not created here, it is created on demand by `Show()`
-  // or by the classic popup's context menu, which needs the AIM WebContents.
+  // If the content is not created eagerly here, it is prewarmed after the
+  // window presents by default (`kOmniboxAimPopupCreateOnFirstPresentation`,
+  // optionally also waiting for the active tab's first paint via
+  // `kOmniboxAimPopupDeferUntilFirstTabPaint`), or created on demand by
+  // `Show()` or by the classic popup's context menu, which needs the AIM
+  // WebContents.
   ApplyWebUIContentCreationStrategy(omnibox::kOmniboxAimPopupDeferCreation);
 }
 
@@ -80,6 +84,10 @@ OmniboxPopupAimPresenter::GetDeferredWebUIContentCreationStrategy() const {
   return omnibox::kOmniboxAimPopupCreateOnFirstPresentation.Get()
              ? WebUIContentCreationStrategy::kAfterWindowPresentation
              : WebUIContentCreationStrategy::kOnDemand;
+}
+
+bool OmniboxPopupAimPresenter::ShouldDeferPrewarmUntilFirstTabPaint() const {
+  return omnibox::kOmniboxAimPopupDeferUntilFirstTabPaint.Get();
 }
 
 void OmniboxPopupAimPresenter::LogResultToContentReadyMetric(

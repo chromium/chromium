@@ -94,6 +94,13 @@ BASE_DECLARE_FEATURE(kOmniboxAimPopupDeferCreation);
 inline constexpr base::FeatureParam<bool>
     kOmniboxAimPopupCreateOnFirstPresentation{
         &kOmniboxAimPopupDeferCreation, "create_on_first_presentation", true};
+// Only applies when `kOmniboxAimPopupCreateOnFirstPresentation` is true. When
+// true, creating the AIM popup content also waits for the active tab's first
+// visually non-empty paint, as `kOmniboxWebUIPopupDeferUntilFirstTabPaint`
+// does for the suggestion popup.
+inline constexpr base::FeatureParam<bool>
+    kOmniboxAimPopupDeferUntilFirstTabPaint{
+        &kOmniboxAimPopupDeferCreation, "defer_until_first_tab_paint", false};
 BASE_DECLARE_FEATURE(kOmniboxWebUIPopupDeferCreation);
 // When true, the deferred suggestion popup content is not created after every
 // browser window's first presentation, only once the omnibox has been focused
