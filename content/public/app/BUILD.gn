@@ -67,12 +67,6 @@ if (is_component_build) {
 
     deps =
         public_app_shared_deps + [ "//content/public/browser:browser_sources" ]
-
-    allow_circular_includes_from = [
-      # This target is a pair with the non-public version. They always go
-      # together and include headers from each other.
-      "//content/app",
-    ]
   }
 
   # This just forwards to content, which in turn depends on "app_sources".
@@ -88,12 +82,6 @@ if (is_component_build) {
              "//content/public/browser",
              "//content/public/common",
            ]
-
-    allow_circular_includes_from = [
-      # This target is a pair with the non-public version. They always go
-      # together and include headers from each other.
-      "//content/app",
-    ]
   }
 }
 
