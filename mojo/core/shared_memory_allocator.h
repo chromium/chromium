@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef MOJO_CORE_BROKER_H_
-#define MOJO_CORE_BROKER_H_
+#ifndef MOJO_CORE_SHARED_MEMORY_ALLOCATOR_H_
+#define MOJO_CORE_SHARED_MEMORY_ALLOCATOR_H_
 
 #include <stddef.h>
 
@@ -15,21 +15,22 @@
 
 namespace mojo::core {
 
-// Synchronously requests shared memory regions from a BrokerHost in the broker
-// process, using the protocol in broker_messages.h.
+// Synchronously requests shared memory regions from a SharedMemoryAllocatorHost
+// in the broker process, using the protocol in
+// shared_memory_allocator_messages.h.
 //
 // Sandboxed processes on Linux and ChromeOS need it because they can't create
 // writable or read-only regions themselves: base creates the read-only
 // descriptor that these need by reopening the region's file (through
 // /proc/self/fd for a memfd), which the sandbox doesn't allow.
-class MOJO_SYSTEM_IMPL_EXPORT Broker {
+class MOJO_SYSTEM_IMPL_EXPORT SharedMemoryAllocator {
  public:
-  explicit Broker(base::ScopedFD socket);
+  explicit SharedMemoryAllocator(base::ScopedFD socket);
 
-  Broker(const Broker&) = delete;
-  Broker& operator=(const Broker&) = delete;
+  SharedMemoryAllocator(const SharedMemoryAllocator&) = delete;
+  SharedMemoryAllocator& operator=(const SharedMemoryAllocator&) = delete;
 
-  ~Broker();
+  ~SharedMemoryAllocator();
 
   // Request a shared buffer from the broker process. Blocks the current thread.
   base::WritableSharedMemoryRegion GetWritableSharedMemoryRegion(
@@ -41,11 +42,11 @@ class MOJO_SYSTEM_IMPL_EXPORT Broker {
   // in-flight.
   base::Lock lock_;
 
-  // Socket connected to the BrokerHost in the broker process. Reset when a
-  // request fails in a way that leaves the connection unusable.
+  // Socket connected to the SharedMemoryAllocatorHost in the broker process.
+  // Reset when a request fails in a way that leaves the connection unusable.
   base::ScopedFD socket_ GUARDED_BY(lock_);
 };
 
 }  // namespace mojo::core
 
-#endif  // MOJO_CORE_BROKER_H_
+#endif  // MOJO_CORE_SHARED_MEMORY_ALLOCATOR_H_

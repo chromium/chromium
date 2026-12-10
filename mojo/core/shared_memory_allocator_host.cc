@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "mojo/core/broker_host.h"
+#include "mojo/core/shared_memory_allocator_host.h"
 
 #include <errno.h>
 #include <sys/socket.h>
@@ -22,7 +22,8 @@
 
 namespace mojo::core {
 
-BrokerHost::BrokerHost(base::ScopedFD socket) : socket_(std::move(socket)) {
+SharedMemoryAllocatorHost::SharedMemoryAllocatorHost(base::ScopedFD socket)
+    : socket_(std::move(socket)) {
   CHECK(socket_.is_valid());
   base::CurrentThread::Get()->AddDestructionObserver(this);
   read_watch_ = base::IOWatcher::Get()->WatchFileDescriptor(
@@ -30,12 +31,12 @@ BrokerHost::BrokerHost(base::ScopedFD socket) : socket_(std::move(socket)) {
       base::IOWatcher::FdWatchMode::kRead, *this);
 }
 
-BrokerHost::~BrokerHost() {
+SharedMemoryAllocatorHost::~SharedMemoryAllocatorHost() {
   // We're always destroyed on the creation thread, which is the IO thread.
   base::CurrentThread::Get()->RemoveDestructionObserver(this);
 }
 
-void BrokerHost::OnFdReadable(int fd) {
+void SharedMemoryAllocatorHost::OnFdReadable(int fd) {
   CHECK_EQ(fd, socket_.get());
 
   // The socket is a byte stream, so a request may arrive in pieces. Read at
@@ -68,16 +69,16 @@ void BrokerHost::OnFdReadable(int fd) {
   }
 }
 
-void BrokerHost::OnFdWritable(int fd) {
+void SharedMemoryAllocatorHost::OnFdWritable(int fd) {
   // Only `socket_`'s readability is watched.
   NOTREACHED();
 }
 
-void BrokerHost::WillDestroyCurrentMessageLoop() {
+void SharedMemoryAllocatorHost::WillDestroyCurrentMessageLoop() {
   delete this;
 }
 
-bool BrokerHost::OnBufferRequest(uint32_t num_bytes) {
+bool SharedMemoryAllocatorHost::OnBufferRequest(uint32_t num_bytes) {
   base::subtle::PlatformSharedMemoryRegion region =
       base::subtle::PlatformSharedMemoryRegion::CreateWritable(num_bytes);
 
@@ -92,15 +93,17 @@ bool BrokerHost::OnBufferRequest(uint32_t num_bytes) {
     std::vector<base::ScopedFD> fds;
     fds.push_back(std::move(fd_pair.fd));
     fds.push_back(std::move(fd_pair.readonly_fd));
-    BrokerBufferResponse response = BrokerBufferResponse::kSuccess;
+    SharedMemoryAllocationResponse response =
+        SharedMemoryAllocationResponse::kSuccess;
     struct iovec iov = {&response, sizeof(response)};
     result = SendmsgWithHandles(socket_.get(), &iov, 1, fds, MSG_DONTWAIT);
   } else {
-    const BrokerBufferResponse response = BrokerBufferResponse::kFailure;
+    const SharedMemoryAllocationResponse response =
+        SharedMemoryAllocationResponse::kFailure;
     result =
         SocketWrite(socket_.get(), &response, sizeof(response), MSG_DONTWAIT);
   }
-  return result == static_cast<ssize_t>(sizeof(BrokerBufferResponse));
+  return result == static_cast<ssize_t>(sizeof(SharedMemoryAllocationResponse));
 }
 
 }  // namespace mojo::core

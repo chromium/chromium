@@ -22,15 +22,15 @@
 #include "mojo/public/cpp/platform/platform_channel_endpoint.h"
 #include "third_party/ipcz/include/ipcz/ipcz.h"
 
-// Keep in sync with the condition guarding the broker sources in
-// mojo/core/BUILD.gn.
+// Keep in sync with the condition guarding the shared memory allocator sources
+// in mojo/core/BUILD.gn.
 #define SHARED_MEMORY_SERVICE_REQUIRED() \
   BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
 
 #if SHARED_MEMORY_SERVICE_REQUIRED()
 #include "base/files/scoped_file.h"
-#include "mojo/core/broker.h"
-#include "mojo/core/broker_host.h"
+#include "mojo/core/shared_memory_allocator.h"
+#include "mojo/core/shared_memory_allocator_host.h"
 #endif
 
 namespace mojo::core::ipcz_driver {
@@ -39,9 +39,9 @@ namespace {
 
 #if SHARED_MEMORY_SERVICE_REQUIRED()
 
-void CreateBrokerHostOnIOThread(base::ScopedFD socket) {
+void CreateSharedMemoryAllocatorHostOnIOThread(base::ScopedFD socket) {
   // Self-owned.
-  new BrokerHost(std::move(socket));
+  new SharedMemoryAllocatorHost(std::move(socket));
 }
 
 void CreateServiceFromNextParcel(ScopedIpczHandle portal) {
@@ -66,7 +66,7 @@ void CreateServiceFromNextParcel(ScopedIpczHandle portal) {
   std::ignore = box.release();
   Transport::GetIOTaskRunner()->PostTask(
       FROM_HERE,
-      base::BindOnce(&CreateBrokerHostOnIOThread,
+      base::BindOnce(&CreateSharedMemoryAllocatorHostOnIOThread,
                      transport->TakeEndpoint().TakePlatformHandle().TakeFD()));
 }
 
@@ -106,7 +106,7 @@ void WaitForClientConnection(ScopedIpczHandle portal) {
   }
 }
 
-Broker* g_client = nullptr;
+SharedMemoryAllocator* g_client = nullptr;
 
 #endif  // SHARED_MEMORY_SERVICE_REQUIRED()
 
@@ -174,8 +174,8 @@ void BaseSharedMemoryService::CreateClient(ScopedIpczHandle portal) {
   if (result == IPCZ_RESULT_OK) {
     // On success, ownership of the box is passed into the portal.
     std::ignore = box.release();
-    g_client =
-        new Broker(channel.TakeLocalEndpoint().TakePlatformHandle().TakeFD());
+    g_client = new SharedMemoryAllocator(
+        channel.TakeLocalEndpoint().TakePlatformHandle().TakeFD());
   }
 #endif
 }

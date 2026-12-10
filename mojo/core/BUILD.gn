@@ -130,14 +130,14 @@ source_set("impl_for_embedder") {
   # ipcz_driver/base_shared_memory_service.cc.
   if (is_posix && !is_apple && !is_android) {
     sources += [
-      "broker_host.cc",
-      "broker_posix.cc",
+      "shared_memory_allocator_host.cc",
+      "shared_memory_allocator_posix.cc",
     ]
 
     public += [
-      "broker.h",
-      "broker_host.h",
-      "broker_messages.h",
+      "shared_memory_allocator.h",
+      "shared_memory_allocator_host.h",
+      "shared_memory_allocator_messages.h",
     ]
   }
 
@@ -179,9 +179,10 @@ source_set("test_sources") {
     "trap_unittest.cc",
   ]
 
-  # Keep in sync with the condition guarding the broker sources above.
+  # Keep in sync with the condition guarding the shared memory allocator
+  # sources above.
   if (is_posix && !is_apple && !is_android) {
-    sources += [ "broker_unittest.cc" ]
+    sources += [ "shared_memory_allocator_unittest.cc" ]
   }
 
   if (mojo_use_apple_channel) {
