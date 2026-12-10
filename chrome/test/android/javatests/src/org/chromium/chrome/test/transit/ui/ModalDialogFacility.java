@@ -19,7 +19,11 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 
-/** Facility for {@link ModalDialogView}. */
+/**
+ * Facility for {@link ModalDialogView}.
+ *
+ * <p>Use {@link TabModalDialogFacility} for tab modal dialogs.
+ */
 public class ModalDialogFacility extends Facility<Station<ChromeTabbedActivity>> {
     public ViewElement<ModalDialogView> dialogElement;
     public ViewElement<TextView> titleElement;

@@ -1436,7 +1436,6 @@ if (_is_default_toolchain) {
       "javatests/src/org/chromium/chrome/browser/FederatedIdentityTestUtils.java",
       "javatests/src/org/chromium/chrome/browser/customtabs/CustomTabActivityTestRule.java",
       "javatests/src/org/chromium/chrome/browser/customtabs/CustomTabsTestUtils.java",
-      "javatests/src/org/chromium/chrome/browser/modaldialog/ChromeModalDialogTestUtils.java",
       "javatests/src/org/chromium/chrome/browser/tab/TabWebContentsDestroyerCleanupHook.java",
       "javatests/src/org/chromium/chrome/browser/webapps/TestFetchStorageCallback.java",
       "javatests/src/org/chromium/chrome/browser/webapps/WebappActivityTestRule.java",
@@ -1821,7 +1820,11 @@ if (_is_default_toolchain) {
           "javatests/src/org/chromium/chrome/browser/vr/util/ArTestRuleUtils.java",
         ]
 
-        deps = [ "//chrome/android:chrome_test_xr_java" ]
+        deps = [
+          "//base/test:public_transit_java",
+          "//chrome/android:chrome_test_xr_java",
+          "//chrome/test/android:chrome_java_transit",
+        ]
         deps += chrome_test_xr_java_deps
 
         data = [

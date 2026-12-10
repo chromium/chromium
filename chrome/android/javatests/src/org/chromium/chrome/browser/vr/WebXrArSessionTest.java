@@ -20,15 +20,17 @@ import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.transit.State;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.modaldialog.ChromeModalDialogTestUtils;
 import org.chromium.chrome.browser.vr.rules.XrActivityRestriction;
 import org.chromium.chrome.browser.vr.util.ArTestRuleUtils;
 import org.chromium.chrome.browser.vr.util.PermissionUtils;
 import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
+import org.chromium.chrome.test.transit.ui.TabModalDialogFacility;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 
@@ -141,20 +143,21 @@ public class WebXrArSessionTest {
 
         // Now that the new permission prompt is showing, ensure that the browser controls have
         // shown themselves and that we still have an AR Session.
-        ChromeModalDialogTestUtils.checkBrowserControls(mTestRule.getActivity(), true);
+        State browserControlsRestricted =
+                TabModalDialogFacility.newBrowserControlsRestrictedState(mTestRule::getActivity);
+        Triggers.noopTo().enterState(browserControlsRestricted);
         Assert.assertTrue(
                 Boolean.valueOf(
                         mWebXrArTestFramework.runJavaScriptOrFail(
                                 "sessionInfos[sessionTypes.AR].currentSession != null",
                                 POLL_TIMEOUT_SHORT_MS)));
 
-        // Reject the permission prompt to hide it again.
-        PermissionUtils.denyPermissionPrompt();
+        // Reject the permission prompt to hide it again. The browser controls should hide
+        // themselves.
+        Triggers.runTo(PermissionUtils::denyPermissionPrompt).exitState(browserControlsRestricted);
         PermissionUtils.waitForPermissionPromptDismissal();
 
-        // Now that the new permission prompt is dismissed, ensure that the browser controls have
-        // hidden themselves and that we still have an AR Session.
-        ChromeModalDialogTestUtils.checkBrowserControls(mTestRule.getActivity(), false);
+        // Ensure that we still have an AR Session.
         Assert.assertTrue(
                 Boolean.valueOf(
                         mWebXrArTestFramework.runJavaScriptOrFail(
