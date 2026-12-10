@@ -493,13 +493,21 @@ void RealtimeAudioDestinationHandler::StopPlatformDestination() {
 
 void RealtimeAudioDestinationHandler::PrepareTaskRunnerForWorklet() {
   DCHECK(IsMainThread());
-  DCHECK(Context()->ContextState() == V8AudioContextState::Enum::kSuspended ||
-         Context()->ContextState() == V8AudioContextState::Enum::kInterrupted);
-  DCHECK(Context()->audioWorklet());
-  DCHECK(Context()->audioWorklet()->IsReady());
+  const V8AudioContextState::Enum state = Context()->ContextState();
+  DCHECK(state == V8AudioContextState::Enum::kSuspended ||
+         state == V8AudioContextState::Enum::kInterrupted);
+  AudioWorklet* audio_worklet = Context()->audioWorklet();
+  DCHECK(audio_worklet);
+  DCHECK(audio_worklet->IsReady());
+
+  // Stop any active destination before setting the worklet task runner so
+  // `SetWorkletTaskRunner()` does not restart playback while interrupted.
+  if (state == V8AudioContextState::Enum::kInterrupted) {
+    StopPlatformDestination();
+  }
 
   platform_destination_->SetWorkletTaskRunner(
-      Context()->audioWorklet()->GetMessagingProxy()
+      audio_worklet->GetMessagingProxy()
           ->GetBackingWorkerThread()
           ->GetTaskRunner(TaskType::kInternalMediaRealTime));
 }

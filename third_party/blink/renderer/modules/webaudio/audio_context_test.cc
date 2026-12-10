@@ -4851,4 +4851,52 @@ TEST_F(AudioContextTest, AudioContextGCWhilePendingPromise) {
   ThreadState::Current()->CollectAllGarbageForTesting();
 }
 
+// Verifies resuming while hidden stops rendering and clears audibility state.
+TEST_F(AudioContextTest, ResumeWhileHiddenStopsRenderingAndClearsAudibility) {
+  ScopedAudioContextAsyncStateTransitionsForTest scoped_feature(true);
+  ASSERT_NO_FATAL_FAILURE(DisableMediaPlaybackWhileNotVisible());
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ScriptState::Scope scope(script_state);
+
+  AudioContext* audio_context =
+      AudioContext::Create(GetFrame().DomWindow(),
+                           AudioContextOptions::Create(), ASSERT_NO_EXCEPTION);
+  ASSERT_EQ(audio_context->ContextState(),
+            V8AudioContextState::Enum::kSuspended);
+  ASSERT_TRUE(audio_context->destinationNode()
+                  ->GetAudioDestinationHandler()
+                  .get_platform_destination_is_playing_for_testing());
+  ASSERT_TRUE(audio_context->IsPullingAudioGraph());
+
+  FakeAudioThread audio_thread;
+  scoped_refptr<AudioBus> audible_bus = AudioBus::Create(1, 128);
+  audible_bus->Channel(0)->MutableSpan()[0] = 1.0f;
+  auto feed_audible = [&]() {
+    audio_thread.RunOnAudioThreadWithContext(
+        audio_context,
+        CrossThreadBindOnce(&AudioContext::HandleAudibility,
+                            WrapCrossThreadPersistent(audio_context),
+                            CrossThreadUnretained(audible_bus.get())));
+  };
+  feed_audible();
+
+  audio_context->OnFrameHidden();
+  ScriptPromiseTester resume_tester(
+      script_state,
+      audio_context->resumeContext(script_state, ASSERT_NO_EXCEPTION));
+  resume_tester.WaitUntilSettled();
+
+  EXPECT_TRUE(resume_tester.IsRejected());
+  EXPECT_EQ(mock_audio_context_manager()->started_count(), 0);
+  ExpectContextInterrupted(audio_context);
+  EXPECT_FALSE(audio_context->IsPullingAudioGraph());
+
+  audio_context->OnFrameShown();
+  ExpectContextRunning(audio_context);
+
+  feed_audible();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return mock_audio_context_manager()->started_count() == 1; }));
+}
+
 }  // namespace blink

@@ -1006,13 +1006,6 @@ void AudioContext::PerformTransitionToRunning(
 
   TransitionToInterruptedIfTriggeredWhileSuspended();
   if (ContextState() == V8AudioContextState::Enum::kInterrupted) {
-    // Stop the rendering that ScheduleTransitionsToRunning() started before
-    // the interruption.
-    if (IsPullingAudioGraph()) {
-      destinationNode()->GetAudioDestinationHandler().StopRendering();
-      ClearAudibilityState();
-    }
-
     RemovePendingPromiseResolver(resume_resolver);
     RejectResolver(*resume_resolver,
                    GetResumeErrorMessage(ResumeError::kInterrupted));
@@ -1049,6 +1042,13 @@ void AudioContext::TransitionToInterruptedIfTriggeredWhileSuspended() {
 
   if (ContextState() == V8AudioContextState::Enum::kSuspended &&
       is_interrupted_while_suspended_) {
+    // Stop any rendering started before the interruption (for example by
+    // AudioContext::Create() or ScheduleTransitionsToRunning()) and reset
+    // audibility state so playback notifications resume cleanly afterward.
+    if (IsPullingAudioGraph()) {
+      destinationNode()->GetAudioDestinationHandler().StopRendering();
+      ClearAudibilityState();
+    }
     // When the interruption ends, the context should be in the running state.
     should_transition_to_running_after_interruption_ = true;
     SetContextState(V8AudioContextState::Enum::kInterrupted);
