@@ -125,6 +125,7 @@ import org.chromium.components.autofill.autofill_ai.AutofillAiSourceAttributionI
 import org.chromium.components.autofill.autofill_ai.SourceType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.widget.ActionConfirmationDialog;
@@ -619,14 +620,15 @@ public class ManualFillingControllerTest {
         spans[1].onClick(null);
         verify(mockSettingsNavigation).startSettings(eq(mActivity), any(), any(), eq(true));
 
-        when(mMockBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mMockBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         // Trigger attribution click
         spans[0].onClick(null);
 
         // Trigger attribution click a second time while active and verify debounce
         spans[0].onClick(null);
         verify(mMockBottomSheetController, times(1))
-                .requestShowContent(argThat(isAttributionSheet()), eq(true));
+                .requestShowContentWithResult(argThat(isAttributionSheet()), eq(true));
     }
 
     @Test
@@ -643,7 +645,8 @@ public class ManualFillingControllerTest {
         ClickableSpan[] spans = spanned.getSpans(0, spanned.length(), ClickableSpan.class);
         assertEquals(1, spans.length);
 
-        when(mMockBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mMockBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         spans[0].onClick(null);
 
         mMediator.destroy();
@@ -665,7 +668,8 @@ public class ManualFillingControllerTest {
         ClickableSpan[] spans = spanned.getSpans(0, spanned.length(), ClickableSpan.class);
         assertEquals(1, spans.length);
 
-        when(mMockBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mMockBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         spans[0].onClick(null);
 
         mMediator.pause();
@@ -675,7 +679,7 @@ public class ManualFillingControllerTest {
         // Debounce guard should be released, allowing sheet to open again.
         spans[0].onClick(null);
         verify(mMockBottomSheetController, times(2))
-                .requestShowContent(argThat(isAttributionSheet()), eq(true));
+                .requestShowContentWithResult(argThat(isAttributionSheet()), eq(true));
     }
 
     @Test
@@ -686,10 +690,11 @@ public class ManualFillingControllerTest {
                                 SourceType.GMAIL,
                                 new GURL("https://mail.google.com/"),
                                 "Flight Confirmation"));
-        when(mMockBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mMockBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mMediator.showAutofillAiSourceAttribution(sources, "Remove passport?");
         verify(mMockBottomSheetController)
-                .requestShowContent(argThat(isAttributionSheet()), eq(true));
+                .requestShowContentWithResult(argThat(isAttributionSheet()), eq(true));
     }
 
     private static ArgumentMatcher<BottomSheetContent> isAttributionSheet() {

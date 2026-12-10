@@ -35,6 +35,7 @@ import org.chromium.components.autofill.autofill_ai.AutofillAiSourceAttributionI
 import org.chromium.components.autofill.autofill_ai.SourceType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -84,21 +85,60 @@ public class AutofillAiSourceAttributionCoordinatorTest {
     public void testRequestShowContent_success() {
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher("Autofill.Ai.AttributionSheet.Shown", true);
-        when(mBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         assertTrue(mCoordinator.requestShowContent());
         assertTrue(mCoordinator.isShowingForTesting());
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(mCoordinator.getContentForTesting(), true);
         verify(mBottomSheetController).addObserver(mCoordinator.getSheetObserverForTesting());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mOnDismissedCallback, never()).run();
         histogramWatcher.assertExpected();
     }
 
     @Test
-    public void testRequestShowContent_failureRetractsAndDestroys() {
+    public void testRequestShowContent_queuedRetractsAndDestroys() {
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Autofill.Ai.AttributionSheet.Shown", false);
-        when(mBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(false);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
         assertFalse(mCoordinator.requestShowContent());
         assertFalse(mCoordinator.isShowingForTesting());
+        assertTrue(mCoordinator.getModelListForTesting().isEmpty());
+
+        InOrder inOrder = Mockito.inOrder(mBottomSheetController, mOnDismissedCallback);
+        inOrder.verify(mBottomSheetController)
+                .requestShowContentWithResult(mCoordinator.getContentForTesting(), true);
+        inOrder.verify(mBottomSheetController)
+                .hideContent(
+                        mCoordinator.getContentForTesting(),
+                        /* animate= */ false,
+                        StateChangeReason.NONE);
+        inOrder.verify(mBottomSheetController)
+                .removeObserver(mCoordinator.getSheetObserverForTesting());
+        inOrder.verify(mOnDismissedCallback).run();
+
+        verify(mBottomSheetController, never()).addObserver(any());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, times(1)).hideContent(any(), anyBoolean(), anyInt());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testRequestShowContent_failedDestroysWithoutRetracting() {
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Autofill.Ai.AttributionSheet.Shown", false);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+        assertFalse(mCoordinator.requestShowContent());
+        assertFalse(mCoordinator.isShowingForTesting());
+        assertTrue(mCoordinator.getModelListForTesting().isEmpty());
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(mCoordinator.getContentForTesting(), true);
         verify(mBottomSheetController, never()).addObserver(any());
         verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
         verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
@@ -117,7 +157,8 @@ public class AutofillAiSourceAttributionCoordinatorTest {
 
     @Test
     public void testDestroy_isIdempotent() {
-        when(mBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.requestShowContent();
 
         mCoordinator.destroy();
@@ -130,7 +171,8 @@ public class AutofillAiSourceAttributionCoordinatorTest {
 
     @Test
     public void testDestroy_afterFailedShow_idempotent() {
-        when(mBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(false);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
         mCoordinator.requestShowContent();
 
         mCoordinator.destroy();
@@ -139,7 +181,8 @@ public class AutofillAiSourceAttributionCoordinatorTest {
 
     @Test
     public void testOnSheetClosed_nonMatchingContent_ignored() {
-        when(mBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.requestShowContent();
 
         when(mBottomSheetController.getCurrentSheetContent())
@@ -157,7 +200,8 @@ public class AutofillAiSourceAttributionCoordinatorTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Autofill.Ai.AttributionSheet.Dismissed",
                         StateChangeReason.INTERACTION_COMPLETE);
-        when(mBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.requestShowContent();
 
         when(mBottomSheetController.getCurrentSheetContent())
@@ -174,7 +218,8 @@ public class AutofillAiSourceAttributionCoordinatorTest {
 
     @Test
     public void testDestroy_removesObserverBeforeHideContent() {
-        when(mBottomSheetController.requestShowContent(any(), eq(true))).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         mCoordinator.requestShowContent();
 
         InOrder inOrder = Mockito.inOrder(mBottomSheetController);

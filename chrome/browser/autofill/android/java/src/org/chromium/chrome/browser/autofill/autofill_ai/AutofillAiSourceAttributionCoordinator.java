@@ -13,6 +13,7 @@ import org.chromium.chrome.browser.autofill.R;
 import org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiSourceAttributionProperties.ItemType;
 import org.chromium.components.autofill.autofill_ai.AutofillAiSourceAttributionInfo;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.LayoutViewBuilder;
@@ -92,15 +93,21 @@ public class AutofillAiSourceAttributionCoordinator {
         if (mIsDestroyed || mIsShowing) {
             return false;
         }
-        boolean shown = mBottomSheetController.requestShowContent(mContent, /* animate= */ true);
-        RecordHistogram.recordBooleanHistogram("Autofill.Ai.AttributionSheet.Shown", shown);
-        if (!shown) {
-            destroy();
-            return false;
+        @ShowContentResult
+        int result =
+                mBottomSheetController.requestShowContentWithResult(mContent, /* animate= */ true);
+        RecordHistogram.recordBooleanHistogram(
+                "Autofill.Ai.AttributionSheet.Shown", result == ShowContentResult.SHOWN);
+        if (result == ShowContentResult.SHOWN) {
+            mBottomSheetController.addObserver(mSheetObserver);
+            mIsShowing = true;
+            return true;
+        } else if (result == ShowContentResult.QUEUED) {
+            mBottomSheetController.hideContent(
+                    mContent, /* animate= */ false, StateChangeReason.NONE);
         }
-        mBottomSheetController.addObserver(mSheetObserver);
-        mIsShowing = true;
-        return true;
+        destroy();
+        return false;
     }
 
     public void destroy() {
