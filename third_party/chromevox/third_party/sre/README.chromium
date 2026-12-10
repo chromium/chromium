@@ -1,7 +1,7 @@
 Name: Speech Rule Engine
 URL: https://github.com/zorkow/speech-rule-engine
-Version: v4.1.5
-Revision: 370dc7c7c6692e03b14585d7521cb2bb70727f7e
+Version: v4.1.6
+Revision: 74f836530ef71e18c697b31699b7a28722df96e7
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE
