@@ -944,6 +944,9 @@ nightly_coverage_builder(
                 ),
             ),
             "gpu_unittests": targets.mixin(
+                args = [
+                    "--use-gpu-in-tests",
+                ],
                 swarming = targets.swarming(
                     shards = 5,
                 ),

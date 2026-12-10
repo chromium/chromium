@@ -2935,6 +2935,11 @@ targets.bundle(
             # with has_native_resultdb_integration is not supported yet.
             remove_mixins = ["upload_inv_extended_properties"],
         ),
+        "gpu_unittests": targets.mixin(
+            args = [
+                "--use-gpu-in-tests",
+            ],
+        ),
         "hardware_accelerated_feature_tests": targets.per_test_modification(
             # TODO(crbug.com/337058844): Merging upload_inv_extended_properties
             # with has_native_resultdb_integration is not supported yet.

@@ -630,7 +630,8 @@
       {
         "args": [
           "--code-coverage-dir=${ISOLATED_OUTDIR}",
-          "--device-spec=x64-emu-large"
+          "--device-spec=x64-emu-large",
+          "--use-gpu-in-tests"
         ],
         "isolate_profile_data": true,
         "merge": {

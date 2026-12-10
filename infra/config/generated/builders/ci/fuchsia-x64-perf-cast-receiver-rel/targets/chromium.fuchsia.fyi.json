@@ -801,6 +801,7 @@
       },
       {
         "args": [
+          "--use-gpu-in-tests",
           "--device-spec=x64-emu-large",
           "--orchestrate"
         ],
