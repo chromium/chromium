@@ -125,6 +125,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/drop_data.h"
+#include "content/public/common/page_visibility_state.h"
 #include "content/public/common/result_codes.h"
 #include "gpu/GLES2/gl2extchromium.h"
 #include "gpu/command_buffer/service/gpu_switches.h"
@@ -3089,10 +3090,16 @@ void RenderWidgetHostImpl::OnKeyboardEventAck(
   bool processed =
       (blink::mojom::InputEventResultState::kConsumed == ack_result);
 
-  // We only send unprocessed key event upwards if we are not hidden,
-  // because the user has moved away from us and no longer expect any effect
-  // of this key event.
+  // We only send unprocessed key event upwards if we are not hidden and the
+  // page is visible, because the user has moved away from us and no longer
+  // expects any effect of this key event. The page visibility check covers a
+  // hidden tab that keeps painting in kHiddenButPainting (e.g. during
+  // thumbnail capture or Picture-in-Picture), where `IsHidden()` stays false.
+  // A hidden tab whose page is deliberately kept kVisible (a capturer that
+  // does not stay hidden, or an immersive VR session) still forwards the
+  // event, matching what the renderer is told about its visibility.
   if (delegate_ && !processed && !IsHidden() &&
+      delegate_->GetPageVisibilityState() == PageVisibilityState::kVisible &&
       !event.event.skip_if_unhandled) {
     if (delegate_->HandleKeyboardEvent(event.event)) {
       if (event.event.is_browser_shortcut) {

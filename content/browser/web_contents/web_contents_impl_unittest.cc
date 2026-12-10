@@ -61,6 +61,7 @@
 #include "content/public/common/content_constants.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/drop_data.h"
+#include "content/public/common/page_visibility_state.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/common/url_utils.h"
 #include "content/public/test/back_forward_cache_util.h"
@@ -81,6 +82,7 @@
 #include "content/test/test_web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_handle.h"
 #include "net/test/cert_test_util.h"
@@ -255,6 +257,9 @@ class MockWebContentsDelegate : public WebContentsDelegate {
   MOCK_METHOD(bool,
               PreHandleGestureEvent,
               (WebContents*, const blink::WebGestureEvent&));
+  MOCK_METHOD(bool,
+              HandleKeyboardEvent,
+              (WebContents*, const input::NativeWebKeyboardEvent&));
   blink::ProtocolHandlerSecurityLevel GetProtocolHandlerSecurityLevel(
       RenderFrameHost*) override {
     return security_level_;
@@ -4720,6 +4725,95 @@ TEST_P(WebContentsImplTestKeyboardEvents,
   contents()->DidReceiveInputEvent(
       contents()->GetRenderWidgetHostWithPageFocus(), event);
   EXPECT_TRUE(contents()->HasRecentInteraction());
+}
+
+TEST_F(WebContentsImplTest, HandleKeyboardEventIgnoredWhenNotVisible) {
+  MockWebContentsDelegate delegate;
+  contents()->SetDelegate(&delegate);
+
+  TestRenderWidgetHost* rwh = main_test_rfh()->GetRenderWidgetHost();
+  rwh->input_router()->MakeActive();
+  mojo::Remote<blink::mojom::WidgetInputHandler> widget_input_handler_remote;
+  MockWidgetInputHandler input_handler(
+      widget_input_handler_remote.BindNewPipeAndPassReceiver(),
+      mojo::NullRemote());
+  rwh->GetRenderInputRouter()->SetWidgetInputHandlerForTesting(
+      std::move(widget_input_handler_remote));
+  TestRenderWidgetHostView* view = static_cast<TestRenderWidgetHostView*>(
+      contents()->GetRenderWidgetHostView());
+  input::NativeWebKeyboardEvent event(blink::WebInputEvent::Type::kRawKeyDown,
+                                      blink::WebInputEvent::kNoModifiers,
+                                      base::TimeTicks::Now());
+
+  auto forward_and_get_dispatched = [&]() {
+    input_handler.GetAndResetDispatchedMessages();
+    rwh->ForwardKeyboardEvent(event);
+    base::RunLoop().RunUntilIdle();
+    return input_handler.GetAndResetDispatchedMessages();
+  };
+
+  // Visible WebContents forwards unprocessed keyboard event acks to its
+  // delegate.
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+  ASSERT_EQ(PageVisibilityState::kVisible,
+            contents()->GetPageVisibilityState());
+  {
+    MockWidgetInputHandler::MessageVector dispatched =
+        forward_and_get_dispatched();
+    ASSERT_EQ(1u, dispatched.size());
+    ASSERT_TRUE(dispatched[0]->ToEvent());
+    EXPECT_CALL(delegate, HandleKeyboardEvent(contents(), ::testing::_))
+        .WillOnce(::testing::Return(true));
+    dispatched[0]->ToEvent()->CallCallback(
+        blink::mojom::InputEventResultState::kNotConsumed);
+    base::RunLoop().RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(&delegate);
+  }
+
+  // Hiding with a stay-hidden capturer (e.g. thumbnail capture during a tab
+  // switch) keeps the view painting in kHiddenButPainting so the
+  // RenderWidgetHost stays unhidden, but a delayed unprocessed keyboard event
+  // ack must not be forwarded to the delegate.
+  {
+    MockWidgetInputHandler::MessageVector dispatched =
+        forward_and_get_dispatched();
+    ASSERT_EQ(1u, dispatched.size());
+    ASSERT_TRUE(dispatched[0]->ToEvent());
+
+    auto capturer_handle = contents()->IncrementCapturerCount(
+        gfx::Size(), /*stay_hidden=*/true, /*stay_awake=*/false,
+        /*is_activity=*/false);
+    contents()->UpdateWebContentsVisibility(Visibility::HIDDEN);
+    ASSERT_EQ(Visibility::HIDDEN, contents()->GetVisibility());
+    ASSERT_EQ(PageVisibilityState::kHiddenButPainting,
+              contents()->GetPageVisibilityState());
+    ASSERT_TRUE(view->is_showing());
+    EXPECT_FALSE(rwh->IsHidden());
+
+    EXPECT_CALL(delegate, HandleKeyboardEvent(::testing::_, ::testing::_))
+        .Times(0);
+    dispatched[0]->ToEvent()->CallCallback(
+        blink::mojom::InputEventResultState::kNotConsumed);
+    base::RunLoop().RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(&delegate);
+  }
+
+  // Showing the WebContents again resumes forwarding to the delegate.
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+  ASSERT_EQ(PageVisibilityState::kVisible,
+            contents()->GetPageVisibilityState());
+  {
+    MockWidgetInputHandler::MessageVector dispatched =
+        forward_and_get_dispatched();
+    ASSERT_EQ(1u, dispatched.size());
+    ASSERT_TRUE(dispatched[0]->ToEvent());
+    EXPECT_CALL(delegate, HandleKeyboardEvent(contents(), ::testing::_))
+        .WillOnce(::testing::Return(true));
+    dispatched[0]->ToEvent()->CallCallback(
+        blink::mojom::InputEventResultState::kNotConsumed);
+    base::RunLoop().RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(&delegate);
+  }
 }
 
 TEST_F(WebContentsImplTest, ProcessSelectAudioOutputNoDelegate) {

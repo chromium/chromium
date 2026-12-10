@@ -18,6 +18,7 @@
 #include "content/common/content_export.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/common/drop_data.h"
+#include "content/public/common/page_visibility_state.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
@@ -237,6 +238,11 @@ class CONTENT_EXPORT RenderWidgetHostDelegate {
 
   // Returns whether the associated tab is in fullscreen mode.
   virtual bool IsFullscreen();
+
+  // Returns the visibility state reported to the pages hosted by this
+  // delegate, taking capturing and Picture-in-Picture into account. Delegates
+  // without a visibility concept report kVisible.
+  virtual PageVisibilityState GetPageVisibilityState() const;
 
   // Returns the per-page base background color last set by the embedder
   // (see `WebContents::SetPageBaseBackgroundColor()`), if any. Nullopt means

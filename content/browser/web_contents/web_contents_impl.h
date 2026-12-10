@@ -1171,6 +1171,7 @@ class CONTENT_EXPORT WebContentsImpl
   // RenderWidgetHostDelegate --------------------------------------------------
 
   std::optional<SkColor> GetBaseBackgroundColor() override;
+  PageVisibilityState GetPageVisibilityState() const override;
   void SetTopControlsShownRatio(RenderWidgetHostImpl* render_widget_host,
                                 float ratio) override;
   void SetTopControlsGestureScrollInProgress(bool in_progress) override;
@@ -1454,10 +1455,6 @@ class CONTENT_EXPORT WebContentsImpl
 
   // Update the web contents visibility.
   void UpdateWebContentsVisibility(Visibility visibility) override;
-
-  // Returns the PageVisibilityState for the primary page of this web contents,
-  // taking the capturing state into account.
-  PageVisibilityState GetPageVisibilityState() const;
 
   // Called by FindRequestManager when find replies come in from a renderer
   // process.

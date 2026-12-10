@@ -61,6 +61,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/drop_data.h"
+#include "content/public/common/page_visibility_state.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test_utils.h"
@@ -442,6 +443,14 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
     return unhandled_keyboard_event_called_;
   }
 
+  void reset_unhandled_keyboard_event_called() {
+    unhandled_keyboard_event_called_ = false;
+  }
+
+  void set_page_visibility_state(PageVisibilityState state) {
+    page_visibility_state_ = state;
+  }
+
   WebInputEvent::Type unhandled_keyboard_event_type() const {
     return unhandled_keyboard_event_type_;
   }
@@ -641,6 +650,10 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
     return true;
   }
 
+  PageVisibilityState GetPageVisibilityState() const override {
+    return page_visibility_state_;
+  }
+
  private:
   bool prehandle_keyboard_event_;
   bool prehandle_keyboard_event_is_shortcut_;
@@ -652,6 +665,7 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
   bool unhandled_keyboard_event_called_;
   WebInputEvent::Type unhandled_keyboard_event_type_;
   bool handle_keyboard_event_result_ = true;
+  PageVisibilityState page_visibility_state_ = PageVisibilityState::kVisible;
 
   bool handle_wheel_event_;
   bool handle_wheel_event_called_;
@@ -2154,6 +2168,63 @@ TEST_F(RenderWidgetHostTest, PreHandleRawKeyDownEvent) {
   EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
   EXPECT_EQ(WebInputEvent::Type::kRawKeyDown,
             delegate_->unhandled_keyboard_event_type());
+}
+
+TEST_F(RenderWidgetHostTest, UnhandledKeyboardEventIgnoredWhenPageNotVisible) {
+  auto forward_and_get_dispatched = [this]() {
+    delegate_->reset_unhandled_keyboard_event_called();
+    SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
+    return host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+  };
+
+  // A delayed ack arriving after the page enters kHiddenButPainting (where
+  // RenderWidgetHostImpl::IsHidden() stays false) must not bubble up to the
+  // delegate.
+  {
+    MockWidgetInputHandler::MessageVector dispatched =
+        forward_and_get_dispatched();
+    ASSERT_EQ(1u, dispatched.size());
+    ASSERT_TRUE(dispatched[0]->ToEvent());
+
+    delegate_->set_page_visibility_state(
+        PageVisibilityState::kHiddenButPainting);
+    ASSERT_FALSE(host_->IsHidden());
+
+    dispatched[0]->ToEvent()->CallCallback(
+        blink::mojom::InputEventResultState::kNotConsumed);
+    EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
+  }
+
+  // Same when the page reports kHidden while the widget is still unhidden.
+  {
+    delegate_->set_page_visibility_state(PageVisibilityState::kVisible);
+    MockWidgetInputHandler::MessageVector dispatched =
+        forward_and_get_dispatched();
+    ASSERT_EQ(1u, dispatched.size());
+    ASSERT_TRUE(dispatched[0]->ToEvent());
+
+    delegate_->set_page_visibility_state(PageVisibilityState::kHidden);
+    ASSERT_FALSE(host_->IsHidden());
+
+    dispatched[0]->ToEvent()->CallCallback(
+        blink::mojom::InputEventResultState::kNotConsumed);
+    EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
+  }
+
+  // When the page is kVisible again, unhandled acks reach the delegate.
+  {
+    delegate_->set_page_visibility_state(PageVisibilityState::kVisible);
+    MockWidgetInputHandler::MessageVector dispatched =
+        forward_and_get_dispatched();
+    ASSERT_EQ(1u, dispatched.size());
+    ASSERT_TRUE(dispatched[0]->ToEvent());
+
+    dispatched[0]->ToEvent()->CallCallback(
+        blink::mojom::InputEventResultState::kNotConsumed);
+    EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
+    EXPECT_EQ(WebInputEvent::Type::kRawKeyDown,
+              delegate_->unhandled_keyboard_event_type());
+  }
 }
 
 TEST_F(RenderWidgetHostTest,
