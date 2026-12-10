@@ -242,8 +242,8 @@ bool ShouldShowAimContextMenuOption(Profile* profile);
 bool ShouldCreateAimPopupPresenter(Profile* profile);
 
 // Returns true if the Omnibox Everywhere feature is eligible for the given
-// `profile`. This checks the base::Feature flag, that the profile is valid and
-// not off-the-record, and that Google is the default search provider.
+// `profile`. This checks the base::Feature flag and that the profile is valid
+// and not off-the-record.
 bool IsOmniboxEverywhereEligible(Profile* profile);
 
 // Returns true if the Omnibox Everywhere feature is fully enabled for the given

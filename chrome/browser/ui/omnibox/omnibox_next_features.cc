@@ -28,7 +28,6 @@
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
-#include "components/search/search.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "ui/accessibility/platform/ax_platform.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -486,12 +485,7 @@ bool IsOmniboxEverywhereEligible(Profile* profile) {
     return false;
   }
 
-  if (!base::FeatureList::IsEnabled(kOmniboxEverywhere)) {
-    return false;
-  }
-
-  return search::DefaultSearchProviderIsGoogle(
-      TemplateURLServiceFactory::GetForProfile(profile));
+  return base::FeatureList::IsEnabled(kOmniboxEverywhere);
 #else
   return false;
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)

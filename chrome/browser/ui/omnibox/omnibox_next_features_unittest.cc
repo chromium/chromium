@@ -554,6 +554,12 @@ TEST_F(OmniboxNextAimEligibilityTest, IsOmniboxEverywhereEligibleAndEnabled) {
     EXPECT_TRUE(omnibox::IsOmniboxEverywhereEligible(profile()));
     EXPECT_TRUE(omnibox::IsOmniboxEverywhereEnabled(profile()));
 
+    // Off-the-record profiles are never eligible or enabled.
+    Profile* otr_profile =
+        profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+    EXPECT_FALSE(omnibox::IsOmniboxEverywhereEligible(otr_profile));
+    EXPECT_FALSE(omnibox::IsOmniboxEverywhereEnabled(otr_profile));
+
     // When disabled via user preference, eligible remains true but enabled
     // is false.
     if (PrefService* local_state =
@@ -569,8 +575,7 @@ TEST_F(OmniboxNextAimEligibilityTest, IsOmniboxEverywhereEligibleAndEnabled) {
   }
 #else
   // On unsupported platforms (non-Mac / non-Windows), Omnibox Everywhere is
-  // never eligible or enabled even when the feature is enabled and Google is
-  // DSE.
+  // never eligible or enabled even when the feature is enabled.
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeature(omnibox::kOmniboxEverywhere);
@@ -602,8 +607,9 @@ TEST_F(OmniboxNextAimEligibilityTest, IsOmniboxEverywhereEligibleAndEnabled) {
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeature(omnibox::kOmniboxEverywhere);
-    EXPECT_FALSE(omnibox::IsOmniboxEverywhereEligible(profile()));
-    EXPECT_FALSE(omnibox::IsOmniboxEverywhereEnabled(profile()));
+    constexpr bool kExpected = BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN);
+    EXPECT_EQ(kExpected, omnibox::IsOmniboxEverywhereEligible(profile()));
+    EXPECT_EQ(kExpected, omnibox::IsOmniboxEverywhereEnabled(profile()));
   }
 
   // Test with non-Google DSE and feature disabled.
@@ -621,8 +627,7 @@ TEST_F(OmniboxNextAimEligibilityTest,
   feature_list.InitAndEnableFeature(omnibox::kOmniboxEverywhere);
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-  // On macOS and Windows, Omnibox Everywhere is eligible and enabled when
-  // Google is the default search provider.
+  // On macOS and Windows, Omnibox Everywhere is eligible and enabled.
   EXPECT_TRUE(omnibox::IsOmniboxEverywhereEligible(profile()));
   EXPECT_TRUE(omnibox::IsOmniboxEverywhereEnabled(profile()));
 #else

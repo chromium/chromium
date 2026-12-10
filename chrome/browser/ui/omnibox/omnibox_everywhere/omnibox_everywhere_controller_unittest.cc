@@ -44,6 +44,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
@@ -555,7 +556,7 @@ TEST_F(OmniboxEverywhereControllerTest, HideEphemeralMode) {
   EXPECT_FALSE(controller.IsVisible());
 }
 
-TEST_F(OmniboxEverywhereControllerTest, NonGoogleDseBlocksOnInvoke) {
+TEST_F(OmniboxEverywhereControllerTest, NonGoogleDseAllowsOnInvoke) {
   SetDefaultSearchProvider(false);
 
   FakeGlobalAcceleratorListener fake_listener;
@@ -570,11 +571,40 @@ TEST_F(OmniboxEverywhereControllerTest, NonGoogleDseBlocksOnInvoke) {
 
   controller.OnInvoke(omnibox_everywhere::InvocationSource::kGlobalHotkey,
                       profile_.get(), GetContext());
-  EXPECT_FALSE(controller.IsVisible());
+  EXPECT_EQ(profile_.get(), controller.target_profile());
+  EXPECT_TRUE(controller.IsVisible());
+}
 
-  controller.OnInvoke(omnibox_everywhere::InvocationSource::kProfilePicker,
-                      profile_.get());
-  EXPECT_FALSE(controller.IsVisible());
+TEST_F(OmniboxEverywhereControllerTest, IneligibleProfileBlocksOnInvoke) {
+  FakeGlobalAcceleratorListener fake_listener;
+  omnibox_everywhere::OmniboxEverywhereController controller(
+      base::BindRepeating(
+          [](Profile* profile) -> std::unique_ptr<WebUIContentsWrapper> {
+            return std::make_unique<TestWebUIContentsWrapper>(profile);
+          }),
+      &fake_listener);
+
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  TestingProfile::Builder ineligible_builder;
+  ineligible_builder.AddTestingFactory(
+      OmniboxEverywhereServiceFactory::GetInstance(),
+      BrowserContextKeyedServiceFactory::TestingFactory());
+  std::unique_ptr<TestingProfile> ineligible_profile =
+      ineligible_builder.Build();
+
+  for (Profile* profile : {static_cast<Profile*>(nullptr), otr_profile,
+                           static_cast<Profile*>(ineligible_profile.get())}) {
+    controller.OnInvoke(omnibox_everywhere::InvocationSource::kGlobalHotkey,
+                        profile, GetContext());
+    EXPECT_FALSE(controller.IsVisible());
+    EXPECT_EQ(nullptr, controller.target_profile());
+
+    controller.OnInvoke(omnibox_everywhere::InvocationSource::kProfilePicker,
+                        profile, GetContext());
+    EXPECT_FALSE(controller.IsVisible());
+    EXPECT_EQ(nullptr, controller.target_profile());
+  }
 }
 
 TEST_F(OmniboxEverywhereControllerTest, NoHotkeyByDefaultOnStartup) {
@@ -776,8 +806,13 @@ TEST_F(OmniboxEverywhereControllerTest,
   EXPECT_EQ(profile_.get(), controller.target_profile());
 
   // Passing an ineligible profile (e.g. missing service) is a NO-OP.
-  TestingProfile ineligible_profile;
-  controller.SetTargetProfile(&ineligible_profile);
+  TestingProfile::Builder ineligible_builder;
+  ineligible_builder.AddTestingFactory(
+      OmniboxEverywhereServiceFactory::GetInstance(),
+      BrowserContextKeyedServiceFactory::TestingFactory());
+  std::unique_ptr<TestingProfile> ineligible_profile =
+      ineligible_builder.Build();
+  controller.SetTargetProfile(ineligible_profile.get());
   EXPECT_EQ(profile_.get(), controller.target_profile());
 
   // Explicitly passing nullptr clears target profile to nullptr.
@@ -989,11 +1024,16 @@ TEST_F(OmniboxEverywhereControllerTest, MAYBE_InvokeForStartupIneligibleFails) {
       GetContext()));
   EXPECT_FALSE(controller.IsVisible());
 
-  // Launching with non-Google DSE profile fails.
-  TestingProfile non_dse_profile;
+  // Launching with a profile missing OmniboxEverywhereService fails.
+  TestingProfile::Builder ineligible_builder;
+  ineligible_builder.AddTestingFactory(
+      OmniboxEverywhereServiceFactory::GetInstance(),
+      BrowserContextKeyedServiceFactory::TestingFactory());
+  std::unique_ptr<TestingProfile> ineligible_profile =
+      ineligible_builder.Build();
   EXPECT_FALSE(controller.InvokeForStartup(
-      omnibox_everywhere::InvocationSource::kCommandLine, &non_dse_profile,
-      GetContext()));
+      omnibox_everywhere::InvocationSource::kCommandLine,
+      ineligible_profile.get(), GetContext()));
   EXPECT_FALSE(controller.IsVisible());
 }
 
@@ -1766,21 +1806,14 @@ TEST_F(OmniboxEverywhereGlobalFeaturesTest,
       test_switch_service.SwitchToProfile(missing_path, gfx::NativeWindow());
       EXPECT_TRUE(test_switch_service.show_picker_called);
 
-      // Ineligible (non-Google DSE) profile paths should also fall back to
-      // `ShowProfilePicker()`.
+      // Ineligible (missing `OmniboxEverywhereService`) profile paths should
+      // also fall back to `ShowProfilePicker()`.
       TestingProfile* ineligible_profile =
-          profile_manager->CreateTestingProfile("ineligible");
-      TemplateURLServiceFactoryTestUtil ineligible_turl_util(
-          ineligible_profile);
-      ineligible_turl_util.VerifyLoad();
-      TemplateURLData non_google_data;
-      non_google_data.SetShortName(u"Other");
-      non_google_data.SetKeyword(u"other.com");
-      non_google_data.SetURL("https://www.other.com/search?q={searchTerms}");
-      TemplateURL* non_google_turl = ineligible_turl_util.model()->Add(
-          std::make_unique<TemplateURL>(non_google_data));
-      ineligible_turl_util.model()->SetUserSelectedDefaultSearchProvider(
-          non_google_turl);
+          profile_manager->CreateTestingProfile(
+              "ineligible",
+              TestingProfile::TestingFactories{TestingProfile::TestingFactory{
+                  OmniboxEverywhereServiceFactory::GetInstance(),
+                  BrowserContextKeyedServiceFactory::TestingFactory()}});
 
       test_switch_service.show_picker_called = false;
       test_switch_service.SwitchToProfile(ineligible_profile->GetPath(),
