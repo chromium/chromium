@@ -32,6 +32,7 @@
     <string name="close_button_position_text">Close Button Position</string>
     <string name="close_button_start_text">Default/Start</string>
     <string name="color">Toolbar Color:</string>
+    <string name="color_section_title">Color</string>
     <string name="connect_button_text">Connect to service</string>
     <string name="content_scroll_text">Content-scroll may resize Tab(BottomSheet)</string>
     <string name="custom_scheme">Custom scheme:</string>
@@ -48,7 +49,8 @@
     <string name="launch_button_text">Launch in CCT</string>
     <string name="may_launch_button_text">May Launch URL</string>
     <string name="missing_scheme">Please specify a custom scheme.</string>
-    <string name="navbar_color_toolbar_text">Set navigation bar color to toolbar color</string>
+    <string name="navigation_bar_color">Navigation Bar Color:</string>
+    <string name="navigation_bar_divider_color">Navigation Bar Divider Color:</string>
     <string name="open_in_browser_button_default_text">Default</string>
     <string name="open_in_browser_button_off_text">Off</string>
     <string name="open_in_browser_button_on_text">On</string>
@@ -63,6 +65,7 @@
     <string name="pcct_initial_width_text">PCCT Initial Width</string>
     <string name="px_template">%dpx</string>
     <string name="result_launch_button_text">(Launch) startActivityForResult</string>
+    <string name="secondary_toolbar_color">Secondary Toolbar Color:</string>
     <string name="send_to_external_app_text">External Intent Handler</string>
     <string name="share_identity_text">Share Identity</string>
     <string name="share_state_default_text">Default</string>

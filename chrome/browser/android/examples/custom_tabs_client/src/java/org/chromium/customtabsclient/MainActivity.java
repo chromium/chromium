@@ -110,9 +110,10 @@ import org.chromium.customtabsclient.shared.ServiceConnectionCallback;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /** Example client activity for using Chrome Custom Tabs. */
 @NullUnmarked
@@ -127,6 +128,11 @@ public class MainActivity extends AppCompatActivity
     private static final String SHARED_PREF_CLOSE_POSITION = "ClosePosition";
     private static final String SHARED_PREF_SIDE_SHEET_POSITION = "SideSheetPosition";
     private static final String SHARED_PREF_COLOR = "Color";
+    private static final String SHARED_PREF_SECONDARY_TOOLBAR_COLOR = "SecondaryToolbarColor";
+    private static final String SHARED_PREF_NAVIGATION_BAR_COLOR = "NavigationBarColor";
+    private static final String SHARED_PREF_NAVIGATION_BAR_DIVIDER_COLOR =
+            "NavigationBarDividerColor";
+    private static final String SHARED_PREF_COLOR_SECTION_EXPANDED = "ColorSectionExpanded";
     private static final String SHARED_PREF_DECORATION = "Decoration";
     private static final String SHARED_PREF_HEIGHT = "Height";
     private static final String SHARED_PREF_WIDTH = "Width";
@@ -167,7 +173,6 @@ public class MainActivity extends AppCompatActivity
             "OverflowMenuItemButton";
     private static final String SHARED_PREF_CAN_LEAVE = "CanLeave";
     private static final String SHARED_PREF_ENABLED_TABBED_CCT = "EnabledTabbedCct";
-    private static final String SHARED_PREF_NAVBAR_COLOR_TOOLBAR = "NavbarColorToolbar";
     private static final String CCT_OPTION_REGULAR = "CCT";
     private static final String CCT_OPTION_PARTIAL = "Partial CCT";
     private static final String CCT_OPTION_INCOGNITO = "Incognito CCT";
@@ -196,6 +201,12 @@ public class MainActivity extends AppCompatActivity
     private String mPackageTitle;
     private String mToolbarColor;
     private String mColorName;
+    private String mSecondaryToolbarColor;
+    private String mSecondaryToolbarColorName;
+    private String mNavigationBarColor;
+    private String mNavigationBarColorName;
+    private String mNavigationBarDividerColor;
+    private String mNavigationBarDividerColorName;
     private String mCctType;
     private Button mConnectButton;
     private Button mDisconnectButton;
@@ -214,7 +225,6 @@ public class MainActivity extends AppCompatActivity
     private MaterialButtonToggleGroup mShareStateButton;
     private MaterialButtonToggleGroup mOpenInBrowserToggle;
 
-    private CheckBox mNavbarColorToolbarCheckbox;
     private TextView mToolbarCornerRadiusLabel;
     private SeekBar mToolbarCornerRadiusSlider;
     private CheckBox mBottomToolbarCheckbox;
@@ -670,24 +680,85 @@ public class MainActivity extends AppCompatActivity
                 });
     }
 
+    private void initializeCollapsibleSection(
+            int headerId, int contentId, int indicatorId, String prefKey) {
+        View header = findViewById(headerId);
+        View content = findViewById(contentId);
+        TextView indicator = findViewById(indicatorId);
+        boolean isExpanded = mSharedPref.getBoolean(prefKey, true);
+        content.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
+        indicator.setText(isExpanded ? "▼" : "▶");
+        header.setOnClickListener(
+                v -> {
+                    boolean expanded = content.getVisibility() != View.VISIBLE;
+                    content.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                    indicator.setText(expanded ? "▼" : "▶");
+                    mSharedPref.edit().putBoolean(prefKey, expanded).apply();
+                });
+    }
+
     private void initializeColorSpinner() {
-        Spinner colorSpinner = findViewById(R.id.color_spinner);
-        HashMap<String, String> colors = new HashMap<>();
-        colors.put("Default", "");
+        initializeCollapsibleSection(
+                R.id.color_section_header,
+                R.id.color_section_content,
+                R.id.color_section_indicator,
+                SHARED_PREF_COLOR_SECTION_EXPANDED);
+
+        LinkedHashMap<String, String> colors = new LinkedHashMap<>();
+        colors.put("No custom color", "");
         colors.put("White (AGA Light)", "#ffffff");
+        colors.put("Black", "#000000");
         colors.put("Orange", "#ef6c00");
         colors.put("Red", "#c63d3c");
         colors.put("Green", "#369f3d");
         colors.put("Blue", "#3d3bad");
 
-        // Check if there is a saved color preference which needs to be moved to the default/0
-        // position
-        String prefColor = mSharedPref.getString(SHARED_PREF_COLOR, "");
+        setupColorSpinner(
+                R.id.color_spinner,
+                SHARED_PREF_COLOR,
+                colors,
+                (name, value) -> {
+                    mColorName = name;
+                    mToolbarColor = value;
+                });
+        setupColorSpinner(
+                R.id.secondary_toolbar_color_spinner,
+                SHARED_PREF_SECONDARY_TOOLBAR_COLOR,
+                colors,
+                (name, value) -> {
+                    mSecondaryToolbarColorName = name;
+                    mSecondaryToolbarColor = value;
+                });
+        setupColorSpinner(
+                R.id.navigation_bar_color_spinner,
+                SHARED_PREF_NAVIGATION_BAR_COLOR,
+                colors,
+                (name, value) -> {
+                    mNavigationBarColorName = name;
+                    mNavigationBarColor = value;
+                });
+        setupColorSpinner(
+                R.id.navigation_bar_divider_color_spinner,
+                SHARED_PREF_NAVIGATION_BAR_DIVIDER_COLOR,
+                colors,
+                (name, value) -> {
+                    mNavigationBarDividerColorName = name;
+                    mNavigationBarDividerColor = value;
+                });
+    }
+
+    private Spinner setupColorSpinner(
+            int spinnerId,
+            String prefKey,
+            LinkedHashMap<String, String> colors,
+            BiConsumer<String, String> onSelected) {
+        Spinner colorSpinner = findViewById(spinnerId);
+        String prefColor = mSharedPref.getString(prefKey, "");
         String[] colorsArr = colors.keySet().toArray(new String[0]);
+        int selectedIndex = 0;
         for (int i = 0; i < colorsArr.length; i++) {
             if (colorsArr[i].equals(prefColor)) {
-                colorsArr[i] = colorsArr[0];
-                colorsArr[0] = prefColor;
+                selectedIndex = i;
                 break;
             }
         }
@@ -717,6 +788,9 @@ public class MainActivity extends AppCompatActivity
                     }
                 };
         colorSpinner.setAdapter(colorAdapter);
+        colorSpinner.setSelection(selectedIndex);
+        String initialName = colorsArr[selectedIndex];
+        onSelected.accept(initialName, colors.get(initialName));
         colorSpinner.setOnItemSelectedListener(
                 new AdapterView.OnItemSelectedListener() {
                     @Override
@@ -727,13 +801,13 @@ public class MainActivity extends AppCompatActivity
                             onNothingSelected(parent);
                             return;
                         }
-                        mColorName = item;
-                        mToolbarColor = colors.get(item);
+                        onSelected.accept(item, colors.get(item));
                     }
 
                     @Override
                     public void onNothingSelected(AdapterView<?> parent) {}
                 });
+        return colorSpinner;
     }
 
     private void initializeToggles() {
@@ -845,9 +919,6 @@ public class MainActivity extends AppCompatActivity
     }
 
     private void initializeCheckBoxes() {
-        mNavbarColorToolbarCheckbox = findViewById(R.id.navbar_color_toolbar_checkbox);
-        mNavbarColorToolbarCheckbox.setChecked(
-                mSharedPref.getInt(SHARED_PREF_NAVBAR_COLOR_TOOLBAR, UNCHECKED) == CHECKED);
         mPcctHeightResizableCheckbox = findViewById(R.id.pcct_height_resizable_checkbox);
         mPcctHeightResizableCheckbox.setChecked(
                 mSharedPref.getInt(SHARED_PREF_HEIGHT_RESIZABLE, CHECKED) == CHECKED);
@@ -1370,9 +1441,6 @@ public class MainActivity extends AppCompatActivity
             customTabsIntent.launchUrl(this, Uri.parse(url));
         }
 
-        editor.putInt(
-                SHARED_PREF_NAVBAR_COLOR_TOOLBAR,
-                mNavbarColorToolbarCheckbox.isChecked() ? CHECKED : UNCHECKED);
         editor.putInt(SHARED_PREF_HEIGHT, mPcctInitialHeightSlider.getProgress());
         editor.putInt(SHARED_PREF_WIDTH, mPcctInitialWidthSlider.getProgress());
         editor.putInt(SHARED_PREF_BREAKPOINT, mPcctBreakpointSlider.getProgress());
@@ -1434,12 +1502,19 @@ public class MainActivity extends AppCompatActivity
     private void launchAuthTab(String url) {
         int colorScheme = getColorSchemeFromButton(null);
         var colorSchemeBuilder = new AuthTabColorSchemeParams.Builder();
+        boolean hasColorParams = false;
         if (!TextUtils.isEmpty(mToolbarColor)) {
-            int toolbarColor = Color.parseColor(mToolbarColor);
-            colorSchemeBuilder.setToolbarColor(toolbarColor);
-            if (mNavbarColorToolbarCheckbox.isChecked()) {
-                colorSchemeBuilder.setNavigationBarColor(toolbarColor);
-            }
+            colorSchemeBuilder.setToolbarColor(Color.parseColor(mToolbarColor));
+            hasColorParams = true;
+        }
+        if (!TextUtils.isEmpty(mNavigationBarColor)) {
+            colorSchemeBuilder.setNavigationBarColor(Color.parseColor(mNavigationBarColor));
+            hasColorParams = true;
+        }
+        if (!TextUtils.isEmpty(mNavigationBarDividerColor)) {
+            colorSchemeBuilder.setNavigationBarDividerColor(
+                    Color.parseColor(mNavigationBarDividerColor));
+            hasColorParams = true;
         }
         int closeButton = mCloseButtonIcon.getCheckedButtonId();
         @DrawableRes int closeIconId;
@@ -1454,9 +1529,11 @@ public class MainActivity extends AppCompatActivity
         var intentBuilder =
                 new AuthTabIntent.Builder()
                         .setColorScheme(colorScheme)
-                        .setDefaultColorSchemeParams(colorSchemeBuilder.build())
                         .setCloseButtonIcon(closeIcon)
                         .setEphemeralBrowsingEnabled(mEphemeralCctCheckbox.isChecked());
+        if (hasColorParams) {
+            intentBuilder.setDefaultColorSchemeParams(colorSchemeBuilder.build());
+        }
         var authSession = getAuthSession();
         if (authSession != null) {
             intentBuilder.setSession(authSession);
@@ -1505,16 +1582,32 @@ public class MainActivity extends AppCompatActivity
         int colorScheme = getColorSchemeFromButton(editor);
         int shareState = getShareStateFromButton(editor);
         int openInBrowserState = getOpenInBrowserStateFromToggle(editor);
+        var colorSchemeBuilder = new CustomTabColorSchemeParams.Builder();
+        boolean hasColorParams = false;
         if (!TextUtils.isEmpty(mToolbarColor)) {
-            var colorSchemeBuilder = new CustomTabColorSchemeParams.Builder();
-            int toolbarColor = Color.parseColor(mToolbarColor);
-            colorSchemeBuilder.setToolbarColor(toolbarColor);
-            if (mNavbarColorToolbarCheckbox.isChecked()) {
-                colorSchemeBuilder.setNavigationBarColor(toolbarColor);
-            }
+            colorSchemeBuilder.setToolbarColor(Color.parseColor(mToolbarColor));
+            hasColorParams = true;
+        }
+        if (!TextUtils.isEmpty(mSecondaryToolbarColor)) {
+            colorSchemeBuilder.setSecondaryToolbarColor(Color.parseColor(mSecondaryToolbarColor));
+            hasColorParams = true;
+        }
+        if (!TextUtils.isEmpty(mNavigationBarColor)) {
+            colorSchemeBuilder.setNavigationBarColor(Color.parseColor(mNavigationBarColor));
+            hasColorParams = true;
+        }
+        if (!TextUtils.isEmpty(mNavigationBarDividerColor)) {
+            colorSchemeBuilder.setNavigationBarDividerColor(
+                    Color.parseColor(mNavigationBarDividerColor));
+            hasColorParams = true;
+        }
+        if (hasColorParams) {
             builder.setDefaultColorSchemeParams(colorSchemeBuilder.build());
         }
         editor.putString(SHARED_PREF_COLOR, mColorName);
+        editor.putString(SHARED_PREF_SECONDARY_TOOLBAR_COLOR, mSecondaryToolbarColorName);
+        editor.putString(SHARED_PREF_NAVIGATION_BAR_COLOR, mNavigationBarColorName);
+        editor.putString(SHARED_PREF_NAVIGATION_BAR_DIVIDER_COLOR, mNavigationBarDividerColorName);
         builder.setShowTitle(showTitle)
                 .setColorScheme(colorScheme)
                 .setUrlBarHidingEnabled(urlHiding);
