@@ -123,6 +123,7 @@ void ActionAppMenuTestBase::SetUp() {
   add_action(kActionShowPasskeyUnlock, u"Verify it's you");
   add_action(kActionShowSigninWhenPaused, u"Sign in again");
   add_action(kActionUpgradeDialog, u"Update Chrome");
+  add_action(kActionUpgradeSubmenu, u"Update Chrome");
   add_action(kActionScheduledRestartDialog, u"Relaunch later...");
   add_action(kActionGlobalError, u"Global error");
   add_action(kActionOpenSafetyHub, u"Safety Hub");

@@ -569,10 +569,12 @@ void ActionAppMenuManager::AddNotificationActions(actions::ActionItem* root) {
               return true;
             };
 
-        if (maybe_add_notification(
-                kActionUpgradeDialog,
-                {.minor_text =
-                     AppMenuModel::GetUpgradeDialogSubstringText()})) {
+        actions::ActionItem* upgrade_action =
+            actions::ActionManager::Get().FindAction(kActionUpgradeDialog,
+                                                     scope);
+        CHECK(upgrade_action);
+        if (upgrade_action->GetVisible()) {
+          bool show_scheduled_restart = false;
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
           actions::ActionItem* scheduled_restart_action =
               actions::ActionManager::Get().FindAction(
@@ -591,14 +593,40 @@ void ActionAppMenuManager::AddNotificationActions(actions::ActionItem* root) {
                   srm->IsUpgradeAvailableForScheduling());
             }
           }
-          if (scheduled_restart_action->GetVisible()) {
-            section.AddAction(
-                kActionScheduledRestartDialog,
-                {.display_type = DisplayType::kNotification,
-                 .item_height = AppMenuActionItem::ItemHeight::kMedium,
-                 .element_id = AppMenuModel::kScheduledRestartMenuItem});
-          }
+          show_scheduled_restart = scheduled_restart_action->GetVisible();
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+          if (show_scheduled_restart) {
+            section.AddSubmenu(
+                kActionUpgradeSubmenu,
+                [](AppMenuBuilder& sub) {
+                  sub.AddAction(
+                      kActionUpgradeDialog,
+                      {.text_override = l10n_util::GetStringUTF16(
+                           IDS_RELAUNCH_RECOMMENDED_RESTART_NOW),
+                       .icon_override = ui::ImageModel::FromVectorIcon(
+                           features::IsRoundedIconsEnabled()
+                               ? kRocketLaunchIcon
+                               : kBrowserToolsUpdateChromeRefreshOldIcon,
+                           ui::kColorMenuIcon)});
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+                  sub.AddAction(
+                      kActionScheduledRestartDialog,
+                      {.text_override = l10n_util::GetStringUTF16(
+                           IDS_SCHEDULED_RESTART_SUBMENU_ITEM),
+                       .element_id = AppMenuModel::kScheduledRestartMenuItem});
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+                },
+                {.display_type = DisplayType::kNotification,
+                 .text_override = std::u16string(upgrade_action->GetText()),
+                 .icon_override = upgrade_action->GetImage(),
+                 .item_height = AppMenuActionItem::ItemHeight::kMedium});
+            has_notification = true;
+          } else {
+            maybe_add_notification(
+                kActionUpgradeDialog,
+                {.minor_text = AppMenuModel::GetUpgradeDialogSubstringText()});
+          }
         }
 
         // At most one non-upgrade notification item (Safety Hub, Global

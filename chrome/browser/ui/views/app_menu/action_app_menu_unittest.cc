@@ -5548,24 +5548,36 @@ TEST_F(ActionAppMenuTest,
   views::SubmenuView* submenu = root->GetSubmenu();
   ASSERT_TRUE(submenu);
 
-  // "Relaunch to update" and "Relaunch later..." share a single rounded card
-  // (top corners rounded on upgrade_item, bottom corners rounded on
-  // scheduled_restart_item, with no separator between them).
-  views::MenuItemView* upgrade_item =
-      root->GetMenuItemByID(kActionUpgradeDialog);
-  ASSERT_TRUE(upgrade_item);
-  ASSERT_TRUE(upgrade_item->GetMenuItemBackground().has_value());
-  EXPECT_EQ(upgrade_item->GetMenuItemBackground()->top_radius, 12);
-  EXPECT_EQ(upgrade_item->GetMenuItemBackground()->bottom_radius, 0);
+  // When both upgrade and scheduled restart are available, the upgrade
+  // notification is a single pinned submenu card containing "Relaunch now"
+  // followed by "Schedule for later".
+  views::MenuItemView* upgrade_submenu_item =
+      root->GetMenuItemByID(kActionUpgradeSubmenu);
+  ASSERT_TRUE(upgrade_submenu_item);
+  EXPECT_EQ(upgrade_submenu_item->GetType(),
+            views::MenuItemView::Type::kSubMenu);
+  EXPECT_TRUE(upgrade_submenu_item->IsPinned());
+  ASSERT_TRUE(upgrade_submenu_item->GetMenuItemBackground().has_value());
+  EXPECT_EQ(upgrade_submenu_item->GetMenuItemBackground()->top_radius, 12);
+  EXPECT_EQ(upgrade_submenu_item->GetMenuItemBackground()->bottom_radius, 12);
 
-  views::MenuItemView* scheduled_restart_item =
-      root->GetMenuItemByID(kActionScheduledRestartDialog);
-  ASSERT_TRUE(scheduled_restart_item);
+  ASSERT_TRUE(upgrade_submenu_item->HasSubmenu());
+  const auto upgrade_submenu_items =
+      upgrade_submenu_item->GetSubmenu()->GetMenuItems();
+  ASSERT_EQ(upgrade_submenu_items.size(), 2u);
+
+  views::MenuItemView* upgrade_item = upgrade_submenu_items[0];
+  EXPECT_EQ(upgrade_item->GetCommand(), kActionUpgradeDialog);
+  EXPECT_EQ(upgrade_item->title(),
+            l10n_util::GetStringUTF16(IDS_RELAUNCH_RECOMMENDED_RESTART_NOW));
+
+  views::MenuItemView* scheduled_restart_item = upgrade_submenu_items[1];
+  EXPECT_EQ(scheduled_restart_item->GetCommand(),
+            kActionScheduledRestartDialog);
   EXPECT_EQ(scheduled_restart_item->GetProperty(views::kElementIdentifierKey),
             AppMenuModel::kScheduledRestartMenuItem);
-  ASSERT_TRUE(scheduled_restart_item->GetMenuItemBackground().has_value());
-  EXPECT_EQ(scheduled_restart_item->GetMenuItemBackground()->top_radius, 0);
-  EXPECT_EQ(scheduled_restart_item->GetMenuItemBackground()->bottom_radius, 12);
+  EXPECT_EQ(scheduled_restart_item->title(),
+            l10n_util::GetStringUTF16(IDS_SCHEDULED_RESTART_SUBMENU_ITEM));
 
   // Subsequent non-upgrade notifications remain in a separate card after a
   // spacing separator.
@@ -5578,16 +5590,15 @@ TEST_F(ActionAppMenuTest,
 
   // Notification rows are pinned, so they live in the header container rather
   // than directly in the SubmenuView.
-  views::View* header_container = upgrade_item->parent();
+  views::View* header_container = upgrade_submenu_item->parent();
   ASSERT_NE(header_container, nullptr);
-  ASSERT_GE(header_container->children().size(), 4u);
-  EXPECT_EQ(header_container->children()[0], upgrade_item);
-  EXPECT_EQ(header_container->children()[1], scheduled_restart_item);
+  ASSERT_GE(header_container->children().size(), 3u);
+  EXPECT_EQ(header_container->children()[0], upgrade_submenu_item);
   auto* separator =
-      views::AsViewClass<views::MenuSeparator>(header_container->children()[2]);
+      views::AsViewClass<views::MenuSeparator>(header_container->children()[1]);
   ASSERT_NE(separator, nullptr);
   EXPECT_EQ(separator->GetType(), ui::MenuSeparatorType::SPACING_SEPARATOR);
-  EXPECT_EQ(header_container->children()[3], global_error_item);
+  EXPECT_EQ(header_container->children()[2], global_error_item);
 
   base::HistogramTester histogram_tester;
   EXPECT_CALL(mock_action_invoked_, Call(kActionScheduledRestartDialog, _, _));

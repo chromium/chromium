@@ -419,7 +419,8 @@
   E(kActionDeveloperSubmenu, IDC_DEVELOPER_MENU)                               \
   E(kActionExtensionsSubmenu, IDC_EXTENSIONS_SUBMENU)                          \
   E(kActionSkillsAndExtensionsSubmenu, IDC_SKILLS_AND_EXTENSIONS_MENU)         \
-  E(kActionContextualTasksSubmenu, IDC_CONTEXTUAL_TASKS_MENU)
+  E(kActionContextualTasksSubmenu, IDC_CONTEXTUAL_TASKS_MENU)                  \
+  E(kActionUpgradeSubmenu)
 
 #define CHROME_ACTION_IDS \
     CHROME_COMMON_ACTION_IDS \

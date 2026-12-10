@@ -662,10 +662,10 @@ TEST_F(ActionAppMenuManagerTest,
   actions::ActionItem* notification_section = children[0]->GetActionItem();
   ASSERT_NE(notification_section, nullptr);
   const auto& section_children = notification_section->GetChildren().children();
-  ASSERT_EQ(section_children.size(), 2u);
+  ASSERT_EQ(section_children.size(), 1u);
 
   EXPECT_EQ(section_children[0]->GetActionItem()->GetActionId(),
-            kActionUpgradeDialog);
+            kActionUpgradeSubmenu);
   EXPECT_EQ(
       section_children[0]->GetProperty(AppMenuActionItem::kDisplayTypeKey),
       AppMenuActionItem::DisplayType::kNotification);
@@ -674,19 +674,35 @@ TEST_F(ActionAppMenuManagerTest,
   EXPECT_EQ(
       section_children[0]->GetProperty(AppMenuActionItem::kContainerColorKey),
       ui::kColorAppMenuUpgradeRowBackground);
+  EXPECT_EQ(section_children[0]->GetProperty(AppMenuActionItem::kMinorTextKey),
+            nullptr);
 
-  EXPECT_EQ(section_children[1]->GetActionItem()->GetActionId(),
+  const auto& submenu_children = section_children[0]->GetChildren().children();
+  ASSERT_EQ(submenu_children.size(), 2u);
+
+  EXPECT_EQ(submenu_children[0]->GetActionItem()->GetActionId(),
+            kActionUpgradeDialog);
+  EXPECT_EQ(
+      submenu_children[0]->GetProperty(AppMenuActionItem::kDisplayTypeKey),
+      AppMenuActionItem::DisplayType::kRow);
+  const std::u16string* restart_now_text =
+      submenu_children[0]->GetProperty(AppMenuActionItem::kTextOverrideKey);
+  ASSERT_NE(restart_now_text, nullptr);
+  EXPECT_EQ(*restart_now_text,
+            l10n_util::GetStringUTF16(IDS_RELAUNCH_RECOMMENDED_RESTART_NOW));
+
+  EXPECT_EQ(submenu_children[1]->GetActionItem()->GetActionId(),
             kActionScheduledRestartDialog);
   EXPECT_EQ(
-      section_children[1]->GetProperty(AppMenuActionItem::kDisplayTypeKey),
-      AppMenuActionItem::DisplayType::kNotification);
-  EXPECT_EQ(section_children[1]->GetProperty(AppMenuActionItem::kItemHeightKey),
-            AppMenuActionItem::ItemHeight::kMedium);
-  EXPECT_EQ(
-      section_children[1]->GetProperty(AppMenuActionItem::kContainerColorKey),
-      ui::kColorAppMenuUpgradeRowBackground);
-  EXPECT_EQ(section_children[1]->GetProperty(views::kElementIdentifierKey),
+      submenu_children[1]->GetProperty(AppMenuActionItem::kDisplayTypeKey),
+      AppMenuActionItem::DisplayType::kRow);
+  EXPECT_EQ(submenu_children[1]->GetProperty(views::kElementIdentifierKey),
             AppMenuModel::kScheduledRestartMenuItem);
+  const std::u16string* schedule_later_text =
+      submenu_children[1]->GetProperty(AppMenuActionItem::kTextOverrideKey);
+  ASSERT_NE(schedule_later_text, nullptr);
+  EXPECT_EQ(*schedule_later_text,
+            l10n_util::GetStringUTF16(IDS_SCHEDULED_RESTART_SUBMENU_ITEM));
 }
 
 TEST_F(ActionAppMenuManagerTest,
