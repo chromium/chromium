@@ -630,7 +630,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Download home menu"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/download/DownloadMetrics.java:OpenWithExternalAppsSource) -->
+<!-- LINT.ThenChange(//chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadMetrics.java:OpenWithExternalAppsSource) -->
 
 <!-- LINT.IfChange(PolicyWarningDialogEvent) -->
 

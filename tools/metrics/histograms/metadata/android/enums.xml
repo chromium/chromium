@@ -337,7 +337,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="OS_CHOOSER"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/download/DownloadMetrics.java:DownloadOpenTarget) -->
+<!-- LINT.ThenChange(//chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadMetrics.java:DownloadOpenTarget) -->
 
 <!-- LINT.IfChange(AndroidDownloadToolbarButtonState) -->
 
