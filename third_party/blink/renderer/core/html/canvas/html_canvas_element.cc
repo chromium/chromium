@@ -2269,6 +2269,12 @@ void HTMLCanvasElement::OnAxObjectIgnoredStateChanged(bool is_ignored) {
       this);
 }
 
+void HTMLCanvasElement::UpdateAccessibilityHeuristicIfNeeded() {
+  if (accessibility_manager_) {
+    accessibility_manager_->OnUpdate();
+  }
+}
+
 // TODO(crbug.com/475512055): Remove this function once UKM collection is
 // not needed anymore.
 bool HTMLCanvasElement::GetNeedsAccessibilitySupportHeuristic() {

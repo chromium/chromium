@@ -5,11 +5,14 @@
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_accessibility_manager.h"
 
 #include <array>
+#include <memory>
 #include <string_view>
 
 #include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/web/web_ax_object.h"
 #include "third_party/blink/public/web/web_node.h"
@@ -19,15 +22,19 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_context_creation_attributes_core.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
 #include "third_party/blink/renderer/platform/graphics/flush_reason.h"
@@ -42,6 +49,8 @@
 #include "ui/gfx/hdr_metadata.h"
 
 namespace blink {
+
+using HeuristicResult = HTMLCanvasAccessibilityManager::HeuristicResult;
 
 class HTMLCanvasAccessibilityManagerTest : public PageTestBase {
  public:
@@ -70,6 +79,12 @@ class HTMLCanvasAccessibilityManagerTest : public PageTestBase {
     cache->UpdateAXForAllDocuments();
     CHECK(!cache->IsDirty());
     return *cache;
+  }
+
+  void FlushLifecycleAndAX() {
+    UpdateAllLifecyclePhasesForTest();
+    FlushAXObjectCache();
+    FastForwardBy(base::Milliseconds(1));
   }
 
  protected:
@@ -1226,6 +1241,352 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
   EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
                 *canvas_element_, /*is_ignored=*/false),
             HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport);
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerTest, ManagedByApplicationPositive) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+
+  // Case 1: role="application" ancestor + offscreen aria-live + offscreen
+  // role="textbox" proxy.
+  SetUpCanvas(R"(
+      <body role='application'>
+        <div aria-live='polite'
+             style='position:absolute; left:-9999px; width:1px; height:1px;'>
+        </div>
+        <div role='textbox' contenteditable='true'
+             style='position:absolute; left:-9999px; width:1px; height:1px;'>
+        </div>
+        <canvas id='c' width=300 height=200></canvas>
+      </body>)");
+  FlushAXObjectCache();
+  FastForwardBy(base::Milliseconds(1));
+
+  HTMLCanvasAccessibilityManager* manager =
+      canvas_element_->GetAccessibilityManagerForTesting();
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kManagedByApplication);
+  EXPECT_FALSE(manager->NeedsA11ySupport());
+
+  // Case 2: non-focusable pointer-events:none canvas + offscreen aria-live +
+  // focused role="textbox" proxy (without role="application" ancestor).
+  SetUpCanvas(R"(
+      <body>
+        <div aria-live='assertive' style='opacity:0; width:1px; height:1px;'>
+        </div>
+        <div id='tb' role='textbox' tabindex='0'></div>
+        <canvas id='c' width=300 height=200
+                style='pointer-events:none;'></canvas>
+      </body>)");
+  GetElementById("tb")->Focus();
+  FlushLifecycleAndAX();
+
+  manager = canvas_element_->GetAccessibilityManagerForTesting();
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kManagedByApplication);
+  EXPECT_FALSE(manager->NeedsA11ySupport());
+}
+
+namespace {
+
+struct ManagedByApplicationNegativeTestCase {
+  const char* name;
+  const char* html;
+};
+
+class HTMLCanvasAccessibilityManagerManagedByApplicationNegativeTest
+    : public HTMLCanvasAccessibilityManagerTest,
+      public testing::WithParamInterface<ManagedByApplicationNegativeTestCase> {
+};
+
+TEST_P(HTMLCanvasAccessibilityManagerManagedByApplicationNegativeTest,
+       NeedsA11ySupport) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+
+  SetUpCanvas(GetParam().html);
+  FlushAXObjectCache();
+  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+                *canvas_element_, /*is_ignored=*/false),
+            HeuristicResult::kNeedsA11ySupport);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    HTMLCanvasAccessibilityManagerManagedByApplicationNegativeTest,
+    testing::Values(
+        ManagedByApplicationNegativeTestCase{
+            "ApplicationAlone",
+            R"(<body role='application'>
+                 <canvas id='c' width=300 height=200></canvas>
+               </body>)",
+        },
+        ManagedByApplicationNegativeTestCase{
+            "LiveRegionWithoutTextbox",
+            R"(<body role='application'>
+                 <div aria-live='polite'
+                      style='position:absolute; left:-9999px; width:1px; height:1px;'>
+                 </div>
+                 <canvas id='c' width=300 height=200></canvas>
+               </body>)",
+        },
+        ManagedByApplicationNegativeTestCase{
+            "TextboxWithoutLiveRegion",
+            R"(<body role='application'>
+                 <div role='textbox' contenteditable='true'
+                      style='position:absolute; left:-9999px; width:1px; height:1px;'>
+                 </div>
+                 <canvas id='c' width=300 height=200></canvas>
+               </body>)",
+        },
+        ManagedByApplicationNegativeTestCase{
+            "NonAncestorApplication",
+            R"(<body>
+                 <div role='application'></div>
+                 <div aria-live='polite'
+                      style='position:absolute; left:-9999px; width:1px; height:1px;'>
+                 </div>
+                 <div role='textbox' contenteditable='true'
+                      style='position:absolute; left:-9999px; width:1px; height:1px;'>
+                 </div>
+                 <canvas id='c' width=300 height=200></canvas>
+               </body>)",
+        },
+        ManagedByApplicationNegativeTestCase{
+            "VisibleLiveRegion",
+            R"(<body role='application'>
+                 <div aria-live='polite' style='width:200px; height:50px;'>
+                   Status
+                 </div>
+                 <div role='textbox' contenteditable='true'
+                      style='position:absolute; left:-9999px; width:1px; height:1px;'>
+                 </div>
+                 <canvas id='c' width=300 height=200></canvas>
+               </body>)",
+        },
+        ManagedByApplicationNegativeTestCase{
+            "UnclippedEmptyLiveRegion",
+            R"(<body role='application' style='margin:0;'>
+                 <div aria-live='polite'></div>
+                 <div role='textbox' contenteditable='true'
+                      style='position:absolute; left:-9999px; width:1px; height:1px;'>
+                 </div>
+                 <canvas id='c' width=300 height=200></canvas>
+               </body>)",
+        },
+        ManagedByApplicationNegativeTestCase{
+            "BelowTheFoldVisibleElements",
+            R"(<body role='application'>
+                 <canvas id='c' width=300 height=200></canvas>
+                 <div aria-live='polite'
+                      style='margin-top:2000px; width:200px; height:50px;'>
+                   Status
+                 </div>
+                 <div role='textbox' contenteditable='true'
+                      style='width:200px; height:20px;'></div>
+               </body>)",
+        }),
+    [](const testing::TestParamInfo<ManagedByApplicationNegativeTestCase>&
+           info) { return info.param.name; });
+
+}  // namespace
+
+TEST_F(HTMLCanvasAccessibilityManagerTest,
+       ManagedByApplicationDynamicMechanismUpdate) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+
+  SetUpCanvas(R"(
+      <body role='application'>
+        <canvas id='c' width=300 height=200></canvas>
+      </body>)");
+  FlushAXObjectCache();
+  FastForwardBy(base::Milliseconds(1));
+
+  HTMLCanvasAccessibilityManager* manager =
+      canvas_element_->GetAccessibilityManagerForTesting();
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kNeedsA11ySupport);
+  EXPECT_TRUE(manager->NeedsA11ySupport());
+
+  // Dynamically add an offscreen live region and offscreen textbox proxy.
+  Element* live = GetDocument().CreateRawElement(html_names::kDivTag);
+  live->setAttribute(html_names::kAriaLiveAttr, AtomicString("polite"));
+  live->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("position:absolute; left:-9999px; width:1px; height:1px;"));
+  GetDocument().body()->AppendChild(live);
+
+  Element* textbox = GetDocument().CreateRawElement(html_names::kDivTag);
+  textbox->setAttribute(html_names::kRoleAttr, AtomicString("textbox"));
+  textbox->setAttribute(html_names::kContenteditableAttr, AtomicString("true"));
+  textbox->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("position:absolute; left:-9999px; width:1px; height:1px;"));
+  GetDocument().body()->AppendChild(textbox);
+  FlushLifecycleAndAX();
+
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kManagedByApplication);
+  EXPECT_FALSE(manager->NeedsA11ySupport());
+
+  // Setting aria-hidden="true" on the live region transitions back to
+  // kNeedsA11ySupport; removing aria-hidden restores kManagedByApplication.
+  live->setAttribute(html_names::kAriaHiddenAttr, AtomicString("true"));
+  FlushLifecycleAndAX();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kNeedsA11ySupport);
+  EXPECT_TRUE(manager->NeedsA11ySupport());
+
+  live->removeAttribute(html_names::kAriaHiddenAttr);
+  FlushLifecycleAndAX();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kManagedByApplication);
+
+  // Removing aria-live clears tracking and transitions back to
+  // kNeedsA11ySupport; restoring it and detaching textbox also clears tracking.
+  live->removeAttribute(html_names::kAriaLiveAttr);
+  FlushLifecycleAndAX();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kNeedsA11ySupport);
+
+  live->setAttribute(html_names::kAriaLiveAttr, AtomicString("polite"));
+  FlushLifecycleAndAX();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kManagedByApplication);
+
+  textbox->remove();
+  FlushLifecycleAndAX();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kNeedsA11ySupport);
+
+  // Dynamically adding role="application" to an ancestor re-evaluates the
+  // canvas heuristic when the custom-app mechanism is present.
+  GetDocument().body()->removeAttribute(html_names::kRoleAttr);
+  GetDocument().body()->AppendChild(textbox);
+  FlushLifecycleAndAX();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kNeedsA11ySupport);
+
+  GetDocument().body()->setAttribute(html_names::kRoleAttr,
+                                     AtomicString("application"));
+  FlushLifecycleAndAX();
+  EXPECT_EQ(manager->GetHeuristicResultForTesting(),
+            HeuristicResult::kManagedByApplication);
+}
+
+class HTMLCanvasAccessibilityManagerSimTest : public SimTest {
+ public:
+  HTMLCanvasAccessibilityManagerSimTest()
+      : SimTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+ protected:
+  HTMLCanvasElement* SetUpIframeWithTextboxProxy(const StringView& iframe_url) {
+    feature_list_.InitAndEnableFeature(::features::kAccessibilityCanvas);
+    SimRequest main_resource("https://example.com/index.html", "text/html");
+    SimRequest iframe_resource(iframe_url.ToString(), "text/html");
+    LoadURL("https://example.com/index.html");
+    String html = StrCat(
+        {"<body role='application'>"
+         "<div aria-live='polite' "
+         "style='position:absolute; left:-9999px; width:1px; height:1px;'>"
+         "</div>"
+         "<iframe src='",
+         iframe_url,
+         "' style='width:1px; height:1px; border:0;'></iframe>"
+         "<canvas id='c' width=300 height=200></canvas>"
+         "</body>"});
+    main_resource.Complete(html);
+    iframe_resource.Complete(
+        "<body><div role='textbox' contenteditable='true'></div></body>");
+
+    main_ax_context_ =
+        std::make_unique<AXContext>(GetDocument(), ui::kAXModeComplete);
+    auto* iframe = To<HTMLIFrameElement>(
+        GetDocument().QuerySelector(AtomicString("iframe")));
+    if (!iframe) {
+      return nullptr;
+    }
+    auto* child_frame = DynamicTo<LocalFrame>(iframe->ContentFrame());
+    Document* child_doc = child_frame ? child_frame->GetDocument() : nullptr;
+    if (!child_doc) {
+      return nullptr;
+    }
+    child_ax_context_ =
+        std::make_unique<AXContext>(*child_doc, ui::kAXModeComplete);
+
+    Compositor().BeginFrame();
+    AXObjectCache* main_cache = GetDocument().ExistingAXObjectCache();
+    AXObjectCache* child_cache = child_doc->ExistingAXObjectCache();
+    if (!main_cache || !child_cache) {
+      return nullptr;
+    }
+    main_cache->UpdateAXForAllDocuments();
+    child_cache->UpdateAXForAllDocuments();
+
+    return To<HTMLCanvasElement>(
+        GetDocument().getElementById(AtomicString("c")));
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<AXContext> main_ax_context_;
+  std::unique_ptr<AXContext> child_ax_context_;
+};
+
+TEST_F(HTMLCanvasAccessibilityManagerSimTest,
+       ManagedByApplicationIframeTextboxProxy) {
+  HTMLCanvasElement* canvas =
+      SetUpIframeWithTextboxProxy("https://example.com/frame.html");
+  ASSERT_TRUE(canvas);
+  AXObjectCache* main_cache = GetDocument().ExistingAXObjectCache();
+  ASSERT_TRUE(main_cache);
+  EXPECT_TRUE(main_cache->HasCustomAppA11yMechanism());
+  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+                *canvas, /*is_ignored=*/false),
+            HeuristicResult::kManagedByApplication);
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerSimTest,
+       CrossOriginIframeTextboxProxyIgnored) {
+  HTMLCanvasElement* canvas =
+      SetUpIframeWithTextboxProxy("https://other.com/frame.html");
+  ASSERT_TRUE(canvas);
+  AXObjectCache* main_cache = GetDocument().ExistingAXObjectCache();
+  ASSERT_TRUE(main_cache);
+  EXPECT_FALSE(main_cache->HasCustomAppA11yMechanism());
+  EXPECT_EQ(HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
+                *canvas, /*is_ignored=*/false),
+            HeuristicResult::kNeedsA11ySupport);
+}
+
+TEST_F(HTMLCanvasAccessibilityManagerTest,
+       DisabledFeatureSkipsCustomAppA11yTracking) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {}, {::features::kAccessibilityCanvas,
+           ::features::kEnableCollectAccessibilityHeuristicInCanvasUkm});
+  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
+
+  SetUpCanvas(R"(
+      <body role='application'>
+        <div aria-live='polite'
+             style='position:absolute; left:-9999px; width:1px; height:1px;'>
+        </div>
+        <div role='textbox' contenteditable='true'
+             style='position:absolute; left:-9999px; width:1px; height:1px;'>
+        </div>
+        <canvas id='c' width=300 height=200></canvas>
+      </body>)");
+  FlushAXObjectCache();
+  AXObjectCache* cache = GetDocument().ExistingAXObjectCache();
+  ASSERT_TRUE(cache);
+  EXPECT_FALSE(cache->HasCustomAppA11yMechanism());
 }
 
 }  // namespace blink

@@ -13,9 +13,11 @@
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
+#include "third_party/blink/renderer/core/dom/space_split_string.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
+#include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
@@ -39,6 +41,26 @@ bool SufficientlyOverlapping(const gfx::RectF& a, const gfx::RectF& b) {
           HTMLCanvasAccessibilityManager::kSufficientlyOverlappingThreshold) ||
          (intersection_area / b_area >
           HTMLCanvasAccessibilityManager::kSufficientlyOverlappingThreshold);
+}
+
+bool HasApplicationAncestor(const HTMLCanvasElement& canvas_element) {
+  // Walk light/shadow host ancestors rather than FlatTreeTraversal so
+  // synchronous calls during DOM mutations never hit dirty slot assertions.
+  for (const Element* ancestor = canvas_element.ParentOrShadowHostElement();
+       ancestor; ancestor = ancestor->ParentOrShadowHostElement()) {
+    const AtomicString& role =
+        ancestor->FastGetAttribute(html_names::kRoleAttr);
+    if (role.empty()) {
+      continue;
+    }
+    SpaceSplitString roles(role);
+    for (const AtomicString& token : roles) {
+      if (EqualIgnoringAsciiCase(token, "application")) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 }  // namespace
@@ -112,8 +134,37 @@ HTMLCanvasAccessibilityManager::ComputeHeuristicResult(
   // Reverse ARIA relations are evaluated when the canvas or its ignored state
   // updates, not on every external element attribute mutation.
   AXObjectCache* cache = canvas_element.GetDocument().ExistingAXObjectCache();
-  if (cache && cache->HasReverseAriaRelation(canvas_element)) {
+  if (!cache) {
+    return HeuristicResult::kNeedsA11ySupport;
+  }
+  if (cache->HasReverseAriaRelation(canvas_element)) {
     return HeuristicResult::kHasAriaAttributes;
+  }
+
+  // Suppress automatic canvas accessibility when the canvas is inside an
+  // application-managed surface (role="application" ancestor, or non-focusable
+  // with pointer-events: none) and the document provides a custom accessibility
+  // mechanism (offscreen or visually hidden active live region plus an
+  // offscreen, visually hidden, or focused text-input proxy).
+  if (cache->HasCustomAppA11yMechanism()) {
+    if (HasApplicationAncestor(canvas_element)) {
+      return HeuristicResult::kManagedByApplication;
+    }
+    const ComputedStyle* style = canvas_element.GetComputedStyle();
+    // Guard IsFocusable(kNoneForAccessibility) against dirty style/layout,
+    // because ComputeHeuristicResult() can run synchronously during DOM
+    // mutations (e.g., AttributeChanged() after SetNeedsStyleRecalc()).
+    bool has_clean_style =
+        !canvas_element.NeedsStyleRecalc() &&
+        !canvas_element.GetDocument()
+             .NeedsLayoutTreeUpdateForNodeIncludingDisplayLocked(
+                 canvas_element);
+    if (has_clean_style &&
+        !canvas_element.IsFocusable(
+            Element::UpdateBehavior::kNoneForAccessibility) &&
+        style && style->UsedPointerEvents() == EPointerEvents::kNone) {
+      return HeuristicResult::kManagedByApplication;
+    }
   }
 
   return HeuristicResult::kNeedsA11ySupport;

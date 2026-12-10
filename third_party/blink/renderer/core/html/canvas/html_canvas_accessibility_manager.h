@@ -70,7 +70,11 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
     kHasFallbackContent,
     kHasAriaAttributes,
     kNeedsA11ySupport,
-    kMaxValue = kNeedsA11ySupport,
+    // The canvas is inside an application-managed surface (role="application"
+    // ancestor or non-focusable with pointer-events: none) and the document
+    // provides a custom-app accessibility mechanism.
+    kManagedByApplication,
+    kMaxValue = kManagedByApplication,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:CanvasAccessibilityHeuristicResult)
 

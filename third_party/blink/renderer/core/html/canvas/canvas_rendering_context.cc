@@ -109,6 +109,10 @@ void RecordAccessibilityUKMForCanvasElement(
       .SetHasMouseListener(has_mouse_listener)
       .SetHasText(did_draw_text);
 
+  // TODO(crbug.com/475512055): Extend Accessibility.Canvas UKM (pending UKM
+  // privacy review) to record HTMLCanvasAccessibilityManager::HeuristicResult
+  // instead of only the boolean NeedsAccessibilitySupport, so outcomes such as
+  // kManagedByApplication can be distinguished.
   if (base::FeatureList::IsEnabled(
           ::features::kEnableCollectAccessibilityHeuristicInCanvasUkm)) {
     ukm_builder.SetNeedsAccessibilitySupport(

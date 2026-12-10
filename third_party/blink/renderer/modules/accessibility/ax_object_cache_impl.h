@@ -786,6 +786,7 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   Node* GetAccessibilityFocus() const override;
 
   bool HasReverseAriaRelation(const Element& element) const override;
+  bool HasCustomAppA11yMechanism() const override;
 
 #if AX_FAIL_FAST_BUILD()
   // This is called after a node's included status changes, to update the
@@ -1188,6 +1189,35 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   DOMNodeId last_selected_list_option_ = 0;
 
   std::unique_ptr<AXRelationCache> relation_cache_;
+
+  // Updates `active_live_region_roots_` and `text_field_objects_` for `obj`
+  // and marks `is_custom_app_a11y_dirty_` when tracking state changes.
+  void UpdateCustomAppA11yTracking(const AXObject& obj);
+
+  // Prunes `obj_id` from custom-app tracking sets and marks
+  // `is_custom_app_a11y_dirty_` if a live region or text field was removed.
+  void RemoveCustomAppA11yTracking(AXID obj_id);
+
+  // Returns true if the document tree (including same-origin child frames)
+  // provides a custom-app accessibility mechanism.
+  bool ComputeHasCustomAppA11yMechanism() const;
+
+  // Recomputes the custom-app accessibility mechanism flag once layout and AX
+  // state are clean and notifies tracked canvases asynchronously.
+  void UpdateCustomAppA11yMechanismIfNeeded();
+
+  // Posts asynchronous heuristic re-evaluation tasks to all tracked canvases.
+  void NotifyCanvasHeuristicsChanged();
+
+  // Tracked objects used to detect custom canvas-app accessibility patterns
+  // (offscreen or visually hidden active live region + offscreen or focused
+  // text-input proxy).
+  HashSet<AXID> active_live_region_roots_;
+  HashSet<AXID> text_field_objects_;
+  HashSet<AXID> canvas_objects_;
+  bool has_custom_app_a11y_mechanism_ = false;
+  bool is_custom_app_a11y_dirty_ = false;
+  bool is_canvas_heuristics_dirty_ = false;
 
   // Stages of cache/tree.
   AXObjectCacheLifecycle lifecycle_;

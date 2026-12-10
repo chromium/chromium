@@ -287,6 +287,7 @@ class CORE_EXPORT HTMLCanvasElement final
 
   // Accessibility support related functions.
   void OnAxObjectIgnoredStateChanged(bool is_ignored);
+  void UpdateAccessibilityHeuristicIfNeeded();
   bool GetNeedsAccessibilitySupportHeuristic();
   void EnsureAccessibilityManager();
   void RecordRenderedText(const String& text,

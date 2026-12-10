@@ -36,6 +36,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
@@ -58,6 +59,7 @@
 #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
 #include "third_party/blink/renderer/core/events/event_util.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -106,6 +108,7 @@
 #include "third_party/blink/renderer/core/page/focus_controller.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/page_animator.h"
+#include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/style/content_data.h"
 #include "third_party/blink/renderer/core/svg/svg_graphics_element.h"
@@ -128,6 +131,7 @@
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_common.h"
@@ -139,6 +143,7 @@
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/mojom/ax_location_and_scroll_updates.mojom-blink.h"
 #include "ui/accessibility/mojom/ax_relative_bounds.mojom-blink.h"
+#include "ui/gfx/geometry/rect.h"
 #if AX_FAIL_FAST_BUILD()
 #include "third_party/blink/renderer/modules/accessibility/ax_debug_utils.h"
 #endif
@@ -168,13 +173,85 @@ constexpr int kMissingAXId = 0;
 // is on.
 constexpr int kNumExtraNodesToSerialize = 1;
 
+bool ShouldTrackCustomAppA11yMechanism() {
+  return base::FeatureList::IsEnabled(::features::kAccessibilityCanvas) ||
+         base::FeatureList::IsEnabled(
+             ::features::kEnableCollectAccessibilityHeuristicInCanvasUkm);
+}
+
+bool AreSameOriginDocuments(const Document& first_document,
+                            const Document& second_document) {
+  const ExecutionContext* first_context = first_document.GetExecutionContext();
+  const ExecutionContext* second_context =
+      second_document.GetExecutionContext();
+  const SecurityOrigin* first_origin =
+      first_context ? first_context->GetSecurityOrigin() : nullptr;
+  const SecurityOrigin* second_origin =
+      second_context ? second_context->GetSecurityOrigin() : nullptr;
+  return first_origin && second_origin &&
+         first_origin->IsSameOriginWith(second_origin);
+}
+
+// Returns true if `layout_object` uses common CSS hiding patterns for
+// screen-reader-only regions or input proxies (invisible or clipped to <= 2px,
+// while remaining exposed in the accessibility tree).
+bool IsLayoutObjectOffscreenOrVisuallyHidden(
+    const LayoutObject* layout_object) {
+  if (!layout_object) {
+    return false;
+  }
+  const ComputedStyle& style = layout_object->Style();
+  if (style.Opacity() == 0.0f) {
+    return true;
+  }
+  // Require a negative origin so an unclipped empty element at (0, 0) with
+  // 0 width or height is not treated as offscreen.
+  gfx::Rect rect = layout_object->AbsoluteBoundingBoxRect();
+  if ((rect.x() < 0 && rect.right() <= 0) ||
+      (rect.y() < 0 && rect.bottom() <= 0)) {
+    return true;
+  }
+  // Treat <= 2px clipped regions as visually hidden to cover common 1px
+  // screen-reader-only CSS patterns plus subpixel or layout rounding, requiring
+  // visual clipping (or an iframe owner, which clips its viewport) so
+  // unclipped empty elements with 0 height are not misclassified.
+  return (rect.width() <= 2 || rect.height() <= 2) &&
+         (!style.HasAutoClip() || style.ClipPath() ||
+          style.OverflowX() == EOverflow::kHidden ||
+          style.OverflowY() == EOverflow::kHidden ||
+          style.OverflowX() == EOverflow::kClip ||
+          style.OverflowY() == EOverflow::kClip ||
+          IsA<HTMLFrameOwnerElement>(layout_object->GetNode()));
+}
+
+bool IsOffscreenOrVisuallyHidden(const AXObject& obj) {
+  const Node* node = obj.GetNode();
+  if (!node) {
+    return false;
+  }
+  if (IsLayoutObjectOffscreenOrVisuallyHidden(obj.GetLayoutObject())) {
+    return true;
+  }
+  // Check enclosing same-origin frame owners so a normal-sized proxy inside
+  // an offscreen or 1px-tall iframe (such as Google Docs' text event target)
+  // is still recognized as offscreen.
+  for (const HTMLFrameOwnerElement* owner = node->GetDocument().LocalOwner();
+       owner; owner = owner->GetDocument().LocalOwner()) {
+    if (IsLayoutObjectOffscreenOrVisuallyHidden(owner->GetLayoutObject())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool IsInitialEmptyDocument(const Document& document) {
   // Do not fire for initial empty top document. This helps avoid thrashing the
   // a11y tree, causing an extra serialization.
   // TODO(accessibility) This is an ugly special case -- find a better way.
   // Note: Document::IsInitialEmptyDocument() did not work -- should it?
-  if (document.body() && document.body()->hasChildren())
+  if (document.body() && document.body()->hasChildren()) {
     return false;
+  }
 
   if (document.head() && document.head()->hasChildren())
     return false;
@@ -911,6 +988,11 @@ void AXObjectCacheImpl::Dispose() {
   aria_radiogroups_with_changed_membership_.clear();
   menu_radio_groups_with_changed_membership_.clear();
   dirty_radio_button_peers_.clear();
+  active_live_region_roots_.clear();
+  text_field_objects_.clear();
+  canvas_objects_.clear();
+  is_custom_app_a11y_dirty_ = false;
+  has_custom_app_a11y_mechanism_ = false;
 
   lifecycle_.AdvanceTo(AXObjectCacheLifecycle::kDisposed);
 }
@@ -1669,8 +1751,20 @@ AXObject* AXObjectCacheImpl::CreateAndInit(Node* node,
   // Eagerly fill out new subtrees.
   new_obj->UpdateChildrenIfNecessary();
 
-  if (auto* canvas = DynamicTo<HTMLCanvasElement>(node)) {
+  auto* canvas = DynamicTo<HTMLCanvasElement>(element);
+  if (canvas) {
     canvas->OnAxObjectIgnoredStateChanged(new_obj->IsIgnored());
+  }
+
+  // Track canvases, active live regions, and text fields for custom-app
+  // accessibility detection; mark dirty even when a canvas is added later so
+  // an already-present proxy mechanism is re-evaluated.
+  if (element && ShouldTrackCustomAppA11yMechanism()) {
+    if (canvas) {
+      canvas_objects_.insert(axid);
+      is_custom_app_a11y_dirty_ = true;
+    }
+    UpdateCustomAppA11yTracking(*new_obj);
   }
 
   return new_obj;
@@ -2383,6 +2477,8 @@ void AXObjectCacheImpl::RemoveReferencesToAXID(AXID obj_id) {
       !extra_off_screen_nodes_to_serialize_.empty()) {
     extra_off_screen_nodes_to_serialize_.erase(obj_id);
   }
+
+  RemoveCustomAppA11yTracking(obj_id);
 }
 
 AXObject* AXObjectCacheImpl::NearestExistingAncestor(Node* node) {
@@ -3832,6 +3928,8 @@ bool AXObjectCacheImpl::CommitAXUpdates(Document& document, bool force) {
         // Build out tree, such that each node has computed its children.
         FinalizeTree();
 
+        UpdateCustomAppA11yMechanismIfNeeded();
+
         CHECK(tree_update_callback_queue_main_.empty());
         CHECK(tree_update_callback_queue_popup_.empty());
         CHECK(nodes_with_pending_children_changed_.empty());
@@ -5224,6 +5322,17 @@ void AXObjectCacheImpl::HandleRoleChangeWithCleanLayout(Node* node) {
 void AXObjectCacheImpl::HandleAttributeChanged(const QualifiedName& attr_name,
                                                Element* element) {
   DCHECK(element);
+  // Keep custom-app tracking sets and dirty state up to date when aria-live
+  // or contenteditable changes (including before an AXObject exists).
+  if ((attr_name == html_names::kAriaLiveAttr ||
+       attr_name == html_names::kContenteditableAttr) &&
+      ShouldTrackCustomAppA11yMechanism()) {
+    if (AXObject* obj = Get(element)) {
+      UpdateCustomAppA11yTracking(*obj);
+    } else {
+      is_custom_app_a11y_dirty_ = true;
+    }
+  }
   if (attr_name.LocalName().starts_with("aria-")) {
     // Perform updates specific to each attribute.
     if (attr_name == html_names::kAriaActivedescendantAttr) {
@@ -5320,6 +5429,14 @@ void AXObjectCacheImpl::HandleAttributeChanged(const QualifiedName& attr_name,
       (RuntimeEnabledFeatures::HTMLSwitchAttributeEnabled() &&
        attr_name == html_names::kSwitchAttr)) {
     DeferTreeUpdate(TreeUpdateReason::kRoleChangeFromRoleOrType, element);
+    if (attr_name == html_names::kRoleAttr && !canvas_objects_.empty()) {
+      CHECK(ShouldTrackCustomAppA11yMechanism());
+      if (has_custom_app_a11y_mechanism_) {
+        // Coalesce multiple role changes in the same frame into a single
+        // per-frame notification at the end of FinalizeTree().
+        is_canvas_heuristics_dirty_ = true;
+      }
+    }
   } else if (attr_name == html_names::kSizeAttr ||
              attr_name == html_names::kMultipleAttr) {
     if (IsA<HTMLSelectElement>(element)) {
@@ -5956,6 +6073,156 @@ bool AXObjectCacheImpl::HasReverseAriaRelation(const Element& element) const {
   return relation_cache_ && relation_cache_->HasReverseAriaRelation(element);
 }
 
+bool AXObjectCacheImpl::ComputeHasCustomAppA11yMechanism() const {
+  LocalFrame* root_frame = GetDocument().GetFrame();
+  if (!root_frame) {
+    return false;
+  }
+
+  bool has_offscreen_live_region = false;
+  bool has_proxy_text_field = false;
+  for (Frame* frame = root_frame; frame;
+       frame = frame->Tree().TraverseNext(root_frame)) {
+    auto* local_frame = DynamicTo<LocalFrame>(frame);
+    Document* frame_doc = local_frame ? local_frame->GetDocument() : nullptr;
+    if (!frame_doc || !AreSameOriginDocuments(GetDocument(), *frame_doc)) {
+      continue;
+    }
+    auto* frame_cache =
+        To<AXObjectCacheImpl>(frame_doc->ExistingAXObjectCache());
+    if (!frame_cache) {
+      continue;
+    }
+    if (!has_offscreen_live_region) {
+      has_offscreen_live_region = std::ranges::any_of(
+          frame_cache->active_live_region_roots_, [&](AXID id) {
+            const AXObject* obj = frame_cache->ObjectFromAXID(id);
+            return obj && !obj->IsDetached() && !obj->IsIgnored() &&
+                   obj->IsActiveLiveRegionRoot() &&
+                   IsOffscreenOrVisuallyHidden(*obj);
+          });
+    }
+    if (!has_proxy_text_field) {
+      has_proxy_text_field =
+          std::ranges::any_of(frame_cache->text_field_objects_, [&](AXID id) {
+            const AXObject* obj = frame_cache->ObjectFromAXID(id);
+            return obj && !obj->IsDetached() && !obj->IsIgnored() &&
+                   obj->IsTextField() &&
+                   (obj->IsFocused() || IsOffscreenOrVisuallyHidden(*obj));
+          });
+    }
+    if (has_offscreen_live_region && has_proxy_text_field) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool AXObjectCacheImpl::HasCustomAppA11yMechanism() const {
+  return has_custom_app_a11y_mechanism_;
+}
+
+void AXObjectCacheImpl::NotifyCanvasHeuristicsChanged() {
+  for (AXID canvas_axid : canvas_objects_) {
+    AXObject* obj = ObjectFromAXID(canvas_axid);
+    if (!obj || obj->IsDetached()) {
+      continue;
+    }
+    if (auto* canvas = DynamicTo<HTMLCanvasElement>(obj->GetNode())) {
+      canvas->GetDocument()
+          .GetTaskRunner(TaskType::kInternalDefault)
+          ->PostTask(
+              FROM_HERE,
+              BindOnce(&HTMLCanvasElement::UpdateAccessibilityHeuristicIfNeeded,
+                       WrapWeakPersistent(canvas)));
+    }
+  }
+}
+
+void AXObjectCacheImpl::UpdateCustomAppA11yTracking(const AXObject& obj) {
+  AXID obj_id = obj.AXObjectID();
+  if (obj.IsActiveLiveRegionRoot()) {
+    active_live_region_roots_.insert(obj_id);
+    is_custom_app_a11y_dirty_ = true;
+  } else if (auto it = active_live_region_roots_.find(obj_id);
+             it != active_live_region_roots_.end()) {
+    active_live_region_roots_.erase(it);
+    is_custom_app_a11y_dirty_ = true;
+  }
+  if (obj.IsTextField()) {
+    text_field_objects_.insert(obj_id);
+    is_custom_app_a11y_dirty_ = true;
+  } else if (auto it = text_field_objects_.find(obj_id);
+             it != text_field_objects_.end()) {
+    text_field_objects_.erase(it);
+    is_custom_app_a11y_dirty_ = true;
+  }
+}
+
+void AXObjectCacheImpl::RemoveCustomAppA11yTracking(AXID obj_id) {
+  if (auto it = active_live_region_roots_.find(obj_id);
+      it != active_live_region_roots_.end()) {
+    active_live_region_roots_.erase(it);
+    is_custom_app_a11y_dirty_ = true;
+  }
+  if (auto it = text_field_objects_.find(obj_id);
+      it != text_field_objects_.end()) {
+    text_field_objects_.erase(it);
+    is_custom_app_a11y_dirty_ = true;
+  }
+  canvas_objects_.erase(obj_id);
+}
+
+// Runs at the end of FinalizeTree() so layout and AX state are clean, and
+// posts updates asynchronously to avoid mid-serialization mutations.
+void AXObjectCacheImpl::UpdateCustomAppA11yMechanismIfNeeded() {
+  if (is_custom_app_a11y_dirty_) {
+    // Propagate dirty state from same-origin child frames up to ancestor caches
+    // that own canvases (e.g. a textbox proxy inside an iframe), even if this
+    // frame also owns canvases.
+    bool did_propagate_to_ancestor = false;
+    for (Document* parent = GetDocument().ParentDocument(); parent;
+         parent = parent->ParentDocument()) {
+      if (!AreSameOriginDocuments(GetDocument(), *parent)) {
+        continue;
+      }
+      if (auto* parent_cache =
+              To<AXObjectCacheImpl>(parent->ExistingAXObjectCache());
+          parent_cache && !parent_cache->canvas_objects_.empty()) {
+        parent_cache->is_custom_app_a11y_dirty_ = true;
+        if (!parent->NeedsLayoutTreeUpdate() && !parent_cache->IsDirty()) {
+          parent_cache->UpdateCustomAppA11yMechanismIfNeeded();
+        } else {
+          parent_cache->ScheduleAXUpdate();
+        }
+        did_propagate_to_ancestor = true;
+      }
+    }
+    if (canvas_objects_.empty()) {
+      // Keep is_custom_app_a11y_dirty_ set when no canvas exists yet and no
+      // ancestor cache owns a canvas, so a canvas added later still triggers
+      // recomputation.
+      if (did_propagate_to_ancestor) {
+        is_custom_app_a11y_dirty_ = false;
+      }
+      is_canvas_heuristics_dirty_ = false;
+      return;
+    }
+    bool has_custom_a11y = ComputeHasCustomAppA11yMechanism();
+    is_custom_app_a11y_dirty_ = false;
+    if (has_custom_a11y != has_custom_app_a11y_mechanism_) {
+      has_custom_app_a11y_mechanism_ = has_custom_a11y;
+      is_canvas_heuristics_dirty_ = true;
+    }
+  }
+  if (is_canvas_heuristics_dirty_) {
+    is_canvas_heuristics_dirty_ = false;
+    if (!canvas_objects_.empty()) {
+      NotifyCanvasHeuristicsChanged();
+    }
+  }
+}
+
 void AXObjectCacheImpl::PostPlatformNotification(
     AXObject* obj,
     ax::mojom::blink::Event event_type,
@@ -5965,8 +6232,9 @@ void AXObjectCacheImpl::PostPlatformNotification(
   CHECK(lifecycle_.StateAllowsQueueingEventsForSerialization()) << *this;
 
   obj = GetSerializationTarget(obj);
-  if (!obj)
+  if (!obj) {
     return;
+  }
 
   ui::AXEvent event;
   event.id = obj->AXObjectID();
@@ -6271,6 +6539,11 @@ void AXObjectCacheImpl::HandleFocusedUIElementChanged(
   // The focus can be in a different document when a popup is open.
   SCOPED_DISALLOW_LIFECYCLE_TRANSITION();
 #endif  // DCHECK_IS_ON()
+
+  if (!text_field_objects_.empty() || !canvas_objects_.empty()) {
+    CHECK(ShouldTrackCustomAppA11yMechanism());
+    is_custom_app_a11y_dirty_ = true;
+  }
 
   if (validation_message_axid_) {
     DeferTreeUpdate(
