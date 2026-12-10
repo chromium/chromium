@@ -105,16 +105,16 @@ enum class ParseFlagsResult {
   kError,
 };
 
-void InitLogging(const std::optional<std::string>& log_path,
+void InitLogging(const std::optional<base::FilePath>& log_path,
                  bool log_to_console,
                  int min_log_level);
 void PrintHelp();
 
 struct FakeServerConfig {
-  std::string policy_blob_path;
-  std::string client_state_path;
+  base::FilePath policy_blob_path;
+  base::FilePath client_state_path;
   std::string grpc_unix_socket_uri;
-  std::optional<std::string> log_path;
+  std::optional<base::FilePath> log_path;
   base::ScopedFD startup_pipe;
   bool log_to_console = false;
   int min_log_level = 0;
@@ -141,8 +141,8 @@ ParseFlagsResult ParseFlags(const base::CommandLine& command_line,
 class FakeDMServer : public policy::EmbeddedPolicyTestServer,
                      public policy::RequestHandlerForAdmin::Delegate {
  public:
-  FakeDMServer(const std::string& policy_blob_path,
-               const std::string& client_state_path,
+  FakeDMServer(const base::FilePath& policy_blob_path,
+               const base::FilePath& client_state_path,
                const std::string& grpc_unix_socket_path,
                scoped_refptr<base::SequencedTaskRunner> debounce_task_runner,
                base::OnceClosure shutdown_cb = base::DoNothing());

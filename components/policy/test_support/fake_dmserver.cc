@@ -94,8 +94,10 @@ constexpr char kActionBlock[] = "block";
 constexpr char kReasonBlockedCategory[] = "blocked_category";
 constexpr char kReasonRiskScore[] = "risk_score";
 
-constexpr char kDefaultPolicyBlobFilename[] = "policy.json";
-constexpr char kDefaultClientStateFilename[] = "state.json";
+constexpr base::FilePath::CharType kDefaultPolicyBlobFilename[] =
+    FILE_PATH_LITERAL("policy.json");
+constexpr base::FilePath::CharType kDefaultClientStateFilename[] =
+    FILE_PATH_LITERAL("state.json");
 constexpr int kDefaultMinLogLevel = logging::LOGGING_INFO;
 constexpr bool kDefaultLogToConsole = false;
 constexpr int kDefaultPort = 6112;
@@ -171,14 +173,14 @@ struct ExtensionPolicyTypeEntry {
   const char* config_key;
 };
 
-const ExtensionPolicyTypeEntry kExtensionInstallPolicyTypeMapping[] = {
+constexpr ExtensionPolicyTypeEntry kExtensionInstallPolicyTypeMapping[] = {
     {policy::dm_protocol::kChromeExtensionInstallUserCloudPolicyType,
      "user-extension-install"},
     {policy::dm_protocol::kChromeExtensionInstallMachineLevelCloudPolicyType,
      "machine-extension-install"},
 };
 
-const ExtensionPolicyTypeEntry kExtensionPolicyTypeMapping[] = {
+constexpr ExtensionPolicyTypeEntry kExtensionPolicyTypeMapping[] = {
     {policy::dm_protocol::kChromeMachineLevelExtensionCloudPolicyType,
      "machine-extensions"},
     {policy::dm_protocol::kChromeExtensionPolicyType, "user-extensions"},
@@ -206,49 +208,23 @@ base::FilePath ExistingPathOrEmpty(base::FilePath path) {
   return base::PathExists(path) ? path : base::FilePath();
 }
 
-// Writes a textproto file by running protoc with the --decode flag.
-// Uses protoc from the build directory, or falls back to protoc in PATH.
-static void WriteTextprotoWithProtoc(const base::FilePath& output_path,
-                                     std::string_view message_type,
-                                     std::string_view proto_file_relative_path,
-                                     std::string_view serialized_proto) {
+// Runs `cmd` with `input` on stdin and writes stdout to `output_path`.
+bool RunCommandWithInputToFile(const base::CommandLine& cmd,
+                               std::string_view input,
+                               const base::FilePath& output_path) {
   base::File output_file(
       output_path, base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
   if (!output_file.IsValid()) {
     LOG(ERROR) << "Failed to create textproto file: " << output_path;
-    return;
+    return false;
   }
 
   base::ScopedFD read_fd;
   base::ScopedFD write_fd;
   if (!base::CreatePipe(&read_fd, &write_fd)) {
     LOG(ERROR) << "Failed to create pipe for protoc";
-    base::DeleteFile(output_path);
-    return;
+    return false;
   }
-
-  base::FilePath exe_dir;
-  CHECK(base::PathService::Get(base::DIR_EXE, &exe_dir));
-  base::FilePath protoc_path = exe_dir.AppendASCII("protoc");
-  if (!base::PathExists(protoc_path)) {
-    protoc_path = base::FilePath("protoc");
-  }
-
-  base::FilePath src_dir;
-  if (!base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &src_dir) ||
-      !base::PathExists(src_dir.AppendASCII("components/policy/proto"))) {
-    src_dir = exe_dir.AppendASCII("../../");
-  }
-
-  base::CommandLine cmd(protoc_path);
-  cmd.AppendArg("-I" + src_dir.value());
-  cmd.AppendArg("-I" + src_dir.AppendASCII("components/policy/proto").value());
-  cmd.AppendArg(
-      "-I" + src_dir.AppendASCII("third_party/private_membership/src").value());
-  cmd.AppendArg(
-      "-I" + src_dir.AppendASCII("third_party/shell-encryption/src").value());
-  cmd.AppendArg(base::StrCat({"--decode=", message_type}));
-  cmd.AppendArgPath(src_dir.AppendASCII(proto_file_relative_path));
 
   base::LaunchOptions options;
   options.fds_to_remap.emplace_back(read_fd.get(), STDIN_FILENO);
@@ -258,13 +234,11 @@ static void WriteTextprotoWithProtoc(const base::FilePath& output_path,
   base::Process process = base::LaunchProcess(cmd, options);
   if (!process.IsValid()) {
     LOG(ERROR) << "Failed to launch protoc";
-    base::DeleteFile(output_path);
-    return;
+    return false;
   }
 
   read_fd.reset();
-  if (!serialized_proto.empty() &&
-      !base::WriteFileDescriptor(write_fd.get(), serialized_proto)) {
+  if (!input.empty() && !base::WriteFileDescriptor(write_fd.get(), input)) {
     LOG(ERROR) << "Failed to write serialized proto to protoc stdin";
   }
   write_fd.reset();
@@ -272,6 +246,42 @@ static void WriteTextprotoWithProtoc(const base::FilePath& output_path,
   int exit_code = -1;
   if (!process.WaitForExit(&exit_code) || exit_code != 0) {
     LOG(ERROR) << "protoc failed with exit code " << exit_code;
+    return false;
+  }
+  return true;
+}
+
+// Writes a textproto file by running protoc with the --decode flag.
+// Uses protoc from the build directory, or falls back to protoc in PATH.
+static void WriteTextprotoWithProtoc(const base::FilePath& output_path,
+                                     std::string_view message_type,
+                                     std::string_view proto_file_relative_path,
+                                     std::string_view serialized_proto) {
+  base::FilePath exe_dir;
+  CHECK(base::PathService::Get(base::DIR_EXE, &exe_dir));
+  base::FilePath protoc_path = exe_dir.AppendASCII("protoc");
+  if (!base::PathExists(protoc_path)) {
+    protoc_path = base::FilePath(FILE_PATH_LITERAL("protoc"));
+  }
+
+  base::FilePath src_dir;
+  if (!base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &src_dir) ||
+      !base::PathExists(src_dir.AppendASCII("components/policy/proto"))) {
+    src_dir = exe_dir.AppendASCII("../../");
+  }
+
+  base::CommandLine cmd(protoc_path);
+  cmd.AppendSwitchPath("proto_path", src_dir);
+  cmd.AppendSwitchPath("proto_path",
+                       src_dir.AppendASCII("components/policy/proto"));
+  cmd.AppendSwitchPath(
+      "proto_path", src_dir.AppendASCII("third_party/private_membership/src"));
+  cmd.AppendSwitchPath("proto_path",
+                       src_dir.AppendASCII("third_party/shell-encryption/src"));
+  cmd.AppendArg(base::StrCat({"--decode=", message_type}));
+  cmd.AppendArgPath(src_dir.AppendASCII(proto_file_relative_path));
+
+  if (!RunCommandWithInputToFile(cmd, serialized_proto, output_path)) {
     base::DeleteFile(output_path);
   }
 }
@@ -858,12 +868,12 @@ std::optional<std::string> ValidateAndSerializeExtensionInstallPolicyValue(
 
 }  // namespace
 
-void InitLogging(const std::optional<std::string>& log_path,
+void InitLogging(const std::optional<base::FilePath>& log_path,
                  bool log_to_console,
                  int min_log_level) {
   logging::LoggingSettings settings;
   if (log_path.has_value()) {
-    settings.log_file_path = log_path.value().c_str();
+    settings.log_file_path = log_path->value().c_str();
     settings.logging_dest = logging::LOG_TO_FILE;
   } else {
     settings.logging_dest = logging::LOG_TO_STDERR;
@@ -929,10 +939,10 @@ ParseFlagsResult ParseFlags(const base::CommandLine& command_line,
   config.fcm_port = kDefaultFcmPort;
 
   // kPolicyPathSwitch is an alias for kPolicyBlobPathSwitch.
-  std::string policy_path =
-      command_line.GetSwitchValueASCII(kPolicyBlobPathSwitch);
+  base::FilePath policy_path =
+      command_line.GetSwitchValuePath(kPolicyBlobPathSwitch);
   if (policy_path.empty()) {
-    policy_path = command_line.GetSwitchValueASCII(kPolicyPathSwitch);
+    policy_path = command_line.GetSwitchValuePath(kPolicyPathSwitch);
   }
   base::FilePath data_dir = command_line.GetSwitchValuePath(kDataDirSwitch);
   if (data_dir.empty()) {
@@ -940,23 +950,21 @@ ParseFlagsResult ParseFlags(const base::CommandLine& command_line,
     static constexpr char kDefaultDataDirName[] = ".fake-dmserver";
     data_dir = policy_path.empty()
                    ? base::PathService::CheckedGet(base::DIR_HOME)
-                         .Append(kDefaultDataDirName)
-                   : base::FilePath(policy_path).DirName();
+                         .AppendASCII(kDefaultDataDirName)
+                   : policy_path.DirName();
   }
-  config.policy_blob_path =
-      policy_path.empty()
-          ? data_dir.Append(kDefaultPolicyBlobFilename).AsUTF8Unsafe()
-          : policy_path;
-  config.client_state_path =
-      data_dir.Append(kDefaultClientStateFilename).AsUTF8Unsafe();
+  config.policy_blob_path = policy_path.empty()
+                                ? data_dir.Append(kDefaultPolicyBlobFilename)
+                                : policy_path;
+  config.client_state_path = data_dir.Append(kDefaultClientStateFilename);
 
   if (command_line.HasSwitch(kLogPathSwitch)) {
-    config.log_path = command_line.GetSwitchValueASCII(kLogPathSwitch);
+    config.log_path = command_line.GetSwitchValuePath(kLogPathSwitch);
   }
 
   if (command_line.HasSwitch(kClientStatePathSwitch)) {
     config.client_state_path =
-        command_line.GetSwitchValueASCII(kClientStatePathSwitch);
+        command_line.GetSwitchValuePath(kClientStatePathSwitch);
   }
 
   if (command_line.HasSwitch(kGrpcUnixSocketUriSwitch)) {
@@ -1013,14 +1021,13 @@ ParseFlagsResult ParseFlags(const base::CommandLine& command_line,
 }
 
 FakeDMServer::FakeDMServer(
-    const std::string& policy_blob_path,
-    const std::string& client_state_path,
+    const base::FilePath& policy_blob_path,
+    const base::FilePath& client_state_path,
     const std::string& grpc_unix_socket_uri,
     scoped_refptr<base::SequencedTaskRunner> debounce_task_runner,
     base::OnceClosure shutdown_cb)
-    : policy_blob_path_(ResolveAbsolutePath(base::FilePath(policy_blob_path))),
-      client_state_path_(
-          ResolveAbsolutePath(base::FilePath(client_state_path))),
+    : policy_blob_path_(ResolveAbsolutePath(policy_blob_path)),
+      client_state_path_(ResolveAbsolutePath(client_state_path)),
       grpc_unix_socket_uri_(grpc_unix_socket_uri),
       main_task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
       policy_invalidator_(

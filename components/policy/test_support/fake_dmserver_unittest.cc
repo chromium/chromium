@@ -245,9 +245,9 @@ class FakeDMServerTest : public testing::Test {
   // Returns a server whose debounce timer runs on `debounce_runner_`.
   FakeDMServer CreateFakeDMServer(
       base::OnceClosure shutdown_cb = base::DoNothing()) {
-    return FakeDMServer(
-        policy_blob_path_.MaybeAsASCII(), client_state_path_.MaybeAsASCII(),
-        /*grpc_unix_socket_path=*/"", debounce_runner_, std::move(shutdown_cb));
+    return FakeDMServer(policy_blob_path_, client_state_path_,
+                        /*grpc_unix_socket_path=*/"", debounce_runner_,
+                        std::move(shutdown_cb));
   }
 
   // Waits until the file watcher has seen a change of the policy file.
@@ -1710,7 +1710,8 @@ TEST_F(FakeDMServerTest, ParseFlagsUnknownSwitch) {
     base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
     command_line.AppendSwitchASCII("policy-blob-path", "/tmp/x.json");
     EXPECT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
-    EXPECT_EQ(config.policy_blob_path, "/tmp/x.json");
+    EXPECT_EQ(config.policy_blob_path,
+              base::FilePath(FILE_PATH_LITERAL("/tmp/x.json")));
   }
   {
     base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
@@ -1772,30 +1773,44 @@ TEST_F(FakeDMServerTest, ParseFlagsFcmPort) {
 }
 
 TEST_F(FakeDMServerTest, ParseFlagsDataLocation) {
-  base::ScopedPathOverride home(base::DIR_HOME, base::FilePath("/home/user"),
+  base::ScopedPathOverride home(base::DIR_HOME,
+                                base::FilePath(FILE_PATH_LITERAL("/home/user")),
                                 /*should_skip_check=*/true);
   {
     FakeServerConfig config;
     base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
     ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
-    EXPECT_EQ(config.policy_blob_path, "/home/user/.fake-dmserver/policy.json");
-    EXPECT_EQ(config.client_state_path, "/home/user/.fake-dmserver/state.json");
+    EXPECT_EQ(config.policy_blob_path,
+              base::FilePath(FILE_PATH_LITERAL("/home/user"))
+                  .AppendASCII(".fake-dmserver")
+                  .AppendASCII("policy.json"));
+    EXPECT_EQ(config.client_state_path,
+              base::FilePath(FILE_PATH_LITERAL("/home/user"))
+                  .AppendASCII(".fake-dmserver")
+                  .AppendASCII("state.json"));
   }
   {
     FakeServerConfig config;
     base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
     command_line.AppendSwitchASCII("data-dir", "/tmp/dm");
     ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
-    EXPECT_EQ(config.policy_blob_path, "/tmp/dm/policy.json");
-    EXPECT_EQ(config.client_state_path, "/tmp/dm/state.json");
+    EXPECT_EQ(config.policy_blob_path,
+              base::FilePath(FILE_PATH_LITERAL("/tmp/dm"))
+                  .AppendASCII("policy.json"));
+    EXPECT_EQ(
+        config.client_state_path,
+        base::FilePath(FILE_PATH_LITERAL("/tmp/dm")).AppendASCII("state.json"));
   }
   {
     FakeServerConfig config;
     base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
     command_line.AppendSwitchASCII("policy-path", "/tmp/policies/x.json");
     ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
-    EXPECT_EQ(config.policy_blob_path, "/tmp/policies/x.json");
-    EXPECT_EQ(config.client_state_path, "/tmp/policies/state.json");
+    EXPECT_EQ(config.policy_blob_path,
+              base::FilePath(FILE_PATH_LITERAL("/tmp/policies/x.json")));
+    EXPECT_EQ(config.client_state_path,
+              base::FilePath(FILE_PATH_LITERAL("/tmp/policies"))
+                  .AppendASCII("state.json"));
   }
   {
     FakeServerConfig config;
@@ -1803,8 +1818,11 @@ TEST_F(FakeDMServerTest, ParseFlagsDataLocation) {
     command_line.AppendSwitchASCII("data-dir", "/tmp/dm");
     command_line.AppendSwitchASCII("policy-path", "/tmp/policies/x.json");
     ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
-    EXPECT_EQ(config.policy_blob_path, "/tmp/policies/x.json");
-    EXPECT_EQ(config.client_state_path, "/tmp/dm/state.json");
+    EXPECT_EQ(config.policy_blob_path,
+              base::FilePath(FILE_PATH_LITERAL("/tmp/policies/x.json")));
+    EXPECT_EQ(
+        config.client_state_path,
+        base::FilePath(FILE_PATH_LITERAL("/tmp/dm")).AppendASCII("state.json"));
   }
   {
     FakeServerConfig config;
@@ -1812,8 +1830,11 @@ TEST_F(FakeDMServerTest, ParseFlagsDataLocation) {
     command_line.AppendSwitchASCII("data-dir", "/tmp/dm");
     command_line.AppendSwitchASCII("client-state-path", "/tmp/y.json");
     ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
-    EXPECT_EQ(config.policy_blob_path, "/tmp/dm/policy.json");
-    EXPECT_EQ(config.client_state_path, "/tmp/y.json");
+    EXPECT_EQ(config.policy_blob_path,
+              base::FilePath(FILE_PATH_LITERAL("/tmp/dm"))
+                  .AppendASCII("policy.json"));
+    EXPECT_EQ(config.client_state_path,
+              base::FilePath(FILE_PATH_LITERAL("/tmp/y.json")));
   }
 }
 
@@ -2035,15 +2056,13 @@ TEST_F(FakeDMServerTest, PolicyFileChangesAreDebounced) {
 }
 
 TEST_F(FakeDMServerTest, StartFakeServerWithOccupiedFcmPort) {
-  FakeDMServer server1(policy_blob_path_.MaybeAsASCII(),
-                       client_state_path_.MaybeAsASCII(),
+  FakeDMServer server1(policy_blob_path_, client_state_path_,
                        /*grpc_unix_socket_path=*/"", debounce_runner_);
   ASSERT_TRUE(server1.StartFakeServer(/*port=*/0, /*fcm_port=*/0));
   int occupied_fcm_port = server1.GetFcmPort();
   ASSERT_GT(occupied_fcm_port, 0);
 
-  FakeDMServer server2(policy_blob_path_.MaybeAsASCII(),
-                       client_state_path_.MaybeAsASCII(),
+  FakeDMServer server2(policy_blob_path_, client_state_path_,
                        /*grpc_unix_socket_path=*/"", debounce_runner_);
   EXPECT_TRUE(server2.StartFakeServer(/*port=*/0, occupied_fcm_port));
   EXPECT_EQ(server2.GetFcmPort(), 0);
@@ -2052,8 +2071,7 @@ TEST_F(FakeDMServerTest, StartFakeServerWithOccupiedFcmPort) {
 }
 
 TEST_F(FakeDMServerTest, StartFakeServerWithFcmDisabled) {
-  FakeDMServer fake_dmserver(policy_blob_path_.MaybeAsASCII(),
-                             client_state_path_.MaybeAsASCII(),
+  FakeDMServer fake_dmserver(policy_blob_path_, client_state_path_,
                              /*grpc_unix_socket_path=*/"", debounce_runner_);
   EXPECT_TRUE(fake_dmserver.StartFakeServer(/*port=*/0, std::nullopt));
   EXPECT_EQ(fake_dmserver.GetFcmPort(), 0);
