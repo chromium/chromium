@@ -1,0 +1,20 @@
+Tests activating a prerendered page while script execution is paused in the debugger.
+
+Running test: testActivateRegularPrerenderWhilePaused
+Paused in prerender before activation
+Activated prerender while paused in debugger
+State after resume {
+    childPrerendering : false
+    prerenderingAfterDebugger : false
+    prerenderingBeforeDebugger : true
+}
+
+Running test: testActivatePrerenderUntilScriptUnblocksAndPauses
+Paused before activation: false
+Paused upon activation after unblocking script
+State after resume {
+    childPrerendering : false
+    prerenderingAfterDebugger : false
+    prerenderingBeforeDebugger : false
+}
+

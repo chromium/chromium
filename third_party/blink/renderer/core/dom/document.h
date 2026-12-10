@@ -2205,7 +2205,8 @@ class CORE_EXPORT Document : public ContainerNode,
   const Node* GetFindInPageActiveMatchNode() const;
 
   void ActivateForPrerendering(
-      const mojom::blink::PrerenderPageActivationParams& params);
+      const mojom::blink::PrerenderPageActivationParams& params,
+      bool should_unblock_scripts);
 
   void AddWillDispatchPrerenderingchangeCallback(base::OnceClosure);
 

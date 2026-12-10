@@ -10258,7 +10258,8 @@ const Node* Document::GetFindInPageActiveMatchNode() const {
 }
 
 void Document::ActivateForPrerendering(
-    const mojom::blink::PrerenderPageActivationParams& params) {
+    const mojom::blink::PrerenderPageActivationParams& params,
+    bool should_unblock_scripts) {
   TRACE_EVENT("navigation", "Document::ActivateForPrerendering",
               perfetto::Flow::FromPointer(this));
   DCHECK(is_prerendering_);
@@ -10267,7 +10268,9 @@ void Document::ActivateForPrerendering(
   if (DocumentLoader* loader = Loader()) {
     loader->NotifyPrerenderingDocumentActivated(params);
   }
-  UnblockScriptExecutionForPrerenderActivation();
+  if (should_unblock_scripts) {
+    UnblockScriptExecutionForPrerenderActivation();
+  }
   Vector<base::OnceClosure> callbacks;
   callbacks.swap(will_dispatch_prerenderingchange_callbacks_);
   for (auto& callback : callbacks) {
