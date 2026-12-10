@@ -50,6 +50,8 @@ class GlicOverlayContentsManager : public content::WebContentsObserver,
     virtual void OnOverlayClosePanelClicked() = 0;
     virtual void OnOverlayShowErrorClicked() = 0;
     virtual void OnOverlayProviderSwitchNoticeContinueClicked() = 0;
+    virtual void OnOverlayAssistantChoiceAcceptClicked() = 0;
+    virtual void OnOverlayAssistantChoiceDeclineClicked() = 0;
   };
 
   GlicOverlayContentsManager(
@@ -122,6 +124,8 @@ class GlicOverlayContentsManager : public content::WebContentsObserver,
   void OnShowErrorClicked() override;
   void OnRelaunchClicked() override;
   void OnProviderSwitchNoticeContinueClicked() override;
+  void OnAssistantChoiceAcceptClicked() override;
+  void OnAssistantChoiceDeclineClicked() override;
 
   void OpenUrlAndClosePanel(const GURL& url);
 

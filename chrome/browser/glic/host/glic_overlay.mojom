@@ -20,6 +20,11 @@ enum ErrorPanelType {
   kProviderSwitchNoticeGeicToGemini = 12,
   kProviderSwitchNoticeGeicToOtherGeic = 13,
   kPendingProviderChangeGeminiToGeicPriorUser = 14,
+  kAssistantChoice = 15,
+  // Variants of the pending provider change panels above for a change the user
+  // initiated in the assistant choice prompt.
+  kPendingProviderChangeGeminiToGeicUserInitiated = 16,
+  kPendingProviderChangeGeicToGeminiUserInitiated = 17,
 };
 
 enum LoadingStyle {
@@ -83,6 +88,16 @@ interface GlicOverlayPageHandler {
   // notice panel. Acknowledges the notice and loads the client; ignored if no
   // notice is showing.
   OnProviderSwitchNoticeContinueClicked();
+
+  // Called when the user clicks the switch button on the assistant choice
+  // panel. Selects Gemini Enterprise and loads the client, or shows the
+  // relaunch panel if latched to consumer Gemini; ignored if no choice is due.
+  OnAssistantChoiceAcceptClicked();
+
+  // Called when the user clicks the "Not now" button on the assistant choice
+  // panel. Selects consumer Gemini and loads the client, or shows the relaunch
+  // panel if latched to Gemini Enterprise; ignored if no choice is due.
+  OnAssistantChoiceDeclineClicked();
 };
 
 // Factory to bind the page and page handler.

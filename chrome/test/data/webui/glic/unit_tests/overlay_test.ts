@@ -119,6 +119,15 @@ suite('GlicOverlayTest', () => {
         type: ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic,
         id: 'providerChangePanel',
       },
+      {type: ErrorPanelType.kAssistantChoice, id: 'providerChangePanel'},
+      {
+        type: ErrorPanelType.kPendingProviderChangeGeminiToGeicUserInitiated,
+        id: 'providerChangePanel',
+      },
+      {
+        type: ErrorPanelType.kPendingProviderChangeGeicToGeminiUserInitiated,
+        id: 'providerChangePanel',
+      },
       {type: ErrorPanelType.kLocationMismatch, id: 'locationMismatchPanel'},
     ];
 
@@ -264,6 +273,77 @@ suite('GlicOverlayTest', () => {
     assertTrue(getElement('continueButton').hidden);
   });
 
+  test('ShowAssistantChoiceCopy', async () => {
+    remote.setOverlayState({error: ErrorPanelType.kAssistantChoice});
+    await remote.$.flushForTesting();
+
+    assertFalse(getElement('providerChangePanel').hidden);
+    assertEquals(
+        loadTimeData.getString('assistantChoiceHeader'),
+        getElement('providerChangeHeadline').textContent);
+    assertEquals(
+        loadTimeData.getString('assistantChoice1'),
+        getElement('providerChangeBody1').textContent);
+    assertEquals(
+        loadTimeData.getString('assistantChoice2'),
+        getElement('providerChangeBody2').textContent);
+    assertTrue(getElement('providerChangeBody3').hidden);
+    assertFalse(getElement('assistantChoiceButtons').hidden);
+    assertTrue(getElement('relaunchButton').hidden);
+    assertTrue(getElement('continueButton').hidden);
+
+    // The relaunch panel after the user switches hides the choice buttons.
+    remote.setOverlayState({
+      error: ErrorPanelType.kPendingProviderChangeGeminiToGeicUserInitiated,
+    });
+    await remote.$.flushForTesting();
+    assertEquals(
+        loadTimeData.getString(
+            'relaunchRequiredGeminiToGeicUserInitiatedHeader'),
+        getElement('providerChangeHeadline').textContent);
+    assertEquals(
+        loadTimeData.getString('relaunchRequiredGeminiToGeicUserInitiated'),
+        getElement('providerChangeBody1').textContent);
+    assertTrue(getElement('providerChangeBody2').hidden);
+    assertTrue(getElement('providerChangeBody3').hidden);
+    assertTrue(getElement('assistantChoiceButtons').hidden);
+    assertTrue(getElement('continueButton').hidden);
+    assertFalse(getElement('relaunchButton').hidden);
+
+    // The relaunch panel after the user keeps consumer Gemini while on Gemini
+    // Enterprise.
+    remote.setOverlayState({
+      error: ErrorPanelType.kPendingProviderChangeGeicToGeminiUserInitiated,
+    });
+    await remote.$.flushForTesting();
+    assertEquals(
+        loadTimeData.getString(
+            'relaunchRequiredGeicToGeminiUserInitiatedHeader'),
+        getElement('providerChangeHeadline').textContent);
+    assertEquals(
+        loadTimeData.getString('relaunchRequiredGeicToGeminiUserInitiated'),
+        getElement('providerChangeBody1').textContent);
+    assertTrue(getElement('providerChangeBody2').hidden);
+    assertTrue(getElement('assistantChoiceButtons').hidden);
+    assertTrue(getElement('continueButton').hidden);
+    assertFalse(getElement('relaunchButton').hidden);
+  });
+
+  test('SwitchingMovesFocusToRelaunchPanel', async () => {
+    remote.setOverlayState({error: ErrorPanelType.kAssistantChoice});
+    await remote.$.flushForTesting();
+    const acceptButton = getElement('assistantChoiceAcceptButton');
+    acceptButton.focus();
+    assertEquals(acceptButton, document.activeElement);
+
+    remote.setOverlayState({
+      error: ErrorPanelType.kPendingProviderChangeGeminiToGeicUserInitiated,
+    });
+    await remote.$.flushForTesting();
+
+    assertEquals(getElement('providerChangePanel'), document.activeElement);
+  });
+
   test('ButtonClicksNotifyHandler', () => {
     const clickCases:
         Array<{id: string, method: keyof GlicOverlayPageHandlerRemote}> = [
@@ -275,6 +355,14 @@ suite('GlicOverlayTest', () => {
           {
             id: 'continueButton',
             method: 'onProviderSwitchNoticeContinueClicked',
+          },
+          {
+            id: 'assistantChoiceAcceptButton',
+            method: 'onAssistantChoiceAcceptClicked',
+          },
+          {
+            id: 'assistantChoiceDeclineButton',
+            method: 'onAssistantChoiceDeclineClicked',
           },
           {id: 'profilePickerButton', method: 'onProfilePickerClicked'},
           {
@@ -333,6 +421,9 @@ suite('GlicOverlayTest', () => {
              [ErrorPanelType.kProviderSwitchNoticeGeminiToGeic,
               ErrorPanelType.kProviderSwitchNoticeGeicToGemini,
               ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic,
+              ErrorPanelType.kAssistantChoice,
+              ErrorPanelType.kPendingProviderChangeGeminiToGeicUserInitiated,
+              ErrorPanelType.kPendingProviderChangeGeicToGeminiUserInitiated,
               ErrorPanelType.kPendingProviderChangeGeminiToGeic,
               ErrorPanelType.kPendingProviderChangeGeminiToGeicPriorUser,
               ErrorPanelType.kPendingProviderChangeGeicToGemini,

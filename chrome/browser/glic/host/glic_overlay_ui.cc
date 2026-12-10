@@ -11,6 +11,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_cookie_synchronizer.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -133,6 +134,22 @@ GlicOverlayUI::GlicOverlayUI(content::WebUI* web_ui)
        IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_OTHER_GEIC_BODY},
       {"providerSwitchNoticeActionButton",
        IDS_GLIC_PROVIDER_SWITCH_NOTICE_ACTION_BUTTON},
+      {"assistantChoiceHeader",
+       IDS_GLIC_PROVIDER_SWITCH_CHOICE_GEIC_AVAILABLE_HEADER},
+      {"assistantChoice2",
+       IDS_GLIC_PROVIDER_SWITCH_CHOICE_GEIC_AVAILABLE_BODY_2},
+      {"assistantChoiceAcceptButton",
+       IDS_GLIC_PROVIDER_SWITCH_CHOICE_ACCEPT_BUTTON},
+      {"assistantChoiceDeclineButton",
+       IDS_GLIC_PROVIDER_SWITCH_CHOICE_DISMISS_BUTTON},
+      {"relaunchRequiredGeminiToGeicUserInitiatedHeader",
+       IDS_GLIC_RELAUNCH_REQUIRED_SWITCH_TO_GEIC_HEADER},
+      {"relaunchRequiredGeminiToGeicUserInitiated",
+       IDS_GLIC_RELAUNCH_REQUIRED_SWITCH_TO_GEIC_BODY},
+      {"relaunchRequiredGeicToGeminiUserInitiatedHeader",
+       IDS_GLIC_RELAUNCH_REQUIRED_KEEP_GEMINI_HEADER},
+      {"relaunchRequiredGeicToGeminiUserInitiated",
+       IDS_GLIC_RELAUNCH_REQUIRED_KEEP_GEMINI_BODY},
       {"getHelp", IDS_GLIC_GET_HELP},
   };
 
@@ -174,6 +191,8 @@ GlicOverlayUI::GlicOverlayUI(content::WebUI* web_ui)
       "geicSignInNoticeHeader",
       l10n_util::GetStringFUTF16(IDS_GEIC_SIGN_IN_NOTICE_HEADER,
                                  base::UTF8ToUTF16(geic_product_name)));
+
+  source->AddString("assistantChoice1", GetAssistantChoiceDescription());
 
   source->AddString("disabledByAdminNoticeWithLink",
                     l10n_util::GetStringFUTF16(

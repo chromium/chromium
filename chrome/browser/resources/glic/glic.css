@@ -331,7 +331,7 @@ webview {
 .dialog.luminous-panel .relaunch-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   margin-bottom: 16px;
 }
 
@@ -347,6 +347,18 @@ webview {
   color: var(--relaunch-button-text);
   font-family: var(--relaunch-font);
   font-weight: 400;
+}
+
+.dialog.luminous-panel .choice-buttons:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.dialog.luminous-panel .choice-buttons cr-button {
+  /* The row's gap spaces the buttons. */
+  margin-top: 0;
 }
 
 .dialog p {

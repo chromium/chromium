@@ -191,6 +191,9 @@ bool IsTransientError(mojom::ErrorPanelType error_type) {
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeminiToGeic:
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini:
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeicToOtherGeic:
+    case mojom::ErrorPanelType::kAssistantChoice:
+    case mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated:
+    case mojom::ErrorPanelType::kPendingProviderChangeGeicToGeminiUserInitiated:
       return false;
   }
 }
@@ -216,11 +219,16 @@ const char* ErrorPanelTypeToHistogramSuffix(mojom::ErrorPanelType error_type) {
     case mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser:
     case mojom::ErrorPanelType::kPendingProviderChangeGeicToGemini:
     case mojom::ErrorPanelType::kPendingProviderChangeGeicToOtherGeic:
+    case mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated:
+    case mojom::ErrorPanelType::kPendingProviderChangeGeicToGeminiUserInitiated:
       return "PendingProviderChange";
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeminiToGeic:
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini:
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeicToOtherGeic:
       return "ProviderSwitchNotice";
+    case mojom::ErrorPanelType::kAssistantChoice:
+      // Shown and recorded in the next CL.
+      NOTREACHED();
   }
 }
 
@@ -458,6 +466,24 @@ void GlicWebContentsManagerImpl::
   // The profile's ready state hasn't changed. Re-decide what to show now that
   // the notice is gone: a profile error if there is one, else the client.
   UpdateForProfileReadyState(/*is_initial=*/true);
+}
+
+void GlicWebContentsManagerImpl::OnOverlayAssistantChoiceAcceptClicked() {
+  if (!host_) {
+    return;
+  }
+  // Updates every instance, including this one, through
+  // `OnProviderChangeStateChanged()`.
+  host_->provider_change_state().AcceptAssistantChoice();
+}
+
+void GlicWebContentsManagerImpl::OnOverlayAssistantChoiceDeclineClicked() {
+  if (!host_) {
+    return;
+  }
+  // Updates every instance, including this one, through
+  // `OnProviderChangeStateChanged()`.
+  host_->provider_change_state().DeclineAssistantChoice();
 }
 
 content::WebContents* GlicWebContentsManagerImpl::EnsureOverlayContents() {

@@ -330,4 +330,18 @@ void GlicOverlayContentsManager::OnProviderSwitchNoticeContinueClicked() {
   delegate_->OnOverlayProviderSwitchNoticeContinueClicked();
 }
 
+void GlicOverlayContentsManager::OnAssistantChoiceAcceptClicked() {
+  if (error_type_ != mojom::ErrorPanelType::kAssistantChoice) {
+    return;
+  }
+  delegate_->OnOverlayAssistantChoiceAcceptClicked();
+}
+
+void GlicOverlayContentsManager::OnAssistantChoiceDeclineClicked() {
+  if (error_type_ != mojom::ErrorPanelType::kAssistantChoice) {
+    return;
+  }
+  delegate_->OnOverlayAssistantChoiceDeclineClicked();
+}
+
 }  // namespace glic

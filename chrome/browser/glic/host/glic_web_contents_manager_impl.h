@@ -108,6 +108,8 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   void OnOverlayClosePanelClicked() override;
   void OnOverlayShowErrorClicked() override;
   void OnOverlayProviderSwitchNoticeContinueClicked() override;
+  void OnOverlayAssistantChoiceAcceptClicked() override;
+  void OnOverlayAssistantChoiceDeclineClicked() override;
 
   // Lifecycle display states of the container.
   enum class DisplayState {

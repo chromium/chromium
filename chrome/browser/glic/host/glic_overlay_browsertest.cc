@@ -16,12 +16,14 @@
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/host/guest_util.h"
@@ -42,6 +44,8 @@ class MockOverlayPageHandler : public mojom::GlicOverlayPageHandler {
   MOCK_METHOD(void, OnSignInClicked, (), (override));
   MOCK_METHOD(void, OnRelaunchClicked, (), (override));
   MOCK_METHOD(void, OnProviderSwitchNoticeContinueClicked, (), (override));
+  MOCK_METHOD(void, OnAssistantChoiceAcceptClicked, (), (override));
+  MOCK_METHOD(void, OnAssistantChoiceDeclineClicked, (), (override));
   MOCK_METHOD(void, OnProfilePickerClicked, (), (override));
   MOCK_METHOD(void, OnIneligibleAccountHelpClicked, (), (override));
   MOCK_METHOD(void, OnLocationMismatchHelpClicked, (), (override));
@@ -215,6 +219,103 @@ IN_PROC_BROWSER_TEST_F(GlicOverlayBrowserTest,
   EXPECT_EQ(expected_android_mobile,
             content::EvalJs(
                 contents, "document.body.classList.contains('androidMobile')"));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicOverlayBrowserTest,
+    AssistantChoicePanelInvokesHandlerAndTransitionsToRelaunch) {
+  auto* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  NavigateTab(*tab, GURL("chrome://glic/overlay"));
+  content::WebContents* contents = tab->GetContents();
+  ASSERT_TRUE(contents);
+  ASSERT_TRUE(contents->GetWebUI());
+  auto* overlay_ui =
+      contents->GetWebUI()->GetController()->GetAs<GlicOverlayUI>();
+  ASSERT_TRUE(overlay_ui);
+  EXPECT_EQ(true, content::EvalJs(contents, kWaitForOverlayLoaded));
+
+  MockOverlayPageHandler page_handler;
+  base::RunLoop accept_loop;
+  base::RunLoop decline_loop;
+  EXPECT_CALL(page_handler, OnAssistantChoiceAcceptClicked())
+      .WillOnce([&accept_loop]() { accept_loop.Quit(); });
+  EXPECT_CALL(page_handler, OnAssistantChoiceDeclineClicked())
+      .WillOnce([&decline_loop]() { decline_loop.Quit(); });
+  overlay_ui->SetPageHandler(&page_handler);
+
+  overlay_ui->SetOverlayState(
+      mojom::OverlayState::NewError(mojom::ErrorPanelType::kAssistantChoice));
+
+  EXPECT_EQ(true, content::EvalJs(contents, R"js(
+    (async () => {
+      const start = Date.now();
+      while (Date.now() - start <= 5000) {
+        const panel = document.getElementById('providerChangePanel');
+        const accept = document.getElementById('assistantChoiceAcceptButton');
+        const decline = document.getElementById('assistantChoiceDeclineButton');
+        if (panel && !panel.hidden && accept && decline) {
+          accept.click();
+          decline.click();
+          return true;
+        }
+        await new Promise(r => setTimeout(r, 50));
+      }
+      throw new Error("Timeout waiting for choice buttons.");
+    })()
+  )js"));
+  accept_loop.Run();
+  decline_loop.Run();
+
+  overlay_ui->SetOverlayState(mojom::OverlayState::NewError(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated));
+  EXPECT_EQ(true, content::EvalJs(contents, R"js(
+    (async () => {
+      const start = Date.now();
+      while (Date.now() - start <= 5000) {
+        const buttons = document.getElementById('assistantChoiceButtons');
+        const relaunch = document.getElementById('relaunchButton');
+        if (buttons && buttons.hidden && relaunch && !relaunch.hidden) {
+          return true;
+        }
+        await new Promise(r => setTimeout(r, 50));
+      }
+      throw new Error("Timeout waiting for relaunch button.");
+    })()
+  )js"));
+
+  // Keeping consumer Gemini while on Gemini Enterprise also needs a relaunch.
+  base::RunLoop relaunch_loop;
+  EXPECT_CALL(page_handler, OnRelaunchClicked()).WillOnce([&relaunch_loop]() {
+    relaunch_loop.Quit();
+  });
+  overlay_ui->SetOverlayState(mojom::OverlayState::NewError(
+      mojom::ErrorPanelType::kPendingProviderChangeGeicToGeminiUserInitiated));
+  // Clicks "Relaunch Chrome" once the panel with `$1` as its header shows.
+  static constexpr char kClickRelaunchWithHeader[] = R"js(
+    (async () => {
+      const start = Date.now();
+      while (Date.now() - start <= 5000) {
+        const headline = document.getElementById('providerChangeHeadline');
+        const relaunch = document.getElementById('relaunchButton');
+        if (headline && headline.textContent === $1 && relaunch &&
+            !relaunch.hidden) {
+          relaunch.click();
+          return true;
+        }
+        await new Promise(r => setTimeout(r, 50));
+      }
+      throw new Error("Timeout waiting for keep Gemini relaunch panel.");
+    })()
+  )js";
+  const std::u16string header =
+      l10n_util::GetStringUTF16(IDS_GLIC_RELAUNCH_REQUIRED_KEEP_GEMINI_HEADER);
+  EXPECT_EQ(true,
+            content::EvalJs(contents, content::JsReplace(
+                                          kClickRelaunchWithHeader, header)));
+  relaunch_loop.Run();
+
+  overlay_ui->SetPageHandler(nullptr);
 }
 
 }  // namespace glic
