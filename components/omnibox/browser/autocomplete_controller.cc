@@ -1656,6 +1656,14 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
   const bool mia_enabled =
       AimEligibilityService::IsAimAllowedByPolicy(provider_client_->GetPrefs());
   const bool is_incognito = provider_client_->IsOffTheRecord();
+  const bool can_show_mobile_contextual_suggestions =
+      input_.IsZeroSuggest() && !is_incognito && !is_lens_active &&
+      OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+          input_.current_page_classification(), template_url_service_) &&
+      (autocomplete_provider_client()->IsLensEnabled() ||
+       autocomplete_provider_client()
+           ->CanFulfillContextualSuggestionsWithoutLens()) &&
+      autocomplete_provider_client()->ShouldSendContextualUrlSuggestParam();
 
   if (update_type == UpdateType::kSyncPass ||
       update_type == UpdateType::kAsyncPass ||
@@ -1663,7 +1671,8 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
     internal_result_.SortAndCull(
         input_, template_url_service_, triggered_feature_service_,
         is_lens_active, can_show_contextual_suggestions, mia_enabled,
-        is_incognito, old_result.default_match_to_preserve);
+        is_incognito, old_result.default_match_to_preserve,
+        can_show_mobile_contextual_suggestions);
     internal_result_.TransferOldMatches(input_,
                                         &old_result.matches_to_transfer);
   }
@@ -1671,7 +1680,8 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
   internal_result_.SortAndCull(
       input_, template_url_service_, triggered_feature_service_, is_lens_active,
       can_show_contextual_suggestions, mia_enabled, is_incognito,
-      old_result.default_match_to_preserve);
+      old_result.default_match_to_preserve,
+      can_show_mobile_contextual_suggestions);
 
   if (update_type == UpdateType::kSyncPass) {
     StartExpireTimer();

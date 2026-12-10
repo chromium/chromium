@@ -133,15 +133,16 @@ class AutocompleteResult {
   //   After we remove that restriction, they should be re-merged into 1
   //   function, because calling `Sort()` without calling `SortAndCull()`
   //   afterwards is probably invalid.
-  void SortAndCull(const AutocompleteInput& input,
-                   TemplateURLService* template_url_service,
-                   OmniboxTriggeredFeatureService* triggered_feature_service,
-                   bool is_lens_active,
-                   bool can_show_contextual_suggestions,
-                   bool mia_enabled,
-                   bool is_incognito,
-                   std::optional<AutocompleteMatch> default_match_to_preserve =
-                       std::nullopt);
+  void SortAndCull(
+      const AutocompleteInput& input,
+      TemplateURLService* template_url_service,
+      OmniboxTriggeredFeatureService* triggered_feature_service,
+      bool is_lens_active,
+      bool can_show_contextual_suggestions,
+      bool mia_enabled,
+      bool is_incognito,
+      std::optional<AutocompleteMatch> default_match_to_preserve = std::nullopt,
+      bool can_show_mobile_contextual_suggestions = false);
 
   // Removes duplicates, puts the list in sorted order. Sets the default match
   // to the best match and updates the alternate nav URL.

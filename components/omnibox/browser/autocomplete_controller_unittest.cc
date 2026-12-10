@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
@@ -49,7 +51,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/chrome_searchbox_stats.pb.h"
+#include "third_party/omnibox_proto/groups.pb.h"
 #include "ui/base/l10n/l10n_util.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 using ::testing::ElementsAre;
 using ::testing::Pair;
@@ -476,6 +483,124 @@ TEST_F(AutocompleteControllerTest, FilterMatchesForInstantKeywordWithBareAt) {
                match.contents == u"@";
       }));
 }
+#else
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(AutocompleteControllerTest, UpdateResult_MobileContextualSuggestions) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      mobile_contextual_config;
+  mobile_contextual_config.Get().enabled = true;
+  mobile_contextual_config.Get().arm = omnibox_feature_configs::
+      MobileContextualSuggestions::Arm::kTitleAskBottom;
+  mobile_contextual_config.Get().contextual_suggestions_limit = 2u;
+
+  AutocompleteInput zps_input(u"", 0u, metrics::OmniboxEventProto::OTHER,
+                              TestSchemeClassifier());
+  zps_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+  AutocompleteMatch polaris_match = CreateAutocompleteMatch(
+      "polaris", omnibox::AutocompleteMatchType::kSearchSuggest,
+      /*allowed_to_be_default_match=*/false, /*shortcut_boosted=*/false,
+      /*traditional_relevance=*/500, std::nullopt);
+  polaris_match.keyword = u"polaris";
+  polaris_match.suggestion_group_id = omnibox::GROUP_VISITED_DOC_RELATED;
+  polaris_match.subtypes.insert(omnibox::SUBTYPE_ZERO_PREFIX);
+
+  AutocompleteMatch recent_match = CreateAutocompleteMatch(
+      "recent", omnibox::AutocompleteMatchType::kSearchHistory,
+      /*allowed_to_be_default_match=*/false, /*shortcut_boosted=*/false,
+      /*traditional_relevance=*/400, std::nullopt);
+  recent_match.keyword = u"recent";
+  recent_match.suggestion_group_id = omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST;
+  recent_match.subtypes.insert(omnibox::SUBTYPE_ZERO_PREFIX);
+
+  std::vector<AutocompleteMatch> matches = {
+      CreateZeroSuggestContextualSearchMatch(u"contextual"),
+      CreateLensActionMatch(u"ask"),
+      polaris_match,
+      recent_match,
+  };
+
+  EXPECT_CALL(*provider_client(), AreLensEntrypointsVisible())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(*provider_client(), IsOffTheRecord())
+      .WillRepeatedly(testing::Return(false));
+
+  // Eligible with Lens and contextual suggest params: selects
+  // `AndroidWebZpsContextualAskBottomSection` (contextual above ask, drops
+  // Polaris) across sync, intermediate async, and final async passes.
+  {
+    SCOPED_TRACE("Eligible sync and async passes");
+    EXPECT_CALL(*provider_client(), IsLensEnabled())
+        .WillRepeatedly(testing::Return(true));
+    EXPECT_CALL(*provider_client(), ShouldSendContextualUrlSuggestParam())
+        .WillRepeatedly(testing::Return(true));
+
+    EXPECT_THAT(controller_.SimulateAutocompletePass(
+                    /*sync=*/true, /*done=*/false, matches, zps_input),
+                ElementsAre("contextual", "ask", "recent"));
+    EXPECT_THAT(controller_.SimulateAutocompletePass(
+                    /*sync=*/false, /*done=*/false, matches, zps_input),
+                ElementsAre("contextual", "ask", "recent"));
+    EXPECT_THAT(controller_.SimulateAutocompletePass(
+                    /*sync=*/false, /*done=*/true, matches, zps_input),
+                ElementsAre("contextual", "ask", "recent"));
+  }
+
+  // Without `ShouldSendContextualUrlSuggestParam()`, falls back to
+  // `AndroidWebZpsSection` (keeps Polaris, drops contextual).
+  {
+    SCOPED_TRACE("Without contextual suggest param");
+    EXPECT_CALL(*provider_client(), IsLensEnabled())
+        .WillRepeatedly(testing::Return(true));
+    EXPECT_CALL(*provider_client(), ShouldSendContextualUrlSuggestParam())
+        .WillRepeatedly(testing::Return(false));
+
+    EXPECT_THAT(controller_.SimulateAutocompletePass(
+                    /*sync=*/true, /*done=*/true, matches, zps_input),
+                ElementsAre("ask", "polaris", "recent"));
+  }
+
+  // Without Lens or non-Lens contextual fulfillment, falls back to
+  // `AndroidWebZpsSection`.
+  {
+    SCOPED_TRACE("Without contextual fulfillment");
+    EXPECT_CALL(*provider_client(), IsLensEnabled())
+        .WillRepeatedly(testing::Return(false));
+    EXPECT_CALL(*provider_client(),
+                CanFulfillContextualSuggestionsWithoutLens())
+        .WillRepeatedly(testing::Return(false));
+    EXPECT_CALL(*provider_client(), ShouldSendContextualUrlSuggestParam())
+        .WillRepeatedly(testing::Return(true));
+
+    EXPECT_THAT(controller_.SimulateAutocompletePass(
+                    /*sync=*/true, /*done=*/true, matches, zps_input),
+                ElementsAre("ask", "polaris", "recent"));
+  }
+
+  // Non-zero-suggest (typed) input must not query Lens/contextual suggest
+  // eligibility.
+  {
+    SCOPED_TRACE("Typed input skips mobile contextual eligibility checks");
+    EXPECT_CALL(*provider_client(), IsLensEnabled()).Times(0);
+    EXPECT_CALL(*provider_client(), ShouldSendContextualUrlSuggestParam())
+        .Times(0);
+
+    AutocompleteInput typed_input(u"hello", 5u,
+                                  metrics::OmniboxEventProto::OTHER,
+                                  TestSchemeClassifier());
+    controller_.SimulateAutocompletePass(
+        /*sync=*/true, /*done=*/true,
+        {CreateSearchMatch("hello", /*allowed_to_be_default_match=*/true,
+                           /*traditional_relevance=*/1300)},
+        typed_input);
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 #endif
 
 TEST_F(AutocompleteControllerTest, UpdateResult_SyncAnd2Async) {

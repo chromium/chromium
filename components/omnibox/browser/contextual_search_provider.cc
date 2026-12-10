@@ -160,9 +160,16 @@ struct EligibleMatchesAndActions {
     // - Only shown if contextual chips are not enabled.
     const auto& contextual_search_config =
         omnibox_feature_configs::ContextualSearch::Get();
+    const auto& mobile_contextual_config =
+        omnibox_feature_configs::MobileContextualSuggestions::Get();
     lens_entry_match =
         contextual_search_config.show_open_lens_action && !toolbelt_lens &&
         input.IsZeroSuggest() &&
+        !(mobile_contextual_config.enabled &&
+          mobile_contextual_config.AskShortcutLimit() == 0 &&
+          OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+              input.current_page_classification(),
+              client->GetTemplateURLService())) &&
         ContextualSearchProvider::LensEntrypointEligible(input, client) &&
         !client->IsAskGShowChipEnabled();
 

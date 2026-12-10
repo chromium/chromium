@@ -187,6 +187,25 @@ class AndroidWebZpsSection : public ZpsSectionWithMVTiles {
   explicit AndroidWebZpsSection(const omnibox::GroupConfigMap& group_configs);
 };
 
+// Experimental Android Web ZPS section for `MobileContextualSuggestions` Arm 2
+// (contextual suggestions above the Ask shortcut, no MVT or Polaris).
+class AndroidWebZpsContextualAskBottomSection
+    : public ZpsSectionWithLocalHistory {
+ public:
+  AndroidWebZpsContextualAskBottomSection(
+      const omnibox::GroupConfigMap& group_configs,
+      size_t contextual_suggestions_limit);
+};
+
+// Experimental Android Web ZPS section for `MobileContextualSuggestions` Arms
+// 3-4 (Ask shortcut above contextual suggestions, no MVT or Polaris).
+class AndroidWebZpsContextualAskTopSection : public ZpsSectionWithLocalHistory {
+ public:
+  AndroidWebZpsContextualAskTopSection(
+      const omnibox::GroupConfigMap& group_configs,
+      size_t contextual_suggestions_limit);
+};
+
 // Section expressing the Desktop ZPS limits and grouping for the NTP.
 // - up to 8 suggestions total or 7 total if the ZPS IPH is enabled (the 8th
 // suggestion being the IPH).

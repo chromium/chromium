@@ -61,6 +61,12 @@
 #include "third_party/omnibox_proto/types.pb.h"
 #include "ui/base/device_form_factor.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#endif
+
 using metrics::OmniboxEventProto;
 using omnibox::AutocompleteMatchType;
 
@@ -3865,6 +3871,151 @@ TEST_F(AutocompleteResultTest, Mobile_TrimOmniboxActions) {
     run_test(test_case);
   }
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(AutocompleteResultTest, AndroidWebZpsMobileContextualSuggestions) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  const TestData data[] = {
+      {0,
+       1,
+       800,
+       false,
+       {},
+       AutocompleteMatchType::kTileMostVisitedSite,
+       omnibox::GROUP_MOBILE_MOST_VISITED},
+      {1,
+       1,
+       700,
+       false,
+       {},
+       AutocompleteMatchType::kSearchSuggest,
+       omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION},
+      {2,
+       1,
+       603,
+       false,
+       {},
+       AutocompleteMatchType::kSearchSuggest,
+       omnibox::GROUP_CONTEXTUAL_SEARCH},
+      {3,
+       1,
+       602,
+       false,
+       {},
+       AutocompleteMatchType::kSearchSuggest,
+       omnibox::GROUP_CONTEXTUAL_SEARCH},
+      {4,
+       1,
+       500,
+       false,
+       {},
+       AutocompleteMatchType::kSearchSuggest,
+       omnibox::GROUP_VISITED_DOC_RELATED},
+      {5,
+       1,
+       400,
+       false,
+       {},
+       AutocompleteMatchType::kSearchHistory,
+       omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST},
+  };
+
+  omnibox::GroupConfigMap suggestion_groups_map;
+  suggestion_groups_map[omnibox::GROUP_MOBILE_MOST_VISITED];
+  suggestion_groups_map[omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION];
+  suggestion_groups_map[omnibox::GROUP_CONTEXTUAL_SEARCH];
+  suggestion_groups_map[omnibox::GROUP_VISITED_DOC_RELATED];
+  suggestion_groups_map[omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST];
+
+  auto run_sort_and_cull =
+      [&](omnibox_feature_configs::MobileContextualSuggestions::Arm arm,
+          size_t limit, OmniboxEventProto::PageClassification page_class,
+          bool is_lens_active, bool is_incognito,
+          bool can_show_mobile_contextual_suggestions) {
+        omnibox_feature_configs::ScopedConfigForTesting<
+            omnibox_feature_configs::MobileContextualSuggestions>
+            scoped_config;
+        scoped_config.Get().enabled = true;
+        scoped_config.Get().arm = arm;
+        scoped_config.Get().contextual_suggestions_limit = limit;
+
+        ACMatches matches;
+        PopulateAutocompleteMatches(data, &matches);
+        AutocompleteInput input(u"", page_class, TestSchemeClassifier());
+        input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+        AutocompleteResult result;
+        result.MergeSuggestionGroupsMap(suggestion_groups_map);
+        result.AppendMatches(matches);
+        result.SortAndCull(input, &template_url_service(),
+                           triggered_feature_service(), is_lens_active,
+                           /*can_show_contextual_suggestions=*/false,
+                           /*mia_enabled=*/false, is_incognito,
+                           /*default_match_to_preserve=*/std::nullopt,
+                           can_show_mobile_contextual_suggestions);
+
+        std::vector<int> relevances;
+        for (const auto& match : result) {
+          relevances.push_back(match.relevance);
+        }
+        return relevances;
+      };
+
+  using Arm = omnibox_feature_configs::MobileContextualSuggestions::Arm;
+
+  // Arm 1 falls back to `AndroidWebZpsSection` (MVT + Ask + Polaris + recent).
+  EXPECT_EQ(run_sort_and_cull(Arm::kMvtAblation, /*limit=*/2u,
+                              OmniboxEventProto::OTHER,
+                              /*is_lens_active=*/false, /*is_incognito=*/false,
+                              /*can_show_mobile_contextual_suggestions=*/true),
+            (std::vector<int>{800, 700, 500, 400}));
+
+  // Arm 2 places contextual suggestions above Ask and respects the limit.
+  EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/1u,
+                              OmniboxEventProto::OTHER,
+                              /*is_lens_active=*/false, /*is_incognito=*/false,
+                              /*can_show_mobile_contextual_suggestions=*/true),
+            (std::vector<int>{603, 700, 400}));
+
+  // Arm 3 places Ask above contextual suggestions.
+  EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskTop, /*limit=*/2u,
+                              OmniboxEventProto::OTHER,
+                              /*is_lens_active=*/false, /*is_incognito=*/false,
+                              /*can_show_mobile_contextual_suggestions=*/true),
+            (std::vector<int>{700, 603, 602, 400}));
+
+  // Incognito, active Lens, unavailable mobile contextual suggest eligibility,
+  // Android widgets, and Custom Tabs fall back to `AndroidWebZpsSection`.
+  EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/2u,
+                              OmniboxEventProto::OTHER,
+                              /*is_lens_active=*/false, /*is_incognito=*/true,
+                              /*can_show_mobile_contextual_suggestions=*/true),
+            (std::vector<int>{800, 700, 500, 400}));
+  EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/2u,
+                              OmniboxEventProto::OTHER,
+                              /*is_lens_active=*/true, /*is_incognito=*/false,
+                              /*can_show_mobile_contextual_suggestions=*/true),
+            (std::vector<int>{800, 700, 500, 400}));
+  EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/2u,
+                              OmniboxEventProto::OTHER,
+                              /*is_lens_active=*/false, /*is_incognito=*/false,
+                              /*can_show_mobile_contextual_suggestions=*/false),
+            (std::vector<int>{800, 700, 500, 400}));
+  EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/2u,
+                              OmniboxEventProto::ANDROID_SHORTCUTS_WIDGET,
+                              /*is_lens_active=*/false, /*is_incognito=*/false,
+                              /*can_show_mobile_contextual_suggestions=*/true),
+            (std::vector<int>{800, 700, 500, 400}));
+  EXPECT_EQ(run_sort_and_cull(Arm::kTitleAskBottom, /*limit=*/2u,
+                              OmniboxEventProto::OTHER_ON_CCT,
+                              /*is_lens_active=*/false, /*is_incognito=*/false,
+                              /*can_show_mobile_contextual_suggestions=*/true),
+            (std::vector<int>{800, 700, 500, 400}));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #endif
 

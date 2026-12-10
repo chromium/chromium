@@ -467,7 +467,8 @@ void AutocompleteResult::SortAndCull(
     bool can_show_contextual_suggestions,
     bool mia_enabled,
     bool is_incognito,
-    std::optional<AutocompleteMatch> default_match_to_preserve) {
+    std::optional<AutocompleteMatch> default_match_to_preserve,
+    bool can_show_mobile_contextual_suggestions) {
   SCOPED_UMA_HISTOGRAM_TIMER_MICROS(
       "Omnibox.AutocompletionTime.UpdateResult.SortAndCull");
   Sort(input, template_url_service, default_match_to_preserve);
@@ -562,8 +563,30 @@ void AutocompleteResult::SortAndCull(
         sections.push_back(
             std::make_unique<AndroidSRPZpsSection>(suggestion_groups_map_));
       } else {
-        sections.push_back(
-            std::make_unique<AndroidWebZpsSection>(suggestion_groups_map_));
+        const auto& mobile_contextual =
+            omnibox_feature_configs::MobileContextualSuggestions::Get();
+        if (!is_incognito && !is_lens_active &&
+            can_show_mobile_contextual_suggestions &&
+            OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+                page_classification, template_url_service) &&
+            mobile_contextual.arm !=
+                omnibox_feature_configs::MobileContextualSuggestions::Arm::
+                    kMvtAblation) {
+          if (mobile_contextual.AskShortcutFirst()) {
+            sections.push_back(
+                std::make_unique<AndroidWebZpsContextualAskTopSection>(
+                    suggestion_groups_map_,
+                    mobile_contextual.EffectiveContextualSuggestionsLimit()));
+          } else {
+            sections.push_back(
+                std::make_unique<AndroidWebZpsContextualAskBottomSection>(
+                    suggestion_groups_map_,
+                    mobile_contextual.EffectiveContextualSuggestionsLimit()));
+          }
+        } else {
+          sections.push_back(
+              std::make_unique<AndroidWebZpsSection>(suggestion_groups_map_));
+        }
       }
     } else if constexpr (is_desktop) {
       const size_t contextual_zps_limit =

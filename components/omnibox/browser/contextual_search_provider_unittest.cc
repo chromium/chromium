@@ -11,6 +11,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_provider_listener.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
@@ -23,6 +24,15 @@
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
+#endif
 
 class ContextualSearchProviderTest : public testing::Test,
                                      public AutocompleteProviderListener {
@@ -234,3 +244,58 @@ TEST_F(ContextualSearchProviderTest, LensAdActionShowsSidePanelDescription) {
       .WillRepeatedly(testing::Return(true));
   EXPECT_EQ(start_and_get_contents(), u"example.com");
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(ContextualSearchProviderTest,
+       MobileContextualSuggestionsMvtAblationSkipsWebAction) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  EXPECT_CALL(*client_, IsLensEnabled()).WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(*client_, AreLensEntrypointsVisible())
+      .WillRepeatedly(testing::Return(true));
+
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      mobile_contextual;
+  mobile_contextual.Get().enabled = true;
+  mobile_contextual.Get().arm =
+      omnibox_feature_configs::MobileContextualSuggestions::Arm::kMvtAblation;
+
+  AutocompleteInput web_input(u"", metrics::OmniboxEventProto::OTHER,
+                              TestSchemeClassifier());
+  web_input.set_current_url(GURL("https://www.example.com"));
+  web_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+  provider_->Start(web_input, false);
+  EXPECT_TRUE(provider_->matches().empty());
+
+  // Android widgets are outside mobile contextual suggestions eligibility.
+  AutocompleteInput widget_input(
+      u"", metrics::OmniboxEventProto::ANDROID_SHORTCUTS_WIDGET,
+      TestSchemeClassifier());
+  widget_input.set_current_url(GURL("https://www.example.com"));
+  widget_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+  provider_->Start(widget_input, false);
+  EXPECT_EQ(provider_->matches().size(), 1u);
+
+  // Non-ablation arms keep generating the Ask shortcut on web.
+  mobile_contextual.Get().arm = omnibox_feature_configs::
+      MobileContextualSuggestions::Arm::kTitleAskBottom;
+  provider_->Start(web_input, false);
+  EXPECT_EQ(provider_->matches().size(), 1u);
+
+  // Non-Google DSE bypasses MVT ablation suppression.
+  mobile_contextual.Get().arm =
+      omnibox_feature_configs::MobileContextualSuggestions::Arm::kMvtAblation;
+  TemplateURLService* template_url_service = client_->GetTemplateURLService();
+  TemplateURLData data;
+  data.SetShortName(u"other");
+  data.SetURL("https://www.notgoogle.com/?q={searchTerms}");
+  TemplateURL* non_google =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  template_url_service->SetUserSelectedDefaultSearchProvider(non_google);
+  provider_->Start(web_input, false);
+  EXPECT_EQ(provider_->matches().size(), 1u);
+}
+#endif  // BUILDFLAG(IS_ANDROID)

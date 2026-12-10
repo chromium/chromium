@@ -453,6 +453,79 @@ AndroidWebZpsSection::AndroidWebZpsSection(
           },
           group_configs) {}
 
+AndroidWebZpsContextualAskBottomSection::
+    AndroidWebZpsContextualAskBottomSection(
+        const omnibox::GroupConfigMap& group_configs,
+        size_t contextual_suggestions_limit)
+    : ZpsSectionWithLocalHistory(
+          15,
+          {
+              Group(1,
+                    {
+                        {omnibox::GROUP_MOBILE_SEARCH_READY_OMNIBOX, 1},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_MOBILE_CLIPBOARD, 1},
+                    }),
+              Group(contextual_suggestions_limit,
+                    {
+                        {omnibox::GROUP_CONTEXTUAL_SEARCH,
+                         contextual_suggestions_limit},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION, 1},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_CROSS_DEVICE_TABS, 1},
+                    }),
+              Group(OmniboxFieldTrial::kOmniboxNumWebZpsRecentSearches.Get(),
+                    {
+                        {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST,
+                         OmniboxFieldTrial::kOmniboxNumWebZpsRecentSearches
+                             .Get()},
+                    }),
+          },
+          group_configs) {}
+
+AndroidWebZpsContextualAskTopSection::AndroidWebZpsContextualAskTopSection(
+    const omnibox::GroupConfigMap& group_configs,
+    size_t contextual_suggestions_limit)
+    : ZpsSectionWithLocalHistory(
+          15,
+          {
+              Group(1,
+                    {
+                        {omnibox::GROUP_MOBILE_SEARCH_READY_OMNIBOX, 1},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_MOBILE_CLIPBOARD, 1},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION, 1},
+                    }),
+              Group(contextual_suggestions_limit,
+                    {
+                        {omnibox::GROUP_CONTEXTUAL_SEARCH,
+                         contextual_suggestions_limit},
+                    }),
+              Group(1,
+                    {
+                        {omnibox::GROUP_CROSS_DEVICE_TABS, 1},
+                    }),
+              Group(OmniboxFieldTrial::kOmniboxNumWebZpsRecentSearches.Get(),
+                    {
+                        {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST,
+                         OmniboxFieldTrial::kOmniboxNumWebZpsRecentSearches
+                             .Get()},
+                    }),
+          },
+          group_configs) {}
+
 DesktopNTPZpsSection::DesktopNTPZpsSection(
     const omnibox::GroupConfigMap& group_configs,
     size_t limit,
