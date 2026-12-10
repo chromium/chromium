@@ -526,8 +526,9 @@ class CONTENT_EXPORT NavigationURLLoaderImpl
     void SetHeadersUpdateParamsOnRedirect(
         network::HttpRequestHeadersUpdateParams headers_update_params);
 
-    // Follows the redirect using the current `url_loader_`.
-    void FollowRedirect();
+    // Follows the redirect using the current `url_loader_`. The header updates
+    // for the redirect are also applied to `resource_request`.
+    void FollowRedirect(network::ResourceRequest& resource_request);
 
     // Similar to `ResetLoader()`, but also calls
     // `URLLoader::ResetForFollowRedirect()` if needed.

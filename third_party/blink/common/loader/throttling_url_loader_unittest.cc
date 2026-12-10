@@ -101,6 +101,11 @@ class TestURLLoaderFactory : public network::mojom::URLLoaderFactory,
     on_create_loader_and_start_callback_ = callback;
   }
 
+  // Called when URLLoader::FollowRedirect() is received.
+  void set_on_follow_redirect(base::RepeatingClosure callback) {
+    on_follow_redirect_callback_ = std::move(callback);
+  }
+
  private:
   // network::mojom::URLLoaderFactory implementation.
   void CreateLoaderAndStart(
@@ -132,6 +137,9 @@ class TestURLLoaderFactory : public network::mojom::URLLoaderFactory,
       network::HttpRequestHeadersUpdateParams headers_update_params,
       const std::optional<GURL>& new_url) override {
     headers_update_params_ = std::move(headers_update_params);
+    if (on_follow_redirect_callback_) {
+      on_follow_redirect_callback_.Run();
+    }
   }
 
   void SetPriority(net::RequestPriority priority,
@@ -146,6 +154,7 @@ class TestURLLoaderFactory : public network::mojom::URLLoaderFactory,
   mojo::Remote<network::mojom::URLLoaderClient> client_remote_;
   scoped_refptr<network::WeakWrapperSharedURLLoaderFactory> shared_factory_;
   OnCreateLoaderAndStartCallback on_create_loader_and_start_callback_;
+  base::RepeatingClosure on_follow_redirect_callback_;
 };
 
 class TestURLLoaderClient : public network::mojom::URLLoaderClient {
@@ -873,6 +882,185 @@ TEST_F(ThrottlingURLLoaderTest, MultipleThrottlesModifyHeadersBeforeRedirect) {
       "X-Test-Header-3: Foo\r\n"
       "X-Test-Header-4: Throttle2\r\n\r\n",
       factory_.headers_modified_on_redirect().ToString());
+}
+
+// Tests that FollowRedirect() applies the header updates for the redirect,
+// including the ones requested by throttles, to the request passed as
+// `resource_request_to_update`.
+TEST_F(ThrottlingURLLoaderTest, FollowRedirectUpdatesResourceRequest) {
+  throttle_->set_will_redirect_request_callback(base::BindLambdaForTesting(
+      [](blink::URLLoaderThrottle::Delegate* delegate, bool* /* defer */,
+         network::HttpRequestHeadersUpdateParams* headers_update_params) {
+        headers_update_params->removed_headers.push_back("X-Test-Header-1");
+        headers_update_params->modified_headers.SetHeader("X-Test-Header-2",
+                                                          "Throttle Value");
+        headers_update_params->modified_cors_exempt_headers.SetHeader(
+            "X-Test-Cors-Exempt-Header-1", "Throttle Value");
+      }));
+
+  network::ResourceRequest resource_request;
+  resource_request.url = request_url;
+  resource_request.headers.SetHeader("X-Test-Header-1", "Initial Value");
+  resource_request.headers.SetHeader("X-Test-Header-4", "Initial Value");
+
+  client_.set_on_received_redirect_callback(base::BindLambdaForTesting([&]() {
+    network::HttpRequestHeadersUpdateParams headers_update_params;
+    headers_update_params.modified_headers.SetHeader("X-Test-Header-3",
+                                                     "Client Value");
+    loader_->FollowRedirect(std::move(headers_update_params),
+                            &resource_request);
+  }));
+
+  base::RunLoop follow_redirect_loop;
+  factory_.set_on_follow_redirect(follow_redirect_loop.QuitClosure());
+  CreateLoaderAndStart();
+  factory_.NotifyClientOnReceiveRedirect();
+  follow_redirect_loop.Run();
+
+  EXPECT_EQ(1u, client_.on_received_redirect_called());
+  EXPECT_THAT(factory_.headers_removed_on_redirect(),
+              testing::ElementsAre("X-Test-Header-1"));
+
+  EXPECT_FALSE(resource_request.headers.HasHeader("X-Test-Header-1"));
+  EXPECT_THAT(resource_request.headers.GetHeader("X-Test-Header-2"),
+              testing::Optional(std::string("Throttle Value")));
+  EXPECT_THAT(resource_request.headers.GetHeader("X-Test-Header-3"),
+              testing::Optional(std::string("Client Value")));
+  EXPECT_THAT(resource_request.headers.GetHeader("X-Test-Header-4"),
+              testing::Optional(std::string("Initial Value")));
+  EXPECT_THAT(resource_request.cors_exempt_headers.GetHeader(
+                  "X-Test-Cors-Exempt-Header-1"),
+              testing::Optional(std::string("Throttle Value")));
+}
+
+// Tests that header updates applied to the embedder's request by
+// FollowRedirect() don't affect the request used by RestartWithURLReset(),
+// which restarts the request from the original URL with the original request
+// headers.
+TEST_F(ThrottlingURLLoaderTest,
+       RestartWithURLResetKeepsOriginalHeadersAfterFollowRedirect) {
+  // The callback is a OnceCallback, so the header is removed only on the first
+  // redirect.
+  throttle_->set_will_redirect_request_callback(base::BindLambdaForTesting(
+      [](blink::URLLoaderThrottle::Delegate* delegate, bool* /* defer */,
+         network::HttpRequestHeadersUpdateParams* headers_update_params) {
+        headers_update_params->removed_headers.push_back("X-Test-Header-1");
+      }));
+
+  network::ResourceRequest resource_request;
+  resource_request.url = request_url;
+  resource_request.headers.SetHeader("X-Test-Header-1", "Initial Value");
+
+  size_t redirect_count = 0;
+  client_.set_on_received_redirect_callback(base::BindLambdaForTesting([&]() {
+    ++redirect_count;
+    loader_->FollowRedirect(/*headers_update_params=*/{}, &resource_request);
+  }));
+
+  network::ResourceRequest request = resource_request;
+  loader_ = ThrottlingURLLoader::CreateLoaderAndStart(
+      factory_.shared_factory(), std::move(throttles_), /*request_id=*/0,
+      /*options=*/0, &request, &client_, TRAFFIC_ANNOTATION_FOR_TESTS,
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  factory_.factory_remote().FlushForTesting();
+  EXPECT_EQ(1u, factory_.create_loader_and_start_called());
+
+  // A redirect followed by the current loader removes the header from the
+  // embedder's request.
+  base::RunLoop follow_redirect_loop;
+  factory_.set_on_follow_redirect(follow_redirect_loop.QuitClosure());
+  factory_.NotifyClientOnReceiveRedirect();
+  follow_redirect_loop.Run();
+  EXPECT_EQ(1u, redirect_count);
+  EXPECT_THAT(factory_.headers_removed_on_redirect(),
+              testing::ElementsAre("X-Test-Header-1"));
+  EXPECT_FALSE(resource_request.headers.HasHeader("X-Test-Header-1"));
+
+  // Restart the request with URL reset when processing
+  // BeforeWillProcessResponse(). The restarted request is for the original URL
+  // and has the original header.
+  throttle_->set_before_will_process_response_callback(
+      base::BindRepeating([](blink::URLLoaderThrottle::Delegate* delegate,
+                             RestartWithURLReset* restart_with_url_reset) {
+        *restart_with_url_reset = RestartWithURLReset(true);
+      }));
+  base::RunLoop restart_loop;
+  factory_.set_on_create_loader_and_start(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest& url_request) {
+        EXPECT_EQ(request_url, url_request.url);
+        EXPECT_THAT(url_request.headers.GetHeader("X-Test-Header-1"),
+                    testing::Optional(std::string("Initial Value")));
+        restart_loop.Quit();
+      }));
+  factory_.NotifyClientOnReceiveResponse();
+  restart_loop.Run();
+  EXPECT_EQ(2u, redirect_count);
+  EXPECT_EQ(2u, factory_.create_loader_and_start_called());
+}
+
+// Tests that FollowRedirect() for a redirect synthesized by a throttle in
+// WillStartRequest() applies the header updates for the redirect to the
+// request passed as `resource_request_to_update` and to the request that is
+// actually started, and that the updates are not sent again on a later
+// redirect.
+TEST_F(ThrottlingURLLoaderTest,
+       FollowRedirectForThrottleRedirectUpdatesResourceRequest) {
+  const GURL modified_url("http://example.org/foo");
+  throttle_->set_modify_url_in_will_start(modified_url);
+  // The callback is a OnceCallback, so the header is removed only on the first
+  // (synthesized) redirect.
+  throttle_->set_will_redirect_request_callback(base::BindLambdaForTesting(
+      [](blink::URLLoaderThrottle::Delegate* delegate, bool* /* defer */,
+         network::HttpRequestHeadersUpdateParams* headers_update_params) {
+        headers_update_params->removed_headers.push_back("X-Test-Header-1");
+      }));
+
+  base::RunLoop synthesized_redirect_loop;
+  client_.set_on_received_redirect_callback(
+      synthesized_redirect_loop.QuitClosure());
+
+  network::ResourceRequest request;
+  request.url = request_url;
+  request.headers.SetHeader("X-Test-Header-1", "Initial Value");
+  loader_ = ThrottlingURLLoader::CreateLoaderAndStart(
+      factory_.shared_factory(), std::move(throttles_), /*request_id=*/0,
+      /*options=*/0, &request, &client_, TRAFFIC_ANNOTATION_FOR_TESTS,
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  synthesized_redirect_loop.Run();
+  EXPECT_EQ(1u, client_.on_received_redirect_called());
+  EXPECT_EQ(1u, throttle_->will_redirect_request_called());
+  EXPECT_EQ(0u, factory_.create_loader_and_start_called());
+
+  base::RunLoop run_loop;
+  factory_.set_on_create_loader_and_start(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest& url_request) {
+        EXPECT_EQ(modified_url, url_request.url);
+        EXPECT_FALSE(url_request.headers.HasHeader("X-Test-Header-1"));
+        run_loop.Quit();
+      }));
+
+  network::ResourceRequest resource_request_to_update;
+  resource_request_to_update.url = modified_url;
+  resource_request_to_update.headers.SetHeader("X-Test-Header-1",
+                                               "Initial Value");
+  loader_->FollowRedirect(/*headers_update_params=*/{},
+                          &resource_request_to_update);
+  EXPECT_FALSE(resource_request_to_update.headers.HasHeader("X-Test-Header-1"));
+
+  run_loop.Run();
+  EXPECT_EQ(1u, factory_.create_loader_and_start_called());
+
+  // A later redirect from the network must not resend the header updates of
+  // the synthesized redirect.
+  base::RunLoop follow_redirect_loop;
+  factory_.set_on_follow_redirect(follow_redirect_loop.QuitClosure());
+  client_.set_on_received_redirect_callback(base::BindLambdaForTesting(
+      [&]() { loader_->FollowRedirect(/*headers_update_params=*/{}); }));
+  factory_.NotifyClientOnReceiveRedirect();
+  follow_redirect_loop.Run();
+  EXPECT_EQ(2u, client_.on_received_redirect_called());
+  EXPECT_EQ(2u, throttle_->will_redirect_request_called());
+  EXPECT_THAT(factory_.headers_removed_on_redirect(), testing::IsEmpty());
 }
 
 TEST_F(ThrottlingURLLoaderTest, CancelBeforeResponse) {

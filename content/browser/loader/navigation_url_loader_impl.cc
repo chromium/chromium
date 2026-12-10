@@ -1182,10 +1182,15 @@ void NavigationURLLoaderImpl::LoaderHolder::ResetForFollowRedirect(
   Reset();
 }
 
-void NavigationURLLoaderImpl::LoaderHolder::FollowRedirect() {
+void NavigationURLLoaderImpl::LoaderHolder::FollowRedirect(
+    network::ResourceRequest& resource_request) {
   CHECK(url_loader_);
   CHECK(headers_update_params_);
-  url_loader_->FollowRedirect(std::move(*headers_update_params_));
+  // Also apply the header updates (including the ones requested by throttles
+  // on this redirect) to `resource_request`, as it may be used to restart the
+  // request with a new loader on a later redirect leg.
+  url_loader_->FollowRedirect(std::move(*headers_update_params_),
+                              &resource_request);
   headers_update_params_.reset();
 }
 
@@ -1209,7 +1214,7 @@ void NavigationURLLoaderImpl::StartNonInterceptedRequest(
     // TODO(https://crbug.com/434182226): Turn this to `CHECK()`.
     DUMP_WILL_BE_CHECK_EQ(loader_holder_.state(),
                           LoaderHolder::State::kLoadingViaLoader);
-    loader_holder_.FollowRedirect();
+    loader_holder_.FollowRedirect(*resource_request_);
     return;
   }
 

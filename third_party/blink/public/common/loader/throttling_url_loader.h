@@ -158,8 +158,16 @@ class BLINK_COMMON_EXPORT ThrottlingURLLoader
       network::ResourceRequest& resource_request,
       network::HttpRequestHeadersUpdateParams headers_update_params);
 
+  // Follows a redirect using the current URLLoader. `headers_update_params`
+  // will be merged to `ThrottlingURLLoader::headers_update_params_` (which
+  // contains header updates requested by throttles on this redirect). If
+  // `resource_request_to_update` is non-null, the merged updates are also
+  // applied to it, so that an embedder which may later restart the request
+  // from its own copy of the request (e.g. with a different loader) doesn't
+  // resurrect headers removed on this redirect.
   void FollowRedirect(
-      network::HttpRequestHeadersUpdateParams headers_update_params);
+      network::HttpRequestHeadersUpdateParams headers_update_params,
+      network::ResourceRequest* resource_request_to_update = nullptr);
   void SetPriority(net::RequestPriority priority, int32_t intra_priority_value);
 
   // Disconnect the forwarding URLLoaderClient and the URLLoader. Returns the

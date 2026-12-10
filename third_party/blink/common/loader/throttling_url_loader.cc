@@ -320,13 +320,29 @@ void ThrottlingURLLoader::ResetForFollowRedirect(
 }
 
 void ThrottlingURLLoader::FollowRedirect(
-    network::HttpRequestHeadersUpdateParams headers_update_params) {
+    network::HttpRequestHeadersUpdateParams headers_update_params,
+    network::ResourceRequest* resource_request_to_update) {
   MergeRequestHeaders(std::move(headers_update_params));
+
+  // Call UpdateRequestHeaders() after headers are merged, so that the
+  // embedder's copy of the request, which may be used to restart the request
+  // later, reflects the header updates (including removals requested by
+  // throttles) made on this redirect.
+  //
+  // Note that `start_info_->url_request` is intentionally not updated here:
+  // RestartWithURLResetNow() restarts the request from the original URL with
+  // the original request headers, and throttles rely on that.
+  if (resource_request_to_update) {
+    UpdateRequestHeaders(*resource_request_to_update);
+  }
 
   if (!throttle_will_start_redirect_url_.is_empty()) {
     throttle_will_start_redirect_url_ = GURL();
     // This is a synthesized redirect, so no need to tell the URLLoader.
     UpdateRequestHeaders(start_info_->url_request);
+    // The updates are applied to the request being started, so don't send
+    // them again on the next redirect.
+    headers_update_params_.Clear();
     StartNow();
     return;
   }
