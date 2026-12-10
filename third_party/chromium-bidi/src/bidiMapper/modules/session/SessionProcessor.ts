@@ -216,8 +216,8 @@ export class SessionProcessor {
     this.#creating = true;
 
     if (isRestricted) {
-      // The ACL is still empty: `goog:session.setAcl` fails before the session
-      // is created.
+      // The session starts without grants: `goog:session.requestAccess` fails
+      // before the session is created.
       this.#aclManager.enable();
     }
     await this.#initConnection(isRestricted ? {} : matchedCapabilities);
@@ -249,16 +249,29 @@ export class SessionProcessor {
     };
   }
 
-  async setAcl(
-    params: GoogSession.SetAclParameters,
-  ): Promise<GoogSession.SetAclResult> {
+  requestAccess(
+    params: GoogSession.RequestAccessParameters,
+  ): GoogSession.RequestAccessResult {
+    // Standard sessions have full access, so there is nothing to grant.
+    this.#assertRestricted('goog:session.requestAccess');
+    return this.#aclManager.requestAccess(params);
+  }
+
+  revokeAccess(params: GoogSession.RevokeAccessParameters): EmptyResult {
+    // Standard sessions have no grants to revoke.
+    this.#assertRestricted('goog:session.revokeAccess');
+    this.#aclManager.revokeAccess(params);
+    return {};
+  }
+
+  /** Throws unless the session is restricted, i.e. has grants to manage. */
+  #assertRestricted(method: string): void {
     // Only `session.new` decides whether the session is restricted.
     if (!this.#aclManager.isEnabled()) {
       throw new UnsupportedOperationException(
-        `Command 'goog:session.setAcl' requires a restricted session. Request capability "goog:sessionType": "restricted" in session.new.`,
+        `Command '${method}' requires a restricted session. Request capability "goog:sessionType": "restricted" in session.new.`,
       );
     }
-    return await this.#aclManager.updateAcl(params.acl, params.reason);
   }
 
   async subscribe(

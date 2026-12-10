@@ -22,6 +22,7 @@ import sinon from 'sinon';
 
 import type {CdpClient} from '../../../cdp/CdpClient.js';
 import {
+  type GoogSession,
   InvalidArgumentException,
   Session,
   SessionNotCreatedException,
@@ -110,7 +111,7 @@ describe('SessionProcessor', () => {
       assert.strictEqual(result.capabilities.browserVersion, '12345');
     });
 
-    it('enables empty ACL when goog:sessionType is restricted in alwaysMatch', async () => {
+    it('enables the ACL without grants when goog:sessionType is restricted in alwaysMatch', async () => {
       const result = await sessionProcessor.new({
         capabilities: {
           alwaysMatch: {
@@ -121,14 +122,11 @@ describe('SessionProcessor', () => {
 
       assert.strictEqual(result.capabilities['goog:sessionType'], 'restricted');
       assert.isTrue(aclManager.isEnabled());
-      assert.deepEqual(aclManager.getAcl(), {
-        default: {commands: [], events: []},
-        perNavigable: {},
-      });
+      // The session starts without grants.
       assert.isFalse(aclManager.isCommandAllowed('browsingContext.getTree'));
     });
 
-    it('enables empty ACL when goog:sessionType is restricted in firstMatch', async () => {
+    it('enables the ACL without grants when goog:sessionType is restricted in firstMatch', async () => {
       const result = await sessionProcessor.new({
         capabilities: {
           firstMatch: [
@@ -141,10 +139,7 @@ describe('SessionProcessor', () => {
 
       assert.strictEqual(result.capabilities['goog:sessionType'], 'restricted');
       assert.isTrue(aclManager.isEnabled());
-      assert.deepEqual(aclManager.getAcl(), {
-        default: {commands: [], events: []},
-        perNavigable: {},
-      });
+      // The session starts without grants.
       assert.isFalse(aclManager.isCommandAllowed('browsingContext.getTree'));
     });
 
@@ -457,37 +452,70 @@ describe('SessionProcessor', () => {
     });
   });
 
-  describe('setAcl', () => {
-    it('delegates to the ACL manager in a restricted session', async () => {
+  describe('requestAccess', () => {
+    it('delegates to the ACL manager in a restricted session', () => {
       aclManager.enable();
-      const acl = {
-        default: {
-          commands: ['browsingContext.getTree', 'browsingContext.navigate'],
-        },
-      };
-      const reason = 'Fill in the checkout form.';
+      const params = {
+        grants: [{commands: ['browsingContext.getTree'], events: []}],
+        reason: 'Fill in the checkout form.',
+      } satisfies GoogSession.RequestAccessParameters;
       const result = {
-        acl: {default: {commands: ['browsingContext.getTree']}},
-        denied: {acl: {default: {commands: ['browsingContext.navigate']}}},
-      };
-      const updateAcl = sinon.stub(aclManager, 'updateAcl').resolves(result);
+        grants: [
+          {
+            grant: 'grant-1',
+            source: 'agent',
+            reason: 'Fill in the checkout form.',
+            commands: ['browsingContext.getTree'],
+            events: [],
+            context: null,
+            active: true,
+          },
+        ],
+      } satisfies GoogSession.RequestAccessResult;
+      const requestAccess = sinon
+        .stub(aclManager, 'requestAccess')
+        .returns(result);
 
-      assert.deepEqual(await sessionProcessor.setAcl({acl, reason}), result);
-      sinon.assert.calledOnceWithExactly(updateAcl, acl, reason);
+      assert.deepEqual(sessionProcessor.requestAccess(params), result);
+      sinon.assert.calledOnceWithExactly(requestAccess, params);
     });
 
-    it('throws UnsupportedOperationException in a standard session', async () => {
-      const updateAcl = sinon.stub(aclManager, 'updateAcl');
+    it('throws UnsupportedOperationException in a standard session', () => {
+      const requestAccess = sinon.stub(aclManager, 'requestAccess');
 
-      let error: unknown;
-      try {
-        await sessionProcessor.setAcl({acl: {}});
-      } catch (err) {
-        error = err;
-      }
+      assert.throws(
+        () =>
+          sessionProcessor.requestAccess({
+            grants: [{commands: ['browsingContext.getTree'], events: []}],
+          }),
+        UnsupportedOperationException,
+        "Command 'goog:session.requestAccess' requires a restricted session.",
+      );
+      sinon.assert.notCalled(requestAccess);
+    });
+  });
 
-      assert.instanceOf(error, UnsupportedOperationException);
-      sinon.assert.notCalled(updateAcl);
+  describe('revokeAccess', () => {
+    it('delegates to the ACL manager in a restricted session', () => {
+      aclManager.enable();
+      const params = {
+        grants: ['grant-1'],
+      } satisfies GoogSession.RevokeAccessParameters;
+      const revokeAccess = sinon.stub(aclManager, 'revokeAccess');
+
+      assert.deepEqual(sessionProcessor.revokeAccess(params), {});
+      sinon.assert.calledOnceWithExactly(revokeAccess, params);
+    });
+
+    it('throws UnsupportedOperationException in a standard session', () => {
+      const revokeAccess = sinon.stub(aclManager, 'revokeAccess');
+
+      assert.throws(
+        () => sessionProcessor.revokeAccess({grants: ['grant-1']}),
+        UnsupportedOperationException,
+        "Command 'goog:session.revokeAccess' requires a restricted session.",
+      );
+      sinon.assert.notCalled(revokeAccess);
     });
   });
 });

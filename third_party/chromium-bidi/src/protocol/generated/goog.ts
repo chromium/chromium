@@ -29,15 +29,13 @@ export type GoogCommand =
   | GoogCdp.ResolveRealm
   | GoogCdp.SendCommand
   | GoogSession.RequestAccess
-  | GoogSession.RevokeAccess
-  | GoogSession.SetAcl;
+  | GoogSession.RevokeAccess;
 export type GoogResult =
   | GoogBrowsingContext.GetAccessibilityTreeResult
   | GoogCdp.GetSessionResult
   | GoogCdp.ResolveRealmResult
   | GoogCdp.SendCommandResult
-  | GoogSession.RequestAccessResult
-  | GoogSession.SetAclResult;
+  | GoogSession.RequestAccessResult;
 export type GoogEvent = GoogCdp.Event | GoogSession.Changed;
 export namespace GoogBrowsingContext {
   export type AccessibilityNode = {
@@ -182,7 +180,7 @@ export namespace GoogSession {
 }
 export namespace GoogSession {
   export type RequestAccessResult = {
-    grants: [GoogSession.GrantId, ...GoogSession.GrantId[]];
+    grants: [GoogSession.AccessGrant, ...GoogSession.AccessGrant[]];
   };
 }
 export namespace GoogSession {
@@ -197,41 +195,6 @@ export namespace GoogSession {
   };
 }
 export namespace GoogSession {
-  export type AclEntry = {
-    commands?: [...string[]];
-    events?: [...string[]];
-  };
-}
-export namespace GoogSession {
-  export type Acl = {
-    default?: GoogSession.AclEntry;
-    perNavigable?: {
-      [key: BrowsingContext.BrowsingContext]: GoogSession.AclEntry;
-    };
-  };
-}
-export namespace GoogSession {
-  export type SetAcl = {
-    method: 'goog:session.setAcl';
-    params: GoogSession.SetAclParameters;
-  };
-}
-export namespace GoogSession {
-  export type SetAclParameters = {
-    acl: GoogSession.Acl;
-    reason?: string;
-  };
-}
-export namespace GoogSession {
-  export type SetAclResult = {
-    acl: GoogSession.Acl;
-    denied?: {
-      acl: GoogSession.Acl;
-      reason?: string;
-    };
-  };
-}
-export namespace GoogSession {
   export type Changed = {
     method: 'goog:session.changed';
     params: GoogSession.ChangedParameters;
@@ -239,7 +202,7 @@ export namespace GoogSession {
 }
 export namespace GoogSession {
   export type ChangedParameters = {
-    acl: GoogSession.Acl;
+    grants: [...GoogSession.AccessGrant[]];
     reason?: string;
   };
 }

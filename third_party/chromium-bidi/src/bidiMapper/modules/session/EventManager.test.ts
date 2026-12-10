@@ -182,11 +182,17 @@ describe('EventManager', () => {
       });
     });
 
-    it('allows subscribing to modules and sends only events in the ACL', async () => {
-      await aclManager.updateAcl({
-        default: {
-          events: [ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted],
-        },
+    it('allows subscribing to modules and sends only events that grants allow', async () => {
+      aclManager.requestAccess({
+        grants: [
+          {
+            commands: [],
+            events: [
+              ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted,
+            ],
+            context: SOME_CONTEXT,
+          },
+        ],
       });
       await eventManager.subscribe(
         [ChromiumBidi.BiDiModule.BrowsingContext],
@@ -203,7 +209,7 @@ describe('EventManager', () => {
       ]);
     });
 
-    it('applies ACL changes to existing subscriptions', async () => {
+    it('applies requested and revoked grants to existing subscriptions', async () => {
       await eventManager.subscribe(
         [ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted],
         [],
@@ -214,34 +220,40 @@ describe('EventManager', () => {
       eventManager.registerEvent(NAVIGATION_COMMITTED_EVENT, SOME_CONTEXT);
       assert.isEmpty(emittedEvents);
 
-      await aclManager.updateAcl({
-        perNavigable: {
-          [SOME_CONTEXT]: {
+      const {grants} = aclManager.requestAccess({
+        grants: [
+          {
+            commands: [],
             events: [
               ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted,
             ],
+            context: SOME_CONTEXT,
           },
-        },
+        ],
       });
+      eventManager.registerEvent(NAVIGATION_COMMITTED_EVENT, SOME_CONTEXT);
+      assert.deepEqual(emittedEvents, [
+        ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted,
+      ]);
+
+      // Revoking the grant stops the event on the same subscription.
+      aclManager.revokeAccess({grants: [grants[0].grant]});
       eventManager.registerEvent(NAVIGATION_COMMITTED_EVENT, SOME_CONTEXT);
       assert.deepEqual(emittedEvents, [
         ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted,
       ]);
     });
 
-    it('sends events without a browsing context only if the default ACL allows them', async () => {
+    it('never sends events without a browsing context', async () => {
       const event = ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted;
       await eventManager.subscribe([event], [], [], SOME_CHANNEL);
 
-      await aclManager.updateAcl({
-        perNavigable: {[SOME_CONTEXT]: {events: [event]}},
+      // Grants hold events only for a navigable.
+      aclManager.requestAccess({
+        grants: [{commands: [], events: [event], context: SOME_CONTEXT}],
       });
       eventManager.registerGlobalEvent(NAVIGATION_COMMITTED_EVENT);
       assert.isEmpty(emittedEvents);
-
-      await aclManager.updateAcl({default: {events: [event]}});
-      eventManager.registerGlobalEvent(NAVIGATION_COMMITTED_EVENT);
-      assert.deepEqual(emittedEvents, [event]);
     });
 
     it('does not evaluate lazy events that the ACL withholds', async () => {
@@ -275,8 +287,14 @@ describe('EventManager', () => {
       );
       assert.isEmpty(emittedEvents);
 
-      await aclManager.updateAcl({
-        default: {events: [ChromiumBidi.Log.EventNames.LogEntryAdded]},
+      aclManager.requestAccess({
+        grants: [
+          {
+            commands: [],
+            events: [ChromiumBidi.Log.EventNames.LogEntryAdded],
+            context: SOME_CONTEXT,
+          },
+        ],
       });
       await eventManager.subscribe(
         [ChromiumBidi.Log.EventNames.LogEntryAdded],
@@ -286,7 +304,7 @@ describe('EventManager', () => {
       );
       assert.isEmpty(emittedEvents);
 
-      // New events are sent once the ACL allows them, once per channel.
+      // New events are sent once a grant allows them, once per channel.
       eventManager.registerEvent(LOG_EVENT, SOME_CONTEXT);
       assert.deepEqual(emittedEvents, [
         ChromiumBidi.Log.EventNames.LogEntryAdded,
@@ -294,8 +312,14 @@ describe('EventManager', () => {
     });
 
     it('does not buffer events before subscribing', async () => {
-      await aclManager.updateAcl({
-        default: {events: [ChromiumBidi.Log.EventNames.LogEntryAdded]},
+      aclManager.requestAccess({
+        grants: [
+          {
+            commands: [],
+            events: [ChromiumBidi.Log.EventNames.LogEntryAdded],
+            context: SOME_CONTEXT,
+          },
+        ],
       });
       eventManager.registerEvent(LOG_EVENT, SOME_CONTEXT);
 

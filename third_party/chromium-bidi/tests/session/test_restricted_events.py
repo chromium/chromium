@@ -14,7 +14,7 @@
 # limitations under the License.
 
 # Tests for events in restricted sessions: clients can subscribe to any event,
-# but get only the events that the session ACL allows.
+# but get only the events that the session's access grants allow.
 
 import pytest
 import pytest_asyncio
@@ -26,32 +26,24 @@ RESTRICTED_SESSION = {"goog:sessionType": "restricted"}
 COMMANDS = [
     "browsingContext.create",
     "browsingContext.getTree",
-    "browsingContext.navigate",
 ]
-NAVIGATION_COMMITTED_ACL = {
-    "default": {
-        "commands": COMMANDS,
-        "events": ["browsingContext.navigationCommitted"],
-    }
-}
-NO_EVENTS_ACL = {"default": {"commands": COMMANDS}}
 
 
-async def set_acl(websocket, acl):
+async def request_access(websocket, grants):
     return await execute_command(
         websocket,
         {
-            "method": "goog:session.setAcl",
-            "params": {"acl": acl, "reason": "Follow the navigation."},
+            "method": "goog:session.requestAccess",
+            "params": {"grants": grants, "reason": "Follow the navigation."},
         },
     )
 
 
 @pytest_asyncio.fixture(autouse=True)
-async def initial_acl(request, websocket):
+async def initial_acl(websocket):
     # Runs before the `context_id` and `another_context_id` fixtures, which need
     # `getTree` and `create`.
-    await set_acl(websocket, getattr(request, "param", NO_EVENTS_ACL))
+    await request_access(websocket, [{"commands": COMMANDS, "events": []}])
 
 
 async def navigate(websocket, context_id, url):
@@ -66,10 +58,19 @@ async def navigate(websocket, context_id, url):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize("initial_acl", [NAVIGATION_COMMITTED_ACL], indirect=True)
 async def test_restricted_events_module_subscription_gets_only_acl_events(
     websocket, context_id, html, read_messages
 ):
+    await request_access(
+        websocket,
+        [
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": ["browsingContext.navigationCommitted"],
+                "context": context_id,
+            }
+        ],
+    )
     await subscribe(websocket, ["browsingContext"])
 
     command_id = await navigate(websocket, context_id, html())
@@ -89,10 +90,19 @@ async def test_restricted_events_module_subscription_gets_only_acl_events(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize("initial_acl", [NO_EVENTS_ACL], indirect=True)
 async def test_restricted_events_event_not_in_acl_not_sent(
     websocket, context_id, html, read_messages
 ):
+    await request_access(
+        websocket,
+        [
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": [],
+                "context": context_id,
+            }
+        ],
+    )
     await subscribe(websocket, ["browsingContext.navigationCommitted"])
 
     command_id = await navigate(websocket, context_id, html())
@@ -103,19 +113,24 @@ async def test_restricted_events_event_not_in_acl_not_sent(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize("initial_acl", [NO_EVENTS_ACL], indirect=True)
-async def test_restricted_events_set_acl_applies_to_existing_subscription(
+async def test_restricted_events_grant_applies_to_existing_subscription(
     websocket, context_id, html, read_messages
 ):
     await subscribe(websocket, ["browsingContext.navigationCommitted"])
-    await set_acl(
+    result = await request_access(
         websocket,
-        {
-            "default": {"commands": COMMANDS},
-            "perNavigable": {
-                context_id: {"events": ["browsingContext.navigationCommitted"]}
+        [
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": [],
+                "context": context_id,
             },
-        },
+            {
+                "commands": [],
+                "events": ["browsingContext.navigationCommitted"],
+                "context": context_id,
+            },
+        ],
     )
 
     command_id = await navigate(websocket, context_id, html())
@@ -131,8 +146,14 @@ async def test_restricted_events_set_acl_applies_to_existing_subscription(
         ),
     ]
 
-    # Revoking the event stops it on the same subscription.
-    await set_acl(websocket, NO_EVENTS_ACL)
+    # Revoking the event grant stops the event on the same subscription.
+    await execute_command(
+        websocket,
+        {
+            "method": "goog:session.revokeAccess",
+            "params": {"grants": [result["grants"][1]["grant"]]},
+        },
+    )
 
     command_id = await navigate(websocket, context_id, html())
 
@@ -142,18 +163,23 @@ async def test_restricted_events_set_acl_applies_to_existing_subscription(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize("initial_acl", [NO_EVENTS_ACL], indirect=True)
 async def test_restricted_events_other_tab_events_not_sent(
     websocket, context_id, another_context_id, html, read_messages
 ):
-    await set_acl(
+    await request_access(
         websocket,
-        {
-            "default": {"commands": COMMANDS},
-            "perNavigable": {
-                context_id: {"events": ["browsingContext.navigationCommitted"]}
+        [
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": ["browsingContext.navigationCommitted"],
+                "context": context_id,
             },
-        },
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": [],
+                "context": another_context_id,
+            },
+        ],
     )
     await subscribe(websocket, ["browsingContext.navigationCommitted"])
 
@@ -176,10 +202,19 @@ async def test_restricted_events_other_tab_events_not_sent(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize("initial_acl", [NO_EVENTS_ACL], indirect=True)
 async def test_restricted_events_not_buffered_before_subscribe(
     websocket, context_id, html, read_messages
 ):
+    await request_access(
+        websocket,
+        [
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": [],
+                "context": context_id,
+            }
+        ],
+    )
     await execute_command(
         websocket,
         {
@@ -192,12 +227,9 @@ async def test_restricted_events_not_buffered_before_subscribe(
         },
     )
 
-    await set_acl(
+    await request_access(
         websocket,
-        {
-            "default": {"commands": COMMANDS},
-            "perNavigable": {context_id: {"events": ["log.entryAdded"]}},
-        },
+        [{"commands": [], "events": ["log.entryAdded"], "context": context_id}],
     )
     await subscribe(websocket, ["log.entryAdded"])
 

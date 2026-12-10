@@ -14,26 +14,30 @@
 # limitations under the License.
 
 # Tests for restricted sessions: with `"goog:sessionType": "restricted"`, a
-# session starts with an empty ACL (`{}`) and can run only the commands that its
-# ACL grants via `goog:session.setAcl`.
+# session starts without access grants and can run only the commands that its
+# grants from `goog:session.requestAccess` allow.
 
 import pytest
 import pytest_asyncio
 from test_helpers import AnyExtending, execute_command
 
 RESTRICTED_SESSION = {"goog:sessionType": "restricted"}
-GET_TREE_ACL = {"default": {"commands": ["browsingContext.getTree"]}}
+GET_TREE_ACL = [{"commands": ["browsingContext.getTree"], "events": []}]
+
+
+async def request_access(websocket, grants):
+    return await execute_command(
+        websocket,
+        {"method": "goog:session.requestAccess", "params": {"grants": grants}},
+    )
 
 
 @pytest_asyncio.fixture(autouse=True)
 async def initial_acl(request, websocket):
-    # Runs before `context_id`/`sandbox_realm` fixtures so tests can seed required ACLs.
+    # Runs before the `context_id` fixture so tests can seed required grants.
     acl = getattr(request, "param", None)
     if acl is not None:
-        await execute_command(
-            websocket,
-            {"method": "goog:session.setAcl", "params": {"acl": acl}},
-        )
+        await request_access(websocket, acl)
 
 
 @pytest.mark.asyncio
@@ -119,21 +123,18 @@ async def test_acl_checked_before_params_validation(websocket, context_id):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize(
-    "initial_acl",
-    [
-        {
-            "default": {
-                "commands": [
-                    "browsingContext.getTree",
-                    "browsingContext.navigate",
-                ]
+@pytest.mark.parametrize("initial_acl", [GET_TREE_ACL], indirect=True)
+async def test_acl_granted_command_allowed_for_context(websocket, context_id):
+    await request_access(
+        websocket,
+        [
+            {
+                "commands": ["browsingContext.navigate"],
+                "events": [],
+                "context": context_id,
             }
-        }
-    ],
-    indirect=True,
-)
-async def test_acl_default_command_allowed_for_context(websocket, context_id):
+        ],
+    )
     result = await execute_command(
         websocket,
         {
@@ -147,22 +148,6 @@ async def test_acl_default_command_allowed_for_context(websocket, context_id):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize(
-    "initial_acl",
-    [
-        {
-            "default": {
-                # An ACL can't grant these commands.
-                "commands": [
-                    "browser.getUserContexts",
-                    "goog:cdp.sendCommand",
-                    "script.getRealms",
-                ]
-            }
-        }
-    ],
-    indirect=True,
-)
 @pytest.mark.parametrize(
     "command",
     [
@@ -232,38 +217,32 @@ async def test_acl_not_granted_script_rejected_for_target_context(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize(
-    "initial_acl",
-    [
-        {
-            "default": {
-                "commands": [
-                    "browsingContext.getTree",
-                    "script.callFunction",
-                    "script.evaluate",
-                ]
-            }
-        }
-    ],
-    indirect=True,
-)
+@pytest.mark.parametrize("initial_acl", [GET_TREE_ACL], indirect=True)
 @pytest.mark.parametrize("method", ["script.callFunction", "script.evaluate"])
 @pytest.mark.parametrize(
     "make_target",
     [
-        lambda context_id, _sandbox_realm: {"context": context_id},
-        lambda context_id, _sandbox_realm: {"context": context_id, "sandbox": ""},
-        lambda _context_id, sandbox_realm: {"realm": sandbox_realm},
+        lambda context_id: {"context": context_id},
+        lambda context_id: {"context": context_id, "sandbox": ""},
     ],
-    ids=["missing_sandbox", "empty_sandbox", "realm_target"],
+    ids=["missing_sandbox", "empty_sandbox"],
 )
 async def test_acl_script_requires_non_empty_sandbox(
-    websocket, context_id, sandbox_realm, method, make_target
+    websocket, context_id, method, make_target
 ):
+    await request_access(
+        websocket,
+        [
+            {
+                "commands": ["script.callFunction", "script.evaluate"],
+                "events": [],
+                "context": context_id,
+            }
+        ],
+    )
     with pytest.raises(Exception) as exception_info:
         await execute_command(
-            websocket,
-            make_script_command(method, make_target(context_id, sandbox_realm)),
+            websocket, make_script_command(method, make_target(context_id))
         )
 
     assert exception_info.value.args[0] == {
@@ -274,26 +253,23 @@ async def test_acl_script_requires_non_empty_sandbox(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
-@pytest.mark.parametrize(
-    "initial_acl",
-    [
-        {
-            "default": {
+@pytest.mark.parametrize("initial_acl", [GET_TREE_ACL], indirect=True)
+@pytest.mark.parametrize("method", ["script.callFunction", "script.evaluate"])
+async def test_acl_script_allowed_in_sandbox(websocket, context_id, html, method):
+    await request_access(
+        websocket,
+        [
+            {
                 "commands": [
-                    "browsingContext.getTree",
                     "browsingContext.navigate",
                     "script.callFunction",
                     "script.evaluate",
-                ]
+                ],
+                "events": [],
+                "context": context_id,
             }
-        }
-    ],
-    indirect=True,
-)
-@pytest.mark.parametrize("method", ["script.callFunction", "script.evaluate"])
-async def test_acl_default_script_allowed_in_sandbox(
-    websocket, context_id, html, method
-):
+        ],
+    )
     url = html("<script>window.PAGE_GLOBAL = 'from_page';</script>")
     await execute_command(
         websocket,
@@ -337,24 +313,18 @@ async def test_acl_traverse_history_allowed_when_granted(websocket, context_id, 
         "message": f"Command 'browsingContext.traverseHistory' is not allowed by the session ACL for browsing context '{context_id}'.",
     }
 
-    await execute_command(
+    await request_access(
         websocket,
-        {
-            "method": "goog:session.setAcl",
-            "params": {
-                "acl": {
-                    "default": {"commands": ["browsingContext.getTree"]},
-                    "perNavigable": {
-                        context_id: {
-                            "commands": [
-                                "browsingContext.navigate",
-                                "browsingContext.traverseHistory",
-                            ]
-                        }
-                    },
-                }
-            },
-        },
+        [
+            {
+                "commands": [
+                    "browsingContext.navigate",
+                    "browsingContext.traverseHistory",
+                ],
+                "events": [],
+                "context": context_id,
+            }
+        ],
     )
     first_url = html("first")
     second_url = html("second")
@@ -391,19 +361,9 @@ async def test_acl_release_actions_allowed_when_granted(websocket, context_id):
         "message": f"Command 'input.releaseActions' is not allowed by the session ACL for browsing context '{context_id}'.",
     }
 
-    await execute_command(
+    await request_access(
         websocket,
-        {
-            "method": "goog:session.setAcl",
-            "params": {
-                "acl": {
-                    "default": {"commands": ["browsingContext.getTree"]},
-                    "perNavigable": {
-                        context_id: {"commands": ["input.releaseActions"]}
-                    },
-                }
-            },
-        },
+        [{"commands": ["input.releaseActions"], "events": [], "context": context_id}],
     )
 
     assert await execute_command(websocket, release_command) == {}
@@ -424,21 +384,15 @@ async def test_acl_get_accessibility_tree_allowed_when_granted(websocket, contex
         "message": f"Command 'goog:browsingContext.getAccessibilityTree' is not allowed by the session ACL for browsing context '{context_id}'.",
     }
 
-    await execute_command(
+    await request_access(
         websocket,
-        {
-            "method": "goog:session.setAcl",
-            "params": {
-                "acl": {
-                    "default": {"commands": ["browsingContext.getTree"]},
-                    "perNavigable": {
-                        context_id: {
-                            "commands": ["goog:browsingContext.getAccessibilityTree"]
-                        }
-                    },
-                }
-            },
-        },
+        [
+            {
+                "commands": ["goog:browsingContext.getAccessibilityTree"],
+                "events": [],
+                "context": context_id,
+            }
+        ],
     )
 
     assert await execute_command(websocket, get_accessibility_tree_command) == {

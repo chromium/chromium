@@ -267,7 +267,6 @@ export interface BidiCommandParameterParser {
     params: unknown,
   ): GoogSession.RequestAccessParameters;
   parseRevokeAccessParams(params: unknown): GoogSession.RevokeAccessParameters;
-  parseSetAclParams(params: unknown): GoogSession.SetAclParameters;
   parseSubscribeParams(params: unknown): Session.SubscribeParameters;
   parseUnsubscribeParams(params: unknown): Session.UnsubscribeParameters;
   // keep-sorted end

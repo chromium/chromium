@@ -877,7 +877,7 @@ async def test_multiple_mappers_no_cdp_errors(
 @pytest.mark.asyncio
 async def test_restricted_mode_mapper(create_mapper):
     """A Mapper started in restricted mode creates only restricted sessions,
-    and accepts no ACL changes before `session.new`.
+    and accepts no access requests before `session.new`.
     """
     mapper = await create_mapper(create_session=False, restricted_mode=True)
 
@@ -887,15 +887,15 @@ async def test_restricted_mode_mapper(create_mapper):
         await execute_command(
             mapper,
             {
-                "method": "goog:session.setAcl",
+                "method": "goog:session.requestAccess",
                 "params": {
-                    "acl": {"default": {"commands": ["browsingContext.getTree"]}}
+                    "grants": [{"commands": ["browsingContext.getTree"], "events": []}]
                 },
             },
         )
     assert exception_info.value.args[0] == {
         "error": "invalid session id",
-        "message": "Command 'goog:session.setAcl' requires a session. Call 'session.new' first.",
+        "message": "Command 'goog:session.requestAccess' requires a session. Call 'session.new' first.",
     }
 
     with pytest.raises(Exception) as exception_info:
@@ -930,8 +930,10 @@ async def test_restricted_mode_mapper(create_mapper):
     await execute_command(
         mapper,
         {
-            "method": "goog:session.setAcl",
-            "params": {"acl": {"default": {"commands": ["browsingContext.getTree"]}}},
+            "method": "goog:session.requestAccess",
+            "params": {
+                "grants": [{"commands": ["browsingContext.getTree"], "events": []}]
+            },
         },
     )
     tree = await execute_command(

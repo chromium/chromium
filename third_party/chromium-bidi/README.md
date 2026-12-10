@@ -75,9 +75,8 @@ The event `goog:cdp.<CDP Event Name>` contains a CDP event.
 per the proposal
 [WICG/agentic-webdriver-bidi](https://github.com/WICG/agentic-webdriver-bidi).
 
-- A restricted session starts with an empty ACL (unless updated by the embedder
-  via `aclHandler.setOnAclChanged`). Only `goog:session.setAcl` and
-  browser-initiated updates via `aclHandler.setOnAclChanged` change the ACL.
+- A restricted session starts without access grants. Only
+  `goog:session.requestAccess` and `goog:session.revokeAccess` change them.
 - A restricted session cannot use `acceptInsecureCerts: true`,
   `unhandledPromptBehavior`, `'goog:prerenderingDisabled': true`, or
   `'goog:disableNetworkDurableMessages': true`. Requesting them in
@@ -92,59 +91,55 @@ per the proposal
 - Before `session.new`, all commands except `session.new` and `session.status`
   fail with `invalid session id`.
 
-### Command `goog:session.setAcl`
+### Commands `goog:session.requestAccess` and `goog:session.revokeAccess`
 
-The command requests or retracts access for a restricted session. It takes
-the full desired access control list (ACL) in `acl` and an optional `reason`,
-and returns the ACL now in effect. In a standard (non-restricted) session, the
-command fails with `unsupported operation`. The command implements the proposal
+`goog:session.requestAccess` adds access grants to a restricted session, and
+`goog:session.revokeAccess` removes them, per the proposal
 [WICG/agentic-webdriver-bidi](https://github.com/WICG/agentic-webdriver-bidi).
+In a standard (non-restricted) session, both commands fail with
+`unsupported operation`.
 
-- The client sends the full desired ACL, not a diff, so the call is idempotent.
-- `reason` tells the user why the access is needed. It is untrusted
-  client text.
-- Unsupported commands and events, and unknown or non-top-level navigables,
-  are dropped. The rest becomes the session ACL and is returned.
-- `events` lists the events the session gets. Supported events are
-  `browsingContext.contextCreated`, `browsingContext.contextDestroyed`,
-  `browsingContext.fragmentNavigated`, `browsingContext.historyUpdated`,
-  `browsingContext.navigationCommitted`, `browsingContext.userPromptClosed`,
-  `browsingContext.userPromptOpened` and `log.entryAdded`. Events without a
-  navigable need a `default` grant.
+- `goog:session.requestAccess` takes a non-empty list of `grants`, each with
+  `commands`, `events`, and an optional `context`, and an optional `reason`. It
+  returns the new grants with all their fields, including the `grant` ID, one
+  per item, in the same order.
+- A grant with a top-level navigable in `context` allows its commands and events
+  in that navigable and its child navigables. A grant without `context` (or
+  with `context: null`) allows only commands without a navigable target, such as
+  `browsingContext.create`. `browsingContext.getTree` fits both: without `root`
+  it needs a grant without `context`, and with `root` a grant for the navigable
+  of `root`.
+- Supported events are `browsingContext.contextCreated`,
+  `browsingContext.contextDestroyed`, `browsingContext.fragmentNavigated`,
+  `browsingContext.historyUpdated`, `browsingContext.navigationCommitted`,
+  `browsingContext.userPromptClosed`, `browsingContext.userPromptOpened` and
+  `log.entryAdded`. All of them need a grant for a navigable.
+- The request is all-or-nothing: an item without commands and events, with an
+  unsupported command or event, out of the scope of its `context`, or with an
+  unknown or non-top-level `context` fails the request and adds no grants.
+- Every valid request is granted: custom embedder ACL handlers are not supported
+  yet, and passing `aclHandler` to `runMapperInstance` fails with
+  `unsupported operation`.
+- `goog:session.revokeAccess` takes a non-empty list of grant IDs and ignores
+  unknown IDs. A command or event stays allowed while another grant contains
+  it.
 - `session.subscribe` and `session.unsubscribe` need no grant. Clients can
-  subscribe to any event, but get only the events the ACL allows when the event
-  is sent. Events are not buffered in restricted sessions (buffer size is 0).
-- If the browser refuses part of the request, the result lists the refused
-  entries in `denied`, with an optional `reason`. The embedder can provide an
-  `aclHandler` (`{setAcl, setOnAclChanged?}`) to `runMapperInstance` to decide
-  on requests and push browser-initiated updates; if omitted, every request is
-  allowed as is.
-- `goog:session.setAcl` commands are processed one at a time, in order. Other
-  commands don't wait for them and are checked against the ACL in effect.
-- If the embedder invokes the `aclHandler.setOnAclChanged` listener while a
-  `goog:session.setAcl` call is pending, the pending `aclHandler.setAcl` call
-  must resolve with the latest effective ACL (accounting for those updates) or
-  reject; do not invoke the listener in the same turn (synchronously or in a
-  microtask) after resolving `aclHandler.setAcl`.
+  subscribe to any event, but get only the events the grants allow when the
+  event is sent. Events are not buffered in restricted sessions (buffer size is
+  0).
 
 ### Event `goog:session.changed`
 
-Emitted to a restricted session whenever the embedder invokes the listener
-registered via `aclHandler.setOnAclChanged` (for example when the user revokes
-permissions). The event implements the proposal
+Reserved for changes of the grants by the browser (for example when the user
+revokes access), per the proposal
 [WICG/agentic-webdriver-bidi](https://github.com/WICG/agentic-webdriver-bidi).
+BiDi Mapper does not emit it yet.
 
-- `aclHandler.setOnAclChanged` is called when ACL enforcement is enabled (at
-  startup in `restrictedMode`, or during `session.new` for a restricted
-  session). Because browsing contexts are populated during `session.new`, any
-  `perNavigable` entries pushed during `setOnAclChanged` or before
-  `session.new` completes are dropped by normalization.
-- Parameters contain the normalized effective `acl` and an optional `reason`
-  string from the browser (omitted when not provided).
+- Parameters contain all `grants` of the session and an optional `reason`
+  string from the browser.
 - Always delivered to restricted sessions without `session.subscribe` and
-  regardless of the ACL. Subscribing to `goog:session.changed` via
+  regardless of the grants. Subscribing to `goog:session.changed` via
   `session.subscribe` fails with `invalid argument`.
-- Applied immediately without waiting on pending `goog:session.setAcl` calls.
 
 ### Field `goog:channel`
 

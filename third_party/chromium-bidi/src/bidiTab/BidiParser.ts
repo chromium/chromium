@@ -424,9 +424,6 @@ export class BidiParser implements BidiCommandParameterParser {
   parseRevokeAccessParams(params: unknown): GoogSession.RevokeAccessParameters {
     return Parser.GoogSession.parseRevokeAccessRequest(params);
   }
-  parseSetAclParams(params: unknown): GoogSession.SetAclParameters {
-    return Parser.GoogSession.parseSetAclRequest(params);
-  }
   parseSubscribeParams(params: unknown): Session.SubscribeParameters {
     return Parser.Session.parseSubscribeParams(params);
   }

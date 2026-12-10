@@ -226,9 +226,10 @@ Your adapter must satisfy these requirements:
 - **`restrictedMode` & `aclHandler`**: Optional parameters for restricted
   sessions (`"goog:sessionType": "restricted"`), implementing the
   [WICG/agentic-webdriver-bidi](https://github.com/WICG/agentic-webdriver-bidi)
-  proposal. See the Capability `goog:sessionType`, Command
-  `goog:session.setAcl`, and Event `goog:session.changed` sections in
-  [README.md](../README.md).
+  proposal. A custom `aclHandler` is not supported yet: `createAndStart` fails
+  with `unsupported operation`. See the Capability `goog:sessionType`, Commands
+  `goog:session.requestAccess` and `goog:session.revokeAccess`, and Event
+  `goog:session.changed` sections in [README.md](../README.md).
 
 ## 4. Session & Lifecycle Responsibilities
 

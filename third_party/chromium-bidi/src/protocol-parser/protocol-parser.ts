@@ -641,14 +641,6 @@ export namespace GoogSession {
       WebDriverBidiGoog.GoogSession.RevokeAccessParametersSchema,
     ) as Protocol.GoogSession.RevokeAccessParameters;
   }
-  export function parseSetAclRequest(
-    params: unknown,
-  ): Protocol.GoogSession.SetAclParameters {
-    return parseObject(
-      params,
-      WebDriverBidiGoog.GoogSession.SetAclParametersSchema,
-    );
-  }
   // keep-sorted end
 }
 

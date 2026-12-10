@@ -33,7 +33,6 @@ export const GoogCommandSchema: z.ZodLazy<
       typeof GoogCdp.SendCommandSchema,
       typeof GoogSession.RequestAccessSchema,
       typeof GoogSession.RevokeAccessSchema,
-      typeof GoogSession.SetAclSchema,
     ]
   >
 > = z.lazy(() =>
@@ -44,7 +43,6 @@ export const GoogCommandSchema: z.ZodLazy<
     GoogCdp.SendCommandSchema,
     GoogSession.RequestAccessSchema,
     GoogSession.RevokeAccessSchema,
-    GoogSession.SetAclSchema,
   ]),
 );
 export const GoogResultSchema: z.ZodLazy<
@@ -55,7 +53,6 @@ export const GoogResultSchema: z.ZodLazy<
       typeof GoogCdp.ResolveRealmResultSchema,
       typeof GoogCdp.SendCommandResultSchema,
       typeof GoogSession.RequestAccessResultSchema,
-      typeof GoogSession.SetAclResultSchema,
     ]
   >
 > = z.lazy(() =>
@@ -65,7 +62,6 @@ export const GoogResultSchema: z.ZodLazy<
     GoogCdp.ResolveRealmResultSchema,
     GoogCdp.SendCommandResultSchema,
     GoogSession.RequestAccessResultSchema,
-    GoogSession.SetAclResultSchema,
   ]),
 );
 export const GoogEventSchema: z.ZodLazy<
@@ -347,11 +343,11 @@ export namespace GoogSession {
 export namespace GoogSession {
   export const RequestAccessResultSchema: z.ZodLazy<
     z.ZodObject<{
-      grants: z.ZodArray<typeof GoogSession.GrantIdSchema>;
+      grants: z.ZodArray<typeof GoogSession.AccessGrantSchema>;
     }>
   > = z.lazy(() =>
     z.object({
-      grants: z.array(GoogSession.GrantIdSchema).nonempty(),
+      grants: z.array(GoogSession.AccessGrantSchema).nonempty(),
     }),
   );
 }
@@ -380,91 +376,6 @@ export namespace GoogSession {
   );
 }
 export namespace GoogSession {
-  export const AclEntrySchema: z.ZodLazy<
-    z.ZodObject<{
-      commands: z.ZodOptional<z.ZodArray<z.ZodString>>;
-      events: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    }>
-  > = z.lazy(() =>
-    z.object({
-      commands: z.array(z.string()).optional(),
-      events: z.array(z.string()).optional(),
-    }),
-  );
-}
-export namespace GoogSession {
-  export const AclSchema: z.ZodLazy<
-    z.ZodObject<{
-      default: z.ZodOptional<typeof GoogSession.AclEntrySchema>;
-      perNavigable: z.ZodOptional<
-        z.ZodRecord<
-          typeof BrowsingContext.BrowsingContextSchema,
-          typeof GoogSession.AclEntrySchema
-        >
-      >;
-    }>
-  > = z.lazy(() =>
-    z.object({
-      default: GoogSession.AclEntrySchema.optional(),
-      perNavigable: z
-        .record(
-          BrowsingContext.BrowsingContextSchema,
-          GoogSession.AclEntrySchema,
-        )
-        .optional(),
-    }),
-  );
-}
-export namespace GoogSession {
-  export const SetAclSchema: z.ZodLazy<
-    z.ZodObject<{
-      method: z.ZodLiteral<'goog:session.setAcl'>;
-      params: typeof GoogSession.SetAclParametersSchema;
-    }>
-  > = z.lazy(() =>
-    z.object({
-      method: z.literal('goog:session.setAcl'),
-      params: GoogSession.SetAclParametersSchema,
-    }),
-  );
-}
-export namespace GoogSession {
-  export const SetAclParametersSchema: z.ZodLazy<
-    z.ZodObject<{
-      acl: typeof GoogSession.AclSchema;
-      reason: z.ZodOptional<z.ZodString>;
-    }>
-  > = z.lazy(() =>
-    z.object({
-      acl: GoogSession.AclSchema,
-      reason: z.string().optional(),
-    }),
-  );
-}
-export namespace GoogSession {
-  export const SetAclResultSchema: z.ZodLazy<
-    z.ZodObject<{
-      acl: typeof GoogSession.AclSchema;
-      denied: z.ZodOptional<
-        z.ZodObject<{
-          acl: typeof GoogSession.AclSchema;
-          reason: z.ZodOptional<z.ZodString>;
-        }>
-      >;
-    }>
-  > = z.lazy(() =>
-    z.object({
-      acl: GoogSession.AclSchema,
-      denied: z
-        .object({
-          acl: GoogSession.AclSchema,
-          reason: z.string().optional(),
-        })
-        .optional(),
-    }),
-  );
-}
-export namespace GoogSession {
   export const ChangedSchema: z.ZodLazy<
     z.ZodObject<{
       method: z.ZodLiteral<'goog:session.changed'>;
@@ -480,12 +391,12 @@ export namespace GoogSession {
 export namespace GoogSession {
   export const ChangedParametersSchema: z.ZodLazy<
     z.ZodObject<{
-      acl: typeof GoogSession.AclSchema;
+      grants: z.ZodArray<typeof GoogSession.AccessGrantSchema>;
       reason: z.ZodOptional<z.ZodString>;
     }>
   > = z.lazy(() =>
     z.object({
-      acl: GoogSession.AclSchema,
+      grants: z.array(GoogSession.AccessGrantSchema),
       reason: z.string().optional(),
     }),
   );
