@@ -178,11 +178,19 @@ public class TabBottomSheetSkeletonViewUnitTest {
         assertEquals(0, mSkeletonView.getHeaderHeight());
         assertEquals(0, mSkeletonView.getBottomGroupHeight());
 
-        mSkeletonView.getHeaderContainerForTesting().layout(0, 0, 400, 120);
-        mSkeletonView.getBottomGroupForTesting().layout(0, 500, 400, 800);
+        mSkeletonView.measure(
+                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        mSkeletonView.layout(0, 0, 500, 1000);
+        FrameLayout headerContainer = mSkeletonView.getHeaderContainerForTesting();
+        assertNotNull(headerContainer);
+        assertTrue(headerContainer.getHeight() > 0);
+        assertEquals(headerContainer.getHeight(), mSkeletonView.getHeaderHeight());
 
-        assertEquals(120, mSkeletonView.getHeaderHeight());
-        assertEquals(300, mSkeletonView.getBottomGroupHeight());
+        ViewGroup bottomGroup = mSkeletonView.getBottomGroupForTesting();
+        assertNotNull(bottomGroup);
+        assertTrue(bottomGroup.getHeight() > 0);
+        assertEquals(bottomGroup.getHeight(), mSkeletonView.getBottomGroupHeight());
     }
 
     @Test
@@ -265,5 +273,61 @@ public class TabBottomSheetSkeletonViewUnitTest {
                     bottomGroup.getChildAt(i).getAlpha(),
                     EPSILON);
         }
+    }
+
+    @Test
+    public void testUpdateTopInset_SetsTopPaddingAndClampsNegative() {
+        FrameLayout headerContainer = mSkeletonView.getHeaderContainerForTesting();
+        assertNotNull(headerContainer);
+        assertEquals(0, headerContainer.getPaddingTop());
+        int baseStart = headerContainer.getPaddingStart();
+        int baseEnd = headerContainer.getPaddingEnd();
+        int baseBottom = headerContainer.getPaddingBottom();
+
+        assertTrue(mSkeletonView.updateTopInset(47));
+        assertEquals(47, headerContainer.getPaddingTop());
+        assertEquals(baseStart, headerContainer.getPaddingStart());
+        assertEquals(baseEnd, headerContainer.getPaddingEnd());
+        assertEquals(baseBottom, headerContainer.getPaddingBottom());
+
+        assertFalse(mSkeletonView.updateTopInset(47));
+        assertTrue(mSkeletonView.updateTopInset(-10));
+        assertEquals(0, headerContainer.getPaddingTop());
+    }
+
+    @Test
+    public void testUpdateTopInset_AppliesToChildAlphasWithoutRelayout() {
+        mSkeletonView.measure(
+                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        mSkeletonView.layout(0, 0, 500, 1000);
+        ViewGroup bottomGroup = mSkeletonView.getBottomGroupForTesting();
+        assertNotNull(bottomGroup);
+        int baseCollisionHeight =
+                mSkeletonView.getHeaderHeight() + mSkeletonView.getBottomGroupHeight();
+
+        assertTrue(mSkeletonView.updateTopInset(36));
+        mSkeletonView.updateChildAlphas(baseCollisionHeight + 24, /* bufferPx= */ 24);
+        assertEquals(0.0f, bottomGroup.getChildAt(0).getAlpha(), EPSILON);
+
+        mSkeletonView.updateChildAlphas(baseCollisionHeight + 36 + 24, /* bufferPx= */ 24);
+        assertEquals(1.0f, bottomGroup.getChildAt(0).getAlpha(), EPSILON);
+    }
+
+    @Test
+    public void testHeaderHeight_MatchesLaidOutHeaderWithTopInset() {
+        TabBottomSheetPeekView peekView = mSkeletonView.getPeekViewForTesting();
+        FrameLayout headerContainer = mSkeletonView.getHeaderContainerForTesting();
+        assertNotNull(peekView);
+        assertNotNull(headerContainer);
+
+        mSkeletonView.updateTopInset(36);
+        mSkeletonView.measure(
+                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        mSkeletonView.layout(0, 0, 500, 1000);
+
+        assertEquals(peekView.getHeight() + 36, mSkeletonView.getHeaderHeight());
+        assertEquals(headerContainer.getHeight(), mSkeletonView.getHeaderHeight());
     }
 }

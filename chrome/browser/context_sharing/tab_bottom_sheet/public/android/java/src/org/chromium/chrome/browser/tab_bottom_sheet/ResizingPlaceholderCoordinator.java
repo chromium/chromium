@@ -31,6 +31,13 @@ public interface ResizingPlaceholderCoordinator {
     default void updateBottomInset(@Px int bottomInset) {}
 
     /**
+     * Updates the top inset of the resizing placeholder view to match the web UI's top safe-area.
+     *
+     * @param topInset The top inset in pixels.
+     */
+    default void updateTopInset(@Px int topInset) {}
+
+    /**
      * Notifies the coordinator whether the sheet is actively in resizing mode.
      *
      * @param isResizing True if resizing mode is active, false otherwise.

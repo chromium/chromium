@@ -181,6 +181,24 @@ public class TabBottomSheetSkeletonView extends FrameLayout {
     }
 
     /**
+     * Updates the top inset of the header container so the header lines up with the web UI.
+     *
+     * @param topInset The top inset in pixels. Negative values are treated as 0.
+     * @return True if the header top padding changed, false otherwise.
+     */
+    public boolean updateTopInset(@Px int topInset) {
+        if (mHeaderContainer == null) return false;
+        @Px int targetPadding = Math.max(0, topInset);
+        if (mHeaderContainer.getPaddingTop() == targetPadding) return false;
+        mHeaderContainer.setPaddingRelative(
+                mHeaderContainer.getPaddingStart(),
+                targetPadding,
+                mHeaderContainer.getPaddingEnd(),
+                mHeaderContainer.getPaddingBottom());
+        return true;
+    }
+
+    /**
      * Updates the proximity alpha of each skeleton element inside the bottom group sequentially as
      * the header container approaches or moves away from it.
      *
@@ -189,7 +207,7 @@ public class TabBottomSheetSkeletonView extends FrameLayout {
      *     fades.
      */
     public void updateChildAlphas(@Px int visibleHeight, @Px int bufferPx) {
-        int headerHeight = getHeaderHeight();
+        int headerHeight = computeHeaderHeightPx();
         if (mBottomGroup == null || headerHeight == 0 || mElementArbitrators.isEmpty()) return;
 
         int firstTop = mElementArbitrators.get(0).getView().getTop();
@@ -259,10 +277,21 @@ public class TabBottomSheetSkeletonView extends FrameLayout {
         }
     }
 
-    /** Returns the measured height of the header container, or 0 if not laid out. */
+    /** Returns the header height used for the fade thresholds, or 0 if not laid out. */
+    @VisibleForTesting
     @Px
     public int getHeaderHeight() {
-        return mHeaderContainer != null ? mHeaderContainer.getHeight() : 0;
+        return computeHeaderHeightPx();
+    }
+
+    // Reads the padding directly so an inset change applies before the header re-lays out.
+    private @Px int computeHeaderHeightPx() {
+        if (mHeaderContainer == null || mPeekView == null || mHeaderContainer.getHeight() == 0) {
+            return 0;
+        }
+        return mPeekView.getHeight()
+                + mHeaderContainer.getPaddingTop()
+                + mHeaderContainer.getPaddingBottom();
     }
 
     /** Returns the measured height of the bottom skeleton group, or 0 if not laid out. */

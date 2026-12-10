@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tab_bottom_sheet;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -1484,9 +1485,116 @@ public class WebViewResizingHelperUnitTest {
         sidePanelHelper.setThinWebView(mMockThinWebView, mMockWebContents);
         ResizeLock sideLock = sidePanelHelper.requestResize();
         assertNotNull(sideLock);
+        sidePanelHelper.updateSafeAreaInsets(
+                /* ignoreCache= */ true, WebViewResizingHelper.NO_SAFE_AREA_OVERRIDE);
         verify(sidePanelCoordinator, never()).updateBottomInset(anyInt());
+        verify(sidePanelCoordinator, never()).updateTopInset(anyInt());
         sideLock.unlock();
         sidePanelHelper.destroy();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.TAB_BOTTOM_SHEET,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE
+    })
+    public void testPlaceholderCoordinator_EdgeToEdge_UpdatesTopInsetToWebUiTopMargin() {
+        ResizingPlaceholderCoordinator coordinator = mock(ResizingPlaceholderCoordinator.class);
+        doReturn(coordinator)
+                .when(mMockComponentProvider)
+                .createResizingPlaceholderCoordinator(any(), anyInt(), anyInt());
+        int webUiTopMarginPx =
+                mContext.getResources()
+                        .getDimensionPixelSize(R.dimen.tab_bottom_sheet_web_ui_top_margin);
+
+        mHelper.setThinWebView(mMockThinWebView, mMockWebContents);
+        ResizeLock lock = mHelper.requestResize();
+        assertNotNull(lock);
+        verify(coordinator).updateTopInset(webUiTopMarginPx);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.TAB_BOTTOM_SHEET,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE
+    })
+    public void testPlaceholderCoordinator_FractionalDensity_TopInsetMatchesWebContentsRounding() {
+        // Resources resolve at density 1.0, so a mocked 1.75 scale makes px and dp rounding differ.
+        when(mMockDisplayAndroid.getDipScale()).thenReturn(1.75f);
+        ResizingPlaceholderCoordinator coordinator = mock(ResizingPlaceholderCoordinator.class);
+        doReturn(coordinator)
+                .when(mMockComponentProvider)
+                .createResizingPlaceholderCoordinator(any(), anyInt(), anyInt());
+        int webUiTopMarginPx =
+                mContext.getResources()
+                        .getDimensionPixelSize(R.dimen.tab_bottom_sheet_web_ui_top_margin);
+        int expectedTopDip = (int) Math.ceil(webUiTopMarginPx / 1.75f);
+        int expectedTopPx = Math.round(expectedTopDip * 1.75f);
+        assertNotEquals(webUiTopMarginPx, expectedTopPx);
+
+        mHelper.setThinWebView(mMockThinWebView, mMockWebContents);
+        ResizeLock lock = mHelper.requestResize();
+        assertNotNull(lock);
+        verify(mMockWebContents).setDisplayCutoutSafeArea(eq(new Rect(0, expectedTopDip, 0, 0)));
+        verify(coordinator).updateTopInset(expectedTopPx);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.TAB_BOTTOM_SHEET,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE
+    })
+    public void testUpdateSafeAreaInsets_DipScaleChange_PushesNewTopInsetOnce() {
+        ResizingPlaceholderCoordinator coordinator = mock(ResizingPlaceholderCoordinator.class);
+        doReturn(coordinator)
+                .when(mMockComponentProvider)
+                .createResizingPlaceholderCoordinator(any(), anyInt(), anyInt());
+        int webUiTopMarginPx =
+                mContext.getResources()
+                        .getDimensionPixelSize(R.dimen.tab_bottom_sheet_web_ui_top_margin);
+        mHelper.setThinWebView(mMockThinWebView, mMockWebContents);
+        ResizeLock lock = mHelper.requestResize();
+        assertNotNull(lock);
+        verify(coordinator).updateTopInset(webUiTopMarginPx);
+
+        // The safe-area Rect is reused across calls, so only count invocations from here on.
+        clearInvocations(mMockWebContents);
+        when(mMockDisplayAndroid.getDipScale()).thenReturn(1.75f);
+        int expectedTopDip = (int) Math.ceil(webUiTopMarginPx / 1.75f);
+        int expectedTopPx = Math.round(expectedTopDip * 1.75f);
+        mHelper.updateSafeAreaInsets(
+                /* ignoreCache= */ false, WebViewResizingHelper.NO_SAFE_AREA_OVERRIDE);
+        verify(coordinator).updateTopInset(expectedTopPx);
+        verify(mMockWebContents).setDisplayCutoutSafeArea(eq(new Rect(0, expectedTopDip, 0, 0)));
+
+        clearInvocations(coordinator);
+        mHelper.updateSafeAreaInsets(
+                /* ignoreCache= */ false, WebViewResizingHelper.NO_SAFE_AREA_OVERRIDE);
+        verify(coordinator, never()).updateTopInset(anyInt());
+        verify(mMockWebContents, times(1)).setDisplayCutoutSafeArea(any());
+
+        mHelper.updateSafeAreaInsets(
+                /* ignoreCache= */ true, WebViewResizingHelper.NO_SAFE_AREA_OVERRIDE);
+        verify(coordinator).updateTopInset(expectedTopPx);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET)
+    @DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE)
+    public void testPlaceholderCoordinator_NoEdgeToEdge_DoesNotUpdateTopInset() {
+        ResizingPlaceholderCoordinator coordinator = mock(ResizingPlaceholderCoordinator.class);
+        doReturn(coordinator)
+                .when(mMockComponentProvider)
+                .createResizingPlaceholderCoordinator(any(), anyInt(), anyInt());
+
+        mHelper.setThinWebView(mMockThinWebView, mMockWebContents);
+        ResizeLock lock = mHelper.requestResize();
+        assertNotNull(lock);
+        verify(mMockComponentProvider)
+                .createResizingPlaceholderCoordinator(any(), anyInt(), anyInt());
+        mHelper.updateSafeAreaInsets(
+                /* ignoreCache= */ true, WebViewResizingHelper.NO_SAFE_AREA_OVERRIDE);
+        verify(coordinator, never()).updateTopInset(anyInt());
     }
 
     @Test

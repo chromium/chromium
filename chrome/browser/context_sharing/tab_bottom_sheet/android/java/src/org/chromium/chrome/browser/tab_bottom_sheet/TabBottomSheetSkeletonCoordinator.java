@@ -86,6 +86,13 @@ public class TabBottomSheetSkeletonCoordinator implements ResizingPlaceholderCoo
         }
     }
 
+    @Override
+    public void updateTopInset(@Px int topInset) {
+        if (mSkeletonView.updateTopInset(topInset) && mLastVisibleHeight > 0) {
+            updateAlpha();
+        }
+    }
+
     private void updateAlpha() {
         mSkeletonView.updateChildAlphas(mLastVisibleHeight, mBufferPx);
     }

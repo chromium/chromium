@@ -14,6 +14,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -259,5 +260,31 @@ public class TabBottomSheetSkeletonCoordinatorUnitTest {
 
         mCoordinator.updateBottomInset(0);
         assertEquals(1.0f, bottomGroup.getChildAt(0).getAlpha(), EPSILON);
+    }
+
+    @Test
+    public void testUpdateTopInset_SetsHeaderTopPadding() {
+        TabBottomSheetSkeletonView skeletonView = mCoordinator.getSkeletonViewForTesting();
+        FrameLayout headerContainer = skeletonView.getHeaderContainerForTesting();
+        assertNotNull(headerContainer);
+
+        mCoordinator.updateTopInset(47);
+        assertEquals(47, headerContainer.getPaddingTop());
+    }
+
+    @Test
+    public void testUpdateTopInset_AfterLayout_UpdatesAlphasImmediately() {
+        TabBottomSheetSkeletonView skeletonView = mCoordinator.getSkeletonViewForTesting();
+        ViewGroup bottomGroup = skeletonView.getBottomGroupForTesting();
+        assertNotNull(bottomGroup);
+        int bufferPx =
+                mContext.getResources()
+                        .getDimensionPixelSize(R.dimen.tab_bottom_sheet_skeleton_buffer);
+        int baseHeight = skeletonView.getHeaderHeight() + skeletonView.getBottomGroupHeight();
+        mCoordinator.updateVisibleHeight(baseHeight + bufferPx);
+        assertEquals(1.0f, bottomGroup.getChildAt(0).getAlpha(), EPSILON);
+
+        mCoordinator.updateTopInset(bufferPx);
+        assertEquals(0.0f, bottomGroup.getChildAt(0).getAlpha(), EPSILON);
     }
 }

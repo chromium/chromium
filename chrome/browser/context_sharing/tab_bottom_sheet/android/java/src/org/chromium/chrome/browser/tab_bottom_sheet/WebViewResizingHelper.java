@@ -90,6 +90,7 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
     private boolean mPlaceholderInitialized;
     private @Px int mLastPlaceholderHeight = -1;
     private @Px int mLastPlaceholderBottomInsetPx = -1;
+    private @Px int mLastPlaceholderTopInsetPx = -1;
     private @Nullable Callback<Integer> mBottomSafeAreaInsetObserver;
     private @Px int mLastObservedBottomInsetPx = -1;
     private @Nullable ThinWebView mThinWebView;
@@ -217,6 +218,9 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
                                 : getBottomSafeAreaInsetPx();
                 mLastPlaceholderBottomInsetPx = bottomInsetPx;
                 mPlaceholderCoordinator.updateBottomInset(bottomInsetPx);
+                mLastPlaceholderTopInsetPx =
+                        getWebUiTopSafeAreaPx(mWindowAndroid.getDisplay().getDipScale());
+                mPlaceholderCoordinator.updateTopInset(mLastPlaceholderTopInsetPx);
             }
             if (mLastPlaceholderHeight >= 0) {
                 mPlaceholderCoordinator.updateVisibleHeight(mLastPlaceholderHeight);
@@ -231,6 +235,7 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
         }
         mLastPlaceholderHeight = -1;
         mLastPlaceholderBottomInsetPx = -1;
+        mLastPlaceholderTopInsetPx = -1;
         mLastSafeAreaInsets.set(0, 0, 0, -1);
         mBottomSafeAreaInsetObserver = null;
         resetInternal(/* reattachPlaceholder= */ false);
@@ -343,6 +348,7 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
             return;
         }
 
+        float dipScale = mWindowAndroid.getDisplay().getDipScale();
         @Px
         int bottomInsetPx =
                 bottomSafeAreaOverridePx >= 0
@@ -352,6 +358,12 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
                 && (ignoreCache || mLastPlaceholderBottomInsetPx != bottomInsetPx)) {
             mLastPlaceholderBottomInsetPx = bottomInsetPx;
             mPlaceholderCoordinator.updateBottomInset(bottomInsetPx);
+        }
+        @Px int topInsetPx = getWebUiTopSafeAreaPx(dipScale);
+        if (mPlaceholderCoordinator != null
+                && (ignoreCache || mLastPlaceholderTopInsetPx != topInsetPx)) {
+            mLastPlaceholderTopInsetPx = topInsetPx;
+            mPlaceholderCoordinator.updateTopInset(topInsetPx);
         }
         if (mBottomSafeAreaInsetObserver != null
                 && (ignoreCache || mLastObservedBottomInsetPx != bottomInsetPx)) {
@@ -363,15 +375,25 @@ public class WebViewResizingHelper implements ImeResizePredictor.Delegate {
             return;
         }
 
-        float dipScale = mWindowAndroid.getDisplay().getDipScale();
+        int topInsetDip = getWebUiTopSafeAreaDip(dipScale);
         int bottomInsetDip = (int) Math.ceil(bottomInsetPx / dipScale);
-        if (!ignoreCache && mLastSafeAreaInsets.bottom == bottomInsetDip) {
+        if (!ignoreCache
+                && mLastSafeAreaInsets.top == topInsetDip
+                && mLastSafeAreaInsets.bottom == bottomInsetDip) {
             return;
         }
 
-        int topInsetDip = (int) Math.ceil(mWebUiTopMarginPx / dipScale);
         mLastSafeAreaInsets.set(0, topInsetDip, 0, bottomInsetDip);
         mWebContents.setDisplayCutoutSafeArea(mLastSafeAreaInsets);
+    }
+
+    private int getWebUiTopSafeAreaDip(float dipScale) {
+        return (int) Math.ceil(mWebUiTopMarginPx / dipScale);
+    }
+
+    // Rounds through dips so the skeleton matches the top safe-area WebContents receives.
+    private @Px int getWebUiTopSafeAreaPx(float dipScale) {
+        return Math.round(getWebUiTopSafeAreaDip(dipScale) * dipScale);
     }
 
     private @Px int getBottomSafeAreaInsetPx() {
