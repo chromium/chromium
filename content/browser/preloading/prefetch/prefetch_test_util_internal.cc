@@ -96,7 +96,8 @@ CreateStreamingURLLoaderWithoutPrefetchContainerForTests(
         on_receive_redirect,
     NotReachedTagForTestsOr<base::RunLoop*> on_head_received,
     std::optional<PrefetchErrorOnResponseReceived> error_on_response_received,
-    base::TimeDelta timeout_duration) {
+    base::TimeDelta timeout_duration,
+    bool is_reusable) {
   auto on_complete_callback = base::BindOnce(
       [](NotReachedTagForTestsOr<base::RunLoop*> on_complete, bool is_success,
          const network::URLLoaderCompletionStatus& completion_status) {
@@ -123,7 +124,7 @@ CreateStreamingURLLoaderWithoutPrefetchContainerForTests(
 
   auto response_reader = base::MakeRefCounted<PrefetchResponseReader>(
       std::move(on_head_received_callback), std::move(on_complete_callback),
-      perfetto::Flow::ProcessScoped(0));
+      perfetto::Flow::ProcessScoped(0), is_reusable);
   return std::make_tuple(
       response_reader,
       CreateStreamingURLLoaderForTests(

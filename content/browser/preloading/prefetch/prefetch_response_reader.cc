@@ -49,13 +49,23 @@ bool PrefetchResponseReader::Servable(
   switch (load_state()) {
     case LoadState::kResponseReceived:
       // If the response hasn't been completed yet, we can still serve the
-      // prefetch (depending on |head_|).
+      // prefetch (depending on |head_|), unless `!is_reusable_` and `body_` was
+      // already handed off to a consumer.
       CHECK(!response_complete_time_);
+      if (!is_reusable_ && !body_) {
+        return false;
+      }
+
       return true;
 
     case LoadState::kCompleted:
-      // Prefetch is servable as long as it is fresh.
+      // Prefetch is servable as long as it is fresh and (when `!is_reusable_`)
+      // `body_` was not already handed off to a consumer.
       CHECK(response_complete_time_);
+      if (!is_reusable_ && !body_) {
+        return false;
+      }
+
       return base::TimeTicks::Now() <
              response_complete_time_.value() + cacheable_duration;
 
@@ -103,11 +113,13 @@ bool PrefetchResponseReader::MatchesCookieIndices(
 PrefetchResponseReader::PrefetchResponseReader(
     OnPrefetchDeterminedHeadCallback on_determined_head_callback,
     OnPrefetchResponseCompletedCallback on_prefetch_response_completed_callback,
-    perfetto::Flow flow)
+    perfetto::Flow flow,
+    bool is_reusable)
     : on_determined_head_callback_(std::move(on_determined_head_callback)),
       on_prefetch_response_completed_callback_(
           std::move(on_prefetch_response_completed_callback)),
-      flow_(std::move(flow)) {
+      flow_(std::move(flow)),
+      is_reusable_(is_reusable) {
   serving_url_loader_receivers_.set_disconnect_handler(base::BindRepeating(
       &PrefetchResponseReader::OnServingURLLoaderMojoDisconnect,
       weak_ptr_factory_.GetWeakPtr()));
@@ -162,9 +174,14 @@ PrefetchResponseReader::CreateRequestHandler() {
     case LoadState::kResponseReceived:
     case LoadState::kCompleted:
     case LoadState::kFailed:
-      if (body_tee_) {
-        body = body_tee_->Clone();
+      if (is_reusable_) {
+        if (body_tee_) {
+          body = body_tee_->Clone();
+        }
+      } else {
+        body = std::move(body_);
       }
+
       if (!body) {
         // This might be because `CreateRequestHandler()` is called for the
         // second time.
@@ -174,9 +191,11 @@ PrefetchResponseReader::CreateRequestHandler() {
             true);
         return {};
       }
+
       break;
 
     case LoadState::kRedirectHandled:
+      CHECK(!body_);
       CHECK(!body_tee_);
       break;
 
@@ -202,6 +221,13 @@ void PrefetchResponseReader::BindAndStart(
     const network::ResourceRequest& resource_request,
     mojo::PendingReceiver<network::mojom::URLLoader> receiver,
     mojo::PendingRemote<network::mojom::URLLoaderClient> client) {
+  if (!is_reusable_ && load_state() != LoadState::kRedirectHandled) {
+    // Only one client is allowed for non-redirect responses when
+    // `!is_reusable_`. Redirect hops have no body and may serve overlapping
+    // navigations until the final hop's `body_` is consumed.
+    CHECK(serving_url_loader_clients_.empty());
+  }
+
   serving_url_loader_receivers_.Add(this, std::move(receiver));
   ServingUrlLoaderClientId client_id =
       serving_url_loader_clients_.Add(std::move(client));
@@ -448,6 +474,7 @@ void PrefetchResponseReader::OnReceiveResponse(
   CHECK_EQ(load_state(), LoadState::kStarted);
   CHECK(!head_);
   CHECK(head);
+  CHECK(!body_);
   CHECK(!body_tee_);
   CHECK(!service_worker_handle_);
   CHECK(serving_url_loader_clients_.empty());
@@ -473,8 +500,18 @@ void PrefetchResponseReader::OnReceiveResponse(
   StoreInfoFromResponseHead(*head);
 
   head_ = std::move(head);
-  body_tee_ = base::MakeRefCounted<PrefetchDataPipeTee>(
-      std::move(body), GetPrefetchDataPipeTeeBodySizeLimit(), flow_);
+  if (new_load_state == LoadState::kResponseReceived) {
+    base::UmaHistogramBoolean(
+        "Preloading.Prefetch.PrefetchResponseReaderBypassedDataPipeTee",
+        !is_reusable_);
+  }
+
+  if (is_reusable_) {
+    body_tee_ = base::MakeRefCounted<PrefetchDataPipeTee>(
+        std::move(body), GetPrefetchDataPipeTeeBodySizeLimit(), flow_);
+  } else {
+    body_ = std::move(body);
+  }
 
   SetLoadStateAndAddEventToQueue(
       new_load_state,

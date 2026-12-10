@@ -70,7 +70,8 @@ CreateStreamingURLLoaderWithoutPrefetchContainerForTests(
     NotReachedTagForTestsOr<base::RunLoop*> on_head_received,
     std::optional<PrefetchErrorOnResponseReceived> error_on_response_received =
         std::nullopt,
-    base::TimeDelta timeout_duration = {});
+    base::TimeDelta timeout_duration = {},
+    bool is_reusable = true);
 
 // The centralized helper to create `PrefetchStreamingURLLoader` associated with
 // - `PrefetchContainer` (possibly nullptr) and

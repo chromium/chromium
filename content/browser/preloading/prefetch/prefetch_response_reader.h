@@ -56,7 +56,8 @@ class CONTENT_EXPORT PrefetchResponseReader final
       OnPrefetchDeterminedHeadCallback on_determined_head_callback,
       OnPrefetchResponseCompletedCallback
           on_prefetch_response_completed_callback,
-      perfetto::Flow flow);
+      perfetto::Flow flow,
+      bool is_reusable = true);
 
   void SetStreamingURLLoader(
       base::WeakPtr<PrefetchStreamingURLLoader> streaming_url_loader);
@@ -171,6 +172,10 @@ class CONTENT_EXPORT PrefetchResponseReader final
     return completion_status_;
   }
 
+  const PrefetchDataPipeTee* GetBodyTeeForTesting() const {
+    return body_tee_.get();
+  }
+
   base::WeakPtr<PrefetchResponseReader> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
@@ -265,6 +270,10 @@ class CONTENT_EXPORT PrefetchResponseReader final
   OnPrefetchResponseCompletedCallback on_prefetch_response_completed_callback_;
 
   perfetto::Flow flow_;
+  // If true, the body is reusable with help of `PrefetchDataPipeTee`. If
+  // false, the raw Network Service data pipe is held unbuffered in `body_`
+  // without draining until a consumer attaches.
+  const bool is_reusable_{true};
 
   // Used for UMA recording.
   // TODO(crbug.com/40064891): we might want to adapt these flags and UMA
@@ -295,6 +304,9 @@ class CONTENT_EXPORT PrefetchResponseReader final
 
   // The prefetched data and metadata. Not set for a redirect response.
   network::mojom::URLResponseHeadPtr head_;
+  // `body_` is set/used only when `!is_reusable_`.
+  mojo::ScopedDataPipeConsumerHandle body_;
+  // `body_tee_` is set/used only when `is_reusable_`.
   scoped_refptr<PrefetchDataPipeTee> body_tee_;
   std::optional<network::URLLoaderCompletionStatus> completion_status_;
   // Recorded on `OnComplete` and used to check if the prefetch data is still

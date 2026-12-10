@@ -373,6 +373,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Preloading.Prefetch.PrefetchResponseReaderBypassedDataPipeTee"
+    enum="Boolean" expires_after="2027-09-12">
+  <owner>kenoss@chromium.org</owner>
+  <owner>chrome-prerendering@google.com</owner>
+  <summary>
+    Records whether `PrefetchResponseReader::OnReceiveResponse` bypassed
+    `PrefetchDataPipeTee` (`true`) or instantiated `PrefetchDataPipeTee`
+    (`false`). Recorded once per servable non-redirect prefetch response
+    received.
+  </summary>
+</histogram>
+
 <histogram
     name="Preloading.Prefetch.PrefetchResponseReaderCreateRequestHandlerInvalidBody"
     units="bool" expires_after="2025-04-17">
