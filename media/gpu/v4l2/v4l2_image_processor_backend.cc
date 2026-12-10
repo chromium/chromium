@@ -20,6 +20,7 @@
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
@@ -48,7 +49,7 @@ std::optional<gfx::GpuMemoryBufferHandle> CreateHandle(
   return handle;
 }
 
-void FillV4L2BufferByGpuMemoryBufferHandle(
+bool FillV4L2BufferByGpuMemoryBufferHandle(
     const Fourcc& fourcc,
     const gfx::Size& coded_size,
     const gfx::GpuMemoryBufferHandle& gmb_handle,
@@ -57,6 +58,11 @@ void FillV4L2BufferByGpuMemoryBufferHandle(
   const size_t num_planes = GetNumPlanesOfV4L2PixFmt(fourcc.ToV4L2PixFmt());
   const std::vector<gfx::NativePixmapPlane>& planes =
       gmb_handle.native_pixmap_handle().planes;
+  if (planes.size() < num_planes) {
+    VLOGF(1) << "Not enough planes in GpuMemoryBufferHandle: " << planes.size()
+             << " < " << num_planes;
+    return false;
+  }
 
   for (size_t i = 0; i < num_planes; ++i) {
     if (fourcc.IsMultiPlanar()) {
@@ -64,18 +70,36 @@ void FillV4L2BufferByGpuMemoryBufferHandle(
       // is not defined in V4L2 specification, so we abuse data_offset for
       // now. Fix it when we have the right interface, including any
       // necessary validation and potential alignment
-      buffer->SetPlaneDataOffset(i, planes[i].offset);
+      uint32_t data_offset = 0;
+      uint32_t plane_size_plus_offset = 0;
+      if (!base::CheckedNumeric<uint32_t>(planes[i].offset)
+               .AssignIfValid(&data_offset) ||
+          !base::CheckAdd(planes[i].size, planes[i].offset)
+               .AssignIfValid(&plane_size_plus_offset)) {
+        VLOGF(1) << "Plane " << i << " size (" << planes[i].size
+                 << ") + offset (" << planes[i].offset << ") overflows";
+        return false;
+      }
+      buffer->SetPlaneDataOffset(i, data_offset);
 
       // V4L2 counts data_offset as used bytes
-      buffer->SetPlaneSize(i, planes[i].size + planes[i].offset);
+      buffer->SetPlaneSize(i, plane_size_plus_offset);
       // Workaround: filling length should not be needed. This is a bug of
       // videobuf2 library.
-      buffer->SetPlaneBytesUsed(i, planes[i].size + planes[i].offset);
+      buffer->SetPlaneBytesUsed(i, plane_size_plus_offset);
     } else {
       // There is no need of filling data_offset for a single-planar format.
-      buffer->SetPlaneBytesUsed(i, planes[i].size);
+      uint32_t bytes_used = 0;
+      if (!base::CheckedNumeric<uint32_t>(planes[i].size)
+               .AssignIfValid(&bytes_used)) {
+        VLOGF(1) << "Plane " << i << " size (" << planes[i].size
+                 << ") overflows";
+        return false;
+      }
+      buffer->SetPlaneBytesUsed(i, bytes_used);
     }
   }
+  return true;
 }
 
 bool AllocateV4L2Buffers(V4L2Queue* queue,
@@ -881,8 +905,12 @@ bool V4L2ImageProcessorBackend::EnqueueInputRecord(
         return false;
       }
 
-      FillV4L2BufferByGpuMemoryBufferHandle(
-          input_config_.fourcc, input_config_.size, *input_handle, &buffer);
+      if (!FillV4L2BufferByGpuMemoryBufferHandle(input_config_.fourcc,
+                                                 input_config_.size,
+                                                 *input_handle, &buffer)) {
+        NotifyError();
+        return false;
+      }
       if (!std::move(buffer).QueueDMABuf(
               input_handle->native_pixmap_handle().planes)) {
         VPLOGF(1) << "Failed to queue a DMABUF buffer to input queue";
@@ -920,8 +948,12 @@ bool V4L2ImageProcessorBackend::EnqueueOutputRecord(
         return false;
       }
 
-      FillV4L2BufferByGpuMemoryBufferHandle(
-          output_config_.fourcc, output_config_.size, *output_handle, &buffer);
+      if (!FillV4L2BufferByGpuMemoryBufferHandle(output_config_.fourcc,
+                                                 output_config_.size,
+                                                 *output_handle, &buffer)) {
+        NotifyError();
+        return false;
+      }
       return std::move(buffer).QueueDMABuf(
           output_handle->native_pixmap_handle().planes);
     }
