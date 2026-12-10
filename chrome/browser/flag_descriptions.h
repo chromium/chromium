@@ -3387,6 +3387,12 @@ inline constexpr char kMigrateSyncingUserToSignedInDescription[] =
     "When enabled, a syncing user is migrated to the signed in non-syncing "
     "state on the next browser startup.";
 
+inline constexpr char kMobileContextualSuggestionsName[] =
+    "Mobile contextual suggestions";
+inline constexpr char kMobileContextualSuggestionsDescription[] =
+    "Suppresses Most Visited tiles on Android web zero-suggest and configures "
+    "contextual suggestions and Ask Google shortcut placement.";
+
 inline constexpr char kMobilePromoOnDesktopForcePromoTypeName[] =
     "Force iOS Promo Type";
 inline constexpr char kMobilePromoOnDesktopForcePromoTypeDescription[] =

@@ -178,6 +178,12 @@ BASE_DECLARE_FEATURE(kOmniboxUrlBarAimNaturalTextIme);
 BASE_DECLARE_FEATURE(kOmniboxSkipRedundantLocationBarUpdates);
 BASE_DECLARE_FEATURE(kOmniboxDisableTabsForCanvas);
 BASE_DECLARE_FEATURE(kOmniboxAimOpenInNewTab);
+
+// Enables contextual suggestions about the current page in the mobile omnibox:
+// suppresses Most Visited tiles on web zero-suggest and configures contextual
+// suggestions and the Ask Google shortcut. See
+// `omnibox_feature_configs::MobileContextualSuggestions` for the arms.
+BASE_DECLARE_FEATURE(kMobileContextualSuggestions);
 BASE_DECLARE_FEATURE(kAim3pEntrypoint);
 extern const base::FeatureParam<bool> kAim3pEntrypointDebug;
 

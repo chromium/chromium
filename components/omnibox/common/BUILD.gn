@@ -92,6 +92,7 @@ source_set("unit_tests") {
   sources = [
     "composebox_features_unittest.cc",
     "logger_unittest.cc",
+    "omnibox_feature_configs_unittest.cc",
     "string_cleaning_unittest.cc",
   ]
   deps = [

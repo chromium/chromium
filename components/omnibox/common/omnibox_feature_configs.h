@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_OMNIBOX_COMMON_OMNIBOX_FEATURE_CONFIGS_H_
 #define COMPONENTS_OMNIBOX_COMMON_OMNIBOX_FEATURE_CONFIGS_H_
 
+#include <cstddef>
 #include <string>
 #include <unordered_set>
 
@@ -401,6 +402,47 @@ struct ForceAllowedToBeDefault : Config<ForceAllowedToBeDefault> {
   ForceAllowedToBeDefault& operator=(ForceAllowedToBeDefault&&);
   ~ForceAllowedToBeDefault();
   bool enabled;
+};
+
+// A config struct for `omnibox::kMobileContextualSuggestions` (Clank LE arms).
+struct MobileContextualSuggestions : Config<MobileContextualSuggestions> {
+  enum class Arm {
+    // Arm 1: Suppresses MVT tiles on web ZPS while keeping Polaris
+    // ("Related to this page") suggestions.
+    kMvtAblation,
+    // Arm 2 (aligned direction): Suppresses MVT tiles, shows section title
+    // with contextual suggestions, and places the Ask shortcut at the bottom.
+    kTitleAskBottom,
+    // Arm 3: Suppresses MVT tiles, shows section title, places the Ask
+    // shortcut at the top, followed by contextual suggestions.
+    kTitleAskTop,
+    // Arm 4: Suppresses MVT tiles, omits section title, places the Ask
+    // shortcut at the top, followed by contextual suggestions.
+    kNoTitleAskTop,
+  };
+
+  MobileContextualSuggestions();
+  MobileContextualSuggestions(const MobileContextualSuggestions&);
+  MobileContextualSuggestions(MobileContextualSuggestions&&) noexcept;
+  MobileContextualSuggestions& operator=(const MobileContextualSuggestions&);
+  MobileContextualSuggestions& operator=(MobileContextualSuggestions&&);
+  ~MobileContextualSuggestions();
+
+  bool enabled{};
+  Arm arm{Arm::kTitleAskBottom};
+  size_t contextual_suggestions_limit{2u};
+
+  // Returns whether the contextual suggestions section header should be shown.
+  bool ShowSectionTitle() const;
+  // Returns whether the Ask shortcut should appear above contextual
+  // suggestions.
+  bool AskShortcutFirst() const;
+  // Returns the maximum number of contextual suggestions to display (0 when
+  // disabled or in `Arm::kMvtAblation`).
+  size_t EffectiveContextualSuggestionsLimit() const;
+  // Returns the maximum number of Ask shortcut rows to display (0 when disabled
+  // or in `Arm::kMvtAblation`).
+  size_t AskShortcutLimit() const;
 };
 
 // If enabled, injects a mock search engine using the same format as policy

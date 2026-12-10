@@ -11,6 +11,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/top_sites.h"
 #include "components/history/core/browser/top_sites_impl.h"
@@ -26,6 +27,12 @@
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "ui/base/device_form_factor.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
+#endif
 
 namespace {
 struct TestData {
@@ -429,6 +436,37 @@ TEST_F(MostVisitedSitesProviderTest, AllowMostVisitedSitesSuggestions) {
       &client_, BuildAutocompleteInput(WEB_URL, WEB_URL, OEP::OTHER,
                                        OFT::INTERACTION_FOCUS)));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(MostVisitedSitesProviderTest,
+       MobileContextualSuggestionsSuppressesMvtOnWeb) {
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      scoped_config;
+  scoped_config.Get().enabled = true;
+
+  EXPECT_FALSE(provider_->AllowMostVisitedSitesSuggestions(
+      &client_, BuildAutocompleteInput(WEB_URL, WEB_URL, OEP::OTHER,
+                                       OFT::INTERACTION_FOCUS)));
+  EXPECT_TRUE(provider_->AllowMostVisitedSitesSuggestions(
+      &client_,
+      BuildAutocompleteInput(WEB_URL, WEB_URL, OEP::ANDROID_SHORTCUTS_WIDGET,
+                             OFT::INTERACTION_FOCUS)));
+
+  // Non-Google default search engines keep Most Visited tiles on web ZPS.
+  TemplateURLService* template_url_service = client_.GetTemplateURLService();
+  TemplateURLData data;
+  data.SetShortName(u"other");
+  data.SetURL("https://www.notgoogle.com/?q={searchTerms}");
+  TemplateURL* non_google =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  template_url_service->SetUserSelectedDefaultSearchProvider(non_google);
+
+  EXPECT_TRUE(provider_->AllowMostVisitedSitesSuggestions(
+      &client_, BuildAutocompleteInput(WEB_URL, WEB_URL, OEP::OTHER,
+                                       OFT::INTERACTION_FOCUS)));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(MostVisitedSitesProviderTest, NoSRPCoverage) {
   EXPECT_FALSE(provider_->AllowMostVisitedSitesSuggestions(

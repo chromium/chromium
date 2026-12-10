@@ -700,6 +700,16 @@ inline constexpr base::FeatureParam<bool>
 // <-- Fusebox
 #endif
 
+// Mobile Contextual Suggestions -->
+// Returns whether `omnibox::kMobileContextualSuggestions` applies to
+// `page_classification` on the current device and default search engine
+// (Android non-desktop, Google default search engine, non-widget/non-CCT web
+// page). `template_url_service` may be null, in which case this returns false.
+bool IsMobileContextualSuggestionsEligible(
+    metrics::OmniboxEventProto::PageClassification page_classification,
+    const TemplateURLService* template_url_service);
+// <-- Mobile Contextual Suggestions
+
 // New params should be inserted above this comment. They should be ordered
 // consistently with `omnibox_features.h`. They should be formatted as:
 // - Short comment categorizing the relevant features & params.

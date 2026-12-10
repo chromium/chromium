@@ -6947,6 +6947,11 @@
     "expiry_milestone": 180
   },
   {
+    "name": "mobile-contextual-suggestions",
+    "owners": [ "ender@chromium.org", "chrome-mobile-search@google.com" ],
+    "expiry_milestone": 175
+  },
+  {
     "name": "mobile-ntp-promo-on-desktop",
     "owners": [ "hiramahmood@google.com", "bling-pandamonium@google.com" ],
     "expiry_milestone": 152

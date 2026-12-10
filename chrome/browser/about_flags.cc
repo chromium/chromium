@@ -4542,6 +4542,21 @@ const FeatureEntry::FeatureVariation kContextualTasksEntryPointsVariations[] = {
      kContextualTasksEntryPointsWithForcedToolbarButton, nullptr}};
 
 #if BUILDFLAG(IS_ANDROID)
+const FeatureEntry::FeatureParam kMobileContextualSuggestionsArm1[] = {
+    {"arm", "mvt_ablation"}};
+const FeatureEntry::FeatureParam kMobileContextualSuggestionsArm3[] = {
+    {"arm", "title_ask_top"}};
+const FeatureEntry::FeatureParam kMobileContextualSuggestionsArm4[] = {
+    {"arm", "no_title_ask_top"}};
+
+const FeatureEntry::FeatureVariation kMobileContextualSuggestionsVariations[] =
+    {
+        {"(Arm 1: MVT ablation)", kMobileContextualSuggestionsArm1, nullptr},
+        {"(Arm 3: Title + ask top)", kMobileContextualSuggestionsArm3, nullptr},
+        {"(Arm 4: Ask top, no title)", kMobileContextualSuggestionsArm4,
+         nullptr},
+};
+
 const FeatureEntry::FeatureParam kAnimatedProgressBar30FpsCap[] = {
     {"fps_cap", "30"}};
 const FeatureEntry::FeatureParam kAnimatedProgressBar60FpsCap[] = {
@@ -13800,6 +13815,15 @@ const FeatureEntry kFeatureEntries[] = {
     {"page-content-sharing", flag_descriptions::kPageContentSharingName,
      flag_descriptions::kPageContentSharingDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(page_content_sharing::features::kPageContentSharing)},
+
+#if BUILDFLAG(IS_ANDROID)
+    {"mobile-contextual-suggestions",
+     flag_descriptions::kMobileContextualSuggestionsName,
+     flag_descriptions::kMobileContextualSuggestionsDescription, kOsAndroid,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(omnibox::kMobileContextualSuggestions,
+                                    kMobileContextualSuggestionsVariations,
+                                    "MobileContextualSuggestions")},
+#endif  // BUILDFLAG(IS_ANDROID)
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum

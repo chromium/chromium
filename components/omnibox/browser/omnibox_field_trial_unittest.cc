@@ -12,13 +12,25 @@
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/history/core/browser/url_database.h"
+#include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/search/search.h"
+#include "components/search_engines/search_engines_test_environment.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/variations/variations_associated_data.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#endif
 
 using metrics::OmniboxEventProto;
 
@@ -304,4 +316,54 @@ TEST_F(OmniboxFieldTrialTest, GetSuggestPollingStrategy) {
   VerifySuggestPollingStrategy(
       "true", nullptr, true,
       OmniboxFieldTrial::kDefaultMinimumTimeBetweenSuggestQueriesMs);
+}
+
+TEST_F(OmniboxFieldTrialTest, IsMobileContextualSuggestionsEligible) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  search_engines::SearchEnginesTestEnvironment search_engines_test_environment;
+  TemplateURLService* template_url_service =
+      search_engines_test_environment.template_url_service();
+  omnibox_feature_configs::ScopedConfigForTesting<
+      omnibox_feature_configs::MobileContextualSuggestions>
+      scoped_config;
+
+  // Disabled by default.
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER, template_url_service));
+
+  scoped_config.Get().enabled = true;
+#if BUILDFLAG(IS_ANDROID)
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+
+  base::android::device_info::set_is_desktop_for_testing(true);
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER, template_url_service));
+
+  base::android::device_info::set_is_desktop_for_testing(false);
+  EXPECT_TRUE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER, template_url_service));
+  EXPECT_TRUE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER_ZPS_PREFETCH, template_url_service));
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::ANDROID_SHORTCUTS_WIDGET, template_url_service));
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER_ON_CCT, template_url_service));
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::NTP, template_url_service));
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER, /*template_url_service=*/nullptr));
+
+  TemplateURLData data;
+  data.SetShortName(u"other");
+  data.SetURL("https://www.notgoogle.com/?q={searchTerms}");
+  TemplateURL* non_google =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  template_url_service->SetUserSelectedDefaultSearchProvider(non_google);
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER, template_url_service));
+#else
+  EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+      OmniboxEventProto::OTHER, template_url_service));
+#endif
 }

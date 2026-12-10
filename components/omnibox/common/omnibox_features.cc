@@ -205,6 +205,8 @@ BASE_FEATURE(kOmniboxDisableTabsForCanvas, ENABLED);
 // in a new tab instead of navigating away from the current page.
 BASE_FEATURE(kOmniboxAimOpenInNewTab, DISABLED);
 
+BASE_FEATURE(kMobileContextualSuggestions, DISABLED);
+
 // Enables the AIM entrypoint for third party search engines.
 BASE_FEATURE(kAim3pEntrypoint, ENABLED);
 const base::FeatureParam<bool> kAim3pEntrypointDebug{
@@ -771,6 +773,7 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxDebounceKeyboardVisibility,
       &kOmniboxDisableTabsForCanvas,
       &kOmniboxAimOpenInNewTab,
+      &kMobileContextualSuggestions,
       &kOmniboxSessionlessVoiceSearch,
       &kSuppressStatusIconDuringHttpNavigation,
       &kOmniboxSuggestSecureUrls,

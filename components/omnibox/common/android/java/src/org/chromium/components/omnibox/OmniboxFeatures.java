@@ -337,6 +337,16 @@ public class OmniboxFeatures {
                             OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX,
                             /* defaultValue= */ false);
 
+    /**
+     * Contextual suggestions about the current page in the mobile Omnibox, fulfilled in AI Mode
+     * with the current tab attached.
+     */
+    private static final MutableFlagWithSafeDefault sMobileContextualSuggestions =
+            OmniboxFeatureMap.getInstance()
+                    .mutableFlagWithSafeDefault(
+                            OmniboxFeatureList.MOBILE_CONTEXTUAL_SUGGESTIONS,
+                            /* defaultValue= */ false);
+
     public static final IntCachedFeatureParam sTouchDownTriggerMaxPrefetchesPerSession =
             newIntParam(
                     sTouchDownTriggerForPrefetch,
@@ -453,6 +463,11 @@ public class OmniboxFeatures {
     /** Returns whether AI Mode queries submitted from a web page should open in a new tab. */
     public static boolean isAimOpenInNewTabEnabled() {
         return sOmniboxAimOpenInNewTab.isEnabled();
+    }
+
+    /** Returns whether mobile contextual suggestions are fulfilled in AI Mode in the Omnibox. */
+    public static boolean isMobileContextualSuggestionsEnabled() {
+        return !OmniboxCapabilities.isDesktopPlatform() && sMobileContextualSuggestions.isEnabled();
     }
 
     /** Returns whether the AI Mode button stays visible in AI Mode and doubles as send button. */

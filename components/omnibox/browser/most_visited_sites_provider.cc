@@ -21,6 +21,7 @@
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_match_classification.h"
+#include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/suggestion_group_util.h"
 #include "components/omnibox/browser/tab_matcher.h"
@@ -455,6 +456,11 @@ bool MostVisitedSitesProvider::AllowMostVisitedSitesSuggestions(
     return false;
   }
 #endif
+  if (OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
+          input.current_page_classification(),
+          client->GetTemplateURLService())) {
+    return false;
+  }
 
   const auto& page_url = input.current_url();
   const auto page_class = input.current_page_classification();

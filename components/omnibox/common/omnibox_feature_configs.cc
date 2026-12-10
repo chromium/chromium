@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -737,5 +738,53 @@ SuggestPathClientConfig& SuggestPathClientConfig::operator=(
 SuggestPathClientConfig& SuggestPathClientConfig::operator=(
     SuggestPathClientConfig&&) = default;
 SuggestPathClientConfig::~SuggestPathClientConfig() = default;
+
+MobileContextualSuggestions::MobileContextualSuggestions() {
+  enabled = base::FeatureList::IsEnabled(omnibox::kMobileContextualSuggestions);
+  if (!enabled) {
+    return;
+  }
+  static constexpr base::FeatureParam<Arm>::Option kArmOptions[] = {
+      {Arm::kMvtAblation, "mvt_ablation"},
+      {Arm::kTitleAskBottom, "title_ask_bottom"},
+      {Arm::kTitleAskTop, "title_ask_top"},
+      {Arm::kNoTitleAskTop, "no_title_ask_top"},
+  };
+  arm = base::FeatureParam<Arm>(&omnibox::kMobileContextualSuggestions, "arm",
+                                Arm::kTitleAskBottom, &kArmOptions)
+            .Get();
+  contextual_suggestions_limit = base::saturated_cast<size_t>(
+      base::FeatureParam<int>(&omnibox::kMobileContextualSuggestions,
+                              "contextual_suggestions_limit", 2)
+          .Get());
+}
+
+MobileContextualSuggestions::MobileContextualSuggestions(
+    const MobileContextualSuggestions&) = default;
+MobileContextualSuggestions::MobileContextualSuggestions(
+    MobileContextualSuggestions&&) noexcept = default;
+MobileContextualSuggestions& MobileContextualSuggestions::operator=(
+    const MobileContextualSuggestions&) = default;
+MobileContextualSuggestions& MobileContextualSuggestions::operator=(
+    MobileContextualSuggestions&&) = default;
+MobileContextualSuggestions::~MobileContextualSuggestions() = default;
+
+bool MobileContextualSuggestions::ShowSectionTitle() const {
+  return enabled && (arm == Arm::kTitleAskBottom || arm == Arm::kTitleAskTop);
+}
+
+bool MobileContextualSuggestions::AskShortcutFirst() const {
+  return enabled && (arm == Arm::kTitleAskTop || arm == Arm::kNoTitleAskTop);
+}
+
+size_t MobileContextualSuggestions::EffectiveContextualSuggestionsLimit()
+    const {
+  return (enabled && arm != Arm::kMvtAblation) ? contextual_suggestions_limit
+                                               : 0u;
+}
+
+size_t MobileContextualSuggestions::AskShortcutLimit() const {
+  return (enabled && arm != Arm::kMvtAblation) ? 1u : 0u;
+}
 
 }  // namespace omnibox_feature_configs

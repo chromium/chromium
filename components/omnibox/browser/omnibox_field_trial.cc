@@ -941,4 +941,22 @@ bool IsStarterPackIPHEnabled() {
 }
 
 // <- Site Search Starter Pack
+// ---------------------------------------------------------
+// Mobile Contextual Suggestions ->
+bool IsMobileContextualSuggestionsEligible(
+    metrics::OmniboxEventProto::PageClassification page_classification,
+    const TemplateURLService* template_url_service) {
+#if BUILDFLAG(IS_ANDROID)
+  return omnibox_feature_configs::MobileContextualSuggestions::Get().enabled &&
+         ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_DESKTOP &&
+         omnibox::IsOtherWebPage(page_classification) &&
+         !omnibox::IsAndroidWidget(page_classification) &&
+         !omnibox::IsCustomTab(page_classification) &&
+         search::DefaultSearchProviderIsGoogle(template_url_service);
+#else
+  return false;
+#endif
+}
+
+// <- Mobile Contextual Suggestions
 }  // namespace OmniboxFieldTrial

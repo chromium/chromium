@@ -7914,6 +7914,7 @@ from previous Chrome versions.
   <int value="-2093968325" label="FedCmAutoSelectedFlag:disabled"/>
   <int value="-2093047873"
       label="AbusiveOriginNotificationPermissionRevocation:enabled"/>
+  <int value="-2093009446" label="MobileContextualSuggestions:disabled"/>
   <int value="-2092841790"
       label="MakeIdentityManagerSourceOfAccountsPart3:enabled"/>
   <int value="-2092633457" label="FasterSetCookie:disabled"/>
@@ -8190,6 +8191,7 @@ from previous Chrome versions.
   <int value="-2022578534" label="EnableAccountPreviewUseAppAccount:enabled"/>
   <int value="-2022243258" label="SiteDataImprovements:enabled"/>
   <int value="-2021954068" label="TapVisualizerApp:disabled"/>
+  <int value="-2021259408" label="MobileContextualSuggestions:enabled"/>
   <int value="-2020886334"
       label="MediaAppImageMantisExpandBackground:disabled"/>
   <int value="-2020721975" label="smart-virtual-keyboard"/>
