@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] Inserting a selectedcontent clones the options into every selectedcontent of the select
+  assert_array_equals: lengths differ, expected array ["option One", "option Two"] length 2, got ["div One"] length 1
+[FAIL] Inserting a selectedcontent together with options clones the options once
+  assert_array_equals: lengths differ, expected array ["option One", "option Two"] length 2, got ["div One"] length 1
+[FAIL] Inserting options clones them in a microtask
+  assert_array_equals: lengths differ, expected array ["option One", "option Two", "option Three", "option Four"] length 4, got ["div One"] length 1
+[FAIL] Parsing a select into a template clones its options
+  assert_array_equals: lengths differ, expected array ["option One", "option Two"] length 2, got ["div One"] length 1
+[FAIL] Parsing a select into a disconnected element clones its options
+  assert_array_equals: lengths differ, expected array ["option One", "option Two"] length 2, got ["div One"] length 1
+[FAIL] An unchecked option in the selectedcontent of a select without the multiple attribute isn't rendered
+  assert_equals: expected "none" but got "block"
+Harness: the test ran to completion.
+

@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] A 404 from the network, when the network responds first
+  assert_equals: network requests expected 1 but got 2
+[FAIL] A redirect from the network, when the network responds first
+  assert_equals: network requests expected 1 but got 2
+Harness: the test ran to completion.
+

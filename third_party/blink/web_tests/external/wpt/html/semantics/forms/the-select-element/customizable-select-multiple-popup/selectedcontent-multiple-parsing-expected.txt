@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] A selectedcontent parsed after an option
+  assert_equals: While the select is parsed expected 0 but got 1
+[FAIL] An option removed while the select is parsed
+  assert_array_equals: lengths differ, expected array ["option One", "option Three"] length 2, got [] length 0
+[FAIL] The multiple attribute added while the select is parsed
+  assert_equals: While the select is parsed expected 0 but got 1
+Harness: the test ran to completion.
+
