@@ -103,7 +103,6 @@ class ContextualTasksOmniboxContextManagementInteractiveUiTest
               {omnibox::kHideClassicContextButton.name, "false"}}},
             {omnibox::kOmniboxWebUIDeferShowUntilVisualStateReady, {}},
             {omnibox::kAimEnabled, {}},
-            {omnibox::kAimUsePecApi, {}},
             {lens::features::kLensOverlay, {}},
             {lens::features::kLensOverlayContextualSearchbox, {}},
         },

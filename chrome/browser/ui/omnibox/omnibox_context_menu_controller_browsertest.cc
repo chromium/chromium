@@ -537,7 +537,6 @@ class OmniboxContextMenuControllerPecBrowserTest : public InProcessBrowserTest {
             "inline"},
            {omnibox::kShowToolsAndModels.name, "true"}}},
          {omnibox::internal::kWebUIOmniboxPopup, {}},
-         {omnibox::kAimUsePecApi, {}},
          {omnibox::kForceDriveDisclaimerAccepted, {}},
          {omnibox::kComposeboxDriveContextMenuOption, {}},
          {omnibox::kContextManagementInComposebox, {}},
@@ -590,8 +589,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
   // composebox_handler is null (which it is by default in this test setup).
   controller.ExecuteCommand(IDC_OMNIBOX_CONTEXT_CANVAS, 0);
 
-  // When AimUsePecApi is enabled and composebox_handler is null, it should
-  // fallback to the default logic and log the histogram.
+  // When composebox_handler is null, it should fallback to the default logic
+  // and log the histogram.
   histogram_tester.ExpectUniqueSample(
       "Omnibox.AimEntrypoint.ClassicPopup.ContextualElement.Clicked",
       omnibox::ContextType::kCanvas, 1);

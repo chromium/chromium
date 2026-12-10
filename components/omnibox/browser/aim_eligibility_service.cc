@@ -721,10 +721,7 @@ AimEligibilityService::GetMostRecentResponseSource() const {
 
 const omnibox::SearchboxConfig* AimEligibilityService::GetSearchboxConfig()
     const {
-  // If the response has `SearchboxConfig` and the PEC API Feature is enabled,
-  // use `SearchboxConfig`.
-  if (most_recent_response_.has_searchbox_config() &&
-      base::FeatureList::IsEnabled(omnibox::kAimUsePecApi)) {
+  if (most_recent_response_.has_searchbox_config()) {
     return &most_recent_response_.searchbox_config();
   }
 

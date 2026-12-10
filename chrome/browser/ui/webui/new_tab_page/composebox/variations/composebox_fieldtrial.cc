@@ -13,7 +13,6 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
-#include "components/contextual_search/contextual_search_service.h"
 #include "components/lens/lens_features.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -153,12 +152,6 @@ bool IsNtpComposeboxEnabled(Profile* profile) {
     return false;
   }
 
-  if (!contextual_search::ContextualSearchService::IsContextSharingEnabled(
-          profile->GetPrefs()) &&
-      !base::FeatureList::IsEnabled(omnibox::kAimUsePecApi)) {
-    return false;
-  }
-
   // The `AimEligibilityService` depends on the `TemplateURLService`. If the
   // `TemplateURLService` does not exist for this profile, then the
   // `AimEligibilityService` cannot be created.
@@ -242,12 +235,6 @@ bool IsNtpRealboxNextEnabled(Profile* profile) {
   }
 
   if (!ntp_composebox::IsNtpComposeboxEnabled(profile)) {
-    return false;
-  }
-
-  if (!contextual_search::ContextualSearchService::IsContextSharingEnabled(
-          profile->GetPrefs()) &&
-      !base::FeatureList::IsEnabled(omnibox::kAimUsePecApi)) {
     return false;
   }
 

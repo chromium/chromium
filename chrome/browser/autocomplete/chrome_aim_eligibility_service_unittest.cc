@@ -136,7 +136,6 @@ class ChromeAimEligibilityServiceTest
     enabled_features.push_back(
         {omnibox::kAimServerEligibilityForPrimaryAccountEnabled, {}});
     enabled_features.push_back({omnibox::kAimUrlNavigationFetchEnabled, {}});
-    enabled_features.push_back({omnibox::kAimUsePecApi, {}});
     enabled_features.push_back(
         {omnibox::kAimServerRequestOnStartupEnabled, {}});
     enabled_features.push_back(

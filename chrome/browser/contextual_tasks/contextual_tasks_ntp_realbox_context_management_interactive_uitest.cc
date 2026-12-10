@@ -60,8 +60,6 @@ class ContextualTasksNtpRealboxContextManagementInteractiveUiTest
     enabled_features.push_back({ntp_realbox::kNtpRealboxNext, {}});
     enabled_features.push_back({ntp_composebox::kNtpComposebox, {}});
     enabled_features.push_back({omnibox::kAimEnabled, {}});
-    // Lets `IsNtpComposeboxEnabled()` pass without a content-sharing pref.
-    enabled_features.push_back({omnibox::kAimUsePecApi, {}});
 
     std::vector<base::test::FeatureRef> disabled_features =
         GetDefaultDisabledFeatures();

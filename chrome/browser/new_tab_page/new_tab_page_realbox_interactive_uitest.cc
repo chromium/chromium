@@ -339,8 +339,6 @@ class NtpRealboxUiTestBase
                                   base::FieldTrialParams());
     enabled_features.emplace_back(omnibox::kAimServerEligibilityEnabled,
                                   base::FieldTrialParams());
-    enabled_features.emplace_back(omnibox::kAimUsePecApi,
-                                  base::FieldTrialParams());
 
     if (compose_button_enabled) {
       enabled_features.emplace_back(ntp_composebox::kNtpComposebox,

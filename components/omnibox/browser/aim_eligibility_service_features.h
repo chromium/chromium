@@ -62,10 +62,6 @@ BASE_DECLARE_FEATURE(kAimServerRequestOnIdentityChangeEnabled);
 extern const base::FeatureParam<bool> kRequestOnCookieJarChanges;
 extern const base::FeatureParam<bool> kRequestOnPrimaryAccountChanges;
 
-// If enabled, all composebox context menus will use the `SearchboxConfig` aka
-// PEC API response in the AIM eligibility response.
-BASE_DECLARE_FEATURE(kAimUsePecApi);
-
 // If enabled, searchbox context menus will use the dynamic icon IDs provided in
 // `SearchboxConfig` rather than legacy hardcoded client mappings.
 BASE_DECLARE_FEATURE(kAimUseSearchboxConfigIconIds);

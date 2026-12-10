@@ -282,7 +282,6 @@ class ChromeAimEligibilityServiceBrowserTest
     enabled_features.push_back(
         {omnibox::kAimServerEligibilityForPrimaryAccountEnabled, {}});
     enabled_features.push_back({omnibox::kAimUrlNavigationFetchEnabled, {}});
-    enabled_features.push_back({omnibox::kAimUsePecApi, {}});
     enabled_features.push_back(
         {omnibox::kAimServerRequestOnStartupEnabled, {}});
     enabled_features.push_back(
@@ -894,33 +893,9 @@ IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceStartupRequestBrowserTest,
       "Omnibox.AimEligibility.EligibilityRequestStatus.NetworkChange", 2);
 }
 
-class ChromeAimEligibilityServicePecApiEnabledBrowserTest
-    : public AimEligibilityTestBase {
- public:
-  ChromeAimEligibilityServicePecApiEnabledBrowserTest() = default;
-  ~ChromeAimEligibilityServicePecApiEnabledBrowserTest() override = default;
-
- protected:
-  void SetUp() override {
-    feature_list_.InitWithFeatures(
-        {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
-         omnibox::kAimServerRequestOnStartupEnabled, omnibox::kAimUsePecApi},
-        {contextual_tasks::kContextualTasks});
-    InProcessBrowserTest::SetUp();
-  }
-
-  void SetUpOnMainThread() override {
-    AimEligibilityTestBase::SetUpOnMainThread();
-    SetUpDefaultSearchEngine(GetProfile(), /*is_google_dse=*/true);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
 // Test that `GetSearchboxConfig` correctly retrieves and parses the config when
 // provided by the server.
-IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServicePecApiEnabledBrowserTest,
+IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceStartupRequestBrowserTest,
                        GetSearchboxConfig_ReturnsConfigWhenPresent) {
   // Prepare a response containing a `SearchboxConfig`.
   omnibox::AimEligibilityResponse response;
@@ -953,7 +928,7 @@ IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServicePecApiEnabledBrowserTest,
   EXPECT_EQ(actual_config->hint_text(), "test_hint_text");
 }
 
-IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServicePecApiEnabledBrowserTest,
+IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceStartupRequestBrowserTest,
                        RespectsAllowedToolsConfig) {
   omnibox::AimEligibilityResponse response;
   response.set_is_eligible(true);
@@ -986,7 +961,7 @@ IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServicePecApiEnabledBrowserTest,
   EXPECT_FALSE(service->IsCreateImagesEligible());
 }
 
-IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServicePecApiEnabledBrowserTest,
+IN_PROC_BROWSER_TEST_F(ChromeAimEligibilityServiceStartupRequestBrowserTest,
                        RespectsPdfUploadConfig) {
   // Prepare a response that explicitly allows PDF uploads via
   // `SearchboxConfig`. This verifies that the service checks the

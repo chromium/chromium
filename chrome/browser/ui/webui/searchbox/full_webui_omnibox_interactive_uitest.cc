@@ -12268,8 +12268,6 @@ class FullWebUIOmniboxAimInteractiveTest
   FullWebUIOmniboxAimInteractiveTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features =
         GetEnabledFeatures(/*force_enable_aim=*/true);
-    enabled_features.emplace_back(omnibox::kAimUsePecApi,
-                                  base::FieldTrialParams());
     feature_list_.InitWithFeaturesAndParameters(
         enabled_features, {omnibox::internal::kWebUIOmniboxPopup,
                            omnibox::kAimServerEligibilityEnabled,
@@ -12640,8 +12638,6 @@ class FullWebUIOmniboxAimPopupFlowsInteractiveTest
   FullWebUIOmniboxAimPopupFlowsInteractiveTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features =
         GetEnabledFeatures(/*force_enable_aim=*/true);
-    enabled_features.emplace_back(omnibox::kAimUsePecApi,
-                                  base::FieldTrialParams());
     std::vector<base::test::FeatureRef> disabled_features = {
         omnibox::internal::kWebUIOmniboxPopup,
         omnibox::kAimServerEligibilityEnabled,
@@ -13118,8 +13114,6 @@ class FullWebUIOmniboxSimplificationInteractiveTest
             {omnibox::kHideClassicContextButton.name, "false"},
             {"Omnibox_ContextButtonHasBackground", "true"},
             {"Omnibox_ContextButtonShapeIsOblong", "true"}});
-    enabled_features.emplace_back(omnibox::kAimUsePecApi,
-                                  base::FieldTrialParams());
     feature_list_.InitWithFeaturesAndParameters(
         enabled_features, {omnibox::internal::kWebUIOmniboxPopup,
                            omnibox::kAimServerEligibilityEnabled,

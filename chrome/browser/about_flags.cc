@@ -6792,10 +6792,6 @@ const FeatureEntry kFeatureEntries[] = {
          kAimServerEligibilityIncludeClientLocaleVariations,
          "AimServerEligibilityIncludeClientLocale")},
 
-    {"aim-use-pec-api", flag_descriptions::kAimUsePecApiName,
-     flag_descriptions::kAimUsePecApiDescription, kOsAll,
-     FEATURE_VALUE_TYPE(omnibox::kAimUsePecApi)},
-
     {"aim-eligibility-component-extension",
      flag_descriptions::kAimEligibilityComponentExtensionName,
      flag_descriptions::kAimEligibilityComponentExtensionDescription, kOsAll,

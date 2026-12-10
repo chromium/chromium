@@ -566,9 +566,8 @@ TEST_F(OmniboxContextMenuControllerTest, GetIconForTool_LegacyFallback) {
 }
 
 TEST_F(OmniboxContextMenuControllerTest, ExecuteCommand_DriveInputType) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kAimUsePecApi, omnibox::kComposeboxDriveContextMenuOption}, {});
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kComposeboxDriveContextMenuOption);
 
   omnibox::InputState state;
   state.allowed_input_types.push_back(omnibox::InputType::INPUT_TYPE_DRIVE);
@@ -598,9 +597,8 @@ TEST_F(OmniboxContextMenuControllerTest, ExecuteCommand_DriveInputType) {
 
 TEST_F(OmniboxContextMenuControllerTest,
        IsInputTypeEnabled_DriveDisabledInLoomnibox) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kAimUsePecApi, omnibox::kComposeboxDriveContextMenuOption}, {});
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kComposeboxDriveContextMenuOption);
 
   controller()->SetIsLoomnibox(false);
   EXPECT_TRUE(
@@ -613,9 +611,8 @@ TEST_F(OmniboxContextMenuControllerTest,
 
 TEST_F(OmniboxContextMenuControllerTest,
        AddContextualInputItems_DriveOmittedInLoomnibox) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kAimUsePecApi, omnibox::kComposeboxDriveContextMenuOption}, {});
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kComposeboxDriveContextMenuOption);
 
   omnibox::InputState state;
   state.allowed_input_types.push_back(omnibox::InputType::INPUT_TYPE_DRIVE);
@@ -639,9 +636,8 @@ TEST_F(OmniboxContextMenuControllerTest,
 
 TEST_F(OmniboxContextMenuControllerTest,
        ExecuteCommand_DriveDisabledInLoomnibox) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kAimUsePecApi, omnibox::kComposeboxDriveContextMenuOption}, {});
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kComposeboxDriveContextMenuOption);
 
   // Simulate a command ID mapped to DRIVE.
   int drive_command_id = 34000;
@@ -1166,10 +1162,9 @@ TEST_F(OmniboxContextMenuControllerTest,
 
 TEST_F(OmniboxContextMenuControllerTest, BuildMenu_IsIdempotent) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kAimUsePecApi, omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox},
-      {});
+  feature_list.InitWithFeatures({omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {});
 
   std::vector<OmniboxContextMenuController::TabInfo> mock_tabs;
   OmniboxContextMenuController::TabInfo tab1;
@@ -1202,10 +1197,9 @@ TEST_F(OmniboxContextMenuControllerTest, BuildMenu_IsIdempotent) {
 TEST_F(OmniboxContextMenuControllerTest,
        OnInputStateChanged_RebuildsMenuWithoutDuplicates) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kAimUsePecApi, omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox},
-      {});
+  feature_list.InitWithFeatures({omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {});
 
   std::vector<OmniboxContextMenuController::TabInfo> mock_tabs;
   OmniboxContextMenuController::TabInfo tab1;
@@ -1234,10 +1228,9 @@ TEST_F(OmniboxContextMenuControllerTest,
 TEST_F(OmniboxContextMenuControllerTest,
        Constructor_WithInjectedHandler_SynchronousInputStateDoesNotDuplicate) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kAimUsePecApi, omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox},
-      {});
+  feature_list.InitWithFeatures({omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {});
 
   FakeContextualSearchboxHandler fake_handler(profile_.get(),
                                               web_contents_.get());
@@ -1273,10 +1266,9 @@ TEST_F(OmniboxContextMenuControllerTest,
 TEST_F(OmniboxContextMenuControllerTest,
        ToolAndModelTooltips_FeatureEnabledWithoutContextManagement) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kComposeboxContextMenuTooltips, omnibox::kAimUsePecApi},
-      {omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox});
+  feature_list.InitWithFeatures({omnibox::kComposeboxContextMenuTooltips},
+                                {omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox});
 
   omnibox::InputState state;
   state.allowed_tools = {omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH};
@@ -1322,10 +1314,9 @@ TEST_F(OmniboxContextMenuControllerTest,
 TEST_F(OmniboxContextMenuControllerTest,
        ToolAndModelTooltips_FeatureDisabledWithContextManagement) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox, omnibox::kAimUsePecApi},
-      {omnibox::kComposeboxContextMenuTooltips});
+  feature_list.InitWithFeatures({omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {omnibox::kComposeboxContextMenuTooltips});
 
   omnibox::InputState state;
   state.allowed_tools = {omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH};
@@ -1362,11 +1353,10 @@ TEST_F(OmniboxContextMenuControllerTest,
 TEST_F(OmniboxContextMenuControllerTest,
        ShareTabsTooltip_TabsChecked_FeatureEnabled) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kComposeboxContextMenuTooltips,
-       omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox, omnibox::kAimUsePecApi},
-      {});
+  feature_list.InitWithFeatures({omnibox::kComposeboxContextMenuTooltips,
+                                 omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {});
 
   std::vector<OmniboxContextMenuController::TabInfo> mock_tabs;
   OmniboxContextMenuController::TabInfo tab;
@@ -1388,11 +1378,10 @@ TEST_F(OmniboxContextMenuControllerTest,
 TEST_F(OmniboxContextMenuControllerTest,
        ShareTabsTooltip_NoTabsChecked_FeatureEnabled) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kComposeboxContextMenuTooltips,
-       omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox, omnibox::kAimUsePecApi},
-      {});
+  feature_list.InitWithFeatures({omnibox::kComposeboxContextMenuTooltips,
+                                 omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {});
 
   std::vector<OmniboxContextMenuController::TabInfo> mock_tabs;
   OmniboxContextMenuController::TabInfo tab;
@@ -1415,10 +1404,9 @@ TEST_F(OmniboxContextMenuControllerTest,
 
 TEST_F(OmniboxContextMenuControllerTest, ShareTabsTooltip_FeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox, omnibox::kAimUsePecApi},
-      {omnibox::kComposeboxContextMenuTooltips});
+  feature_list.InitWithFeatures({omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {omnibox::kComposeboxContextMenuTooltips});
 
   std::vector<OmniboxContextMenuController::TabInfo> mock_tabs;
   OmniboxContextMenuController::TabInfo tab;
@@ -1499,8 +1487,7 @@ class OmniboxContextMenuControllerSingleTabItemTest
         {{omnibox::kContextManagementInComposebox,
           {{omnibox::kContextManagementInComposeboxSingleTabMenuItem.name,
             "true"}}},
-         {omnibox::kContextManagementInOmnibox, {}},
-         {omnibox::kAimUsePecApi, {}}},
+         {omnibox::kContextManagementInOmnibox, {}}},
         {});
   }
 
@@ -1829,8 +1816,7 @@ TEST_F(OmniboxContextMenuControllerTest, SingleTabItem_HiddenWhenParamOff) {
       {{omnibox::kContextManagementInComposebox,
         {{omnibox::kContextManagementInComposeboxSingleTabMenuItem.name,
           "false"}}},
-       {omnibox::kContextManagementInOmnibox, {}},
-       {omnibox::kAimUsePecApi, {}}},
+       {omnibox::kContextManagementInOmnibox, {}}},
       {});
 
   OmniboxContextMenuController::TabInfo tab;
