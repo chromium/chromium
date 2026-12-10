@@ -9396,12 +9396,22 @@ void RenderFrameHostImpl::DidHaveUserEdit() {
 void RenderFrameHostImpl::RegisterProtocolHandler(const std::string& scheme,
                                                   const GURL& url,
                                                   bool user_gesture) {
+  // Ignore requests from inactive documents.
+  if (IsInactiveAndDisallowActivation(
+          DisallowActivationReasonId::kRegisterProtocolHandler)) {
+    return;
+  }
   delegate_->RegisterProtocolHandler(this, scheme, url, user_gesture);
 }
 
 void RenderFrameHostImpl::UnregisterProtocolHandler(const std::string& scheme,
                                                     const GURL& url,
                                                     bool user_gesture) {
+  // Ignore requests from inactive documents.
+  if (IsInactiveAndDisallowActivation(
+          DisallowActivationReasonId::kUnregisterProtocolHandler)) {
+    return;
+  }
   delegate_->UnregisterProtocolHandler(this, scheme, url, user_gesture);
 }
 

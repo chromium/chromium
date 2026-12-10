@@ -2311,6 +2311,66 @@ IN_PROC_BROWSER_TEST_F(
                     FROM_HERE);
 }
 
+// Verifies that protocol handler requests from a document in the back/forward
+// cache don't reach the WebContentsDelegate, which would show them on the page
+// the tab displays now, and evict the cached page.
+IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
+                       ProtocolHandlerRequestsDisallowedInBackForwardCache) {
+  // A WebContentsDelegate that counts the protocol handler requests it gets.
+  class ProtocolHandlerRequestCounter : public WebContentsDelegate {
+   public:
+    void RegisterProtocolHandler(RenderFrameHost* requesting_frame,
+                                 const std::string& protocol,
+                                 const GURL& url,
+                                 bool user_gesture) override {
+      ++request_count_;
+    }
+    void UnregisterProtocolHandler(RenderFrameHost* requesting_frame,
+                                   const std::string& protocol,
+                                   const GURL& url,
+                                   bool user_gesture) override {
+      ++request_count_;
+    }
+    int request_count() const { return request_count_; }
+
+   private:
+    int request_count_ = 0;
+  };
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  // The handler's URL must be potentially trustworthy, and of the same origin
+  // as the document.
+  GURL url_a(embedded_test_server()->GetURL("/title1.html"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL handler_url(embedded_test_server()->GetURL("/title2.html?url=%s"));
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_a));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+
+  ASSERT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+
+  ProtocolHandlerRequestCounter counter;
+  WebContentsDelegate* old_delegate = web_contents()->GetDelegate();
+  web_contents()->SetDelegate(&counter);
+
+  rfh_a->RegisterProtocolHandler("web+test", handler_url,
+                                 /*user_gesture=*/false);
+  rfh_a->UnregisterProtocolHandler("web+test", handler_url,
+                                   /*user_gesture=*/false);
+  EXPECT_EQ(0, counter.request_count());
+  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
+
+  web_contents()->SetDelegate(old_delegate);
+
+  // The first request is the one that evicts the document, so its reason is
+  // the only one recorded.
+  ASSERT_TRUE(HistoryGoBack(web_contents()));
+  ExpectNotRestored({NotRestoredReason::kIgnoreEventAndEvict}, {}, {}, {},
+                    {DisallowActivationReasonId::kRegisterProtocolHandler},
+                    FROM_HERE);
+}
+
 // Test scenarios where the "BackForwardCache" content flag is enabled but
 // the command line flag "DisableBackForwardCache" is turned on, resulting in
 // the feature being disabled.

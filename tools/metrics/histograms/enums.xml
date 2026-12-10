@@ -5925,6 +5925,12 @@ shown properly on the user-facing crash UI.
     A non-NONE TextInputStateChanged IPC arrived for a widget of a page in
     BFCache.
   </int>
+  <int value="54" label="kRegisterProtocolHandler">
+    A request to register a protocol handler arrived for an inactive frame.
+  </int>
+  <int value="55" label="kUnregisterProtocolHandler">
+    A request to unregister a protocol handler arrived for an inactive frame.
+  </int>
 </enum>
 
 <enum name="IncidentType">
