@@ -8,6 +8,7 @@ import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js
 import type {App} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {getParentApp, getSubAppsOfSelectedApp} from 'chrome://resources/cr_components/app_management/util.js';
 import {assert} from 'chrome://resources/js/assert.js';
+import {htmlEscape} from 'chrome://resources/js/util.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {AppManagementStoreMixin} from '../../common/app_management/store_mixin.js';
@@ -70,7 +71,7 @@ export class AppManagementPermissionHeadingElement extends
     if (this.parentApp_) {
       return this.i18nAdvanced(
           'appManagementSubAppPermissionExplanation',
-          {substitutions: [String(this.parentApp_.title)]});
+          {substitutions: [htmlEscape(String(this.parentApp_.title))]});
     }
     assert(window.trustedTypes);
     return window.trustedTypes.emptyHTML;

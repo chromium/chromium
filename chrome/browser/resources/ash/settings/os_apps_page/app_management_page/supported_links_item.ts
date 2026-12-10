@@ -22,6 +22,7 @@ import {AppManagementUserAction} from 'chrome://resources/cr_components/app_mana
 import {castExists, recordAppManagementUserAction} from 'chrome://resources/cr_components/app_management/util.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {htmlEscape} from 'chrome://resources/js/util.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './supported_links_item.html.js';
@@ -154,7 +155,7 @@ export class AppManagementSupportedLinksItemElement extends
   private getDisabledExplanation_(app: App): TrustedHTML {
     return this.i18nAdvanced(
         'appManagementIntentSharingTabExplanation',
-        {substitutions: [String(app.title)]});
+        {substitutions: [htmlEscape(String(app.title))]});
   }
 
   private async updateOverlappingAppsWarning_(
