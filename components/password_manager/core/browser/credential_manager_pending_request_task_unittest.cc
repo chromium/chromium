@@ -344,6 +344,36 @@ TEST_F(CredentialManagerPendingRequestTaskTest,
   RunAllPendingTasks();
 }
 
+// Regression test for crbug.com/594092740: Showing the auto sign-in
+// notification can synchronously destroy the tab and everything it owns,
+// including the task. The notification must therefore be the last step, after
+// the credential was sent and the task was destroyed.
+TEST_F(CredentialManagerPendingRequestTaskTest,
+       AutosigninNotifiesAfterSendingCredential) {
+  profile_store_->AddLogin(password_manager::FromPasswordForm(form_));
+  RunAllPendingTasks();
+
+  EXPECT_CALL(delegate_mock_, IsZeroClickAllowed).WillOnce(Return(true));
+
+  std::unique_ptr<CredentialManagerPendingRequestTask> task;
+  {
+    testing::InSequence in_sequence;
+    // Like `CredentialManagerImpl`, destroy the task once the credential is
+    // sent.
+    EXPECT_CALL(delegate_mock_, SendCredential).WillOnce([&task] {
+      task.reset();
+    });
+    EXPECT_CALL(*client(), NotifyUserAutoSignin);
+  }
+
+  task = std::make_unique<CredentialManagerPendingRequestTask>(
+      &delegate_mock_, /*callback=*/base::DoNothing(),
+      CredentialMediationRequirement::kOptional, /*include_passwords=*/true,
+      /*request_federations=*/std::vector<url::Origin>(), GetFormDigest());
+  RunAllPendingTasks();
+  EXPECT_FALSE(task);
+}
+
 TEST_F(CredentialManagerPendingRequestTaskTest, NoAutosigninForPSLMatches) {
   EXPECT_CALL(delegate_mock_, IsZeroClickAllowed).WillOnce(Return(true));
 
