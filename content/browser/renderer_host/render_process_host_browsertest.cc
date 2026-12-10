@@ -1496,13 +1496,6 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
   watcher.Wait();
 
   EXPECT_TRUE(process->HasSpareRendererPriority());
-  if (base::FeatureList::IsEnabled(features::kSpareRendererProcessPriority)) {
-    // After Init(), the priority should be updated.
-    EXPECT_EQ(process->GetEffectiveImportance(),
-              ChildProcessImportance::NORMAL);
-    EXPECT_EQ(process->GetEffectiveChildBindingState(),
-              ChildBindingState::WAIVED);
-  }
   process->Cleanup();
 }
 

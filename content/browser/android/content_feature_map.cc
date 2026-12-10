@@ -85,7 +85,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kTextClassifierTimeout,
     &features::kJavalessRendererExperimentOn,
     &features::kBtmTtl,
-    &features::kSpareRendererProcessPriority,
 };
 
 // static

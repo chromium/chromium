@@ -22,7 +22,6 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.BaseSwitches;
 import org.chromium.base.ChildBindingState;
-import org.chromium.base.FeatureOverrides;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.process_launcher.ChildProcessConnection;
@@ -31,8 +30,6 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
 import org.chromium.content.browser.ChildProcessLauncherHelperImpl.ServiceType;
-import org.chromium.content_public.browser.ChildProcessImportance;
-import org.chromium.content_public.browser.ContentFeatureList;
 import org.chromium.content_public.browser.test.ContentJUnit4ClassRunner;
 import org.chromium.content_shell_apk.ChildProcessLauncherTestUtils;
 import org.chromium.content_shell_apk.ContentShellActivity;
@@ -239,64 +236,6 @@ public class ChildProcessLauncherHelperTest {
     @Test
     @MediumTest
     @Feature({"ProcessManagement"})
-    public void testNotPerceptiveBindingForSpareRenderer() {
-        FeatureOverrides.overrideParam(
-                ContentFeatureList.sSpareRendererAddNotPerceptibleBinding.getFeatureName(),
-                ContentFeatureList.sSpareRendererAddNotPerceptibleBinding.getName(),
-                true);
-
-        ChildProcessLauncherHelperImpl.setSkipDelayForReducePriorityOnBackgroundForTesting();
-
-        final ContentShellActivity activity =
-                mActivityTestRule.launchContentShellWithUrl("about:blank");
-        mActivityTestRule.waitForActiveShellToBeDoneLoading();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> ApplicationStatus.onStateChangeForTesting(activity, ActivityState.STOPPED));
-        Assert.assertFalse(ApplicationStatus.hasVisibleActivities());
-
-        ChildProcessLauncherHelperImpl launcher =
-                startChildProcess(
-                        BLOCK_UNTIL_SETUP,
-                        /* doSetupConnection= */ true,
-                        ServiceType.SANDBOXED,
-                        /* reducePriorityOnBackground= */ true,
-                        /* canUseWarmUpConnection= */ true,
-                        /* isForOutermostMainFrame= */ false);
-        final ChildProcessConnection connection =
-                ChildProcessLauncherTestUtils.getConnection(launcher);
-
-        Assert.assertEquals(
-                0,
-                (int)
-                        ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                                () -> connection.getStrongBindingCount()));
-        Assert.assertEquals(
-                1,
-                (int)
-                        ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                                () -> connection.getVisibleBindingCount()));
-        Assert.assertEquals(
-                0,
-                (int)
-                        ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                                () -> connection.getNotPerceptibleBindingCount()));
-        setPriorityForSpareRenderer(launcher, true);
-        Assert.assertEquals(
-                1,
-                (int)
-                        ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                                () -> connection.getNotPerceptibleBindingCount()));
-        setPriorityForSpareRenderer(launcher, false);
-        Assert.assertEquals(
-                0,
-                (int)
-                        ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
-                                () -> connection.getNotPerceptibleBindingCount()));
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"ProcessManagement"})
     public void testEarlyTopAppForSandboxedRenderer() {
         ChildProcessLauncherHelperImpl launcher =
                 startChildProcess(
@@ -405,22 +344,6 @@ public class ChildProcessLauncherHelperTest {
             @ServiceType int serviceType,
             boolean reducePriorityOnBackground,
             boolean canUseWarmUpConnection) {
-        return startChildProcess(
-                blockingPolicy,
-                doSetupConnection,
-                serviceType,
-                reducePriorityOnBackground,
-                canUseWarmUpConnection,
-                /* isForOutermostMainFrame= */ true);
-    }
-
-    private static ChildProcessLauncherHelperImpl startChildProcess(
-            int blockingPolicy,
-            final boolean doSetupConnection,
-            @ServiceType int serviceType,
-            boolean reducePriorityOnBackground,
-            boolean canUseWarmUpConnection,
-            boolean isForOutermostMainFrame) {
         assertThat(doSetupConnection || blockingPolicy != BLOCK_UNTIL_SETUP).isTrue();
         ChildProcessLauncherHelperImpl launcher =
                 ChildProcessLauncherTestUtils.runOnLauncherAndGetResult(
@@ -436,7 +359,7 @@ public class ChildProcessLauncherHelperTest {
                                         /* binderCallback= */ null,
                                         doSetupConnection,
                                         /* isSpareRenderer= */ false,
-                                        isForOutermostMainFrame);
+                                        /* isForOutermostMainFrame= */ true);
                             }
                         });
         if (blockingPolicy != DONT_BLOCK) {
@@ -532,29 +455,6 @@ public class ChildProcessLauncherHelperTest {
                     @Override
                     public ChildProcessConnection call() {
                         return ChildProcessLauncherHelperImpl.getWarmUpConnectionForTesting();
-                    }
-                });
-    }
-
-    private static void setPriorityForSpareRenderer(
-            final ChildProcessLauncherHelperImpl launcherHelper, boolean isSpareRenderer) {
-        int pid = getPid(launcherHelper);
-        ChildProcessLauncherTestUtils.runOnLauncherThreadBlocking(
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        launcherHelper.setPriority(
-                                pid,
-                                /* visible= */ false,
-                                /* hasMediaStream= */ false,
-                                /* hasImmersiveXrSession= */ false,
-                                /* hasForegroundServiceWorker= */ false,
-                                /* frameDepth= */ 0,
-                                /* intersectsViewport= */ false,
-                                /* boostForPendingViews= */ false,
-                                /* boostForLoading= */ false,
-                                isSpareRenderer,
-                                ChildProcessImportance.NORMAL);
                     }
                 });
     }

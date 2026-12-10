@@ -230,7 +230,6 @@ public final class ChildProcessLauncherHelperImpl {
                                     /* visible= */ false,
                                     /* frameDepth= */ 1,
                                     /* intersectsViewport= */ false,
-                                    mIsSpareRenderer,
                                     mEffectiveImportance);
                             if (mBindingManager != null) mBindingManager.rankingChanged();
                         }
@@ -844,17 +843,8 @@ public final class ChildProcessLauncherHelperImpl {
             mBindingManager = null;
         }
 
-        boolean useWaivedBinding =
-                isSpareRenderer && ContentFeatureList.sSpareRendererLowestRanking.getValue();
-        boolean useNotPerceptibleBinding =
-                isSpareRenderer
-                        && ContentFeatureList.sSpareRendererAddNotPerceptibleBinding.getValue();
         if (serviceType == ServiceType.SANDBOXED) {
-            if (useWaivedBinding) {
-                mEffectiveImportance = ChildProcessImportance.NORMAL;
-            } else if (useNotPerceptibleBinding) {
-                mEffectiveImportance = ChildProcessImportance.NOT_PERCEPTIBLE;
-            } else if (!isSpareRenderer && isForOutermostMainFrame) {
+            if (!isSpareRenderer && isForOutermostMainFrame) {
                 mEffectiveImportance = ChildProcessImportance.IMPORTANT;
             } else {
                 mEffectiveImportance = ChildProcessImportance.MODERATE;
@@ -1030,9 +1020,7 @@ public final class ChildProcessLauncherHelperImpl {
                 || hasForegroundServiceWorker
                 || boostForLoading) {
             newEffectiveImportance = ChildProcessImportance.MODERATE;
-        } else if (importance == ChildProcessImportance.NOT_PERCEPTIBLE
-                || (isSpareRenderer
-                        && ContentFeatureList.sSpareRendererAddNotPerceptibleBinding.getValue())) {
+        } else if (importance == ChildProcessImportance.NOT_PERCEPTIBLE) {
             newEffectiveImportance = ChildProcessImportance.NOT_PERCEPTIBLE;
         } else {
             newEffectiveImportance = ChildProcessImportance.NORMAL;
@@ -1070,12 +1058,7 @@ public final class ChildProcessLauncherHelperImpl {
 
         if (mRanking != null) {
             mRanking.updateConnection(
-                    connection,
-                    visible,
-                    frameDepth,
-                    intersectsViewport,
-                    isSpareRenderer,
-                    importance);
+                    connection, visible, frameDepth, intersectsViewport, importance);
             if (mBindingManager != null) mBindingManager.rankingChanged();
         }
 
@@ -1101,10 +1084,7 @@ public final class ChildProcessLauncherHelperImpl {
                                 assert false;
                         }
                     };
-            if ((isSpareRenderer
-                            && ContentFeatureList.sSpareRendererRemoveBindingNoTimeout.getValue())
-                    || System.currentTimeMillis() - mStartTimeMs
-                            >= TIMEOUT_FOR_DELAY_BINDING_REMOVE_MS) {
+            if (System.currentTimeMillis() - mStartTimeMs >= TIMEOUT_FOR_DELAY_BINDING_REMOVE_MS) {
                 removeBindingRunnable.run();
             } else {
                 LauncherThread.postDelayed(removeBindingRunnable, REMOVE_BINDING_DELAY_MS);

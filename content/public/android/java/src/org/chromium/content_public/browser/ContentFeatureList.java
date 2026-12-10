@@ -186,25 +186,6 @@ public class ContentFeatureList {
                 && sAndroidSpeechRecognitionInProcessAudio.isEnabled();
     }
 
-    public static final MutableFlagWithSafeDefault sSpareRendererProcessPriority =
-            new MutableFlagWithSafeDefault(
-                    ContentFeatureMap.getInstance(),
-                    ContentFeatures.SPARE_RENDERER_PROCESS_PRIORITY,
-                    false);
-
-    // Add a non-perceptible binding on Android to decrease the chance of the spare process getting
-    // killed before it is taken.
-    public static final MutableBooleanParamWithSafeDefault sSpareRendererAddNotPerceptibleBinding =
-            sSpareRendererProcessPriority.newBooleanParam("not-perceptible-binding", false);
-
-    // Make the spare renderer of the lowest priority so as not to kill other processes during OOM.
-    public static final MutableBooleanParamWithSafeDefault sSpareRendererLowestRanking =
-            sSpareRendererProcessPriority.newBooleanParam("lowest-ranking", false);
-
-    // Skip the timeout when removing the VISIBLE and STRONG binding for the spare renderer.
-    public static final MutableBooleanParamWithSafeDefault sSpareRendererRemoveBindingNoTimeout =
-            sSpareRendererProcessPriority.newBooleanParam("remove-binding-no-timeout", false);
-
     public static final MutableFlagWithSafeDefault sTextClassifierTimeout =
             new MutableFlagWithSafeDefault(
                     ContentFeatureMap.getInstance(),

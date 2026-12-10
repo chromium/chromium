@@ -1077,13 +1077,6 @@ BASE_FEATURE(kRestrictThreadPoolInBackground,
 // RenderFrameHost VisibilityState as Hidden.
 BASE_FEATURE(kRFHHiddenWhenHiddenButPainting, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// When enabled, sends the spare renderer information when setting the
-// priority of renderers. Currently only Android handles the spare renderer
-// information in priority.
-// The target priority of a spare renderer in Android is decided by the feature
-// parameters in ContentFeatureList.java.
-BASE_FEATURE(kSpareRendererProcessPriority, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // If enabled, set a soft limit on the number of renderer processes on
 // Android, after which Chrome will reuse existing processes when possible.
 // This diverges from current Clank behavior, where we do not set any upper
