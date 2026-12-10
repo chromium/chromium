@@ -12,8 +12,8 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
+#include "base/not_fatal_until.h"
 #include "base/numerics/checked_math.h"
-#include "third_party/boringssl/src/include/openssl/aes.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
 
 namespace crypto {
@@ -70,9 +70,11 @@ std::optional<std::vector<uint8_t>> Open(
 
 Aead::Aead(AeadAlgorithm algorithm, base::span<const uint8_t> key)
     : algorithm_(algorithm) {
-  if (EVP_AEAD_CTX_init(ctx_.get(), AeadForAlgorithm(algorithm_), key.data(),
-                        key.size(), EVP_AEAD_DEFAULT_TAG_LENGTH, nullptr)) {
-    initialized_ = true;
+  const EVP_AEAD* aead = AeadForAlgorithm(algorithm);
+  CHECK_EQ(key.size(), EVP_AEAD_key_length(aead), base::NotFatalUntil::M164);
+  if (key.size() == EVP_AEAD_key_length(aead)) {
+    CHECK(EVP_AEAD_CTX_init(ctx_.get(), aead, key.data(), key.size(),
+                            EVP_AEAD_DEFAULT_TAG_LENGTH, nullptr));
   }
 }
 
@@ -82,10 +84,11 @@ std::vector<uint8_t> Aead::Seal(
     base::span<const uint8_t> plaintext,
     base::span<const uint8_t> nonce,
     base::span<const uint8_t> additional_data) const {
-  if (!initialized_) {
+  const EVP_AEAD* aead = EVP_AEAD_CTX_aead(ctx_.get());
+  // TODO(https://crbug.com/475891208): Remove once M164 is reached.
+  if (!aead) {
     return {};
   }
-  const EVP_AEAD* aead = EVP_AEAD_CTX_aead(ctx_.get());
   size_t max_output_length =
       base::CheckAdd(plaintext.size(), EVP_AEAD_max_overhead(aead))
           .ValueOrDie();
@@ -102,11 +105,12 @@ bool Aead::Seal(std::string_view plaintext,
                 std::string_view nonce,
                 std::string_view additional_data,
                 std::string* ciphertext) const {
-  if (!initialized_) {
+  const EVP_AEAD* aead = EVP_AEAD_CTX_aead(ctx_.get());
+  // TODO(https://crbug.com/475891208): Remove once M164 is reached.
+  if (!aead) {
     ciphertext->clear();
     return false;
   }
-  const EVP_AEAD* aead = EVP_AEAD_CTX_aead(ctx_.get());
   size_t max_output_length =
       base::CheckAdd(plaintext.size(), EVP_AEAD_max_overhead(aead))
           .ValueOrDie();
@@ -129,10 +133,10 @@ std::optional<std::vector<uint8_t>> Aead::Open(
     base::span<const uint8_t> ciphertext,
     base::span<const uint8_t> nonce,
     base::span<const uint8_t> additional_data) const {
-  if (!initialized_) {
+  // TODO(https://crbug.com/475891208): Remove once M164 is reached.
+  if (!EVP_AEAD_CTX_aead(ctx_.get())) {
     return std::nullopt;
   }
-
   const size_t max_output_length = ciphertext.size();
   std::vector<uint8_t> ret(max_output_length);
 
@@ -150,11 +154,11 @@ bool Aead::Open(std::string_view ciphertext,
                 std::string_view nonce,
                 std::string_view additional_data,
                 std::string* plaintext) const {
-  if (!initialized_) {
+  // TODO(https://crbug.com/475891208): Remove once M164 is reached.
+  if (!EVP_AEAD_CTX_aead(ctx_.get())) {
     plaintext->clear();
     return false;
   }
-
   const size_t max_output_length = ciphertext.size();
   plaintext->resize(max_output_length);
 
@@ -183,10 +187,7 @@ std::optional<size_t> Aead::Seal(base::span<const uint8_t> plaintext,
                                  base::span<const uint8_t> nonce,
                                  base::span<const uint8_t> additional_data,
                                  base::span<uint8_t> out) const {
-  if (!initialized_) {
-    return std::nullopt;
-  }
-  DCHECK_EQ(NonceLength(), nonce.size());
+  CHECK_EQ(NonceLength(), nonce.size(), base::NotFatalUntil::M164);
 
   size_t out_len;
   if (!EVP_AEAD_CTX_seal(ctx_.get(), out.data(), &out_len, out.size(),
@@ -204,11 +205,7 @@ std::optional<size_t> Aead::Open(base::span<const uint8_t> ciphertext,
                                  base::span<const uint8_t> nonce,
                                  base::span<const uint8_t> additional_data,
                                  base::span<uint8_t> out) const {
-  if (!initialized_) {
-    return std::nullopt;
-  }
-  DCHECK_EQ(NonceLength(), nonce.size());
-  bssl::ScopedEVP_AEAD_CTX ctx;
+  CHECK_EQ(NonceLength(), nonce.size(), base::NotFatalUntil::M164);
 
   size_t out_len;
   if (!EVP_AEAD_CTX_open(ctx_.get(), out.data(), &out_len, out.size(),

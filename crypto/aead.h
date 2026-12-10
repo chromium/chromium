@@ -14,11 +14,8 @@
 #include <vector>
 
 #include "base/containers/span.h"
-#include "base/memory/raw_ptr.h"
-#include "base/memory/raw_span.h"
 #include "crypto/crypto_export.h"
 #include "third_party/boringssl/src/include/openssl/aead.h"
-#include "third_party/boringssl/src/include/openssl/aes.h"
 
 namespace crypto {
 
@@ -38,11 +35,9 @@ CRYPTO_EXPORT size_t NonceSizeFor(Algorithm algorithm);
 // One-shot AEAD interfaces. These are a more convenient if you only need to do
 // a single AEAD operation with a given key; if you want to do more than one,
 // you should prefer the Aead class below, since it saves doing repeated setup
-// work. These functions tolerate wrong-length keys and nonces by returning
-// empty vectors (Seal) or nullopt (Open). The Open() function also signals
-// invalid ciphertext by returning nullopt.
-//
-// TODO(https://crbug.com/546013416): CHECK-fail on wrong-length key or nonce.
+// work. Both functions CHECK that `key` and `nonce` have the exact sizes
+// required by `algorithm` (see KeySizeFor() and NonceSizeFor()). Open()
+// signals invalid ciphertext by returning std::nullopt.
 CRYPTO_EXPORT std::vector<uint8_t> Seal(
     Algorithm algorithm,
     base::span<const uint8_t> key,
@@ -76,30 +71,35 @@ class CRYPTO_EXPORT Aead {
   static constexpr auto AES_256_GCM_SIV = aead::AES_256_GCM_SIV;
   static constexpr auto CHACHA20_POLY1305 = aead::CHACHA20_POLY1305;
 
-  // This tolerates an incorrect-length key by leaving the Aead object in an
-  // uninitialized state.
-  //
-  // TODO(https://crbug.com/546013416): make this intolerant of errors.
+  // Constructs an AEAD context for `algorithm` with `key`. CHECKs that `key`
+  // has size KeySizeFor(algorithm).
   Aead(AeadAlgorithm algorithm, base::span<const uint8_t> key);
 
   Aead(const Aead&) = delete;
   Aead& operator=(const Aead&) = delete;
   ~Aead();
 
+  // Encrypts `plaintext` with `nonce` and `additional_data`. CHECKs that
+  // `nonce` has size NonceLength(). In the legacy string_view overload,
+  // `ciphertext` must be non-null, is overwritten on success (returning true),
+  // and is cleared on failure (returning false).
   std::vector<uint8_t> Seal(base::span<const uint8_t> plaintext,
                             base::span<const uint8_t> nonce,
                             base::span<const uint8_t> additional_data) const;
-
   bool Seal(std::string_view plaintext,
             std::string_view nonce,
             std::string_view additional_data,
             std::string* ciphertext) const;
 
+  // Decrypts and authenticates `ciphertext` with `nonce` and
+  // `additional_data`. CHECKs that `nonce` has size NonceLength(). Returns
+  // std::nullopt / false if authentication fails. In the legacy string_view
+  // overload, `plaintext` must be non-null, is overwritten on success, and is
+  // cleared on failure.
   std::optional<std::vector<uint8_t>> Open(
       base::span<const uint8_t> ciphertext,
       base::span<const uint8_t> nonce,
       base::span<const uint8_t> additional_data) const;
-
   bool Open(std::string_view ciphertext,
             std::string_view nonce,
             std::string_view additional_data,
@@ -122,15 +122,11 @@ class CRYPTO_EXPORT Aead {
 
   bssl::ScopedEVP_AEAD_CTX ctx_;
 
-  // It should not be necessary to store this; we only need it to support
-  // two-phase construct-init which is itself deprecated.
-  // TODO(https://crbug.com/475891208): remove this
+  // Retained until the key-size CHECK in the constructor becomes fatal in M164
+  // so KeyLength() and NonceLength() remain safe on an uninitialized `ctx_`.
+  // TODO(https://crbug.com/475891208): Remove this and the uninitialized `ctx_`
+  // guards in aead.cc once M164 is reached.
   AeadAlgorithm algorithm_;
-
-  // Whether Init() succeeded, in which case other methods can be used.
-  // Temporary workaround.
-  // TODO(https://crbug.com/478966624): remove this
-  bool initialized_{false};
 };
 
 }  // namespace crypto
