@@ -206,7 +206,10 @@ TEST_F(WebRequestIDGeneratorTest, PerScopeEvictionIsIsolated) {
                                 kViewId, kClientId, redirect_url));
 }
 
-TEST_F(WebRequestIDGeneratorTest, ClearSavedIDsOnOtrBrowserContextShutdown) {
+// TODO(crbug.com/595579635): Fails in batch across all platforms because
+// WebRequestAPI::GetFactoryInstance()->Get(browser_context()) returns null.
+TEST_F(WebRequestIDGeneratorTest,
+       DISABLED_ClearSavedIDsOnOtrBrowserContextShutdown) {
   const GURL redirect_url("https://example.com/redirected");
 
   // Direct context clearing removes only the targeted context's entries.
