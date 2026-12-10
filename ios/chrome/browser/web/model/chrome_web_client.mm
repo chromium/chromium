@@ -283,10 +283,7 @@ NSString* GetSupervisedUserErrorPageHTML(web::WebState* web_state,
   std::string error_page_content =
       supervised_user::SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
           supervised_user::SupervisedUserServiceFactory::GetForProfile(profile),
-          std::string(GetApplicationContext()
-                          ->GetApplicationLocaleStorage()
-                          ->GetTag()
-                          .tag_string()),
+          GetApplicationContext()->GetApplicationLocaleStorage()->GetTag(),
           {.reason = error_info->filtering_result().reason,
            .already_sent_remote_request =
                container->IsRemoteApprovalPendingForUrl(url),

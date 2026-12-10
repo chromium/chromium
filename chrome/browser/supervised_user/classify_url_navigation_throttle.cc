@@ -277,17 +277,15 @@ std::string ClassifyUrlNavigationThrottle::GetInterstitialHTML(
   switch (result.interstitial_mode) {
     case InterstitialMode::kLearnMoreInterstitial:
       return SupervisedUserInterstitial::GetHTMLContentsWithoutApprovals(
-          result.url, std::string(g_browser_process->GetFeatures()
-                                      ->application_locale_storage()
-                                      ->GetTag()
-                                      .tag_string()));
+          result.url, g_browser_process->GetFeatures()
+                          ->application_locale_storage()
+                          ->GetTag());
     case InterstitialMode::kParentalReviewInterstitial:
       return SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
           supervised_user_service(),
-          std::string(g_browser_process->GetFeatures()
-                          ->application_locale_storage()
-                          ->GetTag()
-                          .tag_string()),
+          g_browser_process->GetFeatures()
+              ->application_locale_storage()
+              ->GetTag(),
           {.reason = result.reason,
            .already_sent_remote_request = already_sent_request,
            .is_main_frame = is_main_frame});
@@ -305,10 +303,7 @@ std::string ClassifyUrlNavigationThrottle::GetInterstitialHTML(
          "parental review.";
   return SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
       supervised_user_service(),
-      std::string(g_browser_process->GetFeatures()
-                      ->application_locale_storage()
-                      ->GetTag()
-                      .tag_string()),
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag(),
       {.reason = result.reason,
        .already_sent_remote_request = already_sent_request,
        .is_main_frame = is_main_frame});

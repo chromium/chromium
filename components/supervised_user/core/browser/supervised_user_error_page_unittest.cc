@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
@@ -117,7 +118,8 @@ TEST_P(SupervisedUserErrorPageTest_BuildHtml, BuildHtml) {
   // contains the expected values.
   html_error_page_ = BuildErrorPageHtmlWithApprovals(
       AllowAccessRequests(param.allow_access_requests), param.custodian,
-      param.second_custodian, /*app_locale=*/"", {.reason = param.reason});
+      param.second_custodian, base::i18n::GetKnownLanguageTag("en-US"),
+      {.reason = param.reason});
 
   VerifyCustodianInfo();
 
@@ -213,8 +215,10 @@ TEST(SupervisedUserErrorPageTest, LocalWebApprovalsDisabledWhenUnsupported) {
 #endif
 
     // Omitting `is_local_web_approvals_supported` defaults to true.
+    const base::i18n::LanguageTag kLocale =
+        base::i18n::GetKnownLanguageTag("en-US");
     std::string default_html = BuildErrorPageHtmlWithApprovals(
-        AllowAccessRequests(true), custodian, std::nullopt, /*app_locale=*/"",
+        AllowAccessRequests(true), custodian, std::nullopt, kLocale,
         {.reason = FilteringBehaviorReason::DEFAULT,
          .is_main_frame = is_main_frame});
     EXPECT_THAT(
@@ -224,7 +228,7 @@ TEST(SupervisedUserErrorPageTest, LocalWebApprovalsDisabledWhenUnsupported) {
                                : "\"isLocalWebApprovalsEnabled\":false"));
 
     std::string supported_html = BuildErrorPageHtmlWithApprovals(
-        AllowAccessRequests(true), custodian, std::nullopt, /*app_locale=*/"",
+        AllowAccessRequests(true), custodian, std::nullopt, kLocale,
         {.reason = FilteringBehaviorReason::DEFAULT,
          .is_main_frame = is_main_frame,
          .is_local_web_approvals_supported = true});
@@ -235,7 +239,7 @@ TEST(SupervisedUserErrorPageTest, LocalWebApprovalsDisabledWhenUnsupported) {
                                : "\"isLocalWebApprovalsEnabled\":false"));
 
     std::string unsupported_html = BuildErrorPageHtmlWithApprovals(
-        AllowAccessRequests(true), custodian, std::nullopt, /*app_locale=*/"",
+        AllowAccessRequests(true), custodian, std::nullopt, kLocale,
         {.reason = FilteringBehaviorReason::DEFAULT,
          .is_main_frame = is_main_frame,
          .is_local_web_approvals_supported = false});

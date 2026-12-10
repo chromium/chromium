@@ -21,6 +21,7 @@
 #include "chrome/browser/enterprise/connectors/interstitials/enterprise_warn_page.h"
 #include "chrome/browser/enterprise/signin/interstitials/managed_profile_required_controller_client.h"
 #include "chrome/browser/enterprise/signin/interstitials/managed_profile_required_page.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/lookalikes/lookalike_url_blocking_page.h"
 #include "chrome/browser/lookalikes/lookalike_url_controller_client.h"
 #include "chrome/browser/profiles/profile.h"
@@ -31,6 +32,7 @@
 #include "chrome/browser/ssl/insecure_form/insecure_form_controller_client.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/url_constants.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/captive_portal/core/buildflags.h"
 #include "components/grit/dev_ui_components_resources.h"
 #include "components/lookalikes/core/lookalike_url_util.h"
@@ -736,7 +738,8 @@ std::string InterstitialHTMLSource::GetSupervisedUserAskParentInterstitialHTML(
   return supervised_user::BuildErrorPageHtmlWithApprovals(
       supervised_user::AllowAccessRequests(allow_access_requests),
       first_custodian, second_custodian,
-      g_browser_process->GetApplicationLocale(), {.reason = reason});
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag(),
+      {.reason = reason});
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -745,6 +748,6 @@ InterstitialHTMLSource::GetSupervisedUserSiteBlockedInterstitialHTML(
     const std::string& path) {
   return supervised_user::BuildErrorPageHtmlWithoutApprovals(
       GURL("https://localhost/" + path),
-      g_browser_process->GetApplicationLocale());
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
 }
 #endif  // BUILDFLAG(IS_ANDROID)

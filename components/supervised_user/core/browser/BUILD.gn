@@ -229,6 +229,7 @@ source_set("unit_tests") {
     ":fetcher_config",
     ":test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/content_settings/core/browser:test_support",
     "//components/enterprise/isolated_mode",

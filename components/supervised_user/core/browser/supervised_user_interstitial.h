@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/functional/callback_forward.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ref.h"
 #include "components/supervised_user/core/browser/supervised_user_url_filtering_service.h"
 #include "url/gurl.h"
@@ -79,13 +80,13 @@ class SupervisedUserInterstitial {
   // Returns the HTML contents of the error page without the approvals section.
   static std::string GetHTMLContentsWithoutApprovals(
       const GURL& url,
-      const std::string& application_locale);
+      const base::i18n::LanguageTag& application_locale);
 #endif  // BUILDFLAG(IS_ANDROID)
 
   // Returns the HTML contents of the error page with the approvals section.
   static std::string GetHTMLContentsWithApprovals(
       SupervisedUserService* supervised_user_service,
-      const std::string& application_locale,
+      const base::i18n::LanguageTag& application_locale,
       const ErrorPageOptions& options);
 
   void GoBack();

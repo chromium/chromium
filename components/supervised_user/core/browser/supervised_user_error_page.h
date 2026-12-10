@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/types/optional_ref.h"
 #include "base/types/strong_alias.h"
 #include "build/build_config.h"
@@ -35,8 +36,9 @@ struct ErrorPageOptions {
 int GetInterstitialMessageID(FilteringBehaviorReason reason);
 
 #if BUILDFLAG(IS_ANDROID)
-std::string BuildErrorPageHtmlWithoutApprovals(const GURL& url,
-                                               const std::string& app_locale);
+std::string BuildErrorPageHtmlWithoutApprovals(
+    const GURL& url,
+    const base::i18n::LanguageTag& app_locale);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Builds the error page HTML with the approvals section. The local approval
@@ -46,7 +48,7 @@ std::string BuildErrorPageHtmlWithApprovals(
     AllowAccessRequests allow_access_requests,
     base::optional_ref<const Custodian> custodian,
     base::optional_ref<const Custodian> second_custodian,
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     const ErrorPageOptions& options);
 
 }  //  namespace supervised_user

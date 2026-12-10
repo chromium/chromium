@@ -7,6 +7,7 @@
 #include <string>
 
 #include "base/check.h"
+#include "base/i18n/language_tag.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -60,8 +61,9 @@ int GetInterstitialMessageID(FilteringBehaviorReason reason) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-std::string BuildErrorPageHtmlWithoutApprovals(const GURL& url,
-                                               const std::string& app_locale) {
+std::string BuildErrorPageHtmlWithoutApprovals(
+    const GURL& url,
+    const base::i18n::LanguageTag& app_locale) {
   base::DictValue load_time_data;
   load_time_data.Set("blockPageTitle",
                      l10n_util::GetStringUTF8(IDS_BLOCK_INTERSTITIAL_TITLE));
@@ -91,7 +93,7 @@ std::string BuildErrorPageHtmlWithApprovals(
     AllowAccessRequests allow_access_requests,
     base::optional_ref<const Custodian> custodian,
     base::optional_ref<const Custodian> second_custodian,
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     const ErrorPageOptions& options) {
   base::DictValue load_time_data;
   load_time_data.Set("blockPageTitle",

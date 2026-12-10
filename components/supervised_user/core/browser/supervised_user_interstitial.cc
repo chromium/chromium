@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
@@ -70,7 +71,7 @@ SupervisedUserInterstitial::~SupervisedUserInterstitial() {
 // static
 std::string SupervisedUserInterstitial::GetHTMLContentsWithoutApprovals(
     const GURL& url,
-    const std::string& application_locale) {
+    const base::i18n::LanguageTag& application_locale) {
   return BuildErrorPageHtmlWithoutApprovals(url, application_locale);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -78,7 +79,7 @@ std::string SupervisedUserInterstitial::GetHTMLContentsWithoutApprovals(
 // static
 std::string SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
     SupervisedUserService* supervised_user_service,
-    const std::string& application_locale,
+    const base::i18n::LanguageTag& application_locale,
     const ErrorPageOptions& options) {
   AllowAccessRequests allow_access_requests(
       supervised_user_service->remote_web_approvals_manager()
