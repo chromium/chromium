@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/widget/compositing/android_webview/synchronous_layer_tree_frame_sink.h"
 
+#include <optional>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -454,7 +455,8 @@ void SynchronousLayerTreeFrameSink::DemandDrawHw(
     const gfx::Size& viewport_size,
     const gfx::Rect& viewport_rect_for_tile_priority,
     const gfx::Transform& transform_for_tile_priority,
-    bool need_new_local_surface_id) {
+    bool need_new_local_surface_id,
+    std::optional<int> top_controls_visible_height) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   DCHECK(HasClient());
   DCHECK(context_provider_.get());
@@ -465,16 +467,21 @@ void SynchronousLayerTreeFrameSink::DemandDrawHw(
 
   client_->SetExternalTilePriorityConstraints(viewport_rect_for_tile_priority,
                                               transform_for_tile_priority);
-  InvokeComposite(gfx::Transform(), gfx::Rect(viewport_size));
+  InvokeComposite(gfx::Transform(), gfx::Rect(viewport_size),
+                  top_controls_visible_height);
 }
 
-void SynchronousLayerTreeFrameSink::DemandDrawSwZeroCopy() {
+void SynchronousLayerTreeFrameSink::DemandDrawSwZeroCopy(
+    std::optional<int> top_controls_visible_height) {
   DCHECK(use_zero_copy_sw_draw_);
   DemandDrawSw(
-      Platform::Current()->SynchronousCompositorGetSkCanvasForAndroidWebView());
+      Platform::Current()->SynchronousCompositorGetSkCanvasForAndroidWebView(),
+      top_controls_visible_height);
 }
 
-void SynchronousLayerTreeFrameSink::DemandDrawSw(SkCanvas* canvas) {
+void SynchronousLayerTreeFrameSink::DemandDrawSw(
+    SkCanvas* canvas,
+    std::optional<int> top_controls_visible_height) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   DCHECK(canvas);
   DCHECK(!current_sw_canvas_);
@@ -493,7 +500,7 @@ void SynchronousLayerTreeFrameSink::DemandDrawSw(SkCanvas* canvas) {
   sw_viewport_for_current_draw_ = viewport;
 
   base::AutoReset<bool> set_in_software_draw(&in_software_draw_, true);
-  InvokeComposite(transform, viewport);
+  InvokeComposite(transform, viewport, top_controls_visible_height);
 }
 
 void SynchronousLayerTreeFrameSink::WillSkipDraw() {
@@ -507,7 +514,8 @@ bool SynchronousLayerTreeFrameSink::UseZeroCopySoftwareDraw() {
 
 void SynchronousLayerTreeFrameSink::InvokeComposite(
     const gfx::Transform& transform,
-    const gfx::Rect& viewport) {
+    const gfx::Rect& viewport,
+    std::optional<int> top_controls_visible_height) {
   did_submit_frame_ = false;
   // Adjust transform so that the layer compositor draws the |viewport| rect
   // at its origin. The offset of the |viewport| we pass to the layer compositor
@@ -515,6 +523,11 @@ void SynchronousLayerTreeFrameSink::InvokeComposite(
   // layer compositor.
   gfx::Transform adjusted_transform = transform;
   adjusted_transform.PostTranslate(-viewport.OffsetFromOrigin());
+  // The layer compositor places the top controls before it draws, so that the
+  // frame of this draw shows them there.
+  if (top_controls_visible_height) {
+    client_->SetTopControlsVisibleHeight(*top_controls_visible_height);
+  }
   // Don't propagate the viewport origin, as it will affect the clip rect.
   client_->OnDraw(adjusted_transform, gfx::Rect(viewport.size()),
                   in_software_draw_, false /*skip_draw*/);

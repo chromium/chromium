@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/cancelable_callback.h"
 #include "base/compiler_specific.h"
@@ -33,6 +34,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/viz/public/mojom/compositing/compositor_frame_sink.mojom-blink.h"
 #include "services/viz/public/mojom/compositing/compositor_frame_sink.mojom-forward.h"
+#include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/widget/compositing/android_webview/synchronous_compositor_registry.h"
 #include "ui/gfx/geometry/transform.h"
 
@@ -75,7 +77,7 @@ class SynchronousLayerTreeFrameSinkClient {
 // and |delegate_|) which represent the consumers of the two roles in plays.
 // This class can be created only on the main thread, but then becomes pinned
 // to a fixed thread when BindToClient is called.
-class SynchronousLayerTreeFrameSink
+class PLATFORM_EXPORT SynchronousLayerTreeFrameSink
     : public cc::LayerTreeFrameSink,
       public viz::mojom::blink::CompositorFrameSinkClient,
       public viz::ExternalBeginFrameSourceClient {
@@ -134,12 +136,18 @@ class SynchronousLayerTreeFrameSink
   void OnCompositorFrameTransitionDirectiveProcessed(
       uint32_t layer_tree_frame_sink_id,
       uint32_t sequence_id);
+
+  // `top_controls_visible_height` is how much of the embedder's top controls
+  // is visible in the draw, in physical pixels. Without it the top controls
+  // stay where they are.
   void DemandDrawHw(const gfx::Size& viewport_size,
                     const gfx::Rect& viewport_rect_for_tile_priority,
                     const gfx::Transform& transform_for_tile_priority,
-                    bool need_new_local_surface_id);
-  void DemandDrawSw(SkCanvas* canvas);
-  void DemandDrawSwZeroCopy();
+                    bool need_new_local_surface_id,
+                    std::optional<int> top_controls_visible_height);
+  void DemandDrawSw(SkCanvas* canvas,
+                    std::optional<int> top_controls_visible_height);
+  void DemandDrawSwZeroCopy(std::optional<int> top_controls_visible_height);
   void WillSkipDraw();
   bool UseZeroCopySoftwareDraw();
 
@@ -147,7 +155,8 @@ class SynchronousLayerTreeFrameSink
   class SoftwareOutputSurface;
 
   void InvokeComposite(const gfx::Transform& transform,
-                       const gfx::Rect& viewport);
+                       const gfx::Rect& viewport,
+                       std::optional<int> top_controls_visible_height);
   void DidActivatePendingTree();
 
   const uint32_t layer_tree_frame_sink_id_;

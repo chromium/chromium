@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "android_webview/browser/gfx/browser_view_renderer_client.h"
@@ -317,7 +318,8 @@ bool BrowserViewRenderer::OnDrawHardware() {
   scoped_refptr<content::SynchronousCompositor::FrameFuture> future =
       compositor_->DemandDrawHwAsync(
           size_, viewport_rect_for_tile_priority_in_view_space,
-          external_draw_constraints_.transform);
+          external_draw_constraints_.transform,
+          /*top_controls_visible_height=*/std::nullopt);
   CopyOutputRequestQueue requests;
   copy_requests_.swap(requests);
   for (auto& copy_request_ptr : requests) {
@@ -960,7 +962,8 @@ void BrowserViewRenderer::PostInvalidate(
 
 bool BrowserViewRenderer::CompositeSW(SkCanvas* canvas, bool software_canvas) {
   DCHECK(compositor_);
-  return compositor_->DemandDrawSw(canvas, software_canvas);
+  return compositor_->DemandDrawSw(
+      canvas, software_canvas, /*top_controls_visible_height=*/std::nullopt);
 }
 
 std::string BrowserViewRenderer::ToString() const {

@@ -21,12 +21,22 @@ struct SyncCompositorDemandDrawHwParams {
   gfx.mojom.Rect viewport_rect_for_tile_priority;
   gfx.mojom.Transform transform_for_tile_priority;
   bool need_new_local_surface_id;
+  // How much of the embedder's top controls is visible in this draw, in
+  // physical pixels: 0 if it has none. Not set if the draw should leave them
+  // where they are. Their full height comes with the widget's
+  // VisualProperties, in `browser_controls_params`.
+  int32? top_controls_visible_height;
 };
 
 struct SyncCompositorDemandDrawSwParams {
   gfx.mojom.Size size;
   gfx.mojom.Rect clip;
   gfx.mojom.Transform transform;
+  // How much of the embedder's top controls is visible in this draw, in
+  // physical pixels: 0 if it has none. Not set if the draw should leave them
+  // where they are. Their full height comes with the widget's
+  // VisualProperties, in `browser_controls_params`.
+  int32? top_controls_visible_height;
 };
 
 struct SyncCompositorCommonRendererParams {

@@ -137,7 +137,8 @@ void SynchronousCompositorProxy::DemandDrawHw(
   if (layer_tree_frame_sink_) {
     layer_tree_frame_sink_->DemandDrawHw(
         params->viewport_size, params->viewport_rect_for_tile_priority,
-        params->transform_for_tile_priority, params->need_new_local_surface_id);
+        params->transform_for_tile_priority, params->need_new_local_surface_id,
+        params->top_controls_visible_height);
   }
 
   // Ensure that a response is always sent even if the reply hasn't
@@ -176,7 +177,8 @@ void SynchronousCompositorProxy::DemandDrawSw(
   software_draw_reply_ = std::move(callback);
   if (layer_tree_frame_sink_) {
     if (use_in_process_zero_copy_software_draw_) {
-      layer_tree_frame_sink_->DemandDrawSwZeroCopy();
+      layer_tree_frame_sink_->DemandDrawSwZeroCopy(
+          params->top_controls_visible_height);
     } else {
       DoDemandDrawSw(std::move(params));
     }
@@ -213,7 +215,8 @@ void SynchronousCompositorProxy::DoDemandDrawSw(
   canvas.clipRect(gfx::RectToSkRect(params->clip));
   canvas.concat(gfx::TransformToFlattenedSkMatrix(params->transform));
 
-  layer_tree_frame_sink_->DemandDrawSw(&canvas);
+  layer_tree_frame_sink_->DemandDrawSw(&canvas,
+                                       params->top_controls_visible_height);
 }
 
 void SynchronousCompositorProxy::SubmitCompositorFrame(
@@ -372,8 +375,12 @@ void SynchronousCompositorProxy::SendBeginFrameResponse(
 }
 
 void SynchronousCompositorProxy::SendAsyncRendererStateIfNeeded() {
-  if (hardware_draw_reply_ || software_draw_reply_ || zoom_by_reply_ || !host_)
+  // `hardware_draw_reply_` is intentionally excluded:
+  // `SendDemandDrawHwAsyncReply()` drops the renderer params, so state changes
+  // during a hardware draw still need an async `UpdateState()`.
+  if (software_draw_reply_ || zoom_by_reply_ || !host_) {
     return;
+  }
 
   host_->UpdateState(PopulateNewCommonParams());
 }

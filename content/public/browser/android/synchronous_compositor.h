@@ -91,10 +91,14 @@ class CONTENT_EXPORT SynchronousCompositor {
   // |viewport_size| is the current size to improve results during resize.
   // |viewport_rect_for_tile_priority| and |transform_for_tile_priority| are
   // used to customize the tiling decisions of compositor.
+  // `top_controls_visible_height` is how much of the embedder's own top
+  // controls is visible in this draw, in physical pixels: 0 if it has none.
+  // Without it the top controls stay where the last draw put them.
   virtual scoped_refptr<FrameFuture> DemandDrawHwAsync(
       const gfx::Size& viewport_size,
       const gfx::Rect& viewport_rect_for_tile_priority,
-      const gfx::Transform& transform_for_tile_priority) = 0;
+      const gfx::Transform& transform_for_tile_priority,
+      std::optional<int> top_controls_visible_height) = 0;
 
   // For delegated rendering, return resources from parent compositor to this.
   // Note that all resources must be returned before ReleaseHwDraw.
@@ -115,7 +119,10 @@ class CONTENT_EXPORT SynchronousCompositor {
   // and clip set there-in).
   // `software canvas` being true means drawing happens immediately instead
   // of being cached, which allows more efficient drawing.
-  virtual bool DemandDrawSw(SkCanvas* canvas, bool software_canvas) = 0;
+  // `top_controls_visible_height` is as for `DemandDrawHwAsync()`.
+  virtual bool DemandDrawSw(SkCanvas* canvas,
+                            bool software_canvas,
+                            std::optional<int> top_controls_visible_height) = 0;
 
   // Set the memory limit policy of this compositor.
   virtual void SetMemoryPolicy(size_t bytes_limit) = 0;

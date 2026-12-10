@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -35,7 +36,8 @@ class CONTENT_EXPORT TestSynchronousCompositor : public SynchronousCompositor {
   scoped_refptr<FrameFuture> DemandDrawHwAsync(
       const gfx::Size& viewport_size,
       const gfx::Rect& viewport_rect_for_tile_priority,
-      const gfx::Transform& transform_for_tile_priority) override;
+      const gfx::Transform& transform_for_tile_priority,
+      std::optional<int> top_controls_visible_height) override;
   void ReturnResources(uint32_t layer_tree_frame_sink_id,
                        std::vector<viz::ReturnedResource> resources) override;
   void OnCompositorFrameTransitionDirectiveProcessed(
@@ -43,7 +45,9 @@ class CONTENT_EXPORT TestSynchronousCompositor : public SynchronousCompositor {
       uint32_t sequence_id) override {}
   void DidPresentCompositorFrames(
       viz::FrameTimingDetailsMap timing_details) override {}
-  bool DemandDrawSw(SkCanvas* canvas, bool software_canvas) override;
+  bool DemandDrawSw(SkCanvas* canvas,
+                    bool software_canvas,
+                    std::optional<int> top_controls_visible_height) override;
   void SetMemoryPolicy(size_t bytes_limit) override {}
   float GetVelocityInPixelsPerSecond() override;
   void DidBecomeActive() override {}

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
 #include <utility>
 
 #include "base/android/android_info.h"
@@ -2417,7 +2418,8 @@ void RenderWidgetHostViewAndroid::SynchronousCopyContents(
   canvas.scale(
       (float)output_width / (float)input_size_in_pixel.width(),
       (float)output_height / (float)input_size_in_pixel.height());
-  sync_compositor_->DemandDrawSw(&canvas, /*software_canvas=*/true);
+  sync_compositor_->DemandDrawSw(&canvas, /*software_canvas=*/true,
+                                 /*top_controls_visible_height=*/std::nullopt);
   std::move(callback).Run(viz::CopyOutputBitmapWithMetadata(bitmap));
 }
 

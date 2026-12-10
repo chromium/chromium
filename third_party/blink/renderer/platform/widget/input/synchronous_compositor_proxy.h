@@ -20,6 +20,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/mojom/input/input_event_result.mojom-shared.h"
 #include "third_party/blink/public/mojom/input/synchronous_compositor.mojom-blink.h"
+#include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/widget/compositing/android_webview/synchronous_layer_tree_frame_sink.h"
 #include "third_party/blink/renderer/platform/widget/input/input_handler_proxy.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -31,9 +32,10 @@ class CompositorFrame;
 
 namespace blink {
 
-class SynchronousCompositorProxy : public blink::SynchronousInputHandler,
-                                   public SynchronousLayerTreeFrameSinkClient,
-                                   public mojom::blink::SynchronousCompositor {
+class PLATFORM_EXPORT SynchronousCompositorProxy
+    : public blink::SynchronousInputHandler,
+      public SynchronousLayerTreeFrameSinkClient,
+      public mojom::blink::SynchronousCompositor {
  public:
   SynchronousCompositorProxy(InputHandlerProxy* input_handler_proxy);
   SynchronousCompositorProxy(const SynchronousCompositorProxy&) = delete;

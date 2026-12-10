@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/gtest_prod_util.h"
@@ -67,8 +68,11 @@ class CONTENT_EXPORT SynchronousCompositorHost
   scoped_refptr<FrameFuture> DemandDrawHwAsync(
       const gfx::Size& viewport_size,
       const gfx::Rect& viewport_rect_for_tile_priority,
-      const gfx::Transform& transform_for_tile_priority) override;
-  bool DemandDrawSw(SkCanvas* canvas, bool software_canvas) override;
+      const gfx::Transform& transform_for_tile_priority,
+      std::optional<int> top_controls_visible_height) override;
+  bool DemandDrawSw(SkCanvas* canvas,
+                    bool software_canvas,
+                    std::optional<int> top_controls_visible_height) override;
   void ReturnResources(uint32_t layer_tree_frame_sink_id,
                        std::vector<viz::ReturnedResource> resources) override;
   void OnCompositorFrameTransitionDirectiveProcessed(
@@ -152,8 +156,10 @@ class CONTENT_EXPORT SynchronousCompositorHost
   SynchronousCompositor::Frame DemandDrawHw(
       const gfx::Size& viewport_size,
       const gfx::Rect& viewport_rect_for_tile_priority,
-      const gfx::Transform& transform_for_tile_priority);
-  bool DemandDrawSwInProc(SkCanvas* canvas);
+      const gfx::Transform& transform_for_tile_priority,
+      std::optional<int> top_controls_visible_height);
+  bool DemandDrawSwInProc(SkCanvas* canvas,
+                          std::optional<int> top_controls_visible_height);
   void SetSoftwareDrawSharedMemoryIfNeeded(size_t stride, size_t buffer_size);
   void SendZeroMemory();
   blink::mojom::SynchronousCompositor* GetSynchronousCompositor();

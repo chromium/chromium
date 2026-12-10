@@ -2028,7 +2028,7 @@ component("platform") {
       "widget/input/synchronous_compositor_proxy.cc",
       "widget/input/synchronous_compositor_proxy.h",
     ]
-    deps += [ "//third_party/blink/renderer/platform/widget/compositing/android_webview" ]
+    public_deps += [ "//third_party/blink/renderer/platform/widget/compositing/android_webview" ]
   }
 
   if (is_fuchsia) {
@@ -2551,6 +2551,7 @@ source_set("blink_platform_unittests_sources") {
     sources += [
       "fonts/android/font_cache_android_test.cc",
       "fonts/android/font_prewarmer_android_test.cc",
+      "widget/input/synchronous_compositor_proxy_unittest.cc",
     ]
   } else if (is_win) {
     sources += [ "text/locale_win_test.cc" ]

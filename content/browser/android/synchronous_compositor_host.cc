@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/command_line.h"
@@ -231,7 +232,8 @@ scoped_refptr<SynchronousCompositor::FrameFuture>
 SynchronousCompositorHost::DemandDrawHwAsync(
     const gfx::Size& viewport_size,
     const gfx::Rect& viewport_rect_for_tile_priority,
-    const gfx::Transform& transform_for_tile_priority) {
+    const gfx::Transform& transform_for_tile_priority,
+    std::optional<int> top_controls_visible_height) {
   velocity_in_pixels_per_second_ = 0.f;
   draw_hw_called_ = true;
   invalidate_needs_draw_ = false;
@@ -240,8 +242,9 @@ SynchronousCompositorHost::DemandDrawHwAsync(
   if (!allow_async_draw_) {
     allow_async_draw_ = allow_async_draw_ || IsReadyForSynchronousCall();
     auto frame_ptr = std::make_unique<Frame>();
-    *frame_ptr = DemandDrawHw(viewport_size, viewport_rect_for_tile_priority,
-                              transform_for_tile_priority);
+    *frame_ptr =
+        DemandDrawHw(viewport_size, viewport_rect_for_tile_priority,
+                     transform_for_tile_priority, top_controls_visible_height);
     frame_future->SetFrame(std::move(frame_ptr));
     return frame_future;
   }
@@ -250,7 +253,8 @@ SynchronousCompositorHost::DemandDrawHwAsync(
       blink::mojom::SyncCompositorDemandDrawHwParams::New(
           viewport_size, viewport_rect_for_tile_priority,
           transform_for_tile_priority,
-          /*need_new_local_surface_id=*/was_evicted_);
+          /*need_new_local_surface_id=*/was_evicted_,
+          top_controls_visible_height);
 
   blink::mojom::SynchronousCompositor* compositor = GetSynchronousCompositor();
   if (!bridge_->SetFrameFutureOnUIThread(frame_future)) {
@@ -266,12 +270,14 @@ SynchronousCompositorHost::DemandDrawHwAsync(
 SynchronousCompositor::Frame SynchronousCompositorHost::DemandDrawHw(
     const gfx::Size& viewport_size,
     const gfx::Rect& viewport_rect_for_tile_priority,
-    const gfx::Transform& transform_for_tile_priority) {
+    const gfx::Transform& transform_for_tile_priority,
+    std::optional<int> top_controls_visible_height) {
   blink::mojom::SyncCompositorDemandDrawHwParamsPtr params =
       blink::mojom::SyncCompositorDemandDrawHwParams::New(
           viewport_size, viewport_rect_for_tile_priority,
           transform_for_tile_priority,
-          /*need_new_local_surface_id=*/was_evicted_);
+          /*need_new_local_surface_id=*/was_evicted_,
+          top_controls_visible_height);
 
   was_evicted_ = false;
 
@@ -352,7 +358,9 @@ class ScopedSetSkCanvas {
 
 }
 
-bool SynchronousCompositorHost::DemandDrawSwInProc(SkCanvas* canvas) {
+bool SynchronousCompositorHost::DemandDrawSwInProc(
+    SkCanvas* canvas,
+    std::optional<int> top_controls_visible_height) {
   mojo::SyncCallRestrictions::ScopedAllowSyncCall allow_sync_call;
   base::ScopedAllowBaseSyncPrimitivesOutsideBlockingScope
       allow_base_sync_primitives;
@@ -360,7 +368,9 @@ bool SynchronousCompositorHost::DemandDrawSwInProc(SkCanvas* canvas) {
   std::optional<viz::CompositorFrameMetadata> metadata;
   ScopedSetSkCanvas set_sk_canvas(canvas);
   blink::mojom::SyncCompositorDemandDrawSwParamsPtr params =
-      blink::mojom::SyncCompositorDemandDrawSwParams::New();  // Unused.
+      blink::mojom::SyncCompositorDemandDrawSwParams::New();
+  // The draw happens in this process, so only the height is used.
+  params->top_controls_visible_height = top_controls_visible_height;
   uint32_t metadata_version = 0u;
   invalidate_needs_draw_ = false;
   if (!IsReadyForSynchronousCall() ||
@@ -388,15 +398,19 @@ class SynchronousCompositorHost::ScopedSendZeroMemory {
   const raw_ptr<SynchronousCompositorHost> host_;
 };
 
-bool SynchronousCompositorHost::DemandDrawSw(SkCanvas* canvas,
-                                             bool software_canvas) {
+bool SynchronousCompositorHost::DemandDrawSw(
+    SkCanvas* canvas,
+    bool software_canvas,
+    std::optional<int> top_controls_visible_height) {
   velocity_in_pixels_per_second_ = 0.f;
   num_invalidates_since_last_draw_ = 0u;
-  if (use_in_process_zero_copy_software_draw_)
-    return DemandDrawSwInProc(canvas);
+  if (use_in_process_zero_copy_software_draw_) {
+    return DemandDrawSwInProc(canvas, top_controls_visible_height);
+  }
 
   blink::mojom::SyncCompositorDemandDrawSwParamsPtr params =
       blink::mojom::SyncCompositorDemandDrawSwParams::New();
+  params->top_controls_visible_height = top_controls_visible_height;
   params->size = gfx::Size(canvas->getBaseLayerSize().width(),
                            canvas->getBaseLayerSize().height());
   SkIRect canvas_clip = canvas->getDeviceClipBounds();

@@ -4,6 +4,7 @@
 
 #include "content/public/test/test_synchronous_compositor_android.h"
 
+#include <optional>
 #include <utility>
 
 #include "components/viz/common/quads/compositor_frame.h"
@@ -30,7 +31,8 @@ scoped_refptr<SynchronousCompositor::FrameFuture>
 TestSynchronousCompositor::DemandDrawHwAsync(
     const gfx::Size& viewport_size,
     const gfx::Rect& viewport_rect_for_tile_priority,
-    const gfx::Transform& transform_for_tile_priority) {
+    const gfx::Transform& transform_for_tile_priority,
+    std::optional<int> top_controls_visible_height) {
   auto future = base::MakeRefCounted<FrameFuture>();
   future->SetFrame(std::move(hardware_frame_));
   return future;
@@ -50,8 +52,10 @@ void TestSynchronousCompositor::SwapReturnedResources(FrameAckArray* array) {
   frame_ack_array_.swap(*array);
 }
 
-bool TestSynchronousCompositor::DemandDrawSw(SkCanvas* canvas,
-                                             bool software_canvas) {
+bool TestSynchronousCompositor::DemandDrawSw(
+    SkCanvas* canvas,
+    bool software_canvas,
+    std::optional<int> top_controls_visible_height) {
   DCHECK(canvas);
   return true;
 }

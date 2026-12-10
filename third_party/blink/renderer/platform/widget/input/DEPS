@@ -28,5 +28,6 @@ specific_include_rules = {
     # Let tests create cc::FakeLayerTreeHost and its dependencies.
     ".*_unittest\\.cc": [
         "+cc/test",
+        "+components/viz/test",
     ],
 }
