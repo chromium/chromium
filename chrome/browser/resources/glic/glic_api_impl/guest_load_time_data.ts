@@ -4,7 +4,6 @@
 
 export interface GlicGuestLoadTimeData {
   loggingEnabled?: boolean;
-  enableStructuredYieldMetadata?: boolean;
 }
 
 export function getGuestLoadTimeData(): GlicGuestLoadTimeData {

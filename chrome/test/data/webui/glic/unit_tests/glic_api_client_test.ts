@@ -670,11 +670,11 @@ suite('DrivePickerApiClient', () => {
     assertThrows(() => drivePickerResultToClient({}));
   });
 
-  test('drivePickerOptionsFromClient defaults missing options', () => {
+  test('drivePickerOptionsFromClient converts options', () => {
     assertDeepEquals(
         drivePickerOptionsFromClient({accountId: '12345'}),
         {accountId: '12345'});
-    assertDeepEquals(drivePickerOptionsFromClient(undefined), {accountId: ''});
+    assertEquals(drivePickerOptionsFromClient(undefined), null);
   });
 
   test('conversion helpers handle boundary values', async () => {

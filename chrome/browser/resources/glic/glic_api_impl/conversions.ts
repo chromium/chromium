@@ -15,9 +15,7 @@ import type {                                                                //
              ActuationLocalityState as ActuationLocalityStateMojo,           //
              AdditionalContext as AdditionalContextMojo,                     //
              AdditionalContextPart as AdditionalContextPartMojo,             //
-             ConversationInfo as ConversationInfoMojo,                       //
              ConversationStatus as ConversationStatusMojo,                   //
-             DrivePickerOptions as DrivePickerOptionsMojo,                   //
              FileUploadPolicyState as FileUploadPolicyStateMojo,             //
              FocusedTabData as FocusedTabDataMojo,                           //
              HostCapability as HostCapabilityMojo,                           //
@@ -43,9 +41,7 @@ import type {                                                   //
              ActuationLocalityState,                            //
              AdditionalContext,                                 //
              AdditionalContextPart,                             //
-             ConversationInfo,                                  //
              ConversationStatus,                                //
-             DrivePickerOptions,                                //
              FileUploadPolicyState as FileUploadPolicyStateApi, //
              FocusedTabData,                                    //
              HostCapability,                                    //
@@ -71,7 +67,6 @@ import {                                      //
   additionalContextToClientBase,              //
   annotatedPageDataToClient,                  //
   capturedRegionToClient,                     //
-  conversationInfoFromClientBase,             //
   conversationStatusFromClient,               //
   imageBytesResultToClientBase,               //
   invokeOptionsToClientBase,                  //
@@ -158,17 +153,6 @@ export function panelOpeningDataToClient(
   };
 }
 
-export function conversationInfoFromClient(conversationInfo: ConversationInfo):
-    ConversationInfoMojo {
-  return {
-    ...conversationInfoFromClientBase(conversationInfo),
-    clientData: conversationInfo.clientData ? {
-      data: Array.from(new TextEncoder().encode(conversationInfo.clientData)),
-    } :
-                                              null,
-  };
-}
-
 export function tabContextToClient(tabContext: TabContextResultMojo):
     TabContextResult {
   return {
@@ -245,13 +229,6 @@ export function imageBytesResultToClient(result: ImageBytesResultMojo):
   return {
     ...imageBytesResultToClientBase(result),
     bytes: buffer,
-  };
-}
-
-export function drivePickerOptionsFromClient(
-    options: DrivePickerOptions|undefined): DrivePickerOptionsMojo {
-  return {
-    accountId: options?.accountId ?? '',
   };
 }
 

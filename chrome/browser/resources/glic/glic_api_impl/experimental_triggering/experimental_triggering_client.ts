@@ -20,8 +20,7 @@ import type {                                                   //
              Subscriber,                                        //
 } from '../../glic_api/glic_api.js';
 import {Subject} from '../../observable.js';
-import {experimentalTriggeringUpdateFromClientBase, optionalFromClient, screenshotToClient} from '../conversions.js';
-import {getGuestLoadTimeData} from '../guest_load_time_data.js';
+import {experimentalTriggeringUpdateFromClient, screenshotToClient} from '../conversions.js';
 
 // How long to wait for the web client to report whether a confirmation
 // response was applied. Applying a response is a local operation, so the
@@ -42,7 +41,6 @@ export class GlicBrowserHostExperimentalTriggering implements
       new Subject<ExperimentalTriggeringConfirmationResponseRequest>();
   private webClient?: WebClient;
   private clientReceiver?: ExperimentalTriggeringClientReceiver;
-  private enableStructuredYieldMetadata: boolean|null = null;
 
   initialize(webClient: WebClient, handler: WebClientHandlerRemote) {
     this.webClient = webClient;
@@ -82,20 +80,10 @@ export class GlicBrowserHostExperimentalTriggering implements
       cleanup();
     });
 
-    if (this.enableStructuredYieldMetadata === null) {
-      this.enableStructuredYieldMetadata =
-          getGuestLoadTimeData().enableStructuredYieldMetadata ?? false;
-    }
     subscriber = observable.subscribeObserver({
       next: (update: ExperimentalTriggeringUpdate) => {
         handler.onUpdate(
-            update ? {
-              ...experimentalTriggeringUpdateFromClientBase(update),
-              metadata: this.enableStructuredYieldMetadata ?
-                  optionalFromClient(update.metadata) :
-                  null,
-            } :
-                     null,
+            experimentalTriggeringUpdateFromClient(update),
             SubscriberObservationTypeMojo.kUpdate);
       },
       complete: () => {

@@ -63,10 +63,6 @@ export type ConversionErrata = Record<Dir, Record<string, string[]>>;
 export const CONVERSION_ERRATA: ConversionErrata = {
   toClient: {},
   fromClient: {
-    // Maps `clientData: ''` to `null` instead of `{data: []}`
-    // (`byteStringFromClient`). Remove once empty-string `clientData` handling
-    // is aligned with `byteStringFromClient`.
-    'ConversationInfo': ['clientData'],
     // Validates `url` with `URL.canParse()` and maps invalid URLs to `''` so
     // Mojo `GURL` deserialization doesn't close the pipe. Remove by changing
     // `SendTabToSelfRequest.url` to `string?` in `glic.mojom` and validating
@@ -88,19 +84,11 @@ export const CONVERSION_ERRATA: ConversionErrata = {
     // sites.
     'TabContextOptions':
         ['innerTextBytesLimit', 'pdfSizeLimit', 'viewportScreenshot'],
-    // Accepts `undefined` and returns `{accountId: ''}` instead of `null`;
-    // omitting its only field suppresses duplicate export with
-    // `conversions.ts`. Remove by defaulting in `showDrivePicker()`.
-    'DrivePickerOptions': ['accountId'],
     // `actor_client.ts` overwrites `taskId` with trusted browser
     // `request.taskId` (and sets `@glic_ignore` `errorReason: null`). Remove
     // once C++ ignores renderer-supplied `task_id` (already `*Base` via
     // `error_reason`).
     'SelectCredentialDialogResponse': ['taskId'],
-    // `experimental_triggering_client.ts` gates `metadata` behind
-    // `enableStructuredYieldMetadata`. Remove the redundant TS-side gate (C++
-    // already checks `features::kGlicStructuredYieldMetadata`).
-    'ExperimentalTriggeringUpdate': ['metadata'],
     // Defaults `featureMode` to `UNSPECIFIED` and maps `actuationTabId: ''` to
     // `null` instead of `0`. Remove by dropping the redundant `featureMode`
     // default (`actor_task.cc` uses `value_or(kUnspecified)`) and normalizing
