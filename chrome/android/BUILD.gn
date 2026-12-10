@@ -1251,6 +1251,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/reader_mode/android:junit",
       "//chrome/browser/recent_tabs:junit",
       "//chrome/browser/recent_tabs/internal:junit",
+      "//chrome/browser/renderer_host/android:junit",
       "//chrome/browser/safe_browsing/android:junit",
       "//chrome/browser/safety_check/android:junit",
       "//chrome/browser/safety_hub/android:junit",

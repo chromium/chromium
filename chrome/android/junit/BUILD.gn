@@ -181,6 +181,7 @@ if (is_android) {
       "//chrome/browser/reader_mode/android:java",
       "//chrome/browser/recent_tabs:java",
       "//chrome/browser/regional_capabilities/android:java",
+      "//chrome/browser/renderer_host/android:java",
       "//chrome/browser/safety_check/android:java",
       "//chrome/browser/safety_hub/android:java",
       "//chrome/browser/search_engines/android:java",

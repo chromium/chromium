@@ -10,6 +10,7 @@ android_library("java") {
   sources = [ "java/src/org/chromium/chrome/browser/renderer_host/ChromeNavigationUiData.java" ]
   deps = [
     "//build/android:build_java",
+    "//chrome/browser/page_load_metrics:java",
     "//content/public/android:content_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
@@ -17,6 +18,18 @@ android_library("java") {
 
 generate_jni("chrome_navigation_ui_data_jni") {
   sources = [ "java/src/org/chromium/chrome/browser/renderer_host/ChromeNavigationUiData.java" ]
+}
+
+robolectric_library("junit") {
+  sources = [ "java/src/org/chromium/chrome/browser/renderer_host/ChromeNavigationUiDataUnitTest.java" ]
+  deps = [
+    ":java",
+    "//base:base_junit_test_support",
+    "//chrome/browser/page_load_metrics:java",
+    "//content/public/android:content_java",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+  ]
 }
 
 android_library("javatests") {

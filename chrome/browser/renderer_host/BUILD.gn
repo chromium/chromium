@@ -33,6 +33,7 @@ source_set("renderer_host") {
   if (is_android) {
     sources += [ "android/chrome_navigation_ui_data_android.cc" ]
     deps += [
+      "//chrome/browser/page_load_metrics",
       "//chrome/browser/renderer_host/android:chrome_navigation_ui_data_jni",
     ]
   }

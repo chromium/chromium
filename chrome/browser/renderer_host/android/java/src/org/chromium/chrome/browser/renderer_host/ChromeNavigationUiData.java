@@ -9,6 +9,7 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 import java.util.function.LongSupplier;
@@ -19,6 +20,7 @@ public class ChromeNavigationUiData implements LongSupplier {
     private @Nullable Long mBookmarkId;
     private @Nullable Long mTwaLaunchToken;
     private boolean mForceNoHttpsUpgrade;
+    private @Nullable @ChromeNavigationInitiator Integer mNavigationInitiator;
 
     private ChromeNavigationUiData() {}
 
@@ -62,10 +64,23 @@ public class ChromeNavigationUiData implements LongSupplier {
         return mForceNoHttpsUpgrade;
     }
 
+    /** Set the navigation initiator on this navigation. May only be called once. */
+    public ChromeNavigationUiData setNavigationInitiator(
+            @ChromeNavigationInitiator int navigationInitiator) {
+        assert mNavigationInitiator == null : "Navigation initiator is already set.";
+        mNavigationInitiator = navigationInitiator;
+        return this;
+    }
+
+    /** Returns the navigation initiator on this navigation, if set. */
+    public @Nullable @ChromeNavigationInitiator Integer getNavigationInitiatorForTesting() {
+        return mNavigationInitiator;
+    }
+
     @Override
     public long getAsLong() {
         return ChromeNavigationUiDataJni.get()
-                .create(mBookmarkId, mTwaLaunchToken, mForceNoHttpsUpgrade);
+                .create(mBookmarkId, mTwaLaunchToken, mForceNoHttpsUpgrade, mNavigationInitiator);
     }
 
     @NativeMethods
@@ -73,6 +88,8 @@ public class ChromeNavigationUiData implements LongSupplier {
         long create(
                 @JniType("std::optional<int64_t>") @Nullable Long bookmarkId,
                 @JniType("std::optional<int64_t>") @Nullable Long twaLaunchToken,
-                boolean forceNoHttpsUpgrade);
+                boolean forceNoHttpsUpgrade,
+                @JniType("std::optional<int32_t>") @Nullable @ChromeNavigationInitiator
+                        Integer navigationInitiator);
     }
 }
