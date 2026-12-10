@@ -23,6 +23,7 @@
 #include "services/network/public/cpp/single_request_url_loader_factory.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 
 namespace net {
@@ -62,6 +63,7 @@ class CONTENT_EXPORT WorkerScriptLoader
   WorkerScriptLoader(
       ChildProcessId process_id,
       const DedicatedOrSharedWorkerToken& worker_token,
+      const blink::StorageKey& worker_storage_key,
       int32_t request_id,
       uint32_t options,
       const network::ResourceRequest& resource_request,

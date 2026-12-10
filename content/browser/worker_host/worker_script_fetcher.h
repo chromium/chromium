@@ -205,6 +205,7 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
   static void CreateScriptLoader(
       int worker_process_id,
       const DedicatedOrSharedWorkerToken& worker_token,
+      const blink::StorageKey& worker_storage_key,
       const GURL& initial_request_url,
       RenderFrameHostImpl& ancestor_render_frame_host,
       RenderFrameHostImpl* creator_render_frame_host,
