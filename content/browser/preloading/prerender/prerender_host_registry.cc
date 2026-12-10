@@ -598,6 +598,10 @@ PrerenderHostId PrerenderHostRegistry::CreateAndStartHost(
             : RenderFrameHostImpl::FromFrameToken(
                   attributes.initiator_process_id,
                   attributes.initiator_frame_token.value());
+    if (!attributes.IsBrowserInitiated()) {
+      CHECK(initiator_rfh);
+      CHECK(initiator_rfh->IsInPrimaryMainFrame());
+    }
 
     // Ensure observers are notified that a trigger occurred.
     absl::Cleanup notify_trigger = [this, &attributes] {

@@ -28,6 +28,7 @@
 #include "content/browser/preloading/speculation_rules/speculation_rules_util.h"
 #include "content/browser/renderer_host/render_frame_host_delegate.h"
 #include "content/public/browser/preloading_trigger_type.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/features.h"
 
@@ -383,6 +384,17 @@ bool PrerendererImpl::MaybePrerender(
         blink::mojom::ConsoleMessageLevel::kWarning,
         "The SpeculationRules API does not support prerendering in fenced "
         "frames.");
+    return false;
+  }
+
+  // Only primary main frames may initiate prerendering via Speculation Rules
+  // (e.g., disallow subframes and non-primary active main frames such as
+  // MPArch guest views).
+  if (!render_frame_host_->IsInPrimaryMainFrame()) {
+    render_frame_host_->AddMessageToConsole(
+        blink::mojom::ConsoleMessageLevel::kWarning,
+        "The SpeculationRules API only supports prerendering from a primary "
+        "main frame.");
     return false;
   }
 

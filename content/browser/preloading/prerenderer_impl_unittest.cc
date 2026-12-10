@@ -5,7 +5,12 @@
 #include "content/browser/preloading/prerenderer_impl.h"
 
 #include <array>
+#include <memory>
+#include <string>
+#include <vector>
 
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
 #include "base/test/scoped_feature_list.h"
@@ -14,8 +19,14 @@
 #include "content/browser/preloading/preloading_confidence.h"
 #include "content/browser/preloading/prerender/prerender_features.h"
 #include "content/browser/preloading/prerender/prerender_host_registry.h"
+#include "content/public/browser/guest_page_holder.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_client.h"
+#include "content/public/common/content_features.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
@@ -373,6 +384,135 @@ TEST_F(PrerendererTest, MaybePrerenderIgnoredWhenInactive) {
       PreloadingConfidence{100}));
   EXPECT_FALSE(prerenderer.ShouldWaitForPrerenderResult(kPrerenderingUrl));
   EXPECT_FALSE(registry->FindHostByUrlForTesting(kPrerenderingUrl));
+}
+
+// Tests that `PrerendererImpl::MaybePrerender()` ignores preloading attempts
+// from an active subframe.
+TEST_F(PrerendererTest, IgnoredForSubframe) {
+  PrerenderHostRegistry* registry = GetPrerenderHostRegistry();
+  auto subframe_nav = NavigationSimulator::CreateRendererInitiated(
+      GetSameOriginUrl("/subframe"),
+      RenderFrameHostTester::For(GetRenderFrameHost())->AppendChild("sub"));
+  subframe_nav->Commit();
+  RenderFrameHost* subframe_rfh = subframe_nav->GetFinalRenderFrameHost();
+  ASSERT_TRUE(subframe_rfh->IsActive());
+  ASSERT_FALSE(subframe_rfh->IsNestedWithinFencedFrame());
+  ASSERT_FALSE(subframe_rfh->IsInPrimaryMainFrame());
+
+  PrerendererImpl prerenderer(*subframe_rfh);
+  const GURL kPrerenderingUrl = GetSameOriginUrl("/empty.html");
+  const auto candidate = CreatePrerenderCandidate(kPrerenderingUrl);
+
+  EXPECT_FALSE(prerenderer.MaybePrerender(
+      candidate, content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100}));
+  EXPECT_FALSE(prerenderer.ShouldWaitForPrerenderResult(kPrerenderingUrl));
+  EXPECT_FALSE(registry->FindHostByUrlForTesting(kPrerenderingUrl));
+  EXPECT_EQ(RenderFrameHostTester::For(subframe_rfh)->GetConsoleMessages(),
+            std::vector<std::string>{
+                "The SpeculationRules API only supports prerendering from a "
+                "primary main frame."});
+}
+
+class StubGuestPageHolderDelegate : public GuestPageHolder::Delegate {
+ public:
+  StubGuestPageHolderDelegate() = default;
+  ~StubGuestPageHolderDelegate() override = default;
+
+  base::WeakPtr<GuestPageHolder::Delegate> GetWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
+
+  void GuestDidStopLoading() override {}
+  bool GuestHandleContextMenu(RenderFrameHost& render_frame_host,
+                              const ContextMenuParams& params) override {
+    return false;
+  }
+  JavaScriptDialogManager* GuestGetJavascriptDialogManager() override {
+    return nullptr;
+  }
+  void GuestOverrideRendererPreferences(
+      blink::RendererPreferences& preferences) override {}
+  void GuestDocumentOnLoadCompleted() override {}
+  void GuestDidChangeLoadProgress(double progress) override {}
+  void GuestMainFrameProcessGone(base::TerminationStatus status) override {}
+  void GuestResizeDueToAutoResize(const gfx::Size& new_size) override {}
+  void GuestUpdateWindowPreferredSize(const gfx::Size& pref_size) override {}
+  RenderFrameHost* GetProspectiveOuterDocument() override { return nullptr; }
+  GuestPageHolder* GuestCreateNewWindow(
+      WindowOpenDisposition disposition,
+      const GURL& url,
+      const std::string& main_frame_name,
+      RenderFrameHost* opener,
+      scoped_refptr<SiteInstance> site_instance) override {
+    return nullptr;
+  }
+  void GuestOpenURL(const OpenURLParams& params,
+                    base::OnceCallback<void(NavigationHandle&)>
+                        navigation_handle_callback) override {}
+  void GuestClose() override {}
+  void GuestRequestMediaAccessPermission(
+      const MediaStreamRequest& request,
+      MediaResponseCallback callback) override {}
+  bool GuestCheckMediaAccessPermission(
+      RenderFrameHost* render_frame_host,
+      const url::Origin& security_origin,
+      blink::mojom::MediaStreamType type) override {
+    return false;
+  }
+  bool GuestShouldAllowRendererInitiatedCrossProcessNavigation(
+      bool is_outermost_main_frame_navigation) override {
+    return true;
+  }
+
+ private:
+  base::WeakPtrFactory<StubGuestPageHolderDelegate> weak_factory_{this};
+};
+
+// Tests that `PrerendererImpl::MaybePrerender()` ignores preloading attempts
+// from an active non-primary main frame (an MPArch guest view main frame).
+TEST_F(PrerendererTest, IgnoredForGuestMainFrame) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(features::kGuestViewMPArch);
+
+  PrerenderHostRegistry* registry = GetPrerenderHostRegistry();
+  WebContents* wc = WebContents::FromRenderFrameHost(GetRenderFrameHost());
+  StubGuestPageHolderDelegate guest_delegate;
+  std::unique_ptr<GuestPageHolder> guest_page = GuestPageHolder::Create(
+      wc,
+      SiteInstance::CreateForURL(wc->GetBrowserContext(),
+                                 GetSameOriginUrl("/guest")),
+      guest_delegate.GetWeakPtr());
+  // Hide the owning `WebContents` while committing the guest navigation so
+  // `UpdateViewVisibilityAfterCommit()` does not hit its ChildFrame view CHECK.
+  // `TestRenderViewHost` only constructs `TestRenderWidgetHostViewChildFrame`
+  // for fenced frames, not guest `FrameTree`s.
+  wc->WasHidden();
+  auto guest_nav = NavigationSimulator::CreateRendererInitiated(
+      GetSameOriginUrl("/guest"), guest_page->GetGuestMainFrame());
+  guest_nav->Commit();
+  wc->WasShown();
+
+  RenderFrameHost* guest_rfh = guest_page->GetGuestMainFrame();
+  ASSERT_NE(guest_rfh, nullptr);
+  ASSERT_TRUE(guest_rfh->IsActive());
+  ASSERT_EQ(guest_rfh->GetParent(), nullptr);
+  ASSERT_FALSE(guest_rfh->IsNestedWithinFencedFrame());
+  ASSERT_FALSE(guest_rfh->IsInPrimaryMainFrame());
+
+  PrerendererImpl prerenderer(*guest_rfh);
+  const GURL kPrerenderingUrl = GetSameOriginUrl("/empty.html");
+  const auto candidate = CreatePrerenderCandidate(kPrerenderingUrl);
+
+  EXPECT_FALSE(prerenderer.MaybePrerender(
+      candidate, content_preloading_predictor::kSpeculationRules,
+      PreloadingConfidence{100}));
+  EXPECT_FALSE(prerenderer.ShouldWaitForPrerenderResult(kPrerenderingUrl));
+  EXPECT_FALSE(registry->FindHostByUrlForTesting(kPrerenderingUrl));
+  EXPECT_EQ(RenderFrameHostTester::For(guest_rfh)->GetConsoleMessages(),
+            std::vector<std::string>{
+                "The SpeculationRules API only supports prerendering from a "
+                "primary main frame."});
 }
 
 }  // namespace
