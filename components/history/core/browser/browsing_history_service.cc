@@ -408,6 +408,11 @@ void BrowsingHistoryService::QueryHistoryInternal(
   // Anything in-flight is invalid.
   query_task_tracker_.TryCancelAll();
   web_history_request_.reset();
+  // Otherwise a pending timeout from a previous query would deliver its stale
+  // results, and would keep this query's local results from being returned.
+  if (web_history_timer_) {
+    web_history_timer_->Stop();
+  }
   critical_actions_weak_factory_.InvalidateWeakPtrs();
 
   bool should_return_results_immediately = true;

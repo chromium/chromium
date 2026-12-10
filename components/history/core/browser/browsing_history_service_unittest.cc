@@ -1493,6 +1493,45 @@ TEST_F(BrowsingHistoryServiceTest, WebHistoryTimeoutWhenRetryDisabled) {
                /*critical_action_provider=*/nullptr);
 }
 
+TEST_F(BrowsingHistoryServiceTest, SupersedingQueryStopsWebHistoryTimeout) {
+  TimeoutWebHistoryService timeout;
+  ResetService(driver(), local_history(), /*web_history=*/&timeout, sync(),
+               device_info_tracker(), /*critical_action_provider=*/nullptr);
+  AddHistory({{kUrl1, 1, kLocal}, {kUrl2, 2, kLocal}}, &timeout);
+
+  // The first query matches no local history, so it starts a remote query that
+  // never completes, leaving the timeout pending.
+  service()->QueryHistory(u"nomatch", QueryOptions());
+  BlockUntilHistoryProcessesPendingRequests();
+  EXPECT_TRUE(timer()->IsRunning());
+  EXPECT_EQ(0U, driver()->GetQueryResults().size());
+
+  // The second query is satisfied by local history alone. It must stop the
+  // pending timeout so it returns its own results immediately and the first
+  // query's timeout cannot fire afterwards.
+  QueryOptions options;
+  options.max_count = 1;
+  service()->QueryHistory(u"www", options);
+  BlockUntilHistoryProcessesPendingRequests();
+  EXPECT_FALSE(timer()->IsRunning());
+  ASSERT_EQ(1U, driver()->GetQueryResults().size());
+  EXPECT_EQ(u"www", driver()->GetQueryResults()[0].second.search_text);
+  EXPECT_THAT(driver()->GetQueryResults()[0],
+              MatchesQueryResult(baseline_time_,
+                                 /*reached_beginning=*/false,
+                                 std::vector<TestResult>{
+                                     {kUrl2, 2, kLocal},
+                                 }));
+  EXPECT_FALSE(driver()->GetQueryResults()[0].second.sync_timed_out);
+
+  // WebHistoryService will DCHECK if we destroy it before the observer in
+  // BrowsingHistoryService is removed, so reset our first
+  // BrowsingHistoryService before `timeout` goes out of scope.
+  ResetService(driver(), /*local_history=*/nullptr, /*web_history=*/nullptr,
+               /*sync_service=*/nullptr, device_info_tracker(),
+               /*critical_action_provider=*/nullptr);
+}
+
 TEST_F(BrowsingHistoryServiceTest, ObservingWebHistory) {
   ResetService(driver(), /*local_history=*/nullptr, web_history(), sync(),
                device_info_tracker(), /*critical_action_provider=*/nullptr);
