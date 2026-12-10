@@ -3727,7 +3727,7 @@ deps = {
 
   'src/chrome/common/request_header_integrity/internal': {
       'url': Var('chrome_git') + '/chrome/browser/request_header_integrity/internal.git' + '@' +
-        'df537bca34f889e41721db7e10f8bde7bb2f2c1b',
+        '5c087cd47a8b957e3615f96f68541b542f812af7',
       'condition': 'checkout_src_internal',
   },
 
