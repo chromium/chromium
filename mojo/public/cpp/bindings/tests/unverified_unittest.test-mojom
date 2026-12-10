@@ -53,6 +53,7 @@ interface DirectReturnUnverifiedService {
       => result<int32, string>;
 };
 
+[Uuid="8d892989-f622-4a8e-a1df-81bc952c13c2"]
 interface UnverifiedTestService {
   enum Mode {
     kAllow,
@@ -69,8 +70,8 @@ interface UnverifiedTestService {
   // One-way method with an [Unverified] primitive parameter.
   SendPrimitive([Unverified] int32 value);
 
-  // Nested enum [Unverified] parameter.
-  SendNestedEnum([Unverified] Mode mode) => (bool allowed);
+  // Nested enum [Unverified] parameter and response.
+  SendNestedEnum([Unverified] Mode mode) => (Mode echoed);
 
   // Nullable primitive and string [Unverified] parameters.
   SendNullables([Unverified] int32? maybe_num, [Unverified] string? maybe_text)

@@ -11,8 +11,18 @@ class {{interface.name}}ResponseValidator;
 
 {%- set interface_prefix = "%s.%s"|format(module_prefix, interface.name) %}
 
-{{ kythe_annotation(interface_prefix) }}
-class {{export_attribute|append_space_if_nonempty}}{{interface.name}}
+{%- macro declare_method_callbacks(method) %}
+{%-   if method.result_response != None %}
+  using {{method.name}}Callback = {{interface_macros.declare_result_callback(method)}};
+  using {{method.name}}Result = {{interface_macros.result_response_to_expected(method.result_response)}};
+{%-   else %}
+  using {{method.name}}Callback = {{interface_macros.declare_callback(method, for_blink)}};
+{%-   endif %}
+  using {{method.name}}MojoCallback = {{interface_macros.declare_callback(method, for_blink)}};
+{%- endmacro %}
+
+{{ kythe_annotation(interface_prefix) if not interface.has_unverified_parameters else '' }}
+class {{export_attribute|append_space_if_nonempty}}{{interface.name}}{{'InterfaceCommon' if interface.has_unverified_parameters else ''}}
     : public {{interface.name}}InterfaceBase {
  public:
   using IPCStableHashFunction = uint32_t(*)();
@@ -65,17 +75,6 @@ class {{export_attribute|append_space_if_nonempty}}{{interface.name}}
 {%- endfor %}
   };
 
-// crbug.com/1340245 - this causes binary size bloat on Fuchsia, and we're OK
-// with not having this data in traces there.
-#if !BUILDFLAG(IS_FUCHSIA)
-{#--- Per method symbols #}
-{%- for method in interface.methods %}
-  struct {{method.name}}_Sym {
-    NOINLINE static uint32_t IPCStableHash();
-  };
-{%- endfor %}
-#endif // !BUILDFLAG(IS_FUCHSIA)
-
 {#--- Enums #}
 {%- for enum in interface.enums %}
   {{ kythe_annotation(enum|get_full_mojom_name_for_kind()) }}
@@ -88,25 +87,49 @@ class {{export_attribute|append_space_if_nonempty}}{{interface.name}}
   static {{constant|format_constant_declaration(nested=True)}};
 {%- endfor %}
 
+{%- if interface.has_unverified_parameters %}
+{%- for method in interface.methods if method.response_parameters != None %}
+{{- declare_method_callbacks(method) }}
+{%- endfor %}
+
+ protected:
+  {{interface.name}}InterfaceCommon() = default;
+  {{interface.name}}InterfaceCommon(const {{interface.name}}InterfaceCommon&) = default;
+  {{interface.name}}InterfaceCommon& operator=(const {{interface.name}}InterfaceCommon&) = default;
+  ~{{interface.name}}InterfaceCommon() = default;
+};
+
+{{ kythe_annotation(interface_prefix) }}
+class {{export_attribute|append_space_if_nonempty}}{{interface.name}}
+    : public {{interface.name}}InterfaceCommon {
+ public:
+{%- endif %}
+
+// crbug.com/1340245 - this causes binary size bloat on Fuchsia, and we're OK
+// with not having this data in traces there.
+#if !BUILDFLAG(IS_FUCHSIA)
+{#--- Per method symbols #}
+{%- for method in interface.methods %}
+  struct {{method.name}}_Sym {
+    NOINLINE static uint32_t IPCStableHash();
+  };
+{%- endfor %}
+#endif // !BUILDFLAG(IS_FUCHSIA)
+
 {#--- Methods #}
   virtual ~{{interface.name}}() = default;
 
 {%- for method in interface.methods %}
 {%    if method.response_parameters != None %}
-{%-     if method.sync %}
+{%-     if method.sync and not interface.has_unverified_parameters %}
   // Sync method. This signature is used by the client side; the service side
   // should implement the signature with callback below.
   {{ kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
   virtual bool {{method.name}}({{interface_macros.declare_sync_method_params("", method)}});
 {%-     endif %}
-
-{%-     if method.result_response != None %}
-  using {{method.name}}Callback = {{interface_macros.declare_result_callback(method)}};
-  using {{method.name}}Result = {{interface_macros.result_response_to_expected(method.result_response)}};
-{%-     else %}
-  using {{method.name}}Callback = {{interface_macros.declare_callback(method, for_blink)}};
+{%-     if not interface.has_unverified_parameters %}
+{{- declare_method_callbacks(method) }}
 {%-     endif %}
-  using {{method.name}}MojoCallback = {{interface_macros.declare_callback(method, for_blink)}};
 {%   endif -%}
   {{ kythe_annotation("%s.%s"|format(interface_prefix, method.name)) }}
   virtual void {{method.name}}({{interface_macros.declare_request_params("", method, wrap_unverified=True)}}) = 0;

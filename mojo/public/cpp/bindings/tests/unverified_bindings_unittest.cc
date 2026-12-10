@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include <concepts>
 #include <deque>
 #include <initializer_list>
 #include <memory>
@@ -23,6 +24,7 @@
 #include "base/test/test_future.h"
 #include "base/threading/thread.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/message.h"
@@ -199,7 +201,7 @@ class UnverifiedTestServiceImpl : public mojom::UnverifiedTestService {
     if (!validated.has_value()) {
       return;
     }
-    std::move(callback).Run(validated.value() == Mode::kAllow);
+    std::move(callback).Run(validated.value());
   }
 
   void SendNullables(Unverified<std::optional<int32_t>> maybe_num,
@@ -510,10 +512,10 @@ TEST_F(UnverifiedBindingsTest, ProposalStringPrimitiveAndEnumEndToEnd) {
 
   // Valid request matching the Proposal example.
   ASSERT_EQ("safe:ok", waiter.MyMethod("safe", "ok"));
-  ASSERT_TRUE(
-      waiter.SendNestedEnum(mojom::UnverifiedTestService::Mode::kAllow));
-  ASSERT_FALSE(
-      waiter.SendNestedEnum(mojom::UnverifiedTestService::Mode::kDeny));
+  ASSERT_EQ(mojom::UnverifiedTestService::Mode::kAllow,
+            waiter.SendNestedEnum(mojom::UnverifiedTestService::Mode::kAllow));
+  ASSERT_EQ(mojom::UnverifiedTestService::Mode::kDeny,
+            waiter.SendNestedEnum(mojom::UnverifiedTestService::Mode::kDeny));
 
   // One-way primitive valid + invalid.
   {
@@ -968,6 +970,45 @@ TEST_F(UnverifiedBindingsTest, SyncDirectReturnStubAndRemoteVariants) {
     RemoteSet<IncompleteInterface> remote_set;
   };
   static_assert(sizeof(ForwardDeclaredHolder) > 0);
+}
+
+TEST_F(UnverifiedBindingsTest, ProxyInterfaceCommonAndDirectAsyncWaiter) {
+  using Service = mojom::UnverifiedTestService;
+  using Proxy = mojom::UnverifiedTestServiceProxy;
+  using Common = mojom::UnverifiedTestServiceInterfaceCommon;
+  using Direct = mojom::DirectReturnUnverifiedService;
+
+  // Unverified interfaces share InterfaceCommon; non-unverified keep Proxy.
+  static_assert(std::derived_from<mojom::PingTargetProxy, mojom::PingTarget>);
+  static_assert(std::derived_from<Proxy, Service::Base_>);
+  static_assert(std::derived_from<Service, Common>);
+  static_assert(std::derived_from<Proxy, Common>);
+  static_assert(std::same_as<Proxy::Mode, Service::Mode>);
+  static_assert(std::same_as<Proxy::SendNestedEnumCallback,
+                             Service::SendNestedEnumCallback>);
+  static_assert(std::same_as<Direct::Proxy_::ValidatePositiveResult,
+                             Direct::ValidatePositiveResult>);
+
+  // Single-entity identity for out-of-line definitions & static constants.
+  EXPECT_EQ(&Service::Uuid_, &Proxy::Uuid_);
+  EXPECT_EQ(&Service::kTestIntConstant, &Proxy::kTestIntConstant);
+  EXPECT_EQ(&Service::kTestStringConstant, &Proxy::kTestStringConstant);
+  EXPECT_EQ(&Service::MessageToMethodInfo_, &Proxy::MessageToMethodInfo_);
+  EXPECT_EQ(&Service::MessageToMethodName_, &Proxy::MessageToMethodName_);
+
+  // MessageToMethodInfo_ keeps resolving to Service::*_Sym for symbolization.
+#if !BUILDFLAG(IS_FUCHSIA)
+  mojo::Message msg(Proxy::kSyncMethodOrdinals[0], 0, 0, 0, nullptr);
+  EXPECT_EQ(&Service::SyncCheck_Sym::IPCStableHash,
+            Proxy::MessageToMethodInfo_(msg));
+#endif
+
+  // Direct-impl AsyncWaiter covers all pass_async_waiter_params branches.
+  UnverifiedTestServiceImpl impl;
+  mojom::UnverifiedTestServiceAsyncWaiter waiter(&impl);
+  EXPECT_EQ("safe:direct", waiter.MyMethod("safe", "direct"));
+  EXPECT_EQ(25, waiter.SendMixedNonConstRef(mojom::MoveOnlyItem::New(5, "x"),
+                                            NonConstRefItem{.value = 20}));
 }
 
 }  // namespace

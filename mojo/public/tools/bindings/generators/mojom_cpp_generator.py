@@ -951,7 +951,13 @@ class Generator(generator.Generator):
       return type_name
     if mojom.IsEnumKind(kind):
       type_name = self._GetNameForKind(
-        kind, add_same_module_namespaces=add_same_module_namespaces
+        kind,
+        flatten_nested_kind=(
+          not add_same_module_namespaces
+          and kind.module
+          and kind.module.path == self.module.path
+        ),
+        add_same_module_namespaces=add_same_module_namespaces,
       )
       return (
         _AddOptional(type_name) if mojom.IsNullableKind(kind) else type_name

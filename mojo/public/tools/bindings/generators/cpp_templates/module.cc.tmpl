@@ -20,6 +20,9 @@
 #include <utility>
 
 {%- if interfaces %}
+{%- if interfaces|selectattr('has_unverified_parameters')|list|length %}
+#include "base/check.h"
+{%- endif %}
 #include "base/debug/alias.h"
 {%- endif %}
 {%- if interfaces or unions %}
@@ -120,6 +123,14 @@ namespace mojo {
 
 {%- import "interface_macros.tmpl" as interface_macros %}
 
+{%- macro pass_async_waiter_params(method, wrap_unverified=False) %}
+{%-   for p in method.parameters %}
+      {{ '::mojo::Unverified<%s>(std::move(%s))'|format(p.kind|cpp_wrapper_type, p.name)
+         if wrap_unverified and p.unverified else
+         (p.name if p.kind|is_non_const_ref_kind else 'std::move(%s)'|format(p.name)) }},
+{%-   endfor %}
+{%- endmacro %}
+
 {%  for interface in interfaces %}
 
 {#--- Testing interceptor #}
@@ -148,6 +159,9 @@ void {{interface.name}}InterceptorForTesting::{{method.name}}({{interface_macros
 {%- set async_waiter_proxy_type = (interface.name ~ "Proxy") if interface.has_unverified_parameters else interface.name %}
 {{interface.name}}AsyncWaiter::{{interface.name}}AsyncWaiter(
     {{async_waiter_proxy_type}}* proxy) : proxy_(proxy) {}
+{%- if interface.has_unverified_parameters %}
+{{interface.name}}AsyncWaiter::{{interface.name}}AsyncWaiter({{interface.name}}* impl) : proxy_(nullptr), impl_(impl) {}
+{%- endif %}
 
 {{interface.name}}AsyncWaiter::~{{interface.name}}AsyncWaiter() = default;
 
@@ -156,6 +170,9 @@ void {{interface.name}}InterceptorForTesting::{{method.name}}({{interface_macros
 void {{interface.name}}AsyncWaiter::{{method.name}}(
     {{interface_macros.declare_sync_method_params("", method)}}) {
   base::RunLoop loop;
+{%- if interface.has_unverified_parameters %}
+  auto callback =
+{%- else %}
   proxy_->{{method.name}}(
 {%-   for param in method.parameters -%}
 {%- if param.kind|is_non_const_ref_kind %}
@@ -164,6 +181,7 @@ void {{interface.name}}AsyncWaiter::{{method.name}}(
       std::move({{param.name}}),
 {%- endif %}
 {%-   endfor %}
+{%- endif %}
       base::BindOnce(
           [](base::RunLoop* loop
 {%-   for param in method.response_parameters -%},
@@ -180,7 +198,14 @@ void {{interface.name}}AsyncWaiter::{{method.name}}(
           &loop
 {%-   for param in method.response_parameters -%},
           out_{{param.name}}
-{%-   endfor %}));
+{%-   endfor %}){% if interface.has_unverified_parameters %};
+  if (proxy_) {
+    proxy_->{{method.name}}({{- pass_async_waiter_params(method) }} std::move(callback));
+  } else {
+    CHECK(impl_);
+    impl_->{{method.name}}({{- pass_async_waiter_params(method, wrap_unverified=True) }} std::move(callback));
+  }
+{%- else %});{% endif %}
   loop.Run();
 }
 

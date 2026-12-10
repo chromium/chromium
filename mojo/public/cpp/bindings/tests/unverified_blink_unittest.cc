@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include <concepts>
 #include <deque>
 #include <initializer_list>
 #include <optional>
@@ -23,6 +24,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/tests/unverified_unittest.test-mojom-blink-test-utils.h"
 #include "mojo/public/cpp/bindings/tests/unverified_unittest.test-mojom-blink.h"
+#include "mojo/public/cpp/bindings/tests/unverified_unittest.test-mojom-forward.h"
 #include "mojo/public/cpp/bindings/unverified.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -183,6 +185,9 @@ TEST(BlinkUnverifiedTest, BlinkStringsAndNullableStrings) {
   // [Unverified] string wraps ::blink::String.
   ASSERT_EQ(::blink::String("ok:valid"),
             waiter.MyMethod(::blink::String("ok"), ::blink::String("valid")));
+  ASSERT_EQ(::blink::String("ok:direct"),
+            mojom::blink::UnverifiedTestServiceAsyncWaiter(&service).MyMethod(
+                ::blink::String("ok"), ::blink::String("direct")));
   {
     Remote<mojom::blink::UnverifiedTestService> fail_remote;
     BlinkUnverifiedServiceImpl fail_service(
@@ -293,6 +298,16 @@ TEST(BlinkUnverifiedTest, BlinkVectorAndHashMapContainers) {
     EXPECT_EQ("blink hash_map rejected", bad_message.WaitForBadMessage());
   }
 }
+
+// Non-blink -forward.h forward-declares Proxy (incomplete); Blink Proxy shares
+// InterfaceBase and nested-enum callback aliases with Blink Interface.
+using BlinkService = mojom::blink::UnverifiedTestService;
+static_assert(![]<typename T>() {
+  return requires { sizeof(T); };
+}.template operator()<mojom::UnverifiedTestServiceProxy>());
+static_assert(std::derived_from<BlinkService::Proxy_, BlinkService::Base_>);
+static_assert(std::same_as<BlinkService::Proxy_::SendNestedEnumCallback,
+                           BlinkService::SendNestedEnumCallback>);
 
 }  // namespace
 }  // namespace mojo::test::unverified::blink_test

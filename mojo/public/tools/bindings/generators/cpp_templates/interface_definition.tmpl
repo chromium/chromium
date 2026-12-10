@@ -2,6 +2,7 @@
 {%- import "struct_macros.tmpl" as struct_macros %}
 
 {%- set class_name = interface.name %}
+{%- set common_class_name = interface.name ~ ("InterfaceCommon" if interface.has_unverified_parameters else "") %}
 {%- set proxy_name = interface.name ~ "Proxy" %}
 {%- set namespace_as_string = "%s"|format(module_namespace|replace(".","::")) %}
 {%- set namespace_as_string_with_variant = namespace_as_string ~ ("::" ~ variant if variant) %}
@@ -49,7 +50,7 @@ std::move(p_{{param.name}})
 {%- macro feature_enabled_helper(iface) %}
 {%- set feature=iface.runtime_feature|get_qualified_name_for_feature %}
 // static
-bool {{iface.name}}::RuntimeFeature_IsEnabled_(bool expected) {
+bool {{iface.name}}{{"InterfaceCommon" if iface.has_unverified_parameters else ""}}::RuntimeFeature_IsEnabled_(bool expected) {
   bool enabled = base::FeatureList::IsEnabled({{feature}});
 #if DCHECK_IS_ON()
   if (expected) {
@@ -91,17 +92,17 @@ bool ValidateWithRuntimeFeature_{{class_name}}_{{method.name}}(
 {#--- Begin #}
 // The declaration includes the definition on other builds.
 {%-  if interface.uuid %}
-constexpr base::Token {{class_name}}::Uuid_;
+constexpr base::Token {{common_class_name}}::Uuid_;
 {%-  endif %}
 
 {#--- Constants #}
 {%-  for constant in interface.constants %}
 {%-   if not constant.kind|is_string_kind %}
-constexpr {{constant.kind|cpp_pod_type}} {{interface.name}}::{{constant.name}};
+constexpr {{constant.kind|cpp_pod_type}} {{common_class_name}}::{{constant.name}};
 {%-   endif %}
 {%- endfor %}
 
-{{interface.name}}::IPCStableHashFunction {{interface.name}}::MessageToMethodInfo_(mojo::Message& message) {
+{{common_class_name}}::IPCStableHashFunction {{common_class_name}}::MessageToMethodInfo_(mojo::Message& message) {
 #if !BUILDFLAG(IS_FUCHSIA)
 {%- if interface.methods %}
   switch (static_cast<messages::{{interface.name}}>(message.name())) {
@@ -117,7 +118,7 @@ constexpr {{constant.kind|cpp_pod_type}} {{interface.name}}::{{constant.name}};
 }
 
 
-const char* {{interface.name}}::MessageToMethodName_(mojo::Message& message) {
+const char* {{common_class_name}}::MessageToMethodName_(mojo::Message& message) {
 #if BUILDFLAG(MOJO_TRACE_ENABLED)
 {%- if interface.methods %}
   bool is_response = message.has_flag(mojo::Message::kFlagIsResponse);
@@ -167,7 +168,7 @@ uint32_t {{interface.name}}::{{method.name}}_Sym::IPCStableHash() {
 {%-   endif %}
 
 {%- for method in interface.methods %}
-{%-   if method.sync %}
+{%-   if method.sync and not interface.has_unverified_parameters %}
 bool {{class_name}}::{{method.name}}({{interface_macros.declare_sync_method_params("", method)}}) {
   NOTREACHED();
 }

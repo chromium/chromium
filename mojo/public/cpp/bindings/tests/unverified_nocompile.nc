@@ -5,6 +5,7 @@
 // This is a "no compile" test. It's not supposed to build.
 
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/bindings/tests/unverified_unittest.test-mojom-test-utils.h"
 #include "mojo/public/cpp/bindings/tests/unverified_unittest.test-mojom.h"
 #include "mojo/public/cpp/bindings/unverified.h"
 
@@ -107,6 +108,18 @@ void CannotConvertUnverifiedRemoteGetToInterface(
 void CannotPassUnverifiedWrapperToRemote(
     mojo::Remote<mojo::test::unverified::mojom::UnverifiedTestService>& remote) {
   remote->MyMethod("safe", mojo::Unverified<std::string>("risky"), {});  // expected-error {{no viable conversion from 'mojo::Unverified<std::string>' (aka 'mojo::Unverified<basic_string<char>>') to 'const std::string' (aka 'const basic_string<char>')}}
+}
+
+void CannotMisuseUnverifiedProxyCommonOrAsyncWaiter(
+    mojo::test::unverified::mojom::UnverifiedTestService* impl,
+    mojo::test::unverified::mojom::UnverifiedTestServiceInterfaceCommon* common,
+    int32_t* out) {
+  namespace mojom = mojo::test::unverified::mojom;
+  [[maybe_unused]] mojom::UnverifiedTestServiceProxy* proxy = impl;  // expected-error {{cannot initialize a variable of type 'mojom::UnverifiedTestServiceProxy *' with an lvalue of type 'mojo::test::unverified::mojom::UnverifiedTestService *'}}
+  delete common;  // expected-error {{calling a protected destructor of class 'mojo::test::unverified::mojom::UnverifiedTestServiceInterfaceCommon'}}
+  common->MyMethod("safe", "risky", {});  // expected-error {{no member named 'MyMethod' in 'mojo::test::unverified::mojom::UnverifiedTestServiceInterfaceCommon'}}
+  impl->SyncCheck(1, out);  // expected-error {{no viable conversion from 'int' to '::mojo::Unverified<int32_t>'}}
+  mojom::UnverifiedTestServiceAsyncWaiter waiter(nullptr);  // expected-error {{call to deleted constructor of 'mojom::UnverifiedTestServiceAsyncWaiter'}}
 }
 
 }  // namespace mojo::test::unverified_nocompile
