@@ -109,12 +109,20 @@ ActiveTaskMap GetActiveTasksForProfile(Profile* profile) {
 
 std::optional<std::string> GetGeminiConversationId(
     const actor::TaskSourceInfo& source_info) {
-  // TODO(crbug.com/585137698): Also match `kBrowserActuator` tasks whose
-  // `TaskSourceInfo` carries a Gemini conversation source once
-  // `ConversationContext` lands on `TaskSourceInfo`.
-  if (source_info.type == actor::TaskSourceInfo::Client::kGlic &&
-      source_info.id.has_value() && !source_info.id->empty()) {
-    return *source_info.id;
+  if (!source_info.conversation.has_value()) {
+    // TODO(crbug.com/589839707): Remove once tasks are created via the
+    // actuation transport and set `conversation` instead.
+    if (source_info.type == actor::TaskSourceInfo::Client::kGlic &&
+        source_info.id.has_value() && !source_info.id->empty()) {
+      return *source_info.id;
+    }
+    return std::nullopt;
+  }
+
+  if (source_info.conversation->provider ==
+          actor::TaskSourceInfo::Conversation::Provider::kGemini &&
+      !source_info.conversation->id.empty()) {
+    return source_info.conversation->id;
   }
   return std::nullopt;
 }
