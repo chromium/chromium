@@ -8,7 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,6 +30,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -62,20 +63,20 @@ import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.lang.ref.WeakReference;
-import java.util.ArrayList;
 import java.util.List;
 
 /** Unit tests for {@link DesktopSiteSettingsIphController}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DesktopSiteSettingsIphControllerUnitTest {
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private WebsitePreferenceBridge.Natives mWebsitePreferenceBridgeJniMock;
     @Mock private WebsitePreferenceBridge mWebsitePreferenceBridge;
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private AppMenuHandler mAppMenuHandler;
     @Mock private UserEducationHelper mUserEducationHelper;
-    @Mock private WeakReference<Context> mWeakReferenceContext;
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
     @Mock private NavigationController mNavigationController;
@@ -96,28 +97,15 @@ public class DesktopSiteSettingsIphControllerUnitTest {
         WebsitePreferenceBridgeJni.setInstanceForTesting(mWebsitePreferenceBridgeJniMock);
 
         mContext = ApplicationProvider.getApplicationContext();
-        doReturn(mWeakReferenceContext).when(mWindowAndroid).getContext();
-        doReturn(mContext).when(mWeakReferenceContext).get();
+        lenient().doReturn(new WeakReference<>(mContext)).when(mWindowAndroid).getContext();
         mToolbarMenuButton = new View(mContext);
 
         TrackerFactory.setTrackerForTests(mTracker);
-        when(mTracker.wouldTriggerHelpUi(
-                        FeatureConstants.REQUEST_DESKTOP_SITE_EXCEPTIONS_GENERIC_FEATURE))
-                .thenReturn(true);
-        when(mTracker.wouldTriggerHelpUi(
-                        FeatureConstants.REQUEST_DESKTOP_SITE_WINDOW_SETTING_FEATURE))
-                .thenReturn(true);
 
         mTabUrl = JUnitTestGURLs.EXAMPLE_URL;
-        when(mTab.getUrl()).thenReturn(mTabUrl);
-        when(mTab.isIncognito()).thenReturn(false);
-        when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mWebContents.getNavigationController()).thenReturn(mNavigationController);
-        when(mNavigationController.getUseDesktopUserAgent()).thenReturn(false);
-
-        when(mWebsitePreferenceBridge.getContentSettingsExceptions(
-                        mProfile, ContentSettingsType.REQUEST_DESKTOP_SITE))
-                .thenReturn(new ArrayList<>());
+        lenient().when(mTab.getUrl()).thenReturn(mTabUrl);
+        lenient().when(mTab.getWebContents()).thenReturn(mWebContents);
+        lenient().when(mWebContents.getNavigationController()).thenReturn(mNavigationController);
 
         initializeController();
     }
@@ -130,6 +118,12 @@ public class DesktopSiteSettingsIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw600dp")
     public void testCreateTabObserver_GenericIph() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_WINDOW_SETTING_FEATURE))
+                .thenReturn(false);
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_EXCEPTIONS_GENERIC_FEATURE))
+                .thenReturn(true);
         ActivityTabTabObserver activityTabTabObserver =
                 mController.getActiveTabObserverForTesting();
         activityTabTabObserver.onPageLoadFinished(mTab, mTabUrl);
@@ -180,6 +174,9 @@ public class DesktopSiteSettingsIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw600dp")
     public void testPerSiteIphPreChecksFailed_IncognitoTab() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_EXCEPTIONS_GENERIC_FEATURE))
+                .thenReturn(true);
         when(mTab.isIncognito()).thenReturn(true);
 
         boolean failed =
@@ -193,6 +190,9 @@ public class DesktopSiteSettingsIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw600dp")
     public void testPerSiteIphPreChecksFailed_ChromePage() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_EXCEPTIONS_GENERIC_FEATURE))
+                .thenReturn(true);
         mTabUrl = JUnitTestGURLs.CHROME_ABOUT;
         when(mTab.getUrl()).thenReturn(mTabUrl);
 
@@ -219,6 +219,9 @@ public class DesktopSiteSettingsIphControllerUnitTest {
     @Test
     @Config(qualifiers = "sw600dp")
     public void testGenericIph_NotShown_SettingUsed() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_EXCEPTIONS_GENERIC_FEATURE))
+                .thenReturn(true);
         // The user must have previously used the site-level setting if exceptions are added.
         when(mWebsitePreferenceBridge.getContentSettingsExceptions(
                         mProfile, ContentSettingsType.REQUEST_DESKTOP_SITE))
@@ -276,7 +279,6 @@ public class DesktopSiteSettingsIphControllerUnitTest {
 
     @Test
     public void testShowWindowSettingIph_TrackerWouldNotTrigger() {
-        simulateActiveWindowSetting();
         when(mTracker.wouldTriggerHelpUi(
                         FeatureConstants.REQUEST_DESKTOP_SITE_WINDOW_SETTING_FEATURE))
                 .thenReturn(false);
@@ -286,6 +288,9 @@ public class DesktopSiteSettingsIphControllerUnitTest {
 
     @Test
     public void testShowWindowSettingIph_NotShown_GlobalSettingDisabled() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_WINDOW_SETTING_FEATURE))
+                .thenReturn(true);
         when(mWebsitePreferenceBridgeJniMock.isContentSettingEnabled(
                         mProfile, ContentSettingsType.REQUEST_DESKTOP_SITE))
                 .thenReturn(false);
@@ -295,6 +300,9 @@ public class DesktopSiteSettingsIphControllerUnitTest {
 
     @Test
     public void testShowWindowSettingIph_NotShown_SiteExceptionPresent() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_WINDOW_SETTING_FEATURE))
+                .thenReturn(true);
         when(mWebsitePreferenceBridgeJniMock.isContentSettingEnabled(
                         mProfile, ContentSettingsType.REQUEST_DESKTOP_SITE))
                 .thenReturn(true);
@@ -307,12 +315,18 @@ public class DesktopSiteSettingsIphControllerUnitTest {
 
     @Test
     public void testShowWindowSettingIph_NotShown_DesktopSiteInUse() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_WINDOW_SETTING_FEATURE))
+                .thenReturn(true);
         when(mNavigationController.getUseDesktopUserAgent()).thenReturn(true);
         mController.showWindowSettingIph(mTab, mProfile);
         verify(mMessageDispatcher, never()).enqueueMessage(any(), any(), anyInt(), anyBoolean());
     }
 
     private void simulateActiveWindowSetting() {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_WINDOW_SETTING_FEATURE))
+                .thenReturn(true);
         // Assume global setting is enabled.
         when(mWebsitePreferenceBridgeJniMock.isContentSettingEnabled(
                         mProfile, ContentSettingsType.REQUEST_DESKTOP_SITE))
@@ -327,6 +341,9 @@ public class DesktopSiteSettingsIphControllerUnitTest {
     }
 
     private void testShowGenericIph(boolean switchToDesktop) {
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.REQUEST_DESKTOP_SITE_EXCEPTIONS_GENERIC_FEATURE))
+                .thenReturn(true);
         when(mNavigationController.getUseDesktopUserAgent()).thenReturn(!switchToDesktop);
 
         mController.showGenericIph(mTab, mProfile);
