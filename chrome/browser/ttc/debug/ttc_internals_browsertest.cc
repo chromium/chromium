@@ -3,11 +3,16 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/simple_test_tick_clock.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/core/features.h"
@@ -82,6 +87,10 @@ class TtcInternalsBrowserTest : public TtcInternalsBrowserTestBase {
     EnableInternalDebugPages();
   }
 
+ protected:
+  // Outlives the profile, for sessions recorded with it.
+  base::SimpleTestTickClock clock_;
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -112,6 +121,79 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
             shown('copy-session-id'), exportDisabled].join(',');
   })())"),
             "TTC internals,true,true,false,true");
+  EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
+}
+
+// Renders a recorded session end to end: the page catches up via
+// RequestState() and then follows live updates.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
+  content::WebContentsConsoleObserver console(web_contents());
+  console.SetFilter(base::BindRepeating(
+      [](const content::WebContentsConsoleObserver::Message& message) {
+        return message.log_level == blink::mojom::ConsoleMessageLevel::kError;
+      }));
+
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  ASSERT_TRUE(service);
+  // Time stands still, so that no time-based problem (e.g. stalled playback)
+  // joins the expected one while the test waits.
+  service->SetTickClockForTesting(&clock_);
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  ASSERT_TRUE(session);
+  session->OnCaptureFormat({.sample_rate = 48000, .channels = 1});
+  session->OnTransportStateChanged(true);
+  session->OnServerFrame(
+      DebugSink::SessionStatus{.server_session_id = "srv-dev"});
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  ASSERT_TRUE(ShowsTtcInternals());
+
+  const std::vector<int16_t> loud(1600, 3000);
+  for (int i = 0; i < 5; ++i) {
+    session->OnMicLevel(0.1f);
+    session->OnClientFrame(DebugSink::AudioInput{.pcm = loud});
+  }
+  session->OnServerFrame(
+      DebugSink::Transcript{.is_input = true, .text = "hello there"});
+  // Two seconds of server audio.
+  const std::vector<int16_t> reply(2400, 1000);
+  for (int i = 0; i < 20; ++i) {
+    session->OnServerFrame(
+        DebugSink::AudioOutput{.sequence_number = i, .pcm = reply});
+  }
+  // A tool call that "succeeds" in a background tab, within the same turn.
+  const std::string args = R"({"url":"https://google.com"})";
+  session->OnServerFrame(DebugSink::ToolCall{
+      .call_id = "call-1", .name = "navigate", .arguments_json = args});
+  session->OnToolDispatched("call-1", "navigate", args);
+  session->OnToolTarget(
+      "call-1",
+      TtcDebugSession::TabSnapshot{.tab_id = 3,
+                                   .url = "https://example.com/",
+                                   .title = "Example",
+                                   .visible = false,
+                                   .active_in_window = false},
+      /*verifying=*/true);
+  session->OnToolSucceeded("call-1", std::nullopt);
+  session->OnToolEffect("call-1", /*verified=*/false,
+                        "committed in a tab that isn't visible");
+  session->OnServerFrame(DebugSink::TurnComplete());
+
+  // Wait for the UI to render the live updates: the Send stage is only ok
+  // once the page has the audio that was sent after it opened.
+  ASSERT_TRUE(WaitForJsCondition(web_contents(), R"(
+      document.querySelectorAll('.stage').length === 6 &&
+      [...document.querySelectorAll('.stage.ok .name')].some(
+          name => name.textContent === 'Send') &&
+      document.getElementById('session-id').textContent.includes('srv-dev'))"));
+
+  // Ending the session keeps it on the page.
+  service->EndSession(session);
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.getElementById('transport-chip').textContent === "
+      "'Session ended'"));
+
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
 }
 

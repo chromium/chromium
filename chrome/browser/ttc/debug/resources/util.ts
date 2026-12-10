@@ -10,6 +10,7 @@ type Child = Node|string|null|undefined;
 
 interface ElementProps {
   className?: string;
+  title?: string;
 }
 
 // Creates an element with `props` and text or node `children`. Never parses
@@ -20,6 +21,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(tag);
   if (props.className !== undefined) {
     node.className = props.className;
+  }
+  if (props.title !== undefined) {
+    node.title = props.title;
   }
   node.append(...children.filter(
       (child): child is Node|string => child !== null && child !== undefined));

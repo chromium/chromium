@@ -148,6 +148,73 @@ button:hover {
   margin-top: 16px;
 }
 
+.pipeline {
+  align-items: stretch;
+  display: flex;
+  margin-top: 12px;
+}
+
+.stage {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex: 1 1 110px;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.stage.ok {
+  border-color: #81c995;
+}
+
+.stage.warning {
+  border-color: #fdd663;
+}
+
+.stage.error {
+  border-color: #f28b82;
+}
+
+.stage .name {
+  align-items: center;
+  display: flex;
+  font-weight: 500;
+  gap: 6px;
+}
+
+.stage .light {
+  background: #bdc1c6;
+  border-radius: 50%;
+  display: inline-block;
+  height: 10px;
+  width: 10px;
+}
+
+.stage.ok .light {
+  background: var(--ok);
+}
+
+.stage.warning .light {
+  background: #f9ab00;
+}
+
+.stage.error .light {
+  background: var(--err);
+}
+
+.stage .detail {
+  color: var(--idle);
+  font-size: 12px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.arrow {
+  align-self: center;
+  color: #bdc1c6;
+  font-size: 18px;
+  padding: 0 4px;
+}
+
 .card {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -192,6 +259,15 @@ button:hover {
 }
 
 @container page (max-width: 720px) {
+  .arrow {
+    display: none;
+  }
+
+  .pipeline {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
   .card {
     padding: 12px;
   }

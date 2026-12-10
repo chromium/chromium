@@ -4,15 +4,22 @@
 
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
- * TTC session. Shows the connection status, the server session id and the
- * session's events.
+ * TTC session. Shows the connection status, pipeline health and the session's
+ * events.
  */
 
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, setFrameCallback, state} from './state.js';
+import {Health} from './ttc_debug.mojom-webui.js';
 import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
 import {$, download, el, formatClock, logError} from './util.js';
 
+const HEALTH: Record<Health, string> = {
+  [Health.kIdle]: 'idle',
+  [Health.kOk]: 'ok',
+  [Health.kWarning]: 'warning',
+  [Health.kError]: 'error',
+};
 // Events too frequent or too detailed for the Events list: the record's
 // frequent events, and actor journal entries.
 const VERBOSE_KINDS =
@@ -61,6 +68,7 @@ function isListedEvent(event: TimelineEvent, showFrames: boolean): boolean {
 function setSnapshot(snapshot: Snapshot) {
   state.snapshot = snapshot;
   renderHeader();
+  renderPipeline();
   scheduleRender();
 }
 
@@ -95,7 +103,7 @@ function onUpdate(
 }
 
 // ---------------------------------------------------------------------------
-// Header
+// Header, pipeline
 
 function renderHeader() {
   const snapshot = state.snapshot;
@@ -125,6 +133,26 @@ function renderHeader() {
   $('copy-session-id').hidden = !sessionId;
   // Without a session there is nothing to export.
   $<HTMLButtonElement>('export-json').disabled = !session;
+}
+
+function renderPipeline() {
+  const pipeline = $('pipeline');
+  pipeline.replaceChildren();
+  const snapshot = state.snapshot;
+  if (!snapshot || !snapshot.hasSession) {
+    return;
+  }
+  snapshot.stages.forEach((stage, i) => {
+    if (i > 0) {
+      pipeline.append(el('div', {className: 'arrow'}, '→'));
+    }
+    const health = HEALTH[stage.health];
+    pipeline.append(
+        el('div', {className: `stage ${health}`, title: stage.detail},
+           el('div', {className: 'name'}, el('span', {className: 'light'}),
+              stage.name),
+           el('div', {className: 'detail'}, stage.detail)));
+  });
 }
 
 // ---------------------------------------------------------------------------
