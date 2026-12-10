@@ -2911,6 +2911,7 @@
 <translation id="5841007907672481419">Од <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Овој јазик сѐ уште не е поддржан.
     <ph name="BEGIN_LINK" />Дознајте повеќе<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Вашата организација го следи мрежниот сообраќај</translation>
 <translation id="5848445080378515710">Откако ќе ја прегледате нарачката, мора да се најавите на сметката на <ph name="BNPL_ISSUER_NAME" /> или да ја создадете ако немате. Сметкава автоматски ќе се поврзе во Google Wallet.</translation>
 <translation id="5848916806551637625">Сметката на Pix ќе биде поврзана со <ph name="ACCOUNT_EMAIL" />. За да го исклучите откривањето Pix-код, одете во <ph name="BEGIN_LINK1" />поставките за Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Список со картички</translation>
@@ -3339,6 +3340,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Две дупки лево</translation>
 <translation id="6550245281449521513">Заклучувањето на глувчето не е дозволено</translation>
+<translation id="6550289909915742225">Понуди и награди</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, ново</translation>
 <translation id="6552244083450538912">Вашата активност може да биде видлива за: вебсајтовите што ги посетувате, вашиот работодавач или училиште, вашиот интернет-оператор</translation>
 <translation id="6552566579578780089">Плаќања</translation>
@@ -4628,6 +4630,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">вметнати содржини</translation>
 <translation id="8757526089434340176">Достапна е понуда на Google Pay</translation>
+<translation id="8757610766390556726">Пополнувај ги понудите и наградите</translation>
 <translation id="8758529215314160755">Може да го измените вашето име во вашата <ph name="BEGIN_LINK" />сметка на Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Картичкава е истечена</translation>
 <translation id="87601671197631245">Сајтов користи застарена конфигурација за безбедност, што може да ги изложи вашите податоци (на пример, лозинките, пораките или кредитните картички) кога се испраќаат на овој сајт.</translation>

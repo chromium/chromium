@@ -553,6 +553,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="1601560923496285236">Aplikatu</translation>
 <translation id="1603116295689434284">Chrome-ren sistemaren informazioa</translation>
 <translation id="1603914832182249871">(Ezkutuko modua)</translation>
+<translation id="1604656450599422676">Audioa ez da lagungarria</translation>
 <translation id="1605744057217831567">Ikusi webguneetako datu eta baimen guztiak</translation>
 <translation id="1606379448341930963">Utzitako tokitik jarraitzeko, hasi saioa kontu berarekin bi gailuetan</translation>
 <translation id="1606566847233779212">Gehitu dituzun webgune jakinak kendu nahi dituzu?</translation>
@@ -5381,6 +5382,7 @@ Arriskuan dauden # pasahitz gehiago dauzkazu. Google-ren Pasahitz-kudeatzailea z
 <translation id="6874986444867497677">Ezin izan da osatu instalazioa. Saiatu berriro edo itxi leiho hau.</translation>
 <translation id="6876155724392614295">Bizikleta</translation>
 <translation id="6876469544038980967">Ez da lagungarria</translation>
+<translation id="6877400790008150835">Audioa lagungarria da</translation>
 <translation id="6878422606530379992">Sentsoreak erabil daitezke</translation>
 <translation id="6878862640969460273">Horizontala</translation>
 <translation id="6880587130513028875">Orri honetako irudi batzuk blokeatu dira.</translation>

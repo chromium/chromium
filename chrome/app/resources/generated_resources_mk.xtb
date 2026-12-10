@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">Прашајте за „<ph name="SELECTION" />“</translation>
 <translation id="1095879482467973146">Google Password Manager на интернет</translation>
 <translation id="1097016918605049747">Страницава не може да се преведе</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Сподели}=1{Сподели (1)}one{Сподели (#)}other{Сподели (#)}}</translation>
 <translation id="1099962274138857708">Слика копирана од <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Прегледајте ја задачата. Прашајте го Gemini</translation>
 <translation id="1100504063505580045">Моментална икона</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">Стартувај ја апликацијата</translation>
 <translation id="1241066500170667906">Изберете состојба на експериментот за <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">Затвори го приказот горе</translation>
+<translation id="1242021766834951264">Споделете картички со Gemini</translation>
 <translation id="1242044645101871359">Најавете се повторно</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> сака да ги ресетира вашите поставки.</translation>
 <translation id="1243314992276662751">Постави</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">Грешка при поставување на печатачот</translation>
 <translation id="1398853756734560583">Максимизирај</translation>
 <translation id="1402426911829176748">Се поврзува со уредот</translation>
+<translation id="1404030265605479999">Gemini ги гледа само избраните картички</translation>
 <translation id="1405779994569073824">Падна.</translation>
 <translation id="1407135791313364759">Отвори ги сите</translation>
 <translation id="1407970155431887387">Кликнете за да се отвори дијалогот за изменување за <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1602,6 +1605,7 @@
 <translation id="2744221223678373668">Споделени</translation>
 <translation id="2744919074068076548">Отвори поделен приказ</translation>
 <translation id="2745080116229976798">Квалификувана подреденост на Microsoft</translation>
+<translation id="2747970947836470432">Споделете картички со <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Провери граматика со правопис</translation>
 <translation id="2750602041558385535">Непотврденото преземање е блокирано</translation>
 <translation id="2751320815618312249">и уште <ph name="NUM" /></translation>
@@ -2040,6 +2044,7 @@
 <translation id="3209703592917353472">Сајтот што го отворате може да зачувува податоци за тоа што го правите за да функционира според очекувањата, на пример, за да ве задржи најавени на сајт или да ги зачува ставките во вашата кошничка за купување. Честопати сајтовите ги зачувуваат податоциве привремено на вашиот уред.</translation>
 <translation id="3210736980143419785">Преземањето не можеше да заврши</translation>
 <translation id="321084946921799184">Жолта и бела</translation>
+<translation id="3212691651066766046">Наместете го глувчето над картичка или изберете картичка за преглед</translation>
 <translation id="321367297115597343">Додајте обележувач на папкава</translation>
 <translation id="3213681682237645841">Се преземаaт гласови на <ph name="LANGUAGE" />…</translation>
 <translation id="3217843140356091325">Дали да се создаде кратенка?</translation>
@@ -2917,6 +2922,7 @@
 <translation id="4120817667028078560">Патеката е премногу долга</translation>
 <translation id="4124823734405044952">Вашиот безбедносен клуч е ресетиран</translation>
 <translation id="4124935795427217608">Еднорог</translation>
+<translation id="4125194502694636697">Сајтот ги гледа само избраните картички</translation>
 <translation id="412730574613779332">Spandex</translation>
 <translation id="4130199216115862831">Дневник на уредот</translation>
 <translation id="4130948219446157616">Затвори го приказот долу</translation>
@@ -4608,6 +4614,7 @@
 <translation id="6027945736510816438">Дали мислевте на <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Додај отпечаток</translation>
 <translation id="6032715498678347852">Кликнете на екстензијата за да ѝ дадете пристап до сајтов.</translation>
+<translation id="6034356080386006056">Други прозорци</translation>
 <translation id="6037727536002947990">Национален парк „Зајон“</translation>
 <translation id="6038929619733116134">Блокирај ако сајтот прикажува нападни или лажни реклами</translation>
 <translation id="6040143037577758943">Затвори</translation>
@@ -4675,6 +4682,7 @@
 <translation id="611080676871930948">Испратете повратни информации за „Режим за читање“</translation>
 <translation id="611445235536308485">Неименувана задача</translation>
 <translation id="6119008366402292080">Не е достапен печатач</translation>
+<translation id="6120683816534325867">Лизгај ги картичките наназад</translation>
 <translation id="6121773125605585883">Прегледајте ја лозинката со корисничкото име <ph name="USERNAME" /> за <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">Е-пошта (изборно):</translation>
 <translation id="6122095009389448667">Продолжи да го блокираш пристапот за гледање на привремената меморија на сајтов</translation>
@@ -5061,6 +5069,7 @@
 <translation id="6543442716664192638">Да се создаде профил?</translation>
 <translation id="654871471440386944">Да се вклучи „Прелистување со курсор“?</translation>
 <translation id="6549689063733911810">Неодамнешни</translation>
+<translation id="6550289909915742225">Понуди и награди</translation>
 <translation id="6550675742724504774">Опции</translation>
 <translation id="6550790536557204077"><ph name="BEGIN_LINK" />Со вашиот профил управува<ph name="END_LINK" /> <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">Не ве штити од опасни веб-сајтови, преземања и екстензии. Ова нема да влијае на поставките за „Безбедно прелистување“ на други производи на Google.</translation>
@@ -5674,6 +5683,7 @@
 <translation id="718427252411067142">За да сопрете други да ја користат вашата лозинка, отворете ја апликацијата за да ја промените лозинката</translation>
 <translation id="718512729823942418">Не е достапен микрофон</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> не може да ја отвори папкава бидејќи таа содржи системски датотеки</translation>
+<translation id="7186467208993616698">Лизгај ги картичките нанапред</translation>
 <translation id="7186568385131859684">Контролирајте како се користи историјата на прелистувањето со другите податоци на услугите на Google</translation>
 <translation id="7186903260115204164">Додавајте цртежи, потписи и нагласувања со слободна рака со новата алатка Draw</translation>
 <translation id="7186935534137027449">Наредба од апликација</translation>
@@ -5685,6 +5695,7 @@
 <translation id="7191063546666816478">Некои поддржани линкови сѐ уште ќе се отвораат во <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> и <ph name="NUMBER_OF_OTHER_APPS" /> други апликации.</translation>
 <translation id="7191631508323321927">Ходник</translation>
 <translation id="7191632649590906354">Членовите на вашето семејство отсега може да ги користат вашите корисничко име и лозинка при користење Google Password Manager. Кажете им да одат на <ph name="WEBSITE" /> за да се најават.</translation>
+<translation id="7193316103691252734">Нема картички што се совпаѓаат</translation>
 <translation id="7193374945610105795">Не се зачувани лозинки за <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">Зачувајте слика од видеокадарот од „Контроли за аудиовизуелни содржини“</translation>
 <translation id="7194343495483122559">Прошири ги картичките</translation>
@@ -6069,6 +6080,7 @@
 <translation id="7612989789287281429">Ве најавуваме…</translation>
 <translation id="76131528886466333">Инсталирајте ја екстензијата „Пребарување на Google“ за Microsoft Edge</translation>
 <translation id="7613308212159091597">Фокусирано на <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">Не се достапни отворени картички</translation>
 <translation id="7616964248951412133">Сајтовите ја користат функцијава за да го заклучуваат и да го користат дејството на глувчето, на пр., за игри или апликации за пристап од далечина</translation>
 <translation id="7617648809369507487">Користи потивка размена на пораки</translation>
 <translation id="7620049858153799769">Разговорите за споделените картички може да ги гледаат прегледувачи за подобрување на Gemini.</translation>
