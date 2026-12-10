@@ -10,6 +10,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -21,6 +22,7 @@
 #include "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile_test_api.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
+#include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_labels.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/metrics/personal_context_metrics.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
@@ -29,6 +31,7 @@
 #include "components/autofill/core/browser/webdata/autofill_ai/entity_table.h"
 #include "components/autofill/core/browser/webdata/autofill_webdata_service_test_helper.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/unique_ids.h"
 #include "components/strings/grit/components_strings.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -95,6 +98,12 @@ std::vector<Suggestion> CreateSuggestionsWithUndoOrClearEntry(
                       std::u16string(u"Clear"), std::u16string(u""),
                       Suggestion::Icon::kNoIcon, SuggestionType::kUndo);
   return suggestions;
+}
+
+// Simulates the accessory's delegate going away while the accessory is still
+// alive.
+void DestroyDelegate(BrowserAutofillManagerForPopupTest& manager) {
+  test_api(manager).SetExternalDelegate(nullptr);
 }
 
 class AutofillKeyboardAccessoryControllerImplTest
@@ -701,6 +710,53 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
       EntitySuppressionConfirmationDialogResult::kCancelled, 1);
 }
 
+// Tests that confirming the suppression dialog hides the accessory if the
+// delegate went away while the dialog was open.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       ShowAutofillAiSuggestionDetails_HidesIfDelegateIsGoneWhenDialogCloses) {
+  EntityInstance passport = CreatePassport();
+  SetEntitiesInClient({passport});
+  Suggestion suggestion(u"Passport", SuggestionType::kFillAutofillAi);
+  suggestion.payload = Suggestion::AutofillAiPayload(passport.guid());
+  ShowSuggestions(manager(), {suggestion});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  base::OnceCallback<void(bool)> on_dialog_closed;
+  EXPECT_CALL(*client().popup_view(), ShowAutofillAiSuggestionDetails)
+      .WillOnce(MoveArg<5>(&on_dialog_closed));
+  ASSERT_TRUE(controller.ShowAutofillAiSuggestionDetails(0));
+  DestroyDelegate(manager());
+
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  std::move(on_dialog_closed).Run(/*confirmed=*/true);
+}
+
+// Tests that the accessory hides instead of updating if suppressing a
+// suggestion destroys the delegate.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       ShowAutofillAiSuggestionDetails_HidesIfDelegateIsDestroyedOnRemoval) {
+  EntityInstance passport = CreatePassport();
+  SetEntitiesInClient({passport});
+  Suggestion suggestion(u"Passport", SuggestionType::kFillAutofillAi);
+  suggestion.payload = Suggestion::AutofillAiPayload(passport.guid());
+  ShowSuggestions(manager(),
+                  {suggestion, Suggestion(u"Autocomplete entry",
+                                          SuggestionType::kAutocompleteEntry)});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  EXPECT_CALL(*client().popup_view(), ShowAutofillAiSuggestionDetails)
+      .WillOnce(RunOnceCallback<5>(/*confirmed=*/true));
+  EXPECT_CALL(manager().external_delegate(), RemoveSuggestion)
+      .WillOnce([this](const Suggestion&) {
+        DestroyDelegate(manager());
+        return true;
+      });
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  EXPECT_TRUE(controller.ShowAutofillAiSuggestionDetails(0));
+}
+
 TEST_F(AutofillKeyboardAccessoryControllerImplTest,
        ShowAutofillAiSuggestionDetails_Rtl) {
   base::test::ScopedRestoreICUDefaultLocale scoped_locale("ar");
@@ -821,6 +877,138 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
   EXPECT_TRUE(controller.RemoveSuggestion(/*index=*/0));
 
   EXPECT_EQ(test_api(controller).selected_suggestion_index(), std::nullopt);
+}
+
+// Tests that an accessory whose delegate is gone is not recycled, even if the
+// caller passes a delegate that is gone, too.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       MayRecycleIsFalseWithoutDelegate) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  const LocalFrameToken frame_token = controller.GetAnchorFrameToken();
+  const AutofillSuggestionTriggerSource trigger_source =
+      controller.GetSuggestionTriggerSource();
+  ASSERT_TRUE(
+      controller.MayRecycle(manager().external_delegate().GetWeakPtrForTest(),
+                            web_contents(), frame_token, trigger_source));
+
+  DestroyDelegate(manager());
+  EXPECT_FALSE(controller.MayRecycle(/*delegate=*/nullptr, web_contents(),
+                                     frame_token, trigger_source));
+}
+
+// Tests that accepting a suggestion hides the accessory if the delegate is
+// gone.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       AcceptSuggestionWithoutDelegateHidesAccessory) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  task_environment()->FastForwardBy(
+      AutofillSuggestionController::kIgnoreEarlyClicksOnSuggestionsDuration);
+  DestroyDelegate(manager());
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  controller.AcceptSuggestion(
+      /*index=*/0, AutofillMetrics::SuggestionAcceptedMethod::kTap,
+      /*was_obscured=*/false);
+  histogram_tester.ExpectTotalCount("Autofill.SuggestionAccepted.Method", 0);
+}
+
+// Tests that confirming the deletion dialog hides the accessory if the delegate
+// went away while the dialog was open.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       RemoveSuggestionHidesAccessoryIfDelegateIsGoneWhenDialogCloses) {
+  ShowSuggestions(manager(), {Suggestion(u"Autocomplete entry",
+                                         SuggestionType::kAutocompleteEntry)});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  base::OnceCallback<void(bool)> on_dialog_closed;
+  EXPECT_CALL(*client().popup_view(), ConfirmDeletion)
+      .WillOnce(MoveArg<4>(&on_dialog_closed));
+  ASSERT_TRUE(controller.RemoveSuggestion(/*index=*/0));
+  DestroyDelegate(manager());
+
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  std::move(on_dialog_closed).Run(/*confirmed=*/true);
+}
+
+// Tests that the accessory hides instead of updating if removing a suggestion
+// destroys the delegate.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       RemoveSuggestionHidesAccessoryIfDelegateIsDestroyedOnRemoval) {
+  ShowSuggestions(manager(), {Suggestion(u"Autocomplete entry 1",
+                                         SuggestionType::kAutocompleteEntry),
+                              Suggestion(u"Autocomplete entry 2",
+                                         SuggestionType::kAutocompleteEntry)});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  EXPECT_CALL(*client().popup_view(), ConfirmDeletion)
+      .WillOnce(RunOnceCallback<4>(/*confirmed=*/true));
+  EXPECT_CALL(manager().external_delegate(), RemoveSuggestion)
+      .WillOnce([this](const Suggestion&) {
+        DestroyDelegate(manager());
+        return true;
+      });
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  EXPECT_TRUE(controller.RemoveSuggestion(/*index=*/0));
+}
+
+// Tests that showing suggestions hides the accessory if the delegate is gone.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       ShowWithoutDelegateHidesAccessory) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+}
+
+// Tests that the delegate is not told about shown suggestions if showing the
+// view hides the accessory.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       ShowDoesNotNotifyDelegateIfShowingViewHidesAccessory) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  EXPECT_CALL(*client().popup_view(), Show).WillOnce([&controller] {
+    controller.Hide(SuggestionHidingReason::kViewDestroyed);
+  });
+  EXPECT_CALL(manager().external_delegate(), OnSuggestionsShown).Times(0);
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+}
+
+// Tests that selecting a suggestion hides the accessory if the delegate is
+// gone.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       SelectSuggestionWithoutDelegateHidesAccessory) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  controller.SelectSuggestion(/*index=*/0);
+}
+
+// Tests that no deletion dialog is opened if the delegate is gone.
+TEST_F(AutofillKeyboardAccessoryControllerImplTest,
+       RemoveSuggestionWithoutDelegateHidesAccessory) {
+  ShowSuggestions(manager(), {Suggestion(u"Autocomplete entry",
+                                         SuggestionType::kAutocompleteEntry)});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  EXPECT_CALL(*client().popup_view(), ConfirmDeletion).Times(0);
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  EXPECT_FALSE(controller.RemoveSuggestion(/*index=*/0));
 }
 
 // Tests that updating suggestions via Show() resets selected_suggestion_index
