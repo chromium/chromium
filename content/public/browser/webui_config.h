@@ -125,11 +125,8 @@ class CONTENT_EXPORT WebUIConfig {
 template <typename T>
 class CONTENT_EXPORT DefaultWebUIConfig : public WebUIConfig {
  public:
-  explicit DefaultWebUIConfig(
-      std::string_view scheme,
-      std::string_view host,
-      std::optional<std::string_view> process_lock_host = std::nullopt)
-      : WebUIConfig(scheme, host, process_lock_host) {}
+  explicit DefaultWebUIConfig(std::string_view scheme, std::string_view host)
+      : WebUIConfig(scheme, host) {}
   ~DefaultWebUIConfig() override = default;
 
   std::unique_ptr<WebUIController> CreateWebUIController(
