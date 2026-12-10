@@ -22,7 +22,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -34,11 +33,10 @@
 #include "chrome/updater/app/app_install_progress.h"
 #include "chrome/updater/updater_scope.h"
 #include "chrome/updater/util/path_util.h"
-#include "chrome/updater/util/util.h"
-#include "chrome/updater/win/ui/l10n_util.h"
 #include "chrome/updater/win/ui/progress_wnd.h"
 #include "chrome/updater/win/ui/resources/resources.grh"
 #include "chrome/updater/win/ui/ui_util.h"
+#include "chrome/updater/win/ui/webview2_progress_model.h"
 #include "chrome/updater/win/ui/webview2ui.h"
 #include "third_party/webview2/include/WebView2.h"
 #include "ui/gfx/geometry/rect.h"
@@ -50,7 +48,9 @@ constexpr base::TimeDelta kUpdateTimeout = base::Seconds(10);
 }  // namespace
 
 WebView2ProgressWnd::WebView2ProgressWnd()
-    : language_info_(GetLanguageInfo(base::UTF8ToWide(GetTagLanguage()))) {
+    // `model_` is a member of this object, so it can't outlive it.
+    : model_(base::BindRepeating(&WebView2ProgressWnd::OnProgressChanged,
+                                 base::Unretained(this))) {
   set_window_style(WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX |
                    WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
   set_initial_class_style(CS_HREDRAW | CS_VREDRAW);
@@ -162,9 +162,8 @@ void WebView2ProgressWnd::Show() {
   // `Init` is fatal if the window can't be created, so `hwnd()` is valid.
   Init(nullptr, bounds);
 
-  ::SetWindowTextW(
-      hwnd(), GetInstallerDisplayName(bundle_name_, language_info_.translation)
-                  .c_str());
+  ::SetWindowTextW(hwnd(),
+                   base::UTF8ToWide(model_.GetPresentation().title).c_str());
 
   // Show and paint the window.
   ::ShowWindow(hwnd(), SW_SHOW);
@@ -176,38 +175,23 @@ base::DictValue WebView2ProgressWnd::GetUIUpdateForTesting() const {
 }
 
 base::DictValue WebView2ProgressWnd::GetUIUpdate() const {
-  std::string status_text =
-      state_.complete && !state_.completion_text.empty()
-          ? state_.completion_text
-          : base::WideToUTF8(GetLocalizedString(state_.message_id,
-                                                language_info_.translation));
-  // Normalize every displayed status, including success and error summaries,
-  // without changing the text received by the native progress window.
-  base::ReplaceSubstringsAfterOffset(&status_text, 0, "\r\n", "\n");
+  WebView2Presentation presentation = model_.GetPresentation();
   base::DictValue update;
-  update.Set("statusText", std::move(status_text));
-  update.Set("title", base::WideToUTF8(GetInstallerDisplayName(
-                          bundle_name_, language_info_.translation)));
-  update.Set("language", language_info_.language);
-  update.Set("textDirection", language_info_.is_rtl ? "rtl" : "ltr");
-  update.Set("cancelText",
-             base::WideToUTF8(GetLocalizedString(IDS_CANCEL_INSTALLATION_BASE,
-                                                 language_info_.translation)));
-  update.Set("cancelingText",
-             base::WideToUTF8(GetLocalizedString(IDS_CANCELING_BASE,
-                                                 language_info_.translation)));
-  update.Set("closeText",
-             base::WideToUTF8(GetLocalizedString(IDS_UPDATER_CLOSE_BASE,
-                                                 language_info_.translation)));
-  update.Set("progress", state_.progress_pos);
-  update.Set("isMarquee", state_.is_marquee);
-  update.Set("complete", state_.complete);
-  update.Set("appName", base::UTF16ToUTF8(state_.app_name));
+  update.Set("statusText", std::move(presentation.status_text));
+  update.Set("title", std::move(presentation.title));
+  update.Set("language", std::move(presentation.language));
+  update.Set("textDirection", presentation.is_rtl ? "rtl" : "ltr");
+  update.Set("cancelText", std::move(presentation.cancel_text));
+  update.Set("cancelingText", std::move(presentation.canceling_text));
+  update.Set("closeText", std::move(presentation.close_text));
+  update.Set("progress", presentation.progress);
+  update.Set("isMarquee", presentation.is_marquee);
+  update.Set("complete", presentation.is_complete);
+  update.Set("appName", std::move(presentation.app_name));
   return update;
 }
 
-void WebView2ProgressWnd::SetState(ProgressState state) {
-  state_ = std::move(state);
+void WebView2ProgressWnd::OnProgressChanged() {
   state_dirty_ = true;
   PushStateToPage();
 }
@@ -272,7 +256,18 @@ void WebView2ProgressWnd::OnUIUpdated(const std::wstring& result) {
 }
 
 void WebView2ProgressWnd::OnCheckingForUpdate() {
-  SetState({.message_id = IDS_WAITING_TO_CONNECT_BASE});
+  model_.OnCheckingForUpdate();
+}
+
+void WebView2ProgressWnd::OnUpdateAvailable(const std::string& app_id,
+                                            const std::u16string& app_name,
+                                            const base::Version& version) {
+  model_.OnUpdateAvailable(app_id, app_name, version);
+}
+
+void WebView2ProgressWnd::OnWaitingToDownload(const std::string& app_id,
+                                              const std::u16string& app_name) {
+  model_.OnWaitingToDownload(app_id, app_name);
 }
 
 void WebView2ProgressWnd::OnDownloading(
@@ -280,12 +275,18 @@ void WebView2ProgressWnd::OnDownloading(
     const std::u16string& app_name,
     const std::optional<base::TimeDelta> time_remaining,
     int pos) {
-  SetState({.message_id = time_remaining && time_remaining->InSeconds() == 0
-                              ? IDS_DOWNLOADING_COMPLETED_BASE
-                              : IDS_DOWNLOADING_BASE,
-            .progress_pos = pos,
-            .is_marquee = pos <= 0,
-            .app_name = app_name});
+  model_.OnDownloading(app_id, app_name, time_remaining, pos);
+}
+
+void WebView2ProgressWnd::OnWaitingRetryDownload(const std::string& app_id,
+                                                 const std::u16string& app_name,
+                                                 base::Time next_retry_time) {
+  model_.OnWaitingRetryDownload(app_id, app_name, next_retry_time);
+}
+
+void WebView2ProgressWnd::OnWaitingToInstall(const std::string& app_id,
+                                             const std::u16string& app_name) {
+  model_.OnWaitingToInstall(app_id, app_name);
 }
 
 void WebView2ProgressWnd::OnInstalling(
@@ -293,46 +294,17 @@ void WebView2ProgressWnd::OnInstalling(
     const std::u16string& app_name,
     const std::optional<base::TimeDelta> time_remaining,
     int pos) {
-  SetState({.message_id = IDS_INSTALLING_BASE,
-            .progress_pos = pos,
-            .is_marquee = pos <= 0,
-            .app_name = app_name});
+  model_.OnInstalling(app_id, app_name, time_remaining, pos);
+}
+
+void WebView2ProgressWnd::OnPause() {
+  model_.OnPause();
 }
 
 void WebView2ProgressWnd::OnComplete(
     const ObserverCompletionInfo& observer_info) {
-  const bool success =
-      IsCompletionCodeSuccess(GetBundleCompletionCode(observer_info));
-  // Reuse the native UI's selection of detailed, already localized errors.
-  const std::string message =
-      success
-          ? base::UTF16ToUTF8(observer_info.completion_text)
-          : base::WideToUTF8(GetBundleCompletionErrorMessages(observer_info));
-  SetState({.message_id = success ? IDS_BUNDLE_INSTALLED_SUCCESSFULLY_BASE
-                                  : IDS_INSTALL_UPDATER_FAILED_BASE,
-            .progress_pos = 100,
-            .is_marquee = false,
-            .complete = true,
-            .completion_text = message});
+  model_.OnComplete(observer_info);
 }
-
-void WebView2ProgressWnd::OnUpdateAvailable(const std::string&,
-                                            const std::u16string&,
-                                            const base::Version&) {}
-void WebView2ProgressWnd::OnWaitingToDownload(const std::string&,
-                                              const std::u16string& app_name) {
-  // Unlike the native window's blank waiting label, keep a localized
-  // connection status visible alongside indeterminate progress.
-  SetState({.message_id = IDS_WAITING_TO_CONNECT_BASE, .app_name = app_name});
-}
-void WebView2ProgressWnd::OnWaitingRetryDownload(const std::string&,
-                                                 const std::u16string&,
-                                                 base::Time) {}
-void WebView2ProgressWnd::OnWaitingToInstall(const std::string&,
-                                             const std::u16string& app_name) {
-  SetState({.message_id = IDS_WAITING_TO_INSTALL_BASE, .app_name = app_name});
-}
-void WebView2ProgressWnd::OnPause() {}
 
 bool WebView2ProgressWnd::StartTimeout(UINT_PTR id, base::TimeDelta timeout) {
   if (!::SetTimer(hwnd(), id, static_cast<UINT>(timeout.InMilliseconds()),
@@ -458,7 +430,7 @@ void WebView2ProgressWnd::OnWebMessageReceived(const std::wstring& message) {
   if (message == L"close_window") {
     // A page cannot dismiss an active installation through the completion
     // action.
-    if (!state_.complete) {
+    if (!model_.is_complete()) {
       return;
     }
     lifecycle_ = Lifecycle::kClosing;
@@ -468,7 +440,7 @@ void WebView2ProgressWnd::OnWebMessageReceived(const std::wstring& message) {
     lifecycle_ = Lifecycle::kClosing;
     StopTimeouts();
     VLOG(2) << "User clicked cancel in the HTML UI.";
-    if (events_ && !state_.complete) {
+    if (events_ && !model_.is_complete()) {
       events_->DoCancel();
     }
     ::PostMessage(hwnd(), WM_CLOSE, 0, 0);
