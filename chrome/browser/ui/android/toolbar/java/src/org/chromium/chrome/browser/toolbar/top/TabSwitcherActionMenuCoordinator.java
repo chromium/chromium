@@ -120,6 +120,7 @@ public class TabSwitcherActionMenuCoordinator {
                         recordUserActions(id);
                         onItemClicked.onResult(id);
                     });
+            RecordUserAction.record("MobileToolbarTabSwitcherLongPress");
             TrackerFactory.getTrackerForProfile(profile)
                     .notifyEvent(EventConstants.TAB_SWITCHER_BUTTON_LONG_CLICKED);
             return true;

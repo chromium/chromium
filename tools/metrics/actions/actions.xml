@@ -26612,6 +26612,15 @@ should be able to be added at any place in this file.
   </token>
 </action>
 
+<action name="MobileToolbarTabSwitcherLongPress">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when the user long-presses the tab switcher button to
+    open the tab switcher action menu.
+  </description>
+</action>
+
 <action name="MobileToolbarToggleBookmark">
   <owner>Please list the metric's owners. Add more owner tags as needed.</owner>
   <description>Please enter the description of this user action.</description>
