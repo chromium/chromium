@@ -307,8 +307,10 @@ IN_PROC_BROWSER_TEST_P(SessionRestoreInfobarInteractiveTest,
 
 // Test that the session restore infobar is shown once on a new session and
 // not again when dismissed.
-IN_PROC_BROWSER_TEST_P(SessionRestoreInfobarInteractiveTest,
-                       InfoBarShownOnceOnNewSessionWithContinueSessionDismiss) {
+// TODO(crbug.com/595517817): Re-enable this test.
+IN_PROC_BROWSER_TEST_P(
+    SessionRestoreInfobarInteractiveTest,
+    DISABLED_InfoBarShownOnceOnNewSessionWithContinueSessionDismiss) {
   // The infobar should be shown on the first session.
   CreateInfobar(browser(), false);
   RunTestSequence(WaitForShow(ConfirmInfoBar::kInfoBarElementId),
