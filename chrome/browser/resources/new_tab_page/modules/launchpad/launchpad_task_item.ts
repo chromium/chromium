@@ -124,7 +124,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
     score: 0,
     sourceReferences: [],
     actions: [],
-    deadline: null,
+    deadlineLabel: '',
   };
   protected accessor browserTaskPrompt_: string = '';
   protected accessor isInvokingTask_: boolean = false;

@@ -104,6 +104,14 @@ std::optional<base::Time> GetTaskExpirationTime(const TaskDeadline& deadline,
       deadline);
 }
 
+void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks, base::Time now) {
+  std::erase_if(tasks, [now](const LaunchpadTask& task) {
+    return task.status == LaunchpadTask::Status::kActive &&
+           task.deadline.has_value() &&
+           IsTaskDeadlineExpired(*task.deadline, now);
+  });
+}
+
 std::optional<base::Time> GetEarliestActiveDeadlineTime(
     base::span<const LaunchpadTask> tasks,
     base::FunctionRef<std::optional<base::Time>(const TaskDeadline&,

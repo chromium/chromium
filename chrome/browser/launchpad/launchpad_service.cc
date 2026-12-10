@@ -236,14 +236,6 @@ std::optional<TaskDeadline> ParseTaskDeadline(
   }
 }
 
-void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks, base::Time now) {
-  std::erase_if(tasks, [now](const LaunchpadTask& task) {
-    return task.status == LaunchpadTask::Status::kActive &&
-           task.deadline.has_value() &&
-           IsTaskDeadlineExpired(*task.deadline, now);
-  });
-}
-
 LaunchpadTask ToLaunchpadTask(
     const personal_context::proto::AutoTodoItem& todo) {
   if (todo.id().empty()) {

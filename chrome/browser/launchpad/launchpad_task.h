@@ -123,6 +123,11 @@ struct LaunchpadTask {
 
   // Optional deadline after which this task is past due or no longer relevant.
   std::optional<TaskDeadline> deadline;
+
+  // Localized deadline label populated by the UI layer (`LaunchpadPageHandler`)
+  // before serving to WebUI (e.g., "Due today", "Due in 2 hours"), or empty
+  // when unset or expired.
+  std::string deadline_label;
 };
 
 // Generation state and status metadata tracked by `LaunchpadService`.
@@ -133,6 +138,10 @@ struct TasksGenerationMetadata {
   std::optional<base::Time> last_generation_time;
   bool has_error = false;
 };
+
+// Removes active tasks whose deadline has expired as of `now` from `tasks`.
+void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks,
+                        base::Time now = base::Time::Now());
 
 // Returns the earliest timestamp strictly after `now` computed by `get_time`
 // across active `tasks` that have a deadline, or `std::nullopt` if none.

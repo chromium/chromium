@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,6 +14,7 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/check_is_test.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
@@ -21,12 +23,14 @@
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "chrome/browser/launchpad/launchpad_service.h"
 #include "chrome/browser/launchpad/launchpad_service_factory.h"
 #include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/launchpad/launchpad_deadline_formatter.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -42,10 +46,11 @@
 class LaunchpadPageHandler::ServiceObserver
     : public launchpad::LaunchpadService::Observer {
  public:
-  ServiceObserver(launchpad::LaunchpadService& service,
-                  mojo::Remote<launchpad::mojom::Page>& page)
-      : page_(page) {
-    observation_.Observe(&service);
+  ServiceObserver(launchpad::LaunchpadService* service,
+                  LaunchpadPageHandler* handler,
+                  mojo::Remote<launchpad::mojom::Page>* page)
+      : handler_(CHECK_DEREF(handler)), page_(CHECK_DEREF(page)) {
+    observation_.Observe(service);
   }
   ServiceObserver(const ServiceObserver&) = delete;
   ServiceObserver& operator=(const ServiceObserver&) = delete;
@@ -54,7 +59,7 @@ class LaunchpadPageHandler::ServiceObserver
   // launchpad::LaunchpadService::Observer:
   void OnTasksChanged(
       base::span<const launchpad::LaunchpadTask> tasks) override {
-    (*page_)->OnTasksChanged(base::ToVector(tasks));
+    handler_->HandleServiceTasksChanged(base::ToVector(tasks));
   }
 
   void OnTasksGenerationStateChanged(
@@ -63,6 +68,7 @@ class LaunchpadPageHandler::ServiceObserver
   }
 
  private:
+  const raw_ref<LaunchpadPageHandler> handler_;
   const raw_ref<mojo::Remote<launchpad::mojom::Page>> page_;
   base::ScopedObservation<launchpad::LaunchpadService,
                           launchpad::LaunchpadService::Observer>
@@ -81,7 +87,8 @@ LaunchpadPageHandler::LaunchpadPageHandler(
   CHECK(page_.is_bound());
   if (launchpad::LaunchpadService* service =
           LaunchpadServiceFactory::GetForProfile(&profile_.get())) {
-    service_observer_ = std::make_unique<ServiceObserver>(*service, page_);
+    service_observer_ =
+        std::make_unique<ServiceObserver>(service, this, &page_);
   }
 }
 
@@ -95,9 +102,90 @@ void LaunchpadPageHandler::GetTasks(GetTasksCallback callback) {
     return;
   }
 
-  service->GetAllTasksWithMetadata(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-      std::move(callback), std::vector<launchpad::LaunchpadTask>(),
-      launchpad::TasksGenerationMetadata()));
+  service->GetAllTasksWithMetadata(base::BindOnce(
+      &LaunchpadPageHandler::OnGetTasksCompleted, weak_factory_.GetWeakPtr(),
+      tasks_epoch_,
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          std::move(callback), std::vector<launchpad::LaunchpadTask>(),
+          launchpad::TasksGenerationMetadata())));
+}
+
+void LaunchpadPageHandler::OnGetTasksCompleted(
+    uint64_t epoch,
+    GetTasksCallback callback,
+    const std::vector<launchpad::LaunchpadTask>& tasks,
+    const launchpad::TasksGenerationMetadata& metadata) {
+  const base::Time now = base::Time::Now();
+  if (epoch == tasks_epoch_) {
+    last_tasks_ = tasks;
+    PopulateLabelsAndScheduleTimer(last_tasks_, now);
+    std::move(callback).Run(last_tasks_, metadata);
+    return;
+  }
+  std::vector<launchpad::LaunchpadTask> labeled_tasks = tasks;
+  launchpad::PopulateDeadlineLabels(labeled_tasks, now);
+  std::move(callback).Run(std::move(labeled_tasks), metadata);
+}
+
+void LaunchpadPageHandler::HandleServiceTasksChanged(
+    std::vector<launchpad::LaunchpadTask> tasks) {
+  ++tasks_epoch_;
+  const base::Time now = base::Time::Now();
+  last_tasks_ = std::move(tasks);
+  PopulateLabelsAndScheduleTimer(last_tasks_, now);
+  page_->OnTasksChanged(last_tasks_);
+}
+
+void LaunchpadPageHandler::PopulateLabelsAndScheduleTimer(
+    std::vector<launchpad::LaunchpadTask>& tasks,
+    base::Time now) {
+  launchpad::PopulateDeadlineLabels(tasks, now);
+  ScheduleDeadlineLabelTimer(now);
+}
+
+void LaunchpadPageHandler::ScheduleDeadlineLabelTimer(base::Time now) {
+  std::optional<base::Time> earliest_update =
+      launchpad::GetEarliestActiveDeadlineTime(
+          last_tasks_, &launchpad::GetNextDeadlineLabelUpdateTime, now);
+  if (!earliest_update.has_value()) {
+    deadline_label_timer_.Stop();
+    next_deadline_label_update_ = base::Time();
+    return;
+  }
+  next_deadline_label_update_ = *earliest_update;
+  deadline_label_timer_.Start(
+      FROM_HERE, *earliest_update,
+      base::BindOnce(&LaunchpadPageHandler::OnDeadlineLabelTimerFired,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void LaunchpadPageHandler::OnDeadlineLabelTimerFired() {
+  const base::Time now = base::Time::Now();
+  if (next_deadline_label_update_.is_null() ||
+      now < next_deadline_label_update_) {
+    ScheduleDeadlineLabelTimer(now);
+    return;
+  }
+  const size_t previous_count = last_tasks_.size();
+  launchpad::FilterExpiredTasks(last_tasks_, now);
+  const bool tasks_expired = last_tasks_.size() != previous_count;
+
+  const std::vector<std::string> previous_labels =
+      base::ToVector(last_tasks_, &launchpad::LaunchpadTask::deadline_label);
+
+  PopulateLabelsAndScheduleTimer(last_tasks_, now);
+
+  const bool labels_changed =
+      !std::ranges::equal(last_tasks_, previous_labels, {},
+                          &launchpad::LaunchpadTask::deadline_label);
+  if (tasks_expired || labels_changed) {
+    page_->OnTasksChanged(last_tasks_);
+  }
+}
+
+void LaunchpadPageHandler::FireDeadlineLabelTimerForTesting() {
+  CHECK_IS_TEST();
+  OnDeadlineLabelTimerFired();
 }
 
 void LaunchpadPageHandler::GenerateTasks(GenerateTasksCallback callback) {

@@ -118,10 +118,14 @@ personal_context::proto::Any SerializeAutoTodosResponse(
 
 class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
  protected:
+  LaunchpadPageHandlerTest() = default;
+  explicit LaunchpadPageHandlerTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : ChromeRenderViewHostTestHarness(time_source) {}
+
   virtual void InitFeatures() {
     feature_list_.InitAndEnableFeature(launchpad::features::kLaunchpad);
   }
-
   void SetUp() override {
     InitFeatures();
 
@@ -1220,6 +1224,302 @@ TEST_F(LaunchpadPageHandlerTest, OpenUrlsInTabGroup_TruncatesLongGroupLabel) {
   ASSERT_TRUE(tab_group);
   EXPECT_EQ(std::u16string(launchpad::mojom::kMaxTabGroupLabelLength - 1, u'a'),
             tab_group->visual_data()->title());
+}
+
+class LaunchpadPageHandlerDeadlineMockTimeTest
+    : public LaunchpadPageHandlerTest {
+ protected:
+  LaunchpadPageHandlerDeadlineMockTimeTest()
+      : LaunchpadPageHandlerTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+  base::Time AdvanceClockToNoon() {
+    base::Time::Exploded local_tomorrow;
+    (base::Time::Now() + base::Days(1)).LocalExplode(&local_tomorrow);
+    base::Time target_noon;
+    EXPECT_TRUE(base::Time::FromLocalExploded(
+        {.year = local_tomorrow.year,
+         .month = local_tomorrow.month,
+         .day_of_month = local_tomorrow.day_of_month,
+         .hour = 12},
+        &target_noon));
+    EXPECT_GT(target_noon, base::Time::Now());
+    task_environment()->AdvanceClock(target_noon - base::Time::Now());
+    return base::Time::Now();
+  }
+
+  void ExpectFetchTimedTask(const std::string& id,
+                            const std::string& title,
+                            base::Time deadline) {
+    personal_context::proto::AutoTodosResponse response;
+    auto* timed_todo = response.add_todos();
+    timed_todo->set_id(id);
+    timed_todo->set_title(title);
+    timed_todo->mutable_deadline()->mutable_time()->set_seconds(
+        (deadline - base::Time::UnixEpoch()).InSeconds());
+    EXPECT_CALL(
+        *mock_personal_context_service_,
+        FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                     _, _, _))
+        .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+            base::ok(SerializeAutoTodosResponse(response)))));
+  }
+};
+
+TEST_F(LaunchpadPageHandlerDeadlineMockTimeTest,
+       PopulatesAndRefreshesDeadlineLabels) {
+  const base::Time now = AdvanceClockToNoon();
+  ExpectFetchTimedTask("timed_task", "Timed Task", now + base::Minutes(5));
+
+  // GenerateTasks triggers `ServiceObserver::OnTasksChanged` ->
+  // `HandleServiceTasksChanged`, which populates `deadline_label` and arms
+  // `deadline_label_timer_`.
+  EXPECT_CALL(mock_page_,
+              OnTasksChanged(testing::ElementsAre(testing::AllOf(
+                  testing::Field(&launchpad::LaunchpadTask::id, "timed_task"),
+                  testing::Field(&launchpad::LaunchpadTask::deadline_label,
+                                 "Due in 5 min")))));
+  GenerateTasksFuture gen_future;
+  remote_->GenerateTasks(gen_future.GetCallback());
+  EXPECT_TRUE(gen_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  ASSERT_EQ(get_future.Get<0>().size(), 1u);
+  EXPECT_EQ(get_future.Get<0>()[0].deadline_label, "Due in 5 min");
+
+  // After 1 minute, the handler's label timer pushes the updated countdown.
+  EXPECT_CALL(mock_page_,
+              OnTasksChanged(testing::ElementsAre(testing::AllOf(
+                  testing::Field(&launchpad::LaunchpadTask::id, "timed_task"),
+                  testing::Field(&launchpad::LaunchpadTask::deadline_label,
+                                 "Due in 4 min")))));
+  task_environment()->FastForwardBy(base::Minutes(1));
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Completing the task clears `deadline_label` and stops
+  // `deadline_label_timer_`.
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      MutateContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                    _, _, _))
+      .WillOnce([](personal_context::proto::ContextMemoryFeature,
+                   const google::protobuf::MessageLite&,
+                   const personal_context::ContextMemoryRequestOptions&,
+                   personal_context::MutateContextCallback callback) {
+        std::move(callback).Run(personal_context::MutateContextResult(
+            base::ok(personal_context::proto::Any())));
+      });
+  EXPECT_CALL(
+      mock_page_,
+      OnTasksChanged(testing::ElementsAre(testing::AllOf(
+          testing::Field(&launchpad::LaunchpadTask::id, "timed_task"),
+          testing::Field(&launchpad::LaunchpadTask::deadline_label, "")))));
+  base::test::TestFuture<bool> status_future;
+  remote_->UpdateTaskStatus("timed_task",
+                            launchpad::LaunchpadTask::Status::kCompleted,
+                            status_future.GetCallback());
+  EXPECT_TRUE(status_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_CALL(mock_page_, OnTasksChanged(testing::_)).Times(0);
+  task_environment()->FastForwardBy(base::Minutes(2));
+  mock_page_.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerDeadlineMockTimeTest,
+       GetTasksArmsDeadlineLabelTimerWithoutPriorGenerate) {
+  const base::Time now = AdvanceClockToNoon();
+
+  // Populate `LaunchpadService` directly while no handler is observing it.
+  handler_.reset();
+  remote_.reset();
+  mock_page_.Reset();
+
+  ExpectFetchTimedTask("preexisting_task", "Preexisting Task",
+                       now + base::Minutes(5));
+
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  base::test::TestFuture<
+      const std::optional<std::vector<launchpad::LaunchpadTask>>&>
+      gen_future;
+  service->GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(gen_future.Get().has_value());
+
+  // Attach a fresh handler and call GetTasks() directly without
+  // GenerateTasks().
+  handler_ = std::make_unique<LaunchpadPageHandler>(
+      remote_.BindNewPipeAndPassReceiver(), mock_page_.BindAndGetRemote(),
+      web_contents());
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  ASSERT_EQ(get_future.Get<0>().size(), 1u);
+  EXPECT_EQ(get_future.Get<0>()[0].deadline_label, "Due in 5 min");
+
+  // After 1 minute, `OnGetTasksCompleted()`'s armed timer pushes "Due in 4
+  // min".
+  EXPECT_CALL(
+      mock_page_,
+      OnTasksChanged(testing::ElementsAre(testing::AllOf(
+          testing::Field(&launchpad::LaunchpadTask::id, "preexisting_task"),
+          testing::Field(&launchpad::LaunchpadTask::deadline_label,
+                         "Due in 4 min")))));
+  task_environment()->FastForwardBy(base::Minutes(1));
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Fast-forwarding past the remaining 4 minutes updates the countdown each
+  // minute and drops the expired task via
+  // `LaunchpadService::OnDeadlineTimerFired()`.
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(
+        mock_page_,
+        OnTasksChanged(testing::ElementsAre(testing::Field(
+            &launchpad::LaunchpadTask::deadline_label, "Due in 3 min"))));
+    EXPECT_CALL(
+        mock_page_,
+        OnTasksChanged(testing::ElementsAre(testing::Field(
+            &launchpad::LaunchpadTask::deadline_label, "Due in 2 min"))));
+    EXPECT_CALL(
+        mock_page_,
+        OnTasksChanged(testing::ElementsAre(testing::Field(
+            &launchpad::LaunchpadTask::deadline_label, "Due in 1 min"))));
+    EXPECT_CALL(mock_page_, OnTasksChanged(testing::IsEmpty()));
+  }
+  task_environment()->FastForwardBy(base::Minutes(4));
+  mock_page_.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerDeadlineMockTimeTest,
+       DestroyingHandlerWithArmedDeadlineLabelTimerIsSafe) {
+  const base::Time now = AdvanceClockToNoon();
+  ExpectFetchTimedTask("timed_task", "Timed Task", now + base::Minutes(5));
+
+  GenerateTasksFuture gen_future;
+  remote_->GenerateTasks(gen_future.GetCallback());
+  EXPECT_TRUE(gen_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Destroy the handler while `deadline_label_timer_` is armed and advance
+  // past both the label update and deadline expiration.
+  handler_.reset();
+  remote_.reset();
+  EXPECT_CALL(mock_page_, OnTasksChanged(testing::_)).Times(0);
+  task_environment()->FastForwardBy(base::Minutes(6));
+  mock_page_.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerDeadlineMockTimeTest,
+       PrunesExpiredTaskWhenLabelTimerFires) {
+  const base::Time now = AdvanceClockToNoon();
+  ExpectFetchTimedTask("timed_task", "Timed Task", now + base::Minutes(5));
+
+  GenerateTasksFuture gen_future;
+  remote_->GenerateTasks(gen_future.GetCallback());
+  EXPECT_TRUE(gen_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Advance the clock past expiration without running `LaunchpadService`'s
+  // timer yet, then invoke `OnDeadlineLabelTimerFired()` to verify handler-side
+  // pruning.
+  task_environment()->AdvanceClock(base::Minutes(5));
+  EXPECT_CALL(mock_page_, OnTasksChanged(testing::IsEmpty()));
+  handler_->FireDeadlineLabelTimerForTesting();
+  mock_page_.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerDeadlineMockTimeTest,
+       EarlyDeadlineLabelTimerFireReArmsWithoutNotifying) {
+  const base::Time now = AdvanceClockToNoon();
+  ExpectFetchTimedTask("timed_task", "Timed Task", now + base::Minutes(5));
+
+  GenerateTasksFuture gen_future;
+  remote_->GenerateTasks(gen_future.GetCallback());
+  EXPECT_TRUE(gen_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // An early timer wakeup before `next_deadline_label_update_` re-arms the
+  // timer without emitting `OnTasksChanged()`.
+  task_environment()->AdvanceClock(base::Seconds(30));
+  EXPECT_CALL(mock_page_, OnTasksChanged(testing::_)).Times(0);
+  handler_->FireDeadlineLabelTimerForTesting();
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Advancing the remaining 30 seconds fires the re-armed timer as expected.
+  EXPECT_CALL(mock_page_,
+              OnTasksChanged(testing::ElementsAre(testing::Field(
+                  &launchpad::LaunchpadTask::deadline_label, "Due in 4 min"))));
+  task_environment()->FastForwardBy(base::Seconds(30));
+  mock_page_.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerDeadlineMockTimeTest,
+       MultiDayMidnightSkipsOnTasksChangedWhenLabelUnchanged) {
+  const base::Time now = AdvanceClockToNoon();
+  base::Time::Exploded target_date_exploded;
+  (now + base::Days(3)).LocalExplode(&target_date_exploded);
+
+  personal_context::proto::AutoTodosResponse response;
+  auto* date_todo = response.add_todos();
+  date_todo->set_id("date_task");
+  date_todo->set_title("Date Task");
+  auto* date_proto = date_todo->mutable_deadline()->mutable_date();
+  date_proto->set_year(target_date_exploded.year);
+  date_proto->set_month(target_date_exploded.month);
+  date_proto->set_day(target_date_exploded.day_of_month);
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(response)))));
+
+  std::string initial_label;
+  EXPECT_CALL(mock_page_, OnTasksChanged(_))
+      .WillOnce([&](const std::vector<launchpad::LaunchpadTask>& tasks) {
+        ASSERT_EQ(tasks.size(), 1u);
+        initial_label = tasks[0].deadline_label;
+      });
+  GenerateTasksFuture gen_future;
+  remote_->GenerateTasks(gen_future.GetCallback());
+  EXPECT_TRUE(gen_future.Get());
+  mock_page_.Flush();
+  EXPECT_FALSE(initial_label.empty());
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Crossing the first midnight leaves the task 2 days away, so its formatted
+  // short-date label is unchanged and `OnTasksChanged()` is not emitted.
+  // Advance the mock clock first to avoid pumping unrelated 12+ hour timers.
+  const base::Time first_midnight = now.NextLocalMidnight();
+  EXPECT_CALL(mock_page_, OnTasksChanged(testing::_)).Times(0);
+  task_environment()->AdvanceClock(first_midnight - base::Time::Now() -
+                                   base::Seconds(1));
+  task_environment()->FastForwardBy(base::Seconds(1));
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Crossing the second midnight brings the task to 1 day away ("Due
+  // tomorrow"), so `OnTasksChanged()` is emitted with the new label.
+  const base::Time second_midnight = first_midnight.NextLocalMidnight();
+  EXPECT_CALL(mock_page_,
+              OnTasksChanged(testing::ElementsAre(testing::Field(
+                  &launchpad::LaunchpadTask::deadline_label, "Due tomorrow"))));
+  task_environment()->AdvanceClock(second_midnight - base::Time::Now() -
+                                   base::Seconds(1));
+  task_environment()->FastForwardBy(base::Seconds(1));
+  mock_page_.Flush();
 }
 
 TEST(LaunchpadPageHandlerFeatureTest, PageHandlerFactoryGatedByLaunchpadFlag) {
