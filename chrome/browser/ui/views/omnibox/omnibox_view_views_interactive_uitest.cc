@@ -15,6 +15,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time_override.h"
 #include "build/build_config.h"
@@ -1633,6 +1634,15 @@ class OmniboxViewViewsHintTextLimitingBrowserTest
     OmniboxViewViews* view = static_cast<OmniboxViewViews*>(omnibox());
     view->RequestFocus();
     ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
+    // Focusing the omnibox can open the popup, e.g. for the "+" button without
+    // suggestions. The placeholder text stays hidden until the popup state
+    // transition ends.
+    LocationBarView* location_bar =
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->toolbar()
+            ->location_bar_view();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return !location_bar->in_popup_state_transition(); }));
     gfx::Canvas canvas(gfx::Size(200, 200), 1.0f, true);
     view->OnPaint(&canvas);
   }

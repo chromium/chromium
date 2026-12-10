@@ -487,6 +487,7 @@ if (!is_chromeos_device) {
       "//services/network/public/cpp",
       "//testing/gmock",
       "//testing/gtest",
+      "//third_party/metrics_proto",
       "//ui/base/clipboard",
       "//ui/base/clipboard:clipboard_test_support",
       "//ui/events:test_support",

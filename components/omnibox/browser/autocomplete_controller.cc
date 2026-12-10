@@ -1679,13 +1679,11 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
   }
 
   PostProcessMatches();
-  // TODO (crbug.com/555355466): Refactor or remove this logic when we remove
-  // OB simplification code paths.
-  const auto* client = autocomplete_provider_client();
+  // Allows the omnibox popup to show without matches until the result is
+  // cleared, while the AI Mode popup feature is enabled. The popup decides
+  // whether it has content to show (AskG chips or the "+" button).
   internal_result_.set_show_popup_without_matches(
-      client->IsOmniboxNextAimPopupEnabled() &&
-      (client->IsLensEnabled() || client->IsAskGShowChipEnabled() ||
-       can_show_contextual_suggestions));
+      autocomplete_provider_client()->IsOmniboxNextAimPopupEnabled());
 
   bool default_match_changed = CheckWhetherDefaultMatchChanged(
       old_result.last_default_match,

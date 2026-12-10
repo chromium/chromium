@@ -2424,36 +2424,36 @@ TEST_F(AutocompleteControllerTest, UpdateResult_ShowPopupWithoutMatches) {
   zps_input.set_current_url(GURL("https://google.com"));
   zps_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
 
+  // Set while the AI Mode popup is enabled, even if the page is paywalled and
+  // neither Lens nor AskG chips are enabled, so that the popup can show the
+  // "+" button without matches.
   EXPECT_CALL(*provider_client(), IsOmniboxNextAimPopupEnabled())
       .WillRepeatedly(testing::Return(true));
   EXPECT_CALL(*provider_client(), IsPagePaywalled())
       .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*provider_client(), IsLensEnabled())
-      .WillRepeatedly(testing::Return(false));
+  ON_CALL(*provider_client(), IsLensEnabled())
+      .WillByDefault(testing::Return(false));
+  ON_CALL(*provider_client(), IsAskGShowChipEnabled())
+      .WillByDefault(testing::Return(false));
+  controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
+                                       zps_input);
+  EXPECT_TRUE(controller_.result().show_popup_without_matches());
 
-  // When neither Lens nor AskG is enabled and page is paywalled,
-  // show_popup_without_matches is false.
-  EXPECT_CALL(*provider_client(), IsAskGShowChipEnabled())
+  // Cleared with the result, and observers are notified even without matches,
+  // so that the popup closes.
+  controller_.Stop(AutocompleteStopReason::kClobbered);
+  EXPECT_FALSE(controller_.result().show_popup_without_matches());
+  controller_.ExpectOnResultChanged(0,
+                                    AutocompleteController::UpdateType::kStop);
+
+  // Not set while the AI Mode popup is disabled, even if Lens is enabled.
+  EXPECT_CALL(*provider_client(), IsOmniboxNextAimPopupEnabled())
       .WillRepeatedly(testing::Return(false));
+  ON_CALL(*provider_client(), IsLensEnabled())
+      .WillByDefault(testing::Return(true));
   controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
                                        zps_input);
   EXPECT_FALSE(controller_.result().show_popup_without_matches());
-
-  // When IsAskGShowChipEnabled is true, show_popup_without_matches is true.
-  EXPECT_CALL(*provider_client(), IsAskGShowChipEnabled())
-      .WillRepeatedly(testing::Return(true));
-  controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
-                                       zps_input);
-  EXPECT_TRUE(controller_.result().show_popup_without_matches());
-
-  // When IsLensEnabled is true, show_popup_without_matches is true.
-  EXPECT_CALL(*provider_client(), IsAskGShowChipEnabled())
-      .WillRepeatedly(testing::Return(false));
-  EXPECT_CALL(*provider_client(), IsLensEnabled())
-      .WillRepeatedly(testing::Return(true));
-  controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
-                                       zps_input);
-  EXPECT_TRUE(controller_.result().show_popup_without_matches());
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 

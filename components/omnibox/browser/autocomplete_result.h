@@ -218,7 +218,8 @@ class AutocompleteResult {
     smart_compose_inline_hint_ = smart_compose_inline_hint;
   }
 
-  // Sets whether the popup may show without matches, e.g. for contextual chips.
+  // Sets whether the omnibox popup may show without matches (e.g. for AskG
+  // chips or the "+" button).
   void set_show_popup_without_matches(bool show_popup_without_matches) {
     show_popup_without_matches_ = show_popup_without_matches;
   }
@@ -574,9 +575,10 @@ class AutocompleteResult {
   // The smart compose completion, if any.
   std::string smart_compose_inline_hint_;
 
-  // Whether the popup may show without matches, for content other than matches
-  // (e.g. contextual chips like "Ask about this page"). `ClearMatches()` resets
-  // it, so the popup closes when the result is cleared.
+  // Whether the omnibox popup may show without matches, for content other than
+  // matches (e.g. AskG chips or the "+" button). Only set while the AI Mode
+  // popup feature is enabled. `ClearMatches()` resets it, so the popup closes
+  // when the result is cleared.
   bool show_popup_without_matches_ = false;
 
   // The map of suggestion group IDs to suggestion group information for the

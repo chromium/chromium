@@ -4,12 +4,16 @@
 
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
 
+#include <vector>
+
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/test/theme_service_changed_waiter.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -44,11 +48,16 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
+#include "components/omnibox/browser/aim_eligibility_service_features.h"
+#include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/omnibox/browser/omnibox_popup_selection.h"
+#include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_triggered_feature_service.h"
 #include "components/permissions/embedded_permission_prompt_flow_model.h"
 #include "components/permissions/test/mock_permission_request.h"
+#include "components/prefs/pref_service.h"
 #if BUILDFLAG(IS_MAC)
 #include "components/viz/common/features.h"
 #endif
@@ -57,12 +66,15 @@
 #include "content/public/browser/web_ui.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "ui/base/interaction/expect_call_in_scope.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include "ui/linux/linux_ui.h"
@@ -278,6 +290,98 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupViewWebUITest, PopupLoadsAndAcceptsCalls) {
   OmniboxPopupSelection selection(OmniboxPopupSelection::kNoMatch);
   popup_view->ProvideButtonFocusHint(0);
   popup_view->popup_host()->Hide();
+}
+
+namespace {
+
+// Starts autocomplete for empty input on a web page. Without suggestions (e.g.
+// in Incognito) this has no matches.
+void StartZeroPrefixAutocomplete(OmniboxController& controller,
+                                 Profile* profile) {
+  AutocompleteInput input(u"", metrics::OmniboxEventProto::OTHER,
+                          ChromeAutocompleteSchemeClassifier(profile));
+  input.set_current_url(GURL("about:blank"));
+  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+  controller.autocomplete_controller()->Start(input);
+}
+
+}  // namespace
+
+// Enables the AI Mode popup, which shows the "+" (add context) button below the
+// popup's results.
+class OmniboxPopupViewWebUIContextEntrypointTest
+    : public OmniboxPopupViewWebUITest {
+ public:
+  OmniboxPopupViewWebUIContextEntrypointTest() {
+    aim_feature_list_.InitWithFeatures(
+        {omnibox::internal::kWebUIOmniboxAimPopup, omnibox::kAimEnabled},
+        {omnibox::kAimServerEligibilityEnabled,
+         omnibox::kAimFuseboxEligibilityCheckEnabled});
+  }
+
+  void TearDownOnMainThread() override {
+    // Don't leave a popup open, or a pending show, while the browser closes.
+    if (incognito_controller_) {
+      incognito_controller_->StopAutocomplete(/*clear_result=*/true);
+      incognito_controller_ = nullptr;
+    }
+    OmniboxPopupViewWebUITest::TearDownOnMainThread();
+  }
+
+ protected:
+  // Opens an Incognito window, where there are no zero-prefix suggestions, and
+  // starts autocomplete in it. Returns the window's omnibox controller.
+  OmniboxController& StartIncognitoAutocompleteWithoutMatches() {
+    BrowserWindowInterface* incognito = CreateIncognitoBrowser();
+    incognito_controller_ = BrowserView::GetBrowserViewForBrowser(incognito)
+                                ->GetLocationBar()
+                                ->GetOmniboxController();
+    StartZeroPrefixAutocomplete(*incognito_controller_,
+                                incognito->GetProfile());
+    EXPECT_TRUE(
+        incognito_controller_->autocomplete_controller()->result().empty());
+    return *incognito_controller_;
+  }
+
+ private:
+  base::test::ScopedFeatureList aim_feature_list_;
+  raw_ptr<OmniboxController> incognito_controller_ = nullptr;
+};
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupViewWebUIContextEntrypointTest,
+                       PopupOpensWithoutMatches) {
+  OmniboxController& controller = StartIncognitoAutocompleteWithoutMatches();
+  EXPECT_TRUE(controller.IsPopupOpen());
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupViewWebUIContextEntrypointTest,
+                       ClearingResultClosesPopupWithoutMatches) {
+  OmniboxController& controller = StartIncognitoAutocompleteWithoutMatches();
+  ASSERT_TRUE(controller.IsPopupOpen());
+
+  // Clearing the result (e.g. on blur or a click outside) closes the popup.
+  controller.StopAutocomplete(/*clear_result=*/true);
+  EXPECT_FALSE(controller.IsPopupOpen());
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupViewWebUIContextEntrypointTest,
+                       EscapeClosesPopupWithoutMatches) {
+  OmniboxController& controller = StartIncognitoAutocompleteWithoutMatches();
+  ASSERT_TRUE(controller.IsPopupOpen());
+
+  EXPECT_TRUE(controller.edit_model()->OnEscapeKeyPressed());
+  EXPECT_FALSE(controller.IsPopupOpen());
+}
+
+// The popup stays closed without matches if the user hid the AI Mode button,
+// which also hides the "+" button.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupViewWebUIContextEntrypointTest,
+                       PopupStaysClosedWithoutMatchesIfAiModeButtonHidden) {
+  // Incognito profiles read this pref from the regular profile.
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      omnibox::kShowAiModeOmniboxButton, false);
+  OmniboxController& controller = StartIncognitoAutocompleteWithoutMatches();
+  EXPECT_FALSE(controller.IsPopupOpen());
 }
 
 class OmniboxPopupViewWebUIFullV2Test : public OmniboxPopupViewWebUITest {
