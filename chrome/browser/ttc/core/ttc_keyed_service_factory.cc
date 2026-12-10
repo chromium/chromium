@@ -14,6 +14,10 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "content/public/browser/browser_context.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service_factory.h"
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
@@ -44,6 +48,10 @@ TtcKeyedServiceFactory::TtcKeyedServiceFactory(
                                  ProfileSelections::BuildForRegularProfile()) {
   DependsOn(OptimizationGuideKeyedServiceFactory::GetInstance());
   DependsOn(actor::ActorKeyedServiceFactory::GetInstance());
+#if !BUILDFLAG(IS_ANDROID)
+  // Sessions pin TTC's toolbar button.
+  DependsOn(PinnedToolbarActionsModelFactory::GetInstance());
+#endif  // !BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   // The debug tools must outlive this service, whose sessions report to them.
   DependsOn(TtcDebugToolsServiceFactory::GetInstance());

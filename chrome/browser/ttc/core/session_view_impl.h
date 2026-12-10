@@ -60,6 +60,8 @@ class SessionViewImpl : public SessionView, public TtcViewDelegate {
   bool CanSaveDebugTrace() const override;
   void SaveDebugTrace() override;
   void AnswerHotlConfirmationAsync(bool approved) override;
+  bool IsPinnedToToolbar() const override;
+  void SetPinnedToToolbar(bool pinned) override;
 
   OverlayController& overlay_controller_for_testing() {
     return *overlay_controller_;

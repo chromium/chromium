@@ -11,6 +11,7 @@ source_set("ttc") {
     "pointer_mark.h",
     "ttc_confirmation_view.h",
     "ttc_fre_dialog.h",
+    "ttc_overflow_menu_model.h",
     "ttc_view.h",
     "ttc_view_delegate.h",
     "ttc_voice_plate.h",
@@ -19,6 +20,7 @@ source_set("ttc") {
     "pointer_mark.cc",
     "ttc_confirmation_view.cc",
     "ttc_fre_dialog.cc",
+    "ttc_overflow_menu_model.cc",
     "ttc_voice_plate.cc",
   ]
 
@@ -30,6 +32,7 @@ source_set("ttc") {
     "//ui/base/interaction",
     "//ui/gfx",
     "//ui/gfx/geometry",
+    "//ui/menus",
     "//ui/views",
   ]
 
@@ -53,7 +56,10 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "pointer_mark_unittest.cc",
+    "test/fake_ttc_view_delegate.cc",
+    "test/fake_ttc_view_delegate.h",
     "ttc_confirmation_view_unittest.cc",
+    "ttc_overflow_menu_model_unittest.cc",
     "ttc_voice_plate_unittest.cc",
   ]
   deps = [

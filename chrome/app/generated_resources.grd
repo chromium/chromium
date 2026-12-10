@@ -14658,6 +14658,12 @@ Please help our engineers fix this problem. Tell us what happened right before y
         <message name="IDS_TTC_FRE_ALLOW" translateable="false" desc="Label of the button that accepts the TTC first run dialog.">
           Allow
         </message>
+        <message name="IDS_TTC_OVERFLOW_MENU_CLOSE" desc="Label of the TTC overflow menu item that closes TTC." translateable="false">
+          Close TTC
+        </message>
+        <message name="IDS_TTC_OVERFLOW_MENU_PIN" desc="Label of the switch in the TTC overflow menu that pins the TTC button to the toolbar." translateable="false">
+          Pin to toolbar
+        </message>
       </if>
 
       <!-- Web and message center notifications -->

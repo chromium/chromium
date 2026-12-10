@@ -6,14 +6,11 @@
 
 #include <memory>
 #include <utility>
-#include <vector>
 
-#include "base/callback_list.h"
-#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "build/build_config.h"
-#include "chrome/browser/ui/views/ttc/ttc_view_delegate.h"
+#include "chrome/browser/ui/views/ttc/test/fake_ttc_view_delegate.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -45,34 +42,6 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
-
-class FakeTtcViewDelegate : public TtcViewDelegate {
- public:
-  const std::vector<bool>& decisions() const { return decisions_; }
-  void set_on_answer(base::RepeatingClosure on_answer) {
-    on_answer_ = std::move(on_answer);
-  }
-
-  // TtcViewDelegate:
-  void EndSessionAsync() override {}
-  base::CallbackListSubscription RegisterAudioLevelCallback(
-      base::RepeatingCallback<void(float)> callback) override {
-    return {};
-  }
-  void ToggleMicMuted() override {}
-  bool CanSaveDebugTrace() const override { return false; }
-  void SaveDebugTrace() override {}
-  void AnswerHotlConfirmationAsync(bool approved) override {
-    decisions_.push_back(approved);
-    if (on_answer_) {
-      on_answer_.Run();
-    }
-  }
-
- private:
-  std::vector<bool> decisions_;
-  base::RepeatingClosure on_answer_;
-};
 
 class TtcConfirmationViewTest : public ChromeViewsTestBase {
  public:

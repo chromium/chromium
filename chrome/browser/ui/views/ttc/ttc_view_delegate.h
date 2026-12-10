@@ -36,6 +36,10 @@ class TtcViewDelegate {
   // Resolves the pending HOTL confirmation asynchronously. Does nothing if no
   // confirmation is pending.
   virtual void AnswerHotlConfirmationAsync(bool approved) = 0;
+
+  // Whether TTC's toolbar button is pinned, and pins or unpins it.
+  virtual bool IsPinnedToToolbar() const = 0;
+  virtual void SetPinnedToToolbar(bool pinned) = 0;
 };
 
 }  // namespace ttc

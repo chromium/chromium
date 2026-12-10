@@ -6,14 +6,13 @@
 
 #include <memory>
 #include <string>
-#include <utility>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/ttc/core/states.h"
-#include "chrome/browser/ui/views/ttc/ttc_view_delegate.h"
+#include "chrome/browser/ui/views/ttc/test/fake_ttc_view_delegate.h"
 #include "chrome/browser/ui/views/voice/waveform_mode.h"
 #include "chrome/browser/ui/views/voice/waveform_view.h"
 #include "chrome/grit/generated_resources.h"
@@ -40,31 +39,6 @@ namespace {
 
 using voice::WaveformMode;
 using voice::WaveformView;
-
-class FakeTtcViewDelegate : public TtcViewDelegate {
- public:
-  int end_session_count() const { return end_session_count_; }
-  int toggle_mic_muted_count() const { return toggle_mic_muted_count_; }
-  base::RepeatingCallbackList<void(float)>& audio_level_callbacks() {
-    return audio_level_callbacks_;
-  }
-
-  // TtcViewDelegate:
-  void EndSessionAsync() override { ++end_session_count_; }
-  base::CallbackListSubscription RegisterAudioLevelCallback(
-      base::RepeatingCallback<void(float)> callback) override {
-    return audio_level_callbacks_.Add(std::move(callback));
-  }
-  void ToggleMicMuted() override { ++toggle_mic_muted_count_; }
-  bool CanSaveDebugTrace() const override { return false; }
-  void SaveDebugTrace() override {}
-  void AnswerHotlConfirmationAsync(bool approved) override {}
-
- private:
-  int end_session_count_ = 0;
-  int toggle_mic_muted_count_ = 0;
-  base::RepeatingCallbackList<void(float)> audio_level_callbacks_;
-};
 
 class TtcVoicePlateTest : public ChromeViewsTestBase {
  public:
