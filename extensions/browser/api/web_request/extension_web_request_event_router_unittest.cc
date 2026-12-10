@@ -662,8 +662,8 @@ TEST_F(WebRequestEventRouterContextDispatchTest,
   ASSERT_TRUE(AddListener("http://example.com/*", 0, /*is_lazy=*/true));
   ASSERT_TRUE(AddListener("http://other.example/*", ExtraInfoSpec::BLOCKING,
                           /*is_lazy=*/true));
-  EXPECT_EQ(2u,
-            router()->GetInactiveListenerCount(browser_context(), kEventName));
+  EXPECT_EQ(2u, router()->GetInactiveListenerCountForTesting(browser_context(),
+                                                             kEventName));
 
   // Simulate a service worker activating only one of its listeners.
   ASSERT_TRUE(AddListener("http://example.com/*"));
@@ -671,8 +671,8 @@ TEST_F(WebRequestEventRouterContextDispatchTest,
   // Verify that one listener transitioned to active, while its sibling remains
   // lazy.
   EXPECT_EQ(1u, GetListenerCount());
-  EXPECT_EQ(1u,
-            router()->GetInactiveListenerCount(browser_context(), kEventName));
+  EXPECT_EQ(1u, router()->GetInactiveListenerCountForTesting(browser_context(),
+                                                             kEventName));
 }
 
 // A response resolves an active dispatch target.

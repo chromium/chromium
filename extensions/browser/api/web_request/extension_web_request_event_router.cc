@@ -2626,7 +2626,7 @@ size_t WebRequestEventRouter::GetBlockedRequestCountForTesting(  // IN-TEST
       });
 }
 
-size_t WebRequestEventRouter::GetInactiveListenerCount(
+size_t WebRequestEventRouter::GetInactiveListenerCountForTesting(
     content::BrowserContext* browser_context,
     const std::string& event_name) {
   return data_[GetBrowserContextID(browser_context)]

@@ -594,7 +594,8 @@ TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
       /*render_process_id=*/0, /*web_view_instance_id=*/0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/true));
-  EXPECT_EQ(1u, event_router->GetInactiveListenerCount(&profile_, kEventName));
+  EXPECT_EQ(1u, event_router->GetInactiveListenerCountForTesting(&profile_,
+                                                                 kEventName));
   EXPECT_TRUE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 
   ASSERT_TRUE(event_router->AddEventListener(
@@ -603,7 +604,8 @@ TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
       /*render_process_id=*/0, /*web_view_instance_id=*/0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/true));
-  EXPECT_EQ(1u, event_router->GetInactiveListenerCount(&profile_, kEventName));
+  EXPECT_EQ(1u, event_router->GetInactiveListenerCountForTesting(&profile_,
+                                                                 kEventName));
   EXPECT_TRUE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 
   // A registration without extraHeaders is added alongside, and doesn't affect
@@ -614,7 +616,8 @@ TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
       /*render_process_id=*/0, /*web_view_instance_id=*/0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/true));
-  EXPECT_EQ(2u, event_router->GetInactiveListenerCount(&profile_, kEventName));
+  EXPECT_EQ(2u, event_router->GetInactiveListenerCountForTesting(&profile_,
+                                                                 kEventName));
   EXPECT_TRUE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 
   // Removing the extraHeaders registration once clears the count.
@@ -623,7 +626,8 @@ TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
   event_router->RemoveLazyListenerForTesting(&profile_, kExtensionId,
                                              kEventName, &filter,
                                              ExtraInfoSpec::EXTRA_HEADERS);
-  EXPECT_EQ(1u, event_router->GetInactiveListenerCount(&profile_, kEventName));
+  EXPECT_EQ(1u, event_router->GetInactiveListenerCountForTesting(&profile_,
+                                                                 kEventName));
   EXPECT_FALSE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 }
 

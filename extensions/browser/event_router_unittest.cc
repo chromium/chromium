@@ -16,7 +16,6 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -66,9 +65,7 @@ constexpr SimpleFeatureData kTestEventFeatureData = {
 class MockEventRouterObserver : public EventRouter::Observer {
  public:
   MockEventRouterObserver()
-      : listener_added_count_(0),
-        listener_removed_count_(0),
-        listener_updated_count_(0) {}
+      : listener_added_count_(0), listener_removed_count_(0) {}
 
   MockEventRouterObserver(const MockEventRouterObserver&) = delete;
   MockEventRouterObserver& operator=(const MockEventRouterObserver&) = delete;
@@ -77,13 +74,11 @@ class MockEventRouterObserver : public EventRouter::Observer {
 
   int listener_added_count() const { return listener_added_count_; }
   int listener_removed_count() const { return listener_removed_count_; }
-  int listener_updated_count() const { return listener_updated_count_; }
   const std::string& last_event_name() const { return last_event_name_; }
 
   void Reset() {
     listener_added_count_ = 0;
     listener_removed_count_ = 0;
-    listener_updated_count_ = 0;
     last_event_name_.clear();
   }
 
@@ -98,15 +93,9 @@ class MockEventRouterObserver : public EventRouter::Observer {
     last_event_name_ = details.event_name;
   }
 
-  void OnListenerUpdated(const EventListenerInfo& details) override {
-    listener_updated_count_++;
-    last_event_name_ = details.event_name;
-  }
-
  private:
   int listener_added_count_;
   int listener_removed_count_;
-  int listener_updated_count_;
   std::string last_event_name_;
 };
 
@@ -818,169 +807,8 @@ TEST_P(EventRouterFilterTest, AddFilteredLazyListenerForUnloadedExtension) {
   EXPECT_TRUE(ContainsFilter(kExtensionId, kEventName, filter));
 }
 
-// Re-registering a sub-event-named listener with a different filter must
-// replace the persisted filter rather than append, so that prefs do not
-// accumulate stale filters across service-worker invocations.
-// Regression test for crbug.com/502402731.
-TEST_P(EventRouterFilterTest, SubEventNamedListenerReplacesPersistedFilter) {
-  const std::string kEventName = "webRequest.onBeforeRequest/s0";
-  const std::string kExtensionId = "mbflcebpggnecokmikipoihdbecnjfoj";
-  auto param = mojom::EventListenerOwner::NewExtensionId(kExtensionId);
-
-  std::unique_ptr<mojom::ServiceWorkerContext> worker_context;
-  if (is_for_service_worker()) {
-    worker_context = std::make_unique<mojom::ServiceWorkerContext>(
-        Extension::GetBaseURLFromExtensionId(kExtensionId),
-        99,    // Placeholder version_id.
-        199);  // Placeholder thread_id.
-  }
-
-  // Register a listener for "foo.com".
-  const base::DictValue filter_foo = CreateHostSuffixFilter("foo.com");
-  event_router()->AddFilteredEventListener(
-      kEventName, render_process_host(), param.Clone(), worker_context.get(),
-      filter_foo, /*add_lazy_listener=*/true);
-
-  // Verify that the filter was stored correctly: there should be exactly one
-  // filtered event entry containing the "foo.com" filter.
-  {
-    const base::DictValue* filtered_events = GetFilteredEvents(kExtensionId);
-    ASSERT_TRUE(filtered_events);
-    ASSERT_EQ(1u, filtered_events->size());
-    const auto iter = filtered_events->begin();
-    ASSERT_EQ(kEventName, iter->first);
-    ASSERT_TRUE(iter->second.is_list());
-    ASSERT_EQ(1u, iter->second.GetList().size());
-    EXPECT_TRUE(ContainsFilter(kExtensionId, kEventName, filter_foo));
-  }
-
-  // Re-register the exact same event name but with "bar.com".
-  // This simulates a Service Worker waking up and updating its listeners.
-  const base::DictValue filter_bar = CreateHostSuffixFilter("bar.com");
-  event_router()->AddFilteredEventListener(
-      kEventName, render_process_host(), param.Clone(), worker_context.get(),
-      filter_bar, /*add_lazy_listener=*/true);
-
-  // Retrieve the stored events again. We expect the EventRouter to have
-  // swapped "foo.com" for "bar.com" rather than having a list of two filters.
-  const base::DictValue* filtered_events = GetFilteredEvents(kExtensionId);
-  ASSERT_TRUE(filtered_events);
-  ASSERT_EQ(1u, filtered_events->size());
-  const auto iter = filtered_events->begin();
-  ASSERT_EQ(kEventName, iter->first);
-  ASSERT_TRUE(iter->second.is_list());
-  // "foo.com" should be gone, and "bar.com" should be present.
-  ASSERT_EQ(1u, iter->second.GetList().size());
-  EXPECT_FALSE(ContainsFilter(kExtensionId, kEventName, filter_foo));
-  EXPECT_TRUE(ContainsFilter(kExtensionId, kEventName, filter_bar));
-}
-
-// Re-registering a sub-event-named listener with a different filter must
-// update the in-memory lazy listener in place rather than accumulate a stale
-// entry alongside the new one. Regression test for crbug.com/508672617.
-TEST_P(EventRouterFilterTest,
-       SubEventNamedListenerReplacesInMemoryLazyListener) {
-  const std::string kEventName = "webRequest.onBeforeRequest/s0";
-  const std::string kExtensionId = "mbflcebpggnecokmikipoihdbecnjfoj";
-  auto param = mojom::EventListenerOwner::NewExtensionId(kExtensionId);
-
-  // The extension must be enabled so the lazy listener actually lands in the
-  // in-memory map.
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("Test").SetID(kExtensionId).Build();
-  ExtensionRegistry::Get(browser_context())->AddEnabled(extension);
-
-  std::unique_ptr<mojom::ServiceWorkerContext> worker_context;
-  if (is_for_service_worker()) {
-    worker_context = std::make_unique<mojom::ServiceWorkerContext>(
-        Extension::GetBaseURLFromExtensionId(kExtensionId),
-        99,    // Placeholder version_id.
-        199);  // Placeholder thread_id.
-  }
-
-  // Register a listener for "foo.com".
-  const base::DictValue filter_foo = CreateHostSuffixFilter("foo.com");
-  event_router()->AddFilteredEventListener(
-      kEventName, render_process_host(), param.Clone(), worker_context.get(),
-      filter_foo, /*add_lazy_listener=*/true);
-  ASSERT_TRUE(event_router()->HasLazyEventListenerWithFilterForTesting(
-      kEventName, filter_foo));
-
-  MockEventRouterObserver observer;
-  event_router()->RegisterObserver(&observer,
-                                   EventRouter::GetBaseEventName(kEventName));
-
-  // Re-register the same sub-event with a different filter.
-  const base::DictValue filter_bar = CreateHostSuffixFilter("bar.com");
-  event_router()->AddFilteredEventListener(
-      kEventName, render_process_host(), param.Clone(), worker_context.get(),
-      filter_bar, /*add_lazy_listener=*/true);
-
-  // The lazy listener's filter changed but the listener itself was neither
-  // added nor removed: observers see exactly one `OnListenerUpdated()` and no
-  // `OnListenerRemoved()`. The single `OnListenerAdded()` is for the (separate)
-  // active listener's re-registration, not the lazy one.
-  EXPECT_EQ(0, observer.listener_removed_count());
-  EXPECT_EQ(1, observer.listener_updated_count());
-  EXPECT_EQ(1, observer.listener_added_count());
-  event_router()->UnregisterObserver(&observer);
-
-  // The new lazy listener is present and the stale one is gone.
-  EXPECT_TRUE(event_router()->HasLazyEventListenerWithFilterForTesting(
-      kEventName, filter_bar));
-  EXPECT_FALSE(event_router()->HasLazyEventListenerWithFilterForTesting(
-      kEventName, filter_foo));
-
-  // Prefs also reflect only the latest filter.
-  EXPECT_TRUE(ContainsFilter(kExtensionId, kEventName, filter_bar));
-  EXPECT_FALSE(ContainsFilter(kExtensionId, kEventName, filter_foo));
-}
-
-// Tests that removing the last filter of a sub-event listener deletes the empty
-// list and its key from preferences. Regression test for crbug.com/526929792.
-TEST_P(EventRouterFilterTest, RemoveLastFilterErasesSubEventKey) {
-  const std::string kExtensionId = "mbflcebpggnecokmikipoihdbecnjfoj";
-  auto param = mojom::EventListenerOwner::NewExtensionId(kExtensionId);
-
-  // The extension must be enabled so lazy listeners are tracked in memory;
-  // otherwise removal does not update persisted filters.
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("Test").SetID(kExtensionId).Build();
-  ExtensionRegistry::Get(browser_context())->AddEnabled(extension);
-
-  std::unique_ptr<mojom::ServiceWorkerContext> worker_context;
-  if (is_for_service_worker()) {
-    worker_context = std::make_unique<mojom::ServiceWorkerContext>(
-        Extension::GetBaseURLFromExtensionId(kExtensionId),
-        99,    // Placeholder version_id.
-        199);  // Placeholder thread_id.
-  }
-
-  const base::DictValue filter = CreateHostSuffixFilter("foo.com");
-  for (int i = 0; i < 3; ++i) {
-    // Each addListener call in the renderer creates a unique sub-event name.
-    const std::string event_name =
-        "webRequest.onBeforeRequest/s" + base::NumberToString(i);
-    event_router()->AddFilteredEventListener(
-        event_name, render_process_host(), param.Clone(), worker_context.get(),
-        filter, /*add_lazy_listener=*/true);
-    ASSERT_TRUE(ContainsFilter(kExtensionId, event_name, filter));
-
-    event_router()->RemoveFilteredEventListener(
-        event_name, render_process_host(), param.Clone(), worker_context.get(),
-        filter, /*remove_lazy_listener=*/true);
-    const base::DictValue* filtered_events = GetFilteredEvents(kExtensionId);
-    ASSERT_TRUE(filtered_events);
-    EXPECT_FALSE(filtered_events->contains(event_name));
-  }
-
-  // No keys should remain after all filters are removed.
-  EXPECT_TRUE(GetFilteredEvents(kExtensionId)->empty());
-}
-
-// Tests that removing the last filter from a standard (non-sub-event) filtered
-// event deletes its key from preferences. Regression test for
-// crbug.com/526929792.
+// Tests that removing the last filter from a filtered event deletes its key
+// from preferences. Regression test for crbug.com/526929792.
 TEST_P(EventRouterFilterTest, RemoveLastFilterErasesEventKey) {
   const std::string kEventName = "webNavigation.onBeforeNavigate";
   const std::string kExtensionId = "mbflcebpggnecokmikipoihdbecnjfoj";

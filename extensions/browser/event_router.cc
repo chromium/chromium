@@ -1087,25 +1087,6 @@ void EventRouter::OnListenerRemoved(const EventListener* listener) {
   }
 }
 
-void EventRouter::OnListenerUpdated(const EventListener* listener) {
-  // `UpdateFilter()` only updates lazy listeners, which have no process.
-  CHECK(listener->IsLazy());
-
-  const EventListenerInfo details(
-      listener->event_name(), listener->extension_id(),
-      listener->listener_url(), listener->filter(), listener->browser_context(),
-      content::ChildProcessId(), listener->worker_thread_id(),
-      listener->service_worker_version_id(), listener->IsLazy());
-
-  std::string base_event_name = GetBaseEventName(listener->event_name());
-  auto it = observer_map_.find(base_event_name);
-  if (it != observer_map_.end()) {
-    for (auto& observer : *it->second) {
-      observer.OnListenerUpdated(details);
-    }
-  }
-}
-
 void EventRouter::ObserveProcess(RenderProcessHost* process) {
   CHECK(process);
   bool inserted = observed_process_set_.insert(process).second;
@@ -1847,18 +1828,6 @@ void EventRouter::AddFilterToEvent(const std::string& event_name,
       is_for_service_worker ? kFilteredServiceWorkerEvents : kFilteredEvents);
   auto filtered_events = update.Create();
 
-  // Sub-event-named listeners (e.g. "webRequest.onBeforeRequest/s0") encode
-  // listener identity in the name itself, so each key should hold at most one
-  // filter. Overwrite to keep stale filters from accumulating when a service
-  // worker re-registers with a different filter across SW invocations.
-  // See crbug.com/502402731.
-  if (IsSubEventName(event_name)) {
-    base::ListValue replacement;
-    replacement.Append(filter.Clone());
-    filtered_events->SetKey(event_name, base::Value(std::move(replacement)));
-    return;
-  }
-
   base::ListValue* filter_list = nullptr;
   if (!filtered_events->GetListWithoutPathExpansion(event_name, &filter_list)) {
     filtered_events->SetKey(event_name, base::Value(base::ListValue()));
@@ -2015,22 +1984,7 @@ void EventRouter::AddLazyEventListenerImpl(
   // still have been updated above so we remember which events should wake the
   // extension if this arrived while the context was shutting down.
   if (extension_id.empty() || IsExtensionEnabled(extension_id)) {
-    // Sub-event-named listeners encode identity in the name itself, so the
-    // map holds at most one lazy listener per (event_name, extension_id,
-    // is_for_service_worker). If one is already registered, update its
-    // filter in place instead of keeping a stale entry alongside the new one,
-    // matching the prefs overwrite in `AddFilterToEvent()`.
-    //
-    // Skip this for unfiltered listeners (`UpdateFilter()` requires a filter)
-    // and when `phase_listeners` is set (async listener registration doesn't
-    // support sub-event names, and `ListenerSet` doesn't enforce the
-    // single-filter invariant `UpdateFilter()` expects).
-    const bool updated_in_place = !phase_listeners && filter &&
-                                  IsSubEventName(event_name) &&
-                                  listeners_.UpdateFilter(*listener);
-    if (!updated_in_place) {
-      listeners_.AddListener(std::move(listener));
-    }
+    listeners_.AddListener(std::move(listener));
   }
 }
 

@@ -792,15 +792,6 @@ class ExtensionPrefs : public KeyedService {
   // Cleans up the preferences for extensions installed via CDP.
   void CleanUpCdpInstalledExtensions();
 
-  // Cleans up duplicate sub-event filters (e.g. webRequest.onBeforeRequest/s0)
-  // that may have accumulated in persisted preferences before the overwrite
-  // logic in EventRouter::AddFilterToEvent was added. Each sub-event key should
-  // hold at most one filter; if duplicates are found, only the most recent
-  // (last) entry is kept. See crbug.com/502402731.
-  // TODO(andreaorru): remove this after M156, once non-duplicating webRequest
-  // behavior has been stable for a while.
-  void CleanUpDuplicateSubEventFilters();
-
   // Removes empty filter lists (e.g. "webRequest.onBeforeRequest/s3": []) and
   // malformed non-list values from kFilteredEvents and
   // kFilteredServiceWorkerEvents, and removes the preference dictionary

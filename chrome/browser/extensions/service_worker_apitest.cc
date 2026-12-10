@@ -2896,7 +2896,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerWebRequestPersistFilteredEventsTest,
   // No service worker should be running yet.
   EXPECT_EQ(process_manager()->GetAllWorkersIdsForTesting().size(), 0u);
   // But listener should have been restored.
-  EXPECT_EQ(1u, web_request_router()->GetInactiveListenerCount(
+  EXPECT_EQ(1u, web_request_router()->GetInactiveListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
   EXPECT_EQ(0u, web_request_router()->GetListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
@@ -2931,7 +2931,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerWebRequestPersistFilteredEventsTest,
   Profile* incognito_profile =
       profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
   incognito_catcher.RestrictToBrowserContext(incognito_profile);
-  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCount(
+  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCountForTesting(
                     incognito_profile, "webRequest.onBeforeRequest"));
   EXPECT_EQ(0u, web_request_router()->GetListenerCountForTesting(
                     incognito_profile, "webRequest.onBeforeRequest"));
@@ -2949,7 +2949,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerWebRequestPersistFilteredEventsTest,
   base::RunLoop().RunUntilIdle();
 
   // Ensure inactive listeners are cleaned up when the extension is disabled.
-  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCount(
+  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
   EXPECT_EQ(0u, web_request_router()->GetListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
@@ -2976,7 +2976,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerWebRequestPersistFilteredEventsTest,
   EXPECT_TRUE(catcher.GetNextResult()) << message_;
 
   // Listener should have been unregistered.
-  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCount(
+  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
   EXPECT_EQ(0u, web_request_router()->GetListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
@@ -3002,7 +3002,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerWebRequestPersistFilteredEventsTest,
   EXPECT_EQ(process_manager()->GetAllWorkersIdsForTesting().size(), 0u);
 
   // Listener should NOT have been restored.
-  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCount(
+  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
   EXPECT_EQ(0u, web_request_router()->GetListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
@@ -3071,7 +3071,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerWebRequestPersistFilteredEventsTest,
     return web_request_router()->GetListenerCountForTesting(
                profile(), "webRequest.onBeforeRequest") == 1u;
   }));
-  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCount(
+  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
 
   // The re-registration is persisted under the parent event name, so later

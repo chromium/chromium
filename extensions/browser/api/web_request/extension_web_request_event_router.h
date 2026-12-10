@@ -373,8 +373,10 @@ class WebRequestEventRouter : public KeyedService,
   size_t GetBlockedRequestCountForTesting(
       content::BrowserContext* browser_context) const;
 
-  size_t GetInactiveListenerCount(content::BrowserContext* browser_context,
-                                  const std::string& event_name);
+  // Get the number of inactive listeners - for testing only.
+  size_t GetInactiveListenerCountForTesting(
+      content::BrowserContext* browser_context,
+      const std::string& event_name);
 
   // Get details of an inactive listener given event name - for testing only.
   bool GetInactiveListenerDetailsForTesting(
