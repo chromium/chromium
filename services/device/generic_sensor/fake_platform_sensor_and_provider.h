@@ -31,6 +31,10 @@ class FakePlatformSensor : public PlatformSensor {
     maximum_supported_frequency_ = maximum_supported_frequency;
   }
 
+  void set_reporting_mode(mojom::ReportingMode reporting_mode) {
+    reporting_mode_ = reporting_mode;
+  }
+
   // Public interface to UpdateSharedBufferAndNotifyClients().
   void AddNewReading(const SensorReading& reading);
 
@@ -46,6 +50,7 @@ class FakePlatformSensor : public PlatformSensor {
   double GetMinimumSupportedFrequency() override;
 
   double maximum_supported_frequency_ = 50.0;
+  mojom::ReportingMode reporting_mode_ = mojom::ReportingMode::ON_CHANGE;
 
   ~FakePlatformSensor() override;
 };

@@ -61,9 +61,7 @@ PlatformSensorConfiguration FakePlatformSensor::GetDefaultConfiguration() {
 }
 
 mojom::ReportingMode FakePlatformSensor::GetReportingMode() {
-  // Set the ReportingMode as ON_CHANGE, so we can test the
-  // SensorReadingChanged() mojo interface.
-  return mojom::ReportingMode::ON_CHANGE;
+  return reporting_mode_;
 }
 
 double FakePlatformSensor::GetMaximumSupportedFrequency() {

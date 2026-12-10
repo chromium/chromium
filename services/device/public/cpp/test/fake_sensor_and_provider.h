@@ -5,8 +5,12 @@
 #ifndef SERVICES_DEVICE_PUBLIC_CPP_TEST_FAKE_SENSOR_AND_PROVIDER_H_
 #define SERVICES_DEVICE_PUBLIC_CPP_TEST_FAKE_SENSOR_AND_PROVIDER_H_
 
+#include <vector>
+
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
@@ -80,6 +84,9 @@ class FakeSensor : public mojom::Sensor {
   void OnBrowserResume();
 
   void SetControllerDisconnectCallback(base::OnceClosure callback);
+  base::WeakPtr<FakeSensor> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
 
  private:
   class SensorClientControllerImpl;
@@ -99,6 +106,7 @@ class FakeSensor : public mojom::Sensor {
   bool is_browser_suspended_ = false;
   base::OnceCallback<void()> suspend_callback_;
   std::unique_ptr<SensorClientControllerImpl> client_controller_;
+  base::WeakPtrFactory<FakeSensor> weak_ptr_factory_{this};
 };
 
 class FakeSensorProvider : public mojom::SensorProvider {
@@ -214,6 +222,7 @@ class FakeSensorProvider : public mojom::SensorProvider {
   bool CreateSharedBufferIfNeeded();
   SensorReadingSharedBuffer* GetSensorReadingSharedBufferForType(
       mojom::SensorType type);
+  void UpdateSensors(mojom::SensorType type, const SensorReading& reading);
 
   // The following sensor pointers are owned by the caller of
   // FakeSensorProvider::GetSensor().
@@ -246,6 +255,8 @@ class FakeSensorProvider : public mojom::SensorProvider {
   bool gyroscope_is_available_ = true;
   bool relative_orientation_sensor_is_available_ = true;
   bool absolute_orientation_sensor_is_available_ = true;
+  base::flat_map<mojom::SensorType, std::vector<base::WeakPtr<FakeSensor>>>
+      active_sensors_;
   mojo::ReceiverSet<mojom::SensorProvider> receivers_{};
   base::MappedReadOnlyRegion mapped_region_;
 };

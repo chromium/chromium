@@ -108,6 +108,13 @@ void SensorImpl::RemoveConfiguration(
   if (frequency_it != active_frequencies_.end()) {
     active_frequencies_.erase(frequency_it);
   }
+  if (active_frequencies_.empty()) {
+    if (sensor_->GetReportingMode() == mojom::ReportingMode::ON_CHANGE) {
+      last_sent_timestamp_.reset();
+    } else {
+      needs_resumed_reading_ = true;
+    }
+  }
 }
 
 void SensorImpl::Suspend() {
@@ -117,6 +124,8 @@ void SensorImpl::Suspend() {
   client_suspended_ = true;
   if (sensor_->GetReportingMode() == mojom::ReportingMode::ON_CHANGE) {
     last_sent_timestamp_.reset();
+  } else {
+    needs_resumed_reading_ = true;
   }
   sensor_->UpdateSensor();
 }
@@ -135,8 +144,12 @@ void SensorImpl::OnControllerSuspend() {
     return;
   }
   controller_suspended_ = true;
-  if (sensor_->GetReportingMode() == mojom::ReportingMode::ON_CHANGE) {
-    last_sent_timestamp_.reset();
+  if (IsSuspended()) {
+    if (sensor_->GetReportingMode() == mojom::ReportingMode::ON_CHANGE) {
+      last_sent_timestamp_.reset();
+    } else {
+      needs_resumed_reading_ = true;
+    }
   }
   sensor_->UpdateSensor();
 }
@@ -195,8 +208,14 @@ void SensorImpl::OnSensorReadingUpdated(const SensorReading& reading,
     }
     base::TimeDelta interval =
         base::Seconds((1.0 / *max_frequency) * kPollingIntervalJitterMargin);
+    const bool allow_resumed_reading =
+        needs_resumed_reading_ && last_sent_timestamp_.has_value() &&
+        (sensor_->IsVirtual() ? current_timestamp >= *last_sent_timestamp_
+                              : current_timestamp == *last_sent_timestamp_);
     if (!last_sent_timestamp_.has_value() ||
-        current_timestamp - *last_sent_timestamp_ >= interval) {
+        current_timestamp - *last_sent_timestamp_ >= interval ||
+        allow_resumed_reading) {
+      needs_resumed_reading_ = false;
       last_sent_timestamp_ = current_timestamp;
       client_->SensorReadingChanged(reading);
     }
@@ -223,24 +242,13 @@ std::optional<double> SensorImpl::GetMaximumRequestedFrequency() const {
 }
 
 void SensorImpl::MaybeSendInitialReading() {
-  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
-    return;
-  }
-  if (IsSuspended() || !client_.is_connected() ||
-      !reading_notification_enabled_ || active_frequencies_.empty() ||
-      sensor_->GetReportingMode() != mojom::ReportingMode::ON_CHANGE) {
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo) ||
+      IsSuspended()) {
     return;
   }
   SensorReading reading;
-  if (sensor_->GetLatestRoundedReading(&reading) &&
-      std::isfinite(reading.timestamp())) {
-    base::TimeDelta current_timestamp = base::Seconds(reading.timestamp());
-    if (!current_timestamp.is_inf() &&
-        (!last_sent_timestamp_.has_value() ||
-         current_timestamp > *last_sent_timestamp_)) {
-      last_sent_timestamp_ = current_timestamp;
-      client_->SensorReadingChanged(reading);
-    }
+  if (sensor_->GetLatestRoundedReading(&reading)) {
+    OnSensorReadingUpdated(reading, sensor_->GetType());
   }
 }
 

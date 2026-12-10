@@ -71,6 +71,7 @@ class SensorImpl final : public mojom::Sensor, public PlatformSensor::Client {
   bool reading_notification_enabled_;
   bool client_suspended_;
   bool controller_suspended_;
+  bool needs_resumed_reading_ = false;
   raw_ptr<SensorProviderImpl> provider_;
   std::vector<double> active_frequencies_;
   std::optional<base::TimeDelta> last_sent_timestamp_;

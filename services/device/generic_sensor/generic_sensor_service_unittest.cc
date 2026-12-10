@@ -1020,9 +1020,30 @@ TEST_P(GenericSensorServiceTest,
     return;
   }
 
-  EXPECT_EQ(CreateVirtualSensorSync(SensorType::ACCELEROMETER,
-                                    mojom::ReportingMode::CONTINUOUS),
-            mojom::CreateVirtualSensorResult::kSuccess);
+  // Use a non-virtual FakePlatformSensor to verify hardware rate-limit
+  // enforcement (virtual sensors intentionally relax resume throttling).
+  scoped_refptr<testing::NiceMock<FakePlatformSensor>> fake_sensor;
+  EXPECT_CALL(*fake_platform_sensor_provider_,
+              CreateSensorInternal(SensorType::ACCELEROMETER, _))
+      .WillOnce([&](mojom::SensorType type,
+                    PlatformSensorProvider::CreateSensorCallback callback) {
+        fake_sensor =
+            base::MakeRefCounted<testing::NiceMock<FakePlatformSensor>>(
+                type,
+                fake_platform_sensor_provider_->GetSensorReadingBuffer(type),
+                fake_platform_sensor_provider_->AsWeakPtr());
+        fake_sensor->set_reporting_mode(mojom::ReportingMode::CONTINUOUS);
+        ON_CALL(*fake_sensor, StartSensor(_))
+            .WillByDefault(testing::Return(true));
+        std::move(callback).Run(fake_sensor);
+      });
+
+  auto add_reading = [&](double value, double timestamp) {
+    SensorReading reading;
+    reading.accel.x = value;
+    reading.accel.timestamp = timestamp;
+    fake_sensor->AddNewReading(reading);
+  };
 
   auto client_fast =
       std::make_unique<TestSensorClient>(SensorType::ACCELEROMETER);
@@ -1030,6 +1051,7 @@ TEST_P(GenericSensorServiceTest,
       std::make_unique<TestSensorClient>(SensorType::ACCELEROMETER);
   GetSensorSync(SensorType::ACCELEROMETER, client_fast.get());
   GetSensorSync(SensorType::ACCELEROMETER, client_slow.get());
+  ASSERT_TRUE(fake_sensor);
 
   // client_fast requests 50 Hz (nominal 20ms, 10% margin = 18ms).
   // client_slow requests 10 Hz (nominal 100ms, 10% margin = 90ms).
@@ -1039,8 +1061,7 @@ TEST_P(GenericSensorServiceTest,
       client_slow->AddConfigurationSync(PlatformSensorConfiguration(10.0)));
 
   // First reading at t = 1.0s: delivered to both clients.
-  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 10.0, 1.0),
-            mojom::UpdateVirtualSensorResult::kSuccess);
+  add_reading(10.0, 1.0);
   EXPECT_DOUBLE_EQ(client_fast->WaitForReading(), 10.0);
   EXPECT_DOUBLE_EQ(client_slow->WaitForReading(), 10.0);
 
@@ -1048,16 +1069,14 @@ TEST_P(GenericSensorServiceTest,
   // throttled for client_slow (< 90ms).
   client_slow->SetOnReadingChangedCallback(base::BindOnce(
       [](double) { ADD_FAILURE() << "Unexpected reading on slow client."; }));
-  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 20.0, 1.05),
-            mojom::UpdateVirtualSensorResult::kSuccess);
+  add_reading(20.0, 1.05);
   EXPECT_DOUBLE_EQ(client_fast->WaitForReading(), 20.0);
   client_slow->FlushForTesting();
 
   // Reading at t = 1.095s (95ms delta from 1.0s for client_slow, within the
   // 10% jitter margin >= 90ms; 45ms delta from 1.05s for client_fast):
   // delivered to both clients.
-  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 30.0, 1.095),
-            mojom::UpdateVirtualSensorResult::kSuccess);
+  add_reading(30.0, 1.095);
   EXPECT_DOUBLE_EQ(client_fast->WaitForReading(), 30.0);
   EXPECT_DOUBLE_EQ(client_slow->WaitForReading(), 30.0);
 
@@ -1066,8 +1085,7 @@ TEST_P(GenericSensorServiceTest,
       [](double) { ADD_FAILURE() << "Unexpected non-monotonic reading."; }));
   client_slow->SetOnReadingChangedCallback(base::BindOnce(
       [](double) { ADD_FAILURE() << "Unexpected non-monotonic reading."; }));
-  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 40.0, 1.08),
-            mojom::UpdateVirtualSensorResult::kSuccess);
+  add_reading(40.0, 1.08);
   client_fast->FlushForTesting();
   client_slow->FlushForTesting();
 
@@ -1080,8 +1098,7 @@ TEST_P(GenericSensorServiceTest,
   }));
   // Reading at t = 1.12s (25ms delta from 1.095s): delivered to client_fast,
   // throttled for client_slow (< 90ms).
-  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 50.0, 1.12),
-            mojom::UpdateVirtualSensorResult::kSuccess);
+  add_reading(50.0, 1.12);
   EXPECT_DOUBLE_EQ(client_fast->WaitForReading(), 50.0);
   client_slow->FlushForTesting();
 
@@ -1093,21 +1110,18 @@ TEST_P(GenericSensorServiceTest,
     ADD_FAILURE() << "Remove/AddConfiguration must not bypass rate limit.";
   }));
   // Reading at t = 1.15s (55ms delta from 1.095s): still throttled (< 90ms).
-  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 60.0, 1.15),
-            mojom::UpdateVirtualSensorResult::kSuccess);
+  add_reading(60.0, 1.15);
   EXPECT_DOUBLE_EQ(client_fast->WaitForReading(), 60.0);
   client_slow->FlushForTesting();
 
   // Reading at t = 1.20s (105ms delta from 1.095s >= 90ms): delivered to both.
-  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 70.0, 1.20),
-            mojom::UpdateVirtualSensorResult::kSuccess);
+  add_reading(70.0, 1.20);
   EXPECT_DOUBLE_EQ(client_fast->WaitForReading(), 70.0);
   EXPECT_DOUBLE_EQ(client_slow->WaitForReading(), 70.0);
 }
 
-// Tests that ON_CHANGE sensors immediately send the latest cached reading to a
-// newly added or resumed client when kSensorsOverMojo is enabled, while
-// CONTINUOUS sensors do not.
+// Tests that sensors immediately send the latest cached reading to a newly
+// added or resumed client when kSensorsOverMojo is enabled.
 TEST_P(GenericSensorServiceTest, InitialReadingOnAddConfigAndResumeTest) {
   if (!IsParamFeatureEnabled()) {
     return;
@@ -1163,8 +1177,8 @@ TEST_P(GenericSensorServiceTest, InitialReadingOnAddConfigAndResumeTest) {
   client2->sensor()->Resume();
   EXPECT_DOUBLE_EQ(client2_unchanged_resumed_reading.Get(), 200.0);
 
-  // 2. CONTINUOUS sensor (ACCELEROMETER) does not send an initial cached
-  // reading upon AddConfiguration() or Resume().
+  // 2. CONTINUOUS sensor (ACCELEROMETER) also delivers the latest cached
+  // reading to a newly added client.
   EXPECT_EQ(CreateVirtualSensorSync(SensorType::ACCELEROMETER,
                                     mojom::ReportingMode::CONTINUOUS),
             mojom::CreateVirtualSensorResult::kSuccess);
@@ -1180,11 +1194,124 @@ TEST_P(GenericSensorServiceTest, InitialReadingOnAddConfigAndResumeTest) {
   auto accel_client2 =
       std::make_unique<TestSensorClient>(SensorType::ACCELEROMETER);
   GetSensorSync(SensorType::ACCELEROMETER, accel_client2.get());
-  accel_client2->SetOnReadingChangedCallback(base::BindOnce(
-      [](double) { ADD_FAILURE() << "Unexpected initial reading."; }));
+  base::test::TestFuture<double> accel_client2_initial_reading;
+  accel_client2->SetOnReadingChangedCallback(
+      accel_client2_initial_reading.GetCallback());
   EXPECT_TRUE(
       accel_client2->AddConfigurationSync(PlatformSensorConfiguration(10.0)));
-  accel_client2->FlushForTesting();
+  EXPECT_DOUBLE_EQ(accel_client2_initial_reading.Get(), 15.0);
+}
+
+// Tests that suspending and immediately resuming a CONTINUOUS virtual sensor
+// re-delivers the already-sent reading both when the sensor stops and restarts
+// (single client) and when another client keeps it active (multi-client).
+TEST_P(GenericSensorServiceTest,
+       ContinuousVirtualSensorSuspendResumeRedeliversReadingTest) {
+  if (!IsParamFeatureEnabled()) {
+    return;
+  }
+
+  EXPECT_EQ(CreateVirtualSensorSync(SensorType::ACCELEROMETER,
+                                    mojom::ReportingMode::CONTINUOUS),
+            mojom::CreateVirtualSensorResult::kSuccess);
+
+  auto client1 = std::make_unique<TestSensorClient>(SensorType::ACCELEROMETER);
+  GetSensorSync(SensorType::ACCELEROMETER, client1.get());
+  EXPECT_TRUE(client1->AddConfigurationSync(PlatformSensorConfiguration(20.0)));
+  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 15.0, 1.0),
+            mojom::UpdateVirtualSensorResult::kSuccess);
+  EXPECT_DOUBLE_EQ(client1->WaitForReading(), 15.0);
+
+  // Single-client Suspend() stops VirtualPlatformSensor; immediate Resume()
+  // replays the saved reading and re-delivers it to client1.
+  client1->sensor()->Suspend();
+  client1->FlushSensorForTesting();
+  base::test::TestFuture<double> single_client_resumed;
+  client1->SetOnReadingChangedCallback(single_client_resumed.GetCallback());
+  client1->sensor()->Resume();
+  EXPECT_DOUBLE_EQ(single_client_resumed.Get(), 15.0);
+
+  // Multi-client: a second client keeps the underlying sensor running so
+  // StopSensor() is not called when client1 suspends. Resuming client1 still
+  // re-delivers the cached reading.
+  auto client2 = std::make_unique<TestSensorClient>(SensorType::ACCELEROMETER);
+  GetSensorSync(SensorType::ACCELEROMETER, client2.get());
+  base::test::TestFuture<double> client2_initial;
+  client2->SetOnReadingChangedCallback(client2_initial.GetCallback());
+  EXPECT_TRUE(client2->AddConfigurationSync(PlatformSensorConfiguration(20.0)));
+  EXPECT_DOUBLE_EQ(client2_initial.Get(), 15.0);
+
+  client1->sensor()->Suspend();
+  client1->FlushSensorForTesting();
+  base::test::TestFuture<double> multi_client_resumed;
+  client1->SetOnReadingChangedCallback(multi_client_resumed.GetCallback());
+  client1->sensor()->Resume();
+  EXPECT_DOUBLE_EQ(multi_client_resumed.Get(), 15.0);
+
+  // Updating the virtual sensor while suspended with a newer timestamp within
+  // the polling interval (5ms < 45ms) still delivers the reading on Resume().
+  client1->sensor()->Suspend();
+  client1->FlushSensorForTesting();
+  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 25.0, 1.005),
+            mojom::UpdateVirtualSensorResult::kSuccess);
+  base::test::TestFuture<double> updated_while_suspended;
+  client1->SetOnReadingChangedCallback(updated_while_suspended.GetCallback());
+  client1->sensor()->Resume();
+  EXPECT_DOUBLE_EQ(updated_while_suspended.Get(), 25.0);
+}
+
+// Tests that removing the last configuration and immediately re-adding one
+// delivers the cached or updated reading for both ON_CHANGE and CONTINUOUS
+// virtual sensors.
+TEST_P(GenericSensorServiceTest,
+       RemoveAndReaddConfigurationRedeliversReadingTest) {
+  if (!IsParamFeatureEnabled()) {
+    return;
+  }
+
+  // 1. ON_CHANGE sensor (AMBIENT_LIGHT).
+  EXPECT_EQ(CreateVirtualSensorSync(SensorType::AMBIENT_LIGHT,
+                                    mojom::ReportingMode::ON_CHANGE),
+            mojom::CreateVirtualSensorResult::kSuccess);
+  auto als_client =
+      std::make_unique<TestSensorClient>(SensorType::AMBIENT_LIGHT);
+  GetSensorSync(SensorType::AMBIENT_LIGHT, als_client.get());
+  EXPECT_TRUE(
+      als_client->AddConfigurationSync(PlatformSensorConfiguration(10.0)));
+  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::AMBIENT_LIGHT, 100.0, 1.0),
+            mojom::UpdateVirtualSensorResult::kSuccess);
+  EXPECT_DOUBLE_EQ(als_client->WaitForReading(), 100.0);
+
+  als_client->sensor()->RemoveConfiguration(PlatformSensorConfiguration(10.0));
+  als_client->FlushSensorForTesting();
+  base::test::TestFuture<double> als_restarted;
+  als_client->SetOnReadingChangedCallback(als_restarted.GetCallback());
+  EXPECT_TRUE(
+      als_client->AddConfigurationSync(PlatformSensorConfiguration(10.0)));
+  EXPECT_DOUBLE_EQ(als_restarted.Get(), 100.0);
+
+  // 2. CONTINUOUS sensor (ACCELEROMETER) with an auto-stamped (timestamp 0.0)
+  // reading updated within the polling interval.
+  EXPECT_EQ(CreateVirtualSensorSync(SensorType::ACCELEROMETER,
+                                    mojom::ReportingMode::CONTINUOUS),
+            mojom::CreateVirtualSensorResult::kSuccess);
+  auto accel_client =
+      std::make_unique<TestSensorClient>(SensorType::ACCELEROMETER);
+  GetSensorSync(SensorType::ACCELEROMETER, accel_client.get());
+  EXPECT_TRUE(
+      accel_client->AddConfigurationSync(PlatformSensorConfiguration(10.0)));
+  EXPECT_EQ(UpdateVirtualSensorSync(SensorType::ACCELEROMETER, 15.0),
+            mojom::UpdateVirtualSensorResult::kSuccess);
+  EXPECT_DOUBLE_EQ(accel_client->WaitForReading(), 15.0);
+
+  accel_client->sensor()->RemoveConfiguration(
+      PlatformSensorConfiguration(10.0));
+  accel_client->FlushSensorForTesting();
+  base::test::TestFuture<double> accel_restarted;
+  accel_client->SetOnReadingChangedCallback(accel_restarted.GetCallback());
+  EXPECT_TRUE(
+      accel_client->AddConfigurationSync(PlatformSensorConfiguration(10.0)));
+  EXPECT_DOUBLE_EQ(accel_restarted.Get(), 15.0);
 }
 
 TEST_P(GenericSensorServiceTest,
