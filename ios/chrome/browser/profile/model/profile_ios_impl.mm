@@ -330,6 +330,8 @@ ProfileIOSImpl::~ProfileIOSImpl() {
     pref_proxy_config_tracker_->DetachFromPrefService();
   }
 
+  // Shut down before `prefs_` is destroyed because a connected manager observes
+  // `prefs_` for the policy refresh delay.
   if (user_cloud_policy_manager_) {
     user_cloud_policy_manager_->Shutdown();
   }

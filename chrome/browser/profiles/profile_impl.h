@@ -252,8 +252,12 @@ class ProfileImpl : public Profile {
   // - |profile_policy_connector_| depends on configuration_policy_provider(),
   //   which can be:
   //     - |user_cloud_policy_manager_|;
+  //     - `profile_cloud_policy_manager_`;
   //     - |user_cloud_policy_manager_ash_|;
   // - configuration_policy_provider() depends on |schema_registry_service_|
+  // - Connected cloud policy managers observe `prefs_` for the policy refresh
+  //   delay, so `configuration_policy_provider()->Shutdown()` must run in
+  //   `~ProfileImpl()` before `prefs_` is destroyed.
 
 #if BUILDFLAG(IS_WIN)
   // Ideally guards all persistent state management done by the profile. Must be

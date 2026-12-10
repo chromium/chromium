@@ -97,6 +97,9 @@ class ProfileIOSImpl final : public ProfileIOS {
   // `policy_connector_` and its associated `policy_schema_registry_` must
   // outlive `prefs_`. `policy_connector_` depends on the policy provider
   // `user_cloud_policy_manager_` which depends on `policy_schema_registry_`.
+  // Conversely, when connected, `user_cloud_policy_manager_` observes `prefs_`
+  // for the policy refresh delay, so `user_cloud_policy_manager_->Shutdown()`
+  // must run in `~ProfileIOSImpl()` before `prefs_` is destroyed.
   std::unique_ptr<policy::SchemaRegistry> policy_schema_registry_;
   std::unique_ptr<policy::UserCloudPolicyManager> user_cloud_policy_manager_;
   std::unique_ptr<ProfilePolicyConnector> policy_connector_;

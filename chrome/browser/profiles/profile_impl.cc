@@ -1042,6 +1042,8 @@ ProfileImpl::~ProfileImpl() {
   SimpleKeyMap::GetInstance()->Dissociate(this);
 
   profile_policy_connector_->Shutdown();
+  // Shut down before `prefs_` is destroyed because connected cloud policy
+  // managers observe `prefs_` for the policy refresh delay.
   if (configuration_policy_provider())
     configuration_policy_provider()->Shutdown();
 
