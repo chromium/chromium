@@ -11,7 +11,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
-#include "third_party/tflite/src/tensorflow/lite/c/common.h"
+#include "third_party/litert/src/tflite/c/common.h"
 
 AutocompleteScoringModelExecutor::AutocompleteScoringModelExecutor() = default;
 AutocompleteScoringModelExecutor::~AutocompleteScoringModelExecutor() = default;

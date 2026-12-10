@@ -380,10 +380,9 @@ static_library("browser") {
     "//components/optimization_guide/core",
     "//components/saved_tab_groups/public",
     "//components/security_state/core",
+    "//third_party/litert:tflite",
     "//third_party/metrics_proto",
     "//third_party/omnibox_proto",
-    "//third_party/tflite",
-    "//third_party/tflite:tflite_public_headers",
     "//url",
   ]
 

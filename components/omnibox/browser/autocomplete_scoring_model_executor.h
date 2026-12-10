@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "components/optimization_guide/core/inference/base_model_executor.h"
-#include "third_party/tflite/src/tensorflow/lite/c/common.h"
+#include "third_party/litert/src/tflite/c/common.h"
 
 // Implements BaseModelExecutor to execute models with float vector input and
 // output. Input represents scoring signals associated one autocomplete match
