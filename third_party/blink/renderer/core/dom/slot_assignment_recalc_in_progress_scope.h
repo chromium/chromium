@@ -36,9 +36,8 @@ enum class SlotAssignmentInvariant {
 
 // Held for the whole of a slot assignment recalc, including its side effects
 // (see SlotAssignment). The counter is global rather than per-document,
-// because recalc side effects can reach other documents (e.g. canvas subtree
-// propagation into a child frame). The scope also forbids script as a
-// backstop.
+// because recalc side effects can reach other documents (e.g. detaching an
+// iframe's layout tree). The scope also forbids script as a backstop.
 //
 // SlotAssignmentInvariant checks at script, event, mutation, and focus entry
 // points call CheckNotActive().

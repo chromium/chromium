@@ -411,22 +411,50 @@ TEST_F(HTMLInstallElementTestBase, InstalledStateHiddenInCanvasSubtree) {
   canvas->setAttribute(html_names::kContentAttr, AtomicString("drawable"));
   HTMLInstallElement* element =
       MakeGarbageCollected<HTMLInstallElement>(GetDocument());
+  ShadowRoot* shadow_root = element->UserAgentShadowRoot();
+  ASSERT_TRUE(shadow_root);
+  Element* permission_icon =
+      shadow_root->getElementById(shadow_element_names::kIdPermissionIcon);
+  ASSERT_TRUE(permission_icon);
+
   canvas->AppendChild(element);
   GetDocument().body()->AppendChild(canvas);
-  GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+
+  // Simulate an installed-state appearance update running before style recalc
+  // (when `HasInCanvasSubtreeStyle()` is still false).
+  element->UpdateAppearanceTask(true);
+  Element* launch_svg = permission_icon->firstElementChild();
+  ASSERT_TRUE(launch_svg);
+  ASSERT_EQ(kLaunchString,
+            element->permission_text_span_for_testing()->textContent());
+  ASSERT_TRUE(element->show_as_launch());
+
+  // The lifecycle update must clear the installed text and icon synchronously
+  // before paint (without waiting for a posted task), so they can never be
+  // painted into the canvas.
   GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(element->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(element->show_as_launch());
+  EXPECT_EQ(kInstallString,
+            element->permission_text_span_for_testing()->innerText());
+  EXPECT_TRUE(permission_icon->firstElementChild());
+  EXPECT_NE(launch_svg, permission_icon->firstElementChild());
   WaitForPermissionElementRegistration(element);
-  ASSERT_TRUE(element->IsInCanvasSubtree());
   CheckInnerText(element, kInstallString);
 
   element->OnIsInstalledResult(true);
-
-  CheckInnerText(element, kInstallString);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return element->show_as_launch(); }));
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(kInstallString,
+            element->permission_text_span_for_testing()->innerText());
   EXPECT_FALSE(element->show_as_launch());
 
   // A queued appearance task may have captured the installed state before the
   // element entered the canvas subtree.
   element->UpdateAppearanceTask(true);
+  ASSERT_TRUE(element->show_as_launch());
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
   EXPECT_EQ(kInstallString,
             element->permission_text_span_for_testing()->innerText());
   EXPECT_FALSE(element->show_as_launch());
@@ -459,9 +487,10 @@ TEST_F(HTMLInstallElementTestBase,
   canvas->setAttribute(html_names::kContentAttr, AtomicString("drawable"));
   GetDocument().body()->AppendChild(canvas);
   canvas->AppendChild(element);
+  GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
 
-  ASSERT_TRUE(element->IsInCanvasSubtree());
-  // Clearing is deferred until pre-paint in the document lifecycle.
+  ASSERT_TRUE(element->HasInCanvasSubtreeStyle());
+  // Clearing is deferred from style recalc to pre-paint in the lifecycle.
   EXPECT_TRUE(element->show_as_launch());
 
   // The installed state must be cleared synchronously during the lifecycle

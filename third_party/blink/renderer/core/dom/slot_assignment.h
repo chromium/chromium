@@ -46,11 +46,11 @@ class SlotRecalcSideEffects;
 //    reads (RecalcAssignment()) run pass 1 only and record the resulting side
 //    effects on the shadow root for the next lifecycle update.
 //  - Pass 2 applies the side effects (style and layout tree invalidation,
-//    canvas subtree propagation, accessibility, dir=auto). Pass 2 runs only
-//    from SlotAssignmentEngine::RecalcSlotAssignments() (the document
-//    lifecycle boundary and explicit selector-querying flushes), when every
-//    connected root is clean and flat tree reads (including *NoRecalc
-//    accessors) are accurate.
+//    accessibility, dir=auto). Pass 2 runs only from
+//    SlotAssignmentEngine::RecalcSlotAssignments() (the document lifecycle
+//    boundary and explicit selector-querying flushes), when every connected
+//    root is clean and flat tree reads (including *NoRecalc accessors) are
+//    accurate.
 //
 // Rules
 // -----
@@ -82,19 +82,18 @@ class SlotRecalcSideEffects;
 // Recalc hooks
 // ------------
 // Hooks reachable from pass 2 (Node::FlatTreeParentChanged(),
-// Node::RemovedFromFlatTree(), Element::DidChangeIsInCanvasSubtree()) and
-// from pass 1 (Element::ManuallyAssignSlots()) must follow these rules. In
-// practice, they may only mark style or layout-tree dirty, detach layout
-// trees, update node flags, notify accessibility (without traversing dirty
-// data), and queue work for later. Anything else must be posted as a task,
-// or suppressed, by the code that wants it.
+// Node::RemovedFromFlatTree()) and from pass 1 (Element::ManuallyAssignSlots())
+// must follow these rules. In practice, they may only mark style or layout-tree
+// dirty, detach layout trees, update node flags, notify accessibility (without
+// traversing dirty data), and queue work for later. Anything else must be
+// posted as a task, or suppressed, by the code that wants it.
 //
 // Stale accessors
 // ---------------
 // The *NoRecalc and *WithoutRecalc accessors read cached assignment data
 // without recalculating it, so they may return stale data. They are allowed
 // only where documented, mostly mutation-time style dirty-marking
-// (Node::FlatTreeParentForChildDirty()) and canvas subtree propagation.
+// (Node::FlatTreeParentForChildDirty()).
 class SlotAssignment final : public GarbageCollected<SlotAssignment> {
  public:
   explicit SlotAssignment(ShadowRoot& owner);

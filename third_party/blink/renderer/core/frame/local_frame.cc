@@ -1950,6 +1950,26 @@ void LocalFrame::SetZoomFactors(float layout_zoom_factor,
   }
 }
 
+void LocalFrame::SetIsInCanvasSubtree(bool is_in_canvas_subtree) {
+  if (is_in_canvas_subtree_ == is_in_canvas_subtree) {
+    return;
+  }
+  is_in_canvas_subtree_ = is_in_canvas_subtree;
+
+  Document* document = GetDocument();
+  if (!document) {
+    return;
+  }
+  if (auto* layout_view = document->GetLayoutView()) {
+    layout_view->SetNeedsPaintPropertyUpdate();
+    layout_view->SetSubtreeShouldDoFullPaintInvalidation();
+  }
+  document->GetStyleEngine().MarkViewportStyleDirty();
+  document->GetStyleEngine().MarkAllElementsForStyleRecalc(
+      StyleChangeReasonForTracing::Create(
+          style_change_reason::kInheritedStyleChangeFromParentFrame));
+}
+
 void LocalFrame::MediaQueryAffectingValueChangedForLocalSubtree(
     MediaValueChange value) {
   GetDocument()->MediaQueryAffectingValueChanged(value);

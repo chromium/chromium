@@ -1387,11 +1387,10 @@ static bool ShouldIgnoreTextUnderContentDrawableCanvas(const Text& text) {
   if (!text.ContainsOnlyWhitespaceOrEmpty()) {
     return false;
   }
-  const Element* element = text.parentElement();
-  if (!element || !element->IsCanvasOrInCanvasSubtree()) {
+  if (!AXObject::IsNodeInCanvasSubtree(&text)) {
     return false;
   }
-  for (const Node* curr = element; curr;
+  for (const Node* curr = &text; curr;
        curr = AXObject::GetParentNodeAcrossFrames(curr)) {
     if (auto* canvas = DynamicTo<HTMLCanvasElement>(curr)) {
       return canvas->IsContentDrawable();
@@ -1437,8 +1436,7 @@ bool AXNodeObject::ComputeIsIgnored(IgnoredReasons* ignored_reasons) const {
     }
 
     // Fallback elements inside of a <canvas> are invisible, but are not ignored
-    if (IsHiddenViaStyle() || !node || !node->ParentOrShadowHostElement() ||
-        !node->ParentOrShadowHostElement()->IsCanvasOrInCanvasSubtree()) {
+    if (IsHiddenViaStyle() || !IsNodeInCanvasSubtree(node)) {
       return true;
     }
   }
@@ -1465,8 +1463,7 @@ bool AXNodeObject::ComputeIsIgnored(IgnoredReasons* ignored_reasons) const {
       return false;
     }
     // Similarly, elements in <canvas> fallback should not be ignored.
-    if (node->ParentOrShadowHostElement() &&
-        node->ParentOrShadowHostElement()->IsCanvasOrInCanvasSubtree()) {
+    if (IsNodeInCanvasSubtree(node)) {
       // TODO: We should not exclude display: contents (crbug.com/41384724) in
       // canvas.
       if (!GetElement() || !GetElement()->HasDisplayContentsStyle()) {
@@ -6100,8 +6097,7 @@ void AXNodeObject::GetRelativeBounds(AXObject** out_container,
   Element* element = GetElement();
   // If it's in a canvas but doesn't have an explicit rect, or has display:
   // contents set, get the bounding rect of its children.
-  if ((GetNode()->ParentOrShadowHostElement() &&
-       GetNode()->ParentOrShadowHostElement()->IsCanvasOrInCanvasSubtree()) ||
+  if (IsNodeInCanvasSubtree(GetNode()) ||
       (element && element->HasDisplayContentsStyle())) {
     Vector<gfx::RectF> rects;
     for (Node& child : NodeTraversal::ChildrenOf(*GetNode())) {

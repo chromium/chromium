@@ -48,6 +48,7 @@
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_tree_id.h"
+#include "ui/gfx/geometry/transform.h"
 
 namespace blink {
 namespace test {
@@ -3320,6 +3321,46 @@ TEST_F(AccessibilityTest, UnslottedIsInCanvasSubtreeWithoutCanvasTransform) {
       MakeGarbageCollected<AXNodeObject>(slotted, GetAXObjectCache());
   EXPECT_TRUE(ax_slotted->IsInCanvasSubtreeWithoutCanvasTransform());
   ax_slotted->Detach();
+}
+
+TEST_F(AccessibilityTest, NestedDrawableWithoutCanvasTransform) {
+  ScopedCanvasDrawElementForTest canvas_draw_element_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <canvas content=drawable>
+      <div id="outer" drawable>
+        <div id="inner" drawable>inner</div>
+      </div>
+    </canvas>
+  )HTML");
+  GetElementById("outer")->SetCanvasTransform(gfx::Transform());
+  UpdateAllLifecyclePhasesForTest();
+
+  const AXObject* outer = GetAXObjectByElementId("outer");
+  const AXObject* inner = GetAXObjectByElementId("inner");
+  ASSERT_TRUE(outer);
+  ASSERT_TRUE(inner);
+  EXPECT_FALSE(outer->IsInCanvasSubtreeWithoutCanvasTransform());
+  EXPECT_TRUE(inner->IsInCanvasSubtreeWithoutCanvasTransform());
+}
+
+TEST_F(AccessibilityTest, NestedCanvasIsInCanvasSubtreeWithoutCanvasTransform) {
+  ScopedCanvasDrawElementForTest canvas_draw_element_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <canvas content=drawable>
+      <canvas id="inner" drawable content=drawable>
+        <div id="child">child</div>
+      </canvas>
+    </canvas>
+  )HTML");
+  GetElementById("inner")->SetCanvasTransform(gfx::Transform());
+  UpdateAllLifecyclePhasesForTest();
+
+  const AXObject* inner = GetAXObjectByElementId("inner");
+  const AXObject* child = GetAXObjectByElementId("child");
+  ASSERT_TRUE(inner);
+  ASSERT_TRUE(child);
+  EXPECT_FALSE(inner->IsInCanvasSubtreeWithoutCanvasTransform());
+  EXPECT_TRUE(child->IsInCanvasSubtreeWithoutCanvasTransform());
 }
 
 TEST_F(AccessibilityTest, DynamicScrollHeightUpdatesScrollMax) {

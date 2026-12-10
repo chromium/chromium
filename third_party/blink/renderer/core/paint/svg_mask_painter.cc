@@ -285,7 +285,7 @@ void SVGMaskPainter::PaintSVGMaskLayer(GraphicsContext& context,
     return;
   }
   if ((paint_flags & PaintFlag::kReadBackAllowedRendering) &&
-      !masker->GetElement()->IsInCanvasSubtree()) {
+      !masker->IsInCanvasSubtree()) {
     return;
   }
   const AffineTransform content_transformation =

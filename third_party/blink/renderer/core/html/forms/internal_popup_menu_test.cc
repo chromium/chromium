@@ -1151,10 +1151,10 @@ TEST_F(InternalPopupMenuTest, DisconnectDuringPopupInitialization) {
 }
 
 // Regression test for crbug.com/586391223 and crbug.com/574469802: a forced
-// opener layout during popup creation must not run script during slot
-// assignment recalc when moving an iframe with a previewed temporal input into
-// a <canvas> subtree. Clearing the suggested value (which rebuilds fields and
-// fires blur) is deferred to the document lifecycle before paint.
+// opener layout during popup creation must not run script when moving an iframe
+// with a previewed temporal input into a <canvas> subtree. Clearing the
+// suggested value (which rebuilds fields and fires blur) is deferred to the
+// document lifecycle before paint.
 TEST_F(InternalPopupMenuTest, DisconnectDuringPopupConstruction) {
   if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
     return;
@@ -1176,7 +1176,7 @@ TEST_F(InternalPopupMenuTest, DisconnectDuringPopupConstruction) {
     <div id="host">
       <template shadowrootmode="open">
         <slot name="a"></slot>
-        <canvas><slot name="b"></slot></canvas>
+        <canvas content="drawable"><slot name="b"></slot></canvas>
       </template>
       <iframe id="child" slot="a"></iframe>
     </div>
@@ -1215,16 +1215,21 @@ TEST_F(InternalPopupMenuTest, DisconnectDuringPopupConstruction) {
   auto* blur_listener = MakeGarbageCollected<NestedRunLoopOnBlurListener>();
   month->addEventListener(event_type_names::kBlur, blur_listener);
 
-  // Move the iframe into the slot inside <canvas> without flushing layout.
+  // Move the iframe into the slot inside <canvas content="drawable"> without
+  // flushing layout, and make the input unfocusable so rebuilding its
+  // date-time sub-fields cannot refocus the replacement field and removes the
+  // focused sub-field (firing blur).
   iframe->setAttribute(html_names::kSlotAttr, AtomicString("b"));
+  month->setAttribute(html_names::kStyleAttr,
+                      AtomicString("visibility: hidden"));
 
   LocalFrame::NotifyUserActivation(
       child_document.GetFrame(),
       mojom::blink::UserActivationNotificationType::kTest);
   month->showPicker(ASSERT_NO_EXCEPTION);
 
-  // Slot assignment recalc during forced layout defers clearing the suggested
-  // value, so blur must not fire synchronously during popup construction.
+  // Style recalc during forced layout defers clearing the suggested value, so
+  // blur must not fire synchronously during popup construction.
   EXPECT_EQ(0, blur_listener->BlurCount());
   EXPECT_FALSE(month->SuggestedValue().IsNull());
 

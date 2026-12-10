@@ -2956,10 +2956,10 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
     // Clear privacy-sensitive state (such as autofill previews on form controls
     // and the installed state on <install> elements) of elements that entered a
     // canvas subtree. That updates their user-agent shadow trees, which can
-    // mutate the DOM, move focus, and run script, so it can't be done where
-    // they enter the canvas subtree (e.g. during slot assignment recalc). It
-    // must happen before paint, so that sensitive state is never painted into
-    // a canvas. See Document::ScheduleClearSensitiveStateForCanvas().
+    // mutate the DOM, move focus, and run script, so it can't be done during
+    // style recalc. It must happen before paint, so that sensitive state is
+    // never painted into a canvas. See
+    // Document::ScheduleClearSensitiveStateForCanvas().
     if (run_with_script_allowed([](LocalFrameView& frame_view) {
           return frame_view.frame_->GetDocument()
               ->ClearScheduledSensitiveStateForCanvas();
@@ -4507,6 +4507,7 @@ void LocalFrameView::DetachFromLayout() {
   CHECK(IsAttached());
   SetParentVisible(false);
   SetAttached(false);
+  GetFrame().SetIsInCanvasSubtree(false);
 
   // We may need update paint properties in detached frame subtree for printing.
   // See UpdateLifecyclePhasesForPrinting().

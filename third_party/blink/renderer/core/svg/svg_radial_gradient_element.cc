@@ -129,7 +129,7 @@ RadialGradientAttributes SVGRadialGradientElement::CollectGradientAttributes()
 
   VisitedSet visited;
   const SVGGradientElement* current = this;
-  bool is_in_canvas_subtree = IsInCanvasSubtree();
+  bool is_in_canvas_subtree = GetLayoutObject()->IsInCanvasSubtree();
 
   RadialGradientAttributes attributes;
   while (true) {
@@ -142,7 +142,8 @@ RadialGradientAttributes SVGRadialGradientElement::CollectGradientAttributes()
     // are following a reference chain that started inside the canvas subtree
     // and an element outside the subtree is found.
     if (!current || !current->GetLayoutObject() ||
-        (is_in_canvas_subtree && !current->IsInCanvasSubtree())) {
+        (is_in_canvas_subtree &&
+         !current->GetLayoutObject()->IsInCanvasSubtree())) {
       break;
     }
     // Cycle detection.

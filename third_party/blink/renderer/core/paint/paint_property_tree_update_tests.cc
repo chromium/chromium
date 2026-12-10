@@ -2404,7 +2404,8 @@ TEST_P(PaintPropertyTreeUpdateTest, CanvasSubtreePseudoElementFilter) {
   const auto* properties = before_layout->FirstFragment().PaintProperties();
 
   // Initially, the pseudo-element is inside the content=drawable canvas,
-  // so its filter effect node should have is_in_canvas_subtree set to true.
+  // so its filter effect node should have is_in_drawable_canvas_subtree set to
+  // true.
   const auto* filter_effect = properties->Filter();
   EXPECT_TRUE(filter_effect->IsInDrawableCanvasSubtree());
 
@@ -2412,12 +2413,37 @@ TEST_P(PaintPropertyTreeUpdateTest, CanvasSubtreePseudoElementFilter) {
   GetDocument().body()->appendChild(target);
   UpdateAllLifecyclePhasesForTest();
 
-  // The filter effect node should now have is_in_canvas_subtree set to false.
+  // The filter effect node should now have is_in_drawable_canvas_subtree set to
+  // false.
   before = target->GetPseudoElement(kPseudoIdBefore);
   before_layout = before->GetLayoutObject();
   properties = before_layout->FirstFragment().PaintProperties();
   filter_effect = properties->Filter();
   EXPECT_FALSE(filter_effect->IsInDrawableCanvasSubtree());
+}
+
+TEST_P(PaintPropertyTreeUpdateTest, CanvasSubtreeDisplayNoneSvgFilter) {
+  SetBodyInnerHTML(R"HTML(
+    <canvas id="canvas" content=drawable>
+      <svg id="svg" style="display: none">
+        <filter id="f"><feOffset dx="5"/></filter>
+      </svg>
+      <div id="target" drawable
+           style="width: 10px; height: 10px; filter: url(#f);"></div>
+    </canvas>
+  )HTML");
+  const auto* target = GetLayoutObjectByElementId("target");
+  auto has_filter = [&]() {
+    const auto* filter = target->FirstFragment().PaintProperties()->Filter();
+    return filter && filter->Filter() && !filter->Filter()->IsEmpty();
+  };
+  // TODO(crbug.com/576326795): Support referencing display:none SVG <filter>
+  // elements inside <canvas> (this should be EXPECT_TRUE once supported).
+  EXPECT_FALSE(has_filter());
+
+  GetDocument().body()->appendChild(GetElementById("svg"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(has_filter());
 }
 
 TEST_P(PaintPropertyTreeUpdateTest, CanvasScriptsDisabled) {

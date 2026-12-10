@@ -264,8 +264,9 @@ struct PaintPropertyTreeBuilderFragmentContext {
   // tainted origin, and propagated to all its descendants.
   bool is_in_tainted_subtree = false;
 
-  // Set to true when we visit a canvas child and is propagated to all
-  // descendant effects.
+  // Set to true when we visit a `[drawable]` element with
+  // `CompositingReason::kCanvasDrawableElement`, reset to false for children of
+  // a nested `<canvas>`, and propagated to all descendant effects.
   bool is_in_drawable_canvas_subtree = false;
 
   // Whether newly created children should flatten their inherited transform

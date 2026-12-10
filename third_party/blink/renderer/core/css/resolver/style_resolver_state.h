@@ -96,6 +96,8 @@ class CORE_EXPORT StyleResolverState {
   // See inside_link_.
   EInsideLink InsideLink() const;
 
+  bool IsInCanvasSubtree() const;
+
   const ElementResolveContext& ElementContext() const {
     return element_context_;
   }

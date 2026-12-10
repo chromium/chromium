@@ -314,6 +314,11 @@ class CORE_EXPORT TextControlElement : public HTMLFormControlElementWithState {
   // matches JS masking heuristics (e.g. "••••a").
   void MaybeSetHasBeenHeuristicCustomPasswordJS();
 
+  bool HasSuggestedValueForCanvas() const final {
+    return !SuggestedValue().IsNull();
+  }
+  void ClearSuggestedValueForCanvas() final { SetSuggestedValue(String()); }
+
  private:
   // Used by ComputeSelection() to specify which values are needed.
   enum ComputeSelectionFlags {

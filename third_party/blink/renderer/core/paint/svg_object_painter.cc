@@ -31,7 +31,7 @@ bool ApplyPaintResource(
   }
 
   if (paint_flags & PaintFlag::kReadBackAllowedRendering &&
-      !uri_resource->GetElement()->IsInCanvasSubtree()) {
+      !uri_resource->IsInCanvasSubtree()) {
     return false;
   }
 

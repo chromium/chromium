@@ -110,8 +110,7 @@ class StyleAdjuster {
     }
   };
   static ElementTypeForCache GetElementTypeCacheKey(
-      const ComputedStyle& layout_parent_style,
-      const Element& element);
+      const StyleResolverState& state);
 
   // Run the part of style adjustment that cannot be cached in the MPC,
   // after the normal AdjustComputedStyle() call. This typically encompasses

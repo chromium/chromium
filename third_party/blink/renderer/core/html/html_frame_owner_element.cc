@@ -63,7 +63,6 @@
 #include "third_party/blink/renderer/core/html/loading_attribute.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
-#include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/loader/frame_load_request.h"
 #include "third_party/blink/renderer/core/loader/frame_loader.h"
@@ -248,20 +247,6 @@ Node::InsertionNotificationRequest HTMLFrameOwnerElement::InsertedInto(
   }
 
   return result;
-}
-
-void HTMLFrameOwnerElement::DidChangeIsInCanvasSubtree(
-    CanvasSubtreePropagation propagation_behavior) {
-  HTMLElement::DidChangeIsInCanvasSubtree(propagation_behavior);
-  if (Document* inner_document = contentDocument()) {
-    if (Element* root = inner_document->documentElement()) {
-      root->SetIsInCanvasSubtree(IsInCanvasSubtree(), propagation_behavior);
-      if (auto* layout_view = inner_document->GetLayoutView()) {
-        layout_view->SetNeedsPaintPropertyUpdate();
-        layout_view->SetSubtreeShouldDoFullPaintInvalidation();
-      }
-    }
-  }
 }
 
 void HTMLFrameOwnerElement::RemovedFrom(ContainerNode& insertion_point) {

@@ -118,6 +118,7 @@ class CORE_EXPORT LayoutEmbeddedContent : public LayoutReplaced {
                         const PhysicalOffset& accumulated_offset) const;
 
   void PropagateZoomFactor(double zoom_factor);
+  void PropagateIsInCanvasSubtree(bool is_in_canvas_subtree);
 };
 
 template <>

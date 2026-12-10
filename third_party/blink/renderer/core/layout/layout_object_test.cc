@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
 #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html/html_style_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
@@ -2204,9 +2205,14 @@ TEST_F(LayoutObjectTest, NoEllipsisForAnonymousBlockWithNonBlockParent) {
 }
 
 TEST_F(LayoutObjectTest, InCanvasSubtree) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
   SetBodyInnerHTML(R"HTML(
-    <canvas id="canvas" htmlsubtree>
+    <canvas id="canvas" content="drawable">
       <div id="canvas-child-div">Div</div>
+      <div id="canvas-child-container">
+        <div>Block</div>
+        <span id="canvas-descendant-span">Span</span>
+      </div>
       <span id="canvas-child-span">Span</span>
       <iframe></iframe>
     </canvas>
@@ -2219,55 +2225,45 @@ TEST_F(LayoutObjectTest, InCanvasSubtree) {
   UpdateAllLifecyclePhasesForTest();
 
   auto* canvas = GetLayoutObjectByElementId("canvas");
-  EXPECT_TRUE(canvas->IsCanvasOrInCanvasSubtree());
+  EXPECT_TRUE(canvas->IsCanvas());
   EXPECT_FALSE(canvas->IsInCanvasSubtree());
-  EXPECT_FALSE(canvas->Parent()->IsCanvasOrInCanvasSubtree());
   EXPECT_FALSE(canvas->Parent()->IsInCanvasSubtree());
-  EXPECT_FALSE(canvas->View()->IsCanvasOrInCanvasSubtree());
   EXPECT_FALSE(canvas->View()->IsInCanvasSubtree());
 
   auto* canvas_child_div = GetLayoutObjectByElementId("canvas-child-div");
-  EXPECT_TRUE(canvas_child_div->Parent()->IsAnonymous());
-  EXPECT_TRUE(canvas_child_div->Parent()->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(canvas_child_div->Parent()->IsInCanvasSubtree());
-  EXPECT_TRUE(canvas_child_div->IsCanvasOrInCanvasSubtree());
+  EXPECT_EQ(canvas_child_div->Parent(), canvas);
   EXPECT_TRUE(canvas_child_div->IsInCanvasSubtree());
-  EXPECT_TRUE(canvas_child_div->SlowFirstChild()->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(canvas_child_div->SlowFirstChild()->IsInCanvasSubtree());
 
+  auto* canvas_descendant_span =
+      GetLayoutObjectByElementId("canvas-descendant-span");
+  EXPECT_TRUE(canvas_descendant_span->Parent()->IsAnonymous());
+  EXPECT_TRUE(canvas_descendant_span->Parent()->IsInCanvasSubtree());
+  EXPECT_TRUE(canvas_descendant_span->IsInCanvasSubtree());
+  EXPECT_TRUE(canvas_descendant_span->SlowFirstChild()->IsInCanvasSubtree());
+
   auto* canvas_child_span = GetLayoutObjectByElementId("canvas-child-span");
-  EXPECT_TRUE(canvas_child_span->IsCanvasOrInCanvasSubtree());
+  EXPECT_EQ(canvas_child_span->Parent(), canvas);
   EXPECT_TRUE(canvas_child_span->IsInCanvasSubtree());
-  EXPECT_TRUE(canvas_child_span->SlowFirstChild()->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(canvas_child_span->SlowFirstChild()->IsInCanvasSubtree());
 
   auto* non_canvas_child_div =
       GetLayoutObjectByElementId("non-canvas-child-div");
-  EXPECT_FALSE(non_canvas_child_div->IsCanvasOrInCanvasSubtree());
   EXPECT_FALSE(non_canvas_child_div->IsInCanvasSubtree());
-  EXPECT_FALSE(
-      non_canvas_child_div->SlowFirstChild()->IsCanvasOrInCanvasSubtree());
   EXPECT_FALSE(non_canvas_child_div->SlowFirstChild()->IsInCanvasSubtree());
 
   auto* subframe_div =
       ChildDocument().getElementById(AtomicString("div"))->GetLayoutObject();
-  EXPECT_TRUE(subframe_div->Parent()->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(subframe_div->Parent()->IsInCanvasSubtree());
-  EXPECT_TRUE(subframe_div->View()->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(subframe_div->View()->IsInCanvasSubtree());
-  EXPECT_TRUE(subframe_div->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(subframe_div->IsInCanvasSubtree());
-  EXPECT_TRUE(subframe_div->SlowFirstChild()->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(subframe_div->SlowFirstChild()->IsInCanvasSubtree());
 
   auto* subframe_span =
       ChildDocument().getElementById(AtomicString("span"))->GetLayoutObject();
   EXPECT_TRUE(subframe_span->Parent()->IsAnonymous());
-  EXPECT_TRUE(subframe_span->Parent()->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(subframe_span->Parent()->IsInCanvasSubtree());
-  EXPECT_TRUE(subframe_span->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(subframe_span->IsInCanvasSubtree());
-  EXPECT_TRUE(subframe_span->SlowFirstChild()->IsCanvasOrInCanvasSubtree());
   EXPECT_TRUE(subframe_span->SlowFirstChild()->IsInCanvasSubtree());
 }
 

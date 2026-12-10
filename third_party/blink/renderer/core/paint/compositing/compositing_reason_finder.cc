@@ -391,7 +391,11 @@ CompositingReasons CompositingReasonFinder::DirectReasonsForPaintProperties(
 
   auto* element = DynamicTo<Element>(object.GetNode());
 
-  if (element && element->IsInCanvasSubtree()) [[unlikely]] {
+  // `element` is null for `LayoutView` (whose node is `Document`),
+  // intentionally excluding it here so
+  // `PaintPropertyTreeBuilder::UpdateForSelf()` can keep `kIFrame` for
+  // top-layer subframes inside <canvas>.
+  if (element && object.Style().IsInCanvasSubtree()) [[unlikely]] {
     bool top_layer = false;
     if (auto* canvas = object.CanvasForDrawingLayoutObject()) {
       for (auto* ancestor = &object; ancestor != canvas;

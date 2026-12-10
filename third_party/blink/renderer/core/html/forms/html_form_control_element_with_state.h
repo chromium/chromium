@@ -78,20 +78,18 @@ class CORE_EXPORT HTMLFormControlElementWithState
   void FinishParsingChildren() override;
   bool IsFormControlElementWithState() const final;
 
-  void ResetImpl() override;
-  void DidMoveToNewDocument(Document& old_document) override;
+  void DidRecalcStyle(const StyleRecalcChange) override;
 
-  // Clearing a suggested value rebuilds the control's user-agent shadow tree,
-  // which can move focus and run script. DidChangeIsInCanvasSubtree() is
-  // reachable from slot assignment recalc, where that is not allowed (rules
-  // R1-R3 in slot_assignment.h), so it calls this instead. This queues the
-  // control on its document, and LocalFrameView::
-  // UpdateLifecyclePhasesInternal() calls ClearSensitiveStateForCanvas()
-  // before paint, so the suggested value is never painted into the canvas.
-  void ScheduleClearSuggestedValueForCanvas();
-  // Clears the suggested value. Returns true if the suggested value or the
-  // autofill state actually changed.
-  virtual bool ClearSuggestedValueForCanvas() { return false; }
+  void ResetImpl() override;
+
+  // Returns true if this control has a suggested value that needs clearing in a
+  // canvas subtree.
+  virtual bool HasSuggestedValueForCanvas() const { return false; }
+  // Clears the suggested value. Clearing can rebuild the control's user-agent
+  // shadow tree, mutate the DOM, move focus, and run script, so it is deferred
+  // from DidRecalcStyle() to the document lifecycle before paint via
+  // Document::ScheduleClearSensitiveStateForCanvas().
+  virtual void ClearSuggestedValueForCanvas() {}
 
   // State machine that denotes whether the user made some manual modifications
   // to the field since page load or form reset. Used for autofill and for

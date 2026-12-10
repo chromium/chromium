@@ -922,19 +922,6 @@ unsigned HTMLVideoElement::webkitDecodedFrameCount() const {
   return 0;
 }
 
-void HTMLVideoElement::DidChangeIsInCanvasSubtree(
-    CanvasSubtreePropagation propagation_behavior) {
-  // Reachable from slot assignment recalc; see "Recalc hooks" in
-  // slot_assignment.h.
-  HTMLMediaElement::DidChangeIsInCanvasSubtree(propagation_behavior);
-  if (IsInCanvasSubtree()) {
-    UpdateLayoutObject();
-    if (auto* wmp = GetWebMediaPlayer()) {
-      wmp->RequestVideoFrameCallback();
-    }
-  }
-}
-
 unsigned HTMLVideoElement::webkitDroppedFrameCount() const {
   if (auto* wmp = GetWebMediaPlayer()) {
     return wmp->DroppedFrameCount();
@@ -1302,7 +1289,9 @@ void HTMLVideoElement::OnWebMediaPlayerCreated() {
     vfc_requester->OnWebMediaPlayerCreated();
   }
 
-  if (IsCanvasOrInCanvasSubtree()) {
+  // If this element is not yet styled as in a canvas subtree,
+  // `StyleDidChange` will request the callback once style is updated.
+  if (GetLayoutObject() && GetLayoutObject()->IsInCanvasSubtree()) {
     if (auto* wmp = GetWebMediaPlayer()) {
       wmp->RequestVideoFrameCallback();
     }
@@ -1357,10 +1346,12 @@ void HTMLVideoElement::OnRequestVideoFrameCallback() {
     vfc_requester->OnRequestVideoFrameCallback();
   }
 
-  if (IsCanvasOrInCanvasSubtree()) {
-    if (GetLayoutObject()) {
-      GetLayoutObject()->SetShouldDoFullPaintInvalidation();
-    }
+  // If this element is not yet styled as in a canvas subtree,
+  // `StyleDidChange` will request the callback (and style diffing will
+  // invalidate paint) once style is updated.
+  if (LayoutObject* layout_object = GetLayoutObject();
+      layout_object && layout_object->IsInCanvasSubtree()) {
+    layout_object->SetShouldDoFullPaintInvalidation();
     if (auto* wmp = GetWebMediaPlayer()) {
       wmp->RequestVideoFrameCallback();
     }
@@ -1390,6 +1381,13 @@ void HTMLVideoElement::StyleDidChange(const ComputedStyle* old_style,
     if (auto* layer = CcLayer()) {
       layer->SetFilterQuality(filter_quality_);
       layer->SetDynamicRangeLimit(dynamic_range_limit_);
+    }
+  }
+
+  if ((!old_style || !old_style->IsInCanvasSubtree()) &&
+      new_style.IsInCanvasSubtree()) {
+    if (auto* wmp = GetWebMediaPlayer()) {
+      wmp->RequestVideoFrameCallback();
     }
   }
 }

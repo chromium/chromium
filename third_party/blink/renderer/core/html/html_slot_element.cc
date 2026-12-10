@@ -38,7 +38,6 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_assigned_nodes_options.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
-#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_node_data.h"
 #include "third_party/blink/renderer/core/dom/mutation_observer.h"
@@ -340,28 +339,15 @@ void HTMLSlotElement::ClearAssignedNodes() {
 }
 
 void HTMLSlotElement::ClearAssignedNodesAndFlatTreeChildren() {
-  HeapVector<Member<Element>> elements_to_clear_canvas;
   for (Node* node : assigned_nodes_) {
     if (FlatTreeNodeData* data = node->GetFlatTreeNodeData();
         data && data->AssignedSlot() == this) {
       data->Clear();
-      if (auto* element = DynamicTo<Element>(node);
-          element && element->IsInCanvasSubtree()) {
-        elements_to_clear_canvas.push_back(element);
-      }
     }
   }
   ClearAssignedNodes();
   flat_tree_children_.clear();
   fallback_children_changed_ = true;
-  for (Element* element : elements_to_clear_canvas) {
-    element->SetIsInCanvasSubtree(false);
-  }
-  if (IsInCanvasSubtree() && SupportsAssignment()) {
-    for (Element& child : ElementTraversal::ChildrenOf(*this)) {
-      child.SetIsInCanvasSubtree(true);
-    }
-  }
 }
 
 void HTMLSlotElement::UpdateFlatTreeNodeDataForAssignedNodes(

@@ -63,10 +63,9 @@ class CORE_EXPORT HTMLInstallElement : public HTMLCapabilityElementBase {
 
   // HTMLElement:
   bool IsURLAttribute(const Attribute&) const override;
-  void DidChangeIsInCanvasSubtree(CanvasSubtreePropagation) override;
-  void DidMoveToNewDocument(Document& old_document) override;
 
   // HTMLCapabilityElementBase:
+  void DidRecalcStyle(const StyleRecalcChange change) override;
   void UpdateAppearance() override;
   void UpdateIcon(mojom::blink::PermissionName permission) override;
   mojom::blink::EmbeddedPermissionRequestDescriptorPtr

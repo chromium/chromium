@@ -1093,6 +1093,9 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   }
 
   bool IsInCanvasSubtreeWithoutCanvasTransform() const;
+  // Returns true if `node` is styled as being in the flat-tree subtree of a
+  // <canvas> element.
+  static bool IsNodeInCanvasSubtree(const Node* node);
   // Returns the parent node in the flat tree, crossing frame boundaries
   // (e.g. from a document root inside an iframe to the iframe element owner).
   static const Node* GetParentNodeAcrossFrames(const Node* node);

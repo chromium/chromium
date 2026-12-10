@@ -533,6 +533,19 @@
       default_value: "false",
       field_group: "*",
     },
+    // True for any ComputedStyle in the flat-tree subtree of an HTML canvas
+    // element (excluding that <canvas> element itself, and crossing rendered
+    // LocalFrame boundaries).
+    {
+      name: "IsInCanvasSubtree",
+      inherited: true,
+      field_template: "primitive",
+      type_name: "bool",
+      field_group: "*",
+      default_value: "false",
+      highlight_style_comes_from_originating_element: true,
+      invalidate: ["paint", "filter-data"],
+    },
     {
       name: "EffectiveTouchAction",
       inherited: true,

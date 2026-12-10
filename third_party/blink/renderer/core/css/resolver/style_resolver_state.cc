@@ -40,6 +40,7 @@
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/highlight/highlight_pseudo_element.h"
+#include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/html_area_element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 
@@ -195,11 +196,18 @@ EInsideLink StyleResolverState::InsideLink() const {
     // [1] https://drafts.csswg.org/css-pseudo-4/#highlight-cascade
     inside_link_ = ElementLinkState();
   }
-  if (*inside_link_ == EInsideLink::kInsideVisitedLink &&
-      GetElement().IsInCanvasSubtree()) {
+  if (*inside_link_ == EInsideLink::kInsideVisitedLink && IsInCanvasSubtree()) {
     inside_link_ = EInsideLink::kInsideUnvisitedLink;
   }
   return *inside_link_;
+}
+
+bool StyleResolverState::IsInCanvasSubtree() const {
+  return (ParentStyle() && ParentStyle()->IsInCanvasSubtree()) ||
+         (OriginatingElementStyle() &&
+          OriginatingElementStyle()->IsInCanvasSubtree()) ||
+         IsA<HTMLCanvasElement>(ParentElement()) ||
+         (IsForPseudoElement() && IsA<HTMLCanvasElement>(GetElement()));
 }
 
 const ComputedStyle* StyleResolverState::TakeStyle() {

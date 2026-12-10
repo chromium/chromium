@@ -540,7 +540,11 @@ Filter* FilterEffectBuilder::BuildReferenceFilter(
   if (!filter_element) {
     return nullptr;
   }
-  if (is_in_canvas_subtree_ && !filter_element->IsInCanvasSubtree()) {
+  // TODO(crbug.com/576326795): Support referencing display:none SVG <filter>
+  // elements inside <canvas>.
+  if (is_in_canvas_subtree_ &&
+      (!filter_element->GetLayoutObject() ||
+       !filter_element->GetLayoutObject()->IsInCanvasSubtree())) {
     return nullptr;
   }
   if (auto* resource_container = resource->ResourceContainerNoCycleCheck(

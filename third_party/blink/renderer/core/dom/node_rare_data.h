@@ -138,7 +138,7 @@ class CORE_EXPORT NodeRareData final : public GarbageCollected<NodeRareData> {
 
   enum {
     kConnectedFrameCountBits = 10,  // Must fit Page::maxNumberOfFrames.
-    kNumberOfElementFlags = 9,
+    kNumberOfElementFlags = 8,
     kNumberOfDynamicRestyleFlags = 14
   };
 

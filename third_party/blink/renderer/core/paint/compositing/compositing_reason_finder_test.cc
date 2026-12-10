@@ -914,20 +914,18 @@ TEST_P(CompositingReasonFinderTest, CanvasDrawableElementSlotted) {
 
   Element* slotted = GetElementById("slotted");
   ASSERT_TRUE(slotted);
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted->IsCanvasOrInCanvasSubtree());
   LayoutObject* layout_object = slotted->GetLayoutObject();
   ASSERT_TRUE(layout_object);
+  EXPECT_TRUE(layout_object->IsInCanvasSubtree());
   EXPECT_EQ(
       CompositingReasons{CompositingReason::kCanvasDrawableElement},
       CompositingReasonFinder::DirectReasonsForPaintProperties(*layout_object));
 
   Element* slot_child = GetElementById("slotchild");
   ASSERT_TRUE(slot_child);
-  EXPECT_TRUE(slot_child->IsInCanvasSubtree());
-  EXPECT_TRUE(slot_child->IsCanvasOrInCanvasSubtree());
   LayoutObject* child_layout_object = slot_child->GetLayoutObject();
   ASSERT_TRUE(child_layout_object);
+  EXPECT_TRUE(child_layout_object->IsInCanvasSubtree());
   EXPECT_EQ(CompositingReasons{},
             CompositingReasonFinder::DirectReasonsForPaintProperties(
                 *child_layout_object));

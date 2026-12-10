@@ -355,10 +355,11 @@ TEST_P(HTMLCanvasElementTest, CanvasNotInvalidatedOnFirstPaint) {
       GetDocument().GetPage()->Animator().has_canvas_invalidation_for_test());
 }
 
-TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInIframe) {
+TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeInIframe) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
   SetBodyInnerHTML(R"HTML(
     <div id="div"></div>
-    <canvas id="canvas">
+    <canvas id="canvas" content="drawable">
       <iframe id="iframe"></iframe>
     </canvas>
   )HTML");
@@ -366,6 +367,7 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInIframe) {
     <div id="inner_div"></div>
     <canvas id="inner_canvas"></canvas>
   )HTML");
+  UpdateAllLifecyclePhasesForTest();
   auto* div = GetElementById("div");
   auto* canvas = GetElementById("canvas");
   auto* iframe = GetElementById("iframe");
@@ -373,47 +375,44 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInIframe) {
   auto* inner_canvas =
       ChildDocument().getElementById(AtomicString("inner_canvas"));
 
-  EXPECT_TRUE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsInCanvasSubtree());
-  EXPECT_TRUE(inner_canvas->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_canvas->IsInCanvasSubtree());
+  EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_canvas->HasInCanvasSubtreeStyle());
 
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kSameTree);
   div->AppendChild(iframe);
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kNone);
-  EXPECT_FALSE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(inner_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(inner_div->IsInCanvasSubtree());
-  EXPECT_TRUE(inner_canvas->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(inner_canvas->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(inner_div->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(inner_canvas->HasInCanvasSubtreeStyle());
 
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kSameTree);
   canvas->AppendChild(iframe);
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kNone);
-  EXPECT_TRUE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsInCanvasSubtree());
-  EXPECT_TRUE(inner_canvas->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_canvas->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_canvas->HasInCanvasSubtreeStyle());
 
   auto* detached_div = ChildDocument().CreateRawElement(html_names::kDivTag);
-  EXPECT_FALSE(detached_div->IsInCanvasSubtree());
+  EXPECT_FALSE(detached_div->HasInCanvasSubtreeStyle());
 
   auto* fragment = ChildDocument().createDocumentFragment();
   auto* fragment_div = ChildDocument().CreateRawElement(html_names::kDivTag);
   fragment->AppendChild(fragment_div);
-  EXPECT_FALSE(fragment_div->IsCanvasOrInCanvasSubtree());
+  EXPECT_FALSE(fragment_div->HasInCanvasSubtreeStyle());
 }
 
-TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInShadowInIframe) {
+TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeInShadowInIframe) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
   SetBodyInnerHTML(R"HTML(
     <div id="div"></div>
-    <canvas id="canvas">
+    <canvas id="canvas" content="drawable">
       <iframe id="iframe"></iframe>
     </canvas>
   )HTML");
@@ -433,11 +432,9 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInShadowInIframe) {
 
   auto* inner_div = shadow_root.getElementById(AtomicString("inner_div"));
 
-  EXPECT_TRUE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host->IsInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsInCanvasSubtree());
+  EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(host->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe out of canvas.
   GetDocument().SetStatePreservingAtomicMoveType(
@@ -446,11 +443,9 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInShadowInIframe) {
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kNone);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_FALSE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(host->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(host->IsInCanvasSubtree());
-  EXPECT_FALSE(inner_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(inner_div->IsInCanvasSubtree());
+  EXPECT_FALSE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(host->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe back into canvas.
   GetDocument().SetStatePreservingAtomicMoveType(
@@ -459,17 +454,16 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInShadowInIframe) {
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kNone);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host->IsInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsInCanvasSubtree());
+  EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(host->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
 }
 
-TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInNestedShadowInIframe) {
+TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeInNestedShadowInIframe) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
   SetBodyInnerHTML(R"HTML(
     <div id="div"></div>
-    <canvas id="canvas">
+    <canvas id="canvas" content="drawable">
       <iframe id="iframe"></iframe>
     </canvas>
   )HTML");
@@ -493,10 +487,10 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInNestedShadowInIframe) {
 
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host1->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host2->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsCanvasOrInCanvasSubtree());
+  EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(host1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(host2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe out of canvas.
   GetDocument().SetStatePreservingAtomicMoveType(
@@ -505,10 +499,10 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInNestedShadowInIframe) {
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kNone);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_FALSE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(host1->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(host2->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(inner_div->IsCanvasOrInCanvasSubtree());
+  EXPECT_FALSE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(host1->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(host2->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe back into canvas.
   GetDocument().SetStatePreservingAtomicMoveType(
@@ -517,10 +511,10 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeInNestedShadowInIframe) {
   GetDocument().SetStatePreservingAtomicMoveType(
       Document::AtomicMoveType::kNone);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(iframe->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host1->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(host2->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(inner_div->IsCanvasOrInCanvasSubtree());
+  EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(host1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(host2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, CanvasInvalidationInFrame) {
@@ -580,67 +574,65 @@ TEST_P(HTMLCanvasElementTest, FallbackContentUseCounter) {
       GetDocument().IsUseCounted(WebFeature::kCanvasFallbackElementContent));
 }
 
-TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtree) {
+TEST_P(HTMLCanvasElementTest, IsInCanvasSubtree) {
   SetBodyInnerHTML(R"HTML(
     <div id=div></div>
     <canvas id=canvas>
       <div id=nested_div></div>
+      <div id=display_none style="display: none">
+        <div id=display_none_child></div>
+      </div>
       <canvas id=nested_canvas></canvas>
       <input id=nested_input>
     </canvas>
   )HTML");
   auto* div = GetElementById("div");
-  EXPECT_FALSE(div->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(div->IsInCanvasSubtree());
+  EXPECT_FALSE(div->HasInCanvasSubtreeStyle());
   auto* canvas = GetElementById("canvas");
-  EXPECT_TRUE(canvas->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(canvas->IsInCanvasSubtree());
+  EXPECT_FALSE(canvas->HasInCanvasSubtreeStyle());
   auto* nested_div = GetElementById("nested_div");
-  EXPECT_TRUE(nested_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_div->IsInCanvasSubtree());
+  EXPECT_TRUE(nested_div->HasInCanvasSubtreeStyle());
+  auto* display_none = GetElementById("display_none");
+  auto* display_none_child = GetElementById("display_none_child");
+  EXPECT_FALSE(display_none->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(display_none_child->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(display_none_child->EnsureComputedStyle()->IsInCanvasSubtree());
+  EXPECT_TRUE(display_none->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(display_none_child->HasInCanvasSubtreeStyle());
   auto* nested_canvas = GetElementById("nested_canvas");
-  EXPECT_TRUE(nested_canvas->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_canvas->IsInCanvasSubtree());
+  EXPECT_TRUE(nested_canvas->HasInCanvasSubtreeStyle());
   auto* nested_input = GetElementById("nested_input");
-  EXPECT_TRUE(nested_input->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_input->IsInCanvasSubtree());
+  EXPECT_TRUE(nested_input->HasInCanvasSubtreeStyle());
   auto* nested_input_shadow =
       To<Element>(nested_input->UserAgentShadowRoot()->firstChild());
-  EXPECT_TRUE(nested_input_shadow->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_input_shadow->IsInCanvasSubtree());
+  EXPECT_TRUE(nested_input_shadow->HasInCanvasSubtreeStyle());
 
-  // Check `IsCanvasOrInCanvasSubtree` after a dynamic change where the nested
+  // Check `IsInCanvasSubtree` after a dynamic change where the nested
   // elements are individually moved out of the canvas subtree.
   div->appendChild(nested_div);
-  EXPECT_FALSE(nested_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(nested_div->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(nested_div->HasInCanvasSubtreeStyle());
   div->appendChild(nested_canvas);
-  EXPECT_TRUE(nested_canvas->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(nested_canvas->IsInCanvasSubtree());
-  EXPECT_TRUE(nested_input->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_input->IsInCanvasSubtree());
-  EXPECT_TRUE(nested_input_shadow->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_input_shadow->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(nested_canvas->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(nested_input->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(nested_input_shadow->HasInCanvasSubtreeStyle());
   div->appendChild(nested_input);
-  EXPECT_FALSE(nested_input->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(nested_input->IsInCanvasSubtree());
-  EXPECT_FALSE(nested_input_shadow->IsCanvasOrInCanvasSubtree());
-  EXPECT_FALSE(nested_input_shadow->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(nested_input->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(nested_input_shadow->HasInCanvasSubtreeStyle());
 
-  // Check `IsCanvasOrInCanvasSubtree` after a dynamic change where an
+  // Check `IsInCanvasSubtree` after a dynamic change where an
   // entire subtree is moved under canvas.
   canvas->appendChild(div);
-  EXPECT_TRUE(nested_div->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_div->IsInCanvasSubtree());
-  EXPECT_TRUE(nested_canvas->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_canvas->IsInCanvasSubtree());
-  EXPECT_TRUE(nested_input->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_input->IsInCanvasSubtree());
-  EXPECT_TRUE(nested_input_shadow->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(nested_input_shadow->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(nested_div->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(nested_canvas->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(nested_input->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(nested_input_shadow->HasInCanvasSubtreeStyle());
 }
 
-TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeSlotted) {
+TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeSlotted) {
   GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"(
     <div id=slotHost>
       <template shadowrootmode=open>
@@ -656,12 +648,10 @@ TEST_P(HTMLCanvasElementTest, IsCanvasOrInCanvasSubtreeSlotted) {
   UpdateAllLifecyclePhasesForTest();
 
   auto* slotted = GetElementById("slotted");
-  EXPECT_TRUE(slotted->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted->HasInCanvasSubtreeStyle());
 
   auto* slotted_child = GetElementById("slotchild");
-  EXPECT_TRUE(slotted_child->IsCanvasOrInCanvasSubtree());
-  EXPECT_TRUE(slotted_child->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted_child->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, InCanvasSubtreeUnslotted) {
@@ -690,29 +680,30 @@ TEST_P(HTMLCanvasElementTest, InCanvasSubtreeUnslotted) {
   auto* slotchild = GetElementById("slotchild");
   auto* unassigned = GetElementById("unassigned");
 
-  EXPECT_FALSE(target->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
-  EXPECT_TRUE(slotchild->IsInCanvasSubtree());
-  EXPECT_FALSE(unassigned->IsInCanvasSubtree());
+  EXPECT_FALSE(target->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotchild->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(unassigned->HasInCanvasSubtreeStyle());
 
   // Removing the slotted child activates fallback content in the flat tree.
   slotted->remove();
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(target->IsInCanvasSubtree());
-  EXPECT_FALSE(slotted->IsInCanvasSubtree());
-  EXPECT_FALSE(slotchild->IsInCanvasSubtree());
+  EXPECT_TRUE(target->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(slotchild->HasInCanvasSubtreeStyle());
 
   // Adding the slotted child back deactivates fallback content.
   host->appendChild(slotted);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_FALSE(target->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
-  EXPECT_TRUE(slotchild->IsInCanvasSubtree());
+  EXPECT_FALSE(target->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotchild->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, InCanvasSubtreeUnslottedInIframe) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
   SetBodyInnerHTML(R"HTML(
-    <canvas id="canvas">
+    <canvas id="canvas" content="drawable">
       <iframe id="iframe"></iframe>
     </canvas>
   )HTML");
@@ -725,8 +716,10 @@ TEST_P(HTMLCanvasElementTest, InCanvasSubtreeUnslottedInIframe) {
   host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
   UpdateAllLifecyclePhasesForTest();
 
+  ASSERT_TRUE(ChildDocument().GetFrame()->IsInCanvasSubtree());
+  EXPECT_TRUE(host->HasInCanvasSubtreeStyle());
   auto* unassigned = ChildDocument().getElementById(AtomicString("unassigned"));
-  EXPECT_FALSE(unassigned->IsInCanvasSubtree());
+  EXPECT_FALSE(unassigned->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, ContentDrawableInvalidation) {
@@ -819,12 +812,14 @@ TEST_P(HTMLCanvasElementTest, StaleSlotAssignmentDoesNotCorruptMovedChild) {
   auto* child = GetElementById("child");
   auto* c2 = To<HTMLCanvasElement>(GetElementById("c2"));
 
-  EXPECT_TRUE(child->IsInCanvasSubtree());
+  EXPECT_TRUE(child->HasInCanvasSubtreeStyle());
   child->remove();
   c2->appendChild(child);
-  EXPECT_TRUE(child->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(child->HasInCanvasSubtreeStyle());
   host->remove();
-  EXPECT_TRUE(child->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(child->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, AppendHostWithUnslottedChildToCanvas) {
@@ -838,13 +833,13 @@ TEST_P(HTMLCanvasElementTest, AppendHostWithUnslottedChildToCanvas) {
   host->appendChild(child);
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_FALSE(child->IsInCanvasSubtree());
+  EXPECT_FALSE(child->HasInCanvasSubtreeStyle());
 
   c->appendChild(host);
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(host->IsInCanvasSubtree());
-  EXPECT_FALSE(child->IsInCanvasSubtree());
+  EXPECT_TRUE(host->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, MoveConnectedHostWithSlottedChildIntoCanvas) {
@@ -868,16 +863,16 @@ TEST_P(HTMLCanvasElementTest, MoveConnectedHostWithSlottedChildIntoCanvas) {
   auto* grandchild = GetElementById("grandchild");
   auto* c = To<HTMLCanvasElement>(GetElementById("c"));
 
-  EXPECT_FALSE(host->IsInCanvasSubtree());
-  EXPECT_FALSE(child->IsInCanvasSubtree());
-  EXPECT_FALSE(grandchild->IsInCanvasSubtree());
+  EXPECT_FALSE(host->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(grandchild->HasInCanvasSubtreeStyle());
 
   c->appendChild(host);
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(host->IsInCanvasSubtree());
-  EXPECT_TRUE(child->IsInCanvasSubtree());
-  EXPECT_TRUE(grandchild->IsInCanvasSubtree());
+  EXPECT_TRUE(host->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(child->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(grandchild->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, PseudoElementChildOfShadowHost) {
@@ -895,12 +890,14 @@ TEST_P(HTMLCanvasElementTest, PseudoElementChildOfShadowHost) {
   UpdateAllLifecyclePhasesForTest();
 
   auto* host = GetElementById("host");
-  EXPECT_FALSE(host->IsInCanvasSubtree());
-  EXPECT_FALSE(host->GetPseudoElement(kPseudoIdAfter)->IsInCanvasSubtree());
+  EXPECT_FALSE(host->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(
+      host->GetPseudoElement(kPseudoIdAfter)->HasInCanvasSubtreeStyle());
   GetElementById("c")->appendChild(host);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(host->IsInCanvasSubtree());
-  EXPECT_TRUE(host->GetPseudoElement(kPseudoIdAfter)->IsInCanvasSubtree());
+  EXPECT_TRUE(host->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(
+      host->GetPseudoElement(kPseudoIdAfter)->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest, TopLayerRemovalInvalidatesSubtreeAcrossFrames) {
@@ -965,87 +962,6 @@ TEST_P(HTMLCanvasElementTest, TopLayerRemovalInvalidatesSubtreeAcrossFrames) {
   EXPECT_TRUE(
       ChildDocument().GetLayoutView()->SubtreeShouldDoFullPaintInvalidation());
   EXPECT_TRUE(ChildDocument().GetLayoutView()->NeedsPaintPropertyUpdate());
-  EXPECT_TRUE(
-      inner_target->GetLayoutObject()->SubtreeShouldDoFullPaintInvalidation());
-  EXPECT_TRUE(inner_target->GetLayoutObject()->NeedsPaintPropertyUpdate());
-}
-
-TEST_P(HTMLCanvasElementTest, SlotAssignmentDuringSetIsInCanvasSubtree) {
-  class GCOnFocusChangeObserver final
-      : public GarbageCollected<GCOnFocusChangeObserver>,
-        public FocusedElementChangeObserver {
-   public:
-    void DidChangeFocus() override {
-      invoked_ = true;
-      ThreadState::Current()->CollectAllGarbageForTesting(
-          ThreadState::StackState::kMayContainHeapPointers);
-    }
-    bool Invoked() const { return invoked_; }
-    void Trace(Visitor* visitor) const override {
-      FocusedElementChangeObserver::Trace(visitor);
-    }
-
-   private:
-    bool invoked_ = false;
-  };
-
-  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
-  GetDocument().GetSettings()->SetScriptEnabled(true);
-  // This test relies on focus moving into the date input's shadow subfields,
-  // which are not focusable by default on non-desktop Android.
-  GetDocument().GetSettings()->SetDateTimeSubfieldsFocusableForTesting(true);
-  GetPage().GetFocusController().SetActive(true);
-  GetPage().GetFocusController().SetFocused(true);
-  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
-    <canvas id="cv" content="drawable">
-      <div id="h2">
-        <template shadowrootmode="open">
-          <slot id="s2"></slot>
-        </template>
-        <span></span>
-        <span></span>
-        <span></span>
-        <input id="d" type="date" value="2001-02-03">
-        <span id="y"></span>
-        <span></span>
-        <span></span>
-        <span></span>
-        <span></span>
-      </div>
-    </canvas>
-  )HTML");
-  UpdateAllLifecyclePhasesForTest();
-
-  auto* h2 = GetElementById("h2");
-  auto* d = To<HTMLInputElement>(GetElementById("d"));
-  auto* y = GetElementById("y");
-  auto* s2 = To<HTMLSlotElement>(
-      h2->GetShadowRoot()->getElementById(AtomicString("s2")));
-
-  s2->AssignedNodes();
-  d->SetValue("2001-02-04");
-  h2->SetIsInCanvasSubtree(false);
-  // A suggested value makes SetIsInCanvasSubtree(true) clear it, which rebuilds
-  // the date fields and changes focus. That is deferred to the document
-  // lifecycle, so that it cannot run in the middle of canvas subtree
-  // propagation (or slot assignment recalc).
-  d->SetSuggestedValue("2005-06-07");
-  d->Focus();
-  d->setAttribute(html_names::kValueAttr, AtomicString("2003-04-05"));
-  y->setAttribute(html_names::kSlotAttr, AtomicString("away"));
-
-  auto* observer = MakeGarbageCollected<GCOnFocusChangeObserver>();
-  GetDocument().AddFocusedElementChangeObserver(observer);
-
-  h2->SetIsInCanvasSubtree(true);
-  EXPECT_FALSE(observer->Invoked());
-  // The lifecycle clears the suggested value. Slot assignment recalc corrects
-  // the propagation, which used the stale assignment (y was still assigned to
-  // s2).
-  UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(observer->Invoked());
-  EXPECT_TRUE(d->SuggestedValue().IsNull());
-  EXPECT_FALSE(y->IsInCanvasSubtree());
 }
 
 TEST_P(HTMLCanvasElementTest, SlotReassignmentInvalidatesVisitedLinkStyle) {
@@ -1075,7 +991,7 @@ TEST_P(HTMLCanvasElementTest, SlotReassignmentInvalidatesVisitedLinkStyle) {
   auto* child = GetElementById("child");
   auto* svg_link = GetElementById("svg_link");
 
-  EXPECT_FALSE(link->IsInCanvasSubtree());
+  EXPECT_FALSE(link->HasInCanvasSubtreeStyle());
   EXPECT_EQ(link->GetComputedStyle()->InsideLink(),
             EInsideLink::kInsideVisitedLink);
   EXPECT_EQ(child->GetComputedStyle()->InsideLink(),
@@ -1086,7 +1002,7 @@ TEST_P(HTMLCanvasElementTest, SlotReassignmentInvalidatesVisitedLinkStyle) {
   payload->setAttribute(html_names::kSlotAttr, AtomicString("inside"));
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(link->IsInCanvasSubtree());
+  EXPECT_TRUE(link->HasInCanvasSubtreeStyle());
   EXPECT_EQ(link->GetComputedStyle()->InsideLink(),
             EInsideLink::kInsideUnvisitedLink);
   EXPECT_EQ(child->GetComputedStyle()->InsideLink(),
@@ -1097,7 +1013,7 @@ TEST_P(HTMLCanvasElementTest, SlotReassignmentInvalidatesVisitedLinkStyle) {
   payload->setAttribute(html_names::kSlotAttr, AtomicString("outside"));
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_FALSE(link->IsInCanvasSubtree());
+  EXPECT_FALSE(link->HasInCanvasSubtreeStyle());
   EXPECT_EQ(link->GetComputedStyle()->InsideLink(),
             EInsideLink::kInsideVisitedLink);
   EXPECT_EQ(child->GetComputedStyle()->InsideLink(),
@@ -1138,50 +1054,147 @@ TEST_P(HTMLCanvasElementTest, RemoveAndReinsertSlottedElementToSameHost) {
   auto* slotted2 = GetElementById("slotted2");
   auto* child2 = GetElementById("child2");
 
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(child1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(child2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(child2->HasInCanvasSubtreeStyle());
 
   // Remove and reinsert into the same shadow host without an intermediate
   // slot assignment recalc. Removal clears FlatTreeNodeData so the element
   // does not inherit a stale assigned_slot_ on reinsertion; lifecycle slot
-  // recalc re-assigns it and restores IsInCanvasSubtree().
+  // recalc re-assigns it and restores HasInCanvasSubtreeStyle().
   slotted1->remove();
-  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
-  EXPECT_FALSE(child1->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child1->HasInCanvasSubtreeStyle());
   host1->appendChild(slotted1);
-  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
-  EXPECT_FALSE(child1->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child1->HasInCanvasSubtreeStyle());
 
   slotted2->remove();
-  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
-  EXPECT_FALSE(child2->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child2->HasInCanvasSubtreeStyle());
   host2->appendChild(slotted2);
-  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
-  EXPECT_FALSE(child2->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child2->HasInCanvasSubtreeStyle());
 
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(child1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(child2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(child2->HasInCanvasSubtreeStyle());
 
   // Also test single-call re-insertion of an already-attached slotted child
   // (`host->appendChild(slotted)`), which internally removes and re-inserts
   // in the same task.
   host1->appendChild(slotted1);
-  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
-  EXPECT_FALSE(child1->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child1->HasInCanvasSubtreeStyle());
   host2->appendChild(slotted2);
-  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
-  EXPECT_FALSE(child2->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(child2->HasInCanvasSubtreeStyle());
 
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(child1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(child2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(child2->HasInCanvasSubtreeStyle());
+}
+
+TEST_P(HTMLCanvasElementTest,
+       DisplayNoneAndContentVisibilityHiddenIframeInCanvasSubtree) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <div id="div"></div>
+    <canvas id="canvas" content="drawable">
+      <iframe id="iframe" style="display: none"></iframe>
+    </canvas>
+  )HTML");
+  SetChildFrameHTML(R"HTML(
+    <div id="locked" style="content-visibility: hidden">
+      <div id="locked_child"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* div = GetDocument().getElementById(AtomicString("div"));
+  auto* canvas = GetDocument().getElementById(AtomicString("canvas"));
+  auto* iframe = GetDocument().getElementById(AtomicString("iframe"));
+  auto* locked = ChildDocument().getElementById(AtomicString("locked"));
+  auto* locked_child =
+      ChildDocument().getElementById(AtomicString("locked_child"));
+
+  // When the iframe is display:none inside a canvas, its frame is not in a
+  // canvas subtree.
+  EXPECT_FALSE(ChildDocument().GetFrame()->IsInCanvasSubtree());
+
+  // Make the iframe visible, then move it out and back into the canvas to
+  // verify content-visibility:hidden elements in the child frame update.
+  iframe->RemoveInlineStyleProperty(CSSPropertyID::kDisplay);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(ChildDocument().GetFrame()->IsInCanvasSubtree());
+  EXPECT_TRUE(locked->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(locked_child->HasInCanvasSubtreeStyle());
+
+  GetDocument().SetStatePreservingAtomicMoveType(
+      Document::AtomicMoveType::kSameTree);
+  div->AppendChild(iframe);
+  GetDocument().SetStatePreservingAtomicMoveType(
+      Document::AtomicMoveType::kNone);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(ChildDocument().GetFrame()->IsInCanvasSubtree());
+  EXPECT_FALSE(locked->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(locked_child->HasInCanvasSubtreeStyle());
+
+  GetDocument().SetStatePreservingAtomicMoveType(
+      Document::AtomicMoveType::kSameTree);
+  canvas->AppendChild(iframe);
+  GetDocument().SetStatePreservingAtomicMoveType(
+      Document::AtomicMoveType::kNone);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(ChildDocument().GetFrame()->IsInCanvasSubtree());
+  EXPECT_TRUE(locked->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(locked_child->HasInCanvasSubtreeStyle());
+
+  // Unlocking content-visibility:hidden styles its descendants in the canvas
+  // subtree.
+  locked->RemoveInlineStyleProperty(CSSPropertyID::kContentVisibility);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(locked_child->HasInCanvasSubtreeStyle());
+
+  // Making the iframe display:none again detaches its LayoutEmbeddedContent
+  // and clears IsInCanvasSubtree on the child frame.
+  iframe->SetInlineStyleProperty(CSSPropertyID::kDisplay, CSSValueID::kNone);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(ChildDocument().GetFrame()->IsInCanvasSubtree());
+}
+
+TEST_P(HTMLCanvasElementTest, SelectOptionsInCanvasSubtree) {
+  SetBodyInnerHTML(R"HTML(
+    <canvas id="canvas" content="drawable">
+      <select id="select" drawable>
+        <div>
+          <a id="select_link" href="">
+            <option id="opt">Option Text</option>
+          </a>
+        </div>
+      </select>
+    </canvas>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* select = GetDocument().getElementById(AtomicString("select"));
+  auto* select_link = GetDocument().getElementById(AtomicString("select_link"));
+  auto* opt = GetDocument().getElementById(AtomicString("opt"));
+
+  EXPECT_TRUE(select->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(opt->GetComputedStyle());
+  EXPECT_TRUE(opt->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(select_link->GetComputedStyle());
+  EXPECT_TRUE(select_link->HasInCanvasSubtreeStyle());
+  EXPECT_EQ(select_link->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideUnvisitedLink);
+  EXPECT_EQ(opt->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideUnvisitedLink);
 }
 
 TEST_P(HTMLCanvasElementTest, RemoveSlotInsideCanvasResetsAssignedNodeFlag) {
@@ -1209,22 +1222,22 @@ TEST_P(HTMLCanvasElementTest, RemoveSlotInsideCanvasResetsAssignedNodeFlag) {
   auto* s1 =
       To<HTMLSlotElement>(shadow_root->getElementById(AtomicString("s1")));
 
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
-  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(descendant->HasInCanvasSubtreeStyle());
 
-  // Removing the slot must clear both the back-pointer and IsInCanvasSubtree()
-  // on its previously assigned elements immediately.
+  // Removing the slot must clear both the back-pointer and
+  // HasInCanvasSubtreeStyle() on its previously assigned elements immediately.
   s1->remove();
   EXPECT_EQ(nullptr, slotted->AssignedSlotWithoutRecalc());
-  EXPECT_FALSE(slotted->IsInCanvasSubtree());
-  EXPECT_FALSE(descendant->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(descendant->HasInCanvasSubtreeStyle());
 
   // Inserting a new slot and updating lifecycle transitions false -> true.
   auto* s2 = MakeGarbageCollected<HTMLSlotElement>(GetDocument());
   shadow_root->appendChild(s2);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
-  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(descendant->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest,
@@ -1256,16 +1269,17 @@ TEST_P(HTMLCanvasElementTest,
       host1->OpenShadowRoot()->getElementById(AtomicString("s1")));
   auto* s2 = To<HTMLSlotElement>(
       host2->OpenShadowRoot()->getElementById(AtomicString("s2")));
-  ASSERT_TRUE(victim->IsInCanvasSubtree());
+  ASSERT_TRUE(victim->HasInCanvasSubtreeStyle());
 
   // Move victim into host2 and compute host2's slot assignment.
   host2->appendChild(victim);
   EXPECT_EQ(s2, victim->AssignedSlot());
-  EXPECT_FALSE(victim->IsInCanvasSubtree());
+  EXPECT_FALSE(victim->HasInCanvasSubtreeStyle());
 
   // Remove s2 and reparent it as inactive fallback under s1 inside host1, then
   // move victim back to host1. Both s2->remove() and host2 removal clear
-  // victim's stale assigned_slot_, so pass 2 restores IsInCanvasSubtree().
+  // victim's stale assigned_slot_, so lifecycle update restores
+  // HasInCanvasSubtreeStyle().
   s2->remove();
   EXPECT_EQ(nullptr, victim->AssignedSlotWithoutRecalc());
   s1->appendChild(s2);
@@ -1274,7 +1288,7 @@ TEST_P(HTMLCanvasElementTest,
 
   UpdateAllLifecyclePhasesForTest();
   EXPECT_EQ(s1, victim->AssignedSlot());
-  EXPECT_TRUE(victim->IsInCanvasSubtree());
+  EXPECT_TRUE(victim->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest,
@@ -1304,23 +1318,21 @@ TEST_P(HTMLCanvasElementTest,
   ShadowRoot* shadow_root = host->OpenShadowRoot();
   Element* wrapper = shadow_root->getElementById(AtomicString("wrapper"));
 
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
-  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(descendant->HasInCanvasSubtreeStyle());
 
-  // Removing an ancestor of the slot clears wrapper and slot's canvas flags
-  // before HTMLSlotElement::RemovedFrom runs;
-  // ClearAssignedNodesAndFlatTreeChildren must still reset IsInCanvasSubtree()
-  // on the previously assigned elements.
+  // Removing an ancestor of the slot detaches the slot's assigned nodes and
+  // clears their back-pointer and HasInCanvasSubtreeStyle().
   wrapper->remove();
   EXPECT_EQ(nullptr, slotted->AssignedSlotWithoutRecalc());
-  EXPECT_FALSE(slotted->IsInCanvasSubtree());
-  EXPECT_FALSE(descendant->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(descendant->HasInCanvasSubtreeStyle());
 
   auto* s2 = MakeGarbageCollected<HTMLSlotElement>(GetDocument());
   shadow_root->appendChild(s2);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(slotted->IsInCanvasSubtree());
-  EXPECT_TRUE(descendant->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(descendant->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest,
@@ -1344,17 +1356,16 @@ TEST_P(HTMLCanvasElementTest,
   Element* host = GetElementById("host");
   Element* child = GetElementById("child");
   Element* other = GetElementById("other");
-  ASSERT_TRUE(child->IsInCanvasSubtree());
+  ASSERT_TRUE(child->HasInCanvasSubtreeStyle());
   ASSERT_NE(nullptr, child->GetLayoutObject());
 
   host->appendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
   other->moveBefore(host, nullptr, ASSERT_NO_EXCEPTION);
   EXPECT_EQ(nullptr, child->AssignedSlotWithoutRecalc());
-  EXPECT_FALSE(child->IsInCanvasSubtree());
 
   host->remove();
   EXPECT_EQ(nullptr, child->GetLayoutObject());
-  EXPECT_FALSE(child->IsInCanvasSubtree());
+  EXPECT_FALSE(child->HasInCanvasSubtreeStyle());
   UpdateAllLifecyclePhasesForTest();
 }
 
@@ -1362,8 +1373,7 @@ TEST_P(HTMLCanvasElementTest,
 // when it is the slot's only flat-tree child switches the slot between
 // assigned-nodes mode and fallback mode without changing the element's
 // flat-tree parent or the slot's flat-tree child list ([target] -> [target]).
-// Both directions must still notify the moved node so its kIsInCanvasSubtree
-// flag is updated.
+// Both directions must still keep the moved node styled as in a canvas subtree.
 TEST_P(HTMLCanvasElementTest, MoveElementBetweenShadowHostAndSlotKeepsFlag) {
   // Avoid whitespace as direct children of the shadow hosts, since whitespace
   // text nodes would be assigned to the unnamed <slot> and prevent fallback.
@@ -1425,14 +1435,14 @@ TEST_P(HTMLCanvasElementTest, MoveElementBetweenShadowHostAndSlotKeepsFlag) {
   auto* fallback_child2 =
       host4->GetShadowRoot()->getElementById(AtomicString("fallback_child2"));
 
-  ASSERT_TRUE(slotted1->IsInCanvasSubtree());
-  ASSERT_TRUE(slotted_child1->IsInCanvasSubtree());
-  ASSERT_TRUE(slotted2->IsInCanvasSubtree());
-  ASSERT_TRUE(slotted_child2->IsInCanvasSubtree());
-  ASSERT_TRUE(fallback1->IsInCanvasSubtree());
-  ASSERT_TRUE(fallback_child1->IsInCanvasSubtree());
-  ASSERT_TRUE(fallback2->IsInCanvasSubtree());
-  ASSERT_TRUE(fallback_child2->IsInCanvasSubtree());
+  ASSERT_TRUE(slotted1->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(slotted_child1->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(slotted2->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(slotted_child2->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(fallback1->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(fallback_child1->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(fallback2->HasInCanvasSubtreeStyle());
+  ASSERT_TRUE(fallback_child2->HasInCanvasSubtreeStyle());
 
   // 1. Assigned node -> slot fallback content (via appendChild and moveBefore),
   //    and slot fallback content -> assigned node (via appendChild and
@@ -1444,14 +1454,14 @@ TEST_P(HTMLCanvasElementTest, MoveElementBetweenShadowHostAndSlotKeepsFlag) {
 
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted_child1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted_child2->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback1->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback_child1->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback2->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback_child2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted_child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted_child2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback_child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback_child2->HasInCanvasSubtreeStyle());
 
   // 2. Move each element back in the opposite direction.
   host1->appendChild(slotted1);
@@ -1461,33 +1471,31 @@ TEST_P(HTMLCanvasElementTest, MoveElementBetweenShadowHostAndSlotKeepsFlag) {
 
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted_child1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted_child2->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback1->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback_child1->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback2->IsInCanvasSubtree());
-  EXPECT_TRUE(fallback_child2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted_child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted_child2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback_child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(fallback_child2->HasInCanvasSubtreeStyle());
 
   // 3. Detour an assigned node through an unrelated parent and back into the
   //    same shadow host in a single task (via appendChild and moveBefore).
   other->appendChild(slotted1);
-  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
-  EXPECT_FALSE(slotted_child1->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(slotted_child1->HasInCanvasSubtreeStyle());
   host1->appendChild(slotted1);
 
   other->moveBefore(slotted2, nullptr, ASSERT_NO_EXCEPTION);
-  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
-  EXPECT_FALSE(slotted_child2->IsInCanvasSubtree());
   host2->moveBefore(slotted2, nullptr, ASSERT_NO_EXCEPTION);
 
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted_child1->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
-  EXPECT_TRUE(slotted_child2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted_child1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(slotted_child2->HasInCanvasSubtreeStyle());
 }
 
 TEST_P(HTMLCanvasElementTest,
@@ -1525,34 +1533,33 @@ TEST_P(HTMLCanvasElementTest,
   ASSERT_TRUE(target->GetLayoutObject());
   ASSERT_TRUE(benign->GetLayoutObject());
   ASSERT_TRUE(moved_into_locked_canvas->GetLayoutObject());
-  EXPECT_TRUE(target->IsInCanvasSubtree());
-  EXPECT_TRUE(benign->IsInCanvasSubtree());
-  EXPECT_FALSE(moved_into_locked_canvas->IsInCanvasSubtree());
+  EXPECT_TRUE(target->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(benign->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(moved_into_locked_canvas->HasInCanvasSubtreeStyle());
 
   // 1. Moving an element out of canvas into a display-locked element clears
   // IsInCanvasSubtree and detaches its LayoutObject on the next lifecycle
   // update.
   locked->moveBefore(target, nullptr, ASSERT_NO_EXCEPTION);
-  EXPECT_FALSE(target->IsInCanvasSubtree());
 
   // 2. Moving an element from outside canvas into a display-locked element
-  // inside canvas sets IsInCanvasSubtree and detaches its LayoutObject from the
-  // old parent on the next lifecycle update.
+  // inside canvas detaches its LayoutObject from the old parent on the next
+  // lifecycle update (and does not style it as in a canvas subtree while
+  // locked).
   locked_in_canvas->moveBefore(moved_into_locked_canvas, nullptr,
                                ASSERT_NO_EXCEPTION);
-  EXPECT_TRUE(moved_into_locked_canvas->IsInCanvasSubtree());
 
   // 3. Moving an element between unlocked containers inside canvas preserves
   // its LayoutObject and IsInCanvasSubtree.
   unlocked_in_canvas->moveBefore(benign, nullptr, ASSERT_NO_EXCEPTION);
-  EXPECT_TRUE(benign->IsInCanvasSubtree());
+  EXPECT_TRUE(benign->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(benign->GetLayoutObject());
 
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_FALSE(target->IsInCanvasSubtree());
+  EXPECT_FALSE(target->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(target->GetLayoutObject());
   EXPECT_FALSE(parent->GetLayoutObject()->SlowFirstChild());
-  EXPECT_TRUE(moved_into_locked_canvas->IsInCanvasSubtree());
+  EXPECT_FALSE(moved_into_locked_canvas->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(moved_into_locked_canvas->GetLayoutObject());
   ASSERT_TRUE(benign->GetLayoutObject());
   EXPECT_EQ(benign->GetLayoutObject()->Parent(),
@@ -1565,7 +1572,7 @@ TEST_P(HTMLCanvasElementTest,
   ASSERT_TRUE(moved_into_locked_canvas->GetLayoutObject());
   EXPECT_EQ(moved_into_locked_canvas->GetLayoutObject()->Parent(),
             locked_in_canvas->GetLayoutObject());
-  EXPECT_TRUE(moved_into_locked_canvas->IsInCanvasSubtree());
+  EXPECT_TRUE(moved_into_locked_canvas->HasInCanvasSubtreeStyle());
 }
 
 // Moving a focused <input type=date> with no suggested value into a canvas
@@ -1604,7 +1611,7 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithoutSuggestedValueKeepsFocus) {
   date->Focus();
   Element* focused = GetDocument().FocusedElement();
   ASSERT_TRUE(focused);
-  EXPECT_FALSE(date->IsInCanvasSubtree());
+  EXPECT_FALSE(date->HasInCanvasSubtreeStyle());
   // Make the date field layout stale, as in date.value = date.value;
   // date.defaultValue = '2003-04-05'. Without this, DateTimeEditElement::
   // GetLayout() returns early and would not move focus even without the fix.
@@ -1616,12 +1623,12 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithoutSuggestedValueKeepsFocus) {
 
   date->setAttribute(html_names::kSlotAttr, AtomicString("inside"));
   inside->AssignedNodes();
-  // Lazy read runs pass 1 only; pass 2 updates canvas subtree state at the
-  // lifecycle boundary.
-  EXPECT_FALSE(date->IsInCanvasSubtree());
   GetDocument().GetSlotAssignmentEngine().RecalcSlotAssignments();
+  EXPECT_EQ(0, counter->Count());
+  EXPECT_EQ(focused, GetDocument().FocusedElement());
 
-  EXPECT_TRUE(date->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(date->HasInCanvasSubtreeStyle());
   EXPECT_EQ(0, counter->Count());
   EXPECT_EQ(focused, GetDocument().FocusedElement());
 }
@@ -1672,29 +1679,28 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithSuggestedValueDefersClear) {
   GetPage().GetFocusController().SetActive(true);
   GetPage().GetFocusController().SetFocused(true);
 
-  // The <input> starts in the second slot and is moved to the first.
+  // The <input> starts in the slot outside the canvas and is moved to the slot
+  // inside the canvas.
   GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(
-      "<canvas id=\"cv\" content=\"drawable\"><div id=\"host\">"
+      "<div id=\"host\">"
       "<template shadowrootmode=\"open\">"
-      "<slot id=\"s1\" name=\"first\"></slot>"
-      "<slot id=\"s2\" name=\"second\"></slot>"
+      "<slot id=\"outside\" name=\"outside\"></slot>"
+      "<canvas id=\"cv\" content=\"drawable\">"
+      "<slot id=\"inside\" name=\"inside\"></slot>"
+      "</canvas>"
       "</template>"
-      "<input id=\"d\" type=\"date\" value=\"2001-02-03\" slot=\"second\">"
-      "</div></canvas>");
+      "<input id=\"d\" type=\"date\" value=\"2001-02-03\" slot=\"outside\">"
+      "</div>");
   UpdateAllLifecyclePhasesForTest();
 
   auto* host = GetElementById("host");
   auto* date = To<HTMLInputElement>(GetElementById("d"));
   auto* shadow_root = host->GetShadowRoot();
-  auto* s1 =
-      To<HTMLSlotElement>(shadow_root->getElementById(AtomicString("s1")));
+  auto* inside =
+      To<HTMLSlotElement>(shadow_root->getElementById(AtomicString("inside")));
 
-  s1->AssignedNodes();
+  EXPECT_FALSE(date->HasInCanvasSubtreeStyle());
   date->SetValue("2001-02-04");
-  // Clear the bit on the <input> only, so that re-slotting it flips the bit
-  // back on, which must clear the suggested value. The slots themselves stay
-  // in the canvas subtree.
-  date->SetIsInCanvasSubtree(false);
   date->SetSuggestedValue("2005-06-07");
   ASSERT_FALSE(date->SuggestedValue().IsNull());
   date->Focus();
@@ -1704,15 +1710,20 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithSuggestedValueDefersClear) {
       MakeGarbageCollected<FocusDuringRecalcObserver>(GetDocument());
   GetDocument().AddFocusedElementChangeObserver(observer);
 
-  date->setAttribute(html_names::kSlotAttr, AtomicString("first"));
-  s1->AssignedNodes();
-  // Lazy read runs pass 1 only; pass 2 runs at RecalcSlotAssignments().
-  EXPECT_FALSE(date->IsInCanvasSubtree());
+  date->setAttribute(html_names::kSlotAttr, AtomicString("inside"));
+  inside->AssignedNodes();
   GetDocument().GetSlotAssignmentEngine().RecalcSlotAssignments();
 
-  // The recalc did not clear the preview (which would rebuild the fields), so
-  // focus did not change during the recalc.
-  EXPECT_TRUE(date->IsInCanvasSubtree());
+  // Slot assignment recalc did not clear the preview (which would rebuild the
+  // fields), so focus did not change during the recalc.
+  EXPECT_EQ(0, observer->CountDuringRecalc());
+  EXPECT_FALSE(date->SuggestedValue().IsNull());
+  EXPECT_EQ(DocumentLifecycle::kUninitialized, observer->MaxLifecycleState());
+
+  // Style recalc sets IsInCanvasSubtree and queues the clear without mutating
+  // DOM or changing focus synchronously.
+  GetDocument().UpdateStyleAndLayoutTree();
+  EXPECT_TRUE(date->HasInCanvasSubtreeStyle());
   EXPECT_EQ(0, observer->CountDuringRecalc());
   EXPECT_FALSE(date->SuggestedValue().IsNull());
   EXPECT_EQ(DocumentLifecycle::kUninitialized, observer->MaxLifecycleState());
@@ -1724,7 +1735,7 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithSuggestedValueDefersClear) {
   EXPECT_EQ(0, observer->CountDuringRecalc());
   EXPECT_NE(DocumentLifecycle::kUninitialized, observer->MaxLifecycleState());
   EXPECT_LT(observer->MaxLifecycleState(), DocumentLifecycle::kInPaint);
-  EXPECT_EQ(date->AssignedSlot(), s1);
+  EXPECT_EQ(date->AssignedSlot(), inside);
 }
 
 TEST_P(HTMLCanvasElementTest,
@@ -1856,20 +1867,21 @@ TEST_P(HTMLCanvasElementTest,
   canvas->appendChild(select);
   GetDocument().body()->appendChild(canvas);
 
-  // Moving the canvas out of `other_doc` unschedules the pending clears there.
+  // The disconnected canvas in `other_doc` never underwent style recalc, so no
+  // clears are scheduled there.
   EXPECT_FALSE(other_doc->ClearScheduledSensitiveStateForCanvas());
 
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(input->IsInCanvasSubtree());
+  EXPECT_TRUE(input->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(input->SuggestedValue().IsNull());
   EXPECT_EQ(WebAutofillState::kNotFilled, input->GetAutofillState());
 
-  EXPECT_TRUE(textarea->IsInCanvasSubtree());
+  EXPECT_TRUE(textarea->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(textarea->SuggestedValue().IsNull());
   EXPECT_EQ(WebAutofillState::kNotFilled, textarea->GetAutofillState());
 
-  EXPECT_TRUE(select->IsInCanvasSubtree());
+  EXPECT_TRUE(select->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(select->SuggestedValue().empty());
   EXPECT_EQ(WebAutofillState::kNotFilled, select->GetAutofillState());
 }
@@ -1924,11 +1936,11 @@ TEST_P(HTMLCanvasElementTest, MoveBeforeOutOfCanvasIntoShadowDom) {
   auto* item4 = GetDocument().getElementById(AtomicString("item4"));
   auto* item5 = GetDocument().getElementById(AtomicString("item5"));
 
-  EXPECT_TRUE(item1->IsInCanvasSubtree());
-  EXPECT_TRUE(item2->IsInCanvasSubtree());
-  EXPECT_TRUE(item3->IsInCanvasSubtree());
-  EXPECT_FALSE(item4->IsInCanvasSubtree());
-  EXPECT_TRUE(item5->IsInCanvasSubtree());
+  EXPECT_TRUE(item1->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(item2->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(item3->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(item4->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(item5->HasInCanvasSubtreeStyle());
 
   // 1. moveBefore out of canvas into a ShadowRoot (crbug.com/575200203).
   shadow_host->GetShadowRoot()->moveBefore(item1, nullptr, ASSERT_NO_EXCEPTION);
@@ -1950,27 +1962,27 @@ TEST_P(HTMLCanvasElementTest, MoveBeforeOutOfCanvasIntoShadowDom) {
 
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_FALSE(item1->IsInCanvasSubtree());
+  EXPECT_FALSE(item1->HasInCanvasSubtreeStyle());
   ASSERT_TRUE(item1->GetLayoutObject());
   EXPECT_EQ(item1->GetLayoutObject()->Parent(), shadow_host->GetLayoutObject());
   EXPECT_NE(item1->GetLayoutObject()->Parent(), draw->GetLayoutObject());
 
-  EXPECT_FALSE(item2->IsInCanvasSubtree());
+  EXPECT_FALSE(item2->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(item2->GetLayoutObject());
 
-  EXPECT_FALSE(item3->IsInCanvasSubtree());
+  EXPECT_FALSE(item3->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(item3->GetLayoutObject());
 
-  EXPECT_FALSE(item4->IsInCanvasSubtree());
+  EXPECT_FALSE(item4->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(item4->GetLayoutObject());
 
-  EXPECT_TRUE(item5->IsInCanvasSubtree());
+  EXPECT_TRUE(item5->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(item5->GetLayoutObject());
 
   // 6. moveBefore a slotted canvas child directly into its <slot> as fallback.
   canvas_roundtrip_slot->moveBefore(item5, nullptr, ASSERT_NO_EXCEPTION);
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_TRUE(item5->IsInCanvasSubtree());
+  EXPECT_TRUE(item5->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(item5->GetLayoutObject());
 }
 

@@ -85,16 +85,12 @@ class CORE_EXPORT HTMLSlotElement final : public HTMLElement {
       const AssignedNodesOptions*);
   // Use AssignedNodes() in almost all cases. Only use AssignedNodesNoRecalc()
   // when calling RecalcAssignment() is forbidden or dangerous (e.g., during
-  // tree modifications, moveBefore semantics, or state propagation like
-  // Element::SetIsCanvasOrInCanvasSubtree where eventual consistency is
-  // guaranteed by subsequent FlatTreeParentChanged/RemovedFromFlatTree
-  // hooks).
+  // tree modifications or moveBefore semantics).
   //
   // May return stale data if the containing shadow root's assignment is
   // dirty (see "Stale accessors" in slot_assignment.h). It is accurate during
   // pass 2 of slot assignment recalc, because every shadow root in the recalc
-  // list is clean then. Approved callers: mutation-time style dirty-marking
-  // and canvas subtree propagation.
+  // list is clean then. Approved callers: mutation-time style dirty-marking.
   const HeapVector<Member<Node>>& AssignedNodesNoRecalc() const {
     return assigned_nodes_;
   }

@@ -300,17 +300,9 @@ void CaretDisplayItemClient::UpdateStyleAndLayoutIfNeeded(
   }
 
   bool was_in_canvas_subtree = is_in_canvas_subtree_;
-
-  is_in_canvas_subtree_ = false;
-  if (Node* anchor_node = caret_position.AnchorNode()) {
-    Element* element = DynamicTo<Element>(anchor_node);
-    if (!element) {
-      element = anchor_node->parentElement();
-    }
-    if (element) {
-      is_in_canvas_subtree_ = element->IsInCanvasSubtree();
-    }
-  }
+  is_in_canvas_subtree_ =
+      caret_position.AnchorNode() &&
+      caret_position.AnchorNode()->GetLayoutObject()->IsInCanvasSubtree();
   if (was_in_canvas_subtree != is_in_canvas_subtree_) {
     needs_paint_invalidation_ = true;
     if (layout_block_) {

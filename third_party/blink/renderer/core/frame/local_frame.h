@@ -472,6 +472,9 @@ class CORE_EXPORT LocalFrame final
                       float text_zoom_factor,
                       float css_zoom_factor);
 
+  void SetIsInCanvasSubtree(bool);
+  bool IsInCanvasSubtree() const { return is_in_canvas_subtree_; }
+
   double DevicePixelRatio() const;
 
   // Informs the local root's document and its local descendant subtree that a
@@ -1194,6 +1197,9 @@ class CORE_EXPORT LocalFrame final
   float layout_zoom_factor_;
   float text_zoom_factor_;
   float css_zoom_factor_;
+  // Updated by the parent frame's `LayoutEmbeddedContent` when its style
+  // changes or the embedded content view changes.
+  bool is_in_canvas_subtree_ = false;
 
   Member<CoreProbeSink> probe_sink_;
   scoped_refptr<InspectorTaskRunner> inspector_task_runner_;

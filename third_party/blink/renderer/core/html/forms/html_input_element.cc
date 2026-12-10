@@ -1365,13 +1365,7 @@ void HTMLInputElement::SetSuggestedValue(const String& value) {
     return;
   }
   needs_to_update_view_value_ = true;
-  String sanitized_value = SanitizeValue(value);
-
-  if (IsInCanvasSubtree()) {
-    // Hide suggested values when under canvas, to prevent leaking this
-    // information to javascript.
-    sanitized_value = String();
-  }
+  String sanitized_value = value.IsNull() ? String() : SanitizeValue(value);
 
   TextControlElement::SetSuggestedValue(sanitized_value);
   SetAutofillState(sanitized_value.empty() ? WebAutofillState::kNotFilled
@@ -1391,27 +1385,6 @@ void HTMLInputElement::SetSuggestedValue(const String& value) {
       kSubtreeStyleChange,
       StyleChangeReasonForTracing::Create(style_change_reason::kControlValue));
   input_type_view_->UpdateView();
-}
-
-void HTMLInputElement::DidChangeIsInCanvasSubtree(
-    CanvasSubtreePropagation propagation_behavior) {
-  TextControlElement::DidChangeIsInCanvasSubtree(propagation_behavior);
-  // Hide suggested values when under canvas, to prevent leaking this
-  // information to javascript. SetSuggestedValue() always rebuilds the view,
-  // which can mutate the DOM, move focus, and run script, and this can be
-  // called during slot assignment recalc (crbug.com/574469802). So the value
-  // is cleared later in the document lifecycle, before paint.
-  if (IsInCanvasSubtree() && !SuggestedValue().IsNull()) {
-    ScheduleClearSuggestedValueForCanvas();
-  }
-}
-
-bool HTMLInputElement::ClearSuggestedValueForCanvas() {
-  if (SuggestedValue().IsNull()) {
-    return false;
-  }
-  SetSuggestedValue(String());
-  return true;
 }
 
 void HTMLInputElement::SetInnerEditorValue(const String& value) {

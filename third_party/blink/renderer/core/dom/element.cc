@@ -1098,32 +1098,22 @@ bool Element::IsFocusableStyle(UpdateBehavior update_behavior) const {
   // If a canvas represents embedded content, its descendants are not rendered.
   // But they are still allowed to be focusable as long as their style allows
   // focus, their canvas is rendered, and its style allows focus.
-  if (IsCanvasOrInCanvasSubtree()) {
-    const ComputedStyle* style = GetComputedStyle();
-    if (!style || !style->IsFocusable()) {
-      return false;
-    }
+  const ComputedStyle* style = GetComputedStyle();
+  if (!style || !style->IsInCanvasSubtree() || !style->IsFocusable()) {
+    return false;
+  }
 
-    const HTMLCanvasElement* canvas = nullptr;
-    for (const Element* element = this; element;) {
-      canvas = DynamicTo<HTMLCanvasElement>(element);
-      if (canvas) {
-        break;
-      }
-      if (const Element* parent = FlatTreeTraversal::ParentElement(*element)) {
-        element = parent;
-      } else if (element->isConnected()) {
-        element = element->GetDocument().LocalOwner();
-      } else {
-        break;
-      }
-    }
-    DCHECK(canvas);
-    if (LayoutObject* layout_object = canvas->GetLayoutObject()) {
-      return layout_object->IsCanvas() && layout_object->Style().IsFocusable();
+  for (const Element* element = this; element;
+       element = FlatTreeTraversal::ParentElement(*element)) {
+    if (const auto* canvas = DynamicTo<HTMLCanvasElement>(element)) {
+      LayoutObject* layout_object = canvas->GetLayoutObject();
+      return layout_object && layout_object->IsCanvas() &&
+             layout_object->Style().IsFocusable();
     }
   }
 
+  // No enclosing <canvas> in this document: IsInCanvasSubtree() was either
+  // inherited from a rendered ancestor frame or left stale without an update.
   return false;
 }
 
@@ -4037,7 +4027,7 @@ void Element::AttributeChanged(const AttributeModificationParams& params) {
         layout_object->SetNeedsPaintPropertyUpdate();
         layout_object->SetSubtreeShouldDoFullPaintInvalidation();
       }
-      if (params.new_value.IsNull() && IsInCanvasSubtree()) {
+      if (params.new_value.IsNull()) {
         RequestCanvasPaintOnDrawableRemoved();
       }
     }
@@ -4398,27 +4388,6 @@ Node::InsertionNotificationRequest Element::InsertedInto(
 
   RecomputeDirectionFromParent();
 
-  auto* parent = ParentOrShadowHostElement();
-  if (!IsPseudoElement() && IsChildOfShadowHost()) {
-    if (auto* slot = AssignedSlotWithoutRecalc();
-        slot && slot->OwnerShadowHost() == parent &&
-        slot->IsInCanvasSubtree()) {
-      SetIsInCanvasSubtree(true);
-    }
-  } else if (parent && parent->IsCanvasOrInCanvasSubtree()) {
-    const auto* slot = ToHTMLSlotElementIfSupportsAssignmentOrNull(*parent);
-    const bool is_inactive_fallback_content =
-        slot && !slot->AssignedNodesNoRecalc().empty();
-    if (IsPseudoElement() || !is_inactive_fallback_content) {
-      SetIsInCanvasSubtree(true);
-    }
-  } else if (!parent && insertion_point.IsDocumentNode()) {
-    auto* owner = GetDocument().LocalOwner();
-    if (owner && owner->IsCanvasOrInCanvasSubtree()) {
-      SetIsInCanvasSubtree(true);
-    }
-  }
-
   if (!insertion_point.IsInTreeScope()) {
     return kInsertionDone;
   }
@@ -4597,160 +4566,6 @@ void Element::UpdateFocusWithinAfterMove(Element* old_focus_within_parent) {
   }
 }
 
-#if DCHECK_IS_ON()
-// Verifies that every element in this flat-tree subtree has the expected
-// IsInCanvasSubtree() flag. Skips shadow roots (and slots within them) whose
-// slot assignment is dirty or has pending pass-2 side effects, because
-// IsInCanvasSubtree() on slotted and fallback descendants is not reconciled
-// until pass 2 of slot assignment recalc runs at the lifecycle boundary.
-void Element::VerifySubtreeIsInCanvas(bool value) {
-  DCHECK(IsInCanvasSubtree() == value);
-  if (IsA<HTMLCanvasElement>(this)) {
-    DCHECK(IsCanvasOrInCanvasSubtree());
-    // When the verifier starts with an element outside the tree that should
-    // have value false, but then reaches a canvas within the subtree (e.g.
-    // in an iframe or nested), we should set the expected value back to true.
-    value = true;
-  }
-  // Traverse flat-tree children:
-  // 1. If this element is a shadow host, traverse its shadow root (slotted
-  //    light DOM children will be reached via <slot>).
-  // 2. If this element is a slot with assigned nodes, traverse its assigned
-  //    nodes (skipping inactive fallback content).
-  // 3. Otherwise, traverse DOM children (for a slot with no assigned nodes,
-  //    this visits active fallback content).
-  if (ShadowRoot* shadow_root = GetShadowRoot()) {
-    if (shadow_root->NeedsSlotAssignmentRecalc() ||
-        shadow_root->HasPendingSlotAssignmentSideEffects()) {
-      return;
-    }
-    for (Element& child : ElementTraversal::ChildrenOf(*shadow_root)) {
-      child.VerifySubtreeIsInCanvas(value);
-    }
-  } else if (auto* slot = ToHTMLSlotElementIfSupportsAssignmentOrNull(*this)) {
-    if (ShadowRoot* root = slot->ContainingShadowRoot();
-        root && (root->NeedsSlotAssignmentRecalc() ||
-                 root->HasPendingSlotAssignmentSideEffects())) {
-      return;
-    }
-    if (!slot->AssignedNodesNoRecalc().empty()) {
-      for (Node* node : slot->AssignedNodesNoRecalc()) {
-        if (auto* child = DynamicTo<Element>(node);
-            child && child->AssignedSlotWithoutRecalc() == slot) {
-          child->VerifySubtreeIsInCanvas(value);
-        }
-      }
-    } else {
-      for (Element& child : ElementTraversal::ChildrenOf(*this)) {
-        child.VerifySubtreeIsInCanvas(value);
-      }
-    }
-  } else {
-    for (Element& child : ElementTraversal::ChildrenOf(*this)) {
-      child.VerifySubtreeIsInCanvas(value);
-    }
-  }
-  if (const auto* frame_owner = DynamicTo<HTMLFrameOwnerElement>(this)) {
-    if (Document* inner_document = frame_owner->contentDocument()) {
-      if (Element* root = inner_document->documentElement()) {
-        root->VerifySubtreeIsInCanvas(value);
-      }
-    }
-  }
-  if (const NodeRareData* rare_data = RareData()) {
-    for (PseudoElement* pseudo_element : rare_data->GetPseudoElements()) {
-      pseudo_element->VerifySubtreeIsInCanvas(value);
-    }
-  }
-}
-#endif
-
-void Element::SetIsInCanvasSubtree(
-    bool value,
-    CanvasSubtreePropagation propagation_behavior) {
-  if (propagation_behavior == CanvasSubtreePropagation::kOnlyIfChanged &&
-      value == IsInCanvasSubtree()) {
-#if DCHECK_IS_ON()
-    if (!SlotAssignmentRecalcForbiddenScope::IsForbidden() &&
-        !SlotAssignmentRecalcInProgressScope::IsActive()) {
-      VerifySubtreeIsInCanvas(value);
-    }
-#endif
-    return;
-  }
-
-  SetElementFlag(ElementFlags::kIsInCanvasSubtree, value);
-  // Note that this call leads to HTMLFrameOwnerElement updating iframes.
-  DidChangeIsInCanvasSubtree(propagation_behavior);
-  if (!value && IsA<HTMLCanvasElement>(*this)) {
-    // Nested canvas element must reset the value to true.
-    value = true;
-  }
-
-  // Traverse flat-tree children:
-  // 1. If this element is a shadow host, traverse its shadow root (slotted
-  //    light DOM children will be reached via <slot>).
-  // 2. If this element is a slot with assigned nodes, traverse its assigned
-  //    nodes (skipping inactive fallback content).
-  // 3. Otherwise, traverse DOM children (for a slot with no assigned nodes,
-  //    this visits active fallback content).
-  if (ShadowRoot* shadow_root = GetShadowRoot()) {
-    for (Element& child : ElementTraversal::ChildrenOf(*shadow_root)) {
-      child.SetIsInCanvasSubtree(value, propagation_behavior);
-    }
-  } else if (auto* slot = ToHTMLSlotElementIfSupportsAssignmentOrNull(*this)) {
-    const HeapVector<Member<Node>> assigned_nodes =
-        slot->AssignedNodesNoRecalc();
-    for (Node* node : assigned_nodes) {
-      if (auto* child = DynamicTo<Element>(node);
-          child && child->AssignedSlotWithoutRecalc() == slot) {
-        child->SetIsInCanvasSubtree(value, propagation_behavior);
-      }
-    }
-    // Fallback content
-    for (Element& child : ElementTraversal::ChildrenOf(*this)) {
-      child.SetIsInCanvasSubtree(value && slot->AssignedNodesNoRecalc().empty(),
-                                 propagation_behavior);
-    }
-  } else {
-    for (Element& child : ElementTraversal::ChildrenOf(*this)) {
-      child.SetIsInCanvasSubtree(value, propagation_behavior);
-    }
-  }
-  if (const NodeRareData* rare_data = RareData()) {
-    for (PseudoElement* pseudo_element : rare_data->GetPseudoElements()) {
-      pseudo_element->SetIsInCanvasSubtree(value, propagation_behavior);
-    }
-  }
-}
-
-bool Element::IsCanvasOrInCanvasSubtree() const {
-  if (IsInCanvasSubtree()) {
-    return true;
-  }
-  if (IsA<HTMLCanvasElement>(*this)) {
-    return true;
-  }
-  return false;
-}
-
-void Element::DidChangeIsInCanvasSubtree(CanvasSubtreePropagation) {
-  if (IsLink() && GetComputedStyle()) {
-    SetNeedsStyleRecalc(kLocalStyleChange,
-                        StyleChangeReasonForTracing::Create(
-                            style_change_reason::kFlatTreeChange));
-  }
-  if (auto* layout_object = GetLayoutObject()) {
-    layout_object->SetNeedsPaintPropertyUpdate();
-    layout_object->SetSubtreeShouldDoFullPaintInvalidation();
-    if (layout_object->HasLayer()) {
-      PaintLayer* layer = To<LayoutBoxModelObject>(layout_object)->Layer();
-      layer->SetFilterOnEffectNodeDirty();
-      layer->SetBackdropFilterOnEffectNodeDirty();
-    }
-  }
-}
-
 const gfx::Transform* Element::GetCanvasTransform() const {
   if (const NodeRareData* data = RareData()) {
     return data->GetCanvasTransform();
@@ -4759,7 +4574,8 @@ const gfx::Transform* Element::GetCanvasTransform() const {
 }
 
 const gfx::Transform* Element::GetUsedCanvasTransform() const {
-  return CanvasForDrawing() ? GetCanvasTransform() : nullptr;
+  const gfx::Transform* transform = GetCanvasTransform();
+  return transform && CanvasForDrawing() ? transform : nullptr;
 }
 
 void Element::SetCanvasTransform(const gfx::Transform& transform) {
@@ -4789,7 +4605,8 @@ FloatClipRect Element::GetCanvasClip() const {
 }
 
 FloatClipRect Element::GetUsedCanvasClip() const {
-  return CanvasForDrawing() ? GetCanvasClip() : FloatClipRect();
+  FloatClipRect clip = GetCanvasClip();
+  return !clip.IsInfinite() && CanvasForDrawing() ? clip : FloatClipRect();
 }
 
 void Element::SetCanvasClip(const FloatClipRect& clip) {
@@ -4901,8 +4718,6 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
     Fullscreen::ElementRemoved(*this);
     document.RemoveFromTopLayerImmediately(this);
   }
-
-  SetIsInCanvasSubtree(false);
 
   if (NodeRareData* data = RareData()) {
     data->ClearFocusgroupData();
@@ -11194,12 +11009,17 @@ bool Element::ShouldStoreComputedStyle(const ComputedStyle& style) const {
   return style.Display() == EDisplay::kContents;
 }
 
+bool Element::HasInCanvasSubtreeStyle() const {
+  const ComputedStyle* style = GetComputedStyle();
+  return style && style->IsInCanvasSubtree();
+}
+
 HTMLCanvasElement* Element::CanvasForDrawing() const {
   if (!RuntimeEnabledFeatures::CanvasDrawElementEnabled(
           GetDocument().GetExecutionContext())) {
     return nullptr;
   }
-  if (!isConnected() || !IsInCanvasSubtree() || IsPseudoElement()) {
+  if (!isConnected() || IsPseudoElement()) {
     return nullptr;
   }
 
@@ -12420,16 +12240,6 @@ void Element::SetContainsPersistentVideo(bool value) {
 void Element::SetIsInTopLayer(bool in_top_layer) {
   if (IsInTopLayer() == in_top_layer) {
     return;
-  }
-
-  if (IsInCanvasSubtree()) {
-    // A popover inside a canvas subtree does not render with privacy
-    // protections when in the top layer. So treat transitioning between top
-    // layer states as equivalent to moving in or out of the canvas subtree.
-    // Moving into or out of the top layer does not by itself imply a change in
-    // IsInCanvasSubtree state, so kAlways is used to force invalidation.
-    SetIsInCanvasSubtree(IsInCanvasSubtree(),
-                         CanvasSubtreePropagation::kAlways);
   }
 
   bool user_action_stops_at_top_layer =

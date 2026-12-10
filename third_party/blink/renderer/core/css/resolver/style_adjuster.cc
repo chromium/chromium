@@ -840,10 +840,6 @@ void StyleAdjuster::AdjustOverflow(ComputedStyleBuilder& builder,
 }
 
 static bool IsCanvasWithContentDrawable(const Element* element) {
-  if (!element || !element->IsCanvasOrInCanvasSubtree()) {
-    return false;
-  }
-
   if (const auto* canvas = DynamicTo<HTMLCanvasElement>(element)) {
     return canvas->IsContentDrawable();
   }
@@ -854,8 +850,9 @@ static bool IsCanvasWithContentDrawable(const Element* element) {
 // Direct children of a <canvas content=drawable> element have their style
 // adjusted to be blockified and have static position.
 // See: https://github.com/WICG/html-in-canvas
-static bool IsContentDrawableCanvasChild(const Element* element) {
-  if (!element || !element->IsInCanvasSubtree()) {
+static bool IsContentDrawableCanvasChild(const ComputedStyleBuilder& builder,
+                                         const Element* element) {
+  if (!builder.IsInCanvasSubtree() || !element) {
     return false;
   }
   const auto* parent_canvas = DynamicTo<HTMLCanvasElement>(
@@ -868,7 +865,8 @@ void StyleAdjuster::AdjustStyleForDisplay(
     const ComputedStyle& layout_parent_style,
     const Element* element,
     Document* document) {
-  bool is_immediate_canvas_child = IsContentDrawableCanvasChild(element);
+  bool is_immediate_canvas_child =
+      IsContentDrawableCanvasChild(builder, element);
 
   if ((layout_parent_style.BlockifiesChildren() && !HostIsInputFile(element)) ||
       is_immediate_canvas_child) {
@@ -1264,6 +1262,10 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
   const auto* styled_svg_element =
       svg_element ? To<SVGElement>(state.GetStyledElement()) : nullptr;
 
+  if (state.IsInCanvasSubtree()) {
+    builder.SetIsInCanvasSubtree(true);
+  }
+
   auto* html_element = DynamicTo<HTMLElement>(element);
   if (html_element &&
       (builder.Display() != EDisplay::kNone ||
@@ -1399,7 +1401,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
   // https://github.com/WICG/html-in-canvas
   // The `content=drawable` attribute ... causes descendants of the <canvas>
   // with the `drawable` attribute to imply `isolation: isolate`.
-  if (element && element->CanvasForDrawing()) {
+  if (builder.IsInCanvasSubtree() && element && element->CanvasForDrawing()) {
     builder.SetIsolation(EIsolation::kIsolate);
   }
 
@@ -1732,10 +1734,11 @@ bool StyleAdjuster::IsCacheCompatible(
 }
 
 StyleAdjuster::ElementTypeForCache StyleAdjuster::GetElementTypeCacheKey(
-    const ComputedStyle& layout_parent_style,
-    const Element& element) {
+    const StyleResolverState& state) {
   // NOTE: As described in the .h file, kIsNotElement is a special value
   // for “cannot cache style adjustment for this element”.
+
+  const Element& element = state.GetElement();
 
   // Has special handling for top-layer, blockification, stacking context
   // and many other things.
@@ -1751,7 +1754,7 @@ StyleAdjuster::ElementTypeForCache StyleAdjuster::GetElementTypeCacheKey(
 
   // Has special handling in a number of places (including depending on
   // parents' IsContentDrawable() status).
-  if (element.IsCanvasOrInCanvasSubtree()) {
+  if (state.IsInCanvasSubtree()) {
     return {ElementType::kIsNotElement};
   }
 
@@ -1773,7 +1776,7 @@ StyleAdjuster::ElementTypeForCache StyleAdjuster::GetElementTypeCacheKey(
   // If the layout parent style inlinifies children, we need to do a tree walk
   // to find out if our (non-replaced) parent is a field set of media element
   // (see ShouldBeInlinified()).
-  if (layout_parent_style.InlinifiesChildren()) {
+  if (state.LayoutParentStyle()->InlinifiesChildren()) {
     return {ElementType::kIsNotElement};
   }
 

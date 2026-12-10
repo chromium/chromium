@@ -2019,11 +2019,9 @@ class CORE_EXPORT Document : public ContainerNode,
   // Queues `element` to have privacy-sensitive state (such as autofill
   // previews on form controls or the installed state on <install> elements)
   // cleared because it entered a canvas subtree. That can mutate the DOM and
-  // run script, so it can't be done where elements enter a canvas subtree
-  // (e.g. during slot assignment recalc). See
+  // run script, so it can't be done during style recalc. See
   // Element::ClearSensitiveStateForCanvas().
   void ScheduleClearSensitiveStateForCanvas(Element&);
-  void UnscheduleClearSensitiveStateForCanvas(Element&);
   // Clears the privacy-sensitive state queued above. Can run script. Returns
   // true if any element's state actually changed. Called from the document
   // lifecycle, before paint.

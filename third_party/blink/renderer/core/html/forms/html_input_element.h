@@ -550,9 +550,6 @@ class CORE_EXPORT HTMLInputElement
   void RemoveFromRadioButtonGroup();
   void AdjustStyle(ComputedStyleBuilder&) override;
 
-  void DidChangeIsInCanvasSubtree(CanvasSubtreePropagation) final;
-  bool ClearSuggestedValueForCanvas() final;
-
   static constexpr int kDefaultSize = 20;
 
   AtomicString name_;

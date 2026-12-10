@@ -336,8 +336,8 @@ TEST_F(WebFormControlElementTest, TextControlSlottedPreviewDisabledInCanvas) {
 
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(GetElementById("input_id")->IsInCanvasSubtree());
-  EXPECT_TRUE(GetElementById("textarea_id")->IsInCanvasSubtree());
+  EXPECT_TRUE(GetElementById("input_id")->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(GetElementById("textarea_id")->HasInCanvasSubtreeStyle());
 
   input.SetSuggestedValue("input_suggestion");
   textarea.SetSuggestedValue("textarea_suggestion");
@@ -375,8 +375,9 @@ TEST_F(WebFormControlElementTest, TextControlPreviewDisabledWhenMovingToSlot) {
   WebFormControlElement textarea(
       DynamicTo<HTMLFormControlElement>(textarea_elmt));
 
-  EXPECT_FALSE(input_elmt->IsInCanvasSubtree());
-  EXPECT_FALSE(textarea_elmt->IsInCanvasSubtree());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(input_elmt->HasInCanvasSubtreeStyle());
+  EXPECT_FALSE(textarea_elmt->HasInCanvasSubtreeStyle());
 
   input.SetSuggestedValue("input_suggestion");
   textarea.SetSuggestedValue("textarea_suggestion");
@@ -392,8 +393,8 @@ TEST_F(WebFormControlElementTest, TextControlPreviewDisabledWhenMovingToSlot) {
   host->moveBefore(form, nullptr, ASSERT_NO_EXCEPTION);
   UpdateAllLifecyclePhasesForTest();
 
-  EXPECT_TRUE(input_elmt->IsInCanvasSubtree());
-  EXPECT_TRUE(textarea_elmt->IsInCanvasSubtree());
+  EXPECT_TRUE(input_elmt->HasInCanvasSubtreeStyle());
+  EXPECT_TRUE(textarea_elmt->HasInCanvasSubtreeStyle());
 
   // Moving the element into a canvas subtree should suppress painting autofill
   // suggestions, as these can leak the information to javascript.
@@ -433,7 +434,7 @@ TEST_F(WebFormControlElementTest,
   WebFormControlElement select(
       DynamicTo<HTMLFormControlElement>(GetElementById("select_id")));
 
-  EXPECT_TRUE(input.Unwrap<HTMLInputElement>()->IsInCanvasSubtree());
+  EXPECT_TRUE(input.Unwrap<HTMLInputElement>()->HasInCanvasSubtreeStyle());
   input.SetSuggestedValue("input_suggestion");
   textarea.SetSuggestedValue("textarea_suggestion");
   select.SetSuggestedValue("Foo");
@@ -664,10 +665,10 @@ TEST_F(WebFormControlElementTest,
   {
     SlotAssignmentRecalcInProgressScope::ForbidFlatTreeTraversal forbid;
 
-    // The dynamic check IsInCanvasSubtree() should correctly return true,
-    // crossing the local owner boundary to the iframe even when traversal is
-    // forbidden.
-    EXPECT_TRUE(inner_input.Unwrap<HTMLInputElement>()->IsInCanvasSubtree());
+    // `HasInCanvasSubtreeStyle()` should correctly return true, crossing the
+    // local owner boundary to the iframe even when traversal is forbidden.
+    EXPECT_TRUE(
+        inner_input.Unwrap<HTMLInputElement>()->HasInCanvasSubtreeStyle());
   }
 }
 
@@ -824,17 +825,39 @@ TEST_F(WebFormControlElementTest,
       DynamicTo<HTMLInputElement>(GetElementById("input"));
   GetDocument().UpdateStyleAndLayoutTree();
 
-  EXPECT_TRUE(input->IsInCanvasSubtree());
-  EXPECT_TRUE(input->IsCanvasOrInCanvasSubtree());
+  EXPECT_TRUE(input->HasInCanvasSubtreeStyle());
 
   // Unslot the input element so it is removed from the flat tree.
   input->setAttribute(html_names::kSlotAttr, AtomicString("nonexistent"));
   GetDocument().UpdateStyleAndLayoutTree();
 
-  EXPECT_FALSE(input->IsInCanvasSubtree());
-  // When removed from the flat tree (RemovedFromFlatTree), its canvas subtree
-  // state should be updated so IsCanvasOrInCanvasSubtree() is false.
-  EXPECT_FALSE(input->IsCanvasOrInCanvasSubtree());
+  EXPECT_FALSE(input->GetComputedStyle());
+}
+
+TEST_F(WebFormControlElementTest,
+       SelectPreviewWithEmptyOptionValueDisabledInCanvas) {
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(R"(
+    <form>
+      <select id="select_id" drawable>
+        <option value="Bar">Bar</option>
+        <option value="">SecretLabel</option>
+      </select>
+      <canvas id="canvas" content=drawable></canvas>
+    </form>
+  )");
+
+  WebFormControlElement select(
+      DynamicTo<HTMLFormControlElement>(GetElementById("select_id")));
+
+  select.SetSuggestedValue(WebString::FromUtf8(""));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(select.GetAutofillState(), WebAutofillState::kPreviewed);
+
+  // Moving the select into a canvas subtree should clear the preview even when
+  // the previewed option's value attribute is the empty string.
+  GetElementById("canvas")->appendChild(GetElementById("select_id"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(select.GetAutofillState(), WebAutofillState::kNotFilled);
 }
 
 class WebFormControlElementSetAutofillValueTest

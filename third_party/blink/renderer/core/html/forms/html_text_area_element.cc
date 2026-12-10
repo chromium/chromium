@@ -716,41 +716,12 @@ void HTMLTextAreaElement::setDefaultValue(const String& default_value) {
 }
 
 void HTMLTextAreaElement::SetSuggestedValue(const String& value) {
-  String sanitized_value = value;
-  if (IsInCanvasSubtree()) {
-    // Hide suggested values when under canvas, to prevent leaking this
-    // information to javascript.
-    sanitized_value = String();
-  }
-  TextControlElement::SetSuggestedValue(sanitized_value);
-  SetAutofillState(!sanitized_value.empty() ? WebAutofillState::kPreviewed
-                                            : WebAutofillState::kNotFilled);
+  TextControlElement::SetSuggestedValue(value);
+  SetAutofillState(!value.empty() ? WebAutofillState::kPreviewed
+                                  : WebAutofillState::kNotFilled);
   SetNeedsStyleRecalc(
       kSubtreeStyleChange,
       StyleChangeReasonForTracing::Create(style_change_reason::kControlValue));
-}
-
-void HTMLTextAreaElement::DidChangeIsInCanvasSubtree(
-    CanvasSubtreePropagation propagation_behavior) {
-  TextControlElement::DidChangeIsInCanvasSubtree(propagation_behavior);
-  if (IsInCanvasSubtree()) {
-    // Hide suggested values when under canvas, to prevent leaking this
-    // information to javascript. Clearing the value mutates the user-agent
-    // shadow tree, which is not allowed during slot assignment recalc, so it
-    // is cleared later in the document lifecycle, before paint.
-    ScheduleClearSuggestedValueForCanvas();
-  }
-}
-
-bool HTMLTextAreaElement::ClearSuggestedValueForCanvas() {
-  // SetSuggestedValue(String()) also resets the autofill state, so it is
-  // needed even without a suggested value.
-  if (SuggestedValue().IsNull() &&
-      GetAutofillState() == WebAutofillState::kNotFilled) {
-    return false;
-  }
-  SetSuggestedValue(String());
-  return true;
 }
 
 String HTMLTextAreaElement::validationMessage() const {

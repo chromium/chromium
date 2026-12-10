@@ -50,7 +50,7 @@ void HTMLCanvasPainter::PaintReplaced(const PaintInfo& paint_info,
         .MarkFirstContentfulPaint();
   }
 
-  if (canvas->IsInCanvasSubtree()) {
+  if (layout_html_canvas_.IsInCanvasSubtree()) {
     if (DrawingRecorder::UseCachedDrawingIfPossible(
             context, layout_html_canvas_, paint_info.phase)) {
       return;

@@ -396,11 +396,6 @@ void HTMLSelectElement::SetSuggestedOption(HTMLOptionElement* option) {
   if (option && option->OwnerSelectElement() != this) {
     return;
   }
-  if (IsCanvasOrInCanvasSubtree()) {
-    // Hide suggested values when under canvas, to prevent leaking this
-    // information to javascript.
-    option = nullptr;
-  }
   if (suggested_option_ == option) {
     return;
   }
@@ -409,6 +404,9 @@ void HTMLSelectElement::SetSuggestedOption(HTMLOptionElement* option) {
                           : WebAutofillState::kNotFilled);
 
   select_type_->DidSetSuggestedOption(option);
+  SetNeedsStyleRecalc(
+      kLocalStyleChange,
+      StyleChangeReasonForTracing::Create(style_change_reason::kControlValue));
 }
 
 bool HTMLSelectElement::IsPresentationAttribute(
@@ -933,27 +931,6 @@ int HTMLSelectElement::SelectedListIndex() const {
     ++index;
   }
   return -1;
-}
-
-void HTMLSelectElement::DidChangeIsInCanvasSubtree(
-    CanvasSubtreePropagation propagation_behavior) {
-  HTMLFormControlElementWithState::DidChangeIsInCanvasSubtree(
-      propagation_behavior);
-  if (IsInCanvasSubtree() && suggested_option_) {
-    // Hide suggested values when under canvas, to prevent leaking this
-    // information to javascript. SetSuggestedOption() updates the user-agent
-    // shadow tree, which is not allowed during slot assignment recalc, so it
-    // runs later in the document lifecycle, before paint.
-    ScheduleClearSuggestedValueForCanvas();
-  }
-}
-
-bool HTMLSelectElement::ClearSuggestedValueForCanvas() {
-  if (!suggested_option_) {
-    return false;
-  }
-  SetSuggestedOption(nullptr);
-  return true;
 }
 
 void HTMLSelectElement::OptionSelectionStateChanged(HTMLOptionElement* option,

@@ -205,10 +205,14 @@ void LayoutSVGResourceContainer::StyleDidChange(
   NOT_DESTROYED();
   LayoutSVGHiddenContainer::StyleDidChange(diff, old_style, new_style,
                                            style_change_context);
-  if (old_style)
-    return;
-  // The resource has been attached.
-  InvalidateClientsIfActiveResource();
+  if (!old_style ||
+      old_style->IsInCanvasSubtree() != new_style.IsInCanvasSubtree()) {
+    // The resource has been attached, or moved into or out of a canvas subtree.
+    if (old_style) {
+      RemoveAllClientsFromCache();
+    }
+    InvalidateClientsIfActiveResource();
+  }
 }
 
 bool LayoutSVGResourceContainer::FindCycle() const {

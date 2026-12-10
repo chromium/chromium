@@ -560,18 +560,29 @@ information.
     and descendants with the `drawable` attribute establish a containing block
     for fixed and absolute positioned descendants via
     `LayoutObject::ComputeIsFixedContainer`.
-*   **Element and LayoutObject helpers**: `Element` and `LayoutObject` provide
-    DOM-based helpers `IsCanvasOrInCanvasSubtree()` and `IsInCanvasSubtree()`
-    (true for any flat-tree descendant of a `<canvas>`, including non-drawable
-    and top-layer elements), as well as `Element::CanvasForDrawing()` and
-    `LayoutObject::CanvasForDrawingLayoutObject()` to retrieve the target
+*   **ComputedStyle, Element, and LayoutObject helpers**: `ComputedStyle` and
+    `LayoutObject` provide `IsInCanvasSubtree()`, and `Element` provides
+    `HasInCanvasSubtreeStyle()` (true for any styled/layout descendant in the
+    flat-tree subtree of a `<canvas>`, including non-drawable and top-layer
+    elements). `Element::CanvasForDrawing()` and
+    `LayoutObject::CanvasForDrawingLayoutObject()` retrieve the target
     `<canvas content=drawable>` for `[drawable]` elements. During PrePaint and
     paint, `EffectPaintPropertyNode::IsInDrawableCanvasSubtree()` tracks
     whether an object is actually within a painted `[drawable]` subtree
     (excluding non-drawable canvas subtrees and top-layer elements).
+*   **`display: none` and `ComputedStyle`**: Ordinary `display: none` subtrees
+    do not store `ComputedStyle` during style recalc (`Element::GetComputedStyle()`
+    is null), though `display: none` elements that store style via
+    `Element::ShouldStoreComputedStyle` (such as SVG `<stop>` or closed `<select>`
+    pickers) or styles materialized on-demand via `Element::EnsureComputedStyle`
+    (e.g., for `getComputedStyle()`) still compute `IsInCanvasSubtree()` as
+    true. An `<iframe>` without a `LayoutEmbeddedContent` (for example,
+    `display: none`, display-locked, or inside a `<canvas>` without
+    `content=drawable`) does not propagate `IsInCanvasSubtree()` to its child
+    `LocalFrame`.
 
 ### Canvas Transform
-*   **Canvas transform**: `getElementTransform()` on `CanvasRenderingContext2D` returns
+*   **Canvas transform**: `getElementTransform()` on `HTMLCanvasElement` returns
     the transform applied to an element mapping its border box, before CSS
     transforms, to the canvas coordinate space. Canvas transforms are set via
     `canvas.updateElementGeometry(element, { canvasTransform })` (or automatically

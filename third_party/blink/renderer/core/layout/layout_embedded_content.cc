@@ -139,6 +139,15 @@ void LayoutEmbeddedContent::PropagateZoomFactor(double zoom_factor) {
   }
 }
 
+void LayoutEmbeddedContent::PropagateIsInCanvasSubtree(
+    bool is_in_canvas_subtree) {
+  NOT_DESTROYED();
+  if (auto* child_frame_view =
+          DynamicTo<LocalFrameView>(GetEmbeddedContentView())) {
+    child_frame_view->GetFrame().SetIsInCanvasSubtree(is_in_canvas_subtree);
+  }
+}
+
 bool LayoutEmbeddedContent::IsPointInEmbeddedContent(
     const PhysicalOffset& point) const {
   NOT_DESTROYED();
@@ -301,6 +310,10 @@ void LayoutEmbeddedContent::StyleDidChange(
   if (!old_style || new_style.EffectiveZoom() != old_style->EffectiveZoom()) {
     PropagateZoomFactor(new_style.EffectiveZoom());
   }
+  if (!old_style ||
+      new_style.IsInCanvasSubtree() != old_style->IsInCanvasSubtree()) {
+    PropagateIsInCanvasSubtree(new_style.IsInCanvasSubtree());
+  }
 
   if (old_style &&
       new_style.VisibleToHitTesting() == old_style->VisibleToHitTesting()) {
@@ -362,6 +375,7 @@ void LayoutEmbeddedContent::UpdateOnEmbeddedContentViewChange() {
       UpdateGeometry(*embedded_content_view);
     }
     PropagateZoomFactor(Style().EffectiveZoom());
+    PropagateIsInCanvasSubtree(Style().IsInCanvasSubtree());
     if (Style().Visibility() != EVisibility::kVisible) {
       embedded_content_view->Hide();
     } else {

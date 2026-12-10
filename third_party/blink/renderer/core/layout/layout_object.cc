@@ -2032,9 +2032,12 @@ bool LayoutObject::ComputeIsFixedContainer(const ComputedStyle& style) const {
     return true;
   }
   // https://github.com/WICG/html-in-canvas
-  const auto* element = DynamicTo<Element>(GetNode());
-  if (element && element->CanvasForDrawing()) {
-    return true;
+  if (style.IsInCanvasSubtree()) {
+    if (const auto* element = DynamicTo<Element>(GetNode())) {
+      if (element->CanvasForDrawing()) {
+        return true;
+      }
+    }
   }
   // Direct children of `<canvas content=drawable>` also contain fixed/absolute
   // positioned descendants so they cannot escape the canvas subtree.
@@ -4045,7 +4048,7 @@ gfx::QuadF LayoutObject::AncestorToLocalQuad(
 LayoutHTMLCanvas* LayoutObject::CanvasForDrawingLayoutObject() const {
   NOT_DESTROYED();
   // TODO(crbug.com/532229486): Support element canvas transform for SVG.
-  if (!IsBoxModelObject() || IsSVGChild()) {
+  if (!IsBoxModelObject() || IsSVGChild() || !Style().IsInCanvasSubtree()) {
     return nullptr;
   }
   if (const auto* element = DynamicTo<Element>(GetNode())) {
@@ -6081,26 +6084,6 @@ bool LayoutObject::IsBackdropForOverscrollAreaParent() const {
           kPseudoIdOverscrollAreaParent);
   return parent && overscroll_parent &&
          overscroll_parent->GetLayoutObject() == parent;
-}
-
-bool LayoutObject::IsCanvasOrInCanvasSubtree() const {
-  if (auto* element = DynamicTo<Element>(GetNode())) {
-    return element->IsCanvasOrInCanvasSubtree();
-  }
-  return IsInCanvasSubtree();
-}
-
-bool LayoutObject::IsInCanvasSubtree() const {
-  if (auto* node = GetNode()) {
-    if (auto* element = DynamicTo<Element>(node)) {
-      return element->IsInCanvasSubtree();
-    }
-    if (auto* document = DynamicTo<Document>(node)) {
-      auto* owner = document->LocalOwner();
-      return owner && owner->IsInCanvasSubtree();
-    }
-  }
-  return Parent() && Parent()->IsCanvasOrInCanvasSubtree();
 }
 
 }  // namespace blink

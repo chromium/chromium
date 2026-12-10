@@ -12,6 +12,7 @@
 #include "third_party/blink/public/strings/grit/permission_element_strings.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_install_result.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_install_result_event_init.h"
+#include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
@@ -139,10 +140,11 @@ void HTMLInstallElement::OnIsInstalledResult(bool is_installed) {
 }
 
 void HTMLInstallElement::UpdateAppearanceTask(bool is_installed) {
-  ApplyAppearance(is_installed && !IsInCanvasSubtree());
+  ApplyAppearance(is_installed);
 }
 
 void HTMLInstallElement::ApplyAppearance(bool show_as_launch) {
+  const bool show_as_launch_changed = show_as_launch_ != show_as_launch;
   show_as_launch_ = show_as_launch;
 
   // TODO(crbug.com/467103133): Render site-specific information.
@@ -154,6 +156,11 @@ void HTMLInstallElement::ApplyAppearance(bool show_as_launch) {
   CHECK(message_id);
   permission_text_span()->setInnerText(inner_text);
   UpdateIcon(mojom::blink::PermissionName::WEB_APP_INSTALLATION);
+  // Ensure DidRecalcStyle() runs so installed state is cleared under canvas.
+  if (show_as_launch_changed) {
+    SetNeedsStyleRecalc(kLocalStyleChange, StyleChangeReasonForTracing::Create(
+                                               style_change_reason::kControl));
+  }
 }
 
 void HTMLInstallElement::UpdateIcon(mojom::blink::PermissionName permission) {
@@ -168,21 +175,15 @@ bool HTMLInstallElement::IsURLAttribute(const Attribute& attr) const {
          HTMLCapabilityElementBase::IsURLAttribute(attr);
 }
 
-void HTMLInstallElement::DidChangeIsInCanvasSubtree(
-    CanvasSubtreePropagation propagation_behavior) {
-  // Reachable from slot assignment recalc; see "Recalc hooks" in
-  // slot_assignment.h. Clearing mutates the user-agent shadow tree, so it is
-  // deferred to the document lifecycle before paint.
-  HTMLCapabilityElementBase::DidChangeIsInCanvasSubtree(propagation_behavior);
-  if (IsInCanvasSubtree() && show_as_launch_) {
-    GetDocument().ScheduleClearSensitiveStateForCanvas(*this);
-  }
-}
-
-void HTMLInstallElement::DidMoveToNewDocument(Document& old_document) {
-  HTMLCapabilityElementBase::DidMoveToNewDocument(old_document);
-  old_document.UnscheduleClearSensitiveStateForCanvas(*this);
-  if (IsInCanvasSubtree() && show_as_launch_) {
+void HTMLInstallElement::DidRecalcStyle(const StyleRecalcChange change) {
+  HTMLCapabilityElementBase::DidRecalcStyle(change);
+  // Hide installed state when under canvas, to prevent leaking this
+  // information to javascript. Clearing updates the user-agent shadow tree,
+  // which isn't allowed during style recalc, so it is deferred to the document
+  // lifecycle before paint. There is no need to handle the case when an
+  // element is moved outside a canvas subtree, and it is okay to leave the
+  // installed state hidden.
+  if (HasInCanvasSubtreeStyle() && show_as_launch_) {
     GetDocument().ScheduleClearSensitiveStateForCanvas(*this);
   }
 }

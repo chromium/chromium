@@ -715,8 +715,7 @@ of rules (R1-R7). In short, for authors of new flat tree consumers:
 
 - If you are inside one of the slot assignment recalc hooks
   (`Element::ManuallyAssignSlots()`), you may not read the flat tree.
-- If you are a `DidChange*` hook reachable from recalc
-  (`Element::DidChangeIsInCanvasSubtree()`, `Node::FlatTreeParentChanged()`,
+- If you are a hook reachable from recalc (`Node::FlatTreeParentChanged()`,
   `Node::RemovedFromFlatTree()`), you must not run script, dispatch events,
   mutate the DOM, change focus, or dirty slot assignment. You may mark style or
   layout-tree dirty, detach layout trees, update node flags, notify

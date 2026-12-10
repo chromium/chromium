@@ -509,8 +509,7 @@ bool IsHiddenTextNodeRelevantForAccessibility(const Text& text_node,
     return true;
 
   // If unrendered and in <canvas>, consider even whitespace relevant.
-  if (text_node.ParentOrShadowHostElement() &&
-      text_node.ParentOrShadowHostElement()->IsCanvasOrInCanvasSubtree()) {
+  if (AXObject::IsNodeInCanvasSubtree(&text_node)) {
     return true;
   }
 

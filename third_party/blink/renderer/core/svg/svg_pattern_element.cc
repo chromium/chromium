@@ -223,7 +223,8 @@ const SVGPatternElement* SVGPatternElement::ReferencedElement() const {
 PatternAttributes SVGPatternElement::CollectPatternAttributes() const {
   HeapHashSet<Member<const SVGPatternElement>> processed_patterns;
   const SVGPatternElement* current = this;
-  bool is_in_canvas_subtree = IsInCanvasSubtree();
+  bool is_in_canvas_subtree =
+      GetLayoutObject() && GetLayoutObject()->IsInCanvasSubtree();
 
   PatternAttributes attributes;
   while (true) {
@@ -238,7 +239,8 @@ PatternAttributes SVGPatternElement::CollectPatternAttributes() const {
     // are following a reference chain that started inside the canvas subtree
     // and an element outside the subtree is found.
     if (!current || !current->GetLayoutObject() ||
-        (is_in_canvas_subtree && !current->IsInCanvasSubtree())) {
+        (is_in_canvas_subtree &&
+         !current->GetLayoutObject()->IsInCanvasSubtree())) {
       break;
     }
     // Cycle detection.

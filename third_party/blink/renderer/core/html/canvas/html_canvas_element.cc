@@ -647,7 +647,7 @@ void HTMLCanvasElement::configureHighDynamicRange(
 }
 
 bool HTMLCanvasElement::ShouldSkipPaintInvalidation() const {
-  if (IsInCanvasSubtree()) {
+  if (GetLayoutObject() && GetLayoutObject()->IsInCanvasSubtree()) {
     // Canvases in a canvas subtree must invalidate paint so that ancestor
     // canvases fire paint events when they change.
     return false;
@@ -772,7 +772,8 @@ void HTMLCanvasElement::OnAccelerationDisabled() {
 }
 
 void HTMLCanvasElement::SetNeedsCompositingUpdate() {
-  if (IsInCanvasSubtree() && IsContentDrawable()) {
+  if (GetLayoutObject() && GetLayoutObject()->IsInCanvasSubtree() &&
+      IsContentDrawable()) {
     // Nested content=drawable canvases cannot be composited and do not need
     // repainting when their resource provider or context updates.
     return;
@@ -2115,11 +2116,10 @@ void HTMLCanvasElement::SetOffscreenCanvasResource(
   // into its ancestor canvas's drawable paint record, so each new frame must
   // invalidate paint, as DidDraw() does for other contexts, so that ancestor
   // canvases fire paint events.
-  if (IsInCanvasSubtree()) {
-    if (LayoutObject* layout_object = GetLayoutObject()) {
-      layout_object->SetShouldDoFullPaintInvalidationWithoutLayoutChange(
-          PaintInvalidationReason::kImage);
-    }
+  if (LayoutObject* layout_object = GetLayoutObject();
+      layout_object && layout_object->IsInCanvasSubtree()) {
+    layout_object->SetShouldDoFullPaintInvalidationWithoutLayoutChange(
+        PaintInvalidationReason::kImage);
   }
 
   if (accessibility_manager_) {

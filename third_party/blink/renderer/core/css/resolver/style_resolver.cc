@@ -2044,23 +2044,10 @@ void StyleResolver::ApplyBaseStyleNoCache(
     }
   }
 
-  // For performance avoid stack initialization on this large object.
-  STACK_UNINITIALIZED ElementRuleCollector collector(
-      state.ElementContext(), style_recalc_context, selector_filter_,
-      cascade.MutableMatchResult(), state.InsideLink());
-
-  if (element->IsPseudoElement()) {
-    GetDocument().GetStyleEngine().EnsureUAStyleForPseudoElement(
-        element->GetPseudoIdForStyling());
-  } else if (style_request.IsPseudoStyleRequest()) {
-    collector.SetPseudoElementStyleRequest(style_request);
-    GetDocument().GetStyleEngine().EnsureUAStyleForPseudoElement(
-        style_request.pseudo_id);
-  }
-
   if (!state.ParentStyle()) {
     // We have no parent so use the initial style as the parent. Note that we
-    // need to do this before MPC lookup, so that the parent comparison (to
+    // need to do this before ElementRuleCollector (which evaluates
+    // state.InsideLink()) and MPC lookup, so that the parent comparison (to
     // determine if we have a hit on inherited properties) is correctly
     // determined.
     state.SetParentStyle(InitialStyleForElement());
@@ -2076,6 +2063,20 @@ void StyleResolver::ApplyBaseStyleNoCache(
               IsA<HTMLSlotElement>(element->parentNode())) &&
              !LayoutTreeBuilderTraversal::ParentElement(*element));
     }
+  }
+
+  // For performance avoid stack initialization on this large object.
+  STACK_UNINITIALIZED ElementRuleCollector collector(
+      state.ElementContext(), style_recalc_context, selector_filter_,
+      cascade.MutableMatchResult(), state.InsideLink());
+
+  if (element->IsPseudoElement()) {
+    GetDocument().GetStyleEngine().EnsureUAStyleForPseudoElement(
+        element->GetPseudoIdForStyling());
+  } else if (style_request.IsPseudoStyleRequest()) {
+    collector.SetPseudoElementStyleRequest(style_request);
+    GetDocument().GetStyleEngine().EnsureUAStyleForPseudoElement(
+        style_request.pseudo_id);
   }
 
   if (style_request.rules_to_include == StyleRequest::kUAOnly) {
@@ -2684,6 +2685,10 @@ ComputedStyleBuilder StyleResolver::InitialStyleBuilderForElement() const {
   builder.SetZoom(InitialZoom());
   builder.SetEffectiveZoom(InitialZoom());
   builder.SetInForcedColorsMode(GetDocument().InForcedColorsMode());
+  if (GetDocument().GetFrame() &&
+      GetDocument().GetFrame()->IsInCanvasSubtree()) {
+    builder.SetIsInCanvasSubtree(true);
+  }
   builder.SetTapHighlightColor(
       ComputedStyleInitialValues::InitialTapHighlightColor());
 
@@ -3131,8 +3136,8 @@ StyleResolver::CacheSuccess StyleResolver::ApplyMatchedCache(
     can_use_cache = false;
   }
 
-  element_type_for_style_adjuster = StyleAdjuster::GetElementTypeCacheKey(
-      *state.LayoutParentStyle(), element);
+  element_type_for_style_adjuster =
+      StyleAdjuster::GetElementTypeCacheKey(state);
 
   PseudoId style_type = FindStyleType(element, style_request);
   MatchedPropertiesCache::FindResult find_result =

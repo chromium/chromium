@@ -4133,23 +4133,11 @@ void Node::FlatTreeParentChanged() {
     GetDocument().GetStyleEngine().AddFlatTreeMovedNode(*this);
     GetDocument().ScheduleLayoutTreeUpdateIfNeeded();
   }
-  if (auto* element = DynamicTo<Element>(this)) {
-    bool is_in_canvas_subtree = false;
-    if (element->IsDocumentElement()) {
-      auto* owner = GetDocument().LocalOwner();
-      is_in_canvas_subtree = owner && owner->IsCanvasOrInCanvasSubtree();
-    } else {
-      auto* parent = GetStyleRecalcParent();
-      is_in_canvas_subtree = parent && parent->IsCanvasOrInCanvasSubtree();
-    }
-    element->SetIsInCanvasSubtree(is_in_canvas_subtree);
-  }
 }
 
 void Node::RemovedFromFlatTree() {
   if (Element* element = DynamicTo<Element>(this)) {
     element->DetachOverscroll();
-    element->SetIsInCanvasSubtree(false);
   }
 
   StyleEngine& engine = GetDocument().GetStyleEngine();

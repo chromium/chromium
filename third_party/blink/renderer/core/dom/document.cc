@@ -9902,22 +9902,16 @@ void Document::ScheduleClearSensitiveStateForCanvas(Element& element) {
   }
 }
 
-void Document::UnscheduleClearSensitiveStateForCanvas(Element& element) {
-  if (!elements_needing_canvas_sensitive_state_clear_.empty()) {
-    elements_needing_canvas_sensitive_state_clear_.erase(&element);
-  }
-}
-
 bool Document::ClearScheduledSensitiveStateForCanvas() {
   if (elements_needing_canvas_sensitive_state_clear_.empty()) {
     return false;
   }
-  // Check IsInCanvasSubtree() before clearing any element, since clearing can
-  // dirty style, mutate the DOM, and run script (which can queue more
-  // elements).
+  // Check HasInCanvasSubtreeStyle() before clearing any element, since
+  // clearing can dirty style, mutate the DOM, and run script (which can queue
+  // more elements).
   HeapVector<Member<Element>> elements;
   for (Element* element : elements_needing_canvas_sensitive_state_clear_) {
-    if (&element->GetDocument() == this && element->IsInCanvasSubtree()) {
+    if (&element->GetDocument() == this && element->HasInCanvasSubtreeStyle()) {
       elements.push_back(element);
     }
   }

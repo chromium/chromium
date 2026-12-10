@@ -114,7 +114,7 @@ bool SVGFilterPrimitiveStandardAttributes::StyleColorTaintsOrigin(
   // kInsideVisitedLink to kInsideUnvisitedLink so :visited colors never apply,
   // even though InternalVisited*Color() is still populated for links.
   return color.DependsOnCurrentColor() ||
-         (!IsInCanvasSubtree() &&
+         (!style.IsInCanvasSubtree() &&
           style.InsideLink() != EInsideLink::kNotInsideLink &&
           color != visited_color);
 }
@@ -126,7 +126,7 @@ bool SVGFilterPrimitiveStandardAttributes::StyleColorTaintsOrigin(
   // should have a LayoutObject here.
   DCHECK(layout_object);
   const ComputedStyle& style = layout_object->Style();
-  DCHECK(!IsInCanvasSubtree() ||
+  DCHECK(!style.IsInCanvasSubtree() ||
          style.InsideLink() != EInsideLink::kInsideVisitedLink);
   return StyleColorTaintsOrigin(style, color_property);
 }
