@@ -2171,7 +2171,7 @@ public class VerticalTabListCoordinator {
                             /* reorderFunction= */ (groupId, toPrevious) ->
                                     TabUiUtils.reorderTabGroup(
                                             mTabModelSelector.getCurrentModel(),
-                                            groupId,
+                                            groupId.getToken(),
                                             toPrevious),
                             TabClosingSource.VERTICAL_TAB_STRIP,
                             TabStripLayoutType.VERTICAL,
@@ -2179,7 +2179,7 @@ public class VerticalTabListCoordinator {
         }
         mTabItemHoverController.hideHoverCard();
         dismissActiveContextMenus();
-        mTabGroupContextMenuCoordinator.showMenu(rectProvider, tabGroupId);
+        mTabGroupContextMenuCoordinator.showMenu(rectProvider, TabGroupId.fromRawToken(tabGroupId));
         return true;
     }
 

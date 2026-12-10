@@ -61,7 +61,6 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.Token;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -156,7 +155,7 @@ public class TabStripDragHandlerTest {
     private static final float DRAG_MOVE_DISTANCE = 5f;
     private static final String[] SUPPORTED_TAB_MIME_TYPES = {"chrome/tab"};
     private static final String[] SUPPORTED_GROUP_MIME_TYPES = {"chrome/tab-group"};
-    private static final Token TAB_GROUP_ID = new Token(2L, 2L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private float mPosY;
     @Rule public MockitoRule mMockitoProcessorRule = MockitoJUnit.rule();
     @Mock private DragAndDropDelegate mDragDropDelegate;
@@ -446,8 +445,7 @@ public class TabStripDragHandlerTest {
     @Test
     public void test_startGroupDragAction_withOneGroupInMultiWindowMode_ReturnsTrue() {
         when(mTabModelSelector.getTotalTabCount()).thenReturn(2);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(2);
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(2);
         when(mMultiWindowUtils.isInMultiWindowMode(mActivity)).thenReturn(true);
         assertTrue(
                 "Should startGroupDragAction for last group in multi-window mode.",
@@ -494,8 +492,7 @@ public class TabStripDragHandlerTest {
     @Test
     public void test_startGroupDragAction_withOneGroupAndOneWindow_ReturnsFalse() {
         when(mTabModelSelector.getTotalTabCount()).thenReturn(2);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(2);
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(2);
         when(mMultiWindowUtils.isInMultiWindowMode(mActivity)).thenReturn(true);
         MultiWindowUtils.setVisibleTabbedTaskCountForTesting(1);
         assertFalse(
@@ -2207,8 +2204,8 @@ public class TabStripDragHandlerTest {
     private void setupTabGroup() {
         mGroupedTab1 = spy(MockTab.createAndInitialize(GROUPED_TAB_ID_1, mProfile));
         Tab groupedTab2 = spy(MockTab.createAndInitialize(GROUPED_TAB_ID_2, mProfile));
-        doReturn(TabGroupId.fromRawToken(TAB_GROUP_ID)).when(mGroupedTab1).getTabGroupId();
-        doReturn(TabGroupId.fromRawToken(TAB_GROUP_ID)).when(groupedTab2).getTabGroupId();
+        doReturn(TAB_GROUP_ID).when(mGroupedTab1).getTabGroupId();
+        doReturn(TAB_GROUP_ID).when(groupedTab2).getTabGroupId();
         mTabGroupBeingDragged.add(mGroupedTab1);
         mTabGroupBeingDragged.add(groupedTab2);
         mTabGroupMetadata =
@@ -2217,8 +2214,7 @@ public class TabStripDragHandlerTest {
                         mTabGroupBeingDragged,
                         /* sourceWindowIndex= */ -1,
                         mGroupedTab1.getId());
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(mTabGroupBeingDragged);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(mTabGroupBeingDragged);
         when(mTabModel.isTabStateInitialized()).thenReturn(true);
         when(mTabModel.isTabInTabGroup(mGroupedTab1)).thenReturn(true);
         when(mTabModel.isTabInTabGroup(groupedTab2)).thenReturn(true);

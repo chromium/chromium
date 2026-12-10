@@ -17,7 +17,6 @@ import android.animation.AnimatorSet;
 import android.view.View;
 
 import org.chromium.base.MathUtils;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -61,7 +60,7 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
     // Dependencies
     protected final TabModel mModel;
     protected final View mContainerView;
-    protected final SettableNullableObservableSupplier<Token> mGroupIdToHideSupplier;
+    protected final SettableNullableObservableSupplier<TabGroupId> mGroupIdToHideSupplier;
     protected final Supplier<Float> mTabWidthSupplier;
     private final Supplier<Long> mLastReorderScrollTimeSupplier;
 
@@ -72,7 +71,7 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
             ScrollDelegate scrollDelegate,
             TabModel model,
             View containerView,
-            SettableNullableObservableSupplier<Token> groupIdToHideSupplier,
+            SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,
             Supplier<Float> tabWidthSupplier,
             Supplier<Long> lastReorderScrollTimeSupplier) {
         // TODO(crbug.com/409392603): Investigate splitting this class even further.
@@ -146,7 +145,7 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
         // will hide the indicators for the interacting tab group until the user confirms the next
         // action. e.g delete tab group when user confirms the delete, or restore indicators back on
         // strip when user cancel the delete.
-        Token groupId = assertNonNull(tabs.get(0).getTabGroupId()).getToken();
+        TabGroupId groupId = assertNonNull(tabs.get(0).getTabGroupId());
         StripTabModelActionListener listener =
                 new StripTabModelActionListener(
                         groupId,
@@ -215,9 +214,7 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
         if (stripView instanceof StripLayoutTab stripTab) {
             final Tab tab = mModel.getTabById(stripTab.getTabId());
             if (tab == null) return;
-            groupTitle =
-                    StripLayoutUtils.findGroupTitle(
-                            groupTitles, TabGroupId.toOptionalToken(tab.getTabGroupId()));
+            groupTitle = StripLayoutUtils.findGroupTitle(groupTitles, tab.getTabGroupId());
         } else {
             groupTitle = (StripLayoutGroupTitle) stripView;
         }
@@ -605,8 +602,7 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
         List<Animator> animators = new ArrayList<>();
         if (!groupTitle.isCollapsed()) {
             // Only need to animate tabs when expanded.
-            List<Tab> tabs =
-                    mModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupTitle.getTabGroupId()));
+            List<Tab> tabs = mModel.getTabsInGroup(groupTitle.getTabGroupId());
             for (Tab tab : tabs) {
                 // Find using the IDs, since the provided stripTabs may be stale.
                 StripLayoutTab stripTab = StripLayoutUtils.findTabById(stripTabs, tab.getId());

@@ -631,8 +631,7 @@ public class TabStripReorderTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     syncStripLayout();
-                    StripLayoutGroupTitle groupTitle =
-                            mStripLayoutHelper.findGroupTitle(groupId.getToken());
+                    StripLayoutGroupTitle groupTitle = mStripLayoutHelper.findGroupTitle(groupId);
                     assertNotNull("Group title should exist on strip", groupTitle);
                     float startXDp = groupTitle.getDrawX() + groupTitle.getWidth() / 2f;
                     float startYDp = getDragStartYDp(groupTitle);

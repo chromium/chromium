@@ -15,7 +15,6 @@ import androidx.annotation.ColorInt;
 
 import org.chromium.base.Callback;
 import org.chromium.base.MathUtils;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -27,6 +26,7 @@ import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.resources.dynamics.ViewResourceAdapter;
 
@@ -45,7 +45,7 @@ public class StripLayoutGroupTitle extends StripLayoutView {
          *
          * @param groupId The ID of this group indicator.
          */
-        void releaseResourcesForGroupTitle(Token groupId);
+        void releaseResourcesForGroupTitle(TabGroupId groupId);
 
         /**
          * Rebuilds the resources associated with this group indicator.
@@ -108,7 +108,7 @@ public class StripLayoutGroupTitle extends StripLayoutView {
 
     // Tab group variables.
     // Tab group's Id this view refers to.
-    private final Token mTabGroupId; // Non-null because we assert in the constructor
+    private final TabGroupId mTabGroupId;
     private @Nullable String mTitle;
     @TabGroupColorId private int mColorId;
 
@@ -151,7 +151,7 @@ public class StripLayoutGroupTitle extends StripLayoutView {
             StripLayoutViewOnKeyboardFocusHandler keyboardFocusHandler,
             StripLayoutViewOnAccessibilityFocusHandler accessibilityFocusHandler,
             boolean incognito,
-            @Nullable Token tabGroupId) {
+            TabGroupId tabGroupId) {
         super(
                 incognito,
                 clickHandler,
@@ -280,7 +280,7 @@ public class StripLayoutGroupTitle extends StripLayoutView {
     }
 
     /** Returns the group's tab group ID. */
-    public Token getTabGroupId() {
+    public TabGroupId getTabGroupId() {
         return mTabGroupId;
     }
 

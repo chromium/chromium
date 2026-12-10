@@ -12,7 +12,6 @@ import android.graphics.PointF;
 import android.view.View;
 
 import org.chromium.base.MathUtils;
-import org.chromium.base.Token;
 import org.chromium.base.TriState;
 import org.chromium.base.TriStateUtils;
 import org.chromium.base.metrics.RecordUserAction;
@@ -84,7 +83,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
             ScrollDelegate scrollDelegate,
             TabModel model,
             View containerView,
-            SettableNullableObservableSupplier<Token> groupIdToHideSupplier,
+            SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,
             Supplier<Float> tabWidthSupplier,
             Supplier<Float> pinnedTabsBoundarySupplier,
             Supplier<Long> lastReorderScrollTimeSupplier,
@@ -422,7 +421,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
                         && areAllTabsInGroupSelected(groupId)) {
                     mInteractingGroupIds.add(groupId);
                     StripLayoutGroupTitle groupTitle =
-                            StripLayoutUtils.findGroupTitle(stripGroupTitles, groupId.getToken());
+                            StripLayoutUtils.findGroupTitle(stripGroupTitles, groupId);
                     if (groupTitle != null) {
                         mUnpinnedViews.add(groupTitle);
                     }
@@ -664,8 +663,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
         // Case 1: Maybe drag out of non-retained group.
         if (isInNonRetainedGroup && !areEdgeAndAdjInSameGroup) {
             StripLayoutGroupTitle interactingGroupTitle =
-                    StripLayoutUtils.findGroupTitle(
-                            groupTitles, TabGroupId.toOptionalToken(edgeTab.getTabGroupId()));
+                    StripLayoutUtils.findGroupTitle(groupTitles, edgeTab.getTabGroupId());
             assumeNonNull(interactingGroupTitle);
             if (Math.abs(offset) <= getDragOutThreshold(interactingGroupTitle, towardEnd)) {
                 return false;
@@ -698,8 +696,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
 
         // Case 3: Interacting with an adjacent group.
         StripLayoutGroupTitle interactingGroupTitle =
-                StripLayoutUtils.findGroupTitle(
-                        groupTitles, TabGroupId.toOptionalToken(adjTab.getTabGroupId()));
+                StripLayoutUtils.findGroupTitle(groupTitles, adjTab.getTabGroupId());
         if (interactingGroupTitle == null) return false;
 
         if (interactingGroupTitle.isCollapsed() || !mInteractingGroupIds.isEmpty()) {
@@ -744,8 +741,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
     private void moveAdjacentGroupPastBlock(
             StripLayoutGroupTitle adjGroupTitle, boolean isAdjPinned, boolean towardEnd) {
         int destinationIndex = getDestinationIndex(towardEnd, isAdjPinned);
-        mModel.moveGroupToIndex(
-                TabGroupId.fromRawToken(adjGroupTitle.getTabGroupId()), destinationIndex);
+        mModel.moveGroupToIndex(adjGroupTitle.getTabGroupId(), destinationIndex);
     }
 
     /**
@@ -776,7 +772,7 @@ public class MultiTabReorderStrategy extends ReorderStrategyBase {
         RecordUserAction.record("MobileToolbarReorderTab.TabsAddedToGroup");
         mModel.mergeListOfTabsToExistingGroup(
                 convertStripTabsToTabs(mUnpinnedTabs),
-                TabGroupId.fromRawToken(adjTitle.getTabGroupId()),
+                adjTitle.getTabGroupId(),
                 /* indexInGroup= */ towardEnd ? 0 : null,
                 /* notify= */ TabGroupMergeNotificationType.DONT_NOTIFY);
         animateGroupIndicatorForTabReorder(adjTitle, /* isMovingOutOfGroup= */ false, towardEnd);

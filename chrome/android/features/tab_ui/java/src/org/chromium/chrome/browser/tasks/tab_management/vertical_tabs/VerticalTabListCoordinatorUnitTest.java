@@ -875,7 +875,8 @@ public class VerticalTabListCoordinatorUnitTest {
                 handled);
 
         ArgumentCaptor<RectProvider> rectCaptor = ArgumentCaptor.forClass(RectProvider.class);
-        verify(mTabGroupContextMenuCoordinator).showMenu(rectCaptor.capture(), eq(TAB_GROUP_ID));
+        verify(mTabGroupContextMenuCoordinator)
+                .showMenu(rectCaptor.capture(), eq(TabGroupId.fromRawToken(TAB_GROUP_ID)));
 
         Rect descriptiveBoundRect = rectCaptor.getValue().getRect();
         assertEquals("Width must be exactly 1 pixel.", 1, descriptiveBoundRect.width());
@@ -919,7 +920,8 @@ public class VerticalTabListCoordinatorUnitTest {
         mCoordinator.showTabGroupHeaderContextMenuForGroupIdForTesting(TAB_GROUP_ID);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
-        verify(mTabGroupContextMenuCoordinator).showMenu(any(RectProvider.class), eq(TAB_GROUP_ID));
+        verify(mTabGroupContextMenuCoordinator)
+                .showMenu(any(RectProvider.class), eq(TabGroupId.fromRawToken(TAB_GROUP_ID)));
 
         if (mCoordinator.getTabGroupContextMenuCoordinatorForTesting() != null) {
             mCoordinator.getTabGroupContextMenuCoordinatorForTesting().destroy();
@@ -1224,7 +1226,8 @@ public class VerticalTabListCoordinatorUnitTest {
         actionButtonData.tabActionListener.run(
                 mockButtonView, TAB_ID_1, /* triggeringMotion= */ null);
 
-        verify(mTabGroupContextMenuCoordinator).showMenu(any(RectProvider.class), eq(tabGroupId));
+        verify(mTabGroupContextMenuCoordinator)
+                .showMenu(any(RectProvider.class), eq(TabGroupId.fromRawToken(tabGroupId)));
         assertTrue(
                 userActionTester
                         .getActions()
@@ -2918,7 +2921,8 @@ public class VerticalTabListCoordinatorUnitTest {
         assertTrue(mCoordinator.openKeyboardFocusedContextMenu());
 
         ArgumentCaptor<RectProvider> rectCaptor = ArgumentCaptor.forClass(RectProvider.class);
-        verify(mTabGroupContextMenuCoordinator).showMenu(rectCaptor.capture(), eq(tabGroupId));
+        verify(mTabGroupContextMenuCoordinator)
+                .showMenu(rectCaptor.capture(), eq(TabGroupId.fromRawToken(tabGroupId)));
         assertNotNull(rectCaptor.getValue());
     }
 

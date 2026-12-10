@@ -11,7 +11,6 @@ import android.graphics.PointF;
 import android.view.View;
 
 import org.chromium.base.MathUtils;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -51,7 +50,7 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
             ScrollDelegate scrollDelegate,
             TabModel model,
             View containerView,
-            SettableNullableObservableSupplier<Token> groupIdToHideSupplier,
+            SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,
             Supplier<Float> tabWidthSupplier,
             Supplier<Long> lastReorderScrollTimeSupplier) {
         super(
@@ -101,9 +100,7 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
         int index = mModel.index();
         if (mInteractingGroupTitle
                 .getTabGroupId()
-                .equals(
-                        TabGroupId.toOptionalToken(
-                                mModel.getTabAtChecked(index).getTabGroupId()))) {
+                .equals(mModel.getTabAtChecked(index).getTabGroupId())) {
             assert index >= 0 && index < stripTabs.length : "Not synced with TabModel.";
             mSelectedTab = stripTabs[index];
             ArrayList<Animator> animationList = new ArrayList<>();
@@ -178,8 +175,9 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
             boolean isDragCancelled) {
         ArrayList<Animator> animationList = new ArrayList<>();
         if (isDragCancelled) {
-            Token interactingTabGroupId = assumeNonNull(mInteractingGroupTitle).getTabGroupId();
-            mModel.moveGroupToIndex(TabGroupId.fromRawToken(interactingTabGroupId), mOriginIndex);
+            TabGroupId interactingTabGroupId =
+                    assumeNonNull(mInteractingGroupTitle).getTabGroupId();
+            mModel.moveGroupToIndex(interactingTabGroupId, mOriginIndex);
         }
         Runnable onAnimationEnd =
                 () -> {
@@ -271,7 +269,7 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
 
     /**
      * See {@link #reorderGroupIfThresholdReached(StripLayoutGroupTitle[], StripLayoutTab[], float,
-     * StripLayoutTab, StripLayoutTab, Token)}
+     * StripLayoutTab, StripLayoutTab, TabGroupId)}
      */
     private boolean reorderGroupIfThresholdReached(
             StripLayoutGroupTitle[] groupTitles, StripLayoutTab[] stripTabs, float offset) {
@@ -309,7 +307,7 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
             float offset,
             StripLayoutTab firstTabInGroup,
             StripLayoutTab lastTabInGroup,
-            Token interactingTabGroupId) {
+            TabGroupId interactingTabGroupId) {
         boolean towardEnd = isOffsetTowardEnd(offset);
         int firstTabIndex = StripLayoutUtils.findIndexForTab(stripTabs, firstTabInGroup.getTabId());
         int lastTabIndex = StripLayoutUtils.findIndexForTab(stripTabs, lastTabInGroup.getTabId());
@@ -326,8 +324,7 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
         if (mModel.isTabInTabGroup(mModel.getTabByIdChecked(adjStripTab.getTabId()))) {
             // Case A: Attempt to drag past adjacent group.
             StripLayoutGroupTitle adjTitle =
-                    StripLayoutUtils.findGroupTitle(
-                            groupTitles, TabGroupId.toOptionalToken(adjTab.getTabGroupId()));
+                    StripLayoutUtils.findGroupTitle(groupTitles, adjTab.getTabGroupId());
             assert adjTitle != null : "No matching group title on the tab strip.";
             if (Math.abs(offset) <= getGroupSwapThreshold(adjTitle)) return false;
 
@@ -337,7 +334,7 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
             // Case B: Attempt to drab past ungrouped tab.
             if (Math.abs(offset) <= getTabSwapThreshold(/* isPinned= */ false)) return false;
 
-            mModel.moveGroupToIndex(TabGroupId.fromRawToken(interactingTabGroupId), adjTabIndex);
+            mModel.moveGroupToIndex(interactingTabGroupId, adjTabIndex);
             animateViewSliding(adjStripTab);
         }
 
@@ -352,13 +349,12 @@ public class GroupReorderStrategy extends ReorderStrategyBase {
      * @param towardEnd True if dragging towards the end of the strip.
      */
     private void movePastAdjacentGroup(
-            Token interactingTabGroupId, StripLayoutGroupTitle adjTitle, boolean towardEnd) {
+            TabGroupId interactingTabGroupId, StripLayoutGroupTitle adjTitle, boolean towardEnd) {
         // Move the interacting group to its new position.
-        List<Tab> adjTabs =
-                mModel.getTabsInGroup(TabGroupId.fromOptionalToken(adjTitle.getTabGroupId()));
+        List<Tab> adjTabs = mModel.getTabsInGroup(adjTitle.getTabGroupId());
         int indexTowardStart = TabGroupUtils.getFirstTabModelIndexForList(mModel, adjTabs);
         int indexTowardEnd = TabGroupUtils.getLastTabModelIndexForList(mModel, adjTabs);
         int destIndex = towardEnd ? indexTowardEnd : indexTowardStart;
-        mModel.moveGroupToIndex(TabGroupId.fromRawToken(interactingTabGroupId), destIndex);
+        mModel.moveGroupToIndex(interactingTabGroupId, destIndex);
     }
 }
