@@ -427,7 +427,7 @@ void HTMLLinkElement::RemovedFrom(ContainerNode& insertion_point) {
   if (!insertion_point.isConnected()) {
     return;
   }
-  if (GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (IsInAtomicMoveSubtree()) {
     if (was_connected) {
       GetDocument().GetStyleEngine().RemoveStyleSheetCandidateNode(
           *this, insertion_point);

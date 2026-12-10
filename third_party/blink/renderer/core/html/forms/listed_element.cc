@@ -253,7 +253,7 @@ void ListedElement::RemovedFrom(ContainerNode& insertion_point) {
   // Preserve the last notified state until insertion establishes the final
   // ancestry of an atomic move.
   if (!RuntimeEnabledFeatures::RangeGroupEnabled() ||
-      !element.GetDocument().StatePreservingAtomicMoveInProgress()) {
+      !element.IsInAtomicMoveSubtree()) {
     DisabledStateMightBeChanged();
   }
 

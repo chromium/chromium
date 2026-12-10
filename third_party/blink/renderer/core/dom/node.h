@@ -555,6 +555,7 @@ class CORE_EXPORT Node : public EventTarget {
   }
 
   bool IsDocumentNode() const;
+  bool IsInAtomicMoveSubtree() const;
   bool IsTreeScope() const;
   bool IsShadowRoot() const {
     const bool result = parent_or_shadow_host_node_.Is<ShadowHostTag>();

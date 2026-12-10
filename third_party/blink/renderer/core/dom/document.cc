@@ -5955,7 +5955,7 @@ void Document::RemoveFocusedElementOfSubtree(Node& node,
   const auto& focused_element = *node.GetTreeScope().AdjustedFocusedElement();
   if (focused_element.IsDescendantOf(&node) ||
       (!among_children_only && node == focused_element)) {
-    if (StatePreservingAtomicMoveInProgress()) {
+    if (!among_children_only && IsNodeBeingAtomicallyMoved(node)) {
       // With state-preserving atomic move (moveBefore), we don't actually
       // unfocus the element, but we have to make sure the selection UI catches
       // up with the new node's position in the DOM.
@@ -5967,11 +5967,13 @@ void Document::RemoveFocusedElementOfSubtree(Node& node,
       // computed before clearing the focused element.
       const bool set_pending_focus_reset =
           RuntimeEnabledFeatures::FocusResetEventEnabled() && hasFocus();
-      // Synchronous blur/change dispatch while script is forbidden can still
-      // invoke `NativeEventListener` (e.g. `Observable`) and re-enter callers
-      // that rely on `ScriptForbiddenScope`.
+      // Synchronous blur/change dispatch while script is forbidden (including
+      // collateral removals and `RemoveChildren()` during `moveBefore()`) can
+      // still invoke `NativeEventListener` (e.g. `Observable`) and re-enter
+      // callers that rely on `ScriptForbiddenScope`.
       const bool should_omit_blur =
           RuntimeEnabledFeatures::OmitBlurEventOnElementRemovalEnabled() ||
+          StatePreservingAtomicMoveInProgress() ||
           (RuntimeEnabledFeatures::OmitBlurEventWhenScriptForbiddenEnabled() &&
            ScriptForbiddenScope::IsScriptForbidden()) ||
           (RuntimeEnabledFeatures::
@@ -9874,6 +9876,7 @@ void Document::Trace(Visitor* visitor) const {
   visitor->Trace(focused_element_change_observers_);
   visitor->Trace(pending_link_header_preloads_);
   visitor->Trace(elements_needing_shadow_tree_);
+  visitor->Trace(state_preserving_atomic_move_node_);
 #if BUILDFLAG(IS_ANDROID)
   visitor->Trace(payment_link_handler_);
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -9885,6 +9888,23 @@ void Document::Trace(Visitor* visitor) const {
   Supplementable<Document>::Trace(visitor);
   TreeScope::Trace(visitor);
   ContainerNode::Trace(visitor);
+}
+
+bool Document::IsInAtomicMoveSubtreeSlow(const Node& node) const {
+  CHECK(state_preserving_atomic_move_node_);
+  // Walk shadow-including DOM ancestors (`ParentOrShadowHostNode`) rather than
+  // flat-tree ancestors: `moveBefore()` moves a shadow-including DOM subtree
+  // (matching `NotifyNodeRemoved()`/`NotifyNodeInsertedInternal()`), whereas
+  // flat-tree traversal would wrongly include light-DOM children slotted into
+  // a moving `<slot>`, omit unslotted children of a moving shadow host, and
+  // could trigger forbidden slot assignment recalc.
+  for (const Node* curr = node.ParentOrShadowHostNode(); curr;
+       curr = curr->ParentOrShadowHostNode()) {
+    if (curr == state_preserving_atomic_move_node_) {
+      return true;
+    }
+  }
+  return false;
 }
 
 SlotAssignmentEngine& Document::GetSlotAssignmentEngine() {

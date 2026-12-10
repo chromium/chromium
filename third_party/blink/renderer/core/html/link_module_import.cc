@@ -94,7 +94,7 @@ void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
     return;
   }
 
-  if (GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (owner_->IsInAtomicMoveSubtree()) {
     // Keep the existing module-map association and pending client without
     // refetching or firing another event.
     SetSheet(sheet_.Get());

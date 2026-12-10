@@ -432,14 +432,94 @@ class CORE_EXPORT Document : public ContainerNode,
     // Atomic move of a node between parent nodes in different TreeScopes
     kBetweenTrees,
   };
-  void SetStatePreservingAtomicMoveType(AtomicMoveType type) {
+  void SetStatePreservingAtomicMove(Node& node, AtomicMoveType type) {
+    CHECK_NE(type, AtomicMoveType::kNone);
+    state_preserving_atomic_move_node_ = &node;
     state_preserving_atomic_move_type_ = type;
+  }
+  void ClearStatePreservingAtomicMove() {
+    state_preserving_atomic_move_node_ = nullptr;
+    state_preserving_atomic_move_type_ = AtomicMoveType::kNone;
   }
   bool StatePreservingAtomicMoveInProgress() const {
     return state_preserving_atomic_move_type_ != AtomicMoveType::kNone;
   }
   bool StatePreservingAtomicMoveBetweenTrees() const {
     return state_preserving_atomic_move_type_ == AtomicMoveType::kBetweenTrees;
+  }
+  // Temporarily clears `state_preserving_atomic_move_node_` during a nested
+  // non-atomic DOM mutation (a normal removal or insertion triggered inside a
+  // Blink C++ hook such as `RemovedFrom()`, `InsertedInto()`, or
+  // `ChildrenChanged()` while `moveBefore()` is running — for example, a
+  // `<datalist>` change removing an `<input>`'s UA shadow picker button).
+  // Preserves `state_preserving_atomic_move_type_` so document-wide reentrancy
+  // and event-suppression guards remain active, while ensuring the nested
+  // mutation runs full teardown/cleanup instead of treating affected nodes
+  // (even descendants of the moving node) as part of the atomic move.
+  //
+  // Placed at `ContainerNode` DOM mutation entry points (`RemoveChildInternal`,
+  // `RemoveChildren`, `InsertNodeVector`, `DidInsertNodeVector`,
+  // `NotifyNodeInserted`). Use `SuspendUnlessMovingNode()` when the entry point
+  // may be called for the atomically moving node itself, and `Suspend()` when
+  // the entry point is never an atomic move (e.g. `RemoveChildren()` or
+  // multi-node insertions).
+  class [[nodiscard]] SuspendAtomicMoveSubtreeScope {
+    STACK_ALLOCATED();
+
+   public:
+    // Unconditionally suspends atomic-move subtree tracking for this scope.
+    [[nodiscard]] static SuspendAtomicMoveSubtreeScope Suspend(
+        Document& document) {
+      return SuspendAtomicMoveSubtreeScope(document, /*exempted_node=*/nullptr);
+    }
+
+    // Suspends atomic-move subtree tracking unless `node` is the node currently
+    // being atomically moved (in which case this scope is a no-op).
+    [[nodiscard]] static SuspendAtomicMoveSubtreeScope SuspendUnlessMovingNode(
+        Document& document,
+        const Node& node) {
+      return SuspendAtomicMoveSubtreeScope(document, &node);
+    }
+
+    SuspendAtomicMoveSubtreeScope(const SuspendAtomicMoveSubtreeScope&) =
+        delete;
+    SuspendAtomicMoveSubtreeScope& operator=(
+        const SuspendAtomicMoveSubtreeScope&) = delete;
+
+    ~SuspendAtomicMoveSubtreeScope() {
+      if (previous_node_) [[unlikely]] {
+        CHECK_EQ(document_.state_preserving_atomic_move_node_, nullptr);
+        document_.state_preserving_atomic_move_node_ = previous_node_;
+      }
+    }
+
+   private:
+    explicit SuspendAtomicMoveSubtreeScope(Document& document,
+                                           const Node* exempted_node)
+        : document_(document) {
+      if (document_.state_preserving_atomic_move_node_ &&
+          document_.state_preserving_atomic_move_node_ != exempted_node)
+          [[unlikely]] {
+        previous_node_ = document_.state_preserving_atomic_move_node_;
+        document_.state_preserving_atomic_move_node_ = nullptr;
+      }
+    }
+
+    Document& document_;
+    Node* previous_node_ = nullptr;
+  };
+
+  bool IsNodeBeingAtomicallyMoved(const Node& node) const {
+    return state_preserving_atomic_move_node_ == &node;
+  }
+  bool IsInAtomicMoveSubtree(const Node& node) const {
+    if (!state_preserving_atomic_move_node_) {
+      return false;
+    }
+    if (&node == state_preserving_atomic_move_node_) {
+      return true;
+    }
+    return IsInAtomicMoveSubtreeSlow(node);
   }
 
   // Focus Management.
@@ -3370,11 +3450,14 @@ class CORE_EXPORT Document : public ContainerNode,
   // hash set.
   HeapVector<Member<HTMLInputElement>> elements_needing_shadow_tree_;
 
+  bool IsInAtomicMoveSubtreeSlow(const Node& node) const;
+
   // See https://github.com/whatwg/dom/issues/1255 and
-  // https://crbug.com/40150299. This state is consulted via its getters, by any
-  // code in the Node insertion/removal path that's interested in NOT resetting
-  // certain state, when the insertion is triggered via the state-preserving
-  // atomic move API (so far, `Node#moveBefore()`).
+  // https://crbug.com/40150299. `state_preserving_atomic_move_node_` and
+  // `state_preserving_atomic_move_type_` are consulted via their getters by
+  // code in the Node insertion/removal path that should preserve state when
+  // triggered via `Node#moveBefore()`.
+  Member<Node> state_preserving_atomic_move_node_;
   AtomicMoveType state_preserving_atomic_move_type_ = AtomicMoveType::kNone;
 
   // See VisitedLinkPassKey class description.
@@ -3440,6 +3523,10 @@ DEFINE_COMPARISON_OPERATORS_WITH_REFERENCES(Document)
 
 inline bool Node::IsDocumentNode() const {
   return this == GetDocument();
+}
+
+inline bool Node::IsInAtomicMoveSubtree() const {
+  return GetDocument().IsInAtomicMoveSubtree(*this);
 }
 
 Node* EventTargetNodeForDocument(Document*);

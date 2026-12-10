@@ -739,8 +739,7 @@ void HTMLImageElement::RemovedFrom(ContainerNode& insertion_point) {
       SelectSourceURL(ImageLoader::kUpdateIgnorePreviousError);
     }
   }
-  if (insertion_point.isConnected() &&
-      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (insertion_point.isConnected() && !IsInAtomicMoveSubtree()) {
     ResetImageReplacement();
   }
   if (GetDocument().View()) {
@@ -749,7 +748,7 @@ void HTMLImageElement::RemovedFrom(ContainerNode& insertion_point) {
   HTMLElement::RemovedFrom(insertion_point);
   // https://html.spec.whatwg.org/#last-auto-sizes-size is reset by the
   // removing steps, which a state-preserving atomic move does not run.
-  if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (!IsInAtomicMoveSubtree()) {
     last_auto_sizes_size_.reset();
   }
 }

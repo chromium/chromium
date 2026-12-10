@@ -156,6 +156,7 @@
 #include "third_party/blink/renderer/core/xmlns_names.h"
 #include "third_party/blink/renderer/platform/bindings/dom_data_store.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
@@ -757,6 +758,8 @@ void Node::moveBefore(Node* new_child,
                       Node* ref_child,
                       ExceptionState& exception_state) {
   DCHECK(new_child);
+  Document& document = GetDocument();
+  CHECK(!document.StatePreservingAtomicMoveInProgress());
 
   // Only perform a state-preserving atomic move if the new parent and the child
   // are ALREADY connected, and its document is the same as `this`'s. If the
@@ -791,23 +794,42 @@ void Node::moveBefore(Node* new_child,
     return;
   }
 
-  // No script can run synchronously during the move. That means it is
-  // impossible for nested `moveBefore()` calls to occur. Assert that no atomic
-  // move is already in progress.
-  DCHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
-  GetDocument().SetStatePreservingAtomicMoveType(
-      GetTreeScope() == new_child->GetTreeScope()
-          ? Document::AtomicMoveType::kSameTree
-          : Document::AtomicMoveType::kBetweenTrees);
+  auto* this_node = DynamicTo<ContainerNode>(this);
+  if (!this_node) {
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kHierarchyRequestError,
+        "This node type does not support this method.");
+    return;
+  }
+
+  // Validate pre-insertion constraints before entering `ScriptForbiddenScope`,
+  // because throwing a `DOMException` constructs a V8 exception object.
+  if (!this_node->EnsurePreInsertionValidity(
+          new_child, /*new_children=*/nullptr, ref_child, /*old_child=*/nullptr,
+          exception_state)) {
+    CHECK(exception_state.HadException());
+    return;
+  }
 
   ContainerNode* old_parent = new_child->parentNode();
   auto* moved_element = DynamicTo<Element>(new_child);
-  Element* focused = GetDocument().FocusedElement();
+  Element* focused = document.FocusedElement();
   Element* old_focus_within_parent = nullptr;
   if (focused && moved_element &&
       moved_element->IsShadowIncludingInclusiveAncestorOf(*focused)) {
     old_focus_within_parent = UserActionElementTraversal::Next(*moved_element);
   }
+
+  // No script can run synchronously during the move, so nested `moveBefore()`
+  // calls (which are only invoked by script) cannot occur. Internal Blink C++
+  // hooks (such as UA shadow DOM updates in `RemovedFrom()` / `InsertedInto()`
+  // / `ChildrenChanged()`) can still perform nested non-atomic DOM mutations,
+  // which are isolated from this move via `SuspendAtomicMoveSubtreeScope`.
+  ScriptForbiddenScope forbid_script;
+  document.SetStatePreservingAtomicMove(
+      *new_child, GetTreeScope() == new_child->GetTreeScope()
+                      ? Document::AtomicMoveType::kSameTree
+                      : Document::AtomicMoveType::kBetweenTrees);
 
   insertBefore(new_child, ref_child, exception_state);
   if (!exception_state.HadException() && moved_element &&
@@ -818,8 +840,7 @@ void Node::moveBefore(Node* new_child,
     HTMLRangeGroupElement::ReconcileDisabledStateAfterMove(*moved_element,
                                                            *old_parent);
   }
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  document.ClearStatePreservingAtomicMove();
 
   if (exception_state.HadException()) {
     return;
@@ -2802,7 +2823,7 @@ void Node::RemovedFrom(ContainerNode& insertion_point) {
   if (insertion_point.isConnected()) {
     // Don't clear the layout/style flags on `moveBefore`, so that the layout is
     // recomputed and reattached on the next style recalc.
-    if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+    if (!IsInAtomicMoveSubtree()) {
       ClearNeedsStyleRecalc();
       ClearChildNeedsStyleRecalc();
       ClearNeedsStyleInvalidation();
@@ -4110,9 +4131,7 @@ void Node::FlatTreeParentChanged() {
     // @container query changes. Also, DynamicRestyleFlags potentially need
     // updating, which happens during style recalc.
     StyleChangeType change_type =
-        GetDocument().StatePreservingAtomicMoveInProgress()
-            ? kSubtreeStyleChange
-            : kLocalStyleChange;
+        IsInAtomicMoveSubtree() ? kSubtreeStyleChange : kLocalStyleChange;
     SetNeedsStyleRecalc(change_type, StyleChangeReasonForTracing::Create(
                                          style_change_reason::kFlatTreeChange));
     // We also need to force a layout tree re-attach since the layout tree

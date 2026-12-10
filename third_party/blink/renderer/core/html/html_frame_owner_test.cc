@@ -88,11 +88,10 @@ TEST_P(HTMLFrameOwnerTest, InsertWithContentFrameCrashes) {
   ASSERT_TRUE(el && el->ContentFrame());
 
   // Set up the invalid state:
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *el, Document::AtomicMoveType::kSameTree);
   container->removeChild(el);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
 
   // Verify explosions:
   ASSERT_FALSE(el->isConnected());

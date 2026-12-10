@@ -652,7 +652,7 @@ void Frame::InsertAfter(Frame* new_child, Frame* previous_sibling) {
       !local_owner ||
       // If `local_owner` is non-null but is not experiencing a state-preserving
       // atomic move, then increment the subframe count as usual.
-      !local_owner->GetDocument().StatePreservingAtomicMoveInProgress();
+      !local_owner->IsInAtomicMoveSubtree();
 
   if (increment_subframe_count) {
     GetPage()->IncrementSubframeCount();

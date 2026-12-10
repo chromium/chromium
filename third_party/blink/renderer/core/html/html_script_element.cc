@@ -87,7 +87,7 @@ bool HTMLScriptElement::HasLegalLinkAttribute(const QualifiedName& name) const {
 void HTMLScriptElement::ChildrenChanged(const ChildrenChange& change) {
   HTMLElement::ChildrenChanged(change);
 
-  if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (!change.IsStatePreservingAtomicMove()) {
     loader_->ChildrenChanged(change);
   }
 
@@ -144,7 +144,7 @@ void HTMLScriptElement::RemovedFrom(ContainerNode& insertion_point) {
   HTMLElement::RemovedFrom(insertion_point);
   loader_->Removed();
   if (GetDocument().GetRenderBlockingResourceManager() &&
-      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+      !IsInAtomicMoveSubtree()) {
     GetDocument().GetRenderBlockingResourceManager()->RemovePendingScript(
         *this);
   }

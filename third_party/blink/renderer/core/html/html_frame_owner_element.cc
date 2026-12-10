@@ -205,8 +205,7 @@ Node::InsertionNotificationRequest HTMLFrameOwnerElement::InsertedInto(
     ContainerNode& insertion_point) {
   // Except for when state-preserving atomic moves are enabled, we should never
   // have a content frame at the point where we got inserted into a tree.
-  SECURITY_CHECK(!ContentFrame() ||
-                 GetDocument().StatePreservingAtomicMoveInProgress());
+  SECURITY_CHECK(!ContentFrame() || IsInAtomicMoveSubtree());
 
   // Prevent frame owners from being inserted into user-agent shadow trees
   // (including through nested author shadow trees), which can otherwise turn
@@ -230,7 +229,7 @@ Node::InsertionNotificationRequest HTMLFrameOwnerElement::InsertedInto(
   // perform some bookkeeping that ordinarily would only be done deeper in the
   // frame setup logic that gets triggered in the *NON* state-preserving atomic
   // move flow.
-  if (GetDocument().StatePreservingAtomicMoveInProgress() && ContentFrame()) {
+  if (IsInAtomicMoveSubtree() && ContentFrame()) {
     // During a state-preserving atomic move, we must specifically inform all of
     // `this`'s new ancestor nodes, starting from `insertion_point`, of the new
     // connected frame they are adopting. We also re-increment `this` to match
@@ -259,7 +258,7 @@ void HTMLFrameOwnerElement::RemovedFrom(ContainerNode& insertion_point) {
   // Not doing (1) is a good thing, since we're trying to preserve the frame,
   // but we still have to do (2) manually to maintain bookkeeping consistency
   // among the ancestor nodes.
-  if (GetDocument().StatePreservingAtomicMoveInProgress() && ContentFrame()) {
+  if (IsInAtomicMoveSubtree() && ContentFrame()) {
     // `this` is no longer connected, so we have to decrement our subframe count
     // separately from our old ancestors's subframe count (i.e.,
     // `insertion_point`).
@@ -283,8 +282,8 @@ void HTMLFrameOwnerElement::SetContentFrame(Frame& frame) {
   // During a state-preserving atomic move, we never set up a new underlying
   // `content_frame_`, since it is preserved. Therefore when `SetContentFrame()`
   // is called, we can be sure that we're not in the middle of a
-  // state-preserving atomic move.
-  DCHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
+  // state-preserving atomic move of this element.
+  DCHECK(!IsInAtomicMoveSubtree());
 
   // There should be no lazy load in progress since before SetContentFrame,
   // |this| frame element should have been disconnected.
@@ -314,7 +313,7 @@ void HTMLFrameOwnerElement::SetContentFrame(Frame& frame) {
 
 void HTMLFrameOwnerElement::ClearContentFrame() {
   // See similar documentation in `SetContentFrame()` above.
-  DCHECK(!GetDocument().StatePreservingAtomicMoveInProgress());
+  DCHECK(!IsInAtomicMoveSubtree());
 
   if (!content_frame_)
     return;

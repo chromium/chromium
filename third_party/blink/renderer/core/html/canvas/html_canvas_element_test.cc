@@ -379,21 +379,19 @@ TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeInIframe) {
   EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(inner_canvas->HasInCanvasSubtreeStyle());
 
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   div->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(iframe->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(inner_div->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(inner_canvas->HasInCanvasSubtreeStyle());
 
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   canvas->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
@@ -437,22 +435,20 @@ TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeInShadowInIframe) {
   EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe out of canvas.
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   div->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(iframe->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(host->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe back into canvas.
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   canvas->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(host->HasInCanvasSubtreeStyle());
@@ -493,11 +489,10 @@ TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeInNestedShadowInIframe) {
   EXPECT_TRUE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe out of canvas.
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   div->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(iframe->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(host1->HasInCanvasSubtreeStyle());
@@ -505,11 +500,10 @@ TEST_P(HTMLCanvasElementTest, IsInCanvasSubtreeInNestedShadowInIframe) {
   EXPECT_FALSE(inner_div->HasInCanvasSubtreeStyle());
 
   // Move iframe back into canvas.
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   canvas->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(iframe->HasInCanvasSubtreeStyle());
   EXPECT_TRUE(host1->HasInCanvasSubtreeStyle());
@@ -1135,21 +1129,19 @@ TEST_P(HTMLCanvasElementTest,
   EXPECT_TRUE(locked->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(locked_child->HasInCanvasSubtreeStyle());
 
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   div->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(ChildDocument().GetFrame()->IsInCanvasSubtree());
   EXPECT_FALSE(locked->HasInCanvasSubtreeStyle());
   EXPECT_FALSE(locked_child->HasInCanvasSubtreeStyle());
 
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kSameTree);
+  GetDocument().SetStatePreservingAtomicMove(
+      *iframe, Document::AtomicMoveType::kSameTree);
   canvas->AppendChild(iframe);
-  GetDocument().SetStatePreservingAtomicMoveType(
-      Document::AtomicMoveType::kNone);
+  GetDocument().ClearStatePreservingAtomicMove();
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(ChildDocument().GetFrame()->IsInCanvasSubtree());
   EXPECT_TRUE(locked->HasInCanvasSubtreeStyle());

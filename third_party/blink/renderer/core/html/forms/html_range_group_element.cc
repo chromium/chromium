@@ -141,7 +141,7 @@ void HTMLRangeGroupElement::ChildrenChanged(const ChildrenChange& change) {
     return;
   }
   if (!FastHasAttribute(html_names::kDisabledAttr) ||
-      GetDocument().StatePreservingAtomicMoveInProgress()) {
+      change.IsStatePreservingAtomicMove()) {
     return;
   }
   // Inserting, removing, or moving a direct legend can change which inputs

@@ -93,7 +93,7 @@ void SVGScriptElement::DidNotifySubtreeInsertionsToDocument() {
 
 void SVGScriptElement::ChildrenChanged(const ChildrenChange& change) {
   SVGElement::ChildrenChanged(change);
-  if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (!change.IsStatePreservingAtomicMove()) {
     loader_->ChildrenChanged(change);
   }
 

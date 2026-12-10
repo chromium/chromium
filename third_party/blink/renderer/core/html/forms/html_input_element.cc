@@ -2003,7 +2003,7 @@ Node::InsertionNotificationRequest HTMLInputElement::InsertedInto(
   // Atomic moves reconcile the final subtree state in Node::moveBefore().
   if (RuntimeEnabledFeatures::RangeGroupEnabled() &&
       FormControlType() == FormControlType::kInputRange &&
-      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+      !IsInAtomicMoveSubtree()) {
     NotifyRangeGroupMembershipChanged(nullptr);
   }
 
@@ -2018,7 +2018,7 @@ void HTMLInputElement::RemovedFrom(ContainerNode& insertion_point) {
   HTMLRangeGroupElement* old_range_group = nullptr;
   if (RuntimeEnabledFeatures::RangeGroupEnabled() &&
       FormControlType() == FormControlType::kInputRange &&
-      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+      !IsInAtomicMoveSubtree()) {
     old_range_group = Traversal<HTMLRangeGroupElement>::FirstAncestor(*this);
     if (!old_range_group) {
       old_range_group = Traversal<HTMLRangeGroupElement>::FirstAncestorOrSelf(

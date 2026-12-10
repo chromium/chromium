@@ -4383,8 +4383,9 @@ Node::InsertionNotificationRequest Element::InsertedInto(
   ContainerNode::InsertedInto(insertion_point);
   UpdateSubtreeBloomFilterAfterInsert();
 
+  const bool is_in_atomic_move_subtree = IsInAtomicMoveSubtree();
   DCHECK(!RareData() || !RareData()->HasPseudoElements() ||
-         GetDocument().StatePreservingAtomicMoveInProgress());
+         is_in_atomic_move_subtree);
 
   RecomputeDirectionFromParent();
 
@@ -4422,7 +4423,7 @@ Node::InsertionNotificationRequest Element::InsertedInto(
     EnqueueAutofocus(*this);
 
     if (GetCustomElementState() == CustomElementState::kCustom) {
-      if (GetDocument().StatePreservingAtomicMoveInProgress()) {
+      if (is_in_atomic_move_subtree) {
         CustomElement::EnqueueConnectedMoveCallback(*this);
       } else {
         CustomElement::EnqueueConnectedCallback(*this);
@@ -4472,8 +4473,7 @@ Node::InsertionNotificationRequest Element::InsertedInto(
     edit_context->SetExecutionContext(context);
   }
 
-  if (GetDocument().StatePreservingAtomicMoveInProgress() &&
-      Fullscreen::IsFullscreenElement(*this)) {
+  if (is_in_atomic_move_subtree && Fullscreen::IsFullscreenElement(*this)) {
     // We don't actually need to cross frame boundaries, but we do need to mark
     // all our ancestors as containing a full screen element.
     SetContainsFullScreenElementOnAncestorsCrossingFrameBoundaries(true);
@@ -4633,7 +4633,9 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
     parent->UpdateSubtreeBloomFilterAfterChildRemoval();
   }
 
-  if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+  Document& document = GetDocument();
+  const bool is_in_atomic_move_subtree = IsInAtomicMoveSubtree();
+  if (!is_in_atomic_move_subtree) {
     SetComputedStyle(nullptr);
   }
 
@@ -4646,7 +4648,6 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
               false);
     }
   }
-  Document& document = GetDocument();
   Page* page = document.GetPage();
   if (page) {
     page->GetPointerLockController().ElementRemoved(this);
@@ -4706,7 +4707,7 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
 
   if (was_in_document &&
       GetCustomElementState() == CustomElementState::kCustom &&
-      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+      !is_in_atomic_move_subtree) {
     CustomElement::EnqueueDisconnectedCallback(*this);
   }
 
@@ -4714,7 +4715,7 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
 
   document.GetRootScrollerController().ElementRemoved(*this);
 
-  if (IsInTopLayer() && !document.StatePreservingAtomicMoveInProgress()) {
+  if (IsInTopLayer() && !is_in_atomic_move_subtree) {
     Fullscreen::ElementRemoved(*this);
     document.RemoveFromTopLayerImmediately(this);
   }
@@ -4723,7 +4724,7 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
     data->ClearFocusgroupData();
     data->ClearRestyleFlags();
 
-    if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+    if (!is_in_atomic_move_subtree) {
       if (ElementAnimations* element_animations =
               data->GetElementAnimations()) {
         element_animations->CssAnimations().Cancel(document);
@@ -4735,8 +4736,7 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
       }
     }
 
-    DCHECK(!data->HasPseudoElements() ||
-           GetDocument().StatePreservingAtomicMoveInProgress());
+    DCHECK(!data->HasPseudoElements() || is_in_atomic_move_subtree);
   }
 
   // Make sure the element's custom element registry is explicitly set
@@ -10308,7 +10308,7 @@ void Element::HideNonce() {
   if (nonce_value.empty()) {
     return;
   }
-  if (GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (IsInAtomicMoveSubtree()) {
     return;
   }
   if (!InActiveDocument()) {

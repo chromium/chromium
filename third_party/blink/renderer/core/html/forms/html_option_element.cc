@@ -628,13 +628,12 @@ Node::InsertionNotificationRequest HTMLOptionElement::InsertedInto(
     // DidNotifySubtreeInsertionsToDocument() rather than here because it may
     // be set after this point but before the post-insertion steps run, e.g. by
     // a script element earlier in the same inserted subtree.
-    if (nearest_ancestor_select_ &&
-        !GetDocument().StatePreservingAtomicMoveInProgress()) {
+    if (nearest_ancestor_select_ && !IsInAtomicMoveSubtree()) {
       return InsertionNotificationRequest::
           kInsertionShouldCallDidNotifySubtreeInsertions;
     }
   } else if (Selected() && nearest_ancestor_select_) {
-    if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+    if (!IsInAtomicMoveSubtree()) {
       return InsertionNotificationRequest::
           kInsertionShouldCallDidNotifySubtreeInsertions;
     } else if ((!RuntimeEnabledFeatures::SelectedcontentSpec2Enabled() ||

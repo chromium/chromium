@@ -1661,7 +1661,7 @@ bool EventHandler::HasPointerCapture(PointerId pointer_id,
 }
 
 void EventHandler::ElementRemoved(Element* target) {
-  if (!target->GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (!target->IsInAtomicMoveSubtree()) {
     pointer_event_manager_->ElementRemoved(target);
   }
   if (target)

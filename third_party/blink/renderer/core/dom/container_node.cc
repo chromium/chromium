@@ -447,12 +447,19 @@ void ContainerNode::InsertNodeVector(
       DCHECK(target_node);
       DCHECK(!target_node->parentNode());
       Node& child = *target_node;
+      Document& document = GetDocument();
+      const bool is_state_preserving_atomic_move =
+          document.IsNodeBeingAtomicallyMoved(child);
+      auto suspend_atomic_move =
+          Document::SuspendAtomicMoveSubtreeScope::SuspendUnlessMovingNode(
+              document, child);
       mutator(*this, child, next);
       ChildListMutationScope(*this).ChildAdded(child);
       if (RuntimeEnabledFeatures::
               SendSlotChangeSignalAfterNodeInsertedEnabled()) {
         probe::DidInsertDOMNode(&child);
-        NotifyNodeInsertedInternal(child, post_insertion_notification_targets);
+        NotifyNodeInsertedInternal(child, post_insertion_notification_targets,
+                                   is_state_preserving_atomic_move);
         if (GetDocument().MayContainShadowRoots()) {
           child.CheckSlotChangeAfterInserted();
         }
@@ -461,7 +468,8 @@ void ContainerNode::InsertNodeVector(
           child.CheckSlotChangeAfterInserted();
         }
         probe::DidInsertDOMNode(&child);
-        NotifyNodeInsertedInternal(child, post_insertion_notification_targets);
+        NotifyNodeInsertedInternal(child, post_insertion_notification_targets,
+                                   is_state_preserving_atomic_move);
       }
     }
   }
@@ -471,6 +479,13 @@ void ContainerNode::DidInsertNodeVector(
     const NodeVector& targets,
     Node* next,
     const NodeVector& post_insertion_notification_targets) {
+  // Atomic moves only ever insert a single node, so multi-node insertions
+  // always suspend atomic-move tracking.
+  auto suspend_atomic_move =
+      targets.size() == 1
+          ? Document::SuspendAtomicMoveSubtreeScope::SuspendUnlessMovingNode(
+                GetDocument(), *targets[0])
+          : Document::SuspendAtomicMoveSubtreeScope::Suspend(GetDocument());
   Node* unchanged_previous =
       targets.size() > 0 ? targets[0]->previousSibling() : nullptr;
   for (const auto& target_node : targets) {
@@ -944,8 +959,9 @@ void ContainerNode::WillRemoveChild(Node& child) {
 
   // Only disconnect subframes in the non-state-preserving-atomic-move case,
   // i.e., the traditional case where we intend to *fully* remove a node from
-  // the tree, instead of atomically re-inserting it.
-  if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+  // the tree, instead of atomically re-inserting it. Collateral removals
+  // triggered inside DOM hooks during an atomic move still disconnect frames.
+  if (!GetDocument().IsNodeBeingAtomicallyMoved(child)) {
     CHECK_EQ(GetDocument(), child.GetDocument());
     ChildFrameDisconnector(
         child, ChildFrameDisconnector::DisconnectReason::kDisconnectSelf)
@@ -984,14 +1000,11 @@ void ContainerNode::WillRemoveChildren() {
     probe::WillRemoveDOMNode(&child);
   }
 
-  // Only disconnect subframes in the non-state-preserving-atomic-move case,
-  // i.e., the traditional case where we intend to *fully* remove a node from
-  // the tree, instead of atomically re-inserting it.
-  if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
-    ChildFrameDisconnector(
-        *this, ChildFrameDisconnector::DisconnectReason::kDisconnectSelf)
-        .Disconnect(ChildFrameDisconnector::kDescendantsOnly);
-  }
+  // `RemoveChildren()` is never an atomic move (`moveBefore()` moves a single
+  // node), so always disconnect subframes even during a nested removal.
+  ChildFrameDisconnector(
+      *this, ChildFrameDisconnector::DisconnectReason::kDisconnectSelf)
+      .Disconnect(ChildFrameDisconnector::kDescendantsOnly);
 }
 
 LayoutBox* ContainerNode::GetLayoutBoxForScrolling() const {
@@ -1051,6 +1064,10 @@ bool ContainerNode::RemoveChildInternal(Node& old_child,
   // Reject generated PseudoElements (which set parentNode() to their
   // originating element without being linked in its child list).
   CHECK(IsInParentChildList(old_child));
+
+  auto suspend_atomic_move =
+      Document::SuspendAtomicMoveSubtreeScope::SuspendUnlessMovingNode(
+          GetDocument(), old_child);
 
   GetDocument().RemoveFocusedElementOfSubtree(old_child);
 
@@ -1137,7 +1154,7 @@ void ContainerNode::RemoveBetween(Node* previous_child,
   DCHECK_EQ(old_child.parentNode(), this);
 
   if (InActiveDocument()) {
-    if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+    if (!GetDocument().IsNodeBeingAtomicallyMoved(old_child)) {
       old_child.DetachLayoutTree();
     } else if (IsInShadowTree() &&
                GetDocument().StatePreservingAtomicMoveBetweenTrees() &&
@@ -1187,6 +1204,9 @@ void ContainerNode::ParserRemoveChild(Node& old_child) {
 void ContainerNode::RemoveChildren() {
   if (!first_child_)
     return;
+
+  auto suspend_atomic_move =
+      Document::SuspendAtomicMoveSubtreeScope::Suspend(GetDocument());
 
   // Do any prep work needed before actually starting to detach
   // and remove... e.g. stop loading frames, fire unload events.
@@ -1441,13 +1461,22 @@ void ContainerNode::NotifyNodeInserted(Node& root,
 #endif
   DCHECK(!root.IsShadowRoot());
 
-  if (GetDocument().MayContainShadowRoots())
+  Document& document = GetDocument();
+  const bool is_state_preserving_atomic_move =
+      document.IsNodeBeingAtomicallyMoved(root);
+  auto suspend_atomic_move =
+      Document::SuspendAtomicMoveSubtreeScope::SuspendUnlessMovingNode(document,
+                                                                       root);
+
+  if (document.MayContainShadowRoots()) {
     root.CheckSlotChangeAfterInserted();
+  }
 
   probe::DidInsertDOMNode(&root);
 
   NodeVector post_insertion_notification_targets;
-  NotifyNodeInsertedInternal(root, post_insertion_notification_targets);
+  NotifyNodeInsertedInternal(root, post_insertion_notification_targets,
+                             is_state_preserving_atomic_move);
 
   ChildrenChanged(ChildrenChange::ForInsertion(root, root.previousSibling(),
                                                root.nextSibling(), source));
@@ -1465,9 +1494,8 @@ void ContainerNode::NotifyNodeInserted(Node& root,
 DISABLE_CFI_PERF
 void ContainerNode::NotifyNodeInsertedInternal(
     Node& root,
-    NodeVector& post_insertion_notification_targets) {
-  const bool is_state_preserving_atomic_insert =
-      GetDocument().StatePreservingAtomicMoveInProgress();
+    NodeVector& post_insertion_notification_targets,
+    bool is_state_preserving_atomic_move) {
   EventDispatchForbiddenScope assert_no_event_dispatch;
   ScriptForbiddenScope forbid_script;
 
@@ -1486,12 +1514,13 @@ void ContainerNode::NotifyNodeInsertedInternal(
     // state-preserving atomic move.
     if (Node::kInsertionShouldCallDidNotifySubtreeInsertions ==
             node.InsertedInto(*this) &&
-        !is_state_preserving_atomic_insert) {
+        !is_state_preserving_atomic_move) {
       post_insertion_notification_targets.push_back(&node);
     }
     if (ShadowRoot* shadow_root = node.GetShadowRoot()) {
       NotifyNodeInsertedInternal(*shadow_root,
-                                 post_insertion_notification_targets);
+                                 post_insertion_notification_targets,
+                                 is_state_preserving_atomic_move);
     }
   }
 }
@@ -1542,6 +1571,12 @@ void ContainerNode::DetachLayoutTree(bool performing_reattach) {
                          /*dom_children_already_detached=*/true);
 }
 
+bool ContainerNode::ChildrenChange::IsStatePreservingAtomicMove() const {
+  return (IsChildInsertion() || IsChildRemoval()) && sibling_changed &&
+         sibling_changed->GetDocument().IsNodeBeingAtomicallyMoved(
+             *sibling_changed);
+}
+
 void ContainerNode::ChildrenChanged(const ChildrenChange& change) {
   GetDocument().IncDOMTreeVersion();
   GetDocument().NotifyChangeChildren(*this, change);
@@ -1568,7 +1603,7 @@ void ContainerNode::ChildrenChanged(const ChildrenChange& change) {
   if (!InActiveDocument())
     return;
   if (Element* element = inserted_node->ParentOrShadowHostElement()) {
-    if (GetDocument().StatePreservingAtomicMoveInProgress()) {
+    if (GetDocument().IsNodeBeingAtomicallyMoved(*inserted_node)) {
       // This is always safe, since `inserted_node` is either an element or text
       // node, whose style can be dirtied.
       inserted_node->FlatTreeParentChanged();

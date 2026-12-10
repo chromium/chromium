@@ -4278,7 +4278,7 @@ Node::InsertionNotificationRequest HTMLElement::InsertedInto(
 
 void HTMLElement::RemovedFrom(ContainerNode& insertion_point) {
   bool was_in_document = insertion_point.isConnected();
-  if (IsPopover() && !GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (IsPopover() && !IsInAtomicMoveSubtree()) {
     // If a popover is removed from the document, make sure it gets
     // removed from the popover element stack and the top layer.
     if (was_in_document) {
@@ -4294,8 +4294,7 @@ void HTMLElement::RemovedFrom(ContainerNode& insertion_point) {
   }
 
   if (RuntimeEnabledFeatures::UnboundedElementEnabled() &&
-      IsUnboundedElementActive() &&
-      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+      IsUnboundedElementActive() && !IsInAtomicMoveSubtree()) {
     SetUnboundedElementActive(false, UnboundedEvents::kSuppress,
                               /*source=*/nullptr);
   }

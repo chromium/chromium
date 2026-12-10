@@ -350,6 +350,12 @@ class CORE_EXPORT ContainerNode : public Node {
 
     bool ByParser() const { return by_parser == ChildrenChangeSource::kParser; }
 
+    // Returns true if this change is the removal or insertion of the node
+    // currently being moved by `Node::moveBefore()`. Always false for
+    // `kAllChildrenRemoved` (since `RemoveChildren()` is never an atomic move),
+    // `kTextChanged`, and `kFinishedBuildingDocumentFragmentTree`.
+    bool IsStatePreservingAtomicMove() const;
+
     const ChildrenChangeType type;
     const ChildrenChangeSource by_parser;
     const ChildrenChangeAffectsElements affects_elements;
@@ -560,9 +566,15 @@ class CORE_EXPORT ContainerNode : public Node {
 
   void NotifyNodeInserted(Node&,
                           ChildrenChangeSource = ChildrenChangeSource::kAPI);
+  // Notifies `root` and its shadow-including descendants via `InsertedInto()`.
+  // `is_state_preserving_atomic_move` should be true only when `root` is the
+  // node being moved by `Node::moveBefore()`; when true, post-insertion steps
+  // (`DidNotifySubtreeInsertionsToDocument()`) are not queued because they can
+  // run script or modify the frame tree.
   void NotifyNodeInsertedInternal(
-      Node&,
-      NodeVector& post_insertion_notification_targets);
+      Node& root,
+      NodeVector& post_insertion_notification_targets,
+      bool is_state_preserving_atomic_move);
   void NotifyNodeRemoved(Node&);
 
   // Defined in node-inl.h.

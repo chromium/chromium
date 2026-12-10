@@ -190,7 +190,7 @@ Node::InsertionNotificationRequest HTMLSelectedContentElement::InsertedInto(
     // against their pre-move values here and avoid queuing a redundant update
     // if the <selectedcontent> was moved within the same <select> and wasn't
     // previously disabled.
-    const bool is_move = GetDocument().StatePreservingAtomicMoveInProgress();
+    const bool is_move = IsInAtomicMoveSubtree();
     const InsertionNotificationRequest request =
         is_move ? kInsertionDone
                 : kInsertionShouldCallDidNotifySubtreeInsertions;
@@ -255,7 +255,7 @@ void HTMLSelectedContentElement::RemovedFrom(ContainerNode& removed_from) {
     // after RemovedFrom() and needs to compare the new `disabled_` and
     // `nearest_ancestor_select_` values against the pre-move values to avoid
     // redundant updates when moving within the same <select>.
-    if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+    if (!IsInAtomicMoveSubtree()) {
       UpdateDisabledFlagAndNearestAncestorSelect();
     }
     return;

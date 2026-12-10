@@ -256,7 +256,7 @@ LinkStyle::LoadReturnValue LinkStyle::LoadStylesheetIfNeeded(
     return kNotNeeded;
   }
 
-  if (GetResource() && !GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (GetResource() && !owner_->IsInAtomicMoveSubtree()) {
     RemovePendingSheet();
     ClearResource();
   }
@@ -289,7 +289,7 @@ LinkStyle::LoadReturnValue LinkStyle::LoadStylesheetIfNeeded(
       *owner_, critical_style, owner_->IsCreatedByParser());
   PendingSheetType type = type_and_behavior.first;
 
-  if (!GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (!owner_->IsInAtomicMoveSubtree()) {
     AddPendingSheet(type);
   }
 
@@ -319,7 +319,7 @@ LinkStyle::LoadReturnValue LinkStyle::LoadStylesheetIfNeeded(
 void LinkStyle::Process(LinkLoadParameters::Reason reason) {
   DCHECK(owner_->ShouldProcessStyle());
 
-  if (GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (owner_->IsInAtomicMoveSubtree()) {
     return;
   }
 
@@ -399,8 +399,7 @@ void LinkStyle::SetSheetTitle(const String& title) {
 }
 
 void LinkStyle::OwnerRemoved() {
-  if (StyleSheetIsLoading() &&
-      !GetDocument().StatePreservingAtomicMoveInProgress()) {
+  if (StyleSheetIsLoading() && !owner_->IsInAtomicMoveSubtree()) {
     RemovePendingSheet();
   }
 

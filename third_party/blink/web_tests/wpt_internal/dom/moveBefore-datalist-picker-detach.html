@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591927074">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  #under {
+    position: fixed;
+    left: 10px;
+    top: 10px;
+    width: 120px;
+    height: 80px;
+  }
+  #inp {
+    position: fixed;
+    left: 10px;
+    top: 10px;
+    width: 120px;
+    height: 80px;
+    padding: 0;
+    border: 0;
+    visibility: hidden;
+  }
+  #inp::-webkit-calendar-picker-indicator {
+    visibility: visible;
+    width: 60px;
+    height: 60px !important;
+    opacity: 1;
+    pointer-events: auto;
+  }
+</style>
+
+<div id="under"></div>
+<input id="inp" list="dl">
+<datalist id="dl"><option id="opt" value="a"></option></datalist>
+<div id="dest"></div>
+
+<script>
+test(() => {
+  // Force initial layout so the datalist picker indicator has a layout box.
+  // #inp itself is visibility:hidden while its ::-webkit-calendar-picker-indicator
+  // is visibility:visible, so hit-testing on the right half of #inp hits the
+  // indicator (retargeted to #inp) before moveBefore().
+  const rect = inp.getBoundingClientRect();
+  const hitX = rect.right - 20;
+  const hitY = rect.top + rect.height / 2;
+  assert_equals(document.elementFromPoint(hitX, hitY), inp);
+
+  // Moving the only option out of the datalist triggers collateral removal of
+  // the input's UA shadow picker button during moveBefore(). That removed
+  // button must detach its layout tree rather than keeping a stale box.
+  dest.moveBefore(opt, null);
+
+  assert_equals(document.elementFromPoint(hitX, hitY), under);
+}, 'Collateral DOM removal during moveBefore() detaches its layout tree');
+</script>
