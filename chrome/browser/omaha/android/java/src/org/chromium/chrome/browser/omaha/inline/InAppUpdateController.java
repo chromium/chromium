@@ -5,11 +5,15 @@
 package org.chromium.chrome.browser.omaha.inline;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.IntentSender;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
+import com.google.android.gms.tasks.OnFailureListener;
+import com.google.android.gms.tasks.OnSuccessListener;
+import com.google.android.gms.tasks.Task;
 import com.google.android.play.core.appupdate.AppUpdateInfo;
 import com.google.android.play.core.appupdate.AppUpdateManager;
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
@@ -23,12 +27,15 @@ import com.google.android.play.core.install.model.UpdateAvailability;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.CommandLine;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.OneshotSupplier;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -55,9 +62,9 @@ import java.util.function.Supplier;
  * <p><b>Architecture &amp; Decoupling:</b> This controller encapsulates Play Core session
  * management, UI presentation, Activity lifecycle bindings, and listener hygiene. It works in
  * tandem with {@link InAppUpdatePolicy}, a static, dependency-free utility that owns eligibility
- * guards (branded builds, GMS availability, feature flag) and backoff arithmetic. This separation
- * enables hermetic host-side Robolectric testing of policy logic without Play Core dependencies on
- * the classpath.
+ * guards (branded builds, non-automotive devices, feature flag) and backoff arithmetic. This
+ * separation enables hermetic host-side Robolectric testing of policy logic without Play Core
+ * dependencies on the classpath.
  *
  * <p><b>State Machines:</b> The system coordinates two machines with distinct lifecycles:
  *
@@ -235,7 +242,7 @@ public class InAppUpdateController {
     /** Injected test fake for {@link AppUpdateManager}. */
     private static @Nullable AppUpdateManager sAppUpdateManagerForTesting;
 
-    /** Host Activity context for Play Core IPC, dialogs, and lifecycle checks. */
+    /** Host Activity context for dialogs and lifecycle checks. */
     private final Activity mActivity;
 
     /** Supplier for {@link MessageDispatcher}, used when showing the discovery message. */
@@ -378,9 +385,113 @@ public class InAppUpdateController {
             return mAppUpdateManager;
         }
         if (mAppUpdateManager == null) {
-            mAppUpdateManager = AppUpdateManagerFactory.create(mActivity);
+            mAppUpdateManager =
+                    AppUpdateManagerFactory.create(ContextUtils.getApplicationContext());
         }
         return mAppUpdateManager;
+    }
+
+    /**
+     * Returns whether the host Activity is currently stopped according to {@link
+     * ApplicationStatus}. This checks instantaneous state inside unscoped {@link Task} and
+     * exception callbacks without relying on GMS {@code LifecycleCallback} fragments; a full
+     * stop-and-resume cycle completing while a short query is in flight will still deliver the
+     * callback.
+     */
+    private boolean isActivityStopped() {
+        return ApplicationStatus.isInitialized()
+                && ApplicationStatus.getStateForActivity(mActivity) == ActivityState.STOPPED;
+    }
+
+    /**
+     * Initializes Play Core's {@link AppUpdateManager} and invokes {@link
+     * AppUpdateManager#getAppUpdateInfo()} on a {@link TaskTraits#USER_VISIBLE_MAY_BLOCK} worker so
+     * Play Core's initial PackageManager IPCs and HandlerThread startup do not block the UI thread.
+     * All Play Core background calls share {@code USER_VISIBLE_MAY_BLOCK} to avoid priority
+     * inversion on Play Core's internal locks. Unscoped listeners are attached directly on the
+     * worker thread (GMS Tasks dispatches them on the main thread) and check instantaneous
+     * teardown/stopped state before running.
+     *
+     * @param onComplete Optional unscoped completion callback invoked on the UI thread even if the
+     *     Activity stops or is destroyed while the query is in flight.
+     * @param onSuccess Invoked on the UI thread when update metadata is retrieved and the Activity
+     *     is not torn down or currently stopped.
+     * @param onFailure Invoked on the UI thread when retrieval fails and the Activity is not torn
+     *     down or currently stopped.
+     */
+    private void queryAppUpdateInfo(
+            @Nullable Runnable onComplete,
+            OnSuccessListener<AppUpdateInfo> onSuccess,
+            OnFailureListener onFailure) {
+        ThreadUtils.assertOnUiThread();
+        AppUpdateManager testManager = sAppUpdateManagerForTesting;
+        AppUpdateManager existingManager = mAppUpdateManager;
+        Context appContext = ContextUtils.getApplicationContext();
+        PostTask.postTask(
+                TaskTraits.USER_VISIBLE_MAY_BLOCK,
+                () -> {
+                    AppUpdateManager manager;
+                    Task<AppUpdateInfo> task;
+                    try {
+                        if (testManager != null) {
+                            manager = testManager;
+                        } else if (existingManager != null) {
+                            manager = existingManager;
+                        } else {
+                            manager = AppUpdateManagerFactory.create(appContext);
+                        }
+                        task = manager.getAppUpdateInfo();
+                    } catch (RuntimeException e) {
+                        PostTask.postTask(
+                                TaskTraits.UI_DEFAULT,
+                                () -> onAppUpdateInfoQueryException(onComplete, onFailure, e));
+                        return;
+                    }
+                    if (onComplete != null) {
+                        // Unscoped so callers can always clear in-flight state even if the host
+                        // Activity stops while the query is pending.
+                        task.addOnCompleteListener(_ -> onComplete.run());
+                    }
+                    // Attach unscoped listeners instead of Activity-scoped ones: GMS Tasks
+                    // implements Activity scoping via SupportLifecycleFragmentImpl, which
+                    // class-loads Fragment/LiveData and commits a FragmentTransaction on the UI
+                    // thread (causing ANRs during startup).
+                    task.addOnSuccessListener(
+                            appUpdateInfo -> {
+                                cacheAppUpdateManager(manager);
+                                if (!isDestroyedFinishingOrChangingConfigurations()
+                                        && !isActivityStopped()) {
+                                    onSuccess.onSuccess(appUpdateInfo);
+                                }
+                            });
+                    task.addOnFailureListener(
+                            e -> {
+                                cacheAppUpdateManager(manager);
+                                if (!isDestroyedFinishingOrChangingConfigurations()
+                                        && !isActivityStopped()) {
+                                    onFailure.onFailure(e);
+                                }
+                            });
+                });
+    }
+
+    private void cacheAppUpdateManager(AppUpdateManager manager) {
+        ThreadUtils.assertOnUiThread();
+        if (!isDestroyedFinishingOrChangingConfigurations()
+                && (mAppUpdateManager == null || manager == sAppUpdateManagerForTesting)) {
+            mAppUpdateManager = manager;
+        }
+    }
+
+    private void onAppUpdateInfoQueryException(
+            @Nullable Runnable onComplete, OnFailureListener onFailure, RuntimeException e) {
+        ThreadUtils.assertOnUiThread();
+        if (onComplete != null) {
+            onComplete.run();
+        }
+        if (!isDestroyedFinishingOrChangingConfigurations() && !isActivityStopped()) {
+            onFailure.onFailure(e);
+        }
     }
 
     /**
@@ -404,44 +515,30 @@ public class InAppUpdateController {
         if (isDestroyedFinishingOrChangingConfigurations()) {
             return;
         }
-        // Pre-flight check: short-circuits immediately if build or device is ineligible,
-        // avoiding unnecessary IPC to Play Services.
-        if (!InAppUpdatePolicy.isEligible(mActivity)) {
+        if (!InAppUpdatePolicy.isEligible()) {
             return;
         }
 
-        AppUpdateManager manager = getOrCreateAppUpdateManager();
-        // Play Core's asynchronous Task API signals retrieval errors via addOnFailureListener
-        // rather than throwing synchronous exceptions, so a synchronous try-catch is not required.
-        manager.getAppUpdateInfo()
-                .addOnSuccessListener(
-                        mActivity,
-                        appUpdateInfo -> {
-                            // Guard against asynchronous callbacks delivering results after
-                            // the host Activity has begun teardown.
-                            if (isDestroyedFinishingOrChangingConfigurations()) {
-                                return;
-                            }
-                            if (!handleInstallStatus(appUpdateInfo)) {
-                                // Chrome shows at most one startup promo per launch, and update
-                                // discovery follows that rule. Waiting for the startup promo flow
-                                // keeps discovery from getting ahead of a promo. The outcome is
-                                // passed on so that yielding to a promo is recorded as a skip
-                                // reason.
-                                mPromoShownSupplier.runSyncOrOnAvailable(
-                                        promoShown ->
-                                                maybeStartDiscovery(appUpdateInfo, promoShown));
-                            }
-                        })
-                .addOnFailureListener(
-                        mActivity,
-                        e -> {
-                            Log.w(
-                                    TAG,
-                                    "Failed to retrieve AppUpdateInfo from Google Play Core: %s",
-                                    e.getMessage(),
-                                    e);
-                        });
+        queryAppUpdateInfo(
+                /* onComplete= */ null,
+                appUpdateInfo -> {
+                    if (!handleInstallStatus(appUpdateInfo)) {
+                        // Chrome shows at most one startup promo per launch, and update
+                        // discovery follows that rule. Waiting for the startup promo flow
+                        // keeps discovery from getting ahead of a promo. The outcome is
+                        // passed on so that yielding to a promo is recorded as a skip
+                        // reason.
+                        mPromoShownSupplier.runSyncOrOnAvailable(
+                                promoShown -> maybeStartDiscovery(appUpdateInfo, promoShown));
+                    }
+                },
+                e -> {
+                    Log.w(
+                            TAG,
+                            "Failed to retrieve AppUpdateInfo from Google Play Core: %s",
+                            e.getMessage(),
+                            e);
+                });
     }
 
     /**
@@ -462,7 +559,7 @@ public class InAppUpdateController {
             // Restart prompt is evaluated asymmetrically: discovery backoff does not suppress
             // restarting an already-staged update.
             InAppUpdateRestartScheduler.getInstance().start();
-            if (InAppUpdatePolicy.isRestartPromptAllowed(mActivity)) {
+            if (InAppUpdatePolicy.isRestartPromptAllowed()) {
                 showRestartSnackbar();
             }
             return true;
@@ -579,7 +676,7 @@ public class InAppUpdateController {
         }
         // Discovery is suppressed if the prompt was shown recently, the user recently declined
         // the download, or a recent download failed.
-        if (!InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity)) {
+        if (!InAppUpdatePolicy.isDiscoveryPromptAllowed()) {
             logDiscoveryEvent(InAppUpdateDiscoveryEvent.SKIPPED_BACKOFF);
             return false;
         }
@@ -643,28 +740,22 @@ public class InAppUpdateController {
         }
         // Makes the app menu item ignore taps until this query completes, as its own query does.
         mIsFlowStarting = true;
-        getOrCreateAppUpdateManager()
-                .getAppUpdateInfo()
-                .addOnCompleteListener(_ -> mIsFlowStarting = false)
-                .addOnSuccessListener(
-                        mActivity,
-                        appUpdateInfo -> {
-                            if (isDestroyedFinishingOrChangingConfigurations()
-                                    || handleInstallStatus(appUpdateInfo)
-                                    || !isFlexibleUpdateAvailable(appUpdateInfo)) {
-                                return;
-                            }
-                            startFlow(appUpdateInfo, AppUpdateType.FLEXIBLE);
-                        })
-                .addOnFailureListener(
-                        mActivity,
-                        e -> {
-                            Log.w(
-                                    TAG,
-                                    "Failed to query AppUpdateInfo on message tap: %s",
-                                    e.getMessage(),
-                                    e);
-                        });
+        queryAppUpdateInfo(
+                () -> mIsFlowStarting = false,
+                appUpdateInfo -> {
+                    if (handleInstallStatus(appUpdateInfo)
+                            || !isFlexibleUpdateAvailable(appUpdateInfo)) {
+                        return;
+                    }
+                    startFlow(appUpdateInfo, AppUpdateType.FLEXIBLE);
+                },
+                e -> {
+                    Log.w(
+                            TAG,
+                            "Failed to query AppUpdateInfo on message tap: %s",
+                            e.getMessage(),
+                            e);
+                });
     }
 
     /** Records the outcome of a startup discovery check to UMA. */
@@ -977,32 +1068,17 @@ public class InAppUpdateController {
             Log.i(TAG, "onResume: Throttled by resume cooldown.");
             return;
         }
-        if (!InAppUpdatePolicy.isEligible(mActivity)) {
+        if (!InAppUpdatePolicy.isEligible()) {
             return;
         }
         sLastResumeCheckTimestampMs = TimeUtils.elapsedRealtimeMillis();
 
-        AppUpdateManager manager = getOrCreateAppUpdateManager();
-        // Play Core's asynchronous Task API signals retrieval errors via addOnFailureListener
-        // rather than throwing synchronous exceptions, so a synchronous try-catch is not required.
-        manager.getAppUpdateInfo()
-                .addOnSuccessListener(
-                        mActivity,
-                        appUpdateInfo -> {
-                            if (isDestroyedFinishingOrChangingConfigurations()) {
-                                return;
-                            }
-                            handleInstallStatus(appUpdateInfo);
-                        })
-                .addOnFailureListener(
-                        mActivity,
-                        e -> {
-                            Log.w(
-                                    TAG,
-                                    "onResume: Failed to query AppUpdateInfo: %s",
-                                    e.getMessage(),
-                                    e);
-                        });
+        queryAppUpdateInfo(
+                /* onComplete= */ null,
+                this::handleInstallStatus,
+                e -> {
+                    Log.w(TAG, "onResume: Failed to query AppUpdateInfo: %s", e.getMessage(), e);
+                });
     }
 
     /**
@@ -1019,7 +1095,7 @@ public class InAppUpdateController {
                     "onMenuItemClicked: Update flow already starting -> ignoring duplicate tap.");
             return;
         }
-        if (!InAppUpdatePolicy.isEligible(mActivity)) {
+        if (!InAppUpdatePolicy.isEligible()) {
             Log.i(TAG, "onMenuItemClicked: Not eligible for in-app update -> triggering fallback.");
             if (fallback != null) {
                 fallback.run();
@@ -1028,91 +1104,74 @@ public class InAppUpdateController {
         }
 
         mIsFlowStarting = true;
-        AppUpdateManager manager = getOrCreateAppUpdateManager();
-        // This completion listener is deliberately unscoped (not tied to the Activity lifecycle)
-        // so that mIsFlowStarting is guaranteed to reset even if the host Activity is stopped
-        // while the query is in flight.
-        manager.getAppUpdateInfo()
-                .addOnCompleteListener(task -> mIsFlowStarting = false)
-                .addOnSuccessListener(
-                        mActivity,
-                        appUpdateInfo -> {
-                            if (isDestroyedFinishingOrChangingConfigurations()) {
-                                return;
-                            }
-                            int status = appUpdateInfo.installStatus();
-                            int availability = appUpdateInfo.updateAvailability();
+        queryAppUpdateInfo(
+                () -> mIsFlowStarting = false,
+                appUpdateInfo -> {
+                    int status = appUpdateInfo.installStatus();
+                    int availability = appUpdateInfo.updateAvailability();
 
-                            if (status == InstallStatus.DOWNLOADED) {
-                                if (mRestartSnackbarController != null) {
-                                    mRestartSnackbarController.dismiss();
-                                    mRestartSnackbarController = null;
-                                }
-                                InAppUpdateRestartScheduler.getInstance().cancelTask();
-                                Log.i(
-                                        TAG,
-                                        "onMenuItemClicked: Update already downloaded ->"
-                                                + " restarting Chrome via completeUpdate().");
-                                logAppMenuAction(AppMenuAction.TRIGGER_RESTART);
-                                InAppUpdateInstaller.completeUpdate(manager)
-                                        .addOnFailureListener(
-                                                e -> onMenuRestartFailed(e, fallback));
-                                return;
-                            }
+                    if (status == InstallStatus.DOWNLOADED) {
+                        if (mRestartSnackbarController != null) {
+                            mRestartSnackbarController.dismiss();
+                            mRestartSnackbarController = null;
+                        }
+                        InAppUpdateRestartScheduler.getInstance().cancelTask();
+                        Log.i(
+                                TAG,
+                                "onMenuItemClicked: Update already downloaded ->"
+                                        + " restarting Chrome via completeUpdate().");
+                        logAppMenuAction(AppMenuAction.TRIGGER_RESTART);
+                        InAppUpdateInstaller.completeUpdate(getOrCreateAppUpdateManager())
+                                .addOnFailureListener(e -> onMenuRestartFailed(e, fallback));
+                        return;
+                    }
 
-                            // If an update download is already in progress, ensure the install
-                            // listener is registered to display the restart snackbar upon
-                            // completion.
-                            if (status == InstallStatus.DOWNLOADING
-                                    || status == InstallStatus.PENDING) {
-                                Log.i(
-                                        TAG,
-                                        "onMenuItemClicked: Update already downloading/pending ->"
-                                                + " registering listener.");
-                                logAppMenuAction(AppMenuAction.ALREADY_DOWNLOADING);
-                                registerInstallListener();
-                                return;
-                            }
+                    // If an update download is already in progress, ensure the install
+                    // listener is registered to display the restart snackbar upon
+                    // completion.
+                    if (status == InstallStatus.DOWNLOADING || status == InstallStatus.PENDING) {
+                        Log.i(
+                                TAG,
+                                "onMenuItemClicked: Update already downloading/pending ->"
+                                        + " registering listener.");
+                        logAppMenuAction(AppMenuAction.ALREADY_DOWNLOADING);
+                        registerInstallListener();
+                        return;
+                    }
 
-                            if (availability == UpdateAvailability.UPDATE_AVAILABLE
-                                    || InAppUpdatePolicy.isForceUpdate()) {
-                                boolean isFlexibleAllowed =
-                                        InAppUpdatePolicy.isForceUpdate()
-                                                || appUpdateInfo.isUpdateTypeAllowed(
-                                                        AppUpdateOptions.defaultOptions(
-                                                                AppUpdateType.FLEXIBLE));
-                                if (isFlexibleAllowed) {
-                                    Log.i(TAG, "onMenuItemClicked: Starting flexible update flow.");
-                                    if (startFlow(appUpdateInfo, AppUpdateType.FLEXIBLE)) {
-                                        logAppMenuAction(AppMenuAction.TRIGGER_DOWNLOAD);
-                                        return;
-                                    }
-                                } else {
-                                    Log.w(
-                                            TAG,
-                                            "onMenuItemClicked: Flexible update not allowed by Play"
-                                                    + " Core.");
-                                }
-                            }
-                            Log.i(
-                                    TAG,
-                                    "onMenuItemClicked: Update unavailable or ineligible ->"
-                                            + " triggering fallback.");
-                            triggerFallback(fallback);
-                        })
-                .addOnFailureListener(
-                        mActivity,
-                        e -> {
-                            if (isDestroyedFinishingOrChangingConfigurations()) {
+                    if (availability == UpdateAvailability.UPDATE_AVAILABLE
+                            || InAppUpdatePolicy.isForceUpdate()) {
+                        boolean isFlexibleAllowed =
+                                InAppUpdatePolicy.isForceUpdate()
+                                        || appUpdateInfo.isUpdateTypeAllowed(
+                                                AppUpdateOptions.defaultOptions(
+                                                        AppUpdateType.FLEXIBLE));
+                        if (isFlexibleAllowed) {
+                            Log.i(TAG, "onMenuItemClicked: Starting flexible update flow.");
+                            if (startFlow(appUpdateInfo, AppUpdateType.FLEXIBLE)) {
+                                logAppMenuAction(AppMenuAction.TRIGGER_DOWNLOAD);
                                 return;
                             }
+                        } else {
                             Log.w(
                                     TAG,
-                                    "Failed to query AppUpdateInfo on menu item click: %s",
-                                    e.getMessage(),
-                                    e);
-                            triggerFallback(fallback);
-                        });
+                                    "onMenuItemClicked: Flexible update not allowed by Play Core.");
+                        }
+                    }
+                    Log.i(
+                            TAG,
+                            "onMenuItemClicked: Update unavailable or ineligible ->"
+                                    + " triggering fallback.");
+                    triggerFallback(fallback);
+                },
+                e -> {
+                    Log.w(
+                            TAG,
+                            "Failed to query AppUpdateInfo on menu item click: %s",
+                            e.getMessage(),
+                            e);
+                    triggerFallback(fallback);
+                });
     }
 
     private static void logAppMenuAction(@AppMenuAction int action) {

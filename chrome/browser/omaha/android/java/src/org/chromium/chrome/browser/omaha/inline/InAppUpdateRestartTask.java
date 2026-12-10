@@ -18,6 +18,8 @@ import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdatePolicy.RestartMode;
@@ -74,19 +76,13 @@ public class InAppUpdateRestartTask implements BackgroundTask {
     private static @Nullable AppUpdateManager sAppUpdateManagerForTesting;
 
     // BackgroundTaskJobService removes the task on stop; a late taskFinished() hits
-    // "non-current task".
-    private boolean mStopped;
+    // "non-current task". Volatile because it is read on the background worker thread before
+    // invoking Play Core.
+    private volatile boolean mStopped;
 
     public static void setAppUpdateManagerForTesting(@Nullable AppUpdateManager manager) {
         sAppUpdateManagerForTesting = manager;
         ResettersForTesting.register(() -> sAppUpdateManagerForTesting = null);
-    }
-
-    private static AppUpdateManager getAppUpdateManager(Context context) {
-        if (sAppUpdateManagerForTesting != null) {
-            return sAppUpdateManagerForTesting;
-        }
-        return AppUpdateManagerFactory.create(context);
     }
 
     @Override
@@ -98,12 +94,13 @@ public class InAppUpdateRestartTask implements BackgroundTask {
         int retryCount =
                 taskParameters.getExtras().getInt(InAppUpdateRestartScheduler.EXTRA_RETRY_COUNT, 0);
 
-        @PreconditionResult int preconditions = checkPreconditions();
+        @PreconditionResult int preconditions = checkPreconditions(/* isInitialCheck= */ true);
         if (preconditions != PreconditionResult.OK) {
             if (preconditions == PreconditionResult.SKIPPED_FOREGROUND_SERVICE) {
                 // Post after returning false so BackgroundTaskJobService finishes tearing down the
                 // current job before the same job ID is rescheduled.
-                ThreadUtils.postOnUiThread(
+                PostTask.postTask(
+                        TaskTraits.UI_DEFAULT,
                         () ->
                                 InAppUpdateRestartScheduler.scheduleForegroundServiceRetry(
                                         retryCount));
@@ -111,7 +108,63 @@ public class InAppUpdateRestartTask implements BackgroundTask {
             return false;
         }
 
-        AppUpdateManager manager = getAppUpdateManager(context);
+        Context appContext =
+                context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        AppUpdateManager testManager = sAppUpdateManagerForTesting;
+        // Initialize Play Core and trigger completeUpdate() off the JobService main thread so
+        // Play Core's PackageManager IPCs and HandlerThread startup do not block onStartJob().
+        // USER_VISIBLE_MAY_BLOCK avoids prolonging the JobScheduler wakelock and narrows the
+        // window for Chrome to be launched before completeUpdate() runs.
+        PostTask.postTask(
+                TaskTraits.USER_VISIBLE_MAY_BLOCK,
+                () ->
+                        runCompleteUpdateOnBackgroundThread(
+                                appContext, testManager, retryCount, callback));
+
+        return true;
+    }
+
+    private void runCompleteUpdateOnBackgroundThread(
+            Context appContext,
+            @Nullable AppUpdateManager testManager,
+            int retryCount,
+            TaskFinishedCallback callback) {
+        if (mStopped) {
+            return;
+        }
+        AppUpdateManager manager;
+        try {
+            manager =
+                    testManager != null ? testManager : AppUpdateManagerFactory.create(appContext);
+            if (mStopped) {
+                return;
+            }
+            // Re-check thread-safe preconditions after Play Core setup: onStartTask() already
+            // cleared the scheduled flag, so state changes while this worker was queued will not
+            // cancel the job via onStopTask().
+            @PreconditionResult int preconditions = checkPreconditions(/* isInitialCheck= */ false);
+            if (preconditions != PreconditionResult.OK) {
+                // When retrying for a foreground service, finish first so BackgroundTaskJobService
+                // removes the current task before rescheduling the same job ID.
+                Runnable afterFinish =
+                        preconditions == PreconditionResult.SKIPPED_FOREGROUND_SERVICE
+                                ? () ->
+                                        InAppUpdateRestartScheduler.scheduleForegroundServiceRetry(
+                                                retryCount)
+                                : null;
+                finishTaskOnUiThread(callback, afterFinish);
+                return;
+            }
+        } catch (RuntimeException e) {
+            // Setup exceptions finish the job without recording COMPLETE_UPDATE_FAILED so the
+            // failure bucket stays a subset of COMPLETE_UPDATE_CALLED.
+            Log.e(TAG, "InAppUpdateRestartTask: Failed to prepare completeUpdate", e);
+            finishTaskOnUiThread(callback, /* afterFinish= */ null);
+            return;
+        }
+        if (mStopped) {
+            return;
+        }
         Log.i(TAG, "InAppUpdateRestartTask: Calling completeUpdate().");
         recordEvent(InAppUpdateBackgroundRestartEvent.COMPLETE_UPDATE_CALLED);
         try {
@@ -121,12 +174,22 @@ public class InAppUpdateRestartTask implements BackgroundTask {
         } catch (RuntimeException e) {
             Log.e(TAG, "InAppUpdateRestartTask: Failed to call completeUpdate", e);
             recordEvent(InAppUpdateBackgroundRestartEvent.COMPLETE_UPDATE_FAILED);
-            // No work continues after this method returns, so the job ends by returning false
-            // rather than through the callback.
-            return false;
+            finishTaskOnUiThread(callback, /* afterFinish= */ null);
         }
+    }
 
-        return true;
+    private void finishTaskOnUiThread(
+            TaskFinishedCallback callback, @Nullable Runnable afterFinish) {
+        PostTask.postTask(
+                TaskTraits.UI_DEFAULT,
+                () -> {
+                    if (!mStopped) {
+                        callback.taskFinished(false);
+                        if (afterFinish != null) {
+                            afterFinish.run();
+                        }
+                    }
+                });
     }
 
     @Override
@@ -137,6 +200,7 @@ public class InAppUpdateRestartTask implements BackgroundTask {
     }
 
     private void onCompleteUpdateResult(Task<Void> completeTask, TaskFinishedCallback callback) {
+        ThreadUtils.assertOnUiThread();
         if (mStopped) {
             return;
         }
@@ -161,15 +225,14 @@ public class InAppUpdateRestartTask implements BackgroundTask {
         callback.taskFinished(false);
     }
 
-    private static @PreconditionResult int checkPreconditions() {
+    private static @PreconditionResult int checkPreconditions(boolean isInitialCheck) {
         if (!InAppUpdatePolicy.isUpdateDownloaded()) {
             Log.i(TAG, "InAppUpdateRestartTask: Update not downloaded.");
             recordEvent(InAppUpdateBackgroundRestartEvent.SKIPPED_NOT_DOWNLOADED);
             return PreconditionResult.SKIPPED_TERMINAL;
         }
 
-        @RestartMode int mode = InAppUpdatePolicy.getRestartMode();
-        if (mode == RestartMode.SNACKBAR) {
+        if (isInitialCheck && InAppUpdatePolicy.getRestartMode() == RestartMode.SNACKBAR) {
             Log.i(TAG, "InAppUpdateRestartTask: Mode is snackbar, skipping.");
             return PreconditionResult.SKIPPED_TERMINAL;
         }
@@ -182,7 +245,8 @@ public class InAppUpdateRestartTask implements BackgroundTask {
             return PreconditionResult.SKIPPED_TERMINAL;
         }
 
-        if (IncognitoTabHostUtils.doIncognitoTabsExist()) {
+        // IncognitoTabHostRegistry is unsynchronized and must only be read on the UI thread.
+        if (isInitialCheck && IncognitoTabHostUtils.doIncognitoTabsExist()) {
             Log.i(TAG, "InAppUpdateRestartTask: Incognito tabs open, skipping.");
             recordEvent(InAppUpdateBackgroundRestartEvent.SKIPPED_INCOGNITO);
             return PreconditionResult.SKIPPED_TERMINAL;

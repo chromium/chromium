@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.omaha.inline;
 
 import android.app.ActivityManager;
-import android.content.Context;
 import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
@@ -23,7 +22,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.gms.ChromiumPlayServicesAvailability;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -171,7 +169,7 @@ public final class InAppUpdatePolicy {
     @VisibleForTesting static final int DEFAULT_DISCOVERY_MIN_STALENESS_DAYS = 0;
 
     private static @Nullable Boolean sIsOfficialBuildForTesting;
-    private static @Nullable Integer sProcessImportanceForTesting;
+    private static volatile @Nullable Integer sProcessImportanceForTesting;
 
     private InAppUpdatePolicy() {}
 
@@ -200,11 +198,13 @@ public final class InAppUpdatePolicy {
     /**
      * Returns whether the build, the device and the feature flag permit in-app updates at all.
      *
-     * <p>This ignores throttling. Callers offering a prompt want {@link #isDiscoveryPromptAllowed}
-     * or {@link #isRestartPromptAllowed} instead; this bare form is for user-initiated entry points
-     * such as the app menu, which are never throttled.
+     * <p>This ignores throttling and performs only cheap in-memory checks; Play Store availability
+     * is verified asynchronously by Play Core when querying or completing an update. Callers
+     * offering a prompt want {@link #isDiscoveryPromptAllowed} or {@link #isRestartPromptAllowed}
+     * instead; this bare form is for user-initiated entry points such as the app menu, which are
+     * never throttled.
      */
-    public static boolean isEligible(Context context) {
+    public static boolean isEligible() {
         if (isForceUpdate()) {
             return true;
         }
@@ -214,12 +214,7 @@ public final class InAppUpdatePolicy {
         if (DeviceInfo.isAutomotive()) {
             return false;
         }
-        // Check the flag first before calling {@link #isGooglePlayServicesAvailable}
-        // to eliminate the unnecessary UI-thread IPC that may cause if the feature is disabled.
-        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.IN_APP_UPDATE_FLOW)) {
-            return false;
-        }
-        return ChromiumPlayServicesAvailability.isGooglePlayServicesAvailable(context);
+        return ChromeFeatureList.isEnabled(ChromeFeatureList.IN_APP_UPDATE_FLOW);
     }
 
     /**
@@ -227,8 +222,8 @@ public final class InAppUpdatePolicy {
      * prompt was shown recently, the user recently declined an offer, or a download recently
      * failed.
      */
-    public static boolean isDiscoveryPromptAllowed(Context context) {
-        if (!isEligible(context)) {
+    public static boolean isDiscoveryPromptAllowed() {
+        if (!isEligible()) {
             return false;
         }
         if (isBackoffActive(
@@ -253,8 +248,8 @@ public final class InAppUpdatePolicy {
      * staged. False only if the user recently declined such an offer; a declined or failed
      * <em>download</em> does not suppress this, because the payload is already on the device.
      */
-    public static boolean isRestartPromptAllowed(Context context) {
-        if (!isEligible(context)) {
+    public static boolean isRestartPromptAllowed() {
+        if (!isEligible()) {
             return false;
         }
         if (isBackoffActive(
@@ -440,8 +435,9 @@ public final class InAppUpdatePolicy {
      */
     static boolean isForegroundServiceActive() {
         int importance;
-        if (sProcessImportanceForTesting != null) {
-            importance = sProcessImportanceForTesting;
+        Integer testImportance = sProcessImportanceForTesting;
+        if (testImportance != null) {
+            importance = testImportance;
         } else {
             ActivityManager.RunningAppProcessInfo info =
                     new ActivityManager.RunningAppProcessInfo();
