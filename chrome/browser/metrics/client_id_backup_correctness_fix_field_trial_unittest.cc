@@ -95,13 +95,32 @@ TEST_P(ClientIdBackupCorrectnessFixFieldTrial50PercentTest,
       /*expected_enabled=*/false);
 }
 
+TEST(ClientIdBackupCorrectnessFixFieldTrialTest, Stable1Percent) {
+  VerifyChannelGroupAssignment(
+      version_info::Channel::STABLE,
+      /*entropy_value=*/variations::kAlwaysUseFirstGroup, "EnabledClientSide",
+      /*expected_enabled=*/true);
+  VerifyChannelGroupAssignment(version_info::Channel::STABLE,
+                               /*entropy_value=*/0.005, "EnabledClientSide",
+                               /*expected_enabled=*/true);
+  VerifyChannelGroupAssignment(version_info::Channel::STABLE,
+                               /*entropy_value=*/0.015, "DisabledClientSide",
+                               /*expected_enabled=*/false);
+  VerifyChannelGroupAssignment(version_info::Channel::STABLE,
+                               /*entropy_value=*/0.025, "Default",
+                               /*expected_enabled=*/false);
+  VerifyChannelGroupAssignment(
+      version_info::Channel::STABLE,
+      /*entropy_value=*/variations::kAlwaysUseLastGroup, "Default",
+      /*expected_enabled=*/false);
+}
+
 class ClientIdBackupCorrectnessFixFieldTrialDefaultTest
     : public ::testing::TestWithParam<version_info::Channel> {};
 
 INSTANTIATE_TEST_SUITE_P(All,
                          ClientIdBackupCorrectnessFixFieldTrialDefaultTest,
-                         ::testing::Values(version_info::Channel::STABLE,
-                                           version_info::Channel::UNKNOWN),
+                         ::testing::Values(version_info::Channel::UNKNOWN),
                          &ChannelParamName);
 
 TEST_P(ClientIdBackupCorrectnessFixFieldTrialDefaultTest, AssignsDefaultGroup) {

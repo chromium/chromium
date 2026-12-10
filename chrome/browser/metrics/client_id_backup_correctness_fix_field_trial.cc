@@ -44,8 +44,12 @@ void CreateFieldTrialImpl(
       disabled_percent = 50;
       default_percent = 0;
       break;
-    case version_info::Channel::UNKNOWN:
     case version_info::Channel::STABLE:
+      enabled_percent = 1;
+      disabled_percent = 1;
+      default_percent = 98;
+      break;
+    case version_info::Channel::UNKNOWN:
       enabled_percent = 0;
       disabled_percent = 0;
       default_percent = 100;
