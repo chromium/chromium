@@ -23,6 +23,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -206,9 +207,9 @@ void UpdateAllKeywordHashes(sql::Database* db,
     data.starter_pack_id = query_statement.ColumnInt(3);
     data.enforced_by_policy = query_statement.ColumnBool(4);
 
-    const std::vector<uint8_t> url_hash = data.GenerateHash();
+    const TemplateURLData::Hash url_hash = data.GenerateHash();
     const std::optional<std::vector<uint8_t>> encrypted_hash =
-        encryptor->EncryptString(std::string(url_hash.begin(), url_hash.end()));
+        encryptor->EncryptString(std::string(base::as_string_view(url_hash)));
     if (!encrypted_hash) {
       all_rows_migrated = false;
       continue;
@@ -721,16 +722,14 @@ std::optional<TemplateURLData> KeywordTable::GetKeywordDataFromStatement(
       }
     }
 
-    const auto expected_hash = data.GenerateHash();
+    const TemplateURLData::Hash expected_hash = data.GenerateHash();
 
     if (expected_hash.size() != hash->size()) {
       status = HashValidationStatus::kInvalidHash;
       return std::nullopt;
     }
 
-    if (!std::ranges::equal(hash.value(), expected_hash, [](char c, uint8_t b) {
-          return static_cast<uint8_t>(c) == b;
-        })) {
+    if (base::as_string_view(expected_hash) != *hash) {
       status = HashValidationStatus::kIncorrectHash;
       return std::nullopt;
     }
@@ -793,10 +792,9 @@ void KeywordTable::BindURLToStatement(const TemplateURLData& data,
   s->BindBool(starting_column + 24, data.enforced_by_policy);
   s->BindBool(starting_column + 25, data.featured_by_policy);
   if (encryptor()->IsEncryptionAvailable()) {
-    const std::vector<uint8_t> url_hash = data.GenerateHash();
+    const TemplateURLData::Hash url_hash = data.GenerateHash();
     std::optional<std::vector<uint8_t>> encrypted_hash =
-        encryptor()->EncryptString(
-            std::string(url_hash.begin(), url_hash.end()));
+        encryptor()->EncryptString(std::string(base::as_string_view(url_hash)));
     CHECK(encrypted_hash);
     s->BindBlob(starting_column + 26, *std::move(encrypted_hash));
   } else {

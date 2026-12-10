@@ -169,7 +169,7 @@ void TemplateURLData::SetURL(const std::string& url) {
   url_ = url;
 }
 
-std::vector<uint8_t> TemplateURLData::GenerateHash() const {
+TemplateURLData::Hash TemplateURLData::GenerateHash() const {
   DCHECK(!url_.empty());
   DCHECK_NE(id, kInvalidTemplateURLID);
   base::Pickle pickle;
@@ -178,13 +178,12 @@ std::vector<uint8_t> TemplateURLData::GenerateHash() const {
   pickle.WriteString16(keyword_);
   pickle.WriteBool(enforced_by_policy);
   pickle.WriteInt(starter_pack_id);
-  // Prepend a hash version. This would allow expanding the data contained
-  // within the hash in the future, while keeping backwards compatibility.
-  const uint8_t kHashVersion = 2u;
-  std::vector<uint8_t> result(1, kHashVersion);
 
-  const auto hash = crypto::hash::Sha256(pickle);
-  result.insert(result.end(), hash.begin(), hash.end());
+  constexpr uint8_t kHashVersion = 2u;
+  Hash result;
+  static_assert(result.size() == 1 + crypto::hash::kSha256Size);
+  result[0] = kHashVersion;
+  base::span(result).subspan<1>().copy_from(crypto::hash::Sha256(pickle));
   return result;
 }
 

@@ -16,6 +16,7 @@
 #include "base/strings/cstring_view.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -538,14 +539,13 @@ TEST_F(KeywordTableTest, StarterPackInvalidRowsDoNotRequestRecovery) {
     TemplateURLData keyword(CreateAndAddKeyword());
     keyword.prepopulate_id = 0;
     UpdateKeyword(keyword);
-    auto hash = keyword.GenerateHash();
+    std::string hash(base::as_string_view(keyword.GenerateHash()));
     if (expected_status == 2) {
       hash.pop_back();
     } else {
       hash.back() ^= 1;
     }
-    const auto encrypted_hash =
-        encryptor_->EncryptString(std::string(hash.begin(), hash.end()));
+    const auto encrypted_hash = encryptor_->EncryptString(hash);
     ASSERT_TRUE(encrypted_hash);
     {
       sql::Statement s;

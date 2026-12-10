@@ -11,6 +11,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -1588,11 +1589,8 @@ TEST_P(WebDatabaseMigrationTestEncryption, MigrateVersion136ToCurrent) {
     data.SetURL(kTestUrl);
     data.SetKeyword(base::UTF8ToUTF16(kTestKeyword));
     data.starter_pack_id = 2;
-    auto expected_hash = data.GenerateHash();
-    EXPECT_EQ(hash->size(), expected_hash.size());
-    EXPECT_TRUE(std::ranges::equal(
-        hash.value(), expected_hash,
-        [](char c, uint8_t b) { return static_cast<uint8_t>(c) == b; }));
+    const TemplateURLData::Hash expected_hash = data.GenerateHash();
+    EXPECT_EQ(hash.value(), base::as_string_view(expected_hash));
   }
 }
 
