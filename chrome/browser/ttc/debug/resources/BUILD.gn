@@ -16,6 +16,7 @@ build_webui("resources") {
     "ttc_internals.html",
   ]
   ts_files = [
+    "audio.ts",
     "browser_proxy.ts",
     "state.ts",
     "ttc_internals.ts",

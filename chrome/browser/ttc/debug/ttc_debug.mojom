@@ -6,6 +6,8 @@
 // debug record of the current (or last) TTC session.
 module ttc_debug.mojom;
 
+import "mojo/public/mojom/base/big_buffer.mojom";
+
 // Health of a pipeline stage. An enum because it is a small fixed set that the
 // page maps to styles; the JSON export uses its lower-case names.
 enum Health {
@@ -134,6 +136,13 @@ struct State {
   array<Issue> issues;
 };
 
+enum AudioStream {
+  // Exactly what was sent to the server (16 kHz mono PCM16).
+  kInput,
+  // Exactly what the server sent back (24 kHz mono PCM16).
+  kOutput,
+};
+
 // Implemented by the page.
 interface Page {
   // A new TTC session started recording, or the recorded one ended. The page
@@ -160,6 +169,13 @@ interface PageHandler {
   // Asks for the full state of the current (or last) session, so a page opened
   // mid-session can catch up. Answered with Page.OnState().
   RequestState();
+  // Little-endian PCM16 samples of `stream` covering [start_ms, end_ms), with
+  // silence where nothing was recorded. The range is trimmed to 15 minutes and
+  // to the end of the recorded audio; an empty or reversed range returns no
+  // samples. Times are milliseconds since the session started: a negative or
+  // non-finite one is a bad message.
+  GetAudio(AudioStream stream, double start_ms, double end_ms)
+      => (mojo_base.mojom.BigBuffer pcm16, int32 sample_rate);
   // JSON with everything except audio, including the transcripts of what the
   // user and the model said, for attaching to bugs.
   ExportSession() => (string json);

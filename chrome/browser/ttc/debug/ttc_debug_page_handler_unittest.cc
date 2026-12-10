@@ -7,24 +7,34 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "chrome/browser/ttc/debug/ttc_debug.mojom.h"
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
+#include "chrome/browser/ttc/debug/ttc_session_audio_recorder.h"
+#include "components/ttc/app/public/debug_sink.h"
 #include "content/public/test/browser_task_environment.h"
+#include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ttc {
 namespace {
+
+using ttc_debug::mojom::AudioStream;
 
 // Records what the handler sends to the page.
 class FakePage : public ttc_debug::mojom::Page {
@@ -188,6 +198,12 @@ TEST_F(TtcDebugPageHandlerTest, UpdatesCarryChangedIssues) {
 TEST_F(TtcDebugPageHandlerTest, NoSessionAnswersEmpty) {
   CreateHandler();
 
+  base::test::TestFuture<mojo_base::BigBuffer, int32_t> audio;
+  handler_->GetAudio(AudioStream::kInput, 0, 1000, audio.GetCallback());
+  auto [pcm16, sample_rate] = audio.Take();
+  EXPECT_EQ(pcm16.size(), 0u);
+  EXPECT_EQ(sample_rate, TtcSessionAudioRecorder::kInputSampleRate);
+
   base::test::TestFuture<std::string> json;
   handler_->ExportSession(json.GetCallback<const std::string&>());
   EXPECT_EQ(json.Get(), "{}");
@@ -203,6 +219,64 @@ TEST_F(TtcDebugPageHandlerTest, ExportsTheSession) {
   handler_->ExportSession(json.GetCallback<const std::string&>());
   EXPECT_NE(json.Get(), "{}");
   EXPECT_NE(json.Get().find("boom"), std::string::npos);
+}
+
+// GetAudio() returns the samples recorded on each stream, as bytes, with the
+// stream's sample rate.
+TEST_F(TtcDebugPageHandlerTest, GetAudioReturnsRecordedSamples) {
+  using Stream = TtcSessionAudioRecorder::Stream;
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  CreateHandler();
+  task_environment_.FastForwardBy(base::Seconds(1));
+  // 100 ms of each stream.
+  const std::vector<int16_t> sent(1600, 0x0102);
+  const std::vector<int16_t> received(2400, 0x0304);
+  session->OnClientFrame(DebugSink::AudioInput{.pcm = sent});
+  session->OnServerFrame(DebugSink::AudioOutput{.pcm = received});
+
+  const auto expect_audio = [&](AudioStream stream, Stream recorded,
+                                const std::vector<int16_t>& expected) {
+    SCOPED_TRACE(recorded == Stream::kInput ? "input" : "output");
+    const std::vector<TtcSessionAudioRecorder::Placement> segments =
+        session->recorder().SegmentRanges(recorded);
+    ASSERT_EQ(segments.size(), 1u);
+    base::test::TestFuture<mojo_base::BigBuffer, int32_t> audio;
+    handler_->GetAudio(stream, segments[0].start.InMillisecondsF(),
+                       segments[0].end.InMillisecondsF(), audio.GetCallback());
+    auto [pcm16, sample_rate] = audio.Take();
+    EXPECT_EQ(sample_rate, TtcSessionAudioRecorder::SampleRate(recorded));
+    ASSERT_EQ(pcm16.size(), expected.size() * sizeof(int16_t));
+    std::vector<int16_t> samples(expected.size());
+    base::as_writable_byte_span(samples).copy_from(base::span(pcm16));
+    EXPECT_EQ(samples, expected);
+  };
+  expect_audio(AudioStream::kInput, Stream::kInput, sent);
+  expect_audio(AudioStream::kOutput, Stream::kOutput, received);
+}
+
+// The page only asks for times within the session. A time that can't be one is
+// a bad message, which also disconnects the page.
+TEST_F(TtcDebugPageHandlerTest, GetAudioRejectsInvalidTimes) {
+  service_.BeginSession(/*journal=*/nullptr);
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double infinity = std::numeric_limits<double>::infinity();
+  const std::pair<double, double> kInvalidRanges[] = {
+      {nan, 1000},       {0, nan},       {infinity, 1000}, {0, infinity},
+      {-infinity, 1000}, {0, -infinity}, {-1, 1000},       {0, -1},
+  };
+  for (const auto& [start_ms, end_ms] : kInvalidRanges) {
+    SCOPED_TRACE(testing::Message() << start_ms << " to " << end_ms);
+    FakePage page;
+    mojo::Remote<ttc_debug::mojom::PageHandler> remote;
+    TtcDebugPageHandler handler(service_, page.BindNewPipeAndPassRemote(),
+                                remote.BindNewPipeAndPassReceiver());
+    mojo::test::BadMessageObserver bad_message_observer;
+    remote->GetAudio(AudioStream::kInput, start_ms, end_ms, base::DoNothing());
+    EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+              "GetAudio() times must be finite and not negative");
+    remote.FlushForTesting();
+    EXPECT_FALSE(remote.is_connected());
+  }
 }
 
 // Every field reaches the page, with the record's names for its states.

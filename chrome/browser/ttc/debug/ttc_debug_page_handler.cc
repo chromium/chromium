@@ -6,17 +6,24 @@
 
 #include <stdint.h>
 
+#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
+#include "base/time/time.h"
+#include "chrome/browser/ttc/debug/ttc_session_audio_recorder.h"
+#include "mojo/public/cpp/base/big_buffer.h"
 
 namespace ttc {
 
 namespace {
+
+using Stream = TtcSessionAudioRecorder::Stream;
 
 ttc_debug::mojom::Health HealthToMojo(TtcDebugSession::Health health) {
   switch (health) {
@@ -60,6 +67,15 @@ ttc_debug::mojom::IssueCategory CategoryToMojo(
       return ttc_debug::mojom::IssueCategory::kModel;
     case TtcDebugSession::IssueCategory::kActor:
       return ttc_debug::mojom::IssueCategory::kActor;
+  }
+}
+
+Stream ToStream(ttc_debug::mojom::AudioStream stream) {
+  switch (stream) {
+    case ttc_debug::mojom::AudioStream::kInput:
+      return Stream::kInput;
+    case ttc_debug::mojom::AudioStream::kOutput:
+      return Stream::kOutput;
   }
 }
 
@@ -177,6 +193,32 @@ void TtcDebugPageHandler::RequestState() {
     state->snapshot = EmptySnapshot();
   }
   page_->OnState(std::move(state));
+}
+
+void TtcDebugPageHandler::GetAudio(ttc_debug::mojom::AudioStream stream,
+                                   double start_ms,
+                                   double end_ms,
+                                   GetAudioCallback callback) {
+  // The page only asks for times within the session. The recorder trims the
+  // range to what was recorded.
+  if (!std::isfinite(start_ms) || !std::isfinite(end_ms) || start_ms < 0 ||
+      end_ms < 0) {
+    receiver_.ReportBadMessage(
+        "GetAudio() times must be finite and not negative");
+    return;
+  }
+  const Stream recorder_stream = ToStream(stream);
+  const int sample_rate = TtcSessionAudioRecorder::SampleRate(recorder_stream);
+  TtcDebugSession* session = GetSession();
+  if (!session) {
+    std::move(callback).Run(mojo_base::BigBuffer(), sample_rate);
+    return;
+  }
+  std::vector<int16_t> samples = session->recorder().GetRange(
+      recorder_stream, base::Milliseconds(start_ms),
+      base::Milliseconds(end_ms));
+  std::move(callback).Run(mojo_base::BigBuffer(base::as_byte_span(samples)),
+                          sample_rate);
 }
 
 void TtcDebugPageHandler::ExportSession(ExportSessionCallback callback) {

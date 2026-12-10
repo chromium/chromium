@@ -10,6 +10,7 @@ assert(enable_ttc_debug_tools)
 # Data API between the browser and chrome://ttc-internals.
 mojom("mojo_bindings") {
   sources = [ "ttc_debug.mojom" ]
+  public_deps = [ "//mojo/public/mojom/base" ]
   webui_module_path = "/"
 }
 
@@ -71,6 +72,7 @@ source_set("webui") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ttc/debug/resources",
+    "//mojo/public/cpp/base",
   ]
 }
 
@@ -140,7 +142,9 @@ source_set("unit_tests") {
     "//components/ttc/app/public",
     "//content/public/browser",
     "//content/test:test_support",
+    "//mojo/public/cpp/base",
     "//mojo/public/cpp/bindings",
+    "//mojo/public/cpp/test_support:test_utils",
     "//net",
     "//testing/gmock",
     "//testing/gtest",
