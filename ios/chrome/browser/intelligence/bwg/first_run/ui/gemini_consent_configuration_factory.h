@@ -28,6 +28,10 @@
 // Builds the configuration for the Gemini Live first-run consent.
 + (GeminiConsentConfiguration*)liveConfigurationForManaged:(BOOL)isManaged;
 
+// Builds the configuration for the Gemini Actor (Chrome auto browse) first-run
+// consent.
++ (GeminiConsentConfiguration*)actorConfiguration;
+
 - (instancetype)init NS_UNAVAILABLE;
 
 @end

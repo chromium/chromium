@@ -121,6 +121,11 @@ NSString* const kGeminiLivePrivacyPolicyLinkAction =
 NSString* const kGeminiLivePrivacyHubManagedLinkAction =
     @"GeminiLivePrivacyHubManagedLinkAction";
 
+// Action identifiers for links in the Actor FRE Gemini consent rows.
+NSString* const kGeminiActorSafelyLinkAction = @"GeminiActorSafelyLinkAction";
+NSString* const kGeminiActorUnexpectedResultsLinkAction =
+    @"GeminiActorUnexpectedResultsLinkAction";
+
 // Action identifier for links in the Gemini consent footnote.
 NSString* const kGeminiFirstFootnoteLinkAction =
     @"GeminiFirstFootnoteLinkAction";

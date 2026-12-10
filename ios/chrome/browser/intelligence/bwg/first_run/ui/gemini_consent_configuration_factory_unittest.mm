@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/common/string_util.h"
+#import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -23,18 +24,16 @@ NSString* const kUSCountryCode = @"us";
 // Helper function to check for a link in an attributed string.
 BOOL HasLinkWithAction(NSAttributedString* attributedText, NSString* action) {
   __block BOOL found_link = NO;
-  [attributedText
-      enumerateAttribute:NSLinkAttributeName
-                 inRange:NSMakeRange(0, attributedText.length)
-                 options:0
-              usingBlock:^(id value, NSRange range, BOOL* stop) {
-                if ([base::apple::ObjCCast<NSString>(value)
-                        isEqualToString:action] &&
-                    [static_cast<NSString*>(value) isEqualToString:action]) {
-                  found_link = YES;
-                  *stop = YES;
-                }
-              }];
+  [attributedText enumerateAttribute:NSLinkAttributeName
+                             inRange:NSMakeRange(0, attributedText.length)
+                             options:0
+                          usingBlock:^(id value, NSRange range, BOOL* stop) {
+                            if ([base::apple::ObjCCast<NSString>(value)
+                                    isEqualToString:action]) {
+                              found_link = YES;
+                              *stop = YES;
+                            }
+                          }];
   return found_link;
 }
 
@@ -54,6 +53,10 @@ class GeminiConsentConfigurationFactoryTest : public PlatformTest {
   GeminiConsentConfiguration* BuildLiveConfiguration(BOOL is_managed) {
     return [GeminiConsentConfigurationFactory
         liveConfigurationForManaged:is_managed];
+  }
+
+  GeminiConsentConfiguration* BuildActorConfiguration() {
+    return [GeminiConsentConfigurationFactory actorConfiguration];
   }
 };
 
@@ -316,4 +319,40 @@ TEST_F(GeminiConsentConfigurationFactoryTest,
   EXPECT_FALSE(config.rows[0].collapsed);
   EXPECT_EQ(nil, config.rows[1].icon);
   EXPECT_TRUE(config.rows[1].collapsed);
+}
+
+// Tests properties for the Actor (Chrome auto browse) consent configuration.
+TEST_F(GeminiConsentConfigurationFactoryTest, ActorConfiguration) {
+  GeminiConsentConfiguration* config = BuildActorConfiguration();
+  ASSERT_NE(nil, config);
+  ASSERT_EQ(3U, config.rows.count);
+  EXPECT_FALSE(config.collapsible);
+  EXPECT_FALSE(config.useStrict);
+  EXPECT_EQ(nil, config.footnote);
+  ASSERT_NE(nil, config.header);
+  EXPECT_NE(nil, config.header.icon);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_GEMINI_ACTOR_CONSENT_TITLE),
+              config.header.title.string);
+
+  // Row 1.
+  EXPECT_NE(nil, config.rows[0].icon);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTOR_CONSENT_FIRST_BOX_BODY),
+      config.rows[0].body.string);
+
+  // Row 2.
+  EXPECT_NE(nil, config.rows[1].icon);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTOR_CONSENT_SECOND_BOX_BODY),
+      config.rows[1].body.string);
+
+  // Row 3 with "safely" and "unexpected results" links.
+  EXPECT_NE(nil, config.rows[2].icon);
+  StringWithTags parsed_text3 = ParseStringWithLinks(
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTOR_CONSENT_THIRD_BOX_BODY));
+  EXPECT_NSEQ(parsed_text3.string, config.rows[2].body.string);
+  EXPECT_TRUE(
+      HasLinkWithAction(config.rows[2].body, kGeminiActorSafelyLinkAction));
+  EXPECT_TRUE(HasLinkWithAction(config.rows[2].body,
+                                kGeminiActorUnexpectedResultsLinkAction));
 }

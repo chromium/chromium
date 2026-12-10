@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/string_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
+#import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
 
@@ -47,13 +48,29 @@ NSString* const kUSCountryCode = @"us";
 
 + (GeminiConsentConfiguration*)liveConfigurationForManaged:(BOOL)isManaged {
   NSArray<GeminiConsentRow*>* rows = @[
-    [self liveFirstRow],
+    [self plainRowWithSymbol:SymbolMicrophone
+               bodyMessageID:IDS_IOS_GEMINI_LIVE_CONSENT_FIRST_BOX_BODY],
     [self liveSecondRowForManaged:isManaged],
     [self liveThirdRow],
   ];
   return [[GeminiConsentConfiguration alloc] initWithRows:rows
                                                  footnote:nil
                                                    header:[self liveHeader]
+                                              collapsible:NO
+                                                useStrict:NO];
+}
+
++ (GeminiConsentConfiguration*)actorConfiguration {
+  NSArray<GeminiConsentRow*>* rows = @[
+    [self plainRowWithSymbol:SymbolCheckmarkSeal
+               bodyMessageID:IDS_IOS_GEMINI_ACTOR_CONSENT_FIRST_BOX_BODY],
+    [self plainRowWithSymbol:SymbolPhoneSparkle
+               bodyMessageID:IDS_IOS_GEMINI_ACTOR_CONSENT_SECOND_BOX_BODY],
+    [self actorThirdRow],
+  ];
+  return [[GeminiConsentConfiguration alloc] initWithRows:rows
+                                                 footnote:nil
+                                                   header:[self actorHeader]
                                               collapsible:NO
                                                 useStrict:NO];
 }
@@ -121,6 +138,19 @@ NSString* const kUSCountryCode = @"us";
   NSArray<NSDictionary*>* linkAttributes =
       [self linkAttributesForActions:actions style:UIFontTextStyleFootnote];
   return AttributedStringFromStringWithLinks(text, attributes, linkAttributes);
+}
+
+// Builds a titleless consent row with a default-styled `symbol` icon and
+// plain localized body text for `messageID`.
++ (GeminiConsentRow*)plainRowWithSymbol:(Symbol)symbol
+                          bodyMessageID:(int)messageID {
+  UIImage* icon =
+      SymbolWithConfiguration(symbol, [self defaultSymbolConfiguration]);
+  NSString* bodyText = l10n_util::GetNSString(messageID);
+  NSAttributedString* body =
+      [[NSAttributedString alloc] initWithString:bodyText
+                                      attributes:[self defaultTextAttributes]];
+  return [[GeminiConsentRow alloc] initWithIcon:icon title:nil body:body];
 }
 
 #pragma mark - New User FRE Helpers
@@ -404,18 +434,6 @@ NSString* const kUSCountryCode = @"us";
   return [[GeminiConsentHeader alloc] initWithIcon:icon title:attributedTitle];
 }
 
-// Builds the first live FRE consent row.
-+ (GeminiConsentRow*)liveFirstRow {
-  UIImage* icon = SymbolWithConfiguration(SymbolMicrophone,
-                                          [self defaultSymbolConfiguration]);
-  NSString* bodyText =
-      l10n_util::GetNSString(IDS_IOS_GEMINI_LIVE_CONSENT_FIRST_BOX_BODY);
-  NSAttributedString* body =
-      [[NSAttributedString alloc] initWithString:bodyText
-                                      attributes:[self defaultTextAttributes]];
-  return [[GeminiConsentRow alloc] initWithIcon:icon title:nil body:body];
-}
-
 // Builds the second live FRE consent row.
 + (GeminiConsentRow*)liveSecondRowForManaged:(BOOL)isManaged {
   UIImage* icon = SymbolWithConfiguration(SymbolInfoCircle,
@@ -442,6 +460,40 @@ NSString* const kUSCountryCode = @"us";
   NSAttributedString* body =
       [self attributedTextForBody:text
                           actions:@[ kGeminiLivePrivacyPolicyLinkAction ]];
+  return [[GeminiConsentRow alloc] initWithIcon:icon title:nil body:body];
+}
+
+#pragma mark - Actor FRE
+
+// Builds the custom header for the Actor (Chrome auto browse) consent FRE.
++ (GeminiConsentHeader*)actorHeader {
+  UIImageSymbolConfiguration* config = [UIImageSymbolConfiguration
+      configurationWithPointSize:kHeaderIconPointSize
+                          weight:UIImageSymbolWeightMedium];
+  UIImage* icon = SymbolWithConfiguration(SymbolCursorArrowRays, config);
+  NSAttributedString* attributedTitle = [[NSAttributedString alloc]
+      initWithString:l10n_util::GetNSString(IDS_IOS_GEMINI_ACTOR_CONSENT_TITLE)
+          attributes:@{
+            NSFontAttributeName : PreferredFontForTextStyle(
+                UIFontTextStyleTitle2, UIFontWeightBold),
+            NSForegroundColorAttributeName :
+                [UIColor colorNamed:kTextPrimaryColor],
+          }];
+  return [[GeminiConsentHeader alloc] initWithIcon:icon title:attributedTitle];
+}
+
+// Builds the third actor FRE consent row.
++ (GeminiConsentRow*)actorThirdRow {
+  UIImage* icon =
+      SymbolWithConfiguration(SymbolShield, [self defaultSymbolConfiguration]);
+  NSString* text =
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTOR_CONSENT_THIRD_BOX_BODY);
+  NSAttributedString* body =
+      [self attributedTextForBody:text
+                          actions:@[
+                            kGeminiActorSafelyLinkAction,
+                            kGeminiActorUnexpectedResultsLinkAction,
+                          ]];
   return [[GeminiConsentRow alloc] initWithIcon:icon title:nil body:body];
 }
 

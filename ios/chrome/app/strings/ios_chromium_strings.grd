@@ -519,6 +519,12 @@ Things to consider:
       <message name="IDS_IOS_FIRST_RUN_WELCOME_SCREEN_SUBTITLE" desc="The subtitle of the welcome screen presented to the user on First Run [iOS only]">
         Get more done with a simple, secure, and faster-than-ever Chromium.
       </message>
+      <message name="IDS_IOS_GEMINI_ACTOR_CONSENT_FIRST_BOX_BODY" desc="Body text for the first box on the Gemini Actor (Chromium auto browse) Consent page.">
+        Gemini in Chromium uses auto browse to work in your tabs and help you get things done, like book appointments, create shopping carts, and more. It shows its steps and tries to confirm before taking sensitive ones. You can stop or take over anytime.
+      </message>
+      <message name="IDS_IOS_GEMINI_ACTOR_CONSENT_TITLE" desc="Main title text for the Gemini Actor (Chromium auto browse) Consent page.">
+        Get things done with Chromium auto browse
+      </message>
       <message name="IDS_IOS_GEMINI_SUGGESTIONS_ADAPT_DESCRIPTION" desc="Description explaining that Chromium adapts suggestions based on user selection or ignoring.">
         If you select or ignore a suggestion, Chromium will adapt to help show you more relevant suggestions in the future.
       </message>

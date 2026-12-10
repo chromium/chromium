@@ -3562,6 +3562,12 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       <message name="IDS_IOS_GEMINI_ACCORDION_EXPANDED" desc="Accessibility value spoken to signify that the focused accordion row is expanded. [iOS only].">
         Expanded
       </message>
+      <message name="IDS_IOS_GEMINI_ACTOR_CONSENT_SECOND_BOX_BODY" desc="Body text for the second box on the Gemini Actor (Chrome auto browse) Consent page.">
+        The page content and URLs that Gemini uses during a task will be shared with Google.
+      </message>
+      <message name="IDS_IOS_GEMINI_ACTOR_CONSENT_THIRD_BOX_BODY" desc="Body text for the third box on the Gemini Actor (Chrome auto browse) Consent page.">
+        Use Gemini carefully and <ph name="BEGIN_LINK">BEGIN_LINK</ph>safely<ph name="END_LINK">END_LINK</ph>. You are responsible for Gemini's actions during a task, including mistakes and <ph name="BEGIN_LINK">BEGIN_LINK</ph>unexpected results<ph name="END_LINK">END_LINK</ph> like purchases.
+      </message>
       <message name="IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE" desc="Title of the worklog step shown above a question Gemini asks the user to continue the current task step. [iOS only]">
         Gemini needs your help with this step
       </message>

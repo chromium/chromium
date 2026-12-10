@@ -342,6 +342,10 @@ extern NSString* const kGeminiLiveLearnMoreLinkAction;
 extern NSString* const kGeminiLivePrivacyPolicyLinkAction;
 extern NSString* const kGeminiLivePrivacyHubManagedLinkAction;
 
+// Action identifiers for links in the Gemini Actor First Run consent rows.
+extern NSString* const kGeminiActorSafelyLinkAction;
+extern NSString* const kGeminiActorUnexpectedResultsLinkAction;
+
 // Action identifier for links in the Gemini consent footnote.
 extern NSString* const kGeminiFirstFootnoteLinkAction;
 extern NSString* const kGeminiSecondFootnoteLinkAction;
