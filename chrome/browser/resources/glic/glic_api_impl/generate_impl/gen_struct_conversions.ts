@@ -62,41 +62,9 @@ export type ConversionErrata = Record<Dir, Record<string, string[]>>;
 
 export const CONVERSION_ERRATA: ConversionErrata = {
   toClient: {
-    // --- TS-only fields augmented via `declare module` in `glic_api.ts` ---
-    // Remove these once TS-only fields are declared in mojom via
-    // `@glic_ts_field`.
-
-    // `tabDataToClient()` attaches lazy `favicon` getter respecting
-    // `omitFaviconInTabData` (cascades `*Base` to `PinCandidate` and
-    // `TabContextResult`).
-    'TabData': [],
-    // `panelOpeningDataToClient()` attaches deprecated `conversationId`
-    // (remove via `@glic_ts_field`) and gates `autoSend` on
-    // `!!promptSuggestion` (remove by moving the check to `host.cc`).
+    // `panelOpeningDataToClient()` gates `autoSend` on `!!promptSuggestion`.
+    // Remove by moving the check to `host.cc`.
     'PanelOpeningData': ['autoSend'],
-    // `skills_client.ts` attaches client-side `isContextual` per notification
-    // (cascades `*Base` to `Skill`).
-    'SkillPreview': [],
-    // `glic_api_client.ts` attaches lazy `avatarIcon` getter.
-    'UserProfileInfo': [],
-    // `actor_client.ts` attaches lazy `getIcon` / `getAccountPicture` getters
-    // (cascades `*Base` to `SelectCredentialDialogRequest`).
-    'Credential': [],
-    // `actor_client.ts` attaches `onDialogClosed` callback.
-    'SelectCredentialDialogRequest': [],
-    // `actor_client.ts` attaches lazy `getIcon` getter (cascades `*Base` to
-    // `FormFillingRequest` and `SelectAutofillSuggestionsDialogRequest`).
-    'AutofillSuggestion': [],
-    // `actor_client.ts` attaches `onDialogClosed`, `onFormPresented`,
-    // `onFormPreviewChanged`, and `onFormConfirmed` callbacks.
-    'SelectAutofillSuggestionsDialogRequest': [],
-    // `actor_client.ts` attaches `onDialogClosed` callback.
-    'GmailOtpOptInRequest': [],
-    // `actor_client.ts` attaches `onDialogClosed` callback.
-    'GmailOtpConfirmationRequest': [],
-
-    // --- Custom per-field conversion behavior ---
-
     // Normalizes `''` to `undefined` (`|| undefined`); `parts` is already
     // omitted because `AdditionalContextPart` is not generated. Remove by
     // omitting empty `name` and `frameUrl` in `glic_share_image_handler.cc`
@@ -284,9 +252,12 @@ export class Generator {
       if (override) {
         return override;
       }
+      const name = shortName(t.name);
       if (this.model.emptyStructs.has(t.name) ||
-          this.model.emptyStructs.has(shortName(t.name))) {
-        return EMPTY_RULE;
+          this.model.emptyStructs.has(name)) {
+        return (this.ifaces.get(name)?.tsFields?.length ?? 0) > 0 ?
+            {fromClient: '{}', defaultExpr: '{}'} :
+            EMPTY_RULE;
       }
       const mapping = TYPE_MAPPINGS[t.name];
       return mapping && mapping.tsType === tsStr ? mapping : null;
@@ -533,6 +504,7 @@ export class Generator {
                     f.typeInfo.isStringlikeId))) {
       return null;
     }
+    const hasTsFields = dir === 'toClient' && (iface.tsFields?.length ?? 0) > 0;
     const manualOmit = new Set(this.errata[dir][iface.name] ?? []);
     const isErrata = iface.name in this.errata[dir];
     const candidates = dir === 'toClient' ?
@@ -540,7 +512,7 @@ export class Generator {
         iface.fields;
 
     if (!partial) {
-      if (isErrata ||
+      if (hasTsFields || isErrata ||
           (dir === 'fromClient' && iface.fields.some(f => f.isIgnored)) ||
           !candidates.every(f => this.fieldExpr(dir, iface, f) !== null)) {
         return null;
@@ -578,7 +550,7 @@ export class Generator {
         fields.push(f);
       }
     }
-    if (candidates.length > 0 && fields.length === 0) {
+    if (fields.length === 0) {
       return null;
     }
     return {iface, isBase: true, fields, omitted};
@@ -655,7 +627,7 @@ export class Generator {
     }
 
     let outType = dir === 'toClient' ? apiType : mojomType;
-    if (dir === 'toClient' && fields.length > 0 && plan.isBase) {
+    if (dir === 'toClient' && isBase) {
       outType = `Pick<${apiType}, ${fields.map(f => `'${f.name}'`).join('|')}>`;
     } else if (dir === 'fromClient' && omitted.length > 0) {
       outType = `Omit<${mojomType}, ${omitted.map(n => `'${n}'`).join('|')}>`;
@@ -685,7 +657,7 @@ export class Generator {
           outType}|${cfg.outNull} {`);
     }
     if (fields.length === 0) {
-      w.writeLine(isBase ? 'return {};' : `return v ? {} : ${cfg.outNull};`);
+      w.writeLine(`return v ? {} : ${cfg.outNull};`);
     } else if (canSpread && changed.length === 0) {
       w.writeLine(isBase ? 'return v;' : `return ${this.optExpr(dir, 'v')};`);
     } else {

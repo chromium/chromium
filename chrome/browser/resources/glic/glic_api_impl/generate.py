@@ -39,7 +39,9 @@ Ignores the field in the generated TS interface.
 Declares a TypeScript-only field or method on a generated struct interface
 (placed after the last Mojom field inside the struct body; preceding `//`
 comments become its doc comment, and long declarations may wrap across
-consecutive `//` lines until `;`).
+consecutive `//` lines until `;`). Automatically causes `toClient` generation
+to emit `*ToClientBase` returning `Pick<...>` (and cascades `*Base` to outer
+structs).
 """
 
 import os

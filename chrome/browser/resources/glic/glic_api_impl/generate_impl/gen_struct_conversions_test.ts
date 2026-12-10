@@ -296,8 +296,124 @@ function testErrataValidationAndCascade() {
       /unknown field 'nope'/);
 }
 
+function testTsFields() {
+  const model = new MojomModel([makeModule([
+    {
+      name: 'Leaf',
+      comments: ['// @generate glic_api'],
+      fields: [field('id', {kind: 'primitive', name: 'string'})],
+      bodyComments: [
+        '// Unrelated comment before a blank line.',
+        '',
+        '// Optional icon getter.',
+        '// @glic_ts_field getIcon?(): Promise<Blob>;',
+        '// Multi-line callback with semicolons.',
+        '// @glic_ts_field onDone(arg: {',
+        '//   res: ExternalResp;',
+        '//   mode: \'AUTO\'|"MANUAL";',
+        '// }): void;',
+      ],
+    },
+    {
+      name: 'Container',
+      comments: ['// @generate glic_api'],
+      fields: [
+        field('leaf', {kind: 'named', name: 'Leaf'}),
+        field('label', {kind: 'primitive', name: 'string'}),
+      ],
+    },
+    {
+      name: 'TsOnly',
+      comments: ['// @generate glic_api'],
+      fields: [],
+      bodyComments: ['// @glic_ts_field onDone(): void;'],
+    },
+    {
+      name: 'OuterTsOnly',
+      comments: ['// @generate glic_api'],
+      fields: [
+        field('ts_only', {kind: 'named', name: 'TsOnly'}),
+        field('label', {kind: 'primitive', name: 'string'}),
+      ],
+    },
+  ])]);
+
+  const leafIface = model.interfaces.find(i => i.name === 'Leaf')!;
+  assert.deepStrictEqual(leafIface.tsFields, [
+    {
+      comments: ['// Optional icon getter.'],
+      declaration: 'getIcon?(): Promise<Blob>;',
+    },
+    {
+      comments: ['// Multi-line callback with semicolons.'],
+      declaration:
+          'onDone(arg: { res: ExternalResp; mode: \'AUTO\'|"MANUAL"; }): void;',
+    },
+  ]);
+  assert.ok(model.referencedTypes.has('ExternalResp'));
+  assert.ok(!model.referencedTypes.has('AUTO'));
+  assert.ok(!model.referencedTypes.has('MANUAL'));
+
+  const out = new Generator(model, EMPTY_ERRATA).generate();
+  assert.match(
+      out, /leafToClientBase\(v: mojomGlic\.Leaf\): Pick<glicApi\.Leaf, 'id'>/);
+  assert.match(out, /leafFromClient\(v: glicApi\.Leaf\): mojomGlic\.Leaf/);
+  assert.ok(out.includes(
+      'containerToClientBase(v: mojomGlic.Container): ' +
+      'Pick<glicApi.Container, \'label\'>'));
+  assert.doesNotMatch(out, /tsOnlyToClient/);
+  assert.ok(out.includes(
+      'outerTsOnlyToClientBase(v: mojomGlic.OuterTsOnly): ' +
+      'Pick<glicApi.OuterTsOnly, \'label\'>'));
+  assert.ok(out.includes(
+      'outerTsOnlyFromClient(v: glicApi.OuterTsOnly): ' +
+      'mojomGlic.OuterTsOnly'));
+
+  assert.throws(
+      () => generate([{
+        name: 'Unterminated',
+        comments: ['// @generate glic_api'],
+        fields: [field('x', {kind: 'primitive', name: 'string'})],
+        bodyComments: ['// @glic_ts_field missingSemi?: boolean'],
+      }]),
+      /Unterminated @glic_ts_field/);
+  assert.throws(
+      () => generate([{
+        name: 'UnterminatedBeforeBlank',
+        comments: ['// @generate glic_api'],
+        fields: [field('x', {kind: 'primitive', name: 'string'})],
+        bodyComments: [
+          '// @glic_ts_field first?: boolean',
+          '',
+          '// @glic_ts_field second?: string;',
+        ],
+      }]),
+      /Unterminated @glic_ts_field/);
+  assert.throws(
+      () => generate([{
+        name: 'UnterminatedBackToBack',
+        comments: ['// @generate glic_api'],
+        fields: [field('x', {kind: 'primitive', name: 'string'})],
+        bodyComments: [
+          '// @glic_ts_field first?: boolean',
+          '// @glic_ts_field second?: string;',
+        ],
+      }]),
+      /Unterminated @glic_ts_field/);
+  assert.throws(
+      () => generate([{
+        name: 'Misplaced',
+        comments: ['// @generate glic_api'],
+        fields: [field('x', {kind: 'primitive', name: 'string'}, {
+          comments: ['// @glic_ts_field extra?: string;'],
+        })],
+      }]),
+      /after the last Mojom field/);
+}
+
 testUnions();
 testIdsOriginsAndIgnore();
 testDefaultExprEdgeCases();
 testMapsAndRecursion();
 testErrataValidationAndCascade();
+testTsFields();
