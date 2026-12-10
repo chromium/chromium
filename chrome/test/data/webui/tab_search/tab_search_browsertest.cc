@@ -11,14 +11,24 @@ class TabSearchTest : public WebUIMochaBrowserTest {
   TabSearchTest() { set_test_loader_host(chrome::kChromeUITabSearchHost); }
 };
 
-// TODO(crbug.com/451682396): Disabled on Linux dbg due to flakiness.
-#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
-#define MAYBE_Page DISABLED_Page
-#else
-#define MAYBE_Page Page
-#endif
-IN_PROC_BROWSER_TEST_F(TabSearchTest, MAYBE_Page) {
-  RunTest("tab_search/tab_search_page_test.js", "mocha.run()");
+IN_PROC_BROWSER_TEST_F(TabSearchTest, PageRenderingAndSearch) {
+  RunTest("tab_search/tab_search_page_test.js",
+          "runMochaSuite('TabSearchPageRenderingAndSearchTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(TabSearchTest, PageNavigationAndUpdates) {
+  RunTest("tab_search/tab_search_page_test.js",
+          "runMochaSuite('TabSearchPageNavigationAndUpdatesTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(TabSearchTest, PageActionsAndSorting) {
+  RunTest("tab_search/tab_search_page_test.js",
+          "runMochaSuite('TabSearchPageActionsAndSortingTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(TabSearchTest, PageSplitAndA11y) {
+  RunTest("tab_search/tab_search_page_test.js",
+          "runMochaSuite('TabSearchPageSplitAndA11yTest')");
 }
 
 IN_PROC_BROWSER_TEST_F(TabSearchTest, Search) {

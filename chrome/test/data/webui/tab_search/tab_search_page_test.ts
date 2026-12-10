@@ -19,62 +19,62 @@ import {initLoadTimeDataWithDefaults} from './tab_search_test_helper.js';
 import {TestSearchApiProxy} from './test_search_api_proxy.js';
 import {TestTabSearchApiProxy} from './test_tab_search_api_proxy.js';
 
-suite('TabSearchAppTest', () => {
-  let tabSearchPage: TabSearchPageElement;
-  let testProxy: TestTabSearchApiProxy;
-  let callbackRouterRemote: PageRemote;
+let tabSearchPage: TabSearchPageElement;
+let testProxy: TestTabSearchApiProxy;
+let callbackRouterRemote: PageRemote;
 
-  // http://crbug.com/40072096: Replace this function with
-  // tabSearchPage.setValue() to be able to reproduce the bug.
-  function setSearchText(text: string) {
-    tabSearchPage.getSearchInput().value = text;
-    tabSearchPage.onSearchTermInput();
-  }
+// http://crbug.com/40072096: Replace this function with
+// tabSearchPage.setValue() to be able to reproduce the bug.
+function setSearchText(text: string) {
+  tabSearchPage.getSearchInput().value = text;
+  tabSearchPage.onSearchTermInput();
+}
 
-  function verifyTabIds(rows: NodeListOf<HTMLElement>, ids: number[]) {
-    assertEquals(ids.length, rows.length);
-    rows.forEach((row, index) => {
-      assertEquals(ids[index]!.toString(), row.getAttribute('id'));
-    });
-  }
+function verifyTabIds(rows: NodeListOf<HTMLElement>, ids: number[]) {
+  assertEquals(ids.length, rows.length);
+  rows.forEach((row, index) => {
+    assertEquals(ids[index]!.toString(), row.getAttribute('id'));
+  });
+}
 
-  function queryRows(): NodeListOf<HTMLElement> {
-    return tabSearchPage.$.tabsList.querySelectorAll(
-        'tab-search-item, tab-search-group-item, tab-search-split-item');
-  }
+function queryRows(): NodeListOf<HTMLElement> {
+  return tabSearchPage.$.tabsList.querySelectorAll(
+      'tab-search-item, tab-search-group-item, tab-search-split-item');
+}
 
-  function queryListTitle(): NodeListOf<HTMLElement> {
-    return tabSearchPage.$.tabsList.querySelectorAll('.list-section-title');
-  }
+function queryListTitle(): NodeListOf<HTMLElement> {
+  return tabSearchPage.$.tabsList.querySelectorAll('.list-section-title');
+}
 
-  /**
-   * @param sampleData A mock data object containing relevant profile data for
-   *     the test.
-   */
-  async function setupTest(
-      sampleData: ProfileData,
-      loadTimeOverriddenData?: {[key: string]: number|string|boolean}) {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    initLoadTimeDataWithDefaults(loadTimeOverriddenData);
+/**
+ * @param sampleData A mock data object containing relevant profile data for
+ *     the test.
+ */
+async function setupTest(
+    sampleData: ProfileData,
+    loadTimeOverriddenData?: {[key: string]: number|string|boolean}) {
+  document.body.innerHTML = window.trustedTypes!.emptyHTML;
+  initLoadTimeDataWithDefaults(loadTimeOverriddenData);
 
-    MetricsReporterImpl.setInstanceForTest(new MockedMetricsReporter());
+  MetricsReporterImpl.setInstanceForTest(new MockedMetricsReporter());
 
-    testProxy = new TestTabSearchApiProxy();
-    testProxy.setProfileData(sampleData);
-    const {instance, remote} = browserProxyFactory.createForTest(testProxy);
-    browserProxyFactory.setInstance(instance);
-    callbackRouterRemote = remote;
-    TabSearchApiProxyImpl.setInstance(testProxy);
-    SearchApiProxyImpl.setInstance(new TestSearchApiProxy());
+  testProxy = new TestTabSearchApiProxy();
+  testProxy.setProfileData(sampleData);
+  const {instance, remote} = browserProxyFactory.createForTest(testProxy);
+  browserProxyFactory.setInstance(instance);
+  callbackRouterRemote = remote;
+  TabSearchApiProxyImpl.setInstance(testProxy);
+  SearchApiProxyImpl.setInstance(new TestSearchApiProxy());
 
-    tabSearchPage = document.createElement('tab-search-page');
-    tabSearchPage.availableHeight = 500;
+  tabSearchPage = document.createElement('tab-search-page');
+  tabSearchPage.availableHeight = 500;
 
-    document.body.appendChild(tabSearchPage);
-    await eventToPromise('viewport-filled', tabSearchPage.$.tabsList);
-    await microtasksFinished();
-  }
+  document.body.appendChild(tabSearchPage);
+  await eventToPromise('viewport-filled', tabSearchPage.$.tabsList);
+  await microtasksFinished();
+}
 
+suite('TabSearchPageRenderingAndSearchTest', () => {
   test('return all tabs', async () => {
     await setupTest(createProfileData());
     verifyTabIds(queryRows(), [1, 5, 6, 2, 3, 4]);
@@ -328,7 +328,9 @@ suite('TabSearchAppTest', () => {
     assertFalse(withSearch);
     assertFalse(isTab);
   });
+});
 
+suite('TabSearchPageNavigationAndUpdatesTest', () => {
   test('Keyboard navigation on an empty list', async () => {
     await setupTest(createProfileData({
       windows: [{
@@ -612,7 +614,9 @@ suite('TabSearchAppTest', () => {
     assertEquals('', tabSearchPage.getSearchInput().value);
     assertEquals(0, tabSearchPage.getSelectedTabIndex());
   });
+});
 
+suite('TabSearchPageActionsAndSortingTest', () => {
   test('Verify tab switch is called correctly', async () => {
     const metrics = fakeMetricsPrivate();
     await setupTest(createProfileData());
@@ -1010,7 +1014,9 @@ suite('TabSearchAppTest', () => {
       assertEquals('about:blank', item.data.hostname);
     });
   });
+});
 
+suite('TabSearchPageSplitAndA11yTest', () => {
   test('group open split tabs by splitId', async () => {
     const token = sampleToken(1n, 1n);
     const tabs = [
