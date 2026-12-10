@@ -39,7 +39,7 @@ implementation callouts.
 
 In standard Chromium engineering:
 
-1. **Design First:** The Design document is authored, adversarially reviewed
+1. **Design First:** The Design document is authored, independently reviewed
    using [REVIEWS.md](REVIEWS.md), iterated, and approved by the user/team
    *first*.
 2. **Plan Second:** Only after architectural consensus is reached via the Design

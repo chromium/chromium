@@ -35,22 +35,23 @@ the human:
    defects, such as representable invalid states or repeated manual fixes.
 2. **Verify Assumptions:** Use a read-only subagent (or direct investigation) to
    verify non-obvious IPC, threading, or platform assumptions.
-3. **Draft and Critique:** Follow [DESIGNS.md](../../DESIGNS.md) and
-   [harness-doc-writer](../harness-doc-writer/SKILL.md) to draft the Design, run
-   adversarial critique with `chromium_design_reviewer`, and prune obvious prose
-   while keeping brief context on cross-references.
+3. **Draft and Critique:** Follow [DESIGNS.md](../../DESIGNS.md) and the Fresh
+   Review Gate in [harness-doc-writer](../harness-doc-writer/SKILL.md) to draft
+   the Design and run its fresh `chromium_design_reviewer` pass.
 4. **Human Gate:** Stop for human review (and Gerrit review if uploaded) until
    approved.
 
 ## Phase 2: Autonomous Execution Planning
 
-Once the Design is approved, author the Plan using the
-[Execution Plan template](../../PLANS.md) and the
-[harness-doc-writer](../harness-doc-writer/SKILL.md) workflow. Skip human review
-unless the user asked for a Plan check. Have `chromium_design_reviewer` review
-the Plan (including the **Testability** and **Reviewability** principles in the
-template), and iterate until approved. If planning exposes a Design flaw or a
-simpler Design, return to Phase 1.
+Once the Design is approved, author the Plan using [PLANS.md](../../PLANS.md)
+and follow the Fresh Review Gate in
+[harness-doc-writer](../harness-doc-writer/SKILL.md) with a fresh
+`chromium_design_reviewer` pass (checking `PLANS.md` and
+[REVIEWS.md](../../REVIEWS.md) milestone CL-split and testability criteria).
+`Changes requested` (once applied), `Nits`, and open clarifying questions
+outside `Blocking` do not require another fresh review round or pause autonomous
+execution; skip human Plan review unless requested, and return to Phase 1 if
+planning exposes a Design flaw or a simpler Design.
 
 ## Phase 3: Inner Loop: Serial Stacked-Branch Execution
 
@@ -61,8 +62,9 @@ Execute dependent milestones serially so each builds on a verified parent:
    `git branch --set-upstream-to=<parent-branch>`.
 2. **Implement:** Have a write-enabled subagent (or the primary agent if none is
    available) write code and tests, build (`autoninja`), run
-   `tools/autotest.py --run-all`, and format (`git cl format`). Stage explicit
-   file paths rather than `git add -u` or `git commit -a`.
+   `tools/autotest.py -C out/<Dir> --run-all <test-files>`, and format
+   (`git cl format`). Stage explicit file paths rather than `git add -u` or
+   `git commit -a`.
 3. **Commit & Presubmit:** Commit staged paths following the project's CL title
    and description conventions (see the project's dev skill or `AGENTS.md`),
    then run `git cl presubmit -u --force`.

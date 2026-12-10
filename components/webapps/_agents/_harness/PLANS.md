@@ -148,9 +148,10 @@ _(To be filled upon completion of the final milestone)_
 ## Review and Approval
 
 Present standalone Execution Plans to the user for approval before starting
-implementation. When orchestrating from an approved Design with
-[harness-project](skills/harness-project/SKILL.md), validate the Plan with
-`chromium_design_reviewer` and execute milestones autonomously. Pause for user
-confirmation between milestones on standalone plans, and escalate during
-orchestrated runs only on Design flaws, proposed Design changes, blockers, or
-final handoff.
+implementation, and pause for user confirmation between milestones. When
+orchestrating from an approved Design with
+[harness-project](skills/harness-project/SKILL.md), follow the Fresh Review Gate
+in [harness-doc-writer](skills/harness-doc-writer/SKILL.md) (fresh
+`chromium_design_reviewer` clean-initial-review pass) and execute milestones
+autonomously, escalating only as required by that gate or for Design flaws,
+proposed Design changes, blockers, and final handoff.

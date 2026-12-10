@@ -53,10 +53,10 @@ _harness/
 ├── README.md                 # This file
 ├── DESIGNS.md                # Standard design doc template
 ├── PLANS.md                  # Standard execution plan template
-├── REVIEWS.md                # Review spec & critique dimensions
+├── REVIEWS.md                # Design/plan review lenses & report format
 ├── agents.json               # Manifest registering harness and shared personas
 ├── agents/                   # Reusable review personas (Markdown)
-│   └── chromium_design_reviewer.md # Skeptical Architect reviewer
+│   └── chromium_design_reviewer.md # Independent design & plan reviewer
 ├── skills.json               # Manifest registering harness and shared skills
 ├── skills/                   # Reusable harness skills
 │   ├── harness-bootstrap/    # Project harness skeleton scaffolder
@@ -64,9 +64,9 @@ _harness/
 │   ├── harness-project/      # Design -> Plan -> Stack -> Chain Review
 │   └── harness-updater/      # Link audit & freshness maintenance
 ├── designs/                  # Harness's own design documentation
-│   └── 2026-08-25-webapps-ai-harness-mvp-design.md
+│   └── 2026-08-25-webapps-ai-harness-mvp-design.md  # (historical MVP)
 └── plans/                    # Harness's own execution plans
-    └── 2026-08-25-webapps-ai-harness-mvp-plan.md
+    └── 2026-08-25-webapps-ai-harness-mvp-plan.md    # (historical MVP)
 ```
 
 ## Goals
@@ -124,13 +124,14 @@ scaffolded by pointing your agent at
   - Start without 'rules' or 'gotchas'.
   - Simple directory mappings with links to the relevant agent/README.md/docs.
 - <project>-dev Skill:
-  - Simply links to the central AGENTS.md file.
+  - Starts minimal: links to the hub `AGENTS.md` and shared harness workflow
+    skills.
 - <project>\_agent agent:
   - Auto-includes the skill and AGENTS.md file as rules, and gives basic framing
     for the product area.
 
 The 'harness-updater' skill attempts to help with changes to the harness. It
-will automatically attempt to do things like fix broken links, but it not
+will automatically attempt to do things like fix broken links, but it is not
 intended to suggest other changes (as the fact that it suggests them means they
 usually don't need to be in there). However, when users determine information
 should be in the project harness, it can help suggest where it should go.
@@ -199,9 +200,10 @@ should be kept as short and succinct as possible.
 
 Each project has a development skill. This is the place to put supplemental
 information specific to the whole project or development in this product area.
-As mentioned above, this is *supplemental* information, so this likely will
-start blank for a project. This is a good place to put common testing gotchas,
-non-obvious project styles, procedures, etc.
+As mentioned above, this is *supplemental* information, so it starts minimal,
+linking to the hub `AGENTS.md` and shared harness workflow skills. Over time, it
+is a good place to put common testing gotchas, non-obvious project styles,
+procedures, etc.
 
 ### \<project>\_agent Agent
 
