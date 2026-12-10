@@ -1626,12 +1626,14 @@ TEST_F(BookmarkModelTest, Sort) {
   const BookmarkNode* parent = model()->bookmark_bar_node();
   PopulateBookmarkNode(&bbn, model(), parent);
 
-  BookmarkNode* child1 = parent->children()[1].get();
-  child1->SetTitle(u"a");
+  const BookmarkNode* child1 = parent->children_view()[1];
+  model()->SetTitle(child1, u"a",
+                    bookmarks::metrics::BookmarkEditSource::kOther);
   model()->Remove(child1->children()[0].get(),
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
-  BookmarkNode* child3 = parent->children()[3].get();
-  child3->SetTitle(u"C");
+  const BookmarkNode* child3 = parent->children_view()[3];
+  model()->SetTitle(child3, u"C",
+                    bookmarks::metrics::BookmarkEditSource::kOther);
   model()->Remove(child3->children()[0].get(),
                   bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 

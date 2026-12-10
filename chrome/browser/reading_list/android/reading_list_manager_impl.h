@@ -74,7 +74,8 @@ class ReadingListManagerImpl : public ReadingListManager,
   // Finds the child in the bookmark tree by URL. Returns nullptr if not found.
   // Not recursive since the reading list bookmark tree only has a folder root
   // node and one level of children.
-  bookmarks::BookmarkNode* FindBookmarkByURL(const GURL& url) const;
+  const bookmarks::BookmarkNode* FindBookmarkByURL(const GURL& url) const;
+  bookmarks::BookmarkNode* FindBookmarkByURL(const GURL& url);
 
   void RemoveBookmark(const GURL& url);
   const bookmarks::BookmarkNode* AddOrUpdateBookmark(

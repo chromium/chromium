@@ -104,8 +104,8 @@ class UrlIndex : public HistoryBookmarkModel {
 
   bool IsBookmarkedNoLock(const GURL& url);
 
-  void AddImpl(BookmarkNode* node);
-  void RemoveImpl(BookmarkNode* node, std::set<GURL>* removed_urls);
+  void AddImpl(const BookmarkNode* node);
+  void RemoveImpl(const BookmarkNode* node, std::set<GURL>* removed_urls);
 
   std::unique_ptr<BookmarkNode> root_;
 
@@ -114,7 +114,7 @@ class UrlIndex : public HistoryBookmarkModel {
   // WARNING: `nodes_ordered_by_url_set_` is accessed on multiple threads. As
   // such, be sure and wrap all usage of it around `url_lock_`.
   using NodesOrderedByUrlSet =
-      std::multiset<raw_ptr<BookmarkNode>, NodeUrlComparator>;
+      std::multiset<raw_ptr<const BookmarkNode>, NodeUrlComparator>;
   NodesOrderedByUrlSet nodes_ordered_by_url_set_;
   mutable base::Lock url_lock_;
 };

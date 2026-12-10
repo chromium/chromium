@@ -156,7 +156,7 @@ class BookmarkLoadDetails {
 
  private:
   // Adds node to the various indices, recursing through all children as well.
-  void AddNodeToIndexRecursive(BookmarkNode* node, UuidIndex& uuid_index);
+  void AddNodeToIndexRecursive(const BookmarkNode* node, UuidIndex& uuid_index);
 
   const BookmarkNode* GetRootNode() const;
 

@@ -169,9 +169,9 @@ const BookmarkNode* ReadingListManagerImpl::GetNodeByID(int64_t id) const {
   if (root_->id() == id)
     return root_.get();
 
-  for (const auto& child : root_->children()) {
+  for (const BookmarkNode* child : root_->children_view()) {
     if (child->id() == id)
-      return child.get();
+      return child;
   }
 
   return nullptr;
@@ -188,10 +188,10 @@ void ReadingListManagerImpl::GetMatchingNodes(
   if (query_words.empty())
     return;
 
-  for (const auto& node : root_->children()) {
+  for (const BookmarkNode* node : root_->children_view()) {
     if (bookmarks::DoesBookmarkContainWords(node->GetTitle(), node->url(),
                                             query_words)) {
-      results->push_back(node.get());
+      results->push_back(node);
       if (results->size() == max_count)
         break;
     }
@@ -285,15 +285,20 @@ bool ReadingListManagerImpl::IsLoaded() const {
   return loaded_;
 }
 
-BookmarkNode* ReadingListManagerImpl::FindBookmarkByURL(const GURL& url) const {
+const BookmarkNode* ReadingListManagerImpl::FindBookmarkByURL(
+    const GURL& url) const {
   if (!url.is_valid())
     return nullptr;
 
-  for (const auto& child : root_->children()) {
+  for (const BookmarkNode* child : root_->children_view()) {
     if (url == child->url())
-      return child.get();
+      return child;
   }
   return nullptr;
+}
+
+BookmarkNode* ReadingListManagerImpl::FindBookmarkByURL(const GURL& url) {
+  return const_cast<BookmarkNode*>(std::as_const(*this).FindBookmarkByURL(url));
 }
 
 // Removes a reading list bookmark node by |url|.

@@ -35,7 +35,7 @@ void UpdateUserFolderStatsRecursively(const BookmarkNode& node,
     stats.total_top_level_folders++;
   }
 
-  for (auto& child : node.children()) {
+  for (const BookmarkNode* child : node.children_view()) {
     UpdateUserFolderStatsRecursively(*child, /*top_level=*/false, stats);
   }
 }
@@ -148,8 +148,8 @@ void BookmarkLoadDetails::CreateIndices() {
 
   size_t local_or_syncable_node_count = 1;
   size_t account_node_count = 0;
-  for (const auto& child : root_node_->children()) {
-    if (IsAccountPermanentNode(child.get())) {
+  for (const BookmarkNode* child : root_node_->children_view()) {
+    if (IsAccountPermanentNode(child)) {
       account_node_count += child->GetTotalNodeCount();
     } else {
       local_or_syncable_node_count += child->GetTotalNodeCount();
@@ -162,12 +162,12 @@ void BookmarkLoadDetails::CreateIndices() {
   local_or_syncable_uuid_index_.insert(root_node_.get());
   bool root_id_is_unique = id_index_.insert(root_node_.get()).second;
   DUMP_WILL_BE_CHECK(root_id_is_unique);
-  for (const auto& child : root_node_->children()) {
-    if (IsAccountPermanentNode(child.get())) {
+  for (const BookmarkNode* child : root_node_->children_view()) {
+    if (IsAccountPermanentNode(child)) {
       // Use a dedicated index for account folders and desdendants.
-      AddNodeToIndexRecursive(child.get(), account_uuid_index_);
+      AddNodeToIndexRecursive(child, account_uuid_index_);
     } else {
-      AddNodeToIndexRecursive(child.get(), local_or_syncable_uuid_index_);
+      AddNodeToIndexRecursive(child, local_or_syncable_uuid_index_);
     }
   }
 
@@ -197,7 +197,7 @@ UserFolderLoadStats BookmarkLoadDetails::ComputeUserFolderStats() const {
   UserFolderLoadStats stats;
   const BookmarkNode* root = GetRootNode();
 
-  for (const auto& root_child : root->children()) {
+  for (const BookmarkNode* root_child : root->children_view()) {
     // Look for user-generated folders under permanent nodes.
     if (!root_child->is_permanent_node()) {
       continue;
@@ -210,7 +210,7 @@ UserFolderLoadStats BookmarkLoadDetails::ComputeUserFolderStats() const {
       stats.bookmark_bar_top_level_items = root_child->children().size();
     }
 
-    for (const auto& child : root_child->children()) {
+    for (const BookmarkNode* child : root_child->children_view()) {
       UpdateUserFolderStatsRecursively(*child, /*top_level=*/true, stats);
     }
   }
@@ -218,7 +218,7 @@ UserFolderLoadStats BookmarkLoadDetails::ComputeUserFolderStats() const {
   return stats;
 }
 
-void BookmarkLoadDetails::AddNodeToIndexRecursive(BookmarkNode* node,
+void BookmarkLoadDetails::AddNodeToIndexRecursive(const BookmarkNode* node,
                                                   UuidIndex& uuid_index) {
   uuid_index.insert(node);
   DUMP_WILL_BE_CHECK_NE(node->id(), kRootNodeId);
@@ -230,8 +230,8 @@ void BookmarkLoadDetails::AddNodeToIndexRecursive(BookmarkNode* node,
     }
   } else {
     titled_url_index_->AddPath(node);
-    for (const auto& child : node->children()) {
-      AddNodeToIndexRecursive(child.get(), uuid_index);
+    for (const BookmarkNode* child : node->children_view()) {
+      AddNodeToIndexRecursive(child, uuid_index);
     }
   }
 }

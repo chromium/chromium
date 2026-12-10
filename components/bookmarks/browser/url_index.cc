@@ -17,7 +17,7 @@ namespace bookmarks {
 
 namespace {
 
-void AddTimeStatsForBookmark(BookmarkNode* node,
+void AddTimeStatsForBookmark(const BookmarkNode* node,
                              base::Time now,
                              UrlLoadStats* stats) {
   stats->avg_num_days_since_added += (now - node->date_added()).InDays();
@@ -63,7 +63,7 @@ std::unique_ptr<BookmarkNode> UrlIndex::RemoveChildAt(
     size_t index,
     std::set<GURL>* removed_urls) {
   base::AutoLock url_lock(url_lock_);
-  RemoveImpl(parent->children()[index].get(), removed_urls);
+  RemoveImpl(parent->children_view()[index], removed_urls);
   return parent->Remove(index);
 }
 
@@ -111,7 +111,7 @@ UrlLoadStats UrlIndex::ComputeStats() const {
   UrlLoadStats stats;
   if (!nodes_ordered_by_url_set_.empty()) {
     stats.total_url_bookmark_count = nodes_ordered_by_url_set_.size();
-    for (BookmarkNode* node : nodes_ordered_by_url_set_) {
+    for (const BookmarkNode* node : nodes_ordered_by_url_set_) {
       AddTimeStatsForBookmark(node, now, &stats);
     }
     stats.avg_num_days_since_added /= nodes_ordered_by_url_set_.size();
@@ -151,17 +151,18 @@ bool UrlIndex::IsBookmarkedNoLock(const GURL& url) {
           nodes_ordered_by_url_set_.end());
 }
 
-void UrlIndex::AddImpl(BookmarkNode* node) {
+void UrlIndex::AddImpl(const BookmarkNode* node) {
   url_lock_.AssertAcquired();
   if (node->is_url()) {
     nodes_ordered_by_url_set_.insert(node);
   }
-  for (const auto& child : node->children()) {
-    AddImpl(child.get());
+  for (const BookmarkNode* child : node->children_view()) {
+    AddImpl(child);
   }
 }
 
-void UrlIndex::RemoveImpl(BookmarkNode* node, std::set<GURL>* removed_urls) {
+void UrlIndex::RemoveImpl(const BookmarkNode* node,
+                          std::set<GURL>* removed_urls) {
   url_lock_.AssertAcquired();
   if (node->is_url()) {
     auto i = nodes_ordered_by_url_set_.lower_bound(node);
@@ -176,8 +177,8 @@ void UrlIndex::RemoveImpl(BookmarkNode* node, std::set<GURL>* removed_urls) {
       removed_urls->insert(node->url());
     }
   }
-  for (const auto& child : std::views::reverse(node->children())) {
-    RemoveImpl(child.get(), removed_urls);
+  for (const BookmarkNode* child : std::views::reverse(node->children_view())) {
+    RemoveImpl(child, removed_urls);
   }
 }
 
