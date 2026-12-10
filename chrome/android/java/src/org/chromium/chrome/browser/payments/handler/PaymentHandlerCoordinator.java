@@ -36,6 +36,7 @@ import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiScope;
 import org.chromium.components.browser_ui.adaptive_ui.DismissReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.browser_ui.bottomsheet.UserCriticalFeature;
 import org.chromium.components.embedder_support.delegate.WebContentsDelegateAndroid;
@@ -287,14 +288,16 @@ public class PaymentHandlerCoordinator {
         assert toolbarCoordinator.getToolbarHeightPx() == view.getToolbarHeightPx();
         PropertyModelChangeProcessor changeProcessor =
                 PropertyModelChangeProcessor.create(model, view, PaymentHandlerViewBinder::bind);
+        boolean[] shouldHideContent = {true};
         mHider =
                 createHider(
                         profileObserver,
                         () -> {
                             changeProcessor.destroy();
                             bottomSheetController.removeObserver(mediator);
-                            bottomSheetController.hideContent(
-                                    /* content= */ view, /* animate= */ true);
+                            if (shouldHideContent[0]) {
+                                bottomSheetController.hideContent(view, /* animate= */ true);
+                            }
                         },
                         uiObserver,
                         mediator,
@@ -302,9 +305,18 @@ public class PaymentHandlerCoordinator {
         boolean hasFrameworkCloseButton = bottomSheetController.willShowFrameworkCloseButton(view);
         toolbarCoordinator.setCloseButtonVisibility(!hasFrameworkCloseButton);
 
-        boolean isShowSuccess = bottomSheetController.requestShowContent(view, /* animate= */ true);
-        if (!isShowSuccess) return null;
-
+        @ShowContentResult
+        int result = bottomSheetController.requestShowContentWithResult(view, /* animate= */ true);
+        if (mHider == null) {
+            return null;
+        }
+        if (result != ShowContentResult.SHOWN) {
+            shouldHideContent[0] = false;
+            if (result == ShowContentResult.QUEUED) {
+                bottomSheetController.hideContent(view, /* animate= */ false);
+            }
+            return null;
+        }
         return mPaymentHandlerWebContents;
     }
 

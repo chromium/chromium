@@ -381,8 +381,9 @@ import java.lang.annotation.RetentionPolicy;
     @Override
     public void onSheetContentChanged(@Nullable BottomSheetContent newContent) {
         // Size the web view to the preferred height as soon as the sheet shows this content, i.e.
-        // right after requestShowContent(). The sheet's max height is only known from this point on
-        // the first show, since the bottom sheet is created lazily in requestShowContent().
+        // right after requestShowContentWithResult(). The sheet's max height is only known from
+        // this point on the first show, since the bottom sheet is created lazily in
+        // requestShowContentWithResult().
         if (hasPreferredHeight()) updateContentVisibleHeight();
     }
 
