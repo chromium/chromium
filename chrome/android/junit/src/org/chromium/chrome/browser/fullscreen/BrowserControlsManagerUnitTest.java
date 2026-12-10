@@ -2055,6 +2055,114 @@ public class BrowserControlsManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_recordsBrowserOffsetsForTab() {
+        // Heights that allow distinct values for all the offsets.
+        mBrowserControlsManager.setTopControlsHeight(
+                TOOLBAR_HEIGHT + EXTRA_TOP_CONTROL_HEIGHT, EXTRA_TOP_CONTROL_HEIGHT);
+        mBrowserControlsManager.setBottomControlsHeight(50, 10);
+
+        mBrowserControlsManager.setPositionsForTab(
+                /* topControlsOffset= */ -30,
+                /* bottomControlsOffset= */ 25,
+                /* topContentOffset= */ 46,
+                /* topControlsMinHeightOffset= */ 15,
+                /* bottomControlsMinHeightOffset= */ 5);
+
+        verify(mTabBrowserControlsOffsetHelper)
+                .setOffsets(
+                        /* topControlsOffset= */ -30,
+                        /* contentOffset= */ 46,
+                        /* topControlsMinHeightOffset= */ 15,
+                        /* bottomControlsOffset= */ 25,
+                        /* bottomControlsMinHeightOffset= */ 5);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_recordsOffsetsForTabWhenWindowOffsetsUnchanged() {
+        // The controls are already shown for the window, e.g. for a new tab or after returning
+        // from the tab switcher, but the tab's offsets still need to be recorded.
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.SHOWN,
+                        BrowserControlsState.BOTH,
+                        /* animate= */ false);
+
+        verify(mTabBrowserControlsOffsetHelper)
+                .setOffsets(
+                        /* topControlsOffset= */ 0,
+                        /* contentOffset= */ TOOLBAR_HEIGHT,
+                        /* topControlsMinHeightOffset= */ 0,
+                        /* bottomControlsOffset= */ 0,
+                        /* bottomControlsMinHeightOffset= */ 0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_recordsOffsetsForTabOnControlsPositionChange() {
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.BOTTOM, 0, 0, 0, TOOLBAR_HEIGHT, 0, 0);
+
+        verify(mTabBrowserControlsOffsetHelper)
+                .setOffsets(
+                        /* topControlsOffset= */ 0,
+                        /* contentOffset= */ 0,
+                        /* topControlsMinHeightOffset= */ 0,
+                        /* bottomControlsOffset= */ 0,
+                        /* bottomControlsMinHeightOffset= */ 0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_doesNotRecordOffsetsForDestroyedTab() {
+        // A destroyed tab's UserDataHost is destroyed too, so its offsets can't be recorded.
+        when(mTab.isDestroyed()).thenReturn(true);
+        when(mTab.getUserDataHost()).thenThrow(new IllegalStateException());
+
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.HIDDEN,
+                        BrowserControlsState.BOTH,
+                        /* animate= */ false);
+
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsManager.getTopControlOffset());
+        verify(mTabBrowserControlsOffsetHelper, never())
+                .setOffsets(anyInt(), anyInt(), anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_tabOffsetsDoNotCancelAnimation() {
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsStateUpdated(
+                        mTab,
+                        BrowserControlsState.HIDDEN,
+                        BrowserControlsState.BOTH,
+                        /* animate= */ true);
+        ValueAnimator animator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(animator);
+
+        // The tab's offsets are recorded by BrowserControlsManager itself, so a notification about
+        // them must not cancel the animation.
+        mBrowserControlsManager
+                .getTabControlsObserverForTesting()
+                .onBrowserControlsOffsetChanged(
+                        mTab,
+                        /* topControlsOffsetY= */ 0,
+                        /* bottomControlsOffsetY= */ 0,
+                        /* contentOffsetY= */ TOOLBAR_HEIGHT,
+                        /* topControlsMinHeightOffsetY= */ 0,
+                        /* bottomControlsMinHeightOffsetY= */ 0);
+        assertSame(animator, mBrowserControlsManager.getControlsAnimatorForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testControlsInBrowser_stateUpdateResendsRunningAnimationToRenderer() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
 
@@ -2113,14 +2221,22 @@ public class BrowserControlsManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
-    public void testRestoreControlsPositions_withoutRendererOffsetsShowsControls() {
-        // With Controls-in-Browser, TabViewAndroidDelegate never records renderer offsets, so the
-        // tab's offsets stay uninitialized. The controls are then positioned by the browser.
-        when(mTabBrowserControlsOffsetHelper.offsetInitialized()).thenReturn(false);
-
+    public void testRestoreControlsPositions_withoutRecordedOffsetsShowsControls() {
+        // The controls are hidden on the current tab.
         mBrowserControlsManager.setPositionsForTab(-TOOLBAR_HEIGHT, 0, 0, 0, 0);
         assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsManager.getTopControlOffset());
-        assertEquals(0, mBrowserControlsManager.getContentOffset());
+
+        // A tab whose controls the browser hasn't positioned yet, e.g. a newly opened one, has no
+        // recorded offsets, so its controls are shown.
+        TabBrowserControlsOffsetHelper newTabOffsetHelper =
+                mock(TabBrowserControlsOffsetHelper.class);
+        UserDataHost newTabUserDataHost = new UserDataHost();
+        newTabUserDataHost.setUserData(
+                TabBrowserControlsOffsetHelper.USER_DATA_KEY, newTabOffsetHelper);
+        Tab newTab = mock(Tab.class);
+        when(newTab.isUserInteractable()).thenReturn(true);
+        when(newTab.getUserDataHost()).thenReturn(newTabUserDataHost);
+        when(mBrowserControlsManager.getTab()).thenReturn(newTab);
 
         mBrowserControlsManager.restoreControlsPositions();
 

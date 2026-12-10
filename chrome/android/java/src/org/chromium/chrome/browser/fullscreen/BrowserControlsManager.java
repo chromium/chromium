@@ -337,6 +337,16 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                             int contentOffset,
                             int topControlsMinHeightOffset,
                             int bottomControlsMinHeightOffset) {
+                        // This observer method responds to updates to the renderer's offsets.
+                        // With CIB, the renderer's offsets aren't calculated in the renderer
+                        // anymore. They are calculated and updated in the browser, so
+                        // BrowserControlsManager shouldn't be notified anymore, but there is
+                        // another observer, MediaCaptureOverlayController, that still needs the
+                        // notification.
+                        // TODO(crbug.com/592279081): Once CIB launches, have the other observers
+                        // listen to BrowserControlsStateProvider.Observer instead, and remove
+                        // this function from TabObserver.
+                        if (BrowserControlsUtils.isBrowserPositioningControls()) return;
                         if (tab == getTab() && tab.isUserInteractable() && !tab.isNativePage()) {
                             onOffsetsChanged(
                                     topControlsOffset,
@@ -523,6 +533,12 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     private void setTab(@Nullable Tab tab) {
         Tab previousTab = getTab();
+        // With CIB, stop the previous tab's animation without letting it move the controls. Its
+        // cancel listeners would otherwise record its end position for the new tab before
+        // restoreControlsPositions() reads the new tab's offsets.
+        if (BrowserControlsUtils.isBrowserPositioningControls() && previousTab != tab) {
+            cancelControlsAnimator();
+        }
         mTab = tab;
         if (previousTab != tab) {
             mSnapHint = null;
@@ -926,6 +942,7 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                 notifyControlOffsetChanged();
             }
             notifyControlsPositionChanged();
+            recordBrowserOffsetsForTab();
         }
     }
 
@@ -1063,6 +1080,23 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
     }
 
     /**
+     * With CIB, the browser owns the controls position, so record it for the current tab in place
+     * of the renderer offsets. TabBrowserControlsOffsetHelper ignores unchanged offsets.
+     */
+    private void recordBrowserOffsetsForTab() {
+        if (!BrowserControlsUtils.isBrowserPositioningControls()) return;
+        Tab tab = getTab();
+        if (tab == null || tab.isDestroyed()) return;
+        TabBrowserControlsOffsetHelper.get(tab)
+                .setOffsets(
+                        getTopControlOffset(),
+                        getContentOffset(),
+                        getTopControlsMinHeightOffset(),
+                        getBottomControlOffset(),
+                        getBottomControlsMinHeightOffset());
+    }
+
+    /**
      * Updates the positions of the browser controls and content based on the desired position of
      * the current tab.
      *
@@ -1093,6 +1127,9 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                 && rendererTopContentOffset == mRendererTopContentOffset
                 && topControlsMinHeightOffset == mRendererTopControlsMinHeightOffset
                 && bottomControlsMinHeightOffset == mRendererBottomControlsMinHeightOffset) {
+            // The window's offsets didn't change, but the current tab's recorded offsets might be
+            // stale, e.g. after returning from the tab switcher, or for a new tab.
+            recordBrowserOffsetsForTab();
             return;
         }
 
@@ -1110,6 +1147,7 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                 getContentOffset() == getTopControlsMinHeight()
                         && getBottomContentOffset() == getBottomControlsMinHeight());
         notifyControlOffsetChanged();
+        recordBrowserOffsetsForTab();
 
         // With CIB, a change that is not part of an animation snaps the renderer
         // viewport to the new position too. Animations tell the renderer once when they start, in
@@ -1248,6 +1286,9 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
     }
 
     private void maybeSyncOffsetsFromTab(Tab tab) {
+        // With CIB, the tab's offsets were recorded by this class, so there is
+        // nothing to sync, and replaying them would cancel a running animation.
+        if (BrowserControlsUtils.isBrowserPositioningControls()) return;
         if (tab != getTab() || !tab.isUserInteractable()) return;
         TabBrowserControlsOffsetHelper helper = TabBrowserControlsOffsetHelper.get(tab);
         if (!helper.offsetInitialized()) return;
