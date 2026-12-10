@@ -22,3 +22,6 @@ the processing is needed.
 The production enclave build uses [ring](https://crates.io/crates/ring) to
 provide cryptographic primitives in a `no_std` environment. In Chromium,
 BoringSSL is used instead.
+
+Use `roll_enclave.sh` to update this directory from a local checkout of the
+upstream repository.
