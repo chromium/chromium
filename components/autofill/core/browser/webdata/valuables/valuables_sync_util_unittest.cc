@@ -270,7 +270,8 @@ TEST(OfferSyncUtilTest, CreateSpecificsFromOfferData) {
   EXPECT_EQ("50% off", specifics.offer().offer_short_title());
   EXPECT_EQ("Safeway", specifics.offer().issuer_name());
   EXPECT_EQ("50% off your next purchase", specifics.offer().description());
-  EXPECT_EQ(123456789, specifics.offer().expiration_time_unix_epoch_micros());
+  EXPECT_EQ(kTestOfferExpirationTimeUnixEpochMicros,
+            specifics.offer().expiration_time_unix_epoch_micros());
   EXPECT_EQ(12345678, specifics.offer().issue_time_unix_epoch_micros());
   EXPECT_THAT(specifics.offer().issuer_domains(),
               testing::ElementsAre("https://safeway.com/"));

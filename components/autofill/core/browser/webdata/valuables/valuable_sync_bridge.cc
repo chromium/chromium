@@ -22,6 +22,7 @@
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
@@ -128,6 +129,7 @@ bool AreAutofillLoyaltyCardSpecificsValid(
 // AutofillOfferData instance using `CreateOfferDataFromValuableSpecifics()`.
 // The offer details URL (`pass_view_url`) is opened from Chrome UI, so it must
 // be an HTTPS Google URL, like the Wallet management URL of loyalty cards.
+// Expired offers are invalid, since they can't be used.
 bool AreAutofillOfferSpecificsValid(
     const sync_pb::AutofillValuableSpecifics& specifics) {
   CHECK(specifics.has_offer());
@@ -138,9 +140,15 @@ bool AreAutofillOfferSpecificsValid(
                           [](const std::string& domain) {
                             return !domain.empty() && GURL(domain).is_valid();
                           });
+  // Matches `AutofillOfferData::IsActive()`. This also rejects a missing or
+  // non-positive expiration time.
+  const bool is_active =
+      base::Time::UnixEpoch() +
+          base::Microseconds(offer.expiration_time_unix_epoch_micros()) >
+      base::Time::Now();
   return !specifics.id().empty() && !offer.offer_code().empty() &&
          !offer.offer_short_title().empty() && !offer.issuer_name().empty() &&
-         offer.expiration_time_unix_epoch_micros() > 0 &&
+         is_active &&
          IsValidWalletManagementUrl(GURL(specifics.pass_view_url())) &&
          has_valid_issuer_domains;
 }

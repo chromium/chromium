@@ -12,6 +12,7 @@
 #include "base/test/protobuf_matchers.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
@@ -658,6 +659,20 @@ TEST_F(ValuableSyncBridgeTest, IsOfferEntityDataInvalid_Expiry) {
       ->clear_expiration_time_unix_epoch_micros();
   EXPECT_FALSE(bridge().IsEntityDataValid(
       *CreateEntityDataFromSpecifics(missing_expiry_specifics)));
+
+  // Expired, so that expired offers aren't stored.
+  EXPECT_FALSE(bridge().IsEntityDataValid(*CreateEntityDataFromSpecifics(
+      TestOfferSpecifics(kId1, {.expiration_time_unix_epoch_micros =
+                                    (base::Time::Now() - base::Days(1) -
+                                     base::Time::UnixEpoch())
+                                        .InMicroseconds()}))));
+
+  // Not expired.
+  EXPECT_TRUE(bridge().IsEntityDataValid(*CreateEntityDataFromSpecifics(
+      TestOfferSpecifics(kId1, {.expiration_time_unix_epoch_micros =
+                                    (base::Time::Now() + base::Days(1) -
+                                     base::Time::UnixEpoch())
+                                        .InMicroseconds()}))));
 }
 
 // The issue time is optional, so offers without one must not be dropped.
@@ -730,7 +745,8 @@ TEST_F(ValuableSyncBridgeTest, MergeFullSyncData_Offers) {
             "50% off your next purchase");
   EXPECT_EQ(offers[0].offer_short_title(), "50% off");
   EXPECT_EQ(offers[0].expiry(),
-            base::Time::UnixEpoch() + base::Microseconds(123456789));
+            base::Time::UnixEpoch() +
+                base::Microseconds(kTestOfferExpirationTimeUnixEpochMicros));
 }
 
 // Tests that syncing the same offers twice doesn't notify observers.

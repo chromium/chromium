@@ -25,6 +25,11 @@ sync_pb::AutofillValuableSpecifics TestLoyaltyCardSpecifics(
     std::string_view program_logo = "http://foobar.com/logo.png",
     std::string_view number = "80974934820245");
 
+// The default expiration time of `TestOfferSpecifics()`, 2100-01-01 00:00 UTC.
+// It is in the future, so that the offers are not expired.
+inline constexpr int64_t kTestOfferExpirationTimeUnixEpochMicros =
+    4'102'444'800'000'000;
+
 // Options for `TestOfferSpecifics()`. Callers only need to set the fields they
 // care about, e.g. `TestOfferSpecifics(kId, {.offer_short_title = ""})`.
 struct TestOfferOptions {
@@ -33,7 +38,8 @@ struct TestOfferOptions {
   std::string pass_view_url = "https://pay.google.com/gp/v/valuable/1";
   std::string offer_title_image_url = "https://image.com/logo.png";
   std::string offer_short_title = "50% off";
-  int64_t expiration_time_unix_epoch_micros = 123456789;
+  int64_t expiration_time_unix_epoch_micros =
+      kTestOfferExpirationTimeUnixEpochMicros;
   int64_t issue_time_unix_epoch_micros = 12345678;
 };
 
