@@ -2450,6 +2450,226 @@ TEST_F(ScrollViewTest, CustomOverflowIndicator) {
   EXPECT_EQ(gfx::Rect(0, -900, 100, 1000), bottom_indicator->bounds());
 }
 
+TEST_F(ScrollViewTest, SetDrawOverflowIndicatorUpdatesVisibilityImmediately) {
+  constexpr int kHeight = 100;
+  ScrollViewTestApi test_api(scroll_view_.get());
+  auto contents = std::make_unique<FixedView>();
+  contents->SetPreferredSize(gfx::Size(kWidth * 5, kHeight * 5));
+  scroll_view_->SetContents(std::move(contents));
+  scroll_view_->SetHorizontalScrollBarMode(
+      ScrollView::ScrollBarMode::kHiddenButEnabled);
+  scroll_view_->SetVerticalScrollBarMode(
+      ScrollView::ScrollBarMode::kHiddenButEnabled);
+  scroll_view_->SetSize(gfx::Size(kWidth, kHeight));
+  scroll_view_->ScrollToPosition(test_api.GetScrollBar(HORIZONTAL), kWidth * 2);
+  scroll_view_->ScrollToPosition(test_api.GetScrollBar(VERTICAL), kHeight * 2);
+  ASSERT_TRUE(test_api.more_content_left()->GetVisible());
+  ASSERT_TRUE(test_api.more_content_right()->GetVisible());
+  ASSERT_TRUE(test_api.more_content_top()->GetVisible());
+  ASSERT_TRUE(test_api.more_content_bottom()->GetVisible());
+
+  scroll_view_->SetDrawOverflowIndicator(false);
+
+  EXPECT_FALSE(test_api.more_content_left()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_right()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_top()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_bottom()->GetVisible());
+
+  scroll_view_->SetDrawOverflowIndicator(true);
+
+  EXPECT_TRUE(test_api.more_content_left()->GetVisible());
+  EXPECT_TRUE(test_api.more_content_right()->GetVisible());
+  EXPECT_TRUE(test_api.more_content_top()->GetVisible());
+  EXPECT_TRUE(test_api.more_content_bottom()->GetVisible());
+}
+
+TEST_F(ScrollViewTest, SetDrawOverflowIndicatorUpdatesGradientMaskImmediately) {
+  ScrollViewTestApi test_api(scroll_view_.get());
+  auto contents = std::make_unique<FixedView>();
+  contents->SetPreferredSize(gfx::Size(kWidth, kMaxHeight * 5));
+  scroll_view_->SetOverflowGradientMask(
+      ScrollView::GradientDirection::kVertical);
+  scroll_view_->SetContents(std::move(contents));
+  scroll_view_->ClipHeightTo(0, kMaxHeight);
+  scroll_view_->SetSize(gfx::Size(
+      kWidth + test_api.GetScrollBar(VERTICAL)->GetThickness(), kMaxHeight));
+  ASSERT_TRUE(scroll_view_->layer() &&
+              scroll_view_->layer()->HasGradientMask());
+  ASSERT_LT(scroll_view_->GetOpaqueVisibleRect().height(),
+            scroll_view_->GetVisibleRect().height());
+
+  scroll_view_->SetDrawOverflowIndicator(false);
+
+  EXPECT_FALSE(scroll_view_->layer()->HasGradientMask());
+  EXPECT_EQ(scroll_view_->GetOpaqueVisibleRect(),
+            scroll_view_->GetVisibleRect());
+
+  scroll_view_->SetOverflowGradientMask(
+      ScrollView::GradientDirection::kVerticalTrailing);
+
+  EXPECT_FALSE(scroll_view_->layer()->HasGradientMask());
+  EXPECT_EQ(scroll_view_->GetOpaqueVisibleRect(),
+            scroll_view_->GetVisibleRect());
+
+  scroll_view_->SetDrawOverflowIndicator(true);
+
+  EXPECT_TRUE(scroll_view_->layer()->HasGradientMask());
+  EXPECT_LT(scroll_view_->GetOpaqueVisibleRect().height(),
+            scroll_view_->GetVisibleRect().height());
+}
+
+TEST_F(ScrollViewTest, OpacityGradientClearedWhenViewportBecomesEmpty) {
+  ScrollViewTestApi test_api(scroll_view_.get());
+  auto contents = std::make_unique<FixedView>();
+  contents->SetPreferredSize(gfx::Size(kWidth, kMaxHeight * 5));
+  scroll_view_->SetOverflowGradientMask(
+      ScrollView::GradientDirection::kVertical);
+  scroll_view_->SetContents(std::move(contents));
+  scroll_view_->ClipHeightTo(0, kMaxHeight);
+  const int full_width =
+      kWidth + test_api.GetScrollBar(VERTICAL)->GetThickness();
+  scroll_view_->SetSize(gfx::Size(full_width, kMaxHeight));
+  ASSERT_TRUE(scroll_view_->layer() &&
+              scroll_view_->layer()->HasGradientMask());
+
+  scroll_view_->SetSize(gfx::Size(0, kMaxHeight));
+
+  EXPECT_FALSE(scroll_view_->layer()->HasGradientMask());
+
+  scroll_view_->SetOverflowGradientMask(
+      ScrollView::GradientDirection::kVerticalTrailing);
+
+  EXPECT_FALSE(scroll_view_->layer()->HasGradientMask());
+
+  scroll_view_->SetSize(gfx::Size(full_width, kMaxHeight));
+
+  EXPECT_TRUE(scroll_view_->layer()->HasGradientMask());
+  EXPECT_LT(scroll_view_->GetOpaqueVisibleRect().height(),
+            scroll_view_->GetVisibleRect().height());
+}
+
+TEST_F(ScrollViewTest, OverflowIndicatorsHiddenWhenViewportBecomesEmpty) {
+  constexpr int kHeight = 100;
+  for (const auto scroll_with_layers :
+       {ScrollView::ScrollWithLayers::kDisabled,
+        ScrollView::ScrollWithLayers::kEnabled}) {
+    SCOPED_TRACE(scroll_with_layers == ScrollView::ScrollWithLayers::kEnabled
+                     ? "kEnabled"
+                     : "kDisabled");
+    auto scroll_view = std::make_unique<ScrollView>(scroll_with_layers);
+    ScrollViewTestApi test_api(scroll_view.get());
+    auto contents = std::make_unique<FixedView>();
+    contents->SetPreferredSize(gfx::Size(kWidth * 5, kHeight * 5));
+    scroll_view->SetContents(std::move(contents));
+    scroll_view->SetHorizontalScrollBarMode(
+        ScrollView::ScrollBarMode::kHiddenButEnabled);
+    scroll_view->SetVerticalScrollBarMode(
+        ScrollView::ScrollBarMode::kHiddenButEnabled);
+    scroll_view->SetSize(gfx::Size(kWidth, kHeight));
+    scroll_view->ScrollToPosition(test_api.GetScrollBar(HORIZONTAL),
+                                  kWidth * 2);
+    scroll_view->ScrollToPosition(test_api.GetScrollBar(VERTICAL), kHeight * 2);
+    ASSERT_TRUE(test_api.more_content_left()->GetVisible());
+    ASSERT_TRUE(test_api.more_content_right()->GetVisible());
+    ASSERT_TRUE(test_api.more_content_top()->GetVisible());
+    ASSERT_TRUE(test_api.more_content_bottom()->GetVisible());
+
+    scroll_view->SetSize(gfx::Size(0, kHeight));
+
+    EXPECT_FALSE(test_api.more_content_left()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_right()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_top()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_bottom()->GetVisible());
+
+    scroll_view->SetDrawOverflowIndicator(false);
+    scroll_view->SetDrawOverflowIndicator(true);
+
+    EXPECT_FALSE(test_api.more_content_left()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_right()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_top()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_bottom()->GetVisible());
+
+    scroll_view->SetSize(gfx::Size(kWidth, kHeight));
+
+    EXPECT_TRUE(test_api.more_content_left()->GetVisible());
+    EXPECT_TRUE(test_api.more_content_right()->GetVisible());
+    EXPECT_TRUE(test_api.more_content_top()->GetVisible());
+    EXPECT_TRUE(test_api.more_content_bottom()->GetVisible());
+
+    scroll_view->SetSize(gfx::Size(kWidth, 0));
+
+    EXPECT_FALSE(test_api.more_content_left()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_right()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_top()->GetVisible());
+    EXPECT_FALSE(test_api.more_content_bottom()->GetVisible());
+  }
+}
+
+TEST_F(ScrollViewTest, OpacityGradientClearedWhenContentsCleared) {
+  ScrollViewTestApi test_api(scroll_view_.get());
+  auto contents = std::make_unique<FixedView>();
+  contents->SetPreferredSize(gfx::Size(kWidth, kMaxHeight * 5));
+  scroll_view_->SetOverflowGradientMask(
+      ScrollView::GradientDirection::kVertical);
+  scroll_view_->SetContents(std::move(contents));
+  scroll_view_->ClipHeightTo(0, kMaxHeight);
+  scroll_view_->SetSize(gfx::Size(
+      kWidth + test_api.GetScrollBar(VERTICAL)->GetThickness(), kMaxHeight));
+  ASSERT_TRUE(scroll_view_->layer() &&
+              scroll_view_->layer()->HasGradientMask());
+
+  scroll_view_->SetContents(nullptr);
+  views::test::RunScheduledLayout(scroll_view_.get());
+
+  EXPECT_FALSE(scroll_view_->layer()->HasGradientMask());
+  EXPECT_EQ(scroll_view_->GetOpaqueVisibleRect(),
+            scroll_view_->GetVisibleRect());
+
+  auto new_contents = std::make_unique<FixedView>();
+  new_contents->SetPreferredSize(gfx::Size(kWidth, kMaxHeight * 5));
+  scroll_view_->SetContents(std::move(new_contents));
+  views::test::RunScheduledLayout(scroll_view_.get());
+
+  EXPECT_TRUE(scroll_view_->layer()->HasGradientMask());
+  EXPECT_LT(scroll_view_->GetOpaqueVisibleRect().height(),
+            scroll_view_->GetVisibleRect().height());
+}
+
+TEST_F(ScrollViewTest, OverflowIndicatorsHiddenWhenContentsCleared) {
+  constexpr int kHeight = 100;
+  ScrollViewTestApi test_api(scroll_view_.get());
+  auto contents = std::make_unique<FixedView>();
+  contents->SetPreferredSize(gfx::Size(kWidth * 5, kHeight * 5));
+  scroll_view_->SetContents(std::move(contents));
+  scroll_view_->SetHorizontalScrollBarMode(
+      ScrollView::ScrollBarMode::kHiddenButEnabled);
+  scroll_view_->SetVerticalScrollBarMode(
+      ScrollView::ScrollBarMode::kHiddenButEnabled);
+  scroll_view_->SetSize(gfx::Size(kWidth, kHeight));
+  scroll_view_->ScrollToPosition(test_api.GetScrollBar(HORIZONTAL), kWidth * 2);
+  scroll_view_->ScrollToPosition(test_api.GetScrollBar(VERTICAL), kHeight * 2);
+  ASSERT_TRUE(test_api.more_content_left()->GetVisible());
+  ASSERT_TRUE(test_api.more_content_right()->GetVisible());
+  ASSERT_TRUE(test_api.more_content_top()->GetVisible());
+  ASSERT_TRUE(test_api.more_content_bottom()->GetVisible());
+
+  scroll_view_->SetContents(nullptr);
+  views::test::RunScheduledLayout(scroll_view_.get());
+
+  EXPECT_FALSE(test_api.more_content_left()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_right()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_top()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_bottom()->GetVisible());
+
+  scroll_view_->SetDrawOverflowIndicator(false);
+  scroll_view_->SetDrawOverflowIndicator(true);
+
+  EXPECT_FALSE(test_api.more_content_left()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_right()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_top()->GetVisible());
+  EXPECT_FALSE(test_api.more_content_bottom()->GetVisible());
+}
+
 // Ensure ScrollView::Layout succeeds if a disabled scrollbar's overlap style
 // does not match the other scrollbar.
 TEST_F(ScrollViewTest, IgnoreOverlapWithDisabledHorizontalScroll) {

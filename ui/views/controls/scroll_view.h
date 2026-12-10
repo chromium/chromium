@@ -387,7 +387,7 @@ class VIEWS_EXPORT ScrollView : public View, public ScrollBarController {
 
   // Update gradient mask for a single direction - horizontal or vertical.
   // Only one gradient at a time is allowed.
-  void UpdateGradientMask();
+  void UpdateGradientMask(bool allow_gradient);
 
   // The current contents and its viewport. |contents_| is contained in
   // |contents_viewport_|.

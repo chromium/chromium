@@ -747,6 +747,7 @@ void ScrollView::SetDrawOverflowIndicator(bool draw_overflow_indicator) {
     return;
   }
   draw_overflow_indicator_ = draw_overflow_indicator;
+  UpdateOverflowIndicatorVisibility(CurrentOffset());
   OnPropertyChanged(&draw_overflow_indicator_, PropertyEffects::kPaint);
 }
 
@@ -798,43 +799,43 @@ View* ScrollView::SetCustomOverflowIndicator(OverflowIndicatorAlignment side,
 }
 
 void ScrollView::SetOverflowGradientMask(GradientDirection direction) {
+  if (gradient_direction_ == direction) {
+    return;
+  }
   gradient_direction_ = direction;
-  UpdateGradientMask();
+  UpdateOverflowIndicatorVisibility(CurrentOffset());
 }
 
-void ScrollView::UpdateGradientMask() {
-  bool is_horizontal = IsHorizontal(gradient_direction_);
-  bool is_vertical = IsVertical(gradient_direction_);
+void ScrollView::UpdateGradientMask(bool allow_gradient) {
+  const bool is_horizontal = IsHorizontal(gradient_direction_);
+  const bool is_vertical = IsVertical(gradient_direction_);
 
   // Only one direction can be overflowed with a gradient at a time.
   if (gradient_direction_ != GradientDirection::kNone) {
     CHECK(!(horiz_sb_->GetVisible() && vert_sb_->GetVisible()));
   }
 
-  if (!layer()) {
-    SetPaintToLayer();
-    layer()->SetFillsBoundsOpaquely(false);
-  }
+  const int total_size = is_horizontal ? width() : height();
 
   bool should_show_leading = false;
   bool should_show_trailing = false;
-
-  if (is_vertical && contents_ &&
+  if (allow_gradient && total_size > 0 && contents_ &&
       (!ScrollsWithLayers() || contents_->layer())) {
-    should_show_leading =
-        (gradient_direction_ != GradientDirection::kVerticalTrailing) &&
-        CurrentOffset().y() > vert_sb_->GetMinPosition();
-    should_show_trailing =
-        (gradient_direction_ != GradientDirection::kVerticalLeading) &&
-        CurrentOffset().y() < vert_sb_->GetMaxPosition();
-  } else if (is_horizontal && contents_ &&
-             (!ScrollsWithLayers() || contents_->layer())) {
-    should_show_leading =
-        (gradient_direction_ != GradientDirection::kHorizontalTrailing) &&
-        CurrentOffset().x() > horiz_sb_->GetMinPosition();
-    should_show_trailing =
-        (gradient_direction_ != GradientDirection::kHorizontalLeading) &&
-        CurrentOffset().x() < horiz_sb_->GetMaxPosition();
+    if (is_vertical && vert_sb_->GetVisible()) {
+      should_show_leading =
+          (gradient_direction_ != GradientDirection::kVerticalTrailing) &&
+          CurrentOffset().y() > vert_sb_->GetMinPosition();
+      should_show_trailing =
+          (gradient_direction_ != GradientDirection::kVerticalLeading) &&
+          CurrentOffset().y() < vert_sb_->GetMaxPosition();
+    } else if (is_horizontal && horiz_sb_->GetVisible()) {
+      should_show_leading =
+          (gradient_direction_ != GradientDirection::kHorizontalTrailing) &&
+          CurrentOffset().x() > horiz_sb_->GetMinPosition();
+      should_show_trailing =
+          (gradient_direction_ != GradientDirection::kHorizontalLeading) &&
+          CurrentOffset().x() < horiz_sb_->GetMaxPosition();
+    }
   }
 
   // Nothing to do if neither gradient was or will be shown. A gradient that
@@ -847,20 +848,16 @@ void ScrollView::UpdateGradientMask() {
   is_leading_gradient_visible_ = should_show_leading;
   is_trailing_gradient_visible_ = should_show_trailing;
 
-  const int total_size = is_horizontal ? width() : height();
-
-  // Skip setting up the gradient mask if there wont be any display of the view.
-  if (total_size == 0) {
-    return;
-  }
-
-  if (gradient_direction_ == GradientDirection::kNone ||
-      (is_horizontal && !horiz_sb_->GetVisible()) ||
-      (is_vertical && !vert_sb_->GetVisible())) {
+  if (!should_show_leading && !should_show_trailing) {
     if (layer() && layer()->HasGradientMask()) {
       layer()->SetGradientMask(gfx::LinearGradient::GetEmpty());
     }
     return;
+  }
+
+  if (!layer()) {
+    SetPaintToLayer();
+    layer()->SetFillsBoundsOpaquely(false);
   }
 
   gfx::LinearGradient gradient_mask;
@@ -1039,6 +1036,7 @@ void ScrollView::Layout(PassKey) {
       contents_->DeprecatedLayoutImmediately(
           DeprecatedLayoutImmediatelyPassKey());
     }
+    UpdateOverflowIndicatorVisibility(CurrentOffset());
     return;
   }
 
@@ -1196,9 +1194,7 @@ void ScrollView::Layout(PassKey) {
                           scroll_with_layers_enabled_);
   SchedulePaint();
   UpdateScrollBarPositions();
-  if (contents_) {
-    UpdateOverflowIndicatorVisibility(CurrentOffset());
-  }
+  UpdateOverflowIndicatorVisibility(CurrentOffset());
 
   // If registered, run the post-layout callback.
   if (post_layout_callback_) {
@@ -1746,6 +1742,8 @@ void ScrollView::PositionOverflowIndicators() {
 }
 
 void ScrollView::UpdateOverflowIndicatorVisibility(const gfx::PointF& offset) {
+  const bool can_draw = contents_ && !contents_viewport_->bounds().IsEmpty() &&
+                        !draw_border_ && draw_overflow_indicator_;
   const bool suppress_leading =
       gradient_direction_ == GradientDirection::kVerticalTrailing ||
       gradient_direction_ == GradientDirection::kHorizontalTrailing;
@@ -1753,38 +1751,28 @@ void ScrollView::UpdateOverflowIndicatorVisibility(const gfx::PointF& offset) {
       gradient_direction_ == GradientDirection::kVerticalLeading ||
       gradient_direction_ == GradientDirection::kHorizontalLeading;
 
-  bool should_draw_vert_top = !draw_border_ && !header_ &&
-                              IsVerticalScrollEnabled() &&
-                              offset.y() > vert_sb_->GetMinPosition() &&
-                              draw_overflow_indicator_ && !suppress_leading;
+  const bool should_draw_vert_top =
+      can_draw && !header_ && IsVerticalScrollEnabled() &&
+      offset.y() > vert_sb_->GetMinPosition() && !suppress_leading;
   SetControlVisibility(more_content_top_.get(), should_draw_vert_top);
 
-  bool should_draw_vert_bottom = !draw_border_ && IsVerticalScrollEnabled() &&
-                                 !horiz_sb_->GetVisible() &&
-                                 offset.y() < vert_sb_->GetMaxPosition() &&
-                                 draw_overflow_indicator_ && !suppress_trailing;
+  const bool should_draw_vert_bottom =
+      can_draw && IsVerticalScrollEnabled() && !horiz_sb_->GetVisible() &&
+      offset.y() < vert_sb_->GetMaxPosition() && !suppress_trailing;
   SetControlVisibility(more_content_bottom_.get(), should_draw_vert_bottom);
 
-  bool should_draw_horiz_leading =
-      !draw_border_ && IsHorizontalScrollEnabled() &&
-      offset.x() > horiz_sb_->GetMinPosition() && draw_overflow_indicator_ &&
-      !suppress_leading;
+  const bool should_draw_horiz_leading =
+      can_draw && IsHorizontalScrollEnabled() &&
+      offset.x() > horiz_sb_->GetMinPosition() && !suppress_leading;
   SetControlVisibility(more_content_left_.get(), should_draw_horiz_leading);
 
-  bool should_draw_horiz_trailing =
-      !draw_border_ && IsHorizontalScrollEnabled() && !vert_sb_->GetVisible() &&
-      offset.x() < horiz_sb_->GetMaxPosition() && draw_overflow_indicator_ &&
-      !suppress_trailing;
+  const bool should_draw_horiz_trailing =
+      can_draw && IsHorizontalScrollEnabled() && !vert_sb_->GetVisible() &&
+      offset.x() < horiz_sb_->GetMaxPosition() && !suppress_trailing;
   SetControlVisibility(more_content_right_.get(), should_draw_horiz_trailing);
 
-  if (should_draw_vert_top || should_draw_vert_bottom ||
-      should_draw_horiz_leading || should_draw_horiz_trailing) {
-    UpdateGradientMask();
-  } else if (layer() && layer()->HasGradientMask()) {
-    layer()->SetGradientMask(gfx::LinearGradient::GetEmpty());
-    is_leading_gradient_visible_ = false;
-    is_trailing_gradient_visible_ = false;
-  }
+  UpdateGradientMask(should_draw_vert_top || should_draw_vert_bottom ||
+                     should_draw_horiz_leading || should_draw_horiz_trailing);
 }
 
 void ScrollView::RegisterPostLayoutCallback(
